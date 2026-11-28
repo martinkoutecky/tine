@@ -167,6 +167,8 @@ fn production_crates_write_stderr_only_through_diagnostic_line() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let mut found = Vec::new();
     for krate in [
+        "crates/tine-base/src",
+        "crates/tine-files/src",
         "crates/tine-core/src",
         "crates/tine-guide/src",
         "crates/tine-store/src",

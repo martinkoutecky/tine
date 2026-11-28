@@ -42,8 +42,8 @@ private variant of the audited atomic writer:
   process). `share_id` and `key` are canonical base64url; `pages` is a count; `account_id` is GitHub's immutable
   numeric id, `login` a display and URL hint.
 
-The writer is `tine_store::atomic_file::atomic_write_private`, reached only through
-`src-tauri/src/device_io.rs::atomic_write_private`: the temporary is created with `create_new` and mode 0600
+The writer is `tine_files::atomic_file::atomic_write_private`, called by `Records::write`
+(`src-tauri/src/quick_share/records.rs`): the temporary is created with `create_new` and mode 0600
 (`OpenOptionsExt::mode` at creation, never a later chmod) on Linux, Android, macOS and iOS; on Windows it
 inherits the per-user app-data ACL; then fsync, rename over the target, directory sync. A target outside the
 five refuses to write a secret rather than use default permissions. The platform list is pinned by the I-16

@@ -1,0 +1,133 @@
+pub mod tine_files
+pub mod tine_files::atomic_file
+pub enum tine_files::atomic_file::FixedTempKind
+pub tine_files::atomic_file::FixedTempKind::Restore
+pub tine_files::atomic_file::FixedTempKind::Tx
+impl core::clone::Clone for tine_files::atomic_file::FixedTempKind
+pub fn tine_files::atomic_file::FixedTempKind::clone(&self) -> tine_files::atomic_file::FixedTempKind
+impl core::cmp::Eq for tine_files::atomic_file::FixedTempKind
+impl core::cmp::PartialEq for tine_files::atomic_file::FixedTempKind
+pub fn tine_files::atomic_file::FixedTempKind::eq(&self, &tine_files::atomic_file::FixedTempKind) -> bool
+impl core::fmt::Debug for tine_files::atomic_file::FixedTempKind
+pub fn tine_files::atomic_file::FixedTempKind::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_files::atomic_file::FixedTempKind
+impl core::marker::StructuralPartialEq for tine_files::atomic_file::FixedTempKind
+pub enum tine_files::atomic_file::Mode
+pub tine_files::atomic_file::Mode::Default
+pub tine_files::atomic_file::Mode::Private
+impl core::clone::Clone for tine_files::atomic_file::Mode
+pub fn tine_files::atomic_file::Mode::clone(&self) -> tine_files::atomic_file::Mode
+impl core::cmp::Eq for tine_files::atomic_file::Mode
+impl core::cmp::PartialEq for tine_files::atomic_file::Mode
+pub fn tine_files::atomic_file::Mode::eq(&self, &tine_files::atomic_file::Mode) -> bool
+impl core::marker::Copy for tine_files::atomic_file::Mode
+impl core::marker::StructuralPartialEq for tine_files::atomic_file::Mode
+pub enum tine_files::atomic_file::Source<'a>
+pub tine_files::atomic_file::Source::Bytes(&'a [u8])
+pub tine_files::atomic_file::Source::File(&'a std::fs::File, u64)
+pub enum tine_files::atomic_file::TempTag
+pub tine_files::atomic_file::TempTag::Capture
+pub tine_files::atomic_file::TempTag::New
+pub tine_files::atomic_file::TempTag::Private
+pub tine_files::atomic_file::TempTag::Replace
+pub tine_files::atomic_file::TempTag::Restore
+impl core::clone::Clone for tine_files::atomic_file::TempTag
+pub fn tine_files::atomic_file::TempTag::clone(&self) -> tine_files::atomic_file::TempTag
+impl core::cmp::Eq for tine_files::atomic_file::TempTag
+impl core::cmp::PartialEq for tine_files::atomic_file::TempTag
+pub fn tine_files::atomic_file::TempTag::eq(&self, &tine_files::atomic_file::TempTag) -> bool
+impl core::fmt::Debug for tine_files::atomic_file::TempTag
+pub fn tine_files::atomic_file::TempTag::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_files::atomic_file::TempTag
+impl core::marker::StructuralPartialEq for tine_files::atomic_file::TempTag
+pub struct tine_files::atomic_file::PreparedWrite
+impl tine_files::atomic_file::PreparedWrite
+pub fn tine_files::atomic_file::PreparedWrite::prepare(&std::path::Path, tine_files::atomic_file::Source<'_>, tine_files::atomic_file::Mode, tine_files::atomic_file::TempTag) -> std::io::error::Result<Self>
+pub fn tine_files::atomic_file::PreparedWrite::publish(self, bool) -> std::io::error::Result<()>
+pub fn tine_files::atomic_file::PreparedWrite::publish_and_sync(self, bool) -> std::io::error::Result<()>
+impl core::ops::drop::Drop for tine_files::atomic_file::PreparedWrite
+pub fn tine_files::atomic_file::PreparedWrite::drop(&mut self)
+pub fn tine_files::atomic_file::atomic_write_new(&std::path::Path, &[u8]) -> std::io::error::Result<()>
+pub fn tine_files::atomic_file::atomic_write_private(&std::path::Path, &[u8]) -> std::io::error::Result<()>
+pub fn tine_files::atomic_file::atomic_write_with_check(&std::path::Path, &[u8], impl core::ops::function::FnOnce() -> std::io::error::Result<()>) -> std::io::error::Result<()>
+pub fn tine_files::atomic_file::fixed_temp_name(tine_files::atomic_file::FixedTempKind, &str) -> alloc::string::String
+pub fn tine_files::atomic_file::is_temp_name(&str) -> bool
+pub fn tine_files::atomic_file::marked_name(&str, &str, &str) -> alloc::string::String
+pub fn tine_files::atomic_file::names_nothing(&std::io::error::Error) -> bool
+pub fn tine_files::atomic_file::prefixed_name(&str, &str) -> alloc::string::String
+pub fn tine_files::atomic_file::rename_replace(&std::path::Path, &std::path::Path) -> std::io::error::Result<()>
+pub fn tine_files::atomic_file::sync_existing(&std::path::Path) -> std::io::error::Result<()>
+pub fn tine_files::atomic_file::sync_file_handle(&std::fs::File) -> std::io::error::Result<()>
+pub fn tine_files::atomic_file::sync_target_directory(&std::path::Path) -> std::io::error::Result<()>
+pub fn tine_files::atomic_file::temp_path(&std::path::Path, u64, tine_files::atomic_file::TempTag) -> std::path::PathBuf
+pub fn tine_files::atomic_file::uncounted<R>(impl core::ops::function::FnOnce() -> R) -> R
+pub mod tine_files::directory_durability
+pub enum tine_files::directory_durability::DirectoryWitness
+pub tine_files::directory_durability::DirectoryWitness::Durable
+pub tine_files::directory_durability::DirectoryWitness::Unsupported
+impl core::clone::Clone for tine_files::directory_durability::DirectoryWitness
+pub fn tine_files::directory_durability::DirectoryWitness::clone(&self) -> tine_files::directory_durability::DirectoryWitness
+impl core::cmp::Eq for tine_files::directory_durability::DirectoryWitness
+impl core::cmp::PartialEq for tine_files::directory_durability::DirectoryWitness
+pub fn tine_files::directory_durability::DirectoryWitness::eq(&self, &tine_files::directory_durability::DirectoryWitness) -> bool
+impl core::fmt::Debug for tine_files::directory_durability::DirectoryWitness
+pub fn tine_files::directory_durability::DirectoryWitness::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_files::directory_durability::DirectoryWitness
+impl core::marker::StructuralPartialEq for tine_files::directory_durability::DirectoryWitness
+pub struct tine_files::directory_durability::DirectoryCreation
+impl tine_files::directory_durability::DirectoryCreation
+pub fn tine_files::directory_durability::DirectoryCreation::finish(&mut self, &tine_files::root_binding::RootBinding, impl core::ops::function::Fn(&std::path::Path) -> std::io::error::Result<()>) -> std::io::error::Result<()>
+pub fn tine_files::directory_durability::DirectoryCreation::has_sync_debt(&self) -> bool
+pub fn tine_files::directory_durability::DirectoryCreation::new(&std::path::Path, &std::path::Path) -> std::io::error::Result<Self>
+pub fn tine_files::directory_durability::create_dir_all_durable(&std::path::Path, &std::path::Path, &tine_files::root_binding::RootBinding) -> std::io::error::Result<()>
+pub fn tine_files::directory_durability::create_dir_all_with_sync(&std::path::Path, impl core::ops::function::Fn(&std::path::Path) -> std::io::error::Result<()>) -> std::io::error::Result<()>
+pub fn tine_files::directory_durability::dir_sync_is_unsupported(&std::io::error::Error) -> bool
+pub fn tine_files::directory_durability::failure_step(&std::io::error::Error) -> core::option::Option<(&'static str, core::option::Option<i32>)>
+pub fn tine_files::directory_durability::is_directory_sync_failure(&std::io::error::Error) -> bool
+pub fn tine_files::directory_durability::sync_directory_entry(&std::path::Path) -> std::io::error::Result<()>
+pub fn tine_files::directory_durability::sync_directory_witness(&std::path::Path) -> std::io::error::Result<tine_files::directory_durability::DirectoryWitness>
+pub fn tine_files::directory_durability::sync_private_directory(&std::path::Path) -> std::io::error::Result<()>
+pub mod tine_files::no_replace
+pub fn tine_files::no_replace::move_file_noreplace(&std::path::Path, &std::path::Path) -> std::io::error::Result<()>
+pub fn tine_files::no_replace::rename_noreplace_dir(&cap_std::fs::dir::Dir, &std::path::Path, &cap_std::fs::dir::Dir, &std::ffi::os_str::OsStr) -> std::io::error::Result<()>
+pub mod tine_files::path_identity
+pub fn tine_files::path_identity::canonical_existing_path(&std::path::Path) -> std::io::error::Result<std::path::PathBuf>
+pub mod tine_files::platform_step
+pub fn tine_files::platform_step::at(&'static str) -> impl core::ops::function::FnOnce(std::io::error::Error) -> std::io::error::Error
+pub fn tine_files::platform_step::step_of(&std::io::error::Error) -> core::option::Option<(&'static str, core::option::Option<i32>)>
+pub mod tine_files::regular_file
+pub enum tine_files::regular_file::FinalSymlink
+pub tine_files::regular_file::FinalSymlink::Follow
+pub tine_files::regular_file::FinalSymlink::Refuse
+impl core::clone::Clone for tine_files::regular_file::FinalSymlink
+pub fn tine_files::regular_file::FinalSymlink::clone(&self) -> tine_files::regular_file::FinalSymlink
+impl core::cmp::Eq for tine_files::regular_file::FinalSymlink
+impl core::cmp::PartialEq for tine_files::regular_file::FinalSymlink
+pub fn tine_files::regular_file::FinalSymlink::eq(&self, &tine_files::regular_file::FinalSymlink) -> bool
+impl core::fmt::Debug for tine_files::regular_file::FinalSymlink
+pub fn tine_files::regular_file::FinalSymlink::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_files::regular_file::FinalSymlink
+impl core::marker::StructuralPartialEq for tine_files::regular_file::FinalSymlink
+pub enum tine_files::regular_file::OpenRegularError
+pub tine_files::regular_file::OpenRegularError::FinalSymlink
+pub tine_files::regular_file::OpenRegularError::Io(std::io::error::Error)
+pub tine_files::regular_file::OpenRegularError::NotRegular
+impl core::convert::From<std::io::error::Error> for tine_files::regular_file::OpenRegularError
+pub fn tine_files::regular_file::OpenRegularError::from(std::io::error::Error) -> Self
+impl core::convert::From<tine_files::regular_file::OpenRegularError> for std::io::error::Error
+pub fn std::io::error::Error::from(tine_files::regular_file::OpenRegularError) -> Self
+impl core::fmt::Debug for tine_files::regular_file::OpenRegularError
+pub fn tine_files::regular_file::OpenRegularError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn tine_files::regular_file::open_regular_file(&std::path::Path, tine_files::regular_file::FinalSymlink) -> core::result::Result<(std::fs::File, std::fs::Metadata), tine_files::regular_file::OpenRegularError>
+pub mod tine_files::root_binding
+pub struct tine_files::root_binding::GraphRootMoved
+impl core::error::Error for tine_files::root_binding::GraphRootMoved
+impl core::fmt::Debug for tine_files::root_binding::GraphRootMoved
+pub fn tine_files::root_binding::GraphRootMoved::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for tine_files::root_binding::GraphRootMoved
+pub fn tine_files::root_binding::GraphRootMoved::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct tine_files::root_binding::RootBinding
+impl tine_files::root_binding::RootBinding
+pub fn tine_files::root_binding::RootBinding::check(&self) -> std::io::error::Result<()>
+pub fn tine_files::root_binding::RootBinding::new(&std::path::Path) -> Self
+pub fn tine_files::root_binding::RootBinding::unbound(&std::path::Path) -> Self

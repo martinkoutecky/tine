@@ -3,25 +3,6 @@ pub use tine_store::EditKind -> tine_outline::edit_kind::EditKind
 pub use tine_store::FileId -> tine_core::model::FileId
 pub use tine_store::PageId -> tine_core::model::PageId
 pub use tine_store::edit_kind -> tine_outline::edit_kind
-pub mod tine_store::bench_events
-pub fn tine_store::bench_events::enabled() -> bool
-pub fn tine_store::bench_events::unfreeze(f64)
-pub mod tine_store::directory_durability
-pub enum tine_store::directory_durability::DirectoryWitness
-pub tine_store::directory_durability::DirectoryWitness::Durable
-pub tine_store::directory_durability::DirectoryWitness::Unsupported
-impl core::clone::Clone for tine_store::directory_durability::DirectoryWitness
-pub fn tine_store::directory_durability::DirectoryWitness::clone(&self) -> tine_store::directory_durability::DirectoryWitness
-impl core::cmp::Eq for tine_store::directory_durability::DirectoryWitness
-impl core::cmp::PartialEq for tine_store::directory_durability::DirectoryWitness
-pub fn tine_store::directory_durability::DirectoryWitness::eq(&self, &tine_store::directory_durability::DirectoryWitness) -> bool
-impl core::fmt::Debug for tine_store::directory_durability::DirectoryWitness
-pub fn tine_store::directory_durability::DirectoryWitness::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::Copy for tine_store::directory_durability::DirectoryWitness
-impl core::marker::StructuralPartialEq for tine_store::directory_durability::DirectoryWitness
-pub fn tine_store::directory_durability::sync_directory_entry(&std::path::Path) -> std::io::error::Result<()>
-pub fn tine_store::directory_durability::sync_directory_witness(&std::path::Path) -> std::io::error::Result<tine_store::directory_durability::DirectoryWitness>
-pub fn tine_store::directory_durability::sync_private_directory(&std::path::Path) -> std::io::error::Result<()>
 pub mod tine_store::file_kind
 pub fn tine_store::file_kind::case_only(&tine_core::model::FileId, &tine_core::model::FileId) -> bool
 pub fn tine_store::file_kind::fold_entry_name(&str) -> alloc::string::String
@@ -1013,18 +994,6 @@ impl core::marker::StructuralPartialEq for tine_store::DraftOwnership
 pub enum tine_store::FacetPolicy
 pub tine_store::FacetPolicy::CompletionKeys
 pub tine_store::FacetPolicy::CompletionValues(alloc::string::String)
-pub enum tine_store::FinalSymlink
-pub tine_store::FinalSymlink::Follow
-pub tine_store::FinalSymlink::Refuse
-impl core::clone::Clone for tine_store::FinalSymlink
-pub fn tine_store::FinalSymlink::clone(&self) -> tine_store::FinalSymlink
-impl core::cmp::Eq for tine_store::FinalSymlink
-impl core::cmp::PartialEq for tine_store::FinalSymlink
-pub fn tine_store::FinalSymlink::eq(&self, &tine_store::FinalSymlink) -> bool
-impl core::fmt::Debug for tine_store::FinalSymlink
-pub fn tine_store::FinalSymlink::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::Copy for tine_store::FinalSymlink
-impl core::marker::StructuralPartialEq for tine_store::FinalSymlink
 pub enum tine_store::Guarantee
 pub tine_store::Guarantee::P2
 pub tine_store::Guarantee::P3
@@ -1165,16 +1134,6 @@ impl core::fmt::Debug for tine_store::store::OpenError
 pub fn tine_store::store::OpenError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::fmt::Display for tine_store::store::OpenError
 pub fn tine_store::store::OpenError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-pub enum tine_store::OpenRegularError
-pub tine_store::OpenRegularError::FinalSymlink
-pub tine_store::OpenRegularError::Io(std::io::error::Error)
-pub tine_store::OpenRegularError::NotRegular
-impl core::convert::From<std::io::error::Error> for tine_store::OpenRegularError
-pub fn tine_store::OpenRegularError::from(std::io::error::Error) -> Self
-impl core::convert::From<tine_store::OpenRegularError> for std::io::error::Error
-pub fn std::io::error::Error::from(tine_store::OpenRegularError) -> Self
-impl core::fmt::Debug for tine_store::OpenRegularError
-pub fn tine_store::OpenRegularError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub enum tine_store::Origin
 pub tine_store::Origin::External
 pub tine_store::Origin::Own
@@ -2078,5 +2037,4 @@ pub const tine_store::PARSE_INPUT_MAX_BYTES: u64
 pub fn tine_store::is_asset_sidecar(&tine_core::model::FileId) -> bool
 pub fn tine_store::is_graph_text(&tine_core::model::FileId) -> bool
 pub fn tine_store::not_utf8() -> std::io::error::Error
-pub fn tine_store::open_regular_file(&std::path::Path, tine_store::FinalSymlink) -> core::result::Result<(std::fs::File, std::fs::Metadata), tine_store::OpenRegularError>
 pub fn tine_store::parse_input_depth_within_limit(&str) -> bool

@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Interface checks for the Rust crates: scripts/check-crate-api.sh [--bless]
 #
-# 1. Public interface. The public items of each crate in CRATES, as text (cargo-public-api over the rustdoc
-#    JSON), must equal crates/<crate>/public-api.txt. A change fails with the diff. If the change is meant,
-#    rerun with --bless and commit the updated file. Adding a crate is one word in CRATES.
+# 1. Public interface. The public items of every workspace crate under crates/ except those in NOT_CHECKED, as
+#    text (cargo-public-api over the rustdoc JSON), must equal crates/<crate>/public-api.txt. A change fails
+#    with the diff. If the change is meant, rerun with --bless and commit the updated file. A new crate is
+#    checked from its first run: --bless writes its file.
 # 2. Raw material. scripts/arch/api-rules.tsv names the types and accessors an owner crate keeps to itself;
 #    no other crate's interface may show them, except the exact lines in scripts/arch/api-allow.tsv (the
 #    existing debt, which may only shrink). --bless still runs this step. A re-export line carries its
@@ -26,7 +27,9 @@
 # that variable, so the script builds in its own target dir (CRATE_CHECK_TARGET_DIR, default
 # target/crate-checks) instead of making the normal build rebuild its dependencies.
 
-CRATES=(tine-outline tine-core tine-store)
+# Not checked: lsdoc-wasm, wasm32 only; its interface is the JavaScript one the window loads, which the
+# committed lsdoc WASM contract checks.
+NOT_CHECKED=(lsdoc-wasm)
 BAN_CRATES=(tine-core tine-graph-features)
 CPA_VERSION=0.52.0
 
@@ -45,6 +48,17 @@ if [ "$found" != "cargo-public-api $CPA_VERSION" ]; then
   echo "install: source scripts/env.sh && cargo install cargo-public-api@$CPA_VERSION --locked" >&2
   exit 2
 fi
+
+CRATES=()
+while IFS= read -r crate; do CRATES+=("$crate"); done < <(cargo metadata -q --no-deps --format-version 1 |
+  python3 -I -c 'import json, os, sys
+m = json.load(sys.stdin)
+skip = set(sys.argv[1:])
+for p in m["packages"]:
+    d = os.path.relpath(os.path.dirname(p["manifest_path"]), m["workspace_root"])
+    if p["id"] in m["workspace_members"] and d.startswith("crates/") and p["name"] not in skip:
+        print(p["name"])' "${NOT_CHECKED[@]}")
+[ "${#CRATES[@]}" -gt 0 ] || { echo "no workspace crates under crates/" >&2; exit 2; }
 
 export RUSTC_BOOTSTRAP=1
 export CARGO_TARGET_DIR=${CRATE_CHECK_TARGET_DIR:-$ROOT/target/crate-checks}
