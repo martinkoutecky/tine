@@ -16,8 +16,8 @@ module.exports = {
   options: {
     tsConfig: { fileName: "tsconfig.json" },
     tsPreCompilationDeps: true,
-    exclude: { path: "node_modules" },
-    doNotFollow: { path: "node_modules" },
+    exclude: { path: "^node_modules/" },
+    doNotFollow: { path: "^node_modules/" },
     enhancedResolveOptions: { extensions: [".ts", ".tsx", ".js", ".jsx", ".mjs"] },
   },
 };

@@ -78,7 +78,8 @@ an ordinary pull request — use the PR template.
 `npm run check:window` checks the window code's module boundaries (`.dependency-cruiser.cjs`; also part of
 `npm test`). `scripts/check-crate-api.sh` checks each listed crate's public interface against its
 `crates/<crate>/public-api.txt`, the raw-material rules in `scripts/arch/` and the bans in `clippy.toml`; its
-header says how to install the one tool it needs and when to run it with `--bless`.
+header says how to install the one tool it needs and when to run it with `--bless`. The raw-material rules see
+a re-export's target path but not the items inside a re-exported module, crate or glob of another crate.
 
 ## Licensing
 

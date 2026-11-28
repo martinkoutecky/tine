@@ -61,3 +61,24 @@ test("src/document is entered through its index only, by every import form", () 
     ].join("\n"),
   }), ["a", "b", "c", "d", "e"].map((f) => `document-index-only: src/deep.ts -> src/document/${f}.ts`));
 });
+
+test("a deep import is caught whatever its paths are called; only the real node_modules is skipped", () => {
+  assert.deepEqual(violations({
+    ...documentFolder,
+    "src/document/model.ts": "export const doc = 1;\n",
+    "src/document/node_modules_dir/a.ts": "export const a = 1;\n",
+    "src/document/left_node_modules.ts": "export const a = 1;\n",
+    // The deleted guard test's plant.
+    "src/__plant.ts": 'import { doc } from "./document/model";\nexport const x = doc;\n',
+    "src/leftnode_modulesright.ts": 'export { a } from "./document/a";\n',
+    "src/node_modules_dir/b.ts": 'export { b } from "../document/b";\n',
+    "src/c.ts": 'export { a } from "./document/node_modules_dir/a";\n',
+    "src/d.ts": 'export { a } from "./document/left_node_modules";\n',
+  }), [
+    "src/__plant.ts -> src/document/model.ts",
+    "src/c.ts -> src/document/node_modules_dir/a.ts",
+    "src/d.ts -> src/document/left_node_modules.ts",
+    "src/leftnode_modulesright.ts -> src/document/a.ts",
+    "src/node_modules_dir/b.ts -> src/document/b.ts",
+  ].map((edge) => `document-index-only: ${edge}`));
+});

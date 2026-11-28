@@ -1,13 +1,13 @@
 pub mod tine_core
-pub use tine_core::block_regions
-pub use tine_core::editor_text
-pub use tine_core::logbook
-pub use tine_core::lsdoc
-pub use tine_core::outline_kernel
-pub use tine_core::page_property_edit
-pub use tine_core::property_line
-pub use tine_core::property_refs
-pub use tine_core::tine_keys
+pub use tine_core::block_regions -> tine_outline::block_regions
+pub use tine_core::editor_text -> tine_outline::editor_text
+pub use tine_core::logbook -> tine_outline::logbook
+pub use tine_core::lsdoc -> lsdoc
+pub use tine_core::outline_kernel -> tine_outline::outline
+pub use tine_core::page_property_edit -> tine_outline::page_property_edit
+pub use tine_core::property_line -> tine_outline::property_line
+pub use tine_core::property_refs -> tine_outline::property_refs
+pub use tine_core::tine_keys -> tine_outline::tine_keys
 pub mod tine_core::asset_refs
 pub fn tine_core::asset_refs::collect_asset_refs(&str, &mut std::collections::hash::set::HashSet<alloc::string::String>)
 pub fn tine_core::asset_refs::collect_block_asset_refs(&tine_core::doc::DocBlock, &mut std::collections::hash::set::HashSet<alloc::string::String>)
@@ -73,7 +73,7 @@ pub fn tine_core::block_id::BlockId::serialize<S: serde_core::ser::Serializer>(&
 impl<'de> serde_core::de::Deserialize<'de> for tine_core::block_id::BlockId
 pub fn tine_core::block_id::BlockId::deserialize<D: serde_core::de::Deserializer<'de>>(D) -> core::result::Result<Self, <D as serde_core::de::Deserializer>::Error>
 pub mod tine_core::clock
-pub use tine_core::clock::Instant
+pub use tine_core::clock::Instant -> std::time::Instant
 pub fn tine_core::clock::system_now() -> std::time::SystemTime
 pub fn tine_core::clock::utc_backup_stamp() -> alloc::string::String
 pub mod tine_core::cm_check
@@ -671,7 +671,7 @@ pub fn tine_core::diag_line::diagnostic_line(&'static str)
 pub fn tine_core::diag_line::panics_contained() -> bool
 pub fn tine_core::diag_line::set_diagnostic_line_sink(impl core::ops::function::Fn(&str) + core::marker::Send + core::marker::Sync + 'static)
 pub mod tine_core::doc
-pub use tine_core::doc::parse_property_line
+pub use tine_core::doc::parse_property_line -> tine_outline::property_line::parse_property_line
 pub mod tine_core::doc::native
 pub struct tine_core::doc::native::NativeAlias
 pub tine_core::doc::native::NativeAlias::movable: bool
@@ -1103,7 +1103,7 @@ pub fn tine_core::local_target::resolve_file(&tine_core::local_target::Route, &s
 pub mod tine_core::media_mime
 pub fn tine_core::media_mime::from_path(&str) -> &'static str
 pub mod tine_core::model
-pub use tine_core::model::Format
+pub use tine_core::model::Format -> tine_outline::page_format::Format
 pub enum tine_core::model::PageKind
 pub tine_core::model::PageKind::Journal
 pub tine_core::model::PageKind::Page
@@ -3570,7 +3570,7 @@ pub fn tine_core::reference_evidence::project_with_config(&str, bool, &[lsdoc::p
 pub fn tine_core::reference_evidence::rename_targets(&str, bool) -> alloc::vec::Vec<tine_core::reference_evidence::RewriteTarget>
 pub fn tine_core::reference_evidence::visit_reference_targets(&tine_core::reference_evidence::ProjectedPageRef, &tine_core::config::Config, impl core::ops::function::FnMut(tine_core::reference_evidence::ReferenceTarget<'_>) -> bool) -> bool
 pub mod tine_core::refs
-pub use tine_core::refs::is_linkable_property_separator
+pub use tine_core::refs::is_linkable_property_separator -> tine_outline::block_regions::is_linkable_property_separator
 pub enum tine_core::refs::SiteKind
 pub tine_core::refs::SiteKind::Embed
 pub tine_core::refs::SiteKind::Link
@@ -3697,13 +3697,13 @@ pub fn tine_core::render::parse_inline_bounded(&str, &str) -> core::option::Opti
 pub fn tine_core::render::parse_projection(&str, bool) -> lsdoc::projection::Projection
 pub fn tine_core::render::parse_text_bounded(&str, bool) -> core::option::Option<lsdoc::projection::Projection>
 pub mod tine_core::render_facets
-pub use tine_core::render_facets::RENDER_HIDDEN
+pub use tine_core::render_facets::RENDER_HIDDEN -> tine_outline::property_visibility::BUILTIN_HIDDEN
 pub fn tine_core::render_facets::is_render_hidden_page_prop(&str, &[alloc::string::String]) -> bool
 pub fn tine_core::render_facets::is_render_hidden_prop(&str, &[alloc::string::String]) -> bool
 pub fn tine_core::render_facets::normalize(&str) -> alloc::string::String
 pub fn tine_core::render_facets::task_checkbox_state(&str) -> core::option::Option<bool>
 pub mod tine_core::search_query
-pub use tine_core::search_query::<<tine_search::*>>
+pub use tine_core::search_query::<<tine_search::*>> -> tine_search
 pub mod tine_core::standalone_macro
 pub fn tine_core::standalone_macro::sole_macro(&[lsdoc::projection::Block]) -> core::option::Option<&lsdoc::projection::Inline>
 pub mod tine_core::sync_diff

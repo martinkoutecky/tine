@@ -6,7 +6,10 @@
 #    rerun with --bless and commit the updated file. Adding a crate is one word in CRATES.
 # 2. Raw material. scripts/arch/api-rules.tsv names the types and accessors an owner crate keeps to itself;
 #    no other crate's interface may show them, except the exact lines in scripts/arch/api-allow.tsv (the
-#    existing debt, which may only shrink). --bless still runs this step.
+#    existing debt, which may only shrink). --bless still runs this step. A re-export line carries its
+#    target (`pub use <path> -> <target>`, scripts/arch/reexports.py), so a rule sees what it re-exports;
+#    the rules cannot see the items inside a re-exported module, crate or glob of another crate, nor a
+#    target printed as `?`.
 # 3. Bans. clippy.toml lists items that only their owner may call or name. The crates in BAN_CRATES are
 #    checked against it (an owner crate is left out). An owner module inside a checked crate carries
 #    #![allow(clippy::disallowed_methods, clippy::disallowed_types)] and is listed in
@@ -55,7 +58,8 @@ for crate in "${CRATES[@]}"; do
     cat "$out/rustdoc.log" >&2
     exit 1
   fi
-  cargo-public-api public-api --rustdoc-json "$CARGO_TARGET_DIR/doc/${crate//-/_}.json" -ss >"$out/$crate.txt"
+  json=$CARGO_TARGET_DIR/doc/${crate//-/_}.json
+  cargo-public-api public-api --rustdoc-json "$json" -ss | python3 -I "$ARCH/reexports.py" "$json" >"$out/$crate.txt"
   want=crates/$crate/public-api.txt
   if [ -n "$bless" ]; then
     cp "$out/$crate.txt" "$want"
@@ -81,9 +85,11 @@ if grep -q "does not refer to a reachable" "$out/clippy.log"; then
   status=1
 fi
 
-lints='(allow|expect)\([^)]*clippy::(all|style|disallowed_methods|disallowed_types)\b'
+# Whole files (grep -z), so an attribute spread over lines or with a comment before its `(` counts too.
+lints='(allow|expect)(\s|//[^\n]*|/\*(?s:.*?)\*/)*\([^)]*clippy::(all|style|disallowed_methods|disallowed_types)\b'
 owners=$(grep -v '^#' "$ARCH/ban-owners.txt" | grep . || true)
-strays=$(git grep --untracked -lE "$lints" -- '*.rs' | grep -vxF -e "${owners:-//}" || true)
+strays=$(git ls-files -z -co --exclude-standard -- '*.rs' | xargs -0 -r grep -lzP "$lints" |
+  grep -vxF -e "${owners:-//}" || true)
 if [ -n "$strays" ]; then
   echo "$strays"
   echo "Only the owner files in scripts/arch/ban-owners.txt may allow the ban lints (listed above)."

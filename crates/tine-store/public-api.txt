@@ -1,8 +1,8 @@
 pub mod tine_store
-pub use tine_store::EditKind
-pub use tine_store::FileId
-pub use tine_store::PageId
-pub use tine_store::edit_kind
+pub use tine_store::EditKind -> tine_outline::edit_kind::EditKind
+pub use tine_store::FileId -> tine_core::model::FileId
+pub use tine_store::PageId -> tine_core::model::PageId
+pub use tine_store::edit_kind -> tine_outline::edit_kind
 pub mod tine_store::bench_events
 pub fn tine_store::bench_events::enabled() -> bool
 pub fn tine_store::bench_events::unfreeze(f64)
@@ -93,8 +93,8 @@ pub tine_store::restore::RestoreReport::recovery: alloc::vec::Vec<std::path::Pat
 impl core::fmt::Debug for tine_store::restore::RestoreReport
 pub fn tine_store::restore::RestoreReport::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub mod tine_store::store
-pub use tine_store::store::FileId
-pub use tine_store::store::PageId
+pub use tine_store::store::FileId -> tine_core::model::FileId
+pub use tine_store::store::PageId -> tine_core::model::PageId
 pub enum tine_store::store::Area
 pub tine_store::store::Area::Assets
 pub tine_store::store::Area::Graph
