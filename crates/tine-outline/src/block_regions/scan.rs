@@ -2,13 +2,15 @@ use super::{
     end_of_line, line_ranges, raw_range, trimmed_range, whole_line, BlockRegions, Drawer,
     LiteralBlock, Planning, Property, Range,
 };
-use crate::lsdoc_block_parse::Coords;
-use lsdoc::ast::{Block, Inline, ListItem, Span};
+use crate::block_text::Coords;
+use lsdoc::ast::{Block, Inline, ListItem};
 use serde::Serialize;
 use std::collections::HashMap;
+use tine_text::Positions;
 
 /// A parser-recognized token used by the date chips and body renderer.
-/// `span_start` matches the render AST. `line_start` is a raw UTF-8 offset.
+/// `span_start` is the stored start of the token's node, as the window's tree
+/// writes it ([`tine_text::BlockText::json`]). `line_start` is a raw UTF-8 offset.
 #[derive(Debug, Serialize)]
 pub struct RenderPlanning {
     pub kind: &'static str,
@@ -24,8 +26,12 @@ pub struct RenderPlanning {
 
 /// Collect top-level display planning from a block's existing AST.
 /// Visits top-level nodes and their direct inline flows, with no structural regions.
-pub fn top_level_render_planning(raw: &str, blocks: &[Block]) -> Vec<RenderPlanning> {
-    let coords = Coords::of(raw, false);
+pub fn top_level_render_planning(
+    raw: &str,
+    blocks: &[Block],
+    positions: Positions,
+) -> Vec<RenderPlanning> {
+    let coords = Coords::Block(positions);
     let mut planning = PlanningScan::for_render();
     for inline in blocks.iter().filter_map(flow_inline) {
         visit_inline(raw, inline, coords, None, &mut planning, Some(true));
@@ -350,11 +356,11 @@ fn visit_inline(
                     INLINE_LITERAL_RECORDS.set(INLINE_LITERAL_RECORDS.get() + 1);
                 }
             }
-            Inline::Timestamp { ts, date, span }
+            Inline::Timestamp { ts, date, span, .. }
                 if matches!(ts.as_str(), "Scheduled" | "Deadline")
                     || (ts == "Closed" && out.is_some()) =>
             {
-                if let (Some(r), Some(Span(start, _))) = (raw_range(raw, span, coords), span) {
+                if let Some(r) = raw_range(raw, span, coords) {
                     let (line, first_nonblank) = planning.line(raw, r);
                     // The Timestamp owns the planning prefix. A glued suffix
                     // remains body text; only whitespace may precede the token.
@@ -403,7 +409,7 @@ fn visit_inline(
                             .map(|(value, _)| value.to_owned());
                         render.push(RenderPlanning {
                             kind,
-                            span_start: *start,
+                            span_start: r.0,
                             line_start: run.line.0,
                             value,
                             has_trailing_body: false,
@@ -444,6 +450,8 @@ thread_local! {
 mod tests {
     use super::*;
     use crate::block_regions::{from_blocks_with_planning, top_level_render_planning};
+    use crate::block_text::text_format;
+    use tine_text::BlockText;
 
     #[test]
     fn export_planning_builds_no_literal_records() {
@@ -452,12 +460,13 @@ mod tests {
                 "Review {} {delimiter}SCHEDULED: <2026-11-19 Thu>{delimiter}\nDEADLINE: <2026-11-20 Fri>",
                 format!("{delimiter}code{delimiter} ").repeat(999)
             );
-            let blocks = crate::lsdoc_block_parse::parse_block(&raw, org);
+            let text = BlockText::titled(&raw, text_format(org));
+            let (blocks, positions) = (text.tree(), text.positions());
             INLINE_LITERAL_RECORDS.set(0);
-            from_blocks_with_planning(&raw, org, &blocks);
+            from_blocks_with_planning(&raw, org, blocks, positions);
             assert_eq!(INLINE_LITERAL_RECORDS.get(), 1000, "{delimiter}");
             INLINE_LITERAL_RECORDS.set(0);
-            let planning = top_level_render_planning(&raw, &blocks);
+            let planning = top_level_render_planning(&raw, blocks, positions);
             assert_eq!(planning.len(), 1, "{delimiter}");
             assert_eq!(planning[0].kind, "Deadline", "{delimiter}");
             assert_eq!(INLINE_LITERAL_RECORDS.get(), 0, "{delimiter}");
@@ -494,9 +503,14 @@ mod tests {
                                     .collect::<Vec<_>>()
                                     .join(separator);
                                 let raw = format!("prose{newline}{run}{tail}{newline}after");
-                                let blocks = crate::lsdoc_block_parse::parse_block(&raw, org);
+                                let text = BlockText::titled(&raw, text_format(org));
                                 PLANNING_BOUNDARY_BYTES.set(0);
-                                let (regions, _) = from_blocks_with_planning(&raw, org, &blocks);
+                                let (regions, _) = from_blocks_with_planning(
+                                    &raw,
+                                    org,
+                                    text.tree(),
+                                    text.positions(),
+                                );
                                 assert_eq!(
                                     regions.planning.len(),
                                     1,
@@ -521,8 +535,9 @@ mod tests {
     fn planning_ranges_keep_line_ownership_across_multiline_timestamps() {
         for org in [false, true] {
             let raw = "Review\nSCHEDULED: <2026-11-19\n Thu> DEADLINE: <2026-11-20 Fri> tail\nCLOSED: [2026-11-21 Sat]";
-            let blocks = crate::lsdoc_block_parse::parse_block(raw, org);
-            let (regions, render) = from_blocks_with_planning(raw, org, &blocks);
+            let text = BlockText::titled(raw, text_format(org));
+            let (regions, render) =
+                from_blocks_with_planning(raw, org, text.tree(), text.positions());
             assert_eq!(
                 regions
                     .planning

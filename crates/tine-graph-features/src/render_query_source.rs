@@ -56,7 +56,7 @@ pub(crate) fn query_for_export(
     ))
 }
 
-pub(super) fn restore(blocks: &mut [Block], raw: &str) -> QuerySources {
+pub(super) fn restore(text: &mut tine_text::BlockText, raw: &str) -> QuerySources {
     let within_limit = tine_core::query::query_source_within_limit(raw);
     let extents: HashMap<_, _> = within_limit
         .then(|| query_macro_extents(raw))
@@ -67,10 +67,9 @@ pub(super) fn restore(blocks: &mut [Block], raw: &str) -> QuerySources {
     if within_limit && extents.is_empty() {
         return Ok(Vec::new());
     }
-    // parse_block prepends two bytes to raw.trim_start() in both formats.
-    let lead = raw.len() - raw.trim_start().len();
+    let positions = text.positions();
     let mut recognized = Vec::new();
-    visit_inlines(blocks, |inlines| {
+    visit_inlines(text.tree_mut(), |inlines| {
         if !within_limit
             && inlines.iter().any(|inline| {
                 matches!(inline, Inline::Macro { name, .. }
@@ -79,7 +78,7 @@ pub(super) fn restore(blocks: &mut [Block], raw: &str) -> QuerySources {
         {
             return Err("query block exceeds the query source limit");
         }
-        restore_arguments(inlines, &extents, lead, &mut recognized);
+        restore_arguments(inlines, &extents, positions, &mut recognized);
         Ok(())
     })?;
     Ok(recognized)
@@ -151,7 +150,7 @@ pub(crate) fn visit_nodes<E>(
 fn restore_arguments(
     inlines: &mut [Inline],
     extents: &HashMap<usize, MacroExtent>,
-    lead: usize,
+    positions: tine_text::Positions,
     recognized: &mut Vec<MacroExtent>,
 ) {
     let mut closing_brace = None;
@@ -178,16 +177,16 @@ fn restore_arguments(
         else {
             continue;
         };
-        let Some(raw_start) = start.checked_sub(2).and_then(|at| at.checked_add(lead)) else {
+        let Some(stored) = positions.cut(Span(*start, *end)) else {
             continue;
         };
         let Some(extent) = extents
-            .get(&raw_start)
+            .get(&stored.start())
             .filter(|extent| extent.name.eq_ignore_ascii_case(name))
         else {
             continue;
         };
-        let raw_end = end.saturating_sub(2) + lead;
+        let raw_end = stored.end();
         // Repair the parser's known final-map-brace loss, or comma splitting
         // within an otherwise complete span. Do not consume unrelated markup
         // after a parser that stopped earlier inside a nested/quoted payload.

@@ -1,5 +1,5 @@
 # Block text: the bytes of one page file,
-# which of them belong to which block, and how a write replaces named ranges.
+# which of them belong to which block, and how a block's text is read.
 # Depends on lsdoc (and memchr, already in lsdoc's tree) only, so it sits below
 # tine-outline and tine-core and builds for wasm32 with them.
 [package]
@@ -16,12 +16,12 @@ doctest = false
 [dependencies]
 memchr = "2"
 # Keep this pin IN SYNC with the other lsdoc pins (scripts/wasm-artifacts.mjs checks them).
-lsdoc = { git = "https://github.com/martinkoutecky/lsdoc", tag = "v0.5.13" }
+lsdoc = { git = "https://github.com/martinkoutecky/lsdoc", tag = "v0.5.14" }
 
 [[test]]
 name = "properties"
 path = "tests/properties.rs"
 
 [[test]]
-name = "write_cost"
-path = "tests/write_cost.rs"
+name = "interface"
+path = "tests/interface.rs"

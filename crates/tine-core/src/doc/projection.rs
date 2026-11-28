@@ -9,7 +9,7 @@ impl DocBlock {
     pub(crate) fn read_for_rename(&self) -> crate::reference_evidence::RenameSource {
         let mut source = crate::reference_evidence::RenameSource::default();
         if self.proj.get().is_some() {
-            let parsed = crate::render::parse_projection(&self.raw, self.is_org);
+            let (parsed, _) = crate::render::parse_projection(&self.raw, self.is_org);
             let mut projection = crate::reference_evidence::ReferenceSourceProjection {
                 rewrite_targets: Some(Vec::new()),
                 ..Default::default()
@@ -18,7 +18,8 @@ impl DocBlock {
                 &mut projection,
                 &self.raw,
                 self.is_org,
-                &parsed.blocks,
+                parsed.tree(),
+                parsed.positions(),
                 &self.projection().regions,
                 self.property_ref_config
                     .as_deref()
@@ -49,13 +50,15 @@ impl DocBlock {
             // about a block's grammar.
             // ONE lsdoc parse yields AST, facets and refs; region ownership also
             // recovers an author swallowed by a final quote (GH #895).
-            let proj = crate::render::parse_projection(&self.raw, self.is_org);
-            let (marker, priority, heading_level, mut properties) = header_facets(&proj.blocks);
-            let tags = tags_from_blocks(&proj.blocks);
+            let (text, refs) = crate::render::parse_projection(&self.raw, self.is_org);
+            let (blocks, positions) = (text.tree(), text.positions());
+            let (marker, priority, heading_level, mut properties) = header_facets(blocks);
+            let tags = tags_from_blocks(blocks);
             let (regions, planning) = crate::block_regions::from_blocks_with_planning(
                 &self.raw,
                 self.is_org,
-                &proj.blocks,
+                blocks,
+                positions,
             );
             let mut scheduled = None;
             let mut deadline = None;
@@ -91,7 +94,8 @@ impl DocBlock {
                     &mut projection,
                     &self.raw,
                     self.is_org,
-                    &proj.blocks,
+                    blocks,
+                    positions,
                     &regions,
                     config,
                     Some(&mut slots.explicit),
@@ -102,7 +106,8 @@ impl DocBlock {
                 crate::reference_evidence::project_with_config(
                     &self.raw,
                     self.is_org,
-                    &proj.blocks,
+                    blocks,
+                    positions,
                     &regions,
                     config,
                 )
@@ -115,7 +120,8 @@ impl DocBlock {
             let directives = crate::reference_evidence::markdown_directives(
                 &self.raw,
                 self.is_org,
-                &proj.blocks,
+                blocks,
+                positions,
             );
             let mut applicable: Vec<_> = (regions.properties.iter())
                 .filter(|p| p.applicable)
@@ -130,7 +136,7 @@ impl DocBlock {
                 |r| r,
             );
             let tag_refs = explicit.iter().filter(|r| r.rule == "explicit_tag");
-            let mut refs_page = proj.refs.page;
+            let mut refs_page = refs.page;
             let before = refs_page.len();
             refs_page.extend(
                 values
@@ -168,7 +174,7 @@ impl DocBlock {
                 search: std::sync::OnceLock::new(),
                 refs_norm: refs_norm.into_boxed_slice(),
                 refs_page: refs_page.into_boxed_slice(),
-                block_refs: proj.refs.block.into_boxed_slice(),
+                block_refs: refs.block.into_boxed_slice(),
                 marker: marker.map(String::into_boxed_str),
                 priority: priority.map(String::into_boxed_str),
                 heading_level,

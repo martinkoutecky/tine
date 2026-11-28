@@ -15,8 +15,8 @@ fn check_block(
     *index += 1;
     *total += 1;
     let regions = parse(b.raw(), b.is_org());
-    let blocks = tine_core::render::parse_block(b.raw(), b.is_org());
-    let old = visible_minus_properties(b.raw(), &blocks);
+    let text = tine_core::render::parse_block(b.raw(), b.is_org());
+    let old = visible_minus_properties(b.raw(), &text);
     let next = regions.apply(b.raw(), b.is_org(), Edit::Visible).unwrap();
     if next != old {
         *visible += 1;
@@ -122,15 +122,14 @@ fn main() {
     );
     println!("files={files} blocks={total} panics=0 visible_differences={visible} copy_differences={copy}");
 }
-fn visible_minus_properties(raw: &str, blocks: &[lsdoc::ast::Block]) -> String {
+fn visible_minus_properties(raw: &str, text: &tine_text::BlockText) -> String {
     use lsdoc::ast::Block;
-    let lead = raw.len() - raw.trim_start().len();
     let bytes = raw.as_bytes();
     let mut cuts: Vec<(usize, usize)> = Vec::new();
-    for b in blocks {
+    for b in text.tree() {
         if let Block::Properties { span: Some(sp), .. } = b {
-            let mut rs = (sp.0.saturating_sub(2) + lead).min(raw.len());
-            let mut re = (sp.1.saturating_sub(2) + lead).min(raw.len());
+            let stored = text.positions().covers(*sp);
+            let (mut rs, mut re) = (stored.start(), stored.end());
             if rs >= re {
                 continue;
             }

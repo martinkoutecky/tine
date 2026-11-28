@@ -986,13 +986,12 @@ fn label_spellings(prefix: &str, suffix: &str, org: bool) {
                     ));
                 }
                 let parsed = tine_core::render::parse_projection(&actual, org);
-                let names: Vec<_> =
-                    tine_core::reference_evidence::project(&actual, org, &parsed.blocks)
-                        .explicit
-                        .into_iter()
-                        .filter(|r| r.rule == "explicit_link")
-                        .map(|r| r.name)
-                        .collect();
+                let names: Vec<_> = tine_core::reference_evidence::project(&actual, org, &parsed.0)
+                    .explicit
+                    .into_iter()
+                    .filter(|r| r.rule == "explicit_link")
+                    .map(|r| r.name)
+                    .collect();
                 assert_eq!(names, [if actual == before { "Old" } else { to.trim() }]);
                 assert_eq!(report.outcome, RenameOutcome::Renamed);
                 if report.site_exceptions.len() != usize::from(spelling.is_none()) {
@@ -1352,7 +1351,7 @@ fn a_damaged_labels_actual_name_is_refused_before_writing() {
         let before = format!("{prefix}{old}{suffix}");
         let broken = format!("{prefix}New{suffix}");
         let parsed = tine_core::render::parse_projection(&broken, org);
-        let names: Vec<_> = tine_core::reference_evidence::project(&broken, org, &parsed.blocks)
+        let names: Vec<_> = tine_core::reference_evidence::project(&broken, org, &parsed.0)
             .explicit
             .into_iter()
             .filter(|r| r.rule == "explicit_link")

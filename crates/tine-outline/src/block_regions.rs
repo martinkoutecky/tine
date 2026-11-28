@@ -42,9 +42,10 @@ pub fn is_linkable_property_separator(ch: char) -> bool {
     ch == ',' || ch == '，'
 }
 
-use crate::lsdoc_block_parse::{block_lead, first_line_end, Coords};
+use crate::block_text::{content_start, first_line_end, headline_end, text_format, Coords};
 use crate::page_filename as reference_filename;
 pub use crate::swallowed_rows::{extend_author_facet, strip_swallowed_rows};
+use tine_text::{BlockText, Positions};
 
 /// Interpret an already accepted link target. Evidence uses File labels;
 /// filename candidates use decoded page filenames, preserving the existing
@@ -384,7 +385,7 @@ impl Serialize for BlockRegions {
     }
 }
 
-// The only conversion from prepared single-block coordinates to raw coordinates.
+// The only conversion from a parse's offsets to stored ranges.
 pub(crate) fn raw_range(raw: &str, span: &Option<Span>, coords: Coords) -> Option<Range> {
     let Span(start, end) = span.as_ref()?;
     let r = Range(coords.raw(raw, *start), coords.raw(raw, *end));
@@ -426,11 +427,11 @@ pub(crate) fn trimmed_range(raw: &str, range: Range) -> Range {
     Range(start, start + s.trim().len())
 }
 
-/// Parse one raw block with the same boundary used by render. No page work.
+/// Parse one raw block with the same read render uses. No page work.
 pub fn parse(raw: &str, is_org: bool) -> BlockRegions {
     #[cfg(not(target_arch = "wasm32"))]
-    let blocks = match std::panic::catch_unwind(|| crate::render::parse_block(raw, is_org)) {
-        Ok(blocks) => blocks,
+    let text = match std::panic::catch_unwind(|| BlockText::titled(raw, text_format(is_org))) {
+        Ok(text) => text,
         Err(_) => {
             return BlockRegions {
                 literals: vec![Range(0, raw.len())],
@@ -440,30 +441,44 @@ pub fn parse(raw: &str, is_org: bool) -> BlockRegions {
         }
     };
     #[cfg(target_arch = "wasm32")]
-    let blocks = crate::render::parse_block(raw, is_org);
-    from_blocks(raw, is_org, &blocks)
+    let text = BlockText::titled(raw, text_format(is_org));
+    from_blocks(raw, is_org, text.tree(), text.positions())
 }
 
-/// Derive regions from render's existing AST; O(block bytes), zero parses.
-pub fn from_blocks(raw: &str, is_org: bool, blocks: &[Block]) -> BlockRegions {
-    mapped_regions(raw, is_org, blocks, false, &mut PlanningScan::default())
+/// Derive regions from render's existing tree of `raw`'s read (`blocks`,
+/// placed by `positions`); O(block bytes), zero parses.
+pub fn from_blocks(
+    raw: &str,
+    is_org: bool,
+    blocks: &[Block],
+    positions: Positions,
+) -> BlockRegions {
+    mapped_regions(
+        raw,
+        is_org,
+        blocks,
+        Coords::Block(positions),
+        &mut PlanningScan::default(),
+    )
 }
 
-/// Structural and display planning ranges from the render AST in one pass.
+/// Structural and display planning ranges from the render tree in one pass.
 pub fn from_blocks_with_planning(
     raw: &str,
     is_org: bool,
     blocks: &[Block],
+    positions: Positions,
 ) -> (BlockRegions, Vec<RenderPlanning>) {
     let mut planning = PlanningScan::for_render();
-    let regions = mapped_regions(raw, is_org, blocks, false, &mut planning);
+    let regions = mapped_regions(raw, is_org, blocks, Coords::Block(positions), &mut planning);
     (regions, planning.into_render())
 }
 
 /// Parser-owned regions for a whole file or preamble, without a block wrapper.
 /// Refused parser input is quarantined and wholly literal; O(source bytes).
 pub fn parse_document(raw: &str, is_org: bool) -> BlockRegions {
-    let Some(parsed) = crate::render::parse_text_bounded(raw, is_org) else {
+    let Some(parsed) = tine_text::bound::parse_text_bounded(raw, if is_org { "org" } else { "md" })
+    else {
         return BlockRegions {
             literals: vec![Range(0, raw.len())],
             quarantined: true,
@@ -474,7 +489,7 @@ pub fn parse_document(raw: &str, is_org: bool) -> BlockRegions {
         raw,
         is_org,
         &parsed.blocks,
-        true,
+        Coords::Document,
         &mut PlanningScan::default(),
     )
 }
@@ -514,36 +529,36 @@ fn header_of(raw: &str, blocks: &[Block], locate: bool) -> Header {
 /// answer as `parse(raw, is_org).header`, without the regions walk or its JSON. Typing paths
 /// that need just the task marker use this lighter door. O(block bytes).
 pub fn header_tokens(raw: &str, is_org: bool) -> Header {
-    header_of(raw, &crate::render::parse_block(raw, is_org), true)
+    header_of(
+        raw,
+        BlockText::titled(raw, text_format(is_org)).tree(),
+        true,
+    )
 }
 
 fn mapped_regions(
     raw: &str,
     is_org: bool,
     blocks: &[Block],
-    document: bool,
+    coords: Coords,
     planning: &mut PlanningScan,
 ) -> BlockRegions {
     let mut result = BlockRegions::default();
+    let positions = match coords {
+        Coords::Document => None,
+        Coords::Block(positions) => Some(positions),
+    };
+    let document = positions.is_none();
     result.header = header_of(raw, blocks, !document);
     // A whole document has no headline: its page-level rows keep the first
     // physical line as the title line.
-    result.headline_end = if document {
-        Some(raw.find('\n').map_or(raw.len(), |p| p + 1))
-    } else {
-        crate::lsdoc_block_parse::headline_end(raw, blocks)
+    result.headline_end = match positions {
+        None => Some(raw.find('\n').map_or(raw.len(), |p| p + 1)),
+        Some(positions) => headline_end(raw, blocks, positions),
     };
-    visit_blocks(
-        raw,
-        is_org,
-        blocks,
-        Coords::of(raw, document),
-        &mut result,
-        planning,
-        true,
-    );
-    if !document && !is_org {
-        crate::swallowed_rows::add_regions(raw, blocks, &mut result);
+    visit_blocks(raw, is_org, blocks, coords, &mut result, planning, true);
+    if let Some(positions) = positions.filter(|_| !is_org) {
+        crate::swallowed_rows::add_regions(raw, blocks, positions, &mut result);
     }
     result.literals.sort_by_key(|r| r.0);
     let mut merged: Vec<Range> = Vec::new();
@@ -580,9 +595,11 @@ fn mapped_regions(
         .iter()
         .position(|b| matches!(b, Block::Bullet { .. } | Block::Heading { .. }))
         .unwrap_or(blocks.len());
-    for (r, properties) in
-        crate::page_preamble::top_property_nodes(raw, &blocks[..before_first_block], true)
-    {
+    for (r, properties) in crate::page_preamble::top_property_nodes(
+        raw,
+        &blocks[..before_first_block],
+        Coords::Document,
+    ) {
         top.push(r);
         first_node = first_node.or(Some(r).filter(|_| properties));
     }
@@ -795,7 +812,7 @@ impl BlockRegions {
     /// Where rows after the title go: after lsdoc's headline, or around a
     /// container the block opens with.
     fn title_end(&self, raw: &str, org: bool) -> usize {
-        let lead = block_lead(raw);
+        let lead = content_start(raw);
         // If the first thing is a literal container, insert after it, never into it.
         if let Some(r) = self.literals.iter().find(|r| r.0 == lead) {
             whole_line(raw, *r).1

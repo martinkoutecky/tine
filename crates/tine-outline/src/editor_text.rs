@@ -1156,7 +1156,8 @@ mod tests {
         }
     }
     fn tine_outline_facet_collapsed(raw: &str) -> bool {
-        crate::lsdoc_block_parse::parse_block(raw, false)
+        tine_text::BlockText::titled(raw, tine_text::Format::Markdown)
+            .tree()
             .iter()
             .any(|b| {
                 matches!(b, lsdoc::ast::Block::Properties { props, .. }
@@ -1214,7 +1215,8 @@ mod tests {
                 join_with(&visible, &t.hidden, false, &BlockRegions::default()).unwrap(),
                 out
             );
-            let groups = crate::lsdoc_block_parse::parse_block(&out, false)
+            let groups = tine_text::BlockText::titled(&out, tine_text::Format::Markdown)
+                .tree()
                 .iter()
                 .filter(|b| matches!(b, lsdoc::ast::Block::Properties { .. }))
                 .count();

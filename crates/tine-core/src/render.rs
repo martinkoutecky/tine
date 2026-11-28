@@ -9,19 +9,16 @@
 //! We do exactly that so the AST carries the block-header semantics natively —
 //! verified 1:1 against `mldoc@1.5.7` for this re-bulleted form (lsdoc v0.1.1).
 
-use lsdoc::ast::Block;
+use tine_outline::block_text::text_format;
+use tine_text::{bound, BlockText};
 
-use tine_outline::lsdoc_block_parse;
-
-/// Parse one block body into lsdoc's block AST the way OG feeds mldoc: re-prepend
-/// the block pattern (`-` Markdown / `*` Org) to the de-indented `raw`, then parse.
-/// Tine's shared bridge applies one deliberate correction first: a line-leading
-/// Markdown inline-code span containing `::` is code, not block metadata.
-/// The first returned [`Block`] is the bullet/heading carrying the block header
-/// (marker / priority / heading size); any continuation constructs follow as
-/// sibling blocks.
-pub fn parse_block(raw: &str, is_org: bool) -> Vec<Block> {
-    lsdoc_block_parse::parse_block(raw, is_org)
+/// Read one block's stored text the way OG feeds mldoc ([`BlockText::titled`]):
+/// a line-leading Markdown inline-code span containing `::` is code, not block
+/// metadata. The tree's first node is the bullet/heading carrying the block
+/// header (marker / priority / heading size); any continuation constructs
+/// follow as sibling nodes. [`BlockText::positions`] places them in `raw`.
+pub fn parse_block(raw: &str, is_org: bool) -> BlockText {
+    BlockText::titled(raw, text_format(is_org))
 }
 
 /// OG-compatible inline references for one block body — the index path. Fed the
@@ -30,17 +27,18 @@ pub fn parse_block(raw: &str, is_org: bool) -> Vec<Block> {
 /// sorted+deduped (`lsdoc::refs`). Tine layers tags::/alias::/namespace + rename
 /// on top of this; `refs.rs` keeps that app-layer.
 pub fn block_refs(raw: &str, is_org: bool) -> lsdoc::ast::Refs {
-    lsdoc_block_parse::parse_projection(raw, is_org).refs
+    BlockText::projected(raw, text_format(is_org)).1
 }
 
-/// One block body → the FULL lsdoc projection (`{ blocks, refs }`) in a SINGLE parse.
-/// `lsdoc::parse` and `lsdoc::refs` each call `parse_format` internally, so calling
-/// both (as `projection()` did) parses the same block twice; this parses once and the
-/// caller takes `.blocks` (facets / visible / body) and `.refs` (backlinks).
-pub fn parse_projection(raw: &str, is_org: bool) -> lsdoc::ast::Projection {
+/// One block body → its read and its references in a SINGLE parse
+/// ([`BlockText::projected`]). `lsdoc::parse` and `lsdoc::refs` each call
+/// `parse_format` internally, so calling both parses the same block twice; this
+/// parses once and the caller takes the tree (facets / visible / body) and the
+/// refs (backlinks).
+pub fn parse_projection(raw: &str, is_org: bool) -> (BlockText, lsdoc::ast::Refs) {
     #[cfg(test)]
     BLOCK_PARSES.with(|n| n.set(n.get() + 1));
-    lsdoc_block_parse::parse_projection(raw, is_org)
+    BlockText::projected(raw, text_format(is_org))
 }
 
 #[cfg(test)]
@@ -52,19 +50,19 @@ thread_local! {
 /// re-bulleting under the block boundary's depth bound; `None` when deeper
 /// (I-22). The one door for such reparses.
 pub fn parse_text_bounded(text: &str, is_org: bool) -> Option<lsdoc::ast::Projection> {
-    lsdoc_block_parse::parse_text_bounded(text, if is_org { "org" } else { "md" })
+    bound::parse_text_bounded(text, if is_org { "org" } else { "md" })
 }
 
 /// Quote-staircase markers opening one source line, as lsdoc recurses on
-/// them (`lsdoc_block_parse.rs::line_quote_depth`): the page admission's
+/// them (`tine_text::bound::line_quote_depth`): the page admission's
 /// quote count, so the admission and the parser agree (I-22).
 pub fn line_quote_depth(line: &str) -> usize {
-    lsdoc_block_parse::line_quote_depth(line)
+    bound::line_quote_depth(line)
 }
 
 /// [`lsdoc::inline`] under the same depth bound; `None` when deeper (I-22).
 pub fn parse_inline_bounded(text: &str, format: &str) -> Option<Vec<lsdoc::ast::Inline>> {
-    lsdoc_block_parse::parse_inline_bounded(text, format)
+    bound::parse_inline_bounded(text, format)
 }
 
 /// Dispatch for a parser-tokenized macro name. Built-ins take precedence over
@@ -105,8 +103,20 @@ pub fn builtin_macro(name: &str) -> &'static str {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
-    use lsdoc::ast::{Block, Inline, Url};
+    use lsdoc::ast::{Block, Inline, Projection, Url};
+
+    /// The read's tree; these tests look at nodes, not positions.
+    fn parse_block(raw: &str, is_org: bool) -> Vec<Block> {
+        std::mem::take(super::parse_block(raw, is_org).tree_mut())
+    }
+
+    fn parse_projection(raw: &str, is_org: bool) -> Projection {
+        let (mut text, refs) = super::parse_projection(raw, is_org);
+        Projection {
+            blocks: std::mem::take(text.tree_mut()),
+            refs,
+        }
+    }
 
     #[test]
     fn marker_and_priority_break_out_onto_the_bullet() {

@@ -17,6 +17,8 @@ test-faults = ["tine-store/test-faults"]
 tine-core = { path = "../tine-core" }
 tine-guide = { path = "../tine-guide" }
 tine-store = { path = "../tine-store" }
+# A block's read and its positions (`tine_text::block`); lsdoc only.
+tine-text = { path = "../tine-text" }
 serde = { workspace = true }
 # `unbounded_depth`: quick share's `validate_document` reads a document nested
 # deeper than serde's default 128 containers, after bounding it itself.
@@ -34,10 +36,9 @@ time = { version = "0.3.49", features = ["formatting"] }
 ring = "0.17"
 
 [dev-dependencies]
-lsdoc = { git = "https://github.com/martinkoutecky/lsdoc", tag = "v0.5.13" }
+lsdoc = { git = "https://github.com/martinkoutecky/lsdoc", tag = "v0.5.14" }
 tine-core = { path = "../tine-core", features = ["test-counters", "test-faults"] }
 tine-store = { path = "../tine-store", features = ["test-faults"] }
-tine-text = { path = "../tine-text" }
 tine-graph-features = { path = ".", features = ["test-faults"] }
 serde_json = { workspace = true }
 sha2 = "0.10"

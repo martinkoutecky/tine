@@ -1,7 +1,6 @@
 //! Block text, the physical layer: which bytes of a page file belong to which
 //! block, as layout (structural prefix or removed indent), text or line break,
-//! so that the pieces concatenate to the file (R0) and a write replaces only
-//! named byte ranges (R3).
+//! so that the pieces concatenate to the file (R0).
 //!
 //! ```text
 //! page  = preamble slot*                      the owners, in file order
@@ -21,12 +20,12 @@
 //! one record per physical line and per slot, no text copied (the outline is
 //! parsed from an LF copy only when the file has a CR).
 
+pub mod block;
 pub mod bound;
-mod splice;
+
+pub use block::{BlockText, Positions, StoredRange};
 
 use std::ops::Range;
-
-pub use splice::{apply, check_planned_rows, Splice, SpliceError};
 
 /// Which outline grammar the page is read with.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -154,7 +153,6 @@ pub struct Slot {
     dedent: usize,
     indent: usize,
     lead: usize,
-    bare: bool,
     opaque: bool,
 }
 
@@ -184,14 +182,6 @@ impl Slot {
     /// with no bound).
     pub fn indent(&self) -> usize {
         self.indent
-    }
-    /// Whether the header's structural prefix ends at its marker (`-`, `**`,
-    /// `-<tab>Title`, `-# Heading`): lsdoc's `OutlineHeader::structural_prefix`
-    /// (`src/outline.rs`) takes one ASCII space after the marker when there is
-    /// one, so a bare header's content starts right after the marker. An
-    /// unbulleted Markdown heading has an empty prefix and is never bare.
-    pub fn bare(&self) -> bool {
-        self.bare
     }
     /// Whether two outline headers fell into this slot because lsdoc reported
     /// them without disjoint byte ranges; its content is text only.
@@ -392,9 +382,6 @@ impl<'a> PageText<'a> {
             dedent,
             indent: removed_indent(&bytes[native..physical.text_end], usize::MAX),
             lead: removed_indent(&bytes[start..text_start], dedent),
-            bare: kind != HeaderKind::MarkdownHeading
-                && start < text_start
-                && bytes[text_start - 1] != b' ',
             opaque: false,
         })
     }
@@ -426,27 +413,6 @@ impl<'a> PageText<'a> {
     /// The physical layer without the text.
     pub fn into_layout(self) -> Layout {
         self.layout
-    }
-
-    /// The layout in front of a line a write adds to slot `n`: the header's
-    /// leading layout, then spaces up to the slot's dedent (`"  "` under
-    /// `- a`, nothing under `* a`). O(that layout).
-    pub fn continuation(&self, n: usize) -> String {
-        let slot = &self.slots[n];
-        let mut out = String::with_capacity(slot.dedent);
-        out.push_str(&self.text[slot.start..slot.start + slot.lead]);
-        out.extend(std::iter::repeat_n(' ', slot.dedent - slot.lead));
-        out
-    }
-
-    /// Whether lsdoc reads slot `n`'s header layout followed by `text` (one
-    /// line, no break) as a header of the slot's kind and level whose
-    /// structural prefix is that layout ([`bound::head_reads`]). One parse of
-    /// one line.
-    pub fn head_reads(&self, n: usize, text: &str) -> bool {
-        let slot = &self.slots[n];
-        let layout = &self.text[slot.start..slot.text_start];
-        bound::head_reads(layout, text, slot.kind, slot.level)
     }
 
     /// Slot `n`'s content: its text pieces joined by `"\n"`. O(its bytes).
@@ -610,8 +576,6 @@ impl Layout {
 thread_local! {
     /// Line records [`ContentMap`] has looked at.
     pub(crate) static VISITS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
-    /// Lines [`bound::head_reads`] has asked lsdoc about.
-    pub(crate) static HEAD_QUERIES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
 /// The map between an owner's content offsets and file bytes: every content
@@ -669,16 +633,6 @@ impl ContentMap<'_> {
         let i = self.line_of(at);
         let piece = self.layout.piece(self.owner, i);
         piece.text.start + (at - self.offset(i)).min(piece.text.len())
-    }
-    /// Content offset of the end of the text of the line holding content
-    /// offset `at` (`at` itself when it is that line's separator). O(log
-    /// lines).
-    pub(crate) fn line_end(&self, at: usize) -> usize {
-        if self.lines.is_empty() {
-            return 0;
-        }
-        let i = self.line_of(at);
-        self.offset(i) + self.layout.piece(self.owner, i).text.len()
     }
     /// How the piece holding content offset `at` ends. O(log lines).
     pub fn break_at(&self, at: usize) -> Break {

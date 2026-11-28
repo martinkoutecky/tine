@@ -2,8 +2,9 @@
 //! kernel still owns them (regions) and the render AST drops them.
 
 use crate::block_regions::{line_ranges, raw_range, trimmed_range, BlockRegions, Property, Range};
-use crate::lsdoc_block_parse::Coords;
+use crate::block_text::Coords;
 use lsdoc::ast::{Block, Inline};
+use tine_text::{BlockText, Format, Positions};
 
 /// Built-in metadata rows that mldoc folds into a final quote's lazy
 /// continuation (GH #721). OG writes `collapsed:: true` after the last line of a
@@ -16,8 +17,13 @@ use lsdoc::ast::{Block, Inline};
 /// unquoted rows of the block's last quote (a `>` line stops the scan, so quoted
 /// content is never touched), and only when nothing but accepted property nodes
 /// follows the quote. O(bytes of those trailing rows).
-pub(crate) fn add_regions(raw: &str, blocks: &[Block], out: &mut BlockRegions) {
-    let mut found = rows(raw, blocks);
+pub(crate) fn add_regions(
+    raw: &str,
+    blocks: &[Block],
+    positions: Positions,
+    out: &mut BlockRegions,
+) {
+    let mut found = rows(raw, blocks, positions);
     if found.is_empty() {
         return;
     }
@@ -64,7 +70,7 @@ pub fn extend_author_facet(properties: &mut Vec<(String, String)>, regions: &Blo
 
 /// The swallowed rows of [`add_regions`], in source order
 /// (`region` unset).
-fn rows(raw: &str, blocks: &[Block]) -> Vec<Property> {
+fn rows(raw: &str, blocks: &[Block], positions: Positions) -> Vec<Property> {
     let Some(quote) = blocks
         .iter()
         .rposition(|b| !matches!(b, Block::Properties { .. }))
@@ -75,7 +81,7 @@ fn rows(raw: &str, blocks: &[Block]) -> Vec<Property> {
     else {
         return Vec::new();
     };
-    let Some(range) = raw_range(raw, quote, Coords::of(raw, false)) else {
+    let Some(range) = raw_range(raw, quote, Coords::Block(positions)) else {
         return Vec::new();
     };
     let mut found: Vec<Property> = Vec::new();
@@ -147,9 +153,10 @@ pub(crate) fn quote_tail(raw: &str) -> Option<QuoteTail> {
     if !raw.contains('>') {
         return None;
     }
-    let blocks = crate::render::parse_block(raw, false);
+    let text = BlockText::titled(raw, Format::Markdown);
+    let (blocks, positions) = (text.tree(), text.positions());
     let line_start = |at: usize| raw[..at].rfind('\n').map_or(0, |p| p + 1);
-    let coords = Coords::of(raw, false);
+    let coords = Coords::Block(positions);
     let quote_line = |b: &Block| match b {
         Block::Quote { span, .. } => raw_range(raw, span, coords).map(|r| line_start(r.0)),
         _ => None,
@@ -176,7 +183,10 @@ pub(crate) fn quote_tail(raw: &str) -> Option<QuoteTail> {
     Some(QuoteTail {
         start,
         titleless,
-        swallowed: rows(raw, &blocks).iter().map(|p| p.line).collect(),
+        swallowed: rows(raw, blocks, positions)
+            .iter()
+            .map(|p| p.line)
+            .collect(),
     })
 }
 
@@ -203,8 +213,10 @@ pub(crate) fn swallowed_lines(raw: &str, key: &str) -> Vec<Range> {
 /// inside the quote (GH #721, #895). Source spans identify the start of the
 /// owned trailing run, including author values parsed as markup or hard breaks.
 /// An unexpected AST shape stays untouched rather than losing quoted content.
-pub fn strip_swallowed_rows(raw: &str, blocks: &mut [Block]) {
-    let found = rows(raw, blocks);
+pub fn strip_swallowed_rows(raw: &str, text: &mut BlockText) {
+    let positions = text.positions();
+    let blocks = text.tree_mut();
+    let found = rows(raw, blocks, positions);
     let Some(first) = found.first() else {
         return;
     };
@@ -219,7 +231,7 @@ pub fn strip_swallowed_rows(raw: &str, blocks: &mut [Block]) {
     let Some(Block::Paragraph { inline, .. }) = children.last_mut() else {
         return;
     };
-    let coords = Coords::of(raw, false);
+    let coords = Coords::Block(positions);
     let at = inline.iter().position(|i| match i {
         Inline::Plain { span, .. } => raw_range(raw, span, coords).is_some_and(|r| r.0 == start),
         _ => false,
@@ -244,9 +256,9 @@ mod tests {
         for nl in ["\n", "\r\n"] {
             for author in ["Ada", "Ada Test  \t", "**Ada**", "[[Ada]]", "艾达"] {
                 let raw = format!("> quoted words{nl}tine.author:: {author}");
-                let mut blocks = crate::render::parse_block(&raw, false);
-                strip_swallowed_rows(&raw, &mut blocks);
-                let json = lsdoc::blocks_to_json(&blocks).unwrap();
+                let mut text = BlockText::titled(&raw, Format::Markdown);
+                strip_swallowed_rows(&raw, &mut text);
+                let json = text.json();
                 assert!(!json.contains("tine.author"), "{raw:?}: {json}");
                 assert!(json.contains("quoted words"), "{json}");
             }
@@ -257,27 +269,32 @@ mod tests {
     /// never claimed (lsdoc's facets do not see it as an id).
     #[test]
     fn a_swallowed_id_row_is_not_claimed() {
+        let read = |raw| BlockText::titled(raw, Format::Markdown);
         for raw in ["> a\nID:: x", "> a\nId:: x"] {
-            let blocks = crate::render::parse_block(raw, false);
-            assert!(rows(raw, &blocks).is_empty(), "{raw:?}");
+            let text = read(raw);
+            assert!(
+                rows(raw, text.tree(), text.positions()).is_empty(),
+                "{raw:?}"
+            );
         }
         // Since lsdoc v0.5.9 the quote ends at `ID::` (as mldoc), so `ID:: x` is a
         // Properties node the backend sees; only the swallowed `collapsed::` row
         // above it is claimed.
         let raw = "> a\ncollapsed:: true\nID:: x";
-        let blocks = crate::render::parse_block(raw, false);
+        let text = read(raw);
+        let blocks = text.tree();
         assert!(
             matches!(blocks.last(), Some(Block::Properties { .. })),
             "{blocks:?}"
         );
-        let found = rows(raw, &blocks);
+        let found = rows(raw, blocks, text.positions());
         assert_eq!(
             found.iter().map(|p| p.key.as_str()).collect::<Vec<_>>(),
             ["collapsed"],
             "{raw:?}"
         );
         let raw = "> a\ncollapsed:: true";
-        let blocks = crate::render::parse_block(raw, false);
-        assert_eq!(rows(raw, &blocks).len(), 1);
+        let text = read(raw);
+        assert_eq!(rows(raw, text.tree(), text.positions()).len(), 1);
     }
 }

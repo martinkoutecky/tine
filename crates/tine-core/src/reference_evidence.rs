@@ -7,7 +7,6 @@
 
 use crate::model::{ReferenceKind, ReferenceOccurrence, ReferenceSpan};
 use crate::refs;
-use lsdoc::ast::Block;
 use std::ops::Range;
 use std::sync::OnceLock;
 
@@ -102,8 +101,9 @@ pub struct ReferenceSource<'a> {
 /// the same walk as its references, over a fresh lsdoc parse. O(raw bytes)
 /// plus one inline parse per macro argument.
 pub fn rename_targets(raw: &str, is_org: bool) -> Vec<RewriteTarget> {
-    let blocks = crate::render::parse_projection(raw, is_org).blocks;
-    let regions = crate::block_regions::from_blocks(raw, is_org, &blocks);
+    let (text, _) = crate::render::parse_projection(raw, is_org);
+    let (blocks, positions) = (text.tree(), text.positions());
+    let regions = crate::block_regions::from_blocks(raw, is_org, blocks, positions);
     let mut projection = ReferenceSourceProjection {
         rewrite_targets: Some(Vec::new()),
         ..Default::default()
@@ -112,7 +112,8 @@ pub fn rename_targets(raw: &str, is_org: bool) -> Vec<RewriteTarget> {
         &mut projection,
         raw,
         is_org,
-        &blocks,
+        blocks,
+        positions,
         &regions,
         crate::query::atom::ParseConfig::default_ref(),
         None,
@@ -204,12 +205,14 @@ pub fn linkable_property_members(block: &crate::doc::DocBlock) -> Vec<SlottedPag
 /// Project parser-claimed references and the remaining plain-search spans for
 /// one block source. Work and allocation are bounded by that source's spans;
 /// malformed ranges are omitted, and no graph state or files are touched.
-pub fn project(raw: &str, is_org: bool, blocks: &[Block]) -> ReferenceSourceProjection {
+pub fn project(raw: &str, is_org: bool, text: &tine_text::BlockText) -> ReferenceSourceProjection {
+    let (blocks, positions) = (text.tree(), text.positions());
     project_with_config(
         raw,
         is_org,
         blocks,
-        &crate::block_regions::from_blocks(raw, is_org, blocks),
+        positions,
+        &crate::block_regions::from_blocks(raw, is_org, blocks, positions),
         crate::query::atom::ParseConfig::default_ref(),
     )
 }
@@ -590,7 +593,7 @@ mod tests {
 
     fn evidence(raw: &str, names: &[&str]) -> Vec<ReferenceOccurrence> {
         let parsed = crate::render::parse_projection(raw, false);
-        let projected = project(raw, false, &parsed.blocks);
+        let projected = project(raw, false, &parsed.0);
         occurrences(
             raw,
             projected.as_source(),
@@ -706,7 +709,7 @@ mod tests {
     fn property_key_projection_uses_canonical_span_and_exact_og_built_ins() {
         let raw = "  Done_At:: today";
         let parsed = crate::render::parse_projection(raw, false);
-        let projected = project(raw, false, &parsed.blocks);
+        let projected = project(raw, false, &parsed.0);
         let key = projected
             .explicit
             .iter()
@@ -721,7 +724,7 @@ mod tests {
         {
             let raw = format!("{built_in}:: value");
             let parsed = crate::render::parse_projection(&raw, false);
-            let projected = project(&raw, false, &parsed.blocks);
+            let projected = project(&raw, false, &parsed.0);
             assert!(
                 projected
                     .explicit
@@ -814,7 +817,7 @@ mod tests {
     fn explicit_property_syntax_is_not_duplicated_or_promoted_from_custom_values() {
         let raw = "tags:: [[Target]]\nalias:: #Target\ncustom:: Target\naliases:: \"Target\"";
         let parsed = crate::render::parse_projection(raw, false);
-        let projected = project(raw, false, &parsed.blocks);
+        let projected = project(raw, false, &parsed.0);
         let target = projected
             .explicit
             .iter()
@@ -830,7 +833,7 @@ mod tests {
     fn occurrence_construction_is_capped_while_scanning_many_matches() {
         let raw = "Target ".repeat(50_000);
         let parsed = crate::render::parse_projection(&raw, false);
-        let projected = project(&raw, false, &parsed.blocks);
+        let projected = project(&raw, false, &parsed.0);
         reset_occurrence_constructions();
         let got = occurrences_of_kind(
             &raw,
@@ -849,7 +852,7 @@ mod tests {
     fn occurrence_cap_reports_total_and_truncation() {
         let raw = "Target ".repeat(70);
         let parsed = crate::render::parse_projection(&raw, false);
-        let projected = project(&raw, false, &parsed.blocks);
+        let projected = project(&raw, false, &parsed.0);
         let got = occurrences_of_kind_bounded(
             &raw,
             projected.as_source(),

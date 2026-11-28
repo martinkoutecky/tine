@@ -496,9 +496,9 @@ fn swallowed_rows_leave_the_render_ast_but_not_quoted_text() {
         ("> a\nfoo:: bar", "a|foo:: bar|"),
         ("> a\n> collapsed:: true", "a|collapsed:: true|"),
     ] {
-        let mut blocks = tine_core::render::parse_block(raw, false);
-        tine_core::block_regions::strip_swallowed_rows(raw, &mut blocks);
-        assert_eq!(quote_text(&blocks), expected, "{raw:?}");
+        let mut text = tine_core::render::parse_block(raw, false);
+        tine_core::block_regions::strip_swallowed_rows(raw, &mut text);
+        assert_eq!(quote_text(text.tree()), expected, "{raw:?}");
     }
 }
 
@@ -930,8 +930,12 @@ fn planning_on_a_block_without_title_text_goes_after_an_empty_first_line() {
                 kinds.sort();
                 assert_eq!(kinds, ["Deadline", "Scheduled"], "{twice:?}");
                 assert!(regions.planning.iter().all(|p| p.line.0 > 0), "{twice:?}");
-                let blocks = tine_core::render::parse_block(&twice, org);
-                let shown = tine_core::block_regions::top_level_render_planning(&twice, &blocks);
+                let text = tine_core::render::parse_block(&twice, org);
+                let shown = tine_core::block_regions::top_level_render_planning(
+                    &twice,
+                    text.tree(),
+                    text.positions(),
+                );
                 let mut kinds: Vec<_> = shown.iter().map(|p| p.kind).collect();
                 kinds.sort();
                 assert_eq!(kinds, ["Deadline", "Scheduled"], "{twice:?}");

@@ -692,7 +692,9 @@ fn join(visible: &str, hidden: &str, format: Format) -> Result<String, Reason> {
 /// The block's own properties as the window's facets read them: every
 /// top-level parser Properties node, in order (`render/facets.ts:172`).
 fn own_properties(raw: &str, format: Format) -> Vec<(String, String)> {
-    crate::lsdoc_block_parse::parse_block(raw, format.is_org())
+    let mut read =
+        tine_text::BlockText::titled(raw, crate::block_text::text_format(format.is_org()));
+    std::mem::take(read.tree_mut())
         .into_iter()
         .filter_map(|b| match b {
             lsdoc::ast::Block::Properties { props, .. } => Some(props),

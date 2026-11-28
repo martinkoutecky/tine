@@ -1,5 +1,12 @@
 use super::*;
 
+/// The body tree of a Markdown block `raw` with its planning lines stripped.
+fn stripped(raw: &str) -> Vec<lsdoc::ast::Block> {
+    let mut text = crate::render::parse_block(raw, false);
+    strip_planning_lines(&mut text, raw);
+    std::mem::take(text.tree_mut())
+}
+
 #[test]
 fn runtime_uuid_is_not_serialized() {
     let mut block = DocBlock::new("body");
@@ -200,10 +207,7 @@ fn scheduled_and_deadline_sharing_one_line_are_both_planning() {
         let b = DocBlock::new(raw);
         assert_eq!(b.scheduled(), Some("2026-10-30 Thu"), "{raw}");
         assert_eq!(b.deadline(), Some("2026-11-02 Mon .+2d"), "{raw}");
-        let body = format!(
-            "{:?}",
-            strip_planning_lines(crate::render::parse_block(raw, false), raw)
-        );
+        let body = format!("{:?}", stripped(raw));
         assert!(
             !body.contains("2026-1"),
             "no stray date in the body: {body}"
@@ -214,10 +218,7 @@ fn scheduled_and_deadline_sharing_one_line_are_both_planning() {
     // Text after the last timestamp of the run stays body content.
     let tail = "Review\nSCHEDULED: <2026-10-30 Thu> DEADLINE: <2026-11-02 Mon> and a tail";
     assert_eq!(DocBlock::new(tail).deadline(), Some("2026-11-02 Mon"));
-    let body = format!(
-        "{:?}",
-        strip_planning_lines(crate::render::parse_block(tail, false), tail)
-    );
+    let body = format!("{:?}", stripped(tail));
     assert!(
         body.contains("and a tail") && !body.contains("2026-1"),
         "{body}"
@@ -245,10 +246,7 @@ fn line_leading_planning_timestamp_keeps_trailing_body_text() {
         } else {
             assert_eq!(b.scheduled(), Some(date));
         }
-        let body = format!(
-            "{:?}",
-            strip_planning_lines(crate::render::parse_block(&raw, false), &raw)
-        );
+        let body = format!("{:?}", stripped(&raw));
         assert!(body.contains("x"), "title remains body content: {body}");
         assert!(body.contains("tail"), "suffix remains body content: {body}");
         assert!(

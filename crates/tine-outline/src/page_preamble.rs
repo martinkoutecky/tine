@@ -144,7 +144,7 @@ pub fn preamble_content_range_in(raw: &str, is_org: bool, regions: &BlockRegions
 /// Where a page's opening text (the prose [`preamble_content_range`] finds)
 /// has property groups: every top-level `key:: value` group or `#+key:
 /// value` line of the text read as untitled body text
-/// ([`parse_untitled_block`](crate::lsdoc_block_parse::parse_untitled_block),
+/// ([`BlockText::untitled`](tine_text::BlockText::untitled),
 /// the parse the window renders it with: no block header, so a task word or
 /// priority is text), as whole source lines in source order
 /// (D-20261119-PG: groups after the header are opening text, shown exactly as
@@ -152,14 +152,15 @@ pub fn preamble_content_range_in(raw: &str, is_org: bool, regions: &BlockRegions
 /// text. Empty for parser-refused text, which renders wholly as body text.
 /// O(bytes).
 pub fn opening_groups(text: &str, is_org: bool) -> Vec<Range> {
-    use crate::lsdoc_block_parse::parse_untitled_block;
+    use crate::block_text::{text_format, Coords};
+    let read = || tine_text::BlockText::untitled(text, text_format(is_org));
     #[cfg(not(target_arch = "wasm32"))]
-    let Ok(blocks) = std::panic::catch_unwind(|| parse_untitled_block(text, is_org)) else {
+    let Ok(read) = std::panic::catch_unwind(read) else {
         return Vec::new();
     };
     #[cfg(target_arch = "wasm32")]
-    let blocks = parse_untitled_block(text, is_org);
-    top_property_nodes(text, &blocks, false)
+    let read = read();
+    top_property_nodes(text, read.tree(), Coords::Block(read.positions()))
         .map(|(r, _)| r)
         .collect()
 }
@@ -170,14 +171,13 @@ pub fn opening_groups(text: &str, is_org: bool) -> Vec<Range> {
 /// "which nodes are property nodes, and which lines are theirs": a page's
 /// header is the first group before its first block ([`parse_document`](crate::block_regions::parse_document)),
 /// and its opening text shows every group as written
-/// ([`opening_groups`]). `document`: spans are `raw`'s own, not
-/// a re-bulleted block's. O(nodes).
+/// ([`opening_groups`]). `coords`: where the parse's offsets sit in `raw`.
+/// O(nodes).
 pub(crate) fn top_property_nodes<'a>(
     raw: &'a str,
     blocks: &'a [Block],
-    document: bool,
+    coords: crate::block_text::Coords,
 ) -> impl Iterator<Item = (Range, bool)> + 'a {
-    let coords = crate::lsdoc_block_parse::Coords::of(raw, document);
     blocks.iter().filter_map(move |b| match b {
         Block::Properties { span, .. } | Block::Directive { span, .. } => {
             crate::block_regions::raw_range(raw, span, coords).map(|r| {
@@ -242,8 +242,12 @@ mod tests {
     /// containers and drawers; LF, CRLF, tab and blank-led; both formats.
     #[test]
     fn opening_groups_and_pieces_share_one_untitled_parse() {
-        use crate::lsdoc_block_parse::parse_untitled_block;
         use lsdoc::ast::Block;
+        let parse_untitled_block = |text: &str, is_org| {
+            let mut read =
+                tine_text::BlockText::untitled(text, crate::block_text::text_format(is_org));
+            std::mem::take(read.tree_mut())
+        };
         fn kinds(blocks: &[Block]) -> Vec<String> {
             blocks
                 .iter()
@@ -557,10 +561,10 @@ mod tests {
             )
         };
         let text = text_of(2_000);
-        crate::lsdoc_block_parse::LEAD_SCANS.with(|n| n.set(0));
+        crate::block_text::LEAD_SCANS.with(|n| n.set(0));
         let groups = opening_groups(&text, false);
         assert_eq!(groups.len(), 2_000);
-        let scans = crate::lsdoc_block_parse::LEAD_SCANS.with(|n| n.replace(0));
+        let scans = crate::block_text::LEAD_SCANS.with(|n| n.replace(0));
         assert!(scans <= 1, "{scans} leading-trim scans for one call");
         // Doubling the input must not quadruple the time (one scan per group
         // was quadratic: ~1.1 s at 2,000 groups against ~12 ms linear). The
@@ -595,7 +599,9 @@ mod tests {
                 "TODO \n:LOGBOOK:\nCLOCK: x\n:END:\nNext",
                 "DONE [#B]\n:custom:\nv\n:END:\nNext",
             ] {
-                let blocks = crate::lsdoc_block_parse::parse_untitled_block(text, is_org);
+                let read =
+                    tine_text::BlockText::untitled(text, crate::block_text::text_format(is_org));
+                let blocks = read.tree();
                 assert!(
                     blocks.iter().all(|b| !matches!(
                         b,

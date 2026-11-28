@@ -17,7 +17,7 @@ pub(crate) fn visit_macro_calls(
             .map(|parsed| parsed.blocks)
             .unwrap_or_default()
     } else {
-        parsed_body(raw, org)
+        std::mem::take(parsed_body(raw, org).tree_mut())
     };
     let _: Result<(), std::convert::Infallible> = visit_inlines(&mut blocks, |inlines| {
         for inline in inlines {

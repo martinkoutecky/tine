@@ -29,8 +29,8 @@ pub fn removal_refs(removed: &[(&str, bool)], with_content: bool) -> RemovalRefs
             .iter()
             .map(|(raw, is_org)| {
                 // Sorted and de-duplicated: one referrer per target.
-                crate::lsdoc_block_parse::parse_projection(raw, *is_org)
-                    .refs
+                tine_text::BlockText::projected(raw, crate::block_text::text_format(*is_org))
+                    .1
                     .block
                     .iter()
                     .filter(|id| targets.binary_search(id).is_ok())

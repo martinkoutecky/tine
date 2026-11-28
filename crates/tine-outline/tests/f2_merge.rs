@@ -109,10 +109,12 @@ fn f2_merge_transfers_referenced_identity_and_drops_unreferenced_identity() {
                 // Graph referrers need no rewrite: both ordinary refs and
                 // embeds retain a target in the survivor's authored identity.
                 for source in [format!("(({ID}))"), format!("{{{{embed (({ID}))}}}}")] {
-                    let refs =
-                        tine_outline::lsdoc_block_parse::parse_projection(&source, format.is_org())
-                            .refs
-                            .block;
+                    let refs = tine_text::BlockText::projected(
+                        &source,
+                        tine_outline::block_text::text_format(format.is_org()),
+                    )
+                    .1
+                    .block;
                     assert_eq!(refs, [ID]);
                     for target in refs {
                         assert_eq!(id.as_deref(), Some(target.as_str()));

@@ -1481,12 +1481,11 @@ mod tests {
             assert_eq!(p.text, format!("- see [a\\]b]({target})\n"), "{target}");
             assert!(p.unrealized.is_empty(), "{target}: {:?}", p.unrealized);
             let parsed = crate::render::parse_projection(&p.text, false);
-            let names: Vec<String> =
-                crate::reference_evidence::project(&p.text, false, &parsed.blocks)
-                    .explicit
-                    .iter()
-                    .map(|reference| reference.name.clone())
-                    .collect();
+            let names: Vec<String> = crate::reference_evidence::project(&p.text, false, &parsed.0)
+                .explicit
+                .iter()
+                .map(|reference| reference.name.clone())
+                .collect();
             assert_eq!(names, ["a]b"], "{target}: the reader's name");
             let p = proposal("a\nb");
             assert_eq!(p.text, text, "{target}: no label holds a line break");
@@ -1586,7 +1585,7 @@ mod tests {
     fn a_label_respelling_reads_as_the_new_name_or_is_reported() {
         let name_of = |text: &str, org: bool| -> Vec<String> {
             let parsed = crate::render::parse_projection(text, org);
-            crate::reference_evidence::project(text, org, &parsed.blocks)
+            crate::reference_evidence::project(text, org, &parsed.0)
                 .explicit
                 .iter()
                 .filter(|reference| reference.rule == "explicit_link")
@@ -1650,7 +1649,7 @@ mod tests {
         for target in ["../assets/x.png", "file:x.md", "../pages/x.md"] {
             let text = format!("- ![Old]({target})\n");
             let parsed = crate::render::parse_projection(&text, false);
-            let named = crate::reference_evidence::project(&text, false, &parsed.blocks)
+            let named = crate::reference_evidence::project(&text, false, &parsed.0)
                 .explicit
                 .iter()
                 .any(|reference| reference.name == "Old");

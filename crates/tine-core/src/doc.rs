@@ -591,23 +591,21 @@ fn inline_is_empty(i: &lsdoc::ast::Inline) -> bool {
 /// without deleting body content that shares their Paragraph (#75). A neighboring
 /// line break is removed only when the timestamp has no same-line body suffix;
 /// mid-text timestamps are untouched.
-pub fn strip_planning_lines(
-    mut blocks: Vec<lsdoc::ast::Block>,
-    raw: &str,
-) -> Vec<lsdoc::ast::Block> {
+pub fn strip_planning_lines(text: &mut tine_text::BlockText, raw: &str) {
     use lsdoc::ast::{Block, Inline, Span};
     if !raw.contains("SCHEDULED:") && !raw.contains("DEADLINE:") {
-        return blocks;
+        return;
     }
-    let planning = crate::block_regions::top_level_render_planning(raw, &blocks);
+    let positions = text.positions();
+    let planning = crate::block_regions::top_level_render_planning(raw, text.tree(), positions);
     let by_start: std::collections::HashMap<_, _> = planning
         .iter()
         .map(|token| (token.span_start, token))
         .collect();
     if by_start.is_empty() {
-        return blocks;
+        return;
     }
-    blocks.retain_mut(|b| {
+    text.tree_mut().retain_mut(|b| {
         let inlines = match b {
             Block::Paragraph { inline, .. }
             | Block::Bullet { inline, .. }
@@ -626,7 +624,7 @@ pub fn strip_planning_lines(
                     return None;
                 };
                 by_start
-                    .get(start)
+                    .get(&positions.covers(Span(*start, *start)).start())
                     .map(|token| (index, token.line_start, token.has_trailing_body))
             })
             .collect();
@@ -666,7 +664,6 @@ pub fn strip_planning_lines(
         });
         !inlines.iter().all(inline_is_empty)
     });
-    blocks
 }
 
 pub fn property_key_norm(key: &str) -> String {

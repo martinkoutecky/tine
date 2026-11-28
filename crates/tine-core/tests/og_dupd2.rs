@@ -9,7 +9,10 @@ fn sole_visible_macro_uses_accepted_nodes_not_lines_or_html() {
             "TODO {{embed [[A]]}}",
             "{{query (task TODO)}}\nfoo::bar",
         ] {
-            assert!(sole_macro(&parse_block(raw, org)).is_none(), "{org}: {raw}");
+            assert!(
+                sole_macro(parse_block(raw, org).tree()).is_none(),
+                "{org}: {raw}"
+            );
         }
         let raw = if org {
             "{{embed [[A]]}}\n:PROPERTIES:\n:klíč: hodnota\n:END:"
@@ -17,7 +20,7 @@ fn sole_visible_macro_uses_accepted_nodes_not_lines_or_html() {
             "{{embed [[A]]}}\nklíč:: hodnota"
         };
         assert!(
-            matches!(sole_macro(&parse_block(raw, org)), Some(Inline::Macro { name, .. }) if name == "embed")
+            matches!(sole_macro(parse_block(raw, org).tree()), Some(Inline::Macro { name, .. }) if name == "embed")
         );
     }
 }

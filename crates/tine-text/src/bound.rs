@@ -1,10 +1,220 @@
-//! The page outline parse under the free-text bound (I-22): lsdoc recurses
-//! while parsing a quote staircase, so a page whose staircase is too deep is
-//! refused before lsdoc sees it. The one production caller of
-//! `lsdoc::parse_outline` (`tine-core/tests/lsdoc_parse_boundary.rs` fails on
-//! any other outside `tests/`); tine-outline's block boundary uses this
-//! crate's quote count, so both bounds agree. The writer's one question about
-//! a header line ([`head_reads`]) is the same parse, of that line.
+//! lsdoc's parses under Tine's bounds (I-22): lsdoc recurses while parsing a
+//! quote staircase, so text whose staircase is too deep is refused before
+//! lsdoc sees it, and a returned tree deeper than the block bound is drained
+//! iteratively. The page outline parse, the unframed doors (a property value,
+//! a whole file, inline text) and the tree bounds the block read
+//! ([`crate::block`]) applies. With `block.rs`, the only production callers of
+//! `lsdoc::parse*` (`tine-core/tests/lsdoc_parse_boundary.rs` fails on any
+//! other outside `tests/`), so every bound agrees.
+
+use lsdoc::ast::{Block, Inline, ListItem, Projection};
+
+const MAX_PARSED_TREE_DEPTH: usize = 1024;
+
+/// OG `frontend/format/block.cljs::parse-title-and-body` re-bullets after
+/// `clojure.string/triml` → Closure `trimLeft` (`/^[\s\xa0]+/`). Match that
+/// ECMAScript whitespace set: BOM is removed, NEL is content. The block read
+/// trims with it ([`crate::block::Positions::content_start`] is where its
+/// result starts); TS uses `String.trimStart()`.
+pub fn trim_block_start(raw: &str) -> &str {
+    raw.trim_start_matches(|c| {
+        matches!(c,
+            '\u{0009}'..='\u{000d}' | '\u{0020}' | '\u{00a0}' | '\u{1680}' |
+            '\u{2000}'..='\u{200a}' | '\u{2028}' | '\u{2029}' | '\u{202f}' |
+            '\u{205f}' | '\u{3000}' | '\u{feff}'
+        )
+    })
+}
+
+/// Refuse before lsdoc recurses: the block doors keep their panic contract
+/// (the page parse isolates it), sized to the tree bound so no input that
+/// parsed before is refused by this check alone.
+pub(crate) fn admit_block_source(raw: &str) {
+    if !quote_depth_within(raw, MAX_PARSED_TREE_DEPTH) {
+        panic!("lsdoc quote nesting exceeds 1024 levels");
+    }
+}
+
+// lsdoc's parser uses heap frames, but its returned AST has recursive drop.
+// Check the *actual* AST before any of Tine's recursive consumers see it.
+fn parsed_tree_within_limit(blocks: &[Block], limit: usize) -> bool {
+    enum Node<'a> {
+        Block(&'a Block, usize),
+        Item(&'a ListItem, usize),
+        Inline(&'a Inline, usize),
+    }
+    let mut todo: Vec<_> = blocks.iter().map(|block| Node::Block(block, 1)).collect();
+    while let Some(node) = todo.pop() {
+        match node {
+            Node::Block(block, depth) => {
+                if depth > limit {
+                    return false;
+                }
+                match block {
+                    Block::Quote { children, .. } | Block::Custom { children, .. } => {
+                        todo.extend(children.iter().map(|child| Node::Block(child, depth + 1)));
+                    }
+                    Block::List { items, .. } => {
+                        todo.extend(items.iter().map(|item| Node::Item(item, depth + 1)));
+                    }
+                    Block::Paragraph { inline, .. }
+                    | Block::Heading { inline, .. }
+                    | Block::Bullet { inline, .. }
+                    | Block::FootnoteDef { inline, .. } => {
+                        todo.extend(inline.iter().map(|item| Node::Inline(item, depth + 1)));
+                    }
+                    _ => {}
+                }
+            }
+            Node::Item(item, depth) => {
+                if depth > limit {
+                    return false;
+                }
+                todo.extend(item.items.iter().map(|child| Node::Item(child, depth + 1)));
+                todo.extend(
+                    item.content
+                        .iter()
+                        .map(|child| Node::Block(child, depth + 1)),
+                );
+                todo.extend(item.name.iter().map(|child| Node::Inline(child, depth + 1)));
+            }
+            Node::Inline(item, depth) => {
+                if depth > limit {
+                    return false;
+                }
+                let children = match item {
+                    Inline::Emphasis { children, .. }
+                    | Inline::Subscript { children, .. }
+                    | Inline::Superscript { children, .. }
+                    | Inline::Tag { children, .. } => Some(children),
+                    Inline::Link { label, .. } => Some(label),
+                    Inline::Fnref { definition, .. } => Some(definition),
+                    _ => None,
+                };
+                if let Some(children) = children {
+                    todo.extend(children.iter().map(|child| Node::Inline(child, depth + 1)));
+                }
+            }
+        }
+    }
+    true
+}
+
+// Drain children before dropping a refused tree. Ordinary `Drop` on a deep
+// `Block`/`ListItem`/`Inline` chain would overflow the parser thread's stack.
+fn drop_parsed_tree(blocks: Vec<Block>) {
+    enum Node {
+        Block(Block),
+        Item(ListItem),
+        Inline(Inline),
+    }
+    let mut todo: Vec<_> = blocks.into_iter().map(Node::Block).collect();
+    while let Some(node) = todo.pop() {
+        match node {
+            Node::Block(mut block) => match &mut block {
+                Block::Quote { children, .. } | Block::Custom { children, .. } => {
+                    todo.extend(std::mem::take(children).into_iter().map(Node::Block));
+                }
+                Block::List { items, .. } => {
+                    todo.extend(std::mem::take(items).into_iter().map(Node::Item));
+                }
+                Block::Paragraph { inline, .. }
+                | Block::Heading { inline, .. }
+                | Block::Bullet { inline, .. }
+                | Block::FootnoteDef { inline, .. } => {
+                    todo.extend(std::mem::take(inline).into_iter().map(Node::Inline));
+                }
+                _ => {}
+            },
+            Node::Item(mut item) => {
+                todo.extend(std::mem::take(&mut item.items).into_iter().map(Node::Item));
+                todo.extend(
+                    std::mem::take(&mut item.content)
+                        .into_iter()
+                        .map(Node::Block),
+                );
+                todo.extend(std::mem::take(&mut item.name).into_iter().map(Node::Inline));
+            }
+            Node::Inline(mut item) => {
+                let children = match &mut item {
+                    Inline::Emphasis { children, .. }
+                    | Inline::Subscript { children, .. }
+                    | Inline::Superscript { children, .. }
+                    | Inline::Tag { children, .. } => Some(children),
+                    Inline::Link { label, .. } => Some(label),
+                    Inline::Fnref { definition, .. } => Some(definition),
+                    _ => None,
+                };
+                if let Some(children) = children {
+                    todo.extend(std::mem::take(children).into_iter().map(Node::Inline));
+                }
+            }
+        }
+    }
+}
+
+pub(crate) fn bounded_blocks(blocks: Vec<Block>) -> Vec<Block> {
+    if parsed_tree_within_limit(&blocks, MAX_PARSED_TREE_DEPTH) {
+        blocks
+    } else {
+        drop_parsed_tree(blocks);
+        panic!("lsdoc parsed tree exceeds 1024 levels");
+    }
+}
+
+pub(crate) fn bounded_projection(mut projection: Projection) -> Projection {
+    projection.blocks = bounded_blocks(std::mem::take(&mut projection.blocks));
+    projection
+}
+
+/// Parse free text that is NOT a block's stored text (a property value, a
+/// whole file): no head, offsets are the text's own. A quote staircase deeper
+/// than [`SOURCE_QUOTE_DEPTH_MAX`] is refused before lsdoc recurses, and a
+/// tree deeper than the block bound is drained iteratively; either way
+/// `None`, and the caller degrades (no refs from that value, an empty
+/// document) instead of aborting (I-22). Text lsdoc does not yet own (an
+/// ownership gap in v2, e.g. `"- s::\r"`) is likewise `None` through the
+/// strict hook rather than the panicking `parse_format`: in the wasm build
+/// (`panic = "abort"`) that panic is an `unreachable` trap with no message and
+/// no way to isolate it.
+pub fn parse_text_bounded(text: &str, format: &str) -> Option<Projection> {
+    if !quote_depth_within(text, SOURCE_QUOTE_DEPTH_MAX) {
+        return None;
+    }
+    let mut projection =
+        lsdoc::__try_parse_format_v2(text, if format == "org" { "org" } else { "md" })?;
+    let blocks = std::mem::take(&mut projection.blocks);
+    if parsed_tree_within_limit(&blocks, MAX_PARSED_TREE_DEPTH) {
+        projection.blocks = blocks;
+        Some(projection)
+    } else {
+        drop_parsed_tree(blocks);
+        None
+    }
+}
+
+/// [`lsdoc::inline`] under the same bound, for inline-only readers.
+pub fn parse_inline_bounded(text: &str, format: &str) -> Option<Vec<Inline>> {
+    bounded_inlines(lsdoc::inline(text, format))
+}
+
+/// [`lsdoc::property_references`] (mldoc's macro-disabled property-value
+/// parse) under the same bound.
+pub fn parse_property_references_bounded(text: &str, format: &str) -> Option<Vec<Inline>> {
+    bounded_inlines(lsdoc::property_references(text, format))
+}
+
+fn bounded_inlines(inline: Vec<Inline>) -> Option<Vec<Inline>> {
+    let wrapped = vec![Block::Paragraph { inline, span: None }];
+    if !parsed_tree_within_limit(&wrapped, MAX_PARSED_TREE_DEPTH) {
+        drop_parsed_tree(wrapped);
+        return None;
+    }
+    match wrapped.into_iter().next() {
+        Some(Block::Paragraph { inline, .. }) => Some(inline),
+        _ => None,
+    }
+}
 
 /// Source-side ceiling on a line's quote staircase for free-text doors; the
 /// same 128-level ceiling the page admission applies (`PARSE_INPUT_MAX_DEPTH`).
@@ -67,29 +277,84 @@ pub fn parse_outline_bounded(text: &str, org: bool) -> Option<Vec<lsdoc::Outline
         .map(|outline| outline.headers)
 }
 
-/// Whether lsdoc reads the one line `layout` + `text` as an outline header
-/// of `kind` and `level` whose structural prefix ends exactly after `layout`
-/// (the block-text model's `headReads`). `text` has no line break. One
-/// bounded outline parse of that line.
-pub fn head_reads(layout: &str, text: &str, kind: crate::HeaderKind, level: u32) -> bool {
-    #[cfg(test)]
-    crate::HEAD_QUERIES.with(|n| n.set(n.get() + 1));
-    let want = match kind {
-        crate::HeaderKind::MarkdownHeading => {
-            lsdoc::OutlineHeaderKind::MarkdownUnbulletedAtxHeading
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn og_editor_trim_uses_ecmascript_whitespace() {
+        assert_eq!(trim_block_start("\u{0085}Title"), "\u{0085}Title");
+        assert_eq!(trim_block_start("\u{feff}Title"), "Title");
+        assert_eq!(
+            trim_block_start(" \t\r\n\u{a0}\u{2028}\u{2029}Title"),
+            "Title"
+        );
+    }
+
+    #[test]
+    fn actual_parsed_tree_depth_is_checked_and_drained_iteratively() {
+        let make_tree = |depth| {
+            let mut tree = vec![Block::Paragraph {
+                inline: Vec::new(),
+                span: None,
+            }];
+            for _ in 0..depth {
+                tree = vec![Block::Quote {
+                    children: tree,
+                    span: None,
+                    literal: None,
+                }];
+            }
+            tree
+        };
+        assert_eq!(bounded_blocks(make_tree(510)).len(), 1);
+        assert_eq!(bounded_blocks(make_tree(1_020)).len(), 1);
+        assert!(std::panic::catch_unwind(|| bounded_blocks(make_tree(20_000))).is_err());
+    }
+
+    #[test]
+    fn quote_staircase_is_counted_as_lsdoc_nests_it() {
+        for (line, depth) in [
+            ("> > > x", 3),
+            (">>>x", 3),
+            ("  - > > x", 2),
+            ("1. >\t> x", 2),
+            ("text > not a quote", 0),
+            ("-> arrow", 0),
+            ("a:: >>> value", 0),
+        ] {
+            assert_eq!(line_quote_depth(line), depth, "{line}");
         }
-        crate::HeaderKind::MarkdownBullet => lsdoc::OutlineHeaderKind::MarkdownDashBullet,
-        crate::HeaderKind::OrgHeadline => lsdoc::OutlineHeaderKind::OrgHeadline,
-    };
-    let line = [layout, text].concat();
-    let org = kind == crate::HeaderKind::OrgHeadline;
-    parse_outline_bounded(&line, org).is_some_and(|headers| {
-        headers.first().is_some_and(|h| {
-            h.kind == want
-                && h.level == level
-                && h.header_start == 0
-                && h.structural_prefix.start == 0
-                && h.structural_prefix.end == layout.len()
-        })
-    })
+        let at_cap = format!("{}x", "> ".repeat(SOURCE_QUOTE_DEPTH_MAX));
+        assert!(parse_text_bounded(&at_cap, "md").is_some());
+        let deep = format!("{}x", "> ".repeat(20_000));
+        assert!(parse_text_bounded(&deep, "md").is_none());
+    }
+
+    #[test]
+    fn lsdoc_nesting_forms_are_actual_deep_trees() {
+        let mut callouts = String::from("- root\n");
+        for index in 0..600 {
+            callouts.push_str(&format!("  #+BEGIN_a{index}\n"));
+        }
+        callouts.push_str("  text\n");
+        for index in (0..600).rev() {
+            callouts.push_str(&format!("  #+END_a{index}\n"));
+        }
+        let mut lists = String::from("- root\n");
+        for depth in 0..600 {
+            lists.push_str(&" ".repeat(depth + 2));
+            lists.push_str("+ item\n");
+        }
+        for (source, format) in [
+            (callouts, "md"),
+            (lists, "md"),
+            (format!("{}x\n", ">".repeat(1_200)), "org"),
+        ] {
+            let blocks = lsdoc::parse(&source, format);
+            let deep = !parsed_tree_within_limit(&blocks, 512);
+            drop_parsed_tree(blocks);
+            assert!(deep, "{format} construct should build a deep lsdoc tree");
+        }
+    }
 }

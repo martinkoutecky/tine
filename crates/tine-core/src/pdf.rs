@@ -545,7 +545,7 @@ pub fn merge_hls_page_for_format(
                     crate::local_target::pdf_asset_file(&property.value) == pdf_filename
                 } else {
                     use lsdoc::ast::{Inline, Url};
-                    tine_outline::lsdoc_block_parse::parse_inline_bounded(
+                    tine_text::bound::parse_inline_bounded(
                         &property.value,
                         if format == Format::Org { "org" } else { "md" },
                     )
@@ -635,8 +635,8 @@ fn property_line(key: &str, value: impl std::fmt::Display, format: Format) -> St
 
 fn markdown_annotation(body: &str, metadata: &str) -> String {
     // Logseq's property writer puts properties before a quote-leading body.
-    let start = tine_outline::lsdoc_block_parse::trim_block_start(body);
-    let parsed = tine_outline::lsdoc_block_parse::parse_text_bounded(start, "md");
+    let start = tine_text::bound::trim_block_start(body);
+    let parsed = tine_text::bound::parse_text_bounded(start, "md");
     let quote =
         |block: Option<&lsdoc::ast::Block>| matches!(block, Some(lsdoc::ast::Block::Quote { .. }));
     if parsed.as_ref().is_some_and(|p| quote(p.blocks.first())) {
@@ -905,7 +905,7 @@ mod tests {
                         }
                     } else if property.key.eq_ignore_ascii_case("file") {
                         use lsdoc::ast::{Inline, Url};
-                        let nodes = tine_outline::lsdoc_block_parse::parse_inline_bounded(
+                        let nodes = tine_text::bound::parse_inline_bounded(
                             &property.value,
                             if format == Format::Org { "org" } else { "md" },
                         )

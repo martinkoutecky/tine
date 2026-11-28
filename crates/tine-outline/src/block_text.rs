@@ -1,0 +1,324 @@
+//! How this crate's scanners place a parse's nodes in the text it read: a
+//! block's read ([`tine_text::BlockText`]) through its [`Positions`], a whole
+//! document's parse at its own offsets; and where a block's title line ends.
+
+use lsdoc::ast::{Block, Span};
+use tine_text::{bound::trim_block_start, Format, Positions};
+
+/// The text format of a block given as Org or not.
+pub fn text_format(is_org: bool) -> Format {
+    if is_org {
+        Format::Org
+    } else {
+        Format::Markdown
+    }
+}
+
+/// Where a parse's offsets sit in the text it read: a whole document's are
+/// its own; a block read's are [`Positions::covers`]'.
+#[derive(Clone, Copy)]
+pub(crate) enum Coords {
+    Document,
+    Block(Positions),
+}
+impl Coords {
+    /// The stored byte at parser offset `at`, clamped to `raw`. O(1).
+    pub(crate) fn raw(self, raw: &str, at: usize) -> usize {
+        match self {
+            Coords::Document => at.min(raw.len()),
+            Coords::Block(positions) => positions.covers(Span(at, at)).start(),
+        }
+    }
+}
+
+/// Where a block's stored content starts after the leading whitespace its
+/// read trims: [`Positions::content_start`] of any read of `raw`, for a
+/// caller that holds the block's regions and not its read.
+pub(crate) fn content_start(raw: &str) -> usize {
+    #[cfg(test)]
+    LEAD_SCANS.with(|n| n.set(n.get() + 1));
+    raw.len() - trim_block_start(raw).len()
+}
+// Leading-trim scans per operation, pinned by `opening_groups_cost_is_linear` (PC-3).
+#[cfg(test)]
+thread_local! {
+    pub(crate) static LEAD_SCANS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// The end of the first line after the content start, after its newline.
+pub(crate) fn first_line_end(raw: &str) -> usize {
+    line_end_after(raw, content_start(raw))
+}
+
+fn line_end_after(raw: &str, start: usize) -> usize {
+    raw[start..].find('\n').map_or(raw.len(), |p| start + p + 1)
+}
+
+/// Where lsdoc's headline (the title with its line terminator) ends, when that
+/// is not [`first_line_end`]: an empty title before the properties or drawer
+/// lsdoc reads at the title position (`*` then `:PROPERTIES:`, `- id:: x`),
+/// where the block's metadata begins. Other nodes at the title position (a
+/// quote, `#+TITLE: x`) are the block's first line, so that line stays its
+/// title line. A nonempty headline owns the rest of its line when only blanks
+/// follow (lsdoc ends a bare `TODO ` before its trailing blanks, and a CRLF
+/// page keeps each line's CR in the raw), so rows never split the title line;
+/// a headline that already ends with its newline stays where it is, and one
+/// that ends inside the next line's indentation ends at that line's start.
+pub(crate) fn headline_end(raw: &str, blocks: &[Block], positions: Positions) -> Option<usize> {
+    let (Block::Bullet { span, .. } | Block::Heading { span, .. }) = blocks.first()? else {
+        return None;
+    };
+    let lead = positions.content_start();
+    let mut at = positions.covers(*span.as_ref()?).end();
+    let drawer = matches!(
+        blocks.get(1),
+        Some(Block::Properties { .. } | Block::Drawer { .. })
+    );
+    if at == lead && !drawer {
+        return None;
+    }
+    if !raw.is_char_boundary(at) {
+        at = raw.len();
+    }
+    // The block's parsed text starts after its leading trim, so an empty
+    // headline before an indented drawer ends after that line's indentation;
+    // the indentation is the metadata line's own.
+    if let Some(nl) = raw[..at].rfind('\n') {
+        if raw[nl + 1..at].trim().is_empty() {
+            at = nl + 1;
+        }
+    }
+    if at > lead && !raw[..at].ends_with('\n') {
+        let line_end = raw[at..].find('\n').map_or(raw.len(), |p| at + p + 1);
+        if raw[at..line_end].trim().is_empty() {
+            at = line_end;
+        }
+    }
+    (at != line_end_after(raw, lead)).then_some(at)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tine_text::BlockText;
+
+    /// The content start a caller without the read computes is the read's.
+    #[test]
+    fn content_start_is_the_reads() {
+        for lead in [
+            "",
+            " ",
+            "\t\n",
+            "\u{feff}",
+            "\u{85}",
+            " \u{85}",
+            "\u{3000}\r\n",
+        ] {
+            for body in ["", "x", "TODO a\nb", "é"] {
+                let raw = format!("{lead}{body}");
+                for format in [Format::Markdown, Format::Org] {
+                    let read = BlockText::titled(&raw, format).positions().content_start();
+                    assert_eq!(content_start(&raw), read, "{raw:?}");
+                }
+            }
+        }
+    }
+
+    fn task(raw: &str, is_org: bool) -> Option<String> {
+        match BlockText::titled(raw, text_format(is_org)).tree().first() {
+            Some(Block::Bullet { marker, inline, .. } | Block::Heading { marker, inline, .. }) => {
+                marker.clone().filter(|_| inline.is_empty())
+            }
+            _ => None,
+        }
+    }
+
+    /// Structural edits put rows after the same title line, so a leading-blank
+    /// bare task stays one through an id, a schedule and a user property, in
+    /// both formats.
+    #[test]
+    fn a_bare_task_stays_a_task_through_row_edits() {
+        use crate::block_regions::{edit, Edit};
+        let todo = Some("TODO".to_string());
+        let id = || Edit::Property {
+            key: "id".into(),
+            value: Some("6679-abc".into()),
+            exact: false,
+        };
+        let scheduled = || Edit::Planning {
+            which: "Scheduled".into(),
+            value: Some("<2026-11-12 Thu>".into()),
+        };
+        let prop = || Edit::Property {
+            key: "owner".into(),
+            value: Some("me".into()),
+            exact: false,
+        };
+        for (raw, is_org, request) in [
+            ("\nTODO", true, id as fn() -> Edit),
+            ("\nTODO", true, scheduled),
+            ("\nTODO", false, id),
+            ("\nTODO", false, scheduled),
+            ("\nTODO", false, prop),
+            ("\n\nTODO\n", false, id),
+        ] {
+            let after = edit(raw, is_org, request()).unwrap();
+            assert!(
+                after.trim_start().starts_with("TODO\n"),
+                "{is_org} {raw:?} -> {after:?}"
+            );
+            assert_eq!(task(&after, is_org), todo, "{is_org} {raw:?} -> {after:?}");
+        }
+    }
+
+    /// The title/metadata boundary is lsdoc's headline, so an empty Org title
+    /// before its id drawer keeps the drawer as its own; Markdown and CRLF
+    /// twins likewise, and rows after a title go after lsdoc's headline.
+    #[test]
+    fn rows_go_after_the_parsed_headline() {
+        use crate::block_regions::{edit, parse, Edit};
+        let fold = || Edit::Property {
+            key: "collapsed".into(),
+            value: Some("true".into()),
+            exact: false,
+        };
+        for (raw, is_org, after) in [
+            (
+                "\n:PROPERTIES:\n:id: x\n:END:",
+                true,
+                "\n:PROPERTIES:\n:id: x\n:collapsed: true\n:END:",
+            ),
+            (
+                "\r\n:PROPERTIES:\r\n:id: x\r\n:END:\r",
+                true,
+                "\r\n:PROPERTIES:\r\n:id: x\r\n:collapsed: true\r\n:END:\r",
+            ),
+            ("x\r", true, "x\r\n:PROPERTIES:\n:collapsed: true\n:END:"),
+            ("x\r", false, "x\r\ncollapsed:: true"),
+            (
+                "\nTODO",
+                true,
+                "\nTODO\n:PROPERTIES:\n:collapsed: true\n:END:",
+            ),
+            ("\nTODO", false, "\nTODO\ncollapsed:: true"),
+            (
+                "title\nbody",
+                true,
+                "title\n:PROPERTIES:\n:collapsed: true\n:END:\nbody",
+            ),
+        ] {
+            assert_eq!(
+                parse(raw, is_org).id.map(|p| p.value),
+                (raw.contains("id:")).then(|| "x".to_string()),
+                "{raw:?}"
+            );
+            assert_eq!(
+                edit(raw, is_org, fold()).unwrap(),
+                after,
+                "{is_org} {raw:?}"
+            );
+        }
+        // An empty headline before an indented drawer: the drawer's line,
+        // indentation included, is where metadata begins, so the drawer stays
+        // the block's own and a fold updates it.
+        for (raw, at) in [
+            ("\n  :PROPERTIES:\n  :id: x\n  :END:\n", 1),
+            ("\n\t:PROPERTIES:\n\t:id: x\n\t:END:", 1),
+            ("\r\n  :PROPERTIES:\r\n  :id: x\r\n  :END:\r\n", 2),
+        ] {
+            assert_eq!(parse(raw, true).headline_end, Some(at), "{raw:?}");
+            assert_eq!(
+                parse(raw, true).id.map(|p| p.value).as_deref(),
+                Some("x"),
+                "{raw:?}"
+            );
+            let folded = edit(raw, true, fold()).unwrap();
+            assert_eq!(folded.matches(":PROPERTIES:").count(), 1, "{folded:?}");
+            let rows = parse(&folded, true);
+            assert_eq!(rows.id.map(|p| p.value).as_deref(), Some("x"), "{folded:?}");
+            assert!(folded.contains(":collapsed: true"), "{folded:?}");
+        }
+        // A titleless block's rows begin at the title: a new row joins the end
+        // of the run, a schedule goes before it, and both stay readable.
+        let owner = || Edit::Property {
+            key: "owner".into(),
+            value: Some("me".into()),
+            exact: false,
+        };
+        let scheduled = || Edit::Planning {
+            which: "Scheduled".into(),
+            value: Some("<2026-11-12 Thu>".into()),
+        };
+        for (raw, is_org) in [
+            ("id:: x\nfoo:: a", false),
+            ("\nid:: x\nfoo:: a", false),
+            (":PROPERTIES:\n:id: x\n:foo: a\n:END:", true),
+        ] {
+            let added = edit(raw, is_org, owner()).unwrap();
+            let rows = parse(&added, is_org);
+            let keys: Vec<_> = rows.properties.iter().map(|p| p.key.as_str()).collect();
+            assert_eq!(keys, ["id", "foo", "owner"], "{added:?}");
+            let planned = edit(raw, is_org, scheduled()).unwrap();
+            let rows = parse(&planned, is_org);
+            assert_eq!(rows.planning.len(), 1, "{planned:?}");
+            assert_eq!(
+                rows.id.map(|p| p.value).as_deref(),
+                Some("x"),
+                "{planned:?}"
+            );
+            assert_eq!(rows.properties.len(), 2, "{planned:?}");
+        }
+        // Most blocks carry no headline end of their own (their headline is
+        // their first line), so their empty regions stay shared.
+        for raw in [
+            "",
+            "x",
+            "x\r",
+            "title\nbody",
+            "\nTODO",
+            "TODO\r\n:PROPERTIES:\r\n:id: x\r\n:END:",
+            // A title's trailing blanks and terminator are its own.
+            "TODO \nbody",
+            "TODO \t\r\nbody",
+            "TODO \r",
+            // A headline that already ends with its newline keeps it there:
+            // a blank second line is the body's.
+            "x\n\nbody",
+            "x\r\n\r\nbody",
+            "TODO\n \nbody",
+            // A node at the title position is the title line.
+            "#+TITLE: t\n:PROPERTIES:\n:id: x\n:END:",
+            "> q\n:PROPERTIES:\n:id: x\n:END:",
+        ] {
+            assert_eq!(parse(raw, true).headline_end, None, "{raw:?}");
+        }
+        for raw in [
+            "#+TITLE: t\nid:: x",
+            "> q\nid:: x",
+            "TODO \nbody",
+            "## TODO \r\nbody",
+            "x\n\nbody",
+            "x\r\n\r\nbody",
+        ] {
+            assert_eq!(parse(raw, false).headline_end, None, "{raw:?}");
+        }
+        assert_eq!(
+            parse("\nid:: x\ncollapsed:: true", false).headline_end,
+            Some(1)
+        );
+        assert_eq!(
+            parse("id:: x\ncollapsed:: true", false).headline_end,
+            Some(0)
+        );
+        // An empty title before its rows: metadata begins at the title.
+        assert_eq!(
+            parse("\n:PROPERTIES:\n:id: x\n:END:", true).headline_end,
+            Some(1)
+        );
+        assert_eq!(
+            parse(":PROPERTIES:\n:id: x\n:END:", true).headline_end,
+            Some(0)
+        );
+        assert_eq!(parse("\n:LOGBOOK:\n:END:", true).headline_end, Some(1));
+    }
+}

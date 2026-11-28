@@ -855,9 +855,9 @@ fn body_blocks_with_queries(
     raw: &str,
     org: bool,
 ) -> (Vec<Block>, render_query_source::QuerySources) {
-    let mut blocks = parsed_body(raw, org);
-    let queries = render_query_source::restore(&mut blocks, raw);
-    (blocks, queries)
+    let mut text = parsed_body(raw, org);
+    let queries = render_query_source::restore(&mut text, raw);
+    (std::mem::take(text.tree_mut()), queries)
 }
 
 /// lsdoc's canonical skeleton for a block body, with every Hiccup vector turned
@@ -914,17 +914,18 @@ fn body_html(blocks: &mut [Block], org: bool) -> String {
     tine_core::lsdoc::render_html(blocks, &opts)
 }
 
-pub(crate) fn parsed_body(raw: &str, org: bool) -> Vec<Block> {
+pub(crate) fn parsed_body(raw: &str, org: bool) -> tine_text::BlockText {
     let mut parsed = tine_core::render::parse_block(raw, org);
     if !org {
         // Metadata rows a final quote swallowed (GH #721): the editor hides them, so
         // every native consumer of the body (HTML, print, search text) drops them too.
         tine_core::block_regions::strip_swallowed_rows(raw, &mut parsed);
     }
-    tine_core::doc::strip_planning_lines(parsed, raw)
-        .into_iter()
-        .filter(|b| !matches!(b, Block::Properties { .. }))
-        .collect()
+    tine_core::doc::strip_planning_lines(&mut parsed, raw);
+    parsed
+        .tree_mut()
+        .retain(|b| !matches!(b, Block::Properties { .. }));
+    parsed
 }
 
 pub(crate) use render_query_source::query_for_export;

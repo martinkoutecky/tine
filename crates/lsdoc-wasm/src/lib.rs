@@ -167,12 +167,14 @@ pub fn is_editable_linkable_built_in(key: &str) -> bool {
 /// plus one inline parse per property value or macro argument; no I/O.
 #[wasm_bindgen]
 pub fn block_reference_names(raw: &str, is_org: bool) -> Vec<String> {
-    let blocks = lsdoc_block_parse::parse_projection(raw, is_org).blocks;
-    let regions = block_regions::from_blocks(raw, is_org, &blocks);
+    let (text, _) = BlockText::projected(raw, text_format(is_org));
+    let (blocks, positions) = (text.tree(), text.positions());
+    let regions = block_regions::from_blocks(raw, is_org, blocks, positions);
     tine_core::reference_evidence::project_with_config(
         raw,
         is_org,
-        &blocks,
+        blocks,
+        positions,
         &regions,
         tine_core::query::atom::ParseConfig::default_ref(),
     )
@@ -239,10 +241,11 @@ pub fn task_checkbox_state(marker: &str) -> Option<bool> {
 use tine_outline::block_regions;
 use tine_outline::editor_text;
 
+use tine_outline::block_text::text_format;
 use tine_outline::logbook;
-use tine_outline::lsdoc_block_parse;
 use tine_outline::outline;
 use tine_outline::property_line;
+use tine_text::{bound, BlockText};
 
 /// Accepted single Markdown property line, using the native borrowed grammar.
 /// O(line bytes), no parse or I/O; malformed input serializes as null.
@@ -310,15 +313,15 @@ pub fn mime_from_path(path: &str) -> String {
     tine_core::media_mime::from_path(path).to_string()
 }
 
-/// Parse one de-bulleted block body into lsdoc's render AST, serialized to JSON.
+/// Read one block's stored text into lsdoc's render tree, serialized to JSON with
+/// stored positions ([`BlockText::json`]).
 ///
-/// Mirrors `tine_core::render::parse_block` exactly. Both bridges compile the same
-/// shared boundary helper: OG-compatible re-bullet parsing plus Tine's deliberate
-/// correction for line-leading Markdown inline code containing `::`.
+/// Mirrors `tine_core::render::parse_block` exactly: both call the same read,
+/// OG-compatible parsing plus Tine's deliberate correction for line-leading
+/// Markdown inline code containing `::`.
 #[wasm_bindgen]
 pub fn parse_block_json(raw: &str, is_org: bool) -> String {
-    let ast = lsdoc_block_parse::parse_block(raw, is_org);
-    lsdoc::blocks_to_json(&ast).unwrap_or_else(|_| "[]".to_string())
+    BlockText::titled(raw, text_format(is_org)).json()
 }
 
 /// Parse a WHOLE FILE (raw graph file text, NOT re-bulleted) into lsdoc's observable
@@ -330,7 +333,7 @@ pub fn parse_block_json(raw: &str, is_org: bool) -> String {
 pub fn parse_document_json(text: &str, is_org: bool) -> String {
     let fmt = if is_org { "org" } else { "md" };
     // Too deep for the bounded door (I-22) ⇒ the same "{}" as a failed encode.
-    lsdoc_block_parse::parse_text_bounded(text, fmt)
+    bound::parse_text_bounded(text, fmt)
         .and_then(|projection| lsdoc::projection_to_json(&projection).ok())
         .unwrap_or_else(|| "{}".to_string())
 }
@@ -352,12 +355,12 @@ pub fn render_block_html(raw: &str, is_org: bool) -> String {
     } else {
         lsdoc::Format::Md
     };
-    let mut blocks = lsdoc_block_parse::parse_block(raw, is_org);
+    let mut text = BlockText::titled(raw, text_format(is_org));
     if !is_org {
         // The same swallowed-row strip as the bundle the app renders (GH #721).
-        block_regions::strip_swallowed_rows(raw, &mut blocks);
+        block_regions::strip_swallowed_rows(raw, &mut text);
     }
-    lsdoc::render_html(&blocks, &lsdoc::RenderOpts { format: rfmt })
+    lsdoc::render_html(text.tree(), &lsdoc::RenderOpts { format: rfmt })
 }
 
 #[wasm_bindgen]
@@ -457,21 +460,37 @@ pub fn lsdoc_tag() -> String {
 
 #[wasm_bindgen]
 pub fn parse_block_bundle_json(raw: &str, is_org: bool, untitled: bool) -> String {
-    let mut blocks = if untitled {
-        lsdoc_block_parse::parse_untitled_block(raw, is_org)
+    let format = text_format(is_org);
+    let mut text = if untitled {
+        BlockText::untitled(raw, format)
     } else {
-        lsdoc_block_parse::parse_block(raw, is_org)
+        BlockText::titled(raw, format)
     };
-    let (regions, render_planning) = block_regions::from_blocks_with_planning(raw, is_org, &blocks);
+    let positions = text.positions();
+    let (regions, render_planning) =
+        block_regions::from_blocks_with_planning(raw, is_org, text.tree(), positions);
     if !is_org {
-        block_regions::strip_swallowed_rows(raw, &mut blocks);
+        block_regions::strip_swallowed_rows(raw, &mut text);
     }
+    // The sole macro's span in stored positions, as the tree's.
+    let sole_macro = tine_core::standalone_macro::sole_macro(text.tree()).map(|node| {
+        let mut node = node.clone();
+        if let lsdoc::ast::Inline::Macro {
+            span: Some(span), ..
+        } = &mut node
+        {
+            let stored = positions.covers(*span);
+            *span = lsdoc::ast::Span(stored.start(), stored.end());
+        }
+        node
+    });
     format!(
-        "{{\"blocks\":{},\"regions\":{},\"render_planning\":{},\"sole_macro\":{}}}",
-        lsdoc::blocks_to_json(&blocks).unwrap(),
+        "{{\"blocks\":{},\"regions\":{},\"render_planning\":{},\"sole_macro\":{},\"content_start\":{}}}",
+        text.json(),
         serde_json::to_string(&regions).unwrap(),
         serde_json::to_string(&render_planning).unwrap(),
-        serde_json::to_string(&tine_core::standalone_macro::sole_macro(&blocks)).unwrap()
+        serde_json::to_string(&sole_macro).unwrap(),
+        positions.content_start()
     )
 }
 /// The window's cached regions for exactly `raw`, as the structural editors take them.
@@ -1097,7 +1116,7 @@ pub fn format_journal_date(year: i32, month: u32, day: u32, pattern: &str) -> St
 /// tree admission. O(value bytes); null refuses excessive depth, no I/O.
 #[wasm_bindgen]
 pub fn parse_inline_json(raw: &str, is_org: bool) -> String {
-    serde_json::to_string(&lsdoc_block_parse::parse_inline_bounded(
+    serde_json::to_string(&bound::parse_inline_bounded(
         raw,
         if is_org { "org" } else { "md" },
     ))
