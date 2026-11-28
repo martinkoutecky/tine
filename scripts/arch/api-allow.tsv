@@ -1,0 +1,4 @@
+# crate	exact public-api.txt line allowed although a rule in api-rules.tsv matches it (existing debt: may only shrink)
+tine-core	pub fn tine_core::render::parse_projection(&str, bool) -> lsdoc::projection::Projection
+tine-core	pub fn tine_core::render::parse_text_bounded(&str, bool) -> core::option::Option<lsdoc::projection::Projection>
+tine-core	pub use tine_core::lsdoc -> lsdoc

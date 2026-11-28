@@ -1,0 +1,3 @@
+# The only files that may allow (or expect) clippy::disallowed_methods, clippy::disallowed_types or their
+# groups (clippy::all, clippy::style): owner modules of a clippy.toml ban that sit inside a crate
+# scripts/check-crate-api.sh checks. One repository-relative path per line.
