@@ -8,8 +8,8 @@
 #    no other crate's interface may show them, except the exact lines in scripts/arch/api-allow.tsv (the
 #    existing debt, which may only shrink). --bless still runs this step. A re-export line carries its
 #    target (`pub use <path> -> <target>`, scripts/arch/reexports.py), so a rule sees what it re-exports;
-#    the rules cannot see the items inside a re-exported module, crate or glob of another crate, nor a
-#    target printed as `?`.
+#    the rules cannot see a `pub extern crate`, the items inside a re-exported module, crate or glob of
+#    another crate, a target printed as `?`, or which target is whose when two re-exports print at one path.
 # 3. Bans. clippy.toml lists items that only their owner may call or name. The crates in BAN_CRATES are
 #    checked against it (an owner crate is left out). An owner module inside a checked crate carries
 #    #![allow(clippy::disallowed_methods, clippy::disallowed_types)] and is listed in
