@@ -1,0 +1,3 @@
+# owner crate	regex over a public-api.txt line (types print at their defining path)	why
+tine-outline	lsdoc::(ast|projection)::Projection\b	the parsed lsdoc tree is raw material of the text owner: other crates export answers, not the tree
+tine-outline	 -> lsdoc(::(ast|projection))?$	re-exporting the lsdoc crate, or the module that holds its tree, hands the raw tree on

@@ -5095,7 +5095,7 @@ dependencies = [
 
 [[package]]
 name = "tine"
-version = "0.10.0-beta.2"
+version = "0.10.0-beta.3"
 dependencies = [
  "base64 0.22.1",
  "bytes",
@@ -5150,7 +5150,7 @@ dependencies = [
 
 [[package]]
 name = "tine-core"
-version = "0.10.0-beta.2"
+version = "0.10.0-beta.3"
 dependencies = [
  "ammonia",
  "chrono",
@@ -5177,7 +5177,7 @@ dependencies = [
 
 [[package]]
 name = "tine-graph-features"
-version = "0.10.0-beta.2"
+version = "0.10.0-beta.3"
 dependencies = [
  "base64 0.22.1",
  "flate2",
@@ -5197,7 +5197,7 @@ dependencies = [
 
 [[package]]
 name = "tine-guide"
-version = "0.10.0-beta.2"
+version = "0.10.0-beta.3"
 dependencies = [
  "serde",
  "serde_json",
@@ -5206,7 +5206,7 @@ dependencies = [
 
 [[package]]
 name = "tine-ios-folder-picker-native"
-version = "0.10.0-beta.2"
+version = "0.10.0-beta.3"
 dependencies = [
  "tauri",
  "tauri-plugin",
@@ -5214,7 +5214,7 @@ dependencies = [
 
 [[package]]
 name = "tine-ios-native-integrations"
-version = "0.10.0-beta.2"
+version = "0.10.0-beta.3"
 dependencies = [
  "tauri",
  "tauri-plugin",
@@ -5222,7 +5222,7 @@ dependencies = [
 
 [[package]]
 name = "tine-outline"
-version = "0.10.0-beta.2"
+version = "0.10.0-beta.3"
 dependencies = [
  "lsdoc",
  "serde",
@@ -5240,7 +5240,7 @@ dependencies = [
 
 [[package]]
 name = "tine-search"
-version = "0.10.0-beta.2"
+version = "0.10.0-beta.3"
 dependencies = [
  "regex",
  "serde_json",
@@ -5250,7 +5250,7 @@ dependencies = [
 
 [[package]]
 name = "tine-store"
-version = "0.10.0-beta.2"
+version = "0.10.0-beta.3"
 dependencies = [
  "cap-std",
  "indexmap 2.14.0",

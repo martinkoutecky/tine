@@ -62,19 +62,8 @@ function resolved(file: string, spec: string, all: Sources): string | null {
     .find((candidate) => all.has(candidate)) ?? null;
 }
 
-function directImportViolations(all: Sources): string[] {
-  const bad: string[] = [];
-  for (const [file, source] of all) {
-    if (!production(file)) continue;
-    for (const entry of imports(file, source)) {
-      const target = resolved(file, entry.spec, all);
-      if (target?.startsWith(`${DOC}/`) && target !== `${DOC}/index.ts`)
-        bad.push(`I-11: import the document folder index only; ${file} imports ${target}; exemplar src/components/PageProps.tsx`);
-    }
-  }
-  return bad;
-}
-
+// That the rest of src enters src/document through its index only is checked by
+// `npm run check:window` (.dependency-cruiser.cjs), which sees every import form.
 function containerImportViolations(all: Sources): string[] {
   const bad: string[] = [];
   for (const [file, source] of all) {
@@ -208,13 +197,6 @@ function assertNoDocumentCycle(all: Sources): void {
   const cycle = documentCycle(all);
   if (cycle) throw new Error(`I-11: document must not join an import cycle; exemplar src/components/PageProps.tsx; ${cycle.join(" -> ")}`);
 }
-
-it("I-11 document imports use the folder index", () => {
-  const all = sources();
-  expect(directImportViolations(all)).toEqual([]);
-  all.set("src/__plant.ts", 'import { doc } from "./document/model";');
-  expect(directImportViolations(all)[0]).toContain("I-11: import the document folder index only");
-}, SCAN_TIMEOUT_MS);
 
 it("I-11 document containers stay private", () => {
   const all = sources();

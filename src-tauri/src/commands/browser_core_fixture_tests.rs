@@ -54,8 +54,17 @@ fn browser_core_command_wires() {
     assert_eq!(modified.rev, String::from(view.rev()));
     modified.rev = "0".into();
     record!("page_modified", modified);
-    let (files, references, rev) = page_backlink_counts_wire(&view);
+    let (mut files, references, rev) = page_backlink_counts_wire(&view);
     assert_eq!(rev, String::from(view.rev()));
+    // The wire lists files by page slot, and slot order follows the directory listing, which differs between
+    // filesystems. All Pages reads the counts by path, so compare by path: put the files in the recorded order.
+    let recorded: (Vec<(String, usize)>, Value, Value) = serde_json::from_str(
+        fixture["expected"]["page_backlink_counts"]
+            .as_str()
+            .unwrap(),
+    )
+    .unwrap();
+    files.sort_by_key(|(path, _)| recorded.0.iter().position(|(seen, _)| seen == path));
     record!("page_backlink_counts", (files, references, "0"));
     record!("resolve_page", resolve_name(&view, "Org Notes", false));
     record!(
