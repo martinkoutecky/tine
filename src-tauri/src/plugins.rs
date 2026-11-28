@@ -227,7 +227,7 @@ fn reclaim_entry(parent: &Path, name: &std::ffi::OsStr) -> std::io::Result<()> {
     } else {
         std::fs::remove_dir_all(&path)?;
     }
-    tine_store::directory_durability::sync_directory_entry(parent)
+    tine_files::directory_durability::sync_directory_entry(parent)
 }
 
 /// True when `dir` is a real directory holding every [`PACKAGE_FILES`] entry
@@ -288,7 +288,7 @@ fn recover_plugin_store_locked(root: &Path) -> std::io::Result<()> {
         }
         if std::fs::read_dir(&id_dir)?.next().is_none() {
             match std::fs::remove_dir(&id_dir) {
-                Ok(()) => tine_store::directory_durability::sync_directory_entry(root)?,
+                Ok(()) => tine_files::directory_durability::sync_directory_entry(root)?,
                 Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
                 Err(error) => return Err(error),
             }
@@ -374,7 +374,7 @@ fn publish_package(
         Ok(_) => Err(IMMUTABLE_VERSION_COLLISION.to_string()),
         Err(error) => Err(error.to_string()),
     };
-    let sync = tine_store::directory_durability::sync_directory_entry;
+    let sync = tine_files::directory_durability::sync_directory_entry;
     let target = package_dir(root, id, version)?;
     let _guard = lock_plugin_store();
     if std::fs::symlink_metadata(&target).is_ok() {
@@ -394,13 +394,13 @@ fn publish_package(
     }
     let (staging_name, staging) = unique_install_dir(root, id, version)?;
     let staged = files.iter().try_for_each(|(name, bytes)| {
-        crate::device_io::atomic_write_new(&staging.join(name), bytes)
+        tine_files::atomic_file::atomic_write_new(&staging.join(name), bytes)
     });
     if let Err(error) = staged {
         let _ = reclaim_entry(root, staging_name.as_ref());
         return Err(error.to_string());
     }
-    match crate::device_io::move_file_noreplace(&staging, &target) {
+    match tine_files::no_replace::move_file_noreplace(&staging, &target) {
         Ok(()) => {
             sync(&id_dir).map_err(io)?; // `<version>` appeared
             sync(root).map_err(io)?; // the staging entry left
@@ -564,13 +564,13 @@ fn uninstall_package_with(
     version: &str,
     after_move: impl FnOnce() -> std::io::Result<()>,
 ) -> Result<bool, String> {
-    let sync = tine_store::directory_durability::sync_directory_entry;
+    let sync = tine_files::directory_durability::sync_directory_entry;
     let _guard = lock_plugin_store();
     let (id_dir, target, _) = validate_uninstall_target(root, id, version)?;
     let mut retired = None;
     for _ in 0..128 {
         let name = unique_transient_name(RETIRED_PREFIX, id, version);
-        match crate::device_io::move_file_noreplace(&target, &root.join(&name)) {
+        match tine_files::no_replace::move_file_noreplace(&target, &root.join(&name)) {
             Ok(()) => {
                 retired = Some(name);
                 break;
@@ -924,7 +924,7 @@ mod tests {
         let publish = &publish[..publish.find("\n}\n").unwrap()];
         assert_eq!(
             publish
-                .matches("crate::device_io::atomic_write_new(")
+                .matches("tine_files::atomic_file::atomic_write_new(")
                 .count(),
             1,
             "both package files go through the one fsyncing create-new writer"
@@ -932,7 +932,7 @@ mod tests {
         assert!(
             publish.contains("sync_directory_entry")
                 && publish.contains("sync(&id_dir)")
-                && publish.contains("crate::device_io::move_file_noreplace(")
+                && publish.contains("tine_files::no_replace::move_file_noreplace(")
         );
 
         let temp = tempfile::tempdir().unwrap();

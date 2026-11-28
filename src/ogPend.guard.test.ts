@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 const source = (path: string) => readFileSync(path, "utf8");
-const rule = "I-12: reuse the shared answerer; exemplars: inline.tsx::assetRelPath, tine-core/src/media_mime.rs, pageIdentityKey and blockRegions.id";
+const rule = "I-12: reuse the shared answerer; exemplars: inline.tsx::assetRelPath, tine-base/src/media_mime.rs, pageIdentityKey and blockRegions.id";
 
 it(rule + " for asset paths and MIME", () => {
   const overlay = source("src/components/AudioOverlay.tsx");
@@ -14,7 +14,7 @@ it(rule + " for asset paths and MIME", () => {
   const native = source("src-tauri/src/media_protocol.rs");
   expect(native, rule).not.toContain("fn mime(");
   expect(native, rule).toContain("media_mime::from_path");
-  expect(source("crates/lsdoc-wasm/src/lib.rs"), rule).toContain('tine_core::media_mime::from_path(path)');
+  expect(source("crates/lsdoc-wasm/src/lib.rs"), rule).toContain('tine_base::media_mime::from_path(path)');
 });
 
 it(rule + " for permalink identity", () => {

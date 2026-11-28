@@ -317,10 +317,10 @@ fn l8_03_inventory_only_reads_and_parses_set_aside_files() {
         ("pages/A.md", "- indexed\n"),
         ("pages/B.md", "- also indexed\n"),
     ]);
-    tine_store::cost_counters::reset();
+    tine_base::cost_counters::reset();
     store.referenced_assets().unwrap();
     store.referenced_assets().unwrap();
-    let counts = tine_store::cost_counters::snapshot();
+    let counts = tine_base::cost_counters::snapshot();
     assert_eq!(counts.full_reads, 0, "{counts:?}");
     assert_eq!(counts.parses, 0, "{counts:?}");
 
@@ -330,7 +330,7 @@ fn l8_03_inventory_only_reads_and_parses_set_aside_files() {
         ("pages/A.md", "- indexed\n"),
         ("pages/B.md", "- also indexed\n"),
     ]);
-    tine_store::cost_counters::reset();
+    tine_base::cost_counters::reset();
     assert!(stray_store
         .referenced_assets()
         .unwrap()
@@ -339,7 +339,7 @@ fn l8_03_inventory_only_reads_and_parses_set_aside_files() {
         .referenced_assets()
         .unwrap()
         .contains("photo.png"));
-    let counts = tine_store::cost_counters::snapshot();
+    let counts = tine_base::cost_counters::snapshot();
     assert_eq!(counts.full_reads, 2, "{counts:?}");
     assert_eq!(counts.parses, 2, "{counts:?}");
     assert_eq!(counts.files_written, 0, "{counts:?}");

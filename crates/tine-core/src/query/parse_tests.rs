@@ -469,17 +469,17 @@ fn advanced_lowering_reads_one_edn_tree() {
         ),
     ] {
         let source = format!("{clause} {options}");
-        crate::edn::STREAM_READS.set(0);
+        tine_base::edn::STREAM_READS.set(0);
         let (lowered, _, ignored) = advanced_pred(&source, None, TODAY);
         assert_eq!(lowered.is_some(), expected.is_none(), "{ignored:?}");
         assert_eq!(ignored, expected.into_iter().collect::<Vec<_>>());
-        assert_eq!(crate::edn::STREAM_READS.get(), 1, "{source}");
+        assert_eq!(tine_base::edn::STREAM_READS.get(), 1, "{source}");
     }
-    crate::edn::STREAM_READS.set(0);
+    tine_base::edn::STREAM_READS.set(0);
     let (_, _, ignored) =
         advanced_pred(&format!(r#"{clause} :result-transform #"x""#), None, TODAY);
     assert_eq!(ignored, ["result-transform"]);
-    assert_eq!(crate::edn::STREAM_READS.get(), 2);
+    assert_eq!(tine_base::edn::STREAM_READS.get(), 2);
 }
 
 #[test]
@@ -490,9 +490,9 @@ fn declaration_reads_are_shared_by_each_entry_path() {
     let map = format!("{{:query {vector} :inputs [:current-page] :result-transform {transform}}}");
     let stream = format!("{vector} :inputs [:current-page] :result-transform {transform}");
     let once = |label, operation: &mut dyn FnMut()| {
-        crate::edn::STREAM_READS.set(0);
+        tine_base::edn::STREAM_READS.set(0);
         operation();
-        assert_eq!(crate::edn::STREAM_READS.get(), 1, "{label}");
+        assert_eq!(tine_base::edn::STREAM_READS.get(), 1, "{label}");
     };
     for (source, dialect) in [
         (map.as_str(), QueryTextDialect::Advanced),

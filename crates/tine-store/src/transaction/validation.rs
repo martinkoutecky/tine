@@ -30,7 +30,7 @@ impl TitleIndexes {
     ) -> Option<&'m str> {
         let index = self.moves.entry(Arc::as_ptr(map)).or_insert_with(|| {
             #[cfg(feature = "test-faults")]
-            crate::cost_counters::rename_title_probes(map.0.len());
+            tine_base::cost_counters::rename_title_probes(map.0.len());
             let mut index = HashMap::new();
             for (at, (from, to)) in map.0.iter().enumerate() {
                 index
@@ -43,7 +43,7 @@ impl TitleIndexes {
             index
         });
         #[cfg(feature = "test-faults")]
-        crate::cost_counters::rename_title_probes(1);
+        tine_base::cost_counters::rename_title_probes(1);
         let at = index.get(&(
             tine_core::refs::page_key(title),
             tine_core::refs::page_key(destination),
@@ -109,7 +109,7 @@ fn rewrite_proposal(
     format: tine_core::refs::RenameFormat<'_>,
 ) -> Result<tine_core::refs::RenameProposal, Why> {
     #[cfg(feature = "test-faults")]
-    crate::cost_counters::transaction_rewrite();
+    tine_base::cost_counters::transaction_rewrite();
     let text = std::str::from_utf8(old).map_err(|_| Why::Refused(Refusal::Undecodable))?;
     let is_org = Format::from_path(path) == Format::Org;
     let keyed = |pairs: &[(String, String)]| {

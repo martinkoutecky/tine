@@ -5,7 +5,8 @@
 //! (the old `fill_revs`), and no name walk re-opens every page preamble.
 use std::fs;
 use std::time::{Duration, SystemTime};
-use tine_store::{cost_counters, OpenOptions, Store, WatchMode};
+use tine_base::cost_counters;
+use tine_store::{OpenOptions, Store, WatchMode};
 
 fn backdate(path: &std::path::Path) {
     // Outside the 2 s racy window (§5.4): a fresh fixture file is racy and is

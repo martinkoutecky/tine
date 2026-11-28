@@ -2,23 +2,6 @@
 //! atomic increment; no names, payloads, file I/O or extra locks enter here.
 use std::sync::atomic::{AtomicI64, AtomicU64, Ordering::Relaxed};
 
-// Directory sync has no graph context (it also serves private app-data).
-// Count API outcomes process-wide, without retaining paths or adding locks.
-#[cfg(target_os = "windows")]
-static WINDOWS_DIRECTORY_FLUSH_SUCCEEDED: AtomicU64 = AtomicU64::new(0);
-#[cfg(target_os = "windows")]
-static WINDOWS_DIRECTORY_FLUSH_FAILED: AtomicU64 = AtomicU64::new(0);
-
-#[cfg(target_os = "windows")]
-pub(crate) fn record_windows_directory_flush(succeeded: bool) {
-    let counter = if succeeded {
-        &WINDOWS_DIRECTORY_FLUSH_SUCCEEDED
-    } else {
-        &WINDOWS_DIRECTORY_FLUSH_FAILED
-    };
-    counter.fetch_add(1, Relaxed);
-}
-
 // Retain counts when a graph closes and reopens during this process. The path
 // is only an in-memory lookup key and never enters the exported snapshot.
 pub(crate) fn for_graph(root: &std::path::Path) -> std::sync::Arc<StorageCounters> {
@@ -239,20 +222,43 @@ impl StorageCounters {
         {
             report["androidMtimeReset"] = serde_json::json!({
                 "scope": "process-since-launch",
-                "succeeded": crate::atomic_file::ANDROID_MTIME_RESET_SUCCEEDED.load(Relaxed),
-                "failed": crate::atomic_file::ANDROID_MTIME_RESET_FAILED.load(Relaxed),
+                "succeeded": tine_files::atomic_file::ANDROID_MTIME_RESET_SUCCEEDED.load(Relaxed),
+                "failed": tine_files::atomic_file::ANDROID_MTIME_RESET_FAILED.load(Relaxed),
             });
         }
         #[cfg(target_os = "windows")]
         let report = {
             let mut report = report;
+            let (succeeded, failed) = tine_files::directory_durability::windows_directory_flushes();
             report["windowsDirectoryFlush"] = serde_json::json!({
                 "scope": "process-since-launch",
-                "apiSucceeded": WINDOWS_DIRECTORY_FLUSH_SUCCEEDED.load(Relaxed),
-                "apiFailed": WINDOWS_DIRECTORY_FLUSH_FAILED.load(Relaxed),
+                "apiSucceeded": succeeded,
+                "apiFailed": failed,
             });
             report
         };
         report
+    }
+}
+
+#[cfg(all(test, target_os = "windows"))]
+mod windows_flush_report_tests {
+    /// The report carries tine-files' process-wide Windows directory flush
+    /// counts: one private directory flush moves the reported total by at
+    /// least one, and the report never runs ahead of the counters.
+    #[test]
+    fn the_report_carries_the_process_wide_windows_flush_counts() {
+        let total = |report: &serde_json::Value| {
+            let flush = &report["windowsDirectoryFlush"];
+            assert_eq!(flush["scope"], "process-since-launch");
+            flush["apiSucceeded"].as_u64().unwrap() + flush["apiFailed"].as_u64().unwrap()
+        };
+        let before = total(&super::StorageCounters::default().snapshot());
+        let dir = tempfile::tempdir().unwrap();
+        tine_files::directory_durability::sync_private_directory(dir.path()).unwrap();
+        let after = total(&super::StorageCounters::default().snapshot());
+        let (succeeded, failed) = tine_files::directory_durability::windows_directory_flushes();
+        assert!(after >= before + 1);
+        assert!(after <= succeeded + failed);
     }
 }

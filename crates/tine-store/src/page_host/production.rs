@@ -11,18 +11,18 @@ use super::io::{
 use super::Text;
 #[path = "production_guard.rs"]
 mod guard;
-use crate::atomic_file::PreparedWrite;
-use crate::directory_durability::{self as durability, DirectoryWitness};
 use std::collections::BTreeMap;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
+use tine_files::atomic_file::PreparedWrite;
+use tine_files::directory_durability::{self as durability, DirectoryWitness};
 
 pub(super) struct ProductionIo {
     pub(super) store: std::sync::Weak<crate::Store>,
     creation_rules: BTreeMap<String, guard::Creation>,
     graph: PathBuf,
-    root_binding: std::sync::Arc<crate::root_binding::RootBinding>,
+    root_binding: std::sync::Arc<tine_files::root_binding::RootBinding>,
     drafts: PathBuf,
     trash: PathBuf,
     page_temps: BTreeMap<String, PreparedWrite>,
@@ -124,7 +124,7 @@ impl ProductionIo {
             app_data,
             graph_id,
             trash,
-            std::sync::Arc::new(crate::root_binding::RootBinding::new(graph)),
+            std::sync::Arc::new(tine_files::root_binding::RootBinding::new(graph)),
             true,
         )
     }
@@ -134,7 +134,7 @@ impl ProductionIo {
         app_data: &Path,
         graph_id: &str,
         trash: &Path,
-        root_binding: std::sync::Arc<crate::root_binding::RootBinding>,
+        root_binding: std::sync::Arc<tine_files::root_binding::RootBinding>,
         owned: bool,
     ) -> Self {
         let drafts = app_data.join("drafts-v2").join(graph_id);
@@ -243,7 +243,7 @@ impl ProductionIo {
         self.before(phase)?;
         self.check_path(dir)?;
         #[cfg(feature = "test-faults")]
-        crate::cost_counters::fsync();
+        tine_base::cost_counters::fsync();
         self.sync_graph_directory(dir)
             .map(witness)
             .map_err(sync_failure)
@@ -293,7 +293,7 @@ impl ProductionIo {
         let id = crate::watch::directory_identity(dir);
         #[cfg(feature = "test-faults")]
         if count {
-            crate::cost_counters::fsync();
+            tine_base::cost_counters::fsync();
         }
         let _ = count;
         (Some(self.sync_graph_directory(dir)), id)
@@ -382,7 +382,7 @@ impl ProductionIo {
         let dir = self.drafts.join(CUSTODY);
         durability::create_dir_all_with_sync(&dir, |dir| {
             #[cfg(feature = "test-faults")]
-            crate::cost_counters::fsync();
+            tine_base::cost_counters::fsync();
             durability::sync_private_directory(dir)
         })?;
         Ok(dir)
@@ -400,7 +400,7 @@ impl ProductionIo {
         let result = creation.finish(&self.root_binding, |dir| {
             // Each created directory's parent sync counts (I-25).
             #[cfg(feature = "test-faults")]
-            crate::cost_counters::fsync();
+            tine_base::cost_counters::fsync();
             durability::sync_directory_entry(dir)
         });
         // Retain both recorded parent debt and missing-component obligations,
@@ -518,7 +518,7 @@ fn chain_ids(graph: &Path, dir: &Path) -> Option<Vec<ChainId>> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::MetadataExt;
-        let now = tine_core::clock::system_now();
+        let now = tine_base::clock::system_now();
         chain(graph, dir)
             .skip(1)
             .map(|dir| {
@@ -564,11 +564,11 @@ fn witness(value: DirectoryWitness) -> Witness {
 fn failure(error: io::Error) -> IoFailure {
     let step = if error
         .get_ref()
-        .is_some_and(|cause| cause.is::<crate::root_binding::GraphRootMoved>())
+        .is_some_and(|cause| cause.is::<tine_files::root_binding::GraphRootMoved>())
     {
         Some(("GraphRootMoved", None))
     } else {
-        crate::directory_durability::failure_step(&error)
+        tine_files::directory_durability::failure_step(&error)
     };
     IoFailure {
         kind: ErrorKind::Io,
@@ -633,7 +633,7 @@ fn witness_file(path: &Path, bytes: &[u8]) -> Result<crate::watch::Stamp, Witnes
     }
     #[cfg(test)]
     witness_hook(WitnessStep::FileSync);
-    crate::atomic_file::sync_file_handle(&file).map_err(|_| WitnessStep::FileSync)?;
+    tine_files::atomic_file::sync_file_handle(&file).map_err(|_| WitnessStep::FileSync)?;
     file.rewind().map_err(|_| WitnessStep::Reread)?;
     #[cfg(test)]
     WITNESS_READS.with(|reads| reads.set(reads.get() + 1));
@@ -692,9 +692,9 @@ type ChainSync = (Option<io::Result<DirectoryWitness>>, Option<u128>);
 fn temp(path: &Path, bytes: &[u8]) -> io::Result<PreparedWrite> {
     PreparedWrite::prepare(
         path,
-        crate::atomic_file::Source::Bytes(bytes),
-        crate::atomic_file::Mode::Default,
-        crate::atomic_file::TempTag::Replace,
+        tine_files::atomic_file::Source::Bytes(bytes),
+        tine_files::atomic_file::Mode::Default,
+        tine_files::atomic_file::TempTag::Replace,
     )
 }
 
@@ -1107,7 +1107,7 @@ impl HostIo for ProductionIo {
             self.check_path(&target)?;
             #[cfg(test)]
             crate::model::assert_checked_target(&target);
-            crate::no_replace::move_file_noreplace(&source, &target).map_err(|error| {
+            tine_files::no_replace::move_file_noreplace(&source, &target).map_err(|error| {
                 let collision = error.kind() == io::ErrorKind::AlreadyExists;
                 IoFailure {
                     kind: if collision {
@@ -1164,7 +1164,7 @@ impl HostIo for ProductionIo {
         let result = dirs.into_iter().try_fold(Witness::Durable, |result, dir| {
             self.check_path(dir)?;
             #[cfg(feature = "test-faults")]
-            crate::cost_counters::fsync();
+            tine_base::cost_counters::fsync();
             let synced = durability::sync_directory_witness(dir).map_err(sync_failure)?;
             let synced = witness(synced);
             Ok(if synced == Witness::Unsupported {
@@ -1190,7 +1190,7 @@ impl HostIo for ProductionIo {
             .and_then(|prepared| prepared.publish(true))
             .and_then(|()| {
                 #[cfg(feature = "test-faults")]
-                crate::cost_counters::fsync();
+                tine_base::cost_counters::fsync();
                 durability::sync_private_directory(&dir)
             })
             .map_err(failure)
@@ -1204,7 +1204,7 @@ impl HostIo for ProductionIo {
         let dir = self.drafts.join(CUSTODY);
         remove_present(&dir.join(name)).map_err(failure)?;
         #[cfg(feature = "test-faults")]
-        crate::cost_counters::fsync();
+        tine_base::cost_counters::fsync();
         durability::sync_private_directory(&dir).map_err(failure)
     }
 
@@ -1304,7 +1304,7 @@ impl HostIo for ProductionIo {
     fn draft_sync(&mut self) -> IoResult<Witness> {
         self.draft_effect(Phase::DraftSync, None)?;
         #[cfg(feature = "test-faults")]
-        crate::cost_counters::fsync();
+        tine_base::cost_counters::fsync();
         durability::sync_private_directory(&self.drafts).map_err(sync_failure)?;
         // Only entries changed since the last sync differ between the two
         // censuses; every payload is not copied again (D-10).
@@ -1334,11 +1334,11 @@ impl HostIo for ProductionIo {
             if !self.quarantines.contains_key(name) {
                 let source = self.draft_path(name);
                 loop {
-                    let target = unreadable.join(crate::atomic_file::prefixed_name(
+                    let target = unreadable.join(tine_files::atomic_file::prefixed_name(
                         &format!("{}-", uuid::Uuid::new_v4().simple()),
                         &source.file_name().unwrap().to_string_lossy(),
                     ));
-                    match crate::no_replace::move_file_noreplace(&source, &target) {
+                    match tine_files::no_replace::move_file_noreplace(&source, &target) {
                         Ok(()) => {
                             self.quarantines.insert(name.into(), (target, 0));
                             break;

@@ -76,7 +76,7 @@ impl WatchHandle {
                 files.push((id, kind, new.and_then(|value| value.rev.clone())));
             }
         }
-        let observed = tine_core::clock::system_now();
+        let observed = tine_base::clock::system_now();
         let baseline = collect_with_revs(&self.core.graph.root, &self.core.graph.current_config());
         // The restore's complete observation supersedes pre-restore read
         // uncertainty. Keep failures only where this observation still could

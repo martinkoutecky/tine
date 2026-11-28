@@ -989,7 +989,7 @@ impl Order {
     /// `key` published `version` (its save's directory sync completed).
     pub fn published(&mut self, key: &str, version: u64) {
         #[cfg(feature = "test-faults")]
-        crate::cost_counters::host_publication_probes(self.replies.len() + self.gates.len());
+        tine_base::cost_counters::host_publication_probes(self.replies.len() + self.gates.len());
         for slot in self.replies.values_mut() {
             if let Some(OperationReply::Applied(pages)) = &slot.reply {
                 if pages.get(key).is_some_and(|v| version >= *v) {
@@ -1010,7 +1010,7 @@ impl Order {
     /// witness, while its caller waits for the live view as well.
     pub fn indexed(&mut self, key: &str, version: u64) {
         #[cfg(feature = "test-faults")]
-        crate::cost_counters::host_publication_probes(self.replies.len());
+        tine_base::cost_counters::host_publication_probes(self.replies.len());
         for slot in self.replies.values_mut() {
             if let Some(OperationReply::Applied(pages)) = &slot.reply {
                 if pages.get(key).is_some_and(|v| version >= *v) {

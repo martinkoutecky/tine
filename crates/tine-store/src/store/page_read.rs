@@ -175,7 +175,7 @@ impl Store {
         let asked = self.watch.forward_observed(key, done);
         #[cfg(feature = "test-faults")]
         if asked {
-            crate::cost_counters::held_read_forward();
+            tine_base::cost_counters::held_read_forward();
         }
         asked.then_some(told)
     }
@@ -229,7 +229,7 @@ impl Store {
                 let id = PageId::from(format!("{directory}/{stem}.{extension}").as_str());
                 let path = self.graph.root.join(id.as_str());
                 #[cfg(feature = "test-faults")]
-                crate::cost_counters::stamp_by_path();
+                tine_base::cost_counters::stamp_by_path();
                 let now = match fs::symlink_metadata(&path) {
                     Ok(metadata) => crate::watch::stamp_from_metadata(&metadata),
                     Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,

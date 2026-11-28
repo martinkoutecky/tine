@@ -222,9 +222,9 @@ fn an_unreadable_page_refuses_cold_and_warm_reads() {
         if cold {
             store.graph.invalidate_cache();
         }
-        crate::cost_counters::reset();
+        tine_base::cost_counters::reset();
         let opened = store.page(&id);
-        let cost = crate::cost_counters::snapshot();
+        let cost = tine_base::cost_counters::snapshot();
         assert_eq!(cost.full_reads, 1, "cold={cold}: {cost:?}");
         assert_eq!((cost.files_written, cost.fsyncs), (0, 0));
         assert!(
@@ -237,9 +237,9 @@ fn an_unreadable_page_refuses_cold_and_warm_reads() {
             matches!(named, Err(StoreError::Unparseable(_))),
             "cold={cold}"
         );
-        crate::cost_counters::reset();
+        tine_base::cost_counters::reset();
         let supplied = store.page_of(&id, bad.as_bytes());
-        assert_eq!(crate::cost_counters::snapshot().full_reads, 0);
+        assert_eq!(tine_base::cost_counters::snapshot().full_reads, 0);
         assert!(
             matches!(supplied, Err(StoreError::Unparseable(_))),
             "cold={cold}"

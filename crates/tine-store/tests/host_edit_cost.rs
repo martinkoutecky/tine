@@ -8,7 +8,7 @@ use std::sync::Arc;
 use std::sync::{mpsc, Mutex};
 use std::time::{Duration, SystemTime};
 
-use tine_store::cost_counters::{self, Counts};
+use tine_base::cost_counters::{self, Counts};
 use tine_store::{EditKind, PageHost, PageId, Store};
 
 /// The counters are process-global: one case at a time.

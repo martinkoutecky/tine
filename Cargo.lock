@@ -2604,6 +2604,7 @@ dependencies = [
  "lsdoc",
  "serde",
  "serde_json",
+ "tine-base",
  "tine-core",
  "tine-graph-features",
  "tine-outline",
@@ -5133,7 +5134,9 @@ dependencies = [
  "tauri-plugin-updater",
  "tauri-plugin-window-state",
  "tempfile",
+ "tine-base",
  "tine-core",
+ "tine-files",
  "tine-graph-features",
  "tine-guide",
  "tine-ios-folder-picker-native",
@@ -5145,6 +5148,21 @@ dependencies = [
  "webkit2gtk",
  "windows-sys 0.61.2",
  "x11",
+]
+
+[[package]]
+name = "tine-base"
+version = "0.10.0-beta.3"
+dependencies = [
+ "chrono",
+ "memchr",
+ "pretty_assertions",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tine-base",
+ "uuid",
+ "web-time",
 ]
 
 [[package]]
@@ -5163,6 +5181,7 @@ dependencies = [
  "serde_json",
  "sha2",
  "sqlparser",
+ "tine-base",
  "tine-core",
  "tine-outline",
  "tine-search",
@@ -5170,7 +5189,18 @@ dependencies = [
  "unicode-segmentation",
  "url",
  "uuid",
- "web-time",
+]
+
+[[package]]
+name = "tine-files"
+version = "0.10.0-beta.3"
+dependencies = [
+ "cap-std",
+ "libc",
+ "tempfile",
+ "tine-base",
+ "tine-files",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -5186,6 +5216,7 @@ dependencies = [
  "sha2",
  "tempfile",
  "time",
+ "tine-base",
  "tine-core",
  "tine-graph-features",
  "tine-guide",
@@ -5265,7 +5296,9 @@ dependencies = [
  "sha2",
  "syn 2.0.117",
  "tempfile",
+ "tine-base",
  "tine-core",
+ "tine-files",
  "tine-graph-features",
  "tine-outline",
  "tine-store",

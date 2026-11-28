@@ -737,7 +737,7 @@ impl IndexLock {
         // (ADR 0078 §2; D-20261028-WDD keeps the best-effort flush to app
         // data: a flush on a cloud or network folder could hang under
         // `index.lock` and the runs' lock).
-        use tine_store::directory_durability::{self, DirectoryWitness};
+        use tine_files::directory_durability::{self, DirectoryWitness};
         if directory_durability::sync_directory_witness(gitdir)? == DirectoryWitness::Unsupported {
             return Err(format!("{}: directory sync unsupported", gitdir.display()).into());
         }
@@ -1430,7 +1430,7 @@ pub(super) mod lock_test_hook {
     pub(crate) fn durable_entry(gitdir: &std::path::Path, path: &str) -> (Option<git2::Oid>, bool) {
         let index = git2::Index::open(&gitdir.join("index")).unwrap();
         let staged = index.get_path(std::path::Path::new(path), 0).map(|e| e.id);
-        let synced = tine_store::directory_durability::take_synced_directories()
+        let synced = tine_files::directory_durability::take_synced_directories()
             .iter()
             .any(|dir| same_file::is_same_file(dir, gitdir).unwrap_or(false));
         (staged, synced)

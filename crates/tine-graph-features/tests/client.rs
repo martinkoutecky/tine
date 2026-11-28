@@ -542,7 +542,7 @@ fn config_setters_insert_qualified_keys_in_namespaced_roots() {
             }
             let saved = fs::read_to_string(&path).unwrap();
             assert_eq!(saved, format!("{prefix}{{\n {entry}\n}}\n"));
-            assert!(tine_core::edn::parse_strict(&saved).is_some(), "{saved}");
+            assert!(tine_base::edn::parse_strict(&saved).is_some(), "{saved}");
             let settings = store.config();
             assert_eq!(settings.source(), Some(saved.as_str()));
             assert!(reads_back(&settings), "{saved}");
@@ -1716,7 +1716,7 @@ fn operation_result(result: &std::io::Result<()>, root: &std::path::Path) -> Str
                 // A message that names a file for the user drops the `\\?\`
                 // prefix (graph_paths::normalize_graph_path); name that root too.
                 text = text.replace(
-                    &tine_core::graph_paths::normalize_graph_path(&canonical),
+                    &tine_base::graph_paths::normalize_graph_path(&canonical),
                     "<root>",
                 );
             }

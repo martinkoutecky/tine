@@ -1,0 +1,41 @@
+[package]
+autotests = false
+name = "tine-base"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+doctest = false
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+uuid = { workspace = true }
+memchr = "2"
+# EDN `#inst` dates only (no clock).
+chrono = { version = "0.4", default-features = false }
+# The one clock (`clock`): std natively, the browser's on wasm32.
+web-time = "1"
+
+# The browser build (wasm32-unknown-unknown): uuid's randomness comes from the
+# JS host.
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+uuid = { workspace = true, features = ["js"] }
+
+[features]
+# Test-only hooks for downstream crates' tests: the cost counters, the EDN
+# observation projection and the EDN stream-read count. A shipped build never
+# enables it.
+test-faults = []
+
+[dev-dependencies]
+# Run this crate's own tests with its test writer and cost counters on.
+tine-base = { path = ".", features = ["test-faults"] }
+pretty_assertions = "1"
+tempfile = "3"
+
+# Keep all integration cases in one linked executable.
+[[test]]
+name = "integration"
+path = "tests/integration.rs"

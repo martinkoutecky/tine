@@ -69,7 +69,6 @@ use page_parse::{
     page_dto, parse_page_content, parse_page_unkeyed, prime_projections,
 };
 
-use crate::path_identity::canonical_existing_path;
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::io::{self, Read};
@@ -91,6 +90,7 @@ use tine_core::model::{
 use tine_core::model::{sync_conflict_base, BlockDto, GraphMeta, RefGroup, SyncConflict};
 use tine_core::projection::{assign_doc_runtime_ids, block_to_dto};
 use tine_core::reference_evidence::{BlockSignature, ReferenceFilter};
+use tine_files::path_identity::canonical_existing_path;
 
 /// Maximum source bytes admitted to a page/config/EDN parser or renderer.
 pub const PARSE_INPUT_MAX_BYTES: u64 = 64 * 1024 * 1024;
@@ -262,7 +262,7 @@ pub(crate) fn unreadable_error(
     if error.kind() == io::ErrorKind::NotFound {
         return None;
     }
-    tine_core::diag_line::diagnostic_line(producer);
+    tine_base::diag_line::diagnostic_line(producer);
     Some(error)
 }
 
@@ -316,7 +316,7 @@ fn read_parse_reader(input: &mut (impl Read + ?Sized), len: u64) -> io::Result<V
         ));
     }
     #[cfg(feature = "test-faults")]
-    crate::cost_counters::full_read();
+    tine_base::cost_counters::full_read();
     Ok(bytes)
 }
 
@@ -331,7 +331,7 @@ pub(crate) fn validate_parse_text<'a>(bytes: &'a [u8], path: &Path) -> io::Resul
 
 fn validate_parse_bytes_format(bytes: &[u8], org: bool) -> io::Result<&str> {
     #[cfg(feature = "test-faults")]
-    crate::cost_counters::parse_input_check();
+    tine_base::cost_counters::parse_input_check();
     if bytes.len() as u64 > PARSE_INPUT_MAX_BYTES {
         return Err(io::Error::new(
             io::ErrorKind::InvalidData,
@@ -500,7 +500,7 @@ fn rel_under_dir(rel_dir: &str, dir: &Path, path: &Path) -> String {
 /// format (org headlines vs markdown bullets), chosen by the path's extension.
 pub(crate) fn parse_doc(path: &Path, content: &str) -> Document {
     #[cfg(feature = "test-faults")]
-    crate::cost_counters::parse();
+    tine_base::cost_counters::parse();
     unchanged_save::counted_parse();
     match Format::from_path(path) {
         Format::Md => doc::parse(content),
@@ -514,7 +514,7 @@ pub(crate) fn parse_doc(path: &Path, content: &str) -> Document {
 /// tests: the one entry the store uses to scan a document for asset names.
 pub(crate) fn collect_document_asset_refs(doc: &Document, names: &mut HashSet<String>) {
     #[cfg(feature = "test-faults")]
-    crate::cost_counters::asset_ref_document();
+    tine_base::cost_counters::asset_ref_document();
     tine_core::asset_refs::collect_document_live_asset_refs(doc, names);
 }
 
@@ -571,7 +571,7 @@ pub(crate) fn bytes_hold_block_id(path: &Path, bytes: &[u8], id: &str) -> bool {
 
 pub(crate) fn parse_doc_with_opts(path: &Path, source: &str) -> (Document, doc::SerializeOpts) {
     #[cfg(feature = "test-faults")]
-    crate::cost_counters::parse();
+    tine_base::cost_counters::parse();
     unchanged_save::counted_parse();
     match Format::from_path(path) {
         Format::Md => doc::parse_with_opts(source),
@@ -586,7 +586,7 @@ pub(crate) struct Graph {
     /// Where the read path gets the graph's files (disk, or memory for
     /// `WholeGraph::subgraph`).
     pub(crate) source: FileSource,
-    pub(crate) root_binding: Arc<crate::root_binding::RootBinding>,
+    pub(crate) root_binding: Arc<tine_files::root_binding::RootBinding>,
     /// The canonical filesystem capability used for every asset operation. For
     /// ordinary graphs this is `<root>/assets`; when the runtime has explicitly
     /// approved an external assets symlink/junction it is that exact resolved
@@ -922,7 +922,7 @@ impl ReadSnapshot {
         changed_paths: &[String],
     ) -> Self {
         #[cfg(feature = "test-faults")]
-        let capture_started = tine_core::clock::Instant::now();
+        let capture_started = tine_base::clock::Instant::now();
         let physical_pages = pages;
         let real_page_names = Arc::new(crate::query::RealPageNames::capture(
             old.map(|old| (old.real_page_names.as_ref(), old.physical_pages.as_ref())),
@@ -1279,7 +1279,7 @@ impl ReadSnapshot {
             }
         }
         #[cfg(feature = "test-faults")]
-        crate::cost_counters::snapshot_elapsed(capture_started.elapsed());
+        tine_base::cost_counters::snapshot_elapsed(capture_started.elapsed());
         if let Some(old) = old {
             snapshot.carry_backlink_memberships(old, changed_paths);
         }
@@ -1707,7 +1707,7 @@ impl ReadSnapshot {
             Arc::new(crate::query::AliasRelation::build(
                 self.pages.iter().filter_map(|(entry, _)| {
                     #[cfg(feature = "test-faults")]
-                    crate::cost_counters::alias_page_probe();
+                    tine_base::cost_counters::alias_page_probe();
                     let row = crate::query::AliasRow::with_format(
                         entry,
                         index.get(&entry.path)?,
@@ -1756,7 +1756,7 @@ impl ReadSnapshot {
         let mut owned = Vec::new();
         for (entry, _) in self.pages.iter() {
             #[cfg(feature = "test-faults")]
-            crate::cost_counters::alias_page_probe();
+            tine_base::cost_counters::alias_page_probe();
             if let Some(projection) = index.get(&entry.path) {
                 for alias in projection {
                     owned.push((
@@ -2085,7 +2085,7 @@ fn reference_signatures(entry: &PageEntry, doc: &Document) -> Arc<Vec<BlockSigna
     fn add_blocks(out: &mut Vec<BlockSignature>, blocks: &[DocBlock]) {
         for block in blocks {
             #[cfg(feature = "test-faults")]
-            crate::cost_counters::signature_block_probe();
+            tine_base::cost_counters::signature_block_probe();
             #[cfg(any(test, feature = "test-faults"))]
             if block.raw().contains(TEST_INDEX_PANIC_SENTINEL) {
                 panic!("deterministic test sentinel for a graph index panic");
@@ -2175,7 +2175,7 @@ impl SnapshotReferenceCandidateIndex {
             index
         } else {
             #[cfg(feature = "test-faults")]
-            crate::cost_counters::snapshot_rebuild();
+            tine_base::cost_counters::snapshot_rebuild();
             let mut index = Self::empty();
             index.page_count = pages.len();
             index.generation = generation;
@@ -2959,8 +2959,8 @@ impl Graph {
         Graph {
             storage_diag: crate::storage_diag::for_graph(&root),
             root_binding: Arc::new(match source {
-                FileSource::Disk => crate::root_binding::RootBinding::new(&root),
-                FileSource::Memory(_) => crate::root_binding::RootBinding::unbound(&root),
+                FileSource::Disk => tine_files::root_binding::RootBinding::new(&root),
+                FileSource::Memory(_) => tine_files::root_binding::RootBinding::unbound(&root),
             }),
             assets_root: root.join("assets"),
             root,
@@ -3005,7 +3005,7 @@ impl Graph {
             held: Default::default(),
             build_lock: std::sync::Mutex::new(()),
             launch_observations: std::sync::Mutex::new(None),
-            opened_at: tine_core::clock::system_now(),
+            opened_at: tine_base::clock::system_now(),
             recent_writes: std::sync::Mutex::new(std::collections::HashMap::new()),
             page_locks: std::sync::Mutex::new(std::collections::HashMap::new()),
             completion_name_keys: Default::default(),
@@ -3475,7 +3475,7 @@ impl Graph {
         use std::sync::atomic::Ordering;
         let _bl = self.build_lock.lock().unwrap();
         if !self.cache_built() {
-            let build_began = tine_core::clock::Instant::now();
+            let build_began = tine_base::clock::Instant::now();
             loop {
                 let gen0 = (self.cache_gen.load(Ordering::Acquire), self.held.epoch());
                 let built = self.load_all_pages();
@@ -3921,7 +3921,7 @@ impl Graph {
         }
         let trash = typed_trash_dir(&self.root, TrashEntryKind::Conflict);
         self.ensure_write_target(&trash)?;
-        crate::directory_durability::create_dir_all_durable(
+        tine_files::directory_durability::create_dir_all_durable(
             &trash,
             &self.root,
             &self.root_binding,
@@ -3930,7 +3930,7 @@ impl Graph {
             .file_name()
             .and_then(|value| value.to_str())
             .unwrap_or("file");
-        let staged = trash.join(crate::atomic_file::prefixed_name(
+        let staged = trash.join(tine_files::atomic_file::prefixed_name(
             &format!("{}__{reason}__", trash_stamp()),
             name,
         ));
@@ -3947,7 +3947,7 @@ impl Graph {
         let source = path.parent();
         let sync_dirs = |first: Option<&Path>, second: Option<&Path>| -> io::Result<()> {
             for dir in [first, second].into_iter().flatten() {
-                crate::directory_durability::sync_directory_entry(dir)?;
+                tine_files::directory_durability::sync_directory_entry(dir)?;
             }
             Ok(())
         };
@@ -4230,7 +4230,7 @@ impl Graph {
         let doc = tine_core::projection::page_dto_document(page, dto_is_org);
         let old = existing.map(|source| {
             #[cfg(feature = "test-faults")]
-            crate::cost_counters::old_source_parse();
+            tine_base::cost_counters::old_source_parse();
             let (mut old, opts) = parse_doc_with_opts(path, source);
             let cached = self
                 .with_cached(path, |row| row.map(|(_, cached)| Arc::clone(cached)))
@@ -4408,7 +4408,7 @@ fn parse_pages_parallel<I: Send, T: Send>(
                 .filter_map(|handle| match handle.join() {
                     Ok(shard) => Some(shard),
                     Err(_) => {
-                        tine_core::diag_line::diagnostic_line(
+                        tine_base::diag_line::diagnostic_line(
                             "Tine search index worker panicked after per-page isolation; its shard was not indexed",
                         );
                         None
@@ -4555,7 +4555,7 @@ fn walk_page_files(dir: &Path, mut visit: impl FnMut(PathBuf)) {
     let mut stack = vec![dir.to_path_buf()];
     while let Some(d) = stack.pop() {
         #[cfg(feature = "test-faults")]
-        crate::cost_counters::readdir();
+        tine_base::cost_counters::readdir();
         let Ok(rd) = fs::read_dir(&d) else { continue };
         for entry in rd.flatten() {
             let path = entry.path();
@@ -4589,7 +4589,7 @@ pub(crate) fn read_only_org(path: &Path, content: &str) -> bool {
         return false;
     }
     #[cfg(feature = "test-faults")]
-    crate::cost_counters::parse();
+    tine_base::cost_counters::parse();
     !tine_core::org::org_editable(content)
 }
 
@@ -4772,7 +4772,7 @@ pub(crate) fn trash_stamp() -> String {
     use std::sync::atomic::{AtomicU64, Ordering};
     use std::time::UNIX_EPOCH;
     static SEQ: AtomicU64 = AtomicU64::new(0);
-    let ms = tine_core::clock::system_now()
+    let ms = tine_base::clock::system_now()
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_millis())
         .unwrap_or(0);
@@ -4785,7 +4785,7 @@ pub(crate) fn trash_stamp() -> String {
 pub(crate) fn move_file_noreplace(src: &Path, dest: &Path) -> io::Result<()> {
     #[cfg(test)]
     write_target::assert_checked_target(dest);
-    crate::no_replace::move_file_noreplace(src, dest)
+    tine_files::no_replace::move_file_noreplace(src, dest)
 }
 
 pub(crate) fn remove_graph_file(path: &Path) -> io::Result<()> {
@@ -4818,7 +4818,7 @@ pub(crate) fn create_graph_dir_all(path: &Path) -> io::Result<()> {
 pub(crate) fn atomic_write_new(path: &Path, bytes: &[u8]) -> io::Result<()> {
     #[cfg(test)]
     write_target::assert_checked_target(path);
-    crate::atomic_file::atomic_write_new(path, bytes)
+    tine_files::atomic_file::atomic_write_new(path, bytes)
 }
 
 /// Atomic write: write to a temp file in the same directory, then rename. The
@@ -4838,7 +4838,7 @@ pub(crate) fn atomic_write_with_check(
 ) -> io::Result<()> {
     #[cfg(test)]
     write_target::assert_checked_target(path);
-    crate::atomic_file::atomic_write_with_check(path, bytes, check)
+    tine_files::atomic_file::atomic_write_with_check(path, bytes, check)
 }
 
 /// Copy into a newly-created destination without replacing a path that appeared
@@ -4848,19 +4848,19 @@ pub(crate) fn atomic_write_with_check(
 pub(crate) fn atomic_copy_new(src: &Path, dst: &Path) -> io::Result<()> {
     #[cfg(test)]
     write_target::assert_checked_target(dst);
-    use crate::atomic_file::{Mode, PreparedWrite, Source};
+    use tine_files::atomic_file::{Mode, PreparedWrite, Source};
     let input = fs::File::open(src)?;
     PreparedWrite::prepare(
         dst,
         Source::File(&input, u64::MAX),
         Mode::Default,
-        crate::atomic_file::TempTag::Restore,
+        tine_files::atomic_file::TempTag::Restore,
     )?
     .publish_and_sync(true)
 }
 
 /// Copy from an already-open source capability into a new destination while
-/// enforcing a byte ceiling during the stream (temp tag `.capture`, [`crate::atomic_file::TempTag::Capture`]). This is
+/// enforcing a byte ceiling during the stream (temp tag `.capture`, [`tine_files::atomic_file::TempTag::Capture`]). This is
 /// the native-capture path: it avoids reopening an attacker-replaceable
 /// pathname and avoids whole-value Android/IPC/base64 amplification.
 pub(crate) fn atomic_copy_file_new(
@@ -4870,12 +4870,12 @@ pub(crate) fn atomic_copy_file_new(
 ) -> io::Result<()> {
     #[cfg(test)]
     write_target::assert_checked_target(dst);
-    use crate::atomic_file::{Mode, PreparedWrite, Source};
+    use tine_files::atomic_file::{Mode, PreparedWrite, Source};
     PreparedWrite::prepare(
         dst,
         Source::File(input, max_bytes),
         Mode::Default,
-        crate::atomic_file::TempTag::Capture,
+        tine_files::atomic_file::TempTag::Capture,
     )?
     .publish_and_sync(true)
 }
@@ -5027,7 +5027,7 @@ mod explicit_index_diff_tests {
             index.update(path, &[], &names);
             let mut samples = Vec::new();
             for _ in 0..11 {
-                let start = tine_core::clock::Instant::now();
+                let start = tine_base::clock::Instant::now();
                 index.update(
                     path,
                     std::hint::black_box(&names),
@@ -6067,7 +6067,7 @@ mod tests {
             };
             fs::write(dir.join("pages").join(format!("Page {index:05}.md")), body).unwrap();
         }
-        let started = tine_core::clock::Instant::now();
+        let started = tine_base::clock::Instant::now();
         let store = model_store(&dir);
         let snapshot = published_snapshot(&store);
         let build_ms = started.elapsed().as_millis();
@@ -7680,7 +7680,7 @@ mod tests {
         let store = tine_store::Store::open(Path::new(&root), Default::default())
             .unwrap()
             .0;
-        let start = tine_core::clock::Instant::now();
+        let start = tine_base::clock::Instant::now();
         let orphans = tine_graph_features::assets::orphan_assets(&store).unwrap();
         eprintln!(
             "P11 cold orphan scan: {:?}; {} orphans",
@@ -8806,12 +8806,12 @@ mod tests {
         assert_eq!(state.highlights, vec![h, h2]);
         assert_eq!(state.page, Some(8));
         assert_eq!(state.scale, Some(1.9));
-        let root = tine_core::edn::parse_strict(&written).unwrap();
+        let root = tine_base::edn::parse_strict(&written).unwrap();
         assert_eq!(
             root.get("extra")
                 .unwrap()
                 .get("plugin")
-                .and_then(tine_core::edn::Edn::as_str),
+                .and_then(tine_base::edn::Edn::as_str),
             Some("keep")
         );
         drop(host);
@@ -9003,13 +9003,13 @@ mod tests {
     /// once the page can be written.
     #[cfg(unix)]
     fn page_update_lands(page_path: &Path) {
-        let deadline = tine_core::clock::Instant::now() + std::time::Duration::from_secs(30);
+        let deadline = tine_base::clock::Instant::now() + std::time::Duration::from_secs(30);
         while !fs::read_to_string(page_path)
             .unwrap()
             .contains("id:: 11111111-1111-1111-1111-111111111111")
         {
             assert!(
-                tine_core::clock::Instant::now() < deadline,
+                tine_base::clock::Instant::now() < deadline,
                 "the pending annotation page update never landed"
             );
             std::thread::sleep(std::time::Duration::from_millis(20));
@@ -9923,7 +9923,7 @@ mod tests {
                 .unwrap();
             snapshot.alias_edges();
             crate::query::real_page_names(&snapshot);
-            let began = tine_core::clock::Instant::now();
+            let began = tine_base::clock::Instant::now();
             for _ in 0..100 {
                 snapshot.memos.scope_derived_invalidation(
                     &snapshot,
@@ -11254,7 +11254,7 @@ mod fail_read_rollback_tests {
         fs::write(&path, "- bytes\n").unwrap();
         let graph = Graph::open(temp.path());
 
-        crate::directory_durability::take_synced_directories();
+        tine_files::directory_durability::take_synced_directories();
         let staged = match graph
             .transaction_withdraw_exact(&path, b"- bytes\n", "tx-undo")
             .unwrap()
@@ -11262,7 +11262,7 @@ mod fail_read_rollback_tests {
             Withdrawal::Exact(staged) => staged,
             _ => panic!("the bytes match"),
         };
-        let synced = crate::directory_durability::take_synced_directories();
+        let synced = tine_files::directory_durability::take_synced_directories();
         let last_sync_of = |dir: &Path| synced.iter().rposition(|synced| synced == dir);
         let source_sync = last_sync_of(path.parent().unwrap()).expect("source synced");
         let trash = staged.parent().unwrap();
@@ -11275,7 +11275,7 @@ mod fail_read_rollback_tests {
         // The trash exists now, so the injected failure lands on the move's sync.
         fs::write(&path, "- bytes\n").unwrap();
         let staged_before = fs::read_dir(trash).unwrap().count();
-        crate::directory_durability::fail_next_sync();
+        tine_files::directory_durability::fail_next_sync();
         let error = graph
             .transaction_withdraw_exact(&path, b"- bytes\n", "tx-undo")
             .err()

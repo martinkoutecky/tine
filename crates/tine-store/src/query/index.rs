@@ -98,7 +98,7 @@ impl PageFacts {
         #[cfg(test)]
         DERIVED_FACT_PAGES.with(|count| count.set(count.get() + 1));
         #[cfg(feature = "test-faults")]
-        crate::cost_counters::query_facts_derived();
+        tine_base::cost_counters::query_facts_derived();
         let (properties, tags) = super::page_facets(doc);
         let mut per_key: BTreeMap<String, DefaultHasher> = BTreeMap::new();
         let mut declares = false;
@@ -472,7 +472,7 @@ impl QueryIndex {
     ) -> QueryIndex {
         let mut delta = self.facts.delta.clone();
         #[cfg(feature = "test-faults")]
-        crate::cost_counters::query_facts_copies(delta.len() as u64);
+        tine_base::cost_counters::query_facts_copies(delta.len() as u64);
         let mut moved = RegistryDelta::default();
         for path in changed {
             let before = self.facts.get(path).cloned();
@@ -484,7 +484,7 @@ impl QueryIndex {
         let facts = if delta.len() > FACTS_DELTA_MAX {
             let mut base = (*self.facts.base).clone();
             #[cfg(feature = "test-faults")]
-            crate::cost_counters::query_facts_copies(base.len() as u64);
+            tine_base::cost_counters::query_facts_copies(base.len() as u64);
             for (path, facts) in delta {
                 match facts {
                     Some(facts) => base.insert(path, facts),
@@ -705,7 +705,7 @@ fn owner_rows(
     out: &mut Vec<OwnerRow>,
 ) {
     #[cfg(feature = "test-faults")]
-    crate::cost_counters::query_registry_pages_read();
+    tine_base::cost_counters::query_registry_pages_read();
     let page_id = entry.rel_path_str();
     let mut push =
         |owner_type: OwnerType, owner_id: String, ordinal: usize, key: &str, value: &str| {

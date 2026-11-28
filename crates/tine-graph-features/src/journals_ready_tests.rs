@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn captured_feed_looks_up_only_the_missing_owners_diagnostic() {
-    use tine_store::cost_counters::unreadable_path_probes;
+    use tine_base::cost_counters::unreadable_path_probes;
 
     let files = [
         ("journals/2000_01_02.md".into(), vec![0xff]),

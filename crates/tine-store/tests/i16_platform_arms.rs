@@ -238,7 +238,11 @@ fn host_publication_witnesses_cover_exactly_the_five_shipped_targets() {
     let _integration_guard = crate::integration_lock();
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let mut checked = 0;
-    for entry in walk(&root.join("src")) {
+    let sources = [
+        walk(&root.join("src")),
+        walk(&root.join("../tine-files/src")),
+    ];
+    for entry in sources.concat() {
         let source = fs::read_to_string(&entry).unwrap();
         let (count, errors) = family_errors(&entry.display().to_string(), &source);
         checked += count;
@@ -255,10 +259,12 @@ fn host_publication_witnesses_cover_exactly_the_five_shipped_targets() {
         // GH #811's Android-only mtime reset adds five standalone arms: its
         // two counters, `set_modified_at`, and the read and reset around
         // rename_replace's rename (D-20261031-MTIME).
-        ("src/atomic_file.rs", 10),
-        // The Windows-only best-effort flush module adds a standalone arm.
-        ("src/directory_durability.rs", 3),
-        ("src/no_replace.rs", 8),
+        ("../tine-files/src/atomic_file.rs", 10),
+        // The Windows-only best-effort flush module adds a standalone arm, and
+        // its process-wide flush counts (read by tine-store's storage report)
+        // another.
+        ("../tine-files/src/directory_durability.rs", 4),
+        ("../tine-files/src/no_replace.rs", 8),
     ];
     let found = pinned.map(|(file, _)| {
         let source = fs::read_to_string(root.join(file)).unwrap();
@@ -266,9 +272,10 @@ fn host_publication_witnesses_cover_exactly_the_five_shipped_targets() {
     });
     assert_eq!(found, pinned);
     assert!(checked >= pinned.iter().map(|(_, n)| n).sum());
-    let atomic = fs::read_to_string(root.join("src/atomic_file.rs")).unwrap();
+    let atomic = fs::read_to_string(root.join("../tine-files/src/atomic_file.rs")).unwrap();
     assert!(atomic.contains("MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH"));
-    let directory = fs::read_to_string(root.join("src/directory_durability.rs")).unwrap();
+    let directory =
+        fs::read_to_string(root.join("../tine-files/src/directory_durability.rs")).unwrap();
     assert!(directory.contains("!private") && directory.contains("DirectoryWitness::Unsupported"));
 }
 
@@ -278,7 +285,7 @@ fn host_publication_witnesses_cover_exactly_the_five_shipped_targets() {
 fn platform_family_guard_rejects_a_dropped_ios_arm() {
     let _integration_guard = crate::integration_lock();
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let source = fs::read_to_string(root.join("src/atomic_file.rs")).unwrap();
+    let source = fs::read_to_string(root.join("../tine-files/src/atomic_file.rs")).unwrap();
     let positive = "#[cfg(any(\n        target_os = \"linux\",\n        target_os = \"android\",\n        target_os = \"macos\",\n        target_os = \"ios\"\n    ))]\n    {\n        // GH #811: on Android shared storage";
     assert_eq!(source.matches(positive).count(), 1);
     let dropped = source.replace(
@@ -305,9 +312,9 @@ fn every_positive_ios_cfg_omission_is_rejected() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let mut probed = 0;
     for file in [
-        "src/atomic_file.rs",
-        "src/directory_durability.rs",
-        "src/no_replace.rs",
+        "../tine-files/src/atomic_file.rs",
+        "../tine-files/src/directory_durability.rs",
+        "../tine-files/src/no_replace.rs",
     ] {
         let source = fs::read_to_string(root.join(file)).unwrap();
         let mut at = 0;
@@ -360,7 +367,7 @@ fn walk(dir: &Path) -> Vec<std::path::PathBuf> {
 fn one_no_replace_owner_covers_all_shipped_targets() {
     let _integration_guard = crate::integration_lock();
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let owner = fs::read_to_string(root.join("src/no_replace.rs")).unwrap();
+    let owner = fs::read_to_string(root.join("../tine-files/src/no_replace.rs")).unwrap();
     for target in ["linux", "android", "macos", "ios", "windows"] {
         assert!(owner.contains(&format!("target_os = \"{target}\"")) ||
             (target == "windows" && owner.contains("#[cfg(windows)]")),

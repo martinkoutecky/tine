@@ -22,7 +22,7 @@ pub fn take_query_export_work(root: &std::path::Path) -> QueryExportWork {
         .unwrap_or_default()
 }
 
-pub(crate) fn source_store_open(root: &std::path::Path) {
+pub fn source_store_open(root: &std::path::Path) {
     QUERY_EXPORT_WORK
         .lock()
         .unwrap()
@@ -45,7 +45,7 @@ pub fn query_uuid_block(uuid: &str) {
         .0 += 1;
 }
 
-pub(crate) fn query_uuid_index_key(uuid: &str) {
+pub fn query_uuid_index_key(uuid: &str) {
     UUID_BLOCK_VISITS
         .lock()
         .unwrap()
@@ -118,12 +118,12 @@ static MODEL_CHECK_INPUT_CHECKS: AtomicU64 = AtomicU64::new(0);
 static MODEL_CHECK_SAVE_PARSES: AtomicU64 = AtomicU64::new(0);
 static SAVE_SERIALIZATIONS: AtomicU64 = AtomicU64::new(0);
 static MODEL_CHECK_SERIALIZATIONS: AtomicU64 = AtomicU64::new(0);
-pub(crate) static HOST_RECONCILE_VISITS: AtomicU64 = AtomicU64::new(0);
-pub(crate) static HOST_DRAFT_RECORD_VISITS: AtomicU64 = AtomicU64::new(0);
-pub(crate) static HOST_CANDIDATE_VISITS: AtomicU64 = AtomicU64::new(0);
-pub(crate) static HOST_WORKER_KEY_VISITS: AtomicU64 = AtomicU64::new(0);
-pub(crate) static HOST_BOOK_VISITS: AtomicU64 = AtomicU64::new(0);
-pub(crate) static HOST_DEBOUNCED_SAVES: AtomicU64 = AtomicU64::new(0);
+pub static HOST_RECONCILE_VISITS: AtomicU64 = AtomicU64::new(0);
+pub static HOST_DRAFT_RECORD_VISITS: AtomicU64 = AtomicU64::new(0);
+pub static HOST_CANDIDATE_VISITS: AtomicU64 = AtomicU64::new(0);
+pub static HOST_WORKER_KEY_VISITS: AtomicU64 = AtomicU64::new(0);
+pub static HOST_BOOK_VISITS: AtomicU64 = AtomicU64::new(0);
+pub static HOST_DEBOUNCED_SAVES: AtomicU64 = AtomicU64::new(0);
 
 thread_local! {
     static WATCHER_READ_CAUSE: std::cell::Cell<WatcherReadCause> = const { std::cell::Cell::new(WatcherReadCause::Other) };
@@ -142,11 +142,11 @@ thread_local! {
 
 /// Calling thread's precise page-lifecycle summary work: one per changed
 /// path read on both sides, per named path checked against them, and per
-/// fileless name looked up on both sides (D-20261102-PERF row 3, review F2).
+/// fileless name looked up on both sides.
 pub fn lifecycle_work() -> u64 {
     LIFECYCLE_WORK.with(std::cell::Cell::get)
 }
-pub(crate) fn lifecycle_probe() {
+pub fn lifecycle_probe() {
     LIFECYCLE_WORK.with(|work| work.set(work.get() + 1));
 }
 
@@ -154,19 +154,19 @@ pub(crate) fn lifecycle_probe() {
 pub fn journal_work() -> (usize, usize, usize) {
     JOURNAL_WORK.with(std::cell::Cell::get)
 }
-pub(crate) fn journal_day_visit() {
+pub fn journal_day_visit() {
     JOURNAL_WORK.with(|work| {
         let (days, sorts, refs) = work.get();
         work.set((days + 1, sorts, refs));
     });
 }
-pub(crate) fn inventory_sort() {
+pub fn inventory_sort() {
     JOURNAL_WORK.with(|work| {
         let (days, sorts, refs) = work.get();
         work.set((days, sorts + 1, refs));
     });
 }
-pub(crate) fn journal_reference_visit() {
+pub fn journal_reference_visit() {
     JOURNAL_WORK.with(|work| {
         let (days, sorts, refs) = work.get();
         work.set((days, sorts, refs + 1));
@@ -177,7 +177,7 @@ pub(crate) fn journal_reference_visit() {
 pub fn unreadable_path_probes() -> usize {
     UNREADABLE_PATH_PROBES.with(std::cell::Cell::get)
 }
-pub(crate) fn unreadable_path_probe() {
+pub fn unreadable_path_probe() {
     UNREADABLE_PATH_PROBES.with(|work| work.set(work.get() + 1));
 }
 
@@ -185,7 +185,7 @@ pub(crate) fn unreadable_path_probe() {
 /// forwarded (the echo of a held page's change, often its own save): its
 /// whole-file reads go to `observation_reads`, billed by cause rather than
 /// by thread (contract §5.4, O5).
-pub(crate) fn observing<R>(observe: impl FnOnce() -> R) -> R {
+pub fn observing<R>(observe: impl FnOnce() -> R) -> R {
     struct Reset;
     impl Drop for Reset {
         fn drop(&mut self) {
@@ -199,7 +199,7 @@ pub(crate) fn observing<R>(observe: impl FnOnce() -> R) -> R {
 
 /// Mark the current thread as the watcher's: its file reads (whole, preamble
 /// and hash) and by-path stamps go to `watcher_reads` / `watcher_stamps_by_path`.
-pub(crate) fn mark_watcher_thread() {
+pub fn mark_watcher_thread() {
     WATCHER.with(|watcher| watcher.set(true));
 }
 
@@ -238,7 +238,7 @@ pub struct WatcherReadCycle {
 }
 
 #[derive(Clone, Copy)]
-pub(crate) enum WatcherReadCause {
+pub enum WatcherReadCause {
     InitialHash,
     RacyRehash,
     MetadataRetry,
@@ -265,7 +265,7 @@ pub fn take_watcher_read_trace() -> Vec<WatcherReadCycle> {
         .unwrap_or_default()
 }
 
-pub(crate) struct WatcherCycle(Option<usize>);
+pub struct WatcherCycle(Option<usize>);
 
 impl Drop for WatcherCycle {
     fn drop(&mut self) {
@@ -273,7 +273,7 @@ impl Drop for WatcherCycle {
     }
 }
 
-pub(crate) fn watcher_cycle(trigger: &'static str, full: bool) -> WatcherCycle {
+pub fn watcher_cycle(trigger: &'static str, full: bool) -> WatcherCycle {
     let index = WATCHER_READ_TRACE
         .lock()
         .unwrap()
@@ -291,7 +291,7 @@ pub(crate) fn watcher_cycle(trigger: &'static str, full: bool) -> WatcherCycle {
     WatcherCycle(WATCHER_READ_CYCLE.with(|cycle| cycle.replace(index)))
 }
 
-pub(crate) struct WatcherCause(WatcherReadCause);
+pub struct WatcherCause(WatcherReadCause);
 
 impl Drop for WatcherCause {
     fn drop(&mut self) {
@@ -299,7 +299,7 @@ impl Drop for WatcherCause {
     }
 }
 
-pub(crate) fn watcher_read_cause(cause: WatcherReadCause) -> WatcherCause {
+pub fn watcher_read_cause(cause: WatcherReadCause) -> WatcherCause {
     WatcherCause(WATCHER_READ_CAUSE.with(|current| current.replace(cause)))
 }
 
@@ -395,7 +395,7 @@ pub struct Counts {
     pub icon_page_probes: u64,
     /// Pages examined while building or patching the alias relation: every
     /// page for a walk (cold build, alias-spelling listing), the changed
-    /// pages only for a per-edit delta (D-20261018-M2c).
+    /// pages only for a per-edit delta.
     pub alias_page_probes: u64,
     /// Blocks inspected while constructing changed-page reference signatures.
     pub signature_block_probes: u64,
@@ -648,7 +648,7 @@ pub fn snapshot() -> Counts {
 
 /// Bill the unchanged save inside a model check: the store parses it made
 /// (one caller at a time in cost tests).
-pub(crate) fn model_check_save<R>(save: impl FnOnce() -> R) -> R {
+pub fn model_check_save<R>(save: impl FnOnce() -> R) -> R {
     let before = PARSES.load(Ordering::Relaxed);
     let serializations = SAVE_SERIALIZATIONS.load(Ordering::Relaxed);
     let result = save();
@@ -663,14 +663,14 @@ pub(crate) fn model_check_save<R>(save: impl FnOnce() -> R) -> R {
     result
 }
 
-pub(crate) fn save_serialization() {
+pub fn save_serialization() {
     SAVE_SERIALIZATIONS.fetch_add(1, Ordering::Relaxed);
 }
 
 /// Bill one model check: `check` returns its result; the store parses and
 /// page-byte input checks it made are those counters' growth meanwhile (one
 /// caller at a time in cost tests).
-pub(crate) fn model_check<R>(check: impl FnOnce() -> R) -> R {
+pub fn model_check<R>(check: impl FnOnce() -> R) -> R {
     let before = PARSES.load(Ordering::Relaxed);
     let inputs_before = PARSE_INPUT_CHECKS.load(Ordering::Relaxed);
     let started = std::time::Instant::now();
@@ -685,20 +685,20 @@ pub(crate) fn model_check<R>(check: impl FnOnce() -> R) -> R {
     result
 }
 
-pub(crate) fn file_rename() {
+pub fn file_rename() {
     FILE_RENAMES.fetch_add(1, Ordering::Relaxed);
 }
 
-pub(crate) fn save_path_resolution() {
+pub fn save_path_resolution() {
     SAVE_PATH_RESOLUTIONS.fetch_add(1, Ordering::Relaxed);
 }
-pub(crate) fn rename_map_clone() {
+pub fn rename_map_clone() {
     RENAME_MAP_CLONES.fetch_add(1, Ordering::Relaxed);
 }
-pub(crate) fn rename_title_probes(entries: usize) {
+pub fn rename_title_probes(entries: usize) {
     RENAME_TITLE_PROBES.fetch_add(entries as u64, Ordering::Relaxed);
 }
-pub(crate) fn parse_input_check() {
+pub fn parse_input_check() {
     PARSE_INPUT_CHECKS.fetch_add(1, Ordering::Relaxed);
     THREAD_PARSE_INPUT_CHECKS.with(|checks| checks.set(checks.get() + 1));
 }
@@ -709,13 +709,13 @@ pub fn thread_parse_input_checks() -> usize {
     THREAD_PARSE_INPUT_CHECKS.with(std::cell::Cell::get)
 }
 
-pub(crate) fn asset_ref_document() {
+pub fn asset_ref_document() {
     ASSET_REF_DOCUMENTS.fetch_add(1, Ordering::Relaxed);
 }
 /// Bill the asset-reference scans and time of one orphan check made under
 /// the writer: `scan` returns its result, and the documents it scanned are
 /// the counter's growth meanwhile (one caller at a time in cost tests).
-pub(crate) fn orphan_check<R>(scan: impl FnOnce() -> R) -> R {
+pub fn orphan_check<R>(scan: impl FnOnce() -> R) -> R {
     let before = ASSET_REF_DOCUMENTS.load(Ordering::Relaxed);
     let started = std::time::Instant::now();
     let result = scan();
@@ -726,49 +726,49 @@ pub(crate) fn orphan_check<R>(scan: impl FnOnce() -> R) -> R {
     result
 }
 
-pub(crate) fn held_read_forward() {
+pub fn held_read_forward() {
     HELD_READ_FORWARDS.fetch_add(1, Ordering::Relaxed);
 }
 
-pub(crate) fn host_publication_probes(count: usize) {
+pub fn host_publication_probes(count: usize) {
     HOST_PUBLICATION_PROBES.fetch_add(count as u64, Ordering::Relaxed);
 }
 
-pub(crate) fn name_inventory_entries(count: usize) {
+pub fn name_inventory_entries(count: usize) {
     NAME_INVENTORY_ENTRIES.fetch_add(count as u64, Ordering::Relaxed);
 }
-pub(crate) fn transaction_rewrite() {
+pub fn transaction_rewrite() {
     TRANSACTION_REWRITES.fetch_add(1, Ordering::Relaxed);
 }
-pub(crate) fn store_read() {
+pub fn store_read() {
     STORE_READS.fetch_add(1, Ordering::Relaxed);
 }
-pub(crate) fn asset_stamp_by_path() {
+pub fn asset_stamp_by_path() {
     if !on_watcher() {
         ASSET_STAMPS_BY_PATH.fetch_add(1, Ordering::Relaxed);
     }
 }
-pub(crate) fn listing_stamp() {
+pub fn listing_stamp() {
     if !on_watcher() {
         LISTING_STAMPS.fetch_add(1, Ordering::Relaxed);
     }
 }
-pub(crate) fn asset_listing_stamp() {
+pub fn asset_listing_stamp() {
     if !on_watcher() {
         ASSET_LISTING_STAMPS.fetch_add(1, Ordering::Relaxed);
     }
 }
-pub(crate) fn stamp_by_path() {
+pub fn stamp_by_path() {
     if on_watcher() {
         WATCHER_STAMPS_BY_PATH.fetch_add(1, Ordering::Relaxed);
         return;
     }
     STAMPS_BY_PATH.fetch_add(1, Ordering::Relaxed);
 }
-pub(crate) fn readdir() {
+pub fn readdir() {
     READDIR.fetch_add(1, Ordering::Relaxed);
 }
-pub(crate) fn full_read() {
+pub fn full_read() {
     if watcher_read() {
         return;
     }
@@ -778,7 +778,7 @@ pub(crate) fn full_read() {
         FULL_READS.fetch_add(1, Ordering::Relaxed);
     }
 }
-pub(crate) fn preamble_read() {
+pub fn preamble_read() {
     if !watcher_read() {
         PREAMBLE_READS.fetch_add(1, Ordering::Relaxed);
     }
@@ -796,63 +796,63 @@ static PREAMBLE_OPEN_DELAY_US: AtomicU64 = AtomicU64::new(0);
 pub fn set_preamble_open_delay(micros: u64) {
     PREAMBLE_OPEN_DELAY_US.store(micros, Ordering::Relaxed);
 }
-pub(crate) fn parse() {
+pub fn parse() {
     PARSES.fetch_add(1, Ordering::Relaxed);
 }
-pub(crate) fn old_source_parse() {
+pub fn old_source_parse() {
     OLD_SOURCE_PARSES.fetch_add(1, Ordering::Relaxed);
 }
-pub(crate) fn corpus() {
+pub fn corpus() {
     CORPUS.fetch_add(1, Ordering::Relaxed);
 }
-pub(crate) fn namespace_name_visit() {
+pub fn namespace_name_visit() {
     NAMESPACE_NAME_VISITS.fetch_add(1, Ordering::Relaxed);
 }
-pub(crate) fn fsync() {
+pub fn fsync() {
     FSYNCS.fetch_add(1, Ordering::Relaxed);
 }
-pub(crate) fn wrote(bytes: usize) {
+pub fn wrote(bytes: usize) {
     BYTES_WRITTEN.fetch_add(bytes as u64, Ordering::Relaxed);
     FILES_WRITTEN.fetch_add(1, Ordering::Relaxed);
 }
-pub(crate) fn snapshot_rebuild() {
+pub fn snapshot_rebuild() {
     SNAPSHOT_REBUILDS.fetch_add(1, Ordering::Relaxed);
 }
-pub(crate) fn snapshot_elapsed(duration: std::time::Duration) {
+pub fn snapshot_elapsed(duration: std::time::Duration) {
     SNAPSHOT_NANOS.fetch_add(duration.as_nanos() as u64, Ordering::Relaxed);
 }
 /// Add count to the process-global relaxed-atomic probe total.
-pub(crate) fn memo_page_probes(count: u64) {
+pub fn memo_page_probes(count: u64) {
     MEMO_PAGE_PROBES.fetch_add(count, Ordering::Relaxed);
 }
-pub(crate) fn shared_tree_node_copy() {
+pub fn shared_tree_node_copy() {
     SHARED_TREE_NODE_COPIES.fetch_add(1, Ordering::Relaxed);
 }
-pub(crate) fn cache_page_copies(count: u64) {
+pub fn cache_page_copies(count: u64) {
     CACHE_PAGE_COPIES.fetch_add(count, Ordering::Relaxed);
 }
-pub(crate) fn icon_page_probe() {
+pub fn icon_page_probe() {
     ICON_PAGE_PROBES.fetch_add(1, Ordering::Relaxed);
 }
-pub(crate) fn alias_page_probe() {
+pub fn alias_page_probe() {
     ALIAS_PAGE_PROBES.fetch_add(1, Ordering::Relaxed);
 }
-pub(crate) fn signature_block_probe() {
+pub fn signature_block_probe() {
     SIGNATURE_BLOCK_PROBES.fetch_add(1, Ordering::Relaxed);
 }
-pub(crate) fn query_facts_copies(count: u64) {
+pub fn query_facts_copies(count: u64) {
     QUERY_FACTS_COPIES.fetch_add(count, Ordering::Relaxed);
 }
-pub(crate) fn query_facts_derived() {
+pub fn query_facts_derived() {
     QUERY_FACTS_DERIVED.fetch_add(1, Ordering::Relaxed);
 }
-pub(crate) fn query_carry_block_probe() {
+pub fn query_carry_block_probe() {
     QUERY_CARRY_BLOCK_PROBES.fetch_add(1, Ordering::Relaxed);
 }
-pub(crate) fn query_registry_pages_read() {
+pub fn query_registry_pages_read() {
     QUERY_REGISTRY_PAGES_READ.fetch_add(1, Ordering::Relaxed);
 }
-pub(crate) fn hash_read() {
+pub fn hash_read() {
     if !watcher_read() {
         HASH_READS.fetch_add(1, Ordering::Relaxed);
     }
@@ -863,13 +863,13 @@ pub(crate) fn hash_read() {
 pub fn take_byte_hashes() -> u64 {
     BYTE_HASHES.swap(0, Ordering::Relaxed)
 }
-pub(crate) fn byte_hash() {
+pub fn byte_hash() {
     if !on_watcher() {
         BYTE_HASHES.fetch_add(1, Ordering::Relaxed);
     }
 }
 
 #[cfg(feature = "test-faults")]
-pub(crate) fn transaction_record_probe() {
+pub fn transaction_record_probe() {
     TRANSACTION_RECORD_PROBES.fetch_add(1, Ordering::Relaxed);
 }

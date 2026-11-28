@@ -11,9 +11,8 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
-use tine_store::{
-    cost_counters, Area, EditKind, PageId, Refusal, SaveBase, Store, TrashIf, TxOutcome, Why,
-};
+use tine_base::cost_counters;
+use tine_store::{Area, EditKind, PageId, Refusal, SaveBase, Store, TrashIf, TxOutcome, Why};
 
 use tine_store as store_crate;
 #[path = "../src/test_host_writer.rs"]

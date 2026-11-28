@@ -1,0 +1,28 @@
+[package]
+name = "tine-files"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+doctest = false
+
+[features]
+# Test-only fault hooks and counters for this crate's and downstream crates'
+# tests; a shipped build never enables it.
+test-faults = ["tine-base/test-faults"]
+
+[dependencies]
+tine-base = { path = "../tine-base" }
+libc = "0.2"
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+cap-std = "4.0.2"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_Security", "Win32_Storage_FileSystem"] }
+
+[dev-dependencies]
+# Run this crate's own tests with its fault hooks and counters on.
+tine-files = { path = ".", features = ["test-faults"] }
+tempfile = "3"

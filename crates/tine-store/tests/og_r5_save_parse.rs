@@ -1,7 +1,8 @@
 //! I-15: a host save plans with one old-source parse and one splice check, then
 //! publishes by reparsing the written bytes.
 use std::fs;
-use tine_store::{cost_counters, EditKind, PageId, SaveBase, Store};
+use tine_base::cost_counters;
+use tine_store::{EditKind, PageId, SaveBase, Store};
 
 #[test]
 fn ordinary_host_save_plans_two_parses_and_publishes_the_written_tree() {

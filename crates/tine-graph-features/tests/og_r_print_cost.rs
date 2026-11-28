@@ -3,8 +3,8 @@
 //! run beside it.
 use std::fs;
 use std::path::PathBuf;
+use tine_base::cost_counters;
 use tine_graph_features::print;
-use tine_store::cost_counters;
 use tine_store::Store;
 
 fn graph(pages: &[(String, String)]) -> PathBuf {

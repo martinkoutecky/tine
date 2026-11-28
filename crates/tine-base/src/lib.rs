@@ -1,0 +1,15 @@
+//! tine-base: the leaf utilities the other Tine crates share (the clock, the
+//! diagnostic line, the EDN reader and writer, MIME types, graph path display,
+//! the bench event sink and the test cost counters). It holds no graph model.
+
+pub mod bench_events;
+pub mod clock;
+#[cfg(feature = "test-faults")]
+pub mod cost_counters;
+pub mod diag_line;
+pub mod edn;
+pub mod graph_paths;
+pub mod latency;
+pub mod media_mime;
+/// Pure policy of the browser module's panic hook (lsdoc-wasm).
+pub mod wasm_panic_report;

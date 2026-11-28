@@ -222,7 +222,7 @@ fn m4_c5_native_moved_root_keeps_physical_orphans_and_recovers_after_adoption() 
         fs::remove_dir(&target).unwrap();
     }
     fs::rename(app.join("drafts-v2/old-path"), &target).unwrap();
-    crate::directory_durability::sync_private_directory(target.parent().unwrap()).unwrap();
+    tine_files::directory_durability::sync_private_directory(target.parent().unwrap()).unwrap();
     let io = ProductionIo::attach(
         &moved,
         &app,
@@ -563,7 +563,7 @@ fn sb1_c8_native_unicode_admission_and_noreplace_follow_volume() {
                 "{incumbent:?}/{proposed:?}: {admission:?}"
             );
             assert_eq!(
-                crate::atomic_file::atomic_write_new(&new, INPUT)
+                tine_files::atomic_file::atomic_write_new(&new, INPUT)
                     .unwrap_err()
                     .kind(),
                 std::io::ErrorKind::AlreadyExists
@@ -584,7 +584,7 @@ fn sb1_c8_native_unicode_admission_and_noreplace_follow_volume() {
                 "rename onto {incumbent:?}/{proposed:?}: {rename_admission:?}"
             );
             assert_eq!(
-                crate::no_replace::move_file_noreplace(&incoming, &new)
+                tine_files::no_replace::move_file_noreplace(&incoming, &new)
                     .unwrap_err()
                     .kind(),
                 std::io::ErrorKind::AlreadyExists
@@ -597,13 +597,13 @@ fn sb1_c8_native_unicode_admission_and_noreplace_follow_volume() {
                 struct Reset;
                 impl Drop for Reset {
                     fn drop(&mut self) {
-                        crate::no_replace::REFUSE_NOREPLACE_FLAG.with(|flag| flag.set(false));
+                        tine_files::no_replace::REFUSE_NOREPLACE_FLAG.with(|flag| flag.set(false));
                     }
                 }
-                crate::no_replace::REFUSE_NOREPLACE_FLAG.with(|flag| flag.set(true));
+                tine_files::no_replace::REFUSE_NOREPLACE_FLAG.with(|flag| flag.set(true));
                 let _reset = Reset;
                 assert_eq!(
-                    crate::no_replace::move_file_noreplace(&incoming, &new)
+                    tine_files::no_replace::move_file_noreplace(&incoming, &new)
                         .unwrap_err()
                         .kind(),
                     std::io::ErrorKind::AlreadyExists
@@ -615,7 +615,7 @@ fn sb1_c8_native_unicode_admission_and_noreplace_follow_volume() {
                 admission.is_ok(),
                 "distinct physical slot {incumbent:?}/{proposed:?}: {admission:?}"
             );
-            crate::atomic_file::atomic_write_new(&new, INPUT).unwrap();
+            tine_files::atomic_file::atomic_write_new(&new, INPUT).unwrap();
             assert_eq!(fs::read(&new).unwrap(), INPUT);
             // Files that coexist must retain separate identities and remain
             // editable, even if their logical name folds happen to collide.
@@ -754,7 +754,7 @@ fn m4_c8_native_case_insensitive_volume_admission_refuses_collision() {
     // The same create-new primitive used by PreparedWrite::publish(true)
     // must refuse the folded physical slot, independently of admission.
     assert_eq!(
-        crate::atomic_file::atomic_write_new(&upper, INPUT)
+        tine_files::atomic_file::atomic_write_new(&upper, INPUT)
             .unwrap_err()
             .kind(),
         std::io::ErrorKind::AlreadyExists
@@ -816,7 +816,7 @@ fn m4_c6_native_withdraw_witnesses_durable_chain_and_same_volume_move() {
         let durable_file = fs::OpenOptions::new().write(true).open(&source).unwrap();
         durable_file.sync_all().unwrap();
         drop(durable_file);
-        crate::directory_durability::sync_directory_entry(source.parent().unwrap()).unwrap();
+        tine_files::directory_durability::sync_directory_entry(source.parent().unwrap()).unwrap();
         let store = crate::Store::open(&root, Default::default()).unwrap().0;
         let trash = root.join("logseq/.tine-trash/conflicts");
         if !fresh {
@@ -826,7 +826,7 @@ fn m4_c6_native_withdraw_witnesses_durable_chain_and_same_volume_move() {
                 .transaction_withdraw_exact(&root.join("pages/prior.md"), OLD, "m4-prior")
                 .unwrap();
         }
-        crate::directory_durability::take_synced_directories();
+        tine_files::directory_durability::take_synced_directories();
         let result = store
             .graph
             .transaction_withdraw_exact(&source, OLD, "m4-power")
@@ -837,7 +837,7 @@ fn m4_c6_native_withdraw_witnesses_durable_chain_and_same_volume_move() {
         assert_eq!(payload.parent(), Some(trash.as_path()));
         assert_eq!(fs::read(&payload).unwrap(), OLD);
         assert!(!source.exists());
-        let syncs = crate::directory_durability::take_synced_directories();
+        let syncs = tine_files::directory_durability::take_synced_directories();
         if fresh {
             for parent in [
                 root.clone(),

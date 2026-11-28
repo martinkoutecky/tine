@@ -773,9 +773,9 @@ pub fn run() {
         None => builder,
     };
 
-    // Bench-only (`tine_store::bench_events`): the window reports its
+    // Bench-only (`tine_base::bench_events`): the window reports its
     // carry-over unfreeze only while `TINE_BENCH_EVENTS` names an events file.
-    let builder = if tine_store::bench_events::enabled() {
+    let builder = if tine_base::bench_events::enabled() {
         builder.append_invoke_initialization_script("globalThis.__TINE_BENCH_EVENTS__ = true;")
     } else {
         builder

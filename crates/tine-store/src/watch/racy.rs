@@ -38,8 +38,8 @@ pub(super) fn hash_settled(path: &Path, value: &mut Stamp) -> std::io::Result<bo
     for _attempt in 0..3 {
         #[cfg(feature = "test-faults")]
         let _cause = (_attempt > 0).then(|| {
-            crate::cost_counters::watcher_read_cause(
-                crate::cost_counters::WatcherReadCause::MetadataRetry,
+            tine_base::cost_counters::watcher_read_cause(
+                tine_base::cost_counters::WatcherReadCause::MetadataRetry,
             )
         });
         let revision = hash_revision(path);

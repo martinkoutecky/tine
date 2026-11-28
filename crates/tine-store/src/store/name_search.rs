@@ -13,7 +13,7 @@ impl WholeGraph {
             .explicit_reference_names()
             .inspect(|_| {
                 #[cfg(feature = "test-faults")]
-                crate::cost_counters::journal_reference_visit();
+                tine_base::cost_counters::journal_reference_visit();
             })
             .filter_map(|name| {
                 let date = self.journal_format.parse(name)?;

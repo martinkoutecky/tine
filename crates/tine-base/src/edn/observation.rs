@@ -6,7 +6,7 @@ use serde_json::{json, Value};
 pub fn observe(source: &str, operation: &str) -> String {
     let observed = match operation {
         "observe-first" => parse(source).map(observe_value),
-        "observe-stream" => forms(source, Mode::Query).map(|forms| {
+        "observe-stream" => forms(source, Mode::Query, |_| false).map(|forms| {
             json!([
                 "stream",
                 forms.into_iter().map(observe_form).collect::<Vec<_>>()

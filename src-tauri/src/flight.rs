@@ -94,7 +94,7 @@ static DIRTY: AtomicBool = AtomicBool::new(false);
 
 static FLIGHT: Mutex<FlightRing> = Mutex::new(FlightRing::new());
 /// One bounded latency histogram per timing name in [`TIMING_NAMES`].
-static TIMINGS: Mutex<BTreeMap<&'static str, tine_core::latency::LatencyHist>> =
+static TIMINGS: Mutex<BTreeMap<&'static str, tine_base::latency::LatencyHist>> =
     Mutex::new(BTreeMap::new());
 static START: OnceLock<std::time::Instant> = OnceLock::new();
 
@@ -346,7 +346,7 @@ pub(crate) fn record_panic(info: &std::panic::PanicHookInfo<'_>) {
     // A panic crate code provokes and catches on purpose (an index probe
     // narrowing a failed build to its bad file, one per probe build) ends no
     // process: the flusher publishes it, no sync per panic.
-    if tine_core::diag_line::panics_contained() {
+    if tine_base::diag_line::panics_contained() {
         DIRTY.store(true, Ordering::Release);
         return;
     }
@@ -1814,7 +1814,7 @@ mod tests {
             }
             "contained-panic" => {
                 crate::debug::install_panic_logger();
-                let contained = tine_core::diag_line::ContainedPanics::enter();
+                let contained = tine_base::diag_line::ContainedPanics::enter();
                 let caught = std::panic::catch_unwind(|| {
                     std::panic::panic_any(String::from("PRIVATE_PROBE_PAYLOAD"))
                 });

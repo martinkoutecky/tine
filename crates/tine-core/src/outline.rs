@@ -254,7 +254,7 @@ pub(crate) fn first_header_start(text: &str, format: OutlineFormat) -> Option<us
 /// Headers, or none (with a diagnostic) when the outline is not representable.
 pub(crate) fn headers_or_none(text: &str, format: OutlineFormat) -> Vec<Header> {
     headers(text, format).unwrap_or_else(|refusal| {
-        crate::diag_line::diagnostic_line(match refusal {
+        tine_base::diag_line::diagnostic_line(match refusal {
             Refusal::Unowned => "page outline not owned by lsdoc; shown as page text",
             Refusal::NotOnePerLine { .. } => {
                 "page outline has two blocks on one line; shown as page text"

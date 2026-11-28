@@ -28,7 +28,7 @@ pub fn query_request_by_uuid(
         let mut stack: Vec<_> = page.document.roots.iter().collect();
         while let Some(block) = stack.pop() {
             #[cfg(feature = "test-faults")]
-            tine_store::cost_counters::query_uuid_block(uuid);
+            tine_base::cost_counters::query_uuid_block(uuid);
             stack.extend(block.children.iter());
             if block
                 .property("id")

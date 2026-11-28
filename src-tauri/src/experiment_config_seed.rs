@@ -223,7 +223,7 @@ fn stage(release: &Path, staging: &Path) -> io::Result<Vec<&'static str>> {
             copied.push(*entry);
         }
     }
-    tine_store::directory_durability::sync_directory_entry(staging)?;
+    tine_files::directory_durability::sync_directory_entry(staging)?;
     Ok(copied)
 }
 

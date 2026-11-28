@@ -3,10 +3,10 @@
 //! renames through the store, and an occupied destination is still refused
 //! with nothing moved. Uses this crate's own `Store` so the `cfg(test)` flag
 //! reaches the one no-replace owner.
-use crate::no_replace::REFUSE_NOREPLACE_FLAG;
 use crate::{Area, EditKind, SaveBase, Store, TxOutcome};
 use std::fs;
 use tine_core::model::PageDto;
+use tine_files::no_replace::REFUSE_NOREPLACE_FLAG;
 
 struct Refused;
 impl Refused {
@@ -46,8 +46,8 @@ fn met_the_refusal(before: usize, after: usize, step: &str) {
 
 #[test]
 fn gh538_host_creates_and_renames_pages_where_the_flag_is_refused() {
-    use crate::no_replace::{REFUSED_BY_NAME, REFUSE_NOREPLACE_LEAF};
     use std::sync::atomic::Ordering::SeqCst;
+    use tine_files::no_replace::{REFUSED_BY_NAME, REFUSE_NOREPLACE_LEAF};
     let root = fixture("rename");
     fs::write(root.join("pages/A.md"), "- original page\n").unwrap();
     let store = std::sync::Arc::new(Store::open(&root, Default::default()).unwrap().0);
@@ -172,10 +172,10 @@ fn gh538_occupied_destination_is_still_refused_where_the_flag_is_refused() {
 #[test]
 fn a_failed_move_names_the_rename_that_failed() {
     let root = fixture("step");
-    let step = |error: std::io::Error| crate::platform_step::step_of(&error).map(|(op, _)| op);
+    let step = |error: std::io::Error| tine_files::platform_step::step_of(&error).map(|(op, _)| op);
     let missing = root.join("pages/missing.md");
-    let error =
-        crate::no_replace::move_file_noreplace(&missing, &root.join("pages/B.md")).unwrap_err();
+    let error = tine_files::no_replace::move_file_noreplace(&missing, &root.join("pages/B.md"))
+        .unwrap_err();
     #[cfg(any(target_os = "linux", target_os = "android"))]
     assert_eq!(step(error), Some("renameat2(RENAME_NOREPLACE)"));
     #[cfg(any(target_os = "macos", target_os = "ios"))]
@@ -187,8 +187,8 @@ fn a_failed_move_names_the_rename_that_failed() {
     #[cfg(not(target_os = "windows"))]
     {
         let _refused = Refused::on();
-        let error =
-            crate::no_replace::move_file_noreplace(&missing, &root.join("pages/B.md")).unwrap_err();
+        let error = tine_files::no_replace::move_file_noreplace(&missing, &root.join("pages/B.md"))
+            .unwrap_err();
         assert_eq!(
             error.kind(),
             std::io::ErrorKind::NotFound,

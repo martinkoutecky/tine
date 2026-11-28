@@ -3,10 +3,11 @@
 //! process-global cost counters, so each takes `exclusive_integration_lock`:
 //! no other case's graph activity runs beside its measurement.
 use std::fs;
+use tine_base::cost_counters;
 use tine_core::query::wire_parse::QueryTextDialect;
 use tine_graph_features::publish_query::QueryExportRequest;
 use tine_graph_features::{quick_share, share_admission};
-use tine_store::{cost_counters, Store, WholeGraph};
+use tine_store::{Store, WholeGraph};
 
 #[test]
 fn accepted_share_parses_each_source_once() {

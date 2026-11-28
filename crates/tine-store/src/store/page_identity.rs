@@ -142,7 +142,7 @@ impl Store {
         spelled: &Path,
     ) -> std::io::Result<Option<FileId>> {
         match fs::symlink_metadata(spelled) {
-            Err(error) if crate::atomic_file::names_nothing(&error) => Ok(None),
+            Err(error) if tine_files::atomic_file::names_nothing(&error) => Ok(None),
             Err(error) => Err(error),
             Ok(meta) if meta.file_type().is_symlink() => Ok(Some(to.clone())),
             Ok(_) => Ok(Some(

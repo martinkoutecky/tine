@@ -11,9 +11,10 @@ doctest = false
 [features]
 # Test helpers over tine-store's test-faults surface (for example
 # `pages::rename_page_expected`); never enabled by a production build.
-test-faults = ["tine-store/test-faults"]
+test-faults = ["tine-base/test-faults", "tine-store/test-faults"]
 
 [dependencies]
+tine-base = { path = "../tine-base" }
 tine-core = { path = "../tine-core" }
 tine-guide = { path = "../tine-guide" }
 tine-store = { path = "../tine-store" }

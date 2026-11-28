@@ -7,8 +7,8 @@
 
 use super::ir::{Field, SortDir};
 use super::sort::SortDecor;
-use crate::edn::Edn;
 use crate::query_edn::{self, Form, Kind};
+use tine_base::edn::Edn;
 
 #[derive(Clone, Copy, Debug)]
 enum Key {

@@ -62,7 +62,7 @@ impl RealPageOwners {
             .filter_map(|(_, bucket)| {
                 self.opening_claimant(bucket.iter().map(|(_, entry)| {
                     #[cfg(feature = "test-faults")]
-                    crate::cost_counters::namespace_name_visit();
+                    tine_base::cost_counters::namespace_name_visit();
                     entry
                 }))
             })

@@ -735,9 +735,9 @@ fn a_request_for_the_pages_own_spelling_is_unchanged_without_a_walk() {
     while !host.quiescent_for_tests() {
         std::thread::yield_now();
     }
-    tine_store::cost_counters::reset();
+    tine_base::cost_counters::reset();
     let report = rename_page_as(&store, &host, "Foo", "Foo", None, RenameChoice::Rename, &[]);
-    let unchanged = tine_store::cost_counters::snapshot();
+    let unchanged = tine_base::cost_counters::snapshot();
     assert_eq!(report.unwrap().outcome, RenameOutcome::Unchanged);
     assert_eq!(
         (unchanged.listing_stamps, unchanged.stamps_by_path),
@@ -746,9 +746,9 @@ fn a_request_for_the_pages_own_spelling_is_unchanged_without_a_walk() {
     );
     assert_eq!(snapshot(&root), before);
     // The control: a refusal is decided on a walked view, which lists.
-    tine_store::cost_counters::reset();
+    tine_base::cost_counters::reset();
     let refused = rename_page_as(&store, &host, "Ghost", "X", None, RenameChoice::Rename, &[]);
     assert!(refused.is_err());
-    let walked = tine_store::cost_counters::snapshot();
+    let walked = tine_base::cost_counters::snapshot();
     assert!(walked.listing_stamps > 0, "a walk lists: {walked:?}");
 }

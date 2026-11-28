@@ -236,7 +236,7 @@ pub fn verify_graph_bytes(
         tool: TOOL.into(),
         algorithm: ALGORITHM.into(),
         complete,
-        generated_at_unix_ms: tine_core::clock::system_now()
+        generated_at_unix_ms: tine_base::clock::system_now()
             .duration_since(UNIX_EPOCH)
             .unwrap_or_default()
             .as_millis(),

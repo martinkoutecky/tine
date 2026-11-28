@@ -25,7 +25,7 @@ Each question has one owner in the code; details are in each file's header.
 ## Durable publication
 
 - **Writing bytes to disk** is `PreparedWrite` in
-  `crates/tine-store/src/atomic_file.rs`: temporary file, fsync, the caller's
+  `crates/tine-files/src/atomic_file.rs`: temporary file, fsync, the caller's
   base-revision check, rename, directory fsync. The page host uses it for pages;
   `crates/tine-store/src/transaction.rs` uses it for other files and plans the
   multi-page writes the host then performs.

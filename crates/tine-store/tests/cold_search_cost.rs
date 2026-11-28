@@ -1,7 +1,8 @@
 //! E-cost/I-12: a search with zero physical Page rows must not hydrate the
 //! graph-wide page-property index. Exemplar: query_plan/pages.rs.
 use std::sync::{atomic::AtomicBool, Arc};
-use tine_store::{cost_counters, Cancel, SearchRequest, Store};
+use tine_base::cost_counters;
+use tine_store::{Cancel, SearchRequest, Store};
 
 #[test]
 fn a_block_only_first_search_derives_no_page_facts() {

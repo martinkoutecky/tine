@@ -1519,11 +1519,11 @@ fn trash_into_new_directories_syncs_every_created_entry() {
     let f = Fixture::with_watch(WatchMode::Notify, &[("assets/clip.bin", b"only copy")]);
     let clip = f.id(Area::Assets, "clip.bin");
     assert!(!f.root.join("logseq/.tine-trash").exists());
-    crate::directory_durability::take_synced_directories();
+    tine_files::directory_durability::take_synced_directories();
     let mut tx = f.store.transaction(None);
     tx.trash(&clip, f.rev(&clip), crate::TrashIf::Any);
     let steps = committed(tx.commit());
-    let synced = crate::directory_durability::take_synced_directories();
+    let synced = tine_files::directory_durability::take_synced_directories();
     let StepResult::Trashed { trashed, .. } = &steps[0] else {
         panic!("expected trash: {steps:?}");
     };

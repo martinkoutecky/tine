@@ -772,7 +772,7 @@ impl<F: HostIo, C: Clock> Progress<F, C> {
             if due && self.host.start_save(&key) == Disposition::Pending {
                 #[cfg(feature = "test-faults")]
                 if debounced {
-                    crate::cost_counters::HOST_DEBOUNCED_SAVES
+                    tine_base::cost_counters::HOST_DEBOUNCED_SAVES
                         .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                 }
                 self.save_cursor = Some(key);

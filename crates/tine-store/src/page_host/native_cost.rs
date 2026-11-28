@@ -49,15 +49,15 @@ fn pump(progress: &mut Progress<ProductionIo, ManualClock>, drafts: &Path, peak:
 }
 
 fn reset_counts() {
-    crate::atomic_file::FILE_SYNCS.with(|count| count.set(0));
-    crate::atomic_file::TEMP_WRITES.with(|count| count.set((0, 0)));
-    crate::directory_durability::take_synced_directories();
+    tine_files::atomic_file::FILE_SYNCS.with(|count| count.set(0));
+    tine_files::atomic_file::TEMP_WRITES.with(|count| count.set((0, 0)));
+    tine_files::directory_durability::take_synced_directories();
 }
 
 fn counts() -> serde_json::Value {
-    let file_syncs = crate::atomic_file::FILE_SYNCS.with(Cell::get);
-    let (files, bytes) = crate::atomic_file::TEMP_WRITES.with(Cell::get);
-    let directories = crate::directory_durability::take_synced_directories().len();
+    let file_syncs = tine_files::atomic_file::FILE_SYNCS.with(Cell::get);
+    let (files, bytes) = tine_files::atomic_file::TEMP_WRITES.with(Cell::get);
+    let directories = tine_files::directory_durability::take_synced_directories().len();
     serde_json::json!({"files_written": files, "bytes_written": bytes,
         "file_fsyncs": file_syncs, "directory_fsyncs": directories, "fsyncs": file_syncs + directories as u64})
 }
@@ -189,7 +189,7 @@ fn measure_anonymized_draft_unit_cost() {
             .unwrap();
         let marker = drafts::encode_marker(&drafts::Marker {
             page: page.to_string(),
-            payload: crate::atomic_file::prefixed_name(&format!("{id}__"), file),
+            payload: tine_files::atomic_file::prefixed_name(&format!("{id}__"), file),
         });
         let custody_store = tempfile::tempdir().unwrap();
         let mut custody_io = ProductionIo::attach(

@@ -207,7 +207,7 @@ mod tests {
     fn a_fingerprint_collision_is_never_equality() {
         let hash = RandomState::new();
         let src = "{:a [1 2]} {:a [1 3]} {:a (1.0 2)}";
-        let forms = super::super::forms(src, super::super::Mode::Edn).unwrap();
+        let forms = super::super::forms(src, super::super::Mode::Edn, |_| false).unwrap();
         let key = |index: usize| FormKey {
             form: &forms[index],
             hash: &hash,

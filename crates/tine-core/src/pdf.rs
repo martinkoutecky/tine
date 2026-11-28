@@ -8,7 +8,7 @@
 //!     equals the highlight id.
 
 use crate::doc::{DocBlock, Document};
-use crate::edn::{self, Edn};
+use tine_base::edn::{self, Edn};
 mod sidecar;
 use crate::model::Format;
 use serde::{Deserialize, Serialize};
@@ -976,32 +976,32 @@ mod tests {
         h.id = "abc".into();
         h.color = "red".into(); // an edit Tine owns
         let out = write_highlights(&[h], existing);
-        let root = crate::edn::parse(&out).unwrap();
+        let root = tine_base::edn::parse(&out).unwrap();
         // root :extra and the unknown root key survive
         assert_eq!(
             root.get("extra")
                 .and_then(|e| e.get("zoom"))
-                .and_then(crate::edn::Edn::as_f64),
+                .and_then(tine_base::edn::Edn::as_f64),
             Some(1.5)
         );
         assert_eq!(
             root.get("future-root-key")
-                .and_then(crate::edn::Edn::as_i64),
+                .and_then(tine_base::edn::Edn::as_i64),
             Some(42)
         );
         // the unknown per-highlight field survives, and Tine's edit applied
         let hl = &root
             .get("highlights")
-            .and_then(crate::edn::Edn::as_vec)
+            .and_then(tine_base::edn::Edn::as_vec)
             .unwrap()[0];
         assert_eq!(
-            hl.get("ls-mystery").and_then(crate::edn::Edn::as_str),
+            hl.get("ls-mystery").and_then(tine_base::edn::Edn::as_str),
             Some("keep-me")
         );
         assert_eq!(
             hl.get("properties")
                 .and_then(|p| p.get("color"))
-                .and_then(crate::edn::Edn::as_str),
+                .and_then(tine_base::edn::Edn::as_str),
             Some("red")
         );
     }

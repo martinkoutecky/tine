@@ -10,7 +10,7 @@ use std::fs;
 use std::sync::Mutex;
 use std::time::{Duration, SystemTime};
 
-use tine_store::cost_counters::{self, Counts};
+use tine_base::cost_counters::{self, Counts};
 use tine_store::Store;
 
 static CASE_LOCK: Mutex<()> = Mutex::new(());

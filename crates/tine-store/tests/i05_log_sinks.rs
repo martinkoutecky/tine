@@ -160,7 +160,7 @@ fn production_print_sites(dir: &Path, root: &Path, found: &mut Vec<String>) {
 
 /// GH #594: a crate line written with `eprintln!` reached no Windows reporter
 /// and no `--debug` log. Production code in these crates writes through
-/// `tine_core::diag_line::diagnostic_line`, which also reaches the log.
+/// `tine_base::diag_line::diagnostic_line`, which also reaches the log.
 #[test]
 fn production_crates_write_stderr_only_through_diagnostic_line() {
     let _integration_guard = crate::integration_lock();
@@ -176,7 +176,7 @@ fn production_crates_write_stderr_only_through_diagnostic_line() {
     }
     assert!(
         found.is_empty(),
-        "GH #594/I-5: production stderr goes through tine_core::diag_line::diagnostic_line \
+        "GH #594/I-5: production stderr goes through tine_base::diag_line::diagnostic_line \
          (exemplar crates/tine-store/src/model/page_parse.rs); offenders: {found:?}"
     );
     let planted = production_text(

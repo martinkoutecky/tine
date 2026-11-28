@@ -54,6 +54,8 @@ dirs = "6"
 # One schema owns parsing, --help, man pages and the forwarded-launch request
 # (ADR 0068 on master; the hand-rolled parser split those across three places).
 clap = { version = "4.5", features = ["derive", "env"] }
+tine-base = { path = "../crates/tine-base" }
+tine-files = { path = "../crates/tine-files" }
 tine-core = { path = "../crates/tine-core" }
 tine-guide = { path = "../crates/tine-guide" }
 # The logbook's local timestamp for a command-line marker transition (as the window's Date).
@@ -83,6 +85,8 @@ clap_mangen = "0.2"
 tauri = { version = "2", features = ["test"] }
 # backup/tests.rs: NFC/NFD page names in a zip round trip.
 unicode-normalization = "0.1"
+tine-base = { path = "../crates/tine-base", features = ["test-faults"] }
+tine-files = { path = "../crates/tine-files", features = ["test-faults"] }
 tine-store = { path = "../crates/tine-store", features = ["test-faults"] }
 # host_retirement.rs and the quick-share tests call GF test-support helpers.
 tine-graph-features = { path = "../crates/tine-graph-features", features = ["test-faults"] }

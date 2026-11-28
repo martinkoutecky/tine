@@ -460,7 +460,7 @@ fn fileless_changes(
         let mut rows = BTreeMap::new();
         for name in &spellings {
             #[cfg(feature = "test-faults")]
-            crate::cost_counters::lifecycle_probe();
+            tine_base::cost_counters::lifecycle_probe();
             if let Some(row) = graph.resident_reference_only_page(name)? {
                 rows.insert(page_key(&row.name), row);
             }

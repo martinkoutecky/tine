@@ -107,17 +107,17 @@ fn og_sidecar_edit_preserves_untouched_shapes_and_reads_legacy_tine_shapes() {
     assert_eq!(highlights.len(), 2);
     highlights[0].color = "purple".to_string();
     let out = tine_core::pdf::write_highlights(&highlights, OG_SIDECAR);
-    let root = tine_core::edn::parse_strict(&out).unwrap();
+    let root = tine_base::edn::parse_strict(&out).unwrap();
     let stored = root
         .get("highlights")
-        .and_then(tine_core::edn::Edn::as_vec)
+        .and_then(tine_base::edn::Edn::as_vec)
         .unwrap();
 
     let text_content = stored[0].get("content").unwrap();
     assert_eq!(
         text_content
             .get("text")
-            .and_then(tine_core::edn::Edn::as_str),
+            .and_then(tine_base::edn::Edn::as_str),
         Some("OG text")
     );
     assert_eq!(
@@ -128,7 +128,7 @@ fn og_sidecar_edit_preserves_untouched_shapes_and_reads_legacy_tine_shapes() {
     assert_eq!(
         stored[0]
             .get("plugin-field")
-            .and_then(tine_core::edn::Edn::as_str),
+            .and_then(tine_base::edn::Edn::as_str),
         Some("text-shape-stays")
     );
 
@@ -136,24 +136,24 @@ fn og_sidecar_edit_preserves_untouched_shapes_and_reads_legacy_tine_shapes() {
     assert_eq!(
         area_content
             .get("text")
-            .and_then(tine_core::edn::Edn::as_str),
+            .and_then(tine_base::edn::Edn::as_str),
         Some("[:span]")
     );
     assert_eq!(
         area_content
             .get("image")
-            .and_then(tine_core::edn::Edn::as_i64),
+            .and_then(tine_base::edn::Edn::as_i64),
         Some(1659920114630)
     );
     assert_eq!(
         stored[1]
             .get("plugin-field")
-            .and_then(tine_core::edn::Edn::as_str),
+            .and_then(tine_base::edn::Edn::as_str),
         Some("area-shape-stays")
     );
     assert_eq!(
         root.get("root-plugin-field")
-            .and_then(tine_core::edn::Edn::as_i64),
+            .and_then(tine_base::edn::Edn::as_i64),
         Some(42)
     );
 }

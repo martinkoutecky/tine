@@ -554,7 +554,7 @@ impl Files {
     fn parse_text(&self, path: &Path) -> io::Result<Cow<'_, str>> {
         let (content, _) = self.file(path)?;
         #[cfg(feature = "test-faults")]
-        crate::cost_counters::full_read();
+        tine_base::cost_counters::full_read();
         match content {
             Content::Bytes(bytes) => super::validate_parse_text(bytes, path).map(Cow::Borrowed),
             Content::Document(document) => {

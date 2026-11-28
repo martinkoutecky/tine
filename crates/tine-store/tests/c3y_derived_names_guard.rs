@@ -1,6 +1,6 @@
-//! og C3Y guard (C3W W1 class): every file name tine-store derives from a
+//! og C3Y guard (C3W W1 class): every file name tine-store or tine-files derives from a
 //! user's file name — a same-directory temp, a trash or conflict copy, a
-//! collision candidate — is composed by `src/atomic_file.rs`
+//! collision candidate — is composed by `tine-files/src/atomic_file.rs`
 //! (`temp_path`, `prefixed_name`, `marked_name`), which keeps it within the
 //! 255-byte name limit whenever the user's own name fits. A hand-written
 //! format appended ~20 bytes to a 231–255-byte name and every save, import,
@@ -8,7 +8,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-const EXEMPLAR: &str = "crates/tine-store/src/atomic_file.rs";
+const EXEMPLAR: &str = "crates/tine-files/src/atomic_file.rs";
 
 /// Temp literals whose interpolations are a pid, sequence or stamp only —
 /// never a user's file name — so their length is fixed.
@@ -65,9 +65,11 @@ fn literals(line: &str) -> Vec<&str> {
 #[test]
 fn c3y_every_derived_file_name_goes_through_atomic_file() {
     let _integration_guard = crate::integration_lock();
-    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    let root = root.as_path();
     let mut files = Vec::new();
-    sources(&root.join("src"), &mut files);
+    sources(&root.join("tine-store/src"), &mut files);
+    sources(&root.join("tine-files/src"), &mut files);
     assert!(
         files.len() > 20,
         "guard scanned too few files: {}",
@@ -81,7 +83,7 @@ fn c3y_every_derived_file_name_goes_through_atomic_file() {
             .unwrap()
             .to_string_lossy()
             .replace('\\', "/");
-        let is_exemplar = rel == "src/atomic_file.rs";
+        let is_exemplar = rel == "tine-files/src/atomic_file.rs";
         let text = fs::read_to_string(&file).unwrap();
         for (line_no, line) in production_lines(&text) {
             for literal in literals(line) {

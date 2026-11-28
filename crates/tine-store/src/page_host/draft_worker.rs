@@ -772,7 +772,7 @@ impl<F: HostIo> Host<F> {
     /// Bench events: `record`'s vehicle is durable (renamed and its
     /// directory synced) and the host installs it.
     fn bench_draft_durable(&self, record: &Record) {
-        crate::bench_events::emit(|| crate::bench_events::Ev::DraftDurable {
+        tine_base::bench_events::emit(|| tine_base::bench_events::Ev::DraftDurable {
             path: self.fs.spelling(&record.page),
             text: record.bytes.clone(),
         });

@@ -1074,14 +1074,14 @@ fn an_unchanged_non_page_replace_makes_the_equal_bytes_durable() {
     let store = Store::open(&fixture.0, Default::default()).unwrap().0;
     let id = store.file_id(Area::Assets, "equal.txt").unwrap();
     let (_, rev) = store.read(&id, None).unwrap();
-    crate::directory_durability::take_synced_directories();
+    tine_files::directory_durability::take_synced_directories();
     let mut tx = store.transaction(None);
     tx.replace(&id, rev, b"same".to_vec());
     assert!(matches!(
         tx.commit(),
         TxOutcome::Committed { steps, .. } if matches!(steps[0], crate::StepResult::Unchanged { .. })
     ));
-    let synced = crate::directory_durability::take_synced_directories();
+    let synced = tine_files::directory_durability::take_synced_directories();
     assert!(
         synced.iter().any(|dir| dir.ends_with("assets")),
         "an Unchanged replace reported success without syncing its directory (G26, mutant MQ): {synced:?}"

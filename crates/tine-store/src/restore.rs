@@ -73,7 +73,7 @@ pub struct RestoreFailed {
 }
 
 struct Recovery {
-    binding: std::sync::Arc<crate::root_binding::RootBinding>,
+    binding: std::sync::Arc<tine_files::root_binding::RootBinding>,
     root_path: PathBuf,
     root: Dir,
     dir: Dir,
@@ -268,7 +268,7 @@ impl Store {
                 return Err(fail(&format!("unsafe live {label} path"), error, done));
             }
         }
-        if crate::path_identity::canonical_existing_path(&root_path.join("assets"))
+        if tine_files::path_identity::canonical_existing_path(&root_path.join("assets"))
             .ok()
             .as_ref()
             != Some(&assets_path)
@@ -300,7 +300,7 @@ impl Store {
         }
         let recovery_id = format!(
             "{}-pre-restore-extras-{}-{}",
-            tine_core::clock::utc_backup_stamp(),
+            tine_core::date::utc_backup_stamp(),
             std::process::id(),
             RECOVERY_SEQ.fetch_add(1, Ordering::Relaxed)
         );
@@ -757,7 +757,7 @@ mod destination_tests {
 }
 
 fn ensure_target_within_root(root: &Path, target: &Path) -> io::Result<()> {
-    let canonical_root = crate::path_identity::canonical_existing_path(root)?;
+    let canonical_root = tine_files::path_identity::canonical_existing_path(root)?;
     let (existing, canonical_existing) = crate::model::canonical_existing_ancestor(target)?;
     let expected = existing
         .strip_prefix(root)
@@ -911,7 +911,7 @@ fn reserve(
     root_path: &Path,
     parent_rel: &Path,
     id: &str,
-    binding: std::sync::Arc<crate::root_binding::RootBinding>,
+    binding: std::sync::Arc<tine_files::root_binding::RootBinding>,
 ) -> io::Result<Recovery> {
     binding.check()?;
     #[cfg(test)]
@@ -923,7 +923,7 @@ fn reserve(
     parent.create_dir(id)?;
     let mut synced = root_path.join(parent_rel);
     loop {
-        crate::directory_durability::sync_directory_entry(&synced)?;
+        tine_files::directory_durability::sync_directory_entry(&synced)?;
         if synced == root_path || !synced.pop() {
             break;
         }
@@ -963,7 +963,7 @@ fn real_parent(root: &Dir, rel: &Path, create: Option<&Path>) -> io::Result<Dir>
             #[cfg(test)]
             crate::model::assert_checked_target(&parent_path.join(name));
             match current.create_dir(name) {
-                Ok(()) => crate::directory_durability::sync_directory_entry(parent_path)?,
+                Ok(()) => tine_files::directory_durability::sync_directory_entry(parent_path)?,
                 Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
                 Err(error) => return Err(error),
             }
@@ -1032,7 +1032,7 @@ fn move_if_present(recovery: &Recovery, live: &Path, recover: &Path) -> io::Resu
         }
         Err(error) => return Err(error),
     }
-    match crate::no_replace::rename_noreplace_dir(
+    match tine_files::no_replace::rename_noreplace_dir(
         &live_parent,
         Path::new(name),
         &recovery_parent,
@@ -1042,7 +1042,7 @@ fn move_if_present(recovery: &Recovery, live: &Path, recover: &Path) -> io::Resu
             // The retired file is protected only once its recovery entry is
             // durable; the caller publishes the replacement after this
             // (power-loss scenario in [`reserve`]).
-            crate::directory_durability::sync_directory_entry(&recovery_parent_path)?;
+            tine_files::directory_durability::sync_directory_entry(&recovery_parent_path)?;
             #[cfg(feature = "test-faults")]
             restore_abort_boundary();
             Ok(true)
@@ -1057,8 +1057,8 @@ fn move_if_present(recovery: &Recovery, live: &Path, recover: &Path) -> io::Resu
                 .open_with(recovery_name, &options)?
                 .into_std();
             io::copy(&mut source, &mut copy)?;
-            crate::atomic_file::sync_file_handle(&copy)?;
-            crate::directory_durability::sync_directory_entry(&recovery_parent_path)?;
+            tine_files::atomic_file::sync_file_handle(&copy)?;
+            tine_files::directory_durability::sync_directory_entry(&recovery_parent_path)?;
             Err(io::Error::new(rename_error.kind(), format!(
                 "live file copied to recovery but could not be atomically detached: {rename_error}")))
         }
@@ -1083,8 +1083,8 @@ fn copy_new(recovery: &Recovery, live: &Path, bytes: &[u8]) -> io::Result<()> {
     // reopened from the root). The shared `PreparedWrite` is path-based, so
     // folding this in would reopen by path. The fsync and the directory sync
     // are the shared, counted ones.
-    let temp = crate::atomic_file::fixed_temp_name(
-        crate::atomic_file::FixedTempKind::Restore,
+    let temp = tine_files::atomic_file::fixed_temp_name(
+        tine_files::atomic_file::FixedTempKind::Restore,
         &format!(
             "{}-{}",
             std::process::id(),
@@ -1103,7 +1103,7 @@ fn copy_new(recovery: &Recovery, live: &Path, bytes: &[u8]) -> io::Result<()> {
         );
         let mut output = parent.open_with(&temp, &options)?.into_std();
         io::Write::write_all(&mut output, bytes)?;
-        crate::atomic_file::sync_file_handle(&output)?;
+        tine_files::atomic_file::sync_file_handle(&output)?;
         drop(output);
         publish_temp(
             &parent,
@@ -1114,7 +1114,7 @@ fn copy_new(recovery: &Recovery, live: &Path, bytes: &[u8]) -> io::Result<()> {
         )?;
         #[cfg(feature = "test-faults")]
         restore_abort_boundary();
-        crate::atomic_file::sync_target_directory(
+        tine_files::atomic_file::sync_target_directory(
             &recovery
                 .root_path
                 .join(live.parent().unwrap_or(Path::new(""))),
@@ -1239,7 +1239,7 @@ fn publish_temp(
         target_os = "windows"
     ))]
     {
-        crate::no_replace::rename_noreplace_dir(parent, temp, parent, name)
+        tine_files::no_replace::rename_noreplace_dir(parent, temp, parent, name)
     }
     #[cfg(not(any(
         target_os = "linux",
@@ -1263,7 +1263,7 @@ mod rg7_tests {
     #[test]
     fn rg7_unchecked_restore_capability_mutations_panic_before_io() {
         let dir = tempfile::tempdir().unwrap();
-        let binding = std::sync::Arc::new(crate::root_binding::RootBinding::new(dir.path()));
+        let binding = std::sync::Arc::new(tine_files::root_binding::RootBinding::new(dir.path()));
         clear_checked_target();
         assert!(
             std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| reserve(

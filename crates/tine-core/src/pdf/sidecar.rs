@@ -5,9 +5,9 @@
 //! O(sidecar bytes + output bytes), no I/O. The guarded feature save owns I/O.
 
 use super::{highlight_id, Edn};
-use crate::edn::{self, Form};
 use std::borrow::Cow;
 use std::collections::{HashMap, VecDeque};
+use tine_base::edn::{self, Form};
 
 // ClojureScript pr-str uses Number.toString. Reuse serde_json's shortest
 // decimal digits (ties to even), then apply JavaScript's notation thresholds.

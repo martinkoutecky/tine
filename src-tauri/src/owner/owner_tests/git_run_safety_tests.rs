@@ -282,7 +282,7 @@ fn run_commit_index_is_durable_before_the_branch_moves() {
     let gitdir = repo.path().to_path_buf();
     let seen = std::rc::Rc::new(std::cell::Cell::new(None));
     let record = seen.clone();
-    let _ = tine_store::directory_durability::take_synced_directories();
+    let _ = tine_files::directory_durability::take_synced_directories();
     lock_test_hook::install_before_ref_move(move || {
         record.set(Some(lock_test_hook::durable_entry(&gitdir, "pages/a.md")));
     });

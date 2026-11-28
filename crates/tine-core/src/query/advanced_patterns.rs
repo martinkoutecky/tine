@@ -10,7 +10,7 @@ use super::date_token::{resolve_date_token, DateToken};
 use super::ir::{Anchor, Attr, CmpOp, Filter, Quant, Query, Rel, Source, Value};
 use super::{og, query_nesting_within_limit, query_source_within_limit, QUERY_NESTING_MAX};
 use crate::date::JournalDate;
-use crate::edn::Edn;
+use tine_base::edn::Edn;
 
 #[path = "advanced_joins.rs"]
 mod joins;

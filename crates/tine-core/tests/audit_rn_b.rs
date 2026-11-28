@@ -1,5 +1,5 @@
+use tine_base::edn::{self, Edn};
 use tine_core::date::JournalDate;
-use tine_core::edn::{self, Edn};
 use tine_core::query::ir::ExecutionContext;
 use tine_core::query::registry::Registry;
 use tine_core::query::{parse_query_input, resolve_for_execution, QueryInput};

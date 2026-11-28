@@ -36,7 +36,7 @@ describe("a wasm trap is isolated to the call that caused it", () => {
   it("parses the bare-CR inputs that used to trap (lsdoc v0.5.8 owns them)", () => {
     // These were lsdoc v2 ownership gaps (`parse_format` panicked with a formatted message).
     // The hook's I-5 withholding of formatted messages is unit-tested in
-    // crates/tine-core/src/wasm_panic_report.rs, since no formatted panic is reachable now.
+    // crates/tine-base/src/wasm_panic_report.rs, since no formatted panic is reachable now.
     const logged = vi.spyOn(console, "error").mockImplementation(() => {});
     for (const raw of ["s::\r", "- s::\r", "- tags:: x\rid:: ::}}"]) {
       expect(() => parse_block_json(raw, false), JSON.stringify(raw)).not.toThrow();

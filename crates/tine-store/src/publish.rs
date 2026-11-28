@@ -316,7 +316,7 @@ impl Store {
             identity,
             ..
         } = writer.stage;
-        crate::directory_durability::sync_directory_entry(&path).map_err(failed)?;
+        tine_files::directory_durability::sync_directory_entry(&path).map_err(failed)?;
         drop(dir);
         match root.symlink_metadata(leaf) {
             Ok(_) => {
@@ -331,14 +331,14 @@ impl Store {
         // This explicitly selected destination is outside the graph. Its
         // parent capability and stage identity are the guards, rather than
         // the graph-root mutation wrapper's containment witness.
-        crate::no_replace::move_file_noreplace(&path, &out).map_err(failed)?;
+        tine_files::no_replace::move_file_noreplace(&path, &out).map_err(failed)?;
         if !identity_from_path(&out).is_ok_and(|current| current == identity) {
             return Err(failed(io::Error::new(
                 io::ErrorKind::InvalidData,
                 "export stage changed during publication",
             )));
         }
-        crate::directory_durability::sync_directory_entry(&parent).map_err(failed)?;
+        tine_files::directory_durability::sync_directory_entry(&parent).map_err(failed)?;
         Ok(PublishReceipt {
             site: out,
             files,
@@ -410,12 +410,12 @@ impl Store {
                     self.graph.ensure_write_target(&parent)?;
                     #[cfg(test)]
                     crate::model::assert_checked_target(&parent);
-                    crate::directory_durability::create_dir_all_durable(
+                    tine_files::directory_durability::create_dir_all_durable(
                         &parent,
                         &self.graph.root,
                         &self.graph.root_binding,
                     )?;
-                    crate::directory_durability::sync_directory_entry(&self.graph.root)?;
+                    tine_files::directory_durability::sync_directory_entry(&self.graph.root)?;
                     parent.join(folder)
                 }
                 None => self.graph.root.join("publish"),
@@ -685,7 +685,7 @@ fn write_publish_stage_file(stage: &PublishStage, name: &str, bytes: &[u8]) -> i
     // leaf is installed (crash/power-loss boundary, storage-contract.md).
     let mut parent = relative.parent();
     while let Some(dir) = parent {
-        crate::directory_durability::sync_directory_entry(&stage.path.join(dir))?;
+        tine_files::directory_durability::sync_directory_entry(&stage.path.join(dir))?;
         parent = dir.parent();
     }
     Ok(())
@@ -773,7 +773,7 @@ fn reserve_publish_recovery(graph: &Graph, root: &Dir) -> io::Result<PublishReco
         "logseq",
         "",
     ] {
-        crate::directory_durability::sync_directory_entry(&graph.root.join(rel))?;
+        tine_files::directory_durability::sync_directory_entry(&graph.root.join(rel))?;
     }
     let stamp = SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -788,7 +788,7 @@ fn reserve_publish_recovery(graph: &Graph, root: &Dir) -> io::Result<PublishReco
         crate::model::assert_checked_target(&recovery.join(&name));
         match recovery_root.create_dir(&name) {
             Ok(()) => {
-                crate::directory_durability::sync_directory_entry(&recovery)?;
+                tine_files::directory_durability::sync_directory_entry(&recovery)?;
                 return Ok(PublishRecovery {
                     path: recovery.join(&name),
                     dir: recovery_root.open_dir(&name)?,
@@ -813,7 +813,7 @@ fn commit_publish_stage_report(
     graph
         .ensure_write_target(out)
         .map_err(|error| (error, None))?;
-    crate::directory_durability::sync_directory_entry(&stage.path)
+    tine_files::directory_durability::sync_directory_entry(&stage.path)
         .map_err(|error| (error, None))?;
     let PublishStage {
         path,
@@ -877,9 +877,9 @@ fn commit_publish_stage_report(
                     Some(previous),
                 ));
             }
-            crate::directory_durability::sync_directory_entry(&recovery.path)
+            tine_files::directory_durability::sync_directory_entry(&recovery.path)
                 .and_then(|_| {
-                    crate::directory_durability::sync_directory_entry(out.parent().unwrap())
+                    tine_files::directory_durability::sync_directory_entry(out.parent().unwrap())
                 })
                 .map_err(|e| (e, Some(previous)))?;
             publication_pause("retired");
@@ -907,7 +907,7 @@ fn commit_publish_stage_report(
         && !out_meta.file_type().is_symlink()
         && identity_from_path(out).is_ok_and(|live| live == identity);
     if same_stage {
-        crate::directory_durability::sync_directory_entry(out.parent().unwrap())
+        tine_files::directory_durability::sync_directory_entry(out.parent().unwrap())
             .map_err(|e| (e, previous_kept.clone()))?;
         return Ok(previous_kept);
     }

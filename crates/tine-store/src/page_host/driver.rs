@@ -28,7 +28,7 @@ use std::sync::mpsc::{self, RecvTimeoutError, SyncSender};
 use std::sync::{Condvar, MutexGuard};
 use std::thread::JoinHandle;
 use std::time::Duration;
-use tine_core::clock::Instant;
+use tine_base::clock::Instant;
 
 /// Where a driver step's results go, called on the driver thread after it
 /// has released the state mutex and every path lock: host events in host
@@ -658,7 +658,7 @@ impl<F: HostIo, C: Clock> Drop for Ended<'_, F, C> {
     fn drop(&mut self) {
         // Bench events: the host's event vector at close (a poisoned state,
         // after a panic, reports nothing).
-        if crate::bench_events::enabled() {
+        if tine_base::bench_events::enabled() {
             if let Ok(state) = self.0.state.lock() {
                 host_stats(&state.progress.host);
             }
@@ -759,7 +759,7 @@ impl<F: HostIo, C: Clock> Drop for Driver<F, C> {
 fn observation<R>(forwarded: bool, observe: impl FnOnce() -> R) -> R {
     #[cfg(feature = "test-faults")]
     if forwarded {
-        return crate::cost_counters::observing(observe);
+        return tine_base::cost_counters::observing(observe);
     }
     observe()
 }
@@ -972,7 +972,7 @@ const HOST_STATS_EVERY: Duration = Duration::from_secs(5);
 
 /// Bench events: `host`'s event vector, its length and allocation.
 fn host_stats<F: HostIo>(host: &Host<F>) {
-    crate::bench_events::emit(|| crate::bench_events::Ev::HostStats {
+    tine_base::bench_events::emit(|| tine_base::bench_events::Ev::HostStats {
         events_len: host.events.len(),
         events_bytes: host.events.capacity() * std::mem::size_of::<Event>(),
     });
@@ -987,7 +987,7 @@ fn run<F: HostIo, C: Clock>(shared: &Shared<F, C>, sink: &mut impl Sink) {
     crate::watch::mark_observer_thread();
     let _ended = Ended(shared);
     // The next bench `host_stats` (None: events off).
-    let mut stats = crate::bench_events::enabled().then(|| Instant::now() + HOST_STATS_EVERY);
+    let mut stats = tine_base::bench_events::enabled().then(|| Instant::now() + HOST_STATS_EVERY);
     // Requests waiting on the host, each with the instant to ask it again.
     let mut waiting = Vec::new();
     // Commands and a delivery whose store writer another thread held,
@@ -1161,11 +1161,11 @@ fn deliver<F: HostIo, C: Clock>(
 }
 
 /// Wall-clock milliseconds since the driver started.
-pub(super) struct SystemClock(tine_core::clock::Instant);
+pub(super) struct SystemClock(tine_base::clock::Instant);
 
 impl SystemClock {
     pub fn new() -> Self {
-        Self(tine_core::clock::Instant::now())
+        Self(tine_base::clock::Instant::now())
     }
 }
 

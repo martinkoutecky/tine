@@ -6,7 +6,7 @@ use tine_core::model::Format;
 impl<'a> PagePlan<'a> {
     pub(super) fn path(&self, file: &FileId) -> Result<PathBuf, Why> {
         #[cfg(feature = "test-faults")]
-        crate::cost_counters::save_path_resolution();
+        tine_base::cost_counters::save_path_resolution();
         let path = self
             .store
             .path_for_os_handoff(file, false)
@@ -103,7 +103,7 @@ impl<'a> PagePlan<'a> {
                 if let Some(check) = &check {
                     let run = || model_check::check(check, &next, observed);
                     #[cfg(feature = "test-faults")]
-                    let run = || crate::cost_counters::model_check(run);
+                    let run = || tine_base::cost_counters::model_check(run);
                     run()?;
                 }
                 Ok(next)
@@ -292,7 +292,7 @@ impl<'a> PagePlan<'a> {
                     if index == 0 {
                         first.clone()
                     } else {
-                        crate::atomic_file::marked_name(stem, &format!("_{index}"), ext)
+                        tine_files::atomic_file::marked_name(stem, &format!("_{index}"), ext)
                     }
                 });
                 let mut chosen = None;
@@ -620,7 +620,7 @@ impl PagePlan<'_> {
             if self.store.graph.root_binding.check().is_err_and(|error| {
                 error
                     .get_ref()
-                    .is_some_and(|inner| inner.is::<crate::root_binding::GraphRootMoved>())
+                    .is_some_and(|inner| inner.is::<tine_files::root_binding::GraphRootMoved>())
             }) {
                 Ok(self.store.graph.root.join(file.as_str()))
             } else {

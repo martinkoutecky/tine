@@ -211,7 +211,7 @@ impl SheetIndex {
                 || cells > MAX_SHEET_CELLS
                 || total.saturating_add(cells) > MAX_TOTAL_CELLS
             {
-                tine_core::diag_line::diagnostic_line(
+                tine_base::diag_line::diagnostic_line(
                     "tine export: sheet over budget, outline kept",
                 );
                 continue;

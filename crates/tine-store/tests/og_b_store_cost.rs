@@ -1,9 +1,8 @@
 //! Explicit store benchmark and unit-cost evidence for the OG-B-STORE lane.
 //! Run with `--ignored --nocapture --test-threads=1`; no release build needed.
 use std::{fs, time::Instant};
-use tine_store::{
-    cost_counters, Cancel, EditKind, OpenOptions, PageId, SaveBase, SearchRequest, Store,
-};
+use tine_base::cost_counters;
+use tine_store::{Cancel, EditKind, OpenOptions, PageId, SaveBase, SearchRequest, Store};
 
 #[test]
 #[ignore = "explicit 2k/10k open/save benchmark"]

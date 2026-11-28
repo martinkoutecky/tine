@@ -118,9 +118,9 @@ fn unreadable_settings_use_the_config_refusal_family_without_changing_bytes() {
     fs::write(dir.join("logseq/config.edn"), bytes).unwrap();
     let store = open(&dir);
     for (key, setter, _) in setters() {
-        let before = tine_store::cost_counters::snapshot();
+        let before = tine_base::cost_counters::snapshot();
         let error = setter(&store).unwrap_err();
-        let after = tine_store::cost_counters::snapshot();
+        let after = tine_base::cost_counters::snapshot();
         assert_eq!(error.kind(), io::ErrorKind::InvalidData, "{key}");
         assert!(
             error.to_string().starts_with("config-unreadable: "),

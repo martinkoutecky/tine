@@ -363,9 +363,9 @@ pub(super) fn without_tine_own(
 
 /// Whether the work-tree path `path` names one of Tine's own temp files; the
 /// file name is read by the one temp-name answer,
-/// [`crate::device_io::atomic_file::is_temp_name`].
+/// [`tine_files::atomic_file::is_temp_name`].
 pub(super) fn tine_temp(path: &str) -> bool {
-    crate::device_io::atomic_file::is_temp_name(path.rsplit('/').next().unwrap_or(path))
+    tine_files::atomic_file::is_temp_name(path.rsplit('/').next().unwrap_or(path))
 }
 
 /// What an autocommit did.
@@ -903,7 +903,7 @@ fn remove_object(file: &Path, guard: &super::git_run::GitMutationGuard) -> std::
 
 fn sync_dir(dir: &Path, guard: &super::git_run::GitMutationGuard) -> Result<(), String> {
     guard.check_path(dir).map_err(|e| e.to_string())?;
-    tine_store::directory_durability::sync_directory_entry(dir)
+    tine_files::directory_durability::sync_directory_entry(dir)
         .map_err(|e| format!("{}: {e}", dir.display()))
 }
 

@@ -30,9 +30,6 @@ mod test_binary;
 #[path = "lsdoc_parse_boundary.rs"]
 mod lsdoc_parse_boundary;
 
-#[path = "media_mime.rs"]
-mod media_mime;
-
 #[path = "mixed_code_edit.rs"]
 mod mixed_code_edit;
 

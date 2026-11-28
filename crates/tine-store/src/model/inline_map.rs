@@ -23,7 +23,7 @@ enum Node<K, V> {
 impl<K: Clone, V: Clone> Clone for Node<K, V> {
     fn clone(&self) -> Self {
         #[cfg(feature = "test-faults")]
-        crate::cost_counters::shared_tree_node_copy();
+        tine_base::cost_counters::shared_tree_node_copy();
         // One spare slot: a path is usually copied to change a row.
         match self {
             Self::Leaf(rows) => {

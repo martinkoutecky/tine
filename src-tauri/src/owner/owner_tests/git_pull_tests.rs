@@ -764,9 +764,9 @@ fn q_git_barrier_syncs_paths_already_at_u() {
     assert!(matches!(pull(&slot), PullOutcome::Incomplete(_)));
     test_hook::clear();
     test_hook::restart(&graph.root);
-    let _ = tine_store::directory_durability::take_synced_directories();
+    let _ = tine_files::directory_durability::take_synced_directories();
     assert_eq!(landed(&pull(&slot)), 0);
-    let synced = tine_store::directory_durability::take_synced_directories();
+    let synced = tine_files::directory_durability::take_synced_directories();
     let pages = graph.root.join("pages");
     assert!(
         synced.iter().any(|d| d == &pages),
@@ -1307,9 +1307,9 @@ fn q_git_pull_inside_a_bigger_work_tree_refuses() {
 /// change, so the autocommit is not deferred.
 #[test]
 fn q_git_resume_test_leaves_out_exactly_tines_temp_names() {
-    use crate::device_io::atomic_file::{tine_temp_names, TEMP_LOOK_ALIKES};
     use crate::owner::git_autocommit::open_checked;
     use crate::owner::git_pull::defers_autocommit;
+    use tine_files::atomic_file::{tine_temp_names, TEMP_LOOK_ALIKES};
     test_hook::clear();
     let graph = Graph::new();
     let repo = repo(&graph);

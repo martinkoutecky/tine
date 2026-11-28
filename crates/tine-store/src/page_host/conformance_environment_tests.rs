@@ -554,14 +554,18 @@ fn m2_finding_c1_replaced_root_between_directory_plan_and_finish() {
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path().join("graph");
     std::fs::create_dir(&root).unwrap();
-    let binding = crate::root_binding::RootBinding::new(&root);
+    let binding = tine_files::root_binding::RootBinding::new(&root);
     let target = root.join("pages/sub");
     crate::model::checked_write_target(&root, &target, "graph root", Some(&binding)).unwrap();
     crate::model::assert_checked_target(&target);
-    let mut creation = crate::directory_durability::DirectoryCreation::new(&target, &root).unwrap();
+    let mut creation =
+        tine_files::directory_durability::DirectoryCreation::new(&target, &root).unwrap();
     std::fs::rename(&root, temp.path().join("detached")).unwrap();
     std::fs::create_dir(&root).unwrap();
-    let result = creation.finish(&binding, crate::directory_durability::sync_directory_entry);
+    let result = creation.finish(
+        &binding,
+        tine_files::directory_durability::sync_directory_entry,
+    );
     assert!(result.is_err() && !root.join("pages").exists(),
         "C1/graph_directory/after plan: expected untouched replacement; result={result:?}, replacement pages exists={}", root.join("pages").exists());
 }
@@ -574,14 +578,18 @@ fn m2_finding_c2_symlink_between_directory_plan_and_finish() {
     let outside = temp.path().join("outside");
     std::fs::create_dir_all(root.join("pages")).unwrap();
     std::fs::create_dir(&outside).unwrap();
-    let binding = crate::root_binding::RootBinding::new(&root);
+    let binding = tine_files::root_binding::RootBinding::new(&root);
     let target = root.join("pages/sub/deep");
     crate::model::checked_write_target(&root, &target, "graph root", Some(&binding)).unwrap();
     crate::model::assert_checked_target(&target);
-    let mut creation = crate::directory_durability::DirectoryCreation::new(&target, &root).unwrap();
+    let mut creation =
+        tine_files::directory_durability::DirectoryCreation::new(&target, &root).unwrap();
     std::fs::rename(root.join("pages"), temp.path().join("detached-pages")).unwrap();
     std::os::unix::fs::symlink(&outside, root.join("pages")).unwrap();
-    let result = creation.finish(&binding, crate::directory_durability::sync_directory_entry);
+    let result = creation.finish(
+        &binding,
+        tine_files::directory_durability::sync_directory_entry,
+    );
     assert!(result.is_err() && !outside.join("sub").exists(),
         "C2/graph_directory/after plan: expected untouched outside; result={result:?}, outside sub exists={}", outside.join("sub").exists());
 }

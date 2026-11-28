@@ -3,9 +3,9 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 // Ported from master src/iosAtomicPublicationContract.test.ts (8c2e839e1,
-// 71fa94a50), adapted to og: every atomic publication lives in tine-store, whose
+// 71fa94a50), adapted to og: every atomic publication lives in tine-store and tine-files, whose
 // no-replace owner is pinned per target by crates/tine-store/tests/i16_platform_arms.rs.
-// This adds master's stricter rule — no Darwin arm in the storage crate may be
+// This adds master's stricter rule — no Darwin arm in the storage crates may be
 // macOS-only, because a `cfg(target_os = "macos")` arm compiles fine for iOS and
 // silently selects the unsupported fallback there (AGENTS.md §2, rename_noreplace).
 function rustSources(dir: string): string[] {
@@ -20,7 +20,7 @@ const MACOS_ONLY = /#\[cfg\(\s*target_os\s*=\s*"macos"\s*\)\]/;
 
 describe("iOS atomic publication platform boundary", () => {
   it("routes every Darwin storage arm through iOS as well as macOS", () => {
-    const sources = rustSources("crates/tine-store/src");
+    const sources = ["crates/tine-store/src", "crates/tine-files/src"].flatMap(rustSources);
     expect(sources.length).toBeGreaterThan(0);
     for (const file of sources) {
       expect(readFileSync(file, "utf8"), `I-16: ${file} has a macOS-only storage arm; exemplar no_replace.rs any(macos, ios)`)

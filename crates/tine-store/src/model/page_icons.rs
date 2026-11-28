@@ -13,7 +13,7 @@ pub(super) struct IconIndex {
 impl IconIndex {
     fn update(&mut self, slot: usize, entry: &PageEntry, doc: &Document, added: bool) {
         #[cfg(feature = "test-faults")]
-        crate::cost_counters::icon_page_probe();
+        tine_base::cost_counters::icon_page_probe();
         let key = tine_core::refs::page_key(&entry.name);
         if entry.kind == PageKind::Page {
             let mut real = self.real.get(&key).cloned().unwrap_or_default();

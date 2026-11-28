@@ -397,7 +397,7 @@ fn unchanged_save_recovery_cost_is_one_page_and_no_graph_walk() {
     let data = tempfile::tempdir().unwrap();
     let host = tine_store::PageHost::start_for_tests(&store, data.path()).unwrap();
     assert!(host.quiescent_for_tests());
-    tine_store::cost_counters::reset();
+    tine_base::cost_counters::reset();
     let started = std::time::Instant::now();
     tine_graph_features::pages::save_page_unchanged(&store, &host, "pages/r.md").unwrap();
     // Publication returns before draft cleanup. Count through the host's
@@ -414,7 +414,7 @@ fn unchanged_save_recovery_cost_is_one_page_and_no_graph_walk() {
         std::time::Instant::now() < deadline,
         "save exceeded the fixture's two-second cleanup bound"
     );
-    let counts = tine_store::cost_counters::snapshot();
+    let counts = tine_base::cost_counters::snapshot();
     eprintln!("unchanged save: {:?}, {counts:?}", started.elapsed());
     assert_eq!(
         counts.readdir, 0,

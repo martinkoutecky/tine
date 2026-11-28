@@ -129,15 +129,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn graph_metadata_preserves_identity_and_supplies_a_display_path() {
-        let config = crate::config::Config::default();
-        let format = crate::date::JournalFormat::new(None, None);
-        let meta = crate::model::GraphMeta::from_config(r"\\?\C:\x".into(), &config, &format);
-        assert_eq!(meta.root, r"\\?\C:\x");
-        assert_eq!(meta.display_root, r"C:\x");
-    }
-
-    #[test]
     fn wsl_rootfs_is_detected_but_supported_network_routes_are_not() {
         for path in [
             r"C:\Users\m\AppData\Local\Packages\Ubuntu_123\LocalState\rootfs",

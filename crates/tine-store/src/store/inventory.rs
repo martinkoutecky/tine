@@ -740,7 +740,7 @@ impl WholeGraph {
             .collect();
         sort_inventory(&mut entries);
         #[cfg(feature = "test-faults")]
-        crate::cost_counters::name_inventory_entries(entries.len());
+        tine_base::cost_counters::name_inventory_entries(entries.len());
         Arc::new(Inventory(entries))
     }
 
@@ -803,7 +803,7 @@ impl WholeGraph {
                 break;
             }
             #[cfg(feature = "test-faults")]
-            crate::cost_counters::namespace_name_visit();
+            tine_base::cost_counters::namespace_name_visit();
             names.insert(name_key.clone(), referrers.spelling.clone());
         }
         for alias_key in self.graph.alias_relation().keys_from(&prefix) {
@@ -811,7 +811,7 @@ impl WholeGraph {
                 break;
             }
             #[cfg(feature = "test-faults")]
-            crate::cost_counters::namespace_name_visit();
+            tine_base::cost_counters::namespace_name_visit();
             if !names.contains_key(alias_key) {
                 if let Some(spelling) = self.graph.alias_spelling(alias_key) {
                     names.insert(alias_key.clone(), spelling);
@@ -1005,7 +1005,7 @@ pub(crate) fn proposed_page_id(config: &tine_core::config::Config, name: &str) -
 
 fn sort_inventory(entries: &mut [InventoryEntry]) {
     #[cfg(feature = "test-faults")]
-    crate::cost_counters::inventory_sort();
+    tine_base::cost_counters::inventory_sort();
     entries
         .sort_by_cached_key(|entry| (tine_core::refs::page_key(&entry.name), entry.name.clone()));
 }

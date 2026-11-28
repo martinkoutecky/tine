@@ -458,10 +458,10 @@ pub(crate) enum Durability {
 
 fn sync_dir(dir: &std::path::Path, op: &'static str) -> std::io::Result<Durability> {
     let weak = step(op)?;
-    let witness = tine_store::directory_durability::sync_directory_witness(dir)?;
+    let witness = tine_files::directory_durability::sync_directory_witness(dir)?;
     record_backup_op(op);
     Ok(
-        if weak || witness == tine_store::directory_durability::DirectoryWitness::Unsupported {
+        if weak || witness == tine_files::directory_durability::DirectoryWitness::Unsupported {
             Durability::Weak
         } else {
             Durability::Strong
@@ -1046,7 +1046,7 @@ fn publish_locked(
         }
         None => {
             let Some(name) =
-                naming::allocate(&tine_core::clock::utc_backup_stamp(), suffix, &scan.names)
+                naming::allocate(&tine_core::date::utc_backup_stamp(), suffix, &scan.names)
             else {
                 return BackupOutcome::failed(n, "naming", ErrorKind::Other);
             };
@@ -1112,7 +1112,7 @@ fn publish_zip(
         file.write_all(bytes)?;
         sync_file(&file, "zip_sync")?;
         step("zip_rename")?;
-        crate::device_io::move_file_noreplace(&partial, &path)
+        tine_files::no_replace::move_file_noreplace(&partial, &path)
     });
     if let Err(error) = written {
         let _ = std::fs::remove_file(&partial);

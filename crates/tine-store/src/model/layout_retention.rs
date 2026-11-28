@@ -242,7 +242,7 @@ const LAYOUT_WS: [char; 3] = [' ', '\t', '\x0c'];
 
 fn is_unbulleted_heading_line(line: &str) -> bool {
     #[cfg(feature = "test-faults")]
-    crate::cost_counters::parse();
+    tine_base::cost_counters::parse();
     tine_core::doc::is_unbulleted_heading_line(line)
 }
 

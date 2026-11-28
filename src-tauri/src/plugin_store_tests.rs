@@ -1,5 +1,5 @@
 //! Plugin package-store crash safety (master e6f131c09 + 3f9dcdbdb, ported onto
-//! og's plain `std::fs` + `device_io::move_file_noreplace` store; og lane 18B).
+//! og's plain `std::fs` + `tine_files::no_replace::move_file_noreplace` store; og lane 18B).
 //!
 //! In-scope threat scenarios: crash or power loss mid-install or mid-uninstall
 //! (staging/retirement residue, a version directory left half-removed by an
@@ -277,13 +277,13 @@ fn production_plugin_writes_stay_on_the_no_replace_store_path() {
     for publisher in ["fn publish_package(", "fn uninstall_package_with("] {
         let publisher = body(publisher);
         assert!(
-            publisher.contains("crate::device_io::move_file_noreplace("),
+            publisher.contains("tine_files::no_replace::move_file_noreplace("),
             "I-16: package publication/retirement is a no-replace move"
         );
     }
     assert!(
         !production.contains("std::fs::rename("),
-        "I-16: no replacing rename in plugin storage; use device_io::move_file_noreplace"
+        "I-16: no replacing rename in plugin storage; use tine_files::no_replace::move_file_noreplace"
     );
 }
 

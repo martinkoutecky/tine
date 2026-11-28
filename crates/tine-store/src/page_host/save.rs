@@ -1,7 +1,7 @@
 //! The host's save pipeline (STEP2 §3): starting a page save and
 //! advancing its guarded phases.
 use super::*;
-use crate::bench_events::Ev;
+use tine_base::bench_events::Ev;
 
 /// The one page save in progress and the phase it reached.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -66,7 +66,7 @@ impl<F: HostIo> Host<F> {
                 return Disposition::Disabled;
             }
         }
-        let bench = crate::bench_events::save_begin(page.version, || self.fs.spelling(key));
+        let bench = tine_base::bench_events::save_begin(page.version, || self.fs.spelling(key));
         self.job = Some(SaveJob {
             page: key.into(),
             phase: if self.custody.contains_key(key) {
@@ -448,7 +448,7 @@ impl<F: HostIo> Host<F> {
                 let filename = std::path::Path::new(&key).file_name().unwrap();
                 let marker = drafts::Marker {
                     page: key.clone(),
-                    payload: crate::atomic_file::prefixed_name(
+                    payload: tine_files::atomic_file::prefixed_name(
                         &format!("{id}__"),
                         &filename.to_string_lossy(),
                     ),
@@ -555,7 +555,7 @@ impl<F: HostIo> Host<F> {
             SavePhase::DirectorySync => match self.fs.page_sync(&key) {
                 Ok(witness) => {
                     if witness == Witness::Durable && job.trash_durable && job.bytes.is_none() {
-                        crate::bench_events::emit(|| Ev::CustodyComplete {
+                        tine_base::bench_events::emit(|| Ev::CustodyComplete {
                             path: self.fs.spelling(&key),
                         });
                         #[cfg(test)]
@@ -631,7 +631,7 @@ impl<F: HostIo> Host<F> {
                 }
                 self.order.published(&key, job.version);
                 self.release_witness(&key);
-                crate::bench_events::emit(|| Ev::Published {
+                tine_base::bench_events::emit(|| Ev::Published {
                     key: job.bench,
                     version: job.version,
                     path: self.fs.spelling(&key),

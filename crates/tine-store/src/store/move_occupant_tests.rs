@@ -6,7 +6,7 @@
 //! occupant exactly two more (graph root and the destination), whatever the
 //! volume folds.
 use super::*;
-use crate::path_identity::CANONICALIZATIONS;
+use tine_files::path_identity::CANONICALIZATIONS;
 
 fn canonicalizations(probe: impl FnOnce()) -> usize {
     CANONICALIZATIONS.with(|count| count.set(0));

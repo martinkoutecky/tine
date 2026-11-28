@@ -75,7 +75,7 @@ fn bare_task_read_edit_save_budget_and_checkpoint_bytes() {
             )
             .unwrap();
             let edit_ms = at.elapsed().as_secs_f64() * 1000.0;
-            let before = tine_store::cost_counters::snapshot();
+            let before = tine_base::cost_counters::snapshot();
             let at = Instant::now();
             writer
                 .save(
@@ -87,7 +87,7 @@ fn bare_task_read_edit_save_budget_and_checkpoint_bytes() {
                 .unwrap();
             let save_ms = at.elapsed().as_secs_f64() * 1000.0;
             writer.settle();
-            let after = tine_store::cost_counters::snapshot();
+            let after = tine_base::cost_counters::snapshot();
             let cost = (
                 after.bytes_written - before.bytes_written,
                 after.files_written - before.files_written,

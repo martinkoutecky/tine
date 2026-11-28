@@ -2,9 +2,10 @@
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
 use std::time::{Duration, Instant};
+use tine_base::cost_counters;
 use tine_core::date::JournalDate;
 use tine_graph_features::journals::feed_page_through;
-use tine_store::{cost_counters, Store};
+use tine_store::Store;
 
 thread_local! {
     static ALLOCATIONS: Cell<Option<usize>> = const { Cell::new(None) };

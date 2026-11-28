@@ -32,9 +32,12 @@ fn pdf_url_path(url: &str) -> Result<std::path::PathBuf, String> {
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 fn read_pdf_at(path: &std::path::Path) -> Result<Vec<u8>, String> {
     let path = path.canonicalize().map_err(|error| error.to_string())?;
-    let (mut file, meta) = tine_store::open_regular_file(&path, tine_store::FinalSymlink::Follow)
-        .map_err(|error| match error {
-        tine_store::OpenRegularError::Io(error) => error.to_string(),
+    let (mut file, meta) = tine_files::regular_file::open_regular_file(
+        &path,
+        tine_files::regular_file::FinalSymlink::Follow,
+    )
+    .map_err(|error| match error {
+        tine_files::regular_file::OpenRegularError::Io(error) => error.to_string(),
         _ => "external-pdf-not-regular".into(),
     })?;
     if meta.len() > MAX_PDF_BYTES {

@@ -211,13 +211,13 @@ impl NativeFs {
                 .faults
                 .insert(phase, [io::ErrorKind::Other].into());
         } else if self.ledger.weak_graph && matches!(phase, Phase::PageSync | Phase::TrashSync) {
-            crate::directory_durability::SYNC_ERROR
+            tine_files::directory_durability::SYNC_ERROR
                 .with(|error| error.set(Some(io::ErrorKind::InvalidInput)));
         }
         let expected = model(&mut self.ledger);
         let actual = native(&mut self.native);
         // The one-shot seam must not leak into a later phase that did not use it.
-        crate::directory_durability::SYNC_ERROR.with(|error| error.set(None));
+        tine_files::directory_durability::SYNC_ERROR.with(|error| error.set(None));
         assert_eq!(
             actual.as_ref().map_err(|e| e.kind),
             expected.as_ref().map_err(|e| e.kind),
@@ -283,7 +283,7 @@ impl ConformanceIo for NativeFs {
         match &bytes {
             Some(bytes) => {
                 if durable {
-                    crate::atomic_file::atomic_write_with_check(
+                    tine_files::atomic_file::atomic_write_with_check(
                         &self.graph.join(page),
                         bytes,
                         || Ok(()),
@@ -298,7 +298,7 @@ impl ConformanceIo for NativeFs {
                     fs::remove_file(self.graph.join(page)).unwrap();
                 }
                 if durable {
-                    crate::directory_durability::sync_directory_entry(&self.graph).unwrap();
+                    tine_files::directory_durability::sync_directory_entry(&self.graph).unwrap();
                 }
             }
         }

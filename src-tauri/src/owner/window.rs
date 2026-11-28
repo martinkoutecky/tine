@@ -599,7 +599,7 @@ mod current_page_tests {
                 }
             })
         };
-        tine_store::cost_counters::reset();
+        tine_base::cost_counters::reset();
         let owner = {
             let (requests, store, root) = (requests.clone(), store.clone(), root.clone());
             std::thread::spawn(move || {
@@ -671,7 +671,7 @@ mod current_page_tests {
                 identity = Some(published.clone());
             }
             assert!(payload["url"].as_str().unwrap().ends_with(published.trim()));
-            let counts = tine_store::cost_counters::snapshot();
+            let counts = tine_base::cost_counters::snapshot();
             assert_eq!(counts.store_reads, u64::from(request + 1));
             assert_eq!(counts.files_written, 1, "only the first request creates");
             assert_eq!(counts.bytes_written, 37);
@@ -694,9 +694,9 @@ mod current_page_tests {
             requests.0.lock().unwrap().is_empty(),
             "every request retires"
         );
-        let counts = tine_store::cost_counters::snapshot();
+        let counts = tine_base::cost_counters::snapshot();
         println!("identity work: {counts:?}");
-        let expected = tine_store::cost_counters::Counts {
+        let expected = tine_base::cost_counters::Counts {
             save_path_resolutions: 5,
             transaction_record_probes: 2,
             fsyncs: 2,
@@ -707,7 +707,7 @@ mod current_page_tests {
             file_renames: 1,
             ..Default::default()
         };
-        let counts = tine_store::cost_counters::Counts {
+        let counts = tine_base::cost_counters::Counts {
             snapshot_nanos: 0,
             ..counts
         };

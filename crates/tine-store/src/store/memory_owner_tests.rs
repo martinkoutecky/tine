@@ -144,7 +144,7 @@ fn an_opaque_write_never_reaches_the_page_validator() {
     files.insert("logseq/config.edn".into(), b"{}\n".to_vec());
     files.insert("pages/Note.md".into(), b"- first\n".to_vec());
     let mut view = open(&files);
-    let checks = crate::cost_counters::thread_parse_input_checks;
+    let checks = tine_base::cost_counters::thread_parse_input_checks;
     for (step, rel) in opaque.iter().enumerate() {
         let bytes = format!("- opaque text {step} [[Note]]\n").into_bytes();
         files.insert(rel.to_string(), bytes.clone());

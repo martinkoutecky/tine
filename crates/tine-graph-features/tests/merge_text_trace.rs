@@ -360,10 +360,10 @@ fn round15k_merge_measures_real_writer_bytes_on_one_and_sixty_blocks() {
         let host = crate::test_host(&store);
         store.whole_graph().unwrap();
         settle(&host);
-        tine_store::cost_counters::reset();
+        tine_base::cost_counters::reset();
         pages::merge_pages(&store, &host, "pages/src.md", "pages/dst.md").unwrap();
         settle(&host);
-        let cost = tine_store::cost_counters::snapshot();
+        let cost = tine_base::cost_counters::snapshot();
         let output = fs::read_to_string(dir.path().join("pages/dst.md")).unwrap();
         // O6: `C#` reads as the kept `C\#` and is dropped, nowhere kept.
         assert!(output.starts_with("alias:: C\\#\n- target\n"));

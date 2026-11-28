@@ -3,6 +3,7 @@ use super::DirectoryWitness;
 use std::io;
 use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
 use std::path::Path;
+use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 use windows_sys::Win32::Foundation::{GENERIC_WRITE, INVALID_HANDLE_VALUE};
 #[cfg(not(test))]
 use windows_sys::Win32::Storage::FileSystem::FlushFileBuffers;
@@ -34,8 +35,30 @@ mod flush_fault {
     }
 }
 
+// Directory sync has no graph context (it also serves private app-data).
+// Count API outcomes process-wide, without retaining paths or adding locks.
+static WINDOWS_DIRECTORY_FLUSH_SUCCEEDED: AtomicU64 = AtomicU64::new(0);
+static WINDOWS_DIRECTORY_FLUSH_FAILED: AtomicU64 = AtomicU64::new(0);
+
+fn record_windows_directory_flush(succeeded: bool) {
+    let counter = if succeeded {
+        &WINDOWS_DIRECTORY_FLUSH_SUCCEEDED
+    } else {
+        &WINDOWS_DIRECTORY_FLUSH_FAILED
+    };
+    counter.fetch_add(1, Relaxed);
+}
+
+/// Process-wide directory flush API outcomes since launch: (succeeded, failed).
+pub(super) fn flushes() -> (u64, u64) {
+    (
+        WINDOWS_DIRECTORY_FLUSH_SUCCEEDED.load(Relaxed),
+        WINDOWS_DIRECTORY_FLUSH_FAILED.load(Relaxed),
+    )
+}
+
 pub(super) fn sync_directory(dir: &Path) -> DirectoryWitness {
-    crate::storage_diag::record_windows_directory_flush(flush_directory(dir).is_ok());
+    record_windows_directory_flush(flush_directory(dir).is_ok());
     // Preserve the existing private caller's result on every open/flush
     // error. API success is not proof of namespace persistence.
     DirectoryWitness::Durable
@@ -125,7 +148,7 @@ mod tests {
             );
         });
 
-        let before = crate::storage_diag::StorageCounters::default().snapshot();
+        let before = flushes();
         inject(&|| {
             assert_eq!(
                 sync_directory_witness(dir.path()).unwrap(),
@@ -138,16 +161,8 @@ mod tests {
             );
             sync_private_directory(dir.path()).unwrap();
         });
-        let after = crate::storage_diag::StorageCounters::default().snapshot();
-        assert!(
-            after["windowsDirectoryFlush"]["apiFailed"]
-                .as_u64()
-                .unwrap()
-                >= before["windowsDirectoryFlush"]["apiFailed"]
-                    .as_u64()
-                    .unwrap()
-                    + 1
-        );
+        let after = flushes();
+        assert!(after.1 >= before.1 + 1);
         dir.close().unwrap();
     }
 
@@ -157,18 +172,10 @@ mod tests {
         // proves neither unprivileged access nor durability under power loss.
         let dir = tempfile::tempdir().unwrap();
         flush_directory(dir.path()).expect("writable hosted NTFS directory flush");
-        let before = crate::storage_diag::StorageCounters::default().snapshot();
+        let before = flushes();
         unchanged_success(dir.path());
-        let after = crate::storage_diag::StorageCounters::default().snapshot();
-        assert!(
-            after["windowsDirectoryFlush"]["apiSucceeded"]
-                .as_u64()
-                .unwrap()
-                >= before["windowsDirectoryFlush"]["apiSucceeded"]
-                    .as_u64()
-                    .unwrap()
-                    + 1
-        );
+        let after = flushes();
+        assert!(after.0 >= before.0 + 1);
         // Exercise immediate cleanup after the flush.
         dir.close().unwrap();
     }
@@ -182,7 +189,7 @@ mod tests {
             flush_directory(&missing).unwrap_err().kind(),
             io::ErrorKind::NotFound
         );
-        let before = crate::storage_diag::StorageCounters::default().snapshot();
+        let before = flushes();
         unchanged_success(&missing);
 
         // A real sharing violation at CreateFileW, independent of elevation.
@@ -198,20 +205,8 @@ mod tests {
         );
         unchanged_success(dir.path());
         drop(exclusive);
-        let after = crate::storage_diag::StorageCounters::default().snapshot();
-        assert_eq!(
-            after["windowsDirectoryFlush"]["scope"],
-            "process-since-launch"
-        );
-        assert!(
-            after["windowsDirectoryFlush"]["apiFailed"]
-                .as_u64()
-                .unwrap()
-                >= before["windowsDirectoryFlush"]["apiFailed"]
-                    .as_u64()
-                    .unwrap()
-                    + 2
-        );
+        let after = flushes();
+        assert!(after.1 >= before.1 + 2);
         dir.close().unwrap();
     }
 }

@@ -2,7 +2,7 @@
 use std::fs;
 use std::sync::Mutex;
 
-use tine_store::cost_counters::{self, Counts};
+use tine_base::cost_counters::{self, Counts};
 use tine_store::{PageId, SaveBase, Store};
 
 static CASE_LOCK: Mutex<()> = Mutex::new(());

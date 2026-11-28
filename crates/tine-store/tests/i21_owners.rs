@@ -6,7 +6,7 @@ use std::path::Path;
 // revocation signal; join-or-cancel describes who reaps or bounds the work.
 const OWNERS: &[(&str, &str, usize, &str, &str)] = &[
     (
-        "crates/tine-store/src/bench_events.rs",
+        "crates/tine-base/src/bench_events.rs",
         ".spawn(move ||",
         // Bench only: started at most once per process, and only while
         // TINE_BENCH_EVENTS names a file (tests also start their own).
@@ -317,6 +317,8 @@ fn production_acquisitions_have_owners() {
     let _integration_guard = crate::integration_lock();
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let mut files = Vec::new();
+    rust_sources(&root.join("crates/tine-base/src"), &root, &mut files);
+    rust_sources(&root.join("crates/tine-files/src"), &root, &mut files);
     rust_sources(&root.join("crates/tine-store/src"), &root, &mut files);
     rust_sources(
         &root.join("crates/tine-graph-features/src"),

@@ -75,7 +75,7 @@ impl PagePlan<'_> {
         })?;
         let check = || self.store.asset_referenced_in(&view, name);
         #[cfg(feature = "test-faults")]
-        let check = || crate::cost_counters::orphan_check(check);
+        let check = || tine_base::cost_counters::orphan_check(check);
         if check().map_err(|error| Why::Failed(error.into()))? {
             return Err(Why::Refused(Refusal::AssetReferenced));
         }

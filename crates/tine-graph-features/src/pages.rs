@@ -1129,7 +1129,7 @@ pub(crate) fn rename_operation_error(err: io::Error) -> io::Error {
 /// O4's unchanged-save restriction, naming the input file.
 fn read_only_org(file: &str) -> io::Error {
     RewriteBlocked::ReadOnlyOrg {
-        file: tine_core::graph_paths::normalize_graph_path(file),
+        file: tine_base::graph_paths::normalize_graph_path(file),
     }
     .error()
 }

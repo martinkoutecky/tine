@@ -9,7 +9,7 @@
 use std::fs;
 use std::sync::Mutex;
 
-use tine_store::cost_counters;
+use tine_base::cost_counters;
 use tine_store::{OpenOptions, Store};
 
 static CASE_LOCK: Mutex<()> = Mutex::new(());

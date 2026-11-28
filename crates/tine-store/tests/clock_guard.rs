@@ -1,4 +1,4 @@
-//! The crates of the browser build read time only through `tine_core::clock`
+//! The crates of the browser build read time only through `tine_base::clock`
 //! (browser core slice 2, D-20261122-WEX): `std::time::Instant::now` and
 //! `SystemTime::now` panic on `wasm32-unknown-unknown`, so one std clock read
 //! left in code the browser runs is an outage there that no native test sees.
@@ -11,7 +11,9 @@ use quote::ToTokens;
 use std::path::{Path, PathBuf};
 use syn::visit::{self, Visit};
 
-const CRATES: [&str; 7] = [
+const CRATES: [&str; 9] = [
+    "tine-base",
+    "tine-files",
     "lsdoc-wasm",
     "tine-core",
     "tine-outline",
@@ -331,7 +333,7 @@ fn scan(lib: PathBuf, shown_from: &Path) -> (Vec<String>, usize) {
             mods: Vec::new(),
         };
         uses.visit_file(&syntax);
-        if !shown.ends_with("tine-core/src/clock.rs") {
+        if !shown.ends_with("tine-base/src/clock.rs") {
             found.extend(uses.found);
         }
         for (module, paths) in uses.mods {
@@ -357,7 +359,7 @@ fn the_browser_crates_read_time_only_through_the_clock() {
     );
     assert!(
         found.is_empty(),
-        "std clock reads in code the browser build runs; use tine_core::clock::{{Instant, system_now}}:\n{}",
+        "std clock reads in code the browser build runs; use tine_base::clock::{{Instant, system_now}}:\n{}",
         found.join("\n")
     );
 }

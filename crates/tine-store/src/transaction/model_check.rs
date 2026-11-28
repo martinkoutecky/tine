@@ -146,7 +146,7 @@ pub(super) fn check(
     let save =
         || crate::model::unchanged_save::unchanged_save(path, Some(file.as_str()), text, parsed);
     #[cfg(feature = "test-faults")]
-    let save = || crate::cost_counters::model_check_save(save);
+    let save = || tine_base::cost_counters::model_check_save(save);
     let saved = save();
     match saved {
         Ok(saved) if saved == text => Ok(()),
