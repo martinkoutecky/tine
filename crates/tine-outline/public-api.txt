@@ -1,0 +1,870 @@
+pub mod tine_outline
+pub mod tine_outline::block_regions
+pub mod tine_outline::block_regions::json_value
+pub fn tine_outline::block_regions::json_value::deserialize<'de, D: serde_core::de::Deserializer<'de>>(D) -> core::result::Result<serde_json::value::Value, <D as serde_core::de::Deserializer>::Error>
+pub fn tine_outline::block_regions::json_value::serialize<S: serde_core::ser::Serializer>(&serde_json::value::Value, S) -> core::result::Result<<S as serde_core::ser::Serializer>::Ok, <S as serde_core::ser::Serializer>::Error>
+pub mod tine_outline::block_regions::literal_kind
+pub const tine_outline::block_regions::literal_kind::KINDS: &[&str]
+pub fn tine_outline::block_regions::literal_kind::deserialize<'de, D: serde_core::de::Deserializer<'de>>(D) -> core::result::Result<&'static str, <D as serde_core::de::Deserializer>::Error>
+pub fn tine_outline::block_regions::literal_kind::serialize<S: serde_core::ser::Serializer>(&&'static str, S) -> core::result::Result<<S as serde_core::ser::Serializer>::Ok, <S as serde_core::ser::Serializer>::Error>
+pub enum tine_outline::block_regions::Edit
+pub tine_outline::block_regions::Edit::ClockOut
+pub tine_outline::block_regions::Edit::ClockOut::value: alloc::string::String
+pub tine_outline::block_regions::Edit::DrawerRow
+pub tine_outline::block_regions::Edit::DrawerRow::name: alloc::string::String
+pub tine_outline::block_regions::Edit::DrawerRow::value: alloc::string::String
+pub tine_outline::block_regions::Edit::NormalizePlanning
+pub tine_outline::block_regions::Edit::Planning
+pub tine_outline::block_regions::Edit::Planning::value: core::option::Option<alloc::string::String>
+pub tine_outline::block_regions::Edit::Planning::which: alloc::string::String
+pub tine_outline::block_regions::Edit::Properties
+pub tine_outline::block_regions::Edit::Properties::values: alloc::vec::Vec<(alloc::string::String, alloc::string::String)>
+pub tine_outline::block_regions::Edit::Property
+pub tine_outline::block_regions::Edit::Property::exact: bool
+pub tine_outline::block_regions::Edit::Property::key: alloc::string::String
+pub tine_outline::block_regions::Edit::Property::value: core::option::Option<alloc::string::String>
+pub tine_outline::block_regions::Edit::StripCopy
+pub tine_outline::block_regions::Edit::StripCopy::template: bool
+pub tine_outline::block_regions::Edit::Visible
+impl core::fmt::Debug for tine_outline::block_regions::Edit
+pub fn tine_outline::block_regions::Edit::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<'de> serde_core::de::Deserialize<'de> for tine_outline::block_regions::Edit
+pub fn tine_outline::block_regions::Edit::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_outline::block_regions::BlockRegions
+pub tine_outline::block_regions::BlockRegions::drawers: alloc::vec::Vec<tine_outline::block_regions::Drawer>
+pub tine_outline::block_regions::BlockRegions::header: tine_outline::block_regions::Header
+pub tine_outline::block_regions::BlockRegions::headline_end: core::option::Option<usize>
+pub tine_outline::block_regions::BlockRegions::id: core::option::Option<alloc::boxed::Box<tine_outline::block_regions::Property>>
+pub tine_outline::block_regions::BlockRegions::literal_blocks: alloc::vec::Vec<tine_outline::block_regions::LiteralBlock>
+pub tine_outline::block_regions::BlockRegions::literals: alloc::vec::Vec<tine_outline::block_regions::Range>
+pub tine_outline::block_regions::BlockRegions::opaque_regions: alloc::vec::Vec<usize>
+pub tine_outline::block_regions::BlockRegions::open_fence: core::option::Option<alloc::boxed::Box<tine_outline::block_regions::OpenFence>>
+pub tine_outline::block_regions::BlockRegions::planning: alloc::vec::Vec<tine_outline::block_regions::Planning>
+pub tine_outline::block_regions::BlockRegions::properties: alloc::vec::Vec<tine_outline::block_regions::Property>
+pub tine_outline::block_regions::BlockRegions::property_regions: alloc::vec::Vec<tine_outline::block_regions::Range>
+pub tine_outline::block_regions::BlockRegions::quarantined: bool
+impl tine_outline::block_regions::BlockRegions
+pub fn tine_outline::block_regions::BlockRegions::apply(&self, &str, bool, tine_outline::block_regions::Edit) -> core::result::Result<alloc::string::String, alloc::string::String>
+pub fn tine_outline::block_regions::BlockRegions::insert_drawer(&self, &str, bool, &str) -> core::result::Result<alloc::string::String, alloc::string::String>
+pub fn tine_outline::block_regions::BlockRegions::literal_at(&self, usize) -> bool
+pub fn tine_outline::block_regions::BlockRegions::other_spelling(&self, &str, bool, &str) -> core::option::Option<alloc::string::String>
+pub fn tine_outline::block_regions::BlockRegions::page_properties(&self) -> impl core::iter::traits::iterator::Iterator<Item = &tine_outline::block_regions::Property>
+pub fn tine_outline::block_regions::BlockRegions::property(&self, &str) -> core::option::Option<&tine_outline::block_regions::Property>
+pub fn tine_outline::block_regions::BlockRegions::reattach_org_properties(&self, &str, &str) -> core::result::Result<alloc::string::String, alloc::string::String>
+impl tine_outline::block_regions::BlockRegions
+pub fn tine_outline::block_regions::BlockRegions::find_org_preamble_property_region(&self, &str) -> core::option::Option<tine_outline::block_regions::Range>
+pub fn tine_outline::block_regions::BlockRegions::org_page_property_spans(&self, &str) -> alloc::vec::Vec<tine_outline::block_regions::Range>
+pub fn tine_outline::block_regions::BlockRegions::properties_drawer_at(&self, &str, usize) -> bool
+pub fn tine_outline::block_regions::BlockRegions::property_drawer_boundaries(&self, &str) -> alloc::vec::Vec<(usize, usize)>
+impl core::clone::Clone for tine_outline::block_regions::BlockRegions
+pub fn tine_outline::block_regions::BlockRegions::clone(&self) -> tine_outline::block_regions::BlockRegions
+impl core::cmp::PartialEq for tine_outline::block_regions::BlockRegions
+pub fn tine_outline::block_regions::BlockRegions::eq(&self, &tine_outline::block_regions::BlockRegions) -> bool
+impl core::default::Default for tine_outline::block_regions::BlockRegions
+pub fn tine_outline::block_regions::BlockRegions::default() -> tine_outline::block_regions::BlockRegions
+impl core::fmt::Debug for tine_outline::block_regions::BlockRegions
+pub fn tine_outline::block_regions::BlockRegions::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_outline::block_regions::BlockRegions
+impl serde_core::ser::Serialize for tine_outline::block_regions::BlockRegions
+pub fn tine_outline::block_regions::BlockRegions::serialize<S: serde_core::ser::Serializer>(&self, S) -> core::result::Result<<S as serde_core::ser::Serializer>::Ok, <S as serde_core::ser::Serializer>::Error>
+impl<'de> serde_core::de::Deserialize<'de> for tine_outline::block_regions::BlockRegions
+pub fn tine_outline::block_regions::BlockRegions::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_outline::block_regions::Drawer
+pub tine_outline::block_regions::Drawer::clocks: alloc::vec::Vec<tine_outline::block_regions::Range>
+pub tine_outline::block_regions::Drawer::close: usize
+pub tine_outline::block_regions::Drawer::name: alloc::string::String
+pub tine_outline::block_regions::Drawer::range: tine_outline::block_regions::Range
+impl core::clone::Clone for tine_outline::block_regions::Drawer
+pub fn tine_outline::block_regions::Drawer::clone(&self) -> tine_outline::block_regions::Drawer
+impl core::cmp::PartialEq for tine_outline::block_regions::Drawer
+pub fn tine_outline::block_regions::Drawer::eq(&self, &tine_outline::block_regions::Drawer) -> bool
+impl core::fmt::Debug for tine_outline::block_regions::Drawer
+pub fn tine_outline::block_regions::Drawer::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_outline::block_regions::Drawer
+impl serde_core::ser::Serialize for tine_outline::block_regions::Drawer
+pub fn tine_outline::block_regions::Drawer::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_outline::block_regions::Drawer
+pub fn tine_outline::block_regions::Drawer::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_outline::block_regions::Header
+pub tine_outline::block_regions::Header::heading: core::option::Option<u32>
+pub tine_outline::block_regions::Header::marker: core::option::Option<alloc::string::String>
+pub tine_outline::block_regions::Header::marker_range: core::option::Option<tine_outline::block_regions::Range>
+pub tine_outline::block_regions::Header::priority: core::option::Option<alloc::string::String>
+pub tine_outline::block_regions::Header::priority_range: core::option::Option<tine_outline::block_regions::Range>
+impl core::clone::Clone for tine_outline::block_regions::Header
+pub fn tine_outline::block_regions::Header::clone(&self) -> tine_outline::block_regions::Header
+impl core::cmp::PartialEq for tine_outline::block_regions::Header
+pub fn tine_outline::block_regions::Header::eq(&self, &tine_outline::block_regions::Header) -> bool
+impl core::default::Default for tine_outline::block_regions::Header
+pub fn tine_outline::block_regions::Header::default() -> tine_outline::block_regions::Header
+impl core::fmt::Debug for tine_outline::block_regions::Header
+pub fn tine_outline::block_regions::Header::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_outline::block_regions::Header
+impl serde_core::ser::Serialize for tine_outline::block_regions::Header
+pub fn tine_outline::block_regions::Header::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_outline::block_regions::Header
+pub fn tine_outline::block_regions::Header::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_outline::block_regions::HeaderEntry
+pub tine_outline::block_regions::HeaderEntry::end: usize
+pub tine_outline::block_regions::HeaderEntry::key: alloc::string::String
+pub tine_outline::block_regions::HeaderEntry::line: usize
+pub tine_outline::block_regions::HeaderEntry::start: usize
+pub tine_outline::block_regions::HeaderEntry::value: alloc::string::String
+impl core::clone::Clone for tine_outline::page_preamble::HeaderEntry
+pub fn tine_outline::page_preamble::HeaderEntry::clone(&self) -> tine_outline::page_preamble::HeaderEntry
+impl core::cmp::PartialEq for tine_outline::page_preamble::HeaderEntry
+pub fn tine_outline::page_preamble::HeaderEntry::eq(&self, &tine_outline::page_preamble::HeaderEntry) -> bool
+impl core::fmt::Debug for tine_outline::page_preamble::HeaderEntry
+pub fn tine_outline::page_preamble::HeaderEntry::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_outline::page_preamble::HeaderEntry
+impl serde_core::ser::Serialize for tine_outline::page_preamble::HeaderEntry
+pub fn tine_outline::page_preamble::HeaderEntry::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub struct tine_outline::block_regions::LiteralBlock
+pub tine_outline::block_regions::LiteralBlock::close_start: usize
+pub tine_outline::block_regions::LiteralBlock::delim_end: usize
+pub tine_outline::block_regions::LiteralBlock::kind: tine_outline::block_regions::StaticStr
+pub tine_outline::block_regions::LiteralBlock::lang: alloc::string::String
+pub tine_outline::block_regions::LiteralBlock::open_end: usize
+pub tine_outline::block_regions::LiteralBlock::range: tine_outline::block_regions::Range
+impl core::clone::Clone for tine_outline::block_regions::LiteralBlock
+pub fn tine_outline::block_regions::LiteralBlock::clone(&self) -> tine_outline::block_regions::LiteralBlock
+impl core::cmp::PartialEq for tine_outline::block_regions::LiteralBlock
+pub fn tine_outline::block_regions::LiteralBlock::eq(&self, &tine_outline::block_regions::LiteralBlock) -> bool
+impl core::fmt::Debug for tine_outline::block_regions::LiteralBlock
+pub fn tine_outline::block_regions::LiteralBlock::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_outline::block_regions::LiteralBlock
+impl serde_core::ser::Serialize for tine_outline::block_regions::LiteralBlock
+pub fn tine_outline::block_regions::LiteralBlock::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_outline::block_regions::LiteralBlock
+pub fn tine_outline::block_regions::LiteralBlock::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_outline::block_regions::OpenFence
+pub tine_outline::block_regions::OpenFence::delim_end: usize
+pub tine_outline::block_regions::OpenFence::lang: alloc::string::String
+pub tine_outline::block_regions::OpenFence::open_end: usize
+pub tine_outline::block_regions::OpenFence::start: usize
+impl core::clone::Clone for tine_outline::block_regions::OpenFence
+pub fn tine_outline::block_regions::OpenFence::clone(&self) -> tine_outline::block_regions::OpenFence
+impl core::cmp::PartialEq for tine_outline::block_regions::OpenFence
+pub fn tine_outline::block_regions::OpenFence::eq(&self, &tine_outline::block_regions::OpenFence) -> bool
+impl core::fmt::Debug for tine_outline::block_regions::OpenFence
+pub fn tine_outline::block_regions::OpenFence::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_outline::block_regions::OpenFence
+impl serde_core::ser::Serialize for tine_outline::block_regions::OpenFence
+pub fn tine_outline::block_regions::OpenFence::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_outline::block_regions::OpenFence
+pub fn tine_outline::block_regions::OpenFence::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_outline::block_regions::PageHeader
+pub tine_outline::block_regions::PageHeader::end: usize
+pub tine_outline::block_regions::PageHeader::entries: alloc::vec::Vec<tine_outline::page_preamble::HeaderEntry>
+pub tine_outline::block_regions::PageHeader::stray: core::option::Option<usize>
+pub tine_outline::block_regions::PageHeader::whole: bool
+impl core::clone::Clone for tine_outline::page_preamble::PageHeader
+pub fn tine_outline::page_preamble::PageHeader::clone(&self) -> tine_outline::page_preamble::PageHeader
+impl core::cmp::PartialEq for tine_outline::page_preamble::PageHeader
+pub fn tine_outline::page_preamble::PageHeader::eq(&self, &tine_outline::page_preamble::PageHeader) -> bool
+impl core::default::Default for tine_outline::page_preamble::PageHeader
+pub fn tine_outline::page_preamble::PageHeader::default() -> tine_outline::page_preamble::PageHeader
+impl core::fmt::Debug for tine_outline::page_preamble::PageHeader
+pub fn tine_outline::page_preamble::PageHeader::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_outline::page_preamble::PageHeader
+impl serde_core::ser::Serialize for tine_outline::page_preamble::PageHeader
+pub fn tine_outline::page_preamble::PageHeader::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub struct tine_outline::block_regions::Planning
+pub tine_outline::block_regions::Planning::date: serde_json::value::Value
+pub tine_outline::block_regions::Planning::kind: alloc::string::String
+pub tine_outline::block_regions::Planning::line: tine_outline::block_regions::Range
+pub tine_outline::block_regions::Planning::timestamp: tine_outline::block_regions::Range
+impl core::clone::Clone for tine_outline::block_regions::Planning
+pub fn tine_outline::block_regions::Planning::clone(&self) -> tine_outline::block_regions::Planning
+impl core::cmp::PartialEq for tine_outline::block_regions::Planning
+pub fn tine_outline::block_regions::Planning::eq(&self, &tine_outline::block_regions::Planning) -> bool
+impl core::fmt::Debug for tine_outline::block_regions::Planning
+pub fn tine_outline::block_regions::Planning::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_outline::block_regions::Planning
+impl serde_core::ser::Serialize for tine_outline::block_regions::Planning
+pub fn tine_outline::block_regions::Planning::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_outline::block_regions::Planning
+pub fn tine_outline::block_regions::Planning::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_outline::block_regions::Property
+pub tine_outline::block_regions::Property::applicable: bool
+pub tine_outline::block_regions::Property::directive: bool
+pub tine_outline::block_regions::Property::key: alloc::string::String
+pub tine_outline::block_regions::Property::key_range: tine_outline::block_regions::Range
+pub tine_outline::block_regions::Property::line: tine_outline::block_regions::Range
+pub tine_outline::block_regions::Property::primary: bool
+pub tine_outline::block_regions::Property::region: usize
+pub tine_outline::block_regions::Property::value: alloc::string::String
+pub tine_outline::block_regions::Property::value_range: tine_outline::block_regions::Range
+impl core::clone::Clone for tine_outline::block_regions::Property
+pub fn tine_outline::block_regions::Property::clone(&self) -> tine_outline::block_regions::Property
+impl core::cmp::PartialEq for tine_outline::block_regions::Property
+pub fn tine_outline::block_regions::Property::eq(&self, &tine_outline::block_regions::Property) -> bool
+impl core::fmt::Debug for tine_outline::block_regions::Property
+pub fn tine_outline::block_regions::Property::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_outline::block_regions::Property
+impl serde_core::ser::Serialize for tine_outline::block_regions::Property
+pub fn tine_outline::block_regions::Property::serialize<S: serde_core::ser::Serializer>(&self, S) -> core::result::Result<<S as serde_core::ser::Serializer>::Ok, <S as serde_core::ser::Serializer>::Error>
+impl<'de> serde_core::de::Deserialize<'de> for tine_outline::block_regions::Property
+pub fn tine_outline::block_regions::Property::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_outline::block_regions::Range(pub usize, pub usize)
+impl tine_outline::block_regions::Range
+pub fn tine_outline::block_regions::Range::contains(&self, usize) -> bool
+pub fn tine_outline::block_regions::Range::slice<'a>(&self, &'a str) -> &'a str
+impl core::clone::Clone for tine_outline::block_regions::Range
+pub fn tine_outline::block_regions::Range::clone(&self) -> tine_outline::block_regions::Range
+impl core::cmp::Eq for tine_outline::block_regions::Range
+impl core::cmp::PartialEq for tine_outline::block_regions::Range
+pub fn tine_outline::block_regions::Range::eq(&self, &tine_outline::block_regions::Range) -> bool
+impl core::default::Default for tine_outline::block_regions::Range
+pub fn tine_outline::block_regions::Range::default() -> tine_outline::block_regions::Range
+impl core::fmt::Debug for tine_outline::block_regions::Range
+pub fn tine_outline::block_regions::Range::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_outline::block_regions::Range
+impl core::marker::StructuralPartialEq for tine_outline::block_regions::Range
+impl serde_core::ser::Serialize for tine_outline::block_regions::Range
+pub fn tine_outline::block_regions::Range::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_outline::block_regions::Range
+pub fn tine_outline::block_regions::Range::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_outline::block_regions::RenderPlanning
+pub tine_outline::block_regions::RenderPlanning::canonical_keyword: bool
+pub tine_outline::block_regions::RenderPlanning::has_trailing_body: bool
+pub tine_outline::block_regions::RenderPlanning::kind: &'static str
+pub tine_outline::block_regions::RenderPlanning::line_start: usize
+pub tine_outline::block_regions::RenderPlanning::span_start: usize
+pub tine_outline::block_regions::RenderPlanning::top_level: bool
+pub tine_outline::block_regions::RenderPlanning::value: core::option::Option<alloc::string::String>
+impl core::fmt::Debug for tine_outline::block_regions::RenderPlanning
+pub fn tine_outline::block_regions::RenderPlanning::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl serde_core::ser::Serialize for tine_outline::block_regions::RenderPlanning
+pub fn tine_outline::block_regions::RenderPlanning::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub const tine_outline::block_regions::OTHER_SPELLING_ERROR: &str
+pub fn tine_outline::block_regions::edit(&str, bool, tine_outline::block_regions::Edit) -> core::result::Result<alloc::string::String, alloc::string::String>
+pub fn tine_outline::block_regions::extend_author_facet(&mut alloc::vec::Vec<(alloc::string::String, alloc::string::String)>, &tine_outline::block_regions::BlockRegions)
+pub fn tine_outline::block_regions::from_blocks(&str, bool, &[lsdoc::projection::Block]) -> tine_outline::block_regions::BlockRegions
+pub fn tine_outline::block_regions::from_blocks_with_planning(&str, bool, &[lsdoc::projection::Block]) -> (tine_outline::block_regions::BlockRegions, alloc::vec::Vec<tine_outline::block_regions::RenderPlanning>)
+pub fn tine_outline::block_regions::header_tokens(&str, bool) -> tine_outline::block_regions::Header
+pub fn tine_outline::block_regions::is_linkable_property_separator(char) -> bool
+pub fn tine_outline::block_regions::is_property_drawer_marker(&str, bool) -> bool
+pub fn tine_outline::block_regions::local_asset_target(&str) -> bool
+pub fn tine_outline::block_regions::may_have_logbook(&str) -> bool
+pub fn tine_outline::block_regions::nested_reference_names(&str) -> alloc::vec::Vec<alloc::string::String>
+pub fn tine_outline::block_regions::nested_reference_ranges(&str) -> alloc::vec::Vec<core::ops::range::Range<usize>>
+pub fn tine_outline::block_regions::page_header(&str) -> tine_outline::page_preamble::PageHeader
+pub fn tine_outline::block_regions::page_header_in(&str, &tine_outline::block_regions::BlockRegions) -> tine_outline::page_preamble::PageHeader
+pub fn tine_outline::block_regions::page_header_only(&str) -> core::option::Option<tine_outline::page_preamble::PageHeader>
+pub fn tine_outline::block_regions::parse(&str, bool) -> tine_outline::block_regions::BlockRegions
+pub fn tine_outline::block_regions::parse_document(&str, bool) -> tine_outline::block_regions::BlockRegions
+pub fn tine_outline::block_regions::reference_target_name(&str, &str, &str, bool, bool, bool) -> core::option::Option<alloc::string::String>
+pub fn tine_outline::block_regions::strip_swallowed_rows(&str, &mut [lsdoc::projection::Block])
+pub fn tine_outline::block_regions::top_level_render_planning(&str, &[lsdoc::projection::Block]) -> alloc::vec::Vec<tine_outline::block_regions::RenderPlanning>
+pub fn tine_outline::block_regions::unbracket(&str) -> &str
+pub type tine_outline::block_regions::StaticStr = &'static str
+pub mod tine_outline::edit_kind
+pub enum tine_outline::edit_kind::EditKind
+pub tine_outline::edit_kind::EditKind::CreatePage
+pub tine_outline::edit_kind::EditKind::DeleteBlocks
+pub tine_outline::edit_kind::EditKind::DeletePage
+pub tine_outline::edit_kind::EditKind::InsertBlocks
+pub tine_outline::edit_kind::EditKind::MoveBlocks
+pub tine_outline::edit_kind::EditKind::RenamePage
+pub tine_outline::edit_kind::EditKind::ReplacePage
+pub tine_outline::edit_kind::EditKind::SaveBlock
+impl core::clone::Clone for tine_outline::edit_kind::EditKind
+pub fn tine_outline::edit_kind::EditKind::clone(&self) -> tine_outline::edit_kind::EditKind
+impl core::cmp::Eq for tine_outline::edit_kind::EditKind
+impl core::cmp::PartialEq for tine_outline::edit_kind::EditKind
+pub fn tine_outline::edit_kind::EditKind::eq(&self, &tine_outline::edit_kind::EditKind) -> bool
+impl core::fmt::Debug for tine_outline::edit_kind::EditKind
+pub fn tine_outline::edit_kind::EditKind::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for tine_outline::edit_kind::EditKind
+pub fn tine_outline::edit_kind::EditKind::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for tine_outline::edit_kind::EditKind
+impl core::marker::StructuralPartialEq for tine_outline::edit_kind::EditKind
+impl serde_core::ser::Serialize for tine_outline::edit_kind::EditKind
+pub fn tine_outline::edit_kind::EditKind::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_outline::edit_kind::EditKind
+pub fn tine_outline::edit_kind::EditKind::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub mod tine_outline::editor_text
+pub enum tine_outline::editor_text::HidePolicy
+pub tine_outline::editor_text::HidePolicy::All
+pub tine_outline::editor_text::HidePolicy::Builtin
+pub tine_outline::editor_text::HidePolicy::Configured
+pub tine_outline::editor_text::HidePolicy::Configured::keys: alloc::vec::Vec<alloc::string::String>
+pub tine_outline::editor_text::HidePolicy::Configured::sheet_cell: bool
+pub tine_outline::editor_text::HidePolicy::FormManaged
+pub tine_outline::editor_text::HidePolicy::Keys
+pub tine_outline::editor_text::HidePolicy::Keys::keys: alloc::vec::Vec<alloc::string::String>
+pub tine_outline::editor_text::HidePolicy::Keys::norm: bool
+pub tine_outline::editor_text::HidePolicy::SheetCell
+pub tine_outline::editor_text::HidePolicy::Structural
+impl tine_outline::editor_text::HidePolicy
+pub fn tine_outline::editor_text::HidePolicy::hides(&self, &str, &tine_outline::block_regions::BlockRegions) -> bool
+pub fn tine_outline::editor_text::HidePolicy::hides_properties<'a>(&self, &str, impl core::iter::traits::iterator::Iterator<Item = (&'a str, &'a str)>) -> bool
+impl core::clone::Clone for tine_outline::editor_text::HidePolicy
+pub fn tine_outline::editor_text::HidePolicy::clone(&self) -> tine_outline::editor_text::HidePolicy
+impl core::cmp::Eq for tine_outline::editor_text::HidePolicy
+impl core::cmp::PartialEq for tine_outline::editor_text::HidePolicy
+pub fn tine_outline::editor_text::HidePolicy::eq(&self, &tine_outline::editor_text::HidePolicy) -> bool
+impl core::fmt::Debug for tine_outline::editor_text::HidePolicy
+pub fn tine_outline::editor_text::HidePolicy::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_outline::editor_text::HidePolicy
+impl serde_core::ser::Serialize for tine_outline::editor_text::HidePolicy
+pub fn tine_outline::editor_text::HidePolicy::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_outline::editor_text::HidePolicy
+pub fn tine_outline::editor_text::HidePolicy::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_outline::editor_text::EditorText
+pub tine_outline::editor_text::EditorText::hidden: alloc::string::String
+pub tine_outline::editor_text::EditorText::visible: alloc::string::String
+impl core::clone::Clone for tine_outline::editor_text::EditorText
+pub fn tine_outline::editor_text::EditorText::clone(&self) -> tine_outline::editor_text::EditorText
+impl core::cmp::Eq for tine_outline::editor_text::EditorText
+impl core::cmp::PartialEq for tine_outline::editor_text::EditorText
+pub fn tine_outline::editor_text::EditorText::eq(&self, &tine_outline::editor_text::EditorText) -> bool
+impl core::fmt::Debug for tine_outline::editor_text::EditorText
+pub fn tine_outline::editor_text::EditorText::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_outline::editor_text::EditorText
+impl serde_core::ser::Serialize for tine_outline::editor_text::EditorText
+pub fn tine_outline::editor_text::EditorText::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub const tine_outline::editor_text::BUILTIN_HIDDEN: &[&str]
+pub fn tine_outline::editor_text::byte_to_utf16(&str, usize) -> usize
+pub fn tine_outline::editor_text::comment_quote<'a>(impl core::iter::traits::iterator::Iterator<Item = (&'a str, &'a str)>) -> core::option::Option<&'a str>
+pub fn tine_outline::editor_text::is_js_whitespace(char) -> bool
+pub fn tine_outline::editor_text::join(&str, &str, bool) -> core::result::Result<alloc::string::String, alloc::string::String>
+pub fn tine_outline::editor_text::join_preserving(&str, &str, bool, &str, &tine_outline::editor_text::HidePolicy) -> core::result::Result<alloc::string::String, alloc::string::String>
+pub fn tine_outline::editor_text::join_with(&str, &str, bool, &tine_outline::block_regions::BlockRegions) -> core::result::Result<alloc::string::String, alloc::string::String>
+pub fn tine_outline::editor_text::js_blank(&str) -> bool
+pub fn tine_outline::editor_text::js_trim(&str) -> &str
+pub fn tine_outline::editor_text::logbook_hidden(&str, bool) -> alloc::string::String
+pub fn tine_outline::editor_text::property_key_norm(&str) -> alloc::string::String
+pub fn tine_outline::editor_text::raw_to_visible_with(&str, bool, &tine_outline::block_regions::BlockRegions, &tine_outline::editor_text::HidePolicy, usize) -> usize
+pub fn tine_outline::editor_text::set_text(&str, bool, &str) -> core::result::Result<alloc::string::String, alloc::string::String>
+pub fn tine_outline::editor_text::set_text_with_policy(&str, bool, &str, &tine_outline::editor_text::HidePolicy) -> core::result::Result<alloc::string::String, alloc::string::String>
+pub fn tine_outline::editor_text::split(&str, bool, &tine_outline::editor_text::HidePolicy) -> tine_outline::editor_text::EditorText
+pub fn tine_outline::editor_text::split_with(&str, bool, &tine_outline::block_regions::BlockRegions, &tine_outline::editor_text::HidePolicy) -> tine_outline::editor_text::EditorText
+pub fn tine_outline::editor_text::utf16_to_byte(&str, usize) -> usize
+pub fn tine_outline::editor_text::visible_to_raw_with(&str, bool, &tine_outline::block_regions::BlockRegions, &tine_outline::editor_text::HidePolicy, usize) -> usize
+pub mod tine_outline::logbook
+pub enum tine_outline::logbook::LogbookFormat
+pub tine_outline::logbook::LogbookFormat::Markdown
+pub tine_outline::logbook::LogbookFormat::Org
+impl core::clone::Clone for tine_outline::logbook::LogbookFormat
+pub fn tine_outline::logbook::LogbookFormat::clone(&self) -> tine_outline::logbook::LogbookFormat
+impl core::cmp::Eq for tine_outline::logbook::LogbookFormat
+impl core::cmp::PartialEq for tine_outline::logbook::LogbookFormat
+pub fn tine_outline::logbook::LogbookFormat::eq(&self, &tine_outline::logbook::LogbookFormat) -> bool
+impl core::fmt::Debug for tine_outline::logbook::LogbookFormat
+pub fn tine_outline::logbook::LogbookFormat::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_outline::logbook::LogbookFormat
+impl core::marker::StructuralPartialEq for tine_outline::logbook::LogbookFormat
+pub struct tine_outline::logbook::ClockRow
+pub tine_outline::logbook::ClockRow::end: core::option::Option<alloc::string::String>
+pub tine_outline::logbook::ClockRow::kind: alloc::string::String
+pub tine_outline::logbook::ClockRow::span: core::option::Option<alloc::string::String>
+pub tine_outline::logbook::ClockRow::start: alloc::string::String
+impl core::clone::Clone for tine_outline::logbook::ClockRow
+pub fn tine_outline::logbook::ClockRow::clone(&self) -> tine_outline::logbook::ClockRow
+impl core::cmp::Eq for tine_outline::logbook::ClockRow
+impl core::cmp::PartialEq for tine_outline::logbook::ClockRow
+pub fn tine_outline::logbook::ClockRow::eq(&self, &tine_outline::logbook::ClockRow) -> bool
+impl core::fmt::Debug for tine_outline::logbook::ClockRow
+pub fn tine_outline::logbook::ClockRow::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_outline::logbook::ClockRow
+pub struct tine_outline::logbook::TimestampParts
+pub tine_outline::logbook::TimestampParts::day: u32
+pub tine_outline::logbook::TimestampParts::hour: u32
+pub tine_outline::logbook::TimestampParts::minute: u32
+pub tine_outline::logbook::TimestampParts::month: u32
+pub tine_outline::logbook::TimestampParts::second: u32
+pub tine_outline::logbook::TimestampParts::weekday: u32
+pub tine_outline::logbook::TimestampParts::year: i32
+impl tine_outline::logbook::TimestampParts
+pub fn tine_outline::logbook::TimestampParts::format(self, bool) -> alloc::string::String
+impl core::clone::Clone for tine_outline::logbook::TimestampParts
+pub fn tine_outline::logbook::TimestampParts::clone(&self) -> tine_outline::logbook::TimestampParts
+impl core::cmp::Eq for tine_outline::logbook::TimestampParts
+impl core::cmp::PartialEq for tine_outline::logbook::TimestampParts
+pub fn tine_outline::logbook::TimestampParts::eq(&self, &tine_outline::logbook::TimestampParts) -> bool
+impl core::fmt::Debug for tine_outline::logbook::TimestampParts
+pub fn tine_outline::logbook::TimestampParts::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_outline::logbook::TimestampParts
+impl core::marker::StructuralPartialEq for tine_outline::logbook::TimestampParts
+pub fn tine_outline::logbook::apply_edit_transition_at(&str, &str, tine_outline::logbook::LogbookFormat, bool, bool, tine_outline::logbook::TimestampParts) -> alloc::string::String
+pub fn tine_outline::logbook::apply_marker_transition_at(&str, tine_outline::logbook::LogbookFormat, core::option::Option<&str>, core::option::Option<&str>, bool, bool, tine_outline::logbook::TimestampParts) -> alloc::string::String
+pub fn tine_outline::logbook::clock_in_at(&str, tine_outline::logbook::LogbookFormat, bool, tine_outline::logbook::TimestampParts) -> alloc::string::String
+pub fn tine_outline::logbook::clock_info(&str, bool) -> (alloc::vec::Vec<tine_outline::logbook::ClockRow>, u64)
+pub fn tine_outline::logbook::clock_out_at(&str, tine_outline::logbook::LogbookFormat, bool, tine_outline::logbook::TimestampParts) -> alloc::string::String
+pub fn tine_outline::logbook::clock_rows(&str, bool) -> alloc::vec::Vec<tine_outline::logbook::ClockRow>
+pub fn tine_outline::logbook::clock_summary_seconds(&str, bool) -> u64
+pub fn tine_outline::logbook::format_compact_duration(u64) -> alloc::string::String
+pub fn tine_outline::logbook::has_logbook_drawer(&str, bool) -> bool
+pub mod tine_outline::lsdoc_block_parse
+pub const tine_outline::lsdoc_block_parse::SOURCE_QUOTE_DEPTH_MAX: usize
+pub fn tine_outline::lsdoc_block_parse::line_quote_depth(&str) -> usize
+pub fn tine_outline::lsdoc_block_parse::parse_block(&str, bool) -> alloc::vec::Vec<lsdoc::projection::Block>
+pub fn tine_outline::lsdoc_block_parse::parse_inline_bounded(&str, &str) -> core::option::Option<alloc::vec::Vec<lsdoc::projection::Inline>>
+pub fn tine_outline::lsdoc_block_parse::parse_outline_bounded(&str, &str) -> core::option::Option<alloc::vec::Vec<lsdoc::outline::OutlineHeader>>
+pub fn tine_outline::lsdoc_block_parse::parse_projection(&str, bool) -> lsdoc::projection::Projection
+pub fn tine_outline::lsdoc_block_parse::parse_property_references_bounded(&str, &str) -> core::option::Option<alloc::vec::Vec<lsdoc::projection::Inline>>
+pub fn tine_outline::lsdoc_block_parse::parse_text_bounded(&str, &str) -> core::option::Option<lsdoc::projection::Projection>
+pub fn tine_outline::lsdoc_block_parse::parse_untitled_block(&str, bool) -> alloc::vec::Vec<lsdoc::projection::Block>
+pub fn tine_outline::lsdoc_block_parse::trim_block_start(&str) -> &str
+pub mod tine_outline::outline
+pub enum tine_outline::outline::Format
+pub tine_outline::outline::Format::Md
+pub tine_outline::outline::Format::Org
+impl tine_outline::outline::Format
+pub fn tine_outline::outline::Format::is_org(self) -> bool
+impl core::clone::Clone for tine_outline::outline::Format
+pub fn tine_outline::outline::Format::clone(&self) -> tine_outline::outline::Format
+impl core::cmp::Eq for tine_outline::outline::Format
+impl core::cmp::PartialEq for tine_outline::outline::Format
+pub fn tine_outline::outline::Format::eq(&self, &tine_outline::outline::Format) -> bool
+impl core::fmt::Debug for tine_outline::outline::Format
+pub fn tine_outline::outline::Format::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_outline::outline::Format
+impl core::marker::StructuralPartialEq for tine_outline::outline::Format
+impl serde_core::ser::Serialize for tine_outline::outline::Format
+pub fn tine_outline::outline::Format::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_outline::outline::Format
+pub fn tine_outline::outline::Format::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub enum tine_outline::outline::Notice
+pub tine_outline::outline::Notice::IdTransferred
+pub tine_outline::outline::Notice::IdTransferred::from: tine_outline::outline::Key
+pub tine_outline::outline::Notice::IdTransferred::to: tine_outline::outline::Key
+impl core::clone::Clone for tine_outline::outline::Notice
+pub fn tine_outline::outline::Notice::clone(&self) -> tine_outline::outline::Notice
+impl core::cmp::Eq for tine_outline::outline::Notice
+impl core::cmp::PartialEq for tine_outline::outline::Notice
+pub fn tine_outline::outline::Notice::eq(&self, &tine_outline::outline::Notice) -> bool
+impl core::fmt::Debug for tine_outline::outline::Notice
+pub fn tine_outline::outline::Notice::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_outline::outline::Notice
+impl serde_core::ser::Serialize for tine_outline::outline::Notice
+pub fn tine_outline::outline::Notice::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_outline::outline::Notice
+pub fn tine_outline::outline::Notice::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub enum tine_outline::outline::Place
+pub tine_outline::outline::Place::After
+pub tine_outline::outline::Place::After::key: tine_outline::outline::Key
+pub tine_outline::outline::Place::Before
+pub tine_outline::outline::Place::Before::key: tine_outline::outline::Key
+pub tine_outline::outline::Place::LastChild
+pub tine_outline::outline::Place::LastChild::key: tine_outline::outline::Key
+pub tine_outline::outline::Place::Slot
+pub tine_outline::outline::Place::Slot::index: usize
+pub tine_outline::outline::Place::Slot::page: alloc::string::String
+pub tine_outline::outline::Place::Slot::parent: core::option::Option<tine_outline::outline::Key>
+impl core::clone::Clone for tine_outline::outline::Place
+pub fn tine_outline::outline::Place::clone(&self) -> tine_outline::outline::Place
+impl core::cmp::Eq for tine_outline::outline::Place
+impl core::cmp::PartialEq for tine_outline::outline::Place
+pub fn tine_outline::outline::Place::eq(&self, &tine_outline::outline::Place) -> bool
+impl core::fmt::Debug for tine_outline::outline::Place
+pub fn tine_outline::outline::Place::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_outline::outline::Place
+impl serde_core::ser::Serialize for tine_outline::outline::Place
+pub fn tine_outline::outline::Place::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_outline::outline::Place
+pub fn tine_outline::outline::Place::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub enum tine_outline::outline::Reason
+pub tine_outline::outline::Reason::CrossPageMerge
+pub tine_outline::outline::Reason::Cycle
+pub tine_outline::outline::Reason::DepthCap
+pub tine_outline::outline::Reason::Frozen
+pub tine_outline::outline::Reason::HeaderRoot
+pub tine_outline::outline::Reason::Incomplete
+pub tine_outline::outline::Reason::NoOutlineStep
+pub tine_outline::outline::Reason::ReadOnly
+pub tine_outline::outline::Reason::ReferencedIdentity
+pub tine_outline::outline::Reason::Unparseable
+impl core::clone::Clone for tine_outline::outline::Reason
+pub fn tine_outline::outline::Reason::clone(&self) -> tine_outline::outline::Reason
+impl core::cmp::Eq for tine_outline::outline::Reason
+impl core::cmp::PartialEq for tine_outline::outline::Reason
+pub fn tine_outline::outline::Reason::eq(&self, &tine_outline::outline::Reason) -> bool
+impl core::fmt::Debug for tine_outline::outline::Reason
+pub fn tine_outline::outline::Reason::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_outline::outline::Reason
+impl core::marker::StructuralPartialEq for tine_outline::outline::Reason
+impl serde_core::ser::Serialize for tine_outline::outline::Reason
+pub fn tine_outline::outline::Reason::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_outline::outline::Reason
+pub fn tine_outline::outline::Reason::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub enum tine_outline::outline::Verb
+pub tine_outline::outline::Verb::Delete
+pub tine_outline::outline::Verb::Delete::keys: alloc::vec::Vec<tine_outline::outline::Key>
+pub tine_outline::outline::Verb::Indent
+pub tine_outline::outline::Verb::Indent::keys: alloc::vec::Vec<tine_outline::outline::Key>
+pub tine_outline::outline::Verb::InsertEmptyChild
+pub tine_outline::outline::Verb::InsertEmptyChild::at: usize
+pub tine_outline::outline::Verb::InsertEmptyChild::parent: tine_outline::outline::Key
+pub tine_outline::outline::Verb::InsertOutline
+pub tine_outline::outline::Verb::InsertOutline::blocks: alloc::vec::Vec<tine_outline::outline::OutlineNode>
+pub tine_outline::outline::Verb::InsertOutline::live_ids: alloc::vec::Vec<alloc::string::String>
+pub tine_outline::outline::Verb::InsertOutline::place: tine_outline::outline::Place
+pub tine_outline::outline::Verb::InsertOutline::reuse: core::option::Option<tine_outline::outline::Key>
+pub tine_outline::outline::Verb::Merge
+pub tine_outline::outline::Verb::Merge::absorbed: tine_outline::outline::Key
+pub tine_outline::outline::Verb::Merge::absorbed_referenced: bool
+pub tine_outline::outline::Verb::Merge::survivor: tine_outline::outline::Key
+pub tine_outline::outline::Verb::MergeMany
+pub tine_outline::outline::Verb::MergeMany::absorbed: alloc::vec::Vec<tine_outline::outline::Key>
+pub tine_outline::outline::Verb::MergeMany::referenced: alloc::vec::Vec<tine_outline::outline::Key>
+pub tine_outline::outline::Verb::MergeMany::survivor: tine_outline::outline::Key
+pub tine_outline::outline::Verb::MoveTo
+pub tine_outline::outline::Verb::MoveTo::inherit_from: core::option::Option<tine_outline::outline::Key>
+pub tine_outline::outline::Verb::MoveTo::keys: alloc::vec::Vec<tine_outline::outline::Key>
+pub tine_outline::outline::Verb::MoveTo::to: tine_outline::outline::Place
+pub tine_outline::outline::Verb::MoveUpDown
+pub tine_outline::outline::Verb::MoveUpDown::keys: alloc::vec::Vec<tine_outline::outline::Key>
+pub tine_outline::outline::Verb::MoveUpDown::up: bool
+pub tine_outline::outline::Verb::MoveUpDown::within_siblings: bool
+pub tine_outline::outline::Verb::Outdent
+pub tine_outline::outline::Verb::Outdent::keys: alloc::vec::Vec<tine_outline::outline::Key>
+pub tine_outline::outline::Verb::Outdent::logical: bool
+pub tine_outline::outline::Verb::Outdent::retain: alloc::vec::Vec<tine_outline::outline::Key>
+pub tine_outline::outline::Verb::Split
+pub tine_outline::outline::Verb::Split::children_visible: bool
+pub tine_outline::outline::Verb::Split::force_child: bool
+pub tine_outline::outline::Verb::Split::keep_start_in_scope: bool
+pub tine_outline::outline::Verb::Split::key: tine_outline::outline::Key
+pub tine_outline::outline::Verb::Split::raw_offset: usize
+impl tine_outline::outline::Verb
+pub fn tine_outline::outline::Verb::reads(&self) -> alloc::vec::Vec<tine_outline::outline::Read>
+impl core::clone::Clone for tine_outline::outline::Verb
+pub fn tine_outline::outline::Verb::clone(&self) -> tine_outline::outline::Verb
+impl core::cmp::Eq for tine_outline::outline::Verb
+impl core::cmp::PartialEq for tine_outline::outline::Verb
+pub fn tine_outline::outline::Verb::eq(&self, &tine_outline::outline::Verb) -> bool
+impl core::fmt::Debug for tine_outline::outline::Verb
+pub fn tine_outline::outline::Verb::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_outline::outline::Verb
+impl serde_core::ser::Serialize for tine_outline::outline::Verb
+pub fn tine_outline::outline::Verb::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_outline::outline::Verb
+pub fn tine_outline::outline::Verb::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_outline::outline::Block
+pub tine_outline::outline::Block::children: alloc::vec::Vec<tine_outline::outline::Key>
+pub tine_outline::outline::Block::raw: alloc::string::String
+impl core::clone::Clone for tine_outline::outline::Block
+pub fn tine_outline::outline::Block::clone(&self) -> tine_outline::outline::Block
+impl core::cmp::Eq for tine_outline::outline::Block
+impl core::cmp::PartialEq for tine_outline::outline::Block
+pub fn tine_outline::outline::Block::eq(&self, &tine_outline::outline::Block) -> bool
+impl core::fmt::Debug for tine_outline::outline::Block
+pub fn tine_outline::outline::Block::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_outline::outline::Block
+impl serde_core::ser::Serialize for tine_outline::outline::Block
+pub fn tine_outline::outline::Block::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_outline::outline::Block
+pub fn tine_outline::outline::Block::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_outline::outline::Change
+pub tine_outline::outline::Change::focus: core::option::Option<tine_outline::outline::Focus>
+pub tine_outline::outline::Change::keys_used: u64
+pub tine_outline::outline::Change::notices: alloc::vec::Vec<tine_outline::outline::Notice>
+pub tine_outline::outline::Change::pages: alloc::vec::Vec<tine_outline::outline::PagePatch>
+pub tine_outline::outline::Change::transfers: alloc::vec::Vec<(alloc::string::String, alloc::string::String)>
+impl core::clone::Clone for tine_outline::outline::Change
+pub fn tine_outline::outline::Change::clone(&self) -> tine_outline::outline::Change
+impl core::cmp::Eq for tine_outline::outline::Change
+impl core::cmp::PartialEq for tine_outline::outline::Change
+pub fn tine_outline::outline::Change::eq(&self, &tine_outline::outline::Change) -> bool
+impl core::fmt::Debug for tine_outline::outline::Change
+pub fn tine_outline::outline::Change::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_outline::outline::Change
+impl serde_core::ser::Serialize for tine_outline::outline::Change
+pub fn tine_outline::outline::Change::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_outline::outline::Change
+pub fn tine_outline::outline::Change::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_outline::outline::Focus
+pub tine_outline::outline::Focus::key: tine_outline::outline::Key
+pub tine_outline::outline::Focus::raw_offset: core::option::Option<usize>
+impl core::clone::Clone for tine_outline::outline::Focus
+pub fn tine_outline::outline::Focus::clone(&self) -> tine_outline::outline::Focus
+impl core::cmp::Eq for tine_outline::outline::Focus
+impl core::cmp::PartialEq for tine_outline::outline::Focus
+pub fn tine_outline::outline::Focus::eq(&self, &tine_outline::outline::Focus) -> bool
+impl core::fmt::Debug for tine_outline::outline::Focus
+pub fn tine_outline::outline::Focus::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_outline::outline::Focus
+impl serde_core::ser::Serialize for tine_outline::outline::Focus
+pub fn tine_outline::outline::Focus::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_outline::outline::Focus
+pub fn tine_outline::outline::Focus::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_outline::outline::KeySource
+pub tine_outline::outline::KeySource::next: u64
+pub tine_outline::outline::KeySource::prefix: alloc::string::String
+impl core::clone::Clone for tine_outline::outline::KeySource
+pub fn tine_outline::outline::KeySource::clone(&self) -> tine_outline::outline::KeySource
+impl core::cmp::Eq for tine_outline::outline::KeySource
+impl core::cmp::PartialEq for tine_outline::outline::KeySource
+pub fn tine_outline::outline::KeySource::eq(&self, &tine_outline::outline::KeySource) -> bool
+impl core::default::Default for tine_outline::outline::KeySource
+pub fn tine_outline::outline::KeySource::default() -> tine_outline::outline::KeySource
+impl core::fmt::Debug for tine_outline::outline::KeySource
+pub fn tine_outline::outline::KeySource::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_outline::outline::KeySource
+impl serde_core::ser::Serialize for tine_outline::outline::KeySource
+pub fn tine_outline::outline::KeySource::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_outline::outline::KeySource
+pub fn tine_outline::outline::KeySource::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_outline::outline::OutlineNode
+pub tine_outline::outline::OutlineNode::children: alloc::vec::Vec<tine_outline::outline::OutlineNode>
+pub tine_outline::outline::OutlineNode::raw: alloc::string::String
+impl core::clone::Clone for tine_outline::outline::OutlineNode
+pub fn tine_outline::outline::OutlineNode::clone(&self) -> tine_outline::outline::OutlineNode
+impl core::cmp::Eq for tine_outline::outline::OutlineNode
+impl core::cmp::PartialEq for tine_outline::outline::OutlineNode
+pub fn tine_outline::outline::OutlineNode::eq(&self, &tine_outline::outline::OutlineNode) -> bool
+impl core::fmt::Debug for tine_outline::outline::OutlineNode
+pub fn tine_outline::outline::OutlineNode::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_outline::outline::OutlineNode
+impl serde_core::ser::Serialize for tine_outline::outline::OutlineNode
+pub fn tine_outline::outline::OutlineNode::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_outline::outline::OutlineNode
+pub fn tine_outline::outline::OutlineNode::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_outline::outline::OutlinePage
+pub tine_outline::outline::OutlinePage::blocks: std::collections::hash::map::HashMap<tine_outline::outline::Key, tine_outline::outline::Block>
+pub tine_outline::outline::OutlinePage::format: tine_outline::outline::Format
+pub tine_outline::outline::OutlinePage::frozen: bool
+pub tine_outline::outline::OutlinePage::header_root: core::option::Option<tine_outline::outline::Key>
+pub tine_outline::outline::OutlinePage::name: alloc::string::String
+pub tine_outline::outline::OutlinePage::pre_block: core::option::Option<alloc::string::String>
+pub tine_outline::outline::OutlinePage::read_only: bool
+pub tine_outline::outline::OutlinePage::roots: alloc::vec::Vec<tine_outline::outline::Key>
+impl core::clone::Clone for tine_outline::outline::OutlinePage
+pub fn tine_outline::outline::OutlinePage::clone(&self) -> tine_outline::outline::OutlinePage
+impl core::cmp::Eq for tine_outline::outline::OutlinePage
+impl core::cmp::PartialEq for tine_outline::outline::OutlinePage
+pub fn tine_outline::outline::OutlinePage::eq(&self, &tine_outline::outline::OutlinePage) -> bool
+impl core::fmt::Debug for tine_outline::outline::OutlinePage
+pub fn tine_outline::outline::OutlinePage::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_outline::outline::OutlinePage
+impl serde_core::ser::Serialize for tine_outline::outline::OutlinePage
+pub fn tine_outline::outline::OutlinePage::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_outline::outline::OutlinePage
+pub fn tine_outline::outline::OutlinePage::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_outline::outline::PagePatch
+pub tine_outline::outline::PagePatch::deleted: alloc::vec::Vec<tine_outline::outline::Key>
+pub tine_outline::outline::PagePatch::kinds: alloc::vec::Vec<tine_outline::edit_kind::EditKind>
+pub tine_outline::outline::PagePatch::name: alloc::string::String
+pub tine_outline::outline::PagePatch::roots: core::option::Option<alloc::vec::Vec<tine_outline::outline::Key>>
+pub tine_outline::outline::PagePatch::upserts: alloc::vec::Vec<tine_outline::outline::Upsert>
+impl tine_outline::outline::PagePatch
+pub fn tine_outline::outline::PagePatch::apply_to(&self, &mut tine_outline::outline::OutlinePage)
+impl core::clone::Clone for tine_outline::outline::PagePatch
+pub fn tine_outline::outline::PagePatch::clone(&self) -> tine_outline::outline::PagePatch
+impl core::cmp::Eq for tine_outline::outline::PagePatch
+impl core::cmp::PartialEq for tine_outline::outline::PagePatch
+pub fn tine_outline::outline::PagePatch::eq(&self, &tine_outline::outline::PagePatch) -> bool
+impl core::fmt::Debug for tine_outline::outline::PagePatch
+pub fn tine_outline::outline::PagePatch::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_outline::outline::PagePatch
+impl serde_core::ser::Serialize for tine_outline::outline::PagePatch
+pub fn tine_outline::outline::PagePatch::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_outline::outline::PagePatch
+pub fn tine_outline::outline::PagePatch::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_outline::outline::Read
+pub tine_outline::outline::Read::key: tine_outline::outline::Key
+pub tine_outline::outline::Read::subtree: bool
+impl core::clone::Clone for tine_outline::outline::Read
+pub fn tine_outline::outline::Read::clone(&self) -> tine_outline::outline::Read
+impl core::cmp::Eq for tine_outline::outline::Read
+impl core::cmp::PartialEq for tine_outline::outline::Read
+pub fn tine_outline::outline::Read::eq(&self, &tine_outline::outline::Read) -> bool
+impl core::fmt::Debug for tine_outline::outline::Read
+pub fn tine_outline::outline::Read::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_outline::outline::Read
+impl serde_core::ser::Serialize for tine_outline::outline::Read
+pub fn tine_outline::outline::Read::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_outline::outline::Read
+pub fn tine_outline::outline::Read::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_outline::outline::Upsert
+pub tine_outline::outline::Upsert::children: alloc::vec::Vec<tine_outline::outline::Key>
+pub tine_outline::outline::Upsert::collapsed: core::option::Option<bool>
+pub tine_outline::outline::Upsert::key: tine_outline::outline::Key
+pub tine_outline::outline::Upsert::raw: alloc::string::String
+impl core::clone::Clone for tine_outline::outline::Upsert
+pub fn tine_outline::outline::Upsert::clone(&self) -> tine_outline::outline::Upsert
+impl core::cmp::Eq for tine_outline::outline::Upsert
+impl core::cmp::PartialEq for tine_outline::outline::Upsert
+pub fn tine_outline::outline::Upsert::eq(&self, &tine_outline::outline::Upsert) -> bool
+impl core::fmt::Debug for tine_outline::outline::Upsert
+pub fn tine_outline::outline::Upsert::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_outline::outline::Upsert
+impl serde_core::ser::Serialize for tine_outline::outline::Upsert
+pub fn tine_outline::outline::Upsert::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_outline::outline::Upsert
+pub fn tine_outline::outline::Upsert::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub const tine_outline::outline::ORDER_LIST_KEY: &str
+pub const tine_outline::outline::OUTLINE_MAX_DEPTH: usize
+pub fn tine_outline::outline::apply(&[tine_outline::outline::OutlinePage], &tine_outline::outline::Verb, &tine_outline::outline::KeySource) -> core::result::Result<tine_outline::outline::Change, tine_outline::outline::Reason>
+pub fn tine_outline::outline::apply_with_policy(&[tine_outline::outline::OutlinePage], &tine_outline::outline::Verb, &tine_outline::outline::KeySource, &tine_outline::editor_text::HidePolicy) -> core::result::Result<tine_outline::outline::Change, tine_outline::outline::Reason>
+pub fn tine_outline::outline::is_ordered(&str, tine_outline::outline::Format) -> bool
+pub fn tine_outline::outline::raw_expanded(&str, tine_outline::outline::Format) -> core::result::Result<alloc::string::String, tine_outline::outline::Reason>
+pub fn tine_outline::outline::raw_with_order_list_type(&str, core::option::Option<&str>, tine_outline::outline::Format) -> core::result::Result<alloc::string::String, tine_outline::outline::Reason>
+pub type tine_outline::outline::Key = alloc::string::String
+pub mod tine_outline::page_filename
+pub fn tine_outline::page_filename::decode_escapes_keeping_malformed(&str) -> alloc::string::String
+pub fn tine_outline::page_filename::decode_page_name(&str, bool) -> alloc::string::String
+pub fn tine_outline::page_filename::decode_uri_component(&str) -> core::option::Option<alloc::string::String>
+pub fn tine_outline::page_filename::encode_page_name(&str, bool) -> alloc::string::String
+pub mod tine_outline::page_format
+pub enum tine_outline::page_format::Format
+pub tine_outline::page_format::Format::Md
+pub tine_outline::page_format::Format::Org
+impl tine_outline::page_format::Format
+pub fn tine_outline::page_format::Format::ext(self) -> &'static str
+pub fn tine_outline::page_format::Format::from_path(&std::path::Path) -> tine_outline::page_format::Format
+impl core::clone::Clone for tine_outline::page_format::Format
+pub fn tine_outline::page_format::Format::clone(&self) -> tine_outline::page_format::Format
+impl core::cmp::Eq for tine_outline::page_format::Format
+impl core::cmp::PartialEq for tine_outline::page_format::Format
+pub fn tine_outline::page_format::Format::eq(&self, &tine_outline::page_format::Format) -> bool
+impl core::default::Default for tine_outline::page_format::Format
+pub fn tine_outline::page_format::Format::default() -> tine_outline::page_format::Format
+impl core::fmt::Debug for tine_outline::page_format::Format
+pub fn tine_outline::page_format::Format::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_outline::page_format::Format
+impl core::marker::StructuralPartialEq for tine_outline::page_format::Format
+impl serde_core::ser::Serialize for tine_outline::page_format::Format
+pub fn tine_outline::page_format::Format::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_outline::page_format::Format
+pub fn tine_outline::page_format::Format::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub mod tine_outline::page_preamble
+pub struct tine_outline::page_preamble::HeaderEntry
+pub tine_outline::page_preamble::HeaderEntry::end: usize
+pub tine_outline::page_preamble::HeaderEntry::key: alloc::string::String
+pub tine_outline::page_preamble::HeaderEntry::line: usize
+pub tine_outline::page_preamble::HeaderEntry::start: usize
+pub tine_outline::page_preamble::HeaderEntry::value: alloc::string::String
+impl core::clone::Clone for tine_outline::page_preamble::HeaderEntry
+pub fn tine_outline::page_preamble::HeaderEntry::clone(&self) -> tine_outline::page_preamble::HeaderEntry
+impl core::cmp::PartialEq for tine_outline::page_preamble::HeaderEntry
+pub fn tine_outline::page_preamble::HeaderEntry::eq(&self, &tine_outline::page_preamble::HeaderEntry) -> bool
+impl core::fmt::Debug for tine_outline::page_preamble::HeaderEntry
+pub fn tine_outline::page_preamble::HeaderEntry::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_outline::page_preamble::HeaderEntry
+impl serde_core::ser::Serialize for tine_outline::page_preamble::HeaderEntry
+pub fn tine_outline::page_preamble::HeaderEntry::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub struct tine_outline::page_preamble::PageHeader
+pub tine_outline::page_preamble::PageHeader::end: usize
+pub tine_outline::page_preamble::PageHeader::entries: alloc::vec::Vec<tine_outline::page_preamble::HeaderEntry>
+pub tine_outline::page_preamble::PageHeader::stray: core::option::Option<usize>
+pub tine_outline::page_preamble::PageHeader::whole: bool
+impl core::clone::Clone for tine_outline::page_preamble::PageHeader
+pub fn tine_outline::page_preamble::PageHeader::clone(&self) -> tine_outline::page_preamble::PageHeader
+impl core::cmp::PartialEq for tine_outline::page_preamble::PageHeader
+pub fn tine_outline::page_preamble::PageHeader::eq(&self, &tine_outline::page_preamble::PageHeader) -> bool
+impl core::default::Default for tine_outline::page_preamble::PageHeader
+pub fn tine_outline::page_preamble::PageHeader::default() -> tine_outline::page_preamble::PageHeader
+impl core::fmt::Debug for tine_outline::page_preamble::PageHeader
+pub fn tine_outline::page_preamble::PageHeader::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_outline::page_preamble::PageHeader
+impl serde_core::ser::Serialize for tine_outline::page_preamble::PageHeader
+pub fn tine_outline::page_preamble::PageHeader::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub fn tine_outline::page_preamble::opening_groups(&str, bool) -> alloc::vec::Vec<tine_outline::block_regions::Range>
+pub fn tine_outline::page_preamble::page_header(&str) -> tine_outline::page_preamble::PageHeader
+pub fn tine_outline::page_preamble::page_header_in(&str, &tine_outline::block_regions::BlockRegions) -> tine_outline::page_preamble::PageHeader
+pub fn tine_outline::page_preamble::page_header_only(&str) -> core::option::Option<tine_outline::page_preamble::PageHeader>
+pub fn tine_outline::page_preamble::preamble_content_range(&str, bool) -> core::option::Option<tine_outline::block_regions::Range>
+pub fn tine_outline::page_preamble::preamble_content_range_in(&str, bool, &tine_outline::block_regions::BlockRegions) -> core::option::Option<tine_outline::block_regions::Range>
+pub mod tine_outline::page_property_edit
+pub fn tine_outline::page_property_edit::set(&[alloc::string::String], bool, &str, core::option::Option<&str>) -> core::result::Result<alloc::vec::Vec<alloc::string::String>, alloc::string::String>
+pub mod tine_outline::property_line
+pub fn tine_outline::property_line::parse_property_line(&str) -> core::option::Option<(&str, &str)>
+pub mod tine_outline::property_refs
+pub enum tine_outline::property_refs::Grammar
+pub tine_outline::property_refs::Grammar::Linkable
+pub tine_outline::property_refs::Grammar::Literal
+pub tine_outline::property_refs::Grammar::Parsed
+impl core::clone::Clone for tine_outline::property_refs::Grammar
+pub fn tine_outline::property_refs::Grammar::clone(&self) -> tine_outline::property_refs::Grammar
+impl core::cmp::Eq for tine_outline::property_refs::Grammar
+impl core::cmp::PartialEq for tine_outline::property_refs::Grammar
+pub fn tine_outline::property_refs::Grammar::eq(&self, &tine_outline::property_refs::Grammar) -> bool
+impl core::fmt::Debug for tine_outline::property_refs::Grammar
+pub fn tine_outline::property_refs::Grammar::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_outline::property_refs::Grammar
+impl core::marker::StructuralPartialEq for tine_outline::property_refs::Grammar
+pub enum tine_outline::property_refs::Kind
+pub tine_outline::property_refs::Kind::Link
+pub tine_outline::property_refs::Kind::NestedLink
+pub tine_outline::property_refs::Kind::Plain
+pub tine_outline::property_refs::Kind::Tag
+impl core::clone::Clone for tine_outline::property_refs::Kind
+pub fn tine_outline::property_refs::Kind::clone(&self) -> tine_outline::property_refs::Kind
+impl core::cmp::Eq for tine_outline::property_refs::Kind
+impl core::cmp::PartialEq for tine_outline::property_refs::Kind
+pub fn tine_outline::property_refs::Kind::eq(&self, &tine_outline::property_refs::Kind) -> bool
+impl core::fmt::Debug for tine_outline::property_refs::Kind
+pub fn tine_outline::property_refs::Kind::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_outline::property_refs::Kind
+impl core::marker::StructuralPartialEq for tine_outline::property_refs::Kind
+pub enum tine_outline::property_refs::Within
+pub tine_outline::property_refs::Within::Embed(core::ops::range::Range<usize>)
+pub tine_outline::property_refs::Within::Macro(core::ops::range::Range<usize>)
+pub tine_outline::property_refs::Within::Value
+impl core::clone::Clone for tine_outline::property_refs::Within
+pub fn tine_outline::property_refs::Within::clone(&self) -> tine_outline::property_refs::Within
+impl core::cmp::Eq for tine_outline::property_refs::Within
+impl core::cmp::PartialEq for tine_outline::property_refs::Within
+pub fn tine_outline::property_refs::Within::eq(&self, &tine_outline::property_refs::Within) -> bool
+impl core::fmt::Debug for tine_outline::property_refs::Within
+pub fn tine_outline::property_refs::Within::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_outline::property_refs::Within
+pub struct tine_outline::property_refs::Member
+pub tine_outline::property_refs::Member::kind: tine_outline::property_refs::Kind
+pub tine_outline::property_refs::Member::name: alloc::string::String
+pub tine_outline::property_refs::Member::run: core::option::Option<core::ops::range::Range<usize>>
+pub tine_outline::property_refs::Member::token: core::ops::range::Range<usize>
+pub tine_outline::property_refs::Member::within: tine_outline::property_refs::Within
+impl core::clone::Clone for tine_outline::property_refs::Member
+pub fn tine_outline::property_refs::Member::clone(&self) -> tine_outline::property_refs::Member
+impl core::cmp::Eq for tine_outline::property_refs::Member
+impl core::cmp::PartialEq for tine_outline::property_refs::Member
+pub fn tine_outline::property_refs::Member::eq(&self, &tine_outline::property_refs::Member) -> bool
+impl core::fmt::Debug for tine_outline::property_refs::Member
+pub fn tine_outline::property_refs::Member::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_outline::property_refs::Member
+pub struct tine_outline::property_refs::Reading
+pub tine_outline::property_refs::Reading::lead: usize
+pub tine_outline::property_refs::Reading::members: alloc::vec::Vec<tine_outline::property_refs::Member>
+pub tine_outline::property_refs::Reading::nodes: alloc::vec::Vec<lsdoc::projection::Inline>
+pub tine_outline::property_refs::Reading::string: bool
+pub fn tine_outline::property_refs::for_each_linkable_member(&str, bool, impl core::ops::function::FnMut(alloc::string::String, core::option::Option<core::ops::range::Range<usize>>, bool))
+pub fn tine_outline::property_refs::linkable_names(&str, bool) -> alloc::vec::Vec<alloc::string::String>
+pub fn tine_outline::property_refs::members(&str, bool, tine_outline::property_refs::Grammar) -> alloc::vec::Vec<tine_outline::property_refs::Member>
+pub fn tine_outline::property_refs::page_link_run(&str, bool) -> core::option::Option<core::ops::range::Range<usize>>
+pub fn tine_outline::property_refs::read(&str, bool, tine_outline::property_refs::Grammar) -> tine_outline::property_refs::Reading
+pub mod tine_outline::property_visibility
+pub const tine_outline::property_visibility::BUILTIN_HIDDEN: &[&str]
+pub const tine_outline::property_visibility::FORM_MANAGED: &[&str]
+pub fn tine_outline::property_visibility::normalize(&str) -> alloc::string::String
+pub mod tine_outline::removal_refs
+pub struct tine_outline::removal_refs::RemovalRefs
+pub tine_outline::removal_refs::RemovalRefs::removed_with: usize
+pub tine_outline::removal_refs::RemovalRefs::targets: alloc::vec::Vec<alloc::string::String>
+impl core::clone::Clone for tine_outline::removal_refs::RemovalRefs
+pub fn tine_outline::removal_refs::RemovalRefs::clone(&self) -> tine_outline::removal_refs::RemovalRefs
+impl core::cmp::Eq for tine_outline::removal_refs::RemovalRefs
+impl core::cmp::PartialEq for tine_outline::removal_refs::RemovalRefs
+pub fn tine_outline::removal_refs::RemovalRefs::eq(&self, &tine_outline::removal_refs::RemovalRefs) -> bool
+impl core::fmt::Debug for tine_outline::removal_refs::RemovalRefs
+pub fn tine_outline::removal_refs::RemovalRefs::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_outline::removal_refs::RemovalRefs
+impl serde_core::ser::Serialize for tine_outline::removal_refs::RemovalRefs
+pub fn tine_outline::removal_refs::RemovalRefs::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub fn tine_outline::removal_refs::removal_refs(&[(&str, bool)], bool) -> tine_outline::removal_refs::RemovalRefs
+pub mod tine_outline::tine_keys
+pub const tine_outline::tine_keys::AUTHOR: &str
+pub const tine_outline::tine_keys::COMMENT_QUOTE: &str
+pub const tine_outline::tine_keys::COMMENT_QUOTE_PREFIX: &str
+pub const tine_outline::tine_keys::COMMENT_QUOTE_SUFFIX: &str
+pub const tine_outline::tine_keys::EXPORT: &str
+pub const tine_outline::tine_keys::EXPORTS_MARKER: &str
+pub const tine_outline::tine_keys::FAVORITES_MARKER: &str
+pub const tine_outline::tine_keys::JOURNAL_SECTIONS_MARKER: &str
+pub const tine_outline::tine_keys::LEGACY_KEY_ALIASES: &[(&str, &str)]
+pub fn tine_outline::tine_keys::canonical_key(&str) -> alloc::string::String
+pub fn tine_outline::tine_keys::spellings(&str) -> alloc::vec::Vec<&str>

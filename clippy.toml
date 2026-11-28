@@ -1,0 +1,8 @@
+# Items only their owner may call or name. scripts/check-crate-api.sh checks the crates it lists against
+# these bans; an owner module inside a checked crate allows the lints and is listed in
+# scripts/arch/ban-owners.txt. A wrapper that hands the item on is caught by the public-interface rules
+# (scripts/arch/api-rules.tsv), so the two lists work together.
+disallowed-methods = [
+  { path = "lsdoc::parse", reason = "parse through tine_outline::lsdoc_block_parse, the bounded boundary (raw lsdoc recursion can abort on deep input)" },
+]
+disallowed-types = []

@@ -73,6 +73,13 @@ that's the honest order of things.
 Documentation fixes, typos, and other **non-code** changes can come straight in as
 an ordinary pull request — use the PR template.
 
+### Interface checks
+
+`npm run check:window` checks the window code's module boundaries (`.dependency-cruiser.cjs`; also part of
+`npm test`). `scripts/check-crate-api.sh` checks each listed crate's public interface against its
+`crates/<crate>/public-api.txt`, the raw-material rules in `scripts/arch/` and the bans in `clippy.toml`; its
+header says how to install the one tool it needs and when to run it with `--bless`.
+
 ## Licensing
 
 Tine is licensed **[GNU AGPL-3.0-only](LICENSE)**. By contributing — whether a
