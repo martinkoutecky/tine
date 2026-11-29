@@ -110,6 +110,16 @@ pub enum RewriteTarget {
     MacroLink(SlottedPageRef),
 }
 
+/// An Org `file:` link is a rename target unless its path is a local asset,
+/// which names no page (the navigation and evidence answer).
+fn push_file_link(targets: &mut Vec<RewriteTarget>, url: &Url, range: Range<usize>) {
+    if let Url::File { v } = url {
+        if !super::block_regions::local_asset_target(v.strip_prefix("file:").unwrap_or(v)) {
+            targets.push(RewriteTarget::FileLink(range));
+        }
+    }
+}
+
 /// The page links of one macro's argument text, as [`RewriteTarget::MacroLink`]s.
 fn collect_macro_links(
     name: &str,
@@ -264,30 +274,30 @@ fn push_explicit(
     name: String,
     span: Option<&Span>,
     mapper: SpanMapper,
-    raw_len: usize,
+    raw: &str,
     rule: &'static str,
 ) {
-    let Some(range) = span.and_then(|span| mapper.map(span, raw_len)) else {
+    let Some(range) = span.and_then(|span| mapper.map(span, raw.len())) else {
         return;
     };
-    push_explicit_range(projection, name, range, raw_len, rule);
+    push_explicit_range(projection, name, range, raw, rule);
 }
 
 fn push_explicit_range(
     projection: &mut Collector<'_>,
     name: String,
     range: Range<usize>,
-    raw_len: usize,
+    raw: &str,
     rule: &'static str,
 ) {
-    if range.start > range.end || range.end > raw_len {
+    if range.start > range.end || range.end > raw.len() {
         return;
     }
     if !name.trim().is_empty() {
         let reference = ProjectedPageRef { name, range, rule };
         if let Some(slots) = projection.slots.as_mut() {
             slots.push(SlottedPageRef {
-                slot: NameSlot::whole(reference.range.clone()),
+                slot: NameSlot::interior(raw, reference.range.clone()),
                 reference: reference.clone(),
             });
         }
@@ -315,13 +325,12 @@ fn walk_inlines(
                         projection.source.withheld_ranges.push(range);
                     }
                 }
-                if is_org && matches!(url, Url::File { .. }) {
-                    if let (Some(targets), Some(range)) = (
-                        projection.source.rewrite_targets.as_mut(),
-                        span.as_ref().and_then(|span| mapper.map(span, raw_len)),
-                    ) {
-                        targets.push(RewriteTarget::FileLink(range));
-                    }
+                if let (true, Some(targets), Some(range)) = (
+                    is_org,
+                    projection.source.rewrite_targets.as_mut(),
+                    span.as_ref().and_then(|span| mapper.map(span, raw_len)),
+                ) {
+                    push_file_link(targets, url, range);
                 }
                 if let Some(name) = link_page_name(url, label, is_org) {
                     let next = projection.source.explicit.len();
@@ -330,7 +339,7 @@ fn walk_inlines(
                         name,
                         span.as_ref(),
                         mapper,
-                        raw_len,
+                        raw,
                         "explicit_link",
                     );
                     if let Some(reference) = projection.slots.as_mut().and_then(|s| s.get_mut(next))
@@ -348,7 +357,7 @@ fn walk_inlines(
                             projection,
                             unbracket(content).to_owned(),
                             range.clone(),
-                            raw_len,
+                            raw,
                             "explicit_nested_link",
                         );
                     }
@@ -361,14 +370,14 @@ fn walk_inlines(
                             projection,
                             content[body].to_owned(),
                             range.clone(),
-                            raw_len,
+                            raw,
                             "explicit_nested_link",
                         );
                         if let Some(reference) =
                             projection.slots.as_mut().and_then(|s| s.last_mut())
                         {
                             reference.reference.range = at.start - 2..at.end + 2;
-                            reference.slot = NameSlot::whole(at);
+                            reference.slot = NameSlot::interior(raw, at);
                         }
                     }
                 }
@@ -380,7 +389,7 @@ fn walk_inlines(
                     tag_name(children),
                     span.as_ref(),
                     mapper,
-                    raw_len,
+                    raw,
                     "explicit_tag",
                 );
                 if let Some(reference) = projection.slots.as_mut().and_then(|s| s.get_mut(next)) {
@@ -395,11 +404,12 @@ fn walk_inlines(
                             ..
                         }]
                     );
-                    reference.slot = NameSlot::whole(if bracketed {
+                    let interior = if bracketed {
                         range.start + 3..range.end - 2
                     } else {
                         range.start + 1..range.end
-                    });
+                    };
+                    reference.slot = NameSlot::interior(raw, interior);
                 }
                 walk_inlines(children, mapper, raw, is_org, projection);
             }
@@ -418,19 +428,18 @@ fn walk_inlines(
                     unbracket(&value).trim().to_string(),
                     span.as_ref(),
                     mapper,
-                    raw_len,
+                    raw,
                     "explicit_embed",
                 );
                 if let Some(reference) = projection.slots.as_mut().and_then(|s| s.get_mut(next)) {
-                    let node = &raw[reference.range.clone()];
+                    let (node, at) = (&raw[reference.range.clone()], reference.range.start);
                     // A block embed has no page-name run. It must never be
                     // rewritten as though its complete macro were a name.
-                    reference.slot = NameSlot::whole(reference.range.start..reference.range.start);
-                    if let (Some(open), Some(close)) = (node.find("[["), node.rfind("]]")) {
-                        reference.slot = NameSlot::whole(
-                            reference.range.start + open + 2..reference.range.start + close,
-                        );
-                    }
+                    let interior = match (node.find("[["), node.rfind("]]")) {
+                        (Some(open), Some(close)) => at + open + 2..at + close,
+                        _ => at..at,
+                    };
+                    reference.slot = NameSlot::interior(raw, interior);
                 }
             }
             Inline::Emphasis { children, .. }
@@ -469,17 +478,11 @@ fn project_property_key(
     projection: &mut Collector<'_>,
     key: &str,
     key_range: Range<usize>,
-    raw_len: usize,
+    raw: &str,
 ) {
     let norm = super::property_key_norm(key);
     if property_key_eligible(&norm) {
-        push_explicit_range(
-            projection,
-            norm,
-            key_range,
-            raw_len,
-            "explicit_property_key",
-        );
+        push_explicit_range(projection, norm, key_range, raw, "explicit_property_key");
     }
 }
 
@@ -539,7 +542,7 @@ pub(crate) fn property_references_in<'a, R: 'a>(
 /// A selected reference that is a member itself: not nested in another
 /// reference and not the link a tag encodes.
 pub(crate) fn outermost_member(reference: &SlottedPageRef) -> bool {
-    !reference.slot.encoding && !reference.slot.nested
+    !reference.slot.encoding() && !reference.slot.nested()
 }
 
 /// The alias members one page header declares, in source order: the members
@@ -632,11 +635,10 @@ fn project_property_value(
             (_, Kind::Plain) => ("implicit_linkable_property", at(&member.token)),
         };
         let next = projection.slots.as_ref().map_or(0, |s| s.len());
-        push_explicit_range(projection, member.name, range.clone(), raw_len, rule);
+        push_explicit_range(projection, member.name, range.clone(), raw, rule);
         if let Some(reference) = projection.slots.as_mut().and_then(|s| s.get_mut(next)) {
             let run = member.run.as_ref().map_or(range.start..range.start, at);
-            reference.slot = NameSlot::whole(run);
-            reference.slot.in_macro = matches!(member.within, Within::Macro(_));
+            reference.slot = NameSlot::member(raw, run, matches!(member.within, Within::Macro(_)));
         }
     }
     if projection.source.rewrite_targets.is_none() {
@@ -659,14 +661,13 @@ fn project_property_value(
             Inline::Link { url, span, .. }
                 if !matches!(url, Url::PageRef { .. } | Url::BlockRef { .. }) =>
             {
-                if let (true, Url::File { .. }, Some(targets), Some(range)) = (
+                if let (true, Some(targets), Some(range)) = (
                     is_org,
-                    url,
                     collector.source.rewrite_targets.as_mut(),
                     span.as_ref()
                         .and_then(|span| SpanMapper::direct(offset).map(span, raw_len)),
                 ) {
-                    targets.push(RewriteTarget::FileLink(range));
+                    push_file_link(targets, url, range);
                 }
             }
             node => walk_inlines(
@@ -756,13 +757,7 @@ fn project_headline_tags(
     let mut start = range.start + before.len() + 1;
     for tag in tags {
         let end = start + tag.len();
-        push_explicit_range(
-            projection,
-            tag.clone(),
-            start..end,
-            raw.len(),
-            "explicit_tag",
-        );
+        push_explicit_range(projection, tag.clone(), start..end, raw, "explicit_tag");
         start = end + 1;
     }
 }
@@ -897,7 +892,7 @@ pub(crate) fn project_into(
         (&header.priority, header.priority_range, "explicit_priority"),
     ] {
         if let (Some(name), Some(r)) = (name, range) {
-            push_explicit_range(projection, name.clone(), r.0..r.1, raw.len(), rule);
+            push_explicit_range(projection, name.clone(), r.0..r.1, raw, rule);
         }
     }
     let directives = markdown_directives(raw, is_org, text);
@@ -917,7 +912,7 @@ pub(crate) fn project_into(
         let key_range = start..start + part.trim().len();
         let offset = property.value_range.0;
         let value = property.value_range.slice(raw);
-        project_property_key(projection, key, key_range.clone(), raw.len());
+        project_property_key(projection, key, key_range.clone(), raw);
         if structural_property(key, raw, is_org) {
             projection
                 .source

@@ -423,7 +423,7 @@ fn label_site(
         .as_ref()
         .map_or(0..0, |run| run.start - extent.start..run.end - extent.start);
     let mut s = site(kind, &node[extent.clone()], slot, Some(&p.name));
-    s.nested = p.slot.nested;
+    s.nested = p.slot.nested();
     s.rule = Some(p.rule);
     s.label = Some(Arc::new(label));
     Some((extent, s))
@@ -445,7 +445,7 @@ fn reference_sites(
     let mut sites: Vec<(Range<usize>, Site)> = Vec::new();
     for p in source {
         // A property member in a macro is observed as its macro argument.
-        if p.slot.encoding || p.slot.in_macro {
+        if p.slot.encoding() || p.slot.in_macro() {
             continue;
         }
         let node = &raw[p.range.clone()];
@@ -472,7 +472,7 @@ fn reference_sites(
             "explicit_embed" => SiteKind::Embed,
             _ => continue,
         };
-        let slot = p.slot.run().unwrap_or(&p.slot.extent);
+        let slot = p.slot.run().unwrap_or(p.slot.extent());
         let slot = slot.start - p.range.start..slot.end - p.range.start;
         // An embed member keeps its native `{{embed [[..]]}}` form: its site
         // is the embed's, wherever it stands.
@@ -485,7 +485,7 @@ fn reference_sites(
         // `Old::` as `Old`); every other site's is the parser's name.
         let name = (kind != SiteKind::PropertyKey).then_some(p.name.as_str());
         let mut s = site(kind, node, slot, name);
-        s.nested = p.slot.nested;
+        s.nested = p.slot.nested();
         s.rule = Some(p.rule);
         if p.rule == "explicit_tag" && s.context == Context::Ordinary {
             s.context = if node.starts_with('#') {
@@ -541,12 +541,12 @@ fn target_sites(
     match target {
         RewriteTarget::MacroLink(p) => {
             let node = &raw[p.range.clone()];
-            let slot = p.slot.run().unwrap_or(&p.slot.extent);
+            let slot = p.slot.run().unwrap_or(p.slot.extent());
             let slot = slot.start - p.range.start..slot.end - p.range.start;
             let mut s = label_site(SiteKind::MacroArg, raw, &p, r)
                 .map(|(_, site)| site)
                 .unwrap_or_else(|| site(SiteKind::MacroArg, node, slot, Some(&p.name)));
-            s.nested = p.slot.nested;
+            s.nested = p.slot.nested();
             s.rule = Some(p.rule);
             if s.context == Context::Ordinary {
                 s.context = Context::MacroArgument;

@@ -301,6 +301,7 @@ pub enum Expect<'a> {
 /// another macro's argument is unspellable with a `}` (it would end the
 /// macro); an Org file stem is the name through the graph's file-name codec.
 fn spell(rename: &Rename, site: &Site, name: &str) -> Option<String> {
+    use crate::refs::rename::tag_spelling;
     if site.nested
         || (site.kind == SiteKind::Embed && site.slot.is_empty())
         || site.context == Context::SplitLine
@@ -308,17 +309,17 @@ fn spell(rename: &Rename, site: &Site, name: &str) -> Option<String> {
     {
         return None;
     }
-    if let Some(label) = &site.label {
-        let mut native = site.native.clone();
-        native.replace_range(site.slot.clone(), &label.spelling(name)?);
-        return Some(native);
-    }
-    let replaced = || {
+    let splice = |run: &str| {
         let mut out = site.native.clone();
-        out.replace_range(site.slot.clone(), name);
+        out.replace_range(site.slot.clone(), run);
         out
     };
-    let tag = || crate::refs::rename::tag_spelling(name, site.native.starts_with("#[["), site.org);
+    if let Some(label) = &site.label {
+        return Some(splice(&label.spelling(name)?));
+    }
+    let replaced = || splice(name);
+    let inside = site.slot.start >= 3;
+    let tag = || Some(splice(&tag_spelling(&site.native, inside, name, site.org)?));
     let link = || {
         fn flatten<'a>(site: &'a Site, out: &mut Vec<(&'a str, &'a str)>) {
             out.push((&site.name, &site.native));
@@ -338,11 +339,7 @@ fn spell(rename: &Rename, site: &Site, name: &str) -> Option<String> {
             site.rule.unwrap_or("explicit_link"),
             &inner,
         )
-        .map(|spelling| {
-            let mut out = site.native.clone();
-            out.replace_range(site.slot.clone(), &spelling);
-            out
-        })
+        .map(|spelling| splice(&spelling))
     };
     match (site.context, site.kind) {
         (Context::OrgHeadlineTag, _) => crate::refs::rename::headline_tag_ok(name).then(replaced),
@@ -399,12 +396,16 @@ fn site_result(rename: &Rename, skip: bool, s: &Site) -> Site {
     if n == s.name {
         return s.into_owned();
     }
+    // The new name takes the old name's core; its padding stays (a padded
+    // `[[ Old ]]` reads as ` Old `).
+    let core = crate::block_regions::name_run(&s.name, 0..s.name.len());
     let k = if s.kind == SiteKind::PropertyKey {
-        crate::refs::rename::property_key_spelling(&n)
+        crate::refs::rename::property_key_spelling(&n).map(|k| (k.clone(), k))
     } else {
-        Some(n.into_owned())
+        let padded = format!("{}{n}{}", &s.name[..core.start], &s.name[core.end..]);
+        Some((padded, n.into_owned()))
     };
-    match k.and_then(|k| spell(rename, &s, &k).map(|raw| (k, raw))) {
+    match k.and_then(|(k, n)| spell(rename, &s, &n).map(|raw| (k, raw))) {
         Some((k, raw)) => Site {
             inner: kept_inner(rename, &s).map(|i| (0..0, i.clone())).collect(),
             slot: 0..raw.len(),

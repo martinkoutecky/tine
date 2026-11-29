@@ -155,23 +155,24 @@ fn format(is_org: bool) -> &'static str {
     }
 }
 
-/// The name run of an accepted page link node (`[[x]]`, Org `[[x][label]]`,
+/// The [`name_run`](crate::block_regions::name_run) of an accepted page link node (`[[x]]`, Org `[[x][label]]`,
 /// Markdown `[label]([[x]])`), relative to the node. O(node bytes).
 pub fn page_link_run(node: &str, org: bool) -> Option<Range<usize>> {
     if node.len() < 4 {
         return None;
     }
-    if org {
-        return Some(2..node.find("][").unwrap_or(node.len() - 2));
-    }
-    if node.starts_with("[[") {
-        return Some(2..node.len() - 2);
-    }
-    let split = node.rfind("](")?;
-    let target = node.get(split + 2..node.len() - 1)?;
-    let lead = target.len() - target.trim_start().len();
-    let start = split + 2 + lead + 2;
-    Some(start..start + target.trim().len().checked_sub(4)?)
+    let interior = if org {
+        2..node.find("][").unwrap_or(node.len() - 2)
+    } else if node.starts_with("[[") {
+        2..node.len() - 2
+    } else {
+        let split = node.rfind("](")?;
+        let target = node.get(split + 2..node.len() - 1)?;
+        let lead = target.len() - target.trim_start().len();
+        let start = split + 2 + lead + 2;
+        start..start + target.trim().len().checked_sub(4)?
+    };
+    Some(crate::block_regions::name_run(node, interior))
 }
 
 /// Marks each reference member wholly inside a macro of the ordinary parse
@@ -286,8 +287,9 @@ impl Read<'_> {
                 let token = token(span)?;
                 let name = content.strip_prefix("[[")?.strip_suffix("]]")?;
                 let node = &self.text[token.clone()];
-                let run = (node.starts_with("[[") && node.ends_with("]]") && node.len() >= 4)
-                    .then(|| token.start + 2..token.end - 2);
+                let run = (node.starts_with("[[") && node.ends_with("]]") && node.len() >= 4).then(
+                    || crate::block_regions::name_run(self.text, token.start + 2..token.end - 2),
+                );
                 Some((name.trim().to_owned(), token, run, Kind::NestedLink))
             }
             Inline::Tag { children, span } => {

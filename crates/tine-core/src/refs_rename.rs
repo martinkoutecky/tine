@@ -838,17 +838,17 @@ fn block_edits(
     let mut edits = Vec::new();
     for (index, reference) in source.explicit.iter().enumerate() {
         // A property member in a macro is rewritten as its macro argument.
-        if reference.slot.encoding || reference.slot.in_macro {
+        if reference.slot.encoding() || reference.slot.in_macro() {
             continue;
         }
         let range = reference.range.clone();
         let Some(node) = raw.get(range.clone()) else {
             continue;
         };
-        if reference.slot.nested {
+        if reference.slot.nested() {
             if renames.page(&reference.name).is_some() {
                 renames.miss(
-                    reference.slot.extent.clone(),
+                    reference.slot.extent().clone(),
                     Unrealized::NativeSpelling,
                     SiteKind::of_rule(reference.rule),
                 );
@@ -892,21 +892,13 @@ fn block_edits(
                     continue;
                 };
                 if node.starts_with('#') {
-                    let bracketed = node.starts_with("#[[") && node.ends_with("]]");
-                    let Some(spelling) = tag_spelling(&to, bracketed, is_org) else {
+                    let inside = reference.slot.extent().start >= range.start + 3;
+                    let Some(spelling) = tag_spelling(node, inside, &to, is_org) else {
                         renames.miss(range, Unrealized::NativeSpelling, SiteKind::Tag);
                         continue;
                     };
-                    // The reader supplied the old name extent. Strip only
-                    // the printer's new wrappers that the input already
-                    // carries; a bare tag's new brackets remain an insertion.
-                    let spelling = if reference.slot.extent.start == range.start + 3 {
-                        spelling[3..spelling.len() - 2].to_owned()
-                    } else {
-                        spelling[1..].to_owned()
-                    };
                     edits.push(renames.edit(
-                        reference.slot.extent.clone(),
+                        reference.slot.extent().clone(),
                         &reference.name,
                         &to,
                         spelling,
@@ -992,9 +984,9 @@ fn link_edits<'a>(
     let Some(to) = renames.page(name) else {
         return;
     };
-    if reference.slot.nested {
+    if reference.slot.nested() {
         renames.miss(
-            reference.slot.extent.clone(),
+            reference.slot.extent().clone(),
             Unrealized::NativeSpelling,
             SiteKind::Link,
         );
@@ -1024,7 +1016,7 @@ fn link_edits<'a>(
         let inner = at.start - range.start..at.end - range.start;
         let mut following = following
             .take_while(|r| r.range.start < range.end)
-            .filter(|r| !r.slot.encoding && r.range.end <= range.end)
+            .filter(|r| !r.slot.encoding() && r.range.end <= range.end)
             .peekable();
         let prefix = if following.peek().is_some() {
             crate::refs::renamed_site_prefix(name, renames.pages, renames.days)
@@ -1051,7 +1043,7 @@ fn link_edits<'a>(
         }
     } else {
         renames.miss(
-            reference.slot.extent.clone(),
+            reference.slot.extent().clone(),
             Unrealized::NativeSpelling,
             SiteKind::Link,
         );
@@ -1089,11 +1081,13 @@ fn query_edits(
             };
             let (range, spelled) = if let Some(at) = token.find(&name).filter(|_| !name.is_empty())
             {
-                let prefix = &token[..at];
-                let suffix = &token[at + name.len()..];
+                // Only the name's core is replaced; its padding stays.
+                let core = crate::block_regions::name_run(&name, 0..name.len());
+                let prefix = &token[..at + core.start];
+                let suffix = &token[at + core.end..];
                 if spelled == format!("{prefix}{to}{suffix}") {
                     (
-                        range.start + at..range.start + at + name.len(),
+                        range.start + at + core.start..range.start + at + core.end,
                         to.to_string(),
                     )
                 } else {
@@ -1124,16 +1118,27 @@ fn query_edits(
     edits
 }
 
-/// An OG DSL page-name token respelled for `to`, keeping its form.
+/// An OG DSL page-name token respelled for `to`, keeping its form and the
+/// padding inside its brackets or quotes.
 pub(crate) fn og_token_spelling(token: &str, to: &str) -> String {
     use crate::query::print::{quote_str, word};
+    let padded = |open: usize, close: &str| {
+        let inner = token
+            .get(open..)
+            .and_then(|t| t.strip_suffix(close))
+            .unwrap_or_default();
+        let core = crate::block_regions::name_run(inner, 0..inner.len());
+        format!("{}{to}{}", &inner[..core.start], &inner[core.end..])
+    };
     if token.starts_with("\"[[") {
-        quote_str(&format!("[[{to}]]"))
+        quote_str(&format!("[[{}]]", padded(3, "]]\"")))
     } else if token.starts_with("[[") {
-        format!("[[{to}]]")
+        format!("[[{}]]", padded(2, "]]"))
     } else if token.starts_with('#') {
         tag_for(to)
-    } else if token.starts_with('"') || to.starts_with(['#', ':', '[', '"']) || to.contains(',') {
+    } else if token.starts_with('"') {
+        quote_str(&padded(1, "\""))
+    } else if to.starts_with(['#', ':', '[', '"']) || to.contains(',') {
         quote_str(to)
     } else {
         word(to)
@@ -1204,9 +1209,13 @@ pub(crate) fn headline_tag_ok(to: &str) -> bool {
         )
 }
 
-/// Keep a bracketed tag's form; otherwise try the existing bare/wrapped
-/// convention. The parser confirms the whole tag and its actual name.
-pub(crate) fn tag_spelling(to: &str, bracketed: bool, org: bool) -> Option<String> {
+/// The bytes that replace the name run of the `#` tag `node` for `to`: a
+/// bracketed tag keeps its form; otherwise the existing bare/wrapped
+/// convention, whose new brackets are an insertion. `inside` says the run
+/// starts inside the tag's brackets (else its name keeps them). The parser
+/// confirms the whole tag and its actual name. The writer and the check share it.
+pub(crate) fn tag_spelling(node: &str, inside: bool, to: &str, org: bool) -> Option<String> {
+    let bracketed = node.starts_with("#[[") && node.ends_with("]]");
     if !bracketed {
         let candidate = tag_for(to);
         if crate::refs::label::reads_reference(
@@ -1216,11 +1225,13 @@ pub(crate) fn tag_spelling(to: &str, bracketed: bool, org: bool) -> Option<Strin
             to,
             Some(0..candidate.len()),
         ) {
-            return Some(candidate);
+            return Some(candidate[1..].to_owned());
         }
     }
-    crate::refs::label::reference_spelling("#[[Old]]", 3..6, to, org, "explicit_tag", &[])
-        .map(|name| format!("#[[{name}]]"))
+    let name =
+        crate::refs::label::reference_spelling("#[[Old]]", 3..6, to, org, "explicit_tag", &[])?;
+    let (open, close) = if inside { ("", "") } else { ("[[", "]]") };
+    Some(format!("{open}{name}{close}"))
 }
 
 /// Respell an Org `file:` link path whose stem names a renamed page, through

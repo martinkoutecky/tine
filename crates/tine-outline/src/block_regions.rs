@@ -95,6 +95,15 @@ pub fn local_asset_target(path: &str) -> bool {
     path.trim_start_matches(['.', '/']).starts_with("assets") || path.starts_with("draws")
 }
 
+/// A reference's name run: the `interior` its delimiters enclose in `text`,
+/// without its whitespace edges (the set `page_key` trims). A rename replaces
+/// only these bytes. O(edge bytes).
+pub fn name_run(text: &str, interior: std::ops::Range<usize>) -> std::ops::Range<usize> {
+    let inner = &text[interior.clone()];
+    let start = interior.start + inner.len() - inner.trim_start().len();
+    start..start + inner.trim().len()
+}
+
 pub fn unbracket(value: &str) -> &str {
     let trimmed = value.trim();
     trimmed

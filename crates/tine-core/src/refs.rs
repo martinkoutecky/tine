@@ -119,14 +119,15 @@ pub fn pinned_site<T>(
     rename().filter(|_| days.is_none_or(|days| days.parse(name).is_none()))
 }
 
-/// The renamed spelling of a page name, including unclaimed namespace
-/// members. `pages` maps old page keys to new display names. O(namespace
-/// depth). A rename's sites use [`renamed_site_name`]; a property key uses it
+/// The renamed spelling of a page name's core (its [`name_run`](crate::block_regions::name_run)), including unclaimed
+/// namespace members. `pages` maps old page keys to new display names.
+/// O(namespace depth). A rename's sites use [`renamed_site_name`]; a property key uses it
 /// over the property-key fold of the same map (`refs_rename::Renames::key`).
 pub fn renamed_page_name<'a, V: AsRef<str>>(
     name: &str,
     pages: &'a std::collections::HashMap<String, V>,
 ) -> Option<std::borrow::Cow<'a, str>> {
+    let name = &name[crate::block_regions::name_run(name, 0..name.len())];
     renamed_page_destination(name, pages).map(|(to, prefix)| {
         if prefix == name.len() {
             std::borrow::Cow::Borrowed(to)
@@ -150,6 +151,7 @@ fn renamed_page_destination<'a, V: AsRef<str>>(
     name: &str,
     pages: &'a std::collections::HashMap<String, V>,
 ) -> Option<(&'a str, usize)> {
+    let name = &name[crate::block_regions::name_run(name, 0..name.len())];
     if let Some(to) = pages.get(&page_key(name)) {
         return Some((to.as_ref(), name.len()));
     }
@@ -247,6 +249,10 @@ pub fn as_block_ref(url: &str) -> Option<&str> {
 }
 
 pub use crate::block_regions::is_linkable_property_separator;
+
+#[cfg(test)]
+#[path = "refs_name_run_tests.rs"]
+mod name_run_tests;
 
 #[path = "refs_rename.rs"]
 pub(crate) mod rename;

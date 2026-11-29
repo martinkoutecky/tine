@@ -23,10 +23,10 @@ impl FileLabel {
         reference: &crate::reference_evidence::SlottedPageRef,
         org: bool,
     ) -> Option<Self> {
-        reference.slot.label.as_ref()?;
+        reference.slot.label().then_some(())?;
         let relative =
             |r: &Range<usize>| r.start - reference.range.start..r.end - reference.range.start;
-        let label = relative(&reference.slot.extent);
+        let label = relative(reference.slot.extent());
         let run = reference.slot.run().map(relative);
         Some(Self {
             node: raw[reference.range.clone()].to_owned(),
@@ -176,13 +176,16 @@ fn reads_reference_inner(
     let (Some(reference), None) = (references.next(), references.next()) else {
         return false;
     };
-    reference.name == name
+    // A padded `[[ name ]]` names `name`: the parser keeps the padding,
+    // which the rename leaves in place.
+    let core = crate::block_regions::name_run(&reference.name, 0..reference.name.len());
+    reference.name[core] == *name
         && inner.is_none_or(|inner| {
             source
                 .explicit
                 .iter()
                 .filter(|r| {
-                    !r.slot.encoding
+                    !r.slot.encoding()
                         && r.range != reference.range
                         && reference.range.start <= r.range.start
                         && r.range.end <= reference.range.end

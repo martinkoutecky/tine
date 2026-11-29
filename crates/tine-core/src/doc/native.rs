@@ -141,7 +141,7 @@ impl NativeDocument {
                     |r| &r.reference,
                 )
                 .map(|(_, r)| r)
-                .filter(|r| !r.slot.encoding && !r.slot.nested)
+                .filter(|r| !r.slot.encoding() && !r.slot.nested())
                 .collect::<Vec<_>>()
             })
             .unwrap_or_default()

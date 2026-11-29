@@ -255,9 +255,9 @@ fn reader_name_extents_and_nesting_come_from_the_same_projection() {
             .map(|r| {
                 (
                     r.name.as_str(),
-                    &raw[r.slot.extent.clone()],
-                    r.slot.nested,
-                    r.slot.encoding,
+                    &raw[r.slot.extent().clone()],
+                    r.slot.nested(),
+                    r.slot.encoding(),
                 )
             })
             .collect();
@@ -268,8 +268,8 @@ fn reader_name_extents_and_nesting_come_from_the_same_projection() {
     let source = DocBlock::new("[[Outer [[Inner]]]]").read_for_rename();
     assert_eq!(source.explicit[0].range, 0..19);
     assert_eq!(source.explicit[1].range, 8..17);
-    assert!(!source.explicit[0].slot.nested);
-    assert!(source.explicit[1].slot.nested);
+    assert!(!source.explicit[0].slot.nested());
+    assert!(source.explicit[1].slot.nested());
 }
 
 #[test]
