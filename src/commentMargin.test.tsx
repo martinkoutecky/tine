@@ -56,10 +56,10 @@ describe("persistence", () => {
     expect((await import("./commentMarginPref")).commentMarginHidden()).toBe(false);
   });
 
-  it("changes nothing when storage refuses, and says so", () => {
+  it("hides the margin when storage refuses to remember, and says it was not saved", () => {
     vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("quota"); });
-    expect(setCommentMarginVisible(false)).toBe(false);
-    expect(commentMarginHidden()).toBe(false);
+    expect(setCommentMarginVisible(false)).toBe(true);
+    expect(commentMarginHidden()).toBe(true);
     expect(toasts().some((t) => t.kind === "error")).toBe(true);
   });
 

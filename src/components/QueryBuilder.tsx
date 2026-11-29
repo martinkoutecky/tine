@@ -93,8 +93,8 @@ const errorMessage = (error: unknown): string =>
 // The text pane (§4.3.1, §7.1)
 
 /** GH #619 item 4: the query text is hidden behind an "Edit as text" toggle, and the toggle remembers its state.
- *  It is a per-device preference persisted through the app-settings backend (`navSettings.ts`), so it survives a
- *  restart; localStorage does not in the Tine app. A failed write rolls the toggle back and toasts. */
+ *  It is a per-device preference persisted through the app-settings backend (`navSettings.ts`). A failed write
+ *  rolls the toggle back and toasts. */
 
 /** How long the pane waits after the last keystroke before asking the engine. */
 const PANE_DEBOUNCE_MS = 150;

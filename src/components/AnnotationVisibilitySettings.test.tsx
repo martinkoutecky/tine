@@ -45,7 +45,7 @@ it.each(["en", "zh-CN"])("%s offers the default margin choice and persists In a 
     expect(open).not.toHaveBeenCalled(); expect(submit).not.toHaveBeenCalled();
   } finally { dispose(); }
 });
-it.each([false, true])("a refused display write keeps In a popup=%s in Settings and reports the failure", onClick => {
+it.each([false, true])("a refused display write still changes In a popup=%s in Settings and reports the failure", onClick => {
   changeCommentsInPopup(onClick);
   const root = document.createElement("div"); document.body.append(root);
   const dispose = render(() => <AnnotationVisibilitySettings />, root);
@@ -53,7 +53,7 @@ it.each([false, true])("a refused display write keeps In a popup=%s in Settings 
     vi.spyOn(Storage.prototype, onClick ? "removeItem" : "setItem").mockImplementation(() => { throw new Error("quota"); });
     const select = root.querySelector<HTMLSelectElement>('[data-setting-id="settings-comments-display"] select')!;
     select.value = onClick ? "margin" : "popup"; select.dispatchEvent(new Event("change", { bubbles: true }));
-    expect(commentsInPopup()).toBe(onClick); expect(select.value).toBe(onClick ? "popup" : "margin");
+    expect(commentsInPopup()).toBe(!onClick); expect(select.value).toBe(onClick ? "margin" : "popup");
     expect(toasts().some(toast => toast.kind === "error")).toBe(true);
   } finally { dispose(); }
 });

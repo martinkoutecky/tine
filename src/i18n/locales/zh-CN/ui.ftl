@@ -5,10 +5,7 @@ ui-sync-conflicts = { $count ->
 
 ui-review = 检查
 
-ui-save-preference-failed = 无法保存{ $preference ->
-    [keyboard] 键盘快捷键
-   *[other] 显示偏好
-    }。
+ui-save-preference-failed = 无法保存显示偏好。
 
 ui-ui-could-not-load-display-preference = 无法加载显示偏好。
 

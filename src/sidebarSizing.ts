@@ -1,37 +1,18 @@
-import { msg } from "./i18n";
 /** Device-local sidebar widths. Reads and changes are O(1), independent of the graph.
  * Keyboard and pointer resizing share resizeSidebar's bounds; commitSidebarWidth
- * persists the current width using the existing localStorage keys. Load/save
- * failures show a toast and keep the in-memory width usable. Callers need no
+ * persists the current width, which the stored range bounds. Callers need no
  * knowledge of storage keys or bounds; live drag updates commit on release.
  */
 import { createSignal } from "solid-js";
-import { pushToast } from "./toasts";
+import { pref, setPref } from "./prefs";
 import { mainWindow, viewportOf } from "./windowRealm";
 
-const SIDEBAR_W_KEY = "logseq-claude.sidebarWidth";
-function loadSidebarWidth(): number {
-  try {
-    const v = Number(localStorage.getItem(SIDEBAR_W_KEY));
-    if (v >= 180 && v <= 600) return v;
-  } catch {
-    if (typeof localStorage !== "undefined") pushToast(msg("sidebar-sizing-could-not-load-sidebar-width"), "error");
-  }
-  return 246;
-}
-export const [sidebarWidth, setSidebarWidth] = createSignal(loadSidebarWidth());
+export const [sidebarWidth, setSidebarWidth] = createSignal(pref("sidebarWidth"));
 export function persistSidebarWidth() {
-  try {
-    localStorage.setItem(SIDEBAR_W_KEY, String(sidebarWidth()));
-  } catch {
-    pushToast(msg("sidebar-sizing-could-not-save-sidebar-width"), "error");
-  }
+  setSidebarWidth(setPref("sidebarWidth", sidebarWidth()));
 }
 
-const RS_W_KEY = "logseq-claude.rightSidebarWidth";
 export const RIGHT_MIN = 220;
-/** Sanity bound on a stored width (devices differ; the live bound is rightSidebarMaxWidth). */
-const RIGHT_STORED_CAP = 4096;
 /** GH #521. OG caps its right sidebar at 70% of the window (og-1.0.0
  * components/right_sidebar.cljs `sidebar-resizer`, max-ratio 0.7); Tine takes the
  * same fraction and also keeps the main pane at least this wide. */
@@ -53,22 +34,9 @@ export function rightSidebarMaxWidth(windowWidth: number, reserved = leftReserve
   const byMainPane = windowWidth - reserved - MAIN_PANE_MIN;
   return Math.max(RIGHT_MIN, Math.floor(Math.min(byFraction, byMainPane)));
 }
-function loadRsWidth(): number {
-  try {
-    const v = Number(localStorage.getItem(RS_W_KEY));
-    if (v >= RIGHT_MIN && v <= RIGHT_STORED_CAP) return v;
-  } catch {
-    if (typeof localStorage !== "undefined") pushToast(msg("sidebar-sizing-could-not-load-right-sidebar-width"), "error");
-  }
-  return 360;
-}
-export const [rightSidebarWidth, setRightSidebarWidth] = createSignal(loadRsWidth());
+export const [rightSidebarWidth, setRightSidebarWidth] = createSignal(pref("rightSidebarWidth"));
 export function persistRightSidebarWidth() {
-  try {
-    localStorage.setItem(RS_W_KEY, String(rightSidebarWidth()));
-  } catch {
-    pushToast(msg("sidebar-sizing-could-not-save-right-sidebar-width"), "error");
-  }
+  setRightSidebarWidth(setPref("rightSidebarWidth", rightSidebarWidth()));
 }
 
 type Side = "left" | "right";

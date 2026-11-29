@@ -28,6 +28,7 @@ import { clearDrawerOpener, mobileDrawerMode, captureDrawerOpener, restoreDrawer
 import { navigationTarget } from "./pageIndex";
 import { forgetDeletedFavorite } from "./favorites";
 import { changeGraphSetting } from "./graphPreferences";
+import { pref, setPref, type PrefValue } from "./prefs";
 
 export { appearancePreference, theme, resolveTheme, applyTheme, setAppearancePreference } from "./themePreference";
 export type { ThemePreference } from "./themePreference";
@@ -81,33 +82,7 @@ export function changeLogicalOutdenting(on: boolean) {
 }
 
 // --- appearance: accent color, wide mode, document mode (all persisted) ---
-export function loadStr(key: string): string | null {
-  try {
-    return localStorage.getItem(key);
-  } catch {
-    if (typeof localStorage !== "undefined") pushToast(msg("ui-ui-could-not-load-display-preference"), "error");
-    return null;
-  }
-}
-export function saveStr(key: string, val: string | null, what: "display preference" | "keyboard shortcuts" = "display preference"): boolean {
-  try {
-    if (val === null) localStorage.removeItem(key);
-    else localStorage.setItem(key, val);
-    return true;
-  } catch {
-    pushToast(msg("ui-save-preference-failed", { preference: what === "keyboard shortcuts" ? "keyboard" : "display" }), "error");
-    return false;
-  }
-}
-
-/** Persist the device theme through the shared display-preference writer.
- * Returns whether storage accepted it; errors show the existing toast. */
-export function persistThemePreference(key: string, value: string): boolean {
-  return saveStr(key, value);
-}
-
-const ACCENT_KEY = "logseq-claude.accent";
-export const [accentColor, setAccentColor] = createSignal<string | null>(loadStr(ACCENT_KEY));
+export const [accentColor, setAccentColor] = createSignal(pref("accent"));
 /** Apply (or clear) the accent color as the link/highlight CSS variables. */
 export function applyAccent() {
   const c = accentColor();
@@ -121,24 +96,17 @@ export function applyAccent() {
   }
 }
 export function changeAccent(c: string | null) {
-  if (!saveStr(ACCENT_KEY, c)) return;
-  setAccentColor(c);
+  setAccentColor(setPref("accent", c));
   applyAccent();
 }
 
-const WIDE_KEY = "logseq-claude.wide";
-const DOC_KEY = "logseq-claude.doc-mode";
-export const [wideMode, setWideMode] = createSignal(loadStr(WIDE_KEY) === "1");
-export const [documentMode, setDocumentMode] = createSignal(loadStr(DOC_KEY) === "1");
+export const [wideMode, setWideMode] = createSignal(pref("wide"));
+export const [documentMode, setDocumentMode] = createSignal(pref("documentMode"));
 export function toggleWideMode() {
-  const v = !wideMode();
-  if (!saveStr(WIDE_KEY, v ? "1" : null)) return;
-  setWideMode(v);
+  setWideMode(setPref("wide", !wideMode()));
 }
 export function toggleDocumentMode() {
-  const v = !documentMode();
-  if (!saveStr(DOC_KEY, v ? "1" : null)) return;
-  setDocumentMode(v);
+  setDocumentMode(setPref("documentMode", !documentMode()));
 }
 
 // --- typographic replacements (a "Differs from Logseq" opinion): render `->` as
@@ -150,17 +118,10 @@ export function toggleDocumentMode() {
 //              the render pass is then off since the source already holds them.
 //   "off"    = leave the ASCII everywhere, as in Logseq. Only non-default modes are
 // stored; an absent key (also the old default "off", GH #583) reads as "render". ---
-export type TypographyMode = "off" | "render" | "type";
-const TYPO_KEY = "logseq-claude.typography";
-function loadTypographyMode(): TypographyMode {
-  const v = loadStr(TYPO_KEY);
-  return v === "off" ? "off" : v === "type" ? "type" : "render";
-}
-export const [typographyMode, setTypographyModeSig] =
-  createSignal<TypographyMode>(loadTypographyMode());
+export type TypographyMode = PrefValue<"typography">;
+export const [typographyMode, setTypographyModeSig] = createSignal(pref("typography"));
 export function setTypographyMode(m: TypographyMode) {
-  if (!saveStr(TYPO_KEY, m === "render" ? null : m)) return;
-  setTypographyModeSig(m);
+  setTypographyModeSig(setPref("typography", m));
   bumpGraphEpoch(); // re-render open pages so the change is immediate
 }
 
@@ -169,11 +130,9 @@ export function setTypographyMode(m: TypographyMode) {
 // types-through a closer, and Backspace deletes an empty pair. The always-on
 // OG-style `[[`→`[[]]` page-ref pairing is separate (autoPairEdit) and unaffected.
 // Local editor pref: only an explicit opt-out is stored ("0"). ---
-const AUTOPAIR_KEY = "logseq-claude.autopair";
-export const [autoPairing, setAutoPairingSig] = createSignal(loadStr(AUTOPAIR_KEY) !== "0");
+export const [autoPairing, setAutoPairingSig] = createSignal(pref("autoPairing"));
 export function setAutoPairing(v: boolean) {
-  if (!saveStr(AUTOPAIR_KEY, v ? null : "0")) return;
-  setAutoPairingSig(v);
+  setAutoPairingSig(setPref("autoPairing", v));
 }
 
 // --- first day of week (calendar + scheduled/deadline date pickers) ---
@@ -400,40 +359,30 @@ export function installPaneTracker(): () => void {
 // content width or your other layout toggles.
 export const [focusMode, setFocusMode] = createSignal(false);
 
-const DIM_KEY = "logseq-claude.dim";
-export const [dimInactiveBlocks, setDimInactiveBlocks] = createSignal(loadStr(DIM_KEY) === "1");
+export const [dimInactiveBlocks, setDimInactiveBlocks] = createSignal(pref("dim"));
 export function toggleDimInactiveBlocks() {
-  const v = !dimInactiveBlocks();
-  setDimInactiveBlocks(v);
-  saveStr(DIM_KEY, v ? "1" : null);
+  setDimInactiveBlocks(setPref("dim", !dimInactiveBlocks()));
 }
 
 // When on (default), entering focus mode auto-enables dim-inactive-blocks and
 // exiting restores the prior dim state. The override is transient (it doesn't
 // rewrite the persisted dim preference, so your manual `t b` choice is kept).
-const DIM_IN_FOCUS_KEY = "logseq-claude.dimInFocus";
-export const [dimInFocus, setDimInFocusSig] = createSignal(loadStr(DIM_IN_FOCUS_KEY) !== "0");
+export const [dimInFocus, setDimInFocusSig] = createSignal(pref("dimInFocus"));
 export function setDimInFocus(v: boolean) {
-  setDimInFocusSig(v);
-  saveStr(DIM_IN_FOCUS_KEY, v ? null : "0");
+  setDimInFocusSig(setPref("dimInFocus", v));
 }
 
 // --- carry-unfinished-tasks settings (persisted) ---
-const CARRY_CTX_KEY = "logseq-claude.carryKeepsContext";
-const CARRY_HDR_KEY = "logseq-claude.carryHeader";
-const CARRY_N_KEY = "logseq-claude.carryDays";
 // Default ON: move whole top-level blocks that contain an open task (keep their
 // context), rather than pulling just the task out.
-export const [carryKeepsContext, setCarryKeepsContextSig] = createSignal(loadStr(CARRY_CTX_KEY) !== "0");
+export const [carryKeepsContext, setCarryKeepsContextSig] = createSignal(pref("carryKeepsContext"));
 export function setCarryKeepsContext(v: boolean) {
-  setCarryKeepsContextSig(v);
-  saveStr(CARRY_CTX_KEY, v ? null : "0");
+  setCarryKeepsContextSig(setPref("carryKeepsContext", v));
 }
 // Default OFF: prepend a "Carried over" header above the carried blocks.
-export const [carryHeader, setCarryHeaderSig] = createSignal(loadStr(CARRY_HDR_KEY) === "1");
+export const [carryHeader, setCarryHeaderSig] = createSignal(pref("carryHeader"));
 export function setCarryHeader(v: boolean) {
-  setCarryHeaderSig(v);
-  saveStr(CARRY_HDR_KEY, v ? "1" : null);
+  setCarryHeaderSig(setPref("carryHeader", v));
 }
 /** Header text to insert, or null when disabled. */
 export function carryHeaderText(): string | null {
@@ -441,18 +390,14 @@ export function carryHeaderText(): string | null {
 }
 // Show the carry-over action buttons on journal titles (default ON). Some
 // people find them disruptive — turn off to fall back to the right-click menu.
-const CARRY_BTNS_KEY = "logseq-claude.showCarryButtons";
-export const [showCarryButtons, setShowCarryButtonsSig] = createSignal(loadStr(CARRY_BTNS_KEY) !== "0");
+export const [showCarryButtons, setShowCarryButtonsSig] = createSignal(pref("showCarryButtons"));
 export function setShowCarryButtons(v: boolean) {
-  setShowCarryButtonsSig(v);
-  saveStr(CARRY_BTNS_KEY, v ? null : "0");
+  setShowCarryButtonsSig(setPref("showCarryButtons", v));
 }
 // N for the "carry last N days" command (presets 7/30/365 don't use it).
-export const [carryDays, setCarryDaysSig] = createSignal(Number(loadStr(CARRY_N_KEY)) || 7);
+export const [carryDays, setCarryDaysSig] = createSignal(pref("carryDays"));
 export function setCarryDays(n: number) {
-  const v = Math.max(1, Math.min(3650, Math.floor(n) || 7));
-  setCarryDaysSig(v);
-  saveStr(CARRY_N_KEY, String(v));
+  setCarryDaysSig(setPref("carryDays", n));
 }
 
 // --- journal agenda ("Scheduled & Deadline") window (persisted) ---
@@ -461,27 +406,13 @@ export function setCarryDays(n: number) {
 // window). The window is tested against the scheduled/deadline date itself —
 // NOT the journal day the item happens to live on — and the query scans the
 // whole graph, so an overdue item on an old page still shows while it's in range.
-const AGENDA_BACK_KEY = "logseq-claude.agendaDaysBack";
-const AGENDA_AHEAD_KEY = "logseq-claude.agendaDaysAhead";
-function loadDays(key: string, def: number): number {
-  // An UNSET key must fall back to `def` — not 0. (Number(null) and Number("")
-  // are both 0, which silently turned the unset 7/7 agenda window into 0/0.)
-  const raw = loadStr(key);
-  if (raw === null || raw.trim() === "") return def;
-  const n = Number(raw);
-  return Number.isFinite(n) && n >= 0 ? n : def;
-}
-export const [agendaDaysBack, setAgendaDaysBackSig] = createSignal(loadDays(AGENDA_BACK_KEY, 7));
-export const [agendaDaysAhead, setAgendaDaysAheadSig] = createSignal(loadDays(AGENDA_AHEAD_KEY, 7));
+export const [agendaDaysBack, setAgendaDaysBackSig] = createSignal(pref("agendaDaysBack"));
+export const [agendaDaysAhead, setAgendaDaysAheadSig] = createSignal(pref("agendaDaysAhead"));
 export function setAgendaDaysBack(n: number) {
-  const v = Math.max(0, Math.min(3650, Math.floor(n) || 0));
-  setAgendaDaysBackSig(v);
-  saveStr(AGENDA_BACK_KEY, String(v));
+  setAgendaDaysBackSig(setPref("agendaDaysBack", n));
 }
 export function setAgendaDaysAhead(n: number) {
-  const v = Math.max(0, Math.min(3650, Math.floor(n) || 0));
-  setAgendaDaysAheadSig(v);
-  saveStr(AGENDA_AHEAD_KEY, String(v));
+  setAgendaDaysAheadSig(setPref("agendaDaysAhead", n));
 }
 /**
  * The journal agenda's query DSL, built from the configured window. Matches a
@@ -586,8 +517,7 @@ export function toggleTheme() {
 // In phone drawer mode the left drawer never starts open (OG mobile neither);
 // leaving drawer mode restores the roomy-window choice, so a desktop window
 // that is briefly narrow at launch keeps its sidebar.
-const SIDEBAR_OPEN_KEY = "logseq-claude.sidebarOpen";
-let roomyLeftOpen = loadStr(SIDEBAR_OPEN_KEY) !== "0";
+let roomyLeftOpen = pref("leftSidebarOpen");
 let lastDrawerMode = mobileDrawerMode();
 export const [sidebarOpen, setSidebarOpen] = createSignal(!mobileDrawerMode() && roomyLeftOpen);
 export const [favoritesSectionExpanded, setFavoritesSectionExpanded] = createSignal(true);
@@ -612,10 +542,9 @@ export function resetLeftSidebarSections() {
 }
 
 function persistLeftOpen(v: boolean) {
-  if (!saveStr(SIDEBAR_OPEN_KEY, v ? null : "0")) return;
-  roomyLeftOpen = v;
-  setSidebarOpen(v);
-  scheduleSessionSave(); // durable open/closed state (localStorage isn't kept)
+  roomyLeftOpen = setPref("leftSidebarOpen", v);
+  setSidebarOpen(roomyLeftOpen);
+  scheduleSessionSave();
 }
 export function setLeftSidebarOpen(v: boolean, trigger?: HTMLElement | null) {
   if (v && mobileDrawerMode()) {
@@ -754,7 +683,6 @@ export function adoptResolvedPageName(from: string, to: string): void {
 }
 // Recently-visited pages (navigation history), newest first. Unlike Favorites,
 // Recent is graph-scoped session state and may retain one exact physical owner.
-const RECENT_KEY = "logseq-claude.recent";
 export interface RecentItem {
   name: string;
   kind: PageKind;
@@ -771,21 +699,14 @@ function sanitizeRecent(value: unknown): RecentItem[] {
     return [{ name: item.name, kind: item.kind, ...(item.path ? { path: item.path } : {}) }];
   }).slice(0, 20);
 }
-function loadLegacyRecent(): RecentItem[] {
-  try {
-    return sanitizeRecent(JSON.parse(localStorage.getItem(RECENT_KEY) ?? "[]"));
-  } catch {
-    return [];
-  }
-}
-let legacyRecent = loadLegacyRecent();
+let legacyRecent = sanitizeRecent(pref("legacyRecent"));
 export const [recentPages, setRecentPages] = createSignal<RecentItem[]>([]);
 export function legacyRecentPages(): RecentItem[] {
   return legacyRecent.map((item) => ({ ...item }));
 }
 export function clearLegacyRecentSource() {
   legacyRecent = [];
-  try { localStorage.removeItem(RECENT_KEY); } catch { /* ignore */ }
+  setPref("legacyRecent", []);
 }
 export { sanitizeRecent };
 /** Drop the recent-pages list. Called on a graph SWITCH so the previous graph's
@@ -812,22 +733,10 @@ export function pushRecent(targetOrName: PageTarget | string, kind: PageKind = "
 // User keyboard-shortcut overrides set from the Settings modal. Persisted
 // locally and layered on top of config.edn `:shortcuts` (which is itself on top
 // of the built-in defaults). Values use OG's string or vector of alternatives.
-const SHORTCUTS_KEY = "logseq-claude.shortcuts";
-function loadShortcutOverrides(): Record<string, ShortcutBinding> {
-  try {
-    const v = JSON.parse(localStorage.getItem(SHORTCUTS_KEY) ?? "{}");
-    return v && typeof v === "object" ? v : {};
-  } catch {
-    return {};
-  }
-}
 export const [shortcutOverrides, setShortcutOverrides] =
-  createSignal<Record<string, ShortcutBinding>>(loadShortcutOverrides());
+  createSignal(pref("shortcuts") as Record<string, ShortcutBinding>);
 function persistShortcuts(next: Record<string, ShortcutBinding>) {
-  // Like changeAccent: a refused write is announced and NOT applied, so the
-  // shortcut the user sees is the one that will still be there after a restart.
-  if (!saveStr(SHORTCUTS_KEY, JSON.stringify(next), "keyboard shortcuts")) return;
-  setShortcutOverrides(next);
+  setShortcutOverrides(setPref("shortcuts", next) as typeof next);
 }
 export function setShortcutOverride(id: string, binding: ShortcutBinding) {
   persistShortcuts({ ...shortcutOverrides(), [id]: binding });
@@ -963,7 +872,6 @@ function sameSidebarItems(left: readonly SidebarItem[], right: readonly SidebarI
 // only if their block still carries a stable uuid (a ref target with `id::`) —
 // `pruneSidebarBlocks` drops the rest after the graph loads (see graph.ts), so
 // stale entries don't linger.
-const RS_ITEMS_KEY = "logseq-claude.rightSidebarItems";
 function validSidebarItem(i: unknown): i is SidebarItem {
   if (!i || typeof i !== "object") return false;
   const o = i as Record<string, unknown>;
@@ -977,22 +885,7 @@ function validSidebarItem(i: unknown): i is SidebarItem {
   if (o.kind === "query") return validSidebarQuery(o);
   return false;
 }
-export function parseStoredSidebarItems(raw: string | null): SidebarItem[] {
-  try {
-    const arr = raw ? JSON.parse(raw) : [];
-    return Array.isArray(arr) ? arr.filter(validSidebarItem) : [];
-  } catch {
-    return [];
-  }
-}
-function loadRsItems(): SidebarItem[] {
-  try {
-    return parseStoredSidebarItems(localStorage.getItem(RS_ITEMS_KEY));
-  } catch {
-    return [];
-  }
-}
-const [rightSidebar, setRightSidebarRaw] = createSignal<SidebarItem[]>(loadRsItems());
+const [rightSidebar, setRightSidebarRaw] = createSignal(pref("rightSidebarItems").filter(validSidebarItem));
 export { rightSidebar };
 export const [rightSidebarFocusRequest, setRightSidebarFocusRequest] = graphScopedSignal<{ key: string }>();
 function focusOpenedSidebarItem() {
@@ -1003,11 +896,10 @@ function focusOpenedSidebarItem() {
 // The right sidebar has its own open/closed state (persisted), independent of
 // whether it currently holds items — so it can be toggled (icon / `t r`) and
 // shows an empty hint when open but empty. Opening an item forces it open.
-const RS_OPEN_KEY = "logseq-claude.rightSidebarOpen";
 // Open if explicitly persisted open, or (migration / first run) if items were
 // restored — so a populated sidebar shows even before the open-state was tracked.
 const [rightSidebarOpen, setRightSidebarOpenSignal] = createSignal(
-  loadStr(RS_OPEN_KEY) === "1" || rightSidebar().length > 0
+  pref("rightSidebarOpen") || rightSidebar().length > 0
 );
 export { rightSidebarOpen };
 let prepareRightSidebarClose: (() => void) | undefined;
@@ -1051,8 +943,8 @@ function setRightSidebarOpenState(
   }
   setRightSidebarOpenSignal(v);
   if (options.persist !== false) {
-    saveStr(RS_OPEN_KEY, v ? "1" : null);
-    scheduleSessionSave(); // durable open/closed state (localStorage isn't kept)
+    setPref("rightSidebarOpen", v);
+    scheduleSessionSave();
   }
   return true;
 }
@@ -1078,13 +970,8 @@ export function setRightSidebar(items: SidebarItem[]) {
     prepareRightSidebarMountedSurfaces();
   }
   setRightSidebarRaw(items);
-  try {
-    if (items.length) localStorage.setItem(RS_ITEMS_KEY, JSON.stringify(items));
-    else localStorage.removeItem(RS_ITEMS_KEY);
-  } catch {
-    // ignore
-  }
-  scheduleSessionSave(); // durable right-sidebar items (localStorage isn't kept)
+  setPref("rightSidebarItems", items);
+  scheduleSessionSave();
 }
 
 /** History captures the same sidebar-open/item app state as OG does at

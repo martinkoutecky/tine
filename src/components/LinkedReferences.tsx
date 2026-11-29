@@ -33,6 +33,7 @@ import { referenceKey, referenceRevision, registerUnlinkedReader } from "../refe
 import { createCollapsedRevision } from "../collapsedRevision";
 import { StaleReferenceCount } from "./StaleReferenceCount";
 import { trackViewportAnchor } from "../scrollContainer";
+import { pref, updatePref } from "../prefs";
 
 // One identity fold for chips, filters and group merging: the old private `norm`
 // (trim + toLowerCase) split NFC/NFD and boundary-slash spellings of one page
@@ -47,23 +48,14 @@ type BoundedEvidence = NonNullable<RefGroup["evidence"]>[number] & {
 
 // Persist the per-page include/exclude reference filter so it survives reload.
 type FilterMap = Record<string, "in" | "out">;
-const RF_KEY = "logseq-claude.refFilters";
 function loadFilters(page: string): FilterMap {
-  try {
-    return JSON.parse(localStorage.getItem(RF_KEY) ?? "{}")[page] ?? {};
-  } catch {
-    return {};
-  }
+  return (pref("refFilters") as Record<string, FilterMap>)[page] ?? {};
 }
 function saveFilters(page: string, f: FilterMap) {
-  try {
-    const m = JSON.parse(localStorage.getItem(RF_KEY) ?? "{}");
-    if (Object.keys(f).length) m[page] = f;
-    else delete m[page];
-    localStorage.setItem(RF_KEY, JSON.stringify(m));
-  } catch {
-    // ignore
-  }
+  updatePref("refFilters", (stored) => {
+    const { [page]: _, ...m } = stored as Record<string, FilterMap>;
+    return Object.keys(f).length ? { ...m, [page]: f } : m;
+  });
 }
 const filterKey = (page: string, kind: string, blockId: string) => `${kind}\0${norm(page)}\0${blockId}`;
 

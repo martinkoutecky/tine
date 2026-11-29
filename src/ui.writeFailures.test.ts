@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { backend } from "./backend";
 import { graphMeta, setGraphMeta } from "./graphSession";
-import { changeWorkflow, workflow, setWorkflow, changeShowBrackets, pruneSidebarBlocks, setRightSidebar, rightSidebar, toggleWideMode, wideMode, setFavorites, favorites, toggleFavorite, persistSidebarWidth, refreshJournalConflicts, setShortcutOverride, setShortcutOverrides, shortcutOverrides } from "./ui";
+import { changeWorkflow, workflow, setWorkflow, changeShowBrackets, pruneSidebarBlocks, setRightSidebar, rightSidebar, toggleWideMode, wideMode, setFavorites, favorites, toggleFavorite, refreshJournalConflicts, setShortcutOverride, setShortcutOverrides, shortcutOverrides } from "./ui";
 import { toasts, setToasts } from "./toasts";
 
 const flush = async () => { await Promise.resolve(); await Promise.resolve(); await Promise.resolve(); };
@@ -22,19 +22,13 @@ it("reports a failed graph preference and restores the previous value", async ()
   expect(toasts().filter((toast) => toast.kind === "error")).toHaveLength(2);
 });
 
-it("keeps the persisted local display preference when storage refuses a write", () => {
+it("applies a display preference that storage refuses to save, and says it was not saved", () => {
   const old = wideMode();
   vi.stubGlobal("localStorage", { setItem: () => { throw new Error("quota"); }, removeItem: () => { throw new Error("quota"); } });
   toggleWideMode();
-  expect(wideMode()).toBe(old);
-  expect(toasts().some((toast) => toast.kind === "error")).toBe(true);
+  expect(wideMode()).toBe(!old);
+  expect(toasts().some((toast) => toast.kind === "error" && toast.message === "Could not save display preference.")).toBe(true);
   vi.unstubAllGlobals();
-});
-
-it("reports a failed sidebar width preference write", () => {
-  vi.stubGlobal("localStorage", { setItem: () => { throw new Error("quota"); } });
-  persistSidebarWidth();
-  expect(toasts().some((toast) => toast.kind === "error")).toBe(true);
 });
 
 it("keeps a sidebar block when resolution fails", async () => {
@@ -129,10 +123,10 @@ it("says so when the duplicate-journal listing fails instead of showing no dupli
   expect(toasts().some((toast) => toast.kind === "error" && toast.message.includes("duplicate journal days"))).toBe(true);
 });
 
-it("announces a refused shortcut write and keeps the shortcut that is really stored", () => {
+it("applies a shortcut that storage refuses to save, and says it was not saved", () => {
   setShortcutOverrides({});
   vi.stubGlobal("localStorage", { setItem: () => { throw new Error("quota"); }, getItem: () => null, removeItem: () => {} });
   setShortcutOverride("toggle-sidebar", "mod+shift+k");
-  expect(shortcutOverrides()).toEqual({});
-  expect(toasts().some((toast) => toast.kind === "error" && toast.message.includes("keyboard shortcuts"))).toBe(true);
+  expect(shortcutOverrides()["toggle-sidebar"]).toBeDefined();
+  expect(toasts().some((toast) => toast.kind === "error" && toast.message === "Could not save display preference.")).toBe(true);
 });
