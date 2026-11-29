@@ -108,6 +108,7 @@ function backendWriteViolations(all: Sources): string[] {
     restoreBackup: { index: 1, kinds: ["replace-page"] },
     trashJournalFile: { index: 1, kinds: ["delete-page"] },
     mergePages: { index: 2, kinds: ["insert-blocks", "delete-page"] },
+    mergeDuplicateJournalDay: { index: 2, kinds: ["insert-blocks", "delete-page"] },
     renameFileToPage: { index: 2, kinds: ["rename-page"] },
     trashSyncConflict: { index: 1, kinds: ["delete-page"] },
     resolveSyncConflict: { index: 5, kinds: ["replace-page", "delete-page"] },

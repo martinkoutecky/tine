@@ -1,6 +1,6 @@
 //! The reads that decide a later write in the same call (the stuck-page
 //! probe, the rename offer, the identity follow after a title change, the
-//! duplicate-journal fold) see a file another program saved a moment
+//! duplicate-journal fold and merge) see a file another program saved a moment
 //! before, published or not: each takes `Store::plan_view` at its start.
 //! Every case stops the store's watcher once the graph is loaded and changes
 //! the disk right before the call, so nothing has published the change.
@@ -215,4 +215,64 @@ fn a_fold_whose_day_has_a_new_keeper_on_disk_refuses_and_writes_nothing() {
         fs::read_to_string(graph.root.join(stray)).unwrap(),
         "- shared\n- only stray\n"
     );
+}
+
+/// The Settings list's Merge of a duplicate day's stray into the keeper it
+/// listed: the verb that button calls.
+fn settings_merge(graph: &Graph, keeper: &str, stray: &str) -> std::io::Result<()> {
+    let host = crate::test_host(&graph.store);
+    conflicts::merge_duplicate_journal_day(&graph.store, &host, keeper, stray)
+}
+
+const DAY: (&str, &str, &str) = (
+    "journals/2026_06_26.md",
+    "journals/Friday, 26-06-2026.md",
+    "journals/2026-06-26.md",
+);
+
+fn duplicate_day() -> Graph {
+    let (keeper, stray, _) = DAY;
+    let graph = open(
+        "{:journal/page-title-format \"EEEE, dd-MM-yyyy\"}\n",
+        &[(keeper, "- only keeper\n"), (stray, "- only stray\n")],
+    );
+    let listed = journals::journal_conflicts(&graph.store).unwrap();
+    assert_eq!(listed[0].files[0].path, keeper, "Settings lists the keeper");
+    graph
+}
+
+#[test]
+fn a_settings_merge_whose_day_has_a_new_keeper_on_disk_refuses_and_writes_nothing() {
+    let (keeper, stray, third) = DAY;
+    let graph = duplicate_day();
+    // A third file of the day, which opens the day once published.
+    graph.write(third, "- only third\n");
+    let merged = settings_merge(&graph, keeper, stray);
+    assert_eq!(
+        merged.map_err(|error| error.to_string()),
+        Err("that file is not the day's canonical file".to_owned()),
+        "the refusal Apply gives"
+    );
+    assert_eq!(
+        fs::read_to_string(graph.root.join(keeper)).unwrap(),
+        "- only keeper\n"
+    );
+    assert_eq!(
+        fs::read_to_string(graph.root.join(stray)).unwrap(),
+        "- only stray\n",
+        "the stray stays in place"
+    );
+}
+
+#[test]
+fn a_settings_merge_into_the_current_keeper_folds_the_stray_and_trashes_it() {
+    let (keeper, stray, _) = DAY;
+    let graph = duplicate_day();
+    settings_merge(&graph, keeper, stray).unwrap();
+    let text = fs::read_to_string(graph.root.join(keeper)).unwrap();
+    assert!(
+        text.contains("only keeper") && text.contains("only stray"),
+        "{text}"
+    );
+    assert!(!graph.root.join(stray).exists());
 }

@@ -114,6 +114,10 @@ fn every_tauri_page_writer_reaches_a_kind_taking_store_entry() {
         ),
         ("merge_pages", "tine_graph_features::pages::merge_pages"),
         (
+            "merge_duplicate_journal_day",
+            "tine_graph_features::conflicts::merge_duplicate_journal_day",
+        ),
+        (
             "rename_file_to_page",
             "tine_graph_features::pages::rename_file_to_page",
         ),
@@ -143,7 +147,7 @@ fn every_tauri_page_writer_reaches_a_kind_taking_store_entry() {
     ];
     assert_eq!(
         routes.len() + concord_routes.len() + rename_routes.len(),
-        11,
+        12,
         "OG-RULES Rule 8: update the page-writer census; exemplar src-tauri/src/commands.rs"
     );
     for (name, route) in routes {
@@ -204,6 +208,12 @@ fn every_tauri_page_writer_reaches_a_kind_taking_store_entry() {
         // through the one shared `fold_pair`.
         (CONFLICTS, "resolve_sync_conflict", "fold_pair("),
         (CONFLICTS, "resolve_duplicate_journal_day", "fold_pair("),
+        // The Settings Merge of a duplicate day writes through the file merge.
+        (
+            CONFLICTS,
+            "merge_duplicate_journal_day",
+            "crate::pages::merge_pages(",
+        ),
         (
             CONFLICTS,
             "fold_pair",

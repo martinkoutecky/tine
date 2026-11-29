@@ -229,6 +229,7 @@ export const PUBLISHED_REFUSED_METHODS = [
   "trashJournalFile",
   "readJournalFile",
   "mergePages",
+  "mergeDuplicateJournalDay",
   "renameFileToPage",
   "syncConflictDiff",
   "textBlockDiff",
