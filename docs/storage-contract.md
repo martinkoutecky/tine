@@ -849,7 +849,9 @@ retry also applies at this depth. Settled invalid-content refusals still skip
 byte reads and parsing until their stamp changes; `Depth::Bytes` hashes every graph-text
 file and publishes the ones whose bytes differ as ordinary external changes
 (scenario: a sync client or restore tool rewrites a file and puts its stamp
-back; an export must not publish the stale document); `Depth::Rebuild` does
+back; a whole-graph export must not publish the stale document, while a
+query publication, a quick share and the export sheet step outside print
+stat-walk through `Store::plan_view`); `Depth::Rebuild` does
 that and then re-parses every file through the cold-launch build (Settings
 "Rescan graph"). `Store::plan_view` walks as `Depth::Stamps` over graph text
 and `config.edn` only, with no asset or `logseq/custom.css` walk, then takes
