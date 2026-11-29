@@ -72,6 +72,7 @@ describe("right sidebar maximum width (GH #521)", () => {
     adjustSidebarWidth("right", true);
     expect(rightSidebarWidth()).toBe(5376);
     vi.resetModules();
+    vi.stubGlobal("innerWidth", 1000); // a narrow launch window keeps the stored width; CSS caps the display
     expect((await import("./sidebarSizing")).rightSidebarWidth()).toBe(5376);
   });
 

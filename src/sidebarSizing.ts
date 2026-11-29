@@ -1,6 +1,8 @@
 /** Device-local sidebar widths. Reads and changes are O(1), independent of the graph.
- * boundedWidth is the one answer to how wide a sidebar may be, for dragging, the keyboard
- * and the stored width read at start; commitSidebarWidth persists the current width.
+ * boundedWidth is the one answer to how wide dragging and the keyboard may make a sidebar.
+ * A stored width is kept at start (only the window-independent minimum applies), so a narrow
+ * launch window does not shrink it; the stylesheet caps what is shown. commitSidebarWidth
+ * persists the current width.
  * Callers need no knowledge of storage keys or bounds; live drag updates commit on release.
  */
 import { createSignal } from "solid-js";
@@ -41,7 +43,7 @@ function boundedWidth(side: Side, width: number, windowWidth = currentWindowWidt
   return side === "left" ? Math.min(500, Math.max(180, width)) : Math.min(rightSidebarMaxWidth(windowWidth), Math.max(RIGHT_MIN, width));
 }
 export const [sidebarWidth, setSidebarWidth] = createSignal(boundedWidth("left", pref("sidebarWidth")));
-export const [rightSidebarWidth, setRightSidebarWidth] = createSignal(boundedWidth("right", pref("rightSidebarWidth")));
+export const [rightSidebarWidth, setRightSidebarWidth] = createSignal(Math.max(RIGHT_MIN, pref("rightSidebarWidth")));
 
 /** Set the side's width in pixels, clamped by boundedWidth. O(1); does not persist
  * until commitSidebarWidth is called. */
