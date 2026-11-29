@@ -4,7 +4,7 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 use tine_core::block_regions::{self, Edit};
 use tine_core::model::{Format, PageDto};
-use tine_store::{EditKind, HostReadError, PageId, PageOperation, Resolved};
+use tine_store::{EditKind, HostReadError, PageId, PageOperation};
 
 use super::verbs::{parse, rename_source, resolve_write_page, whole_graph, Named};
 use super::wire::{ok, ErrorBody};

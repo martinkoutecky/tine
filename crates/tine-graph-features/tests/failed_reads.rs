@@ -75,7 +75,7 @@ fn discovery_read_failure_is_reported_and_good_pages_survive() {
         .any(|(id, _)| id.as_str() == "pages/Bad.md"));
     assert!(matches!(
         view.resolve("Good", false),
-        tine_store::Resolved::Existing { .. }
+        tine_names::Resolved::Existing { .. }
     ));
     store.close();
     let _ = fs::remove_dir_all(root);

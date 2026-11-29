@@ -3,7 +3,8 @@
 //! consistent when such a link is added by a later edit.
 
 use std::path::{Path, PathBuf};
-use tine_store::{EditKind, OpenOptions, PageId, Resolved, SaveBase, Store};
+use tine_names::Resolved;
+use tine_store::{EditKind, OpenOptions, PageId, SaveBase, Store};
 
 fn scratch(tag: &str, config: &str, notes: &str) -> PathBuf {
     let root = crate::test_support::fresh_dir(&format!("tine-481-{tag}-"));

@@ -152,7 +152,7 @@ fn block_request(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use tine_store::Resolved;
+    use tine_names::Resolved;
 
     fn page_source_large_prefix(org: bool, code: bool, newline: &str) {
         let root = tempfile::tempdir().unwrap();

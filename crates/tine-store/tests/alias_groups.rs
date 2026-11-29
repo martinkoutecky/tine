@@ -4,7 +4,8 @@
 
 use std::fs;
 
-use tine_store::{InventoryScope, PageId, Resolved, Store, WholeGraph};
+use tine_names::Resolved;
+use tine_store::{InventoryScope, PageId, Store, WholeGraph};
 
 fn graph(files: &[(&str, &str)]) -> (tempfile::TempDir, Store) {
     let dir = tempfile::tempdir().unwrap();
@@ -39,8 +40,8 @@ fn group(view: &WholeGraph, name: &str) -> (Vec<String>, Vec<String>) {
 
 fn ids(target: &Resolved) -> Vec<PageId> {
     match target {
-        Resolved::Existing { id, others } => [vec![id.clone()], others.clone()].concat(),
-        Resolved::Alias { owners } => owners.clone(),
+        Resolved::Existing { id, others, .. } => [vec![id.clone()], others.clone()].concat(),
+        Resolved::Alias { owners, .. } => owners.clone(),
         Resolved::Absent { .. } => Vec::new(),
     }
 }
@@ -387,7 +388,7 @@ fn every_resolver_picks_the_same_first_owner() {
         ("pages/a b.md", "alias:: shared\n\n- spaced\n"),
     ]);
     let view = store.whole_graph().unwrap();
-    let Resolved::Alias { owners } = view.resolve("shared", false) else {
+    let Resolved::Alias { owners, .. } = view.resolve("shared", false) else {
         panic!("shared is an alias");
     };
     let inventory = view.inventory(InventoryScope::All);
@@ -395,7 +396,7 @@ fn every_resolver_picks_the_same_first_owner() {
         .0
         .iter()
         .find_map(|entry| match &entry.target {
-            Resolved::Alias { owners } if entry.name == "shared" => Some(owners.clone()),
+            Resolved::Alias { owners, .. } if entry.name == "shared" => Some(owners.clone()),
             _ => None,
         })
         .expect("the inventory lists the alias");

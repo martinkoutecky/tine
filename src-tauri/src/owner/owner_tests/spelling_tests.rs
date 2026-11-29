@@ -7,7 +7,8 @@
 use std::sync::Arc;
 
 use serde_json::{json, Value};
-use tine_store::{PageId, Resolved};
+use tine_names::Resolved;
+use tine_store::PageId;
 
 use super::super::client::Failure;
 use super::parallel_writes::{all_landed, at_once, disk, failure_code, ROUNDS, WRITERS};
@@ -37,8 +38,8 @@ fn app_opens(graph: &Graph, name: &str) -> String {
     let view = graph.store.whole_graph().unwrap();
     let link = view.link_target(name);
     match view.resolve(&link.name, link.is_journal) {
-        Resolved::Existing { id, .. } | Resolved::Absent { id } => id.as_str().to_owned(),
-        Resolved::Alias { owners } => owners[0].as_str().to_owned(),
+        Resolved::Existing { id, .. } | Resolved::Absent { id, .. } => id.as_str().to_owned(),
+        Resolved::Alias { owners, .. } => owners[0].as_str().to_owned(),
     }
 }
 
@@ -348,7 +349,7 @@ fn an_add_after_a_year_less_day_winner_is_deleted_goes_to_its_twin() {
     let (_endpoint, _gate) = super::endpoint(&graph, slot);
     std::fs::remove_file(graph.root.join("pages/P.md")).unwrap();
     settle(&graph, "outside delete", |view| {
-        matches!(view.resolve("2026-11-02", true), Resolved::Existing { id, others }
+        matches!(view.resolve("2026-11-02", true), Resolved::Existing { id, others, .. }
             if id.as_str() == "pages/Q.md" && others.is_empty())
     });
     assert_eq!(add_to_day(&graph, "2026-11-02"), "pages/Q.md");

@@ -2,7 +2,8 @@ use crate::test_host_writer::HostWriter;
 use std::sync::Arc;
 use tine_core::model::{BlockDto, PageDto, PageKind};
 use tine_graph_features::assets;
-use tine_store::{OpenOptions, PageId, Resolved, SaveBase, Store};
+use tine_names::Resolved;
+use tine_store::{OpenOptions, PageId, SaveBase, Store};
 
 struct Fixture(std::path::PathBuf);
 impl Fixture {
@@ -32,7 +33,7 @@ fn journal_template_save_matches_master_bytes() {
     let store = fixture.store();
     let name = "Jul 30th, 2026";
     let id = match store.whole_graph().unwrap().resolve(name, true) {
-        Resolved::Absent { id } => id,
+        Resolved::Absent { id, .. } => id,
         _ => panic!("expected absent journal"),
     };
     let page = PageDto {

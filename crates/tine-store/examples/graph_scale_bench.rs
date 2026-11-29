@@ -7,7 +7,8 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use tine_core::RefGroup;
-use tine_store::{Area, QueryDialect, QueryResult, Resolved, Store};
+use tine_names::Resolved;
+use tine_store::{Area, QueryDialect, QueryResult, Store};
 
 fn open_store(root: &Path) -> io::Result<Store> {
     Store::open(root, Default::default())

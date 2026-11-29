@@ -296,7 +296,7 @@ pub(super) fn effect(plan: &RenamePlan, retargeted: Vec<Retarget>) -> Effect {
 /// `released` (the "use the name" edits) stop declaring `typed`. So the
 /// affected names are the aliases the moved and merged files declare, the
 /// names the plan gives, and `typed` when released; each one's
-/// [`tine_store::NameOwners`] is patched and asked the store's one owner rule
+/// [`tine_names::NameOwners`] is patched and asked the store's one owner rule
 /// before and after (no owner after: the link opens the name's page with no
 /// file, shown by the name). A name the plan rewrites is skipped (its sites
 /// are rewritten). The sites are the reference index's referrers of the
@@ -443,7 +443,7 @@ pub(super) fn retargets(
 /// the new page `name` exists, so the links to `name` stop opening the day.
 /// The day is the only declarer (the caller refuses others), so its own
 /// links and alias line are not listed; the owner and the link spellings are
-/// the store's ([`tine_store::NameOwners`], one rule, the same
+/// the store's ([`tine_names::NameOwners`], one rule, the same
 /// [`WholeGraph::explicit_referrers`] lookup as [`retargets`]). No plan
 /// exists for a day (its rename is refused), so the row is built from the
 /// owner inputs alone. Cost: one `name_owners` and one referrer lookup.

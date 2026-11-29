@@ -246,7 +246,7 @@ fn a_hold_retires_an_installed_colliding_entry() {
         "REVIEW-3a4 #3: the hold left an unknown entry's disk row installed"
     );
     let claimants = match store.whole_graph().unwrap().resolve("a", false) {
-        crate::Resolved::Existing { id, others } => (id, others),
+        tine_names::Resolved::Existing { id, others, .. } => (id, others),
         _ => panic!("the held page is unnamed"),
     };
     assert_eq!(claimants, (PageId::from("pages/a.md"), Vec::new()));

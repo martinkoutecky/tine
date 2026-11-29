@@ -126,7 +126,7 @@ fn rename_merge_paths_and_bytes_match_master_7160c501() {
     assert!(
         matches!(
             graph.resolve("Former", false),
-            tine_store::Resolved::Alias { .. }
+            tine_names::Resolved::Alias { .. }
         ),
         "the source alias keeps resolving to the survivor"
     );

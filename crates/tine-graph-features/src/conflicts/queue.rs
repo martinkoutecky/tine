@@ -41,7 +41,7 @@ fn journal_objects(store: &Store, bad: &mut Unreadable) -> io::Result<Vec<Confli
         };
         // By the day, never its title: a year-less title is a label several
         // days share, which names none of them (CM SPEC §2.1).
-        if let tine_store::Resolved::Existing { id, others } = view.resolve(&day_name, true) {
+        if let tine_names::Resolved::Existing { id, others, .. } = view.resolve(&day_name, true) {
             if std::iter::once(&id)
                 .chain(&others)
                 .any(|id| !id.as_str().starts_with(&journals))
@@ -271,7 +271,7 @@ fn name_objects(store: &Store, names: Option<&[String]>) -> io::Result<Vec<Confl
             .push(entry);
     }
     let file = |entry: &tine_store::InventoryEntry| match &entry.target {
-        tine_store::Resolved::Existing { id, .. } => id.as_str().to_owned(),
+        tine_names::Resolved::Existing { id, .. } => id.as_str().to_owned(),
         _ => unreachable!("physical conflict inventory contains file targets"),
     };
     Ok(buckets

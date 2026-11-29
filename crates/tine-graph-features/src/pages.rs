@@ -46,9 +46,10 @@ impl RenamePlan {
         }
     }
 }
+use tine_names::Resolved;
 use tine_store::{
-    Area, FileId, FileRev, Input, LoadError, PageHost, PageId, RenameMap, Resolved, Store,
-    StoreError, TitleRebind,
+    Area, FileId, FileRev, Input, LoadError, PageHost, PageId, RenameMap, Store, StoreError,
+    TitleRebind,
 };
 
 /// A page read or OS source selection failed at the load, identity, or file step.
@@ -90,7 +91,7 @@ pub fn source_path_for_os_handoff(
             .map_err(PageReadError::Load)?
             .resolve(name, kind == PageKind::Journal)
         {
-            Resolved::Absent { id } => id,
+            Resolved::Absent { id, .. } => id,
             opened => opened
                 .page_owner()
                 .expect("resolved page has an owner")
@@ -191,7 +192,7 @@ fn retained_legacy_page_identity_exists(store: &Store, name: &str) -> io::Result
 
 fn existing(target: Resolved) -> Vec<PageId> {
     match target {
-        Resolved::Existing { id, mut others } => {
+        Resolved::Existing { id, mut others, .. } => {
             others.insert(0, id);
             others
         }
@@ -323,7 +324,7 @@ pub fn rename_would_change(
 
 fn physical(target: &Resolved) -> Vec<PageId> {
     match target {
-        Resolved::Existing { id, others } => {
+        Resolved::Existing { id, others, .. } => {
             let mut ids = vec![id.clone()];
             ids.extend(others.iter().cloned());
             ids

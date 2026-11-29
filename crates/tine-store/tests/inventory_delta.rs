@@ -295,7 +295,10 @@ fn fileless_dates_are_one_journal_in_full_and_incremental_inventory() {
         assert!(rows[0].is_journal, "{title} is a journal");
         assert!(rows[0].day.is_some());
         assert_eq!(rows[0].namespace_parent, parent);
-        assert!(matches!(rows[0].target, crate::Resolved::Absent { .. }));
+        assert!(matches!(
+            rows[0].target,
+            tine_names::Resolved::Absent { .. }
+        ));
         assert!(rows[0].link.is_none(), "the journal opens itself");
         // Exercise both narrowed and whole-universe page candidates, and
         // their actual journal/day facts rather than just a displayed name.
@@ -350,7 +353,7 @@ fn fileless_dates_are_one_journal_in_full_and_incremental_inventory() {
     // `24.10.2026`.)
     assert!(rows.0.iter().any(|entry| entry.name == "X 2026_24_10"
         && entry.is_journal
-        && matches!(&entry.target, crate::Resolved::Existing { id, .. } if id.as_str() == "pages/Real.md")));
+        && matches!(&entry.target, tine_names::Resolved::Existing { id, .. } if id.as_str() == "pages/Real.md")));
     assert!(!rows.0.iter().any(|entry| entry.name == "24.10.2026"));
     assert!(rows
         .0
@@ -358,7 +361,7 @@ fn fileless_dates_are_one_journal_in_full_and_incremental_inventory() {
         .any(|entry| entry.name == "Ordinary" && !entry.is_journal));
     assert!(rows.0.iter().any(|entry| entry.name == "X 2026_25_10"
         && entry.is_journal
-        && matches!(entry.target, crate::Resolved::Alias { .. })));
+        && matches!(entry.target, tine_names::Resolved::Alias { .. })));
     drop(view);
     assert_patch(&store, "pages/Notes.md", "[[2026-10-22]] [[Ordinary]]");
     check(&store, "X 2026_22_10", false);
@@ -410,7 +413,10 @@ fn fileless_dates_are_one_journal_in_full_and_incremental_inventory() {
         .filter(|entry| entry.day == Some(crate::Day(20261022)))
         .collect();
     assert_eq!(day.len(), 1);
-    assert!(matches!(day[0].target, crate::Resolved::Existing { .. }));
+    assert!(matches!(
+        day[0].target,
+        tine_names::Resolved::Existing { .. }
+    ));
     drop(view);
     let mut tx = store.page_plan(Some(EditKind::DeletePage));
     tx.trash(
@@ -458,11 +464,11 @@ fn a_date_named_pages_file_is_the_day_and_its_alias_delta_patches() {
         assert!(day.is_journal);
         assert_eq!(day.day, Some(crate::Day(20261023)));
         assert!(
-            matches!(&day.target, crate::Resolved::Existing { id, .. } if id.as_str() == "pages/2026_10_23.md")
+            matches!(&day.target, tine_names::Resolved::Existing { id, .. } if id.as_str() == "pages/2026_10_23.md")
         );
         assert!(matches!(
             view.resolve("2026_10_23", false),
-            crate::Resolved::Existing { .. }
+            tine_names::Resolved::Existing { .. }
         ));
         assert_eq!(view.link_target("2026-10-23").name, "2026_10_23");
         assert!(view.link_target("2026-10-23").is_journal);
@@ -576,7 +582,8 @@ fn a_masked_journal_cannot_extend_an_ordinary_files_literal_date_claim() {
     let view = store.whole_graph().unwrap();
     for spelling in ["2026-10-23", "2026_10_23"] {
         for is_journal in [false, true] {
-            let crate::Resolved::Existing { id, others } = view.resolve(spelling, is_journal)
+            let tine_names::Resolved::Existing { id, others, .. } =
+                view.resolve(spelling, is_journal)
             else {
                 panic!("{spelling}: the day's files")
             };
@@ -728,7 +735,7 @@ fn fileless(store: &Store) -> Vec<(String, bool)> {
         .inventory(InventoryScope::All)
         .0
         .iter()
-        .filter(|entry| matches!(entry.target, crate::Resolved::Absent { .. }))
+        .filter(|entry| matches!(entry.target, tine_names::Resolved::Absent { .. }))
         .map(|entry| (entry.name.clone(), entry.namespace_parent))
         .collect()
 }
@@ -1519,7 +1526,7 @@ fn real_file_opens_itself_even_when_empty_and_aliased() {
         // Still a real page: listed with its own file.
         let view = store.whole_graph().unwrap();
         assert!(
-            matches!(view.resolve("ML", false), crate::Resolved::Existing { ref id, .. } if id.as_str() == "pages/ML.md"),
+            matches!(view.resolve("ML", false), tine_names::Resolved::Existing { ref id, .. } if id.as_str() == "pages/ML.md"),
             "{what}: ML.md is still the page named ML"
         );
         store.close();
@@ -1891,7 +1898,7 @@ fn slash_day_parents_follow_the_displayed_title_and_month_rename() {
         .filter(|entry| entry.name == "2026/11")
         .collect();
     assert!(
-        month.len() == 1 && matches!(month[0].target, crate::Resolved::Alias { .. }),
+        month.len() == 1 && matches!(month[0].target, tine_names::Resolved::Alias { .. }),
         "the month is only an alias: {month:?}"
     );
     drop(view);
@@ -1936,7 +1943,7 @@ fn slash_day_parents_follow_the_displayed_title_and_month_rename() {
     assert!(
         month.len() == 1
             && month[0].namespace_parent
-            && matches!(month[0].target, crate::Resolved::Absent { .. }),
+            && matches!(month[0].target, tine_names::Resolved::Absent { .. }),
         "the day supplies the month again: {month:?}"
     );
     drop(view);
@@ -2033,7 +2040,7 @@ fn node(store: &Store, journal: bool, name: &str) -> bool {
         .any(|entry| {
             entry.is_journal == journal
                 && tine_core::refs::page_key(&entry.name) == key
-                && !matches!(entry.target, crate::Resolved::Alias { .. })
+                && !matches!(entry.target, tine_names::Resolved::Alias { .. })
         })
 }
 

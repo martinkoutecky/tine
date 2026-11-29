@@ -1,9 +1,10 @@
 //! Recovery's disk write precedes its owner's index delivery. A refresh
 //! must settle that delivery before a name-based operation reads the view.
 use super::*;
-use crate::{PageHost, Resolved, Store};
+use crate::{PageHost, Store};
 use std::fs;
 use std::sync::Condvar;
+use tine_names::Resolved;
 
 struct Pause(crate::store::TestPause);
 
@@ -272,7 +273,7 @@ fn rebuild_release(nested: usize, check: bool, during_certification: bool) {
         let format = store.graph.current_journal_format();
         let title = format.title(format.parse("2026_06_26").unwrap());
         assert!(
-            matches!(view.resolve(&title, true), Resolved::Existing { id, others }
+            matches!(view.resolve(&title, true), Resolved::Existing { id, others, .. }
             if id.as_str() == "journals/2026_06_26.md"
             && others.iter().any(|id| id.as_str() == "journals/2026_06_26.org"))
         );

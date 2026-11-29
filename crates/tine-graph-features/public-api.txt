@@ -216,10 +216,10 @@ pub fn tine_graph_features::inventory_wire::ResolvedWire::clone(&self) -> tine_g
 impl core::cmp::Eq for tine_graph_features::inventory_wire::ResolvedWire
 impl core::cmp::PartialEq for tine_graph_features::inventory_wire::ResolvedWire
 pub fn tine_graph_features::inventory_wire::ResolvedWire::eq(&self, &tine_graph_features::inventory_wire::ResolvedWire) -> bool
-impl core::convert::From<&tine_store::store::Resolved> for tine_graph_features::inventory_wire::ResolvedWire
-pub fn tine_graph_features::inventory_wire::ResolvedWire::from(&tine_store::store::Resolved) -> Self
-impl core::convert::From<tine_store::store::Resolved> for tine_graph_features::inventory_wire::ResolvedWire
-pub fn tine_graph_features::inventory_wire::ResolvedWire::from(tine_store::store::Resolved) -> Self
+impl core::convert::From<&tine_names::Resolved> for tine_graph_features::inventory_wire::ResolvedWire
+pub fn tine_graph_features::inventory_wire::ResolvedWire::from(&tine_names::Resolved) -> Self
+impl core::convert::From<tine_names::Resolved> for tine_graph_features::inventory_wire::ResolvedWire
+pub fn tine_graph_features::inventory_wire::ResolvedWire::from(tine_names::Resolved) -> Self
 impl core::fmt::Debug for tine_graph_features::inventory_wire::ResolvedWire
 pub fn tine_graph_features::inventory_wire::ResolvedWire::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for tine_graph_features::inventory_wire::ResolvedWire

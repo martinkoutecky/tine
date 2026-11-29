@@ -143,12 +143,12 @@ fn page_id(store: &Store, name: &str) -> io::Result<(PageId, Option<(String, Fil
         .map_err(|_| io::Error::other("graph unavailable"))?
         .resolve(name, false)
     {
-        tine_store::Resolved::Existing { id, .. } => {
+        tine_names::Resolved::Existing { id, .. } => {
             let existing = optional(store, &id.file())?;
             Ok((id, existing))
         }
-        tine_store::Resolved::Absent { id } => Ok((id, None)),
-        tine_store::Resolved::Alias { .. } => Ok((store.as_page(&md).expect("md page"), None)),
+        tine_names::Resolved::Absent { id, .. } => Ok((id, None)),
+        tine_names::Resolved::Alias { .. } => Ok((store.as_page(&md).expect("md page"), None)),
     }
 }
 

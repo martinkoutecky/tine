@@ -661,7 +661,7 @@ fn a_live_subfolder_move_of_a_clean_held_page_retires_its_old_claimant() {
         );
         let (key, _) = live.open("pages/shared-elias/Survey test.md");
         assert!(
-            matches!(live.store.whole_graph().unwrap().resolve("Survey test", false), crate::Resolved::Existing { id, others } if id.as_str() == key && others.is_empty())
+            matches!(live.store.whole_graph().unwrap().resolve("Survey test", false), tine_names::Resolved::Existing { id, others, .. } if id.as_str() == key && others.is_empty())
         );
         fs::create_dir_all(live.root.join("pages/live")).unwrap();
         fs::copy(
@@ -673,7 +673,7 @@ fn a_live_subfolder_move_of_a_clean_held_page_retires_its_old_claimant() {
         live.store.refresh(crate::Depth::Stamps).unwrap();
         let deadline = Instant::now() + Duration::from_secs(10);
         loop {
-            if matches!(live.store.whole_graph().unwrap().resolve("Survey test", false), crate::Resolved::Existing { id, others } if id.as_str() == "pages/live/Survey test.md" && others.is_empty())
+            if matches!(live.store.whole_graph().unwrap().resolve("Survey test", false), tine_names::Resolved::Existing { id, others, .. } if id.as_str() == "pages/live/Survey test.md" && others.is_empty())
             {
                 break;
             }
@@ -708,7 +708,7 @@ fn closing_a_stale_sidebar_path_does_not_create_a_phantom_file_claimant() {
         .unwrap()
         .resolve("Survey test", false)
     {
-        crate::Resolved::Existing { id, others } => {
+        tine_names::Resolved::Existing { id, others, .. } => {
             assert_eq!(id.as_str(), "pages/shared-elias/Survey test.md");
             assert!(others.is_empty());
         }

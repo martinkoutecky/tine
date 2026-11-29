@@ -321,7 +321,7 @@ pub(super) fn holder(
         return Holder::Files(files);
     }
     match graph.resolve(name, false) {
-        Resolved::Alias { owners } if !owners.is_empty() => Holder::Aliases(owners),
+        Resolved::Alias { owners, .. } if !owners.is_empty() => Holder::Aliases(owners),
         _ => Holder::Free,
     }
 }

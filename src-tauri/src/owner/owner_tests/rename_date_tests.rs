@@ -82,16 +82,13 @@ fn rename_onto_a_free_day_spelling_makes_that_page_file_the_day() {
                 "{new}: [[{spelling}]] means the day"
             );
         }
+        let resolved = (graph.store.whole_graph().unwrap()).resolve("Nov 2nd, 2026", true);
+        let tine_names::Resolved::Existing { id, others, .. } = resolved else {
+            panic!("{new}: the day is the renamed file where it lies, got {resolved:?}");
+        };
         assert_eq!(
-            graph
-                .store
-                .whole_graph()
-                .unwrap()
-                .resolve("Nov 2nd, 2026", true),
-            tine_store::Resolved::Existing {
-                id: tine_store::PageId::from(format!("pages/{new}.md")),
-                others: Vec::new(),
-            },
+            (id.as_str(), others),
+            (format!("pages/{new}.md").as_str(), Vec::new()),
             "{new}: the day is the renamed file where it lies"
         );
     }

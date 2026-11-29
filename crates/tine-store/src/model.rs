@@ -59,7 +59,7 @@ use page_identity::effective_page_name;
 pub(crate) use derived::{BUILD_FOLD_INDEX_BYTES, BUILD_LOCK_PROBES, BUILD_LOCK_TIME};
 #[cfg(test)]
 pub(crate) use page_identity::launch_listing_walk;
-pub(crate) use page_identity::{claim_lookup, configured_hidden, portable_component};
+pub(crate) use page_identity::{configured_hidden, portable_component};
 pub(crate) use page_identity::{
     graph_text_directory_scannable, graph_text_eligible, graph_text_relative_eligible,
     graph_text_watch_relevant,
@@ -3843,7 +3843,7 @@ impl Graph {
             let name =
                 self.discover_page_name(path, stem, self.current_config().file_name_format, text)?;
             let (name, kind, date_key) =
-                page_identity::page_file_claim(&self.current_journal_format(), name);
+                tine_names::claims::page_file_claim(&self.current_journal_format(), name);
             PageEntry {
                 name,
                 kind,
@@ -5463,7 +5463,7 @@ mod tests {
         assert_eq!(disk, "alias:: book\n\n- I like reading\n");
         assert_eq!(
             match store.whole_graph().unwrap().resolve("book", false) {
-                crate::store::Resolved::Alias { owners } =>
+                tine_names::Resolved::Alias { owners, .. } =>
                     store.page(&owners[0]).unwrap().doc.name,
                 _ => panic!("book alias missing"),
             },
@@ -5500,7 +5500,7 @@ mod tests {
         assert_eq!(crate::query::quick_switch(&before, "sse", 8)[0].name, "SSE");
         assert!(matches!(
             store.whole_graph().unwrap().resolve("sSE", false),
-            crate::store::Resolved::Alias { .. }
+            tine_names::Resolved::Alias { .. }
         ));
         store.close();
         let reopened = model_store(&dir);
@@ -5682,7 +5682,9 @@ mod tests {
             .unwrap()
             .resolve(&page.name, page.kind == PageKind::Journal);
         let id = match target {
-            tine_store::Resolved::Existing { id, .. } | tine_store::Resolved::Absent { id } => id,
+            tine_names::Resolved::Existing { id, .. } | tine_names::Resolved::Absent { id, .. } => {
+                id
+            }
             _ => panic!("ambiguous page target"),
         };
         let base = base
@@ -5707,7 +5709,7 @@ mod tests {
     ) {
         let host_writer = crate::test_host_writer::HostWriter::start(store);
         let id = match store.whole_graph().unwrap().resolve(name, false) {
-            crate::store::Resolved::Existing { id, .. } => id,
+            tine_names::Resolved::Existing { id, .. } => id,
             _ => panic!("missing page {name}"),
         };
         let mut read = store.page(&id).unwrap();
@@ -5885,7 +5887,7 @@ mod tests {
         // Normal save/cache-upsert removes both projections without rebuilding
         // the graph cache.
         let source_id = match store.whole_graph().unwrap().resolve("Source", false) {
-            crate::store::Resolved::Existing { id, .. } => id,
+            tine_names::Resolved::Existing { id, .. } => id,
             _ => panic!("source page missing"),
         };
         let mut source = store.page(&source_id).unwrap();
@@ -6340,7 +6342,7 @@ mod tests {
         );
         assert!(matches!(
             store.whole_graph().unwrap().resolve("Gone", false),
-            tine_store::Resolved::Absent { .. }
+            tine_names::Resolved::Absent { .. }
         ));
         let _ = fs::remove_dir_all(&dir);
     }
@@ -6367,7 +6369,7 @@ mod tests {
         );
         assert!(matches!(
             store.whole_graph().unwrap().resolve("Old", false),
-            tine_store::Resolved::Absent { .. }
+            tine_names::Resolved::Absent { .. }
         ));
         let new_page = store
             .page(&tine_store::PageId::from("pages/New.md"))
@@ -6388,11 +6390,11 @@ mod tests {
         let before = store.whole_graph().unwrap();
         assert!(matches!(
             before.resolve("Rescued", false),
-            tine_store::Resolved::Absent { .. }
+            tine_names::Resolved::Absent { .. }
         ));
         assert!(matches!(
             before.resolve("Loose", true),
-            tine_store::Resolved::Existing { .. }
+            tine_names::Resolved::Existing { .. }
         ));
 
         tine_graph_features::pages::rename_file_to_page(
@@ -6405,11 +6407,11 @@ mod tests {
         let after = store.whole_graph().unwrap();
         assert!(matches!(
             after.resolve("Loose", true),
-            tine_store::Resolved::Absent { .. }
+            tine_names::Resolved::Absent { .. }
         ));
         assert!(matches!(
             after.resolve("Rescued", false),
-            tine_store::Resolved::Existing { .. }
+            tine_names::Resolved::Existing { .. }
         ));
         drop(host);
         store.close();
@@ -7175,7 +7177,7 @@ mod tests {
         );
         assert!(matches!(
             store.whole_graph().unwrap().resolve("Jul 17th, 2030", true),
-            tine_store::Resolved::Existing { .. }
+            tine_names::Resolved::Existing { .. }
         ));
         assert!(store
             .whole_graph()
@@ -7207,7 +7209,7 @@ mod tests {
                 .all(|(day, _)| day.0 != 20300717)
         );
         assert!(
-            matches!(duplicate.whole_graph().unwrap().resolve("Jul 17th, 2030", true), tine_store::Resolved::Existing { others, .. } if !others.is_empty()),
+            matches!(duplicate.whole_graph().unwrap().resolve("Jul 17th, 2030", true), tine_names::Resolved::Existing { others, .. } if !others.is_empty()),
             "future duplicate remains discoverable outside feed"
         );
         let _ = fs::remove_dir_all(&dir);
@@ -7412,7 +7414,7 @@ mod tests {
         // Listed, recognized as an org page.
         let entry = store.whole_graph().unwrap().resolve("Org Notes", false);
         assert!(
-            matches!(entry, tine_store::Resolved::Existing { id: ref found, .. } if found == &id)
+            matches!(entry, tine_names::Resolved::Existing { id: ref found, .. } if found == &id)
         );
         assert_eq!(Format::from_path(&dir.join(id.as_str())), Format::Org);
 
@@ -8647,7 +8649,7 @@ mod tests {
             };
             saved_rev(save_on_store(&store, &page, None));
             let id = match store.whole_graph().unwrap().resolve(&page.name, false) {
-                tine_store::Resolved::Existing { id, .. } => id,
+                tine_names::Resolved::Existing { id, .. } => id,
                 _ => panic!("saved page missing"),
             };
             let reopened = store.page(&id).unwrap().doc;
@@ -10539,7 +10541,7 @@ mod tests {
         assert_eq!(by_name.blocks[0].raw, "canonical body");
         assert!(matches!(
             store.whole_graph().unwrap().resolve("Friday, 26-06-2026", true),
-            crate::Resolved::Existing { id, .. } if id.as_str() == "journals/2026_06_26.org"
+            tine_names::Resolved::Existing { id, .. } if id.as_str() == "journals/2026_06_26.org"
         ));
 
         // By id → the STRAY's own content, even though it shares the (kind,name).
@@ -10662,7 +10664,7 @@ mod tests {
         assert_eq!(dto.blocks[0].raw, "nestedsentinel body");
         assert!(matches!(
             store.whole_graph().unwrap().resolve("foo", false),
-            crate::Resolved::Existing { id, .. } if id.as_str() == "pages/client-a/foo.md"
+            tine_names::Resolved::Existing { id, .. } if id.as_str() == "pages/client-a/foo.md"
         ));
 
         // Indexed for full-text search (the cache folded it in via list_pages).
@@ -10688,7 +10690,7 @@ mod tests {
         let store = std::sync::Arc::new(store);
         let host_writer = crate::test_host_writer::HostWriter::start(&store);
         let id = match store.whole_graph().unwrap().resolve("foo", false) {
-            crate::Resolved::Existing { id, .. } => id,
+            tine_names::Resolved::Existing { id, .. } => id,
             _ => panic!("nested page must resolve by name to an existing page"),
         };
         assert_eq!(id.as_str(), "pages/client-a/foo.md");
@@ -11183,7 +11185,7 @@ mod tests {
         // The stray became a normal page, reachable by its new unique name.
         assert!(!dir.join("journals").join("Friday, 26-06-2026.org").exists());
         let id = match store.whole_graph().unwrap().resolve("Old Friday", false) {
-            tine_store::Resolved::Existing { id, .. } => id,
+            tine_names::Resolved::Existing { id, .. } => id,
             _ => panic!("rescue did not publish page"),
         };
         let page = store.page(&id).unwrap().doc;

@@ -281,7 +281,7 @@ fn rename_then_delete(old: &str, new: &str, namespace: bool) {
         assert!(
             matches!(
                 graph.store.whole_graph().unwrap().resolve(&name, false),
-                tine_store::Resolved::Existing { .. }
+                tine_names::Resolved::Existing { .. }
             ),
             "completed rename lost {name}"
         );

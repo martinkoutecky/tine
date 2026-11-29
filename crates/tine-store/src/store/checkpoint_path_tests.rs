@@ -28,7 +28,7 @@ fn a_late_publication_for_a_missing_path_does_not_create_a_file_claimant() {
         );
     }
     match store.whole_graph().unwrap().resolve("A", false) {
-        Resolved::Existing { id, others } => {
+        Resolved::Existing { id, others, .. } => {
             assert_eq!(id.as_str(), "pages/sub/A.md");
             assert!(others.is_empty());
         }
@@ -93,7 +93,7 @@ fn an_external_move_while_closed_retires_every_old_path() {
     );
     let entries = view.inventory(crate::InventoryScope::All);
     assert!(!entries.0.iter().any(|entry| match &entry.target {
-        Resolved::Existing { id, others } =>
+        Resolved::Existing { id, others, .. } =>
             id.as_str() == old_path || others.iter().any(|id| id.as_str() == old_path),
         _ => false,
     }));
@@ -132,7 +132,7 @@ fn a_checkpoint_path_without_a_stamp_cannot_outlive_an_external_move() {
     let view = store.whole_graph_reconciled().unwrap();
     assert_eq!(load_outcome(&store), "decode");
     match view.resolve("A", false) {
-        Resolved::Existing { id, others } => {
+        Resolved::Existing { id, others, .. } => {
             assert_eq!(id.as_str(), "pages/sub/A.md");
             assert!(
                 others.is_empty(),
@@ -201,7 +201,7 @@ fn a_stale_checkpoint_claimant_or_name_map_recovers_without_touching_the_real_fi
         let view = store.whole_graph_reconciled().unwrap();
         assert_eq!(load_outcome(&store), "decode", "{site}");
         assert!(
-            matches!(view.resolve("A", false), Resolved::Existing { id, others } if id.as_str() == "pages/sub/A.md" && others.is_empty())
+            matches!(view.resolve("A", false), Resolved::Existing { id, others, .. } if id.as_str() == "pages/sub/A.md" && others.is_empty())
         );
         assert_eq!(fs::read(&real).unwrap(), bytes);
         assert!(!root.path().join("pages/A.md").exists());
@@ -239,7 +239,7 @@ fn a_sync_style_move_while_running_retires_the_old_path() {
     fs::remove_file(root.path().join("pages/A.md")).unwrap();
     store.refresh(Depth::Stamps).unwrap();
     assert!(
-        matches!(store.whole_graph().unwrap().resolve("A", false), Resolved::Existing { id, others } if id.as_str() == "pages/sub/A.md" && others.is_empty())
+        matches!(store.whole_graph().unwrap().resolve("A", false), Resolved::Existing { id, others, .. } if id.as_str() == "pages/sub/A.md" && others.is_empty())
     );
     store.close();
 }

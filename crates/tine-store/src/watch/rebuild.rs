@@ -186,7 +186,7 @@ mod tests {
         store.hold_page(&page).unwrap();
         let resolves = |title| {
             matches!(store.whole_graph().unwrap().resolve(title, false),
-                crate::Resolved::Existing { id, .. } if id == page)
+                tine_names::Resolved::Existing { id, .. } if id == page)
         };
 
         // Drive the production Rescan stages so the file changes between the
@@ -251,7 +251,7 @@ mod tests {
         }
         assert!(
             matches!(store.whole_graph().unwrap().resolve("Unreadable", false),
-            crate::Resolved::Existing { id, .. } if id == page)
+            tine_names::Resolved::Existing { id, .. } if id == page)
         );
         store.close();
     }
@@ -299,7 +299,7 @@ mod tests {
         let view = store.whole_graph().unwrap();
         assert!(matches!(
             view.resolve("Recovered", false),
-            crate::Resolved::Absent { .. }
+            tine_names::Resolved::Absent { .. }
         ));
         assert!(
             view.corpus(None, false)
@@ -417,7 +417,7 @@ mod tests {
         for (view, title) in [(before, "First"), (after, "Second")] {
             assert!(matches!(
                 view.resolve(title, false),
-                crate::Resolved::Existing { .. }
+                tine_names::Resolved::Existing { .. }
             ));
             assert_eq!(
                 view.corpus(None, false).pages[0].name,

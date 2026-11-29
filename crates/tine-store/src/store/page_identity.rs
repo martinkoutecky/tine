@@ -31,7 +31,7 @@ impl Store {
         kind: PageKind,
     ) -> Result<Option<PageRead>, StoreError> {
         // The ready view's lookup rule, without reclassifying the file.
-        let lookup = crate::model::claim_lookup(&self.graph.current_journal_format(), name, kind);
+        let lookup = claims::claim_lookup(&self.graph.current_journal_format(), name, kind);
         let held = |kind| {
             (self.graph.find_claimants(&lookup.name, kind).into_iter())
                 .find(|entry| lookup.holds(entry))

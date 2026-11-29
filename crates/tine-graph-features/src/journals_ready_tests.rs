@@ -142,7 +142,7 @@ fn bounded_day_inventory_matches_full_inventory_for_colliding_titles() {
                     .0
                     .iter()
                     .map(|entry| {
-                        let tine_store::Resolved::Existing { id, .. } = &entry.target else {
+                        let tine_names::Resolved::Existing { id, .. } = &entry.target else {
                             panic!("file target");
                         };
                         (entry.day.unwrap(), id.clone())

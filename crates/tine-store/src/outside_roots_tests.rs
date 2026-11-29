@@ -6,7 +6,8 @@
 //! exists only to key its oplog/enrollment/restore machinery (excluded here).
 
 use std::path::PathBuf;
-use tine_store::{OpenOptions, Resolved, Store};
+use tine_names::Resolved;
+use tine_store::{OpenOptions, Store};
 
 fn write(root: &std::path::Path, path: &str, bytes: &str) {
     let file = root.join(path);

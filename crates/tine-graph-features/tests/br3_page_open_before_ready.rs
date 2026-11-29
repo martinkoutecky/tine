@@ -125,7 +125,7 @@ fn an_unclaimed_journal_day_is_absent_before_ready_and_aliases_never_claim_it() 
     )
     .unwrap()
     .is_none());
-    let tine_store::Resolved::Absent { id: resolved } =
+    let tine_names::Resolved::Absent { id: resolved, .. } =
         store.whole_graph().unwrap().resolve("Oct 19th, 2026", true)
     else {
         panic!("an alias claimed a journal day")

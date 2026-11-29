@@ -2513,15 +2513,15 @@ mod tests {
         let graph = store.whole_graph().unwrap();
         assert!(matches!(
             graph.resolve("Plain", false),
-            crate::Resolved::Alias { .. }
+            tine_names::Resolved::Alias { .. }
         ));
         assert!(!matches!(
             graph.resolve("Blocky", false),
-            crate::Resolved::Alias { .. }
+            tine_names::Resolved::Alias { .. }
         ));
         assert!(!matches!(
             graph.resolve("Left", false),
-            crate::Resolved::Alias { .. }
+            tine_names::Resolved::Alias { .. }
         ));
         drop(graph);
         store.close();
@@ -2547,11 +2547,11 @@ mod tests {
         let graph = store.whole_graph().unwrap();
         assert!(matches!(
             graph.resolve("Novel", false),
-            crate::Resolved::Alias { .. }
+            tine_names::Resolved::Alias { .. }
         ));
         assert!(matches!(
             graph.resolve("Vacant", false),
-            crate::Resolved::Alias { .. }
+            tine_names::Resolved::Alias { .. }
         ));
         let snapshot = graph.test_read_snapshot();
         assert_eq!(run_query(&snapshot, "(page-property title Book)").len(), 1);
