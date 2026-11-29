@@ -2,7 +2,8 @@
 //! Expected paths/text come only from the model fixture, never the writer.
 use super::*;
 use serde_json::Value;
-use tine_core::{cm_check, config::FileNameFormat, model::Format};
+use tine_config::FileNameFormat;
+use tine_core::{cm_check, model::Format};
 use tine_graph_features::pages::CheckRefused;
 
 // The existing byte-for-byte model fixture is shared with the pure checker tests.
@@ -372,7 +373,7 @@ fn titles_with_new_inner_links_refuse_p2_without_writing() {
 fn wrong_output(row: &Value) {
     let before = row[1].as_array().unwrap();
     let after = row[5].as_array().unwrap();
-    let days = tine_core::date::JournalFormat::new(Some("yyyy/MM/dd"), None);
+    let days = tine_config::date::JournalFormat::new(Some("yyyy/MM/dd"), None);
     let rename = cm_check::Rename::new(
         row[2].as_str().unwrap(),
         row[3].as_str().unwrap(),

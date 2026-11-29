@@ -28,6 +28,7 @@ unicode-normalization = "0.1"
 tine-search = { path = "../tine-search" }
 # The core's own modules (dates, EDN, render facets, reference evidence, ...),
 # which this crate once compiled in by path.
+tine-config = { path = "../tine-config" }
 tine-core = { path = "../tine-core" }
 # The EDN reader and writer, MIME types and the panic report policy.
 tine-base = { path = "../tine-base" }

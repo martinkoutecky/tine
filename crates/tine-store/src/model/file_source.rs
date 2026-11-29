@@ -16,8 +16,8 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::SystemTime;
-use tine_core::config::Config;
-use tine_core::date::JournalFormat;
+use tine_config::date::JournalFormat;
+use tine_config::Config;
 
 /// The root of every memory graph: an absolute path no read leaves (a read
 /// that bypassed the source would find nothing there).
@@ -819,7 +819,8 @@ impl Graph {
         let undo = self.memory_files()?.replace(changes)?;
         let before = reread.then(|| {
             let path = self.root.join(CONFIG_FILE);
-            let read = super::read_config_in(&self.source, &path);
+            let read = super::read_config_at(&self.source, &path, false)
+                .expect("a read that keeps no previous config answers");
             self.set_config_read(read)
         });
         let replaced: Vec<Replaced> = (undo.iter())

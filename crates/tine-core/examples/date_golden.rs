@@ -2,7 +2,7 @@
 //! `source scripts/env.sh && cargo run --quiet -p tine-core --example date_golden > src/fixtures/date-golden.json`
 
 use serde::Serialize;
-use tine_core::date::{Format, JournalDate};
+use tine_config::date::{Format, JournalDate};
 
 const README: &str = "Generated from Rust date.rs. Regenerate with `source scripts/env.sh && cargo run --quiet -p tine-core --example date_golden > src/fixtures/date-golden.json`. Rust Format is authoritative; both Rust and TS assert against this committed fixture. `do` parsing intentionally accepts mismatched st/nd/rd/th suffixes, matching OG Logseq's cljs-time internal/parse.cljs parse-ordinal-suffix, but a suffix must be present.";
 

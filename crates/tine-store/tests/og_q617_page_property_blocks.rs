@@ -25,7 +25,7 @@ fn rows(graph: &WholeGraph, q: &str) -> Vec<(String, BlockDto)> {
     let (query, view) = parse_query_input(
         q,
         QueryInput::MacroQuery,
-        tine_core::date::JournalDate::today(),
+        tine_config::date::JournalDate::today(),
         Registry::none(),
     );
     let IrAnswer::Result(result) = graph
@@ -126,7 +126,7 @@ fn gh699_space_and_comma_property_tokens_agree_in_queries_and_backlinks() {
         let (query, view) = parse_query_input(
             &format!("(page-tags {tag})"),
             QueryInput::MacroQuery,
-            tine_core::date::JournalDate::today(),
+            tine_config::date::JournalDate::today(),
             Registry::none(),
         );
         let IrAnswer::Result(result) = graph

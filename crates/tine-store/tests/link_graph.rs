@@ -22,7 +22,7 @@ pub(super) fn pages(graph: &WholeGraph, tql: &str) -> BTreeSet<String> {
     let (query, view) = parse_query_input(
         tql,
         QueryInput::Tql,
-        tine_core::date::JournalDate::today(),
+        tine_config::date::JournalDate::today(),
         Registry::none(),
     );
     assert!(!query.is_invalid(), "{tql}: {:?}", query.diagnostics);
@@ -250,7 +250,7 @@ fn links_near_directions_on_a_hand_graph() {
     let (query, _) = parse_query_input(
         "near(name = 'hub', 1) and content like '%nested%'",
         QueryInput::Tql,
-        tine_core::date::JournalDate::today(),
+        tine_config::date::JournalDate::today(),
         Registry::none(),
     );
     assert!(query.is_invalid());
@@ -366,7 +366,7 @@ fn parity(root: &Path) -> (usize, usize) {
     let corpus = graph.corpus(None, false);
     let mut physical: BTreeSet<String> = BTreeSet::new();
     let mut fileless: BTreeSet<String> = BTreeSet::new();
-    let format = tine_core::date::JournalFormat::new(None, None);
+    let format = tine_config::date::JournalFormat::new(None, None);
     for page in &corpus.pages {
         physical.insert(page.name.clone());
         let mut stack: Vec<&tine_core::doc::DocBlock> = page.document.roots.iter().collect();
@@ -565,7 +565,7 @@ fn links_near_a_set_cancel_flag_answers_nothing() {
     let (query, view) = parse_query_input(
         "@page and near(name = 'idea', 1, 'in')",
         QueryInput::Tql,
-        tine_core::date::JournalDate::today(),
+        tine_config::date::JournalDate::today(),
         Registry::none(),
     );
     let context = ExecutionContext::default();

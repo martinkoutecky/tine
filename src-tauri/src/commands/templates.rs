@@ -127,7 +127,7 @@ mod tests {
         std::fs::write(root.join(".tine-test-pause-load"), "").unwrap();
         let store = tine_store::Store::open(root, Default::default()).unwrap().0;
         let slot = GraphSlot::new(store, root.to_path_buf());
-        let today = tine_core::date::JournalDate::today().title();
+        let today = tine_config::date::JournalDate::today().title();
         assert!(matches!(
             early_absent_journal(&slot, &today, PageKind::Journal),
             Some(Ok(ResolvedWire::Absent { .. }))

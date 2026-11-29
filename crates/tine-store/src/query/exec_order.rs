@@ -3,7 +3,7 @@
 //! never the graph). SPEC §3.5 base order and sort decorations; the shared sort
 //! meaning for IR and Friendly rows (`query_plan`) lives here too (I-12).
 
-use tine_core::date::JournalDate;
+use tine_config::date::JournalDate;
 use tine_core::doc::{property_key_norm, DocBlock};
 use tine_core::model::{PageEntry, PageKind};
 use tine_core::query::sort::{lexical_property_sort_text, SortDecor};

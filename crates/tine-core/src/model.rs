@@ -10,8 +10,8 @@ use tine_outline::page_filename;
 /// Encode a page title as a reversible Windows-safe file stem using the
 /// graph's configured Logseq format. Existing file paths are never recoded.
 /// Cost O(title bytes); no I/O or failure.
-pub fn encode_page_name(name: &str, fmt: crate::config::FileNameFormat) -> String {
-    page_filename::encode_page_name(name, fmt == crate::config::FileNameFormat::Legacy)
+pub fn encode_page_name(name: &str, fmt: tine_config::FileNameFormat) -> String {
+    page_filename::encode_page_name(name, fmt == tine_config::FileNameFormat::Legacy)
 }
 
 /// Decode a page filename according to the graph's Logseq naming format.
@@ -26,11 +26,11 @@ pub fn encode_page_name(name: &str, fmt: crate::config::FileNameFormat) -> Strin
 /// anywhere in the pages area; and OG lets "Contents" win over a `title::`,
 /// here a `title::` still names the page (the answer reads the title first),
 /// so the key never changes.
-pub fn decode_page_name(stem: &str, fmt: crate::config::FileNameFormat) -> String {
+pub fn decode_page_name(stem: &str, fmt: tine_config::FileNameFormat) -> String {
     if stem == "contents" {
         return "Contents".to_owned();
     }
-    page_filename::decode_page_name(stem, fmt == crate::config::FileNameFormat::Legacy)
+    page_filename::decode_page_name(stem, fmt == tine_config::FileNameFormat::Legacy)
 }
 
 /// The stem of an Org `file:` link's path, the part that names a page through
@@ -225,7 +225,7 @@ pub enum PageKind {
     Page,
 }
 
-pub use tine_outline::page_format::Format;
+pub use tine_base::format::Format;
 
 /// If `stem` is a sync tool's conflict copy of another file, return the base file
 /// stem it shadows. Recognises the GENERATED shapes only (a page whose name
@@ -883,12 +883,12 @@ fn default_linkable_property_keys() -> Vec<String> {
 }
 /// OG's default when `:ref/linked-references-collapsed-threshold` is absent.
 fn default_linked_references_collapsed_threshold() -> u32 {
-    crate::config::DEFAULT_LINKED_REFERENCES_COLLAPSED_THRESHOLD
+    tine_config::DEFAULT_LINKED_REFERENCES_COLLAPSED_THRESHOLD
 }
 
 /// OG's default when `:ref/default-open-blocks-level` is absent or not an integer.
 fn default_ref_open_blocks_level() -> i32 {
-    crate::config::DEFAULT_REF_OPEN_BLOCKS_LEVEL
+    tine_config::DEFAULT_REF_OPEN_BLOCKS_LEVEL
 }
 
 /// Effective graph settings returned when opening a store.
@@ -896,7 +896,7 @@ fn default_ref_open_blocks_level() -> i32 {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct GraphMeta {
     /// Ordered Logseq default journal queries.
-    pub default_journal_queries: Vec<crate::config::JournalQuery>,
+    pub default_journal_queries: Vec<tine_config::JournalQuery>,
     /// Hide the built-in scheduled/deadline agenda.
     pub disable_scheduled_and_deadline_query: bool,
     /// Signed future agenda horizon from config.edn; None = not set there, so
@@ -913,7 +913,7 @@ pub struct GraphMeta {
     /// graph configuration's `Workflow`, not an independent edit setting.
     pub preferred_workflow: String,
     /// Configured keyboard shortcuts.
-    pub shortcuts: std::collections::HashMap<String, crate::config::ShortcutBinding>,
+    pub shortcuts: std::collections::HashMap<String, tine_config::ShortcutBinding>,
     /// First day of week in Logseq numbering (0=Monday … 6=Sunday); the
     /// frontend converts it to the date picker's JavaScript weekday index.
     pub start_of_week: u32,
@@ -1071,8 +1071,8 @@ impl GraphMeta {
     /// the current config, and a `JournalFormat` built from that config.
     pub fn from_config(
         root: String,
-        config: &crate::config::Config,
-        journal_format: &crate::date::JournalFormat,
+        config: &tine_config::Config,
+        journal_format: &tine_config::date::JournalFormat,
     ) -> Self {
         Self {
             display_root: tine_base::graph_paths::display_graph_path(&root),
@@ -1082,8 +1082,8 @@ impl GraphMeta {
             scheduled_future_days: config.scheduled_future_days,
             journal_config_diagnostics: config.journal_config_diagnostics.clone(),
             preferred_workflow: match config.preferred_workflow {
-                crate::config::Workflow::Todo => "todo".into(),
-                crate::config::Workflow::Now => "now".into(),
+                tine_config::Workflow::Todo => "todo".into(),
+                tine_config::Workflow::Now => "now".into(),
             },
             shortcuts: config.shortcuts.clone(),
             start_of_week: config.start_of_week,
@@ -1106,8 +1106,8 @@ impl GraphMeta {
             journal_page_title_format: journal_format.title_format().to_string(),
             journal_file_name_format: journal_format.file_format().to_string(),
             file_name_format: match config.file_name_format {
-                crate::config::FileNameFormat::Legacy => "legacy",
-                crate::config::FileNameFormat::TripleLowbar => "triple-lowbar",
+                tine_config::FileNameFormat::Legacy => "legacy",
+                tine_config::FileNameFormat::TripleLowbar => "triple-lowbar",
             }
             .into(),
             preferred_format: config.preferred_format.ext().to_string(),
@@ -1133,7 +1133,7 @@ impl GraphMeta {
 #[cfg(test)]
 mod property_key_meta_tests {
     use super::GraphMeta;
-    use crate::{config::Config, date::JournalFormat};
+    use tine_config::{date::JournalFormat, Config};
 
     #[test]
     fn journals_switch_and_comma_linked_keys_reach_the_frontend() {
@@ -1174,8 +1174,8 @@ mod property_key_meta_tests {
 
     #[test]
     fn graph_metadata_preserves_identity_and_supplies_a_display_path() {
-        let config = crate::config::Config::default();
-        let format = crate::date::JournalFormat::new(None, None);
+        let config = tine_config::Config::default();
+        let format = tine_config::date::JournalFormat::new(None, None);
         let meta = crate::model::GraphMeta::from_config(r"\\?\C:\x".into(), &config, &format);
         assert_eq!(meta.root, r"\\?\C:\x");
         assert_eq!(meta.display_root, r"C:\x");

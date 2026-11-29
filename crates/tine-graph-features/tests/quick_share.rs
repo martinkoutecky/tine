@@ -156,7 +156,7 @@ fn both_writers_report_omitted_config_when_logseq_cannot_read_it() {
             .as_str()
             .unwrap();
         assert!(!config.contains("Private"));
-        assert!(tine_core::Config::parse(config)
+        assert!(tine_config::Config::parse(config)
             .publication_reading_values()
             .is_empty());
     }

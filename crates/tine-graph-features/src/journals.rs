@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::io;
 
-use tine_core::date::{JournalDate, JournalFormat};
+use tine_config::date::{JournalDate, JournalFormat};
 use tine_core::model::{JournalConflict, JournalFile};
 use tine_store::{
     Area, Day, FileEntry, FileId, Input, InventoryScope, PageHost, PageId, Store, StoreError,

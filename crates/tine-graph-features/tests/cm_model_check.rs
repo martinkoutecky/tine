@@ -137,7 +137,7 @@ fn enclosing_link_candidates_keep_only_the_models_inner_sites() {
                             "pages/{}.{ext}",
                             tine_core::model::encode_page_name(
                                 name,
-                                tine_core::config::FileNameFormat::TripleLowbar
+                                tine_config::FileNameFormat::TripleLowbar
                             )
                         )
                     };
@@ -1212,7 +1212,7 @@ fn nonlabel_spellings_keep_the_readers_name_or_report_the_site() {
             } else {
                 tine_core::model::Format::Md
             },
-            tine_core::config::FileNameFormat::Legacy,
+            tine_config::FileNameFormat::Legacy,
         );
         let sites: Vec<_> = reading
             .header
@@ -1433,8 +1433,8 @@ fn a_fallback_rewrite_move_is_checked() {
             plan: Arc::new(tine_store::CheckPlan {
                 old: Some("A".into()),
                 destination: "C".into(),
-                days: tine_core::date::JournalFormat::default(),
-                names: tine_core::config::FileNameFormat::Legacy,
+                days: tine_config::date::JournalFormat::default(),
+                names: tine_config::FileNameFormat::Legacy,
             }),
             page: "A".into(),
             fixed: false,

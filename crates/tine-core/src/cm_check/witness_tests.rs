@@ -8,9 +8,9 @@
 //! compared with [`observe`] of the row's after text, and each after path with [`expected_path`].
 
 use super::*;
-use crate::config::FileNameFormat;
-use crate::date::JournalFormat;
 use serde_json::Value;
+use tine_config::date::JournalFormat;
+use tine_config::FileNameFormat;
 
 const MATRIX: &str = include_str!("witness-fixtures-r6.json");
 const NAMES: FileNameFormat = FileNameFormat::Legacy;

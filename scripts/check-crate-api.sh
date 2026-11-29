@@ -26,7 +26,7 @@
 # that variable, so the script builds in its own target dir (CRATE_CHECK_TARGET_DIR, default
 # target/crate-checks) instead of making the normal build rebuild its dependencies.
 
-CRATES=(tine-outline tine-core tine-store)
+CRATES=(tine-outline tine-config tine-core tine-store)
 BAN_CRATES=(tine-core tine-graph-features)
 CPA_VERSION=0.52.0
 

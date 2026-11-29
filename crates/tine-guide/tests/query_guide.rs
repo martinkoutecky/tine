@@ -1,4 +1,4 @@
-use tine_core::date::JournalDate;
+use tine_config::date::JournalDate;
 use tine_core::query::ir::Query;
 use tine_core::query::print::print_tql;
 use tine_core::query::{parse_query_text, QueryDialect};

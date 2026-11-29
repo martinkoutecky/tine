@@ -6,7 +6,7 @@
 //! clauses are returned as diagnostics in `AdvancedResult`.
 
 use crate::model::{referenced_names::explicit_reference_spellings, ReadSnapshot};
-use tine_core::date::{JournalDate, JournalFormat};
+use tine_config::date::{JournalDate, JournalFormat};
 use tine_core::doc::{property_key_norm, DocBlock, Document};
 use tine_core::model::{
     BacklinkFilterContext, BacklinkFilterEntry, BacklinkFilterTarget, BlockDto, BlockPreview,
@@ -792,7 +792,7 @@ fn page_property_referrers(entry: &PageEntry, pre: &str, uuid: &str) -> Vec<Bloc
 pub(crate) fn document_explicit_reference_names(
     entry: &PageEntry,
     doc: &Document,
-    config: &tine_core::config::Config,
+    config: &tine_config::Config,
 ) -> Vec<String> {
     explicit_reference_names_where(entry, doc, config, &|_| true, true, true)
 }
@@ -802,7 +802,7 @@ pub(crate) fn document_explicit_reference_names(
 pub(crate) fn changed_explicit_reference_names(
     entry: &PageEntry,
     doc: &Document,
-    config: &tine_core::config::Config,
+    config: &tine_config::Config,
     changed: &std::collections::BTreeSet<String>,
     header_changed: bool,
 ) -> Vec<String> {
@@ -819,7 +819,7 @@ pub(crate) fn changed_explicit_reference_names(
 fn explicit_reference_names_where(
     entry: &PageEntry,
     doc: &Document,
-    config: &tine_core::config::Config,
+    config: &tine_config::Config,
     accept: &dyn Fn(&DocBlock) -> bool,
     include_header: bool,
     normalized: bool,
@@ -893,7 +893,7 @@ fn block_reference_evidence(
     canonical: &str,
     names: &tine_core::reference_evidence::ReferenceNeedles<'_>,
     kind: ReferenceKind,
-    config: &tine_core::config::Config,
+    config: &tine_config::Config,
 ) -> Option<ReferenceBlockEvidence> {
     let result = tine_core::reference_evidence::occurrences_of_kind_prepared(
         block.raw(),
@@ -915,7 +915,7 @@ fn block_has_reference(
     block: &DocBlock,
     names: &tine_core::reference_evidence::ReferenceNeedles<'_>,
     kind: ReferenceKind,
-    config: &tine_core::config::Config,
+    config: &tine_config::Config,
 ) -> bool {
     tine_core::reference_evidence::has_occurrence_prepared(
         block.raw(),
@@ -1491,7 +1491,7 @@ pub(crate) fn page_affects_backlinks(
     target: &str,
     entry: &PageEntry,
     doc: &Document,
-    config: &tine_core::config::Config,
+    config: &tine_config::Config,
 ) -> bool {
     let (canonical, mut names_norm) = invalidation_page_names(real_pages, aliases, journal, target);
     // Linked References read every referenced name that parses to a journal
@@ -1555,7 +1555,7 @@ pub(crate) fn page_affects_unlinked(
     target: &str,
     entry: &PageEntry,
     doc: &Document,
-    config: &tine_core::config::Config,
+    config: &tine_config::Config,
 ) -> bool {
     let (canonical, names_norm) = invalidation_page_names(real_pages, aliases, journal, target);
     let needles = tine_core::reference_evidence::ReferenceNeedles::new(&names_norm);
@@ -1659,7 +1659,7 @@ pub(crate) fn changed_page_affects_unlinked(
 pub(crate) fn changed_reference_source_blocks<'a>(
     entry: &PageEntry,
     doc: &'a Document,
-    config: &tine_core::config::Config,
+    config: &tine_config::Config,
     changed: &std::collections::BTreeSet<String>,
     header_changed: bool,
 ) -> (Vec<DocBlock>, Vec<&'a DocBlock>) {
@@ -3147,7 +3147,7 @@ mod tests {
             graph.with_pages(|_| ());
             let snapshot = crate::model::ReadSnapshot::capture(
                 &graph,
-                tine_core::config::Config::parse(edn),
+                tine_config::Config::parse(edn),
                 std::sync::Arc::new(crate::model::persistent::EntryList::from(
                     graph.list_pages_shared().as_slice(),
                 )),

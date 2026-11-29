@@ -149,7 +149,7 @@ the checkpoint is rewritten only on the existing cadence, one file per write.
   golden image test fails on any change to the body encoding.
 - **Config key** (Martin, 2026-10-02: config by meaning, not bytes;
   `FORMAT` 3): the SHA-256 of exactly the config fields the build and index
-  path reads, by parsed value (`checkpoint::config_key`): `journals_dir`,
+  path reads, by parsed value (`Config::build_key`): `journals_dir`,
   `pages_dir`, `hidden`, `hidden_parse_failed_closed`,
   `block_hidden_properties`, `separated_by_commas`,
   `ignored_page_references_keywords`, `property_pages_enabled`,
@@ -162,12 +162,12 @@ the checkpoint is rewritten only on the existing cadence, one file per write.
   checkpoint. The key is computed from the config the store opened with, which
   is the revision the launch diff compares the config file against, so a
   checkpoint loaded under it reconciles as one built under it. Completeness is
-  enforced, not asserted: `config_key` destructures `Config` without `..`, so a
-  new field does not compile until classified, and
+  enforced, not asserted: `Config::build_key` (tine-config) destructures
+  `Config` without `..`, so a new field does not compile until classified, and
   `checkpoint_config_key_tests::the_config_key_is_exactly_what_the_build_reads`
-  parses tine-store and every tine-core function given a `Config` (with the
-  `Config` methods they call) and fails when a field bound `_` is read there
-  or a keyed field is read nowhere. The one exemption,
+  parses tine-store and every tine-core and tine-config function given a
+  `Config` (with the `Config` methods they call) and fails when a field bound
+  `_` is read there or a keyed field is read nowhere. The one exemption,
   `GraphMeta::from_config` (display settings returned by `Store::open`), is
   pinned by `graph_meta_stays_out_of_the_generation`.
   `checkpoint_tests::a_config_edit_while_closed_rebuilds_only_for_a_setting_the_build_reads`

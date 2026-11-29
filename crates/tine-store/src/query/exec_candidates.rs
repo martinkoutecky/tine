@@ -3,6 +3,7 @@
 //! conjunction narrows by its tightest constraint, never by evaluation order.
 use super::*;
 use crate::model::persistent::Pages;
+use tine_config::date::JournalFormat;
 
 /// One condition on a row's page.
 enum Need {
@@ -83,7 +84,7 @@ fn required(filter: &Filter, anchor: Anchor) -> Option<Req> {
 /// The page keys a name need probes. A date spelling names its journal
 /// (S12, `eval_page_name`): the journal is named by the configured title,
 /// so its key joins the probe. The one date answerer reads the spelling.
-fn name_keys(name: &str, format: &tine_core::date::JournalFormat) -> impl Iterator<Item = String> {
+fn name_keys(name: &str, format: &JournalFormat) -> impl Iterator<Item = String> {
     let journal = eval::reference_day(name, format)
         .and(format.parse(name))
         .map(|day| refs::page_key(&format.title(day)));
@@ -93,10 +94,7 @@ fn name_keys(name: &str, format: &tine_core::date::JournalFormat) -> impl Iterat
 /// The page keys a fileless row meeting `req` must carry: such a row has
 /// no properties, so it meets only a name need, whether or not a key is
 /// indexed. An `and` intersects its conjuncts' keys.
-fn fileless_names(
-    req: &Req,
-    format: &tine_core::date::JournalFormat,
-) -> std::collections::BTreeSet<String> {
+fn fileless_names(req: &Req, format: &JournalFormat) -> std::collections::BTreeSet<String> {
     match req {
         Req::Need(Need::Key(_)) => Default::default(),
         Req::Need(Need::Name(name)) => name_keys(name, format).collect(),
@@ -124,7 +122,7 @@ impl Plan {
     pub(crate) fn may_list_fileless(
         &self,
         keys: Option<&[String]>,
-        format: &tine_core::date::JournalFormat,
+        format: &JournalFormat,
     ) -> bool {
         if self.anchor != Anchor::Page || keys.is_some_and(|keys| keys.is_empty()) {
             return false;
@@ -171,7 +169,7 @@ struct Selector<'a> {
     /// The graph root: physical paths and relative slot keys belong to one
     /// graph, derived from an existing entry without crossing the store door.
     root: Option<&'a std::path::Path>,
-    format: tine_core::date::JournalFormat,
+    format: JournalFormat,
 }
 
 impl<'a> Selector<'a> {

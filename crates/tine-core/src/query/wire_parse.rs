@@ -305,7 +305,7 @@ pub fn parse_query_pair(
     let (query, parsed_view, current_page_input) = super::parse::parse_query_input_details(
         text,
         dialect.input(),
-        crate::date::JournalDate::today(),
+        tine_config::date::JournalDate::today(),
         registry,
     );
     // OG components/query.cljs query: table? is options OR the host property
@@ -478,7 +478,7 @@ mod tests {
                 let resolved = super::super::resolve_for_execution(
                     &parsed.query,
                     &ExecutionContext::on_page(page),
-                    crate::date::JournalDate::today(),
+                    tine_config::date::JournalDate::today(),
                 );
                 let filter = expected.map(|page| {
                     Filter::rel(

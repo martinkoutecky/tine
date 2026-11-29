@@ -441,7 +441,7 @@ mod tests {
             let (query, view) = parse_query_input(
                 source,
                 QueryInput::MacroQuery,
-                tine_core::date::JournalDate::today(),
+                tine_config::date::JournalDate::today(),
                 Registry::none(),
             );
             let IrAnswer::Result(result) = graph

@@ -1,7 +1,7 @@
 //! I-25: compiled journal date formats parse without allocating per token.
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
-use tine_core::date::{JournalDate, JournalFormat};
+use tine_config::date::{JournalDate, JournalFormat};
 
 struct Counting;
 thread_local! {

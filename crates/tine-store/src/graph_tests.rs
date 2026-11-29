@@ -1820,7 +1820,7 @@ fn gh715_tagged_pages_count_tags_through_any_alias_while_page_tags_stays_literal
         let (query, view) = tine_core::query::parse_query_text(
             source,
             tine_core::query::QueryDialect::Og,
-            tine_core::date::JournalDate::today(),
+            tine_config::date::JournalDate::today(),
         );
         page_row_names(
             graph
@@ -2514,7 +2514,7 @@ fn agenda_query_excludes_finished_tasks() {
     let (query, view) = tine_core::query::parse_query_text(
         q,
         tine_core::query::QueryDialect::Tql,
-        tine_core::date::JournalDate::today(),
+        tine_config::date::JournalDate::today(),
     );
     let tine_store::IrAnswer::Result(answer) = store
         .whole_graph()

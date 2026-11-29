@@ -88,7 +88,7 @@ pub struct HostOp {
     /// while no publication or config delivery has happened since, else the
     /// feature replans (in-scope scenario: a sync service or an external
     /// editor changed a page or `config.edn` since the plan). In memory only.
-    pub(crate) view: Option<(crate::GraphRev, Arc<tine_core::config::Config>)>,
+    pub(crate) view: Option<(crate::GraphRev, Arc<tine_config::Config>)>,
     /// What the planner knows of each page it serialized (`PagePlan::plan`
     /// of a `save_page` step), in `pages` order. The host never reads it:
     /// a writer that checks what its bytes mean takes it before `apply`

@@ -181,7 +181,7 @@ fn nested_candidate_confirmation_keeps_one_source_parse_per_block() {
                 &text,
                 org,
                 &std::collections::HashMap::from([("a [[x]]".to_owned(), "b [[Y]]".to_owned())]),
-                crate::config::FileNameFormat::TripleLowbar,
+                tine_config::FileNameFormat::TripleLowbar,
             )
             .unwrap();
             assert_eq!(
@@ -389,7 +389,7 @@ fn rename_proposal_keeps_one_source_parse_per_block() {
                 &text,
                 false,
                 &std::collections::HashMap::from([("old".to_owned(), "New".to_owned())]),
-                crate::config::FileNameFormat::TripleLowbar,
+                tine_config::FileNameFormat::TripleLowbar,
             )
             .unwrap();
             assert_eq!(

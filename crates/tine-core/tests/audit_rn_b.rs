@@ -1,5 +1,5 @@
 use tine_base::edn::{self, Edn};
-use tine_core::date::JournalDate;
+use tine_config::date::JournalDate;
 use tine_core::query::ir::ExecutionContext;
 use tine_core::query::registry::Registry;
 use tine_core::query::{parse_query_input, resolve_for_execution, QueryInput};
@@ -75,7 +75,7 @@ fn audit_l7s1_01_character_literal_delimiters_do_not_end_collections() {
     ] {
         let source = format!("{{:custom {literal} :hidden [\"pages/Secret\"]}}");
         assert_eq!(
-            tine_core::config::Config::parse(&source).hidden,
+            tine_config::Config::parse(&source).hidden,
             ["pages/Secret"],
             "{literal}"
         );

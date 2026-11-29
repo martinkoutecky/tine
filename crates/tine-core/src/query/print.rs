@@ -720,7 +720,7 @@ fn og_form(query: &Query) -> Option<String> {
     // shape (`page-property` printed as `property`, og lane qfix #2) become a
     // refusal instead of a silent meaning change; the generated 760-form test in
     // `print_tests.rs` pins that no ordinary form is refused by it.
-    let (reread, _) = super::og::parse_og(&form, crate::date::JournalDate::today());
+    let (reread, _) = super::og::parse_og(&form, tine_config::date::JournalDate::today());
     (reread.anchor == query.anchor && reread.normalized().filter == query.normalized().filter)
         .then_some(form)
 }

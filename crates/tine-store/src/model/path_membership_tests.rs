@@ -29,7 +29,7 @@ fn table_nonempty(view: &crate::WholeGraph, name: &str) -> bool {
     let (query, settings) = tine_core::query::parse_query_text(
         &source,
         QueryDialect::Og,
-        tine_core::date::JournalDate::today(),
+        tine_config::date::JournalDate::today(),
     );
     let IrAnswer::Result(answer) = view
         .query_ir(

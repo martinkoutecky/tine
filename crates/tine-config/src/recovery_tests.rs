@@ -1,7 +1,6 @@
 //! EDN model R4b witnesses: where local config reading resumes after a value the reader
 //! refuses, and the occurrence rule that keeps any refusal from exposing a hidden page.
-//! The witnesses and outcomes are the round-2 model review's table
-//! (`model-review-v3.3.md`) with its amendments as model v3.4 settles them.
+//! The witnesses and outcomes are the config model's recovery table.
 
 use super::Config;
 

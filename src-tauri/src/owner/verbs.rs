@@ -6,7 +6,7 @@
 
 use serde::Deserialize;
 use serde_json::{json, Value};
-use tine_core::date::JournalDate;
+use tine_config::date::JournalDate;
 use tine_core::query::wire_parse::QueryTextDialect;
 use tine_store::{Day, HostReadError, InventoryScope, PageId, Resolved, StoreError, WholeGraph};
 

@@ -1782,7 +1782,7 @@ fn semantic_rename_preserves_unrelated_prose_title_aliases_and_org_literals() {
                 &BTreeSet::new(),
                 "A",
                 "C",
-                tine_core::config::FileNameFormat::TripleLowbar
+                tine_config::FileNameFormat::TripleLowbar
             ),
             Disposition::Pending
         );
@@ -2011,7 +2011,7 @@ fn real_paired_operation_restart_keeps_all_records_in_one_draft() {
             &BTreeSet::from(["b.md".into()]),
             "A",
             "C",
-            tine_core::config::FileNameFormat::TripleLowbar
+            tine_config::FileNameFormat::TripleLowbar
         ),
         Disposition::Pending
     );

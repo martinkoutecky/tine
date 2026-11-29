@@ -15,7 +15,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{mpsc, Arc};
 use std::time::Duration;
 
-use tine_core::date::JournalDate;
+use tine_config::date::JournalDate;
 use tine_core::model::{BlockDto, Format, PageDto, PageKind};
 use tine_store::{EditKind, PageHost, PageId, PageOperation, Store};
 

@@ -290,7 +290,7 @@ fn a_watch_listing_read_of_a_vanished_file_is_not_unreadable() {
 fn collect_dir(
     root: &Path,
     dir: &Path,
-    config: &tine_core::Config,
+    config: &tine_config::Config,
     files: &mut HashMap<PathBuf, Stamp>,
     unreadable: &mut HashMap<PathBuf, String>,
     times: &mut CollectTimes,
@@ -352,7 +352,7 @@ fn collect_dir(
 
 fn collect_with_errors(
     root: &Path,
-    config: &tine_core::Config,
+    config: &tine_config::Config,
 ) -> (
     HashMap<PathBuf, Stamp>,
     HashMap<PathBuf, String>,
@@ -365,11 +365,11 @@ fn collect_with_errors(
     (files, unreadable, times)
 }
 
-fn collect(root: &Path, config: &tine_core::Config) -> HashMap<PathBuf, Stamp> {
+fn collect(root: &Path, config: &tine_config::Config) -> HashMap<PathBuf, Stamp> {
     collect_with_errors(root, config).0
 }
 
-fn collect_with_revs(root: &Path, config: &tine_core::Config) -> HashMap<PathBuf, Stamp> {
+fn collect_with_revs(root: &Path, config: &tine_config::Config) -> HashMap<PathBuf, Stamp> {
     let mut files = collect(root, config);
     for (path, value) in &mut files {
         value.rev = FileRev::from_file(path).ok();
@@ -493,7 +493,7 @@ impl Pending {
         &mut self,
         event: notify::Result<notify::Event>,
         root: &Path,
-        config: &tine_core::Config,
+        config: &tine_config::Config,
         assets: &AssetScope,
     ) -> bool {
         if matches!(&event, Ok(event) if event_is_tool_noise(event, root)) {
@@ -512,7 +512,7 @@ impl Pending {
         &mut self,
         event: notify::Result<notify::Event>,
         root: &Path,
-        config: &tine_core::Config,
+        config: &tine_config::Config,
     ) -> bool {
         if matches!(&event, Ok(event) if event_is_tool_noise(event, root)) {
             return false;
@@ -783,38 +783,19 @@ impl Core {
         }
     }
 
+    /// Reload the config (`read_config_at`), keeping the one in effect when
+    /// a config read from the file has disappeared. A file read sets
+    /// `config_from_file`, before the layout is validated.
     fn read_config(&self, path: &Path) -> Result<(), LoadError> {
-        let (config, problem, source) = match crate::model::read_parse_input(path) {
-            Ok(value) => {
-                self.config_from_file.store(true, Ordering::SeqCst);
-                (
-                    tine_core::config::Config::parse(&value),
-                    None,
-                    Some(Arc::from(value)),
-                )
-            }
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-                // A config.edn that disappears while the graph is open keeps
-                // the config read from it, as Logseq does (its watcher ignores
-                // the unlink: watcher_handler.cljs `handle-changed!`). iCloud
-                // offloading it to a placeholder, or a sync tool replacing it,
-                // must not switch the graph to the defaults: the default
-                // :file/name-format is :legacy, so namespace pages would show
-                // and be written under another file name (reddit 2026-10-11).
-                if self.config_from_file.load(Ordering::SeqCst) {
-                    return Ok(());
-                }
-                (
-                    tine_core::config::Config::default(),
-                    crate::model::missing_config_problem(&crate::model::FileSource::Disk, path),
-                    None,
-                )
-            }
-            Err(error) => {
-                let (config, problem) = crate::model::config_of_read_error(error);
-                (config, problem, None)
-            }
+        let from_file = self.config_from_file.load(Ordering::SeqCst);
+        let Some((config, problem, source)) =
+            crate::model::read_config_at(&crate::model::FileSource::Disk, path, from_file)
+        else {
+            return Ok(());
         };
+        if source.is_some() {
+            self.config_from_file.store(true, Ordering::SeqCst);
+        }
         self.graph
             .reload_config(config.clone())
             .map_err(|error| LoadError::Failed {
@@ -1557,7 +1538,7 @@ mod tests {
         fs::write(root.join("assets/sub/pic.png"), b"x").unwrap();
         let graph = crate::model::Graph::open(&root);
         let scope = AssetScope::new(&graph);
-        let config = tine_core::Config::default();
+        let config = tine_config::Config::default();
 
         let mut pending = Pending::default();
         let inside = modify(vec![root.join("assets/sub/pic.png")]);
@@ -1785,7 +1766,7 @@ mod tests {
     #[test]
     fn tool_noise_never_wakes_the_watcher_and_never_hides_a_page() {
         let root = temp_root("noise");
-        let config = tine_core::Config::default();
+        let config = tine_config::Config::default();
         for name in TOOL_NOISE_DIRS {
             let dir = root.join(name);
             assert!(
@@ -1833,7 +1814,7 @@ mod tests {
     #[test]
     fn a_checkout_sized_burst_escalates_to_one_full_diff() {
         let root = temp_root("burst");
-        let config = tine_core::Config::default();
+        let config = tine_config::Config::default();
         for (count, escalates) in [
             (BULK_CHANGE_THRESHOLD, false),
             (BULK_CHANGE_THRESHOLD + 1, true),
@@ -2070,7 +2051,7 @@ mod tests {
             fs::write(root.join(format!("pages/P{n}.md")), format!("- page {n}\n")).unwrap();
         }
         fs::write(root.join("pages/ns/Deep.md"), "- deep\n").unwrap();
-        let config = tine_core::Config::default();
+        let config = tine_config::Config::default();
         STAMPS_BY_PATH.with(|count| count.set(0));
         let files = collect(&root, &config);
         assert_eq!(files.len(), 41);
@@ -2098,7 +2079,7 @@ mod tests {
         let visible = root.join("archive/public/Visible.md");
         fs::write(&hidden, "- hidden\n").unwrap();
         fs::write(&visible, "- visible\n").unwrap();
-        let config = tine_core::Config::parse(r#"{:hidden ["archive/private"]}"#);
+        let config = tine_config::Config::parse(r#"{:hidden ["archive/private"]}"#);
         let files = collect(&root, &config);
         assert!(!files.contains_key(&hidden));
         assert!(files.contains_key(&visible));
@@ -2130,7 +2111,7 @@ mod tests {
         let beside = root.join("pages/C.md");
         fs::write(&inside, "- inside\n").unwrap();
         fs::write(&beside, "- beside\n").unwrap();
-        let config = tine_core::Config::default();
+        let config = tine_config::Config::default();
         let files = collect(&root, &config);
         let event = notify::Event {
             kind: notify::EventKind::Modify(notify::event::ModifyKind::Data(
@@ -2178,7 +2159,7 @@ mod tests {
             };
             assert_eq!(incremental_paths(&event), Some(vec![text.clone()]));
             let mut pending = Pending::default();
-            pending.add(Ok(event), &root, &tine_core::Config::default());
+            pending.add(Ok(event), &root, &tine_config::Config::default());
             assert_eq!(pending.paths, HashSet::from([text.clone()]));
             assert!(!pending.full);
         }
@@ -2276,7 +2257,7 @@ mod tests {
         for (platform, events) in [("linux", linux), ("windows", windows)] {
             let mut pending = Pending::default();
             for event in events {
-                pending.add(Ok(event), &root, &tine_core::Config::default());
+                pending.add(Ok(event), &root, &tine_config::Config::default());
             }
             let (paths, full, _) = pending.drain();
             assert!(!full, "{platform}: an own save forced the full stat diff");

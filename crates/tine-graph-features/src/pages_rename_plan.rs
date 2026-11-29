@@ -41,7 +41,7 @@ pub(super) struct RenamePlan {
     pub(super) graph: tine_store::WholeGraph,
     pub(super) config: tine_store::ConfigState,
     /// The planning config's journal format: no rename respells a day (O2).
-    pub(super) days: tine_core::date::JournalFormat,
+    pub(super) days: tine_config::date::JournalFormat,
     pub(super) map: RenameMap,
     pub(super) lookup: HashMap<String, String>,
     pub(super) moves: HashMap<PageId, FileId>,
@@ -306,7 +306,7 @@ pub(super) enum Holder {
 
 pub(super) fn holder(
     graph: &tine_store::WholeGraph,
-    journal_format: &tine_core::date::JournalFormat,
+    journal_format: &tine_config::date::JournalFormat,
     name: &str,
 ) -> Holder {
     let mut files = existing(graph.resolve(name, false));
@@ -334,7 +334,7 @@ pub(super) fn holder(
 /// `namespace-page?`; model round 10, S15): `./x` is no child of `.`.
 pub(super) fn own_child_used(
     graph: &tine_store::WholeGraph,
-    journal_format: &tine_core::date::JournalFormat,
+    journal_format: &tine_config::date::JournalFormat,
     old_key: &str,
     new: &str,
 ) -> bool {
@@ -356,7 +356,7 @@ pub(super) fn own_child_used(
 /// Nothing visits a name outside the source's namespace.
 pub(super) struct Touched<'a> {
     graph: &'a tine_store::WholeGraph,
-    journal_format: &'a tine_core::date::JournalFormat,
+    journal_format: &'a tine_config::date::JournalFormat,
     old_key: &'a str,
     /// The touched names, then their images, each with its image.
     names: Vec<(String, String)>,
@@ -365,7 +365,7 @@ pub(super) struct Touched<'a> {
 impl<'a> Touched<'a> {
     pub(super) fn new(
         graph: &'a tine_store::WholeGraph,
-        journal_format: &'a tine_core::date::JournalFormat,
+        journal_format: &'a tine_config::date::JournalFormat,
         old: &str,
         old_key: &'a str,
         destination: &str,
@@ -753,7 +753,7 @@ fn plan_request(
             let inventory = graph.inventory(tine_store::InventoryScope::File(&PageId::from(into)));
             let entry = inventory.0.first()?;
             if let Some(day) = entry.day.filter(|_| entry.is_journal) {
-                let day = tine_core::date::JournalDate::from_ordinal(day.0);
+                let day = tine_config::date::JournalDate::from_ordinal(day.0);
                 if journal_format.parse(&entry.name) != Some(day) {
                     return Some(day.file_stem());
                 }

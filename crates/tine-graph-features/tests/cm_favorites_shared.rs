@@ -85,7 +85,7 @@ pub fn write_graph(root: &Path, scenario: &Scenario) {
 /// target names one) and each page the target lists, byte for byte.
 pub fn differences(root: &Path, scenario: &Scenario, entry: &str) -> Vec<String> {
     let text = fs::read_to_string(root.join("logseq/config.edn")).unwrap_or_default();
-    let config = tine_core::config::Config::parse(&text);
+    let config = tine_config::Config::parse(&text);
     let target = &scenario.target;
     let mut diffs = Vec::new();
     let want: Vec<String> = target["favorites"]

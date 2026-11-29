@@ -45,7 +45,7 @@ fn review_f8_production_rename_rebinds_title_with_durable_custody_and_recovery()
                 &BTreeSet::from(["b.md".into()]),
                 "A",
                 "C",
-                tine_core::config::FileNameFormat::TripleLowbar
+                tine_config::FileNameFormat::TripleLowbar
             ),
             Disposition::Pending
         );
@@ -697,7 +697,7 @@ fn a_paired_operation_draft_stays_whole_through_a_refresh() {
                 &BTreeSet::new(),
                 "A",
                 "C",
-                tine_core::config::FileNameFormat::TripleLowbar
+                tine_config::FileNameFormat::TripleLowbar
             ),
             Disposition::Pending
         );
@@ -746,7 +746,7 @@ fn unclean_referrer_refuses_rename_without_io_or_buffer_side_effects() {
             &BTreeSet::from(["b.md".into()]),
             "A",
             "C",
-            tine_core::config::FileNameFormat::TripleLowbar
+            tine_config::FileNameFormat::TripleLowbar
         ),
         Disposition::Refused
     );

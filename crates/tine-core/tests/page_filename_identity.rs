@@ -1,5 +1,5 @@
 use std::collections::HashSet;
-use tine_core::config::FileNameFormat;
+use tine_config::FileNameFormat;
 use tine_core::model::{decode_page_name, encode_page_name};
 
 #[test]

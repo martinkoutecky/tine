@@ -26,7 +26,7 @@ fn image(store: &Store) -> Value {
     let (query, settings) = tine_core::query::parse_query_input(
         "[[Target]]",
         tine_core::query::QueryInput::Og,
-        tine_core::date::JournalDate::today(),
+        tine_config::date::JournalDate::today(),
         tine_core::query::registry::Registry::none(),
     );
     let query = match view

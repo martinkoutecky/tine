@@ -2,14 +2,12 @@
 use std::{collections::BTreeSet, path::Path};
 
 use serde_json::{json, Value};
-use tine_core::{
-    date::JournalDate,
-    query::{
-        ir::{ExecutionContext, QueryRows},
-        parse_query_input,
-        registry::Registry,
-        QueryInput,
-    },
+use tine_config::date::JournalDate;
+use tine_core::query::{
+    ir::{ExecutionContext, QueryRows},
+    parse_query_input,
+    registry::Registry,
+    QueryInput,
 };
 
 use crate::{IrAnswer, IrRequest, PageId, Store};

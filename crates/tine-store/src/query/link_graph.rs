@@ -607,7 +607,7 @@ mod cancellation_tests {
         let (query, view) = parse_query_input(
             tql,
             QueryInput::Tql,
-            tine_core::date::JournalDate::today(),
+            tine_config::date::JournalDate::today(),
             Registry::none(),
         );
         assert!(!query.is_invalid(), "{:?}", query.diagnostics);
@@ -667,7 +667,7 @@ mod cancellation_tests {
         let (query, view) = parse_query_input(
             tql,
             QueryInput::Tql,
-            tine_core::date::JournalDate::today(),
+            tine_config::date::JournalDate::today(),
             Registry::none(),
         );
         assert!(!query.is_invalid(), "{:?}", query.diagnostics);
@@ -695,7 +695,7 @@ mod cancellation_tests {
         let (query, view) = parse_query_input(
             tql,
             QueryInput::Tql,
-            tine_core::date::JournalDate::today(),
+            tine_config::date::JournalDate::today(),
             Registry::none(),
         );
         let context = ExecutionContext::default();

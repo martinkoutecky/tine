@@ -122,7 +122,7 @@ impl QueryTarget {
     fn plan(request: &QuerySubscription, graph: &ReadSnapshot) -> Option<Plan> {
         match request {
             QuerySubscription::Query { query, context } => {
-                let today = tine_core::date::JournalDate::today();
+                let today = tine_config::date::JournalDate::today();
                 let resolved = tine_core::query::resolve_for_execution(query, context, today);
                 (!resolved.query().is_invalid()).then(|| {
                     crate::query::exec::plan(
@@ -505,7 +505,7 @@ impl Snapshot {
             rev: self.rev.0.to_string(),
             inventory_changed,
             full: names_changed && page_changes.is_none() || paths.len() > PRECISE_PATHS,
-            day: Some(tine_core::date::JournalDate::today().ordinal_key()),
+            day: Some(tine_config::date::JournalDate::today().ordinal_key()),
             ..Default::default()
         };
         // Build this existing lazy owner at initial publication (or rebuild),

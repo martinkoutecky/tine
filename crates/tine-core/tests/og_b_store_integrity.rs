@@ -1,5 +1,5 @@
 use tine_base::edn::{self, Edn};
-use tine_core::config::{Config, FileNameFormat, ShortcutBinding};
+use tine_config::{Config, FileNameFormat, ShortcutBinding};
 
 #[test]
 fn config_reads_only_direct_entries_at_each_map_level() {
@@ -62,7 +62,7 @@ fn exact_l03_unicode_rename_input_is_already_fixed() {
 
 #[test]
 fn config_values_come_from_the_shared_edn_reader() {
-    let source = include_str!("../src/config.rs");
+    let source = include_str!("../../tine-config/src/lib.rs");
     let readers = source
         .split("pub fn parse(edn: &str)")
         .nth(1)

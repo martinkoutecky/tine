@@ -285,7 +285,7 @@ impl Core {
         }
         let mut config_changed = false;
         // Whether the reload moved the settings that decide which files are
-        // graph text and how they are named (`checkpoint::config_key`).
+        // graph text and how they are named (`Config::build_key`).
         let mut build_changed = false;
         let mut config_file = None;
         if include_config {
@@ -306,7 +306,7 @@ impl Core {
             // and publication (build-key changes also discard parsed pages).
             let moved = previous.as_ref().and_then(|value| value.rev.as_ref())
                 != current.as_ref().and_then(|value| value.rev.as_ref());
-            let key = || crate::store::checkpoint::config_key(&self.graph.current_config());
+            let key = || self.graph.current_config().build_key();
             let before = moved.then(key);
             match moved.then(|| self.read_config(&path)) {
                 None => *previous = current,
@@ -766,7 +766,7 @@ impl Core {
 
     fn collect_full(
         &self,
-        config: &tine_core::Config,
+        config: &tine_config::Config,
     ) -> (
         HashMap<PathBuf, Stamp>,
         HashMap<PathBuf, String>,

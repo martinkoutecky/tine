@@ -30,7 +30,7 @@ fn raws(graph: &WholeGraph, q: &str) -> Vec<String> {
     let (query, view) = parse_query_input(
         q,
         QueryInput::MacroQuery,
-        tine_core::date::JournalDate::today(),
+        tine_config::date::JournalDate::today(),
         Registry::none(),
     );
     let IrAnswer::Result(result) = graph
@@ -61,7 +61,7 @@ fn page_names(graph: &WholeGraph, q: &str) -> BTreeSet<String> {
     let (query, view) = parse_query_input(
         q,
         QueryInput::MacroQuery,
-        tine_core::date::JournalDate::today(),
+        tine_config::date::JournalDate::today(),
         Registry::none(),
     );
     let IrAnswer::Result(result) = graph
@@ -402,7 +402,7 @@ fn a_nested_or_unclosed_collection_is_a_query_error_not_a_guess() {
         let (query, _view) = parse_query_input(
             q,
             QueryInput::MacroQuery,
-            tine_core::date::JournalDate::today(),
+            tine_config::date::JournalDate::today(),
             Registry::none(),
         );
         assert!(
@@ -535,7 +535,7 @@ fn now_ms() -> i64 {
 /// UTC midnight of the local civil `today`: the anchor of every `d`/`h`/`n`
 /// offset (OG `->timestamp` adds to `(t/today)`, not to the current instant).
 fn midnight_today() -> i64 {
-    tine_core::date::JournalDate::today().to_days() * DAY
+    tine_config::date::JournalDate::today().to_days() * DAY
 }
 
 fn timestamp_graph() -> (tempfile::TempDir, WholeGraph) {
@@ -697,7 +697,7 @@ fn between_timestamp_with_an_unresolvable_or_missing_bound_is_invalid() {
         let (query, _) = parse_query_input(
             q,
             QueryInput::MacroQuery,
-            tine_core::date::JournalDate::today(),
+            tine_config::date::JournalDate::today(),
             Registry::none(),
         );
         assert!(
@@ -758,7 +758,7 @@ fn simple_namespace_is_immediate_children_only_while_advanced_stays_recursive() 
     let (query, view) = parse_query_input(
         r#"[:find (pull ?b [*]) :where (namespace ?b "Project")]"#,
         QueryInput::Advanced,
-        tine_core::date::JournalDate::today(),
+        tine_config::date::JournalDate::today(),
         Registry::none(),
     );
     let IrAnswer::Result(result) = graph

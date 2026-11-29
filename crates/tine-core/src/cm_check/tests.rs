@@ -2,7 +2,7 @@
 //! each, with a wrong output per rule that the check must reject.
 
 use super::*;
-use crate::date::JournalFormat;
+use tine_config::date::JournalFormat;
 
 const NAMES: FileNameFormat = FileNameFormat::Legacy;
 

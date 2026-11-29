@@ -642,8 +642,8 @@ impl JournalFormat {
             .filter(|s| !s.is_empty())
             .unwrap_or(DEFAULT_TITLE_FORMAT)
             .to_string();
-        // THE list of date forms a name may be spelled in (D-20261102-JDL:
-        // Martin chose the native list). Deliberate OG deviation: OG
+        // THE list of date forms a name may be spelled in (the native list).
+        // Deliberate Logseq deviation: Logseq
         // `page-name->map` tries title formats only; Tine also reads the
         // configured FILE-NAME format, so `[[22-10-2026]]` under
         // `dd-MM-yyyy` is that day's journal everywhere (link, Linked
@@ -1101,7 +1101,7 @@ mod fmt_tests {
         }
     }
 
-    /// D-20261102-JDL: the one date list includes the configured file-name
+    /// The one date list includes the configured file-name
     /// format; every spelling it renders for a day parses back to that day,
     /// and the unknown-name link rule is that same parse.
     #[test]

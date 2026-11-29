@@ -1,6 +1,6 @@
 use std::collections::{HashMap, HashSet};
+use tine_config::FileNameFormat;
 use tine_core::{
-    config::FileNameFormat,
     doc::{DocBlock, Document},
     logbook::{self, LogbookFormat, TimestampParts},
     model::Format,

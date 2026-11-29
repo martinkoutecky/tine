@@ -52,7 +52,7 @@ fn preamble_projection_keeps_prose_and_outline_positions() {
             rel,
             text,
             document_alias_spellings,
-            tine_core::config::FileNameFormat::Legacy,
+            tine_config::FileNameFormat::Legacy,
             &Default::default(),
         );
         let blocks = file["blocks"].as_array().unwrap();
@@ -72,7 +72,7 @@ fn preamble_projection_keeps_prose_and_outline_positions() {
 #[test]
 fn presentation_is_the_plans_row_gates() {
     use std::sync::Arc;
-    use tine_core::date::JournalDate;
+    use tine_config::date::JournalDate;
     use tine_core::query::{parse_query_text, QueryDialect};
     let cases = [
         ("[[Target]]", QueryDialect::Og),

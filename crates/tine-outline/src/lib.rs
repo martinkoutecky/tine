@@ -15,7 +15,6 @@ pub mod logbook;
 pub mod lsdoc_block_parse;
 pub mod outline;
 pub mod page_filename;
-pub mod page_format;
 pub mod page_preamble;
 pub mod page_property_edit;
 pub mod property_line;

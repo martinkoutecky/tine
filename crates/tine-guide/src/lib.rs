@@ -3,7 +3,7 @@
 //! downstream of `tine-core` so that editing a Guide page rebuilds only this
 //! crate and its consumers. The new-graph `logseq/config.edn` is not Guide
 //! content: the store writes it for every new graph
-//! (`tine_core::config::NEW_GRAPH_CONFIG_EDN`).
+//! (`tine_config::NEW_GRAPH_CONFIG_EDN`).
 
 use std::collections::HashMap;
 use tine_core::model::PageDto;
@@ -209,7 +209,7 @@ pub fn rewrite_bundled_guide_links(markdown: &str, renames: &HashMap<String, Str
         markdown,
         false,
         renames,
-        tine_core::config::FileNameFormat::TripleLowbar,
+        tine_config::FileNameFormat::TripleLowbar,
     )
 }
 
@@ -880,7 +880,7 @@ mod search_guide_tests {
             let (query, _) = tine_core::query::parse_query_input(
                 &text,
                 tine_core::query::QueryInput::Tql,
-                tine_core::date::JournalDate::from_ordinal(20261018),
+                tine_config::date::JournalDate::from_ordinal(20261018),
                 tine_core::query::registry::Registry::none(),
             );
             assert!(!query.is_invalid(), "{text}: {:?}", query.diagnostics);
@@ -2009,7 +2009,7 @@ mod query_guide_tests {
             .expect("the Guide shows an advanced query");
         let example = &workflow.markdown[start + 1..];
         let example = &example[..example.find('`').expect("closed code span")];
-        let today = tine_core::date::JournalDate::today();
+        let today = tine_config::date::JournalDate::today();
         let (query, _) = tine_core::query::parse_query_input(
             example,
             tine_core::query::QueryInput::Og,

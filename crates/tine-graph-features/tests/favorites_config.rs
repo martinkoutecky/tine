@@ -32,7 +32,7 @@ fn favorites_page_key_is_written_with_membership_like_master() {
         "{\n :favorites [\"A\"]\n\n :tine/favorites-page \"Favorites\"\n}\n"
     );
     let config = store.config().config;
-    let format = tine_core::date::JournalFormat::new(None, None);
+    let format = tine_config::date::JournalFormat::new(None, None);
     let meta = tine_core::model::GraphMeta::from_config(String::new(), &config, &format);
     assert_eq!(meta.favorites, vec!["A".to_string()]);
     assert_eq!(meta.favorites_page.as_deref(), Some("Favorites"));
@@ -46,9 +46,7 @@ fn favorites_page_key_is_written_with_membership_like_master() {
     );
     assert_eq!(text.matches(":tine/favorites-page").count(), 1);
     assert_eq!(
-        tine_core::config::Config::parse(&text)
-            .favorites_page
-            .as_deref(),
+        tine_config::Config::parse(&text).favorites_page.as_deref(),
         Some("od\"d")
     );
 
@@ -73,7 +71,7 @@ fn favorites_page_key_preserves_unknown_keys_and_comments() {
     );
     // A blank value reads as "no arrangement page".
     assert_eq!(
-        tine_core::config::Config::parse("{:tine/favorites-page \"  \"}").favorites_page,
+        tine_config::Config::parse("{:tine/favorites-page \"  \"}").favorites_page,
         None
     );
     fs::remove_dir_all(root).unwrap();
@@ -211,7 +209,7 @@ fn any_existing_value_shape_is_replaced_whole_and_the_file_stays_parsable() {
             Some("\"Favs\""),
             "{label}\n{text}"
         );
-        let parsed = tine_core::config::Config::parse(&text);
+        let parsed = tine_config::Config::parse(&text);
         assert_eq!(
             parsed.favorites,
             vec!["A".to_string(), "B \"q\"".to_string()],

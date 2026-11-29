@@ -991,7 +991,7 @@ pub(crate) struct LocalClock {
 
 #[tauri::command]
 pub(crate) fn local_clock() -> LocalClock {
-    let (offset_minutes, unix_ms) = tine_core::date::JournalDate::local_utc_offset_now();
+    let (offset_minutes, unix_ms) = tine_config::date::JournalDate::local_utc_offset_now();
     LocalClock {
         offset_minutes,
         unix_ms,

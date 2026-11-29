@@ -43,7 +43,7 @@ use std::fs;
 use std::path::Path;
 
 use serde_json::{json, Value};
-use tine_core::config::FileNameFormat;
+use tine_config::FileNameFormat;
 use tine_core::doc::DocBlock;
 use tine_core::model::{decode_page_name, encode_page_name};
 use tine_core::refs::{

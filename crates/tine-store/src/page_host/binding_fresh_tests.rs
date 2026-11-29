@@ -213,7 +213,7 @@ fn tql(view: &crate::WholeGraph, source: &str) -> String {
     let (query, plan) = parse_query_input(
         source,
         QueryInput::Tql,
-        tine_core::date::JournalDate::today(),
+        tine_config::date::JournalDate::today(),
         tine_core::query::registry::Registry::none(),
     );
     let answer = view
@@ -1206,7 +1206,7 @@ fn a_duplicate_day_stray_is_indexed_as_a_cold_build_does() {
                 .watcher_drained_for_tests(Duration::from_secs(20)));
             let running = image(&live.store);
             let title = live.store.graph.current_journal_format().title(
-                tine_core::date::JournalDate::from_ordinal(
+                tine_config::date::JournalDate::from_ordinal(
                     live.store
                         .graph
                         .entry_for_path(&live.root.join("journals/2026_10_02.md"))

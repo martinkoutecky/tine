@@ -82,7 +82,7 @@ fn browser_core_command_wires() {
         page_read_wire::get_page_by_path(source(), PageId::from("pages/Notes.org".to_owned()))
             .unwrap()
     );
-    let today = tine_core::date::JournalDate::today().ordinal_key();
+    let today = tine_config::date::JournalDate::today().ordinal_key();
     for (name, before) in [
         ("journal_feed_page", None),
         ("journal_feed_page_before", Some(20260627)),

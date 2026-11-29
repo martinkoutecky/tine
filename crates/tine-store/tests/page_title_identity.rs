@@ -506,9 +506,9 @@ fn file_names_with_malformed_escapes_and_empty_namespace_parts_get_ogs_name() {
                 .unwrap()
                 .to_owned();
             let format = if triple {
-                tine_core::config::FileNameFormat::TripleLowbar
+                tine_config::FileNameFormat::TripleLowbar
             } else {
-                tine_core::config::FileNameFormat::Legacy
+                tine_config::FileNameFormat::Legacy
             };
             assert_eq!(
                 tine_core::model::decode_page_name(&stem, format),

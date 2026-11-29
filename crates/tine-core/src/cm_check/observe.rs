@@ -10,12 +10,12 @@ use super::{
     Atom, Block, Content, Context, Header, HeaderRole, NativeForm, Part, QueryMacro, Site, SiteKind,
 };
 use crate::block_regions::{BlockRegions, Property};
-use crate::config::FileNameFormat;
 use crate::doc::DocBlock;
 use crate::model::Format;
 use crate::reference_evidence::{RenameReadings, RewriteTarget, SlottedPageRef};
 use std::ops::Range;
 use std::sync::Arc;
+use tine_config::FileNameFormat;
 
 #[cfg(test)]
 thread_local! {

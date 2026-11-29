@@ -997,7 +997,7 @@ impl Snapshot {
 /// The file a page named `name` would be created as: the configured pages
 /// directory, the encoded name and the preferred format (`resolve`'s absent
 /// answer for an ordinary page).
-pub(crate) fn proposed_page_id(config: &tine_core::config::Config, name: &str) -> PageId {
+pub(crate) fn proposed_page_id(config: &tine_config::Config, name: &str) -> PageId {
     let dir = &config.pages_dir;
     let stem = tine_core::model::encode_page_name(name, config.file_name_format);
     PageId::from(format!("{dir}/{stem}.{}", config.preferred_format.ext()))

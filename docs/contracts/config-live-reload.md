@@ -7,6 +7,9 @@ the oracle for behaviour; the mechanism here is develop's.
 
 ## 1. One answer, one door
 
+- **Owner.** The `tine-config` crate owns what config text means: Tine's
+  reading (`Config::parse`), publication's first-form framing, and the
+  settings text edits (`tine_config::edit`).
 - **Answer (I-12).** `Store::config()` is the only answer to "the current
   configuration" in the backend. The frontend receives settings in `graphMeta`
   and its unreadable flag in `graphConfigUnreadable` (`src/graphConfig.ts`), and
@@ -62,7 +65,7 @@ reopening; an unsafe Org page remains read-only. A problem-only transition
 fetches no loaded pages; build-key changes retain the reconciliation below.
 
 Own and outside config writes retain parsed pages, their observations, the
-name index and every in-memory index when `checkpoint::config_key` is
+name index and every in-memory index when `Config::build_key` is
 unchanged. That key covers the fields read by the page build and indexes
 (including file eligibility, names, journal formats and search folding),
 enforced by its scanning test. A changed key still discards parsed pages,

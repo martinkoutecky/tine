@@ -2,7 +2,7 @@
 use crate::{Area, Store};
 use std::borrow::Borrow;
 use std::fs;
-use tine_core::date::JournalFormat;
+use tine_config::date::JournalFormat;
 
 #[test]
 fn inventory_reuses_compiled_journal_formats_and_refreshes_them_on_config_change() {
@@ -26,7 +26,7 @@ fn inventory_reuses_compiled_journal_formats_and_refreshes_them_on_config_change
     store.refresh(crate::Depth::Stamps).unwrap();
     let changed = store.graph.current_journal_format();
     assert_eq!(
-        changed.file_stem(tine_core::date::JournalDate::from_ordinal(20260929)),
+        changed.file_stem(tine_config::date::JournalDate::from_ordinal(20260929)),
         "29-09-2026"
     );
     assert_eq!(

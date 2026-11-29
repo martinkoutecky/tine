@@ -4,7 +4,7 @@
 //! resolved against one execution day. Split from `advanced_patterns.rs`
 //! along the grammar/lowering seam.
 
-use crate::date::JournalDate;
+use tine_config::date::JournalDate;
 
 /// The largest relative offset a date token may carry, in years (and the
 /// same span in days, weeks and months). Within it every resolved date keeps a

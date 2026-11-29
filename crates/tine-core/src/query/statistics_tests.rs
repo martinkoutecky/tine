@@ -47,7 +47,7 @@ fn advanced_transforms_do_not_request_statistics_or_implicit_board_groups() {
     let (mut query, _) = super::super::parse_query_text(
         "(task TODO)",
         super::super::QueryDialect::Og,
-        crate::date::JournalDate::today(),
+        tine_config::date::JournalDate::today(),
     );
     query.source = super::super::ir::Source::Advanced {
         original: "[:find ?b]".into(),

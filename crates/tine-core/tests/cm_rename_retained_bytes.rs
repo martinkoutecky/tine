@@ -9,7 +9,7 @@
 //! 20,000-block page gives 29.9 and 60.0, so both are linear in the input. The
 //! budgets are those plus about 10%; a larger proposal must say why here.
 use std::collections::HashMap;
-use tine_core::config::FileNameFormat;
+use tine_config::FileNameFormat;
 
 fn page(blocks: usize) -> String {
     let mut text = String::new();

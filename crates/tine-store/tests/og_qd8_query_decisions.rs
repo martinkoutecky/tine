@@ -22,7 +22,7 @@ fn raws(graph: &WholeGraph, text: &str, input: QueryInput) -> Vec<String> {
     let (query, view) = parse_query_input(
         text,
         input,
-        tine_core::date::JournalDate::today(),
+        tine_config::date::JournalDate::today(),
         Registry::none(),
     );
     let IrAnswer::Result(result) = graph
@@ -147,7 +147,7 @@ fn d7_legacy_table_spelling_reaches_the_wire_query_door() {
         let (plain, _) = parse_query_input(
             "(task TODO)",
             QueryInput::MacroQuery,
-            tine_core::date::JournalDate::today(),
+            tine_config::date::JournalDate::today(),
             Registry::none(),
         );
         assert_eq!(

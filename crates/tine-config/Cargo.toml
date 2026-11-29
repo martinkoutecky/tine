@@ -1,0 +1,23 @@
+[package]
+name = "tine-config"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+doctest = false
+
+[dependencies]
+tine-base = { path = "../tine-base" }
+serde = { workspace = true }
+# The build key (`Config::build_key`).
+sha2 = "0.10"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+
+# The browser build (wasm32-unknown-unknown): chrono's local time comes from the
+# JS host.
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+chrono = { version = "0.4", default-features = false, features = ["clock", "wasmbind"] }
+
+[dev-dependencies]
+serde_json = { workspace = true }

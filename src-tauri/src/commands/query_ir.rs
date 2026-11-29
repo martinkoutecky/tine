@@ -287,7 +287,7 @@ mod tests {
             )
             .unwrap()
         };
-        let today = tine_core::date::JournalDate::today().ordinal_key();
+        let today = tine_config::date::JournalDate::today().ordinal_key();
         let relative = answer("scheduled between '-30d' and today");
         // A run straddling midnight may name the next day; never another one.
         let day = relative["as_of_day"]

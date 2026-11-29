@@ -166,7 +166,7 @@ pub enum MoveRewrite {
         /// Its reference rewrite and certificate.
         proposal: tine_core::refs::RenameProposal,
         /// The filename format it was made under.
-        format: tine_core::config::FileNameFormat,
+        format: tine_config::FileNameFormat,
     },
 }
 
@@ -508,7 +508,7 @@ pub struct PagePlan<'a> {
     spelling_entries:
         std::cell::RefCell<BTreeMap<PathBuf, BTreeMap<std::ffi::OsString, std::ffi::OsString>>>,
     /// The planning context [`Self::expect_view`] requires at commit.
-    view: Option<(crate::GraphRev, std::sync::Arc<tine_core::config::Config>)>,
+    view: Option<(crate::GraphRev, std::sync::Arc<tine_config::Config>)>,
 }
 
 /// Guarded non-page file changes. Page saves and reference rewrites belong

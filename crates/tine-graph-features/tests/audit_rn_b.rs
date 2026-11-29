@@ -24,7 +24,7 @@ fn answer(store: &Store, text: &str) -> QueryResult {
     let (query, view) = parse_query_input(
         text,
         QueryInput::MacroQuery,
-        tine_core::date::JournalDate::today(),
+        tine_config::date::JournalDate::today(),
         Registry::none(),
     );
     let IrAnswer::Result(result) = store
@@ -65,7 +65,7 @@ fn audit_l7s1_01_character_literals_keep_hidden_and_surgical_config_edits() {
         r"\é",
     ] {
         let input = format!("; unchanged prefix\n{{:plugin {{:char {literal}}}\n :hidden [\"pages/Secret\"]\n :favorites [{literal} \"Old\"] ; keep this\n :start-of-week 6}}\n; unchanged tail\n");
-        let parsed = tine_core::config::Config::parse(&input);
+        let parsed = tine_config::Config::parse(&input);
         assert_eq!(parsed.hidden, ["pages/Secret"], "{literal}: exclusion lost");
         let (dir, store) = graph(&[
             ("logseq/config.edn", &input),

@@ -2581,7 +2581,7 @@ page; this can over-invalidate an unrelated edit within that source, but keeps
 ancestor edits live without a graph walk or a second Markdown parser.
 
 Initial publication, rebuild, a change of a build-relevant config setting
-(`checkpoint::config_key`), alias change, a named file that is active on
+(`Config::build_key`), alias change, a named file that is active on
 neither side (a losing case twin), unavailable old/new pages,
 unreadable-inventory changes, more than 32 edited pages, or a day change since
 the previous publication set `full`. A publication that moves a page name

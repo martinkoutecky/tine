@@ -1434,7 +1434,7 @@ fn direct_refs_condition_is_a_complete_tine_query_macro_argument() {
         let (query, _) = crate::query::parse_query_input(
             text,
             crate::query::QueryInput::MacroTql,
-            crate::date::JournalDate::today(),
+            tine_config::date::JournalDate::today(),
             crate::query::registry::Registry::none(),
         );
         assert!(!query.is_invalid(), "{text}: {:?}", query.diagnostics);
@@ -1448,7 +1448,7 @@ fn direct_refs_condition_is_a_complete_tine_query_macro_argument() {
 /// before this card the printed text was a TQL diagnostic.
 #[test]
 fn advanced_next_query_prints_query_text_that_reads_back() {
-    let today = crate::date::JournalDate {
+    let today = tine_config::date::JournalDate {
         year: 2026,
         month: 10,
         day: 19,

@@ -26,8 +26,8 @@ use std::path::Path;
 use std::process::Command;
 
 use serde_json::{json, Value};
-use tine_core::config::{Config, FileNameFormat};
-use tine_core::date::{JournalDate, JournalFormat};
+use tine_config::date::{JournalDate, JournalFormat};
+use tine_config::{Config, FileNameFormat};
 use tine_core::doc::{self, property_key_norm, DocBlock, Document};
 use tine_core::model::{
     decode_page_name, encode_page_name, page_title_from_preamble, Format, PageId, RefGroup,

@@ -1143,7 +1143,7 @@ fn tag_alias_name_cuts_keep_hash_and_existing_wrappers() {
                         &source,
                         &map,
                         org,
-                        tine_core::config::FileNameFormat::Legacy,
+                        tine_config::FileNameFormat::Legacy,
                     )
                     .unwrap();
                     let expected = if token.contains("[[") || destination.contains(' ') {

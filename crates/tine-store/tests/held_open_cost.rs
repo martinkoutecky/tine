@@ -176,8 +176,8 @@ fn an_absent_day_stats_each_candidate_once_and_reads_only_existing_files() {
     let _integration_guard = crate::exclusive_integration_lock();
     let _case = CASE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let held = Held::new();
-    let format = tine_core::date::JournalFormat::new(None, None);
-    let day = tine_core::date::JournalDate::from_days(20_000);
+    let format = tine_config::date::JournalFormat::new(None, None);
+    let day = tine_config::date::JournalDate::from_days(20_000);
     let stems = format.accepted_stems(day);
     // The existing counter observes one metadata call per accepted stem and
     // graph-text extension. An absent day has no page bytes to read.

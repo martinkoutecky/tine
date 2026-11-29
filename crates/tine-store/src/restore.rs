@@ -190,13 +190,8 @@ impl Store {
         }
         // The recorded scope decides what a whole-graph restore may write and
         // retire, so a later `:hidden` edit cannot retire text it never saw.
-        let scope = graph_text.map(|hidden| {
-            let mut config = (*self.graph.current_config()).clone();
-            config.hidden = hidden.to_vec();
-            // The recorded list alone decides (`[""]` records a fail-closed scope).
-            config.hidden_parse_failed_closed = false;
-            config
-        });
+        let scope =
+            graph_text.map(|hidden| self.graph.current_config().with_recorded_hidden(hidden));
         for file in &files {
             let allowed = match file.area {
                 Area::Pages | Area::Journals => {
@@ -232,7 +227,7 @@ impl Store {
                     crate::model::validate_parse_bytes_for_path(bytes, Path::new("config.edn"))?;
                     let text = std::str::from_utf8(bytes)
                         .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
-                    let config = tine_core::config::Config::parse(text);
+                    let config = tine_config::Config::parse(text);
                     self.graph.validate_config_layout(&config)?;
                     let current = self.graph.current_config();
                     if config.pages_dir != current.pages_dir
@@ -300,7 +295,7 @@ impl Store {
         }
         let recovery_id = format!(
             "{}-pre-restore-extras-{}-{}",
-            tine_core::date::utc_backup_stamp(),
+            tine_config::date::utc_backup_stamp(),
             std::process::id(),
             RECOVERY_SEQ.fetch_add(1, Ordering::Relaxed)
         );
@@ -1152,7 +1147,7 @@ fn retire_extras(
     recovery_prefix: &Path,
     restored: &HashSet<PathBuf>,
     area: Area,
-    scope: Option<&tine_core::config::Config>,
+    scope: Option<&tine_config::Config>,
     changed: &mut bool,
 ) -> io::Result<()> {
     // Whole-graph text: the recorded discovery scope, from the graph root.

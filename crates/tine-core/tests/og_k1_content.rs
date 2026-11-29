@@ -33,7 +33,7 @@ fn k1_org_reference_rename_handles_unicode_directives() {
                 &raw,
                 true,
                 &renames,
-                tine_core::config::FileNameFormat::TripleLowbar
+                tine_config::FileNameFormat::TripleLowbar
             ),
             format!("* Example [[New]]\n{directive}\n")
         );

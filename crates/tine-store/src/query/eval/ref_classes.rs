@@ -28,7 +28,7 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use tine_core::date::{JournalDate, JournalFormat};
+use tine_config::date::{JournalDate, JournalFormat};
 use tine_core::query::ir::{Attr, CmpOp, Filter, Leaf, Rel, Value};
 use tine_core::refs;
 

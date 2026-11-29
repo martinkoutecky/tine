@@ -1430,7 +1430,7 @@ function __tine_raw_is_render_hidden_prop(key, user_hidden, pre_block) {
 }
 
 /**
- * Is `name` a journal date, and which day: `tine_core::date::JournalFormat::parse`
+ * Is `name` a journal date, and which day: `tine_config::date::JournalFormat::parse`
  * (the one list, D-20261102-JDL). `{"y","m","d"}` or null. O(name) warm.
  * @param {string} name
  * @param {string} file_format

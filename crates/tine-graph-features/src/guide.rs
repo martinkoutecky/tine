@@ -6,7 +6,7 @@
 
 use std::io;
 
-use tine_core::config::NEW_GRAPH_CONFIG_EDN as CONFIG_EDN;
+use tine_config::NEW_GRAPH_CONFIG_EDN as CONFIG_EDN;
 use tine_guide::{
     guide_copy_page_name, guide_link_renames, rewrite_bundled_guide_links, GUIDE_ASSETS,
     GUIDE_TEMPLATES, QUICK_CAPTURE_PNG,
@@ -29,7 +29,7 @@ pub fn create_demo_graph(
     parent: &std::path::Path,
     name: &str,
 ) -> Result<std::path::PathBuf, OpenError> {
-    let config = tine_core::config::Config::parse(CONFIG_EDN);
+    let config = tine_config::Config::parse(CONFIG_EDN);
     let mut seed = vec![
         (
             Area::Meta,

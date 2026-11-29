@@ -480,7 +480,7 @@ fn direct_first_read_updates_journal_day_and_derived_answers() {
     let id = PageId::from("journals/2026_09_25.org");
     store.page(&id).unwrap();
     let day = crate::Day(
-        tine_core::date::JournalDate::from_file_stem("2026_09_25")
+        tine_config::date::JournalDate::from_file_stem("2026_09_25")
             .unwrap()
             .ordinal_key(),
     );

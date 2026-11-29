@@ -2,7 +2,7 @@
 //! word]]`), and `((block-uuid))`. Used for the backlink index and queries.
 //! UTF-8 safe (advances by char boundaries).
 
-use crate::config::FileNameFormat;
+use tine_config::FileNameFormat;
 
 #[path = "page_identity.rs"]
 pub(crate) mod page_identity;
@@ -74,12 +74,12 @@ pub fn namespace_refs(name: &str) -> impl Iterator<Item = &str> {
 #[derive(Clone, Copy)]
 pub struct RenameFormat<'a> {
     pub names: FileNameFormat,
-    pub days: Option<&'a crate::date::JournalFormat>,
+    pub days: Option<&'a tine_config::date::JournalFormat>,
 }
 
 impl<'a> RenameFormat<'a> {
     /// A graph's rename spelling: its file-name and journal formats.
-    pub fn new(names: FileNameFormat, days: &'a crate::date::JournalFormat) -> Self {
+    pub fn new(names: FileNameFormat, days: &'a tine_config::date::JournalFormat) -> Self {
         Self {
             names,
             days: Some(days),
@@ -99,7 +99,7 @@ impl From<FileNameFormat> for RenameFormat<'_> {
 pub fn renamed_site_name<'a>(
     name: &str,
     pages: &'a std::collections::HashMap<String, String>,
-    days: Option<&crate::date::JournalFormat>,
+    days: Option<&tine_config::date::JournalFormat>,
 ) -> Option<std::borrow::Cow<'a, str>> {
     pinned_site(name, days, || renamed_page_name(name, pages))
 }
@@ -113,7 +113,7 @@ pub fn renamed_site_name<'a>(
 /// otherwise respell.
 pub fn pinned_site<T>(
     name: &str,
-    days: Option<&crate::date::JournalFormat>,
+    days: Option<&tine_config::date::JournalFormat>,
     rename: impl FnOnce() -> Option<T>,
 ) -> Option<T> {
     rename().filter(|_| days.is_none_or(|days| days.parse(name).is_none()))
@@ -140,7 +140,7 @@ pub fn renamed_page_name<'a, V: AsRef<str>>(
 pub(crate) fn renamed_site_prefix(
     name: &str,
     pages: &std::collections::HashMap<String, String>,
-    days: Option<&crate::date::JournalFormat>,
+    days: Option<&tine_config::date::JournalFormat>,
 ) -> usize {
     pinned_site(name, days, || renamed_page_destination(name, pages))
         .map_or(0, |(_, prefix)| prefix)
@@ -1127,7 +1127,7 @@ mod tql_near_seed_rename_tests {
                 raw,
                 false,
                 &renames,
-                crate::config::FileNameFormat::TripleLowbar
+                tine_config::FileNameFormat::TripleLowbar
             ),
             "- {{tine-query @page and near(name in ([[Project archive]], [[Notes]]), 2)}}\n"
         );

@@ -1,7 +1,14 @@
-//! `logseq/config.edn` readers and the shared selectors used by its setters.
+//! tine-config: what `logseq/config.edn` text means. Tine's recovering
+//! reading ([`Config::parse`]), the first-form framing publication reads
+//! ([`Config::parse_for_publication`]), the settings text edits ([`edit`])
+//! and the journal date formats ([`date`]). Pure: no file I/O.
 //!
 //! Direct settings consume effective values from the shared EDN reader.
 //! Surgical setters locate authored spans to preserve unrelated bytes.
+
+mod build_key;
+pub mod date;
+pub mod edit;
 
 use std::collections::HashMap;
 use tine_base::edn::{self, strings_in_vector, ConfigEntry, Edn, Form, Kind, UnreadableExclusion};
@@ -20,6 +27,7 @@ pub enum ShortcutBinding {
 /// unrecognized individual values use defaults.
 #[deny(missing_docs)]
 #[derive(Debug, Clone)]
+#[non_exhaustive]
 pub struct Config {
     /// OG queries rendered below today's journal, in authored order.
     pub default_journal_queries: Vec<JournalQuery>,
@@ -142,7 +150,7 @@ pub struct Config {
     /// `:preferred-format` — the format ("Markdown"/"Org") for NEW pages and
     /// journals. Existing files keep their own format (decided per-file by
     /// extension). Default markdown.
-    pub preferred_format: crate::model::Format,
+    pub preferred_format: tine_base::format::Format,
     /// `:file/name-format` — namespace-separator encoding in page filenames.
     /// Default (absent key) is `Legacy` (`%2F`), matching OG; modern graphs pin
     /// `:triple-lowbar` (`___`). See [`FileNameFormat`].
@@ -285,7 +293,7 @@ impl Default for Config {
             quick_capture_redirect_page: false,
             journal_file_name_format: None,
             journal_page_title_format: None,
-            preferred_format: crate::model::Format::Md,
+            preferred_format: tine_base::format::Format::Md,
             file_name_format: FileNameFormat::Legacy,
             macros: HashMap::new(),
             enable_timetracking: true,
@@ -387,7 +395,7 @@ impl Config {
             ),
             (
                 ":preferred-format",
-                (*preferred_format == crate::model::Format::Org)
+                (*preferred_format == tine_base::format::Format::Org)
                     .then(|| Edn::Keyword("org".into())),
             ),
             (
@@ -460,6 +468,16 @@ impl Config {
         };
         let entries = tine_base::edn::map_entries(form)?;
         Some(Self::parse_settings(Ok(entries)))
+    }
+
+    /// This config with a recorded `:hidden` list in place of its own, for
+    /// a whole-graph restore's scope: the recorded list alone decides (`[""]`
+    /// records a fail-closed scope).
+    pub fn with_recorded_hidden(&self, hidden: &[String]) -> Config {
+        let mut config = self.clone();
+        config.hidden = hidden.to_vec();
+        config.hidden_parse_failed_closed = false;
+        config
     }
 
     fn parse_settings(entries: Result<Vec<ConfigEntry>, UnreadableExclusion>) -> Self {
@@ -570,7 +588,7 @@ impl Config {
             .or_else(|| settings.keyword(":preferred-format"))
         {
             if v.eq_ignore_ascii_case("org") {
-                cfg.preferred_format = crate::model::Format::Org;
+                cfg.preferred_format = tine_base::format::Format::Org;
             }
         }
         // `:file/name-format` is a keyword (`:triple-lowbar` | `:legacy`). Absent
@@ -618,13 +636,6 @@ impl Config {
             .boolean(":tine/guide-announced?")
             .unwrap_or(cfg.guide_announced);
         cfg
-    }
-
-    pub(crate) fn property_page_key_enabled(&self, key: &str) -> bool {
-        self.property_pages_enabled
-            && !self.property_pages_excludelist.iter().any(|excluded| {
-                crate::doc::property_key_norm(excluded) == crate::doc::property_key_norm(key)
-            })
     }
 }
 
@@ -858,46 +869,6 @@ fn nested<'a>(form: &'a Form, key: &str) -> Option<&'a Form> {
     })
 }
 
-/// Byte index of `key` among the DIRECT entries of the root map, never inside
-/// a nested map, vector, comment or string. Every top-level config setter
-/// locates its key here: the depth-blind keyword search returned a nested
-/// shadow first and the setter spliced over it (master DUP-3, 4ae2f6f4f).
-/// `None` when the key is absent or there is no balanced root map.
-pub fn find_top_level_keyword(s: &str, key: &str) -> Option<usize> {
-    let map = read_for_edit(s)??;
-    edit_entry(&map, key).map(|(key, _)| key.span.start)
-}
-
-/// Config edit spans from the shared reader. Missing final values in a closed
-/// map are visible for repair. Blank input is valid without a map.
-pub fn read_for_edit(source: &str) -> Option<Option<Form>> {
-    tine_base::edn::read_config_edit(source)
-}
-
-/// A settings write must leave a complete EDN map within the config bound.
-pub fn edit_is_complete(source: &str) -> bool {
-    tine_base::edn::read(
-        source,
-        tine_base::edn::MAX_INPUT_BYTES,
-        tine_base::edn::Mode::Edn,
-    )
-    .is_some_and(|form| form.kind == Kind::Map)
-}
-
-/// The keyword token and optional value at the effective key in this map.
-pub fn edit_entry<'a>(map: &'a Form, key: &str) -> Option<(&'a Form, Option<&'a Form>)> {
-    let key = key.strip_prefix(':').unwrap_or(key);
-    (map.kind == Kind::Map).then_some(())?;
-    map.children
-        .chunks(2)
-        .find_map(|pair| (pair[0].keyword() == Some(key)).then(|| (&pair[0], pair.get(1))))
-}
-
-/// The range of a value whose replacement preserves authored trivia.
-pub fn editable_value(form: &Form) -> Option<std::ops::Range<usize>> {
-    (!form.protected_trivia).then(|| form.span.clone())
-}
-
 /// The direct `:shortcuts` entries, with their supported binding shapes.
 fn parse_shortcuts(form: Option<&Form>) -> HashMap<String, ShortcutBinding> {
     let Some(form) = form.filter(|form| form.kind == Kind::Map) else {
@@ -1064,62 +1035,6 @@ mod tests {
             r#"{:other {:scheduled/future-days 99 :default-queries {:journals []}}}"#,
         );
         assert_eq!(nested.scheduled_future_days, None);
-    }
-
-    #[test]
-    fn configured_queries_use_the_shared_macro_parser_and_metadata() {
-        use crate::query::{parse_query_input, QueryInput};
-        let cfg = Config::parse(
-            r#"{:default-queries {:journals [
-            {:query (and (task TODO DOING) (priority A)) :collapsed? true}
-            {:query [:find (pull ?b [*]) :where [?b :block/marker "TODO"]] :inputs []}
-            {:query [:find ?b :where (graph-code ?b)]}]}}"#,
-        );
-        let today = crate::date::JournalDate {
-            year: 2026,
-            month: 10,
-            day: 8,
-        };
-        let registry =
-            crate::query::registry::Registry::empty(&crate::query::atom::ParseConfig::default());
-        for (i, configured) in cfg.default_journal_queries.iter().enumerate() {
-            let argument = configured.body.strip_prefix("query ").unwrap();
-            let (query, _) = parse_query_input(argument, QueryInput::MacroQuery, today, &registry);
-            if i == 0 {
-                assert!(!query.is_invalid(), "{:?}", query.diagnostics);
-            }
-            if i == 1 {
-                assert!(matches!(
-                    query.source,
-                    crate::query::ir::Source::Advanced { .. }
-                ));
-                let resolved = crate::query::resolve_for_execution(
-                    &query,
-                    &crate::query::ir::ExecutionContext::default(),
-                    today,
-                );
-                assert!(
-                    !resolved.query().is_invalid(),
-                    "{:?}",
-                    resolved.query().diagnostics
-                );
-            }
-            if i == 2 {
-                let resolved = crate::query::resolve_for_execution(
-                    &query,
-                    &crate::query::ir::ExecutionContext::default(),
-                    today,
-                );
-                assert!(resolved.query().is_invalid());
-            }
-        }
-        let meta = crate::model::GraphMeta::from_config(
-            String::new(),
-            &cfg,
-            &crate::date::JournalFormat::new(None, None),
-        );
-        assert_eq!(meta.default_journal_queries.len(), 3);
-        assert_eq!(meta.scheduled_future_days, None);
     }
 
     #[test]
@@ -1529,7 +1444,6 @@ mod tests {
         assert!(defaults.property_pages_enabled);
         assert!(Config::parse("{:property-pages/enabled? nil}").property_pages_enabled);
         assert!(defaults.property_pages_excludelist.is_empty());
-        assert!(defaults.property_page_key_enabled("url"));
 
         let configured = Config::parse(
             "{:property-pages/enabled? true
@@ -1540,13 +1454,9 @@ mod tests {
             configured.property_pages_excludelist,
             vec!["private_key", "duration"]
         );
-        assert!(!configured.property_page_key_enabled("private-key"));
-        assert!(!configured.property_page_key_enabled("duration"));
-        assert!(configured.property_page_key_enabled("url"));
 
         let disabled = Config::parse("{:property-pages/enabled? false}");
         assert!(!disabled.property_pages_enabled);
-        assert!(!disabled.property_page_key_enabled("url"));
     }
 
     #[test]
@@ -1595,7 +1505,7 @@ mod tests {
 
     #[test]
     fn parses_preferred_format() {
-        use crate::model::Format;
+        use tine_base::format::Format;
         assert_eq!(
             Config::parse(r#"{:preferred-format "Org"}"#).preferred_format,
             Format::Org
@@ -1613,7 +1523,7 @@ mod tests {
 
     #[test]
     fn parses_preferred_format_keyword_form() {
-        use crate::model::Format;
+        use tine_base::format::Format;
         // M3: OG's schema also allows the keyword form `:preferred-format :org`.
         assert_eq!(
             Config::parse("{:preferred-format :org}").preferred_format,
@@ -1895,6 +1805,7 @@ mod commented_dirs_test {
 #[cfg(test)]
 mod key_position_tests {
     use super::*;
+    use crate::edit::find_top_level_keyword;
 
     fn at(body: &str, key: &str) -> Option<usize> {
         find_top_level_keyword(&format!("{{{body}}}"), key).map(|at| at - 1)
@@ -1941,7 +1852,7 @@ mod key_position_tests {
                    :favorites-backup :favorites :favorites [\"Real\"]}";
         let config = Config::parse(edn);
         assert_eq!(config.favorites, ["Real"]);
-        assert_eq!(config.preferred_format, crate::model::Format::Org);
+        assert_eq!(config.preferred_format, tine_base::format::Format::Org);
     }
 }
 
@@ -1956,7 +1867,7 @@ mod defaults_tests {
     /// the graph metadata the backend serves).
     #[test]
     fn parse_never_restates_a_default_literal() {
-        let source = include_str!("config.rs");
+        let source = include_str!("lib.rs");
         let parse = source
             .split("    pub fn parse(edn: &str) -> Config {")
             .nth(1)
@@ -2017,6 +1928,7 @@ mod defaults_tests {
 #[cfg(test)]
 mod non_ascii_scan_tests {
     use super::*;
+    use crate::edit::find_top_level_keyword;
 
     /// I-22: every scanner indexes bytes, and a non-ASCII character anywhere in
     /// config.edn (outside strings and comments too) must never panic a reader.
@@ -2193,5 +2105,4 @@ mod quick_capture_options_tests {
 }
 
 #[cfg(test)]
-#[path = "config_recovery_tests.rs"]
 mod recovery_tests;
