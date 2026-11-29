@@ -153,18 +153,19 @@ fn drop_parsed_tree(blocks: Vec<Block>) {
     }
 }
 
-pub(crate) fn bounded_blocks(blocks: Vec<Block>) -> Vec<Block> {
+/// `blocks` when no node is deeper than the tree bound; otherwise `None`,
+/// the tree drained iteratively.
+fn within_bound(blocks: Vec<Block>) -> Option<Vec<Block>> {
     if parsed_tree_within_limit(&blocks, MAX_PARSED_TREE_DEPTH) {
-        blocks
+        Some(blocks)
     } else {
         drop_parsed_tree(blocks);
-        panic!("lsdoc parsed tree exceeds 1024 levels");
+        None
     }
 }
 
-pub(crate) fn bounded_projection(mut projection: Projection) -> Projection {
-    projection.blocks = bounded_blocks(std::mem::take(&mut projection.blocks));
-    projection
+pub(crate) fn bounded_blocks(blocks: Vec<Block>) -> Vec<Block> {
+    within_bound(blocks).expect("lsdoc parsed tree exceeds 1024 levels")
 }
 
 /// Parse free text that is NOT a block's stored text (a property value, a
@@ -183,14 +184,8 @@ pub fn parse_text_bounded(text: &str, format: &str) -> Option<Projection> {
     }
     let mut projection =
         lsdoc::__try_parse_format_v2(text, if format == "org" { "org" } else { "md" })?;
-    let blocks = std::mem::take(&mut projection.blocks);
-    if parsed_tree_within_limit(&blocks, MAX_PARSED_TREE_DEPTH) {
-        projection.blocks = blocks;
-        Some(projection)
-    } else {
-        drop_parsed_tree(blocks);
-        None
-    }
+    projection.blocks = within_bound(std::mem::take(&mut projection.blocks))?;
+    Some(projection)
 }
 
 /// [`lsdoc::inline`] under the same bound, for inline-only readers.
@@ -205,12 +200,10 @@ pub fn parse_property_references_bounded(text: &str, format: &str) -> Option<Vec
 }
 
 fn bounded_inlines(inline: Vec<Inline>) -> Option<Vec<Inline>> {
-    let wrapped = vec![Block::Paragraph { inline, span: None }];
-    if !parsed_tree_within_limit(&wrapped, MAX_PARSED_TREE_DEPTH) {
-        drop_parsed_tree(wrapped);
-        return None;
-    }
-    match wrapped.into_iter().next() {
+    match within_bound(vec![Block::Paragraph { inline, span: None }])?
+        .into_iter()
+        .next()
+    {
         Some(Block::Paragraph { inline, .. }) => Some(inline),
         _ => None,
     }

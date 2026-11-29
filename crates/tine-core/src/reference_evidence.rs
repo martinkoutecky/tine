@@ -102,8 +102,7 @@ pub struct ReferenceSource<'a> {
 /// plus one inline parse per macro argument.
 pub fn rename_targets(raw: &str, is_org: bool) -> Vec<RewriteTarget> {
     let (text, _) = crate::render::parse_projection(raw, is_org);
-    let (blocks, positions) = (text.tree(), text.positions());
-    let regions = crate::block_regions::from_blocks(raw, is_org, blocks, positions);
+    let regions = crate::block_regions::from_blocks(raw, is_org, &text);
     let mut projection = ReferenceSourceProjection {
         rewrite_targets: Some(Vec::new()),
         ..Default::default()
@@ -112,8 +111,7 @@ pub fn rename_targets(raw: &str, is_org: bool) -> Vec<RewriteTarget> {
         &mut projection,
         raw,
         is_org,
-        blocks,
-        positions,
+        &text,
         &regions,
         crate::query::atom::ParseConfig::default_ref(),
         None,
@@ -206,13 +204,11 @@ pub fn linkable_property_members(block: &crate::doc::DocBlock) -> Vec<SlottedPag
 /// one block source. Work and allocation are bounded by that source's spans;
 /// malformed ranges are omitted, and no graph state or files are touched.
 pub fn project(raw: &str, is_org: bool, text: &tine_text::BlockText) -> ReferenceSourceProjection {
-    let (blocks, positions) = (text.tree(), text.positions());
     project_with_config(
         raw,
         is_org,
-        blocks,
-        positions,
-        &crate::block_regions::from_blocks(raw, is_org, blocks, positions),
+        text,
+        &crate::block_regions::from_blocks(raw, is_org, text),
         crate::query::atom::ParseConfig::default_ref(),
     )
 }

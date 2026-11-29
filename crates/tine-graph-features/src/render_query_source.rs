@@ -181,12 +181,12 @@ fn restore_arguments(
             continue;
         };
         let Some(extent) = extents
-            .get(&stored.start())
+            .get(&stored.start)
             .filter(|extent| extent.name.eq_ignore_ascii_case(name))
         else {
             continue;
         };
-        let raw_end = stored.end();
+        let raw_end = stored.end;
         // Repair the parser's known final-map-brace loss, or comma splitting
         // within an otherwise complete span. Do not consume unrelated markup
         // after a parser that stopped earlier inside a nested/quoted payload.

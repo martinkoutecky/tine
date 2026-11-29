@@ -170,8 +170,8 @@ fn preamble_end(content: &str, format: Format) -> usize {
     // Same length as `content` (a lone `\r` becomes `\n`), so offsets carry over.
     let text = crate::org::lone_cr_to_lf(content);
     let outline = match format {
-        Format::Md => crate::outline::OutlineFormat::Markdown,
-        Format::Org => crate::outline::OutlineFormat::Org,
+        Format::Md => tine_text::Format::Markdown,
+        Format::Org => tine_text::Format::Org,
     };
     crate::outline::first_header_start(&text, outline).unwrap_or(text.len())
 }

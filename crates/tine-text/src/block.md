@@ -15,10 +15,6 @@ an item added to or removed from either side fails it.
 | `BlockText::positions(&self) -> Positions` | the map of this read |
 | `BlockText::json(&self) -> String` | the tree for the window, every position written through `Positions::covers` |
 | `Positions` | which stored bytes a parser offset of one read names (`Copy`; only `BlockText` makes one) |
-| `Positions::covers(Span) -> StoredRange` | which stored bytes a node covers (an end inside the head at the content start, past the end at the end) |
-| `Positions::cut(Span) -> Option<StoredRange>` | which stored bytes an edit of this span replaces (`None` inside the head, reversed or past the end) |
+| `Positions::covers(Span) -> Range<usize>` | which stored bytes a node covers (an end inside the head at the content start, past the end at the end) |
+| `Positions::cut(Span) -> Option<Range<usize>>` | which stored bytes an edit of this span replaces (`None` inside the head, reversed or past the end) |
 | `Positions::content_start() -> usize` | where the stored content the parse reads starts |
-| `StoredRange` | a byte range of stored text (fields private; only `Positions` makes one) |
-| `StoredRange::start() -> usize` | its first byte |
-| `StoredRange::end() -> usize` | the byte after its last |
-| `StoredRange::range() -> Range<usize>` | `start..end` |

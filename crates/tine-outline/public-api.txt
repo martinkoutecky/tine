@@ -240,8 +240,8 @@ pub fn tine_outline::block_regions::RenderPlanning::serialize<__S>(&self, __S) -
 pub const tine_outline::block_regions::OTHER_SPELLING_ERROR: &str
 pub fn tine_outline::block_regions::edit(&str, bool, tine_outline::block_regions::Edit) -> core::result::Result<alloc::string::String, alloc::string::String>
 pub fn tine_outline::block_regions::extend_author_facet(&mut alloc::vec::Vec<(alloc::string::String, alloc::string::String)>, &tine_outline::block_regions::BlockRegions)
-pub fn tine_outline::block_regions::from_blocks(&str, bool, &[lsdoc::projection::Block], tine_text::block::Positions) -> tine_outline::block_regions::BlockRegions
-pub fn tine_outline::block_regions::from_blocks_with_planning(&str, bool, &[lsdoc::projection::Block], tine_text::block::Positions) -> (tine_outline::block_regions::BlockRegions, alloc::vec::Vec<tine_outline::block_regions::RenderPlanning>)
+pub fn tine_outline::block_regions::from_blocks(&str, bool, &tine_text::block::BlockText) -> tine_outline::block_regions::BlockRegions
+pub fn tine_outline::block_regions::from_blocks_with_planning(&str, bool, &tine_text::block::BlockText) -> (tine_outline::block_regions::BlockRegions, alloc::vec::Vec<tine_outline::block_regions::RenderPlanning>)
 pub fn tine_outline::block_regions::header_tokens(&str, bool) -> tine_outline::block_regions::Header
 pub fn tine_outline::block_regions::is_linkable_property_separator(char) -> bool
 pub fn tine_outline::block_regions::is_property_drawer_marker(&str, bool) -> bool
@@ -256,7 +256,7 @@ pub fn tine_outline::block_regions::parse(&str, bool) -> tine_outline::block_reg
 pub fn tine_outline::block_regions::parse_document(&str, bool) -> tine_outline::block_regions::BlockRegions
 pub fn tine_outline::block_regions::reference_target_name(&str, &str, &str, bool, bool, bool) -> core::option::Option<alloc::string::String>
 pub fn tine_outline::block_regions::strip_swallowed_rows(&str, &mut tine_text::block::BlockText)
-pub fn tine_outline::block_regions::top_level_render_planning(&str, &[lsdoc::projection::Block], tine_text::block::Positions) -> alloc::vec::Vec<tine_outline::block_regions::RenderPlanning>
+pub fn tine_outline::block_regions::top_level_render_planning(&str, &tine_text::block::BlockText) -> alloc::vec::Vec<tine_outline::block_regions::RenderPlanning>
 pub fn tine_outline::block_regions::unbracket(&str) -> &str
 pub type tine_outline::block_regions::StaticStr = &'static str
 pub mod tine_outline::block_text

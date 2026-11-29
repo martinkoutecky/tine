@@ -23,13 +23,14 @@
 //! classification choices.
 
 use crate::doc::{normalize_line_endings, DocBlock, Document};
-use crate::outline::{self, OutlineFormat};
+use crate::outline;
+use tine_text::Format;
 
 /// Whether every Org headline the outline authority reads is at or below
 /// `max_level`. A page with no representable outline has no headlines.
 /// One lsdoc parse, O(page bytes).
 pub fn headline_levels_within_limit(content: &str, max_level: usize) -> bool {
-    outline::headers_or_none(&normalize_line_endings(content), OutlineFormat::Org)
+    outline::headers_or_none(&normalize_line_endings(content), Format::Org)
         .iter()
         .all(|header| header.level as usize <= max_level)
 }
@@ -79,7 +80,7 @@ pub fn parse_org(content: &str) -> Document {
             ..Document::default()
         };
     }
-    let page = outline::page_or_preamble(content, content, OutlineFormat::Org);
+    let page = outline::page_or_preamble(content, content, Format::Org);
     crate::doc::document_of(&page, true).0
 }
 

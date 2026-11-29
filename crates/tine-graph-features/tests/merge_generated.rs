@@ -564,11 +564,9 @@ pub fn check_output(
         let view = tine_core::org::lone_cr_to_lf(&source[..head_end]);
         let regions = tine_core::block_regions::parse_document(&view, true);
         let head = &source[..head_end];
-        let physical: BTreeMap<_, _> = tine_text::lines(head)
-            .map(|(text, brk)| {
-                let end = text.end + brk.as_str().len();
-                (text.start, (end, &head[text.start..end]))
-            })
+        let page = tine_text::PageText::preamble_only(head, tine_text::Format::Org);
+        let physical: BTreeMap<_, _> = (page.lines().map(|i| page.line(i)))
+            .map(|line| (line.start, (line.end, &head[line])))
             .collect();
         let consumed: std::collections::HashSet<_> = trace.consumed.iter().copied().collect();
         for (open, close) in regions.property_drawer_boundaries(&view) {

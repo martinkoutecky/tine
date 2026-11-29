@@ -7,7 +7,7 @@
 use lsdoc::ast::{Block, Inline, ListItem, Span, Url};
 use std::ops::Range;
 use tine_outline::property_refs;
-use tine_text::{BlockText, Positions, StoredRange};
+use tine_text::{BlockText, Positions};
 
 mod slots;
 pub use slots::NameSlot;
@@ -179,7 +179,7 @@ impl SpanMapper {
 
     fn map(self, span: &Span, raw_len: usize) -> Option<Range<usize>> {
         match self {
-            Self::Block(positions) => positions.cut(*span).map(StoredRange::range),
+            Self::Block(positions) => positions.cut(*span),
             Self::Direct(raw_offset) => {
                 let start = span.0.checked_add(raw_offset)?;
                 let end = span.1.checked_add(raw_offset)?;
@@ -193,7 +193,7 @@ impl SpanMapper {
     /// head, is the content start).
     fn covers(self, span: &Span, raw_len: usize) -> Option<Range<usize>> {
         match self {
-            Self::Block(positions) => Some(positions.covers(*span).range()),
+            Self::Block(positions) => Some(positions.covers(*span)),
             Self::Direct(_) => self.map(span, raw_len),
         }
     }
@@ -570,16 +570,14 @@ pub(crate) fn header_alias_members(raw: &str, is_org: bool) -> Vec<String> {
     }
     let raw = &raw[..prose.map_or(raw.len(), |p| p.0)];
     let (text, _) = BlockText::projected(raw, tine_outline::block_text::text_format(is_org));
-    let (blocks, positions) = (text.tree(), text.positions());
-    let regions = super::block_regions::from_blocks(raw, is_org, blocks, positions);
+    let regions = super::block_regions::from_blocks(raw, is_org, &text);
     let mut projection = ReferenceSourceProjection::default();
     let mut slots = Vec::new();
     project_into(
         &mut projection,
         raw,
         is_org,
-        blocks,
-        positions,
+        &text,
         &regions,
         super::ParseConfig::default_ref(),
         Some(&mut slots),
@@ -693,19 +691,22 @@ fn project_property_value(
 pub(crate) fn markdown_directives(
     raw: &str,
     is_org: bool,
-    blocks: &[Block],
-    positions: Positions,
+    text: &BlockText,
 ) -> Vec<super::block_regions::Property> {
-    let mapper = SpanMapper::Block(positions);
-    let lines = blocks.iter().filter(|_| !is_org).filter_map(|b| match b {
-        Block::Directive {
-            name,
-            value,
-            span: Some(span),
-            ..
-        } => Some((name, value, mapper.map(span, raw.len())?)),
-        _ => None,
-    });
+    let mapper = SpanMapper::Block(text.positions());
+    let lines = text
+        .tree()
+        .iter()
+        .filter(|_| !is_org)
+        .filter_map(|b| match b {
+            Block::Directive {
+                name,
+                value,
+                span: Some(span),
+                ..
+            } => Some((name, value, mapper.map(span, raw.len())?)),
+            _ => None,
+        });
     let mut out = Vec::new();
     for (name, value, span) in lines {
         let start = span.start + (raw[span.clone()].len() - raw[span.clone()].trim_start().len());
@@ -868,28 +869,18 @@ fn plain_search_ranges(
 }
 
 /// Shared evidence projection using the graph's linkable-property policy.
-/// `blocks` is the tree of `raw`'s read, placed by `positions`; `regions` is
-/// `block_regions::from_blocks(raw, is_org, blocks, positions)`, which the
-/// caller has already computed for the same block (GJ5 S3: not twice).
+/// `text` is `raw`'s read; `regions` is `block_regions::from_blocks(raw,
+/// is_org, text)`, which the caller has already computed for the same block
+/// (GJ5 S3: not twice).
 pub fn project_with_config(
     raw: &str,
     is_org: bool,
-    blocks: &[Block],
-    positions: Positions,
+    text: &BlockText,
     regions: &super::block_regions::BlockRegions,
     config: &super::ParseConfig,
 ) -> ReferenceSourceProjection {
     let mut projection = ReferenceSourceProjection::default();
-    project_into(
-        &mut projection,
-        raw,
-        is_org,
-        blocks,
-        positions,
-        regions,
-        config,
-        None,
-    );
+    project_into(&mut projection, raw, is_org, text, regions, config, None);
     projection
 }
 
@@ -898,8 +889,7 @@ pub(crate) fn project_into(
     projection: &mut ReferenceSourceProjection,
     raw: &str,
     is_org: bool,
-    blocks: &[Block],
-    positions: Positions,
+    text: &BlockText,
     regions: &super::block_regions::BlockRegions,
     config: &super::ParseConfig,
     slots: Option<&mut Vec<SlottedPageRef>>,
@@ -908,7 +898,7 @@ pub(crate) fn project_into(
         source: projection,
         slots,
     };
-    let mapper = SpanMapper::Block(positions);
+    let (blocks, mapper) = (text.tree(), SpanMapper::Block(text.positions()));
     walk_blocks(blocks, mapper, raw, is_org, projection);
     // OG graph-parser/block.cljs `with-page-refs` (0.10.9 and 1.0.0) concatenates
     // `[marker priority]` into the BLOCK's refs, not task-looking headings
@@ -965,7 +955,7 @@ pub(crate) fn project_into(
             }
         }
     }
-    let directives = markdown_directives(raw, is_org, blocks, positions);
+    let directives = markdown_directives(raw, is_org, text);
     for property in regions
         .properties
         .iter()

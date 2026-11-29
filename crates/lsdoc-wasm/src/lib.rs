@@ -168,13 +168,11 @@ pub fn is_editable_linkable_built_in(key: &str) -> bool {
 #[wasm_bindgen]
 pub fn block_reference_names(raw: &str, is_org: bool) -> Vec<String> {
     let (text, _) = BlockText::projected(raw, text_format(is_org));
-    let (blocks, positions) = (text.tree(), text.positions());
-    let regions = block_regions::from_blocks(raw, is_org, blocks, positions);
+    let regions = block_regions::from_blocks(raw, is_org, &text);
     tine_core::reference_evidence::project_with_config(
         raw,
         is_org,
-        blocks,
-        positions,
+        &text,
         &regions,
         tine_core::query::atom::ParseConfig::default_ref(),
     )
@@ -466,9 +464,7 @@ pub fn parse_block_bundle_json(raw: &str, is_org: bool, untitled: bool) -> Strin
     } else {
         BlockText::titled(raw, format)
     };
-    let positions = text.positions();
-    let (regions, render_planning) =
-        block_regions::from_blocks_with_planning(raw, is_org, text.tree(), positions);
+    let (regions, render_planning) = block_regions::from_blocks_with_planning(raw, is_org, &text);
     if !is_org {
         block_regions::strip_swallowed_rows(raw, &mut text);
     }
@@ -479,8 +475,8 @@ pub fn parse_block_bundle_json(raw: &str, is_org: bool, untitled: bool) -> Strin
             span: Some(span), ..
         } = &mut node
         {
-            let stored = positions.covers(*span);
-            *span = lsdoc::ast::Span(stored.start(), stored.end());
+            let stored = text.positions().covers(*span);
+            *span = lsdoc::ast::Span(stored.start, stored.end);
         }
         node
     });

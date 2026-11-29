@@ -18,8 +18,7 @@ impl DocBlock {
                 &mut projection,
                 &self.raw,
                 self.is_org,
-                parsed.tree(),
-                parsed.positions(),
+                &parsed,
                 &self.projection().regions,
                 self.property_ref_config
                     .as_deref()
@@ -51,15 +50,10 @@ impl DocBlock {
             // ONE lsdoc parse yields AST, facets and refs; region ownership also
             // recovers an author swallowed by a final quote (GH #895).
             let (text, refs) = crate::render::parse_projection(&self.raw, self.is_org);
-            let (blocks, positions) = (text.tree(), text.positions());
-            let (marker, priority, heading_level, mut properties) = header_facets(blocks);
-            let tags = tags_from_blocks(blocks);
-            let (regions, planning) = crate::block_regions::from_blocks_with_planning(
-                &self.raw,
-                self.is_org,
-                blocks,
-                positions,
-            );
+            let (marker, priority, heading_level, mut properties) = header_facets(text.tree());
+            let tags = tags_from_blocks(text.tree());
+            let (regions, planning) =
+                crate::block_regions::from_blocks_with_planning(&self.raw, self.is_org, &text);
             let mut scheduled = None;
             let mut deadline = None;
             for token in planning
@@ -94,8 +88,7 @@ impl DocBlock {
                     &mut projection,
                     &self.raw,
                     self.is_org,
-                    blocks,
-                    positions,
+                    &text,
                     &regions,
                     config,
                     Some(&mut slots.explicit),
@@ -106,8 +99,7 @@ impl DocBlock {
                 crate::reference_evidence::project_with_config(
                     &self.raw,
                     self.is_org,
-                    blocks,
-                    positions,
+                    &text,
                     &regions,
                     config,
                 )
@@ -117,12 +109,8 @@ impl DocBlock {
             // tags, and every property value's members, which are
             // `property_refs`' answer as the reference walk projected it.
             let explicit = &reference_source.explicit;
-            let directives = crate::reference_evidence::markdown_directives(
-                &self.raw,
-                self.is_org,
-                blocks,
-                positions,
-            );
+            let directives =
+                crate::reference_evidence::markdown_directives(&self.raw, self.is_org, &text);
             let mut applicable: Vec<_> = (regions.properties.iter())
                 .filter(|p| p.applicable)
                 .chain(&directives)

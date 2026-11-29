@@ -132,14 +132,18 @@ fn body_prefixes(h: &Header, org: bool) -> (Vec<Range<usize>>, usize) {
     }
     let (map, mut prefixes, mut lines, mut n) = (&h.map, Vec::new(), 0, 0);
     for root in h.document.roots.iter().filter(|_| !org) {
-        let (offset, blocks) = (map.indent(n), n..n + size(root));
+        let (offset, blocks) = (map.slots()[n].indent, n..n + size(root));
         n = blocks.end;
         for (k, i) in blocks.flat_map(|k| map.block(k).map(move |i| (k, i))) {
             let at = map.line(i).start;
             if at >= h.end && offset > 0 {
                 lines += 1;
                 let first = i == map.block(k).start;
-                let layout = if first { map.indent(k) } else { map.removed(i) };
+                let layout = if first {
+                    map.slots()[k].indent
+                } else {
+                    map.removed(i)
+                };
                 if offset.min(layout) > 0 {
                     prefixes.push(at..at + offset.min(layout));
                 }

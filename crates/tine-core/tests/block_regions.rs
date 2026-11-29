@@ -931,11 +931,7 @@ fn planning_on_a_block_without_title_text_goes_after_an_empty_first_line() {
                 assert_eq!(kinds, ["Deadline", "Scheduled"], "{twice:?}");
                 assert!(regions.planning.iter().all(|p| p.line.0 > 0), "{twice:?}");
                 let text = tine_core::render::parse_block(&twice, org);
-                let shown = tine_core::block_regions::top_level_render_planning(
-                    &twice,
-                    text.tree(),
-                    text.positions(),
-                );
+                let shown = tine_core::block_regions::top_level_render_planning(&twice, &text);
                 let mut kinds: Vec<_> = shown.iter().map(|p| p.kind).collect();
                 kinds.sort();
                 assert_eq!(kinds, ["Deadline", "Scheduled"], "{twice:?}");

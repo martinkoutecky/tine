@@ -803,21 +803,13 @@ impl core::fmt::Debug for tine_core::doc::SerializeOpts
 pub fn tine_core::doc::SerializeOpts::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct tine_core::doc::SourceMap
 impl tine_core::doc::SourceMap
-pub fn tine_core::doc::SourceMap::block(&self, usize) -> core::ops::range::Range<usize>
-pub fn tine_core::doc::SourceMap::block_start(&self, usize) -> core::option::Option<usize>
-pub fn tine_core::doc::SourceMap::end(&self, usize) -> usize
-pub fn tine_core::doc::SourceMap::indent(&self, usize) -> usize
-pub fn tine_core::doc::SourceMap::line(&self, usize) -> core::ops::range::Range<usize>
-pub fn tine_core::doc::SourceMap::line_at(&self, usize) -> usize
-pub fn tine_core::doc::SourceMap::lines(&self) -> core::ops::range::Range<usize>
 pub fn tine_core::doc::SourceMap::native(&self, core::option::Option<usize>, usize) -> usize
-pub fn tine_core::doc::SourceMap::offset(&self, usize) -> usize
-pub fn tine_core::doc::SourceMap::payload(&self, usize) -> core::ops::range::Range<usize>
 pub fn tine_core::doc::SourceMap::pre_block(&self) -> core::ops::range::Range<usize>
-pub fn tine_core::doc::SourceMap::read_end(&self) -> usize
-pub fn tine_core::doc::SourceMap::removed(&self, usize) -> usize
 impl core::fmt::Debug for tine_core::doc::SourceMap
 pub fn tine_core::doc::SourceMap::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::ops::deref::Deref for tine_core::doc::SourceMap
+pub type tine_core::doc::SourceMap::Target = tine_text::Layout
+pub fn tine_core::doc::SourceMap::deref(&self) -> &tine_text::Layout
 pub const tine_core::doc::DONE_MARKERS: &[&str]
 pub const tine_core::doc::MARKERS: &[&str]
 pub fn tine_core::doc::continuation_raw(&str, usize) -> &str
@@ -3433,7 +3425,7 @@ pub fn tine_core::reference_evidence::linkable_property_references<'a>(tine_core
 pub fn tine_core::reference_evidence::occurrences(&str, tine_core::reference_evidence::ReferenceSource<'_>, &str, &[alloc::string::String], &tine_core::config::Config) -> alloc::vec::Vec<tine_core::model::ReferenceOccurrence>
 pub fn tine_core::reference_evidence::occurrences_of_kind_prepared(&str, tine_core::reference_evidence::ReferenceSource<'_>, &str, &tine_core::reference_evidence::ReferenceNeedles<'_>, tine_core::model::ReferenceKind, &tine_core::config::Config) -> tine_core::reference_evidence::BoundedOccurrences
 pub fn tine_core::reference_evidence::project(&str, bool, &tine_text::block::BlockText) -> tine_core::reference_evidence::ReferenceSourceProjection
-pub fn tine_core::reference_evidence::project_with_config(&str, bool, &[lsdoc::projection::Block], tine_text::block::Positions, &tine_outline::block_regions::BlockRegions, &tine_core::query::atom::ParseConfig) -> tine_core::reference_evidence::ReferenceSourceProjection
+pub fn tine_core::reference_evidence::project_with_config(&str, bool, &tine_text::block::BlockText, &tine_outline::block_regions::BlockRegions, &tine_core::query::atom::ParseConfig) -> tine_core::reference_evidence::ReferenceSourceProjection
 pub fn tine_core::reference_evidence::rename_targets(&str, bool) -> alloc::vec::Vec<tine_core::reference_evidence::RewriteTarget>
 pub fn tine_core::reference_evidence::visit_reference_targets(&tine_core::reference_evidence::ProjectedPageRef, &tine_core::config::Config, impl core::ops::function::FnMut(tine_core::reference_evidence::ReferenceTarget<'_>) -> bool) -> bool
 pub mod tine_core::refs

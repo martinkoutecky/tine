@@ -7,11 +7,7 @@ use tine_text::{bound::trim_block_start, Format, Positions};
 
 /// The text format of a block given as Org or not.
 pub fn text_format(is_org: bool) -> Format {
-    if is_org {
-        Format::Org
-    } else {
-        Format::Markdown
-    }
+    [Format::Markdown, Format::Org][usize::from(is_org)]
 }
 
 /// Where a parse's offsets sit in the text it read: a whole document's are
@@ -26,7 +22,7 @@ impl Coords {
     pub(crate) fn raw(self, raw: &str, at: usize) -> usize {
         match self {
             Coords::Document => at.min(raw.len()),
-            Coords::Block(positions) => positions.covers(Span(at, at)).start(),
+            Coords::Block(positions) => positions.covers(Span(at, at)).start,
         }
     }
 }
@@ -69,7 +65,7 @@ pub(crate) fn headline_end(raw: &str, blocks: &[Block], positions: Positions) ->
         return None;
     };
     let lead = positions.content_start();
-    let mut at = positions.covers(*span.as_ref()?).end();
+    let mut at = positions.covers(*span.as_ref()?).end;
     let drawer = matches!(
         blocks.get(1),
         Some(Block::Properties { .. } | Block::Drawer { .. })

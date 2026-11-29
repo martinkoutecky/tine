@@ -303,19 +303,17 @@ pub fn physical_outline(
     is_org: bool,
 ) -> Vec<(std::ops::Range<usize>, usize, u32, usize)> {
     let format = if is_org {
-        crate::outline::OutlineFormat::Org
+        tine_text::Format::Org
     } else {
-        crate::outline::OutlineFormat::Markdown
+        tine_text::Format::Markdown
     };
     let page = crate::outline::page(text, format)
-        .unwrap_or_else(|_| tine_text::PageText::preamble_only(text, format.text()));
-    let headers = crate::outline::headers_of(&page);
-    let map = crate::doc::SourceMap::new(page, 0);
-    (headers.iter().enumerate())
+        .unwrap_or_else(|_| tine_text::PageText::preamble_only(text, format));
+    (page.slots().iter().enumerate())
         .map(|(i, h)| {
-            let start = map.block_start(i).unwrap();
-            let end = map.block_start(i + 1).unwrap_or(text.len());
-            (start..end, start + h.prefix_len, h.level, h.content_indent)
+            let start = page.block_start(i).unwrap();
+            let end = page.block_start(i + 1).unwrap_or(text.len());
+            (start..end, start + h.prefix, h.level, h.dedent)
         })
         .collect()
 }

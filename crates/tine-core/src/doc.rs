@@ -12,7 +12,8 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::outline::{self, OutlineFormat};
+use crate::outline;
+use tine_text::Format;
 
 pub mod native;
 mod search;
@@ -597,7 +598,7 @@ pub fn strip_planning_lines(text: &mut tine_text::BlockText, raw: &str) {
         return;
     }
     let positions = text.positions();
-    let planning = crate::block_regions::top_level_render_planning(raw, text.tree(), positions);
+    let planning = crate::block_regions::top_level_render_planning(raw, text);
     let by_start: std::collections::HashMap<_, _> = planning
         .iter()
         .map(|token| (token.span_start, token))
@@ -624,7 +625,7 @@ pub fn strip_planning_lines(text: &mut tine_text::BlockText, raw: &str) {
                     return None;
                 };
                 by_start
-                    .get(&positions.covers(Span(*start, *start)).start())
+                    .get(&positions.covers(Span(*start, *start)).start)
                     .map(|token| (index, token.line_start, token.has_trailing_body))
             })
             .collect();
@@ -736,7 +737,7 @@ pub fn parse(content: &str) -> Document {
 /// are normalized for parsing; the store restores them when writing.
 pub fn parse_with_opts(content: &str) -> (Document, SerializeOpts) {
     let content = &normalize_line_endings(content);
-    let page = outline::page_or_preamble(content, content, OutlineFormat::Markdown);
+    let page = outline::page_or_preamble(content, content, Format::Markdown);
     (document_of(&page, false).0, SerializeOpts::of_page(&page))
 }
 
@@ -750,7 +751,7 @@ pub use crate::outline::SourceMap;
 pub(crate) struct Outlined<'a> {
     pub lf: std::borrow::Cow<'a, str>,
     pub document: Document,
-    pub headers: Vec<outline::Header>,
+    pub headers: Vec<tine_text::Slot>,
     pub map: Option<SourceMap>,
 }
 
@@ -759,13 +760,13 @@ pub(crate) fn parse_outlined(text: &str, is_org: bool, mapped: bool) -> Outlined
     // physical layer reads the native text and joins its lines with `\n`.
     let lf = normalize_line_endings(text);
     let format = if is_org {
-        OutlineFormat::Org
+        Format::Org
     } else {
-        OutlineFormat::Markdown
+        Format::Markdown
     };
     let page = outline::page_or_preamble(text, &lf, format);
     let (document, pre) = document_of(&page, is_org);
-    let headers = outline::headers_of(&page);
+    let headers = page.slots().to_vec();
     Outlined {
         lf,
         document,
@@ -778,17 +779,12 @@ pub(crate) fn parse_outlined(text: &str, is_org: bool, mapped: bool) -> Outlined
 /// drops the pre-block's trailing blank lines; the lines the physical layer
 /// does not read (its tail) are in neither. O(page bytes).
 pub(crate) fn document_of(page: &tine_text::PageText<'_>, is_org: bool) -> (Document, usize) {
-    let line = |i: usize| {
-        let (range, brk) = page.line(i);
-        &page.text()[range.start..brk]
-    };
-    let first = page.slots().first().map_or(page.read_lines(), |s| s.line());
-    let mut pre = first;
-    while !is_org && pre > 0 && line(pre - 1).trim().is_empty() {
+    let mut pre = page.slots().first().map_or(page.read_lines(), |s| s.line);
+    while !is_org && pre > 0 && page.text()[page.payload(pre - 1)].trim().is_empty() {
         pre -= 1;
     }
     let document = Document {
-        pre_block: (pre > 0).then(|| outline::pre_block(page, pre)),
+        pre_block: (pre > 0).then(|| page.content(0..pre)),
         roots: outline::blocks(page, is_org),
         org: is_org,
     };
@@ -846,21 +842,19 @@ impl SerializeOpts {
             None => SerializeOpts::default(),
             Some(s) => {
                 let s = normalize_line_endings(s);
-                Self::of_page(&outline::page_or_preamble(&s, &s, OutlineFormat::Markdown))
+                Self::of_page(&outline::page_or_preamble(&s, &s, Format::Markdown))
             }
         }
     }
     /// The knobs of a page read from its LF form, from the reader's own lines
     /// and slots. O(lines before the first slot + slots).
     fn of_page(page: &tine_text::PageText<'_>) -> Self {
-        let line = |i: usize| {
-            let (range, brk) = page.line(i);
-            &page.text()[range.start..brk]
-        };
         Self {
             trailing_newlines: crate::org::trailing_newlines(page.text()),
             blank_after_props: match page.slots().first() {
-                Some(slot) if slot.line() > 0 => line(slot.line() - 1).trim().is_empty(),
+                Some(slot) if slot.line > 0 => {
+                    page.text()[page.payload(slot.line - 1)].trim().is_empty()
+                }
                 _ => true,
             },
             indent: detect_indent(page),
@@ -883,8 +877,8 @@ fn detect_indent(page: &tine_text::PageText<'_>) -> String {
     for slot in page.slots() {
         // Inspect only the structural prefix lsdoc already identified. Literal
         // lines cannot contribute a bogus indent unit.
-        let start = page.line(slot.line()).0.start;
-        let prefix = &page.text()[start..start + page.line_layout(slot.line())];
+        let start = page.line(slot.line).start;
+        let prefix = &page.text()[start..start + page.removed(slot.line)];
         let lead_len = prefix.len() - prefix.trim_start_matches([' ', '\t']).len();
         if lead_len == 0 {
             continue;

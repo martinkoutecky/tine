@@ -16,9 +16,9 @@
 //! positions. The interface and its questions are listed in `block.md`
 //! (`tests/interface.rs` compares it with this module).
 
-use crate::bound::{self, admit_block_source, bounded_blocks, bounded_projection};
+use crate::bound::{self, admit_block_source, bounded_blocks};
 use crate::Format;
-use lsdoc::ast::{Block, Inline, ListItem, Projection, Refs, Span};
+use lsdoc::ast::{Block, Inline, ListItem, Refs, Span};
 use std::ops::Range;
 
 /// The bytes of the head put before the trimmed stored text (`- `, `* `,
@@ -56,7 +56,8 @@ impl BlockText {
     /// it finds outside property values (property values' members are
     /// `property_refs`' answer). One parse, as [`Self::titled`].
     pub fn projected(raw: &str, format: Format) -> (Self, Refs) {
-        let (mut projection, positions) = parse_projected(raw, format);
+        let parse = lsdoc::parse_format_without_property_page_refs;
+        let (mut projection, positions) = parse_with(raw, format, false, parse, |p| &mut p.blocks);
         restore_bare_task(raw, format, positions, &mut projection.blocks);
         let text = BlockText {
             tree: projection.blocks,
@@ -106,20 +107,17 @@ impl Positions {
     /// The stored bytes a parsed node covers: each end `x` at `lead + (x - 2)`,
     /// an end inside the head at the content start, an end past the stored
     /// text at its end. Total. O(1).
-    pub fn covers(self, span: Span) -> StoredRange {
-        StoredRange {
-            start: self.cover(span.0),
-            end: self.cover(span.1),
-        }
+    pub fn covers(self, span: Span) -> Range<usize> {
+        self.cover(span.0)..self.cover(span.1)
     }
 
     /// The stored bytes an edit of the parsed span replaces: each end `x` at
     /// `lead + (x - 2)`; `None` when an end is inside the head, the span is
     /// reversed, or it ends past the stored text. O(1).
-    pub fn cut(self, span: Span) -> Option<StoredRange> {
+    pub fn cut(self, span: Span) -> Option<Range<usize>> {
         let at = |x: usize| x.checked_sub(HEAD)?.checked_add(self.lead);
         let (start, end) = (at(span.0)?, at(span.1)?);
-        (start <= end && end <= self.len).then_some(StoredRange { start, end })
+        (start <= end && end <= self.len).then_some(start..end)
     }
 
     /// Where the stored content the parse reads starts: after the leading
@@ -133,48 +131,12 @@ impl Positions {
     }
 }
 
-/// A byte range of a block's stored text, as [`Positions`] answers it.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct StoredRange {
-    start: usize,
-    end: usize,
-}
-
-impl StoredRange {
-    /// The first byte.
-    pub fn start(self) -> usize {
-        self.start
-    }
-    /// The byte after the last.
-    pub fn end(self) -> usize {
-        self.end
-    }
-    /// `start..end`.
-    pub fn range(self) -> Range<usize> {
-        self.start..self.end
-    }
-}
-
+/// A code span the parse input hides, at its parser offsets, with its text.
 #[derive(Debug)]
 struct ProtectedCode {
     start: usize,
     end: usize,
     text: String,
-}
-
-struct Prepared {
-    input: String,
-    protected: Vec<ProtectedCode>,
-}
-
-enum Preparation {
-    /// The ordinary path: exactly the framed input that lsdoc requires.
-    /// In particular, there is no cloned source buffer or eager fallback.
-    Plain(String),
-    /// The exceptional line-leading-code path. The stored text is kept
-    /// borrowed by the caller and its fallback input is allocated only if
-    /// restoration fails.
-    Protected(Prepared),
 }
 
 #[derive(Debug)]
@@ -289,61 +251,48 @@ fn discover_markdown_candidates(trimmed: &str) -> Vec<Candidate> {
     candidates
 }
 
-fn prepare_markdown(trimmed: &str, head: &str) -> Preparation {
-    // Most blocks have neither a backtick nor a property separator. Keep their
-    // pre-fix cost shape: one required framed String and no protection
-    // census, source clone, restoration walk, or fallback. This cheap immutable
-    // prefilter also keeps ordinary properties (`key:: value`) on the fast path.
-    if !trimmed.contains('`') || !trimmed.contains("::") {
-        return Preparation::Plain(format!("{head}{trimmed}"));
+/// The framed parser input of the trimmed stored text, and the code spans it
+/// hides. Most blocks have neither a backtick nor a property separator (and
+/// Org has no such span): one String, no census, copy or restoration walk.
+/// The prefilter also keeps ordinary properties (`key:: value`) on that path.
+fn prepare(trimmed: &str, format: Format, untitled: bool) -> (String, Vec<ProtectedCode>) {
+    let mut input = format!("{}{trimmed}", head(format, untitled));
+    if format == Format::Org || !trimmed.contains('`') || !trimmed.contains("::") {
+        return (input, Vec::new());
     }
-
-    // Discovery is immutable. Only an actual line-leading inline-code candidate
-    // earns the exceptional copy/mutation work below.
     let candidates = discover_markdown_candidates(trimmed);
     if candidates.is_empty() {
-        return Preparation::Plain(format!("{head}{trimmed}"));
+        return (input, Vec::new());
     }
-
-    let mut protected_input = trimmed.as_bytes().to_vec();
+    let mut bytes = std::mem::take(&mut input).into_bytes();
     let mut protected = Vec::with_capacity(candidates.len());
     for candidate in candidates {
         let content_start = candidate.opener + candidate.ticks;
-        let mut at = content_start;
-        while at < candidate.close {
-            if protected_input[at] == b':'
-                && at + 1 < candidate.close
-                && protected_input[at + 1] == b':'
-            {
-                protected_input[at] = b';';
-                protected_input[at + 1] = b';';
+        let (mut at, close) = (content_start + HEAD, candidate.close + HEAD);
+        while at < close {
+            if bytes[at] == b':' && at + 1 < close && bytes[at + 1] == b':' {
+                bytes[at..at + 2].copy_from_slice(b";;");
                 at += 2;
             } else {
                 // Hide non-closing tick runs and EOLs from lsdoc's narrower
                 // inline scanners. Every byte keeps its width and the full code
-                // text is restored by exact span below.
-                if protected_input[at] == b'`' {
-                    protected_input[at] = b'~';
-                } else if protected_input[at] == b'\n' || protected_input[at] == b'\r' {
-                    protected_input[at] = b' ';
+                // text is restored by exact span.
+                match bytes[at] {
+                    b'`' => bytes[at] = b'~',
+                    b'\n' | b'\r' => bytes[at] = b' ',
+                    _ => {}
                 }
                 at += 1;
             }
         }
         protected.push(ProtectedCode {
-            // The parser offsets of the code node: after the head.
             start: candidate.opener + HEAD,
-            end: candidate.close + candidate.ticks + HEAD,
+            end: close + candidate.ticks,
             text: trimmed[content_start..candidate.close].to_string(),
         });
     }
-
-    let protected_text =
-        String::from_utf8(protected_input).expect("ASCII replacement preserves UTF-8");
-    Preparation::Protected(Prepared {
-        input: format!("{head}{protected_text}"),
-        protected,
-    })
+    let input = String::from_utf8(bytes).expect("ASCII replacement preserves UTF-8");
+    (input, protected)
 }
 
 /// The head put before the trimmed stored text. `untitled` puts the text on
@@ -355,15 +304,6 @@ fn head(format: Format, untitled: bool) -> &'static str {
         (Format::Org, true) => "*\n",
         (Format::Markdown, false) => "- ",
         (Format::Markdown, true) => "-\n",
-    }
-}
-
-/// The framed parser input of the trimmed stored text.
-fn prepare(trimmed: &str, format: Format, untitled: bool) -> Preparation {
-    let head = head(format, untitled);
-    match format {
-        Format::Org => Preparation::Plain(format!("{head}{trimmed}")),
-        Format::Markdown => prepare_markdown(trimmed, head),
     }
 }
 
@@ -497,8 +437,7 @@ fn restore_bare_task(raw: &str, format: Format, positions: Positions, blocks: &m
     }
     // The headline's source up to the word, where lsdoc located them (`# TODO`
     // stays a heading). At the end of input lsdoc has already decided it.
-    let title = positions.covers(Span(*head, *word_end));
-    let (head, end) = (title.start(), title.end());
+    let Range { start: head, end } = positions.covers(Span(*head, *word_end));
     if end == raw.len() || !raw.is_char_boundary(head) || !raw.is_char_boundary(end) {
         return;
     }
@@ -563,13 +502,6 @@ fn blank_inline(inline: &Inline) -> bool {
     }
 }
 
-fn lsdoc_format(format: Format) -> &'static str {
-    match format {
-        Format::Org => "org",
-        Format::Markdown => "md",
-    }
-}
-
 // Parses and leading-trim scans per read, pinned by the tests below (PC-3).
 #[cfg(test)]
 thread_local! {
@@ -578,62 +510,36 @@ thread_local! {
 }
 
 fn parse_framed(raw: &str, format: Format, untitled: bool) -> (Vec<Block>, Positions) {
-    #[cfg(test)]
-    PARSES.with(|n| n.set(n.get() + 1));
-    admit_block_source(raw);
-    let (trimmed, positions) = trimmed(raw);
-    let prepared = match prepare(trimmed, format, untitled) {
-        Preparation::Plain(input) => {
-            return (
-                bounded_blocks(lsdoc::parse(&input, lsdoc_format(format))),
-                positions,
-            )
-        }
-        Preparation::Protected(prepared) => prepared,
-    };
-    let mut blocks = lsdoc::parse(&prepared.input, "md");
-    let mut restored = vec![false; prepared.protected.len()];
-    restore_blocks(&mut blocks, &prepared.protected, &mut restored);
-    let blocks = if restored.iter().all(|value| *value) {
-        bounded_blocks(blocks)
-    } else {
-        // Fail closed: an unanticipated parser shape may retain lsdoc's original
-        // classification, but transformed bytes must never leak into the AST.
-        let head = head(format, untitled);
-        bounded_blocks(lsdoc::parse(&format!("{head}{trimmed}"), "md"))
-    };
-    (blocks, positions)
+    parse_with(raw, format, untitled, lsdoc::parse, |blocks| blocks)
 }
 
-fn parse_projected(raw: &str, format: Format) -> (Projection, Positions) {
+/// One parse of `raw`'s framed input with `parse` (lsdoc's tree or
+/// projection; `tree` is its tree), the hidden code restored, under the tree
+/// bound.
+fn parse_with<T>(
+    raw: &str,
+    format: Format,
+    untitled: bool,
+    parse: fn(&str, &str) -> T,
+    tree: fn(&mut T) -> &mut Vec<Block>,
+) -> (T, Positions) {
     #[cfg(test)]
     PARSES.with(|n| n.set(n.get() + 1));
     admit_block_source(raw);
     let (trimmed, positions) = trimmed(raw);
-    let prepared = match prepare(trimmed, format, false) {
-        Preparation::Plain(input) => {
-            return (
-                bounded_projection(lsdoc::parse_format_without_property_page_refs(
-                    &input,
-                    lsdoc_format(format),
-                )),
-                positions,
-            )
-        }
-        Preparation::Protected(prepared) => prepared,
-    };
-    let mut projection = lsdoc::parse_format_without_property_page_refs(&prepared.input, "md");
-    let mut restored = vec![false; prepared.protected.len()];
-    restore_blocks(&mut projection.blocks, &prepared.protected, &mut restored);
-    let projection = if restored.iter().all(|value| *value) {
-        bounded_projection(projection)
-    } else {
-        bounded_projection(lsdoc::parse_format_without_property_page_refs(
-            &format!("- {trimmed}"),
-            "md",
-        ))
-    };
-    (projection, positions)
+    let (input, protected) = prepare(trimmed, format, untitled);
+    let lsdoc_format = if format == Format::Org { "org" } else { "md" };
+    let mut parsed = parse(&input, lsdoc_format);
+    let mut restored = vec![false; protected.len()];
+    restore_blocks(tree(&mut parsed), &protected, &mut restored);
+    if !restored.iter().all(|value| *value) {
+        // Fail closed: an unanticipated parser shape may retain lsdoc's original
+        // classification, but transformed bytes must never leak into the AST.
+        parsed = parse(&format!("{}{trimmed}", head(format, untitled)), "md");
+    }
+    let blocks = tree(&mut parsed);
+    *blocks = bounded_blocks(std::mem::take(blocks));
+    (parsed, positions)
 }
 
 #[cfg(test)]
@@ -807,25 +713,32 @@ mod tests {
             "inline `code` without a separator",
             "a:: value with `later code`",
         ] {
-            let Preparation::Plain(input) = prepare(raw, MD, false) else {
-                panic!("ordinary block entered protection path: {raw}")
-            };
+            let (input, protected) = prepare(raw, MD, false);
+            assert!(
+                protected.is_empty(),
+                "ordinary block entered protection path: {raw}"
+            );
             assert_eq!(input, format!("- {raw}"));
         }
 
-        let Preparation::Plain(input) = prepare("DONE finished", ORG, false) else {
-            panic!("Org must never enter the Markdown protection path")
-        };
+        let (input, protected) = prepare("DONE finished", ORG, false);
+        assert!(
+            protected.is_empty(),
+            "Org must never enter the Markdown protection path"
+        );
         assert_eq!(input, "* DONE finished");
+        // Org never protects, even a Markdown property look-alike.
+        assert!(prepare("`a:: b` tail", ORG, false).1.is_empty());
     }
 
     #[test]
     fn property_lookalike_enters_the_exceptional_path() {
-        let Preparation::Protected(prepared) = prepare("`a:: b` tail", MD, false) else {
-            panic!("line-leading inline code requires protection")
-        };
-        assert_eq!(prepared.protected.len(), 1);
-        assert_eq!(prepared.input, "- `a;; b` tail");
+        let (input, protected) = prepare("`a:: b` tail", MD, false);
+        assert_eq!(protected.len(), 1);
+        assert_eq!(input, "- `a;; b` tail");
+        // The hidden span is restored from the stored text.
+        let tree = json(BlockText::titled("`a:: b` tail", MD).tree());
+        assert!(tree.contains("a:: b") && !tree.contains("a;; b"), "{tree}");
     }
 
     /// Stored texts with leads of the trimmed set (and NEL, which it keeps),
@@ -868,11 +781,7 @@ mod tests {
                     for b in 0..framed + 3 {
                         let want = (a >= 2 && b >= 2 && a <= b && lead + b - 2 <= raw.len())
                             .then(|| (lead + a - 2)..(lead + b - 2));
-                        assert_eq!(
-                            p.cut(Span(a, b)).map(StoredRange::range),
-                            want,
-                            "{raw:?} {a}..{b}"
-                        );
+                        assert_eq!(p.cut(Span(a, b)), want, "{raw:?} {a}..{b}");
                     }
                 }
             }
@@ -890,12 +799,12 @@ mod tests {
             for a in 0..raw.len() + 6 {
                 for b in [0, 1, a, a + 1, raw.len() + 9] {
                     let r = p.covers(Span(a, b));
-                    assert_eq!((r.start(), r.end()), (map(a), map(b)), "{raw:?} {a}..{b}");
+                    assert_eq!((r.start, r.end), (map(a), map(b)), "{raw:?} {a}..{b}");
                 }
             }
         }
         let p = BlockText::titled("x", MD).positions();
-        assert_eq!(p.covers(Span(2, 4)).range(), 0..1);
+        assert_eq!(p.covers(Span(2, 4)), 0..1);
     }
 
     /// The window's tree is the parsed tree with every position through
@@ -908,7 +817,7 @@ mod tests {
                 let text = BlockText::titled(&raw, format);
                 let p = text.positions();
                 let want =
-                    lsdoc::blocks_to_json_mapped(text.tree(), &|at| p.covers(Span(at, at)).start())
+                    lsdoc::blocks_to_json_mapped(text.tree(), &|at| p.covers(Span(at, at)).start)
                         .unwrap();
                 assert_eq!(text.json(), want, "{raw:?}");
                 for block in text.tree() {
@@ -916,7 +825,7 @@ mod tests {
                         continue;
                     };
                     let r = p.covers(span);
-                    let written = format!("\"span\":[{},{}]", r.start(), r.end());
+                    let written = format!("\"span\":[{},{}]", r.start, r.end);
                     assert!(text.json().contains(&written), "{raw:?} {written}");
                 }
             }

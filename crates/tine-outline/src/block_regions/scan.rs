@@ -6,7 +6,7 @@ use crate::block_text::Coords;
 use lsdoc::ast::{Block, Inline, ListItem};
 use serde::Serialize;
 use std::collections::HashMap;
-use tine_text::Positions;
+use tine_text::BlockText;
 
 /// A parser-recognized token used by the date chips and body renderer.
 /// `span_start` is the stored start of the token's node, as the window's tree
@@ -26,14 +26,10 @@ pub struct RenderPlanning {
 
 /// Collect top-level display planning from a block's existing AST.
 /// Visits top-level nodes and their direct inline flows, with no structural regions.
-pub fn top_level_render_planning(
-    raw: &str,
-    blocks: &[Block],
-    positions: Positions,
-) -> Vec<RenderPlanning> {
-    let coords = Coords::Block(positions);
+pub fn top_level_render_planning(raw: &str, text: &BlockText) -> Vec<RenderPlanning> {
+    let coords = Coords::Block(text.positions());
     let mut planning = PlanningScan::for_render();
-    for inline in blocks.iter().filter_map(flow_inline) {
+    for inline in text.tree().iter().filter_map(flow_inline) {
         visit_inline(raw, inline, coords, None, &mut planning, Some(true));
     }
     planning.into_render()
@@ -461,12 +457,11 @@ mod tests {
                 format!("{delimiter}code{delimiter} ").repeat(999)
             );
             let text = BlockText::titled(&raw, text_format(org));
-            let (blocks, positions) = (text.tree(), text.positions());
             INLINE_LITERAL_RECORDS.set(0);
-            from_blocks_with_planning(&raw, org, blocks, positions);
+            from_blocks_with_planning(&raw, org, &text);
             assert_eq!(INLINE_LITERAL_RECORDS.get(), 1000, "{delimiter}");
             INLINE_LITERAL_RECORDS.set(0);
-            let planning = top_level_render_planning(&raw, blocks, positions);
+            let planning = top_level_render_planning(&raw, &text);
             assert_eq!(planning.len(), 1, "{delimiter}");
             assert_eq!(planning[0].kind, "Deadline", "{delimiter}");
             assert_eq!(INLINE_LITERAL_RECORDS.get(), 0, "{delimiter}");
@@ -505,12 +500,7 @@ mod tests {
                                 let raw = format!("prose{newline}{run}{tail}{newline}after");
                                 let text = BlockText::titled(&raw, text_format(org));
                                 PLANNING_BOUNDARY_BYTES.set(0);
-                                let (regions, _) = from_blocks_with_planning(
-                                    &raw,
-                                    org,
-                                    text.tree(),
-                                    text.positions(),
-                                );
+                                let (regions, _) = from_blocks_with_planning(&raw, org, &text);
                                 assert_eq!(
                                     regions.planning.len(),
                                     1,
@@ -536,8 +526,7 @@ mod tests {
         for org in [false, true] {
             let raw = "Review\nSCHEDULED: <2026-11-19\n Thu> DEADLINE: <2026-11-20 Fri> tail\nCLOSED: [2026-11-21 Sat]";
             let text = BlockText::titled(raw, text_format(org));
-            let (regions, render) =
-                from_blocks_with_planning(raw, org, text.tree(), text.positions());
+            let (regions, render) = from_blocks_with_planning(raw, org, &text);
             assert_eq!(
                 regions
                     .planning

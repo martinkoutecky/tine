@@ -46,11 +46,12 @@ use std::ops::Range;
 
 use crate::config::FileNameFormat;
 use crate::doc::{property_key_norm, DocBlock};
-use crate::outline::{self, OutlineFormat};
+use crate::outline;
 use crate::query::macro_text::{macro_safe, query_macro_extents, recognizable_macro, FormFamily};
 use crate::reference_evidence::RewriteTarget;
 use crate::refs::{is_linkable_property_separator, page_key};
 use crate::text_trace::{TextTrace, TraceError};
+use tine_text::Format;
 
 /// A covered site model r6 O7 reports: one the span writer cannot faithfully
 /// realize (left as it is), or a property key written in key spelling that
@@ -632,14 +633,14 @@ fn page_edits(
     is_org: bool,
     renames: &Renames<'_>,
     readings: &crate::reference_evidence::RenameReadings,
-    parsed: Option<(&[outline::Header], &crate::doc::Document)>,
+    parsed: Option<(&[tine_text::Slot], &crate::doc::Document)>,
 ) -> Vec<Edit> {
     #[cfg(feature = "test-counters")]
     crate::text_trace::work::page_walk();
     let format = if is_org {
-        OutlineFormat::Org
+        Format::Org
     } else {
-        OutlineFormat::Markdown
+        Format::Markdown
     };
     // An outline lsdoc cannot represent has no blocks: the page parse reads the
     // whole text as the pre-block (`doc::parse`), and so does the rename.
@@ -675,11 +676,11 @@ fn page_edits(
         let end = headers.get(n + 1).map_or(lines.len(), |next| next.line);
         // Mirror `outline::blocks`: the header line after its prefix, then each
         // continuation dedented; remember where each piece starts in the page.
-        let first_line = &lines[header.line][header.prefix_len..];
+        let first_line = &lines[header.line][header.prefix..];
         let mut raw = first_line.to_string();
-        let mut pieces = vec![(0usize, line_starts[header.line] + header.prefix_len)];
+        let mut pieces = vec![(0usize, line_starts[header.line] + header.prefix)];
         for (k, line) in lines.iter().enumerate().take(end).skip(header.line + 1) {
-            let kept = crate::doc::continuation_raw(line, header.content_indent);
+            let kept = crate::doc::continuation_raw(line, header.dedent);
             raw.push('\n');
             pieces.push((raw.len(), line_starts[k] + line.len() - kept.len()));
             raw.push_str(kept);

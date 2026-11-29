@@ -442,35 +442,23 @@ pub fn parse(raw: &str, is_org: bool) -> BlockRegions {
     };
     #[cfg(target_arch = "wasm32")]
     let text = BlockText::titled(raw, text_format(is_org));
-    from_blocks(raw, is_org, text.tree(), text.positions())
+    from_blocks(raw, is_org, &text)
 }
 
-/// Derive regions from render's existing tree of `raw`'s read (`blocks`,
-/// placed by `positions`); O(block bytes), zero parses.
-pub fn from_blocks(
-    raw: &str,
-    is_org: bool,
-    blocks: &[Block],
-    positions: Positions,
-) -> BlockRegions {
-    mapped_regions(
-        raw,
-        is_org,
-        blocks,
-        Coords::Block(positions),
-        &mut PlanningScan::default(),
-    )
+/// Derive regions from render's existing read of `raw`; O(block bytes), zero parses.
+pub fn from_blocks(raw: &str, is_org: bool, text: &BlockText) -> BlockRegions {
+    let planning = &mut PlanningScan::default();
+    mapped_regions(raw, is_org, text.tree(), Some(text.positions()), planning)
 }
 
 /// Structural and display planning ranges from the render tree in one pass.
 pub fn from_blocks_with_planning(
     raw: &str,
     is_org: bool,
-    blocks: &[Block],
-    positions: Positions,
+    text: &BlockText,
 ) -> (BlockRegions, Vec<RenderPlanning>) {
-    let mut planning = PlanningScan::for_render();
-    let regions = mapped_regions(raw, is_org, blocks, Coords::Block(positions), &mut planning);
+    let (blocks, mut planning) = (text.tree(), PlanningScan::for_render());
+    let regions = mapped_regions(raw, is_org, blocks, Some(text.positions()), &mut planning);
     (regions, planning.into_render())
 }
 
@@ -485,13 +473,8 @@ pub fn parse_document(raw: &str, is_org: bool) -> BlockRegions {
             ..Default::default()
         };
     };
-    mapped_regions(
-        raw,
-        is_org,
-        &parsed.blocks,
-        Coords::Document,
-        &mut PlanningScan::default(),
-    )
+    let planning = &mut PlanningScan::default();
+    mapped_regions(raw, is_org, &parsed.blocks, None, planning)
 }
 
 /// The accepted header of a block's first node, with token spans when `locate`.
@@ -529,25 +512,21 @@ fn header_of(raw: &str, blocks: &[Block], locate: bool) -> Header {
 /// answer as `parse(raw, is_org).header`, without the regions walk or its JSON. Typing paths
 /// that need just the task marker use this lighter door. O(block bytes).
 pub fn header_tokens(raw: &str, is_org: bool) -> Header {
-    header_of(
-        raw,
-        BlockText::titled(raw, text_format(is_org)).tree(),
-        true,
-    )
+    let text = BlockText::titled(raw, text_format(is_org));
+    header_of(raw, text.tree(), true)
 }
 
+/// Regions of `blocks`, a block read placed by `positions` or (none) a whole
+/// document's parse at its own offsets.
 fn mapped_regions(
     raw: &str,
     is_org: bool,
     blocks: &[Block],
-    coords: Coords,
+    positions: Option<Positions>,
     planning: &mut PlanningScan,
 ) -> BlockRegions {
     let mut result = BlockRegions::default();
-    let positions = match coords {
-        Coords::Document => None,
-        Coords::Block(positions) => Some(positions),
-    };
+    let coords = positions.map_or(Coords::Document, Coords::Block);
     let document = positions.is_none();
     result.header = header_of(raw, blocks, !document);
     // A whole document has no headline: its page-level rows keep the first

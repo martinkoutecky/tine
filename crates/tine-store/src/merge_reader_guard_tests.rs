@@ -105,7 +105,7 @@ const METHODS: &[(&str, Option<&str>, &str)] = &[
         Some("map"),
         "source map: line end before its terminator",
     ),
-    ("indent", Some("map"), "source map"),
+    ("slots", Some("map"), "source map: the blocks' header lines"),
     ("line", Some("map"), "source map"),
     ("line_at", Some("map"), "source map"),
     ("lines", Some("map"), "source map: physical line indices"),

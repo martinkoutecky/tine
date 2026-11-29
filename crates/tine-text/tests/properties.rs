@@ -4,21 +4,22 @@
 //! (`docs/block-text-model/lean/BlockText.lean`) checks that theorem's
 //! statement on this crate's reader:
 //!
-//! - `r0`: the pieces, trailers included, concatenate to the file.
+//! - `r0`: the lines, trailer included, concatenate to the file.
 //! - `gap_total`, `gap_monotone`, `gap_strict`: a content offset maps to a file
-//!   byte inside its slot; the map is monotone, strictly so on the content.
+//!   byte inside its block; the map is monotone, strictly so on the content.
 //! - `text_address_inverse`, `content_newline`: a text byte maps to itself at
 //!   one file byte; a `"\n"` maps to its line's break and the next line's
 //!   removed indent.
 //!
-//! Content equality: every slot's content is develop's `DocBlock.raw`
+//! Content equality: every block's content is develop's `DocBlock.raw`
 //! (`develop_reader`, the frozen reader).
 
 mod develop_reader;
 
+use std::ops::Range;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
-use tine_text::{Break, Format, Owner, PageText};
+use tine_text::{lf_form, Format, PageText, Refusal};
 
 /// What one page check covered.
 #[derive(Default, Debug)]
@@ -36,19 +37,41 @@ fn format_of(path: &Path) -> Format {
     }
 }
 
-/// The owners of `page`, in file order.
-fn owners(page: &PageText<'_>) -> impl Iterator<Item = Owner> {
-    std::iter::once(Owner::Preamble).chain((0..page.slots().len()).map(Owner::Slot))
+fn read(text: &str, format: Format) -> Result<PageText<'_>, Refusal> {
+    PageText::read(text, &lf_form(text), format)
+}
+
+/// Block `n`'s content.
+fn content(page: &PageText<'_>, n: usize) -> String {
+    page.content(page.block(n))
+}
+
+/// Line `i`'s break.
+fn brk<'a>(page: &PageText<'a>, i: usize) -> &'a str {
+    &page.text()[page.end(i)..page.line(i).end]
+}
+
+/// The file bytes of `lines`.
+fn bytes(page: &PageText<'_>, lines: Range<usize>) -> Range<usize> {
+    page.line(lines.start).start..page.line(lines.end - 1).end
+}
+
+/// The lines of the preamble, then of each block.
+fn owners(page: &PageText<'_>) -> Vec<Range<usize>> {
+    let pre = page.slots().first().map_or(page.read_lines(), |s| s.line);
+    let blocks = (0..page.slots().len()).map(|n| page.block(n));
+    std::iter::once(0..pre).chain(blocks).collect()
 }
 
 /// R0, the map theorems and content equality, for one page.
 fn check_read<'a>(text: &'a str, format: Format, seen: &mut Seen) -> Option<PageText<'a>> {
     seen.pages += 1;
     let org = format == Format::Org;
-    let page = match PageText::read(text.as_bytes(), format) {
+    let page = match read(text, format) {
         Ok(page) => page,
         Err(refusal) => {
             seen.refused += 1;
+            seen.mid_line += usize::from(refusal == Refusal::SharedLine);
             assert!(
                 develop_reader::blocks(text, org).is_err(),
                 "{refusal:?} where develop reads {text:?}"
@@ -57,71 +80,63 @@ fn check_read<'a>(text: &'a str, format: Format, seen: &mut Seen) -> Option<Page
         }
     };
     r0_holds(&page);
-    // Content equality with develop, where develop gives the page an outline.
+    // Content equality with develop.
+    let ours: Vec<(u32, String)> = (0..page.slots().len())
+        .map(|n| (page.slots()[n].level, content(&page, n)))
+        .collect();
     let develop = develop_reader::blocks(text, org);
-    let representable =
-        (0..page.slots().len()).all(|n| page.opens_line(n) && !page.slots()[n].opaque());
-    if representable {
-        let ours: Vec<(u32, String)> = (0..page.slots().len())
-            .map(|n| (page.slots()[n].level(), page.content(n)))
-            .collect();
-        assert_eq!(ours, develop.expect("develop reads it"), "{text:?}");
-    } else {
-        seen.mid_line += 1;
-        assert!(develop.is_err(), "develop reads {text:?}");
-    }
+    assert_eq!(ours, develop.expect("develop reads it"), "{text:?}");
     seen.slots += page.slots().len();
     map_theorems_hold(&page);
-    check_breaks_against_lsdoc(&page);
+    check_breaks_against_lsdoc(&page, format);
     Some(page)
 }
 
-/// R0: each owner's pieces and then its trailer pieces start where the
-/// previous ended, and together they are the file. Only the last owner has a
-/// trailer, and a trailer piece is an empty line.
+/// R0: the owners' lines and then the trailer's start where the previous
+/// ended, and together they are the file. A line's text has no break and
+/// follows what was removed; only the last line has no break; a trailer line
+/// is an empty line.
 fn r0_holds(page: &PageText<'_>) {
     let text = page.text();
-    let last = match page.slots().len() {
-        0 => Owner::Preamble,
-        n => Owner::Slot(n - 1),
-    };
     let mut at = 0;
     for owner in owners(page) {
-        assert_eq!(page.range(owner).start, at, "{owner:?} of {text:?}");
-        for piece in page.pieces(owner) {
-            assert_eq!(piece.layout.start, at, "{text:?}");
-            assert_eq!(piece.layout.end, piece.text.start);
-            assert_eq!(piece.text.end, piece.brk.start);
-            assert_eq!(&text[piece.brk.clone()], piece.kind.as_str(), "{text:?}");
-            assert!(!text[piece.text.clone()].contains(['\n', '\r']), "{text:?}");
-            at = piece.brk.end;
+        for i in owner {
+            assert_eq!(page.line(i).start, at, "{text:?}");
+            assert_eq!(page.payload(i).start, page.line(i).start + page.removed(i));
+            assert_eq!(page.payload(i).end, page.end(i));
+            assert!(!text[page.payload(i)].contains(['\n', '\r']), "{text:?}");
+            at = page.line(i).end;
         }
-        if owner == last {
-            assert_eq!(page.read_end(), at, "{text:?}");
-        }
-        for piece in page.trailer(owner) {
-            assert_eq!(owner, last, "{text:?}");
-            assert_eq!(piece.layout.start, at, "{text:?}");
-            assert!(piece.layout.is_empty() && piece.text.is_empty(), "{text:?}");
-            assert_eq!(&text[piece.brk.clone()], piece.kind.as_str(), "{text:?}");
-            at = piece.brk.end;
-        }
-        assert_eq!(page.range(owner).end, at, "{owner:?} of {text:?}");
+    }
+    assert_eq!(page.read_end(), at, "{text:?}");
+    for i in page.read_lines()..page.lines().end {
+        assert_eq!(page.line(i).start, at, "{text:?}");
+        assert!(
+            page.payload(i).is_empty() && page.removed(i) == 0,
+            "{text:?}"
+        );
+        at = page.line(i).end;
+    }
+    for i in page.lines() {
+        let last = i + 1 == page.lines().end;
+        assert!(matches!(brk(page, i), "\n" | "\r\n" | "\r") || last && brk(page, i).is_empty());
     }
     assert_eq!(at, text.len(), "{text:?}");
 }
 
-/// Slot `n`'s gaps: the file byte of every content offset, and two past the
+/// Block `n`'s gaps: the file byte of every content offset, and two past the
 /// end (which clamp to the end).
 fn gaps(page: &PageText<'_>, n: usize) -> Vec<usize> {
-    let map = page.content_map(Owner::Slot(n));
-    (0..=map.len() + 2).map(|at| map.to_file(at)).collect()
+    let len = content(page, n).len();
+    (0..=len + 2)
+        .map(|at| page.to_file(page.block(n), at))
+        .collect()
 }
 
-/// `gap_total`: every gap of a slot is inside the slot's bytes.
+/// `gap_total`: every gap of a block is inside the block's bytes.
 fn gap_total_holds(page: &PageText<'_>) {
     for n in 0..page.slots().len() {
-        let range = page.range(Owner::Slot(n));
+        let range = bytes(page, page.block(n));
         for gap in gaps(page, n) {
             assert!(range.start <= gap && gap <= range.end, "{:?}", page.text());
         }
@@ -140,11 +155,11 @@ fn gap_monotone_holds(page: &PageText<'_>) {
 }
 
 /// `gap_strict`: on the content's offsets the map is strictly increasing. Its
-/// premise, that the slot is what the lexer reads, holds for every slot read
-/// from bytes, which is the only way to make one.
+/// premise, that the block is what the lexer reads, holds for every block read
+/// from text, which is the only way to make one.
 fn gap_strict_holds(page: &PageText<'_>) {
     for n in 0..page.slots().len() {
-        let len = page.content_map(Owner::Slot(n)).len();
+        let len = content(page, n).len();
         let gaps = gaps(page, n);
         assert!(
             gaps[..=len].windows(2).all(|w| w[0] < w[1]),
@@ -159,12 +174,10 @@ fn gap_strict_holds(page: &PageText<'_>) {
 fn text_address_inverse_holds(page: &PageText<'_>) {
     let text = page.text().as_bytes();
     for n in 0..page.slots().len() {
-        let content = page.content(n);
-        let map = page.content_map(Owner::Slot(n));
+        let content = content(page, n);
         let gaps = gaps(page, n);
         for (i, byte) in content.bytes().enumerate().filter(|(_, b)| *b != b'\n') {
             assert_eq!(text[gaps[i]], byte, "{:?}", page.text());
-            assert_eq!(map.to_content(gaps[i]), i);
             assert_eq!(
                 gaps[..=content.len()]
                     .iter()
@@ -172,16 +185,6 @@ fn text_address_inverse_holds(page: &PageText<'_>) {
                     .count(),
                 1
             );
-        }
-        // From the file side: every byte of the slot has an offset, and a text
-        // byte's offset maps back to it.
-        let pieces: Vec<_> = map.pieces().collect();
-        for file in page.range(Owner::Slot(n)) {
-            let at = map.to_content(file);
-            assert!(at <= content.len());
-            if pieces.iter().any(|(_, p)| p.text.contains(&file)) {
-                assert_eq!(map.to_file(at), file, "{:?}", page.text());
-            }
         }
     }
 }
@@ -191,19 +194,19 @@ fn text_address_inverse_holds(page: &PageText<'_>) {
 fn content_newline_holds(page: &PageText<'_>) {
     let text = page.text();
     for n in 0..page.slots().len() {
-        let map = page.content_map(Owner::Slot(n));
-        let pieces: Vec<_> = map.pieces().collect();
-        for pair in pieces.windows(2) {
-            let ((at, piece), (_, next)) = (&pair[0], &pair[1]);
-            let i = at + piece.text.len();
-            assert_eq!(page.content(n).as_bytes()[i], b'\n');
-            assert!(matches!(piece.kind, Break::Lf | Break::CrLf | Break::Cr));
-            let expected = format!("{}{}", &text[piece.brk.clone()], &text[next.layout.clone()]);
-            assert_eq!(
-                &text[map.to_file(i)..map.to_file(i + 1)],
-                expected,
-                "{text:?}"
+        let lines = page.block(n);
+        let content = content(page, n);
+        for j in lines.start..lines.end - 1 {
+            let i = page.offset(j) + page.payload(j).len();
+            assert_eq!(content.as_bytes()[i], b'\n');
+            assert!(!brk(page, j).is_empty(), "{text:?}");
+            let next = page.line(j + 1).start..page.payload(j + 1).start;
+            let expected = format!("{}{}", brk(page, j), &text[next]);
+            let (from, to) = (
+                page.to_file(lines.clone(), i),
+                page.to_file(lines.clone(), i + 1),
             );
+            assert_eq!(&text[from..to], expected, "{text:?}");
         }
     }
 }
@@ -219,8 +222,8 @@ fn map_theorems_hold(page: &PageText<'_>) {
 
 /// lsdoc's own scan of the file (not its LF form) ends each header line where
 /// this crate ends that physical line: the break kinds agree.
-fn check_breaks_against_lsdoc(page: &PageText<'_>) {
-    let org = page.format() == Format::Org;
+fn check_breaks_against_lsdoc(page: &PageText<'_>, format: Format) {
+    let org = format == Format::Org;
     use tine_text::bound::{quote_depth_within, SOURCE_QUOTE_DEPTH_MAX};
     if !quote_depth_within(page.text(), SOURCE_QUOTE_DEPTH_MAX) {
         return;
@@ -228,7 +231,7 @@ fn check_breaks_against_lsdoc(page: &PageText<'_>) {
     let Ok(outline) = lsdoc::parse_outline(page.text(), if org { "org" } else { "md" }) else {
         return;
     };
-    let lines: Vec<_> = (0..page.line_count()).map(|i| page.line(i).0).collect();
+    let lines: Vec<_> = page.lines().map(|i| page.line(i)).collect();
     let crlf: String = page
         .text()
         .split("\r\n")
@@ -241,10 +244,8 @@ fn check_breaks_against_lsdoc(page: &PageText<'_>) {
             .iter()
             .map(|h| (h.header_start, h.level))
             .collect();
-        let ours: Vec<_> = page
-            .slots()
-            .iter()
-            .map(|s| (s.start(), s.level()))
+        let ours: Vec<_> = (0..page.slots().len())
+            .map(|n| (page.block_start(n).unwrap(), page.slots()[n].level))
             .collect();
         assert_eq!(native, ours, "outline of the CRLF text {crlf:?}");
     }
@@ -413,14 +414,11 @@ fn repository_corpora() {
     );
     let mut not_utf8 = 0;
     for path in &files {
-        let bytes = std::fs::read(path).unwrap();
-        let Ok(text) = std::str::from_utf8(&bytes) else {
-            let refusal = PageText::read(&bytes, format_of(path)).unwrap_err();
-            assert_eq!(refusal, tine_text::Refusal::NotUtf8);
+        let Ok(text) = std::fs::read_to_string(path) else {
             not_utf8 += 1;
             continue;
         };
-        check_read(text, format_of(path), &mut seen);
+        check_read(&text, format_of(path), &mut seen);
     }
     println!(
         "corpora: {} files, {not_utf8} not UTF-8, {seen:?}",
@@ -447,32 +445,20 @@ fn private_corpus() {
     assert!(!files.is_empty());
 }
 
-/// Mid-line headers: an outline header that starts inside a physical line opens a
-/// slot there; the line's first bytes stay with the owner before it. Develop
-/// refuses both pages (shown as page text).
+/// Mid-line headers: an outline header that starts inside a physical line, or
+/// a second header on one line, refuses the page, as develop refuses both
+/// (shown as page text).
 #[test]
-fn h2_headers_mid_line_open_slots_inside_the_line() {
-    let text = ":PROPERTIES:\n:key: value\n:END: # Kept\nnext:: property\n";
-    let page = check_read(text, Format::Markdown, &mut Seen::default()).unwrap();
-    assert_eq!(page.slots().len(), 1);
-    assert!(!page.opens_line(0));
-    assert_eq!(page.content(0), " # Kept\nnext:: property");
-    let last = page.pieces(Owner::Preamble).last().unwrap();
-    assert_eq!((&text[last.text], last.kind), (":END:", Break::Continues));
-
-    let text = "- $$x$$ # #+BEGIN_NOTE\r\nx\r\n#+END_NOTE";
-    let page = check_read(text, Format::Markdown, &mut Seen::default()).unwrap();
-    let slots: Vec<_> = (0..2)
-        .map(|n| (page.slots()[n].level(), page.content(n)))
-        .collect();
-    assert_eq!(
-        slots,
-        [
-            (1, "$$x$$".to_string()),
-            (2, " # #+BEGIN_NOTE\nx\n#+END_NOTE".to_string())
-        ]
-    );
-    assert!(develop_reader::blocks(text, false).is_err());
+fn h2_headers_mid_line_refuse_the_page() {
+    for text in [
+        ":PROPERTIES:\n:key: value\n:END: # Kept\nnext:: property\n",
+        "- $$x$$ # #+BEGIN_NOTE\r\nx\r\n#+END_NOTE",
+    ] {
+        let mut seen = Seen::default();
+        assert!(check_read(text, Format::Markdown, &mut seen).is_none());
+        assert_eq!(seen.mid_line, 1, "{text:?}");
+        assert!(develop_reader::blocks(text, false).is_err());
+    }
 }
 
 /// Lines end at LF, CRLF and every other CR, and the LF form has the same
@@ -493,11 +479,11 @@ fn lines_end_where_the_lf_form_ends_them() {
         "- x\r  y\r- z",
     ] {
         let page = PageText::preamble_only(text, Format::Markdown);
-        let lf = tine_text::lf_form(text);
+        let lf = lf_form(text);
         let lf_lines: Vec<&str> = lf.split_inclusive('\n').collect();
-        assert_eq!(page.line_count(), lf_lines.len(), "{text:?}");
+        assert_eq!(page.lines().len(), lf_lines.len(), "{text:?}");
         for (i, lf_line) in lf_lines.iter().enumerate() {
-            let (range, brk) = page.line(i);
+            let (range, brk) = (page.line(i), page.end(i));
             assert_eq!(&text[range.start..brk], lf_line.trim_end_matches('\n'));
             assert_eq!(range.end == brk, !lf_line.ends_with('\n'), "{text:?}");
         }
@@ -505,51 +491,38 @@ fn lines_end_where_the_lf_form_ends_them() {
 }
 
 /// Org does not read a file's final empty lines; Markdown does not read a
-/// file that is one empty line. Those lines are the last owner's trailer.
+/// file that is one empty line. Those lines are the trailer.
 #[test]
 fn the_trailer_is_what_the_reader_does_not_read() {
-    let trailer = |text: &'static [u8], format| {
-        let page = PageText::read(text, format).unwrap();
-        let last = page
-            .slots()
-            .len()
-            .checked_sub(1)
-            .map_or(Owner::Preamble, Owner::Slot);
-        let pieces: Vec<_> = page.trailer(last).map(|p| (p.range(), p.kind)).collect();
-        (page.read_end(), pieces)
+    let trailer = |text: &'static str, format| {
+        let page = read(text, format).unwrap();
+        let lines: Vec<_> = (page.read_lines()..page.lines().end)
+            .map(|i| (page.line(i), brk(&page, i)))
+            .collect();
+        (page.read_end(), lines)
     };
-    let page = PageText::read(b"* a\nb\n\r\n\n", Format::Org).unwrap();
-    assert_eq!(page.content(0), "a\nb");
-    assert_eq!(page.range(Owner::Slot(0)), 0..9);
+    let page = read("* a\nb\n\r\n\n", Format::Org).unwrap();
+    assert_eq!(content(&page, 0), "a\nb");
+    assert_eq!(bytes(&page, page.block(0)), 0..6);
     assert_eq!(
-        trailer(b"* a\nb\n\r\n\n", Format::Org),
-        (6, vec![(6..8, Break::CrLf), (8..9, Break::Lf)])
+        trailer("* a\nb\n\r\n\n", Format::Org),
+        (6, vec![(6..8, "\r\n"), (8..9, "\n")])
     );
-    let page = PageText::read(b"- a\nb\n\n", Format::Markdown).unwrap();
-    assert_eq!(page.content(0), "a\nb\n");
-    assert_eq!(trailer(b"- a\nb\n\n", Format::Markdown), (7, vec![]));
+    let page = read("- a\nb\n\n", Format::Markdown).unwrap();
+    assert_eq!(content(&page, 0), "a\nb\n");
+    assert_eq!(trailer("- a\nb\n\n", Format::Markdown), (7, vec![]));
+    assert_eq!(trailer("\r\n", Format::Markdown), (0, vec![(0..2, "\r\n")]));
+    // Final breaks of mixed kinds are all the trailer's.
     assert_eq!(
-        trailer(b"\r\n", Format::Markdown),
-        (0, vec![(0..2, Break::CrLf)])
-    );
-    // Final breaks of mixed kinds are all the last slot's.
-    assert_eq!(
-        trailer(b"* T\r\n\n\r", Format::Org),
-        (5, vec![(5..6, Break::Lf), (6..7, Break::Cr)])
+        trailer("* T\r\n\n\r", Format::Org),
+        (5, vec![(5..6, "\n"), (6..7, "\r")])
     );
 }
 
 #[test]
 fn develops_refusals_are_kept() {
     let deep = format!("- {}x\n", "> ".repeat(200));
-    assert_eq!(
-        PageText::read(deep.as_bytes(), Format::Markdown).unwrap_err(),
-        tine_text::Refusal::Unowned
-    );
-    assert_eq!(
-        PageText::read(b"- \xff\n", Format::Markdown).unwrap_err(),
-        tine_text::Refusal::NotUtf8
-    );
+    assert_eq!(read(&deep, Format::Markdown).unwrap_err(), Refusal::Unowned);
 }
 
 /// The pages every theorem test runs on: generated pages, then every UTF-8
@@ -574,7 +547,7 @@ fn on_cases(mut check: impl FnMut(&PageText<'_>, &mut Rng)) -> usize {
     let mut rng = Rng(0x7468_656f_7265_6d73);
     let mut pages = 0;
     for (text, format) in cases() {
-        if let Ok(page) = PageText::read_text(text, *format) {
+        if let Ok(page) = read(text, *format) {
             pages += 1;
             check(&page, &mut rng);
         }
@@ -619,7 +592,7 @@ fn content_newline() {
 fn reader_witnesses() {
     let md = Format::Markdown;
     let org = Format::Org;
-    let read = |text: &'static str, format| PageText::read(text.as_bytes(), format).unwrap();
+    let ok = |text: &'static str, format| read(text, format).unwrap();
     // Each content line keeps its own break; content joins them with LF.
     let (a, b) = (
         "- T\r\n  old\n  tail\r\n- Next\n",
@@ -627,18 +600,16 @@ fn reader_witnesses() {
     );
     for text in [a, b] {
         let page = check_read(text, md, &mut Seen::default()).unwrap();
-        assert_eq!(page.content(0), "T\nold\ntail");
+        assert_eq!(content(&page, 0), "T\nold\ntail");
     }
     let kinds = |text| {
-        read(text, md)
-            .pieces(Owner::Slot(0))
-            .map(|p| p.kind)
-            .collect::<Vec<_>>()
+        let page = ok(text, md);
+        page.block(0).map(|i| brk(&page, i)).collect::<Vec<_>>()
     };
-    assert_eq!(kinds(a), [Break::CrLf, Break::Lf, Break::CrLf]);
-    assert_eq!(kinds(b), [Break::Lf, Break::CrLf, Break::CrLf]);
+    assert_eq!(kinds(a), ["\r\n", "\n", "\r\n"]);
+    assert_eq!(kinds(b), ["\n", "\r\n", "\r\n"]);
     // A continuation's indent is removed whatever the line's break.
-    assert_eq!(read("- a\n\t- bc\r\n\t  d\r", md).content(1), "bc\nd");
+    assert_eq!(content(&ok("- a\n\t- bc\r\n\t  d\r", md), 1), "bc\nd");
     // Multibyte content under each header and ending.
     for (format, text) in [
         (md, "- éö\n"),
@@ -650,41 +621,38 @@ fn reader_witnesses() {
         (org, "* éö\r"),
         (org, "* éö"),
     ] {
-        assert_eq!(read(text, format).content(0), "éö", "{text:?}");
+        assert_eq!(content(&ok(text, format), 0), "éö", "{text:?}");
     }
     // `* T\n\n`: one content row and one trailer row.
-    let page = read("* T\n\n", org);
-    assert_eq!(page.content(0), "T");
-    let trailer: Vec<_> = (page.trailer(Owner::Slot(0)))
-        .map(|p| (p.range(), p.kind))
-        .collect();
-    assert_eq!(trailer, [(4..5, Break::Lf)]);
-    // Three real break kinds and a nonempty last row in one slot.
+    let page = ok("* T\n\n", org);
+    assert_eq!(content(&page, 0), "T");
+    assert_eq!((page.read_lines(), page.lines().end), (1, 2));
+    assert_eq!((page.line(1), brk(&page, 1)), (4..5, "\n"));
+    // Three real break kinds and a nonempty last row in one block.
     let mixed = "- A\n B\r C\r\n D";
-    let lexed: Vec<Break> = tine_text::lines(mixed).map(|(_, brk)| brk).collect();
-    assert_eq!(lexed, [Break::Lf, Break::Cr, Break::CrLf, Break::Eof]);
-    let page = read(mixed, md);
-    assert_eq!(page.content(0), "A\nB\nC\nD");
-    let map = page.content_map(Owner::Slot(0));
-    assert_eq!([3, 4, 5, 6].map(|i| map.to_file(i)), [6, 8, 9, 12]);
+    let page = ok(mixed, md);
+    let breaks: Vec<_> = page.lines().map(|i| brk(&page, i)).collect();
+    assert_eq!(breaks, ["\n", "\r", "\r\n", ""]);
+    assert_eq!(content(&page, 0), "A\nB\nC\nD");
+    assert_eq!(
+        [3, 4, 5, 6].map(|i| page.to_file(page.block(0), i)),
+        [6, 8, 9, 12]
+    );
     // An empty file has no lines.
-    assert_eq!(read("", org).line_count(), 0);
-    // A header cut into a line body: its first row has no removed prefix.
-    let page = read(":PROPERTIES:\n:key: value\n:END: # Kept\n", md);
-    assert!(!page.opens_line(0));
-    let first = page.pieces(Owner::Slot(0)).next().unwrap();
-    assert_eq!(first.layout.start, page.slots()[0].start());
-    r0_holds(&page);
+    assert_eq!(ok("", org).lines().len(), 0);
+    // A header cut into a line body refuses the page.
+    let text = ":PROPERTIES:\n:key: value\n:END: # Kept\n";
+    assert_eq!(read(text, md).unwrap_err(), Refusal::SharedLine);
     // `-#xH` is no header; `- #xH` is one.
-    assert_eq!(read("-#xH\n", md).slots().len(), 0);
-    assert_eq!(read("- #xH\n", md).slots().len(), 1);
+    assert_eq!(ok("-#xH\n", md).slots().len(), 0);
+    assert_eq!(ok("- #xH\n", md).slots().len(), 1);
     // A bare CR inside a header's first line breaks it.
     for (format, header, first) in [(org, "* a", "a"), (md, "- a", "a"), (md, "# a", "# a")] {
         for tail in ["\rb\n", "\rb\nc\n"] {
             let text = format!("{header}{tail}");
-            let page = PageText::read(text.as_bytes(), format).unwrap();
+            let page = read(&text, format).unwrap();
             assert!(
-                page.content(0).starts_with(&format!("{first}\nb")),
+                content(&page, 0).starts_with(&format!("{first}\nb")),
                 "{text:?}"
             );
         }

@@ -129,7 +129,7 @@ fn visible_minus_properties(raw: &str, text: &tine_text::BlockText) -> String {
     for b in text.tree() {
         if let Block::Properties { span: Some(sp), .. } = b {
             let stored = text.positions().covers(*sp);
-            let (mut rs, mut re) = (stored.start(), stored.end());
+            let (mut rs, mut re) = (stored.start, stored.end);
             if rs >= re {
                 continue;
             }
