@@ -39,12 +39,12 @@ fn setters() -> Vec<(&'static str, Setter, fn(&Config) -> bool)> {
     vec![
         (
             ":favorites",
-            |s| config::set_favorites(s, &crate::favorites_change(&[], &["New"]), None),
+            |s| config::set_favorites(s, &["New".into()], None),
             |c| c.favorites == ["New"],
         ),
         (
             ":tine/favorites-page",
-            |s| config::set_favorites(s, &crate::favorites_change(&[], &["New"]), Some("Arranged")),
+            |s| config::set_favorites(s, &["New".into()], Some("Arranged")),
             |c| c.favorites_page.as_deref() == Some("Arranged"),
         ),
         (
@@ -213,7 +213,7 @@ fn a_real_key_after_a_keyword_value_is_the_one_replaced() {
     let dir = scratch("keyword-value-real", Some(input));
     let store = open(&dir);
     assert_eq!(Config::parse(input).favorites, ["Real"]);
-    config::set_favorites(&store, &crate::favorites_change(&["Real"], &["New"]), None).unwrap();
+    config::set_favorites(&store, &["New".into()], None).unwrap();
     assert_eq!(
         content(&dir),
         "{:favorites-backup :favorites :private \"keep\" :favorites [\"New\"]}\n"
@@ -280,12 +280,7 @@ fn an_existing_top_level_key_after_a_nested_shadow_is_replaced_in_place() {
     let input =
         "{:default-templates {:journals \"J\" :favorites [\"nested\"]}\n :favorites [\"real\"]}\n";
     fs::write(dir.join("logseq/config.edn"), input).unwrap();
-    config::set_favorites(
-        &store,
-        &crate::favorites_change(&["real"], &["Replaced"]),
-        None,
-    )
-    .unwrap();
+    config::set_favorites(&store, &["Replaced".into()], None).unwrap();
     assert_eq!(
         content(&dir),
         "{:default-templates {:journals \"J\" :favorites [\"nested\"]}\n :favorites [\"Replaced\"]}\n"
@@ -330,7 +325,7 @@ fn favorites_write_uses_the_effective_config_keys() {
     ] {
         let dir = scratch("effective-keys", Some(input));
         let store = open(&dir);
-        config::set_favorites(&store, &crate::favorites_change(&["Old"], &["New"]), None).unwrap();
+        config::set_favorites(&store, &["New".into()], None).unwrap();
         let saved = content(&dir);
         assert_eq!(saved, input.replace("\"Old\"", "\"New\""));
         assert_eq!(Config::parse(&saved).favorites, ["New"]);
@@ -342,7 +337,7 @@ fn favorites_write_uses_the_effective_config_keys() {
         let dir = scratch("protected-keys", Some(input));
         let store = open(&dir);
         assert_eq!(
-            config::set_favorites(&store, &crate::favorites_change(&["Old"], &["New"]), None)
+            config::set_favorites(&store, &["New".into()], None)
                 .unwrap_err()
                 .kind(),
             io::ErrorKind::InvalidData
@@ -399,11 +394,7 @@ fn crash_config_write_worker() {
     };
     let store = open(Path::new(&root));
     store.inject_fault(FaultPoint::AbortAfterStep(0));
-    let _ = config::set_favorites(
-        &store,
-        &crate::favorites_change(&["Before"], &["After"]),
-        Some("Arranged"),
-    );
+    let _ = config::set_favorites(&store, &["After".into()], Some("Arranged"));
     panic!("I-2: config write fault did not abort; exemplar config::update");
 }
 

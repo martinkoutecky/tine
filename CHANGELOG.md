@@ -8,9 +8,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 
 ## [Unreleased]
 
-### Fixed
-- A favorite added in Logseq or by sync while Tine was adding or removing one is no longer dropped (REG-FAVORITES-TOGGLE-KEEPS-DELIVERED).
-
 ## [0.10.0-beta.2] - 2026-11-28
 
 ### Added

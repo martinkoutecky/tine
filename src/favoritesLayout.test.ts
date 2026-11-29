@@ -2,10 +2,9 @@
 import { describe, expect, it } from "vitest";
 import type { BlockDto } from "./types";
 import {
-  type FavLayout, favoriteNode, favoritesChange, labelNode, layoutFromBlocks, layoutMembers, layoutToMarkdown,
+  type FavLayout, favoriteNode, labelNode, layoutFromBlocks, layoutMembers, layoutToMarkdown,
   moveNode, reconcileLayout, resolveDrop, uniqueGroupName, visibleRows,
 } from "./favoritesLayout";
-import { applyFavoriteOps } from "./favoriteOps.test.support";
 
 const block = (raw: string, children: BlockDto[] = [], collapsed = false): BlockDto => ({ id: raw, raw, collapsed, children });
 const fav = (name: string, children: FavLayout = []) => ({ ...favoriteNode(name), children });
@@ -77,31 +76,5 @@ describe("rows, drops and moves", () => {
     const moved = moveNode([fav("A"), { ...label("Work", [fav("B")]), collapsed: true }], [0], [1], 0);
     expect(moved[0].collapsed).toBeUndefined();
     expect(names(moved)).toEqual(["A", "B"]);
-  });
-});
-
-describe("the :favorites change sent to config.edn", () => {
-  it("an add is one placement at the end, so a favorite delivered meanwhile is kept", () => {
-    const ops = favoritesChange(["A"], ["A", "B"]);
-    expect(ops).toEqual([{ place: { name: "B", before: null } }]);
-    expect(applyFavoriteOps(["A", "C"], ops)).toEqual(["A", "C", "B"]);
-  });
-  it("a remove names only that favorite, and one the file no longer has is a no-op", () => {
-    const ops = favoritesChange(["A", "B"], ["A"]);
-    expect(ops).toEqual([{ remove: "B" }]);
-    expect(applyFavoriteOps(["A", "C"], ops)).toEqual(["A", "C"]);
-  });
-  it("a move places only the moved names; the rest keep their file positions", () => {
-    expect(favoritesChange(["A", "B", "C"], ["B", "C", "A"])).toEqual([{ place: { name: "A", before: null } }]);
-    expect(favoritesChange(["A", "B", "C"], ["C", "A", "B"])).toEqual([{ place: { name: "C", before: "A" } }]);
-    expect(applyFavoriteOps(["A", "X", "B", "C"], favoritesChange(["A", "B", "C"], ["B", "C", "A"]))).toEqual(["X", "B", "C", "A"]);
-  });
-  it("any membership statement reproduces itself over the list it was made from", () => {
-    const cases: [string[], string[]][] = [
-      [[], []], [["A", "B"], ["A", "B"]], [["A", "B", "C", "D"], ["D", "C", "B", "A"]],
-      [["A", "B", "C"], ["B", "D", "A"]], [["A", "B", "C", "D", "E"], ["E", "B", "F", "D", "A"]],
-    ];
-    for (const [before, after] of cases) expect(applyFavoriteOps(before, favoritesChange(before, after))).toEqual(after);
-    expect(favoritesChange(["A", "B"], ["A", "B"])).toEqual([]);
   });
 });

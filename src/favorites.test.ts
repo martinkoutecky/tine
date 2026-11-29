@@ -18,8 +18,7 @@ import { ensurePageLoaded } from "./document";
 import { layoutToMarkdown } from "./favoritesLayout";
 import { renamePageInNavigation } from "./ui";
 import { toasts, setToasts } from "./toasts";
-import type { BlockDto, FavoriteOp, Format, GraphMeta, PageRead } from "./types";
-import { applyFavoriteOps } from "./favoriteOps.test.support";
+import type { BlockDto, Format, GraphMeta, PageRead } from "./types";
 
 type DiskPage = { pre_block: string | null; blocks: BlockDto[]; rev: number; format?: Format };
 let disk: Map<string, DiskPage>;
@@ -69,9 +68,9 @@ beforeEach(async () => {
       return String(rev);
     },
   });
-  vi.spyOn(api, "setFavorites").mockImplementation(async (ops: FavoriteOp[], page?: string | null) => {
-    config = { names: applyFavoriteOps(config.names, ops), page: page ?? config.page };
-    writes.push(`config:${config.names.join("|")}:${page ?? "-"}`);
+  vi.spyOn(api, "setFavorites").mockImplementation(async (names: string[], page?: string | null) => {
+    config = { names: [...names], page: page ?? config.page };
+    writes.push(`config:${names.join("|")}:${page ?? "-"}`);
   });
   seedFavorites([]);
 });
@@ -114,8 +113,7 @@ describe("favorites arrangement page", () => {
   it("GH #570: block rows survive reopen and live edits without entering config favorites", async () => {
     const uuid = "57000000-0000-4000-8000-000000000001";
     disk.set("Favorites", { pre_block: "tine/favorites:: true", blocks: [b("Work", [b(`((${uuid}))`), b("[[A]]")])], rev: 1 });
-    config = { names: ["A"], page: "Favorites" };
-    seedFavorites(config.names, config.page);
+    seedFavorites(["A"], "Favorites");
     await settle();
     expect(favoritesLayout()[0].children[0].blockId).toBe(uuid);
     expect(writes).toEqual([]);
@@ -199,8 +197,7 @@ describe("favorites arrangement page", () => {
 
   it("adopts an edit to the page as membership, without writing the page back", async () => {
     disk.set("Favs", { pre_block: "tine/favorites:: true", blocks: [b("[[A]]"), b("[[B]]")], rev: 1 });
-    config = { names: ["A", "B"], page: "Favs" };
-    seedFavorites(config.names, config.page);
+    seedFavorites(["A", "B"], "Favs");
     await settle();
     disk.set("Favs", { pre_block: "tine/favorites:: true", blocks: [b("Work", [b("[[B]]")]), b("[[D]]")], rev: 2 });
     bumpDataRev();
@@ -216,8 +213,7 @@ describe("favorites arrangement page", () => {
     // `[[a]b]]` links page "a]b"; a referenced bullet carries `id::`; an asset
     // link and an Org file link are not pages.
     disk.set("Favs", { pre_block: "tine/favorites:: true", blocks: [b("[[A]]"), b("[[a]b]]"), b("Work")], rev: 1 });
-    config = { names: ["A", "a]b"], page: "Favs" };
-    seedFavorites(config.names, config.page);
+    seedFavorites(["A", "a]b"], "Favs");
     await settle();
     disk.set("Favs", { pre_block: "tine/favorites:: true", rev: 2, blocks: [
       b("[[A]]"), b("[[a]b]]"), b("Home", [b("[[C]]\nid:: 6679f1c2-0000-4000-8000-000000000002"), b("[[assets/x.pdf]]")]),

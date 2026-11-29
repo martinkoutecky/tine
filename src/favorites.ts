@@ -23,10 +23,10 @@ import { bindingOwner, readOwned, writeOwned } from "./owned";
 import { navigationName } from "./pageIndex";
 import { pageIdentityKey } from "./pageIdentity";
 import { pushToast } from "./toasts";
-import type { BlockDto, FavoriteOp, FavoritesAfter, Format, PageDto, PageKind } from "./types";
+import type { BlockDto, FavoritesAfter, Format, PageDto, PageKind } from "./types";
 import {
   DEFAULT_FAVORITES_PAGE, FAVORITES_PAGE_PROPERTY, type FavItem, type FavLayout, type FavNode,
-  carriesArrangement, favoriteNode, favoritesChange, blockFavoriteNode, itemKind, labelNode, layoutFromBlocks, layoutMembers,
+  carriesArrangement, favoriteNode, blockFavoriteNode, itemKind, labelNode, layoutFromBlocks, layoutMembers,
   layoutToMarkdown, moveNode, nodeAt, reconcileLayout, uniqueGroupName, updateAt,
 } from "./favoritesLayout";
 
@@ -123,13 +123,8 @@ export function setFavorites(items: FavItem[]): void {
   setLayout(items.map((item) => favoriteNode(item.name, item.kind)));
 }
 
-/** `:favorites` receives this change as operations on names (from what the
- *  window showed to `next`), so an entry another writer added meanwhile stays. */
 function commit(next: FavLayout): void {
-  const names = (nodes: FavLayout) => layoutMembers(nodes).map((f) => f.name);
-  const ops = favoritesChange(names(layout()), names(next));
-  writeGraphSignal("favorites", layout, setLayout, next, (value) => persistArrangement(value, ops),
-    msg("toast-save-favorites-failed"));
+  writeGraphSignal("favorites", layout, setLayout, next, persistArrangement, msg("toast-save-favorites-failed"));
 }
 /** The tree without the rows `hit` selects; their children move up. */
 const dropRows = (nodes: FavNode[], hit: (node: FavNode) => boolean): FavNode[] => nodes.flatMap((node) =>
@@ -317,14 +312,15 @@ async function writeArrangementPage(next: FavLayout, text: string): Promise<stri
   }
 }
 
-function persistArrangement(next: FavLayout, ops: FavoriteOp[]): Promise<unknown> {
+function persistArrangement(next: FavLayout): Promise<unknown> {
   const owner = bindingOwner();
+  const names = layoutMembers(next).map((f) => f.name);
   const text = layoutToMarkdown(next);
   if (!(arrangementPage || carriesArrangement(next)) || text === pageBase)
-    return backend().setFavorites(ops, arrangementPage);
+    return backend().setFavorites(names, arrangementPage);
   return writeArrangementPage(next, text).then((page) => {
     if (!owner()) throw new Error("graph changed before the favorites write");
-    return writeOwned(owner, backend().setFavorites(ops, page)).catch((error: unknown) => {
+    return writeOwned(owner, backend().setFavorites(names, page)).catch((error: unknown) => {
       // The page is now ahead of the rolled-back tree: forget what Tine saw so
       // the next data change adopts the page and retries the projection.
       pageBase = null;

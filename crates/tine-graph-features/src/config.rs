@@ -73,52 +73,17 @@ pub fn custom_css(store: &Store) -> io::Result<String> {
     }
 }
 
-/// One change to the favorites list, applied to the list the file holds when
-/// the write runs, so a favorite another writer (Logseq, sync) added in the
-/// meantime is kept. Names compare exactly.
-#[derive(Debug, serde::Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub enum FavoriteOp {
-    /// Drop every entry spelled `name`; none is a no-op.
-    Remove(String),
-    /// Move `name` (or add it) in front of `before`, or to the end when
-    /// `before` is `None` or not in the list.
-    Place {
-        name: String,
-        before: Option<String>,
-    },
-}
-
-fn apply_favorite_op(names: &mut Vec<String>, op: &FavoriteOp) {
-    match op {
-        FavoriteOp::Remove(name) => names.retain(|entry| entry != name),
-        FavoriteOp::Place { name, before } => {
-            names.retain(|entry| entry != name);
-            let at = before
-                .as_ref()
-                .and_then(|before| names.iter().position(|entry| entry == before))
-                .unwrap_or(names.len());
-            names.insert(at, name.clone());
-        }
-    }
-}
-
-/// Apply `ops` to the `:favorites` config.edn holds when the write runs and
-/// write the result, replacing the existing value whatever its shape (vector,
-/// `nil`, …) or inserting the key into the top-level map, preserving the rest
-/// of the file. `page`, when given, is recorded as `:tine/favorites-page
-/// "Name"` in the SAME guarded write, so membership and the arrangement page's
-/// name never land apart; `None` leaves that key untouched (it cannot clear
-/// it). Conflicts retry with fresh bytes, ops reapplied, up to four times, then
-/// `WouldBlock`; a missing config.edn is created. A file whose value or
-/// top-level form cannot be edited safely is refused (`InvalidData`) rather
-/// than written unparsable. Cost: one config parse and O(favorites × ops).
-pub fn set_favorites(store: &Store, ops: &[FavoriteOp], page: Option<&str>) -> io::Result<()> {
-    update(store, |content| {
-        let mut names = tine_config::Config::parse(content).favorites;
-        ops.iter().for_each(|op| apply_favorite_op(&mut names, op));
-        edit::set_favorites(content, &names, page)
-    })
+/// Persist the favorites list to `:favorites [...]`, replacing the existing
+/// value whatever its shape (vector, `nil`, …) or inserting the key into the
+/// top-level map, preserving the rest of the file. `page`, when given, is
+/// recorded as `:tine/favorites-page "Name"` in the SAME guarded write, so
+/// membership and the arrangement page's name never land apart; `None` leaves
+/// that key untouched (it cannot clear it). Conflicts retry with fresh bytes
+/// up to four times, then `WouldBlock`; a missing config.edn is created. A file
+/// whose value or top-level form cannot be edited safely is refused
+/// (`InvalidData`) rather than written unparsable.
+pub fn set_favorites(store: &Store, names: &[String], page: Option<&str>) -> io::Result<()> {
+    update(store, |content| edit::set_favorites(content, names, page))
 }
 
 /// Set or clear the graph's Logseq `:default-home {:page "Name"}` value.

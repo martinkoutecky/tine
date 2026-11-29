@@ -1852,7 +1852,8 @@ fn set_favorites_round_trips_in_config_edn() {
         "{;; :favorites [\"example\"]\n :preferred-workflow :now\n :journals-directory \"journals\"}\n").unwrap();
 
     let g = Graph::open(&root);
-    g.set_favorites(&[], &["Inbox", "Reading List"]).unwrap();
+    g.set_favorites(&["Inbox".into(), "Reading List".into()])
+        .unwrap();
     // Re-open and confirm favorites parsed back + the other key survived.
     let g2 = Graph::open(&root);
     assert_eq!(
@@ -1870,8 +1871,7 @@ fn set_favorites_round_trips_in_config_edn() {
     );
 
     // Updating again replaces (not appends) the vector.
-    g2.set_favorites(&["Inbox", "Reading List"], &["Only One"])
-        .unwrap();
+    g2.set_favorites(&["Only One".into()]).unwrap();
     assert_eq!(
         Graph::open(&root).meta().favorites,
         vec!["Only One".to_string()]
@@ -1896,9 +1896,7 @@ fn set_favorites_edn_aware_vector_end() {
     )
     .unwrap();
 
-    Graph::open(&root)
-        .set_favorites(&["A]B", "C"], &["Only"])
-        .unwrap();
+    Graph::open(&root).set_favorites(&["Only".into()]).unwrap();
     let cfg = std::fs::read_to_string(&cfg_path).unwrap();
     assert_eq!(
         Graph::open(&root).meta().favorites,
@@ -1977,7 +1975,7 @@ fn config_readers_are_edn_aware_for_bracket_brace_in_values() {
 
     // Favorites with a `]` in a name (and a plain sibling) survive a reload.
     Graph::open(&root)
-        .set_favorites(&[], &["arr[0]", "plain"])
+        .set_favorites(&["arr[0]".into(), "plain".into()])
         .unwrap();
     assert_eq!(
         Graph::open(&root).meta().favorites,
@@ -2009,7 +2007,7 @@ fn config_reader_preserves_semicolon_in_string_values() {
     std::fs::create_dir_all(root.join("pages")).unwrap();
 
     Graph::open(&root)
-        .set_favorites(&[], &["A;B", "C"])
+        .set_favorites(&["A;B".into(), "C".into()])
         .unwrap();
     assert_eq!(
         Graph::open(&root).meta().favorites,
@@ -2403,9 +2401,7 @@ fn config_writers_skip_comment_between_key_and_value() {
     let cfg_path = root.join("logseq").join("config.edn");
 
     std::fs::write(&cfg_path, "{:favorites ; note\n [\"Old\"]}\n").unwrap();
-    Graph::open(&root)
-        .set_favorites(&["Old"], &["New"])
-        .unwrap();
+    Graph::open(&root).set_favorites(&["New".into()]).unwrap();
     let c = std::fs::read_to_string(&cfg_path).unwrap();
     assert_eq!(
         c.matches(":favorites").count(),

@@ -30,18 +30,6 @@ fn exclusive_integration_lock() -> std::sync::RwLockWriteGuard<'static, ()> {
         .unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
-/// The favorites change that turns the list `old` into `new`: each old name
-/// removed, then each new one added at the end.
-fn favorites_change(old: &[&str], new: &[&str]) -> Vec<tine_graph_features::config::FavoriteOp> {
-    use tine_graph_features::config::FavoriteOp;
-    let remove = old.iter().map(|name| FavoriteOp::Remove(name.to_string()));
-    let place = new.iter().map(|name| FavoriteOp::Place {
-        name: name.to_string(),
-        before: None,
-    });
-    remove.chain(place).collect()
-}
-
 /// `store`'s static site as `tine publish` writes it (`publish_static`, rendered
 /// from the private build graph): the folder it landed in and its page count.
 /// Each call writes a fresh folder outside the graph.

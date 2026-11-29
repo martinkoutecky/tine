@@ -136,15 +136,7 @@ fn creates_and_a_favourite_toggle_list_and_open_no_other_page() {
     );
 
     cost_counters::reset();
-    tine_graph_features::config::set_favorites(
-        &store,
-        &[tine_graph_features::config::FavoriteOp::Place {
-            name: "Fresh".into(),
-            before: None,
-        }],
-        None,
-    )
-    .unwrap();
+    tine_graph_features::config::set_favorites(&store, &["Fresh".into()], None).unwrap();
     assert_eq!(
         names_read("favourite toggle"),
         (0, 0),

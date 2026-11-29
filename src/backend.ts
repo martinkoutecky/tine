@@ -49,7 +49,6 @@ import type {
   QueryPublicationRequest,
   QueryPublicationPlan,
   PublicationReceipt,
-  FavoriteOp,
 } from "./types";
 import type { GraphFolderPickResult, PreparedGraphFolder, ClipboardFileList, MediaCaptureResult, KnownGraph, InstalledPluginRecord, PluginRegistryCacheLoad, LoadGraphResult, CaptureGraphBindingResult, GraphAccessInspection, TrayStatus, GitAutocommitStatus, GitPolicy, GitSyncStatus } from "./backendTypes";
 import { dbg } from "./debug";
@@ -551,8 +550,8 @@ class TauriBackend implements Backend {
   pageIcons(names: string[]) {
     return this.call<Record<string, string>>("page_icons", { names });
   }
-  setFavorites(ops: FavoriteOp[], page: string | null = null) {
-    return this.call<void>("set_favorites", { ops, page });
+  setFavorites(names: string[], page: string | null = null) {
+    return this.call<void>("set_favorites", { names, page });
   }
   setDefaultHome(name: string | null) {
     return this.call<void>("set_default_home", { name });
