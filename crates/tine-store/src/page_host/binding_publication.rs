@@ -46,8 +46,7 @@ fn left_to_its_draft(
     let host = &state.progress.host;
     witness.is_none()
         && !host.subscriptions.contains(key)
-        && !state.progress.draft_error_names(key)
-        && host.holding(key).leaves_conflict_to_draft(*version)
+        && (host.holding(key)).leaves_to_draft(*version, || !state.progress.draft_error_names(key))
 }
 
 /// What a barrier wait's step found (§4.4).
@@ -210,8 +209,7 @@ impl PageHost {
                     let progress = &state.progress;
                     let stuck: BTreeSet<String> = (needs.iter())
                         .filter(|(key, ..)| {
-                            (progress.host.holding(key).reported())
-                                .is_some_and(|(_, conflict)| conflict)
+                            progress.host.holding(key).in_conflict()
                                 || progress.notice(key).save_error
                                 || state.book.index_error(key)
                         })

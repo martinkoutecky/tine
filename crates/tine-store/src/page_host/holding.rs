@@ -161,6 +161,15 @@ impl<'a, F: HostIo> Holding<'a, F> {
         }
     }
 
+    /// [`Self::reported`]'s conflict bit, read from the flag: no buffer compare.
+    pub(super) fn in_conflict(&self) -> bool {
+        matches!(
+            self.host.logical(self.key),
+            Logical::Settled(Page { conflict: true, .. })
+                | Logical::Admitted { conflict: true, .. }
+        )
+    }
+
     /// The key holds input that is not in its file ([`Self::reported`]).
     pub(super) fn unsaved(&self) -> bool {
         self.reported().is_some()
@@ -203,9 +212,9 @@ impl<'a, F: HostIo> Holding<'a, F> {
 
     /// A window leaving the graph may leave a need at `version` to the
     /// key's draft (tine#1041): the applied page is in conflict at or past
-    /// that version, nothing works on the key, no vehicle debt, and its
-    /// durable draft is exactly the page, which the next launch recovers.
-    pub(super) fn leaves_conflict_to_draft(&self, version: u64) -> bool {
+    /// that version, nothing works on the key, no vehicle debt, then the door's
+    /// `terms`, and its durable draft is exactly the page the next launch recovers.
+    pub(super) fn leaves_to_draft(&self, version: u64, terms: impl FnOnce() -> bool) -> bool {
         let Logical::Settled(page) = self.host.logical(self.key) else {
             return false;
         };
@@ -213,6 +222,7 @@ impl<'a, F: HostIo> Holding<'a, F> {
             && page.version >= version
             && !self.host.busy(self.key)
             && !self.host.vehicle_debt.contains(self.key)
+            && terms()
             && self.host.exact_copy(self.key, page)
     }
 

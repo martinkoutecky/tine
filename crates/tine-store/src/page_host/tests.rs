@@ -1751,3 +1751,71 @@ fn bench_events_a_save_begins_then_publishes_under_one_key() {
     assert_eq!(published["bytes_len"], 2);
     assert!(begin["t"].as_f64().unwrap() <= published["t"].as_f64().unwrap());
 }
+
+/// The publication wait and the pre-write flush poll each needed page's
+/// conflict bit: `in_conflict` is `reported`'s bit, read from the flag, so
+/// a clean page's cost does not grow with its size (equal, distinct 1 MiB
+/// buffer and base, against 1 byte).
+#[test]
+fn the_conflict_bit_a_refusal_polls_costs_no_buffer_compare() {
+    let mut h = host();
+    open(&mut h, "a.md");
+    let reported = |h: &Host<ModelFs>| h.holding("a.md").reported().is_some_and(|(_, c)| c);
+    assert!(!h.holding("a.md").in_conflict() && !reported(&h), "clean");
+    h.pages.get_mut("a.md").unwrap().conflict = true;
+    let conflicted = h.holding("a.md").in_conflict() && reported(&h);
+    assert!(conflicted, "conflicted");
+    h.pages.get_mut("a.md").unwrap().conflict = false;
+    let time = |h: &Host<ModelFs>, len: usize| {
+        let page = h.pages.get("a.md").unwrap();
+        assert!(page.clean() && page.buf.as_ref().unwrap().len() == len);
+        (0..5)
+            .map(|_| {
+                let start = std::time::Instant::now();
+                for _ in 0..2_000 {
+                    assert!(!std::hint::black_box(h.holding("a.md")).in_conflict());
+                }
+                start.elapsed()
+            })
+            .min()
+            .unwrap()
+    };
+    let page = h.pages.get_mut("a.md").unwrap();
+    page.buf = Some(Arc::from(vec![b'x'; 1 << 20]));
+    page.base = Base::Known(Some(Arc::from(vec![b'x'; 1 << 20])));
+    let big = time(&h, 1 << 20);
+    let page = h.pages.get_mut("a.md").unwrap();
+    (page.buf, page.base) = (text("x"), Base::Known(text("x")));
+    let small = time(&h, 1);
+    assert!(big < small * 20, "1 MiB {big:?} against 1 byte {small:?}");
+}
+
+/// Departure asks the door's own terms (its draft-failure search) only
+/// once the page's cheap rejects passed: a clean page, a need past the
+/// held version, a busy key or vehicle debt never runs it.
+#[test]
+fn departure_asks_its_draft_failures_only_after_the_cheap_rejects() {
+    let mut h = host();
+    open(&mut h, "a.md");
+    let version = h.pages["a.md"].version;
+    let asked = std::cell::Cell::new(0);
+    let leaves = |h: &Host<ModelFs>, need: u64| {
+        let terms = || {
+            asked.set(asked.get() + 1);
+            true
+        };
+        h.holding("a.md").leaves_to_draft(need, terms)
+    };
+    assert!(!leaves(&h, version), "clean");
+    h.pages.get_mut("a.md").unwrap().conflict = true;
+    assert!(!leaves(&h, version + 1), "past the held version");
+    h.paused_for_tests.insert("a.md".into());
+    assert!(!leaves(&h, version), "busy");
+    h.paused_for_tests.clear();
+    h.vehicle_debt.insert("a.md".into());
+    assert!(!leaves(&h, version), "vehicle debt");
+    assert_eq!(asked.get(), 0, "a cheap reject ran the door's terms");
+    h.vehicle_debt.clear();
+    assert!(!leaves(&h, version), "no exact durable draft");
+    assert_eq!(asked.get(), 1, "the terms run once the cheap rejects pass");
+}

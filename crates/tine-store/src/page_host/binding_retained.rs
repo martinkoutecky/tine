@@ -330,12 +330,7 @@ impl PageHost {
             let host = &progress.host;
             let stuck: BTreeSet<PageId> = pages
                 .iter()
-                .filter(|key| {
-                    host.holding(key)
-                        .reported()
-                        .is_some_and(|(_, conflict)| conflict)
-                        || progress.notice(key).save_error
-                })
+                .filter(|key| host.holding(key).in_conflict() || progress.notice(key).save_error)
                 .map(|key| PageId::from(host.fs.spelling(key)))
                 .collect();
             if !stuck.is_empty() {
