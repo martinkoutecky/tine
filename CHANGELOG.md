@@ -9,7 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 ## [Unreleased]
 
 ### Fixed
-- Deleting a page that another program changed since you opened it now says "This page target changed; reopen the page actions menu." and keeps the file, instead of a storage error, a raw "stale page target" or a rename's message.
+- Deleting a page that another program changed after Tine last read it, before Tine picks up the change, now says "This page target changed; reopen the page actions menu." and keeps the file, instead of a storage error, a raw "stale page target" or a rename's message.
 - Trashing an asset no longer moves it to the trash when a page that uses it was saved by another program moments before and Tine has not shown that change yet: the asset is kept and you are told a page still uses it. On the command line, deleting a block that such a page references now asks first, and deleting a page by a name such a page also claims is refused as ambiguous, as it is when Tine already shows both pages.
 
 ## [0.10.0-beta.2] - 2026-11-28
