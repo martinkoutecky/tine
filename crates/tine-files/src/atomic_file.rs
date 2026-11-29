@@ -521,7 +521,8 @@ impl PreparedWrite {
     }
 
     /// Publish only while the target still holds `expected` (`None`: absent,
-    /// published no-replace, the kernel's comparison). The target is read up
+    /// published no-replace, or an absence check then a rename where the file
+    /// system refuses the flag). The target is read up
     /// to `expected.len() + 1` bytes and compared; then `last` runs (the
     /// caller's containment check; a no-op for the transaction) and the
     /// rename follows, with nothing else between. On `Changed` the temporary

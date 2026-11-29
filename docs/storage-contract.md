@@ -17,7 +17,9 @@ fsynced; a write over a base then makes its final comparison
 (`PreparedWrite::publish_if`: the target read up to one byte past the base,
 then compared) after the temporary is durable, immediately before the page
 host's containment check and the rename, with nothing else between; the file is
-renamed into place (no-clobber for a create, the kernel's comparison) and its
+renamed into place (a create is a no-replace rename where the file system
+honours the flag; where it refuses it, an absence check then a rename, see
+the rename table below) and its
 directory is fsynced. Another program's write landing between the start of
 that read and the rename call is still overwritten (the R1 window). One temporary file,
 two fsyncs and one rename per write, whether the source is bytes or a
