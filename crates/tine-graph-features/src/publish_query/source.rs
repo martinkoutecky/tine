@@ -11,17 +11,16 @@ thread_local! {
 }
 
 /// Resolve one persisted block UUID to the dialog's query publication input.
-/// Within a loaded graph: O(log I + candidate-page blocks), no writes or source reads. The body
-/// parser owns query recognition; an ambiguous UUID or multi-query block refuses.
+/// Reads [`selection_view`] (one stat walk, source reads only of moved files), then O(log I +
+/// candidate-page blocks); no writes. The body parser owns query recognition; an ambiguous UUID
+/// or multi-query block refuses.
 pub fn query_request_by_uuid(
     store: &Store,
     uuid: &str,
     name: Option<&str>,
     replace: bool,
 ) -> io::Result<QueryExportRequest> {
-    let graph = store
-        .whole_graph()
-        .map_err(|e| io::Error::other(format!("graph load failed: {e:?}")))?;
+    let graph = selection_view(store)?;
     let corpus = graph.corpus(tine_store::CorpusScope::BlockIdCandidates(uuid), true);
     let mut found = None;
     for page in &corpus.pages {
