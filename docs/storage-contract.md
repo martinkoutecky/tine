@@ -2,7 +2,8 @@
 
 The graph files are the durable record. A save compares the caller's revision with
 the current file, then publishes whole bytes through a synced temporary file.
-A create uses a no-clobber rename; replacing an existing page uses an ordinary
+A create uses a no-replace rename (where the file system refuses the flag, an
+absence check then a rename); replacing an existing page uses an ordinary
 rename after the final guard. Another local writer can
 replace that file between the final comparison and rename; mandatory cross-process
 locks are outside this plain-file contract. The editor retains unsaved content

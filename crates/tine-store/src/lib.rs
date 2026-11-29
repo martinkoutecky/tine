@@ -14,7 +14,8 @@
 //! asset/config changes pass `None`. Restore also declares
 //! `replace-page`. The kinds remain in memory and add no disk bytes. A
 //! structured save without a kind panics before writing (OG-RULES Rule 8). A [`FileRev`] identifies the bytes an edit was
-//! based on. Creates use a no-clobber rename; replacements use an ordinary
+//! based on. Creates use a no-replace rename (an absence check then a rename
+//! where the file system refuses the flag); replacements use an ordinary
 //! rename after the final revision guard. An external process can replace a
 //! file between that comparison and the rename; an expectation likewise leaves
 //! a window before a later step's write. Keep unsaved

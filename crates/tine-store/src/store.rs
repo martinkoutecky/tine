@@ -1002,8 +1002,9 @@ impl Store {
     }
 
     /// Create only the named child, reusing it only when it is an empty real
-    /// directory. Every file publication is no-clobber, including concurrent
-    /// creators and external files arriving during scaffolding. Partial failures
+    /// directory. Every file publication is no-replace where the file system
+    /// honours the flag (concurrent creators and external files arriving during
+    /// scaffolding); elsewhere it is an absence check then a rename. Partial failures
     /// leave created files in place and identify the failing path. Cost O(seed bytes).
     pub fn create_graph(
         parent: &Path,

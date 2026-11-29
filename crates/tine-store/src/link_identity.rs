@@ -1,6 +1,7 @@
 //! Stable graph identity for external links (GH #181). Browsing reads only;
 //! Copy link or `tine page current` creates one 37-byte UUID file through Transaction.
-//! A concurrent creator wins via no-clobber publication. Crash before rename
+//! A concurrent creator wins via no-replace publication where the file system
+//! honours the flag. Crash before rename
 //! leaves no identity; crash after rename leaves the complete reusable identity.
 use crate::{Area, Content, Store, StoreError, TxOutcome, Why};
 use std::path::Path;
