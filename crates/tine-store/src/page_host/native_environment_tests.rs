@@ -370,7 +370,11 @@ fn m3_c1_c2_native_replay_matches_model_alpha_and_keeps_input() {
     for create in [false, true] {
         // An edit save's Check is its publication: the comparison and
         // the rename are one step, with no boundary between them.
-        for phase in [SavePhase::Temp, SavePhase::Check, SavePhase::DirectorySync] {
+        for phase in [
+            SavePhase::Temp,
+            SavePhase::Publish,
+            SavePhase::DirectorySync,
+        ] {
             let mut steps = vec![EnvStep::RootGone];
             if !cfg!(target_os = "android") {
                 steps.push(EnvStep::RootReplaced);
@@ -456,8 +460,8 @@ fn m3_c1_c2_native_replay_matches_model_alpha_and_keeps_input() {
 fn save_phase(phase: SavePhase, create: bool) -> Phase {
     match phase {
         SavePhase::Temp => Phase::PageTemp,
-        SavePhase::Check if create => Phase::Read,
-        SavePhase::Check => Phase::PageRename,
+        SavePhase::Publish if create => Phase::Read,
+        SavePhase::Publish => Phase::PageRename,
         SavePhase::DirectorySync => Phase::PageSync,
         _ => unreachable!(),
     }
@@ -468,7 +472,7 @@ fn m3_c3_c4_native_and_model_do_not_publish_a_stale_recreation() {
     let mut counts = [0, 0];
     for (family, replace) in [false, true].into_iter().enumerate() {
         for parent in ["pages", "pages/sub", "pages/sub/deep"] {
-            for phase in [SavePhase::Temp, SavePhase::Check] {
+            for phase in [SavePhase::Temp, SavePhase::Publish] {
                 let mut n = Native::new(false);
                 let mut m = model(false);
                 at(&mut n.h, phase);
@@ -792,12 +796,9 @@ fn m3_c6_errno_classes_keep_sticky_failure_and_admitted_input() {
     ];
     let mut count = 0;
     for kind in kinds {
-        for phase in [
-            Phase::PageTemp,
-            Phase::Read,
-            Phase::PageRename,
-            Phase::PageSync,
-        ] {
+        // A save over a present page reads nothing before its publication:
+        // its comparison is the PageRename row.
+        for phase in [Phase::PageTemp, Phase::PageRename, Phase::PageSync] {
             let mut n = Native::new(false);
             let mut m = model(false);
             // Reuse the public native fault seam, with its actual ErrorKind.
@@ -865,7 +866,7 @@ fn m3_c6_errno_classes_keep_sticky_failure_and_admitted_input() {
             m.fs.assert_no_escapes();
         }
     }
-    assert_eq!(count, 16);
+    assert_eq!(count, 12);
 }
 
 #[cfg(feature = "test-faults")]
@@ -980,12 +981,9 @@ fn m3_c6_errno_notice_stays_sticky_until_publication_on_both_backends() {
         stdio::ErrorKind::PermissionDenied,
         stdio::ErrorKind::ReadOnlyFilesystem,
     ] {
-        for phase in [
-            Phase::PageTemp,
-            Phase::Read,
-            Phase::PageRename,
-            Phase::PageSync,
-        ] {
+        // A save over a present page reads nothing before its publication:
+        // its comparison is the PageRename row.
+        for phase in [Phase::PageTemp, Phase::PageRename, Phase::PageSync] {
             let mut n = Native::new(false);
             let mut m = model(false);
             crate::page_host::faults::fail(phase, kind, 3);
@@ -1000,5 +998,5 @@ fn m3_c6_errno_notice_stays_sticky_until_publication_on_both_backends() {
             count += 1;
         }
     }
-    assert_eq!(count, 16);
+    assert_eq!(count, 12);
 }

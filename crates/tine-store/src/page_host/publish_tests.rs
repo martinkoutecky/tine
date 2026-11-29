@@ -73,7 +73,7 @@ fn finish(h: &mut Host<ModelFs>) {
 #[test]
 fn a_write_before_the_renaming_step_is_a_conflict_and_kept() {
     let mut h = saving();
-    while h.job.as_ref().unwrap().phase != SavePhase::Check {
+    while h.job.as_ref().unwrap().phase != SavePhase::Publish {
         h.advance_save();
     }
     assert!(!h.fs.calls.contains(&Phase::PageRename));

@@ -328,7 +328,7 @@ impl<F: HostIo> Host<F> {
             }
             SavePhase::Temp => match self.fs.page_temp(&key, &job.bytes) {
                 Ok(()) => {
-                    job.phase = SavePhase::Check;
+                    job.phase = SavePhase::Publish;
                     None
                 }
                 Err(e) => {
@@ -341,7 +341,7 @@ impl<F: HostIo> Host<F> {
             // known present base is compared there; an absent or unknown one
             // is read first, as is a page that changed under the comparison.
             // A second change in one step ends it; the next step starts over.
-            SavePhase::Check if job.bytes.is_some() => 'publish: {
+            SavePhase::Publish => 'publish: {
                 let mut read = !matches!(job.base, Base::Known(Some(_)));
                 for _ in 0..2 {
                     if read {

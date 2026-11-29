@@ -244,9 +244,6 @@ pub(super) fn write_pages(ledger: &ModelFs, dir: &std::path::Path) {
 }
 
 impl ConformanceIo for NativeFs {
-    fn native_create_refinement() -> bool {
-        true
-    }
     fn fresh(profile: &str, count: usize) -> Self {
         let root = match std::env::var_os("TINE_HOST_FS_ROOT") {
             Some(base) => tempfile::tempdir_in(base).unwrap(),
@@ -584,8 +581,8 @@ const NATIVE_REFINEMENTS: &[&str] = &[
     "R1/ownRenameRefusedDirtyRef:effective-rename-refinement",
     "weak/ownRenameRefusedDirtyRef:effective-rename-refinement",
     "all/ownRenameRefusedDirtyRef:effective-rename-refinement",
-    "R1/ownRenameTargetR1:native-create-refinement",
-    "all/ownRenameTargetR1:native-create-refinement",
+    "R1/ownRenameTargetR1:publish-refinement",
+    "all/ownRenameTargetR1:publish-refinement",
     "base/ownRenameWaitsForSave:effective-rename-refinement",
     "R1/ownRenameWaitsForSave:effective-rename-refinement",
     "weak/ownRenameWaitsForSave:effective-rename-refinement",
@@ -594,6 +591,8 @@ const NATIVE_REFINEMENTS: &[&str] = &[
     "R1/ownSlotClaimAfterAdmission:twin-saveFail-refinement",
     "weak/ownSlotClaimAfterAdmission:twin-saveFail-refinement",
     "all/ownSlotClaimAfterAdmission:twin-saveFail-refinement",
+    "R1/qStaleEqualThenR1:publish-refinement",
+    "all/qStaleEqualThenR1:publish-refinement",
 ];
 
 /// F8: native API/file ordering at each existing temp/rename/sync fault seam.
@@ -696,7 +695,7 @@ fn native_committed_scenarios_in_four_profiles() {
             queued += driver.queued_refusals;
             effective += driver.effective_renames;
             if let Err(
-                reason @ ("native-create-refinement"
+                reason @ ("publish-refinement"
                 | "twin-saveFail-refinement"
                 | "effective-rename-refinement"),
             ) = outcome
@@ -715,7 +714,7 @@ fn native_committed_scenarios_in_four_profiles() {
     }
     assert_eq!(skipped, NATIVE_MODELFS_ONLY, "native exclusion ledger");
     assert_eq!(refinements, NATIVE_REFINEMENTS, "native refinement ledger");
-    assert_eq!((ran.len(), comparisons), (167, 654));
+    assert_eq!((ran.len(), comparisons), (167, 652));
     assert_eq!((twins, occupied, queued, effective), (4, 0, 0, 8));
     eprintln!(
         "native scenarios: {} selected, {comparisons} profile outcomes; {twins} twin saveFail / {occupied} occupied stutters / {queued} queued stutters / {effective} effective renames; ran={ran:?}; ModelFs-only={skipped:?}; refinement={refinements:?}", ran.len()

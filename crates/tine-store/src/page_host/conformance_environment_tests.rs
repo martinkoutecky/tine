@@ -171,6 +171,11 @@ fn m3_c6_classified_errors_refine_save_fail_and_failed_dirsync() {
                     Phase::PageRename,
                     Phase::PageSync,
                 ] {
+                    // A save over a present page reads nothing before its
+                    // publication: its comparison is the PageRename row.
+                    if phase == Phase::Read && !create {
+                        continue;
+                    }
                     let mut d = dirty(profile, create);
                     let p = if create { 2 } else { 0 };
                     if phase == Phase::PageTemp {
@@ -206,7 +211,7 @@ fn m3_c6_classified_errors_refine_save_fail_and_failed_dirsync() {
             }
         }
     }
-    assert_eq!(count, 64);
+    assert_eq!(count, 56);
 }
 
 #[test]
@@ -222,6 +227,11 @@ fn m2_c1_c2_save_schedules_refine_alpha_and_keep_durable_input() {
                 Phase::PageRename,
                 Phase::PageSync,
             ] {
+                // A save over a present page reads nothing before its
+                // publication: its comparison is the PageRename row.
+                if phase == Phase::Read && !create {
+                    continue;
+                }
                 let calls = if phase == Phase::PageTemp {
                     if create {
                         6
@@ -276,7 +286,7 @@ fn m2_c1_c2_save_schedules_refine_alpha_and_keep_durable_input() {
             }
         }
     }
-    assert_eq!(counts, [56, 28]);
+    assert_eq!(counts, [52, 26]);
 }
 
 #[test]

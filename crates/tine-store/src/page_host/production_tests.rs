@@ -322,7 +322,7 @@ fn save_with_publication_read(
     assert_eq!(f.host.start_save(page), Disposition::Pending);
     let start = f.host.events.len();
     // The step before the publication (the comparison and the rename).
-    while f.host.job.as_ref().unwrap().phase != SavePhase::Check {
+    while f.host.job.as_ref().unwrap().phase != SavePhase::Publish {
         f.host.advance_save();
     }
     let path = f.graph.join(page);

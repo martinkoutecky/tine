@@ -344,9 +344,12 @@ fn m4_c7_native_in_place_writer_during_read_conflicts_and_keeps_input() {
                 edit(&mut h, PAGE);
                 assert_eq!(h.pages[PAGE].base, Base::Known(bytes(&EXTERNAL[..prefix])));
             } else {
+                // The publication's comparison finds a change, so the save
+                // reads the page, and the in-place writer tears that read.
+                fs::write(&path, EXTERNAL).unwrap();
                 assert_eq!(h.start_save(PAGE), Disposition::Pending);
                 assert_eq!(h.advance_save(), Disposition::Pending); // temp
-                assert_eq!(h.advance_save(), Disposition::Applied); // torn check
+                assert_eq!(h.advance_save(), Disposition::Applied); // torn read
                 assert!(h.pages[PAGE].conflict);
                 assert_eq!(h.pages[PAGE].obs, Some(bytes(&EXTERNAL[..prefix])));
             }
