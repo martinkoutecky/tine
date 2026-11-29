@@ -1,6 +1,7 @@
 //! The page-properties form's text edit, shared by the window and owner verbs.
 //! Parser-owned entries only; unrelated lines and preamble prose retain bytes.
 use crate::block_regions::{parse_document, splice, Property};
+use crate::editor_text::js_trim;
 
 /// Each page property's row, with its key spelling and byte ranges.
 fn entries(raw: &str, org: bool) -> Result<Vec<Property>, String> {
@@ -13,8 +14,9 @@ fn entries(raw: &str, org: bool) -> Result<Vec<Property>, String> {
 
 /// Write the value into every row of the key, removing nothing but the old
 /// values ([`Property::refill`]), or prepend a new property to the first
-/// source. Blank values remove every row. Same policy as the page form.
-/// O(total source bytes); no I/O or persisted format of its own.
+/// source. The value is written with R2's trim ([`js_trim`]), as the block
+/// writer writes it; a blank one removes every row. O(total source bytes); no
+/// I/O or persisted format of its own.
 pub fn set(
     parts: &[String],
     org: bool,
@@ -24,7 +26,7 @@ pub fn set(
     if parts.is_empty() {
         return Ok(vec![]);
     }
-    let value = value.map(str::trim).filter(|v| !v.is_empty());
+    let value = value.map(js_trim).filter(|v| !v.is_empty());
     if key.is_empty()
         || key.contains(['\n', '\r', ':'])
         || value.is_some_and(|v| v.contains(['\n', '\r']))
@@ -429,16 +431,18 @@ mod tests {
         for p in rows {
             starts.push(p.line.0 + out.len() - at);
             let block_regions::Range(start, end) = p.value_range;
-            out.push_str(&raw[at..start]);
             if start == end && !value.is_empty() {
-                let gap = &raw[start..];
+                let after_key = &raw[p.key_range.1..];
+                let gap = after_key.trim_start_matches(':');
+                out.push_str(&raw[at..raw.len() - gap.len()]);
                 let run = gap.len() - gap.trim_start_matches(SKIP).len();
                 if !gap.starts_with(' ') {
                     out.push(' ');
                 }
                 out.push_str(&gap[..run]);
-                at = start + run;
+                at = raw.len() - gap.len() + run;
             } else {
+                out.push_str(&raw[at..start]);
                 at = end;
             }
             out.push_str(value);
@@ -465,11 +469,7 @@ mod tests {
     /// One case at one writer: the output's bytes, then its read-back.
     fn check(page: bool, c: &Case, t: &mut Tally) {
         let name = format!("{} {}", if page { "page" } else { "block" }, c.id);
-        let typed = match (&c.value, page) {
-            (Some(v), true) => v.trim(),
-            (Some(v), false) => v.as_str(),
-            (None, _) => "",
-        };
+        let typed = crate::editor_text::js_trim(c.value.as_deref().unwrap_or(""));
         let before = rows(page, &c.raw, c.org);
         let (rows_in_place, stuck) = selected(page, c, &before);
         let no_row = rows_in_place.is_empty() && stuck.is_empty();
@@ -619,6 +619,56 @@ mod tests {
             ([84, 143], 29, 20, 349)
         );
         assert_eq!(t.w1i, W1I);
+    }
+
+    /// Review `b9ce320bb` F1: both writers write R2's trim of the typed value,
+    /// so U+0085 at either edge reads back (R2 keeps it) and U+0085 alone
+    /// writes the row rather than clearing it, in every form.
+    #[test]
+    fn a_page_set_reads_back_r2_of_a_nel_edged_value() {
+        // [org, raw, whether the block writer edits this row in place]
+        let forms = [
+            (false, "old:: x\n\nBody", true),
+            (true, "#+old: x\nBody", false),
+            (true, ":PROPERTIES:\n:old: x\n:END:\nBody", true),
+        ];
+        for (org, raw, block) in forms {
+            for typed in ["\u{85}z", "z\u{85}", "\u{85}", " \t\u{85}z\u{a0} "] {
+                let [page_out, block_out] = both(org, raw, "old", Some(typed));
+                let read = |page, out: &str| -> Vec<_> {
+                    let rows = rows(page, out, org).into_iter();
+                    rows.filter(|p| p.key == "old").map(|p| p.value).collect()
+                };
+                let want = [r2(typed)];
+                assert_eq!(read(true, &page_out), want, "page {raw:?} set {typed:?}");
+                if block {
+                    assert_eq!(read(false, &block_out), want, "block {raw:?} {typed:?}");
+                }
+            }
+        }
+    }
+
+    /// Review `b9ce320bb` F3: an empty value sits where lsdoc's value part
+    /// starts, after the padding mldoc skips, in every form and at both readers.
+    #[test]
+    fn an_empty_value_sits_after_the_padding_the_parser_skips() {
+        let pad = "\t\u{1a}\u{c} ";
+        let forms = [
+            (false, format!("old::{pad}\nother:: w\n\nBody")),
+            (true, format!(":PROPERTIES:\n:old:{pad}\n:END:\nBody")),
+            (true, format!("#+old:{pad}\nBody")),
+        ];
+        for (org, raw) in forms {
+            let at = raw.find(pad).unwrap() + pad.len();
+            for page in [true, false] {
+                let ranges: Vec<_> = rows(page, &raw, org)
+                    .into_iter()
+                    .filter(|p| p.key == "old")
+                    .map(|p| p.value_range)
+                    .collect();
+                assert_eq!(ranges, [block_regions::Range(at, at)], "{raw:?} {page}");
+            }
+        }
     }
 
     fn both(org: bool, raw: &str, key: &str, value: Option<&str>) -> [String; 2] {

@@ -32,13 +32,9 @@ use scan::{visit_blocks, PlanningScan};
 /// ownership. The caller removes one physical terminator. O(line bytes).
 pub fn is_property_drawer_marker(content: &str, opening: bool) -> bool {
     content
-        .trim_start_matches(MLDOC_SPACES)
+        .trim_start_matches([' ', '\t', '\u{c}', '\u{1a}'])
         .eq_ignore_ascii_case(if opening { ":PROPERTIES:" } else { ":END:" })
 }
-
-/// mldoc's `spaces` (`lib/parsers.ml`): what it skips before a marker and
-/// after a property's delimiter.
-const MLDOC_SPACES: [char; 4] = [' ', '\t', '\u{c}', '\u{1a}'];
 
 /// OG linkable-property member separator, shared by native references and wasm.
 /// `graph_parser/text.cljs::sep-by-comma` at Logseq c67b8b5fa splits both commas.
@@ -281,26 +277,21 @@ pub struct Property {
 impl Property {
     /// The edit that writes `value` into this row of `raw` and removes nothing
     /// but the old value; both writers' one answer to a set (W1). A non-empty
-    /// value's span is replaced. An empty one gets the value after the run
-    /// mldoc skips after the delimiter, with a space right after the delimiter
-    /// when none is there (`old::` → `old:: z`, `:old:\t` → `:old: \tz`).
+    /// value's span is replaced. An empty one sits where the parser's value
+    /// part starts, after the run mldoc skips after the delimiter; the value
+    /// goes there, with a space right after the delimiter when the run does
+    /// not start with one (`old::` → `old:: z`, `:old:\t` → `:old: \tz`).
     /// O(row).
     pub(crate) fn refill(&self, raw: &str, value: &str) -> (Range, String) {
         let Range(start, end) = self.value_range;
-        if start < end || value.is_empty() {
+        // The skipped run: the bytes between the delimiter's last `:` and the value.
+        let gap = raw.get(self.key_range.1..start).unwrap_or("");
+        let skipped = gap.rsplit(':').next().unwrap_or("");
+        if start < end || value.is_empty() || skipped.starts_with(' ') {
             return (self.value_range, value.to_string());
         }
-        let run = raw[start..].len() - raw[start..].trim_start_matches(MLDOC_SPACES).len();
-        let space = if raw[start..].starts_with(' ') {
-            ""
-        } else {
-            " "
-        };
-        let skipped = &raw[start..start + run];
-        (
-            Range(start, start + run),
-            format!("{space}{skipped}{value}"),
-        )
+        let from = start - skipped.len();
+        (Range(from, start), format!(" {skipped}{value}"))
     }
 }
 impl Serialize for Property {
@@ -967,6 +958,7 @@ impl BlockRegions {
             if key.is_empty() || key.contains(['\n', '\r', ':']) || value.contains(['\n', '\r']) {
                 return Err("Invalid property edit".into());
             }
+            let value = crate::editor_text::js_trim(&value).to_string();
             let matching: Vec<_> = self
                 .properties
                 .iter()
