@@ -432,9 +432,9 @@ pub(super) fn whole_graph(slot: &GraphSlot) -> Result<WholeGraph, ErrorBody> {
     slot.store.whole_graph().map_err(graph_load_failed)
 }
 
-/// The view a destructive plan reads ([`tine_store::Store::plan_view`]): one
-/// stat walk of graph text, so a file another program wrote a moment ago is
-/// seen before the watcher publishes it. Counted as a view.
+/// The view a read that decides a write takes
+/// ([`tine_store::Store::plan_view`]): one stat walk of graph text, so a file another program wrote a moment ago
+/// is seen before the watcher publishes it. Counted as a view.
 pub(super) fn plan_view(slot: &GraphSlot) -> Result<tine_store::PlanView, ErrorBody> {
     super::op_counts::count(&slot.root_key, super::op_counts::Op::View);
     slot.store.plan_view().map_err(graph_load_failed)

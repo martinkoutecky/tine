@@ -700,17 +700,18 @@ pub(super) fn plan_rename(
 /// planned once every page other than the source has dropped `new` from its
 /// alias lines (the dialog's first step, ordinary edits). Only O3's
 /// alias-held refusal is not raised; every other rule decides as for the
-/// rename itself, on this view. Read-only: the plan is never committed (the
+/// rename itself, on `graph`. Read-only: the plan is never committed (the
 /// rename after the edits plans again, on the edited files). Cost: one plan.
 pub(super) fn plan_released_rename(
     store: &Store,
+    graph: tine_store::WholeGraph,
     old: &str,
     new: &str,
     expected_path: Option<&str>,
 ) -> io::Result<RenamePlan> {
     plan_request(
         store,
-        super::view(store)?,
+        graph,
         old,
         new,
         expected_path,

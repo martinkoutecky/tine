@@ -1078,7 +1078,8 @@ pub fn duplicate_journal_diff(
 /// review after sync-service delivery, an external rename or a journal-format
 /// change re-sorted the day; never a merge of two unrelated pages); a
 /// cross-format pair (malformed pairing: an Org body would be rewritten as
-/// Markdown or the reverse). Cost O(journal listing + both file bytes).
+/// Markdown or the reverse). Cost: one [`Store::plan_view`] (a stat walk of
+/// graph text), the journal listing and both files' bytes.
 #[allow(clippy::too_many_arguments)]
 pub fn resolve_duplicate_journal_day(
     store: &Store,
@@ -1097,6 +1098,7 @@ pub fn resolve_duplicate_journal_day(
             "canonical and stray are the same file",
         );
     }
+    store.plan_view().map_err(crate::pages::load_error)?;
     let Some(day) = crate::journals::journal_conflicts(store)?
         .into_iter()
         .find(|day| day.files.iter().any(|file| file.path == canonical))
