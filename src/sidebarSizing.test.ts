@@ -1,10 +1,11 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import {
   MAIN_PANE_MIN,
   RIGHT_MAX_WINDOW_FRACTION,
   RIGHT_MIN,
   adjustSidebarWidth,
+  commitSidebarWidth,
   resizeSidebar,
   rightSidebarMaxWidth,
   rightSidebarWidth,
@@ -15,6 +16,7 @@ import {
 afterEach(() => {
   setLeftSidebarReserve(0);
   setRightSidebarWidth(360);
+  vi.unstubAllGlobals();
 });
 
 // GH #521: OG caps its right sidebar at 70% of the window (og-1.0.0
@@ -55,6 +57,20 @@ describe("right sidebar maximum width (GH #521)", () => {
     setRightSidebarWidth(1000);
     adjustSidebarWidth("right", true); // default test window: no throw, still a number >= min
     expect(rightSidebarWidth()).toBeGreaterThanOrEqual(RIGHT_MIN);
+  });
+
+  it("a width dragged past 4096px in a 7680px window stays on release", () => {
+    const store = new Map<string, string>();
+    vi.stubGlobal("localStorage", { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) });
+    vi.stubGlobal("innerWidth", 7680);
+    for (const [drag, kept] of [[5000, 5000], [6000, 5376]]) {
+      resizeSidebar("right", drag);
+      commitSidebarWidth("right");
+      expect(rightSidebarWidth()).toBe(kept);
+    }
+    adjustSidebarWidth("right", false);
+    adjustSidebarWidth("right", true);
+    expect(rightSidebarWidth()).toBe(5376);
   });
 
   it("the stylesheet guard for a stale wide stored width uses the same bounds", () => {

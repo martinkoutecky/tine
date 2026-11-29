@@ -84,28 +84,18 @@ import { QueryMacroActions } from "./QueryMacroActions";
 import { QueryResultTask, openQueryResult } from "./QueryResultTask";
 import { resultTicket, resultsTicketCurrent } from "../queryResultsEpoch";
 import { createGraphResource } from "../graphResource";
+import { pref, updatePref } from "../prefs";
 
 // Collapsed state for query results, keyed by graph + rendered query identity.
 // A raw query-string key made unrelated dashboards across pages/graphs collide.
-const QCOLLAPSE_KEY = "logseq-claude.queryCollapsed";
 function loadCollapsed(key: string): boolean | null {
-  try {
-    const m = JSON.parse(localStorage.getItem(QCOLLAPSE_KEY) ?? "{}");
-    return typeof m[key] === "boolean" ? m[key] : null;
-  } catch {
-    return null;
-  }
+  const v = (pref("queryCollapsed") as Record<string, unknown>)[key];
+  return typeof v === "boolean" ? v : null;
 }
 function saveCollapsed(key: string, v: boolean) {
-  try {
-    const m = JSON.parse(localStorage.getItem(QCOLLAPSE_KEY) ?? "{}");
-    // Keep explicit false: it overrides a source `:collapsed? true` default on
-    // remount. Deleting false made an expanded query re-collapse immediately.
-    m[key] = v;
-    localStorage.setItem(QCOLLAPSE_KEY, JSON.stringify(m));
-  } catch {
-    // ignore
-  }
+  // Keep explicit false: it overrides a source `:collapsed? true` default on
+  // remount. Deleting false made an expanded query re-collapse immediately.
+  updatePref("queryCollapsed", (m) => ({ ...m, [key]: v }));
 }
 
 const errorText = (error: unknown): string => (error instanceof Error ? error.message : String(error));

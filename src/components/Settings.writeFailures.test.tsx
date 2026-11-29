@@ -32,6 +32,7 @@ it("reports a failed Advanced disclosure preference write", async () => {
   await vi.waitFor(() => expect(root.querySelector(".settings-advanced-toggle")).not.toBeNull());
   vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("quota"); });
   root.querySelector<HTMLButtonElement>(".settings-advanced-toggle")!.click();
+  await Promise.resolve();
   expect(toasts().some((toast) => toast.kind === "error")).toBe(true);
   dispose();
 });
