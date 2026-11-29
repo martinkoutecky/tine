@@ -6,6 +6,10 @@ use tine_config::edit::Favorites;
 use tine_graph_features::config::{self, FavoritesAfter};
 use tine_store::Store;
 
+#[path = "../../tine-config/tests/fixtures/favorites_table.rs"]
+mod favorites_table;
+use favorites_table::{table, Want};
+
 fn graph(label: &str, config_edn: Option<&str>) -> (std::path::PathBuf, Store) {
     let root = crate::test_support::fresh_dir(&format!("tine-fav-config-{label}-"));
     fs::create_dir_all(root.join("pages")).unwrap();
@@ -356,4 +360,50 @@ fn a_save_writes_only_over_the_values_the_window_read() {
         assert_eq!(written_files, u64::from(after_text.is_some()), "{label}");
         fs::remove_dir_all(root).unwrap();
     }
+}
+
+/// Every save of the decision's table that writes nothing, through the store:
+/// the file keeps every byte and no file is written.
+#[test]
+fn every_save_that_writes_nothing_leaves_the_file_byte_for_byte() {
+    let _integration_guard = crate::exclusive_integration_lock();
+    let list = |names: &[&str]| names.iter().map(|n| n.to_string()).collect::<Vec<_>>();
+    let mut checked = 0;
+    for (row, (label, file, sent, expected, want)) in table().into_iter().enumerate() {
+        if matches!(want, Want::Write(_)) {
+            continue;
+        }
+        let (root, store) = graph(&format!("table-{row}"), Some(file));
+        let (sent_names, expected_names) = (list(sent.0), expected.map(|e| list(e.0)));
+        let before = tine_base::cost_counters::snapshot();
+        let got = config::set_favorites(
+            &store,
+            Favorites {
+                names: &sent_names,
+                page: sent.1,
+            },
+            expected.map(|(_, page)| Favorites {
+                names: expected_names.as_deref().unwrap(),
+                page,
+            }),
+        );
+        let written_files =
+            tine_base::cost_counters::snapshot().files_written - before.files_written;
+        match (&want, got) {
+            (Want::Unchanged, Ok(None)) => {}
+            (Want::Changed(names, page), Ok(Some(after))) => {
+                assert_eq!(after.names, *names, "{label}");
+                assert_eq!(after.page.as_deref(), *page, "{label}");
+            }
+            (Want::Invalid, Err(error)) => {
+                assert_eq!(error.kind(), std::io::ErrorKind::InvalidData, "{label}")
+            }
+            (_, got) => panic!("{label}: wanted {want:?}, got {got:?}"),
+        }
+        assert_eq!(written(&root), file, "{label}");
+        assert_eq!(written_files, 0, "{label}");
+        fs::remove_dir_all(root).unwrap();
+        checked += 1;
+    }
+    assert!(checked >= 59, "{checked} rows");
 }

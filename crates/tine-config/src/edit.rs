@@ -119,7 +119,7 @@ pub fn set_favorites(
     sent: Favorites,
     expected: Option<Favorites>,
 ) -> io::Result<FavoritesEdit> {
-    let root = edit_map(source)?;
+    let mut root = edit_map(source)?;
     let value = |key| root.as_ref().and_then(|map| edit_entry(map, key)?.1);
     let (names_form, page_form) = (value("favorites"), value("tine/favorites-page"));
     let (names, page) = favorites_of(names_form, page_form);
@@ -141,7 +141,6 @@ pub fn set_favorites(
         return Ok(FavoritesEdit::Changed { names, page });
     }
     let mut content = source.to_string();
-    let mut root = root;
     if let Some(page) = sent.page {
         set_top_level_in(
             &mut content,

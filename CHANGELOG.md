@@ -9,7 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 ## [Unreleased]
 
 ### Fixed
-- Toggling a favorite no longer overwrites favorites that another editor or a sync changed in `config.edn` since Tine read them: the save writes nothing, the sidebar shows the file's list and a toast says so. A `:favorites` value Tine cannot write back unchanged (a number, an escaped name, a comment inside the list) is left as it is and the save is refused.
+- Toggling a favorite no longer overwrites favorites that another editor or a sync changed in `config.edn` since Tine read them: the `config.edn` write is refused and Tine shows its "Could not save favorites." toast, which does not say why; once pending saves settle, the sidebar shows the file's list if the window is still on that graph. With a Favorites arrangement page, that page is written first and may already hold the change. A save that would replace a `:favorites` value Tine cannot write back unchanged (a number, an escaped name, a comment inside the list) is refused and the file is left as it is; a save of values the file already holds succeeds without writing.
 
 ## [0.10.0-beta.2] - 2026-11-28
 

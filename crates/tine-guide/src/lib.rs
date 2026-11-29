@@ -428,7 +428,8 @@ mod journal_guide_tests {
             "a `((uuid))` row",
             "clicking zooms into that block",
             "never add `favorite::` properties",
-            "Tine saves nothing, shows the file's list and says so; make the change again",
+            "Tine does not write `config.edn` and shows **Could not save favorites.**",
+            "the sidebar shows the file's list if you are still in that graph; make the change again",
         ] {
             assert!(
                 favorites.contains(detail),

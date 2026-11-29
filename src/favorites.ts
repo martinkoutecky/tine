@@ -19,7 +19,7 @@ import { graphMeta } from "./graphSession";
 import { hasMarker } from "./tineKeys";
 import { changed, pageChangeKey } from "./changeKeys";
 import { graphSignalChangedElsewhere, seedGraphSignal, writeGraphSignal } from "./graphPreferences";
-import { bindingOwner, readOwned, writeOwned } from "./owned";
+import { bindingOwner, ownedWhen, readOwned, writeOwned } from "./owned";
 import { navigationName } from "./pageIndex";
 import { pageIdentityKey } from "./pageIdentity";
 import { pushToast } from "./toasts";
@@ -77,6 +77,8 @@ function setArrangementPage(name: string | null): void {
 /** The arrangement page's content as Tine last saw it on disk (Markdown of its
  *  tree), or null when unknown. A write proceeds only over this version. */
 let pageBase: string | null = null;
+/** Counts seeds (a publication, a graph open, an adopted refusal), so a reply
+ *  older than one shows nothing. */
 let generation = 0;
 /** Counts Tine's own page writes, so a read that began before one is not
  *  mistaken for an outside edit. */
@@ -136,9 +138,11 @@ let configPage: string | null = null;
 
 function commit(next: FavLayout): void {
   const expected = bases.get(layout());
-  derived(next, layoutMembers(next).map((f) => f.name));
-  writeGraphSignal("favorites", layout, setLayout, next, (tree) => persistArrangement(tree, expected),
-    msg("toast-save-favorites-failed"));
+  const names = layoutMembers(next).map((f) => f.name);
+  const seen = generation;
+  derived(next, names);
+  writeGraphSignal("favorites", layout, setLayout, next,
+    (tree, bound) => persistArrangement(tree, names, expected, seen, bound), msg("toast-save-favorites-failed"));
 }
 /** The tree without the rows `hit` selects; their children move up. */
 const dropRows = (nodes: FavNode[], hit: (node: FavNode) => boolean): FavNode[] => nodes.flatMap((node) =>
@@ -331,32 +335,34 @@ async function writeArrangementPage(next: FavLayout, text: string): Promise<stri
   }
 }
 
-/** Save `next`'s membership over `base`, the config names it was derived
- *  against. Refused because config.edn changed since: show the file's list
- *  once the queued saves settle, and fail (toast) without a rollback. */
-function persistArrangement(next: FavLayout, base: string[] | undefined): Promise<unknown> {
-  const owner = bindingOwner();
+/** Save `next`'s membership `names` over `base`, the config names it was
+ *  derived against. Refused because config.edn changed since: once the queued
+ *  saves settle, show the file's list unless a seed since `seen` showed a newer
+ *  one, and fail (toast) without a rollback. Every consequence of the reply
+ *  runs only while `bound`, the scope the change was made in, holds. */
+function persistArrangement(
+  next: FavLayout, names: string[], base: string[] | undefined, seen: number, bound: () => boolean,
+): Promise<unknown> {
   const expectedPage = configPage;
-  const names = layoutMembers(next).map((f) => f.name);
   const text = layoutToMarkdown(next);
   const save = async (page: string | null) => {
-    const done = await writeOwned(owner, backend().setFavorites(names, page, base ? { names: base, page: expectedPage } : null));
+    const done = await writeOwned(ownedWhen(bound), backend().setFavorites(names, page, base ? { names: base, page: expectedPage } : null));
     if (done.kind !== "current") return;
     const file = done.value;
     if (file) {
-      graphSignalChangedElsewhere("favorites", () => seedFavorites(file.names, file.page));
+      graphSignalChangedElsewhere("favorites", bound, () => { if (seen === generation) seedFavorites(file.names, file.page); });
       throw new Error("the favorites changed in config.edn; showing the file's");
     }
-    if (page !== null && configPage === expectedPage) configPage = page;
+    if (bound() && page !== null && configPage === expectedPage) configPage = page;
   };
   if (!(arrangementPage || carriesArrangement(next)) || text === pageBase)
     return save(arrangementPage);
   return writeArrangementPage(next, text).then((page) => {
-    if (!owner()) throw new Error("graph changed before the favorites write");
+    if (!bound()) throw new Error("graph changed before the favorites write");
     return save(page).catch((error: unknown) => {
       // The page is now ahead of the rolled-back tree: forget what Tine saw so
       // the next data change adopts the page and retries the projection.
-      pageBase = null;
+      if (bound()) pageBase = null;
       throw error;
     });
   });

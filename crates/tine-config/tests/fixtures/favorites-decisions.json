@@ -1195,5 +1195,175 @@
     ],
     "page": null,
     "source": "{:favorites [\"A\" \"B\" \"C\"]}\n"
+  },
+  {
+    "answer": {
+      "invalid": "config.edn: the favorites hold text Tine cannot write back unchanged; not editing it"
+    },
+    "expected": {
+      "names": [
+        "A"
+      ],
+      "page": null
+    },
+    "names": [],
+    "page": null,
+    "source": "{:favorites [\"C\" ; kept\n]}\n"
+  },
+  {
+    "answer": {
+      "names": [
+        "A",
+        "Y",
+        "B"
+      ],
+      "page": null,
+      "write": "{:favorites [\"A\" \"Y\" \"B\"]}\n"
+    },
+    "expected": {
+      "names": [
+        "A",
+        "Y"
+      ],
+      "page": null
+    },
+    "names": [
+      "A",
+      "Y",
+      "B"
+    ],
+    "page": null,
+    "source": "{:favorites [\"A\" \"Y\"]}\n"
+  },
+  {
+    "answer": {
+      "changed": {
+        "names": [
+          "A",
+          "C"
+        ],
+        "page": "Favs"
+      }
+    },
+    "expected": {
+      "names": [
+        "A"
+      ],
+      "page": null
+    },
+    "names": [
+      "A",
+      "B"
+    ],
+    "page": null,
+    "source": "{:favorites [\"A\" \"C\"] :tine/favorites-page \"Favs\"}\n"
+  },
+  {
+    "answer": {
+      "changed": {
+        "names": [
+          "A",
+          "C"
+        ],
+        "page": "Favs"
+      }
+    },
+    "expected": {
+      "names": [
+        "A",
+        "B"
+      ],
+      "page": null
+    },
+    "names": [
+      "A",
+      "B",
+      "D"
+    ],
+    "page": null,
+    "source": "{:favorites [\"A\" \"C\"] :tine/favorites-page \"Favs\"}\n"
+  },
+  {
+    "answer": {
+      "names": [
+        "X",
+        "E"
+      ],
+      "page": "Other",
+      "write": "{:favorites [\"X\" \"E\"] :tine/favorites-page \"Other\"}\n"
+    },
+    "expected": {
+      "names": [
+        "X"
+      ],
+      "page": "Other"
+    },
+    "names": [
+      "X",
+      "E"
+    ],
+    "page": "Other",
+    "source": "{:favorites [\"X\"] :tine/favorites-page \"Other\"}\n"
+  },
+  {
+    "answer": {
+      "names": [
+        "X"
+      ],
+      "page": "Favorites",
+      "write": "{\n :tine/favorites-page \"Favorites\"\n:favorites [\"X\"]}\n"
+    },
+    "expected": {
+      "names": [
+        "X"
+      ],
+      "page": null
+    },
+    "names": [
+      "X"
+    ],
+    "page": "Favorites",
+    "source": "{:favorites [\"X\"]}\n"
+  },
+  {
+    "answer": {
+      "unchanged": true
+    },
+    "expected": {
+      "names": [
+        "X"
+      ],
+      "page": "Other"
+    },
+    "names": [
+      "X"
+    ],
+    "page": "Other",
+    "source": "{:favorites [\"X\"] :tine/favorites-page \"Other\"}\n"
+  },
+  {
+    "answer": {
+      "names": [
+        "A",
+        "D",
+        "E"
+      ],
+      "page": "Other",
+      "write": "{:favorites [\"A\" \"D\" \"E\"] :tine/favorites-page \"Other\"}\n"
+    },
+    "expected": {
+      "names": [
+        "A",
+        "D"
+      ],
+      "page": "Other"
+    },
+    "names": [
+      "A",
+      "D",
+      "E"
+    ],
+    "page": "Other",
+    "source": "{:favorites [\"A\" \"D\"] :tine/favorites-page \"Other\"}\n"
   }
 ]

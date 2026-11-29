@@ -25,21 +25,23 @@ export function seedGraphSignal(key: string): void {
   }
 }
 
-/** Another writer changed this key's value in the current graph: retire the
- * rollback of its pending writes and run `reload` once they settle. Another
- * scope does nothing. O(1). */
-export function graphSignalChangedElsewhere(key: string, reload: () => void): void {
-  const read = currentScope() === scope ? readers.get(key) : undefined;
-  if (read) preferenceChangedElsewhere(read, reload);
+/** Another writer changed this key's value while a write was pending: retire
+ * the rollback of its pending writes and run `reload` once they settle. `bound`
+ * is the scope predicate `writeGraphSignal` handed that write's persist; it is
+ * checked again when `reload` would run, so another scope does nothing. O(1). */
+export function graphSignalChangedElsewhere(key: string, bound: () => boolean, reload: () => void): void {
+  const read = bound() ? readers.get(key) : undefined;
+  if (read) preferenceChangedElsewhere(read, () => { if (bound()) reload(); });
 }
 
 /** Apply now and queue a graph-bound write. A graph switch rejects a queued
  * write with a toast but cannot cancel one in flight; active failures roll back.
- * Failure messages retain their catalog identity until rendered.
+ * Failure messages retain their catalog identity until rendered. `persist`
+ * receives the write's scope predicate, for consequences of its reply.
  * Return does not confirm persistence. O(1) plus queued backend work. */
 export function writeGraphSignal<T>(
   key: string, read: () => T, apply: (value: T) => void, value: T,
-  persist: (value: T) => Promise<unknown>, failure: Msg,
+  persist: (value: T, bound: () => boolean) => Promise<unknown>, failure: Msg,
 ): void {
   const activeScope = currentScope();
   if (activeScope !== scope) { readers.clear(); scope = activeScope; }
@@ -51,7 +53,7 @@ export function writeGraphSignal<T>(
   const bound = () => currentScope() === activeScope;
   writePreference(scopedRead, (next) => { if (bound()) apply(next); }, value,
     (next) => bound()
-      ? persist(next)
+      ? persist(next, bound)
       : Promise.reject(new Error("graph changed before preference write")),
     failure);
 }

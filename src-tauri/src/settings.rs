@@ -1359,18 +1359,11 @@ pub(crate) async fn set_favorites(
     let slot = slot_for_context(&state)?;
     crate::state::off_ui(move || {
         use tine_config::edit::Favorites;
-        tine_graph_features::config::set_favorites(
-            &slot.store,
-            Favorites {
-                names: &names,
-                page: page.as_deref(),
-            },
-            expected.as_ref().map(|e| Favorites {
-                names: &e.names,
-                page: e.page.as_deref(),
-            }),
-        )
-        .map_err(|e| e.to_string())
+        let (names, page) = (&names[..], page.as_deref());
+        let expected = expected.as_ref().map(|e| (&e.names[..], e.page.as_deref()));
+        let expected = expected.map(|(names, page)| Favorites { names, page });
+        tine_graph_features::config::set_favorites(&slot.store, Favorites { names, page }, expected)
+            .map_err(|e| e.to_string())
     })
     .await
 }

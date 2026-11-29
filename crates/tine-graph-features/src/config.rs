@@ -240,15 +240,10 @@ pub(crate) fn config_after_rename(
             let page = (after.page != config.favorites_page)
                 .then_some(after.page.as_deref())
                 .flatten();
-            let sent = Favorites {
-                names: &after.names,
-                page,
-            };
-            let read = Favorites {
-                names: &config.favorites,
-                page: config.favorites_page.as_deref(),
-            };
-            match edit::set_favorites(&next, sent, Some(read))? {
+            let names = &after.names[..];
+            let sent = Favorites { names, page };
+            let (names, page) = (&config.favorites[..], config.favorites_page.as_deref());
+            match edit::set_favorites(&next, sent, Some(Favorites { names, page }))? {
                 FavoritesEdit::Write(edited) => {
                     next = edited;
                     step.favorites = Some(after);

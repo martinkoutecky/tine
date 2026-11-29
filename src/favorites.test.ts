@@ -460,6 +460,22 @@ describe("a favorites save over a config.edn changed meanwhile", () => {
   const errors = () => toasts().filter((t) => t.kind === "error").length;
   const flat = (list: string[]) => ({ names: list, page: null });
   /** The next save waits, before the store reads config.edn, until released. */
+  /** The next save is decided at once, on the file as it is now; its reply
+   *  (or `fail` instead) waits until released. */
+  const holdReply = (fail?: Error) => {
+    const api = vi.mocked(backend().setFavorites);
+    const store = api.getMockImplementation()!;
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    api.mockImplementationOnce(async (...args) => {
+      const reply = fail ? null : store(...args);
+      reply?.catch(() => {});
+      await gate;
+      if (fail) throw fail;
+      return reply;
+    });
+    return release;
+  };
   const holdNextSave = () => {
     const api = vi.mocked(backend().setFavorites);
     const store = api.getMockImplementation()!;
@@ -632,6 +648,156 @@ describe("a favorites save over a config.edn changed meanwhile", () => {
     expect(config.names).toEqual([]);
     expect(errors()).toBe(0);
     resetPageIndex();
+  });
+
+  it("unstarring over a delivered vector holding a comment rolls back without adopting", async () => {
+    const text = "{:favorites [\"C\" ; kept\n]}\n";
+    open(["A"]);
+    await settle();
+    deliver(text, flat(["C"]));
+    toggleFavorite("A");
+    await settle();
+    expect(file.text).toBe(text);
+    expect(names()).toEqual(["A"]);
+    expect(errors()).toBe(1);
+  });
+
+  it("a star made on the adopted rename list is saved over it", async () => {
+    open(["A", "X"]);
+    await settle();
+    deliver(plain(flat(["A", "Y"])), flat(["A", "Y"])); // the rename's config step
+    adoptRenamedFavorites(flat(["A", "Y"]));
+    toggleFavorite("B");
+    await settle();
+    expect(config.names).toEqual(["A", "Y", "B"]);
+    expect(names()).toEqual(["A", "Y", "B"]);
+    expect(errors()).toBe(0);
+  });
+
+  it("a refusal older than a publication the window showed since shows nothing", async () => {
+    open(["A"]);
+    await settle();
+    deliver(plain({ names: ["A", "C"], page: "Favs" }), { names: ["A", "C"], page: "Favs" });
+    const release = holdReply();
+    toggleFavorite("B"); // decided against A, C and Favs; the reply waits
+    await settle();
+    disk.set("Other", { pre_block: "tine/favorites:: true", blocks: [b("[[A]]"), b("[[D]]")], rev: 1 });
+    deliver(plain({ names: ["A", "D"], page: "Other" }), { names: ["A", "D"], page: "Other" });
+    publish();
+    await settle();
+    const favs: DiskPage = { pre_block: null, blocks: [b("[[B]]")], rev: 1 };
+    disk.set("Favs", favs);
+    release();
+    await settle();
+    expect(names()).toEqual(["A", "D"]);
+    toggleFavorite("E");
+    await settle();
+    expect(disk.get("Favs")).toBe(favs);
+    expect(config).toEqual({ names: ["A", "D", "E"], page: "Other" });
+  });
+
+  describe("a reply that settles after a graph switch", () => {
+    let binding = 1;
+    beforeEach(() => {
+      binding = 1;
+      vi.spyOn(backend(), "graphBindingGeneration").mockImplementation(() => binding);
+    });
+    /** Open a graph in a new binding, as graph.ts does: its own pages and config.edn. */
+    const switchTo = (root: string, values: Values, pages: [string, DiskPage][] = []) => {
+      binding += 1;
+      disk = new Map(pages);
+      deliver(plain(values), values);
+      applyConfigDerivedState({ ...graphMeta(), root, favorites: [...values.names], favorites_page: values.page } as GraphMeta, null);
+    };
+    const marked = (...rows: string[]): DiskPage => ({ pre_block: "tine/favorites:: true", blocks: rows.map((r) => b(r)), rev: 1 });
+    const favs: DiskPage = { pre_block: null, blocks: [b("[[B]]")], rev: 1 }; // an ordinary page in Two
+    const two = () => switchTo("Two", { names: ["X"], page: "Other" }, [["Favs", favs], ["Other", marked("[[X]]")]]);
+    /** In One: a refused star, then a second star whose reply is held. */
+    const refusedThenHeld = async (fail?: Error) => {
+      switchTo("One", flat(["A"]));
+      await settle();
+      deliver(plain({ names: ["A", "C"], page: "Favs" }), { names: ["A", "C"], page: "Favs" });
+      const first = holdReply();
+      const second = holdReply(fail);
+      toggleFavorite("B");
+      toggleFavorite("D");
+      first();
+      await settle();
+      expect(errors()).toBe(1);
+      return second;
+    };
+
+    it("shows the new graph's own list and writes nothing to its pages", async () => {
+      const second = await refusedThenHeld();
+      two();
+      await settle();
+      second();
+      await settle();
+      expect(names()).toEqual(["X"]);
+      toggleFavorite("E");
+      await settle();
+      expect(disk.get("Favs")).toBe(favs);
+      expect(config).toEqual({ names: ["X", "E"], page: "Other" });
+    });
+
+    it("adopts nothing once the first graph is open again in a new binding", async () => {
+      const second = await refusedThenHeld();
+      two();
+      await settle();
+      switchTo("One", flat(["A", "C", "F"]));
+      await settle();
+      second();
+      await settle();
+      expect(names()).toEqual(["A", "C", "F"]);
+    });
+
+    it("a failure rolls nothing back into the new graph and toasts", async () => {
+      const second = await refusedThenHeld(new Error("config.edn: refused"));
+      two();
+      await settle();
+      second();
+      await settle();
+      expect(names()).toEqual(["X"]);
+      expect(toasts().filter((t) => t.kind === "error").map((t) => t.count ?? 1)).toEqual([2]); // the same toast, twice
+    });
+
+    it("a success leaves the new graph's config pointer as it knows it", async () => {
+      switchTo("One", flat(["A"]));
+      await settle();
+      const api = vi.mocked(backend().setFavorites);
+      const store = api.getMockImplementation()!;
+      api.mockImplementationOnce((...args) => {
+        const reply = store(...args);
+        // After the reply's ownership is checked, before the save continues.
+        void reply.then(() => Promise.resolve().then(() => switchTo("Two", flat(["X"]))));
+        return reply;
+      });
+      addFavoriteGroup("Work"); // One's save names the new page "Favorites"
+      await settle();
+      expect(graphMeta()?.root).toBe("Two");
+      addFavoriteGroup("Home"); // Two's first page, also "Favorites"
+      await settle();
+      expect(config).toEqual({ names: ["X"], page: "Favorites" });
+      expect(errors()).toBe(0);
+    });
+
+    it("a failure keeps the page base the new graph's read set", async () => {
+      switchTo("One", { names: ["A"], page: "Favs" }, [["Favs", marked("[[A]]")]]);
+      await settle();
+      const release = holdReply(new Error("ipc failed"));
+      addFavoriteGroup("Work"); // the page is written, the config reply held
+      await settle();
+      switchTo("Two", { names: ["X"], page: "Other" }, [["Other", marked("[[X]]")]]);
+      await settle();
+      release();
+      await settle();
+      expect(errors()).toBe(1);
+      addFavoriteGroup("Home");
+      await settle();
+      expect(disk.get("Other")!.blocks.map((x) => x.raw)).toEqual(["[[X]]", "Home"]);
+      expect(config).toEqual({ names: ["X"], page: "Other" });
+      expect(errors()).toBe(1);
+    });
   });
 
   it("an arranged save keeps the page's order and one entry per page", async () => {
