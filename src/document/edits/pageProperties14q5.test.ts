@@ -61,12 +61,13 @@ describe("readPageProperties is the rendered page-property set (B1)", () => {
     setPageProperty("Book", "owner", "bob");
     expect(pre("Book")).toBe("#+TITLE:Book\n:PROPERTIES:\n:owner: bob\n:END:\nIntro");
     setPageProperty("Book", "title", "Novel");
-    // Only the value changes: the key's spelling and the empty gap stay (W1c, W1e; r7).
-    expect(pre("Book")).toBe("#+TITLE:Novel\n:PROPERTIES:\n:owner: bob\n:END:\nIntro");
+    // Only the value changes, with the key's spelling (W1e), and a space after the delimiter where the gap
+    // has none (G1).
+    expect(pre("Book")).toBe("#+TITLE: Novel\n:PROPERTIES:\n:owner: bob\n:END:\nIntro");
     setPageProperty("Book", "owner", null);
     expect(readPageProperty("Book", "owner")).toBeNull();
     // Our removal emptied the drawer, so the drawer goes too.
-    expect(pre("Book")).toBe("#+TITLE:Novel\nIntro");
+    expect(pre("Book")).toBe("#+TITLE: Novel\nIntro");
   });
 
   it("mixed pre-block + properties-only first root: the writer edits the root line it listed", () => {

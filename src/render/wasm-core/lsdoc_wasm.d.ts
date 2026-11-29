@@ -541,6 +541,12 @@ export function search_substring_spans_json(text: string, needle: string, limit:
 export function split_linkable_property(value: string): string[];
 
 /**
+ * The value a row holding `value` reads back, what both property writers
+ * write (`tine_outline::block_text::storable`). O(value bytes).
+ */
+export function storable_property_value(value: string): string;
+
+/**
  * The checkbox a task marker draws: true checked, false empty, undefined none.
  */
 export function task_checkbox_state(marker: string): boolean | undefined;
@@ -660,6 +666,7 @@ export interface InitOutput {
     readonly search_spans_json: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number];
     readonly search_substring_spans_json: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number];
     readonly split_linkable_property: (a: number, b: number) => [number, number];
+    readonly storable_property_value: (a: number, b: number) => [number, number];
     readonly task_checkbox_state: (a: number, b: number) => number;
     readonly tine_key_aliases: () => [number, number];
     readonly __wbindgen_malloc: (a: number, b: number) => number;

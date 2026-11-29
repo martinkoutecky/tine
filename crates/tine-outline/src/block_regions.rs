@@ -276,22 +276,21 @@ pub struct Property {
 }
 impl Property {
     /// The edit that writes `value` into this row of `raw` and removes nothing
-    /// but the old value; both writers' one answer to a set (W1). A non-empty
-    /// value's span is replaced. An empty one sits where the parser's value
-    /// part starts, after the run mldoc skips after the delimiter; the value
-    /// goes there, with a space right after the delimiter when the run does
-    /// not start with one (`old::` → `old:: z`, `:old:\t` → `:old: \tz`).
+    /// but the old value; both writers' one answer to a set (W1). The value
+    /// replaces the old value's span; an empty span sits where the parser's
+    /// value part starts, after the run mldoc skips after the delimiter. A
+    /// space goes right after the delimiter when the gap before the value does
+    /// not start with one (G1: `old::` → `old:: z`, `:old:\tx` → `:old: \tz`).
     /// O(row).
     pub(crate) fn refill(&self, raw: &str, value: &str) -> (Range, String) {
         let Range(start, end) = self.value_range;
-        // The skipped run: the bytes between the delimiter's last `:` and the value.
+        // The gap: the bytes between the delimiter's last `:` and the value.
         let gap = raw.get(self.key_range.1..start).unwrap_or("");
-        let skipped = gap.rsplit(':').next().unwrap_or("");
-        if start < end || value.is_empty() || skipped.starts_with(' ') {
+        let gap = gap.rsplit(':').next().unwrap_or("");
+        if value.is_empty() || gap.starts_with(' ') {
             return (self.value_range, value.to_string());
         }
-        let from = start - skipped.len();
-        (Range(from, start), format!(" {skipped}{value}"))
+        (Range(start - gap.len(), end), format!(" {gap}{value}"))
     }
 }
 impl Serialize for Property {
@@ -958,7 +957,7 @@ impl BlockRegions {
             if key.is_empty() || key.contains(['\n', '\r', ':']) || value.contains(['\n', '\r']) {
                 return Err("Invalid property edit".into());
             }
-            let value = crate::editor_text::js_trim(&value).to_string();
+            let value = crate::block_text::storable(&value);
             let matching: Vec<_> = self
                 .properties
                 .iter()

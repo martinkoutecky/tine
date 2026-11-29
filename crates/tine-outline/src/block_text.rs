@@ -50,6 +50,23 @@ impl Coords {
     }
 }
 
+/// The value a row holding one-line `typed` reads back: [`Coords::value`]'s
+/// read of `typed` as a row value (`tine.k:: typed`), again until it no longer
+/// changes, since a read can expose a character only a second read drops
+/// (`\u{a0}\u{1a}z` reads `\u{1a}z`, which reads `z`). What both writers and
+/// a cross-format paste write. O(value) per read; a read only shortens it.
+pub fn storable(typed: &str) -> String {
+    let mut value = typed.to_string();
+    loop {
+        let row = crate::block_regions::parse_document(&format!("tine.k:: {value}"), false);
+        let read = row.page_properties().next().map(|p| &p.value);
+        match read {
+            Some(read) if *read != value => value = read.clone(),
+            _ => return value,
+        }
+    }
+}
+
 /// Where a block's stored content starts after the leading whitespace its
 /// read trims: [`Positions::content_start`] of any read of `raw`, for a
 /// caller that holds the block's regions and not its read.

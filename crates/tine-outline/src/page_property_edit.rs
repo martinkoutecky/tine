@@ -1,6 +1,7 @@
 //! The page-properties form's text edit, shared by the window and owner verbs.
 //! Parser-owned entries only; unrelated lines and preamble prose retain bytes.
 use crate::block_regions::{parse_document, splice, Property};
+use crate::block_text::storable;
 use crate::editor_text::js_trim;
 
 /// Each page property's row, with its key spelling and byte ranges.
@@ -14,9 +15,9 @@ fn entries(raw: &str, org: bool) -> Result<Vec<Property>, String> {
 
 /// Write the value into every row of the key, removing nothing but the old
 /// values ([`Property::refill`]), or prepend a new property to the first
-/// source. The value is written with R2's trim ([`js_trim`]), as the block
-/// writer writes it; a blank one removes every row. O(total source bytes); no
-/// I/O or persisted format of its own.
+/// source. The value written is [`storable`], as the block writer writes it;
+/// a blank one removes every row. O(total source bytes); no I/O or persisted
+/// format of its own.
 pub fn set(
     parts: &[String],
     org: bool,
@@ -26,13 +27,15 @@ pub fn set(
     if parts.is_empty() {
         return Ok(vec![]);
     }
-    let value = value.map(js_trim).filter(|v| !v.is_empty());
+    let value = value.map(js_trim);
     if key.is_empty()
         || key.contains(['\n', '\r', ':'])
         || value.is_some_and(|v| v.contains(['\n', '\r']))
     {
         return Err("Invalid page property edit".into());
     }
+    let value = value.map(storable).filter(|v| !v.is_empty());
+    let value = value.as_deref();
     let lower = key.to_lowercase();
     let mut found = false;
     let mut out = Vec::new();
@@ -208,9 +211,10 @@ mod tests {
         assert_eq!(reading(&out[0]), (vec!["tags".into()], Some("prose")));
     }
 
-    // Acceptance 8 of `text-directive-refs.md` (W0-W1i, B1), at both writers:
-    // a set made in place writes the value into every row of the key the
-    // writer selects and changes no other byte; no line is deleted.
+    // Acceptance 8 of `text-directive-refs.md` (W0-W1h, B1, S1-S3, G1), at
+    // both writers: a set made in place writes the storable value into every
+    // row of the key the writer selects and changes no other byte but G1's
+    // space; no line is deleted; a blank storable value is the blank set.
     use crate::block_regions::{self, Edit};
 
     /// mldoc's `spaces`, the table's own copy (the oracle does not call the
@@ -361,6 +365,49 @@ mod tests {
         out
     }
 
+    /// The set's domain (C114 probe, `text-domain/scripts/probe.mjs`): ten row
+    /// forms × gaps before a value and around an empty one × typed values whose
+    /// edges a row cannot keep (S1, S2, S2') or that start with `:` (G1).
+    fn domain() -> Vec<Case> {
+        // `|`-separated, the first value of each list empty.
+        let typed = "|z|\u{1a}z| \u{1a}z|\u{feff}|\u{feff}\u{feff}| \u{feff} |\u{1a}|\u{85}|\u{85}z|z\u{85}\
+            | \u{1a} \u{1a}z|z\u{1a}|\u{3000}z\u{3000}|\u{b}z|\u{a0}z|\u{a0}\u{1a}z|\u{feff}\u{1a}z\
+            |\u{1a} z| |\u{feff}\u{1a}|\u{1a}\u{feff}| \t\u{85}z  |\u{a0}\u{1a}\u{a0}\u{1a}z|:|: z";
+        let gaps = "| |  |\t|   | \u{feff}| \u{3000}| \u{a0}| \u{1a} |  \u{feff}|\u{1a}";
+        let empty_gaps =
+            "| |\t|\u{c}|\t |\u{1a}| \u{1a} |\t\u{1a} |  |\u{1a} | \u{feff}|\u{1a}\u{feff}";
+        // Markdown page rows (plain, U+001A-led, duplicates with an NBSP gap),
+        // Org page drawer, `#+` and `#+` duplicates; then block forms.
+        let forms: [(bool, &str); 10] = [
+            (false, "old::{g}{x}\nkeep:: w\n\n- Body"),
+            (false, "\u{1a}old::{g}{x}\nkeep:: w\n\n- Body"),
+            (
+                false,
+                "old:: a\nold:: \u{a0}b\nold::{g}{x}\nkeep:: w\n\n- Body",
+            ),
+            (true, ":PROPERTIES:\n:old:{g}{x}\n:END:\nBody"),
+            (true, "#+old:{g}{x}\nBody"),
+            (true, "#+old: a\n#+OLD:{g}{x}\nBody"),
+            (false, "T\nold::{g}{x}"),
+            (false, "T\nold:: a\nold:: \u{a0}b\nold::{g}{x}"),
+            (false, "T\nkeep:: w\n#+old:{g}{x}"),
+            (true, "T\n:PROPERTIES:\n:old:{g}{x}\n:END:"),
+        ];
+        let mut out = Vec::new();
+        for (form, (org, tpl)) in forms.into_iter().enumerate() {
+            for (gaps, x) in [(gaps, "x"), (empty_gaps, "")] {
+                for g in gaps.split('|') {
+                    let raw = tpl.replace("{g}", g).replace("{x}", x);
+                    for t in typed.split('|') {
+                        let id = format!("domain-{form}|{g:?}{x}|{t:?}");
+                        out.push(case(id, org, "old", Some(t), raw.clone()));
+                    }
+                }
+            }
+        }
+        out
+    }
+
     /// The W1f, W1h and B1 witnesses (`in/sol4-min.jsonl`, `in/r7chk*.jsonl`,
     /// `in/sol5-pad.jsonl`, `in/sol5-move.jsonl`, `in/sol6-*.jsonl`), as `[file/id,
     /// org, key, value, text]`.
@@ -371,19 +418,6 @@ mod tests {
             .map(|(id, org, key, value, raw)| case(id, org, &key, value.as_deref(), raw))
             .collect()
     }
-
-    /// The model's W1i rows: a typed U+001A lead after a kept gap holding a
-    /// byte mldoc does not skip reads with the U+001A.
-    const W1I: [&str; 8] = [
-        "block r7chk3/w1i-bom",
-        "block r7chk3/w1i-nbsp",
-        "block r7chk3/w1i-page-nbsp",
-        "block r7chk3/w1i-u3000",
-        "block sol5-move/blk-bomneither",
-        "block sol6-writer/w1i-drawer",
-        "page r7chk3/w1i-page-nbsp",
-        "page sol6-writer/w1i-drawer",
-    ];
 
     fn rows(page: bool, raw: &str, org: bool) -> Vec<block_regions::Property> {
         if page {
@@ -424,36 +458,45 @@ mod tests {
     }
 
     /// The input with `value` written into each row (W1: the span replaced, or
-    /// an empty value inserted after the skipped run with a space after the
-    /// delimiter when none is there), and each row's line start in it.
+    /// an empty value inserted after the skipped run; G1: a space after the
+    /// delimiter when the gap before the value does not start with one), and
+    /// each row's line start in it.
     fn written(raw: &str, rows: &[&block_regions::Property], value: &str) -> (String, Vec<usize>) {
         let (mut out, mut at, mut starts) = (String::new(), 0, Vec::new());
         for p in rows {
             starts.push(p.line.0 + out.len() - at);
-            let block_regions::Range(start, end) = p.value_range;
+            let after_key = &raw[p.key_range.1..];
+            let delimiter = raw.len() - after_key.trim_start_matches(':').len();
+            let block_regions::Range(mut start, mut end) = p.value_range;
             if start == end && !value.is_empty() {
-                let after_key = &raw[p.key_range.1..];
-                let gap = after_key.trim_start_matches(':');
-                out.push_str(&raw[at..raw.len() - gap.len()]);
-                let run = gap.len() - gap.trim_start_matches(SKIP).len();
-                if !gap.starts_with(' ') {
-                    out.push(' ');
-                }
-                out.push_str(&gap[..run]);
-                at = raw.len() - gap.len() + run;
-            } else {
-                out.push_str(&raw[at..start]);
-                at = end;
+                let gap = &raw[delimiter..];
+                start = delimiter + gap.len() - gap.trim_start_matches(SKIP).len();
+                end = start;
             }
+            out.push_str(&raw[at..delimiter]);
+            if !value.is_empty() && !raw[delimiter..start].starts_with(' ') {
+                out.push(' ');
+            }
+            out.push_str(&raw[delimiter..start]);
             out.push_str(value);
+            at = end;
         }
         out.push_str(&raw[at..]);
         (out, starts)
     }
 
-    /// R2's value of a typed value: mldoc's skip, then JavaScript's trim.
-    fn r2(typed: &str) -> &str {
-        crate::editor_text::js_trim(typed.trim_start_matches(SKIP))
+    /// `storable(t)` as the model defines it, from the block reader alone:
+    /// `t` read as the value of a `k:: t` row, again until it does not change.
+    fn stored(typed: &str) -> String {
+        let mut value = typed.to_string();
+        loop {
+            let rows = block_regions::parse(&format!("T\nk:: {value}"), false).properties;
+            let read = &rows.iter().find(|p| p.key == "k").expect("a row").value;
+            if *read == value {
+                return value;
+            }
+            value = read.clone();
+        }
     }
 
     #[derive(Default)]
@@ -461,41 +504,53 @@ mod tests {
         sets: [usize; 2],
         added: usize,
         stuck: usize,
+        blank: usize,
         skipped: usize,
-        w1i: Vec<String>,
         wrong: Vec<String>,
     }
 
     /// One case at one writer: the output's bytes, then its read-back.
     fn check(page: bool, c: &Case, t: &mut Tally) {
         let name = format!("{} {}", if page { "page" } else { "block" }, c.id);
-        let typed = crate::editor_text::js_trim(c.value.as_deref().unwrap_or(""));
+        let typed = stored(c.value.as_deref().unwrap_or(""));
+        let typed = typed.as_str();
         let before = rows(page, &c.raw, c.org);
         let (rows_in_place, stuck) = selected(page, c, &before);
         let no_row = rows_in_place.is_empty() && stuck.is_empty();
-        if c.value.is_none() || (page && typed.is_empty()) || no_row {
+        if c.value.is_none() || no_row {
             t.skipped += 1; // a clear, or a set of a key with no row: r6's output
             return;
         }
-        t.sets[usize::from(!page)] += 1;
-        let out = if page {
-            set(&[c.raw.clone()], c.org, &c.key, c.value.as_deref()).map(|o| o.concat())
-        } else {
-            let (key, value) = (c.key.clone(), c.value.clone());
-            block_regions::edit(
-                &c.raw,
-                c.org,
-                Edit::Property {
-                    key,
-                    value,
-                    exact: false,
-                },
-            )
+        let write = |value: Option<&str>| {
+            if page {
+                set(&[c.raw.clone()], c.org, &c.key, value).map(|o| o.concat())
+            } else {
+                let (key, value) = (c.key.clone(), value.map(str::to_string));
+                block_regions::edit(
+                    &c.raw,
+                    c.org,
+                    Edit::Property {
+                        key,
+                        value,
+                        exact: false,
+                    },
+                )
+            }
         };
-        let out = match out {
+        let out = match write(c.value.as_deref()) {
             Ok(out) => out,
             Err(e) => return t.wrong.push(format!("{name}: {e}")),
         };
+        if typed.is_empty() {
+            // S2: the page writer's clear, the block writer's empty value.
+            t.blank += 1;
+            let blank = write(if page { None } else { Some("") });
+            if blank.as_ref() != Ok(&out) {
+                t.wrong.push(format!("{name}: {out:?} != {blank:?}"));
+            }
+            return;
+        }
+        t.sets[usize::from(!page)] += 1;
         let (want, mut starts) = written(&c.raw, &rows_in_place, typed);
         // Add's head row, only where the block writer adds one before the
         // key's first row (a legacy trailer row).
@@ -549,12 +604,7 @@ mod tests {
                 .iter()
                 .find(|p| p.line.0 == s && p.key.eq_ignore_ascii_case(&c.key));
             let read = row.map(|p| p.value.as_str());
-            if read == Some(r2(typed)) {
-                continue;
-            }
-            let w1i = typed.starts_with('\u{1a}');
-            if w1i && read == Some(crate::editor_text::js_trim(typed)) {
-                t.w1i.push(name.clone());
+            if read == Some(typed) {
                 continue;
             }
             return t
@@ -576,7 +626,7 @@ mod tests {
                 .map(|p| p.1.as_str())
                 .collect();
             // lsdoc's AST value is untrimmed (review `49aa16af3` F2).
-            if ast.is_empty() || ast.iter().any(|v| r2(v) != r2(typed)) {
+            if ast.is_empty() || ast.iter().any(|v| stored(v) != typed) {
                 t.wrong.push(format!("{name}: AST {ast:?}"));
             }
         }
@@ -589,7 +639,6 @@ mod tests {
                 check(page, c, &mut t);
             }
         }
-        t.w1i.sort();
         assert!(
             t.wrong.is_empty(),
             "{} wrong:\n{}",
@@ -605,23 +654,32 @@ mod tests {
         // [page, block] sets made in place; clears and sets of a key with no
         // row are r6's (pinned below).
         assert_eq!(
-            (t.sets, t.added, t.stuck, t.skipped),
-            ([1641, 1300], 0, 0, 6711)
+            (t.sets, t.added, t.stuck, t.blank, t.skipped),
+            ([1641, 1300], 0, 0, 0, 6711)
         );
-        assert!(t.w1i.is_empty());
+    }
+
+    /// The set's domain (S1-S3, G1): every set writes and reads back
+    /// `storable(t)`, a blank one is the blank set, with no exception.
+    #[test]
+    fn a_set_writes_the_value_its_rows_read_back() {
+        let t = table(&domain());
+        assert_eq!(
+            (t.sets, t.added, t.stuck, t.blank, t.skipped),
+            ([2754, 2754], 0, 0, 2448, 4004)
+        );
     }
 
     #[test]
     fn a_witness_set_writes_only_the_values_of_the_keys_rows() {
         let t = table(&witnesses());
         assert_eq!(
-            (t.sets, t.added, t.stuck, t.skipped),
-            ([84, 143], 29, 20, 349)
+            (t.sets, t.added, t.stuck, t.blank, t.skipped),
+            ([77, 136], 29, 20, 17, 346)
         );
-        assert_eq!(t.w1i, W1I);
     }
 
-    /// Review `b9ce320bb` F1: both writers write R2's trim of the typed value,
+    /// Review `b9ce320bb` F1: both writers write `storable` of the typed value,
     /// so U+0085 at either edge reads back (R2 keeps it) and U+0085 alone
     /// writes the row rather than clearing it, in every form.
     #[test]
@@ -639,7 +697,7 @@ mod tests {
                     let rows = rows(page, out, org).into_iter();
                     rows.filter(|p| p.key == "old").map(|p| p.value).collect()
                 };
-                let want = [r2(typed)];
+                let want = [stored(typed)];
                 assert_eq!(read(true, &page_out), want, "page {raw:?} set {typed:?}");
                 if block {
                     assert_eq!(read(false, &block_out), want, "block {raw:?} {typed:?}");

@@ -13,7 +13,7 @@ import { historyPageOnlyMode } from "./document/history";
 import { loadSingle } from "./document/workingSet";
 import { doc, setDoc } from "./document/model";
 import { startEditing } from "./editorController";
-import { initParser } from "./render/parse";
+import { blockRegions, initParser } from "./render/parse";
 import type { BlockDto, Format, PageDto } from "./types";
 import { graphEpoch, setGraphEpoch, setGraphMeta } from "./graphSession";
 import { setGraphTransitioning } from "./ui";
@@ -586,8 +586,53 @@ describe("clipboard payload insertion and identity validation", () => {
     await record("copy", "body", buildClipboardPayload([ID1])!);
     const inserted = await paste();
     expect(doc.byId[inserted!].raw).toBe(targetFormat === "org"
-      ? "body\n:PROPERTIES:\n:klíč: hodnota\n:@custom: first  \n:klíč: second\n:END:"
-      : "body\nklíč:: hodnota\n@custom:: first  \nklíč:: second");
+      ? "body\n:PROPERTIES:\n:klíč: hodnota\n:@custom: first\n:klíč: second\n:END:"
+      : "body\nklíč:: hodnota\n@custom:: first\nklíč:: second");
+  });
+
+  /** `storable` from the reader alone: `value` read as the value of a `k:: value` row, again until it holds. */
+  function readBack(value: string): string {
+    for (;;) {
+      const read = blockRegions(`T\nk:: ${value}`, "md").properties.find((p) => p.key === "k")!.value;
+      if (read === value) return value;
+      value = read;
+    }
+  }
+
+  // Acceptance 9 (P1): every translated row carries the value its source row reads back, padding the parser
+  // skips or the trim drops left behind, before an empty or non-empty value and after it.
+  it.each(["md", "org"] as const)("a row copied from %s carries the value it reads back, without its padding", async (sourceFormat) => {
+    const pads = ["", " ", "\u001a", " \u001a", "\u001a\u001a", "\t\u001a\f ", "\u001a\ufeff", "\u001a ", "  ", " \ufeff",
+      "  \u001a", "  \u001a \u001a", " \u00a0\u001a\u00a0\u001a"];
+    const values = ["", "x", "x\u001a", "\u0085x"];
+    const tails = ["", "  ", " ", "\ufeff"];
+    const bodies = pads.flatMap((pad) => values.flatMap((value) => tails.map((tail) => pad + value + tail)));
+    const rows = bodies.map((body, n) => sourceFormat === "md" ? `k${n}::${body}` : `:k${n}:${body}`);
+    const raw = sourceFormat === "md" ? `body\n${rows.join("\n")}` : `body\n:PROPERTIES:\n${rows.join("\n")}\n:END:`;
+    const targetFormat = sourceFormat === "md" ? "org" : "md";
+    const source = blockRegions(raw, sourceFormat).properties.filter((p) => p.primary);
+    expect(source.length).toBe(sourceFormat === "md" ? 127 : 208); // the rows the parser reads
+    await seed([page("Source", [block(ID1, raw)], { format: sourceFormat }), page("Target", [block(HOST, "")], { format: targetFormat })]);
+    await record("copy", "body", buildClipboardPayload([ID1])!);
+    const pasted = doc.byId[(await paste())!].raw;
+    const lines = pasted.split("\n");
+    const target = blockRegions(pasted, targetFormat).properties;
+    const wrong = source.flatMap(({ key, value }) => {
+      const want = readBack(value);
+      const line = targetFormat === "org" ? `:${key}: ${want}` : `${key}:: ${want}`;
+      const read = target.filter((p) => p.key === key).map((p) => p.value);
+      return lines.includes(line) && read.length === 1 && read[0] === want ? [] : [JSON.stringify({ key, value, want, read })];
+    });
+    expect(wrong).toEqual([]);
+  });
+
+  // P2: an empty `id::` row's padding is no id, for the cut's id check as for its text.
+  it("checks the id of a padded empty id row as the id of an empty one", async () => {
+    await seed([page("Target", [block(HOST, "host")])]);
+    for (const raw of ["item\nid::", "item\nid::\u001a", "item\nid:: \u001a\ufeff"]) {
+      await sanitizeOutlineIdsForPaste(HOST, [{ raw, children: [] }]);
+    }
+    expect(vi.mocked(backend().resolveBlocks).mock.calls).toEqual([[[""]], [[""]], [[""]]]);
   });
 
   it("aborts entirely when graph authority changes during validation", async () => {

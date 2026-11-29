@@ -16,6 +16,7 @@ import { pushUndo } from "../history";
 import { backend } from "../../backend";
 import { pushToast } from "../../toasts";
 import { blockRegions } from "../../render/parse";
+import { storable_property_value } from "../../render/wasm/lsdoc_wasm.js";
 import type { OutlineNode } from "../../editor/outline";
 import { offsetInLiteral } from "../../editor/inlineLiteral";
 import { bodyScopeOf } from "../commentThreads";
@@ -37,22 +38,19 @@ async function resolvePastedIds(owner: () => boolean, ids: readonly string[]) {
 
 type ClipboardProperty = { key: string; value: string };
 
+/** Each primary row's key and the value a row of it reads back (the writers' `storable`), so a translated row
+ *  carries no padding and reads as its source. */
 function clipboardProperties(raw: string, format: Format): ClipboardProperty[] {
   const regions = blockRegions(raw, format);
   if (regions.quarantined) throw new Error("Clipboard paste refused: block parsing is quarantined");
-  const bytes = new TextEncoder().encode(raw);
-  const decoder = new TextDecoder();
   return regions.properties.filter((property) => property.primary)
-    .map((property) => ({ key: property.key,
-      value: decoder.decode(bytes.subarray(property.value_range[0], property.line[1]))
-        .replace(/\r?\n$/, "").trimStart(),
-    }));
+    .map((property) => ({ key: property.key, value: storable_property_value(property.value) }));
 }
 
 function clipboardIdsForBlock(block: ClipboardBlock): string[] {
   return clipboardProperties(block.raw, block.sourceFormat)
     .filter((property) => property.key.toLowerCase() === "id")
-    .map((property) => property.value.trim());
+    .map((property) => property.value);
 }
 
 /** Check pasted IDs against loaded blocks and backend resolveBlocks calls of
@@ -127,7 +125,7 @@ function clipboardRawForTarget(
 
 function clipboardCollapsed(block: ClipboardBlock): boolean {
   return clipboardProperties(block.raw, block.sourceFormat)
-    .some(({ key, value }) => key.toLowerCase() === "collapsed" && value.trim().toLowerCase() === "true");
+    .some(({ key, value }) => key.toLowerCase() === "collapsed" && value.toLowerCase() === "true");
 }
 
 /** Whether any loaded block references `id` as live text: a `((id))` spelling outside literal source

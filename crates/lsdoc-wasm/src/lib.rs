@@ -104,6 +104,13 @@ pub fn linkable_property_names(value: &str, is_org: bool) -> Vec<String> {
         .collect()
 }
 
+/// The value a row holding `value` reads back, what both property writers
+/// write (`tine_outline::block_text::storable`). O(value bytes).
+#[wasm_bindgen]
+pub fn storable_property_value(value: &str) -> String {
+    tine_outline::block_text::storable(value)
+}
+
 /// The same page-property edit used by the native owner and the page form.
 #[wasm_bindgen]
 pub fn page_parts_with_property(

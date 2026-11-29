@@ -2356,6 +2356,27 @@ function __tine_raw_split_linkable_property(value) {
 }
 
 /**
+ * The value a row holding `value` reads back, what both property writers
+ * write (`tine_outline::block_text::storable`). O(value bytes).
+ * @param {string} value
+ * @returns {string}
+ */
+function __tine_raw_storable_property_value(value) {
+    let deferred2_0;
+    let deferred2_1;
+    try {
+        const ptr0 = passStringToWasm0(value, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.storable_property_value(ptr0, len0);
+        deferred2_0 = ret[0];
+        deferred2_1 = ret[1];
+        return getStringFromWasm0(ret[0], ret[1]);
+    } finally {
+        wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
+    }
+}
+
+/**
  * The checkbox a task marker draws: true checked, false empty, undefined none.
  * @param {string} marker
  * @returns {boolean | undefined}
@@ -2952,6 +2973,7 @@ export const search_query_json = __tineGuard("search_query_json", __tine_raw_sea
 export const search_spans_json = __tineGuard("search_spans_json", __tine_raw_search_spans_json);
 export const search_substring_spans_json = __tineGuard("search_substring_spans_json", __tine_raw_search_substring_spans_json);
 export const split_linkable_property = __tineGuard("split_linkable_property", __tine_raw_split_linkable_property);
+export const storable_property_value = __tineGuard("storable_property_value", __tine_raw_storable_property_value);
 export const task_checkbox_state = __tineGuard("task_checkbox_state", __tine_raw_task_checkbox_state);
 export const tine_key_aliases = __tineGuard("tine_key_aliases", __tine_raw_tine_key_aliases);
 export class BrowserGraph extends __tine_raw_BrowserGraph {
