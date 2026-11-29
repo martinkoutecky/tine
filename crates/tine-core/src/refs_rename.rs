@@ -1292,6 +1292,48 @@ mod tests {
         }
     }
 
+    /// REG-MD-DIRECTIVE-RENAME-WS: renaming the page a Markdown `#+` directive's
+    /// key names rewrites only the key, keeping the whitespace after `#+`
+    /// (spaces, a tab, NBSP, NEL; LF and CRLF), byte for byte as develop does.
+    #[test]
+    fn a_directive_key_rename_keeps_the_whitespace_after_the_hash_plus() {
+        let pages = HashMap::from([("old".into(), "New".into())]);
+        let mut wrong = Vec::new();
+        for ws in [" ", "   ", "\t", " \t ", "\u{a0}", "\u{85}"] {
+            for (before, after) in [
+                ("Title\n#+{ws}old: value", "Title\n#+{ws}new: value"),
+                ("Title\r\n#+{ws}old: value", "Title\r\n#+{ws}new: value"),
+                (
+                    "Title\n#+{ws}old: value\nBody\n",
+                    "Title\n#+{ws}new: value\nBody\n",
+                ),
+                (
+                    "Title\r\n#+{ws}old: value\r\nBody\r\n",
+                    "Title\r\n#+{ws}new: value\r\nBody\r\n",
+                ),
+                (
+                    "- Title\n  #+{ws}old: value\n",
+                    "- Title\n  #+{ws}new: value\n",
+                ),
+            ] {
+                let text = before.replace("{ws}", ws);
+                let got = crate::refs::rename_proposal(
+                    &text,
+                    false,
+                    &pages,
+                    FileNameFormat::TripleLowbar,
+                )
+                .map(|p| p.text)
+                .ok();
+                let want = after.replace("{ws}", ws);
+                if got.as_deref() != Some(&*want) {
+                    wrong.push((text, got));
+                }
+            }
+        }
+        assert!(wrong.is_empty(), "{} of 30 rows: {wrong:?}", wrong.len());
+    }
+
     #[test]
     fn a_day_spelled_query_argument_stays() {
         let days = tine_config::date::JournalFormat::default();

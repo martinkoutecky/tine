@@ -709,8 +709,10 @@ mod tests {
                 .collect::<Vec<_>>()
                 .join(";")
         };
-        // The key part starts after `#+`, as the Org arm reads it.
-        assert_eq!(rows("Title\n#+ x: value"), " x|value");
+        // The key is the parser's part without the whitespace after `#+`
+        // (REG-MD-DIRECTIVE-RENAME-WS); its trailing whitespace stays.
+        assert_eq!(rows("Title\n#+ x: value"), "x|value");
+        assert_eq!(rows("Title\n#+\t\u{a0}\u{85}x : value"), "x |value");
         // The value is trimmed as Logseq trims it: U+FEFF goes, U+0085 stays.
         assert_eq!(rows("Title\n#+x: value\u{feff}"), "x|value");
         assert_eq!(rows("Title\n#+x: \u{85}value\u{85}"), "x|\u{85}value\u{85}");
@@ -719,8 +721,13 @@ mod tests {
 
     #[test]
     fn a_directive_value_names_the_page_logseq_trims_it_to() {
-        let doc = crate::doc::parse("- Title\n  #+alias: value\u{feff}");
-        assert_eq!(doc.roots[0].projection().refs_page(), ["value"]);
+        for raw in [
+            "- Title\n  #+alias: value\u{feff}",
+            "- Title\n  #+alias: \u{feff}value",
+        ] {
+            let doc = crate::doc::parse(raw);
+            assert_eq!(doc.roots[0].projection().refs_page(), ["value"], "{raw:?}");
+        }
     }
 
     #[test]

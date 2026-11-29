@@ -688,6 +688,9 @@ fn project_property_value(
 /// so its key and value are references as a property's are; Tine keeps the
 /// line where it is written, shown as text and no property, and reads those
 /// references there (REG-CM-MD-DIRECTIVE-LINK). Ranges in `raw`; O(blocks).
+/// The key range is the parser's key part without the whitespace after `#+`,
+/// so the evidence highlight and the rename slot both leave that whitespace
+/// alone (REG-MD-DIRECTIVE-RENAME-WS).
 pub(crate) fn markdown_directives(
     raw: &str,
     is_org: bool,
@@ -707,7 +710,10 @@ pub(crate) fn markdown_directives(
             key: name.clone(),
             value: value.clone(),
             line: at.part(raw, (*line)?)?,
-            key_range: at.part(raw, (*key)?)?,
+            key_range: at.part(raw, (*key)?).map(|k| {
+                let part = k.slice(raw);
+                super::block_regions::Range(k.1 - part.trim_start().len(), k.1)
+            })?,
             value_range: at.value(raw, (*value_span)?)?,
             region: usize::MAX,
             primary: false,

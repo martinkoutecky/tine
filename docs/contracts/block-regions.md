@@ -46,7 +46,7 @@ match. The refusal's error is `property-other-spelling:` followed by the other
 spelling.
 
 Where a block's title ends and its rows begin is lsdoc's headline node: its
-source span, mapped to raw by `raw_offset`, the one prepared-to-raw conversion.
+source span, mapped to raw by `tine_text::Positions`, the one parsed-to-stored conversion.
 Rows after the title go to the end of that headline (`BlockRegions::title_end`),
 and the Org drawer there is the block's own. An empty title before the
 properties or drawer lsdoc reads at the title position (`*` then
@@ -68,7 +68,7 @@ OG reference for title placement: `og-1.0.0` at
 
 A bare marker title (`TODO` with nothing after the marker) is a task when
 only property, planning or LOGBOOK rows follow it, or a LOGBOOK follows
-anywhere: the shared parse boundary (`lsdoc_block_parse::restore_bare_task`)
+anywhere: the shared parse boundary (`tine_text::BlockText`, its `restore_bare_task`)
 decides it, so adding or removing those rows never changes the header. Blank
 lines beside the rows do not count (removing the last row leaves a task). The
 repair asks lsdoc for the headline's source up to the title word (so a CRLF
