@@ -281,6 +281,53 @@ fn a_config_it_cannot_edit_safely_is_refused_unchanged() {
     }
 }
 
+/// A delivered value the read does not hold whole (an element it drops, a page
+/// pointer it reads as absent) compares equal to what the window saw; the save
+/// is refused before the comparison and the delivered text stays, as does the
+/// rename path's edit.
+#[test]
+fn a_value_the_read_drops_is_refused_before_the_comparison() {
+    let _integration_guard = crate::integration_lock();
+    let seen = config::FavoritesState {
+        names: vec!["A".into()],
+        page: None,
+    };
+    let mut inputs: Vec<(String, Option<&str>)> = [
+        "42",
+        "true",
+        "nil",
+        ":C",
+        "C",
+        "[\"C\"]",
+        "{\"C\" 1}",
+        "#{\"C\"}",
+        "(\"C\")",
+        "\"\\uD800\"",
+    ]
+    .iter()
+    .map(|x| (format!("{{:favorites [\"A\" {x}]}}\n"), None))
+    .collect();
+    inputs.push((
+        "{:favorites [\"A\"] :tine/favorites-page \"\\uD800\"}\n".into(),
+        Some("Favorites"),
+    ));
+    let names = vec!["A".to_string(), "B".to_string()];
+    let erased: Vec<String> = inputs
+        .into_iter()
+        .filter(|(input, page)| {
+            let (root, store) = graph("lossy", Some(input));
+            let answer = config::set_favorites(&store, &names, *page, &seen);
+            let refused = answer.is_err_and(|e| e.kind() == std::io::ErrorKind::InvalidData)
+                && written(&root) == *input
+                && tine_config::edit::set_favorites(input, &names, *page).is_err();
+            fs::remove_dir_all(root).unwrap();
+            !refused
+        })
+        .map(|(input, _)| input)
+        .collect();
+    assert!(erased.is_empty(), "not refused: {erased:#?}");
+}
+
 #[test]
 fn every_config_writer_inserts_into_the_map_not_a_brace_in_a_comment() {
     let _integration_guard = crate::integration_lock();
@@ -410,11 +457,7 @@ fn a_favorites_save_writes_only_over_what_the_window_saw() {
                 assert_eq!(after, before, "{label}");
             } else if held.names != expected.names || (page.is_some() && held.page != expected.page)
             {
-                assert_eq!(
-                    answer.unwrap(),
-                    config::FavoritesWrite::Changed(held),
-                    "{label}"
-                );
+                assert_eq!(answer.unwrap(), config::FavoritesWrite::Changed, "{label}");
                 assert_eq!(after, before, "{label}");
             } else {
                 match tine_config::edit::set_favorites(text, &sent, page) {

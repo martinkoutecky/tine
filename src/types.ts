@@ -187,8 +187,8 @@ export interface FavoritesState {
 }
 
 /** What a favorites save did (Rust `config::FavoritesWrite`): `changed` wrote
- *  nothing, because the file no longer held the expected values; it carries the file's. */
-export type FavoritesWrite = { kind: "written" } | { kind: "unchanged" } | ({ kind: "changed" } & FavoritesState);
+ *  nothing, because the file no longer held the expected values. */
+export type FavoritesWrite = { kind: "written" } | { kind: "unchanged" } | { kind: "changed" };
 
 /** What `follow_page_identity` did after a title:: change renamed a page:
  *  config.edn's home and favorites follow the new name (Rust answerer). */

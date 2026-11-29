@@ -100,17 +100,18 @@ pub enum FavoritesWrite {
     Written,
     /// The file already held the sent values; nothing was written.
     Unchanged,
-    /// The file no longer holds `expected`; nothing was written. Its values.
-    Changed(FavoritesState),
+    /// The file no longer holds `expected`; nothing was written. The window
+    /// adopts the file from its publications.
+    Changed,
 }
 
 /// Persist the favorites list to `:favorites [...]` and, when `page` is given,
 /// `:tine/favorites-page "Name"` in the same guarded write (`None` leaves that
 /// key). Only over what the window last saw: inside the transaction a value
-/// shape other than a vector (string for the page) or `nil` is refused
-/// (`InvalidData`); values equal to the sent ones answer `Unchanged`; values
-/// other than `expected` (the page compared only when sent) answer `Changed`
-/// with them; otherwise it writes, preserving the rest of the file. A missing
+/// the read does not hold whole is refused (`InvalidData`,
+/// [`edit::check_favorites_shape`]); values equal to the sent ones answer
+/// `Unchanged`; values other than `expected` (the page compared only when
+/// sent) answer `Changed`; otherwise it writes, preserving the rest of the file. A missing
 /// config.edn is created only by a write. Conflicts retry with fresh bytes up
 /// to four times, then `WouldBlock`; an edit that cannot be made safely is
 /// refused (`InvalidData`). Cost: O(config.edn bytes) per attempt.
@@ -133,7 +134,7 @@ pub fn set_favorites(
             answer = FavoritesWrite::Written;
             return edit::set_favorites(content, names, page);
         } else {
-            answer = FavoritesWrite::Changed(held);
+            answer = FavoritesWrite::Changed;
         }
         Ok(content.to_owned())
     })?;

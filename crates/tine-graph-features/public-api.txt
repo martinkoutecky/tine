@@ -32,7 +32,7 @@ pub fn tine_graph_features::assets::trash_asset(&tine_store::store::Store, &str)
 pub fn tine_graph_features::assets::validate_stream_asset(&tine_store::store::Store, &str) -> core::result::Result<(), tine_graph_features::assets::AssetAccessError>
 pub mod tine_graph_features::config
 pub enum tine_graph_features::config::FavoritesWrite
-pub tine_graph_features::config::FavoritesWrite::Changed(tine_graph_features::config::FavoritesState)
+pub tine_graph_features::config::FavoritesWrite::Changed
 pub tine_graph_features::config::FavoritesWrite::Unchanged
 pub tine_graph_features::config::FavoritesWrite::Written
 impl core::clone::Clone for tine_graph_features::config::FavoritesWrite

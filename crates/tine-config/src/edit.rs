@@ -67,23 +67,24 @@ pub fn set_scalar(source: &str, key: &str, value: &str) -> io::Result<String> {
     Ok(content)
 }
 
-/// Refuses a `:favorites` that is not a vector or `nil` (a set, a list, a
-/// string) and, when `page` is set, a `:tine/favorites-page` that is not a
-/// string or `nil`: such a value reads as no favorites, so a write would
-/// replace entries Tine never saw.
+/// The one answer to "may a favorites save replace these values": only what
+/// [`crate::Config::parse`] reads losslessly, a `:favorites` vector of strings
+/// and, when `page` is set, a `:tine/favorites-page` string (each decodable),
+/// `nil` or absent. Anything else (`42`, `:C`, `["C"]`, a set, an unpaired
+/// surrogate) is refused: the read drops it, so a write would erase text Tine
+/// never saw.
 pub fn check_favorites_shape(source: &str, page: bool) -> io::Result<()> {
     let root = edit_map(source)?;
-    let keys = [
-        ("favorites", Kind::Vector),
-        ("tine/favorites-page", Kind::String),
-    ];
-    for (key, kind) in &keys[..1 + usize::from(page)] {
-        let value = root.as_ref().and_then(|map| edit_entry(map, key)?.1);
-        if value.is_some_and(|form| form.kind != *kind && !matches!(form.leaf, Some(Edn::Nil))) {
-            return Err(refuse(&format!(
-                ":{key} has a value shape Tine does not edit"
-            )));
-        }
+    let value = |key| root.as_ref().and_then(|map| edit_entry(map, key)?.1);
+    let text = |form: &Form| matches!(form.leaf, Some(Edn::Str(_)));
+    let held = |form: Option<&Form>, ok: &dyn Fn(&Form) -> bool| {
+        form.is_none_or(|form| matches!(form.leaf, Some(Edn::Nil)) || ok(form))
+    };
+    let names = |form: &Form| form.kind == Kind::Vector && form.children.iter().all(text);
+    if !held(value("favorites"), &names) || page && !held(value("tine/favorites-page"), &text) {
+        return Err(refuse(
+            "the favorites have a value Tine does not read whole",
+        ));
     }
     Ok(())
 }

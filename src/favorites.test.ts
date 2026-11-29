@@ -76,12 +76,12 @@ beforeEach(async () => {
     },
   });
   // As the store (config::set_favorites): equal values are not written; a
-  // file that no longer holds what the window saw is refused with its values.
+  // file that no longer holds what the window saw is refused.
   vi.spyOn(api, "setFavorites").mockImplementation(async (names: string[], page: string | null, expected) => {
     const same = (a: string[], b: string[]) => a.length === b.length && a.every((x, i) => x === b[i]);
     if (same(config.names, names) && (page === null || config.page === page)) return { kind: "unchanged" };
     if (!same(config.names, expected.names) || (page !== null && config.page !== expected.page))
-      return { kind: "changed", names: [...config.names], page: config.page };
+      return { kind: "changed" };
     if (commentedVector) throw new Error("config.edn: the setting contains authored trivia; not editing it");
     config = { names: [...names], page: page ?? config.page };
     writes.push(`config:${names.join("|")}:${page ?? "-"}`);
@@ -442,6 +442,7 @@ describe("a favorites save over a config.edn changed meanwhile", () => {
     await open(["A", "B"]);
     config.names = [...file];
     act();
+    publish(); // the delivery's publication reaches the window after the action
     await settle();
     expect(config.names).toEqual(file);
     expect(writes).toEqual([]);
@@ -455,6 +456,7 @@ describe("a favorites save over a config.edn changed meanwhile", () => {
     await open(["A"], "Favs");
     config.page = "Other";
     toggleFavorite("B");
+    publish();
     await settle();
     expect(config).toEqual({ names: ["A"], page: "Other" });
     expect(errors()).toBe(1);
@@ -483,6 +485,7 @@ describe("a favorites save over a config.edn changed meanwhile", () => {
     await open(["A"]);
     config.names = ["C"];
     toggleFavorite("A");
+    publish();
     await settle();
     expect(config.names).toEqual(["C"]);
     expect(errors()).toBe(1);
@@ -562,6 +565,7 @@ describe("a favorites save over a config.edn changed meanwhile", () => {
     toggleFavorite("B");
     toggleFavorite("C");
     toggleFavorite("D");
+    publish();
     await settle();
     expect(config.names).toEqual(["A", "Z"]);
     expect(writes).toEqual([]);
@@ -576,6 +580,7 @@ describe("a favorites save over a config.edn changed meanwhile", () => {
     expect(config).toEqual({ names: ["A"], page: "Favorites" });
     config.page = null;
     toggleFavorite("B");
+    publish();
     await settle();
     expect(config).toEqual({ names: ["A"], page: null });
     expect(errors()).toBe(1);
@@ -594,5 +599,59 @@ describe("a favorites save over a config.edn changed meanwhile", () => {
     expect(config).toEqual({ names: ["A", "B"], page: null });
     expect(md()).toBe("- [[A]]\n- [[B]]\n");
     expect(errors()).toBe(0);
+  });
+
+  it("a refusal's late reply does not undo a newer publication", async () => {
+    await open(["A"]);
+    const api = vi.mocked(backend().setFavorites);
+    const store = api.getMockImplementation()!;
+    let reply!: () => void;
+    const gate = new Promise<void>((resolve) => { reply = resolve; });
+    api.mockImplementationOnce(async (...args) => { const answer = await store(...args); await gate; return answer; });
+    config.names = ["A", "C"];
+    toggleFavorite("B"); // the store reads A, C and refuses
+    await settle();
+    config.names = ["A", "D"];
+    publish(); // newer than what the refused save read
+    reply();
+    await settle();
+    expect(config.names).toEqual(["A", "D"]);
+    expect(names()).toEqual(["A", "D"]);
+    expect(errors()).toBe(1);
+  });
+
+  it("a delivery restored before the save reads leaves no stale adoption", async () => {
+    await open(["A"]);
+    const release = holdNextSave();
+    toggleFavorite("B");
+    config.names = ["A", "C"];
+    publish();
+    config.names = ["A"];
+    publish();
+    release();
+    await settle();
+    expect(config.names).toEqual(["A", "B"]);
+    expect(names()).toEqual(["A", "B"]);
+    expect(errors()).toBe(0);
+  });
+
+  // The new page is still being read: no edit may be checked against it.
+  it.each([
+    ["renaming the old group", () => renameFavoriteGroup([1], "Office")],
+    ["deleting the old group", () => deleteFavoriteGroup([1])],
+    ["moving the old group", () => moveFavoriteRow([1], [], 0)],
+    ["collapsing the old group", () => setFavoriteRowCollapsed([1], true)],
+    ["starring a page", () => toggleFavorite("B")],
+  ] as const)("after a pointer switch, %s does not write over the new page", async (_label, act) => {
+    disk.set("Old", { pre_block: "tine/favorites:: true", blocks: [b("[[A]]"), b("Work")], rev: 1 });
+    disk.set("New", { pre_block: "tine/favorites:: true", blocks: [b("Home"), b("[[A]]")], rev: 1 });
+    await open(["A"], "Old");
+    config.page = "New";
+    publish();
+    act();
+    await settle();
+    expect(shape(disk.get("New")!).text).toBe("- Home\n- [[A]]\n");
+    expect(config).toEqual({ names: ["A"], page: "New" });
+    expect(md()).toBe("- Home\n- [[A]]\n");
   });
 });

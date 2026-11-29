@@ -83,10 +83,16 @@ let pageBase: string | null = null;
  *  (the file's spelling). Changed only by a confirmed own write and by an adopt
  *  (`seedFavorites`); every save carries it, and the store writes only over it. */
 let diskFavorites: FavoritesState = { names: [], page: null };
+/** The newest value Tine knows config.edn holds: the last publication, rename
+ *  answer or confirmed own write, in arrival order. */
+let fileFavorites = diskFavorites;
 let generation = 0;
 /** Counts Tine's own page writes, so a read that began before one is not
  *  mistaken for an outside edit. */
 let ownWrites = 0;
+/** Counts edits: a read that began before one does not land, so no queued
+ *  save is checked against a page version its tree was not made from. */
+let edits = 0;
 /** The marker pre-block in the page's own format: a Markdown page property,
  *  or an Org `#+` file property (og reads `tine.favorites:: true` in an .org
  *  file as body text, not a property). */
@@ -130,6 +136,7 @@ export function setFavorites(items: FavItem[]): void {
 }
 
 function commit(next: FavLayout): void {
+  edits += 1;
   writeGraphSignal("favorites", layout, setLayout, next, persistArrangement, msg("toast-save-favorites-failed"));
 }
 /** The tree without the rows `hit` selects; their children move up. */
@@ -174,24 +181,19 @@ export function forgetDeletedFavorite(name: string, kind: PageKind): void {
 }
 const isFavoriteKey = (key: string) => favorites().some((f) => favoriteKey(f.name, f.kind) === key);
 
-/** config.edn's favorites as someone else left them: a publication, a rename's
- *  answer (`pages::commit_config`, which also rewrote the arrangement page's
- *  links) or a refused save's report. Values other than `diskFavorites` are
- *  adopted without writing, now or once queued favorites saves settle: the
- *  layout is never re-seeded under a queued save. An arrangement page is
- *  re-read, so its groups and order come from disk. O(favorites). */
-export function adoptFavorites(next: FavoritesState): void {
-  const { names, page } = diskFavorites;
-  if (page === (next.page ?? null) && names.length === next.names.length
-    && names.every((name, i) => name === next.names[i])) return;
+/** config.edn's favorites as someone else left them: a publication or a
+ *  rename's answer (`pages::commit_config`, which also rewrote the arrangement
+ *  page's links); with no value, a refused save's signal that the file moved.
+ *  Values other than `diskFavorites` are adopted without writing, now or once
+ *  queued favorites saves settle, and then the newest value Tine knows of the
+ *  file (`fileFavorites`) is the one adopted, whichever reply arrives last.
+ *  An arrangement page is re-read, so its groups and order come from disk. O(favorites). */
+export function adoptFavorites(next?: FavoritesState): void {
+  if (next) fileFavorites = next;
+  if (next && next.page === diskFavorites.page && next.names.length === diskFavorites.names.length
+    && next.names.every((name, i) => name === diskFavorites.names[i])) return;
   const owner = bindingOwner();
-  graphSignalChangedElsewhere("favorites", () => {
-    if (!owner()) return;
-    const shown = arrangementPage ? layout() : null;
-    seedFavorites(next.names, next.page);
-    // Until the page is re-read, keep the shown groups over the new membership.
-    if (shown && arrangementPage) { setLayout(reconcileLayout(shown, next.names, memberKey)); seedGraphSignal("favorites"); }
-  });
+  graphSignalChangedElsewhere("favorites", () => { if (owner()) seedFavorites(fileFavorites.names, fileFavorites.page); });
 }
 
 /** Adopt a freshly opened graph's favorites. `names` (config.edn) decides
@@ -200,7 +202,7 @@ export function adoptFavorites(next: FavoritesState): void {
 export function seedFavorites(names: string[], page: string | null = null): void {
   generation += 1;
   setArrangementPage(page?.trim() || null);
-  diskFavorites = { names, page };
+  diskFavorites = fileFavorites = { names, page };
   pageBase = null;
   pendingMode = null;
   setFavorites(names.map((name) => ({ name, kind: itemKind(name) })));
@@ -242,8 +244,9 @@ async function readArrangement(mode: ReadMode | null): Promise<void> {
   const page = arrangementPage!;
   const gen = generation;
   const writes = ownWrites;
+  const edit = edits;
   const seq = ++latestRead;
-  const owner = bindingOwner(() => gen === generation && writes === ownWrites && seq === latestRead);
+  const owner = bindingOwner(() => gen === generation && writes === ownWrites && edit === edits && seq === latestRead);
   const read = await readOwned(owner, backend().getPage(page, "page")).catch((error: unknown) => {
     pushToast(msg("favorites-could-not-read-the-favorites-page", { page: String(page), error: String(error) }), "error");
     return null;
@@ -323,10 +326,10 @@ function writeConfig(names: string[], page: string | null): Promise<void> {
   return writeOwned(bindingOwner(), backend().setFavorites(names, page, diskFavorites)).then((answer) => {
     if (answer.kind === "stale") return;
     if (answer.value.kind === "changed") {
-      adoptFavorites(answer.value);
+      adoptFavorites();
       throw new Error("config.edn's favorites changed on disk; reloaded them");
     }
-    diskFavorites = { names, page: page ?? diskFavorites.page };
+    diskFavorites = fileFavorites = { names, page: page ?? diskFavorites.page };
   });
 }
 

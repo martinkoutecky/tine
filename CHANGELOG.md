@@ -10,6 +10,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 
 ### Fixed
 - A favorite added or removed elsewhere (Logseq, sync, another Tine window) while Tine saves favorites is no longer overwritten; Tine reloads the list and asks you to repeat the change (REG-CONFIG-FAVORITES-SAVE-OVER-UNSEEN).
+- A favorites save no longer erases a `:favorites` entry Tine cannot read (a number, a keyword, a nested list) or an unreadable Favorites page name, and an edit made while Tine is still reading a newly named Favorites page no longer overwrites that page (REG-CONFIG-FAVORITES-SAVE-OVER-UNSEEN).
 
 ## [0.10.0-beta.2] - 2026-11-28
 
