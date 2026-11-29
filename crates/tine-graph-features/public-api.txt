@@ -31,25 +31,43 @@ pub fn tine_graph_features::assets::save_asset(&tine_store::store::Store, &str, 
 pub fn tine_graph_features::assets::trash_asset(&tine_store::store::Store, &str) -> std::io::error::Result<tine_graph_features::assets::TrashOutcome>
 pub fn tine_graph_features::assets::validate_stream_asset(&tine_store::store::Store, &str) -> core::result::Result<(), tine_graph_features::assets::AssetAccessError>
 pub mod tine_graph_features::config
-pub struct tine_graph_features::config::FavoritesAfter
-pub tine_graph_features::config::FavoritesAfter::names: alloc::vec::Vec<alloc::string::String>
-pub tine_graph_features::config::FavoritesAfter::page: core::option::Option<alloc::string::String>
-impl core::clone::Clone for tine_graph_features::config::FavoritesAfter
-pub fn tine_graph_features::config::FavoritesAfter::clone(&self) -> tine_graph_features::config::FavoritesAfter
-impl core::cmp::Eq for tine_graph_features::config::FavoritesAfter
-impl core::cmp::PartialEq for tine_graph_features::config::FavoritesAfter
-pub fn tine_graph_features::config::FavoritesAfter::eq(&self, &tine_graph_features::config::FavoritesAfter) -> bool
-impl core::fmt::Debug for tine_graph_features::config::FavoritesAfter
-pub fn tine_graph_features::config::FavoritesAfter::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::StructuralPartialEq for tine_graph_features::config::FavoritesAfter
-impl serde_core::ser::Serialize for tine_graph_features::config::FavoritesAfter
-pub fn tine_graph_features::config::FavoritesAfter::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub enum tine_graph_features::config::FavoritesWrite
+pub tine_graph_features::config::FavoritesWrite::Changed(tine_graph_features::config::FavoritesState)
+pub tine_graph_features::config::FavoritesWrite::Unchanged
+pub tine_graph_features::config::FavoritesWrite::Written
+impl core::clone::Clone for tine_graph_features::config::FavoritesWrite
+pub fn tine_graph_features::config::FavoritesWrite::clone(&self) -> tine_graph_features::config::FavoritesWrite
+impl core::cmp::Eq for tine_graph_features::config::FavoritesWrite
+impl core::cmp::PartialEq for tine_graph_features::config::FavoritesWrite
+pub fn tine_graph_features::config::FavoritesWrite::eq(&self, &tine_graph_features::config::FavoritesWrite) -> bool
+impl core::fmt::Debug for tine_graph_features::config::FavoritesWrite
+pub fn tine_graph_features::config::FavoritesWrite::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_graph_features::config::FavoritesWrite
+impl serde_core::ser::Serialize for tine_graph_features::config::FavoritesWrite
+pub fn tine_graph_features::config::FavoritesWrite::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub struct tine_graph_features::config::FavoritesState
+pub tine_graph_features::config::FavoritesState::names: alloc::vec::Vec<alloc::string::String>
+pub tine_graph_features::config::FavoritesState::page: core::option::Option<alloc::string::String>
+impl tine_graph_features::config::FavoritesState
+pub fn tine_graph_features::config::FavoritesState::of(&tine_config::Config) -> Self
+impl core::clone::Clone for tine_graph_features::config::FavoritesState
+pub fn tine_graph_features::config::FavoritesState::clone(&self) -> tine_graph_features::config::FavoritesState
+impl core::cmp::Eq for tine_graph_features::config::FavoritesState
+impl core::cmp::PartialEq for tine_graph_features::config::FavoritesState
+pub fn tine_graph_features::config::FavoritesState::eq(&self, &tine_graph_features::config::FavoritesState) -> bool
+impl core::fmt::Debug for tine_graph_features::config::FavoritesState
+pub fn tine_graph_features::config::FavoritesState::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_graph_features::config::FavoritesState
+impl serde_core::ser::Serialize for tine_graph_features::config::FavoritesState
+pub fn tine_graph_features::config::FavoritesState::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_graph_features::config::FavoritesState
+pub fn tine_graph_features::config::FavoritesState::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub fn tine_graph_features::config::custom_css(&tine_store::store::Store) -> std::io::error::Result<alloc::string::String>
 pub fn tine_graph_features::config::set_default_home_page(&tine_store::store::Store, core::option::Option<&str>) -> std::io::error::Result<()>
 pub fn tine_graph_features::config::set_default_journal_template(&tine_store::store::Store, core::option::Option<&str>) -> std::io::error::Result<()>
 pub fn tine_graph_features::config::set_doc_mode_enter_for_new_block(&tine_store::store::Store, bool) -> std::io::error::Result<()>
 pub fn tine_graph_features::config::set_enable_tooltip(&tine_store::store::Store, bool) -> std::io::error::Result<()>
-pub fn tine_graph_features::config::set_favorites(&tine_store::store::Store, &[alloc::string::String], core::option::Option<&str>) -> std::io::error::Result<()>
+pub fn tine_graph_features::config::set_favorites(&tine_store::store::Store, &[alloc::string::String], core::option::Option<&str>, &tine_graph_features::config::FavoritesState) -> std::io::error::Result<tine_graph_features::config::FavoritesWrite>
 pub fn tine_graph_features::config::set_guide_announced(&tine_store::store::Store, bool) -> std::io::error::Result<()>
 pub fn tine_graph_features::config::set_journal_page_title_format(&tine_store::store::Store, &str) -> std::io::error::Result<()>
 pub fn tine_graph_features::config::set_logical_outdenting(&tine_store::store::Store, bool) -> std::io::error::Result<()>
@@ -722,7 +740,7 @@ impl serde_core::ser::Serialize for tine_graph_features::pages::Effect
 pub fn tine_graph_features::pages::Effect::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 pub struct tine_graph_features::pages::IdentityFollow
 pub tine_graph_features::pages::IdentityFollow::config_skipped: core::option::Option<alloc::string::String>
-pub tine_graph_features::pages::IdentityFollow::favorites: core::option::Option<tine_graph_features::config::FavoritesAfter>
+pub tine_graph_features::pages::IdentityFollow::favorites: core::option::Option<tine_graph_features::config::FavoritesState>
 pub tine_graph_features::pages::IdentityFollow::home_page: core::option::Option<alloc::string::String>
 pub tine_graph_features::pages::IdentityFollow::name: core::option::Option<alloc::string::String>
 impl core::clone::Clone for tine_graph_features::pages::IdentityFollow
@@ -774,7 +792,7 @@ impl<'de> serde_core::de::Deserialize<'de> for tine_graph_features::pages::Renam
 pub fn tine_graph_features::pages::RenameProbeText::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub struct tine_graph_features::pages::RenameReport
 pub tine_graph_features::pages::RenameReport::config_skipped: core::option::Option<alloc::string::String>
-pub tine_graph_features::pages::RenameReport::favorites: core::option::Option<tine_graph_features::config::FavoritesAfter>
+pub tine_graph_features::pages::RenameReport::favorites: core::option::Option<tine_graph_features::config::FavoritesState>
 pub tine_graph_features::pages::RenameReport::home_page: core::option::Option<alloc::string::String>
 pub tine_graph_features::pages::RenameReport::outcome: tine_graph_features::pages::RenameOutcome
 pub tine_graph_features::pages::RenameReport::renamed: alloc::vec::Vec<tine_graph_features::pages::RenamedPage>

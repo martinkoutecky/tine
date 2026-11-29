@@ -16,7 +16,7 @@ import { mockQuickShareCommands } from "./mockQuickShare";
 import { mockGitCommands } from "./mockGit";
 import { mockPageHost } from "./mockPageHost";
 import { createMockCaptureReceipts } from "./mockCaptureReceipts";
-import type { Highlight, PdfState } from "./types";
+import type { FavoritesWrite, Highlight, PdfState } from "./types";
 import { SAMPLE_PDF_B64 } from "./sample-pdf";
 import { mockJournalFiles } from "./mockJournalFiles";
 import { checkBrowserHandoff } from "./linkSchemePolicy";
@@ -197,7 +197,7 @@ export function mockBackend(options: MockOptions = {}): Backend {
       return (globalThis as unknown as { __tineMockCustomCss?: string }).__tineMockCustomCss ?? "";
     },
     // Settings with no browser config edit stay no-ops: a change does not show in loadGraph.
-    async setFavorites(): Promise<void> {},
+    async setFavorites(): Promise<FavoritesWrite> { return { kind: "written" }; },
     async setDefaultHome(): Promise<void> {},
     async setPreferredWorkflow(): Promise<void> {},
     async setTimetrackingEnabled(): Promise<void> {},

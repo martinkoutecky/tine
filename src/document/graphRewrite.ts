@@ -15,7 +15,7 @@ import { showRewriteRefusal } from "../renameRefusal";
 import { pageIdentityKey } from "../pageIdentity";
 import type { RenameDone, RenamedPage, RenameProbeText, RenameTouchedPage } from "../types";
 import { graphMeta, setGraphMeta } from "../graphSession";
-import { adoptRenamedFavorites } from "../favorites";
+import { adoptFavorites } from "../favorites";
 import { activeElement, isHTMLElementNode } from "../windowRealm";
 
 /** `follow`: the rename's one map (`followRename`). `reopened`: the page the
@@ -122,7 +122,7 @@ function adoptConfigStep(page: string, step: Pick<RenameDone, "home_page" | "fav
   const home = step.home_page;
   const meta = graphMeta();
   if (home && meta) setGraphMeta({ ...meta, default_home: home });
-  if (step.favorites) adoptRenamedFavorites(step.favorites);
+  if (step.favorites) adoptFavorites(step.favorites);
 }
 
 /** A title:: change renamed the page at `path` (formerly `old`). The backend

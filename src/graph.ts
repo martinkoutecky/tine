@@ -10,11 +10,11 @@ import { backend, type CustomCssChange, type GraphConfigChange } from "./backend
 import { captureBinding, bindingCurrent } from "./binding";
 import { bindingOwner, graphOwner, readOwned, writeOwned, type Owned, type Owner } from "./owned";
 import { setGraphMeta, bumpGraphEpoch, bumpPageInventoryRev, graphMeta, graphEpoch } from "./graphSession";
-import { applyTaskWorkflow, setRightSidebar, seedFavorites, favorites, pruneSidebarBlocks, refreshJournalConflicts, refreshSyncConflicts, clearRecent, graphTransitioning, setGraphTransitioning, followPagesInNavigation, resetLeftSidebarSections, closePageProps, setAudioPlayer } from "./ui";
+import { applyTaskWorkflow, setRightSidebar, seedFavorites, pruneSidebarBlocks, refreshJournalConflicts, refreshSyncConflicts, clearRecent, graphTransitioning, setGraphTransitioning, followPagesInNavigation, resetLeftSidebarSections, closePageProps, setAudioPlayer } from "./ui";
 import { dismissToast, pushToast } from "./toasts";
 import { restartTine } from "./update";
 import { bindHost, resetStore, flushAllUnsettled, createPage, journalTemplatePage, demoJournalPage, installRenameRefreshHandler, renamePageOnDisk, favoritesArrangementPage, favoritesArrangementBlocks, tryFreezeGraphRewrite } from "./document";
-import { installFavoritesPageDoor } from "./favorites";
+import { adoptFavorites, installFavoritesPageDoor } from "./favorites";
 import { clearAssetBlobCache } from "./assetCache";
 import { resetTabsToJournals, openPage, restoreSession, flushSession, type PageFollower, type PageTarget } from "./router";
 import { resetPaneLayoutToSingle, removePageTargetAcrossPanes, rewritePagesAcrossPanes } from "./panes";
@@ -86,8 +86,9 @@ export function applyCustomCssChange(change: CustomCssChange): void {
  *  render/pageRefs.ts), meta publication and favorites have
  *  this one producer. Graph open passes `previous = null` (apply everything); a live
  *  config change passes the meta it replaces, so only what moved is applied,
- *  and favorites the user is already shown are not re-seeded (Tine's own
- *  settings writes reach here too). Everything else on GraphMeta (shortcuts,
+ *  and favorites are adopted only when they differ from what Tine last saw of
+ *  config.edn, once queued favorites saves settle (Tine's own settings writes
+ *  reach here too). Everything else on GraphMeta (shortcuts,
  *  macros, hidden properties, start of week, …) updates from the signal. Cost: O(favorites), plus one arrangement page
  *  read when membership or the arrangement page moved. */
 export function applyConfigDerivedState(meta: GraphMeta, previous: GraphMeta | null): void {
@@ -100,14 +101,9 @@ export function applyConfigDerivedState(meta: GraphMeta, previous: GraphMeta | n
   if (fileNameFormatMoved) setFileNameFormat(meta.file_name_format);
   setGraphMeta(meta);
   if (!previous || journalFormatsMoved || fileNameFormatMoved || previous.preferred_format !== meta.preferred_format) bumpGraphEpoch();
-  const incoming = meta.favorites ?? [];
-  const alreadyShown = previous !== null && previous.favorites_page === meta.favorites_page
-    && sameNames(favorites().map((item) => item.name), incoming);
-  if (!alreadyShown) seedFavorites(incoming, meta.favorites_page ?? null);
-}
-
-function sameNames(shown: string[], incoming: string[]): boolean {
-  return shown.length === incoming.length && shown.every((name, index) => name === incoming[index]);
+  const incoming = { names: meta.favorites ?? [], page: meta.favorites_page ?? null };
+  if (previous) adoptFavorites(incoming);
+  else seedFavorites(incoming.names, incoming.page);
 }
 
 export function persistedGraphPath(): string {

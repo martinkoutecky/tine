@@ -163,7 +163,7 @@ export interface RenameDone {
   home_page?: string | null;
   /** config.edn's favorites after the rename's config step (one answerer:
    *  `pages::commit_config` in Rust). Absent when the step changed none. */
-  favorites?: FavoritesAfter;
+  favorites?: FavoritesState;
   /** Why the config step left config.edn alone (malformed or unreadable
    *  config); the page operation itself is complete. */
   config_skipped?: string;
@@ -179,11 +179,16 @@ export interface RenameSiteException {
   disposition: "unspellable" | "normalizedKey";
 }
 
-/** Favorites membership and arrangement page as the backend computed them. */
-export interface FavoritesAfter {
+/** `:favorites` and `:tine/favorites-page` as config.edn holds them (Rust
+ *  `config::FavoritesState`). */
+export interface FavoritesState {
   names: string[];
   page: string | null;
 }
+
+/** What a favorites save did (Rust `config::FavoritesWrite`): `changed` wrote
+ *  nothing, because the file no longer held the expected values; it carries the file's. */
+export type FavoritesWrite = { kind: "written" } | { kind: "unchanged" } | ({ kind: "changed" } & FavoritesState);
 
 /** What `follow_page_identity` did after a title:: change renamed a page:
  *  config.edn's home and favorites follow the new name (Rust answerer). */
@@ -192,7 +197,7 @@ export interface IdentityFollow {
    *  name still names a page). */
   name?: string | null;
   home_page?: string | null;
-  favorites?: FavoritesAfter;
+  favorites?: FavoritesState;
   config_skipped?: string;
 }
 

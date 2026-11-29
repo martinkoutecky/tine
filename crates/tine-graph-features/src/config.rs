@@ -35,7 +35,7 @@ fn read_config(store: &Store, id: &FileId) -> io::Result<Option<(String, FileRev
     }
 }
 
-fn update(store: &Store, edit: impl Fn(&str) -> io::Result<String>) -> io::Result<()> {
+fn update(store: &Store, mut edit: impl FnMut(&str) -> io::Result<String>) -> io::Result<()> {
     if let Some(problem) = store.config().problem {
         return Err(crate::config_unreadable(problem));
     }
@@ -73,17 +73,71 @@ pub fn custom_css(store: &Store) -> io::Result<String> {
     }
 }
 
-/// Persist the favorites list to `:favorites [...]`, replacing the existing
-/// value whatever its shape (vector, `nil`, …) or inserting the key into the
-/// top-level map, preserving the rest of the file. `page`, when given, is
-/// recorded as `:tine/favorites-page "Name"` in the SAME guarded write, so
-/// membership and the arrangement page's name never land apart; `None` leaves
-/// that key untouched (it cannot clear it). Conflicts retry with fresh bytes
-/// up to four times, then `WouldBlock`; a missing config.edn is created. A file
-/// whose value or top-level form cannot be edited safely is refused
-/// (`InvalidData`) rather than written unparsable.
-pub fn set_favorites(store: &Store, names: &[String], page: Option<&str>) -> io::Result<()> {
-    update(store, |content| edit::set_favorites(content, names, page))
+/// `:favorites` and `:tine/favorites-page` as config.edn holds them
+/// ([`tine_config::Config::parse`]): what a window last saw, what a refused
+/// save found, and what a rename left.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct FavoritesState {
+    /// `:favorites`, in order.
+    pub names: Vec<String>,
+    /// `:tine/favorites-page`, when the graph has one.
+    pub page: Option<String>,
+}
+
+impl FavoritesState {
+    pub fn of(config: &tine_config::Config) -> Self {
+        Self {
+            names: config.favorites.clone(),
+            page: config.favorites_page.clone(),
+        }
+    }
+}
+
+/// What [`set_favorites`] did.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum FavoritesWrite {
+    Written,
+    /// The file already held the sent values; nothing was written.
+    Unchanged,
+    /// The file no longer holds `expected`; nothing was written. Its values.
+    Changed(FavoritesState),
+}
+
+/// Persist the favorites list to `:favorites [...]` and, when `page` is given,
+/// `:tine/favorites-page "Name"` in the same guarded write (`None` leaves that
+/// key). Only over what the window last saw: inside the transaction a value
+/// shape other than a vector (string for the page) or `nil` is refused
+/// (`InvalidData`); values equal to the sent ones answer `Unchanged`; values
+/// other than `expected` (the page compared only when sent) answer `Changed`
+/// with them; otherwise it writes, preserving the rest of the file. A missing
+/// config.edn is created only by a write. Conflicts retry with fresh bytes up
+/// to four times, then `WouldBlock`; an edit that cannot be made safely is
+/// refused (`InvalidData`). Cost: O(config.edn bytes) per attempt.
+pub fn set_favorites(
+    store: &Store,
+    names: &[String],
+    page: Option<&str>,
+    expected: &FavoritesState,
+) -> io::Result<FavoritesWrite> {
+    let mut answer = FavoritesWrite::Unchanged;
+    update(store, |content| {
+        edit::check_favorites_shape(content, page.is_some())?;
+        let held = FavoritesState::of(&tine_config::Config::parse(content));
+        let holds = |names: &[String], seen: Option<&str>| {
+            held.names == names && (page.is_none() || held.page.as_deref() == seen)
+        };
+        if holds(names, page) {
+            answer = FavoritesWrite::Unchanged;
+        } else if holds(&expected.names, expected.page.as_deref()) {
+            answer = FavoritesWrite::Written;
+            return edit::set_favorites(content, names, page);
+        } else {
+            answer = FavoritesWrite::Changed(held);
+        }
+        Ok(content.to_owned())
+    })?;
+    Ok(answer)
 }
 
 /// Set or clear the graph's Logseq `:default-home {:page "Name"}` value.
@@ -105,19 +159,10 @@ pub(crate) struct ConfigAfterRename {
     /// The new home name, when home moved.
     pub(crate) home: Option<String>,
     /// The new favorites, when they changed.
-    pub(crate) favorites: Option<FavoritesAfter>,
+    pub(crate) favorites: Option<FavoritesState>,
     /// Why a move the rename called for was not written (config.edn
     /// unreadable, or a value it cannot edit safely).
     pub(crate) skipped: Option<String>,
-}
-
-/// The favorites list and arrangement page name after a rename.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
-pub struct FavoritesAfter {
-    /// `:favorites`, in order.
-    pub names: Vec<String>,
-    /// `:tine/favorites-page`, when the graph has one.
-    pub page: Option<String>,
 }
 
 /// What a page a setting names is, for O8's one-entry rule: a day, or a page
@@ -145,7 +190,7 @@ pub(crate) fn favorites_after_rename(
     config: &tine_config::Config,
     renamed: &dyn Fn(&str) -> Option<String>,
     merged_days: Option<&tine_config::date::JournalFormat>,
-) -> Option<FavoritesAfter> {
+) -> Option<FavoritesState> {
     let mut names: Vec<String> = config
         .favorites
         .iter()
@@ -170,7 +215,7 @@ pub(crate) fn favorites_after_rename(
     if page.is_none() && names == config.favorites {
         return None;
     }
-    Some(FavoritesAfter {
+    Some(FavoritesState {
         names,
         page: page.or_else(|| config.favorites_page.clone()),
     })

@@ -5,7 +5,7 @@ import type { Msg } from "./i18n";
  * Seeding never writes config. O(1) frontend work plus backend writes. */
 import { backend } from "./backend";
 import { graphMeta, setGraphMeta } from "./graphSession";
-import { writePreference, seedPreference } from "./preferenceWrites";
+import { preferenceChangedElsewhere, writePreference, seedPreference } from "./preferenceWrites";
 import { pushToast } from "./toasts";
 import type { GraphMeta } from "./types";
 
@@ -23,6 +23,15 @@ export function seedGraphSignal(key: string): void {
     const read = readers.get(key);
     if (read) seedPreference(read);
   }
+}
+
+/** Another writer changed this key in the current graph: retire its pending
+ * writes' rollbacks and run `reload` now, or once they settle
+ * (`preferenceChangedElsewhere`). A key with no writes in this scope reloads now. O(1). */
+export function graphSignalChangedElsewhere(key: string, reload: () => void): void {
+  const read = currentScope() === scope ? readers.get(key) : undefined;
+  if (read) preferenceChangedElsewhere(read, reload);
+  else reload();
 }
 
 /** Apply now and queue a graph-bound write. A graph switch rejects a queued

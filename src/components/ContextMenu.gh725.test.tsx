@@ -47,7 +47,7 @@ beforeEach(async () => {
   });
   vi.spyOn(api, "resolvePage").mockImplementation(async (name: string) =>
     disk.has(name) ? { kind: "existing", id: `pages/${name}.md`, others: [] } : { kind: "absent", id: `pages/${name}.md` });
-  vi.spyOn(api, "setFavorites").mockResolvedValue(undefined as never);
+  vi.spyOn(api, "setFavorites").mockResolvedValue({ kind: "written" });
   vi.spyOn(api, "resolveBlocks").mockImplementation(async (ids) => ids.map(() => null));
   vi.spyOn(api, "writeText").mockResolvedValue();
   installDiskHost(await bindTestHost(), {

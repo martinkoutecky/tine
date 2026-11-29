@@ -5,7 +5,7 @@
 //! I/O. Cost: one EDN read of the text per edited key.
 
 use std::io;
-use tine_base::edn::{Form, Kind};
+use tine_base::edn::{Edn, Form, Kind};
 
 /// Byte index of `key` among the DIRECT entries of the root map, never inside
 /// a nested map, vector, comment or string. Every top-level config setter
@@ -67,10 +67,32 @@ pub fn set_scalar(source: &str, key: &str, value: &str) -> io::Result<String> {
     Ok(content)
 }
 
+/// Refuses a `:favorites` that is not a vector or `nil` (a set, a list, a
+/// string) and, when `page` is set, a `:tine/favorites-page` that is not a
+/// string or `nil`: such a value reads as no favorites, so a write would
+/// replace entries Tine never saw.
+pub fn check_favorites_shape(source: &str, page: bool) -> io::Result<()> {
+    let root = edit_map(source)?;
+    let keys = [
+        ("favorites", Kind::Vector),
+        ("tine/favorites-page", Kind::String),
+    ];
+    for (key, kind) in &keys[..1 + usize::from(page)] {
+        let value = root.as_ref().and_then(|map| edit_entry(map, key)?.1);
+        if value.is_some_and(|form| form.kind != *kind && !matches!(form.leaf, Some(Edn::Nil))) {
+            return Err(refuse(&format!(
+                ":{key} has a value shape Tine does not edit"
+            )));
+        }
+    }
+    Ok(())
+}
+
 /// The `:favorites` (and, when given, `:tine/favorites-page`) edit, shared by
-/// the favorites writer and a page rename's config step. The value is replaced
-/// whatever its shape (vector, `nil`, …).
+/// the favorites writer and a page rename's config step. A value shape
+/// [`check_favorites_shape`] refuses is refused.
 pub fn set_favorites(source: &str, names: &[String], page: Option<&str>) -> io::Result<String> {
+    check_favorites_shape(source, page.is_some())?;
     let mut content = source.to_string();
     if let Some(page) = page {
         set_top_level(

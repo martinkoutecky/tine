@@ -11,19 +11,21 @@ import { msg } from "./i18n";
 // membership and the page's name in ONE config write. The page is user data:
 // Tine writes it only over the version it last saw; a page that changed on disk
 // is adopted instead, and an edit to it (in Tine or outside) is a membership
-// statement, projected to config.edn without writing the page back.
+// statement, projected to config.edn without writing the page back. The config
+// write follows the same rule: it is made only over the values Tine last saw
+// (`diskFavorites`); otherwise it is refused and the file's values are adopted.
 import { createEffect, createMemo, createRoot, createSignal, on } from "solid-js";
 import { backend } from "./backend";
 import type { createPage, favoritesArrangementBlocks, favoritesArrangementPage } from "./document";
 import { graphMeta } from "./graphSession";
 import { hasMarker } from "./tineKeys";
 import { changed, pageChangeKey } from "./changeKeys";
-import { seedGraphSignal, writeGraphSignal } from "./graphPreferences";
+import { graphSignalChangedElsewhere, seedGraphSignal, writeGraphSignal } from "./graphPreferences";
 import { bindingOwner, readOwned, writeOwned } from "./owned";
 import { navigationName } from "./pageIndex";
 import { pageIdentityKey } from "./pageIdentity";
 import { pushToast } from "./toasts";
-import type { BlockDto, FavoritesAfter, Format, PageDto, PageKind } from "./types";
+import type { BlockDto, FavoritesState, Format, PageDto, PageKind } from "./types";
 import {
   DEFAULT_FAVORITES_PAGE, FAVORITES_PAGE_PROPERTY, type FavItem, type FavLayout, type FavNode,
   carriesArrangement, favoriteNode, blockFavoriteNode, itemKind, labelNode, layoutFromBlocks, layoutMembers,
@@ -77,6 +79,10 @@ function setArrangementPage(name: string | null): void {
 /** The arrangement page's content as Tine last saw it on disk (Markdown of its
  *  tree), or null when unknown. A write proceeds only over this version. */
 let pageBase: string | null = null;
+/** `:favorites` and `:tine/favorites-page` as Tine last saw them in config.edn
+ *  (the file's spelling). Changed only by a confirmed own write and by an adopt
+ *  (`seedFavorites`); every save carries it, and the store writes only over it. */
+let diskFavorites: FavoritesState = { names: [], page: null };
 let generation = 0;
 /** Counts Tine's own page writes, so a read that began before one is not
  *  mistaken for an outside edit. */
@@ -168,26 +174,24 @@ export function forgetDeletedFavorite(name: string, kind: PageKind): void {
 }
 const isFavoriteKey = (key: string) => favorites().some((f) => favoriteKey(f.name, f.kind) === key);
 
-/** A rename (or a title:: change) moved config.edn's favorites; the backend
- *  answered with the new membership and arrangement page (one answerer:
- *  `pages::commit_config`, which also rewrote the arrangement page's links).
- *  Adopt them without writing: config.edn and the page already say this. A
- *  flat list takes the backend's order; an arrangement page is re-read, so its
- *  groups and order come from disk. O(favorites). */
-export function adoptRenamedFavorites(next: FavoritesAfter): void {
-  const page = next.page?.trim() || null;
-  const current = favorites().map((f) => f.name);
-  if (page === arrangementPage && current.length === next.names.length
-    && current.every((name, i) => name === next.names[i])) return;
-  setArrangementPage(page);
-  if (page) {
-    setLayout(reconcileLayout(layout(), next.names, memberKey));
-    seedGraphSignal("favorites");
-    void readArrangement({ open: next.names });
-  } else {
-    setFavorites(next.names.map((name) => ({ name, kind: itemKind(name) })));
-    seedGraphSignal("favorites");
-  }
+/** config.edn's favorites as someone else left them: a publication, a rename's
+ *  answer (`pages::commit_config`, which also rewrote the arrangement page's
+ *  links) or a refused save's report. Values other than `diskFavorites` are
+ *  adopted without writing, now or once queued favorites saves settle: the
+ *  layout is never re-seeded under a queued save. An arrangement page is
+ *  re-read, so its groups and order come from disk. O(favorites). */
+export function adoptFavorites(next: FavoritesState): void {
+  const { names, page } = diskFavorites;
+  if (page === (next.page ?? null) && names.length === next.names.length
+    && names.every((name, i) => name === next.names[i])) return;
+  const owner = bindingOwner();
+  graphSignalChangedElsewhere("favorites", () => {
+    if (!owner()) return;
+    const shown = arrangementPage ? layout() : null;
+    seedFavorites(next.names, next.page);
+    // Until the page is re-read, keep the shown groups over the new membership.
+    if (shown && arrangementPage) { setLayout(reconcileLayout(shown, next.names, memberKey)); seedGraphSignal("favorites"); }
+  });
 }
 
 /** Adopt a freshly opened graph's favorites. `names` (config.edn) decides
@@ -196,6 +200,7 @@ export function adoptRenamedFavorites(next: FavoritesAfter): void {
 export function seedFavorites(names: string[], page: string | null = null): void {
   generation += 1;
   setArrangementPage(page?.trim() || null);
+  diskFavorites = { names, page };
   pageBase = null;
   pendingMode = null;
   setFavorites(names.map((name) => ({ name, kind: itemKind(name) })));
@@ -312,15 +317,28 @@ async function writeArrangementPage(next: FavLayout, text: string): Promise<stri
   }
 }
 
+/** One config write over `diskFavorites`. A file that no longer holds them is
+ *  left alone: its values are adopted and the change rolls back (toast). */
+function writeConfig(names: string[], page: string | null): Promise<void> {
+  return writeOwned(bindingOwner(), backend().setFavorites(names, page, diskFavorites)).then((answer) => {
+    if (answer.kind === "stale") return;
+    if (answer.value.kind === "changed") {
+      adoptFavorites(answer.value);
+      throw new Error("config.edn's favorites changed on disk; reloaded them");
+    }
+    diskFavorites = { names, page: page ?? diskFavorites.page };
+  });
+}
+
 function persistArrangement(next: FavLayout): Promise<unknown> {
   const owner = bindingOwner();
   const names = layoutMembers(next).map((f) => f.name);
   const text = layoutToMarkdown(next);
   if (!(arrangementPage || carriesArrangement(next)) || text === pageBase)
-    return backend().setFavorites(names, arrangementPage);
+    return writeConfig(names, arrangementPage);
   return writeArrangementPage(next, text).then((page) => {
     if (!owner()) throw new Error("graph changed before the favorites write");
-    return writeOwned(owner, backend().setFavorites(names, page)).catch((error: unknown) => {
+    return writeConfig(names, page).catch((error: unknown) => {
       // The page is now ahead of the rolled-back tree: forget what Tine saw so
       // the next data change adopts the page and retries the projection.
       pageBase = null;

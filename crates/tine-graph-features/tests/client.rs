@@ -431,7 +431,13 @@ fn config_setters_match_legacy_values_and_bytes() {
     type New = fn(&Store) -> std::io::Result<()>;
     let operations: [(&str, New); 11] = [
         ("favorites", |s| {
-            config::set_favorites(s, &["A] B".into()], None)
+            config::set_favorites(
+                s,
+                &["A] B".into()],
+                None,
+                &config::FavoritesState::of(&s.config().config),
+            )
+            .map(drop)
         }),
         ("workflow", |s| config::set_preferred_workflow(s, "todo")),
         ("timetracking", |s| {
@@ -521,7 +527,15 @@ fn config_setters_insert_qualified_keys_in_namespaced_roots() {
             |c| c.journal_page_title_format.as_deref() == Some("yyyy-MM-dd"),
         ),
         (
-            |s| config::set_favorites(s, &["Starred".into()], Some("Favorites")),
+            |s| {
+                config::set_favorites(
+                    s,
+                    &["Starred".into()],
+                    Some("Favorites"),
+                    &config::FavoritesState::of(&s.config().config),
+                )
+                .map(drop)
+            },
             ":_/favorites [\"Starred\"]\n\n :tine/favorites-page \"Favorites\"",
             |c| c.favorites == ["Starred"] && c.favorites_page.as_deref() == Some("Favorites"),
         ),

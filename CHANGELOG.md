@@ -8,6 +8,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 
 ## [Unreleased]
 
+### Fixed
+- A favorite added or removed elsewhere (Logseq, sync, another Tine window) while Tine saves favorites is no longer overwritten; Tine reloads the list and asks you to repeat the change (REG-CONFIG-FAVORITES-SAVE-OVER-UNSEEN).
+
 ## [0.10.0-beta.2] - 2026-11-28
 
 ### Added

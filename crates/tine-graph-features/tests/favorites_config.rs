@@ -26,7 +26,13 @@ fn favorites_page_key_is_written_with_membership_like_master() {
     // Master's two writes on `{}`: the page key inserted after `{`, then the
     // membership vector inserted after `{` in front of it.
     let (root, store) = graph("empty", Some("{}\n"));
-    config::set_favorites(&store, &["A".into()], Some("Favorites")).unwrap();
+    config::set_favorites(
+        &store,
+        &["A".into()],
+        Some("Favorites"),
+        &config::FavoritesState::of(&store.config().config),
+    )
+    .unwrap();
     assert_eq!(
         written(&root),
         "{\n :favorites [\"A\"]\n\n :tine/favorites-page \"Favorites\"\n}\n"
@@ -38,7 +44,13 @@ fn favorites_page_key_is_written_with_membership_like_master() {
     assert_eq!(meta.favorites_page.as_deref(), Some("Favorites"));
 
     // Replacing keeps one key, the rest of the file, and escapes the name.
-    config::set_favorites(&store, &["A".into(), "B".into()], Some("od\"d")).unwrap();
+    config::set_favorites(
+        &store,
+        &["A".into(), "B".into()],
+        Some("od\"d"),
+        &config::FavoritesState::of(&store.config().config),
+    )
+    .unwrap();
     let text = written(&root);
     assert_eq!(
         text,
@@ -51,7 +63,13 @@ fn favorites_page_key_is_written_with_membership_like_master() {
     );
 
     // Membership-only writes leave the page key alone.
-    config::set_favorites(&store, &[], None).unwrap();
+    config::set_favorites(
+        &store,
+        &[],
+        None,
+        &config::FavoritesState::of(&store.config().config),
+    )
+    .unwrap();
     assert_eq!(
         written(&root),
         "{\n :favorites []\n\n :tine/favorites-page \"od\\\"d\"\n}\n"
@@ -64,7 +82,13 @@ fn favorites_page_key_preserves_unknown_keys_and_comments() {
     let _integration_guard = crate::integration_lock();
     let input = "{ ; keep me\n :favorites [\"Old\"]\n :unrelated 42}\n";
     let (root, store) = graph("typical", Some(input));
-    config::set_favorites(&store, &["New".into()], Some("Favorites")).unwrap();
+    config::set_favorites(
+        &store,
+        &["New".into()],
+        Some("Favorites"),
+        &config::FavoritesState::of(&store.config().config),
+    )
+    .unwrap();
     assert_eq!(
         written(&root),
         "{\n :tine/favorites-page \"Favorites\"\n ; keep me\n :favorites [\"New\"]\n :unrelated 42}\n"
@@ -174,7 +198,7 @@ fn value_of(forms: &[String], key: &str) -> Option<String> {
 }
 
 #[test]
-fn any_existing_value_shape_is_replaced_whole_and_the_file_stays_parsable() {
+fn a_vector_nil_or_missing_value_is_replaced_whole_and_the_file_stays_parsable() {
     let _integration_guard = crate::integration_lock();
     for (label, input) in [
         (
@@ -182,12 +206,6 @@ fn any_existing_value_shape_is_replaced_whole_and_the_file_stays_parsable() {
             "{:tine/favorites-page nil :favorites [\"Old\"]}\n",
         ),
         ("nil-favs", "{:favorites nil :x 1}\n"),
-        ("kw-favs", "{:favorites :none :x 1}\n"),
-        ("set-favs", "{:favorites #{\"A\" \"B\"} :x 1}\n"),
-        (
-            "map-page",
-            "{:tine/favorites-page {:a \"b\"} :favorites []}\n",
-        ),
         ("no-value", "{:x 1 :favorites}\n"),
         (
             "comment-first",
@@ -196,7 +214,13 @@ fn any_existing_value_shape_is_replaced_whole_and_the_file_stays_parsable() {
         ("comments-only", "; nothing but a comment {"),
     ] {
         let (root, store) = graph(label, Some(input));
-        config::set_favorites(&store, &["A".into(), "B \"q\"".into()], Some("Favs")).unwrap();
+        config::set_favorites(
+            &store,
+            &["A".into(), "B \"q\"".into()],
+            Some("Favs"),
+            &config::FavoritesState::of(&store.config().config),
+        )
+        .unwrap();
         let text = written(&root);
         let forms = strict_top_map(&text).unwrap_or_else(|e| panic!("{label}: {e}\n{text}"));
         assert_eq!(
@@ -228,11 +252,25 @@ fn a_config_it_cannot_edit_safely_is_refused_unchanged() {
     let _integration_guard = crate::integration_lock();
     for (label, input) in [
         ("list-value", "{:favorites (\"A\") :x 1}\n"),
+        // A shape that reads as no favorites: replacing it would drop entries.
+        ("kw-favs", "{:favorites :none :x 1}\n"),
+        ("set-favs", "{:favorites #{\"A\" \"B\"} :x 1}\n"),
+        ("string-favs", "{:favorites \"A\" :x 1}\n"),
+        (
+            "map-page",
+            "{:tine/favorites-page {:a \"b\"} :favorites []}\n",
+        ),
         ("not-a-map", "[:favorites]\n"),
         ("unterminated", "{:favorites [\"A\"\n"),
     ] {
         let (root, store) = graph(label, Some(input));
-        let error = config::set_favorites(&store, &["A".into()], Some("Favs")).unwrap_err();
+        let error = config::set_favorites(
+            &store,
+            &["A".into()],
+            Some("Favs"),
+            &config::FavoritesState::of(&store.config().config),
+        )
+        .unwrap_err();
         assert_eq!(
             error.kind(),
             std::io::ErrorKind::InvalidData,
@@ -270,4 +308,127 @@ fn every_config_writer_inserts_into_the_map_not_a_brace_in_a_comment() {
     }
     assert!(text.starts_with("; a { in a comment\n"), "{text}");
     fs::remove_dir_all(root).unwrap();
+}
+
+/// A save carries what the window last saw (`expected`); a delivery may land
+/// between that and the store's read. For every action x delivered change: a
+/// file that already holds the sent values answers `Unchanged`, a file that no
+/// longer holds `expected` answers `Changed` with its values (both leave the
+/// bytes, and a missing file stays missing); otherwise the write is develop's.
+#[test]
+fn a_favorites_save_writes_only_over_what_the_window_saw() {
+    let _integration_guard = crate::integration_lock();
+    let flat = "{:favorites [\"A\" \"B\"]}\n";
+    let paged = "{:favorites [\"A\" \"B\"] :tine/favorites-page \"Favorites\"}\n";
+    let only_a = "{:favorites [\"A\"]}\n";
+    let commented = "{:favorites [\"A\" ; keep\n \"B\"] :tine/favorites-page \"Favorites\"}\n";
+    // (label, what the window saw, delivered file; None = no config.edn)
+    let delivered: &[(&str, &str, Option<&str>)] = &[
+        ("none", flat, Some(flat)),
+        ("add C", flat, Some("{:favorites [\"A\" \"B\" \"C\"]}\n")),
+        ("remove B", flat, Some("{:favorites [\"A\"]}\n")),
+        ("reorder", flat, Some("{:favorites [\"B\" \"A\"]}\n")),
+        (
+            "pointer switch",
+            paged,
+            Some("{:favorites [\"A\" \"B\"] :tine/favorites-page \"Other\"}\n"),
+        ),
+        ("pointer removed", paged, Some(flat)),
+        ("missing key", flat, Some("{:hidden []}\n")),
+        (
+            "comment in vector",
+            flat,
+            Some("{:favorites [\"A\" ; keep\n \"B\"]}\n"),
+        ),
+        ("case variant", flat, Some("{:favorites [\"a\" \"B\"]}\n")),
+        ("set", flat, Some("{:favorites #{\"A\" \"B\" \"C\"}}\n")),
+        ("A removed: empty", only_a, Some("{:favorites []}\n")),
+        ("A removed: nil", only_a, Some("{:favorites nil}\n")),
+        ("A removed: key", only_a, Some("{:hidden []}\n")),
+        ("A removed: file", only_a, None),
+        (
+            "A replaced: C with comment",
+            only_a,
+            Some("{:favorites [\"C\" ; note\n]}\n"),
+        ),
+        ("arranged, commented", commented, Some(commented)),
+    ];
+    let names = |v: &[&str]| v.iter().map(|x| x.to_string()).collect::<Vec<_>>();
+    // (label, outgoing names from what the window saw, page sent beyond the seen one)
+    let actions: &[(&str, &dyn Fn(&[String]) -> Vec<String>, Option<&str>)] = &[
+        ("add X", &|seen| [seen, &names(&["X"])[..]].concat(), None),
+        (
+            "remove A",
+            &|seen| seen.iter().filter(|n| *n != "A").cloned().collect(),
+            None,
+        ),
+        (
+            "move last first",
+            &|seen| seen.iter().rev().cloned().collect(),
+            None,
+        ),
+        (
+            "page edit, same members",
+            &|seen| seen.to_vec(),
+            Some("Favorites"),
+        ),
+        (
+            "page adopt, P added",
+            &|seen| [seen, &names(&["P"])[..]].concat(),
+            Some("Favorites"),
+        ),
+    ];
+    for (action, outgoing, arranged) in actions {
+        for (change, seen, file) in delivered {
+            let label = format!("{action} / {change}");
+            let (root, store) = graph("race", Some(seen));
+            let expected = config::FavoritesState::of(&tine_config::Config::parse(seen));
+            let sent = outgoing(&expected.names);
+            // The window sends the page it knows (a flat graph none).
+            let page = expected.page.as_deref().or(*arranged);
+            let path = root.join("logseq/config.edn");
+            match file {
+                Some(text) => fs::write(&path, text).unwrap(),
+                None => fs::remove_file(&path).unwrap(),
+            }
+            let before = fs::read_to_string(&path).ok();
+            let answer = config::set_favorites(&store, &sent, page, &expected);
+            let after = fs::read_to_string(&path).ok();
+            let text = file.unwrap_or("{}\n");
+            let held = config::FavoritesState::of(&tine_config::Config::parse(text));
+            let set = text.contains("#{");
+            if set {
+                let error = answer.unwrap_err();
+                assert_eq!(error.kind(), std::io::ErrorKind::InvalidData, "{label}");
+                assert_eq!(after, before, "{label}");
+            } else if held.names == sent && page.is_none_or(|p| held.page.as_deref() == Some(p)) {
+                assert_eq!(
+                    answer.unwrap(),
+                    config::FavoritesWrite::Unchanged,
+                    "{label}"
+                );
+                assert_eq!(after, before, "{label}");
+            } else if held.names != expected.names || (page.is_some() && held.page != expected.page)
+            {
+                assert_eq!(
+                    answer.unwrap(),
+                    config::FavoritesWrite::Changed(held),
+                    "{label}"
+                );
+                assert_eq!(after, before, "{label}");
+            } else {
+                match tine_config::edit::set_favorites(text, &sent, page) {
+                    Ok(develop) => {
+                        assert_eq!(answer.unwrap(), config::FavoritesWrite::Written, "{label}");
+                        assert_eq!(after.as_deref(), Some(develop.as_str()), "{label}");
+                    }
+                    Err(_) => {
+                        assert!(answer.is_err(), "{label}");
+                        assert_eq!(after, before, "{label}");
+                    }
+                }
+            }
+            fs::remove_dir_all(root).unwrap();
+        }
+    }
 }

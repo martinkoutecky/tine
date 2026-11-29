@@ -78,6 +78,7 @@ it("restores confirmed favorites after two queued failures", async () => {
   toggleFavorite("B");
   await flush();
   await flush();
+  await flush(); // the save answers through an owned completion
   expect(favorites()).toEqual([]);
   // Each failure is announced: identical sticky errors share one toast whose
   // count is the number of failures (OG-TOAST).

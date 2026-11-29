@@ -3,7 +3,7 @@
 // pageIndex.navigationName, folded by pageIdentityKey. Uses only exports that
 // predate the port so it runs against the base as the fail-before proof.
 import { beforeEach, describe, expect, it } from "vitest";
-import { adoptRenamedFavorites } from "./favorites";
+import { adoptFavorites } from "./favorites";
 import { favorites, isFavorite, removeDeletedPageFromNavigation, renamePageInNavigation, setFavorites, toggleFavorite } from "./ui";
 
 beforeEach(() => setFavorites([]));
@@ -50,7 +50,7 @@ describe("favorite membership identity (DUP-2)", () => {
     setFavorites([{ name: "foo", kind: "page" }]);
     renamePageInNavigation("Foo", "Bar");
     expect(favorites()).toEqual([{ name: "foo", kind: "page" }]);
-    adoptRenamedFavorites({ names: ["Bar"], page: null });
+    adoptFavorites({ names: ["Bar"], page: null });
     expect(favorites()).toEqual([{ name: "Bar", kind: "page" }]);
     expect(isFavorite("bar", "page")).toBe(true);
   });

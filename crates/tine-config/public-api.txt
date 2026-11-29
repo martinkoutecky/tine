@@ -89,6 +89,7 @@ pub const tine_config::date::WIDTH_RENDERINGS_MAX: usize
 pub fn tine_config::date::unsupported_tokens(&str) -> alloc::vec::Vec<tine_config::date::UnsupportedToken>
 pub fn tine_config::date::utc_backup_stamp() -> alloc::string::String
 pub mod tine_config::edit
+pub fn tine_config::edit::check_favorites_shape(&str, bool) -> std::io::error::Result<()>
 pub fn tine_config::edit::check_root(&str) -> std::io::error::Result<()>
 pub fn tine_config::edit::set_default_home(&str, core::option::Option<&str>) -> std::io::error::Result<alloc::string::String>
 pub fn tine_config::edit::set_default_journal_template(&str, core::option::Option<&str>) -> std::io::error::Result<alloc::string::String>

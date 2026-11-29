@@ -1943,7 +1943,7 @@ describe("page route loading", () => {
   it("opening an alias re-points the view to its owner but never rewrites the favorites config (I-9)", async () => {
     clearRecent();
     seedFavorites(["Nickname"]);
-    const write = vi.spyOn(backend(), "setFavorites").mockResolvedValue();
+    const write = vi.spyOn(backend(), "setFavorites").mockResolvedValue({ kind: "written" });
     const owner: PageDto = {
       name: "Real Page", kind: "page", title: "Real Page", pre_block: null,
       blocks: [{ id: "owner-block", raw: "owner content", collapsed: false, children: [] }],
@@ -1969,7 +1969,7 @@ describe("page route loading", () => {
   it("adopting a saved path's disk spelling never rewrites the favorites config (OG-C5 D11)", async () => {
     clearRecent();
     seedFavorites(["Page1"]);
-    const write = vi.spyOn(backend(), "setFavorites").mockResolvedValue();
+    const write = vi.spyOn(backend(), "setFavorites").mockResolvedValue({ kind: "written" });
     vi.spyOn(backend(), "getPageByPath").mockResolvedValue({
       name: "page1", kind: "page", title: "page1", pre_block: null, id: "pages/page1.md",
       blocks: [{ id: "path-block", raw: "path content", collapsed: false, children: [] }],
@@ -1991,7 +1991,7 @@ describe("page route loading", () => {
   it("opening a case variant of a favorite never rewrites the favorites config (OG-C5 D11)", async () => {
     clearRecent();
     seedFavorites(["Page1"]);
-    const write = vi.spyOn(backend(), "setFavorites").mockResolvedValue();
+    const write = vi.spyOn(backend(), "setFavorites").mockResolvedValue({ kind: "written" });
     const dto: PageDto = {
       name: "page1", kind: "page", title: "page1", pre_block: null,
       blocks: [{ id: "case-block", raw: "case content", collapsed: false, children: [] }],

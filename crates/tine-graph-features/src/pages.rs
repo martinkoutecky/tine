@@ -478,7 +478,7 @@ pub struct IdentityFollow {
     /// (also when another writer already moved them), so a window adopts
     /// the backend's list.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub favorites: Option<crate::config::FavoritesAfter>,
+    pub favorites: Option<crate::config::FavoritesState>,
     /// Why a move was not written (see [`RenameReport::config_skipped`]).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub config_skipped: Option<String>,
@@ -527,12 +527,9 @@ pub fn follow_page_identity(store: &Store, path: &str, old: &str) -> io::Result<
     let renamed = |stored: &str| (refs::normalize(stored) == old_key).then(|| name.clone());
     let step = commit_config(store, &renamed, None, None)?;
     let current = store.config();
-    let favorites = step.favorites.or_else(|| {
-        Some(crate::config::FavoritesAfter {
-            names: current.config.favorites.clone(),
-            page: current.config.favorites_page.clone(),
-        })
-    });
+    let favorites = step
+        .favorites
+        .or_else(|| Some(crate::config::FavoritesState::of(&current.config)));
     Ok(IdentityFollow {
         name: Some(name),
         home_page: step.home,

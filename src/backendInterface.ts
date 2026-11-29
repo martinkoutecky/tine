@@ -41,6 +41,8 @@ import type {
   QueryPublicationRequest,
   QueryPublicationPlan,
   PublicationReceipt,
+  FavoritesState,
+  FavoritesWrite,
 } from "./types";
 import type { GraphFolderPickResult, PreparedGraphFolder, ClipboardFileList, MediaCaptureResult, KnownGraph, InstalledPluginRecord, PluginRegistryCacheLoad, LoadGraphResult, GraphAccessInspection, TrayStatus, GitAutocommitStatus, GitPolicy, GitSyncStatus } from "./backendTypes";
 import type { EditKinds } from "./editKind";
@@ -316,8 +318,9 @@ export interface Backend {
   /** `icon::` property for each named page that has one (page-name → icon). */
   pageIcons(names: string[]): Promise<Record<string, string>>;
   /** Persist favorited page names to config.edn `:favorites` and, when given,
-   *  the arrangement page to `:tine/favorites-page`, in one config write. */
-  setFavorites(names: string[], page?: string | null): Promise<void>;
+   *  the arrangement page to `:tine/favorites-page`, in one config write, only
+   *  over `expected` (what the window last saw); otherwise `changed`. */
+  setFavorites(names: string[], page: string | null, expected: FavoritesState): Promise<FavoritesWrite>;
   /** Persist (or clear) `:default-home {:page "…"}` through the graph config writer. */
   setDefaultHome(name: string | null): Promise<void>;
   /** Persist the task workflow to config.edn `:preferred-workflow`. */

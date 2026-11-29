@@ -16,7 +16,9 @@ pub(crate) trait ConfigClient {
 
 impl ConfigClient for Graph {
     fn set_favorites(&self, names: &[String]) -> io::Result<()> {
-        config::set_favorites(&open(self), names, None)
+        let store = open(self);
+        let expected = config::FavoritesState::of(&store.config().config);
+        config::set_favorites(&store, names, None, &expected).map(drop)
     }
 
     fn set_preferred_workflow(&self, workflow: &str) -> io::Result<()> {
