@@ -339,9 +339,10 @@ fn resolve_plan_review(
     })
 }
 
-/// The view a selection output (query review, confirm, quick share, the CLI's query sources) reads: after the
-/// initial parse and one stat walk of graph text and `config.edn` (`Store::plan_view`). A file written before the walk
-/// is seen; one that keeps its length and timestamp may be missed. Cost: one planning refresh (`Store::plan_view`'s).
+/// The view a selection output (query review, confirm, quick share, the CLI's query sources) and the sheet step of
+/// every export outside a print (`publish::sheet_export_inputs`) read: after the initial parse and one stat walk of
+/// graph text and `config.edn` (`Store::plan_view`). A file written before the walk is seen; one that keeps its length
+/// and timestamp may be missed. Cost: one planning refresh (`Store::plan_view`'s).
 pub fn selection_view(store: &Store) -> io::Result<PlanView> {
     store
         .plan_view()
@@ -624,15 +625,14 @@ fn commit(
 }
 
 /// The `page_key` of every page a query export would publish (its planned
-/// selection), for the sheet inputs' publication boundary.
+/// selection on `graph`, the caller's view), for the sheet inputs' publication
+/// boundary.
 pub(crate) fn planned_page_keys(
     store: &Store,
+    graph: &WholeGraph,
     request: &QueryExportRequest,
 ) -> io::Result<HashSet<String>> {
-    let graph = store
-        .whole_graph()
-        .map_err(|e| io::Error::other(format!("graph load failed: {e:?}")))?;
-    let planned = resolve_plan(store, &graph, request)?;
+    let planned = resolve_plan(store, graph, request)?;
     Ok(planned
         .selected
         .pages
