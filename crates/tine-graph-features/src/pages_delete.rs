@@ -7,7 +7,7 @@ use std::io;
 use tine_core::model::PageKind;
 use tine_store::{Area, FileRev, PageHost, PageId, PageOperation, Store, StoreError, WholeGraph};
 
-use super::{error, existing, refreshed_view, text_file, validate_target};
+use super::{error, existing, load_error, text_file, validate_target};
 use crate::store_error;
 
 /// Delete one named page or journal through the page host (GH #620, STEP3
@@ -19,7 +19,7 @@ use crate::store_error;
 /// displayed path is a no-op. The host's deletion is bound to the bytes the
 /// check read and refuses if its own read differs. The window waits for a
 /// `Pending` deletion to publish (§4.4). Cost one stat walk of the graph's
-/// text files (O(P), [`refreshed_view`]) plus the file's bytes.
+/// text files (O(P), [`Store::plan_view`]) plus the file's bytes.
 pub fn delete_page_expected(
     store: &Store,
     host: &PageHost,
@@ -28,7 +28,7 @@ pub fn delete_page_expected(
     kind: PageKind,
     expected_path: Option<&str>,
 ) -> io::Result<PageOperation> {
-    let graph = refreshed_view(store)?;
+    let graph = store.plan_view().map_err(load_error)?;
     let Some(id) = delete_target(&graph, name, kind, expected_path)? else {
         if let Some(path) = expected_path.filter(|path| !path.trim().is_empty()) {
             let file = text_file(store, path)?;

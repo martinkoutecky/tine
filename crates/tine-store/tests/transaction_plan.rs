@@ -305,7 +305,7 @@ fn a_view_bound_operation_refuses_after_a_config_delivery() {
     let host = PageHost::start_for_tests(&store, app.path()).unwrap();
     let page = PageId::from("pages/B.md");
     let plan = || {
-        let view = store.whole_graph().unwrap();
+        let view = store.plan_view().unwrap();
         let mut tx = store.page_plan(Some(EditKind::RenamePage));
         tx.expect_view(&view);
         tx.create(&page.file(), Content::Bytes(b"- b\n".to_vec()));

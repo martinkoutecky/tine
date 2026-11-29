@@ -8,6 +8,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 
 ## [Unreleased]
 
+### Fixed
+- Trashing an asset no longer moves it to the trash when a page that uses it was saved by another program moments before and Tine has not shown that change yet: the asset is kept and you are told a page still uses it. On the command line, deleting a block that such a page references now asks first, and deleting a page by a name such a page also claims is refused as ambiguous, as it is when Tine already shows both pages.
+
 ## [0.10.0-beta.2] - 2026-11-28
 
 ### Added

@@ -3,7 +3,7 @@
 //! [`Store::open`] returns after listing graph files and starts parsing in the
 //! background. [`Store::whole_graph`] returns a stable view for graph-wide
 //! queries, waiting for that first parse unless a launch checkpoint can answer
-//! first (destructive planners use [`Store::whole_graph_reconciled`]). [`Store::page`] reads one page;
+//! first (a destructive plan reads [`Store::plan_view`], taken after a walk of the disk). [`Store::page`] reads one page;
 //! [`Store::read`] and [`Store::open_read`] provide raw file data. These calls
 //! are synchronous and should run off a UI thread.
 //!
@@ -162,9 +162,9 @@ pub use store::{
     Area, Budget, Cancel, Change, ChangeKind, ConfigState, CorpusScope, Day, Depth, FacetPolicy,
     FileEntry, FileId, FileMeta, FileRev, GraphAccessInspection, GraphRev, Inventory,
     InventoryEntry, InventoryScope, IrAnswer, IrRequest, LinkTarget, Listing, LoadError,
-    NameOwners, OpenError, OpenOptions, Origin, PageId, PageRead, PageReadSource, QueryError,
-    Resolved, SaveBase, SearchRequest, Store, StoreError, Subscription, SubscriptionEnd, TrashKind,
-    WatchBatch, WatchMode, WholeGraph,
+    NameOwners, OpenError, OpenOptions, Origin, PageId, PageRead, PageReadSource, PlanView,
+    QueryError, Resolved, SaveBase, SearchRequest, Store, StoreError, Subscription,
+    SubscriptionEnd, TrashKind, WatchBatch, WatchMode, WholeGraph,
 };
 #[cfg(any(test, feature = "test-faults"))]
 pub use store::{QueryDialect, QueryResult};

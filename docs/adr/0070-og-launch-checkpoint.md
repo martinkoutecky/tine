@@ -233,19 +233,19 @@ the checkpoint is rewritten only on the existing cadence, one file per write.
   (GH #623 BR3, `store/page_open_tests.rs`). A save made in that window is a
   changed stamp to the launch diff, so it survives the load
   (`an_edit_saved_while_a_checkpoint_is_served_is_reconciled`). Graph-wide destructive operations
-  wait for Ready in one of two ways:
+  wait for Ready in these ways:
   - Store transactions and restore take the writer. The launch holds the
     writer from serving until Ready.
-  - Page rename, merge and delete find referrers through
-    `tine-graph-features` `pages::refreshed_view`, which calls
-    `Store::scan_refresh`; that waits for Ready before its stat diff.
+  - The window's page rename, merge and delete, the orphan-asset trash and
+    the CLI's block and page delete plan on `Store::plan_view`, whose stat
+    walk of graph text waits for Ready.
   - Before a transaction takes the writer, its wait for reference
     publication reads through the crate-internal `whole_graph_reconciled`,
-    which waits for Ready. The orphan-asset delete check then runs under the
+    which waits for Ready. The orphan-asset trash check then runs under the
     writer, where the served-but-unreconciled state cannot be observed.
-  - The orphan-asset *listing* may answer from the served checkpoint. It only
-    offers candidates; each delete is re-checked by `check_orphan_asset`
-    under the writer, so a stale listing cannot delete a referenced asset.
+  - The orphan-asset *listing* reads `whole_graph_reconciled`, so it waits
+    for Ready too. It only offers candidates; each trash is re-checked by
+    `check_orphan_asset` under the writer.
 
   Every other graph-wide read may answer from the served checkpoint before
   Ready. The host opts in through `OpenOptions::launch_checkpoint`, a file in

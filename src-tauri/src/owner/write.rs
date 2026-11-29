@@ -1314,7 +1314,7 @@ pub(crate) fn delete_block(slot: &GraphSlot, args: &Value) -> Result<Value, Erro
                 raws.iter().map(|raw| (raw.as_str(), org)).collect();
             // Read the graph counts after the write path has flushed window
             // input, and again if a changed page makes it retry the plan.
-            let counts = whole_graph(slot)?.block_ref_counts();
+            let counts = super::verbs::plan_view(slot)?.block_ref_counts();
             let broken =
                 tine_core::page_properties::refs_broken_by_removing(&counts, &removed_raws);
             if broken > 0 && !yes {

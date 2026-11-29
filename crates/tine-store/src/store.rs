@@ -166,10 +166,6 @@ pub enum Depth {
     /// unchanged; hash only files whose stamps moved. The watcher's and the
     /// window-focus rescan's depth.
     Stamps,
-    /// [`Self::Stamps`] over graph text and `config.edn` only: asset metadata
-    /// and `logseq/custom.css` are not looked at. For a planner of page
-    /// writes (rename, delete), which reads neither.
-    PageStamps,
     /// Hash every graph file, publishing the ones whose bytes differ from the
     /// recorded revision as ordinary external changes (a sync client or a
     /// restore tool can rewrite a file and put its stamp back). For a
@@ -432,6 +428,8 @@ mod page_lookup;
 #[cfg(test)]
 mod page_open_tests;
 mod page_read;
+mod plan_view;
+pub use plan_view::PlanView;
 #[cfg(test)]
 mod panic_isolation_tests;
 pub use page_read::{PageRead, PageReadSource};
@@ -1462,8 +1460,8 @@ impl Store {
     /// modification time and length both match the previous scan, so
     /// same-length edits with preserved timestamps can be missed. Cost O(P
     /// metadata + bytes of files detected as changed + config bytes hashed +
-    /// asset metadata), plus load wait. [`Depth::PageStamps`] is the same
-    /// without the asset metadata and `custom.css`. Unchanged-config runtime graph-text
+    /// asset metadata), plus load wait ([`Store::plan_view`] walks the same
+    /// without the asset metadata and `custom.css`). Unchanged-config runtime graph-text
     /// walks run off-writer and retry on change. [`Depth::Bytes`] hashes
     /// every graph-text file instead: O(graph bytes). [`Depth::Rebuild`] does
     /// that and then re-reads and re-parses every file through the cold-launch
@@ -1502,10 +1500,6 @@ impl Store {
         match depth {
             Depth::Stamps => {
                 self.watch.scan_refresh()?;
-                self.retry_contained_rows();
-            }
-            Depth::PageStamps => {
-                self.watch.scan_refresh_pages()?;
                 self.retry_contained_rows();
             }
             Depth::Bytes => {
@@ -2172,16 +2166,16 @@ impl Store {
     /// No partial graph generation is available after failure.
     /// A launch checkpoint (ADR 0070) is served before Ready, while the launch
     /// diff reconciles edits made while closed; an operation acting on the
-    /// whole graph's answers waits for Ready first (`refresh` and
-    /// [`Store::whole_graph_reconciled`] do).
+    /// whole graph's answers waits for Ready first (`refresh`,
+    /// [`Store::plan_view`] and [`Store::whole_graph_reconciled`] do).
     pub fn whole_graph(&self) -> Result<WholeGraph, LoadError> {
         self.whole_graph_when(true)
     }
 
     /// [`Self::whole_graph`] that never serves the launch checkpoint before
-    /// the launch diff: graph-wide destructive operations (delete, rename,
-    /// merge, orphan cleanup) wait for it, since an external edit made while
-    /// Tine was closed may have added a reference the checkpoint lacks. A
+    /// the launch diff, since an external edit made while Tine was closed may
+    /// have added a reference the checkpoint lacks. A destructive plan reads
+    /// [`Self::plan_view`] instead, whose walk also waits for it. A
     /// one-shot lookup that found nothing in a served checkpoint asks again
     /// here (a cold-start `tine://` link, GH #181): the edit may have added
     /// its target.

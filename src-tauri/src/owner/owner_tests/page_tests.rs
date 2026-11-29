@@ -475,6 +475,20 @@ fn page_delete_stale_guard_and_duplicate_identity_refuse_without_changes() {
     assert!(graph.root.join("pages/twin.md").exists());
 }
 
+/// A same-name twin on disk that the watcher has not published (a sync
+/// client delivered it a moment ago; here the watcher is stopped) makes the
+/// delete ambiguous: both files stay. Before, it deleted one of them.
+#[test]
+fn page_delete_sees_a_twin_the_watcher_has_not_published() {
+    let graph = Graph::lagging();
+    std::fs::write(graph.root.join("pages/twin.md"), "title:: a\n\n- twin\n").unwrap();
+    let slot = graph.slot();
+    let refused = verb(&slot, "page.delete", json!({"name":"a","yes":true}));
+    assert_eq!(error_code(refused).0, "ambiguous");
+    assert!(graph.root.join("pages/a.md").exists());
+    assert!(graph.root.join("pages/twin.md").exists());
+}
+
 #[test]
 fn rename_options_and_destination_alias_refuse_before_writing() {
     let graph = Graph::new();

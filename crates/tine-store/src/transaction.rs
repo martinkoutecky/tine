@@ -106,13 +106,14 @@ pub enum RewriteEffect {
 }
 
 /// The condition a [`Transaction::trash`] step requires at commit.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum TrashIf {
+#[derive(Clone, Copy)]
+pub enum TrashIf<'a> {
     /// Trash the file whatever references it.
     Any,
-    /// Trash only an `assets/` file no published page references; a
-    /// referenced asset refuses with [`Refusal::AssetReferenced`].
-    UnreferencedAsset,
+    /// Trash only an `assets/` file no page references in the newest
+    /// publication at or after this view's walk; a referenced asset refuses
+    /// with [`Refusal::AssetReferenced`].
+    UnreferencedAsset(&'a crate::PlanView),
 }
 
 /// Old page or tag name to new name, compared using normalized references.
@@ -406,7 +407,8 @@ enum Step {
     Trash {
         file: FileId,
         expected: FileRev,
-        orphan_only: bool,
+        /// An orphan-only trash: the view whose latest publication it checks.
+        orphan_of: Option<crate::PlanView>,
     },
 }
 
@@ -559,7 +561,7 @@ impl Transaction<'_> {
     }
 
     /// Require the planning graph and config to remain current.
-    pub fn expect_view(&mut self, view: &crate::WholeGraph) -> &mut Self {
+    pub fn expect_view(&mut self, view: &crate::PlanView) -> &mut Self {
         self.inner.expect_view(view);
         self
     }
@@ -577,7 +579,7 @@ impl Transaction<'_> {
     }
 
     /// Queue guarded non-page trash.
-    pub fn trash(&mut self, file: &FileId, expected: FileRev, when: TrashIf) -> &mut Self {
+    pub fn trash(&mut self, file: &FileId, expected: FileRev, when: TrashIf<'_>) -> &mut Self {
         self.inner.trash(file, expected, when);
         self
     }
@@ -798,7 +800,7 @@ impl<'a> PagePlan<'a> {
     /// so a plan that read the graph or encoded names under an older context
     /// is replanned rather than applied. Any later publication counts, so a
     /// caller retries a bounded number of times. Cost O(1) when it holds.
-    pub fn expect_view(&mut self, view: &crate::WholeGraph) -> &mut Self {
+    pub fn expect_view(&mut self, view: &crate::PlanView) -> &mut Self {
         self.view = Some((view.rev(), std::sync::Arc::clone(&view.config.config)));
         self
     }
@@ -968,16 +970,19 @@ impl<'a> PagePlan<'a> {
     /// Guarded one-file trash; caller chooses twin claimants. Refusals preserve bytes.
     /// Returns a Journal/Conflict trash id; Org read-only can move. Cost O(bytes + P metadata).
     /// [`TrashIf::UnreferencedAsset`] queues recoverable trash of an
-    /// unreferenced asset: commit checks the latest published graph under the
-    /// writer, refusing partial inventories and referenced assets. That costs
-    /// O(B + source bytes); unobserved external arrivals can still race after
-    /// the check. [`TrashIf::Any`] has no such orphan requirement (for example
-    /// intentional PDF annotation removal).
-    pub fn trash(&mut self, file: &FileId, expected: FileRev, when: TrashIf) -> &mut Self {
+    /// unreferenced asset: commit checks the view's latest publication under
+    /// the writer, refusing partial inventories and referenced assets. That
+    /// costs O(B + source bytes); an external arrival after the view's walk
+    /// that is not yet published can still race. [`TrashIf::Any`] has no such
+    /// orphan requirement (for example intentional PDF annotation removal).
+    pub fn trash(&mut self, file: &FileId, expected: FileRev, when: TrashIf<'_>) -> &mut Self {
         self.steps.push(Step::Trash {
             file: file.clone(),
             expected,
-            orphan_only: when == TrashIf::UnreferencedAsset,
+            orphan_of: match when {
+                TrashIf::Any => None,
+                TrashIf::UnreferencedAsset(plan) => Some(plan.clone()),
+            },
         });
         self
     }

@@ -9,7 +9,7 @@ use tine_store::{PageHost, PageId, Store};
 
 use super::rename_helpers::{self, AliasEdit, Effect, TagUnion};
 use super::rename_plan::{name_of, plan_released_rename, plan_rename, RenameBlocked, RenameChoice};
-use super::{error, existing, refreshed_view, rename_page_after_inventory, view, RenameReport};
+use super::{error, existing, load_error, rename_page_after_inventory, view, RenameReport};
 
 /// What renaming `old` to `new` asks of the user, decided by the rename's own
 /// planner (one guard: the dialog never re-derives it). See [`RenameOffer`].
@@ -31,9 +31,10 @@ pub fn rename_offer(
     if old.is_empty() {
         return Ok(RenameOffer::Rename);
     }
-    let plan = || {
+    let plan = |graph| {
         plan_rename(
             store,
+            graph,
             old,
             new,
             expected_path,
@@ -42,11 +43,11 @@ pub fn rename_offer(
             &|| {},
         )
     };
-    let planned = match plan() {
+    let planned = match view(store).and_then(plan) {
         Ok(planned) => Ok(planned),
         Err(_) => {
-            refreshed_view(store)?;
-            plan()
+            store.plan_view().map_err(load_error)?;
+            view(store).and_then(plan)
         }
     };
     let blocked = match planned {
@@ -340,6 +341,7 @@ fn alias_dialog(
         let into = target.path.clone().unwrap_or_default();
         match plan_rename(
             store,
+            view(store)?,
             old,
             &target.name,
             expected_path,

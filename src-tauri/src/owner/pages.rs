@@ -6,7 +6,9 @@ use tine_core::block_regions::{self, Edit};
 use tine_core::model::{Format, PageDto};
 use tine_store::{EditKind, HostReadError, PageId, PageOperation, Resolved};
 
-use super::verbs::{parse, rename_source, resolve_write_page, whole_graph, Named};
+use super::verbs::{
+    graph_load_failed, parse, rename_source, resolve_write_page, whole_graph, Named,
+};
 use super::wire::{ok, ErrorBody};
 use super::write::{self, apply_refused, host_failed, refused, store_refused, Planned};
 use crate::state::GraphSlot;
@@ -26,12 +28,6 @@ fn name_valid(name: &str) -> Result<(), ErrorBody> {
     } else {
         Ok(())
     }
-}
-
-/// Unlike a read's preferred claimant, a mutation must not choose among twins
-/// (`verbs::write_claimant`, CLI-DUPNAME).
-fn unique_page(slot: &GraphSlot, name: &str) -> Result<PageId, ErrorBody> {
-    resolve_write_page(slot, &whole_graph(slot)?, name)
 }
 
 pub(super) fn create_named_page(slot: &GraphSlot, args: &Value) -> Result<Value, ErrorBody> {
@@ -105,7 +101,11 @@ pub(super) fn delete_named_page(slot: &GraphSlot, args: &Value) -> Result<Value,
     // A delete expects the bytes it read, like a write, and its name resolves
     // after the commands ahead of it have landed (GH #842).
     let _turn = write::graph_turn(slot)?;
-    let page = unique_page(slot, &args.name)?;
+    // Unlike a read's preferred claimant, a mutation must not choose among
+    // twins (`verbs::write_claimant`, CLI-DUPNAME), including one on disk the
+    // watcher has not published.
+    let planned = super::verbs::plan_view(slot)?;
+    let page = resolve_write_page(slot, &planned, &args.name)?;
     if run.is_some() {
         super::git_run::check_page(slot, &page)?;
     }
@@ -151,7 +151,7 @@ pub(super) fn delete_named_page(slot: &GraphSlot, args: &Value) -> Result<Value,
     }
     // Count linked page referrers and references to every deleted block id,
     // using the same removal counter as block delete and the app's notice.
-    let graph = whole_graph(slot)?;
+    let graph = planned.latest(&slot.store).map_err(graph_load_failed)?;
     let page_refs = graph
         .backlinks(&parsed.doc.name)
         .map_err(|e| refused("store", Some(&page), format!("{e:?}")))?

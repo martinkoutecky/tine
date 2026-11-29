@@ -710,7 +710,7 @@ per-edit work, and never deletes or overwrites a graph file to repair a cache.
 `whole_graph_reconciled()` never serves the checkpoint: it waits for the launch
 diff, for graph-wide destructive operations and for a one-shot lookup that
 missed in the checkpoint (a cold-start `tine://` link, GH #181). The public operation
-surface is 61 operations: the methods of `Store`, `Transaction` and `PagePlan` plus every
+surface is 63 operations: the methods of `Store`, `Transaction` and `PagePlan` plus every
 public function taking either. `crates/tine-store/SURFACE.txt` budgets it per
 concept and `crates/tine-store/tests/shallow_ratchet.rs` keeps this count true.
 `InventoryScope::File(PageId)` extends the existing inventory question with
@@ -839,9 +839,9 @@ file and publishes the ones whose bytes differ as ordinary external changes
 (scenario: a sync client or restore tool rewrites a file and puts its stamp
 back; an export must not publish the stale document); `Depth::Rebuild` does
 that and then re-parses every file through the cold-launch build (Settings
-"Rescan graph"). `Depth::PageStamps` is `Depth::Stamps` over graph text and
-`config.edn` only, with no asset or `logseq/custom.css` walk: a planner of
-page writes reads neither.
+"Rescan graph"). `Store::plan_view` walks as `Depth::Stamps` over graph text
+and `config.edn` only, with no asset or `logseq/custom.css` walk, then takes
+the view a destructive plan reads (`PlanView`).
 
 A successful explicit refresh waits for every held-page observation that its
 walk forwards to the page host, including held pages whose owner has never
@@ -858,14 +858,14 @@ snapshots of their published generation. Watcher ticks still forward without
 waiting; explicit refreshes settle those pending reads too when their retry
 baseline is encountered (REG-GH609-RECOVERY-VIEW).
 
-A page delete and a rename-file-to-page take exactly one `Depth::PageStamps`
-walk per operation, before their plan; a page rename takes one per attempt,
+A page delete and a rename-file-to-page take exactly one `Store::plan_view`
+walk per operation, an orphan-asset trash one per attempt, before their plan; a page rename takes one per attempt,
 inside its host operation's first plan call, after the flush: the attempt
 plans from the published view, reuses that plan only if the walk published
 nothing, and otherwise plans again (a refusal or an error is decided only
-after a walk, so such an attempt may walk twice; `pages::refreshed_view`).
-A replan inside the attempt after a `Changed` admission reads the published
-view without walking again: its window starts at the attempt's walk. The walk is the only proof that the plan sees an
+after a walk, so such an attempt may walk twice).
+A replan inside the attempt after a `Changed` admission reads the newest
+publication (`PlanView::latest`) without walking again: its window starts at the attempt's walk. The walk is the only proof that the plan sees an
 external edit or a sync delivery the watcher has not published yet (debounce,
 a Poll interval, a watch that installs but never fires). After the walk, an
 edit to a page the plan reads or writes is refused by the commit's byte check,

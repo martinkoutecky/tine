@@ -126,8 +126,11 @@ it("I-2: trash asset checks use the latest publication under the writer; exempla
     expect(writer, RULE).toBeLessThan(source.indexOf("self.prepare_steps("));
   }
   expect(preflight).toMatch(/fn prepare_steps[\s\S]*?\.preflight\(step/);
-  expect(preflight).toContain("self.check_orphan_asset(file)?");
-  expect(checks).toContain("self.store.whole_graph()");
+  expect(preflight).toContain("self.check_orphan_asset(file, plan)?");
+  expect(checks).toContain("plan.latest(self.store)");
+  // `PlanView::latest` is the newest publication, no walk and no older view.
+  const planView = readFileSync("crates/tine-store/src/store/plan_view.rs", "utf8");
+  expect(planView).toMatch(/pub fn latest\([^)]*\)[^{]*\{\s*store\.whole_graph\(\)\.map\(PlanView\)\s*\}/);
   expect(checks).toContain(".asset_referenced_in(&view, name)");
   // The inventory fails on unreadable files and includes set-aside files (audit L8-03).
   // Parsed pages answer from the view's asset index (cost-model audit row 9a).

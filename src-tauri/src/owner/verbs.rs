@@ -429,9 +429,19 @@ fn read_failed(diag: Diag, message: String) -> ErrorBody {
 
 pub(super) fn whole_graph(slot: &GraphSlot) -> Result<WholeGraph, ErrorBody> {
     super::op_counts::count(&slot.root_key, super::op_counts::Op::View);
-    slot.store
-        .whole_graph()
-        .map_err(|e| internal(Diag::GraphLoad, format!("graph load failed: {e:?}")))
+    slot.store.whole_graph().map_err(graph_load_failed)
+}
+
+/// The view a destructive plan reads ([`tine_store::Store::plan_view`]): one
+/// stat walk of graph text, so a file another program wrote a moment ago is
+/// seen before the watcher publishes it. Counted as a view.
+pub(super) fn plan_view(slot: &GraphSlot) -> Result<tine_store::PlanView, ErrorBody> {
+    super::op_counts::count(&slot.root_key, super::op_counts::Op::View);
+    slot.store.plan_view().map_err(graph_load_failed)
+}
+
+pub(super) fn graph_load_failed(e: tine_store::LoadError) -> ErrorBody {
+    internal(Diag::GraphLoad, format!("graph load failed: {e:?}"))
 }
 
 /// A persisted `id::` value (A2): runtime block ids change every open.
