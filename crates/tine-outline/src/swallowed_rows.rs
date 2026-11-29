@@ -17,13 +17,8 @@ use tine_text::{BlockText, Format, Positions};
 /// unquoted rows of the block's last quote (a `>` line stops the scan, so quoted
 /// content is never touched), and only when nothing but accepted property nodes
 /// follows the quote. O(bytes of those trailing rows).
-pub(crate) fn add_regions(
-    raw: &str,
-    blocks: &[Block],
-    positions: Positions,
-    out: &mut BlockRegions,
-) {
-    let mut found = rows(raw, blocks, positions);
+pub(crate) fn add_regions(raw: &str, blocks: &[Block], at: Positions, out: &mut BlockRegions) {
+    let mut found = rows(raw, blocks, at);
     if found.is_empty() {
         return;
     }
@@ -154,9 +149,9 @@ pub(crate) fn quote_tail(raw: &str) -> Option<QuoteTail> {
         return None;
     }
     let text = BlockText::titled(raw, Format::Markdown);
-    let (blocks, positions) = (text.tree(), text.positions());
+    let (blocks, at) = (text.tree(), text.positions());
     let line_start = |at: usize| raw[..at].rfind('\n').map_or(0, |p| p + 1);
-    let coords = Coords::Block(positions);
+    let coords = Coords::Block(at);
     let quote_line = |b: &Block| match b {
         Block::Quote { span, .. } => raw_range(raw, span, coords).map(|r| line_start(r.0)),
         _ => None,
@@ -183,10 +178,7 @@ pub(crate) fn quote_tail(raw: &str) -> Option<QuoteTail> {
     Some(QuoteTail {
         start,
         titleless,
-        swallowed: rows(raw, blocks, positions)
-            .iter()
-            .map(|p| p.line)
-            .collect(),
+        swallowed: rows(raw, blocks, at).iter().map(|p| p.line).collect(),
     })
 }
 

@@ -308,7 +308,7 @@ pub fn physical_outline(
         tine_text::Format::Markdown
     };
     let page = crate::outline::page(text, format)
-        .unwrap_or_else(|_| tine_text::PageText::preamble_only(text, format));
+        .unwrap_or_else(|_| tine_text::Layout::preamble_only(text, format));
     (page.slots().iter().enumerate())
         .map(|(i, h)| {
             let start = page.block_start(i).unwrap();

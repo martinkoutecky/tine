@@ -87,7 +87,7 @@ const FIXTURES: Record<string, Fixture> = {
       const bullet = blockAt(blocks, 0, "bullet", name);
       expect(bullet.marker, msg(name, "marker text")).toBe("TODO");
       expect(bullet.priority, msg(name, "priority text")).toBe("A");
-      expect(bullet.span, msg(name, "bullet source span")).toEqual([0, 28]);
+      expect(bullet.span, msg(name, "bullet source span")).toEqual([0, 26]);
       const tag = inlineAt(bullet.inline, 1, "tag", name);
       expect(inlineAt(tag.children, 0, "plain", name).text, msg(name, "tag child text")).toBe("ship");
     },
@@ -99,7 +99,7 @@ const FIXTURES: Record<string, Fixture> = {
       const bullet = blockAt(blocks, 0, "bullet", name);
       expect(bullet.size, msg(name, "bullet heading size")).toBe(3);
       expect(inlineAt(bullet.inline, 0, "plain", name).text, msg(name, "heading text")).toBe("Heading text");
-      expect(bullet.span, msg(name, "heading bullet span")).toEqual([0, 18]);
+      expect(bullet.span, msg(name, "heading bullet span")).toEqual([0, 16]);
     },
   },
   "markdown continuation heading block": {
@@ -110,7 +110,7 @@ const FIXTURES: Record<string, Fixture> = {
       expect(heading.level, msg(name, "heading level")).toBe(1);
       expect(heading.size, msg(name, "heading size")).toBe(1);
       expect(inlineAt(heading.inline, 0, "plain", name).text, msg(name, "heading inline text")).toBe("Heading");
-      expect(heading.span, msg(name, "heading span")).toEqual([8, 17]);
+      expect(heading.span, msg(name, "heading span")).toEqual([6, 15]);
     },
   },
   "org task facets and planning timestamps": {
@@ -122,7 +122,7 @@ const FIXTURES: Record<string, Fixture> = {
       expect(bullet.marker, msg(name, "marker text")).toBe("TODO");
       expect(bullet.priority, msg(name, "priority text")).toBe("A");
       expect(bullet.htags, msg(name, "headline tags")).toEqual(["alpha", "beta"]);
-      expect(bullet.span, msg(name, "org header span")).toEqual([0, 33]);
+      expect(bullet.span, msg(name, "org header span")).toEqual([0, 31]);
       const paragraph = blockAt(blocks, 1, "paragraph", name);
       const scheduled = inlineAt(paragraph.inline, 0, "timestamp", name);
       const deadline = inlineAt(paragraph.inline, 2, "timestamp", name);
@@ -140,7 +140,7 @@ const FIXTURES: Record<string, Fixture> = {
         date: { year: 2026, month: 7, day: 10 },
         wday: "Fri",
       });
-      expect(paragraph.span, msg(name, "planning paragraph span")).toEqual([33, 93]);
+      expect(paragraph.span, msg(name, "planning paragraph span")).toEqual([31, 91]);
     },
   },
   "markdown properties block": {
@@ -152,7 +152,7 @@ const FIXTURES: Record<string, Fixture> = {
         ["priority", "high"],
         ["owner", "Ada"],
       ]);
-      expect(properties.span, msg(name, "properties span")).toEqual([7, 34]);
+      expect(properties.span, msg(name, "properties span")).toEqual([5, 32]);
     },
   },
   "markdown nested emphasis and code": {
@@ -174,7 +174,7 @@ const FIXTURES: Record<string, Fixture> = {
       const nestedInner = nestedOuter?.children[0] as Extract<Inline, { k: "emphasis" }> | undefined;
       expect(nestedInner?.emph, msg(name, "nested emphasis inner kind")).toBe("Bold");
       expect(inlineAt(nestedInner?.children ?? [], 0, "plain", name).text, msg(name, "nested emphasis text")).toBe("nested");
-      expect(bullet.span, msg(name, "nested emphasis span")).toEqual([0, 85]);
+      expect(bullet.span, msg(name, "nested emphasis span")).toEqual([0, 83]);
     },
   },
   "org inline target, verbatim, underline, scripts, and hiccup": {
@@ -210,7 +210,7 @@ const FIXTURES: Record<string, Fixture> = {
         link: "example.com/a",
       });
       expect(links[2]?.title, msg(name, "complex link title")).toBe("Title");
-      expect(links[2]?.label, msg(name, "complex link label")).toEqual([{ k: "plain", text: "site", span: [26, 30] }]);
+      expect(links[2]?.label, msg(name, "complex link label")).toEqual([{ k: "plain", text: "site", span: [24, 28] }]);
       expect(links[3]?.url, msg(name, "search/image url")).toEqual({ type: "search", v: "../asset.png" });
       expect(links[3]?.image, msg(name, "image flag")).toBe(true);
       expect(links[3]?.metadata, msg(name, "image metadata")).toBe("{:width 10}");
@@ -229,7 +229,7 @@ const FIXTURES: Record<string, Fixture> = {
       });
       expect(inlinesOfKind(bullet.inline, "inline_html")[0]?.text, msg(name, "inline span html")).toBe('<span class="x">html</span>');
       expect(inlinesOfKind(bullet.inline, "nested_link")[0]?.content, msg(name, "nested page ref content")).toBe("[[a [[b]] c]]");
-      expect(bullet.span, msg(name, "links span")).toEqual([0, 218]);
+      expect(bullet.span, msg(name, "links span")).toEqual([0, 216]);
     },
   },
   "org file URL link": {
@@ -239,7 +239,7 @@ const FIXTURES: Record<string, Fixture> = {
       expectKinds(blocks, ["bullet"], name);
       const link = inlineAt(blockAt(blocks, 0, "bullet", name).inline, 0, "link", name);
       expect(link.url, msg(name, "file URL shape")).toEqual({ type: "file", v: "file:../notes/x.org" });
-      expect(link.label, msg(name, "file link label")).toEqual([{ k: "plain", text: "File Label", span: [25, 35] }]);
+      expect(link.label, msg(name, "file link label")).toEqual([{ k: "plain", text: "File Label", span: [23, 33] }]);
     },
   },
   "markdown data image uses embed_data URL": {
@@ -252,8 +252,8 @@ const FIXTURES: Record<string, Fixture> = {
         v: "data:image/png;base64,iVBORw0KGgo=",
       });
       expect(link.image, msg(name, "image flag")).toBe(true);
-      expect(link.label, msg(name, "image alt label")).toEqual([{ k: "plain", text: "x", span: [4, 5] }]);
-      expect(link.span, msg(name, "data image span")).toEqual([2, 42]);
+      expect(link.label, msg(name, "image alt label")).toEqual([{ k: "plain", text: "x", span: [2, 3] }]);
+      expect(link.span, msg(name, "data image span")).toEqual([0, 40]);
     },
   },
   "markdown active date, range, latex, and entity": {
@@ -323,7 +323,7 @@ const FIXTURES: Record<string, Fixture> = {
       expect(paragraph.inline.map((i) => i.k), msg(name, "hardbreak inline sequence")).toEqual(["plain", "hardbreak", "plain"]);
       expect(inlineAt(paragraph.inline, 0, "plain", name).text, msg(name, "hardbreak leading text")).toBe("first");
       expect(inlineAt(paragraph.inline, 2, "plain", name).text, msg(name, "hardbreak trailing text")).toBe("second");
-      expect(paragraph.span, msg(name, "hardbreak paragraph span")).toEqual([8, 22]);
+      expect(paragraph.span, msg(name, "hardbreak paragraph span")).toEqual([6, 20]);
     },
   },
   "markdown checkbox and definition lists": {
@@ -334,12 +334,12 @@ const FIXTURES: Record<string, Fixture> = {
       expect(checklist.items[0]?.checkbox, msg(name, "checked checkbox")).toBe(true);
       expect(checklist.items[1]?.checkbox, msg(name, "unchecked checkbox")).toBe(false);
       expect(blockAt(checklist.items[0]?.content ?? [], 0, "paragraph", name).inline, msg(name, "checkbox item body")).toEqual([
-        { k: "plain", text: "done", span: [13, 17] },
+        { k: "plain", text: "done", span: [11, 15] },
       ]);
       const defList = blockAt(blocks, 2, "list", name);
-      expect(defList.items[0]?.name, msg(name, "definition-list term")).toEqual([{ k: "plain", text: "Tea", span: [29, 32] }]);
+      expect(defList.items[0]?.name, msg(name, "definition-list term")).toEqual([{ k: "plain", text: "Tea", span: [27, 30] }]);
       expect(blockAt(defList.items[0]?.content ?? [], 0, "paragraph", name).inline, msg(name, "definition-list body")).toEqual([
-        { k: "plain", text: "another", span: [35, 42] },
+        { k: "plain", text: "another", span: [33, 40] },
       ]);
     },
   },
@@ -350,7 +350,7 @@ const FIXTURES: Record<string, Fixture> = {
       const src = blockAt(blocks, 1, "src", name);
       expect(src.lang, msg(name, "source language")).toBe("ts");
       expect(src.code, msg(name, "source code body")).toBe("const x = 1;\n");
-      expect(src.span, msg(name, "source span")).toEqual([2, 24]);
+      expect(src.span, msg(name, "source span")).toEqual([0, 22]);
     },
   },
   "markdown quote block": {
@@ -368,7 +368,7 @@ const FIXTURES: Record<string, Fixture> = {
         "break",
       ]);
       expect(inlineAt(paragraph.inline, 1, "emphasis", name).emph, msg(name, "quote emphasis")).toBe("Bold");
-      expect(quote.span, msg(name, "quote span")).toEqual([2, 28]);
+      expect(quote.span, msg(name, "quote span")).toEqual([0, 26]);
     },
   },
   "markdown custom block": {
@@ -381,7 +381,7 @@ const FIXTURES: Record<string, Fixture> = {
       expect(inlineAt(blockAt(custom.children, 0, "paragraph", name).inline, 0, "plain", name).text, msg(name, "custom body text")).toBe(
         "custom body",
       );
-      expect(custom.span, msg(name, "custom span")).toEqual([2, 37]);
+      expect(custom.span, msg(name, "custom span")).toEqual([0, 35]);
     },
   },
   "markdown raw HTML block": {
@@ -390,7 +390,7 @@ const FIXTURES: Record<string, Fixture> = {
       expectKinds(blocks, ["bullet", "raw_html"], name);
       const rawHtml = blockAt(blocks, 1, "raw_html", name);
       expect(rawHtml.text, msg(name, "raw html text")).toBe('<div class="note">hi</div>');
-      expect(rawHtml.span, msg(name, "raw html span")).toEqual([2, 28]);
+      expect(rawHtml.span, msg(name, "raw html span")).toEqual([0, 26]);
     },
   },
   "markdown displayed math block": {
@@ -399,7 +399,7 @@ const FIXTURES: Record<string, Fixture> = {
       expectKinds(blocks, ["bullet", "displayed_math"], name);
       const math = blockAt(blocks, 1, "displayed_math", name);
       expect(math.text, msg(name, "displayed math text")).toBe("E=mc^2");
-      expect(math.span, msg(name, "displayed math span")).toEqual([2, 12]);
+      expect(math.span, msg(name, "displayed math span")).toEqual([0, 10]);
     },
   },
   "org drawer directive and comment blocks": {
@@ -407,15 +407,15 @@ const FIXTURES: Record<string, Fixture> = {
     format: "org",
     assert(blocks, name) {
       expectKinds(blocks, ["bullet", "drawer", "directive", "comment"], name);
-      expect(blockAt(blocks, 1, "drawer", name), msg(name, "drawer fields")).toMatchObject({ name: "logbook", span: [7, 77] });
+      expect(blockAt(blocks, 1, "drawer", name), msg(name, "drawer fields")).toMatchObject({ name: "logbook", span: [5, 75] });
       expect(blockAt(blocks, 2, "directive", name), msg(name, "directive fields")).toMatchObject({
         name: "CAPTION",
         value: "A caption",
-        span: [77, 98],
+        span: [75, 96],
       });
       expect(blockAt(blocks, 3, "comment", name), msg(name, "comment fields")).toMatchObject({
         text: "a comment",
-        span: [98, 109],
+        span: [96, 107],
       });
     },
   },
@@ -426,27 +426,27 @@ const FIXTURES: Record<string, Fixture> = {
       const example = blockAt(blocks, 1, "example", name);
       const latexEnv = blockAt(blocks, 2, "latex_env", name);
       expect(example.code, msg(name, "example code")).toBe("example body\n");
-      expect(example.span, msg(name, "example span")).toEqual([2, 45]);
+      expect(example.span, msg(name, "example span")).toEqual([0, 43]);
       expect(latexEnv.name, msg(name, "latex environment name")).toBe("align");
       expect(latexEnv.content, msg(name, "latex environment content")).toBe("a&=b\\\\\n");
-      expect(latexEnv.span, msg(name, "latex environment span")).toEqual([45, 77]);
+      expect(latexEnv.span, msg(name, "latex environment span")).toEqual([43, 75]);
     },
   },
   "markdown horizontal rule and table": {
     raw: "Intro\n---\n| A | B |\n| --- | --- |\n| 1 | 2 |",
     assert(blocks, name) {
       expectKinds(blocks, ["bullet", "hr", "table"], name);
-      expect(blockAt(blocks, 1, "hr", name).span, msg(name, "hr span")).toEqual([8, 12]);
+      expect(blockAt(blocks, 1, "hr", name).span, msg(name, "hr span")).toEqual([6, 10]);
       const table = blockAt(blocks, 2, "table", name);
       expect(table.header, msg(name, "table header cells")).toEqual([
-        [{ k: "plain", text: "A", span: [14, 15] }],
-        [{ k: "plain", text: "B", span: [18, 19] }],
+        [{ k: "plain", text: "A", span: [12, 13] }],
+        [{ k: "plain", text: "B", span: [16, 17] }],
       ]);
       expect(table.rows, msg(name, "table row cells")).toEqual([
-        [[{ k: "plain", text: "1", span: [38, 39] }], [{ k: "plain", text: "2", span: [42, 43] }]],
+        [[{ k: "plain", text: "1", span: [36, 37] }], [{ k: "plain", text: "2", span: [40, 41] }]],
       ]);
       expect(table.aligns, msg(name, "table aligns")).toEqual([null, null]);
-      expect(table.span, msg(name, "table span")).toEqual([12, 45]);
+      expect(table.span, msg(name, "table span")).toEqual([10, 43]);
     },
   },
   "markdown table carries parser alignment": {
@@ -456,8 +456,8 @@ const FIXTURES: Record<string, Fixture> = {
       const table = blockAt(blocks, 1, "table", name);
       expect(table.aligns, msg(name, "markdown aligns")).toEqual(["center", "right"]);
       expect(table.header, msg(name, "markdown table header")).toEqual([
-        [{ k: "plain", text: "h1", span: [3, 5] }],
-        [{ k: "plain", text: "h2", span: [6, 8] }],
+        [{ k: "plain", text: "h1", span: [1, 3] }],
+        [{ k: "plain", text: "h2", span: [4, 6] }],
       ]);
     },
   },
@@ -469,8 +469,8 @@ const FIXTURES: Record<string, Fixture> = {
       const table = blockAt(blocks, 1, "table", name);
       expect(table.aligns, msg(name, "org aligns")).toEqual([]);
       expect(table.header, msg(name, "org table header")).toEqual([
-        [{ k: "plain", text: "h1", span: [4, 6] }],
-        [{ k: "plain", text: "h2", span: [9, 11] }],
+        [{ k: "plain", text: "h1", span: [2, 4] }],
+        [{ k: "plain", text: "h2", span: [7, 9] }],
       ]);
     },
   },
@@ -482,15 +482,15 @@ const FIXTURES: Record<string, Fixture> = {
       expect(escaped, msg(name, "escaped plain shape")).toEqual({
         k: "plain",
         text: "a*b",
-        span: [2, 6],
+        span: [0, 4],
         span_map: [
-          [0, 2, 1],
-          [1, 4, 2],
+          [0, 0, 1],
+          [1, 2, 2],
         ],
       });
-      assertSpanMapSegmentsByteEqual("- a\\*b\nabc", escaped, name);
+      assertSpanMapSegmentsByteEqual("a\\*b\nabc", escaped, name);
       const simple = inlineAt(blockAt(blocks, 1, "paragraph", name).inline, 0, "plain", name);
-      expect(simple, msg(name, "simple plain shape")).toEqual({ k: "plain", text: "abc", span: [7, 10] });
+      expect(simple, msg(name, "simple plain shape")).toEqual({ k: "plain", text: "abc", span: [5, 8] });
       expect(simple.span_map, msg(name, "simple plain has no span_map")).toBeUndefined();
     },
   },
@@ -505,7 +505,7 @@ const FIXTURES: Record<string, Fixture> = {
         { k: "plain", text: "note " },
         { k: "emphasis", emph: "Bold", children: [{ k: "plain", text: "body" }] },
       ]);
-      expect(def.span, msg(name, "footnote definition span")).toEqual([19, 38]);
+      expect(def.span, msg(name, "footnote definition span")).toEqual([17, 36]);
     },
   },
   "markdown block hiccup": {
@@ -514,7 +514,7 @@ const FIXTURES: Record<string, Fixture> = {
       expectKinds(blocks, ["bullet", "hiccup"], name);
       const hiccup = blockAt(blocks, 1, "hiccup", name);
       expect(hiccup.v, msg(name, "hiccup block raw value")).toBe('[:div.note "hi"]');
-      expect(hiccup.span, msg(name, "hiccup block span")).toEqual([8, 24]);
+      expect(hiccup.span, msg(name, "hiccup block span")).toEqual([6, 22]);
     },
   },
 };
@@ -561,7 +561,7 @@ function validateFixtures(): Seen {
     urlTypes: new Set<UrlType>(),
   };
   for (const [name, fixture] of Object.entries(FIXTURES)) {
-    const source = parserSource(fixture);
+    const source = fixture.raw;
     visitBlocks(parseFixture(fixture), `fixture "${name}"`, {
       seen,
       source,
@@ -569,10 +569,6 @@ function validateFixtures(): Seen {
     });
   }
   return seen;
-}
-
-function parserSource(fixture: Fixture): string {
-  return `${fixture.format === "org" ? "*" : "-"} ${fixture.raw}`;
 }
 
 function visitBlocks(value: unknown, path: string, ctx: VisitCtx): void {

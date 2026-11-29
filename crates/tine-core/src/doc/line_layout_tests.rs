@@ -1,8 +1,8 @@
 //! `line_terminator` reads a line's terminator where the one line lexer
-//! (`tine_text::PageText`) ends the line, and the reader's normalization keeps
+//! (`tine_text::Layout`) ends the line, and the reader's normalization keeps
 //! the same lines.
 use super::{line_terminator, normalize_line_endings};
-use tine_text::{Format, PageText};
+use tine_text::{Format, Layout};
 
 #[test]
 fn line_terminators_are_the_lexers_breaks() {
@@ -19,7 +19,7 @@ fn line_terminators_are_the_lexers_breaks() {
         "a\r\rb",
         "- x\r  y\r- z",
     ] {
-        let page = PageText::preamble_only(text, Format::Markdown);
+        let page = Layout::preamble_only(text, Format::Markdown);
         let mut at = 0;
         for i in page.lines() {
             let line = page.line(i);

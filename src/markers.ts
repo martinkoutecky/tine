@@ -60,7 +60,14 @@ export interface HeaderToken {
   end: number;
 }
 
-let memo: { raw: string; format: "md" | "org"; tokens: { marker: HeaderToken | null; priority: HeaderToken | null } } | undefined;
+/** The accepted header tokens with a position; `unplaced` when an accepted one has none. */
+export interface HeaderTokens {
+  marker: HeaderToken | null;
+  priority: HeaderToken | null;
+  unplaced: boolean;
+}
+
+let memo: { raw: string; format: "md" | "org"; tokens: HeaderTokens } | undefined;
 
 /**
  * The ONE accepted marker / priority answer for readers and writers (I-12): lsdoc's header facts
@@ -72,8 +79,8 @@ let memo: { raw: string; format: "md" | "org"; tokens: { marker: HeaderToken | n
  * ordinary blocks never reach the parser. Before the parser is ready there is no answer (null).
  * One-entry memo: a typing step reads the previous raw (hit) and the new one (one light parse).
  */
-export function headerTokens(raw: string, format: "md" | "org" = "md"): { marker: HeaderToken | null; priority: HeaderToken | null } {
-  const none = { marker: null, priority: null };
+export function headerTokens(raw: string, format: "md" | "org" = "md"): HeaderTokens {
+  const none = { marker: null, priority: null, unplaced: false };
   if (!parserReady() || (!MARKERS.some((m) => raw.includes(m)) && !raw.includes("[#"))) return none;
   if (memo?.raw !== raw || memo.format !== format) {
     let json: string | undefined;
@@ -89,9 +96,17 @@ export function headerTokens(raw: string, format: "md" | "org" = "md"): { marker
     const toUtf16 = utf8ToUtf16Cursor(raw);
     const token = (text: string | null, range: [number, number] | null): HeaderToken | null =>
       text !== null && range ? { text, start: toUtf16(range[0]), end: toUtf16(range[1]) } : null;
-    memo = { raw, format, tokens: { marker: token(header.marker, header.marker_range), priority: token(header.priority, header.priority_range) } };
+    const unplaced = (header.marker !== null && !header.marker_range) || (header.priority !== null && !header.priority_range);
+    memo = { raw, format, tokens: { marker: token(header.marker, header.marker_range), priority: token(header.priority, header.priority_range), unplaced } };
   }
   return memo.tokens;
+}
+
+/** Whether a writer may splice at the header tokens: false when the parser accepted a marker or
+ *  priority it gives no position for, so the writer leaves the text unchanged instead of adding a
+ *  second token. */
+export function headerSpliceable(raw: string): boolean {
+  return !headerTokens(raw).unplaced;
 }
 
 /** The leading task marker the parser accepted, with its UTF-16 span, or null. */

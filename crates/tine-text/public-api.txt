@@ -64,12 +64,15 @@ pub struct tine_text::Layout
 impl tine_text::Layout
 pub fn tine_text::Layout::block(&self, usize) -> core::ops::range::Range<usize>
 pub fn tine_text::Layout::block_start(&self, usize) -> core::option::Option<usize>
+pub fn tine_text::Layout::content(&self, &str, core::ops::range::Range<usize>) -> alloc::string::String
 pub fn tine_text::Layout::end(&self, usize) -> usize
 pub fn tine_text::Layout::line(&self, usize) -> core::ops::range::Range<usize>
 pub fn tine_text::Layout::line_at(&self, usize) -> usize
 pub fn tine_text::Layout::lines(&self) -> core::ops::range::Range<usize>
 pub fn tine_text::Layout::offset(&self, usize) -> usize
 pub fn tine_text::Layout::payload(&self, usize) -> core::ops::range::Range<usize>
+pub fn tine_text::Layout::preamble_only(&str, tine_text::Format) -> Self
+pub fn tine_text::Layout::read(&str, &str, tine_text::Format) -> core::result::Result<Self, tine_text::Refusal>
 pub fn tine_text::Layout::read_end(&self) -> usize
 pub fn tine_text::Layout::read_lines(&self) -> usize
 pub fn tine_text::Layout::removed(&self, usize) -> usize
@@ -79,20 +82,6 @@ impl core::clone::Clone for tine_text::Layout
 pub fn tine_text::Layout::clone(&self) -> tine_text::Layout
 impl core::fmt::Debug for tine_text::Layout
 pub fn tine_text::Layout::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-pub struct tine_text::PageText<'a>
-impl<'a> tine_text::PageText<'a>
-pub fn tine_text::PageText<'a>::content(&self, core::ops::range::Range<usize>) -> alloc::string::String
-pub fn tine_text::PageText<'a>::into_layout(self) -> tine_text::Layout
-pub fn tine_text::PageText<'a>::preamble_only(&'a str, tine_text::Format) -> Self
-pub fn tine_text::PageText<'a>::read(&'a str, &str, tine_text::Format) -> core::result::Result<Self, tine_text::Refusal>
-pub fn tine_text::PageText<'a>::text(&self) -> &'a str
-impl core::ops::deref::Deref for tine_text::PageText<'_>
-pub type tine_text::PageText<'_>::Target = tine_text::Layout
-pub fn tine_text::PageText<'_>::deref(&self) -> &tine_text::Layout
-impl<'a> core::clone::Clone for tine_text::PageText<'a>
-pub fn tine_text::PageText<'a>::clone(&self) -> tine_text::PageText<'a>
-impl<'a> core::fmt::Debug for tine_text::PageText<'a>
-pub fn tine_text::PageText<'a>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct tine_text::Positions
 impl tine_text::block::Positions
 pub fn tine_text::block::Positions::content_start(self) -> usize

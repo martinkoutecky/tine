@@ -34,7 +34,9 @@ describe("a heading inside a bullet body", () => {
       const plain = content("bh-3");
       expect(indented).not.toBeNull();
       expect(indented!.textContent).toBe("H"); // no leading whitespace on display
-      expect(indented!.innerHTML).toBe(plain!.innerHTML); // same as OG's stripped `# H`
+      // Same as OG's stripped `# H`; each text span carries its stored position.
+      expect(indented!.innerHTML).toBe('<span data-so="4" data-se="5">H</span>');
+      expect(plain!.innerHTML).toBe('<span data-so="2" data-se="3">H</span>');
     } finally { dispose(); }
   });
 });

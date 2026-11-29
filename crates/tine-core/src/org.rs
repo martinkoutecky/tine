@@ -81,7 +81,7 @@ pub fn parse_org(content: &str) -> Document {
         };
     }
     let page = outline::page_or_preamble(content, content, Format::Org);
-    crate::doc::document_of(&page, true).0
+    crate::doc::document_of(&page, content, true).0
 }
 
 /// Serialize a [`Document`] to org text with one trailing newline (the common

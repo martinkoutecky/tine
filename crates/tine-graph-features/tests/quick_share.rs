@@ -438,7 +438,9 @@ fn quick_share_of_one_page_is_that_page() {
         ),
         CREATED_AT,
     );
-    assert!(bom.is_ok(), "{:?}", bom.err().map(|e| e.to_string()));
+    // `title:: Project\u{feff}` reads back as `Project` (the parser's trim, as
+    // Logseq reads it), so this share would shadow the shared page: refused.
+    assert!(bom.is_err());
     assert!(quick_share::prepare(
         &store,
         &request("@page and name = 'Secret'", "x"),

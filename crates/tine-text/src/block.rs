@@ -18,7 +18,7 @@
 
 use crate::bound::{self, admit_block_source, bounded_blocks};
 use crate::Format;
-use lsdoc::ast::{Block, Inline, ListItem, Refs, Span};
+use lsdoc::ast::{Block, HeadParts, Inline, ListItem, Refs, Span};
 use std::ops::Range;
 
 /// The bytes of the head put before the trimmed stored text (`- `, `* `,
@@ -410,12 +410,14 @@ fn restore_bare_task(raw: &str, format: Format, positions: Positions, blocks: &m
             marker: marker @ None,
             inline,
             span: Some(Span(head, _)),
+            head: parts,
             ..
         }
         | Block::Heading {
             marker: marker @ None,
             inline,
             span: Some(Span(head, _)),
+            head: parts,
             ..
         },
     ) = blocks.first_mut()
@@ -426,18 +428,19 @@ fn restore_bare_task(raw: &str, format: Format, positions: Positions, blocks: &m
     // skips the second parse.
     let [Inline::Plain {
         text,
-        span: Some(Span(_, word_end)),
+        span: Some(word),
         ..
     }] = inline.as_slice()
     else {
         return;
     };
+    let word = *word;
     if text.is_empty() || !text.bytes().all(|c| c.is_ascii_uppercase() || c == b'-') {
         return;
     }
     // The headline's source up to the word, where lsdoc located them (`# TODO`
     // stays a heading). At the end of input lsdoc has already decided it.
-    let Range { start: head, end } = positions.covers(Span(*head, *word_end));
+    let Range { start: head, end } = positions.covers(Span(*head, word.1));
     if end == raw.len() || !raw.is_char_boundary(head) || !raw.is_char_boundary(end) {
         return;
     }
@@ -462,6 +465,13 @@ fn restore_bare_task(raw: &str, format: Format, positions: Positions, blocks: &m
         {
             *marker = Some(accepted.clone());
             inline.clear();
+            // The word is the marker's part now; the title after it is empty.
+            *parts = Some(Box::new(HeadParts {
+                heading_prefix: parts.as_ref().and_then(|p| p.heading_prefix),
+                marker: Some(word),
+                priority: None,
+                title: Span(word.1, word.1),
+            }));
         }
     }
 }
@@ -510,7 +520,13 @@ thread_local! {
 }
 
 fn parse_framed(raw: &str, format: Format, untitled: bool) -> (Vec<Block>, Positions) {
-    parse_with(raw, format, untitled, lsdoc::parse, |blocks| blocks)
+    parse_with(
+        raw,
+        format,
+        untitled,
+        lsdoc::parse_with_source_parts,
+        |blocks| blocks,
+    )
 }
 
 /// One parse of `raw`'s framed input with `parse` (lsdoc's tree or

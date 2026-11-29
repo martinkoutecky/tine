@@ -4,7 +4,7 @@
 //   (none) -> LATER (":now" workflow) or TODO (":todo" workflow)
 // Bound to mod+enter (Ctrl+Enter on Linux/Windows) in the editor, like OG.
 
-import { matchLeadingMarker } from "../markers";
+import { headerSpliceable, matchLeadingMarker } from "../markers";
 
 export type Workflow = "now" | "todo";
 
@@ -34,6 +34,7 @@ export function nextMarker(marker: string | null, workflow: Workflow): string | 
  *  marker is spliced at its exact recognized offsets, so leading whitespace /
  *  blank lines it follows are preserved rather than gaining a second marker. */
 export function cycleMarker(raw: string, workflow: Workflow): { raw: string; delta: number } {
+  if (!headerSpliceable(raw)) return { raw, delta: 0 };
   const cur = matchLeadingMarker(raw);
   const next = nextMarker(cur?.marker ?? null, workflow);
 
@@ -53,6 +54,7 @@ export function cycleMarker(raw: string, workflow: Workflow): { raw: string; del
 /** Set the leading task marker explicitly, using the same recognized-offset
  *  splice as cycleMarker. `null` removes any existing marker. */
 export function setMarker(raw: string, marker: string | null): string {
+  if (!headerSpliceable(raw)) return raw;
   const cur = matchLeadingMarker(raw);
   let rest = raw;
   if (cur) rest = raw.slice(cur.end).replace(/^ /, "");

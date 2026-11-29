@@ -738,7 +738,8 @@ pub fn parse(content: &str) -> Document {
 pub fn parse_with_opts(content: &str) -> (Document, SerializeOpts) {
     let content = &normalize_line_endings(content);
     let page = outline::page_or_preamble(content, content, Format::Markdown);
-    (document_of(&page, false).0, SerializeOpts::of_page(&page))
+    let opts = SerializeOpts::of_page(&page, content);
+    (document_of(&page, content, false).0, opts)
 }
 
 pub use crate::outline::SourceMap;
@@ -765,7 +766,7 @@ pub(crate) fn parse_outlined(text: &str, is_org: bool, mapped: bool) -> Outlined
         Format::Markdown
     };
     let page = outline::page_or_preamble(text, &lf, format);
-    let (document, pre) = document_of(&page, is_org);
+    let (document, pre) = document_of(&page, text, is_org);
     let headers = page.slots().to_vec();
     Outlined {
         lf,
@@ -778,14 +779,14 @@ pub(crate) fn parse_outlined(text: &str, is_org: bool, mapped: bool) -> Outlined
 /// The reader's document of `page` and the pre-block's line count. Markdown
 /// drops the pre-block's trailing blank lines; the lines the physical layer
 /// does not read (its tail) are in neither. O(page bytes).
-pub(crate) fn document_of(page: &tine_text::PageText<'_>, is_org: bool) -> (Document, usize) {
+pub(crate) fn document_of(page: &tine_text::Layout, text: &str, is_org: bool) -> (Document, usize) {
     let mut pre = page.slots().first().map_or(page.read_lines(), |s| s.line);
-    while !is_org && pre > 0 && page.text()[page.payload(pre - 1)].trim().is_empty() {
+    while !is_org && pre > 0 && text[page.payload(pre - 1)].trim().is_empty() {
         pre -= 1;
     }
     let document = Document {
-        pre_block: (pre > 0).then(|| page.content(0..pre)),
-        roots: outline::blocks(page, is_org),
+        pre_block: (pre > 0).then(|| page.content(text, 0..pre)),
+        roots: outline::blocks(page, text, is_org),
         org: is_org,
     };
     (document, pre)
@@ -842,22 +843,20 @@ impl SerializeOpts {
             None => SerializeOpts::default(),
             Some(s) => {
                 let s = normalize_line_endings(s);
-                Self::of_page(&outline::page_or_preamble(&s, &s, Format::Markdown))
+                Self::of_page(&outline::page_or_preamble(&s, &s, Format::Markdown), &s)
             }
         }
     }
-    /// The knobs of a page read from its LF form, from the reader's own lines
-    /// and slots. O(lines before the first slot + slots).
-    fn of_page(page: &tine_text::PageText<'_>) -> Self {
+    /// The knobs of a page read from its LF form `text`, from the reader's
+    /// own lines and slots. O(lines before the first slot + slots).
+    fn of_page(page: &tine_text::Layout, text: &str) -> Self {
         Self {
-            trailing_newlines: crate::org::trailing_newlines(page.text()),
+            trailing_newlines: crate::org::trailing_newlines(text),
             blank_after_props: match page.slots().first() {
-                Some(slot) if slot.line > 0 => {
-                    page.text()[page.payload(slot.line - 1)].trim().is_empty()
-                }
+                Some(slot) if slot.line > 0 => text[page.payload(slot.line - 1)].trim().is_empty(),
                 _ => true,
             },
-            indent: detect_indent(page),
+            indent: detect_indent(page, text),
         }
     }
 }
@@ -872,13 +871,13 @@ fn gcd(a: usize, b: usize) -> usize {
 
 /// Infer the per-level indentation unit from a file's indented bullet lines:
 /// a tab if any are tab-indented, else N spaces (the GCD of space widths).
-fn detect_indent(page: &tine_text::PageText<'_>) -> String {
+fn detect_indent(page: &tine_text::Layout, text: &str) -> String {
     let mut space_widths: Vec<usize> = Vec::new();
     for slot in page.slots() {
         // Inspect only the structural prefix lsdoc already identified. Literal
         // lines cannot contribute a bogus indent unit.
         let start = page.line(slot.line).start;
-        let prefix = &page.text()[start..start + page.removed(slot.line)];
+        let prefix = &text[start..start + page.removed(slot.line)];
         let lead_len = prefix.len() - prefix.trim_start_matches([' ', '\t']).len();
         if lead_len == 0 {
             continue;

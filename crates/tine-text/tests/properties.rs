@@ -19,7 +19,34 @@ mod develop_reader;
 use std::ops::Range;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
-use tine_text::{lf_form, Format, PageText, Refusal};
+use tine_text::{lf_form, Format, Layout, Refusal};
+
+/// A page's layout with the text it was read from.
+#[derive(Debug)]
+struct PageText<'a> {
+    text: &'a str,
+    layout: Layout,
+}
+
+impl std::ops::Deref for PageText<'_> {
+    type Target = Layout;
+    fn deref(&self) -> &Layout {
+        &self.layout
+    }
+}
+
+impl<'a> PageText<'a> {
+    fn preamble_only(text: &'a str, format: Format) -> Self {
+        let layout = Layout::preamble_only(text, format);
+        Self { text, layout }
+    }
+    fn text(&self) -> &'a str {
+        self.text
+    }
+    fn content(&self, lines: Range<usize>) -> String {
+        self.layout.content(self.text, lines)
+    }
+}
 
 /// What one page check covered.
 #[derive(Default, Debug)]
@@ -38,7 +65,7 @@ fn format_of(path: &Path) -> Format {
 }
 
 fn read(text: &str, format: Format) -> Result<PageText<'_>, Refusal> {
-    PageText::read(text, &lf_form(text), format)
+    Layout::read(text, &lf_form(text), format).map(|layout| PageText { text, layout })
 }
 
 /// Block `n`'s content.

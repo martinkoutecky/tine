@@ -2,6 +2,8 @@
 //! block's read ([`tine_text::BlockText`]) through its [`Positions`], a whole
 //! document's parse at its own offsets; and where a block's title line ends.
 
+use crate::block_regions::Range;
+use crate::editor_text::js_trim;
 use lsdoc::ast::{Block, Span};
 use tine_text::{bound::trim_block_start, Format, Positions};
 
@@ -24,6 +26,27 @@ impl Coords {
             Coords::Document => at.min(raw.len()),
             Coords::Block(positions) => positions.covers(Span(at, at)).start,
         }
+    }
+
+    /// The stored bytes of a parse's part: [`Positions::cut`] in a block read,
+    /// the span itself in a whole document; `None` when they are not
+    /// characters of `raw`. O(1).
+    pub(crate) fn part(self, raw: &str, span: Span) -> Option<Range> {
+        let r = match self {
+            Coords::Document => span.0..span.1,
+            Coords::Block(positions) => positions.cut(span)?,
+        };
+        raw.get(r.clone())?;
+        Some(Range(r.start, r.end))
+    }
+
+    /// A property value's stored bytes: [`Self::part`] less the whitespace
+    /// Logseq's (JavaScript) `trim` removes at both ends ([`js_trim`]). O(value).
+    pub(crate) fn value(self, raw: &str, span: Span) -> Option<Range> {
+        let Range(start, end) = self.part(raw, span)?;
+        let s = js_trim(&raw[start..end]);
+        let at = s.as_ptr() as usize - raw.as_ptr() as usize;
+        Some(Range(at, at + s.len()))
     }
 }
 

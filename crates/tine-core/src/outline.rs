@@ -1,7 +1,7 @@
 //! The page-outline authority: which physical lines of a Markdown or Org page
 //! open a block, and at which structural level.
 //!
-//! The physical layer of the page is `tine_text::PageText` (lsdoc's outline
+//! The physical layer of the page is `tine_text::Layout` (lsdoc's outline
 //! read once, under the bound of `tine_text::bound`): which bytes are which
 //! block's layout, text and breaks. This module builds the block forest and
 //! the reader's [`SourceMap`] from it; a refused page has no blocks (the
@@ -12,7 +12,7 @@
 //! Cost: one lsdoc outline parse of the page, O(page bytes), plus O(lines).
 
 use crate::doc::DocBlock;
-use tine_text::{Format, PageText, Refusal, Slot};
+use tine_text::{Format, Layout, Refusal, Slot};
 
 #[cfg(feature = "test-counters")]
 thread_local! {
@@ -41,11 +41,8 @@ impl std::ops::Deref for SourceMap {
 impl SourceMap {
     /// The map of `page` as the reader read it, with `pre_block` lines of
     /// pre-block. O(1).
-    pub(crate) fn new(page: PageText<'_>, pre_block: usize) -> Self {
-        Self {
-            page: page.into_layout(),
-            pre_block,
-        }
+    pub(crate) fn new(page: Layout, pre_block: usize) -> Self {
+        Self { page, pre_block }
     }
     /// The lines of the pre-block.
     pub fn pre_block(&self) -> std::ops::Range<usize> {
@@ -61,27 +58,27 @@ impl SourceMap {
 
 /// The physical layer of `text` with one block per header line, or why the
 /// page has none. One bounded lsdoc outline parse, O(page bytes).
-pub(crate) fn page(text: &str, format: Format) -> Result<PageText<'_>, Refusal> {
+pub(crate) fn page(text: &str, format: Format) -> Result<Layout, Refusal> {
     page_lf(text, &tine_text::lf_form(text), format)
 }
 
 /// [`page`] for a caller holding `lf`, the LF form of `text`.
-fn page_lf<'a>(text: &'a str, lf: &str, format: Format) -> Result<PageText<'a>, Refusal> {
+fn page_lf(text: &str, lf: &str, format: Format) -> Result<Layout, Refusal> {
     #[cfg(feature = "test-counters")]
     READS.with(|n| n.set(n.get() + 1));
-    PageText::read(text, lf, format)
+    Layout::read(text, lf, format)
 }
 
 /// [`page`] of `text` (whose LF form is `lf`), or (with a diagnostic) the
 /// whole text as the pre-block when the outline is not representable.
-pub(crate) fn page_or_preamble<'a>(text: &'a str, lf: &str, format: Format) -> PageText<'a> {
+pub(crate) fn page_or_preamble(text: &str, lf: &str, format: Format) -> Layout {
     page_lf(text, lf, format).unwrap_or_else(|refusal| {
         tine_base::diag_line::diagnostic_line(match refusal {
             Refusal::Invalid => "page outline events invalid; shown as page text",
             Refusal::Unowned => "page outline not owned by lsdoc; shown as page text",
             Refusal::SharedLine => "page outline has two blocks on one line; shown as page text",
         });
-        PageText::preamble_only(text, format)
+        Layout::preamble_only(text, format)
     })
 }
 
@@ -107,9 +104,9 @@ pub(crate) fn headers_or_none(text: &str, format: Format) -> Vec<Slot> {
 }
 
 /// The blocks of `page`, one per slot: its content, nested by level.
-pub(crate) fn blocks(page: &PageText<'_>, is_org: bool) -> Vec<DocBlock> {
+pub(crate) fn blocks(page: &Layout, text: &str, is_org: bool) -> Vec<DocBlock> {
     let flat = (0..page.slots().len()).map(|n| {
-        let mut block = DocBlock::new(page.content(page.block(n)));
+        let mut block = DocBlock::new(page.content(text, page.block(n)));
         block.is_org = is_org;
         (page.slots()[n].level, block)
     });

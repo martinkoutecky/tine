@@ -3,7 +3,7 @@
 // the raw text + selection and returns the new text + selection, so Block.tsx
 // just applies the result to the textarea. Unit-testable.
 
-import { headerTokens } from "../markers";
+import { headerSpliceable, headerTokens } from "../markers";
 import { parseBlock, parserReady } from "../render/parse";
 
 export interface Edit {
@@ -223,6 +223,7 @@ export function killWordBackward(text: string, caret: number): Edit {
  *  placed after any task marker. Mirrors OG's add-or-update-priority. Text after the first line
  *  is returned unchanged. */
 export function setPriority(raw: string, level: "A" | "B" | "C" | null): string {
+  if (!headerSpliceable(raw)) return raw;
   const lineEnd = raw.indexOf("\n") === -1 ? raw.length : raw.indexOf("\n");
   const { marker, priority } = headerTokens(raw);
   const onLine = (t: { end: number } | null) => (t && t.end <= lineEnd ? t : null);

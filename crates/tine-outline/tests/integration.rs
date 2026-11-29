@@ -7,4 +7,5 @@ mod merge_many;
 #[path = "ops_fixtures.rs"]
 mod ops_fixtures;
 mod property_hiding;
+mod property_values;
 mod untitled_planning;

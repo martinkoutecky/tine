@@ -564,7 +564,7 @@ pub fn check_output(
         let view = tine_core::org::lone_cr_to_lf(&source[..head_end]);
         let regions = tine_core::block_regions::parse_document(&view, true);
         let head = &source[..head_end];
-        let page = tine_text::PageText::preamble_only(head, tine_text::Format::Org);
+        let page = tine_text::Layout::preamble_only(head, tine_text::Format::Org);
         let physical: BTreeMap<_, _> = (page.lines().map(|i| page.line(i)))
             .map(|line| (line.start, (line.end, &head[line])))
             .collect();

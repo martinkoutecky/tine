@@ -44,7 +44,7 @@ describe("parser faults are shown, with the fallback kept", () => {
   });
 
   it("a block whose marker cannot be read shows plain text and says so", () => {
-    expect(headerTokens("TODO fault-case-unique", "md")).toEqual({ marker: null, priority: null });
+    expect(headerTokens("TODO fault-case-unique", "md")).toEqual({ marker: null, priority: null, unplaced: false });
     expect(sticky("task marker")).toHaveLength(1);
   });
 

@@ -10,7 +10,7 @@
 //! the last content line (an Org file's final empty lines; a Markdown file
 //! that is one empty line) are not read: the trailer.
 //!
-//! Cost of [`PageText::read`]: one outline parse plus O(bytes); one record per
+//! Cost of [`Layout::read`]: one outline parse plus O(bytes); one record per
 //! line and per block, no text copied.
 
 pub mod block;
@@ -104,24 +104,10 @@ pub struct Layout {
     tail: usize,
 }
 
-/// The physical layer of one page file and its text.
-#[derive(Clone, Debug)]
-pub struct PageText<'a> {
-    text: &'a str,
-    layout: Layout,
-}
-
-impl std::ops::Deref for PageText<'_> {
-    type Target = Layout;
-    fn deref(&self) -> &Layout {
-        &self.layout
-    }
-}
-
-impl<'a> PageText<'a> {
+impl Layout {
     /// Read `text`, whose [`lf_form`] is `lf` (lsdoc reads the outline from
     /// it), as a page in `format`. One bounded outline parse, O(bytes).
-    pub fn read(text: &'a str, lf: &str, format: Format) -> Result<Self, Refusal> {
+    pub fn read(text: &str, lf: &str, format: Format) -> Result<Self, Refusal> {
         let events =
             bound::parse_outline_bounded(lf, format == Format::Org).ok_or(Refusal::Unowned)?;
         Self::outlined(text, lf, format, &events)
@@ -129,14 +115,13 @@ impl<'a> PageText<'a> {
 
     /// The page of `text` from lsdoc's outline `events` of its LF form `lf`.
     fn outlined(
-        text: &'a str,
+        text: &str,
         lf: &str,
         format: Format,
         events: &[lsdoc::OutlineHeader],
     ) -> Result<Self, Refusal> {
         use lsdoc::OutlineHeaderKind as K;
-        let mut page = Self::lexed(text, format);
-        let layout = &mut page.layout;
+        let mut layout = Self::lexed(text, format);
         // Events come in source order: walk the lines once, with each line's
         // start in `lf`.
         let (mut line, mut lf_start, mut shared) = (0, 0, false);
@@ -186,20 +171,20 @@ impl<'a> PageText<'a> {
         if shared {
             return Err(Refusal::SharedLine);
         }
-        page.number();
-        Ok(page)
+        layout.number(text);
+        Ok(layout)
     }
 
     /// `text` with no blocks: every line is the preamble's (the reading of a
     /// page whose outline is refused). O(bytes).
-    pub fn preamble_only(text: &'a str, format: Format) -> Self {
-        let mut page = Self::lexed(text, format);
-        page.number();
-        page
+    pub fn preamble_only(text: &str, format: Format) -> Self {
+        let mut layout = Self::lexed(text, format);
+        layout.number(text);
+        layout
     }
 
     /// The lines of `text` and its trailer, nothing numbered. O(bytes).
-    fn lexed(text: &'a str, format: Format) -> Self {
+    fn lexed(text: &str, format: Format) -> Self {
         let bytes = text.as_bytes();
         let (mut lines, mut start) = (Vec::new(), 0);
         while start < bytes.len() {
@@ -225,28 +210,24 @@ impl<'a> PageText<'a> {
             Format::Markdown if lines.len() == 1 && empty(&lines[0]) => 0,
             Format::Markdown => lines.len(),
         };
-        let layout = Layout {
+        Layout {
             len: text.len(),
             lines,
             slots: Vec::new(),
             tail,
-        };
-        Self { text, layout }
+        }
     }
 
     /// Remove each read line's indent and give its text its content offset.
     /// O(bytes).
-    fn number(&mut self) {
-        let Layout {
-            lines, slots, tail, ..
-        } = &mut self.layout;
-        let mut slots = slots.iter().peekable();
+    fn number(&mut self, text: &str) {
+        let mut slots = self.slots.iter().peekable();
         let (mut dedent, mut at) = (0, 0);
-        for (i, line) in lines[..*tail].iter_mut().enumerate() {
+        for (i, line) in self.lines[..self.tail].iter_mut().enumerate() {
             if let Some(slot) = slots.next_if(|s| s.line == i) {
                 (dedent, at) = (slot.dedent, 0);
             } else {
-                let bytes = &self.text.as_bytes()[line.start..line.text_end];
+                let bytes = &text.as_bytes()[line.start..line.text_end];
                 line.layout_end = line.start + removed_indent(bytes, dedent);
             }
             line.at = at;
@@ -254,31 +235,19 @@ impl<'a> PageText<'a> {
         }
     }
 
-    /// The file's text.
-    pub fn text(&self) -> &'a str {
-        self.text
-    }
-
-    /// The physical layer without the text.
-    pub fn into_layout(self) -> Layout {
-        self.layout
-    }
-
-    /// The texts of `lines` joined by `"\n"`: a block's content for
-    /// [`Layout::block`]. O(their bytes).
-    pub fn content(&self, lines: Range<usize>) -> String {
+    /// The texts of `lines` of `text`, the text this layout was read from,
+    /// joined by `"\n"`: a block's content for [`Layout::block`]. O(their bytes).
+    pub fn content(&self, text: &str, lines: Range<usize>) -> String {
         let mut out = String::new();
         for (k, i) in lines.enumerate() {
             if k > 0 {
                 out.push('\n');
             }
-            out.push_str(&self.text[self.payload(i)]);
+            out.push_str(&text[self.payload(i)]);
         }
         out
     }
-}
 
-impl Layout {
     /// The blocks' header lines, in source order.
     pub fn slots(&self) -> &[Slot] {
         &self.slots
@@ -367,7 +336,7 @@ mod tests {
     fn headers_sharing_a_line_refuse_the_page() {
         let text = "- - a\nb";
         let read =
-            |events: &[OutlineHeader]| PageText::outlined(text, text, Format::Markdown, events);
+            |events: &[OutlineHeader]| Layout::outlined(text, text, Format::Markdown, events);
         assert_eq!(read(&[header(1, 0, 0..2)]).unwrap().slots().len(), 1);
         for events in [
             vec![header(1, 0, 0..2), header(2, 0, 0..4)],
@@ -382,7 +351,7 @@ mod tests {
         let text = "- a\n";
         let mut event = header(1, 0, 0..2);
         event.line = SourceRange { start: 1, end: 4 };
-        let refusal = PageText::outlined(text, text, Format::Markdown, &[event]).unwrap_err();
+        let refusal = Layout::outlined(text, text, Format::Markdown, &[event]).unwrap_err();
         assert_eq!(refusal, Refusal::Invalid);
     }
 }

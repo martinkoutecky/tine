@@ -1,9 +1,9 @@
 use super::{
-    end_of_line, line_ranges, raw_range, trimmed_range, whole_line, BlockRegions, Drawer,
-    LiteralBlock, Planning, Property, Range,
+    end_of_line, line_ranges, raw_range, whole_line, BlockRegions, Drawer, LiteralBlock, Planning,
+    Property, Range,
 };
 use crate::block_text::Coords;
-use lsdoc::ast::{Block, Inline, ListItem};
+use lsdoc::ast::{Block, EntrySyntax, Inline, ListItem};
 use serde::Serialize;
 use std::collections::HashMap;
 use tine_text::BlockText;
@@ -103,7 +103,7 @@ pub(super) fn visit_blocks(
                 props,
                 span,
                 drawers,
-                ..
+                entries,
             } => {
                 if let Some(r) = raw_range(raw, span, coords) {
                     let r = whole_line(raw, r);
@@ -123,65 +123,53 @@ pub(super) fn visit_blocks(
                     if org && !drawers.is_empty() && !is_one_frame(raw, &lines, &delimiters) {
                         out.opaque_regions.push(index);
                     }
-                    // Index accepted parser keys once, rather than searching
-                    // the entire folded property node for every source entry.
+                    // Each key keeps the spelling of its first accepted entry.
                     let mut names = HashMap::new();
                     for property in props {
                         let name = &property.0;
                         names.entry(name.to_ascii_lowercase()).or_insert(name);
                     }
-                    for line in lines {
+                    // The parse's entries (one per prop) say where each sits.
+                    for (property, entry) in props.iter().zip(entries) {
+                        let place = |span| coords.part(raw, span);
+                        let (Some(line), Some(key_range), Some(value_range)) = (
+                            place(entry.line),
+                            place(entry.key),
+                            coords.value(raw, entry.value),
+                        ) else {
+                            continue;
+                        };
+                        let line = whole_line(raw, line);
                         if delimiters.contains(&line.0) {
                             continue;
                         }
-                        let t = trimmed_range(raw, line);
-                        let s = t.slice(raw);
-                        // A Properties node can fold Markdown lines, a drawer
-                        // and directives together. Split only this accepted node;
-                        // preserve each entry's source spelling and syntax.
-                        let markdown = s.split_once("::").map(|(k, v)| (k, v, 0, 2, !org));
-                        let directive = s
-                            .strip_prefix("#+")
-                            .and_then(|s| s.split_once(':'))
-                            .map(|(k, v)| (k, v, 2, 1, false));
-                        let drawer = s
-                            .strip_prefix(':')
-                            .and_then(|s| s.split_once(':'))
-                            .map(|(k, v)| (k, v, 1, 1, org));
-                        let candidates = if org {
-                            [directive, drawer, markdown]
-                        } else {
-                            [markdown, directive, drawer]
-                        };
                         // Other-format entries own spans (template id removal), not
                         // metadata; a `#+` line's references count (OG hoists it).
-                        let Some((key, value, prefix, delim, appropriate)) = candidates
-                            .into_iter()
-                            .flatten()
-                            .find(|(key, ..)| names.contains_key(&key.to_ascii_lowercase()))
-                        else {
-                            continue;
+                        let (directive, appropriate) = match entry.syntax {
+                            EntrySyntax::Markdown => (false, !org),
+                            EntrySyntax::Drawer => (false, org),
+                            EntrySyntax::Directive => (true, false),
                         };
-                        let name = names[&key.to_ascii_lowercase()];
-                        let ks = t.0 + prefix;
-                        let vs = ks + key.len() + delim;
-                        let value_range = trimmed_range(raw, Range(vs, t.1));
                         out.properties.push(Property {
-                            key: name.clone(),
-                            value: value.trim().to_string(),
+                            key: names[&property.0.to_ascii_lowercase()].clone(),
+                            value: value_range.slice(raw).to_string(),
                             line,
-                            key_range: Range(ks, ks + key.len()),
+                            key_range,
                             value_range,
                             region: index,
                             primary: appropriate,
-                            directive: org && prefix == 2,
-                            applicable: appropriate || prefix == 2,
+                            directive: org && directive,
+                            applicable: appropriate || directive,
                         });
                     }
                 }
             }
             Block::Directive {
-                name, value, span, ..
+                name,
+                span,
+                key,
+                value_span,
+                ..
             } if org => {
                 // A directive that does not start its line (after a bare CR or
                 // a folded `:END:`) stays text of the line it shares.
@@ -194,14 +182,12 @@ pub(super) fn visit_blocks(
                     let line = whole_line(raw, r);
                     let region = out.property_regions.len();
                     out.property_regions.push(line);
-                    // Locate sub-tokens only inside lsdoc's accepted directive.
-                    let t = trimmed_range(raw, line);
-                    if let Some(colon) = t.slice(raw).find(':') {
-                        let key_range = Range(t.0 + 2, t.0 + colon);
-                        let value_range = trimmed_range(raw, Range(t.0 + colon + 1, t.1));
+                    let key_range = key.and_then(|k| coords.part(raw, k));
+                    let value_range = value_span.and_then(|v| coords.value(raw, v));
+                    if let (Some(key_range), Some(value_range)) = (key_range, value_range) {
                         out.properties.push(Property {
                             key: name.clone(),
-                            value: value.clone(),
+                            value: value_range.slice(raw).to_string(),
                             line,
                             key_range,
                             value_range,

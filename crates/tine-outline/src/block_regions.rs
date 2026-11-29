@@ -18,7 +18,7 @@
 //! coordinates, O(file bytes + AST nodes). Org directives are readable page
 //! properties, but never primary block properties for structural editing.
 
-use lsdoc::ast::{Block, Span};
+use lsdoc::ast::{Block, HeadParts, Span};
 use serde::{Deserialize, Serialize};
 
 mod preservation;
@@ -157,33 +157,10 @@ pub struct Header {
     pub priority: Option<String>,
     pub heading: Option<u32>,
     /// Source bytes of the accepted marker / `[#X]` priority token (I-12: one
-    /// answer for readers and writers). Located inside the accepted header only.
+    /// answer for readers and writers): the parse's part, `None` when the
+    /// read has none (a projected read, or an accepted token without a part).
     pub marker_range: Option<Range>,
     pub priority_range: Option<Range>,
-}
-
-impl Header {
-    /// lsdoc accepted `marker`/`priority` as the first tokens of the block, so
-    /// the first match of each accepted text IS that token: only skipped
-    /// whitespace (and a Markdown heading prefix) can precede it. O(block bytes).
-    fn locate(&mut self, raw: &str) {
-        let mut from = 0;
-        if let Some(marker) = &self.marker {
-            if let Some(at) = raw.find(marker.as_str()) {
-                from = at + marker.len();
-                self.marker_range = Some(Range(at, from));
-            }
-        }
-        if let Some(priority) = &self.priority {
-            self.priority_range = raw[from..].match_indices("[#").find_map(|(at, _)| {
-                let rest = &raw[from + at + 2..];
-                let end = rest.find(']')?;
-                rest[..end]
-                    .eq_ignore_ascii_case(priority)
-                    .then(|| Range(from + at, from + at + 2 + end + 1))
-            });
-        }
-    }
 }
 
 /// A block-level literal container lsdoc accepted (fence, `#+BEGIN_SRC`,
@@ -477,35 +454,39 @@ pub fn parse_document(raw: &str, is_org: bool) -> BlockRegions {
     mapped_regions(raw, is_org, &parsed.blocks, None, planning)
 }
 
-/// The accepted header of a block's first node, with token spans when `locate`.
-fn header_of(raw: &str, blocks: &[Block], locate: bool) -> Header {
+/// The accepted header of a block's first node, its tokens placed by their
+/// parts in a block read (`positions`; none for a whole document).
+fn header_of(blocks: &[Block], positions: Option<Positions>) -> Header {
     let Some(
         Block::Bullet {
             marker,
             priority,
             size,
+            head,
             ..
         }
         | Block::Heading {
             marker,
             priority,
             size,
+            head,
             ..
         },
     ) = blocks.first()
     else {
         return Header::default();
     };
-    let mut header = Header {
+    let place = |part: fn(&HeadParts) -> Option<Span>| {
+        let r = positions?.cut(part(head.as_deref()?)?)?;
+        Some(Range(r.start, r.end))
+    };
+    Header {
         marker: marker.clone(),
         priority: priority.clone(),
         heading: *size,
-        ..Header::default()
-    };
-    if locate {
-        header.locate(raw);
+        marker_range: place(|h| h.marker),
+        priority_range: place(|h| h.priority),
     }
-    header
 }
 
 /// Only the accepted header (marker, priority, their spans) of one raw block: the same
@@ -513,7 +494,7 @@ fn header_of(raw: &str, blocks: &[Block], locate: bool) -> Header {
 /// that need just the task marker use this lighter door. O(block bytes).
 pub fn header_tokens(raw: &str, is_org: bool) -> Header {
     let text = BlockText::titled(raw, text_format(is_org));
-    header_of(raw, text.tree(), true)
+    header_of(text.tree(), Some(text.positions()))
 }
 
 /// Regions of `blocks`, a block read placed by `positions` or (none) a whole
@@ -528,7 +509,7 @@ fn mapped_regions(
     let mut result = BlockRegions::default();
     let coords = positions.map_or(Coords::Document, Coords::Block);
     let document = positions.is_none();
-    result.header = header_of(raw, blocks, !document);
+    result.header = header_of(blocks, positions);
     // A whole document has no headline: its page-level rows keep the first
     // physical line as the title line.
     result.headline_end = match positions {
@@ -1295,8 +1276,23 @@ impl BlockRegions {
                 !after.quarantined,
                 "I-2: edited region shape must remain parseable"
             );
+            // The token ranges compare only where both reads have them: a
+            // projected read carries none.
+            let header = |h: &Header, other: &Header| {
+                let both = |r: Option<Range>, o: Option<Range>| r.filter(|_| o.is_some());
+                let marker = both(h.marker_range, other.marker_range);
+                let priority = both(h.priority_range, other.priority_range);
+                (
+                    h.marker.clone(),
+                    h.priority.clone(),
+                    h.heading,
+                    marker,
+                    priority,
+                )
+            };
             debug_assert_eq!(
-                self.header, after.header,
+                header(&self.header, &after.header),
+                header(&after.header, &self.header),
                 "I-4: structural edits preserve the parsed header"
             );
             let properties = |r: &BlockRegions| {
