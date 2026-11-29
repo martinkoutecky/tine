@@ -1755,7 +1755,7 @@ fn page_row_names(answer: tine_store::IrAnswer) -> Vec<String> {
     let tine_store::IrAnswer::Result(answer) = answer else {
         panic!("query result");
     };
-    let tine_core::query::ir::QueryRows::Page { pages } = answer.rows else {
+    let tine_core::query::QueryRows::Page { pages } = answer.rows else {
         panic!("page result");
     };
     let mut names: Vec<String> = pages.into_iter().map(|page| page.name).collect();
@@ -1817,9 +1817,9 @@ fn gh715_tagged_pages_count_tags_through_any_alias_while_page_tags_stays_literal
     }
     // `(page-tags …)` query macros keep OG's literal match.
     let page_tags = |source: &str| {
-        let (query, view) = tine_core::query::parse_query_text(
+        let (query, view) = tine_query::parse_query_text(
             source,
-            tine_core::query::QueryDialect::Og,
+            tine_query::QueryDialect::Og,
             tine_config::date::JournalDate::today(),
         );
         page_row_names(
@@ -1828,7 +1828,7 @@ fn gh715_tagged_pages_count_tags_through_any_alias_while_page_tags_stays_literal
                     tine_store::IrRequest::Run {
                         query: &query,
                         view: &view,
-                        context: &tine_core::query::ir::ExecutionContext::none(),
+                        context: &tine_query::ir::ExecutionContext::none(),
                     },
                     &tine_store::Cancel::default(),
                 )
@@ -2511,9 +2511,9 @@ fn agenda_query_excludes_finished_tasks() {
     let store = store_at(&root);
     let q = "@block and (scheduled between '-36500d' and '+36500d' or deadline between '-36500d' and '+36500d') \
              and not (task in ('DONE', 'CANCELED', 'CANCELLED'))";
-    let (query, view) = tine_core::query::parse_query_text(
+    let (query, view) = tine_query::parse_query_text(
         q,
-        tine_core::query::QueryDialect::Tql,
+        tine_query::QueryDialect::Tql,
         tine_config::date::JournalDate::today(),
     );
     let tine_store::IrAnswer::Result(answer) = store
@@ -2523,7 +2523,7 @@ fn agenda_query_excludes_finished_tasks() {
             tine_store::IrRequest::Run {
                 query: &query,
                 view: &view,
-                context: &tine_core::query::ir::ExecutionContext::none(),
+                context: &tine_query::ir::ExecutionContext::none(),
             },
             &tine_store::Cancel::default(),
         )
@@ -2532,7 +2532,7 @@ fn agenda_query_excludes_finished_tasks() {
     else {
         panic!("query result");
     };
-    let tine_core::query::ir::QueryRows::Block { groups } = answer.rows else {
+    let tine_core::query::QueryRows::Block { groups } = answer.rows else {
         panic!("block result");
     };
     let raws: Vec<String> = groups

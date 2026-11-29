@@ -1,8 +1,8 @@
 use super::*;
-use crate::query::ir::Leaf;
+use crate::ir::Leaf;
 
 fn parse(text: &str) -> Query {
-    parse_tql(text, crate::query::registry::Registry::none()).0
+    parse_tql(text, &()).0
 }
 
 fn ok(text: &str) -> Filter {
@@ -52,10 +52,7 @@ fn b_query_like_prefix_uses_the_matchers_escape_semantics() {
             ok(&format!("content like '{pattern}'")),
             Filter::attr(Attr::Content, CmpOp::StartsWith, Value::text(prefix))
         );
-        assert!(crate::query::text::like_matches(
-            &format!("{prefix}tail"),
-            pattern
-        ));
+        assert!(crate::text::like_matches(&format!("{prefix}tail"), pattern));
     }
 }
 
@@ -505,35 +502,6 @@ fn probe_subquery_is_rejected() {
 
 // -- vocabulary ---------------------------------------------------------
 
-/// A registry holding exactly these property keys and nothing else, so a
-/// suggestion test asserts on the keys it named rather than on a fixture
-/// graph's incidental vocabulary.
-fn registry_with(keys: &[&str]) -> crate::query::registry::Registry {
-    use crate::query::atom::AtomFormat;
-    use crate::query::registry::{build_registry, OwnerRow, OwnerType, PageMeta};
-    let config = crate::query::atom::ParseConfig::default();
-    let rows = keys.iter().enumerate().map(|(index, key)| OwnerRow {
-        owner_type: OwnerType::Block,
-        owner_id: format!("block-{index}"),
-        page_id: "page".to_string(),
-        source_name: (*key).to_string(),
-        normalized_name: crate::doc::property_key_norm(key),
-        ordinal: 0,
-        value: "v".to_string(),
-    });
-    build_registry(
-        rows,
-        &|_| {
-            Some(PageMeta {
-                format: AtomFormat::Markdown,
-                name: "page".to_string(),
-            })
-        },
-        &config,
-    )
-    .expect("every row names the one page")
-}
-
 #[test]
 fn an_unknown_identifier_is_named_and_never_rewritten() {
     let diagnostics = rejected("frobnicate = 'x'");
@@ -545,55 +513,6 @@ fn an_unknown_identifier_is_named_and_never_rewritten() {
     assert!(diagnostics.iter().all(|d| d.suggestions.is_empty()));
     // The filter is refused either way -- a suggestion never rewrites.
     assert_eq!(parse("frobnicate = 'x'").filter, Filter::False);
-}
-
-#[test]
-fn an_unknown_identifier_suggests_the_registrys_nearest_keys() {
-    let registry = registry_with(&["status", "statuses", "author", "unrelated"]);
-    let (query, _) = parse_tql("statuss = 'done'", &registry);
-    let diagnostic = query
-        .diagnostics
-        .iter()
-        .find(|d| d.kind == DiagnosticKind::UnknownIdent)
-        .expect("an unknown identifier is named");
-    // Best first: `statuses` shares one more leading character with
-    // `statuss` than `status` does, so Jaro-Winkler ranks it above.
-    assert_eq!(
-        diagnostic.suggestions,
-        vec!["prop('statuses')".to_string(), "prop('status')".to_string()],
-    );
-    // Suggesting is not rewriting (I-22): the query is still refused.
-    assert_eq!(query.filter, Filter::False);
-}
-
-#[test]
-fn a_registry_key_that_is_nothing_like_the_identifier_is_not_suggested() {
-    let registry = registry_with(&["author", "unrelated"]);
-    let (query, _) = parse_tql("statuss = 'done'", &registry);
-    assert!(query.diagnostics.iter().all(|d| d.suggestions.is_empty()));
-}
-
-#[test]
-fn an_unknown_function_and_an_unknown_relation_suggest_keys_too() {
-    let registry = registry_with(&["status"]);
-    let (function, _) = parse_tql("statuss('done')", &registry);
-    assert_eq!(
-        function
-            .diagnostics
-            .iter()
-            .find(|d| d.kind == DiagnosticKind::UnknownIdent)
-            .map(|d| d.suggestions.clone()),
-        Some(vec!["prop('status')".to_string()]),
-    );
-    let (relation, _) = parse_tql("any(statuss, content = 'x')", &registry);
-    assert_eq!(
-        relation
-            .diagnostics
-            .iter()
-            .find(|d| d.kind == DiagnosticKind::UnknownIdent)
-            .map(|d| d.suggestions.clone()),
-        Some(vec!["prop('status')".to_string()]),
-    );
 }
 
 #[test]
@@ -764,7 +683,7 @@ fn a_disabled_wrong_row_leaf_carries_a_disabled_diagnostic() {
 #[test]
 fn a_retained_wrong_row_leaf_survives_print_and_reparse() {
     let query = parse("@page and task = 'TODO'");
-    let printed = crate::query::print::print_tql(&query);
+    let printed = crate::print::print_tql(&query);
     let reparsed = parse(&printed);
     let (text, kind, _) = retained_raw(&reparsed.filter);
     assert_eq!(text, "task = 'TODO'");
@@ -952,7 +871,7 @@ fn the_props_reader_answers_only_for_a_direct_key_shape() {
 fn the_shared_props_reader_golden_reads_as_recorded() {
     // `src/editor/queryBuilder.test.ts` reads the same file for `propsParts`.
     let golden: serde_json::Value = serde_json::from_str(include_str!(
-        "../../../../tests/fixtures/i12-props-reader-golden.json"
+        "../../../tests/fixtures/i12-props-reader-golden.json"
     ))
     .expect("golden parses");
     for case in golden["cases"].as_array().expect("cases") {
@@ -971,31 +890,31 @@ fn the_shared_props_reader_golden_reads_as_recorded() {
 #[test]
 fn starts_with_recognises_only_a_single_trailing_wildcard() {
     assert_eq!(
-        crate::query::text::LikePattern::compile("%").starts_with_prefix(),
+        crate::text::LikePattern::compile("%").starts_with_prefix(),
         Some(String::new())
     );
     assert_eq!(
-        crate::query::text::LikePattern::compile("proj/%%").starts_with_prefix(),
+        crate::text::LikePattern::compile("proj/%%").starts_with_prefix(),
         None
     );
     assert_eq!(
-        crate::query::text::LikePattern::compile("proj/%").starts_with_prefix(),
+        crate::text::LikePattern::compile("proj/%").starts_with_prefix(),
         Some("proj/".to_string())
     );
     assert_eq!(
-        crate::query::text::LikePattern::compile("%proj%").starts_with_prefix(),
+        crate::text::LikePattern::compile("%proj%").starts_with_prefix(),
         None
     );
     assert_eq!(
-        crate::query::text::LikePattern::compile("pro_j%").starts_with_prefix(),
+        crate::text::LikePattern::compile("pro_j%").starts_with_prefix(),
         None
     );
     assert_eq!(
-        crate::query::text::LikePattern::compile("proj").starts_with_prefix(),
+        crate::text::LikePattern::compile("proj").starts_with_prefix(),
         None
     );
     assert_eq!(
-        crate::query::text::LikePattern::compile("50\\%%").starts_with_prefix(),
+        crate::text::LikePattern::compile("50\\%%").starts_with_prefix(),
         Some("50%".to_string())
     );
 }
@@ -1102,7 +1021,7 @@ fn links_near_relations_bind_page_predicates() {
 
 #[test]
 fn links_near_every_spelling_and_its_canonical_print() {
-    use crate::query::ir::NearDir;
+    use crate::ir::NearDir;
     let cases: &[(&str, Filter, &str)] = &[
         (
             "@page and near(name = 'A', 1)",
@@ -1156,7 +1075,7 @@ fn links_near_every_spelling_and_its_canonical_print() {
         let query = parse(source);
         assert!(!query.is_invalid(), "{source}: {:?}", query.diagnostics);
         assert_eq!(&query.filter, filter, "{source}");
-        let text = crate::query::print::print_tql(&query);
+        let text = crate::print::print_tql(&query);
         assert_eq!(text, *printed, "{source}");
         // The printed form reads back as the same query.
         assert_eq!(&parse(&text).filter, filter, "{text}");
@@ -1233,7 +1152,7 @@ fn links_near_seed_names_are_the_rename_literals() {
 
 #[test]
 fn links_near_inside_off_and_omission() {
-    use crate::query::ir::NearDir;
+    use crate::ir::NearDir;
     let query = parse("@page and near(name = 'A' or off(journal = false), 1)");
     assert!(!query.is_invalid(), "{:?}", query.diagnostics);
     // A disabled seed alternative is left out; disabled seeds remove the leaf.
@@ -1393,7 +1312,7 @@ fn direct_refs_quantifier_reads_the_reference_elements_day() {
     ];
     for (source, filter, printed) in cases {
         assert_eq!(&ok(source), filter, "{source}");
-        let text = crate::query::print::print_tql(&parse(source));
+        let text = crate::print::print_tql(&parse(source));
         assert_eq!(text, *printed, "{source}");
         assert_eq!(&ok(&text), filter, "{text}");
     }
@@ -1431,11 +1350,11 @@ fn direct_refs_condition_is_a_complete_tine_query_macro_argument() {
         "@block and any(direct_refs, day > today)",
         "task = 'TODO' and any(direct_refs, day between today and '+7d')",
     ] {
-        let (query, _) = crate::query::parse_query_input(
+        let (query, _) = crate::parse_query_input(
             text,
-            crate::query::QueryInput::MacroTql,
+            crate::QueryInput::MacroTql,
             tine_config::date::JournalDate::today(),
-            crate::query::registry::Registry::none(),
+            &(),
         );
         assert!(!query.is_invalid(), "{text}: {:?}", query.diagnostics);
         assert_eq!(query.anchor, Anchor::Block, "{text}");
@@ -1453,38 +1372,32 @@ fn advanced_next_query_prints_query_text_that_reads_back() {
         month: 10,
         day: 19,
     };
-    let (advanced, _) = crate::query::parse_query_input(
+    let (advanced, _) = crate::parse_query_input(
         r#"{:query [:find (pull ?h [*]) :in $ ?start ?next :where
         [?h :block/ref-pages ?p] [?p :block/journal? true] [?p :block/journal-day ?d]
         [(> ?d ?start)] [(< ?d ?next)]] :inputs [:today :14d-after]}"#,
-        crate::query::QueryInput::MacroQuery,
+        crate::QueryInput::MacroQuery,
         today,
-        crate::query::registry::Registry::none(),
+        &(),
     );
     // An advanced source lowers against the execution's day.
-    let resolved = crate::query::resolve_for_execution(
-        &advanced,
-        &crate::query::ir::ExecutionContext::none(),
-        today,
-    );
+    let resolved =
+        crate::resolve_for_execution(&advanced, &crate::ir::ExecutionContext::none(), today);
     let advanced = resolved.query();
     assert!(!advanced.is_invalid(), "{:?}", advanced.diagnostics);
-    let printed = crate::query::print::print_tql(advanced);
+    let printed = crate::print::print_tql(advanced);
     assert!(printed.contains("any(direct_refs, "), "{printed}");
     // It reads back. The day bounds come back as date literals ('20261019')
     // rather than the advanced input's numbers, which `compare_day` resolves
     // to the same day; from there the text is a fixed point.
     let reread = parse(&printed);
     assert!(!reread.is_invalid(), "{printed}: {:?}", reread.diagnostics);
-    let canonical = crate::query::print::print_tql(&reread);
+    let canonical = crate::print::print_tql(&reread);
     assert_eq!(
         canonical,
         "any(direct_refs, journal = true and day is not null and day > '20261019' and day < '20261102')"
     );
-    assert_eq!(
-        crate::query::print::print_tql(&parse(&canonical)),
-        canonical
-    );
+    assert_eq!(crate::print::print_tql(&parse(&canonical)), canonical);
 }
 
 /// Item 2 of qs-leftovers-1109: in TQL a double-quoted word is an identifier

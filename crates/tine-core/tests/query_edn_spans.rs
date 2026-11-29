@@ -1,4 +1,4 @@
-use tine_core::query_edn::{self, Kind};
+use tine_query::query_edn::{self, Kind};
 
 #[test]
 fn spans_and_discards_do_not_shift_map_pairs() {
@@ -93,11 +93,11 @@ fn title_edits_refuse_to_cut_metadata_or_trivia() {
 #[test]
 fn plain_title_edits_preserve_options_through_print_and_reopen() {
     use tine_config::date::JournalDate;
-    use tine_core::query::{
+    use tine_core::query::registry::Registry;
+    use tine_query::{
         ir::Source,
         parse_query_input,
         print::{query_print, PrintDialect},
-        registry::Registry,
         QueryInput,
     };
     let options = r#"{:title #_ [:note] "Old" , :collapsed? true :x ["Other"]}"#;
@@ -160,8 +160,8 @@ fn malformed_ambiguous_or_deep_options_refuse() {
 
 #[test]
 fn native_macro_printer_refuses_unreadable_options() {
-    use tine_core::query::ir::DiagnosticKind;
-    use tine_core::query::macro_text::{macro_safe, FormFamily};
+    use tine_query::ir::DiagnosticKind;
+    use tine_query::macro_text::{macro_safe, FormFamily};
     // TQL's lexical boundary locates the malformed trailing map; the same
     // shared reader then refuses it at native macro serialization.
     let error = macro_safe("@block {:title \"\\q\"}", FormFamily::Tql).unwrap_err();

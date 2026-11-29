@@ -24,8 +24,8 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use crate::doc::property_key_norm;
 use crate::query::atom::ParseConfig;
 use crate::query::atom::{atom_key, Atom, AtomFormat};
-use crate::query::ir::{Cardinality, ObservedType, RegistryRow, RegistrySnapshot};
 use crate::refs;
+use tine_query::ir::{Cardinality, ObservedType, RegistryRow, RegistrySnapshot};
 
 /// The declaration key (Q9): `tine.type:: <type>` on the page whose name is the
 /// property key.
@@ -98,6 +98,12 @@ pub struct Registry {
     index: HashMap<String, usize>,
     generation: u64,
     config: ParseConfig,
+}
+
+impl tine_query::IndexRead for Registry {
+    fn suggestions(&self, ident: &str) -> Vec<String> {
+        Registry::suggestions(self, ident)
+    }
 }
 
 impl Registry {

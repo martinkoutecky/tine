@@ -23,9 +23,9 @@ fn image(store: &Store) -> Value {
         .collect();
     pages.sort_by_key(|p| p["path"].as_str().unwrap().to_owned());
     // Full query DTO, including multiline raws and nested children, not a fingerprint.
-    let (query, settings) = tine_core::query::parse_query_input(
+    let (query, settings) = tine_query::parse_query_input(
         "[[Target]]",
-        tine_core::query::QueryInput::Og,
+        tine_query::QueryInput::Og,
         tine_config::date::JournalDate::today(),
         tine_core::query::registry::Registry::none(),
     );
@@ -34,7 +34,7 @@ fn image(store: &Store) -> Value {
             crate::IrRequest::Run {
                 query: &query,
                 view: &settings,
-                context: &tine_core::query::ir::ExecutionContext::default(),
+                context: &tine_query::ir::ExecutionContext::default(),
             },
             &crate::Cancel::default(),
         )

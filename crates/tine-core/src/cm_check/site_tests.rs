@@ -5,9 +5,9 @@
 //! every rule the writer rewrites has an observed kind.
 
 use super::*;
-use crate::query::macro_text::FormFamily;
 use crate::reference_evidence::RewriteTarget;
 use std::collections::HashMap;
+use tine_query::macro_text::FormFamily;
 
 const NAMES: FileNameFormat = FileNameFormat::TripleLowbar;
 const MD: Format = Format::Md;

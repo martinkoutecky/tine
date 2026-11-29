@@ -1,5 +1,4 @@
 use super::ir::{ExecutionContext, Field, SortDir};
-use super::registry::Registry;
 use super::{parse_query_input, resolve_for_execution, QueryInput};
 use tine_config::date::JournalDate;
 
@@ -27,7 +26,7 @@ fn recognised(transform: &str, fields: &[&str]) {
     let src = format!(
         r#"{{:query [:find (pull ?h [*]) :where [?h :block/marker "TODO"]] :result-transform {transform}}}"#
     );
-    let (query, view) = parse_query_input(&src, QueryInput::Advanced, today, Registry::none());
+    let (query, view) = parse_query_input(&src, QueryInput::Advanced, today, &());
     let resolved = resolve_for_execution(&query, &ExecutionContext::none(), today);
     assert!(
         resolved.report().supported,
@@ -90,7 +89,7 @@ fn gh852_one_unknown_key_or_default_refuses_the_whole_query() {
         let src = format!(
             r#"{{:query [:find (pull ?h [*]) :where [?h :block/marker "TODO"]] :result-transform (fn [r] (sort-by (juxt (fn [h] (get h :block/priority "Z")) {key}) r))}}"#
         );
-        let (query, view) = parse_query_input(&src, QueryInput::Advanced, today, Registry::none());
+        let (query, view) = parse_query_input(&src, QueryInput::Advanced, today, &());
         let resolved = resolve_for_execution(&query, &ExecutionContext::none(), today);
         assert!(!resolved.report().supported, "{key}");
         assert_eq!(resolved.report().ignored, ["result-transform"]);

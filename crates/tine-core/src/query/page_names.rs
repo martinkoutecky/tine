@@ -3,9 +3,9 @@
 //! (`refs_rename::query_edits`) and the model check (`cm_check::observe`)
 //! both iterate. A parser-level answer, not part of either.
 
-use super::macro_text::{query_macro_extents, split_trailing_map, FormFamily};
 use std::collections::HashMap;
 use std::ops::Range;
+use tine_query::macro_text::{query_macro_extents, split_trailing_map, FormFamily};
 
 /// One query macro read for its page names.
 pub(crate) struct MacroPageNames {
@@ -48,15 +48,15 @@ pub(crate) fn macro_page_names(
             argument_start + extent.argument.len() - extent.argument.trim_start().len();
         if raw.get(argument_start..argument_end) != Some(extent.argument.as_str())
             || !raw[form_start..].starts_with(form.as_str())
-            || !super::query_source_within_limit(&form)
-            || !super::query_nesting_within_limit(&form)
+            || !tine_query::query_source_within_limit(&form)
+            || !tine_query::query_nesting_within_limit(&form)
         {
             continue;
         }
         let names = match family {
-            FormFamily::Tql => super::tql::page_name_literals(&form),
-            FormFamily::Edn if super::is_advanced(&form) => Vec::new(),
-            FormFamily::Edn => super::og::page_name_arguments(&form),
+            FormFamily::Tql => tine_query::tql::page_name_literals(&form),
+            FormFamily::Edn if tine_query::is_advanced(&form) => Vec::new(),
+            FormFamily::Edn => tine_query::og::page_name_arguments(&form),
         };
         out.push(MacroPageNames {
             name: extent.name,

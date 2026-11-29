@@ -1,0 +1,25 @@
+[package]
+name = "tine-query"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+doctest = false
+
+[dependencies]
+tine-base = { path = "../tine-base" }
+tine-config = { path = "../tine-config" }
+tine-outline = { path = "../tine-outline" }
+# Keep this pin IN SYNC with crates/tine-outline/Cargo.toml's lsdoc pin
+# (scripts/wasm-artifacts.mjs checks every pinned manifest).
+lsdoc = { git = "https://github.com/martinkoutecky/lsdoc", tag = "v0.5.13" }
+# TQL (`tql`) parses its filter grammar with sqlparser; pure Rust, no
+# SQLite. The version and `visitor` feature match master (0.62).
+sqlparser = { version = "0.62", features = ["visitor"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[dev-dependencies]
+# The EDN read counters the declaration tests assert on.
+tine-base = { path = "../tine-base", features = ["test-faults"] }

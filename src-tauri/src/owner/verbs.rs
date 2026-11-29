@@ -190,10 +190,7 @@ pub(crate) fn answer_verb(slot: &GraphSlot, request: &Request) -> Result<Value, 
             // report (`resolve_for_execution`, SPEC §4.4): it runs, and the
             // answer's `report` and `diagnostics` say what ran and what was
             // ignored. Any other invalid query does not run.
-            let advanced = matches!(
-                parsed.query.source,
-                tine_core::query::ir::Source::Advanced { .. }
-            );
+            let advanced = matches!(parsed.query.source, tine_query::ir::Source::Advanced { .. });
             if parsed.query.is_invalid() && !advanced {
                 let mut body = ErrorBody::new("bad-args", "the query does not parse", false);
                 body.detail = Some(json!({
@@ -207,7 +204,7 @@ pub(crate) fn answer_verb(slot: &GraphSlot, request: &Request) -> Result<Value, 
                 &graph,
                 &parsed.query,
                 &parsed.view,
-                &tine_core::query::ir::ExecutionContext::none(),
+                &tine_query::ir::ExecutionContext::none(),
                 run.cancel(),
             )
             .map_err(|e| read_failed(Diag::QueryFailed, e))?;
@@ -389,9 +386,9 @@ fn omit_result_formats(payload: &mut Value) {
 /// rather than re-derives; nothing here decides what a form means.
 fn og_hint_payload(
     hint: &tine_core::query::wire_parse::OgQueryHint,
-    view: &tine_core::query::ir::ViewSettings,
+    view: &tine_query::ir::ViewSettings,
 ) -> Result<Value, ErrorBody> {
-    use tine_core::query::print::{og_expressible, query_print, PrintDialect};
+    use tine_query::print::{og_expressible, query_print, PrintDialect};
     let mut value = to_value(hint)?;
     if let Some(rewrites) = value.get_mut("rewrites").and_then(Value::as_array_mut) {
         for (slot, rewrite) in rewrites.iter_mut().zip(&hint.rewrites) {

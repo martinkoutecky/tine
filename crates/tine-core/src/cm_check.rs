@@ -22,8 +22,8 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
 
 use crate::model::Format;
-use crate::query::macro_text::FormFamily;
 use tine_config::FileNameFormat;
+use tine_query::macro_text::FormFamily;
 
 mod observe;
 pub(crate) use observe::observe_with_readings;
@@ -239,7 +239,7 @@ impl<'a> Rename<'a> {
     /// tokens follow together or it keeps its bytes, O7). One reading per
     /// macro, however many tokens it holds.
     fn macro_legal(&self, q: &Arc<QueryMacro>) -> bool {
-        use crate::query::macro_text::{macro_safe, recognizable_macro};
+        use tine_query::macro_text::{macro_safe, recognizable_macro};
         let key = Arc::as_ptr(q) as usize;
         if let Some((_, legal)) = self.macros.borrow().get(&key) {
             return *legal;
@@ -380,7 +380,7 @@ fn query_spelling(rename: &Rename, site: &Site, name: &str) -> Option<String> {
 /// A query token respelled for `name`, keeping its form.
 fn query_token(family: FormFamily, native: &str, name: &str) -> String {
     match family {
-        FormFamily::Tql => crate::query::print::sql_string(name),
+        FormFamily::Tql => tine_query::print::sql_string(name),
         FormFamily::Edn => crate::refs::rename::og_token_spelling(native, name),
     }
 }

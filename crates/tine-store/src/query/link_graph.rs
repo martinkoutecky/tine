@@ -34,9 +34,9 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use tine_core::doc::{property_key_norm, DocBlock};
-use tine_core::query::ir::{Leaf, NearDir, Quant, Rel};
 use tine_core::reference_evidence::{visit_reference_targets, ReferenceTarget};
 use tine_core::refs;
+use tine_query::ir::{Leaf, NearDir, Quant, Rel};
 
 use super::{pre_blocks_with_config, PanelResolver};
 use crate::model::ReadSnapshot;
@@ -527,12 +527,14 @@ mod cancellation_tests {
     //! `near` searches stop once the caller's cancellation check reports true.
     use std::cell::Cell;
 
-    use tine_core::query::ir::{ExecutionContext, QueryRows};
+    use tine_query::ir::ExecutionContext;
+
     use tine_core::query::registry::Registry;
-    use tine_core::query::{parse_query_input, QueryInput};
+    use tine_core::query::QueryRows;
+    use tine_query::{parse_query_input, QueryInput};
 
     use super::{LinkGraph, CHECK_EVERY};
-    use tine_core::query::ir::NearDir;
+    use tine_query::ir::NearDir;
 
     const CHAIN: usize = 3 * CHECK_EVERY;
 

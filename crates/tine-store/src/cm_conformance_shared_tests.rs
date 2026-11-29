@@ -32,10 +32,11 @@ use tine_core::doc::{self, property_key_norm, DocBlock, Document};
 use tine_core::model::{
     decode_page_name, encode_page_name, page_title_from_preamble, Format, PageId, RefGroup,
 };
-use tine_core::query::ir::{ExecutionContext, QueryRows};
-use tine_core::query::{parse_query_text, QueryDialect};
+use tine_core::query::QueryRows;
 use tine_core::reference_evidence::visit_reference_targets;
 use tine_core::refs::page_key;
+use tine_query::ir::ExecutionContext;
+use tine_query::{parse_query_text, QueryDialect};
 
 use super::store_crate::{Cancel, InventoryScope, IrAnswer, IrRequest, Resolved, WholeGraph};
 
@@ -108,8 +109,8 @@ fn block_json(raw: &str, level: usize, block: &DocBlock, config: &Config) -> Val
 /// Parser-owned query syntax, independent of reference occurrences. Leaves
 /// outside the model's name algebra retain their complete IR as opaque tokens.
 fn stored_queries(raw: &str, org: bool) -> Vec<Value> {
-    use tine_core::query::ir::{Attr, CmpOp, Filter, Leaf, Quant, Rel};
-    use tine_core::query::macro_text::{query_macro_extents, FormFamily};
+    use tine_query::ir::{Attr, CmpOp, Filter, Leaf, Quant, Rel};
+    use tine_query::macro_text::{query_macro_extents, FormFamily};
     fn page_scope(q: Value) -> Value {
         for op in ["and", "or"] {
             if let Some(a) = q[op].as_array() {

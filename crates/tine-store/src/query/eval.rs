@@ -35,14 +35,15 @@ use tine_config::date::JournalDate;
 use tine_core::doc::{property_key_norm, DocBlock};
 use tine_core::model::PageKind;
 use tine_core::query::atom::{
-    atom_key, format_number, property_atoms, Atom, AtomDeduper, AtomFormat, ParseConfig,
+    atom_key, property_atoms, Atom, AtomDeduper, AtomFormat, ParseConfig,
 };
-use tine_core::query::ir::{Attr, CmpOp, Filter, Leaf, ObservedType, Quant, Rel, Value};
 use tine_core::query::path_refs::{closure_contains, closure_names, dfs_path_refs, PathRefCounts};
 use tine_core::query::registry::Registry;
-use tine_core::query::text::LikePattern;
 use tine_core::refs;
 use tine_core::search_query::Matcher;
+use tine_query::ir::format_number;
+use tine_query::ir::{Attr, CmpOp, Filter, Leaf, ObservedType, Quant, Rel, Value};
+use tine_query::text::LikePattern;
 use unicode_normalization::UnicodeNormalization;
 
 pub(crate) use tine_core::search_query::REGEX_PROGRAM_MAX_BYTES;
@@ -1254,7 +1255,7 @@ fn eval_timestamp(
     };
     let resolve = |value: &Value| match value {
         Value::Date { literal } => {
-            tine_core::query::resolve_timestamp_token(literal, ctx.today, ctx.now_ms)
+            tine_query::resolve_timestamp_token(literal, ctx.today, ctx.now_ms)
         }
         Value::Number { number } => Some(*number as i64),
         _ => None,
@@ -1284,7 +1285,7 @@ fn eval_timestamp(
 
 fn compare_day(op: CmpOp, value: &Value, day: i64, today: JournalDate) -> bool {
     let resolve = |value: &Value| match value {
-        Value::Date { literal } => tine_core::query::resolve_date_token(literal, today),
+        Value::Date { literal } => tine_query::resolve_date_token(literal, today),
         Value::Number { number } => Some(*number as i64),
         _ => None,
     };

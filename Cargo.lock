@@ -2609,6 +2609,7 @@ dependencies = [
  "tine-core",
  "tine-graph-features",
  "tine-outline",
+ "tine-query",
  "tine-search",
  "tine-store",
  "unicode-normalization",
@@ -5143,6 +5144,7 @@ dependencies = [
  "tine-guide",
  "tine-ios-folder-picker-native",
  "tine-ios-native-integrations",
+ "tine-query",
  "tine-store",
  "tokio",
  "unicode-normalization",
@@ -5193,11 +5195,11 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
- "sqlparser",
  "tine-base",
  "tine-config",
  "tine-core",
  "tine-outline",
+ "tine-query",
  "tine-search",
  "unicode-normalization",
  "unicode-segmentation",
@@ -5235,6 +5237,7 @@ dependencies = [
  "tine-core",
  "tine-graph-features",
  "tine-guide",
+ "tine-query",
  "tine-store",
 ]
 
@@ -5246,6 +5249,7 @@ dependencies = [
  "serde_json",
  "tine-config",
  "tine-core",
+ "tine-query",
 ]
 
 [[package]]
@@ -5279,6 +5283,19 @@ version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "tine-query"
+version = "0.10.0-beta.3"
+dependencies = [
+ "lsdoc",
+ "serde",
+ "serde_json",
+ "sqlparser",
+ "tine-base",
+ "tine-config",
+ "tine-outline",
 ]
 
 [[package]]
@@ -5318,6 +5335,7 @@ dependencies = [
  "tine-files",
  "tine-graph-features",
  "tine-outline",
+ "tine-query",
  "tine-store",
  "unicode-casefold",
  "unicode-normalization",

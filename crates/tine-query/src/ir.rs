@@ -34,7 +34,7 @@ impl Span {
     /// Convert a byte range in `source` into UTF-16 code-unit offsets. Out-of-range
     /// or non-boundary inputs are clamped rather than panicking: a span is a
     /// presentation hint, never a correctness input.
-    pub fn from_byte_range(source: &str, start: usize, end: usize) -> Span {
+    pub(crate) fn from_byte_range(source: &str, start: usize, end: usize) -> Span {
         let units = |byte: usize| -> u32 {
             let byte = byte.min(source.len());
             let mut count = 0usize;
@@ -78,7 +78,7 @@ pub enum Attr {
     Deadline,
     /// The block's `created-at` / `created_at` property, epoch milliseconds:
     /// OG's `(between created-at START END)` (query_dsl.cljs:214-229). Bounds
-    /// are timestamp tokens ([`resolve_timestamp_token`](crate::query::resolve_timestamp_token)).
+    /// are timestamp tokens ([`resolve_timestamp_token`](crate::resolve_timestamp_token)).
     CreatedAt,
     /// The block's `last-modified-at` / `last_modified_at` property.
     LastModifiedAt,
@@ -100,12 +100,11 @@ pub enum Attr {
 
 /// The declared type of what a leaf compares (SPEC §4.2.3 operator × type matrix).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ValueType {
+pub(crate) enum ValueType {
     Text,
     Number,
     Date,
     Checkbox,
-    Ref,
 }
 
 impl ValueType {
@@ -115,14 +114,13 @@ impl ValueType {
             ValueType::Number => "number",
             ValueType::Date => "date",
             ValueType::Checkbox => "checkbox",
-            ValueType::Ref => "ref",
         }
     }
 }
 
 impl Attr {
     /// The TQL spelling of this attribute on the row it belongs to.
-    pub fn tql_name(self) -> &'static str {
+    pub(crate) fn tql_name(self) -> &'static str {
         match self {
             Attr::Content => "content",
             Attr::Task => "task",
@@ -242,6 +240,16 @@ impl Value {
     }
 }
 
+/// A number written back as a comparison operand: integers without a `.0` tail,
+/// so `prop('k') = 12` compares against the atom text `12`.
+pub fn format_number(number: f64) -> String {
+    if number.fract() == 0.0 && number.abs() < 1e15 {
+        format!("{}", number as i64)
+    } else {
+        format!("{number}")
+    }
+}
+
 /// A self-contained test on the current row.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
@@ -286,7 +294,7 @@ pub enum NearDir {
 
 impl NearDir {
     /// The TQL spelling (`'out'`, `'in'`, `'both'`), without quotes.
-    pub fn tql_name(self) -> &'static str {
+    pub(crate) fn tql_name(self) -> &'static str {
         match self {
             NearDir::Out => "out",
             NearDir::In => "in",
@@ -295,7 +303,7 @@ impl NearDir {
     }
 
     /// The direction a TQL spelling names, ASCII case-insensitively.
-    pub fn from_tql_name(name: &str) -> Option<NearDir> {
+    pub(crate) fn from_tql_name(name: &str) -> Option<NearDir> {
         [NearDir::Out, NearDir::In, NearDir::Both]
             .into_iter()
             .find(|dir| dir.tql_name().eq_ignore_ascii_case(name))
@@ -310,7 +318,7 @@ impl Leaf {
     /// is deliberately exact rather than "any leaf whose op is Match": a Match
     /// on another attribute is not a search query with a different subject, it
     /// is a leaf that should not exist.
-    pub fn match_source(&self) -> Option<&str> {
+    fn match_source(&self) -> Option<&str> {
         match self {
             Leaf::Attr {
                 attr: Attr::Content,
@@ -479,7 +487,7 @@ impl Filter {
     /// is removed, `Not(<removed>)` is removed, and a `Rel` whose `pred` is
     /// entirely removed is removed (never `Any(True)`). `None` means "removed";
     /// a removed root is read by [`Query::evaluable_filter`].
-    pub fn without_off(&self) -> Option<Filter> {
+    fn without_off(&self) -> Option<Filter> {
         self.omitting(true, false)
     }
 
@@ -487,14 +495,14 @@ impl Filter {
     /// ([`Filter::is_dropped_clause`]) by the same structural rule, which is
     /// OG's own: a nil clause leaves its `and`/`or`/`not`, and a group left
     /// with nothing is itself nil (`build-and-or-not`, `when (seq clauses)`).
-    pub fn without_og_dropped(&self) -> Option<Filter> {
+    fn without_og_dropped(&self) -> Option<Filter> {
         self.omitting(true, true)
     }
 
     /// Only OG's dropped clauses removed, by the same rule; `Off` subtrees are
     /// authored content and kept as written (I-4). What a crossing to Tine's
     /// dialect prints.
-    pub fn without_og_dropped_clauses(&self) -> Option<Filter> {
+    pub(crate) fn without_og_dropped_clauses(&self) -> Option<Filter> {
         self.omitting(false, true)
     }
 
@@ -681,7 +689,7 @@ impl Filter {
 
     /// The name a `refs` / `tags` relation predicate selects (`name = 'x'`, the
     /// only predicate v1 accepts inside those relations).
-    pub fn ref_name(&self) -> Option<String> {
+    pub(crate) fn ref_name(&self) -> Option<String> {
         match self {
             Filter::Leaf {
                 leaf:
@@ -850,7 +858,7 @@ impl DiagnosticKind {
     /// The `raw_hex('<kind>', …)` spelling of this kind (§4.3.2). The mapping is
     /// exact and total in both directions: a capsule that survives a save must
     /// come back as the same kind, never as a nearest guess.
-    pub fn capsule_name(self) -> &'static str {
+    pub(crate) fn capsule_name(self) -> &'static str {
         match self {
             DiagnosticKind::UnknownHead => "unknown_head",
             DiagnosticKind::Syntax => "syntax",
@@ -864,7 +872,7 @@ impl DiagnosticKind {
     /// The inverse of [`DiagnosticKind::capsule_name`]. An unrecognised name is
     /// `None`, and the caller degrades the capsule to `Syntax` rather than
     /// inventing a kind or executing the payload.
-    pub fn from_capsule_name(name: &str) -> Option<DiagnosticKind> {
+    fn from_capsule_name(name: &str) -> Option<DiagnosticKind> {
         Some(match name {
             "unknown_head" => DiagnosticKind::UnknownHead,
             "syntax" => DiagnosticKind::Syntax,
@@ -882,7 +890,7 @@ impl DiagnosticKind {
 ///
 /// Hex is an INTERNAL preservation form: it never appears in the vocabulary
 /// picker and the error renderer shows the decoded original text, never this.
-pub fn encode_raw_hex(payload: &str) -> String {
+pub(crate) fn encode_raw_hex(payload: &str) -> String {
     let mut out = String::with_capacity(payload.len() * 2);
     for byte in payload.as_bytes() {
         out.push(char::from_digit((byte >> 4) as u32, 16).expect("nibble"));
@@ -894,7 +902,7 @@ pub fn encode_raw_hex(payload: &str) -> String {
 /// Why a `raw_hex` capsule could not be decoded. Every one of these produces a
 /// `Syntax` diagnostic and a preserved payload — never an executable predicate.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum CapsuleError {
+pub(crate) enum CapsuleError {
     /// The `<kind>` argument is not one of the six names.
     UnknownKind,
     /// Odd length, or a character that is not a hexadecimal digit.
@@ -911,7 +919,7 @@ pub enum CapsuleError {
 /// **before** the payload is allocated — a hostile or corrupt capsule may not
 /// make the decoder allocate proportionally to what it claims (I-22). Decoded
 /// source is never evaluated or reparsed during execution.
-pub fn decode_raw_hex(
+pub(crate) fn decode_raw_hex(
     kind: &str,
     hex: &str,
     max_bytes: usize,
@@ -960,7 +968,7 @@ impl Diagnostic {
         }
     }
 
-    pub fn with_span(mut self, span: Option<Span>) -> Diagnostic {
+    pub(crate) fn with_span(mut self, span: Option<Span>) -> Diagnostic {
         self.span = span;
         self
     }
@@ -1221,20 +1229,6 @@ impl Query {
     }
 }
 
-/// One `@page` result row. Needs no document load (K16).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct PageRow {
-    /// Physical graph-relative owner path. Display names are not unique.
-    pub path: String,
-    pub name: String,
-    pub kind: crate::model::PageKind,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub journal_day: Option<i64>,
-    /// Authored page properties, in source order and original spelling.
-    #[serde(default)]
-    pub properties: Vec<(String, String)>,
-}
-
 /// The advanced-query report, preserved verbatim from `AdvancedResult` (M5):
 /// OG/TQL sources report an empty `ignored` and `supported = true`.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -1244,14 +1238,6 @@ pub struct QueryReport {
     #[serde(default)]
     pub ignored: Vec<String>,
     pub supported: bool,
-}
-
-/// The anchor-specific result rows (SPEC §7.1, K16).
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(tag = "anchor", rename_all = "snake_case")]
-pub enum QueryRows {
-    Block { groups: Vec<crate::model::RefGroup> },
-    Page { pages: Vec<PageRow> },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -1314,32 +1300,6 @@ pub struct QueryStatistics {
     pub grouping_status: QueryStatisticsGroupingStatus,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct QueryResult {
-    #[serde(flatten)]
-    pub rows: QueryRows,
-    #[serde(default)]
-    pub diagnostics: Vec<Diagnostic>,
-    pub report: QueryReport,
-    pub total: usize,
-    /// Exact complete stored match count when the producer proved one.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub matched_total: Option<usize>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub statistics: Option<QueryStatistics>,
-    pub exceeded: bool,
-    /// The local day (`yyyymmdd`) the answer's relative dates were resolved
-    /// against, present only when the query reads one
-    /// (`ResolvedQuery::reads_today`). A caller still showing it after the
-    /// local date moves re-asks; an answer without it is day-independent
-    /// (card hB3Lv8). Stamped per call by the store's IR run, outside its
-    /// memo. In memory only: no serializer writes it (memo checkpoint, quick
-    /// share snapshot, CLI payload); the app's `query_run` command carries it
-    /// to the frontend beside the result.
-    #[serde(skip)]
-    pub as_of_day: Option<i64>,
-}
-
 /// The runtime inputs an execution binds against (SPEC §4.4, §7.1, R5).
 ///
 /// It exists because an advanced query's answer is a function of WHERE and WHEN
@@ -1348,7 +1308,7 @@ pub struct QueryResult {
 /// execution happens on. Both used to be folded in at parse time, which froze
 /// one page's and one day's answer into a value the caller could then reuse
 /// anywhere. `query_run` and `query_explain_empty` therefore take this, and
-/// `crate::query::resolve_for_execution` is the ONE place it is consumed.
+/// `crate::resolve_for_execution` is the ONE place it is consumed.
 ///
 /// The execution DAY is deliberately not a field: it is a single snapshot taken
 /// per execution by the resolver, so that a rollover between the page-anchored
@@ -1384,7 +1344,7 @@ impl ExecutionContext {
 /// nothing" instead of "this query was never bound".
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ExplainEmptyResult {
-    pub rows: Vec<crate::query::view::EmptyExplanation>,
+    pub rows: Vec<crate::view::EmptyExplanation>,
     #[serde(default)]
     pub diagnostics: Vec<Diagnostic>,
     pub report: QueryReport,

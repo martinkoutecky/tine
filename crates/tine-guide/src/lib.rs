@@ -877,9 +877,9 @@ mod search_guide_tests {
                 }
                 None => continue,
             };
-            let (query, _) = tine_core::query::parse_query_input(
+            let (query, _) = tine_query::parse_query_input(
                 &text,
-                tine_core::query::QueryInput::Tql,
+                tine_query::QueryInput::Tql,
                 tine_config::date::JournalDate::from_ordinal(20261018),
                 tine_core::query::registry::Registry::none(),
             );
@@ -2010,15 +2010,15 @@ mod query_guide_tests {
         let example = &workflow.markdown[start + 1..];
         let example = &example[..example.find('`').expect("closed code span")];
         let today = tine_config::date::JournalDate::today();
-        let (query, _) = tine_core::query::parse_query_input(
+        let (query, _) = tine_query::parse_query_input(
             example,
-            tine_core::query::QueryInput::Og,
+            tine_query::QueryInput::Og,
             today,
             tine_core::query::registry::Registry::none(),
         );
-        let result = tine_core::query::resolve_for_execution(
+        let result = tine_query::resolve_for_execution(
             &query,
-            &tine_core::query::ir::ExecutionContext::none(),
+            &tine_query::ir::ExecutionContext::none(),
             today,
         );
         assert!(result.report().supported, "{example}");

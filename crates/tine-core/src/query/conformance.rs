@@ -6,9 +6,9 @@
 //! Master's truth-table and case-matrix halves evaluate queries end to end
 //! over a graph; they belong with execution (og lane Q2) and are not here.
 
-use crate::query::ir::Anchor;
-use crate::query::{parse_query_text, QueryDialect};
 use tine_config::date::JournalDate;
+use tine_query::ir::Anchor;
+use tine_query::{parse_query_text, QueryDialect};
 
 /// SPEC §6.2's frozen atom fixture vectors, in the module gate 3 runs.
 ///
@@ -85,13 +85,22 @@ fn the_frozen_atom_fixture_vectors_hold() {
 // recovers them, and that a refusal writes nothing.
 // ---------------------------------------------------------------------------
 
-use crate::query::ir::{
+use crate::query::registry::Registry;
+use tine_query::ir::{
     Attr, CmpOp, DiagnosticKind, Filter, Quant, Query, Rel, Source, ViewSettings,
 };
-use crate::query::macro_text::{macro_safe, query_macro_extent, recognizable_macro, FormFamily};
-use crate::query::print::{query_print, PrintDialect};
-use crate::query::registry::Registry;
-use crate::query::tql::parse_tql;
+use tine_query::macro_text::{macro_safe, query_macro_extent, recognizable_macro, FormFamily};
+use tine_query::print::{query_print, PrintDialect};
+
+/// The TQL pane parse, through the language's public entry (TQL reads no day).
+fn parse_tql(source: &str, registry: &Registry) -> (Query, ViewSettings) {
+    tine_query::parse_query_text_with_registry(
+        source,
+        QueryDialect::Tql,
+        tine_config::date::JournalDate::today(),
+        registry,
+    )
+}
 
 /// A block-anchored, empty-view, source-free query over `filter` — the shape
 /// §4.3.1's literal output table is stated for.
@@ -245,7 +254,7 @@ fn split_and_extent_agree_on_the_lone_brace_semicolon_and_escaped_quote_cases() 
         let options = "{:title \"T\"}";
         let argument = format!("{form} {options}");
         let (split_form, split_options) =
-            crate::query::macro_text::split_trailing_map(&argument, FormFamily::Tql);
+            tine_query::macro_text::split_trailing_map(&argument, FormFamily::Tql);
         assert_eq!(
             (split_form.as_str(), split_options.as_str()),
             (form, options)
@@ -254,7 +263,7 @@ fn split_and_extent_agree_on_the_lone_brace_semicolon_and_escaped_quote_cases() 
         let extent = query_macro_extent(&raw).expect("a macro");
         assert_eq!(extent.argument, argument);
         let (again_form, again_options) =
-            crate::query::macro_text::split_trailing_map(&extent.argument, FormFamily::Tql);
+            tine_query::macro_text::split_trailing_map(&extent.argument, FormFamily::Tql);
         assert_eq!(
             (again_form, again_options),
             (split_form, split_options),
@@ -528,7 +537,7 @@ fn a_capsule_preserves_line_breaks_quotes_braces_and_unicode() {
         "",
     ] {
         let query = builder(Filter::raw(payload, DiagnosticKind::Syntax));
-        let printed = crate::query::print::print_tql(&query);
+        let printed = tine_query::print::print_tql(&query);
         let again = parse_tql(&printed, Registry::none()).0;
         assert_eq!(
             again.normalized().filter,
@@ -551,7 +560,7 @@ fn every_diagnostic_kind_round_trips_through_its_capsule() {
         DiagnosticKind::Size,
     ] {
         let query = builder(Filter::raw("(frobnicate x)", kind));
-        let printed = crate::query::print::print_tql(&query);
+        let printed = tine_query::print::print_tql(&query);
         let again = parse_tql(&printed, Registry::none()).0;
         assert_eq!(
             again.normalized().filter,
@@ -629,7 +638,7 @@ fn the_legacy_regex_head_and_the_tql_regexp_spelling_are_the_same_leaf() {
     // The printer emits the TQL spelling, which parses back to the same leaf.
     // The pane layout omits the default block anchor (§4.3); the persisted
     // macro form never does.
-    let printed = crate::query::print::print_tql(&og);
+    let printed = tine_query::print::print_tql(&og);
     assert_eq!(printed, "content regexp '^a.*b$'");
     assert_eq!(
         query_print(&og, &ViewSettings::default(), PrintDialect::TqlMacro, false)
@@ -662,7 +671,7 @@ fn regexp_is_content_only_and_rlike_is_not_a_second_spelling() {
         Filter::not(Filter::attr(
             Attr::Content,
             CmpOp::Regex,
-            crate::query::ir::Value::text("a")
+            tine_query::ir::Value::text("a")
         ))
     );
 }
@@ -671,7 +680,7 @@ fn regexp_is_content_only_and_rlike_is_not_a_second_spelling() {
 // §7.1 — the macro-input dispatch (C3)
 // ---------------------------------------------------------------------------
 
-use crate::query::{parse_query_input, QueryInput};
+use tine_query::{parse_query_input, QueryInput};
 
 fn parsed(text: &str, input: QueryInput) -> Query {
     parse_query_input(
@@ -795,8 +804,8 @@ const CURRENT_PAGE_QUERY: &str = "{:query [:find (pull ?b [*]) \
 :in $ ?p :where [?page :block/name ?p] [?b :block/refs ?page]] \
 :inputs [:current-page]}";
 
-fn advanced_query(source: &str) -> crate::query::ir::Query {
-    crate::query::parse_query_input(
+fn advanced_query(source: &str) -> tine_query::ir::Query {
+    tine_query::parse_query_input(
         source,
         QueryInput::Advanced,
         JournalDate::today(),
@@ -815,9 +824,9 @@ fn resolution_replaces_the_provisional_inspection_diagnostic() {
         query.is_invalid(),
         "the unresolved preview is not executable IR (§4.4)"
     );
-    let resolved = crate::query::resolve_for_execution(
+    let resolved = tine_query::resolve_for_execution(
         &query,
-        &crate::query::ir::ExecutionContext::on_page("Beta"),
+        &tine_query::ir::ExecutionContext::on_page("Beta"),
         JournalDate::today(),
     );
     assert!(
@@ -844,9 +853,9 @@ fn og_and_tql_resolve_to_themselves_with_an_empty_report() {
         ("@block and task = 'TODO'", QueryDialect::Tql),
     ] {
         let (query, _) = parse_query_text(text, dialect, JournalDate::today());
-        let resolved = crate::query::resolve_for_execution(
+        let resolved = tine_query::resolve_for_execution(
             &query,
-            &crate::query::ir::ExecutionContext::on_page("Anywhere"),
+            &tine_query::ir::ExecutionContext::on_page("Anywhere"),
             JournalDate::today(),
         );
         assert_eq!(resolved.query().filter, query.filter, "{text}");
@@ -864,7 +873,7 @@ fn og_and_tql_resolve_to_themselves_with_an_empty_report() {
 /// the IR's own recognizer says so.
 #[test]
 fn match_is_legal_only_on_content() {
-    use crate::query::ir::{Attr, CmpOp, Filter, Value};
+    use tine_query::ir::{Attr, CmpOp, Filter, Value};
     for (tql, ok) in [
         ("@block and content match 'x'", true),
         ("@block and task match 'x'", false),

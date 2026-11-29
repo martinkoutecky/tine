@@ -3,11 +3,10 @@
 //! `query_explain_empty`. Every graph read runs on the blocking pool; og's
 //! command errors are strings.
 
-use tine_core::query::ir::{
-    ExecutionContext, ExplainEmptyResult, Query, QueryResult, RegistrySnapshot, ViewSettings,
-};
-use tine_core::query::print::PrintDialect;
+use tine_query::ir::{ExecutionContext, ExplainEmptyResult, Query, RegistrySnapshot, ViewSettings};
+
 use tine_core::query::wire_parse::{ParsedQuery, QueryTextDialect};
+use tine_core::query::QueryResult;
 #[cfg(test)]
 use tine_core::{query::registry::Registry, query::wire_parse::parse_query_pair};
 #[cfg(test)]
@@ -16,6 +15,7 @@ use tine_graph_features::query_wire::{
     explain_empty, parse, registry, run_wire, tagged_pages as tagged_pages_answer,
     validate_query_source, QueryRunAnswer, QUERY_CANCELLED,
 };
+use tine_query::print::PrintDialect;
 use tine_store::{Cancel, IrAnswer, IrRequest, WholeGraph};
 
 use crate::state::{slot_for_context, GraphContext};
@@ -41,19 +41,17 @@ fn print_query_text(
     dialect: PrintDialect,
     preserve_form: bool,
 ) -> Result<String, String> {
-    tine_core::query::print::query_print(query, view, dialect, preserve_form).map_err(
-        |diagnostic| {
-            let reason = match diagnostic.kind {
-                tine_core::query::ir::DiagnosticKind::NotApplicable => "not_applicable",
-                _ => "syntax",
-            };
-            // The diagnostic travels as structure (JSON), never as prose.
-            format!(
-                "query-print-refused:{reason}:{}",
-                serde_json::to_string(&diagnostic).unwrap_or_default()
-            )
-        },
-    )
+    tine_query::print::query_print(query, view, dialect, preserve_form).map_err(|diagnostic| {
+        let reason = match diagnostic.kind {
+            tine_query::ir::DiagnosticKind::NotApplicable => "not_applicable",
+            _ => "syntax",
+        };
+        // The diagnostic travels as structure (JSON), never as prose.
+        format!(
+            "query-print-refused:{reason}:{}",
+            serde_json::to_string(&diagnostic).unwrap_or_default()
+        )
+    })
 }
 
 /// Run a graph read on the blocking pool. The closure gets this request's own
@@ -130,7 +128,7 @@ pub(crate) async fn query_print(
 /// still refuse text that fails the macro-safety check. Pure.
 #[tauri::command]
 pub(crate) async fn query_og_expressible(query: Query, view: ViewSettings) -> bool {
-    tine_core::query::print::og_expressible(&query, &view)
+    tine_query::print::og_expressible(&query, &view)
 }
 
 /// SPEC §7.1 `query_registry`: the observed property registry (§6.1), at most
@@ -315,10 +313,10 @@ mod tests {
         )
         .unwrap();
         match result.rows {
-            tine_core::query::ir::QueryRows::Page { pages } => {
+            tine_core::query::QueryRows::Page { pages } => {
                 pages.into_iter().map(|row| row.name).collect()
             }
-            tine_core::query::ir::QueryRows::Block { groups } => groups
+            tine_core::query::QueryRows::Block { groups } => groups
                 .into_iter()
                 .flat_map(|group| group.blocks)
                 .map(|block| block.raw.lines().next().unwrap_or("").to_string())
@@ -352,14 +350,14 @@ mod tests {
         let og = parsed("(and (task TODO) [[Project]])", QueryTextDialect::Og);
         let printed = print_query_text(&og.query, &og.view, PrintDialect::Og, false).unwrap();
         assert!(printed.starts_with('('), "{printed}");
-        assert!(tine_core::query::print::og_expressible(&og.query, &og.view));
+        assert!(tine_query::print::og_expressible(&og.query, &og.view));
         let tql_only = parsed("any(children, task = 'DONE')", QueryTextDialect::Tql);
         assert!(
             !tql_only.query.is_invalid(),
             "{:?}",
             tql_only.query.diagnostics
         );
-        assert!(!tine_core::query::print::og_expressible(
+        assert!(!tine_query::print::og_expressible(
             &tql_only.query,
             &tql_only.view
         ));
@@ -495,10 +493,10 @@ mod tests {
             )
             .unwrap();
             let rows = match &result.rows {
-                tine_core::query::ir::QueryRows::Block { groups } => first_lines(groups),
+                tine_core::query::QueryRows::Block { groups } => first_lines(groups),
                 // An invalid source answers no rows under either anchor.
-                tine_core::query::ir::QueryRows::Page { pages } if pages.is_empty() => Vec::new(),
-                tine_core::query::ir::QueryRows::Page { .. } => {
+                tine_core::query::QueryRows::Page { pages } if pages.is_empty() => Vec::new(),
+                tine_core::query::QueryRows::Page { .. } => {
                     panic!("{source}: block rows expected")
                 }
             };
@@ -570,12 +568,12 @@ mod tests {
             .unwrap()
             .rows
             {
-                tine_core::query::ir::QueryRows::Block { groups } => groups
+                tine_core::query::QueryRows::Block { groups } => groups
                     .into_iter()
                     .flat_map(|group| group.blocks)
                     .map(|block| block.raw.lines().next().unwrap_or("").to_string())
                     .collect::<Vec<_>>(),
-                tine_core::query::ir::QueryRows::Page { pages } => {
+                tine_core::query::QueryRows::Page { pages } => {
                     pages.into_iter().map(|row| row.name).collect()
                 }
             }

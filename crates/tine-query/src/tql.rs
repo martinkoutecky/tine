@@ -39,7 +39,7 @@ use calls::*;
 use prepass::*;
 use vocabulary::*;
 
-use crate::query::ir::{
+use crate::ir::{
     decode_raw_hex, encode_raw_hex, Anchor, Attr, CapsuleError, CmpOp, Diagnostic, DiagnosticKind,
     Filter, Quant, Query, Rel, Source, Span, Value, ValueType, ViewSettings,
 };
@@ -52,12 +52,9 @@ const RECURSION_LIMIT: usize = 64;
 ///
 /// The registry changes exactly one thing: an unknown identifier or function
 /// names the nearest property keys the graph actually has (§4.2.2). Nothing is
-/// ever rewritten — a suggestion is text. Pass
-/// [`crate::query::registry::Registry::none`] where there is no graph.
-pub(crate) fn parse_tql(
-    text: &str,
-    registry: &crate::query::registry::Registry,
-) -> (Query, ViewSettings) {
+/// ever rewritten — a suggestion is text. Pass `&()` where there is no
+/// graph.
+pub(crate) fn parse_tql(text: &str, registry: &dyn crate::IndexRead) -> (Query, ViewSettings) {
     parse_tql_with_options(text, String::new(), registry)
 }
 
@@ -71,7 +68,7 @@ pub(crate) fn parse_tql(
 pub(crate) fn parse_tql_with_options(
     text: &str,
     og_options: String,
-    registry: &crate::query::registry::Registry,
+    registry: &dyn crate::IndexRead,
 ) -> (Query, ViewSettings) {
     lower_tql(text, og_options, registry, None)
 }
@@ -84,21 +81,16 @@ pub(crate) fn parse_tql_with_options(
 /// `[[x]]` the pre-pass spelled as a literal are never reported. The rename of
 /// an export definition's page selector is the reader
 /// (`crate::export_definition`). O(text).
-pub(crate) fn page_name_literals(text: &str) -> Vec<(std::ops::Range<usize>, String)> {
+pub fn page_name_literals(text: &str) -> Vec<(std::ops::Range<usize>, String)> {
     let mut found = Vec::new();
-    lower_tql(
-        text,
-        String::new(),
-        crate::query::registry::Registry::none(),
-        Some(&mut found),
-    );
+    lower_tql(text, String::new(), &(), Some(&mut found));
     found
 }
 
 fn lower_tql(
     text: &str,
     og_options: String,
-    registry: &crate::query::registry::Registry,
+    registry: &dyn crate::IndexRead,
     name_literals: Option<&mut Vec<(std::ops::Range<usize>, String)>>,
 ) -> (Query, ViewSettings) {
     let mut diagnostics = Vec::new();
@@ -240,7 +232,7 @@ struct Lower<'a> {
     /// The snapshot `UnknownIdent` suggestions are drawn from (§4.2.2, §6.2).
     /// Never consulted for anything else: the vocabulary is the whitelist in
     /// this file, not whatever keys a graph happens to hold.
-    registry: &'a crate::query::registry::Registry,
+    registry: &'a dyn crate::IndexRead,
     /// How many `off(…)` calls enclose the node being lowered. A diagnostic
     /// raised inside one is `disabled` — the row renders greyed with its
     /// message and does NOT invalidate the query (§3.5). Disabled state is
@@ -637,8 +629,8 @@ impl Lower<'_> {
         // The IR's LIKE pattern always escapes with `\`; an `ESCAPE 'c'` clause
         // is re-encoded into that convention here, so the stored pattern means
         // what the author wrote and prints back without the clause.
-        let text = crate::query::text::reencode_like_escape(&text, escape);
-        match crate::query::text::LikePattern::compile(&text).starts_with_prefix() {
+        let text = crate::text::reencode_like_escape(&text, escape);
+        match crate::text::LikePattern::compile(&text).starts_with_prefix() {
             Some(prefix) => self.build(target, CmpOp::StartsWith, Value::text(prefix), ty),
             None => self.build(target, CmpOp::Like, Value::text(text), ty),
         }
@@ -780,11 +772,11 @@ impl Lower<'_> {
                 match (name.as_str(), args.len()) {
                     ("prop", 1) => self.string_arg(args[0]).map(|key| Target::Prop {
                         through_page: false,
-                        key: crate::doc::property_key_norm(&key),
+                        key: tine_outline::property_visibility::normalize(&key),
                     }),
                     ("page_prop", 1) => self.string_arg(args[0]).map(|key| Target::Prop {
                         through_page: scope == Scope::Block,
-                        key: crate::doc::property_key_norm(&key),
+                        key: tine_outline::property_visibility::normalize(&key),
                     }),
                     _ => {
                         self.reject_ident(
@@ -883,14 +875,14 @@ impl Lower<'_> {
     }
 
     /// A date literal; an out-of-range relative offset is a diagnostic, never
-    /// a garbage day (the [`DateToken`](crate::query::DateToken) grammar).
+    /// a garbage day (the [`DateToken`](crate::DateToken) grammar).
     fn date(&mut self, text: &str) -> Option<Value> {
-        if crate::query::DateToken::parse(text) == Some(crate::query::DateToken::OutOfRange) {
+        if crate::DateToken::parse(text) == Some(crate::DateToken::OutOfRange) {
             self.reject(
                 DiagnosticKind::Syntax,
                 format!(
                     "date offset `{text}` is out of range (at most {} years)",
-                    crate::query::MAX_DATE_OFFSET_YEARS
+                    crate::MAX_DATE_OFFSET_YEARS
                 ),
             );
             return None;
@@ -1070,7 +1062,7 @@ impl Lower<'_> {
         else {
             return Filter::False;
         };
-        match decode_raw_hex(&kind_name, &hex, crate::query::QUERY_SOURCE_MAX_BYTES) {
+        match decode_raw_hex(&kind_name, &hex, crate::QUERY_SOURCE_MAX_BYTES) {
             Ok((kind, text)) => {
                 self.diagnose(Diagnostic::new(kind, retained_message(kind, &text)));
                 Filter::raw(text, kind)
@@ -1156,10 +1148,10 @@ impl Lower<'_> {
             );
         };
         let dir = match positional.get(2) {
-            None => crate::query::ir::NearDir::Both,
+            None => crate::ir::NearDir::Both,
             Some(Expr::Value(value)) => match &value.value {
                 SqlValue::SingleQuotedString(text) => {
-                    match crate::query::ir::NearDir::from_tql_name(text) {
+                    match crate::ir::NearDir::from_tql_name(text) {
                         Some(dir) => dir,
                         None => {
                             return self.reject(
@@ -1201,7 +1193,7 @@ impl Lower<'_> {
                         Filter::attr(
                             Attr::Key,
                             CmpOp::Eq,
-                            Value::text(crate::doc::property_key_norm(&key)),
+                            Value::text(tine_outline::property_visibility::normalize(&key)),
                         ),
                         atom,
                     ]),

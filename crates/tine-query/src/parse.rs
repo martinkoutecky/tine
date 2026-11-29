@@ -8,8 +8,7 @@
 use super::advanced_patterns::{lower_advanced, LoweringDay};
 use super::ir::{self, Anchor, Filter, Query, Source, ViewSettings};
 use super::{
-    is_advanced, macro_text, og, query_nesting_within_limit, query_source_within_limit, registry,
-    tql,
+    is_advanced, macro_text, og, query_nesting_within_limit, query_source_within_limit, tql,
 };
 use tine_config::date::JournalDate;
 
@@ -37,7 +36,7 @@ pub fn parse_query_text(
     dialect: QueryDialect,
     today: JournalDate,
 ) -> (Query, ViewSettings) {
-    parse_query_text_with_registry(query_src, dialect, today, registry::Registry::none())
+    parse_query_text_with_registry(query_src, dialect, today, &())
 }
 
 /// [`parse_query_text`] against a registry snapshot. The parse is identical;
@@ -48,7 +47,7 @@ pub fn parse_query_text_with_registry(
     query_src: &str,
     dialect: QueryDialect,
     today: JournalDate,
-    registry: &registry::Registry,
+    registry: &dyn crate::IndexRead,
 ) -> (Query, ViewSettings) {
     match dialect {
         QueryDialect::Og => parse_query_source(query_src, today),
@@ -160,17 +159,17 @@ pub fn parse_query_input(
     text: &str,
     input: QueryInput,
     today: JournalDate,
-    registry: &registry::Registry,
+    registry: &dyn crate::IndexRead,
 ) -> (Query, ViewSettings) {
     let (query, view, _) = parse_query_input_details(text, input, today, registry);
     (query, view)
 }
 
-pub(super) fn parse_query_input_details(
+pub fn parse_query_input_details(
     text: &str,
     input: QueryInput,
     today: JournalDate,
-    registry: &registry::Registry,
+    registry: &dyn crate::IndexRead,
 ) -> (Query, ViewSettings, bool) {
     let parsed = match input {
         QueryInput::Og => parse_query_source(text, today),

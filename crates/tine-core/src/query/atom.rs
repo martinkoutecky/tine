@@ -31,8 +31,8 @@
 //! saying which property value produced each (K11).
 
 use crate::doc::property_key_norm;
-use crate::query::ir::ObservedType;
 use tine_config::date::JournalDate;
+use tine_query::ir::ObservedType;
 use unicode_normalization::UnicodeNormalization;
 
 mod parse_config;
@@ -414,16 +414,6 @@ impl Atom {
     /// The class this atom belongs to in the registry's histogram.
     pub fn class(&self, config: &ParseConfig) -> ObservedType {
         classify_text(&self.text, self.origin, config)
-    }
-}
-
-/// A number written back as a comparison operand: integers without a `.0` tail,
-/// so `prop('k') = 12` compares against the atom text `12`.
-pub fn format_number(number: f64) -> String {
-    if number.fract() == 0.0 && number.abs() < 1e15 {
-        format!("{}", number as i64)
-    } else {
-        format!("{number}")
     }
 }
 

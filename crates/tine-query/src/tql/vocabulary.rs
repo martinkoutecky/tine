@@ -6,7 +6,7 @@
 use sqlparser::ast::{BinaryOperator, Expr, UnaryOperator, Value as SqlValue};
 
 use super::Target;
-use crate::query::ir::{Attr, CmpOp, ValueType};
+use crate::ir::{Attr, CmpOp, ValueType};
 
 pub(super) fn block_attr(name: &str) -> Option<(Attr, ValueType)> {
     Some(match name {
@@ -130,7 +130,7 @@ pub(super) fn op_applies(target: &Target, op: CmpOp, ty: ValueType) -> bool {
             matches!(ty, ValueType::Number | ValueType::Date)
         }
         CmpOp::In | CmpOp::NotIn => !matches!(ty, ValueType::Date | ValueType::Checkbox),
-        CmpOp::Like | CmpOp::StartsWith => matches!(ty, ValueType::Text | ValueType::Ref),
+        CmpOp::Like | CmpOp::StartsWith => ty == ValueType::Text,
         CmpOp::Match => matches!(
             target,
             Target::Attr {
@@ -206,11 +206,11 @@ pub(super) fn is_day_ordinal(text: &str) -> bool {
 }
 
 /// `'2026-09-04'` or a SIGNED relative `'-7d'` / `'+2w'` / `'-1m'` / `'-1y'`:
-/// the subset of the [`DateToken`](crate::query::DateToken) grammar that types
+/// the subset of the [`DateToken`](crate::DateToken) grammar that types
 /// a quoted TQL literal as a date (Rule 3: one grammar, no local recognizer).
 /// An out-of-range offset still types as a date, so it is diagnosed.
 pub(super) fn is_date_literal(text: &str) -> bool {
-    use crate::query::DateToken;
+    use crate::DateToken;
     if text != text.trim() {
         return false;
     }

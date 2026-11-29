@@ -28,11 +28,11 @@
 //! lists and explicit same-operator parentheses exactly: those boundaries are
 //! controls in the query sheet even when boolean evaluation could flatten them.
 
-use crate::query::ir::{
+use crate::ir::{
     Anchor, Attr, CmpOp, Diagnostic, DiagnosticKind, Filter, Leaf, Quant, Query, Rel, SortDir,
     Source, Value, ViewSettings,
 };
-use crate::query::macro_text::{self, FormFamily};
+use crate::macro_text::{self, FormFamily};
 
 /// The four printed forms of a query (§4.3, §7.1).
 ///
@@ -366,7 +366,7 @@ fn tql_expr(filter: &Filter, context: Prec) -> String {
         Filter::Raw { text, kind, .. } => format!(
             "raw_hex({}, {})",
             sql_string(kind.capsule_name()),
-            sql_string(&crate::query::ir::encode_raw_hex(text))
+            sql_string(&crate::ir::encode_raw_hex(text))
         ),
         // Below the root every `Off` prints inline as the function form, which
         // is legal TQL (§4.2.3) and is what the parser reads back.
@@ -424,7 +424,7 @@ fn tql_leaf(leaf: &Leaf, through_page: bool) -> String {
             // The canonical form (docs/contracts/tql-links-near.md): the
             // default direction is not printed.
             let mut text = format!("near({}, {k}", tql_expr(seeds, Prec::Or));
-            if *dir != crate::query::ir::NearDir::Both {
+            if *dir != crate::ir::NearDir::Both {
                 text.push_str(&format!(", {}", sql_string(dir.tql_name())));
             }
             text.push(')');
@@ -601,10 +601,7 @@ fn tql_comparison(subject: &str, op: CmpOp, value: &Value) -> String {
         CmpOp::StartsWith => match value {
             Value::Text { text } => format!(
                 "{subject} like {}",
-                sql_string(&format!(
-                    "{}%",
-                    crate::query::text::escape_like_literal(text)
-                ))
+                sql_string(&format!("{}%", crate::text::escape_like_literal(text)))
             ),
             other => format!("{subject} like {}", tql_value(other)),
         },
@@ -625,7 +622,7 @@ fn tql_comparison(subject: &str, op: CmpOp, value: &Value) -> String {
 fn tql_value(value: &Value) -> String {
     match value {
         Value::Text { text } => sql_string(text),
-        Value::Number { number } => crate::query::atom::format_number(*number),
+        Value::Number { number } => crate::ir::format_number(*number),
         // `today` is a vocabulary identifier; every other relative or absolute
         // date is a quoted literal (§4.2.1).
         Value::Date { literal } if literal.eq_ignore_ascii_case("today") => "today".to_string(),
@@ -639,7 +636,7 @@ fn tql_value(value: &Value) -> String {
     }
 }
 
-pub(crate) fn sql_string(text: &str) -> String {
+pub fn sql_string(text: &str) -> String {
     format!("'{}'", text.replace('\'', "''"))
 }
 
@@ -777,7 +774,7 @@ fn og_attr(attr: Attr, op: CmpOp, value: &Value, on_page: bool) -> Option<String
             let Value::Text { text } = value else {
                 return None;
             };
-            crate::query::og::plain_like_substring(text).map(|plain| quote_str(&plain))
+            crate::og::plain_like_substring(text).map(|plain| quote_str(&plain))
         }
         (Attr::Task, CmpOp::In) => Some(og_words("task", list_of(value)?)),
         (Attr::Priority, CmpOp::In) => Some(og_words("priority", list_of(value)?)),
@@ -919,12 +916,12 @@ fn og_timestamp_between(field: &str, value: &Value) -> Option<String> {
             return None;
         };
         let text = literal.trim();
-        if !crate::query::is_timestamp_token(text) {
+        if !crate::is_timestamp_token(text) {
             return None;
         }
         // A journal title is the one shape that needs its brackets back.
         Some(
-            if crate::query::DateToken::parse(text).is_some_and(|token| !token.prints_bare()) {
+            if crate::DateToken::parse(text).is_some_and(|token| !token.prints_bare()) {
                 format!("[[{text}]]")
             } else {
                 text.to_string()
@@ -953,16 +950,16 @@ fn date_bound(value: &Value) -> Option<String> {
     })
 }
 
-/// The [`DateToken`](crate::query::DateToken) grammar's own answer, so the
+/// The [`DateToken`](crate::DateToken) grammar's own answer, so the
 /// printer and the resolver cannot drift (Rule 3). A non-date literal is
 /// written as a page title, `[[ ]]`.
 fn is_bare_date_token(text: &str) -> bool {
-    crate::query::DateToken::parse(text).is_some_and(|token| token.prints_bare())
+    crate::DateToken::parse(text).is_some_and(|token| token.prints_bare())
 }
 
 /// A DSL double-quoted string with `\` and `"` escaped, so a value containing a
 /// quote round-trips through `og::read_string`.
-pub(crate) fn quote_str(text: &str) -> String {
+pub fn quote_str(text: &str) -> String {
     format!("\"{}\"", text.replace('\\', "\\\\").replace('"', "\\\""))
 }
 
@@ -977,7 +974,7 @@ fn needs_quote(text: &str) -> bool {
 
 /// `text` as one OG DSL word: bare when the reader keeps it whole, else an
 /// EDN string.
-pub(crate) fn word(text: &str) -> String {
+pub fn word(text: &str) -> String {
     if needs_quote(text) {
         quote_str(text)
     } else {

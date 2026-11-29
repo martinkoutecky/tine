@@ -1,0 +1,991 @@
+pub mod tine_query
+pub mod tine_query::advanced_sort
+pub struct tine_query::advanced_sort::AdvancedResultSort
+impl tine_query::advanced_sort::AdvancedResultSort
+pub fn tine_query::advanced_sort::AdvancedResultSort::decorate(&self, &tine_query::advanced_sort::AdvancedSortRow<'_>) -> alloc::vec::Vec<tine_query::sort::SortDecor>
+pub fn tine_query::advanced_sort::AdvancedResultSort::view_sort(&self) -> alloc::vec::Vec<(tine_query::ir::Field, tine_query::ir::SortDir)>
+impl core::clone::Clone for tine_query::advanced_sort::AdvancedResultSort
+pub fn tine_query::advanced_sort::AdvancedResultSort::clone(&self) -> tine_query::advanced_sort::AdvancedResultSort
+impl core::fmt::Debug for tine_query::advanced_sort::AdvancedResultSort
+pub fn tine_query::advanced_sort::AdvancedResultSort::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct tine_query::advanced_sort::AdvancedSortRow<'a>
+pub tine_query::advanced_sort::AdvancedSortRow::content: core::option::Option<&'a str>
+pub tine_query::advanced_sort::AdvancedSortRow::deadline: core::option::Option<i64>
+pub tine_query::advanced_sort::AdvancedSortRow::priority: core::option::Option<&'a str>
+pub tine_query::advanced_sort::AdvancedSortRow::scheduled: core::option::Option<i64>
+pub fn tine_query::advanced_sort::advanced_result_sort(&str) -> core::option::Option<tine_query::advanced_sort::AdvancedResultSort>
+pub mod tine_query::ir
+pub enum tine_query::ir::AggFn
+pub tine_query::ir::AggFn::Avg
+pub tine_query::ir::AggFn::Count
+pub tine_query::ir::AggFn::Sum
+impl core::clone::Clone for tine_query::ir::AggFn
+pub fn tine_query::ir::AggFn::clone(&self) -> tine_query::ir::AggFn
+impl core::cmp::Eq for tine_query::ir::AggFn
+impl core::cmp::PartialEq for tine_query::ir::AggFn
+pub fn tine_query::ir::AggFn::eq(&self, &tine_query::ir::AggFn) -> bool
+impl core::fmt::Debug for tine_query::ir::AggFn
+pub fn tine_query::ir::AggFn::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_query::ir::AggFn
+impl core::marker::StructuralPartialEq for tine_query::ir::AggFn
+impl serde_core::ser::Serialize for tine_query::ir::AggFn
+pub fn tine_query::ir::AggFn::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_query::ir::AggFn
+pub fn tine_query::ir::AggFn::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub enum tine_query::ir::Anchor
+pub tine_query::ir::Anchor::Block
+pub tine_query::ir::Anchor::Page
+impl core::clone::Clone for tine_query::ir::Anchor
+pub fn tine_query::ir::Anchor::clone(&self) -> tine_query::ir::Anchor
+impl core::cmp::Eq for tine_query::ir::Anchor
+impl core::cmp::PartialEq for tine_query::ir::Anchor
+pub fn tine_query::ir::Anchor::eq(&self, &tine_query::ir::Anchor) -> bool
+impl core::fmt::Debug for tine_query::ir::Anchor
+pub fn tine_query::ir::Anchor::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_query::ir::Anchor
+impl core::marker::StructuralPartialEq for tine_query::ir::Anchor
+impl serde_core::ser::Serialize for tine_query::ir::Anchor
+pub fn tine_query::ir::Anchor::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_query::ir::Anchor
+pub fn tine_query::ir::Anchor::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub enum tine_query::ir::Attr
+pub tine_query::ir::Attr::AtomCount
+pub tine_query::ir::Attr::Content
+pub tine_query::ir::Attr::CreatedAt
+pub tine_query::ir::Attr::Day
+pub tine_query::ir::Attr::Deadline
+pub tine_query::ir::Attr::Journal
+pub tine_query::ir::Attr::Key
+pub tine_query::ir::Attr::LastModifiedAt
+pub tine_query::ir::Attr::Name
+pub tine_query::ir::Attr::Namespace
+pub tine_query::ir::Attr::Priority
+pub tine_query::ir::Attr::Scheduled
+pub tine_query::ir::Attr::Task
+pub tine_query::ir::Attr::UsedAsTag
+pub tine_query::ir::Attr::Value
+impl core::clone::Clone for tine_query::ir::Attr
+pub fn tine_query::ir::Attr::clone(&self) -> tine_query::ir::Attr
+impl core::cmp::Eq for tine_query::ir::Attr
+impl core::cmp::PartialEq for tine_query::ir::Attr
+pub fn tine_query::ir::Attr::eq(&self, &tine_query::ir::Attr) -> bool
+impl core::fmt::Debug for tine_query::ir::Attr
+pub fn tine_query::ir::Attr::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_query::ir::Attr
+impl core::marker::StructuralPartialEq for tine_query::ir::Attr
+impl serde_core::ser::Serialize for tine_query::ir::Attr
+pub fn tine_query::ir::Attr::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_query::ir::Attr
+pub fn tine_query::ir::Attr::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub enum tine_query::ir::Cardinality
+pub tine_query::ir::Cardinality::Many
+pub tine_query::ir::Cardinality::One
+impl core::clone::Clone for tine_query::ir::Cardinality
+pub fn tine_query::ir::Cardinality::clone(&self) -> tine_query::ir::Cardinality
+impl core::cmp::Eq for tine_query::ir::Cardinality
+impl core::cmp::PartialEq for tine_query::ir::Cardinality
+pub fn tine_query::ir::Cardinality::eq(&self, &tine_query::ir::Cardinality) -> bool
+impl core::fmt::Debug for tine_query::ir::Cardinality
+pub fn tine_query::ir::Cardinality::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_query::ir::Cardinality
+impl core::marker::StructuralPartialEq for tine_query::ir::Cardinality
+impl serde_core::ser::Serialize for tine_query::ir::Cardinality
+pub fn tine_query::ir::Cardinality::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_query::ir::Cardinality
+pub fn tine_query::ir::Cardinality::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub enum tine_query::ir::CmpOp
+pub tine_query::ir::CmpOp::Between
+pub tine_query::ir::CmpOp::Eq
+pub tine_query::ir::CmpOp::Ge
+pub tine_query::ir::CmpOp::Gt
+pub tine_query::ir::CmpOp::In
+pub tine_query::ir::CmpOp::IsBlank
+pub tine_query::ir::CmpOp::IsNotSet
+pub tine_query::ir::CmpOp::IsSet
+pub tine_query::ir::CmpOp::Le
+pub tine_query::ir::CmpOp::Like
+pub tine_query::ir::CmpOp::Lt
+pub tine_query::ir::CmpOp::Match
+pub tine_query::ir::CmpOp::NotEq
+pub tine_query::ir::CmpOp::NotIn
+pub tine_query::ir::CmpOp::Regex
+pub tine_query::ir::CmpOp::StartsWith
+impl core::clone::Clone for tine_query::ir::CmpOp
+pub fn tine_query::ir::CmpOp::clone(&self) -> tine_query::ir::CmpOp
+impl core::cmp::Eq for tine_query::ir::CmpOp
+impl core::cmp::PartialEq for tine_query::ir::CmpOp
+pub fn tine_query::ir::CmpOp::eq(&self, &tine_query::ir::CmpOp) -> bool
+impl core::fmt::Debug for tine_query::ir::CmpOp
+pub fn tine_query::ir::CmpOp::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_query::ir::CmpOp
+impl core::marker::StructuralPartialEq for tine_query::ir::CmpOp
+impl serde_core::ser::Serialize for tine_query::ir::CmpOp
+pub fn tine_query::ir::CmpOp::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_query::ir::CmpOp
+pub fn tine_query::ir::CmpOp::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub enum tine_query::ir::DiagnosticKind
+pub tine_query::ir::DiagnosticKind::Depth
+pub tine_query::ir::DiagnosticKind::NotApplicable
+pub tine_query::ir::DiagnosticKind::Size
+pub tine_query::ir::DiagnosticKind::Syntax
+pub tine_query::ir::DiagnosticKind::UnknownHead
+pub tine_query::ir::DiagnosticKind::UnknownIdent
+impl core::clone::Clone for tine_query::ir::DiagnosticKind
+pub fn tine_query::ir::DiagnosticKind::clone(&self) -> tine_query::ir::DiagnosticKind
+impl core::cmp::Eq for tine_query::ir::DiagnosticKind
+impl core::cmp::PartialEq for tine_query::ir::DiagnosticKind
+pub fn tine_query::ir::DiagnosticKind::eq(&self, &tine_query::ir::DiagnosticKind) -> bool
+impl core::fmt::Debug for tine_query::ir::DiagnosticKind
+pub fn tine_query::ir::DiagnosticKind::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_query::ir::DiagnosticKind
+impl core::marker::StructuralPartialEq for tine_query::ir::DiagnosticKind
+impl serde_core::ser::Serialize for tine_query::ir::DiagnosticKind
+pub fn tine_query::ir::DiagnosticKind::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_query::ir::DiagnosticKind
+pub fn tine_query::ir::DiagnosticKind::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub enum tine_query::ir::Filter
+pub tine_query::ir::Filter::And
+pub tine_query::ir::Filter::And::items: alloc::vec::Vec<tine_query::ir::Filter>
+pub tine_query::ir::Filter::False
+pub tine_query::ir::Filter::Leaf
+pub tine_query::ir::Filter::Leaf::leaf: tine_query::ir::Leaf
+pub tine_query::ir::Filter::Not
+pub tine_query::ir::Filter::Not::inner: alloc::boxed::Box<tine_query::ir::Filter>
+pub tine_query::ir::Filter::Off
+pub tine_query::ir::Filter::Off::inner: alloc::boxed::Box<tine_query::ir::Filter>
+pub tine_query::ir::Filter::Or
+pub tine_query::ir::Filter::Or::items: alloc::vec::Vec<tine_query::ir::Filter>
+pub tine_query::ir::Filter::Raw
+pub tine_query::ir::Filter::Raw::kind: tine_query::ir::DiagnosticKind
+pub tine_query::ir::Filter::Raw::span: core::option::Option<tine_query::ir::Span>
+pub tine_query::ir::Filter::Raw::text: alloc::string::String
+pub tine_query::ir::Filter::True
+impl tine_query::ir::Filter
+pub fn tine_query::ir::Filter::and(alloc::vec::Vec<tine_query::ir::Filter>) -> tine_query::ir::Filter
+pub fn tine_query::ir::Filter::any_leaf(&self, &mut impl core::ops::function::FnMut(&tine_query::ir::Leaf) -> bool) -> bool
+pub fn tine_query::ir::Filter::attr(tine_query::ir::Attr, tine_query::ir::CmpOp, tine_query::ir::Value) -> tine_query::ir::Filter
+pub fn tine_query::ir::Filter::for_each_leaf<'a>(&'a self, &mut impl core::ops::function::FnMut(&'a tine_query::ir::Leaf))
+pub fn tine_query::ir::Filter::has_props_leaf(&self) -> bool
+pub fn tine_query::ir::Filter::is_dropped_clause(&self) -> bool
+pub fn tine_query::ir::Filter::leaf(tine_query::ir::Leaf) -> tine_query::ir::Filter
+pub fn tine_query::ir::Filter::match_sources(&self) -> alloc::vec::Vec<&str>
+pub fn tine_query::ir::Filter::near(tine_query::ir::Filter, u32, tine_query::ir::NearDir) -> tine_query::ir::Filter
+pub fn tine_query::ir::Filter::not(tine_query::ir::Filter) -> tine_query::ir::Filter
+pub fn tine_query::ir::Filter::off(tine_query::ir::Filter) -> tine_query::ir::Filter
+pub fn tine_query::ir::Filter::or(alloc::vec::Vec<tine_query::ir::Filter>) -> tine_query::ir::Filter
+pub fn tine_query::ir::Filter::page_ref(impl core::convert::Into<alloc::string::String>) -> tine_query::ir::Filter
+pub fn tine_query::ir::Filter::props_atom_test(&self) -> core::option::Option<tine_query::ir::Filter>
+pub fn tine_query::ir::Filter::props_key(&self) -> core::option::Option<alloc::string::String>
+pub fn tine_query::ir::Filter::raw(impl core::convert::Into<alloc::string::String>, tine_query::ir::DiagnosticKind) -> tine_query::ir::Filter
+pub fn tine_query::ir::Filter::reads_links(&self) -> bool
+pub fn tine_query::ir::Filter::rel(tine_query::ir::Rel, tine_query::ir::Quant, tine_query::ir::Filter) -> tine_query::ir::Filter
+impl core::clone::Clone for tine_query::ir::Filter
+pub fn tine_query::ir::Filter::clone(&self) -> tine_query::ir::Filter
+impl core::cmp::PartialEq for tine_query::ir::Filter
+pub fn tine_query::ir::Filter::eq(&self, &tine_query::ir::Filter) -> bool
+impl core::fmt::Debug for tine_query::ir::Filter
+pub fn tine_query::ir::Filter::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_query::ir::Filter
+impl serde_core::ser::Serialize for tine_query::ir::Filter
+pub fn tine_query::ir::Filter::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_query::ir::Filter
+pub fn tine_query::ir::Filter::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub enum tine_query::ir::FriendlyPageMatchScope
+pub tine_query::ir::FriendlyPageMatchScope::Both
+pub tine_query::ir::FriendlyPageMatchScope::Content
+pub tine_query::ir::FriendlyPageMatchScope::Names
+impl core::clone::Clone for tine_query::ir::FriendlyPageMatchScope
+pub fn tine_query::ir::FriendlyPageMatchScope::clone(&self) -> tine_query::ir::FriendlyPageMatchScope
+impl core::cmp::Eq for tine_query::ir::FriendlyPageMatchScope
+impl core::cmp::PartialEq for tine_query::ir::FriendlyPageMatchScope
+pub fn tine_query::ir::FriendlyPageMatchScope::eq(&self, &tine_query::ir::FriendlyPageMatchScope) -> bool
+impl core::fmt::Debug for tine_query::ir::FriendlyPageMatchScope
+pub fn tine_query::ir::FriendlyPageMatchScope::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_query::ir::FriendlyPageMatchScope
+impl core::marker::StructuralPartialEq for tine_query::ir::FriendlyPageMatchScope
+impl serde_core::ser::Serialize for tine_query::ir::FriendlyPageMatchScope
+pub fn tine_query::ir::FriendlyPageMatchScope::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_query::ir::FriendlyPageMatchScope
+pub fn tine_query::ir::FriendlyPageMatchScope::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub enum tine_query::ir::Leaf
+pub tine_query::ir::Leaf::Attr
+pub tine_query::ir::Leaf::Attr::attr: tine_query::ir::Attr
+pub tine_query::ir::Leaf::Attr::op: tine_query::ir::CmpOp
+pub tine_query::ir::Leaf::Attr::value: tine_query::ir::Value
+pub tine_query::ir::Leaf::Near
+pub tine_query::ir::Leaf::Near::dir: tine_query::ir::NearDir
+pub tine_query::ir::Leaf::Near::k: u32
+pub tine_query::ir::Leaf::Near::seeds: alloc::boxed::Box<tine_query::ir::Filter>
+pub tine_query::ir::Leaf::Rel
+pub tine_query::ir::Leaf::Rel::pred: alloc::boxed::Box<tine_query::ir::Filter>
+pub tine_query::ir::Leaf::Rel::quant: tine_query::ir::Quant
+pub tine_query::ir::Leaf::Rel::rel: tine_query::ir::Rel
+impl core::clone::Clone for tine_query::ir::Leaf
+pub fn tine_query::ir::Leaf::clone(&self) -> tine_query::ir::Leaf
+impl core::cmp::PartialEq for tine_query::ir::Leaf
+pub fn tine_query::ir::Leaf::eq(&self, &tine_query::ir::Leaf) -> bool
+impl core::fmt::Debug for tine_query::ir::Leaf
+pub fn tine_query::ir::Leaf::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_query::ir::Leaf
+impl serde_core::ser::Serialize for tine_query::ir::Leaf
+pub fn tine_query::ir::Leaf::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_query::ir::Leaf
+pub fn tine_query::ir::Leaf::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub enum tine_query::ir::NearDir
+pub tine_query::ir::NearDir::Both
+pub tine_query::ir::NearDir::In
+pub tine_query::ir::NearDir::Out
+impl core::clone::Clone for tine_query::ir::NearDir
+pub fn tine_query::ir::NearDir::clone(&self) -> tine_query::ir::NearDir
+impl core::cmp::Eq for tine_query::ir::NearDir
+impl core::cmp::PartialEq for tine_query::ir::NearDir
+pub fn tine_query::ir::NearDir::eq(&self, &tine_query::ir::NearDir) -> bool
+impl core::default::Default for tine_query::ir::NearDir
+pub fn tine_query::ir::NearDir::default() -> tine_query::ir::NearDir
+impl core::fmt::Debug for tine_query::ir::NearDir
+pub fn tine_query::ir::NearDir::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_query::ir::NearDir
+impl core::marker::StructuralPartialEq for tine_query::ir::NearDir
+impl serde_core::ser::Serialize for tine_query::ir::NearDir
+pub fn tine_query::ir::NearDir::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_query::ir::NearDir
+pub fn tine_query::ir::NearDir::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub enum tine_query::ir::ObservedType
+pub tine_query::ir::ObservedType::Checkbox
+pub tine_query::ir::ObservedType::Date
+pub tine_query::ir::ObservedType::Number
+pub tine_query::ir::ObservedType::Ref
+pub tine_query::ir::ObservedType::Text
+impl core::clone::Clone for tine_query::ir::ObservedType
+pub fn tine_query::ir::ObservedType::clone(&self) -> tine_query::ir::ObservedType
+impl core::cmp::Eq for tine_query::ir::ObservedType
+impl core::cmp::PartialEq for tine_query::ir::ObservedType
+pub fn tine_query::ir::ObservedType::eq(&self, &tine_query::ir::ObservedType) -> bool
+impl core::fmt::Debug for tine_query::ir::ObservedType
+pub fn tine_query::ir::ObservedType::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_query::ir::ObservedType
+impl core::marker::StructuralPartialEq for tine_query::ir::ObservedType
+impl serde_core::ser::Serialize for tine_query::ir::ObservedType
+pub fn tine_query::ir::ObservedType::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_query::ir::ObservedType
+pub fn tine_query::ir::ObservedType::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub enum tine_query::ir::Quant
+pub tine_query::ir::Quant::Any
+pub tine_query::ir::Quant::Every
+pub tine_query::ir::Quant::None
+impl core::clone::Clone for tine_query::ir::Quant
+pub fn tine_query::ir::Quant::clone(&self) -> tine_query::ir::Quant
+impl core::cmp::Eq for tine_query::ir::Quant
+impl core::cmp::PartialEq for tine_query::ir::Quant
+pub fn tine_query::ir::Quant::eq(&self, &tine_query::ir::Quant) -> bool
+impl core::fmt::Debug for tine_query::ir::Quant
+pub fn tine_query::ir::Quant::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_query::ir::Quant
+impl core::marker::StructuralPartialEq for tine_query::ir::Quant
+impl serde_core::ser::Serialize for tine_query::ir::Quant
+pub fn tine_query::ir::Quant::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_query::ir::Quant
+pub fn tine_query::ir::Quant::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub enum tine_query::ir::QueryStatisticsCell
+pub tine_query::ir::QueryStatisticsCell::Marker
+pub tine_query::ir::QueryStatisticsCell::Marker::reason: tine_query::ir::QueryStatisticsMarker
+pub tine_query::ir::QueryStatisticsCell::Marker::skipped: usize
+pub tine_query::ir::QueryStatisticsCell::Number
+pub tine_query::ir::QueryStatisticsCell::Number::skipped: usize
+pub tine_query::ir::QueryStatisticsCell::Number::value: f64
+impl core::clone::Clone for tine_query::ir::QueryStatisticsCell
+pub fn tine_query::ir::QueryStatisticsCell::clone(&self) -> tine_query::ir::QueryStatisticsCell
+impl core::cmp::PartialEq for tine_query::ir::QueryStatisticsCell
+pub fn tine_query::ir::QueryStatisticsCell::eq(&self, &tine_query::ir::QueryStatisticsCell) -> bool
+impl core::fmt::Debug for tine_query::ir::QueryStatisticsCell
+pub fn tine_query::ir::QueryStatisticsCell::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_query::ir::QueryStatisticsCell
+impl serde_core::ser::Serialize for tine_query::ir::QueryStatisticsCell
+pub fn tine_query::ir::QueryStatisticsCell::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_query::ir::QueryStatisticsCell
+pub fn tine_query::ir::QueryStatisticsCell::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub enum tine_query::ir::QueryStatisticsGroupingStatus
+pub tine_query::ir::QueryStatisticsGroupingStatus::Exact
+pub tine_query::ir::QueryStatisticsGroupingStatus::None
+pub tine_query::ir::QueryStatisticsGroupingStatus::UnsupportedFormula
+impl core::clone::Clone for tine_query::ir::QueryStatisticsGroupingStatus
+pub fn tine_query::ir::QueryStatisticsGroupingStatus::clone(&self) -> tine_query::ir::QueryStatisticsGroupingStatus
+impl core::cmp::PartialEq for tine_query::ir::QueryStatisticsGroupingStatus
+pub fn tine_query::ir::QueryStatisticsGroupingStatus::eq(&self, &tine_query::ir::QueryStatisticsGroupingStatus) -> bool
+impl core::fmt::Debug for tine_query::ir::QueryStatisticsGroupingStatus
+pub fn tine_query::ir::QueryStatisticsGroupingStatus::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_query::ir::QueryStatisticsGroupingStatus
+impl serde_core::ser::Serialize for tine_query::ir::QueryStatisticsGroupingStatus
+pub fn tine_query::ir::QueryStatisticsGroupingStatus::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_query::ir::QueryStatisticsGroupingStatus
+pub fn tine_query::ir::QueryStatisticsGroupingStatus::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub enum tine_query::ir::QueryStatisticsMarker
+pub tine_query::ir::QueryStatisticsMarker::DivisionByZero
+pub tine_query::ir::QueryStatisticsMarker::EmptyGroup
+pub tine_query::ir::QueryStatisticsMarker::NonFinite
+pub tine_query::ir::QueryStatisticsMarker::NonNumeric
+impl core::clone::Clone for tine_query::ir::QueryStatisticsMarker
+pub fn tine_query::ir::QueryStatisticsMarker::clone(&self) -> tine_query::ir::QueryStatisticsMarker
+impl core::cmp::PartialEq for tine_query::ir::QueryStatisticsMarker
+pub fn tine_query::ir::QueryStatisticsMarker::eq(&self, &tine_query::ir::QueryStatisticsMarker) -> bool
+impl core::fmt::Debug for tine_query::ir::QueryStatisticsMarker
+pub fn tine_query::ir::QueryStatisticsMarker::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_query::ir::QueryStatisticsMarker
+impl serde_core::ser::Serialize for tine_query::ir::QueryStatisticsMarker
+pub fn tine_query::ir::QueryStatisticsMarker::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_query::ir::QueryStatisticsMarker
+pub fn tine_query::ir::QueryStatisticsMarker::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub enum tine_query::ir::Rel
+pub tine_query::ir::Rel::Ancestors
+pub tine_query::ir::Rel::Blocks
+pub tine_query::ir::Rel::Children
+pub tine_query::ir::Rel::Descendants
+pub tine_query::ir::Rel::DirectRefs
+pub tine_query::ir::Rel::LinkedBy
+pub tine_query::ir::Rel::Links
+pub tine_query::ir::Rel::Page
+pub tine_query::ir::Rel::Parent
+pub tine_query::ir::Rel::Props
+pub tine_query::ir::Rel::Refs
+pub tine_query::ir::Rel::Tags
+impl core::clone::Clone for tine_query::ir::Rel
+pub fn tine_query::ir::Rel::clone(&self) -> tine_query::ir::Rel
+impl core::cmp::Eq for tine_query::ir::Rel
+impl core::cmp::PartialEq for tine_query::ir::Rel
+pub fn tine_query::ir::Rel::eq(&self, &tine_query::ir::Rel) -> bool
+impl core::fmt::Debug for tine_query::ir::Rel
+pub fn tine_query::ir::Rel::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_query::ir::Rel
+impl core::marker::StructuralPartialEq for tine_query::ir::Rel
+impl serde_core::ser::Serialize for tine_query::ir::Rel
+pub fn tine_query::ir::Rel::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_query::ir::Rel
+pub fn tine_query::ir::Rel::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub enum tine_query::ir::SortDir
+pub tine_query::ir::SortDir::Asc
+pub tine_query::ir::SortDir::Desc
+impl core::clone::Clone for tine_query::ir::SortDir
+pub fn tine_query::ir::SortDir::clone(&self) -> tine_query::ir::SortDir
+impl core::cmp::Eq for tine_query::ir::SortDir
+impl core::cmp::PartialEq for tine_query::ir::SortDir
+pub fn tine_query::ir::SortDir::eq(&self, &tine_query::ir::SortDir) -> bool
+impl core::fmt::Debug for tine_query::ir::SortDir
+pub fn tine_query::ir::SortDir::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_query::ir::SortDir
+impl core::marker::StructuralPartialEq for tine_query::ir::SortDir
+impl serde_core::ser::Serialize for tine_query::ir::SortDir
+pub fn tine_query::ir::SortDir::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_query::ir::SortDir
+pub fn tine_query::ir::SortDir::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub enum tine_query::ir::Source
+pub tine_query::ir::Source::Advanced
+pub tine_query::ir::Source::Advanced::og_options: alloc::string::String
+pub tine_query::ir::Source::Advanced::original: alloc::string::String
+pub tine_query::ir::Source::Builder
+pub tine_query::ir::Source::Og
+pub tine_query::ir::Source::Og::og_options: alloc::string::String
+pub tine_query::ir::Source::Og::original: alloc::string::String
+pub tine_query::ir::Source::Tql
+pub tine_query::ir::Source::Tql::og_options: alloc::string::String
+pub tine_query::ir::Source::Tql::original: alloc::string::String
+impl tine_query::ir::Source
+pub fn tine_query::ir::Source::og_options(&self) -> &str
+pub fn tine_query::ir::Source::original(&self) -> core::option::Option<&str>
+impl core::clone::Clone for tine_query::ir::Source
+pub fn tine_query::ir::Source::clone(&self) -> tine_query::ir::Source
+impl core::cmp::Eq for tine_query::ir::Source
+impl core::cmp::PartialEq for tine_query::ir::Source
+pub fn tine_query::ir::Source::eq(&self, &tine_query::ir::Source) -> bool
+impl core::fmt::Debug for tine_query::ir::Source
+pub fn tine_query::ir::Source::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_query::ir::Source
+impl serde_core::ser::Serialize for tine_query::ir::Source
+pub fn tine_query::ir::Source::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_query::ir::Source
+pub fn tine_query::ir::Source::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub enum tine_query::ir::Value
+pub tine_query::ir::Value::Bool
+pub tine_query::ir::Value::Bool::value: bool
+pub tine_query::ir::Value::Date
+pub tine_query::ir::Value::Date::literal: alloc::string::String
+pub tine_query::ir::Value::List
+pub tine_query::ir::Value::List::items: alloc::vec::Vec<tine_query::ir::Value>
+pub tine_query::ir::Value::None
+pub tine_query::ir::Value::Number
+pub tine_query::ir::Value::Number::number: f64
+pub tine_query::ir::Value::Text
+pub tine_query::ir::Value::Text::text: alloc::string::String
+impl tine_query::ir::Value
+pub fn tine_query::ir::Value::as_bool(&self) -> core::option::Option<bool>
+pub fn tine_query::ir::Value::as_list(&self) -> core::option::Option<&[tine_query::ir::Value]>
+pub fn tine_query::ir::Value::as_text(&self) -> core::option::Option<&str>
+pub fn tine_query::ir::Value::date(impl core::convert::Into<alloc::string::String>) -> tine_query::ir::Value
+pub fn tine_query::ir::Value::text(impl core::convert::Into<alloc::string::String>) -> tine_query::ir::Value
+impl core::clone::Clone for tine_query::ir::Value
+pub fn tine_query::ir::Value::clone(&self) -> tine_query::ir::Value
+impl core::cmp::PartialEq for tine_query::ir::Value
+pub fn tine_query::ir::Value::eq(&self, &tine_query::ir::Value) -> bool
+impl core::fmt::Debug for tine_query::ir::Value
+pub fn tine_query::ir::Value::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_query::ir::Value
+impl serde_core::ser::Serialize for tine_query::ir::Value
+pub fn tine_query::ir::Value::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_query::ir::Value
+pub fn tine_query::ir::Value::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub enum tine_query::ir::ViewKind
+pub tine_query::ir::ViewKind::Board
+pub tine_query::ir::ViewKind::List
+pub tine_query::ir::ViewKind::Search
+pub tine_query::ir::ViewKind::Table
+impl core::clone::Clone for tine_query::ir::ViewKind
+pub fn tine_query::ir::ViewKind::clone(&self) -> tine_query::ir::ViewKind
+impl core::cmp::Eq for tine_query::ir::ViewKind
+impl core::cmp::PartialEq for tine_query::ir::ViewKind
+pub fn tine_query::ir::ViewKind::eq(&self, &tine_query::ir::ViewKind) -> bool
+impl core::fmt::Debug for tine_query::ir::ViewKind
+pub fn tine_query::ir::ViewKind::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_query::ir::ViewKind
+impl core::marker::StructuralPartialEq for tine_query::ir::ViewKind
+impl serde_core::ser::Serialize for tine_query::ir::ViewKind
+pub fn tine_query::ir::ViewKind::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_query::ir::ViewKind
+pub fn tine_query::ir::ViewKind::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_query::ir::Bounds
+pub tine_query::ir::Bounds::max_bytes: usize
+pub tine_query::ir::Bounds::max_rows: usize
+impl tine_query::ir::Bounds
+pub fn tine_query::ir::Bounds::unbounded() -> tine_query::ir::Bounds
+impl core::clone::Clone for tine_query::ir::Bounds
+pub fn tine_query::ir::Bounds::clone(&self) -> tine_query::ir::Bounds
+impl core::cmp::Eq for tine_query::ir::Bounds
+impl core::cmp::PartialEq for tine_query::ir::Bounds
+pub fn tine_query::ir::Bounds::eq(&self, &tine_query::ir::Bounds) -> bool
+impl core::fmt::Debug for tine_query::ir::Bounds
+pub fn tine_query::ir::Bounds::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_query::ir::Bounds
+impl core::marker::StructuralPartialEq for tine_query::ir::Bounds
+impl serde_core::ser::Serialize for tine_query::ir::Bounds
+pub fn tine_query::ir::Bounds::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_query::ir::Bounds
+pub fn tine_query::ir::Bounds::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_query::ir::Diagnostic
+pub tine_query::ir::Diagnostic::disabled: bool
+pub tine_query::ir::Diagnostic::kind: tine_query::ir::DiagnosticKind
+pub tine_query::ir::Diagnostic::message: alloc::string::String
+pub tine_query::ir::Diagnostic::span: core::option::Option<tine_query::ir::Span>
+pub tine_query::ir::Diagnostic::suggestions: alloc::vec::Vec<alloc::string::String>
+impl tine_query::ir::Diagnostic
+pub fn tine_query::ir::Diagnostic::new(tine_query::ir::DiagnosticKind, impl core::convert::Into<alloc::string::String>) -> tine_query::ir::Diagnostic
+impl core::clone::Clone for tine_query::ir::Diagnostic
+pub fn tine_query::ir::Diagnostic::clone(&self) -> tine_query::ir::Diagnostic
+impl core::cmp::Eq for tine_query::ir::Diagnostic
+impl core::cmp::PartialEq for tine_query::ir::Diagnostic
+pub fn tine_query::ir::Diagnostic::eq(&self, &tine_query::ir::Diagnostic) -> bool
+impl core::fmt::Debug for tine_query::ir::Diagnostic
+pub fn tine_query::ir::Diagnostic::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_query::ir::Diagnostic
+impl serde_core::ser::Serialize for tine_query::ir::Diagnostic
+pub fn tine_query::ir::Diagnostic::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_query::ir::Diagnostic
+pub fn tine_query::ir::Diagnostic::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_query::ir::DisplayDraft
+pub tine_query::ir::DisplayDraft::aggregates: core::option::Option<alloc::vec::Vec<(tine_query::ir::Field, tine_query::ir::AggFn)>>
+pub tine_query::ir::DisplayDraft::columns: core::option::Option<alloc::vec::Vec<tine_query::ir::Field>>
+pub tine_query::ir::DisplayDraft::group_by: core::option::Option<tine_query::ir::Field>
+pub tine_query::ir::DisplayDraft::sample: core::option::Option<u32>
+pub tine_query::ir::DisplayDraft::sort: core::option::Option<alloc::vec::Vec<(tine_query::ir::Field, tine_query::ir::SortDir)>>
+impl core::clone::Clone for tine_query::ir::DisplayDraft
+pub fn tine_query::ir::DisplayDraft::clone(&self) -> tine_query::ir::DisplayDraft
+impl core::cmp::Eq for tine_query::ir::DisplayDraft
+impl core::cmp::PartialEq for tine_query::ir::DisplayDraft
+pub fn tine_query::ir::DisplayDraft::eq(&self, &tine_query::ir::DisplayDraft) -> bool
+impl core::default::Default for tine_query::ir::DisplayDraft
+pub fn tine_query::ir::DisplayDraft::default() -> tine_query::ir::DisplayDraft
+impl core::fmt::Debug for tine_query::ir::DisplayDraft
+pub fn tine_query::ir::DisplayDraft::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_query::ir::DisplayDraft
+impl serde_core::ser::Serialize for tine_query::ir::DisplayDraft
+pub fn tine_query::ir::DisplayDraft::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_query::ir::DisplayDraft
+pub fn tine_query::ir::DisplayDraft::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_query::ir::ExecutionContext
+pub tine_query::ir::ExecutionContext::current_page: core::option::Option<alloc::string::String>
+impl tine_query::ir::ExecutionContext
+pub fn tine_query::ir::ExecutionContext::none() -> tine_query::ir::ExecutionContext
+pub fn tine_query::ir::ExecutionContext::on_page(impl core::convert::Into<alloc::string::String>) -> tine_query::ir::ExecutionContext
+impl core::clone::Clone for tine_query::ir::ExecutionContext
+pub fn tine_query::ir::ExecutionContext::clone(&self) -> tine_query::ir::ExecutionContext
+impl core::cmp::Eq for tine_query::ir::ExecutionContext
+impl core::cmp::PartialEq for tine_query::ir::ExecutionContext
+pub fn tine_query::ir::ExecutionContext::eq(&self, &tine_query::ir::ExecutionContext) -> bool
+impl core::default::Default for tine_query::ir::ExecutionContext
+pub fn tine_query::ir::ExecutionContext::default() -> tine_query::ir::ExecutionContext
+impl core::fmt::Debug for tine_query::ir::ExecutionContext
+pub fn tine_query::ir::ExecutionContext::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_query::ir::ExecutionContext
+impl serde_core::ser::Serialize for tine_query::ir::ExecutionContext
+pub fn tine_query::ir::ExecutionContext::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_query::ir::ExecutionContext
+pub fn tine_query::ir::ExecutionContext::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_query::ir::ExplainEmptyResult
+pub tine_query::ir::ExplainEmptyResult::diagnostics: alloc::vec::Vec<tine_query::ir::Diagnostic>
+pub tine_query::ir::ExplainEmptyResult::report: tine_query::ir::QueryReport
+pub tine_query::ir::ExplainEmptyResult::rows: alloc::vec::Vec<tine_query::view::EmptyExplanation>
+impl core::clone::Clone for tine_query::ir::ExplainEmptyResult
+pub fn tine_query::ir::ExplainEmptyResult::clone(&self) -> tine_query::ir::ExplainEmptyResult
+impl core::cmp::Eq for tine_query::ir::ExplainEmptyResult
+impl core::cmp::PartialEq for tine_query::ir::ExplainEmptyResult
+pub fn tine_query::ir::ExplainEmptyResult::eq(&self, &tine_query::ir::ExplainEmptyResult) -> bool
+impl core::fmt::Debug for tine_query::ir::ExplainEmptyResult
+pub fn tine_query::ir::ExplainEmptyResult::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_query::ir::ExplainEmptyResult
+impl serde_core::ser::Serialize for tine_query::ir::ExplainEmptyResult
+pub fn tine_query::ir::ExplainEmptyResult::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_query::ir::ExplainEmptyResult
+pub fn tine_query::ir::ExplainEmptyResult::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_query::ir::Field(pub alloc::string::String)
+impl tine_query::ir::Field
+pub fn tine_query::ir::Field::as_str(&self) -> &str
+pub fn tine_query::ir::Field::new(impl core::convert::Into<alloc::string::String>) -> tine_query::ir::Field
+impl core::clone::Clone for tine_query::ir::Field
+pub fn tine_query::ir::Field::clone(&self) -> tine_query::ir::Field
+impl core::cmp::Eq for tine_query::ir::Field
+impl core::cmp::PartialEq for tine_query::ir::Field
+pub fn tine_query::ir::Field::eq(&self, &tine_query::ir::Field) -> bool
+impl core::fmt::Debug for tine_query::ir::Field
+pub fn tine_query::ir::Field::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_query::ir::Field
+impl serde_core::ser::Serialize for tine_query::ir::Field
+pub fn tine_query::ir::Field::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_query::ir::Field
+pub fn tine_query::ir::Field::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_query::ir::Query
+pub tine_query::ir::Query::anchor: tine_query::ir::Anchor
+pub tine_query::ir::Query::diagnostics: alloc::vec::Vec<tine_query::ir::Diagnostic>
+pub tine_query::ir::Query::filter: tine_query::ir::Filter
+pub tine_query::ir::Query::source: tine_query::ir::Source
+impl tine_query::ir::Query
+pub fn tine_query::ir::Query::evaluable_filter(&self) -> tine_query::ir::Filter
+pub fn tine_query::ir::Query::is_invalid(&self) -> bool
+pub fn tine_query::ir::Query::new(tine_query::ir::Anchor, tine_query::ir::Filter, tine_query::ir::Source) -> tine_query::ir::Query
+pub fn tine_query::ir::Query::normalized(&self) -> tine_query::ir::Query
+pub fn tine_query::ir::Query::removes_block_children(&self) -> bool
+pub fn tine_query::ir::Query::shows_header_rows(&self) -> bool
+impl core::clone::Clone for tine_query::ir::Query
+pub fn tine_query::ir::Query::clone(&self) -> tine_query::ir::Query
+impl core::cmp::PartialEq for tine_query::ir::Query
+pub fn tine_query::ir::Query::eq(&self, &tine_query::ir::Query) -> bool
+impl core::fmt::Debug for tine_query::ir::Query
+pub fn tine_query::ir::Query::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_query::ir::Query
+impl serde_core::ser::Serialize for tine_query::ir::Query
+pub fn tine_query::ir::Query::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_query::ir::Query
+pub fn tine_query::ir::Query::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_query::ir::QueryReport
+pub tine_query::ir::QueryReport::ignored: alloc::vec::Vec<alloc::string::String>
+pub tine_query::ir::QueryReport::ran: alloc::vec::Vec<alloc::string::String>
+pub tine_query::ir::QueryReport::supported: bool
+impl core::clone::Clone for tine_query::ir::QueryReport
+pub fn tine_query::ir::QueryReport::clone(&self) -> tine_query::ir::QueryReport
+impl core::cmp::Eq for tine_query::ir::QueryReport
+impl core::cmp::PartialEq for tine_query::ir::QueryReport
+pub fn tine_query::ir::QueryReport::eq(&self, &tine_query::ir::QueryReport) -> bool
+impl core::default::Default for tine_query::ir::QueryReport
+pub fn tine_query::ir::QueryReport::default() -> tine_query::ir::QueryReport
+impl core::fmt::Debug for tine_query::ir::QueryReport
+pub fn tine_query::ir::QueryReport::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_query::ir::QueryReport
+impl serde_core::ser::Serialize for tine_query::ir::QueryReport
+pub fn tine_query::ir::QueryReport::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_query::ir::QueryReport
+pub fn tine_query::ir::QueryReport::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_query::ir::QueryStatistics
+pub tine_query::ir::QueryStatistics::aggregates: alloc::vec::Vec<(tine_query::ir::Field, tine_query::ir::AggFn)>
+pub tine_query::ir::QueryStatistics::count: usize
+pub tine_query::ir::QueryStatistics::group_by: core::option::Option<tine_query::ir::Field>
+pub tine_query::ir::QueryStatistics::grouping_status: tine_query::ir::QueryStatisticsGroupingStatus
+pub tine_query::ir::QueryStatistics::groups: core::option::Option<alloc::vec::Vec<tine_query::ir::QueryStatisticsGroup>>
+pub tine_query::ir::QueryStatistics::overall: alloc::vec::Vec<tine_query::ir::QueryStatisticsCell>
+impl core::clone::Clone for tine_query::ir::QueryStatistics
+pub fn tine_query::ir::QueryStatistics::clone(&self) -> tine_query::ir::QueryStatistics
+impl core::cmp::PartialEq for tine_query::ir::QueryStatistics
+pub fn tine_query::ir::QueryStatistics::eq(&self, &tine_query::ir::QueryStatistics) -> bool
+impl core::fmt::Debug for tine_query::ir::QueryStatistics
+pub fn tine_query::ir::QueryStatistics::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_query::ir::QueryStatistics
+impl serde_core::ser::Serialize for tine_query::ir::QueryStatistics
+pub fn tine_query::ir::QueryStatistics::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_query::ir::QueryStatistics
+pub fn tine_query::ir::QueryStatistics::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_query::ir::QueryStatisticsGroup
+pub tine_query::ir::QueryStatisticsGroup::cells: alloc::vec::Vec<tine_query::ir::QueryStatisticsCell>
+pub tine_query::ir::QueryStatisticsGroup::count: usize
+pub tine_query::ir::QueryStatisticsGroup::key: core::option::Option<alloc::string::String>
+impl core::clone::Clone for tine_query::ir::QueryStatisticsGroup
+pub fn tine_query::ir::QueryStatisticsGroup::clone(&self) -> tine_query::ir::QueryStatisticsGroup
+impl core::cmp::PartialEq for tine_query::ir::QueryStatisticsGroup
+pub fn tine_query::ir::QueryStatisticsGroup::eq(&self, &tine_query::ir::QueryStatisticsGroup) -> bool
+impl core::fmt::Debug for tine_query::ir::QueryStatisticsGroup
+pub fn tine_query::ir::QueryStatisticsGroup::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_query::ir::QueryStatisticsGroup
+impl serde_core::ser::Serialize for tine_query::ir::QueryStatisticsGroup
+pub fn tine_query::ir::QueryStatisticsGroup::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_query::ir::QueryStatisticsGroup
+pub fn tine_query::ir::QueryStatisticsGroup::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_query::ir::RegistryRow
+pub tine_query::ir::RegistryRow::cardinality: tine_query::ir::Cardinality
+pub tine_query::ir::RegistryRow::count_blocks: u64
+pub tine_query::ir::RegistryRow::count_pages: u64
+pub tine_query::ir::RegistryRow::declared: core::option::Option<(tine_query::ir::ObservedType, tine_query::ir::Cardinality)>
+pub tine_query::ir::RegistryRow::histogram: alloc::vec::Vec<(tine_query::ir::ObservedType, u64)>
+pub tine_query::ir::RegistryRow::mismatch_count: u64
+pub tine_query::ir::RegistryRow::normalized_name: alloc::string::String
+pub tine_query::ir::RegistryRow::observed_type: tine_query::ir::ObservedType
+pub tine_query::ir::RegistryRow::top_values: alloc::vec::Vec<(alloc::string::String, u64)>
+impl core::clone::Clone for tine_query::ir::RegistryRow
+pub fn tine_query::ir::RegistryRow::clone(&self) -> tine_query::ir::RegistryRow
+impl core::cmp::Eq for tine_query::ir::RegistryRow
+impl core::cmp::PartialEq for tine_query::ir::RegistryRow
+pub fn tine_query::ir::RegistryRow::eq(&self, &tine_query::ir::RegistryRow) -> bool
+impl core::fmt::Debug for tine_query::ir::RegistryRow
+pub fn tine_query::ir::RegistryRow::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_query::ir::RegistryRow
+impl serde_core::ser::Serialize for tine_query::ir::RegistryRow
+pub fn tine_query::ir::RegistryRow::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_query::ir::RegistryRow
+pub fn tine_query::ir::RegistryRow::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_query::ir::RegistrySnapshot
+pub tine_query::ir::RegistrySnapshot::generation: u64
+pub tine_query::ir::RegistrySnapshot::rows: alloc::vec::Vec<tine_query::ir::RegistryRow>
+impl core::clone::Clone for tine_query::ir::RegistrySnapshot
+pub fn tine_query::ir::RegistrySnapshot::clone(&self) -> tine_query::ir::RegistrySnapshot
+impl core::cmp::Eq for tine_query::ir::RegistrySnapshot
+impl core::cmp::PartialEq for tine_query::ir::RegistrySnapshot
+pub fn tine_query::ir::RegistrySnapshot::eq(&self, &tine_query::ir::RegistrySnapshot) -> bool
+impl core::fmt::Debug for tine_query::ir::RegistrySnapshot
+pub fn tine_query::ir::RegistrySnapshot::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_query::ir::RegistrySnapshot
+impl serde_core::ser::Serialize for tine_query::ir::RegistrySnapshot
+pub fn tine_query::ir::RegistrySnapshot::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_query::ir::RegistrySnapshot
+pub fn tine_query::ir::RegistrySnapshot::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_query::ir::ScopedDisplaySettings
+pub tine_query::ir::ScopedDisplaySettings::block_display: core::option::Option<tine_query::ir::DisplayDraft>
+pub tine_query::ir::ScopedDisplaySettings::block_presentation: core::option::Option<tine_query::ir::ViewKind>
+pub tine_query::ir::ScopedDisplaySettings::page_display: core::option::Option<tine_query::ir::DisplayDraft>
+pub tine_query::ir::ScopedDisplaySettings::page_match_scope: core::option::Option<tine_query::ir::FriendlyPageMatchScope>
+pub tine_query::ir::ScopedDisplaySettings::page_presentation: core::option::Option<tine_query::ir::ViewKind>
+pub tine_query::ir::ScopedDisplaySettings::unreadable_settings: alloc::vec::Vec<alloc::string::String>
+impl core::clone::Clone for tine_query::ir::ScopedDisplaySettings
+pub fn tine_query::ir::ScopedDisplaySettings::clone(&self) -> tine_query::ir::ScopedDisplaySettings
+impl core::cmp::Eq for tine_query::ir::ScopedDisplaySettings
+impl core::cmp::PartialEq for tine_query::ir::ScopedDisplaySettings
+pub fn tine_query::ir::ScopedDisplaySettings::eq(&self, &tine_query::ir::ScopedDisplaySettings) -> bool
+impl core::default::Default for tine_query::ir::ScopedDisplaySettings
+pub fn tine_query::ir::ScopedDisplaySettings::default() -> tine_query::ir::ScopedDisplaySettings
+impl core::fmt::Debug for tine_query::ir::ScopedDisplaySettings
+pub fn tine_query::ir::ScopedDisplaySettings::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_query::ir::ScopedDisplaySettings
+impl serde_core::ser::Serialize for tine_query::ir::ScopedDisplaySettings
+pub fn tine_query::ir::ScopedDisplaySettings::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_query::ir::ScopedDisplaySettings
+pub fn tine_query::ir::ScopedDisplaySettings::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_query::ir::Span
+pub tine_query::ir::Span::end: u32
+pub tine_query::ir::Span::start: u32
+impl core::clone::Clone for tine_query::ir::Span
+pub fn tine_query::ir::Span::clone(&self) -> tine_query::ir::Span
+impl core::cmp::Eq for tine_query::ir::Span
+impl core::cmp::PartialEq for tine_query::ir::Span
+pub fn tine_query::ir::Span::eq(&self, &tine_query::ir::Span) -> bool
+impl core::fmt::Debug for tine_query::ir::Span
+pub fn tine_query::ir::Span::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_query::ir::Span
+impl core::marker::StructuralPartialEq for tine_query::ir::Span
+impl serde_core::ser::Serialize for tine_query::ir::Span
+pub fn tine_query::ir::Span::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_query::ir::Span
+pub fn tine_query::ir::Span::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_query::ir::ViewSettings
+pub tine_query::ir::ViewSettings::aggregates: alloc::vec::Vec<(tine_query::ir::Field, tine_query::ir::AggFn)>
+pub tine_query::ir::ViewSettings::columns: alloc::vec::Vec<tine_query::ir::Field>
+pub tine_query::ir::ViewSettings::group_by: core::option::Option<tine_query::ir::Field>
+pub tine_query::ir::ViewSettings::sample: core::option::Option<u32>
+pub tine_query::ir::ViewSettings::sort: alloc::vec::Vec<(tine_query::ir::Field, tine_query::ir::SortDir)>
+pub tine_query::ir::ViewSettings::view: core::option::Option<tine_query::ir::ViewKind>
+impl core::clone::Clone for tine_query::ir::ViewSettings
+pub fn tine_query::ir::ViewSettings::clone(&self) -> tine_query::ir::ViewSettings
+impl core::cmp::Eq for tine_query::ir::ViewSettings
+impl core::cmp::PartialEq for tine_query::ir::ViewSettings
+pub fn tine_query::ir::ViewSettings::eq(&self, &tine_query::ir::ViewSettings) -> bool
+impl core::default::Default for tine_query::ir::ViewSettings
+pub fn tine_query::ir::ViewSettings::default() -> tine_query::ir::ViewSettings
+impl core::fmt::Debug for tine_query::ir::ViewSettings
+pub fn tine_query::ir::ViewSettings::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_query::ir::ViewSettings
+impl serde_core::ser::Serialize for tine_query::ir::ViewSettings
+pub fn tine_query::ir::ViewSettings::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_query::ir::ViewSettings
+pub fn tine_query::ir::ViewSettings::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub const tine_query::ir::QUERY_MACRO_NAMES: [&str; 2]
+pub fn tine_query::ir::format_number(f64) -> alloc::string::String
+pub mod tine_query::macro_text
+pub enum tine_query::macro_text::FormFamily
+pub tine_query::macro_text::FormFamily::Edn
+pub tine_query::macro_text::FormFamily::Tql
+impl tine_query::FormFamily
+pub fn tine_query::FormFamily::for_macro_name(&str) -> tine_query::FormFamily
+impl core::clone::Clone for tine_query::FormFamily
+pub fn tine_query::FormFamily::clone(&self) -> tine_query::FormFamily
+impl core::cmp::Eq for tine_query::FormFamily
+impl core::cmp::PartialEq for tine_query::FormFamily
+pub fn tine_query::FormFamily::eq(&self, &tine_query::FormFamily) -> bool
+impl core::fmt::Debug for tine_query::FormFamily
+pub fn tine_query::FormFamily::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_query::FormFamily
+impl core::marker::StructuralPartialEq for tine_query::FormFamily
+pub struct tine_query::macro_text::MacroExtent
+pub tine_query::macro_text::MacroExtent::argument: alloc::string::String
+pub tine_query::macro_text::MacroExtent::end: usize
+pub tine_query::macro_text::MacroExtent::name: alloc::string::String
+pub tine_query::macro_text::MacroExtent::start: usize
+impl core::clone::Clone for tine_query::macro_text::MacroExtent
+pub fn tine_query::macro_text::MacroExtent::clone(&self) -> tine_query::macro_text::MacroExtent
+impl core::cmp::Eq for tine_query::macro_text::MacroExtent
+impl core::cmp::PartialEq for tine_query::macro_text::MacroExtent
+pub fn tine_query::macro_text::MacroExtent::eq(&self, &tine_query::macro_text::MacroExtent) -> bool
+impl core::fmt::Debug for tine_query::macro_text::MacroExtent
+pub fn tine_query::macro_text::MacroExtent::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_query::macro_text::MacroExtent
+impl serde_core::ser::Serialize for tine_query::macro_text::MacroExtent
+pub fn tine_query::macro_text::MacroExtent::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub fn tine_query::macro_text::is_query_macro_name(&str) -> bool
+pub fn tine_query::macro_text::macro_safe(&str, tine_query::FormFamily) -> core::result::Result<(), tine_query::ir::Diagnostic>
+pub fn tine_query::macro_text::query_macro_extent(&str) -> core::option::Option<tine_query::macro_text::MacroExtent>
+pub fn tine_query::macro_text::query_macro_extents(&str) -> alloc::vec::Vec<tine_query::macro_text::MacroExtent>
+pub fn tine_query::macro_text::recognizable_macro(&str, &str) -> core::result::Result<(), tine_query::ir::Diagnostic>
+pub fn tine_query::macro_text::split_trailing_map(&str, tine_query::FormFamily) -> (alloc::string::String, alloc::string::String)
+pub mod tine_query::og
+pub const tine_query::og::DATE_WINDOW_REFUSAL: &str
+pub fn tine_query::og::page_name_arguments(&str) -> alloc::vec::Vec<(core::ops::range::Range<usize>, alloc::string::String)>
+pub fn tine_query::og::page_tags_filter(alloc::vec::Vec<alloc::string::String>) -> tine_query::ir::Filter
+pub fn tine_query::og::rebase_to_block(&tine_query::ir::Filter) -> tine_query::ir::Filter
+pub mod tine_query::print
+pub enum tine_query::print::PrintDialect
+pub tine_query::print::PrintDialect::AdvancedMacro
+pub tine_query::print::PrintDialect::Og
+pub tine_query::print::PrintDialect::Tql
+pub tine_query::print::PrintDialect::TqlMacro
+impl core::clone::Clone for tine_query::print::PrintDialect
+pub fn tine_query::print::PrintDialect::clone(&self) -> tine_query::print::PrintDialect
+impl core::cmp::Eq for tine_query::print::PrintDialect
+impl core::cmp::PartialEq for tine_query::print::PrintDialect
+pub fn tine_query::print::PrintDialect::eq(&self, &tine_query::print::PrintDialect) -> bool
+impl core::fmt::Debug for tine_query::print::PrintDialect
+pub fn tine_query::print::PrintDialect::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_query::print::PrintDialect
+impl core::marker::StructuralPartialEq for tine_query::print::PrintDialect
+impl serde_core::ser::Serialize for tine_query::print::PrintDialect
+pub fn tine_query::print::PrintDialect::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_query::print::PrintDialect
+pub fn tine_query::print::PrintDialect::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub fn tine_query::print::og_expressible(&tine_query::ir::Query, &tine_query::ir::ViewSettings) -> bool
+pub fn tine_query::print::print_tql(&tine_query::ir::Query) -> alloc::string::String
+pub fn tine_query::print::query_print(&tine_query::ir::Query, &tine_query::ir::ViewSettings, tine_query::print::PrintDialect, bool) -> core::result::Result<alloc::string::String, tine_query::ir::Diagnostic>
+pub fn tine_query::print::quote_str(&str) -> alloc::string::String
+pub fn tine_query::print::sql_string(&str) -> alloc::string::String
+pub fn tine_query::print::word(&str) -> alloc::string::String
+pub mod tine_query::query_edn
+pub use tine_query::query_edn::Form -> tine_base::edn::Form
+pub use tine_query::query_edn::Kind -> tine_base::edn::Kind
+pub use tine_query::query_edn::string_end -> tine_base::edn::string_end
+pub enum tine_query::query_edn::BeginQueryMatch
+pub tine_query::query_edn::BeginQueryMatch::Supported
+pub tine_query::query_edn::BeginQueryMatch::Supported::keeps_block_children: bool
+pub tine_query::query_edn::BeginQueryMatch::Supported::query: alloc::string::String
+pub tine_query::query_edn::BeginQueryMatch::Supported::title: core::option::Option<alloc::string::String>
+pub tine_query::query_edn::BeginQueryMatch::Unsupported
+pub tine_query::query_edn::BeginQueryMatch::Unsupported::reason: &'static str
+impl core::cmp::PartialEq for tine_query::query_edn::BeginQueryMatch
+pub fn tine_query::query_edn::BeginQueryMatch::eq(&self, &tine_query::query_edn::BeginQueryMatch) -> bool
+impl core::fmt::Debug for tine_query::query_edn::BeginQueryMatch
+pub fn tine_query::query_edn::BeginQueryMatch::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_query::query_edn::BeginQueryMatch
+impl serde_core::ser::Serialize for tine_query::query_edn::BeginQueryMatch
+pub fn tine_query::query_edn::BeginQueryMatch::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub struct tine_query::query_edn::Options
+pub tine_query::query_edn::Options::collapsed: bool
+pub tine_query::query_edn::Options::table: bool
+pub tine_query::query_edn::Options::title: core::option::Option<alloc::string::String>
+impl core::default::Default for tine_query::query_edn::Options
+pub fn tine_query::query_edn::Options::default() -> tine_query::query_edn::Options
+impl serde_core::ser::Serialize for tine_query::query_edn::Options
+pub fn tine_query::query_edn::Options::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub fn tine_query::query_edn::edit_title(&str, &str) -> core::option::Option<alloc::string::String>
+pub fn tine_query::query_edn::inspect_begin_query(&str) -> tine_query::query_edn::BeginQueryMatch
+pub fn tine_query::query_edn::options(&str) -> core::option::Option<tine_query::query_edn::Options>
+pub fn tine_query::query_edn::read(&str) -> core::option::Option<tine_base::edn::Form>
+pub fn tine_query::query_edn::removes_block_children(&str) -> bool
+pub fn tine_query::query_edn::split_trailing_map(&str) -> (alloc::string::String, alloc::string::String)
+pub mod tine_query::sort
+pub enum tine_query::sort::SortDecor
+pub tine_query::sort::SortDecor::Nil
+pub tine_query::sort::SortDecor::Num(i64)
+pub tine_query::sort::SortDecor::Text(alloc::string::String)
+pub tine_query::sort::SortDecor::Utf16(alloc::vec::Vec<u16>)
+impl core::clone::Clone for tine_query::sort::SortDecor
+pub fn tine_query::sort::SortDecor::clone(&self) -> tine_query::sort::SortDecor
+impl core::cmp::Eq for tine_query::sort::SortDecor
+impl core::cmp::Ord for tine_query::sort::SortDecor
+pub fn tine_query::sort::SortDecor::cmp(&self, &tine_query::sort::SortDecor) -> core::cmp::Ordering
+impl core::cmp::PartialEq for tine_query::sort::SortDecor
+pub fn tine_query::sort::SortDecor::eq(&self, &tine_query::sort::SortDecor) -> bool
+impl core::cmp::PartialOrd for tine_query::sort::SortDecor
+pub fn tine_query::sort::SortDecor::partial_cmp(&self, &tine_query::sort::SortDecor) -> core::option::Option<core::cmp::Ordering>
+impl core::fmt::Debug for tine_query::sort::SortDecor
+pub fn tine_query::sort::SortDecor::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_query::sort::SortDecor
+pub fn tine_query::sort::compare_sort_decorations(&[tine_query::sort::SortDecor], &[tine_query::sort::SortDecor], &[bool]) -> core::cmp::Ordering
+pub fn tine_query::sort::lexical_property_sort_text<'a>(impl core::iter::traits::collect::IntoIterator<Item = (&'a str, &'a str)>, &str, impl core::ops::function::FnOnce() -> alloc::string::String) -> alloc::string::String
+pub mod tine_query::text
+pub struct tine_query::text::LikePattern
+impl tine_query::text::LikePattern
+pub fn tine_query::text::LikePattern::compile(&str) -> tine_query::text::LikePattern
+pub fn tine_query::text::LikePattern::matches(&self, &str) -> bool
+pub fn tine_query::text::LikePattern::starts_with_prefix(&self) -> core::option::Option<alloc::string::String>
+impl core::clone::Clone for tine_query::text::LikePattern
+pub fn tine_query::text::LikePattern::clone(&self) -> tine_query::text::LikePattern
+impl core::fmt::Debug for tine_query::text::LikePattern
+pub fn tine_query::text::LikePattern::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn tine_query::text::escape_like_literal(&str) -> alloc::string::String
+pub mod tine_query::tql
+pub fn tine_query::tql::page_name_literals(&str) -> alloc::vec::Vec<(core::ops::range::Range<usize>, alloc::string::String)>
+pub mod tine_query::view
+pub struct tine_query::view::EmptyExplanation
+pub tine_query::view::EmptyExplanation::alone: usize
+pub tine_query::view::EmptyExplanation::conjunct: alloc::string::String
+pub tine_query::view::EmptyExplanation::without: core::option::Option<usize>
+impl core::clone::Clone for tine_query::view::EmptyExplanation
+pub fn tine_query::view::EmptyExplanation::clone(&self) -> tine_query::view::EmptyExplanation
+impl core::cmp::Eq for tine_query::view::EmptyExplanation
+impl core::cmp::PartialEq for tine_query::view::EmptyExplanation
+pub fn tine_query::view::EmptyExplanation::eq(&self, &tine_query::view::EmptyExplanation) -> bool
+impl core::fmt::Debug for tine_query::view::EmptyExplanation
+pub fn tine_query::view::EmptyExplanation::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_query::view::EmptyExplanation
+impl serde_core::ser::Serialize for tine_query::view::EmptyExplanation
+pub fn tine_query::view::EmptyExplanation::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_query::view::EmptyExplanation
+pub fn tine_query::view::EmptyExplanation::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_query::view::ExplainCountMismatch
+impl core::clone::Clone for tine_query::view::ExplainCountMismatch
+pub fn tine_query::view::ExplainCountMismatch::clone(&self) -> tine_query::view::ExplainCountMismatch
+impl core::cmp::Eq for tine_query::view::ExplainCountMismatch
+impl core::cmp::PartialEq for tine_query::view::ExplainCountMismatch
+pub fn tine_query::view::ExplainCountMismatch::eq(&self, &tine_query::view::ExplainCountMismatch) -> bool
+impl core::fmt::Debug for tine_query::view::ExplainCountMismatch
+pub fn tine_query::view::ExplainCountMismatch::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_query::view::ExplainCountMismatch
+impl core::marker::StructuralPartialEq for tine_query::view::ExplainCountMismatch
+pub struct tine_query::view::ExplainPlan
+pub tine_query::view::ExplainPlan::probes: alloc::vec::Vec<tine_query::ir::Query>
+impl tine_query::view::ExplainPlan
+pub fn tine_query::view::ExplainPlan::answer(&self, &tine_query::ResolvedQuery, &[usize]) -> core::result::Result<tine_query::ir::ExplainEmptyResult, tine_query::view::ExplainCountMismatch>
+pub fn tine_query::view::canonical_group_field(&str) -> core::option::Option<tine_query::ir::Field>
+pub fn tine_query::view::canonical_group_token(&str) -> core::option::Option<&str>
+pub fn tine_query::view::effective_statistics_view(&tine_query::ir::ViewSettings) -> tine_query::ir::ViewSettings
+pub fn tine_query::view::explain_empty_plan(&tine_query::ResolvedQuery) -> tine_query::view::ExplainPlan
+pub fn tine_query::view::merge_block_property_view(&tine_query::ir::ViewSettings, &[(alloc::string::String, alloc::string::String)]) -> tine_query::ir::ViewSettings
+pub fn tine_query::view::read_scoped_display_settings(&[(alloc::string::String, alloc::string::String)]) -> tine_query::ir::ScopedDisplaySettings
+pub fn tine_query::view::statistics_execution_view(&tine_query::ir::Query, &tine_query::ir::ViewSettings) -> tine_query::ir::ViewSettings
+pub enum tine_query::FormFamily
+pub tine_query::FormFamily::Edn
+pub tine_query::FormFamily::Tql
+impl tine_query::FormFamily
+pub fn tine_query::FormFamily::for_macro_name(&str) -> tine_query::FormFamily
+impl core::clone::Clone for tine_query::FormFamily
+pub fn tine_query::FormFamily::clone(&self) -> tine_query::FormFamily
+impl core::cmp::Eq for tine_query::FormFamily
+impl core::cmp::PartialEq for tine_query::FormFamily
+pub fn tine_query::FormFamily::eq(&self, &tine_query::FormFamily) -> bool
+impl core::fmt::Debug for tine_query::FormFamily
+pub fn tine_query::FormFamily::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_query::FormFamily
+impl core::marker::StructuralPartialEq for tine_query::FormFamily
+pub enum tine_query::QueryDialect
+pub tine_query::QueryDialect::Og
+pub tine_query::QueryDialect::Tql
+impl core::clone::Clone for tine_query::QueryDialect
+pub fn tine_query::QueryDialect::clone(&self) -> tine_query::QueryDialect
+impl core::cmp::Eq for tine_query::QueryDialect
+impl core::cmp::PartialEq for tine_query::QueryDialect
+pub fn tine_query::QueryDialect::eq(&self, &tine_query::QueryDialect) -> bool
+impl core::default::Default for tine_query::QueryDialect
+pub fn tine_query::QueryDialect::default() -> tine_query::QueryDialect
+impl core::fmt::Debug for tine_query::QueryDialect
+pub fn tine_query::QueryDialect::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_query::QueryDialect
+impl core::marker::StructuralPartialEq for tine_query::QueryDialect
+impl serde_core::ser::Serialize for tine_query::QueryDialect
+pub fn tine_query::QueryDialect::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_query::QueryDialect
+pub fn tine_query::QueryDialect::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub enum tine_query::QueryInput
+pub tine_query::QueryInput::Advanced
+pub tine_query::QueryInput::MacroQuery
+pub tine_query::QueryInput::MacroTql
+pub tine_query::QueryInput::Og
+pub tine_query::QueryInput::Tql
+impl core::clone::Clone for tine_query::QueryInput
+pub fn tine_query::QueryInput::clone(&self) -> tine_query::QueryInput
+impl core::cmp::Eq for tine_query::QueryInput
+impl core::cmp::PartialEq for tine_query::QueryInput
+pub fn tine_query::QueryInput::eq(&self, &tine_query::QueryInput) -> bool
+impl core::fmt::Debug for tine_query::QueryInput
+pub fn tine_query::QueryInput::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_query::QueryInput
+impl core::marker::StructuralPartialEq for tine_query::QueryInput
+pub enum tine_query::SourceRefusal
+pub tine_query::SourceRefusal::TooDeep
+pub tine_query::SourceRefusal::TooLarge
+impl core::clone::Clone for tine_query::SourceRefusal
+pub fn tine_query::SourceRefusal::clone(&self) -> tine_query::SourceRefusal
+impl core::cmp::Eq for tine_query::SourceRefusal
+impl core::cmp::PartialEq for tine_query::SourceRefusal
+pub fn tine_query::SourceRefusal::eq(&self, &tine_query::SourceRefusal) -> bool
+impl core::fmt::Debug for tine_query::SourceRefusal
+pub fn tine_query::SourceRefusal::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_query::SourceRefusal
+impl core::marker::StructuralPartialEq for tine_query::SourceRefusal
+pub struct tine_query::ResolvedQuery
+impl tine_query::ResolvedQuery
+pub fn tine_query::ResolvedQuery::advanced_sort(&self) -> core::option::Option<&tine_query::advanced_sort::AdvancedResultSort>
+pub fn tine_query::ResolvedQuery::is_executable(&self) -> bool
+pub fn tine_query::ResolvedQuery::keeps_block_children(&self) -> bool
+pub fn tine_query::ResolvedQuery::query(&self) -> &tine_query::ir::Query
+pub fn tine_query::ResolvedQuery::reads_today(&self) -> bool
+pub fn tine_query::ResolvedQuery::report(&self) -> &tine_query::ir::QueryReport
+pub fn tine_query::ResolvedQuery::today(&self) -> tine_config::date::JournalDate
+impl core::clone::Clone for tine_query::ResolvedQuery
+pub fn tine_query::ResolvedQuery::clone(&self) -> tine_query::ResolvedQuery
+impl core::fmt::Debug for tine_query::ResolvedQuery
+pub fn tine_query::ResolvedQuery::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub const tine_query::QUERY_SOURCE_MAX_BYTES: usize
+pub trait tine_query::IndexRead
+pub fn tine_query::IndexRead::suggestions(&self, &str) -> alloc::vec::Vec<alloc::string::String>
+impl tine_query::IndexRead for ()
+pub fn ()::suggestions(&self, &str) -> alloc::vec::Vec<alloc::string::String>
+pub fn tine_query::admit_source(&str) -> core::result::Result<(), tine_query::SourceRefusal>
+pub fn tine_query::is_advanced(&str) -> bool
+pub fn tine_query::is_query_macro_name(&str) -> bool
+pub fn tine_query::parse_query_input(&str, tine_query::QueryInput, tine_config::date::JournalDate, &dyn tine_query::IndexRead) -> (tine_query::ir::Query, tine_query::ir::ViewSettings)
+pub fn tine_query::parse_query_input_details(&str, tine_query::QueryInput, tine_config::date::JournalDate, &dyn tine_query::IndexRead) -> (tine_query::ir::Query, tine_query::ir::ViewSettings, bool)
+pub fn tine_query::parse_query_text(&str, tine_query::QueryDialect, tine_config::date::JournalDate) -> (tine_query::ir::Query, tine_query::ir::ViewSettings)
+pub fn tine_query::parse_query_text_with_registry(&str, tine_query::QueryDialect, tine_config::date::JournalDate, &dyn tine_query::IndexRead) -> (tine_query::ir::Query, tine_query::ir::ViewSettings)
+pub fn tine_query::query_macro_extents(&str) -> alloc::vec::Vec<tine_query::macro_text::MacroExtent>
+pub fn tine_query::query_nesting_within_limit(&str) -> bool
+pub fn tine_query::query_source_within_limit(&str) -> bool
+pub fn tine_query::resolve_date_token(&str, tine_config::date::JournalDate) -> core::option::Option<i64>
+pub fn tine_query::resolve_for_execution(&tine_query::ir::Query, &tine_query::ir::ExecutionContext, tine_config::date::JournalDate) -> tine_query::ResolvedQuery
+pub fn tine_query::resolve_timestamp_token(&str, tine_config::date::JournalDate, i64) -> core::option::Option<i64>

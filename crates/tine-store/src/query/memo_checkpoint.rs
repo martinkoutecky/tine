@@ -13,8 +13,8 @@
 use serde::de::{DeserializeOwned, Error as _};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-use tine_core::query::ir::{Anchor, Filter, RegistrySnapshot};
 use tine_core::query::registry::Registry;
+use tine_query::ir::{Anchor, Filter, RegistrySnapshot};
 
 use crate::query::exec::PlanCheckpointParts;
 

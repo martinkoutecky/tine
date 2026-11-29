@@ -1412,7 +1412,7 @@ impl ReadSnapshot {
         max_rows: usize,
         max_bytes: usize,
     ) -> BoundedRefGroups {
-        if tine_core::query::admit_source(source).is_err() {
+        if tine_query::admit_source(source).is_err() {
             let groups = Arc::new(Vec::new());
             return BoundedRefGroups {
                 groups,
@@ -1440,10 +1440,10 @@ impl ReadSnapshot {
         max_rows: usize,
         max_bytes: usize,
     ) -> (tine_core::query::AdvancedResult, bool, usize) {
-        if let Err(reason) = tine_core::query::admit_source(source) {
+        if let Err(reason) = tine_query::admit_source(source) {
             let reason = match reason {
-                tine_core::query::SourceRefusal::TooLarge => "query-too-large",
-                tine_core::query::SourceRefusal::TooDeep => "query-nesting-too-deep",
+                tine_query::SourceRefusal::TooLarge => "query-too-large",
+                tine_query::SourceRefusal::TooDeep => "query-nesting-too-deep",
             };
             return (crate::query::rejected_advanced_query(reason), false, 0);
         }
@@ -1575,9 +1575,9 @@ impl ReadSnapshot {
         block_limit: usize,
         scope: Option<crate::query_plan::QueryPageScope>,
         explain: bool,
-        page_match_scope: tine_core::query::ir::FriendlyPageMatchScope,
-        page_view: Option<tine_core::query::ir::ViewSettings>,
-        block_view: Option<tine_core::query::ir::ViewSettings>,
+        page_match_scope: tine_query::ir::FriendlyPageMatchScope,
+        page_view: Option<tine_query::ir::ViewSettings>,
+        block_view: Option<tine_query::ir::ViewSettings>,
         transliteration: bool,
     ) -> tine_core::query_plan::QueryExecution {
         match scope {
@@ -9686,8 +9686,8 @@ mod tests {
         // stack when a persisted query macro rendered. Keep it below the byte
         // ceiling so the independent nesting guard is the reason it fails shut.
         let nested = format!("{}(task TODO){}", "(and ".repeat(1_000), ")".repeat(1_000));
-        assert!(tine_core::query::query_source_within_limit(&nested));
-        assert!(!tine_core::query::query_nesting_within_limit(&nested));
+        assert!(tine_query::query_source_within_limit(&nested));
+        assert!(!tine_query::query_nesting_within_limit(&nested));
         let simple = snapshot.run_query_bounded(&nested, 20_000, 32 * 1024 * 1024);
         assert!(simple.groups.is_empty());
         assert!(snapshot.memos.derived_cache.read().unwrap().is_none());

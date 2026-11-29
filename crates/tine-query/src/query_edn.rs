@@ -14,13 +14,13 @@
 use serde::Serialize;
 use tine_base::edn::{self, Edn, Mode};
 
-pub(crate) use tine_base::edn::js_whitespace;
+use tine_base::edn::js_whitespace;
 pub use tine_base::edn::{string_end, Form, Kind};
 
 /// The query date-token grammar, which the EDN reader asks about a token its
 /// number reader refuses in the query-syntax and macro modes.
 fn date_token(token: &str) -> bool {
-    crate::query::date_token::DateToken::parse(token).is_some()
+    crate::date_token::DateToken::parse(token).is_some()
 }
 
 /// Exactly one form, allowing trivia and discards before and after it.
@@ -165,7 +165,7 @@ pub(crate) fn advanced(source: &str) -> Option<Advanced> {
     advanced_forms(edn::forms(source, Mode::Query, date_token)?)
 }
 
-pub(crate) fn advanced_forms(mut options: Vec<Form>) -> Option<Advanced> {
+fn advanced_forms(mut options: Vec<Form>) -> Option<Advanced> {
     let head = options.first()?.kind;
     let form = options.remove(0);
     let vector = match head {
@@ -243,7 +243,7 @@ pub(crate) fn display_keeps_children(source: &str) -> bool {
 /// A mention inside a string, a comment, a `#_` discard or the query vector is
 /// not a declaration (I-12: the EDN owner decides, not a substring). Unreadable
 /// EDN declares nothing. O(source bytes).
-pub fn declares_option(source: &str, key: &str) -> bool {
+pub(crate) fn declares_option(source: &str, key: &str) -> bool {
     let Some(forms) = edn::forms(source, Mode::QuerySyntax, date_token) else {
         return false;
     };

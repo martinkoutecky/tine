@@ -8,9 +8,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use tine_core::model::{PageKind, RefGroup};
-use tine_core::query::ir::FriendlyPageMatchScope;
-use tine_core::query::ir::ViewSettings;
 use tine_core::query_plan::{QueryExecution, QueryExplanation, QueryHasMore, QueryHit};
+use tine_query::ir::FriendlyPageMatchScope;
+use tine_query::ir::ViewSettings;
 #[cfg(test)]
 use tine_store::Store;
 use tine_store::{Cancel, PageId, QueryError, Resolved, SearchRequest, WholeGraph};
@@ -287,14 +287,14 @@ fn enforce_execution_budget(execution: &QueryExecution) -> Result<(), QueryError
 /// `commands::query_ir`.
 #[cfg(test)]
 fn validate_source(query: &str) -> Result<(), QueryError> {
-    tine_core::query::admit_source(query).map_err(|reason| {
+    tine_query::admit_source(query).map_err(|reason| {
         QueryError::Parse(match reason {
-            tine_core::query::SourceRefusal::TooLarge => format!(
+            tine_query::SourceRefusal::TooLarge => format!(
                 "query-too-large: query source is {} bytes (limit: {} bytes)",
                 query.len(),
-                tine_core::query::QUERY_SOURCE_MAX_BYTES
+                tine_query::QUERY_SOURCE_MAX_BYTES
             ),
-            tine_core::query::SourceRefusal::TooDeep => {
+            tine_query::SourceRefusal::TooDeep => {
                 "query-nesting-too-deep: simplify nested boolean clauses".into()
             }
         })
@@ -497,7 +497,7 @@ mod tests {
                 _ => panic!("unexpected query error"),
             }
         }
-        let source = "x".repeat(tine_core::query::QUERY_SOURCE_MAX_BYTES + 1);
+        let source = "x".repeat(tine_query::QUERY_SOURCE_MAX_BYTES + 1);
         assert!(reason(validate_source(&source).unwrap_err()).starts_with("query-too-large:"));
 
         let nested = format!("{}(task TODO){}", "(and ".repeat(128), ")".repeat(128));

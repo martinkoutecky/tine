@@ -22,11 +22,12 @@ use std::collections::{HashMap, HashSet};
 use std::io;
 use std::path::Path;
 use tine_core::model::PageKind;
-use tine_core::query::ir::{ExecutionContext, QueryResult, QueryRows};
 use tine_core::query::wire_parse::{
     anchored_view, bind_current_page, parse_query_pair, QueryTextDialect,
 };
+use tine_core::query::{QueryResult, QueryRows};
 use tine_core::refs::page_key;
+use tine_query::ir::ExecutionContext;
 use tine_store::{IrAnswer, IrRequest, Store, WholeGraph};
 
 const MAX_PAGES: usize = 20_000;
@@ -120,8 +121,8 @@ fn parse_and_run(
     request: &QueryExportRequest,
 ) -> io::Result<(QueryResult, bool)> {
     let argument = &request.argument;
-    if !tine_core::query::query_source_within_limit(argument)
-        || !tine_core::query::query_nesting_within_limit(argument)
+    if !tine_query::query_source_within_limit(argument)
+        || !tine_query::query_nesting_within_limit(argument)
     {
         return Err(refusal("query exceeds the export parser limit"));
     }

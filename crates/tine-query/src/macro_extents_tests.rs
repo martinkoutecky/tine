@@ -3,7 +3,7 @@
 //! Rust exposes bytes; the frontend converts to UTF-16. Both boundaries must
 //! recover the same text, name and verbatim argument, including parser hazards.
 
-use crate::query::macro_text::query_macro_extents;
+use crate::macro_text::query_macro_extents;
 
 #[derive(serde::Deserialize)]
 struct Case {
@@ -24,8 +24,10 @@ struct Expected {
 
 fn cases() -> Vec<Case> {
     // Compiled in: tine-core source does no file I/O (tests/no_file_io.rs).
-    serde_json::from_str(include_str!("fixtures/query-macro/extents.json"))
-        .expect("query-macro/extents.json is valid JSON")
+    serde_json::from_str(include_str!(
+        "../../tine-core/src/query/fixtures/query-macro/extents.json"
+    ))
+    .expect("query-macro/extents.json is valid JSON")
 }
 
 #[test]

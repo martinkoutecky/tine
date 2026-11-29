@@ -1,83 +1,47 @@
-//! Pure query request limits and result data shared with graph clients, and
-//! the pure query language layer (master 0.6.983+ model, og lane Q1):
+//! Query data that reads the graph model, beside the language in `tine_query`
+//! (parse, IR, print, macro text, the advanced-query EDN reader, limits):
 //!
-//! - [`ir`] — the one query IR every dialect lowers to;
-//! - [`parse`] (re-exported here) — the ONE text → IR entry for every input
-//!   shape (`{{query}}` OG DSL, `{{tine-query}}` TQL, advanced datalog) and
-//!   the execution-time binding [`resolve_for_execution`];
-//! - [`print`] — IR → text for either dialect; [`macro_text`] — macro
-//!   argument scanning; [`wire_parse`] — the IPC parse helper;
+//! - [`wire_parse`] — the IPC parse helper;
 //! - [`atom`], [`registry`] — typed property atoms and the observed/declared
 //!   property registry built from caller-supplied rows;
-//! - [`view`], [`sort`], [`statistics`], [`path_refs`], [`text`] — pure
-//!   view, ordering, aggregate and reference helpers.
+//! - [`statistics`], [`path_refs`] — pure aggregate and reference helpers;
+//! - the result shapes ([`QueryResult`], [`AdvancedResult`], query export).
 //!
 //! Everything here is pure: no graph walk, no store, no SQL. Costs are
-//! O(source length) for parsing/printing and O(rows supplied) for the
-//! registry and statistics folds. Execution lives in `tine-store`.
+//! O(rows supplied) for the registry and statistics folds. Execution lives in
+//! `tine-store`.
 #![deny(missing_docs)]
 
 use crate::model::RefGroup;
+use serde::{Deserialize, Serialize};
+use tine_query::ir::{Diagnostic, QueryReport, QueryStatistics};
+use tine_query::QueryDialect;
 
-#[allow(missing_docs)]
-mod advanced_patterns;
-pub mod advanced_sort;
-#[cfg(test)]
-mod advanced_sort_tests;
+// Moved to `tine_query`; read here only by modules that still name them by
+// their old path.
+pub use tine_query::{
+    is_advanced, is_query_macro_name, macro_text, print, query_macro_extents,
+    query_nesting_within_limit, query_source_within_limit, view, FormFamily,
+    QUERY_SOURCE_MAX_BYTES,
+};
+
 #[allow(missing_docs)]
 pub mod atom;
 #[cfg(test)]
-mod columns_resolution_tests;
-#[cfg(test)]
 mod conformance;
-#[allow(missing_docs)]
-pub(crate) mod date_token;
-#[cfg(test)]
-mod grouping_resolution_tests;
-#[allow(missing_docs)]
-pub mod ir;
 #[cfg(test)]
 mod ir_wire_tests;
-mod macro_extent;
-pub use macro_extent::{is_query_macro_name, query_macro_extents, FormFamily};
 #[cfg(test)]
-mod macro_extents_tests;
-mod macro_names;
-#[allow(missing_docs)]
-pub mod macro_text;
-#[allow(missing_docs)]
-pub mod og;
+mod language_tests;
 pub(crate) mod page_names;
-#[allow(missing_docs)]
-mod parse;
-#[cfg(test)]
-mod parse_tests;
 #[allow(missing_docs)]
 pub mod path_refs;
 #[allow(missing_docs)]
-pub mod print;
-#[allow(missing_docs)]
 pub mod registry;
-#[allow(missing_docs)]
-mod relations;
-#[allow(missing_docs)]
-pub mod sort;
 #[allow(missing_docs)]
 pub mod statistics;
 #[allow(missing_docs)]
-pub mod text;
-#[allow(missing_docs)]
-pub mod tql;
-#[allow(missing_docs)]
-pub mod view;
-#[allow(missing_docs)]
 pub mod wire_parse;
-
-pub use date_token::{
-    is_timestamp_token, resolve_date_token, resolve_timestamp_token, DateToken, DateUnit,
-    MAX_DATE_OFFSET_YEARS,
-};
-pub use parse::*;
 
 /// Properties that are internal/metadata and are not offered as query
 /// filters or registry keys (mirrors the frontend's hidden-property set).
@@ -99,79 +63,6 @@ const INTERNAL_PROPS: &[&str] = &[
 /// every `tine.*` key. O(1).
 pub fn internal_property_keys() -> &'static [&'static str] {
     INTERNAL_PROPS
-}
-
-/// Maximum query source length accepted by evaluators, in UTF-8 bytes.
-pub const QUERY_SOURCE_MAX_BYTES: usize = 64 * 1024;
-/// Maximum parenthesis depth either query parser accepts, matching the
-/// document parser's 128-level input ceiling.
-pub(crate) const QUERY_NESTING_MAX: usize = 128;
-
-/// Reason a query source cannot enter an evaluator or cache.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum SourceRefusal {
-    /// UTF-8 source exceeds the byte limit.
-    TooLarge,
-    /// Boolean parentheses exceed the parser depth limit.
-    TooDeep,
-}
-
-/// Admit a query before parsing or storing its source in a cache key.
-pub fn admit_source(source: &str) -> Result<(), SourceRefusal> {
-    if !query_source_within_limit(source) {
-        Err(SourceRefusal::TooLarge)
-    } else if !query_nesting_within_limit(source) {
-        Err(SourceRefusal::TooDeep)
-    } else {
-        Ok(())
-    }
-}
-
-/// Whether `source` fits the shared byte limit.
-pub fn query_source_within_limit(source: &str) -> bool {
-    source.len() <= QUERY_SOURCE_MAX_BYTES
-}
-
-/// Iterative, string/comment-aware guard before either recursive DSL parser.
-/// Count parentheses because those are the only delimiters that construct
-/// recursive predicates; brackets/braces are scanned iteratively as data.
-pub fn query_nesting_within_limit(source: &str) -> bool {
-    let semicolon_comments = is_advanced(source);
-    let mut depth = 0usize;
-    let mut in_string = false;
-    let mut escaped = false;
-    let mut in_comment = false;
-    for byte in source.bytes() {
-        if in_comment {
-            if byte == b'\n' {
-                in_comment = false;
-            }
-            continue;
-        }
-        if in_string {
-            if escaped {
-                escaped = false;
-            } else if byte == b'\\' {
-                escaped = true;
-            } else if byte == b'"' {
-                in_string = false;
-            }
-            continue;
-        }
-        match byte {
-            b';' if semicolon_comments => in_comment = true,
-            b'"' => in_string = true,
-            b'(' => {
-                depth = depth.saturating_add(1);
-                if depth > QUERY_NESTING_MAX {
-                    return false;
-                }
-            }
-            b')' => depth = depth.saturating_sub(1),
-            _ => {}
-        }
-    }
-    true
 }
 
 /// Result of an advanced (datalog) query run over Tine's recognized clause
@@ -241,13 +132,53 @@ pub struct QueryExportBatch {
     pub omitted_queries: usize,
 }
 
-/// Whether a `{{query}}` form is datalog: a `:find`/`:where` token outside
-/// an OG string or a `[[page]]` ref. This is the ONE answerer (I-12): it is
-/// the §7.1 macro discriminator (`parse::advanced_form`) itself, so the OG
-/// parser, [`query_nesting_within_limit`]'s comment rule and query export
-/// cannot disagree with the macro reader (`{{query "meeting :where"}}` was
-/// refused as datalog by a second, substring answerer; og C3 L02).
-/// No size check. O(source length).
-pub fn is_advanced(query_src: &str) -> bool {
-    parse::advanced_form(query_src)
+/// One `@page` result row. Needs no document load (K16).
+#[allow(missing_docs)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PageRow {
+    /// Physical graph-relative owner path. Display names are not unique.
+    pub path: String,
+    pub name: String,
+    pub kind: crate::model::PageKind,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub journal_day: Option<i64>,
+    /// Authored page properties, in source order and original spelling.
+    #[serde(default)]
+    pub properties: Vec<(String, String)>,
+}
+
+/// The anchor-specific result rows (SPEC §7.1, K16).
+#[allow(missing_docs)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(tag = "anchor", rename_all = "snake_case")]
+pub enum QueryRows {
+    Block { groups: Vec<crate::model::RefGroup> },
+    Page { pages: Vec<PageRow> },
+}
+
+#[allow(missing_docs)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct QueryResult {
+    #[serde(flatten)]
+    pub rows: QueryRows,
+    #[serde(default)]
+    pub diagnostics: Vec<Diagnostic>,
+    pub report: QueryReport,
+    pub total: usize,
+    /// Exact complete stored match count when the producer proved one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub matched_total: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub statistics: Option<QueryStatistics>,
+    pub exceeded: bool,
+    /// The local day (`yyyymmdd`) the answer's relative dates were resolved
+    /// against, present only when the query reads one
+    /// (`ResolvedQuery::reads_today`). A caller still showing it after the
+    /// local date moves re-asks; an answer without it is day-independent
+    /// (card hB3Lv8). Stamped per call by the store's IR run, outside its
+    /// memo. In memory only: no serializer writes it (memo checkpoint, quick
+    /// share snapshot, CLI payload); the app's `query_run` command carries it
+    /// to the frontend beside the result.
+    #[serde(skip)]
+    pub as_of_day: Option<i64>,
 }

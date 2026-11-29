@@ -144,7 +144,7 @@ pub enum QueryHit {
         page: PageEntry,
         /// Authored properties of a physical page, when available for display columns.
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        row: Option<crate::query::ir::PageRow>,
+        row: Option<crate::query::PageRow>,
         /// Whether the matched content excerpt belongs to a margin-comment thread.
         #[serde(default)]
         is_comment: bool,

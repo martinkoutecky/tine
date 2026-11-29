@@ -4,7 +4,6 @@
 
 use super::advanced_patterns::{adv_range, advanced_pred};
 use super::ir::{Field, SortDir};
-use super::registry::Registry;
 use super::{parse_query_input, QueryInput};
 
 #[test]
@@ -27,10 +26,10 @@ fn gh628_inputs_resolve_without_changing_numeric_dates_or_string_identity() {
         assert!(ignored.is_empty(), "{input}: {ignored:?}");
         assert_eq!(
             query.unwrap().filter,
-            crate::query::ir::Filter::attr(
-                crate::query::ir::Attr::Scheduled,
-                crate::query::ir::CmpOp::Eq,
-                crate::query::ir::Value::Number {
+            crate::ir::Filter::attr(
+                crate::ir::Attr::Scheduled,
+                crate::ir::CmpOp::Eq,
+                crate::ir::Value::Number {
                     number: ordinal as f64
                 }
             )
@@ -39,7 +38,7 @@ fn gh628_inputs_resolve_without_changing_numeric_dates_or_string_identity() {
     let source = r#"{:query [:find ?name :in $ ?tag :where [?t :block/name ?tag] [?p :block/tags ?t] [?p :block/name ?name]] :inputs ["computer science"]}"#;
     let (query, _, ignored) = advanced_pred(source, None, today);
     assert!(ignored.is_empty(), "{ignored:?}");
-    assert_eq!(query.unwrap().anchor, crate::query::ir::Anchor::Page);
+    assert_eq!(query.unwrap().anchor, crate::ir::Anchor::Page);
     for input in [":Today", ":now", ":2026-10-08"] {
         let source = format!("{{:query [:find (pull ?b [*]) :in $ ?day :where [?b :block/scheduled ?day]] :inputs [{input}]}}");
         let (query, ran, ignored) = advanced_pred(&source, None, today);
@@ -117,12 +116,7 @@ fn gh628_arbitrary_joins_rules_projections_and_transforms_refuse_whole() {
         assert!(!ignored.is_empty(), "{source}");
     }
     let source = r#"{:query [:find (pull ?b [*]) :where [?b :block/marker "TODO"]] :result-transform (fn [xs] (take 1 xs))}"#;
-    let (query, _) = super::parse_query_input(
-        source,
-        super::QueryInput::Advanced,
-        today,
-        super::registry::Registry::none(),
-    );
+    let (query, _) = super::parse_query_input(source, super::QueryInput::Advanced, today, &());
     let resolved =
         super::resolve_for_execution(&query, &super::ir::ExecutionContext::none(), today);
     assert!(!resolved.is_executable());
@@ -378,8 +372,7 @@ fn advanced_query_reads_unused_edn_literals() {
             ("BEGIN_QUERY", begin),
         ] {
             let filter = source.map(|source| {
-                let (query, _) =
-                    parse_query_input(&source, QueryInput::MacroQuery, TODAY, Registry::none());
+                let (query, _) = parse_query_input(&source, QueryInput::MacroQuery, TODAY, &());
                 resolve_for_execution(&query, &ExecutionContext::default(), TODAY)
                     .query()
                     .filter
@@ -480,49 +473,6 @@ fn advanced_lowering_reads_one_edn_tree() {
         advanced_pred(&format!(r#"{clause} :result-transform #"x""#), None, TODAY);
     assert_eq!(ignored, ["result-transform"]);
     assert_eq!(tine_base::edn::STREAM_READS.get(), 2);
-}
-
-#[test]
-fn declaration_reads_are_shared_by_each_entry_path() {
-    use super::wire_parse::{parse_query_pair, QueryTextDialect};
-    let vector = r#"[:find ?b :in $ ?p :where [?page :block/name ?p] [?b :block/page ?page]]"#;
-    let transform = "(fn [rows] (sort-by (fn [row] (get row :block/content)) rows))";
-    let map = format!("{{:query {vector} :inputs [:current-page] :result-transform {transform}}}");
-    let stream = format!("{vector} :inputs [:current-page] :result-transform {transform}");
-    let once = |label, operation: &mut dyn FnMut()| {
-        tine_base::edn::STREAM_READS.set(0);
-        operation();
-        assert_eq!(tine_base::edn::STREAM_READS.get(), 1, "{label}");
-    };
-    for (source, dialect) in [
-        (map.as_str(), QueryTextDialect::Advanced),
-        (map.as_str(), QueryTextDialect::MacroQuery),
-        (stream.as_str(), QueryTextDialect::MacroQuery),
-    ] {
-        once(
-            "wire parse, current-page classification and display sort",
-            &mut || {
-                let answer = parse_query_pair(source, dialect, &[], Registry::none());
-                assert!(answer.current_page_input);
-                assert_eq!(answer.view.sort.len(), 1);
-            },
-        );
-        let parsed = parse_query_pair(source, dialect, &[], Registry::none());
-        once("execution lowering, child policy and sort", &mut || {
-            let resolved =
-                resolve_for_execution(&parsed.query, &ExecutionContext::on_page("Focus"), TODAY);
-            assert!(resolved.is_executable());
-            assert!(resolved.advanced_sort().is_some());
-            assert!(!resolved.keeps_block_children());
-        });
-    }
-    once("standalone result sort", &mut || {
-        assert!(super::advanced_sort::advanced_result_sort(&map).is_some());
-    });
-    once("BEGIN_QUERY inspection", &mut || {
-        assert!(matches!(crate::query_edn::inspect_begin_query(&map),
-            crate::query_edn::BeginQueryMatch::Supported { query, .. } if query == map));
-    });
 }
 
 #[test]
@@ -696,12 +646,7 @@ fn gh542_contains_narrowed_marker_lowers_to_a_task_leaf() {
     );
     assert!(!ran.is_empty());
     assert!(ignored.is_empty(), "{ignored:?}");
-    let (_, view) = parse_query_input(
-        &with_transform,
-        QueryInput::Advanced,
-        TODAY,
-        Registry::none(),
-    );
+    let (_, view) = parse_query_input(&with_transform, QueryInput::Advanced, TODAY, &());
     assert_eq!(view.sort, vec![(Field::new("priority"), SortDir::Asc)]);
 }
 
@@ -716,7 +661,7 @@ fn gh690_next_lowers_one_direct_journal_reference() {
     assert!(ignored.is_empty(), "{ignored:?}");
     assert!(query.unwrap().filter.any_leaf(&mut |leaf| matches!(
         leaf,
-        crate::query::ir::Leaf::Rel {
+        crate::ir::Leaf::Rel {
             rel: Rel::DirectRefs,
             ..
         }
@@ -751,7 +696,7 @@ fn only_ogs_priority_sort_transform_runs() {
             lowered.is_some() && ignored.is_empty(),
             "{transform}: {ignored:?}"
         );
-        let (_, view) = parse_query_input(&src, QueryInput::Advanced, TODAY, Registry::none());
+        let (_, view) = parse_query_input(&src, QueryInput::Advanced, TODAY, &());
         assert_eq!(
             view.sort,
             vec![(Field::new("priority"), SortDir::Asc)],
@@ -772,7 +717,7 @@ fn only_ogs_priority_sort_transform_runs() {
         assert!(lowered.is_none() && ran.is_empty(), "{transform}");
         assert_eq!(ignored, vec!["result-transform"], "{transform}");
     }
-    let (_, view) = parse_query_input(vector, QueryInput::Advanced, TODAY, Registry::none());
+    let (_, view) = parse_query_input(vector, QueryInput::Advanced, TODAY, &());
     assert!(view.sort.is_empty());
 }
 
@@ -838,7 +783,7 @@ fn resolve_for_execution_binds_advanced_sources_once() {
         "[:find (pull ?b [*]) :where (task ?b #{\"TODO\"})]",
         super::QueryInput::Advanced,
         TODAY,
-        super::registry::Registry::none(),
+        &(),
     );
     assert!(matches!(parsed.source, Source::Advanced { .. }));
     assert!(parsed
@@ -855,7 +800,7 @@ fn resolve_for_execution_binds_advanced_sources_once() {
         "[:find (pull ?b [*]) :where [?b :block/name ?n] [(get ?n :x)]]",
         super::QueryInput::Advanced,
         TODAY,
-        super::registry::Registry::none(),
+        &(),
     );
     let resolved = resolve_for_execution(&unsupported, &ExecutionContext::default(), TODAY);
     assert!(!resolved.is_executable());
@@ -922,14 +867,13 @@ fn tql_at_the_source_ceiling_is_accepted_and_one_byte_over_is_refused() {
 #[test]
 fn macro_argument_limit_applies_before_splitting_an_options_map() {
     use super::{parse_query_input, QueryInput};
-    use crate::query::registry::Registry;
 
     let oversized = format!(
         "(task TODO) {{:title \"{}\"}}",
         "x".repeat(QUERY_SOURCE_MAX_BYTES)
     );
     for input in [QueryInput::MacroQuery, QueryInput::MacroTql] {
-        let (query, _) = parse_query_input(&oversized, input, TODAY, Registry::none());
+        let (query, _) = parse_query_input(&oversized, input, TODAY, &());
         assert!(query
             .diagnostics
             .iter()
@@ -948,12 +892,7 @@ fn a_datalog_keyword_inside_text_is_a_simple_query_at_every_answerer() {
         "(page [[a:find]])",
         r#"(and "x :find" (task TODO))"#,
     ] {
-        let (query, _) = super::parse_query_input(
-            form,
-            super::QueryInput::MacroQuery,
-            TODAY,
-            super::registry::Registry::none(),
-        );
+        let (query, _) = super::parse_query_input(form, super::QueryInput::MacroQuery, TODAY, &());
         assert!(
             !matches!(query.source, Source::Advanced { .. }) && !query.is_invalid(),
             "{form}: {:?}",
@@ -966,22 +905,6 @@ fn a_datalog_keyword_inside_text_is_a_simple_query_at_every_answerer() {
     assert!(is_advanced("[ :find ?b ]"));
 }
 
-/// I-12: `doc::property_key_norm` is the one property-key normaliser; the
-/// frontend's `propertyKeyNorm` and the legacy table's `columnKey` read this
-/// same golden (`src/components/legacyQueryTable.test.ts`), so a column named
-/// in `query-properties::` matches the key the engine stored.
-#[test]
-fn the_shared_property_key_golden_normalises_as_recorded() {
-    let golden: serde_json::Value = serde_json::from_str(include_str!(
-        "../../../../tests/fixtures/i12-property-key-norm-golden.json"
-    ))
-    .expect("golden parses");
-    for case in golden["cases"].as_array().expect("cases") {
-        let (key, want) = (case[0].as_str().unwrap(), case[1].as_str().unwrap());
-        assert_eq!(crate::doc::property_key_norm(key), want, "{key:?}");
-    }
-}
-
 /// I-12: the saved `(search "…")` form the frontend writes
 /// (`friendlySearchToSavedDsl`) reads back here as one content-match filter
 /// over exactly the trimmed friendly source, backslashes and quotes included;
@@ -989,7 +912,7 @@ fn the_shared_property_key_golden_normalises_as_recorded() {
 #[test]
 fn the_shared_search_dsl_golden_reads_back_the_friendly_source() {
     let golden: serde_json::Value = serde_json::from_str(include_str!(
-        "../../../../tests/fixtures/i12-search-dsl-golden.json"
+        "../../../tests/fixtures/i12-search-dsl-golden.json"
     ))
     .expect("golden parses");
     for case in golden["cases"].as_array().expect("cases") {
@@ -1007,21 +930,17 @@ fn the_shared_search_dsl_golden_reads_back_the_friendly_source() {
 #[test]
 fn the_shared_like_escape_golden_encodes_and_decodes_as_recorded() {
     let golden: serde_json::Value = serde_json::from_str(include_str!(
-        "../../../../tests/fixtures/i12-like-escape-golden.json"
+        "../../../tests/fixtures/i12-like-escape-golden.json"
     ))
     .expect("golden parses");
     for case in golden["escape"].as_array().expect("escape") {
         let (text, want) = (case[0].as_str().unwrap(), case[1].as_str().unwrap());
-        assert_eq!(
-            crate::query::text::escape_like_literal(text),
-            want,
-            "{text:?}"
-        );
+        assert_eq!(crate::text::escape_like_literal(text), want, "{text:?}");
     }
     for case in golden["plain"].as_array().expect("plain") {
         let pattern = case[0].as_str().unwrap();
         assert_eq!(
-            crate::query::og::plain_like_substring(pattern).as_deref(),
+            crate::og::plain_like_substring(pattern).as_deref(),
             case[1].as_str(),
             "{pattern:?}"
         );
@@ -1034,8 +953,8 @@ fn the_shared_like_escape_golden_encodes_and_decodes_as_recorded() {
 /// `EXPLAIN_MAX_CONJUNCTS` the query is one whole probe.
 #[test]
 fn explaining_an_empty_result_is_linear_in_a_hostile_conjunct_count() {
-    use crate::query::view::{explain_empty_plan, EXPLAIN_MAX_CONJUNCTS};
-    let count_leaves = |plan: &crate::query::view::ExplainPlan| {
+    use crate::view::{explain_empty_plan, EXPLAIN_MAX_CONJUNCTS};
+    let count_leaves = |plan: &crate::view::ExplainPlan| {
         let mut leaves = 0usize;
         for probe in &plan.probes {
             probe.filter.for_each_leaf(&mut |_| leaves += 1);
@@ -1051,12 +970,7 @@ fn explaining_an_empty_result_is_linear_in_a_hostile_conjunct_count() {
             source.len() <= QUERY_SOURCE_MAX_BYTES,
             "fixture fits the ceiling"
         );
-        let (query, _) = super::parse_query_input(
-            &source,
-            super::QueryInput::Tql,
-            TODAY,
-            super::registry::Registry::none(),
-        );
+        let (query, _) = super::parse_query_input(&source, super::QueryInput::Tql, TODAY, &());
         let resolved = resolve_for_execution(&query, &ExecutionContext::default(), TODAY);
         assert!(
             resolved.is_executable(),
@@ -1084,8 +998,7 @@ fn explaining_an_empty_result_is_linear_in_a_hostile_conjunct_count() {
 fn remove_block_children_is_off_only_for_a_false_or_nil_advanced_option() {
     let vector = r#"[:find (pull ?b [*]) :where [?b :block/marker "TODO"]]"#;
     let removes = |source: &str, input| {
-        let (query, _) =
-            super::parse_query_input(source, input, TODAY, super::registry::Registry::none());
+        let (query, _) = super::parse_query_input(source, input, TODAY, &());
         query.removes_block_children()
     };
     let advanced = |option: &str| {
@@ -1130,7 +1043,7 @@ fn remove_block_children_is_off_only_for_a_false_or_nil_advanced_option() {
 #[test]
 fn resolve_for_execution_says_whether_the_answer_reads_today() {
     let reads = |text: &str, input: super::QueryInput| {
-        let (parsed, _) = super::parse_query_input(text, input, TODAY, Registry::none());
+        let (parsed, _) = super::parse_query_input(text, input, TODAY, &());
         resolve_for_execution(&parsed, &ExecutionContext::default(), TODAY).reads_today()
     };
     use super::QueryInput::{Advanced, Og, Tql};

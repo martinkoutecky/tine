@@ -1,10 +1,10 @@
 use super::*;
-use crate::query::ir::{AggFn, Field};
-use crate::query::{parse_query_text, tql::parse_tql};
+use crate::ir::{AggFn, Field};
+use crate::{parse_query_text, tql::parse_tql};
 use tine_config::date::JournalDate;
 
 fn tql(source: &str) -> Query {
-    parse_tql(source, crate::query::registry::Registry::none()).0
+    parse_tql(source, &()).0
 }
 
 #[test]
@@ -91,7 +91,7 @@ fn k1_rejected_disabled_run_uses_authored_coordinates() {
 fn og(source: &str) -> (Query, ViewSettings) {
     parse_query_text(
         source,
-        crate::query::QueryDialect::Og,
+        crate::QueryDialect::Og,
         JournalDate::from_ordinal(20260904),
     )
 }
@@ -99,11 +99,11 @@ fn og(source: &str) -> (Query, ViewSettings) {
 /// The complete argument of a `{{query …}}` macro, so the trailing options
 /// map lands in `source.og_options()` the way a real document supplies it.
 fn macro_query(source: &str) -> (Query, ViewSettings) {
-    crate::query::parse_query_input(
+    crate::parse_query_input(
         source,
-        crate::query::QueryInput::MacroQuery,
+        crate::QueryInput::MacroQuery,
         JournalDate::from_ordinal(20260904),
-        &crate::query::registry::Registry::none(),
+        &(),
     )
 }
 
@@ -445,34 +445,6 @@ fn the_og_printer_refuses_what_og_cannot_say() {
     }
 }
 
-#[test]
-fn scheduled_deadline_windows_are_saved_only_in_tine_query() {
-    for field in ["scheduled", "deadline"] {
-        let window = format!("(between {field} today +7d)");
-        for source in [
-            window.clone(),
-            format!("(and {window} (task TODO))"),
-            format!("(or {window} (task TODO))"),
-            format!("(not {window})"),
-            format!("(and (task TODO) (or {window} (priority A)))"),
-        ] {
-            let (refused, view) = og(&source);
-            assert!(refused.is_invalid());
-            let hint = crate::query::wire_parse::og_query_hint(&refused).unwrap();
-            let query = hint.rewrites[0].query.clone();
-            assert!(!og_expressible(&query, &view), "{source}");
-            assert!(
-                matches!(query_print(&query, &view, PrintDialect::Og, false),
-                Err(d) if d.kind == DiagnosticKind::NotApplicable),
-                "{source}"
-            );
-            let printed = query_print(&query, &view, PrintDialect::TqlMacro, false).unwrap();
-            assert!(printed.contains(field), "{printed}");
-            assert_eq!(tql(&printed).normalized().filter, query.normalized().filter);
-        }
-    }
-}
-
 /// mldoc's macro grammar has a leading-page-reference argument alternative:
 /// an argument that STARTS with `[[` and carries anything after it is read
 /// back as plain text, not a macro. Measured on mldoc 1.5.7 and lsdoc, in
@@ -636,11 +608,11 @@ fn every_typed_property_operator_the_builder_offers_round_trips() {
         let view = ViewSettings::default();
         let printed = query_print(&query, &view, PrintDialect::TqlMacro, false)
             .unwrap_or_else(|d| panic!("{op:?} {value:?} refused: {d:?}"));
-        let (again, _) = crate::query::parse_query_input(
+        let (again, _) = crate::parse_query_input(
             &printed,
-            crate::query::QueryInput::MacroTql,
+            crate::QueryInput::MacroTql,
             JournalDate::from_ordinal(20260904),
-            &crate::query::registry::Registry::none(),
+            &(),
         );
         assert!(
             !again.is_invalid(),
@@ -684,7 +656,7 @@ fn the_og_printer_writes_bare_exactly_the_tokens_the_resolver_reads() {
         let bare = !literal.starts_with("[[");
         assert_eq!(
             bare,
-            crate::query::resolve_date_token(literal.trim_matches(['[', ']']), today).is_some(),
+            crate::resolve_date_token(literal.trim_matches(['[', ']']), today).is_some(),
             "{literal}: printed bare iff it resolves"
         );
     }
@@ -970,17 +942,11 @@ fn an_anchor_the_og_form_would_lose_is_not_og_expressible() {
         "empty block-anchored query reads back as pages in OG"
     );
     let tine = query_print(&blocks, &view, PrintDialect::TqlMacro, false).unwrap();
-    let (reread, _) =
-        parse_query_text(&tine, crate::query::QueryDialect::Tql, JournalDate::today());
+    let (reread, _) = parse_query_text(&tine, crate::QueryDialect::Tql, JournalDate::today());
     assert_eq!(reread.anchor, Anchor::Block, "{tine:?}");
     // The empty PAGE query and every ordinary form stay OG-expressible.
     assert!(og_expressible(&tql("@page"), &view));
-    let todo = parse_query_text(
-        "(task TODO)",
-        crate::query::QueryDialect::Og,
-        JournalDate::today(),
-    )
-    .0;
+    let todo = parse_query_text("(task TODO)", crate::QueryDialect::Og, JournalDate::today()).0;
     assert!(og_expressible(&todo, &view));
 }
 
@@ -1109,7 +1075,7 @@ fn a_page_property_under_a_block_anchor_prints_as_page_property() {
 /// range that contains every journal date, and prints back as the same OG text.
 #[test]
 fn the_wide_journal_range_resolves_around_every_journal_date() {
-    use crate::query::resolve_date_token;
+    use crate::resolve_date_token;
     let today = JournalDate::from_ordinal(20261003);
     let low = resolve_date_token("-2000y", today).expect("low bound resolves");
     let high = resolve_date_token("+2000y", today).expect("high bound resolves");

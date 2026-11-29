@@ -14,10 +14,9 @@ use tine_core::model::{
 };
 use tine_core::projection::block_to_shallow_dto;
 use tine_core::projection::{block_to_bounded_dto, subtree_node_count};
-use tine_core::query::{
-    admit_source, AdvancedResult, QueryExportBatch, QueryExportResult, QueryExportSpec,
-};
+use tine_core::query::{AdvancedResult, QueryExportBatch, QueryExportResult, QueryExportSpec};
 use tine_core::refs;
+use tine_query::admit_source;
 pub(crate) mod eval;
 pub(crate) mod exec;
 mod export_hydration;
@@ -1146,13 +1145,10 @@ pub(crate) fn backlinks_bounded(
 /// the group) is listed, so every name of the group gives the same rows.
 /// `(page-tags …)` macros stay literal; this is the section only. Cost:
 /// O(component) to build; one memoized page scan per generation to run.
-pub(crate) fn tagged_pages_query(
-    graph: &ReadSnapshot,
-    target: &str,
-) -> tine_core::query::ir::Query {
-    use tine_core::query::ir::{Anchor, Query, Source};
+pub(crate) fn tagged_pages_query(graph: &ReadSnapshot, target: &str) -> tine_query::ir::Query {
+    use tine_query::ir::{Anchor, Query, Source};
     let (_, names_norm, _) = graph_equivalent_page_names(graph, target, true);
-    let filter = tine_core::query::og::page_tags_filter(names_norm);
+    let filter = tine_query::og::page_tags_filter(names_norm);
     Query::new(Anchor::Page, filter, Source::Builder)
 }
 
@@ -1742,8 +1738,8 @@ pub(crate) fn run_advanced_query_bounded(
 ) -> (AdvancedResult, bool, usize) {
     if let Err(reason) = admit_source(query_src) {
         let message = match reason {
-            tine_core::query::SourceRefusal::TooLarge => "query-too-large",
-            tine_core::query::SourceRefusal::TooDeep => "query-nesting-too-deep",
+            tine_query::SourceRefusal::TooLarge => "query-too-large",
+            tine_query::SourceRefusal::TooDeep => "query-nesting-too-deep",
         };
         return (rejected_advanced_query(message), false, 0);
     }
@@ -2130,7 +2126,7 @@ pub(crate) fn export_query_subtrees(
         const QUERY_EXPORT_CONSTRUCTION_ROWS: usize = 20_000;
         const QUERY_EXPORT_CONSTRUCTION_BYTES: usize = 32 * 1024 * 1024;
         // One answerer (I-12): the caller's `advanced` flag is not trusted.
-        let bounded = if spec.dialect == tine_core::query::QueryDialect::Tql {
+        let bounded = if spec.dialect == tine_query::QueryDialect::Tql {
             // `{{tine-query}}` carries TQL, never datalog; admission is the same
             // I-22 source limit every dialect passes through `parse_query_text`.
             if admit_source(&spec.query).is_err() {
@@ -2150,7 +2146,7 @@ pub(crate) fn export_query_subtrees(
                 )
                 .0
             }
-        } else if tine_core::query::is_advanced(&spec.query) {
+        } else if tine_query::is_advanced(&spec.query) {
             let (result, exceeded, total) = run_advanced_query_bounded(
                 graph,
                 &spec.query,
@@ -2613,18 +2609,15 @@ mod tests {
         }
         assert_eq!(raw("(search \"café\")"), vec!["café body"]);
         let tql_raw = |source: &str| {
-            use tine_core::query::{parse_query_text, resolve_for_execution, QueryDialect};
+            use tine_query::{parse_query_text, resolve_for_execution, QueryDialect};
             let (query, view) = parse_query_text(source, QueryDialect::Tql, TODAY);
             assert!(
                 query.diagnostics.is_empty(),
                 "{source}: {:?}",
                 query.diagnostics
             );
-            let resolved = resolve_for_execution(
-                &query,
-                &tine_core::query::ir::ExecutionContext::none(),
-                TODAY,
-            );
+            let resolved =
+                resolve_for_execution(&query, &tine_query::ir::ExecutionContext::none(), TODAY);
             exec::run_block_groups(&graph, &resolved, &view, usize::MAX, usize::MAX)
                 .0
                 .groups
@@ -2666,8 +2659,8 @@ mod tests {
     // The Pred engine's parser/evaluator unit tests are replaced by the tests
     // below, which assert the same selections through the ONE executor
     // (`exec`, over a real snapshot) instead of a private AST. The parse
-    // shapes themselves are pinned by tine-core's `query/og.rs` and
-    // `query/parse_tests.rs` (og 14 Q1).
+    // shapes themselves are pinned by tine-query's `og.rs` and
+    // `parse_tests.rs` (og 14 Q1).
 
     fn one_page(name: &str, journal: Option<i64>, source: &str) -> crate::model::ReadSnapshot {
         let dir = if journal.is_some() {
@@ -2720,15 +2713,12 @@ mod tests {
     }
 
     fn selects_tql_on(query: &str, journal: Option<i64>, raw: &str) -> bool {
-        use tine_core::query::{parse_query_text, resolve_for_execution, QueryDialect};
+        use tine_query::{parse_query_text, resolve_for_execution, QueryDialect};
         let graph = one_page("Test", journal, &block(raw));
         let (query, view) = parse_query_text(query, QueryDialect::Tql, TODAY);
         assert!(!query.is_invalid(), "{:?}", query.diagnostics);
-        let resolved = resolve_for_execution(
-            &query,
-            &tine_core::query::ir::ExecutionContext::none(),
-            TODAY,
-        );
+        let resolved =
+            resolve_for_execution(&query, &tine_query::ir::ExecutionContext::none(), TODAY);
         !exec::run_block_groups(&graph, &resolved, &view, usize::MAX, usize::MAX)
             .0
             .groups
@@ -2771,15 +2761,15 @@ mod tests {
             .iter()
             .any(|item| item == "query-nesting-too-deep"));
 
-        let oversized = "x".repeat(tine_core::query::QUERY_SOURCE_MAX_BYTES + 1);
-        assert!(!tine_core::query::query_source_within_limit(&oversized));
+        let oversized = "x".repeat(tine_query::QUERY_SOURCE_MAX_BYTES + 1);
+        assert!(!tine_query::query_source_within_limit(&oversized));
         assert!(run_query(&graph, &oversized).is_empty());
 
         let harmless = format!("(and (content \"{}\"))", "(".repeat(DEPTH + 10));
-        assert!(tine_core::query::query_nesting_within_limit(&harmless));
+        assert!(tine_query::query_nesting_within_limit(&harmless));
         let simple_semicolon = format!(";{}", "(".repeat(DEPTH + 1));
         assert!(
-            !tine_core::query::query_nesting_within_limit(&simple_semicolon),
+            !tine_query::query_nesting_within_limit(&simple_semicolon),
             "semicolon is ordinary text, not a comment, in the simple DSL"
         );
         let advanced_comment = format!(
@@ -2787,7 +2777,7 @@ mod tests {
             "(".repeat(DEPTH + 1)
         );
         assert!(
-            tine_core::query::query_nesting_within_limit(&advanced_comment),
+            tine_query::query_nesting_within_limit(&advanced_comment),
             "advanced EDN comments must not count delimiter text"
         );
     }
@@ -2937,7 +2927,7 @@ mod tests {
     #[test]
     fn advanced_datalog_outside_the_pattern_subset_is_unsupported() {
         let graph = one_page("Test", None, &block("TODO x"));
-        assert!(tine_core::query::is_advanced(
+        assert!(tine_query::is_advanced(
             "[:find (pull ?b [*]) :where [?b :block/marker]]"
         ));
         assert!(run_query(&graph, "[:find ?b :where ...]").is_empty());
@@ -3859,7 +3849,7 @@ mod tests {
                 page_kind: PageKind::Page,
             }),
             false,
-            tine_core::query::ir::FriendlyPageMatchScope::Names,
+            tine_query::ir::FriendlyPageMatchScope::Names,
             None,
             None,
             false,

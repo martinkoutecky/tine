@@ -3,10 +3,11 @@
 //! query_dsl.cljs::parse uses reader/read-string; query_custom.cljs::custom-query
 //! sends authored entity bindings to query-react, without inventing page hops.
 use std::fs;
-use tine_core::query::ir::{ExecutionContext, QueryResult, QueryRows};
 use tine_core::query::registry::Registry;
-use tine_core::query::{parse_query_input, QueryInput};
+use tine_core::query::{QueryResult, QueryRows};
 use tine_graph_features::{config, print};
+use tine_query::ir::ExecutionContext;
+use tine_query::{parse_query_input, QueryInput};
 use tine_store::{IrAnswer, IrRequest, Store};
 
 fn graph(files: &[(&str, &str)]) -> (tempfile::TempDir, Store) {

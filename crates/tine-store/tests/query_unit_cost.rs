@@ -10,8 +10,8 @@ use std::sync::Mutex;
 
 use tine_base::cost_counters::{self, Counts};
 use tine_config::date::JournalDate;
-use tine_core::query::ir::{ExecutionContext, ViewSettings};
-use tine_core::query::{parse_query_text, QueryDialect as IrDialect};
+use tine_query::ir::{ExecutionContext, ViewSettings};
+use tine_query::{parse_query_text, QueryDialect as IrDialect};
 use tine_store::{IrAnswer, IrRequest, PageId, QueryDialect, SaveBase, Store, WholeGraph};
 
 /// Counts bytes allocated while `COUNTING` is set, process-wide except the
@@ -164,7 +164,7 @@ fn after_edit(graph: &WholeGraph) {
     }
 }
 
-fn run(graph: &WholeGraph, query: &tine_core::query::ir::Query, view: &ViewSettings) {
+fn run(graph: &WholeGraph, query: &tine_query::ir::Query, view: &ViewSettings) {
     match graph
         .query_ir(
             IrRequest::Run {

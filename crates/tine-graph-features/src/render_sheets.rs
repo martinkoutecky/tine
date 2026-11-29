@@ -29,10 +29,10 @@ use std::collections::{HashMap, HashSet};
 use tine_core::doc::DocBlock;
 use tine_core::lsdoc::ast::Inline;
 use tine_core::model::BlockDto;
-use tine_core::query::ir::{ViewKind, ViewSettings};
-use tine_core::query::macro_text::{is_query_macro_name, query_macro_extent};
 use tine_core::query::wire_parse::QueryTextDialect;
 use tine_core::Corpus;
+use tine_query::ir::{ViewKind, ViewSettings};
+use tine_query::macro_text::{is_query_macro_name, query_macro_extent};
 
 /// Sheets accepted per export.
 const MAX_SHEETS: usize = 2_000;
@@ -432,8 +432,8 @@ fn query_rows(
     published: &dyn Fn(&str) -> bool,
 ) -> Option<QueryRowsInput> {
     let (name, argument) = found;
-    if !tine_core::query::query_source_within_limit(argument)
-        || !tine_core::query::query_nesting_within_limit(argument)
+    if !tine_query::query_source_within_limit(argument)
+        || !tine_query::query_nesting_within_limit(argument)
     {
         return None;
     }

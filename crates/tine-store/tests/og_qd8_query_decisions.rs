@@ -1,10 +1,11 @@
 //! Martin D2/D4/D7, 2026-10-04. OG text.cljs parse-property;
 //! query_dsl.cljs build-block-content; rules.cljc block-content;
 //! components/query.cljs table? and query_table.cljs result-table.
-use tine_core::query::ir::{Cardinality, ExecutionContext, ObservedType, QueryRows};
 use tine_core::query::registry::Registry;
 use tine_core::query::wire_parse::{parse_query_pair, QueryTextDialect};
-use tine_core::query::{parse_query_input, QueryInput};
+use tine_core::query::QueryRows;
+use tine_query::ir::{Cardinality, ExecutionContext, ObservedType};
+use tine_query::{parse_query_input, QueryInput};
 use tine_store::{IrAnswer, IrRequest, Store, WholeGraph};
 
 fn fixture(config: &str) -> (tempfile::TempDir, WholeGraph) {

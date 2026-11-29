@@ -167,25 +167,25 @@ impl<'a> core::marker::Copy for tine_store::InventoryScope<'a>
 impl<'a> core::marker::StructuralPartialEq for tine_store::InventoryScope<'a>
 pub enum tine_store::store::IrAnswer
 pub tine_store::store::IrAnswer::Available(bool)
-pub tine_store::store::IrAnswer::ExplainEmpty(tine_core::query::ir::ExplainEmptyResult)
+pub tine_store::store::IrAnswer::ExplainEmpty(tine_query::ir::ExplainEmptyResult)
 pub tine_store::store::IrAnswer::Registry(alloc::sync::Arc<tine_core::query::registry::Registry>)
-pub tine_store::store::IrAnswer::Result(alloc::boxed::Box<tine_core::query::ir::QueryResult>)
+pub tine_store::store::IrAnswer::Result(alloc::boxed::Box<tine_core::query::QueryResult>)
 impl core::clone::Clone for tine_store::store::IrAnswer
 pub fn tine_store::store::IrAnswer::clone(&self) -> tine_store::store::IrAnswer
-impl core::convert::TryFrom<tine_store::store::IrAnswer> for tine_core::query::ir::QueryResult
-pub type tine_core::query::ir::QueryResult::Error = alloc::string::String
-pub fn tine_core::query::ir::QueryResult::try_from(tine_store::store::IrAnswer) -> core::result::Result<Self, Self::Error>
+impl core::convert::TryFrom<tine_store::store::IrAnswer> for tine_core::query::QueryResult
+pub type tine_core::query::QueryResult::Error = alloc::string::String
+pub fn tine_core::query::QueryResult::try_from(tine_store::store::IrAnswer) -> core::result::Result<Self, Self::Error>
 impl core::fmt::Debug for tine_store::store::IrAnswer
 pub fn tine_store::store::IrAnswer::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub enum tine_store::store::IrRequest<'a>
 pub tine_store::store::IrRequest::ExplainEmpty
-pub tine_store::store::IrRequest::ExplainEmpty::context: &'a tine_core::query::ir::ExecutionContext
-pub tine_store::store::IrRequest::ExplainEmpty::query: &'a tine_core::query::ir::Query
+pub tine_store::store::IrRequest::ExplainEmpty::context: &'a tine_query::ir::ExecutionContext
+pub tine_store::store::IrRequest::ExplainEmpty::query: &'a tine_query::ir::Query
 pub tine_store::store::IrRequest::Registry
 pub tine_store::store::IrRequest::Run
-pub tine_store::store::IrRequest::Run::context: &'a tine_core::query::ir::ExecutionContext
-pub tine_store::store::IrRequest::Run::query: &'a tine_core::query::ir::Query
-pub tine_store::store::IrRequest::Run::view: &'a tine_core::query::ir::ViewSettings
+pub tine_store::store::IrRequest::Run::context: &'a tine_query::ir::ExecutionContext
+pub tine_store::store::IrRequest::Run::query: &'a tine_query::ir::Query
+pub tine_store::store::IrRequest::Run::view: &'a tine_query::ir::ViewSettings
 pub tine_store::store::IrRequest::TagTableAvailable
 pub tine_store::store::IrRequest::TagTableAvailable::name: &'a str
 pub tine_store::store::IrRequest::TaggedPages
@@ -533,11 +533,11 @@ pub tine_store::store::PageRead::rev: tine_store::store::FileRev
 pub tine_store::store::PageRead::source: tine_store::PageReadSource
 pub struct tine_store::store::SearchRequest
 pub tine_store::store::SearchRequest::block_limit: usize
-pub tine_store::store::SearchRequest::block_view: core::option::Option<tine_core::query::ir::ViewSettings>
+pub tine_store::store::SearchRequest::block_view: core::option::Option<tine_query::ir::ViewSettings>
 pub tine_store::store::SearchRequest::explain: bool
 pub tine_store::store::SearchRequest::page_limit: usize
-pub tine_store::store::SearchRequest::page_match_scope: core::option::Option<tine_core::query::ir::FriendlyPageMatchScope>
-pub tine_store::store::SearchRequest::page_view: core::option::Option<tine_core::query::ir::ViewSettings>
+pub tine_store::store::SearchRequest::page_match_scope: core::option::Option<tine_query::ir::FriendlyPageMatchScope>
+pub tine_store::store::SearchRequest::page_view: core::option::Option<tine_query::ir::ViewSettings>
 pub tine_store::store::SearchRequest::text: alloc::string::String
 pub tine_store::store::SearchRequest::transliteration: bool
 pub tine_store::store::SearchRequest::within: core::option::Option<tine_core::model::PageId>
@@ -1072,25 +1072,25 @@ impl<'a> core::marker::Copy for tine_store::InventoryScope<'a>
 impl<'a> core::marker::StructuralPartialEq for tine_store::InventoryScope<'a>
 pub enum tine_store::IrAnswer
 pub tine_store::IrAnswer::Available(bool)
-pub tine_store::IrAnswer::ExplainEmpty(tine_core::query::ir::ExplainEmptyResult)
+pub tine_store::IrAnswer::ExplainEmpty(tine_query::ir::ExplainEmptyResult)
 pub tine_store::IrAnswer::Registry(alloc::sync::Arc<tine_core::query::registry::Registry>)
-pub tine_store::IrAnswer::Result(alloc::boxed::Box<tine_core::query::ir::QueryResult>)
+pub tine_store::IrAnswer::Result(alloc::boxed::Box<tine_core::query::QueryResult>)
 impl core::clone::Clone for tine_store::store::IrAnswer
 pub fn tine_store::store::IrAnswer::clone(&self) -> tine_store::store::IrAnswer
-impl core::convert::TryFrom<tine_store::store::IrAnswer> for tine_core::query::ir::QueryResult
-pub type tine_core::query::ir::QueryResult::Error = alloc::string::String
-pub fn tine_core::query::ir::QueryResult::try_from(tine_store::store::IrAnswer) -> core::result::Result<Self, Self::Error>
+impl core::convert::TryFrom<tine_store::store::IrAnswer> for tine_core::query::QueryResult
+pub type tine_core::query::QueryResult::Error = alloc::string::String
+pub fn tine_core::query::QueryResult::try_from(tine_store::store::IrAnswer) -> core::result::Result<Self, Self::Error>
 impl core::fmt::Debug for tine_store::store::IrAnswer
 pub fn tine_store::store::IrAnswer::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub enum tine_store::IrRequest<'a>
 pub tine_store::IrRequest::ExplainEmpty
-pub tine_store::IrRequest::ExplainEmpty::context: &'a tine_core::query::ir::ExecutionContext
-pub tine_store::IrRequest::ExplainEmpty::query: &'a tine_core::query::ir::Query
+pub tine_store::IrRequest::ExplainEmpty::context: &'a tine_query::ir::ExecutionContext
+pub tine_store::IrRequest::ExplainEmpty::query: &'a tine_query::ir::Query
 pub tine_store::IrRequest::Registry
 pub tine_store::IrRequest::Run
-pub tine_store::IrRequest::Run::context: &'a tine_core::query::ir::ExecutionContext
-pub tine_store::IrRequest::Run::query: &'a tine_core::query::ir::Query
-pub tine_store::IrRequest::Run::view: &'a tine_core::query::ir::ViewSettings
+pub tine_store::IrRequest::Run::context: &'a tine_query::ir::ExecutionContext
+pub tine_store::IrRequest::Run::query: &'a tine_query::ir::Query
+pub tine_store::IrRequest::Run::view: &'a tine_query::ir::ViewSettings
 pub tine_store::IrRequest::TagTableAvailable
 pub tine_store::IrRequest::TagTableAvailable::name: &'a str
 pub tine_store::IrRequest::TaggedPages
@@ -1247,11 +1247,11 @@ pub fn tine_store::store::QueryError::fmt(&self, &mut core::fmt::Formatter<'_>) 
 pub enum tine_store::QuerySubscription
 pub tine_store::QuerySubscription::Full
 pub tine_store::QuerySubscription::Query
-pub tine_store::QuerySubscription::Query::context: tine_core::query::ir::ExecutionContext
-pub tine_store::QuerySubscription::Query::query: tine_core::query::ir::Query
+pub tine_store::QuerySubscription::Query::context: tine_query::ir::ExecutionContext
+pub tine_store::QuerySubscription::Query::query: tine_query::ir::Query
 pub tine_store::QuerySubscription::Registry
 pub tine_store::QuerySubscription::Search
-pub tine_store::QuerySubscription::Search::page_match_scope: tine_core::query::ir::FriendlyPageMatchScope
+pub tine_store::QuerySubscription::Search::page_match_scope: tine_query::ir::FriendlyPageMatchScope
 pub tine_store::QuerySubscription::Search::source: alloc::string::String
 pub tine_store::QuerySubscription::Search::transliteration: bool
 pub tine_store::QuerySubscription::Source
@@ -1878,11 +1878,11 @@ impl core::fmt::Debug for tine_store::transaction::Rollback
 pub fn tine_store::transaction::Rollback::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct tine_store::SearchRequest
 pub tine_store::SearchRequest::block_limit: usize
-pub tine_store::SearchRequest::block_view: core::option::Option<tine_core::query::ir::ViewSettings>
+pub tine_store::SearchRequest::block_view: core::option::Option<tine_query::ir::ViewSettings>
 pub tine_store::SearchRequest::explain: bool
 pub tine_store::SearchRequest::page_limit: usize
-pub tine_store::SearchRequest::page_match_scope: core::option::Option<tine_core::query::ir::FriendlyPageMatchScope>
-pub tine_store::SearchRequest::page_view: core::option::Option<tine_core::query::ir::ViewSettings>
+pub tine_store::SearchRequest::page_match_scope: core::option::Option<tine_query::ir::FriendlyPageMatchScope>
+pub tine_store::SearchRequest::page_view: core::option::Option<tine_query::ir::ViewSettings>
 pub tine_store::SearchRequest::text: alloc::string::String
 pub tine_store::SearchRequest::transliteration: bool
 pub tine_store::SearchRequest::within: core::option::Option<tine_core::model::PageId>

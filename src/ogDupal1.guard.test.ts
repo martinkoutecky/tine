@@ -9,7 +9,7 @@ describe("OG-DUPAL1 shared computation owners", () => {
       expect(importsFrom(path, "isLeafLike", "src/editor/queryIr"), `I-12: ${path} must import isLeafLike from editor/queryIr.ts`).toBe(true);
       expect(declaresFunction(path, "isLeafLike"), `I-12: ${path} must not declare its own isLeafLike`).toBe(false);
     }
-    const native = source("crates/tine-core/src/query/ir.rs");
+    const native = source("crates/tine-query/src/ir.rs");
     for (const name of ["any_leaf", "for_each_leaf"]) {
       const start = native.indexOf(`pub fn ${name}`);
       const end = native.indexOf("\n    }", start);

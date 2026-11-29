@@ -3,8 +3,9 @@ use tine_store::Store;
 #[test]
 fn b_query_cross_row_atom_uniqueness_and_prefix_matching_reach_the_store() {
     let _integration_guard = crate::integration_lock();
-    use tine_core::query::ir::{
-        Anchor, Attr, CmpOp, ExecutionContext, Filter, Quant, Query, QueryRows, Rel, Source, Value,
+    use tine_core::query::QueryRows;
+    use tine_query::ir::{
+        Anchor, Attr, CmpOp, ExecutionContext, Filter, Quant, Query, Rel, Source, Value,
         ViewSettings,
     };
     use tine_store::{IrAnswer, IrRequest};
@@ -65,9 +66,9 @@ fn b_query_cross_row_atom_uniqueness_and_prefix_matching_reach_the_store() {
     assert!(
         matches!(&result.rows, QueryRows::Block { groups } if groups.len() == 1 && groups[0].blocks.len() == 1)
     );
-    let (query, view) = tine_core::query::parse_query_text(
+    let (query, view) = tine_query::parse_query_text(
         r"content like '\a%'",
-        tine_core::query::QueryDialect::Tql,
+        tine_query::QueryDialect::Tql,
         tine_config::date::JournalDate::today(),
     );
     let result = graph

@@ -2546,11 +2546,11 @@ pub struct SearchRequest {
     pub explain: bool,
     /// Page membership: names/aliases, contained block text, or both. Defaults
     /// to names when absent; a file-scoped request remains block-only.
-    pub page_match_scope: Option<tine_core::query::ir::FriendlyPageMatchScope>,
+    pub page_match_scope: Option<tine_query::ir::FriendlyPageMatchScope>,
     /// Effective Pages Display view; sort and sample apply before admission.
-    pub page_view: Option<tine_core::query::ir::ViewSettings>,
+    pub page_view: Option<tine_query::ir::ViewSettings>,
     /// Effective Blocks Display view, independent of the Pages section.
-    pub block_view: Option<tine_core::query::ir::ViewSettings>,
+    pub block_view: Option<tine_query::ir::ViewSettings>,
 }
 /// Test oracle: syntax for [`WholeGraph::query`], the legacy block-group bridge.
 /// Production queries run through [`WholeGraph::query_ir`].
@@ -2572,18 +2572,18 @@ pub enum IrRequest<'a> {
     /// Evaluate a query (`query_run`).
     Run {
         /// The parsed query.
-        query: &'a tine_core::query::ir::Query,
+        query: &'a tine_query::ir::Query,
         /// Its view settings (sort, sample, statistics).
-        view: &'a tine_core::query::ir::ViewSettings,
+        view: &'a tine_query::ir::ViewSettings,
         /// The page it renders on, if any.
-        context: &'a tine_core::query::ir::ExecutionContext,
+        context: &'a tine_query::ir::ExecutionContext,
     },
     /// Explain an empty answer (`query_explain_empty`).
     ExplainEmpty {
         /// The parsed query.
-        query: &'a tine_core::query::ir::Query,
+        query: &'a tine_query::ir::Query,
         /// The page it renders on, if any.
-        context: &'a tine_core::query::ir::ExecutionContext,
+        context: &'a tine_query::ir::ExecutionContext,
     },
     /// The "Pages tagged with" rows of a decoded page or journal title or
     /// alias (`tagged_pages`, GH #715): a page-anchored `Run` over pages
@@ -2604,12 +2604,12 @@ pub enum IrAnswer {
     /// Exact tag-table existence in this published generation.
     Available(bool),
     /// Rows, totals and statistics.
-    Result(Box<tine_core::query::ir::QueryResult>),
+    Result(Box<tine_core::query::QueryResult>),
     /// One explanation row per root conjunct, each with the conjunct's count
     /// alone and the count without it (one row, with no `without` count, for a
     /// non-`And` root); no rows for a non-executable query (its diagnostics
     /// and report say why).
-    ExplainEmpty(tine_core::query::ir::ExplainEmptyResult),
+    ExplainEmpty(tine_query::ir::ExplainEmptyResult),
     /// This generation's registry.
     Registry(Arc<tine_core::query::registry::Registry>),
 }
@@ -2993,15 +2993,12 @@ impl WholeGraph {
     /// unless property coercions or used-as-tag require graph-wide facts.
     #[cfg(any(test, feature = "test-faults"))]
     pub fn query(&self, source: &str, dialect: QueryDialect) -> Result<QueryResult, QueryError> {
-        if let Err(reason) = tine_core::query::admit_source(source) {
+        if let Err(reason) = tine_query::admit_source(source) {
             return Err(QueryError::Parse(match reason {
-                tine_core::query::SourceRefusal::TooLarge => format!(
-                    "query exceeds {} bytes",
-                    tine_core::query::QUERY_SOURCE_MAX_BYTES
-                ),
-                tine_core::query::SourceRefusal::TooDeep => {
-                    "query nesting exceeds 128 levels".into()
+                tine_query::SourceRefusal::TooLarge => {
+                    format!("query exceeds {} bytes", tine_query::QUERY_SOURCE_MAX_BYTES)
                 }
+                tine_query::SourceRefusal::TooDeep => "query nesting exceeds 128 levels".into(),
             }));
         }
         match dialect {
@@ -3094,7 +3091,7 @@ impl WholeGraph {
             scope,
             req.explain,
             req.page_match_scope
-                .unwrap_or(tine_core::query::ir::FriendlyPageMatchScope::Names),
+                .unwrap_or(tine_query::ir::FriendlyPageMatchScope::Names),
             req.page_view.clone(),
             req.block_view.clone(),
             req.transliteration,
@@ -4929,9 +4926,9 @@ mod rev5_tests {
         let register_store = Arc::clone(&store);
         let register = std::thread::spawn(move || {
             register_store.register_unlinked_reference("late".into(), Some("Target".into()));
-            let (query, _) = tine_core::query::parse_query_text(
+            let (query, _) = tine_query::parse_query_text(
                 "@page and name = 'Target'",
-                tine_core::query::QueryDialect::Tql,
+                tine_query::QueryDialect::Tql,
                 tine_config::date::JournalDate::today(),
             );
             register_store

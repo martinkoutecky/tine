@@ -2,7 +2,7 @@ use super::{IrAnswer, RESULT_BRIDGE_MAX_BYTES, RESULT_BRIDGE_MAX_ROWS};
 
 /// Consume an IR answer into wire rows without cloning or I/O (O(1)). Refuses
 /// exceeded results with store limits; other answer variants are unexpected.
-impl TryFrom<IrAnswer> for tine_core::query::ir::QueryResult {
+impl TryFrom<IrAnswer> for tine_core::query::QueryResult {
     type Error = String;
     fn try_from(answer: IrAnswer) -> Result<Self, Self::Error> {
         let IrAnswer::Result(result) = answer else {

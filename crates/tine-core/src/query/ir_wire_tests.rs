@@ -10,11 +10,12 @@
 //! Each fixture is asserted in both directions: the value serializes to the
 //! file, and the file deserializes back to the value.
 
+use super::{PageRow, QueryResult, QueryRows};
 use crate::model::{BlockDto, PageKind, RefGroup};
-use crate::query::ir::{
+use tine_query::ir::{
     AggFn, Anchor, Attr, Bounds, Cardinality, CmpOp, Diagnostic, DiagnosticKind, Field, Filter,
-    Leaf, ObservedType, PageRow, Quant, Query, QueryReport, QueryResult, QueryRows, RegistryRow,
-    RegistrySnapshot, Rel, SortDir, Source, Span, Value, ViewKind, ViewSettings,
+    Leaf, ObservedType, Quant, Query, QueryReport, RegistryRow, RegistrySnapshot, Rel, SortDir,
+    Source, Span, Value, ViewKind, ViewSettings,
 };
 
 /// The checked-in fixture for `name`, compiled in: tine-core source does no
@@ -145,12 +146,12 @@ fn every_filter_variant() -> Filter {
         Filter::near(
             Filter::attr(Attr::Name, CmpOp::Eq, Value::text("seed")),
             2,
-            crate::query::ir::NearDir::Out,
+            tine_query::ir::NearDir::Out,
         ),
         Filter::near(
             Filter::attr(Attr::Name, CmpOp::Eq, Value::text("seed")),
             1,
-            crate::query::ir::NearDir::Both,
+            tine_query::ir::NearDir::Both,
         ),
         Filter::attr(
             Attr::CreatedAt,
@@ -436,8 +437,8 @@ fn the_query_result_wire_format_is_tagged_by_anchor() {
     );
 }
 
-fn statistics_wire_example() -> crate::query::ir::QueryStatistics {
-    use crate::query::ir::{
+fn statistics_wire_example() -> tine_query::ir::QueryStatistics {
+    use tine_query::ir::{
         QueryStatistics, QueryStatisticsCell as Cell, QueryStatisticsGroup,
         QueryStatisticsGroupingStatus as Status, QueryStatisticsMarker as Marker,
     };
@@ -483,7 +484,7 @@ fn statistics_wire_example() -> crate::query::ir::QueryStatistics {
 
 #[test]
 fn statistics_wire_rejects_non_finite_numbers_and_marker_values() {
-    use crate::query::ir::QueryStatisticsCell;
+    use tine_query::ir::QueryStatisticsCell;
     for value in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
         assert!(serde_json::to_string(&QueryStatisticsCell::Number { value, skipped: 0 }).is_err());
     }

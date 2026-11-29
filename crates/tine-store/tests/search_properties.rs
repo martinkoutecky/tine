@@ -126,7 +126,7 @@ fn ctrl_k_finds_user_property_keys_and_values_in_blocks_and_page_headers() {
             let result = graph.search(&SearchRequest {
                 text: term.into(), transliteration: false, within: None, page_limit: 10,
                 block_limit: 10, explain: false,
-                page_match_scope: Some(tine_core::query::ir::FriendlyPageMatchScope::Content),
+                page_match_scope: Some(tine_query::ir::FriendlyPageMatchScope::Content),
                 page_view: None, block_view: None,
             }, &Cancel(Arc::new(AtomicBool::new(false)))).unwrap();
             assert!(result.hits.iter().any(|hit| matches!(hit, QueryHit::Page { page, .. } if page.name == "Host")), "{ext}: content page scope must find {term}");

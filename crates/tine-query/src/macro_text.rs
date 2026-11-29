@@ -29,7 +29,7 @@
 //! Every one of these is a LEXICAL question about bytes in a document. None of
 //! them parses the query language; the grammar lives in `og.rs` and `tql.rs`.
 
-use crate::query::ir::{Diagnostic, DiagnosticKind, Span};
+use crate::ir::{Diagnostic, DiagnosticKind, Span};
 
 #[cfg(test)]
 use super::macro_extent::SCAN_WORK;
@@ -174,7 +174,7 @@ pub fn macro_safe(argument: &str, family: FormFamily) -> Result<(), Diagnostic> 
 /// and the document parser reads as a plain argument. Only operands that would
 /// be misread are touched; text inside `'…'` strings and `[[…]]` references is
 /// copied verbatim. Pure and linear in the length of `form`.
-pub fn guard_page_ref_arguments(form: &str) -> String {
+pub(crate) fn guard_page_ref_arguments(form: &str) -> String {
     let bytes = form.as_bytes();
     let mut out = String::with_capacity(form.len() + 8);
     let mut depth = 0i32;
@@ -275,7 +275,8 @@ pub fn recognizable_macro(name: &str, argument: &str) -> Result<(), Diagnostic> 
     let expected_end = wrapped.len() - usize::from(!options.is_empty());
 
     for format in ["md", "org"] {
-        let Some(nodes) = crate::render::parse_inline_bounded(&wrapped, format) else {
+        let Some(nodes) = tine_outline::lsdoc_block_parse::parse_inline_bounded(&wrapped, format)
+        else {
             return refuse(format!(
                 "the `{{{{{name}}}}}` macro is nested too deeply to read"
             ));

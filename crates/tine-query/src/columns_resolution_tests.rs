@@ -17,7 +17,7 @@
 //! these two tests goes red — and a published page silently showing different
 //! columns from the app is exactly the failure the pinning exists to prevent.
 
-use crate::query::view::{resolve_query_columns, QueryColumns};
+use crate::view::{resolve_query_columns, QueryColumns};
 
 #[derive(serde::Deserialize)]
 struct Case {
@@ -39,8 +39,10 @@ enum Expected {
 
 fn cases() -> Vec<Case> {
     // Compiled in: tine-core source does no file I/O (tests/no_file_io.rs).
-    serde_json::from_str(include_str!("fixtures/query-columns/resolution.json"))
-        .expect("query-columns/resolution.json is valid JSON")
+    serde_json::from_str(include_str!(
+        "../../tine-core/src/query/fixtures/query-columns/resolution.json"
+    ))
+    .expect("query-columns/resolution.json is valid JSON")
 }
 
 #[test]
@@ -130,32 +132,32 @@ fn the_corpus_covers_every_frozen_branch() {
 /// writer's removal becomes a resurrection and this test says so first.
 #[test]
 fn no_dialect_lifts_a_column_set_out_of_the_query_text() {
-    let registry = crate::query::registry::Registry::none();
+    let registry = ();
     let today = tine_config::date::JournalDate::today();
-    let cases: [(crate::query::QueryInput, &str); 5] = [
+    let cases: [(crate::QueryInput, &str); 5] = [
         (
-            crate::query::QueryInput::Og,
+            crate::QueryInput::Og,
             "(and (todo TODO) (sort-by cost desc) (sample 5) (group-by status) (aggregate sum cost))",
         ),
         (
-            crate::query::QueryInput::Advanced,
+            crate::QueryInput::Advanced,
             "[:find (pull ?b [*]) :where [?b :block/marker \"TODO\"]]",
         ),
         (
-            crate::query::QueryInput::Tql,
+            crate::QueryInput::Tql,
             "from blocks where todo = TODO order by cost desc limit 5",
         ),
         (
-            crate::query::QueryInput::MacroTql,
+            crate::QueryInput::MacroTql,
             "from blocks where todo = TODO",
         ),
         (
-            crate::query::QueryInput::MacroQuery,
+            crate::QueryInput::MacroQuery,
             "(and (todo TODO) (sort-by cost desc) (group-by status)) {:title \"T\"}",
         ),
     ];
     for (input, text) in cases {
-        let (_, view) = crate::query::parse_query_input(text, input, today, &registry);
+        let (_, view) = crate::parse_query_input(text, input, today, &registry);
         assert!(
             view.columns.is_empty(),
             "{input:?} lifted columns out of {text:?}: {:?}",

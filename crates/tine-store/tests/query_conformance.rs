@@ -13,11 +13,9 @@ use std::path::Path;
 
 use tine_config::date::JournalDate;
 use tine_core::model::{PageKind, RefGroup};
-use tine_core::query::ir::{
-    Anchor, ExecutionContext, ExplainEmptyResult, Query, QueryResult, QueryRows, Source,
-    ViewSettings,
-};
-use tine_core::query::{parse_query_input, parse_query_text, QueryDialect, QueryInput};
+use tine_core::query::{QueryResult, QueryRows};
+use tine_query::ir::{Anchor, ExecutionContext, ExplainEmptyResult, Query, Source, ViewSettings};
+use tine_query::{parse_query_input, parse_query_text, QueryDialect, QueryInput};
 use tine_store::{IrAnswer, IrRequest, OpenOptions, Store, WholeGraph};
 
 /// A per-test graph directory, removed on drop.
@@ -448,8 +446,8 @@ fn gh628_docs_simple_query_map_uses_the_existing_simple_engine() {
         "pages/Tasks.md",
         "- DOING [#A] chosen\n- DOING [#B] other priority\n- TODO [#A] other marker\n",
     )]);
-    let tine_core::query_edn::BeginQueryMatch::Supported { query, .. } =
-        tine_core::query_edn::inspect_begin_query(
+    let tine_query::query_edn::BeginQueryMatch::Supported { query, .. } =
+        tine_query::query_edn::inspect_begin_query(
             r#"{:title "Tasks" :query (and (todo DOING) (priority A))}"#,
         )
     else {
@@ -498,9 +496,9 @@ fn optional_block_attributes_are_two_valued() {
 #[test]
 fn d18_conversion_and_agenda_keep_the_previous_answers() {
     let _integration_guard = crate::integration_lock();
-    use tine_core::query::print::{query_print, PrintDialect};
     use tine_core::query::registry::Registry;
     use tine_core::query::wire_parse::{parse_query_pair, QueryTextDialect};
+    use tine_query::print::{query_print, PrintDialect};
     let today = JournalDate::today();
     let date = |n| today.add_days(n).file_stem().replace('_', "-");
     let mut text = String::new();
@@ -632,7 +630,7 @@ fn a_leaf_block_satisfies_every_over_its_empty_children() {
     );
     assert!(!query.is_invalid(), "{:?}", query.diagnostics);
     // Printed and re-parsed on purpose: the case is the round trip.
-    let printed = tine_core::query::print::print_tql(&query);
+    let printed = tine_query::print::print_tql(&query);
     let matched = block_lines(&run_text(&fixture.graph, &printed, QueryDialect::Tql));
     assert!(matched.contains(&"leaf parent".to_string()), "{matched:?}");
     assert!(
@@ -707,7 +705,7 @@ fn a_page_hop_from_a_page_row_is_the_row_itself() {
     };
     let live = run_ir(&fixture.graph, &at_page, &view, &ExecutionContext::none());
     assert_eq!(page_names(&live), vec!["Proj/Sub"]);
-    let printed = tine_core::query::print::print_tql(&at_page);
+    let printed = tine_query::print::print_tql(&at_page);
     let saved = run_text(&fixture.graph, &printed, QueryDialect::Tql);
     assert_eq!(page_names(&saved), page_names(&live), "{printed}");
 }
@@ -838,7 +836,7 @@ fn all_page_tags_answer_follows_an_edit_of_another_pages_tags() {
 fn all_page_tags_round_trips_through_tql() {
     let _integration_guard = crate::integration_lock();
     use std::collections::BTreeSet;
-    use tine_core::query::print::{query_print, PrintDialect};
+    use tine_query::print::{query_print, PrintDialect};
 
     let fixture = open(&[
         (
@@ -1199,8 +1197,8 @@ fn a_relative_date_query_answers_for_the_execution_day_across_a_rollover() {
         month: 9,
         day: 5,
     };
-    let before = tine_core::query::resolve_for_execution(&query, &context, thursday);
-    let after = tine_core::query::resolve_for_execution(&query, &context, friday);
+    let before = tine_query::resolve_for_execution(&query, &context, thursday);
+    let after = tine_query::resolve_for_execution(&query, &context, friday);
     assert_eq!(before.today(), thursday);
     assert_eq!(after.today(), friday);
     assert_ne!(before.query().filter, after.query().filter);
@@ -1295,7 +1293,7 @@ fn an_admitted_limit_like_pattern_over_long_blocks_answers_within_a_bound() {
     ]);
     let run = "a".repeat(65_000);
     let source = format!("content like '%{run}b'");
-    assert!(source.len() <= tine_core::query::QUERY_SOURCE_MAX_BYTES);
+    assert!(source.len() <= tine_query::QUERY_SOURCE_MAX_BYTES);
     let (tx, rx) = std::sync::mpsc::channel();
     let graph = fixture.graph.clone();
     std::thread::spawn(move || {
@@ -1366,7 +1364,7 @@ fn hierarchy_relations_select_anchors_through_tql() {
         let (query, _) = parse_query_text(source, QueryDialect::Tql, JournalDate::today());
         assert!(!query.is_invalid(), "{source}: {:?}", query.diagnostics);
         assert_eq!(block_lines(&run_text(&fixture.graph, source, QueryDialect::Tql)), expected, "{source}");
-        let printed = tine_core::query::print::print_tql(&query);
+        let printed = tine_query::print::print_tql(&query);
         assert_eq!(block_lines(&run_text(&fixture.graph, &printed, QueryDialect::Tql)), expected, "printed {printed}");
     }
 }

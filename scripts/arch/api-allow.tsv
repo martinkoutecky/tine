@@ -2,6 +2,6 @@
 tine-core	pub fn tine_core::render::parse_projection(&str, bool) -> lsdoc::projection::Projection
 tine-core	pub fn tine_core::render::parse_text_bounded(&str, bool) -> core::option::Option<lsdoc::projection::Projection>
 tine-core	pub use tine_core::lsdoc -> lsdoc
-tine-core	pub use tine_core::query_edn::Form -> tine_base::edn::Form
-tine-core	pub use tine_core::query_edn::Kind -> tine_base::edn::Kind
-tine-core	pub fn tine_core::query_edn::read(&str) -> core::option::Option<tine_base::edn::Form>
+tine-query	pub use tine_query::query_edn::Form -> tine_base::edn::Form
+tine-query	pub use tine_query::query_edn::Kind -> tine_base::edn::Kind
+tine-query	pub fn tine_query::query_edn::read(&str) -> core::option::Option<tine_base::edn::Form>

@@ -16,8 +16,8 @@
 //! published board silently grouping differently from the app is exactly the
 //! failure the pinning exists to prevent.
 
-use crate::query::ir::{Field, ViewSettings};
-use crate::query::view::{resolve_query_grouping, QueryGrouping};
+use crate::ir::{Field, ViewSettings};
+use crate::view::{resolve_query_grouping, QueryGrouping};
 
 #[derive(serde::Deserialize)]
 struct Case {
@@ -45,7 +45,7 @@ impl Parsed {
         let mut view = ViewSettings::default();
         view.group_by = self.group_by.as_deref().map(Field::new);
         view.view = self.view.as_deref().and_then(|kind| {
-            use crate::query::ir::ViewKind;
+            use crate::ir::ViewKind;
             match kind {
                 "search" => Some(ViewKind::Search),
                 "list" => Some(ViewKind::List),
@@ -68,8 +68,10 @@ enum Expected {
 
 fn cases() -> Vec<Case> {
     // Compiled in: tine-core source does no file I/O (tests/no_file_io.rs).
-    serde_json::from_str(include_str!("fixtures/query-grouping/resolution.json"))
-        .expect("query-grouping/resolution.json is valid JSON")
+    serde_json::from_str(include_str!(
+        "../../tine-core/src/query/fixtures/query-grouping/resolution.json"
+    ))
+    .expect("query-grouping/resolution.json is valid JSON")
 }
 
 #[test]

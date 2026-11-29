@@ -5,10 +5,12 @@
 use std::collections::BTreeSet;
 use std::path::Path;
 
-use tine_core::query::ir::{ExecutionContext, QueryRows};
+use tine_query::ir::ExecutionContext;
+
 use tine_core::query::registry::Registry;
-use tine_core::query::{parse_query_input, QueryInput};
+use tine_core::query::QueryRows;
 use tine_core::refs::page_key;
+use tine_query::{parse_query_input, QueryInput};
 use tine_store::{Cancel, IrAnswer, IrRequest, Resolved, Store, WholeGraph};
 
 fn write(root: &Path, rel: &str, text: &str) {

@@ -2,8 +2,8 @@
 use super::WORK;
 use crate::{IrAnswer, IrRequest, OpenOptions, Store};
 use tine_config::date::JournalDate;
-use tine_core::query::ir::ExecutionContext;
-use tine_core::query::{parse_query_text, QueryDialect};
+use tine_query::ir::ExecutionContext;
+use tine_query::{parse_query_text, QueryDialect};
 
 fn probe(root: &std::path::Path, expected_nodes: Option<usize>) {
     let (store, _, _) = Store::open(root, OpenOptions::default()).unwrap();

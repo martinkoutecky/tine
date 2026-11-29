@@ -4,12 +4,10 @@ use super::*;
 use crate::query::{exec::Plan, index::PageFacts};
 use std::collections::BTreeSet;
 use tine_core::doc::{property_key_norm, DocBlock, Document};
-use tine_core::query::{
-    atom::ParseConfig,
-    ir::{ExecutionContext, Query},
-};
+use tine_core::query::atom::ParseConfig;
 use tine_core::refs::page_key;
 use tine_core::BlockId;
+use tine_query::ir::{ExecutionContext, Query};
 
 /// In-memory, binding-owned readers. These never enter a checkpoint.
 #[derive(Clone, serde::Deserialize)]
@@ -39,7 +37,7 @@ pub enum QuerySubscription {
         /// Complete friendly search source.
         source: String,
         /// Which physical pages may match through their content.
-        page_match_scope: tine_core::query::ir::FriendlyPageMatchScope,
+        page_match_scope: tine_query::ir::FriendlyPageMatchScope,
         /// Include the same page-name expansion as the displayed answer.
         transliteration: bool,
     },
@@ -123,7 +121,7 @@ impl QueryTarget {
         match request {
             QuerySubscription::Query { query, context } => {
                 let today = tine_config::date::JournalDate::today();
-                let resolved = tine_core::query::resolve_for_execution(query, context, today);
+                let resolved = tine_query::resolve_for_execution(query, context, today);
                 (!resolved.query().is_invalid()).then(|| {
                     crate::query::exec::plan(
                         graph,

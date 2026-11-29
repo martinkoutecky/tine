@@ -32,12 +32,12 @@ describe("OG-B-DOOR2 shared-answer boundaries", () => {
   });
 
   it("constructs n-ary SQL booleans before visits and bounds actual nesting (I-22)", () => {
-    const source = read("crates/tine-core/src/query/tql.rs");
+    const source = read("crates/tine-query/src/tql.rs");
     expect(source, "I-22: imitate tql/boolean.rs; flat chains are not recursive binary trees").toContain("boolean::BooleanDialect");
     expectOrderedIn(source, "boolean::admit_tokens", "parser.parse_expr()");
     expect(source).toContain("boolean::admit_ast(&expr)");
     expect(source).not.toMatch(/fn (?:and|or)_items/);
-    expect(read("crates/tine-core/src/query/tql/boolean.rs")).toContain("parser.parse_subexpr(precedence)");
+    expect(read("crates/tine-query/src/tql/boolean.rs")).toContain("parser.parse_subexpr(precedence)");
   });
 
   it("uses Rust property separators and one grapheme-safe plain matcher (I-4/I-12)", () => {

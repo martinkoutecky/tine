@@ -20,9 +20,11 @@
 
 use std::collections::BTreeSet;
 
-use tine_core::query::ir::{ExecutionContext, QueryRows};
+use tine_query::ir::ExecutionContext;
+
 use tine_core::query::registry::Registry;
-use tine_core::query::{parse_query_input, QueryInput};
+use tine_core::query::QueryRows;
+use tine_query::{parse_query_input, QueryInput};
 use tine_store::{IrAnswer, IrRequest, Store, WholeGraph};
 
 /// Raw text of every block a macro query returns, in result order.
@@ -409,7 +411,7 @@ fn a_nested_or_unclosed_collection_is_a_query_error_not_a_guess() {
             query
                 .diagnostics
                 .iter()
-                .any(|d| d.kind == tine_core::query::ir::DiagnosticKind::Syntax),
+                .any(|d| d.kind == tine_query::ir::DiagnosticKind::Syntax),
             "{q}: {:?}",
             query.diagnostics
         );

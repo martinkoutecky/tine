@@ -244,7 +244,7 @@ lazily on the first link query after an edit, O(P + B + R).
 None: these conditions only read. A malformed `near(…)` is a syntax diagnostic
 on the query, like any TQL error.
 
-Tests: `crates/tine-core/src/query/tql_tests.rs` (`links_near_*`: spelling,
+Tests: `crates/tine-query/src/tql_tests.rs` (`links_near_*`: spelling,
 round trip, diagnostics, rename literals),
 `crates/tine-store/tests/link_graph.rs` (direction cases on a hand graph —
 cycle, 2-cycle, hub, journal hub, `'both'` versus the undirected ball —

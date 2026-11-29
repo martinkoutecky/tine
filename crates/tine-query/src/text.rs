@@ -6,7 +6,7 @@
 
 /// Test shorthand: compile `pattern` and run [`LikePattern::matches`] once.
 #[cfg(test)]
-pub fn like_matches(haystack: &str, pattern: &str) -> bool {
+pub(crate) fn like_matches(haystack: &str, pattern: &str) -> bool {
     LikePattern::compile(pattern).matches(haystack)
 }
 
@@ -28,7 +28,7 @@ pub fn escape_like_literal(text: &str) -> String {
 /// literal; an unpaired trailing `escape` becomes an unpaired `\` (matches
 /// nothing, as in SQLite); with a different escape a plain `\` is literal.
 /// Linear in input scalars.
-pub fn reencode_like_escape(pattern: &str, escape: char) -> String {
+pub(crate) fn reencode_like_escape(pattern: &str, escape: char) -> String {
     if escape == '\\' {
         return pattern.to_string();
     }
@@ -429,7 +429,7 @@ mod tests {
     #[test]
     fn an_admitted_limit_pattern_costs_linear_work_on_a_long_body() {
         let limit = std::time::Duration::from_secs(5);
-        let max = crate::query::QUERY_SOURCE_MAX_BYTES;
+        let max = crate::QUERY_SOURCE_MAX_BYTES;
         let body = format!("{}c", "a".repeat(256 * 1024));
         let run = "a".repeat(max - 3);
         for pattern in [format!("%{run}b"), format!("%{run}b%"), format!("{run}%b")] {

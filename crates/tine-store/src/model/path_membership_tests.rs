@@ -1,6 +1,6 @@
 use super::*;
 use crate::{Cancel, IrAnswer, IrRequest, Store};
-use tine_core::query::{ir::ExecutionContext, QueryDialect};
+use tine_query::{ir::ExecutionContext, QueryDialect};
 
 fn write(root: &std::path::Path, file: &str, raw: &str) {
     let path = root.join(file);
@@ -26,7 +26,7 @@ fn available(view: &crate::WholeGraph, name: &str) -> bool {
 
 fn table_nonempty(view: &crate::WholeGraph, name: &str) -> bool {
     let source = format!("(tag {})", serde_json::to_string(name).unwrap());
-    let (query, settings) = tine_core::query::parse_query_text(
+    let (query, settings) = tine_query::parse_query_text(
         &source,
         QueryDialect::Og,
         tine_config::date::JournalDate::today(),

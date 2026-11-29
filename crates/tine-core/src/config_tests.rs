@@ -4,7 +4,7 @@ use tine_config::Config;
 
 #[test]
 fn configured_queries_use_the_shared_macro_parser_and_metadata() {
-    use crate::query::{parse_query_input, QueryInput};
+    use tine_query::{parse_query_input, QueryInput};
     let cfg = Config::parse(
         r#"{:default-queries {:journals [
         {:query (and (task TODO DOING) (priority A)) :collapsed? true}
@@ -27,11 +27,11 @@ fn configured_queries_use_the_shared_macro_parser_and_metadata() {
         if i == 1 {
             assert!(matches!(
                 query.source,
-                crate::query::ir::Source::Advanced { .. }
+                tine_query::ir::Source::Advanced { .. }
             ));
-            let resolved = crate::query::resolve_for_execution(
+            let resolved = tine_query::resolve_for_execution(
                 &query,
-                &crate::query::ir::ExecutionContext::default(),
+                &tine_query::ir::ExecutionContext::default(),
                 today,
             );
             assert!(
@@ -41,9 +41,9 @@ fn configured_queries_use_the_shared_macro_parser_and_metadata() {
             );
         }
         if i == 2 {
-            let resolved = crate::query::resolve_for_execution(
+            let resolved = tine_query::resolve_for_execution(
                 &query,
-                &crate::query::ir::ExecutionContext::default(),
+                &tine_query::ir::ExecutionContext::default(),
                 today,
             );
             assert!(resolved.query().is_invalid());

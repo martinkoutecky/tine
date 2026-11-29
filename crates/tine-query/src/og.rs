@@ -19,17 +19,17 @@
 //! the query invalid and returns zero results — the rest of the tree is still
 //! parsed and shown.
 
-use crate::doc::property_key_norm;
-use crate::query::ir::{
+use crate::ir::{
     Anchor, Attr, CmpOp, Diagnostic, DiagnosticKind, Field, Filter, Leaf, Quant, Query, Rel,
     SortDir, Source, Span, Value, ViewSettings,
 };
 use tine_config::date::JournalDate;
+use tine_outline::property_visibility::normalize as property_key_norm;
 
 use super::QUERY_NESTING_MAX;
 use std::ops::Range;
 
-pub(crate) const DATE_WINDOW_REFUSAL: &str = "Logseq ignores scheduled/deadline date windows in this query form, so this query cannot run here as written. Convert it to a Tine query to keep its date-window meaning.";
+pub const DATE_WINDOW_REFUSAL: &str = "Logseq ignores scheduled/deadline date windows in this query form, so this query cannot run here as written. Convert it to a Tine query to keep its date-window meaning.";
 
 // ---------------------------------------------------------------------------
 // pre-transform (OG query_dsl.cljs:452-472), transcribed
@@ -159,7 +159,7 @@ fn protect_hashes_in_strings(s: &str) -> String {
 /// which is why the parser runs on the ORIGINAL text (spans stay exact) while
 /// `pre_transform_equivalent_shapes` pins the two against each other.
 #[cfg(test)]
-pub(crate) fn pre_transform(s: &str) -> String {
+fn pre_transform(s: &str) -> String {
     if wrapped_by_quotes(s) {
         return s.to_string();
     }
@@ -181,7 +181,7 @@ pub(crate) fn pre_transform(s: &str) -> String {
 // ---------------------------------------------------------------------------
 
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) enum Tok {
+enum Tok {
     LParen,
     RParen,
     /// `[[name]]`, `"[[name]]"` (what `pre-transform` produces) or `#name` /
@@ -193,7 +193,7 @@ pub(crate) enum Tok {
 }
 
 #[derive(Debug, Clone)]
-pub(crate) struct Spanned {
+struct Spanned {
     pub(crate) tok: Tok,
     pub(crate) start: usize,
     pub(crate) end: usize,
@@ -202,7 +202,7 @@ pub(crate) struct Spanned {
 /// Tokenize an OG DSL form. Recognises exactly the token classes OG's reader
 /// sees after `pre-transform`: bare and quoted `[[x]]`, `#x`, `#tag x`, quoted
 /// strings with EDN escapes, parentheses, and bare words.
-pub(crate) fn tokenize(src: &str) -> Vec<Spanned> {
+fn tokenize(src: &str) -> Vec<Spanned> {
     let bytes = src.as_bytes();
     let mut out: Vec<Spanned> = Vec::new();
     let mut i = 0usize;
@@ -410,7 +410,7 @@ fn read_collection(
 /// **effective type** (§6.3) at evaluation, not by the query's spelling: the
 /// same `(property size 5)` compares as a number under a number key and as
 /// text under a text key.
-pub(crate) fn parse_property_value(value: &str) -> String {
+fn parse_property_value(value: &str) -> String {
     let value = value.trim();
     if let Some(rest) = value.strip_prefix('#') {
         return rest.trim().to_string();
@@ -840,7 +840,7 @@ impl<'a> OgParse<'a> {
                 Filter::True
             }
             "aggregate" => {
-                use crate::query::ir::AggFn;
+                use crate::ir::AggFn;
                 let pair = match self.name() {
                     Some(k) => match k.to_ascii_lowercase().as_str() {
                         "sum" => (Field::new(self.name().unwrap_or_default()), AggFn::Sum),
@@ -967,15 +967,13 @@ impl<'a> OgParse<'a> {
         let high = bound(self.name());
         for (index, token) in [low.as_deref(), high.as_deref()].into_iter().enumerate() {
             if let Some(token) = token {
-                if crate::query::DateToken::parse(token)
-                    == Some(crate::query::DateToken::OutOfRange)
-                {
+                if crate::DateToken::parse(token) == Some(crate::DateToken::OutOfRange) {
                     let span = self.span_at(at + index);
                     self.diagnose(
                         DiagnosticKind::Syntax,
                         format!(
                             "date offset `{token}` is out of range (at most {} years)",
-                            crate::query::MAX_DATE_OFFSET_YEARS
+                            crate::MAX_DATE_OFFSET_YEARS
                         ),
                         span,
                     );
@@ -1009,9 +1007,7 @@ impl OgParse<'_> {
             .name()
             .map(|t| t.strip_prefix(':').unwrap_or(&t).to_string());
         for (index, token) in [&low, &high].into_iter().enumerate() {
-            let ok = token
-                .as_deref()
-                .is_some_and(crate::query::is_timestamp_token);
+            let ok = token.as_deref().is_some_and(crate::is_timestamp_token);
             if !ok {
                 let span = self.span_at(at + index);
                 let shown = token.as_deref().unwrap_or("(missing)");
@@ -1095,18 +1091,15 @@ pub(crate) fn property_leaf(key: String, value: Option<String>) -> Filter {
 
 /// A bare string is a case-insensitive substring test on the block's visible
 /// content — SQL's `content like '%x%'`, with `%`/`_` in the user's text escaped.
-pub(crate) fn content_like(text: &str) -> Filter {
+fn content_like(text: &str) -> Filter {
     Filter::attr(
         Attr::Content,
         CmpOp::Like,
-        Value::text(format!(
-            "%{}%",
-            crate::query::text::escape_like_literal(text)
-        )),
+        Value::text(format!("%{}%", crate::text::escape_like_literal(text))),
     )
 }
 
-/// The inverse of [`crate::query::text::escape_like_literal`] for a pattern that is exactly `%<literal>%`.
+/// The inverse of [`crate::text::escape_like_literal`] for a pattern that is exactly `%<literal>%`.
 pub(crate) fn plain_like_substring(pattern: &str) -> Option<String> {
     let inner = pattern.strip_prefix('%')?.strip_suffix('%')?;
     let mut out = String::with_capacity(inner.len());
@@ -1180,7 +1173,7 @@ fn read(form: &str) -> (OgParse<'_>, Vec<Filter>) {
 /// reads as a page name ([`OgParse::page_names`]). The rename reads these so it
 /// rewrites a query's page names and leaves its search text (D-20261031-CMQ).
 /// One tokenize and parse of `form`, O(form).
-pub(crate) fn page_name_arguments(form: &str) -> Vec<(Range<usize>, String)> {
+pub fn page_name_arguments(form: &str) -> Vec<(Range<usize>, String)> {
     let mut names = read(form).0.page_names;
     names.sort_by_key(|(range, _)| (range.start, range.end));
     names.dedup();
@@ -1254,11 +1247,11 @@ fn lift_directives(items: Vec<Filter>) -> Vec<Filter> {
 
 /// The OG half of the ONE `split_trailing_map` (§4.3.1 W3).
 ///
-/// The scan itself moved to [`crate::query::macro_text`] when TQL and advanced
+/// The scan itself moved to [`crate::macro_text`] when TQL and advanced
 /// forms gained a trailing options map too: one splitter, parameterized by the
 /// language family, rather than a second copy per grammar (I-12, D-14).
-pub(crate) fn split_trailing_map(arg: &str) -> (String, String) {
-    crate::query::macro_text::split_trailing_map(arg, crate::query::macro_text::FormFamily::Edn)
+fn split_trailing_map(arg: &str) -> (String, String) {
+    crate::macro_text::split_trailing_map(arg, crate::macro_text::FormFamily::Edn)
 }
 
 /// The inverse of [`rebase_to_page`]: put every page-row leaf of a
@@ -1469,15 +1462,8 @@ mod tests {
         ] {
             assert_eq!(evaluated(form), without, "{form}");
         }
-        // Explicit forms are unchanged.
-        for marker in crate::doc::MARKERS {
-            let filter = parse(&format!("(task {marker})")).filter;
-            assert_eq!(
-                filter,
-                Filter::attr(Attr::Task, CmpOp::In, text_list(vec![marker.to_string()]))
-            );
-            assert!(!filter.is_dropped_clause());
-        }
+        // Explicit forms are unchanged; tine-core, which owns the marker list,
+        // checks `(task <marker>)` for every marker.
         assert_eq!(
             parse("(priority A)").filter,
             Filter::attr(Attr::Priority, CmpOp::In, text_list(vec!["A".to_string()]))
