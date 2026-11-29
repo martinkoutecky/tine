@@ -114,13 +114,8 @@ impl PageHost {
             .shared
             .read(move |state| {
                 (state.book.session == session).then(|| {
-                    state
-                        .progress
-                        .host
-                        .pages
-                        .get(&key)
-                        .filter(|page| page.conflict)
-                        .map(|page| page.buf.clone())
+                    let input = state.progress.host.holding(&key).conflicted_input();
+                    input.map(|(buf, _)| buf)
                 })
             })
             .ok()
@@ -161,11 +156,7 @@ impl PageHost {
                 return Disposition::Refused;
             }
             state.progress.with_host(|host| {
-                let input = host
-                    .pages
-                    .get(&key)
-                    .filter(|page| page.conflict)
-                    .map(|page| page.buf.clone());
+                let input = host.holding(&key).conflicted_input().map(|(buf, _)| buf);
                 if input != staged {
                     return Disposition::Waiting;
                 }
@@ -198,16 +189,11 @@ fn prepare_delete(
     checked: &[u8],
     staged: &Option<Text>,
 ) -> Result<Option<Page>, Disposition> {
-    if &host
-        .pages
-        .get(key)
-        .filter(|page| page.conflict)
-        .map(|page| page.buf.clone())
-        != staged
-    {
+    let original = host.holding(key).conflicted_input();
+    if original.as_ref().map(|(buf, _)| buf) != staged.as_ref() {
         return Err(Disposition::Waiting);
     }
-    let Some(original) = host.pages.get(key).filter(|page| page.conflict).cloned() else {
+    let Some((_, version)) = original else {
         return Ok(None);
     };
     let keys = BTreeSet::from([key.to_owned()]);
@@ -229,6 +215,6 @@ fn prepare_delete(
     }
     // Supply a read-only plan against disk. The live host page remains intact
     // until the operation's durable draft applies; there is no temporary discard.
-    let disk = Host::<ProductionIo>::initial_page(Some(Arc::from(checked)), original.version);
+    let disk = Host::<ProductionIo>::initial_page(Some(Arc::from(checked)), version);
     Ok(Some(disk))
 }

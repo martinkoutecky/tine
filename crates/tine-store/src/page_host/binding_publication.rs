@@ -1,8 +1,8 @@
 //! The page host's publication queries (§4.4): what a barrier waits on
 //! (`pages_published`, `pages_recoverable`), the wait itself, the hurry
-//! (`save_now`) and the publication debt list (`owed`). Each reads a
-//! key's logical state through `Host::logical`, never the applied pages
-//! (Q-P2b-4; census `barrier_queries_read_the_logical_state`).
+//! (`save_now`) and the publication debt list (`owed`). Each reads where
+//! a key's text lives through `Host::holding`, never the applied pages
+//! (census `barrier_queries_read_the_logical_state`).
 use super::*;
 use crate::page_host::driver::{Deadline, State, Unanswered, Wait};
 
@@ -21,19 +21,11 @@ fn published(state: &State<ProductionIo, SystemClock>, pages: &Needs) -> Option<
     let mut witnesses = Vec::new();
     let host = &state.progress.host;
     for (key, version, witness) in pages {
-        let page = match host.logical(key) {
-            Logical::Admitted { .. } => return None,
-            Logical::Absent if witness.is_some() || state.book.owned().contains(key) => {
-                return None;
-            }
-            Logical::Absent => continue,
-            Logical::Settled(page) => page,
+        let indexed = match host.holding(key).published(&state.book.index, *version)? {
+            None if witness.is_some() || state.book.owned().contains(key) => return None,
+            None => continue,
+            Some(indexed) => indexed,
         };
-        let (indexed, watermark, _) = state.book.index.get(key)?;
-        let clean = page.clean() && page.version >= *version && *indexed == page.buf;
-        if !clean && *watermark < *version {
-            return None;
-        }
         if let Some(witness) = witness {
             witnesses.push((host.fs.spelling(key), indexed.clone(), witness.clone()));
         }
@@ -52,17 +44,9 @@ fn left_to_its_draft(
     (key, version, witness): &(String, u64, Option<String>),
 ) -> bool {
     let host = &state.progress.host;
-    let Logical::Settled(page) = host.logical(key) else {
-        return false;
-    };
-    page.conflict
-        && page.version >= *version
-        && witness.is_none()
+    witness.is_none()
         && !host.subscriptions.contains(key)
-        && !host.busy(key)
-        && !host.vehicle_debt.contains(key)
-        && !state.progress.draft_error_names(key)
-        && host.exact_copy(key, page)
+        && (host.holding(key)).leaves_to_draft(*version, || !state.progress.draft_error_names(key))
 }
 
 /// What a barrier wait's step found (§4.4).
@@ -225,7 +209,7 @@ impl PageHost {
                     let progress = &state.progress;
                     let stuck: BTreeSet<String> = (needs.iter())
                         .filter(|(key, ..)| {
-                            progress.host.logical(key).conflict()
+                            progress.host.holding(key).in_conflict()
                                 || progress.notice(key).save_error
                                 || state.book.index_error(key)
                         })
@@ -310,17 +294,8 @@ impl PageHost {
                 return None;
             }
             let logical = host.logical_keys();
-            let held = logical.iter().filter_map(|key| match host.logical(key) {
-                Logical::Settled(page) => {
-                    let indexed = book.index.get(key);
-                    let published = indexed.is_some_and(|(bytes, watermark, _)| {
-                        (page.clean() && *bytes == page.buf) || *watermark >= page.version
-                    });
-                    (!published).then(|| (key.clone(), page.version))
-                }
-                Logical::Admitted { version, .. } => Some((key.clone(), version)),
-                Logical::Absent => None,
-            });
+            let held = (logical.iter())
+                .filter_map(|key| Some((key.clone(), host.holding(key).owed(&book.index)?)));
             let released = book
                 .owned()
                 .iter()
