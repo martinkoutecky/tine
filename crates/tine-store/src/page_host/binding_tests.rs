@@ -2934,6 +2934,34 @@ fn review_p1_m2_a_key_with_vehicle_debt_is_not_evicted() {
     assert!(book.evictable(&host, &[]).is_empty());
 }
 
+/// An owned key the host no longer holds stays owned while a queued or
+/// applying Move names it as receiver, as retirement keeps a held one: the
+/// move installs text on it. It is handed back once the move leaves.
+#[test]
+fn a_move_receiver_stays_owned_while_the_move_waits() {
+    let mut u = Unit::new();
+    u.book.own(["b.md".to_string()], &u.progress.host);
+    let request = Request {
+        id: 1,
+        generation: u.progress.host.generation,
+        page: "a.md".into(),
+        kind: RequestKind::Move {
+            receiver: "b.md".into(),
+            source_text: text("A"),
+            receiver_text: text("B"),
+            source_version: 1,
+            receiver_version: 1,
+        },
+    };
+    u.progress.host.queue.push_back(request.clone());
+    assert!(evicted(&u.collect()).is_empty(), "queued");
+    u.progress.host.queue.clear();
+    u.progress.host.applying = Some(request);
+    assert!(evicted(&u.collect()).is_empty(), "applying");
+    u.progress.host.applying = None;
+    assert_eq!(evicted(&u.collect()), ["b.md"]);
+}
+
 /// PERF-FIXES D4: an Open applying (waiting for its page's lock) keeps its
 /// key owned: admission owned it so that no collection evicts it before the
 /// host holds the page.

@@ -754,21 +754,15 @@ impl Book {
     }
 
     /// Owned keys the host no longer holds, with nothing left to publish:
-    /// no page, job, queued or applying
-    /// request (an Open waiting for its lock: its admission owned the key),
-    /// vehicle debt (R2), retry or `pending` publication (Q6: a dirty page closed by the window stays held until
+    /// the host releases them (`Holding::releases`), and no retry or
+    /// `pending` publication (Q6: a dirty page closed by the window stays held until
     /// its save and cleanup finish).
     fn evictable<F: HostIo>(&self, host: &Host<F>, pending: &[Publication]) -> Vec<PageKey> {
         self.orphans
             .iter()
             .filter(|key| {
                 work(Work::Book, 2 + host.queue.len() + pending.len());
-                !host.pages.contains_key(*key)
-                    && !host.release_blocked(key)
-                    && !host.busy(key)
-                    && !host.vehicle_debt.contains(*key)
-                    && !(host.applying.iter().chain(&host.queue))
-                        .any(|request| &request.page == *key)
+                host.holding(key).releases()
                     && !self.retry.contains_key(*key)
                     && !pending.iter().any(|p| &p.key == *key)
             })
@@ -1201,10 +1195,10 @@ pub(super) fn stop_state<F: HostIo, C: Clock>(progress: &Progress<F, C>, book: &
     if stopping.restore {
         // A restore aborts where its flush would fail today (§7 step 3).
         affected.extend(stopping.failed.iter().cloned());
-        let keys = host.pages.keys().chain(host.custody.keys());
+        let keys = host.held_keys().chain(host.custody.keys());
         affected.extend(
             keys.filter(|key| {
-                host.pages.get(*key).is_some_and(|page| page.conflict)
+                host.holding(key).restore_blocks()
                     || !host.custody_errors(key).is_empty()
                     || book.index_error(key)
             })
@@ -1227,7 +1221,9 @@ pub(super) fn stop_state<F: HostIo, C: Clock>(progress: &Progress<F, C>, book: &
     // page saved, no recoverable draft, no custody debt, and every
     // publication delivered and indexed. A clean page needs no save (Q5).
     let complete = !stopping.restore
-        || (host.pages.values().all(|page| page.clean())
+        || (host
+            .held_keys()
+            .all(|key| host.holding(key).restore_complete())
             && host.logical_drafts().is_empty()
             && host.custody.is_empty()
             && host.retire.is_empty()

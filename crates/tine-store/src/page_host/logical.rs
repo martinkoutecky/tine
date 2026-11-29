@@ -1,6 +1,5 @@
-//! A key's logical view: the per-page index over the durable draft census
-//! (M4) and the logical state every barrier query reads (Q-P2b-4), split
-//! from `mod.rs` along that seam.
+//! A key's draft view: the per-page index over the durable draft census
+//! (M4), split from `mod.rs` along that seam.
 use super::*;
 
 /// RENAME-COST L1: whether a page held as `page` still owes the publication
@@ -346,88 +345,6 @@ impl<F: HostIo> Host<F> {
             Some(worker) if worker.pages.contains(key) => worker.before.get(key),
             _ => self.durable.get(key),
         }
-    }
-
-    /// `key`'s durable draft is exactly `page`: its buffer, base and version.
-    /// The one answer to "does the next launch recover this page as it is",
-    /// for the host's stop (`can_switch`) and for a window leaving the graph
-    /// (`wait_departure`, tine#1041).
-    pub(super) fn exact_copy(&self, key: &str, page: &Page) -> bool {
-        self.draft_of(key).is_some_and(|r| r.holds(page))
-    }
-
-    /// A key's logical state, the one source of every barrier query
-    /// (`owed`, `pages_published`, `pages_recoverable`, `wait_published`,
-    /// `unsaved`; STEP3-DESIGN "Manager decisions on the P2b checkpoint
-    /// questions", Q-P2b-4). Admitted input not applied yet wins over the
-    /// applied page: the draft worker's in-flight operation (a deletion,
-    /// rename or move, at the version it installs), else a queued or
-    /// applying submit or move (at its version, at least the held one).
-    /// A barrier that read `pages` alone vouched for a deletion before its
-    /// file moved. A census in `tests.rs` keeps barrier code off `pages`.
-    pub(super) fn logical(&self, key: &str) -> Logical<'_> {
-        let in_flight = self
-            .worker
-            .as_ref()
-            .and_then(|worker| match &worker.application {
-                Some(Application::Operation { pages, .. }) => pages.get(key),
-                _ => None,
-            });
-        if let Some(page) = in_flight {
-            return Logical::Admitted {
-                version: page.version,
-                conflict: page.conflict,
-            };
-        }
-        let held = self.pages.get(key);
-        let queued = self
-            .applying
-            .iter()
-            .chain(&self.queue)
-            .filter_map(|request| match &request.kind {
-                RequestKind::Submit { version, .. } if request.page == key => Some(*version),
-                RequestKind::Move {
-                    receiver,
-                    source_version,
-                    receiver_version,
-                    ..
-                } => (request.page == key)
-                    .then_some(*source_version)
-                    .or((receiver == key).then_some(*receiver_version)),
-                _ => None,
-            })
-            .max();
-        match (queued, held) {
-            (Some(version), held) => Logical::Admitted {
-                version: version.max(held.map_or(0, |page| page.version)),
-                conflict: false,
-            },
-            (None, Some(page)) => Logical::Settled(page),
-            (None, None) => Logical::Absent,
-        }
-    }
-
-    /// Every key whose logical state is not `Absent`: the held pages and
-    /// the keys admitted input names. Bounded by those; no registry walk.
-    pub(super) fn logical_keys(&self) -> BTreeSet<PageKey> {
-        let mut keys: BTreeSet<PageKey> = self.pages.keys().cloned().collect();
-        if let Some(Application::Operation { pages, .. }) =
-            self.worker.as_ref().and_then(|w| w.application.as_ref())
-        {
-            keys.extend(pages.keys().cloned());
-        }
-        for request in self.applying.iter().chain(&self.queue) {
-            match &request.kind {
-                RequestKind::Submit { .. } => {
-                    keys.insert(request.page.clone());
-                }
-                RequestKind::Move { receiver, .. } => {
-                    keys.extend([request.page.clone(), receiver.clone()]);
-                }
-                _ => {}
-            }
-        }
-        keys
     }
 
     /// Launch: adopt every readable paired operation into `Order` with its
