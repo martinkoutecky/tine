@@ -176,9 +176,11 @@ fn every_tauri_page_writer_reaches_a_kind_taking_store_entry() {
             "rename_file_to_page",
             "page_plan(Some(tine_store::EditKind::RenamePage))",
         ),
+        // The file merge, with or without a pairing check in its plan, is one body.
+        (PAGES, "merge_pages", "merge_pages_checked("),
         (
             PAGES,
-            "merge_pages",
+            "merge_pages_checked",
             "page_plan(Some(tine_store::EditKind::InsertBlocks))",
         ),
         (
@@ -212,7 +214,7 @@ fn every_tauri_page_writer_reaches_a_kind_taking_store_entry() {
         (
             CONFLICTS,
             "merge_duplicate_journal_day",
-            "crate::pages::merge_pages(",
+            "crate::pages::merge_pages_checked(",
         ),
         (
             CONFLICTS,
@@ -243,7 +245,7 @@ fn every_tauri_page_writer_reaches_a_kind_taking_store_entry() {
         (JOURNALS, "migrate_hosted", ".plan()"),
         (JOURNALS, "trash_journal_file", "crate::retained::plan("),
         (PAGES, "rename_file_to_page", "crate::retained::plan("),
-        (PAGES, "merge_pages", "crate::retained::plan("),
+        (PAGES, "merge_pages_checked", "crate::retained::plan("),
         (PAGES, "multi_rename", "crate::retained::plan("),
         (CONFLICTS, "fold_pair", "crate::retained::plan("),
         (

@@ -301,6 +301,8 @@ fn trash_current(
 }
 
 #[cfg(test)]
+mod duplicate_day_keeper_tests;
+#[cfg(test)]
 mod error_tests;
 
 #[cfg(test)]

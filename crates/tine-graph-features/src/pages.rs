@@ -1226,6 +1226,19 @@ fn trash_rescue_source(store: &Store, src: &FileId, rev: FileRev) -> io::Result<
 /// of both pages (DESIGN §3.1): their unsaved input is saved first. Cost O(source + survivor
 /// bytes and blocks) per try; four complete attempts maximum.
 pub fn merge_pages(store: &Store, host: &PageHost, src_rel: &str, dst_rel: &str) -> io::Result<()> {
+    merge_pages_checked(store, host, src_rel, dst_rel, || Ok(()))
+}
+
+/// [`merge_pages`] whose plan first runs `check`, a refusal of the pairing
+/// that must hold on the disk the plan reads: it runs after the flush of
+/// unsaved input and on every replan, before the merge reads either file.
+pub(crate) fn merge_pages_checked(
+    store: &Store,
+    host: &PageHost,
+    src_rel: &str,
+    dst_rel: &str,
+    check: impl Fn() -> io::Result<()>,
+) -> io::Result<()> {
     let src = text_file(store, src_rel)?;
     let dst = text_file(store, dst_rel)?;
     if src == dst {
@@ -1274,6 +1287,7 @@ pub fn merge_pages(store: &Store, host: &PageHost, src_rel: &str, dst_rel: &str)
     // blocks), from one draft, so a crash between them completes the
     // deletion at relaunch rather than appending the blocks twice.
     let plan = || {
+        check()?;
         let survivor = merged_survivor(store, &src_id, &dst_id, None)?;
         let mut op = crate::retained::plan(transaction(&survivor))?;
         op.moves.push((dst_id.clone(), src_id.clone()));
