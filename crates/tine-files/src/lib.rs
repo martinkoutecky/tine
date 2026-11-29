@@ -1,7 +1,7 @@
 //! tine-files: the one safe file-write recipe (temp file, fsync, rename) and
 //! directory durability, for graph files and Tine's private app data alike.
-//! The caller owns the base-revision check (`atomic_write_with_check` runs it
-//! between the synced temp and the rename) and any lock.
+//! The caller owns the base-revision check (`PreparedWrite::publish_if` makes
+//! it between the synced temp and the rename) and any lock.
 
 #[cfg(test)]
 #[path = "../../test-support/temp_dir.rs"]

@@ -301,8 +301,10 @@ fn an_edits_publication_does_not_scale_with_the_unrelated_graph() {
         // PC-3 (s3b O6): the delivery's and dispatch's writer sections run
         // under `driver::under_writer`, whose unwind containment adds no
         // read, write, stat, sync or parse. The exact path, from submit to
-        // publication: the save reads the page and its base (2 full reads,
-        // 2 stamps), parses old and new text plus the index's parse (3),
+        // publication: the save compares its base inside the publication (a
+        // read bounded by the base's length, not a full read) and reads the
+        // published page (1 full read, 2 stamps), parses old and new text
+        // plus the index's parse (3),
         // writes one temp file and syncs it and the directory (2).
         let io = |c: &Counts| {
             [
@@ -320,7 +322,7 @@ fn an_edits_publication_does_not_scale_with_the_unrelated_graph() {
             ]
         };
         let pinned = [
-            ("full_reads", 2),
+            ("full_reads", 1),
             ("preamble_reads", 0),
             ("hash_reads", 0),
             ("stamps_by_path", 2),
@@ -339,9 +341,10 @@ fn an_edits_publication_does_not_scale_with_the_unrelated_graph() {
         );
         // Every in-memory revision (`FileRev::from_bytes`, O(page bytes)) on
         // the same path. The publication's bookkeeping adds none: it keeps
-        // the revision its indexing hashed (#964 review F1; was 11).
+        // the revision its indexing hashed (#964 review F1; was 11). The base
+        // comparison inside the publication hashes nothing (was 10).
         assert_eq!(
-            hashes, 10,
+            hashes, 9,
             "PC-4: a successful own publication hashes its bytes once, in indexing \
              (aged={aged}); exemplar page_host/binding_bridge.rs index()"
         );

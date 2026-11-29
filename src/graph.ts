@@ -44,8 +44,8 @@ import { msg, t, type Msg } from "./i18n";
 import { APP_IOS_DISPLAY_NAME } from "./appIdentity";
 import { primeQuickShareGate } from "./quickShareGate";
 import { setGraphConfigProblem } from "./graphConfig";
+import { pref, setPref } from "./prefs";
 
-const GRAPH_KEY = "tine.graphPath";
 
 /** Apply the store's fresh config snapshot without reopening the graph. A
  * superseded binding or other root is ignored; matching visible favorites
@@ -108,14 +108,6 @@ export function applyConfigDerivedState(meta: GraphMeta, previous: GraphMeta | n
 
 function sameNames(shown: string[], incoming: string[]): boolean {
   return shown.length === incoming.length && shown.every((name, index) => name === incoming[index]);
-}
-
-export function persistedGraphPath(): string {
-  try {
-    return localStorage.getItem(GRAPH_KEY) ?? "";
-  } catch {
-    return "";
-  }
 }
 
 /** Load a graph by path ("" → backend uses env/CLI). Updates meta, persists a
@@ -237,7 +229,7 @@ export async function loadGraphPath(
   // we drop the persisted right-sidebar items; reopening the same graph at
   // startup keeps them (and we prune stale block refs below). Computed after
   // the iOS rebase so a container relocation is not mistaken for a switch.
-  const prev = graphMeta()?.root || persistedGraphPath();
+  const prev = graphMeta()?.root || pref("graphPath");
   const switching = !!prev && !!path && prev !== path;
   const rebindsPdfOwner = hadGraph && (switching || options.forceRefresh === true);
   if (!(await authorizeGraphAccess(path))) return { kind: "aborted" };
@@ -359,13 +351,7 @@ export async function loadGraphPath(
   setGraphConfigProblem(configProblem);
   void refreshJournalConflicts(); // duplicate days surface through the conflict queue, not a toast
   void refreshSyncConflicts(); // conflict copies + VCS markers feed the sidebar badge
-  if (path) {
-    try {
-      localStorage.setItem(GRAPH_KEY, path);
-    } catch {
-      // ignore
-    }
-  }
+  if (path) setPref("graphPath", path);
   // The default journal template is not materialized here: the visible
   // Journals surface owns that and awaits it before its feed read. Awaiting it
   // here made every open pay getPage + listTemplates, which wait for the

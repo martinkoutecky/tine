@@ -542,16 +542,14 @@ impl PagePlan<'_> {
         }
         self.arm_directory_sync_fault();
         self.check_write_target(&dst).map_err(failed)?;
-        if let Err(error) = atomic_write_with_check(&dst, new, || {
-            if fs::read(&dst)? == old {
-                Ok(())
-            } else {
-                Err(io::Error::new(
-                    io::ErrorKind::AlreadyExists,
-                    "moved page changed before rewrite",
-                ))
-            }
-        }) {
+        let changed = |absent| match absent {
+            true => io::ErrorKind::NotFound.into(),
+            false => io::Error::new(
+                io::ErrorKind::AlreadyExists,
+                "moved page changed before rewrite",
+            ),
+        };
+        if let Err(error) = replace_if(&dst, new, old, || Ok(()), changed) {
             if tine_files::directory_durability::is_directory_sync_failure(&error) {
                 undo.new = Some(Expected::Bytes(new.clone()));
             }

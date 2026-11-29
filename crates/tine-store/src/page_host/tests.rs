@@ -98,21 +98,24 @@ fn l9_root_faults_preserve_admitted_input_in_device_drafts() {
             Phase::PageRename,
             Phase::PageSync,
         ] {
+            // A save over a known present base compares inside its
+            // publication (PageRename); a creating save reads first.
+            let page = if phase == Phase::Read { "c.md" } else { "a.md" };
             let mut h = host();
-            open(&mut h, "a.md");
-            edit(&mut h, "a.md", "input after move");
+            open(&mut h, page);
+            edit(&mut h, page, "input after move");
             h.fs.inject(phase, [fault]);
-            assert_eq!(h.start_save("a.md"), Disposition::Pending);
+            assert_eq!(h.start_save(page), Disposition::Pending);
             for _ in 0..12 {
                 if h.job.is_none() {
                     break;
                 }
                 h.advance_save();
             }
-            assert!(!h.pages["a.md"].clean(), "{phase:?}/{fault:?}");
-            draft(&mut h, "a.md");
+            assert!(!h.pages[page].clean(), "{phase:?}/{fault:?}");
+            draft(&mut h, page);
             assert_eq!(
-                drafts::scan(h.fs.draft_files(true)).logical["a.md"].bytes,
+                drafts::scan(h.fs.draft_files(true)).logical[page].bytes,
                 text("input after move")
             );
             assert!(
@@ -549,9 +552,8 @@ fn save_guard_mismatch_and_uncertain_never_report_clean() {
         },
     );
     h.start_save("a.md");
-    h.advance_save();
-    h.advance_save();
-    h.advance_save_at(1);
+    h.advance_save(); // temp
+    h.advance_save_at(1); // publish
     h.fs.inject(Phase::PageSync, [Fault::Before]);
     h.advance_save_at(1);
     assert!(h.pages["a.md"].risk && h.pages["a.md"].typed);

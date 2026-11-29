@@ -254,6 +254,8 @@ enum SavePhase {
     /// A4 rule 4: the page's earlier trash custody, before anything else.
     Custody,
     Temp,
+    /// An edit save's base comparison and rename, one step.
+    Publish,
     Check,
     /// A4 rule 2: a deletion's custody marker, after the guard and before the move.
     Marker,

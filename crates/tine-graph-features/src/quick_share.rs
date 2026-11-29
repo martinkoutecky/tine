@@ -379,9 +379,7 @@ pub fn prepare(
     request: &QueryExportRequest,
     created_at: &str,
 ) -> io::Result<PreparedShare> {
-    let graph = store
-        .whole_graph()
-        .map_err(|error| io::Error::other(format!("{error:?}")))?;
+    let graph = crate::publish_query::selection_view(store)?;
     let mut request = request.clone();
     request.include_query_text = false;
     let planned = resolve_plan(store, &graph, &request)?;

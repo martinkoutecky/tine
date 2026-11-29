@@ -1755,14 +1755,17 @@ fn mailed(delivery: &Delivery, page: &str) -> Option<BindingNotice> {
 /// Run `page`'s save to its end, collecting after each step.
 fn save_through(u: &mut Unit, page: &str, twin_at_rename: bool) -> Option<BindingNotice> {
     let mut notice = None;
+    if twin_at_rename {
+        // Delivered inside the publication, after its creation guard and
+        // comparison and before its rename.
+        u.progress
+            .host
+            .fs
+            .in_publish
+            .push(("c.org".into(), Some(Arc::from(&b"twin"[..])), true));
+    }
     assert_eq!(u.progress.host.start_save(page), Disposition::Pending);
-    while let Some(job) = &u.progress.host.job {
-        if twin_at_rename && job.phase == SavePhase::Rename {
-            u.progress
-                .host
-                .fs
-                .external("c.org", Some(Arc::from(&b"twin"[..])), true);
-        }
+    while u.progress.host.job.is_some() {
         u.progress.host.advance_save();
         notice = mailed(&u.collect(), page).or(notice);
     }

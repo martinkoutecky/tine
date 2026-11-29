@@ -1,7 +1,12 @@
 //! The host's save pipeline (STEP2 §3): starting a page save and
 //! advancing its guarded phases.
+use super::io::PagePublished;
 use super::*;
 use tine_base::bench_events::Ev;
+
+#[cfg(test)]
+#[path = "publish_tests.rs"]
+mod publish_tests;
 
 /// The one page save in progress and the phase it reached.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -200,24 +205,12 @@ impl<F: HostIo> Host<F> {
     /// Syncthing/Dropbox delivers `c.org` while the user creates `c.md`; two
     /// files would claim one page (contract rows `disk_twin::Twin` and
     /// `check_page_claim::Twin`).
-    fn twin_or_marker(
-        &mut self,
-        job: &mut SaveJob,
-        cause: &mut Option<IoFailure>,
-    ) -> Option<Outcome> {
-        let key = job.page.clone();
+    fn creation_guard(&mut self, job: &SaveJob, cause: &mut Option<IoFailure>) -> Option<Outcome> {
         match self.creation_twin(job) {
-            Ok(None) => {
-                job.phase = if job.bytes.is_none() {
-                    SavePhase::Marker
-                } else {
-                    SavePhase::Rename
-                };
-                None
-            }
+            Ok(None) => None,
             Ok(Some(existing)) => {
                 self.events.push(Event::Twin {
-                    page: key,
+                    page: job.page.clone(),
                     existing,
                     version: job.version,
                     saved: false,
@@ -335,7 +328,7 @@ impl<F: HostIo> Host<F> {
             }
             SavePhase::Temp => match self.fs.page_temp(&key, &job.bytes) {
                 Ok(()) => {
-                    job.phase = SavePhase::Check;
+                    job.phase = SavePhase::Publish;
                     None
                 }
                 Err(e) => {
@@ -343,16 +336,79 @@ impl<F: HostIo> Host<F> {
                     Some(Outcome::Failed)
                 }
             },
+            // An edit save's base comparison and its rename are one step
+            // (`HostIo::page_publish`): no other work runs between them. A
+            // known present base is compared there; an absent or unknown one
+            // is read first, as is a page that changed under the comparison.
+            // A second change in one step ends it; the next step starts over.
+            SavePhase::Publish => 'publish: {
+                let mut read = !matches!(job.base, Base::Known(Some(_)));
+                for _ in 0..2 {
+                    if read {
+                        match self.fs.read_page(&key) {
+                            Ok(bytes) if job.base == Base::Known(bytes.clone()) => {}
+                            // This save's own bytes while an order waits for
+                            // them (a record reinstalled at relaunch after its
+                            // rename, its directory sync unknown): publishing
+                            // the same state again re-witnesses durability
+                            // before the order moves on.
+                            Ok(bytes) if bytes == job.bytes && self.order.awaits(&key) => {
+                                job.base = Base::Known(bytes);
+                            }
+                            Ok(bytes) => return self.base_changed(job, bytes),
+                            Err(e) => {
+                                cause = Some(e);
+                                break 'publish Some(Outcome::Failed);
+                            }
+                        }
+                        if let Some(outcome) = self.creation_guard(&job, &mut cause) {
+                            break 'publish Some(outcome);
+                        }
+                    }
+                    let Base::Known(expected) = job.base.clone() else {
+                        unreachable!("an edit save publishes over a known base")
+                    };
+                    match self.fs.page_publish(&key, expected.as_deref()) {
+                        Ok(PagePublished::Changed) => read = true,
+                        Ok(PagePublished::Done) => {
+                            self.edit_renamed(&job);
+                            // Again after the rename: a twin delivered meanwhile is a
+                            // notice, never this save's outcome or an undo (Q9). A
+                            // failed probe raises nothing; the watcher still sees it.
+                            if let Ok(Some(existing)) = self.creation_twin(&job) {
+                                self.events.push(Event::Twin {
+                                    page: key.clone(),
+                                    existing,
+                                    version: job.version,
+                                    saved: true,
+                                });
+                            }
+                            job.phase = SavePhase::DirectorySync;
+                            #[cfg(test)]
+                            {
+                                job.epoch = self.test.epoch;
+                            }
+                            break 'publish None;
+                        }
+                        Err(e) => {
+                            let outcome = if e.completed {
+                                self.edit_renamed(&job);
+                                Outcome::Uncertain
+                            } else {
+                                Outcome::Failed
+                            };
+                            cause = Some(e);
+                            break 'publish Some(outcome);
+                        }
+                    }
+                }
+                None
+            }
             SavePhase::Check => match self.fs.read_page(&key) {
                 Ok(bytes) if job.base == Base::Known(bytes.clone()) => {
                     // The first receiver check, immediately before the trash
                     // step: the exact certified receiver, or no removal.
-                    let checked = if job.bytes.is_none() {
-                        self.receiver_diverged(&key)
-                    } else {
-                        Ok(None)
-                    };
-                    match checked {
+                    match self.receiver_diverged(&key) {
                         Ok(Some((receiver, bytes))) => {
                             if self.allocator_busy() {
                                 self.job = Some(job);
@@ -367,76 +423,22 @@ impl<F: HostIo> Host<F> {
                             cause = Some(e);
                             Some(Outcome::Failed)
                         }
-                        Ok(None) => self.twin_or_marker(&mut job, &mut cause),
+                        Ok(None) => {
+                            job.phase = SavePhase::Marker;
+                            None
+                        }
                     }
                 }
                 // A page an order waits for whose path already holds this
-                // save's exact state (a record reinstalled at relaunch after
-                // its rename or trash step, its directory sync unknown): the
-                // ordinary save of the same state re-witnesses durability
-                // before the order moves on. A deletion moves nothing then;
-                // its post-check still guards the pair.
-                Ok(bytes) if bytes == job.bytes && self.order.awaits(&key) => {
-                    job.base = Base::Known(bytes);
-                    self.twin_or_marker(&mut job, &mut cause)
-                }
-                Ok(bytes) => {
-                    if self.allocator_busy() {
-                        self.job = Some(job);
-                        return Disposition::Waiting;
-                    }
-                    self.adopt_read(&key, bytes);
-                    // The base-revision guard ended this save without a
-                    // publication. Count the refusal, not each idle retry.
-                    self.storage_diag
-                        .failed
-                        .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                    self.fs.page_finish(&key);
-                    return Disposition::Applied;
-                }
-                Err(e) => {
-                    cause = Some(e);
-                    Some(Outcome::Failed)
-                }
-            },
-            SavePhase::Rename if job.bytes.is_some() => match self.fs.page_rename(&key) {
-                Ok(()) => {
-                    self.order.renamed(&key, job.version, job.bytes.as_deref());
-                    #[cfg(test)]
-                    self.events.push(Event::Renamed {
-                        page: key.clone(),
-                        bytes: job.bytes.clone(),
-                        version: job.version,
-                    });
-                    // Again after the rename: a twin delivered meanwhile is a
-                    // notice, never this save's outcome or an undo (Q9). A
-                    // failed probe raises nothing; the watcher still sees it.
-                    if let Ok(Some(existing)) = self.creation_twin(&job) {
-                        self.events.push(Event::Twin {
-                            page: key.clone(),
-                            existing,
-                            version: job.version,
-                            saved: true,
-                        });
-                    }
-                    job.phase = SavePhase::DirectorySync;
-                    #[cfg(test)]
-                    {
-                        job.epoch = self.test.epoch;
-                    }
+                // removal's exact state (a record reinstalled at relaunch
+                // after its trash step): it moves nothing; its post-check
+                // still guards the pair.
+                Ok(None) if self.order.awaits(&key) => {
+                    job.base = Base::Known(None);
+                    job.phase = SavePhase::Marker;
                     None
                 }
-                Err(e) if e.completed => {
-                    self.order.renamed(&key, job.version, job.bytes.as_deref());
-                    cause = Some(e);
-                    #[cfg(test)]
-                    self.events.push(Event::Renamed {
-                        page: key.clone(),
-                        bytes: job.bytes.clone(),
-                        version: job.version,
-                    });
-                    Some(Outcome::Uncertain)
-                }
+                Ok(bytes) => return self.base_changed(job, bytes),
                 Err(e) => {
                     cause = Some(e);
                     Some(Outcome::Failed)
@@ -658,6 +660,37 @@ impl<F: HostIo> Host<F> {
             self.job = Some(job);
             Disposition::Pending
         }
+    }
+
+    /// The base check found another program's `bytes`: the save ends
+    /// without a publication and the page adopts them (a held page with
+    /// unsaved text conflicts), or it waits for the allocator.
+    fn base_changed(&mut self, job: SaveJob, bytes: Text) -> Disposition {
+        let key = job.page.clone();
+        if self.allocator_busy() {
+            self.job = Some(job);
+            return Disposition::Waiting;
+        }
+        self.adopt_read(&key, bytes);
+        // The base-revision guard ended this save without a
+        // publication. Count the refusal, not each idle retry.
+        self.storage_diag
+            .failed
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        self.fs.page_finish(&key);
+        Disposition::Applied
+    }
+
+    /// An edit save's rename landed (even if a later step of it failed).
+    fn edit_renamed(&mut self, job: &SaveJob) {
+        self.order
+            .renamed(&job.page, job.version, job.bytes.as_deref());
+        #[cfg(test)]
+        self.events.push(Event::Renamed {
+            page: job.page.clone(),
+            bytes: job.bytes.clone(),
+            version: job.version,
+        });
     }
 
     /// A creating save's physical twin or logical/unreadable owner (audit

@@ -4,7 +4,9 @@
 //! API witnesses, not power-cut evidence. Power and speculative `.fail()` forks
 //! stay ModelFs-only, explicitly excluded by the corpus selector below.
 use super::*;
-use crate::page_host::io::{DraftStatus, IoResult, MoveResult, SourceWitness, Witness};
+use crate::page_host::io::{
+    DraftStatus, IoResult, MoveResult, PagePublished, SourceWitness, Witness,
+};
 use crate::page_host::production::ProductionIo;
 use std::fs;
 use std::io;
@@ -62,7 +64,7 @@ fn l9_native_and_model_refuse_the_same_detached_root_phases() {
                 match phase {
                     Phase::Read => fs.read_page("a.md").map(|_| ()),
                     Phase::PageTemp => fs.page_temp("a.md", &Some(Arc::from(&b"typed"[..]))),
-                    Phase::PageRename => fs.page_rename("a.md"),
+                    Phase::PageRename => fs.page_publish("a.md", None).map(|_| ()),
                     Phase::PageSync => fs.page_sync("a.md").map(|_| ()),
                     Phase::TrashMove => fs.trash_move("a.md", "payload").result,
                     _ => unreachable!(),
@@ -242,9 +244,6 @@ pub(super) fn write_pages(ledger: &ModelFs, dir: &std::path::Path) {
 }
 
 impl ConformanceIo for NativeFs {
-    fn native_create_refinement() -> bool {
-        true
-    }
     fn fresh(profile: &str, count: usize) -> Self {
         let root = match std::env::var_os("TINE_HOST_FS_ROOT") {
             Some(base) => tempfile::tempdir_in(base).unwrap(),
@@ -283,12 +282,7 @@ impl ConformanceIo for NativeFs {
         match &bytes {
             Some(bytes) => {
                 if durable {
-                    tine_files::atomic_file::atomic_write_with_check(
-                        &self.graph.join(page),
-                        bytes,
-                        || Ok(()),
-                    )
-                    .unwrap();
+                    tine_files::atomic_file::atomic_write(&self.graph.join(page), bytes).unwrap();
                 } else {
                     fs::write(self.graph.join(page), bytes).unwrap();
                 }
@@ -361,11 +355,11 @@ impl HostIo for NativeFs {
             |fs| fs.page_temp(page, bytes),
         )
     }
-    fn page_rename(&mut self, page: &str) -> IoResult<()> {
+    fn page_publish(&mut self, page: &str, expected: Option<&[u8]>) -> IoResult<PagePublished> {
         self.phase(
             Phase::PageRename,
-            |fs| fs.page_rename(page),
-            |fs| fs.page_rename(page),
+            |fs| fs.page_publish(page, expected),
+            |fs| fs.page_publish(page, expected),
         )
     }
     fn page_sync(&mut self, page: &str) -> IoResult<Witness> {
@@ -587,8 +581,8 @@ const NATIVE_REFINEMENTS: &[&str] = &[
     "R1/ownRenameRefusedDirtyRef:effective-rename-refinement",
     "weak/ownRenameRefusedDirtyRef:effective-rename-refinement",
     "all/ownRenameRefusedDirtyRef:effective-rename-refinement",
-    "R1/ownRenameTargetR1:native-create-refinement",
-    "all/ownRenameTargetR1:native-create-refinement",
+    "R1/ownRenameTargetR1:publish-refinement",
+    "all/ownRenameTargetR1:publish-refinement",
     "base/ownRenameWaitsForSave:effective-rename-refinement",
     "R1/ownRenameWaitsForSave:effective-rename-refinement",
     "weak/ownRenameWaitsForSave:effective-rename-refinement",
@@ -597,6 +591,8 @@ const NATIVE_REFINEMENTS: &[&str] = &[
     "R1/ownSlotClaimAfterAdmission:twin-saveFail-refinement",
     "weak/ownSlotClaimAfterAdmission:twin-saveFail-refinement",
     "all/ownSlotClaimAfterAdmission:twin-saveFail-refinement",
+    "R1/qStaleEqualThenR1:publish-refinement",
+    "all/qStaleEqualThenR1:publish-refinement",
 ];
 
 /// F8: native API/file ordering at each existing temp/rename/sync fault seam.
@@ -614,11 +610,11 @@ fn native_temp_rename_sync_faults_preserve_whole_bytes_and_retry() {
             Phase::PageTemp => fs.page_temp(&page, &new),
             Phase::PageRename => {
                 fs.page_temp(&page, &new).unwrap();
-                fs.page_rename(&page)
+                fs.page_publish(&page, old.as_deref()).map(|_| ())
             }
             Phase::PageSync => {
                 fs.page_temp(&page, &new).unwrap();
-                fs.page_rename(&page).unwrap();
+                fs.page_publish(&page, old.as_deref()).unwrap();
                 fs.page_sync(&page).map(|_| ())
             }
             _ => unreachable!(),
@@ -636,8 +632,9 @@ fn native_temp_rename_sync_faults_preserve_whole_bytes_and_retry() {
             }
         );
         // Repeating from preparation is safe after any of the three errors.
+        let current = fs.read_page(&page).unwrap();
         fs.page_temp(&page, &new).unwrap();
-        fs.page_rename(&page).unwrap();
+        fs.page_publish(&page, current.as_deref()).unwrap();
         fs.page_sync(&page).unwrap();
         fs.page_finish(&page);
         fs.crash(); // adapter reattach, explicitly not an OS process kill
@@ -698,7 +695,7 @@ fn native_committed_scenarios_in_four_profiles() {
             queued += driver.queued_refusals;
             effective += driver.effective_renames;
             if let Err(
-                reason @ ("native-create-refinement"
+                reason @ ("publish-refinement"
                 | "twin-saveFail-refinement"
                 | "effective-rename-refinement"),
             ) = outcome
@@ -717,7 +714,7 @@ fn native_committed_scenarios_in_four_profiles() {
     }
     assert_eq!(skipped, NATIVE_MODELFS_ONLY, "native exclusion ledger");
     assert_eq!(refinements, NATIVE_REFINEMENTS, "native refinement ledger");
-    assert_eq!((ran.len(), comparisons), (167, 654));
+    assert_eq!((ran.len(), comparisons), (167, 652));
     assert_eq!((twins, occupied, queued, effective), (4, 0, 0, 8));
     eprintln!(
         "native scenarios: {} selected, {comparisons} profile outcomes; {twins} twin saveFail / {occupied} occupied stutters / {queued} queued stutters / {effective} effective renames; ran={ran:?}; ModelFs-only={skipped:?}; refinement={refinements:?}", ran.len()

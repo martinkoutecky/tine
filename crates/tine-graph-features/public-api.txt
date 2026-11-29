@@ -1022,6 +1022,7 @@ pub fn tine_graph_features::publish_query::publish_static(&tine_store::store::St
 pub fn tine_graph_features::publish_query::query_request_by_uuid(&tine_store::store::Store, &str, core::option::Option<&str>, bool) -> std::io::error::Result<tine_graph_features::publish_query::QueryExportRequest>
 pub fn tine_graph_features::publish_query::query_request_inline(alloc::string::String, &str, bool) -> tine_graph_features::publish_query::QueryExportRequest
 pub fn tine_graph_features::publish_query::query_request_on_page(&tine_store::store::WholeGraph, &tine_core::model::PageId, core::option::Option<&str>, bool) -> std::io::error::Result<tine_graph_features::publish_query::QueryExportRequest>
+pub fn tine_graph_features::publish_query::selection_view(&tine_store::store::Store) -> std::io::error::Result<tine_store::store::plan_view::PlanView>
 pub mod tine_graph_features::query_error_wire
 pub fn tine_graph_features::query_error_wire::query_error(tine_store::store::QueryError) -> alloc::string::String
 pub fn tine_graph_features::query_error_wire::reference_error(tine_store::store::QueryError, impl core::ops::function::FnOnce(&str)) -> alloc::string::String

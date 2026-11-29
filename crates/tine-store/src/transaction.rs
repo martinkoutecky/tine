@@ -59,8 +59,8 @@ use tine_core::doc::Document;
 use tine_core::model::PageDto;
 
 use crate::model::{
-    atomic_copy_file_new, atomic_copy_new, atomic_write, atomic_write_new, atomic_write_with_check,
-    move_file_noreplace, trash_stamp, Withdrawal,
+    atomic_copy_file_new, atomic_copy_new, atomic_write, atomic_write_new, move_file_noreplace,
+    replace_if, trash_stamp, Withdrawal,
 };
 use crate::store::{
     Area, ChangeKind, FileId, FileRev, GraphRev, Origin, PageId, SaveBase, Store, StoreError,
@@ -1372,23 +1372,24 @@ impl<'a> PagePlan<'a> {
                 }
                 self.arm_directory_sync_fault();
                 let result = if let Some(old) = old {
-                    atomic_write_with_check(&src, new, || {
-                        if fault(self.store, FaultPoint::AfterTempSync) {
-                            atomic_write(&src, b"external after temp sync")?;
-                        }
-                        let unchanged = match fs::read(&src) {
-                            Ok(current) => current == old,
-                            Err(error) if error.kind() == io::ErrorKind::NotFound => false,
-                            Err(error) => return Err(error),
-                        };
-                        if !unchanged {
-                            return Err(io::Error::new(
-                                io::ErrorKind::AlreadyExists,
-                                "source changed after temp sync",
-                            ));
-                        }
-                        Ok(())
-                    })
+                    let changed = |_| {
+                        io::Error::new(
+                            io::ErrorKind::AlreadyExists,
+                            "source changed after temp sync",
+                        )
+                    };
+                    replace_if(
+                        &src,
+                        new,
+                        old,
+                        || {
+                            if fault(self.store, FaultPoint::AfterTempSync) {
+                                atomic_write(&src, b"external after temp sync")?;
+                            }
+                            Ok(())
+                        },
+                        changed,
+                    )
                 } else {
                     atomic_write_new(&src, new)
                 };

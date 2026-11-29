@@ -20,7 +20,7 @@ mod saving;
 const ABSENT: i64 = -1;
 const NONE: i64 = -2;
 const UNKNOWN: i64 = -3;
-const MODEL_SHA: &str = "b2423457e3580604422586328d8c6ff8b30f0f4f718b5884a88c3105f1ca3d13";
+const MODEL_SHA: &str = "aae06e7e288a0869b1030c3ab258e915f28400b7b6ed3106b6a1a6e2708b059c";
 type Text = i64; // Opaque equality labels, never arithmetic operands.
 type Pairs = BTreeSet<(usize, Text)>;
 
