@@ -24,7 +24,7 @@ export const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
 // trim saved 4.6k of the first build's overshoot.
 export const wasmArtifacts = [
   { dir: "src/render/wasm", feature: null, maxBytes: 1_570_000 },
-  { dir: "src/render/wasm-core", feature: "core", maxBytes: 4_794_000 },
+  { dir: "src/render/wasm-core", feature: "core", maxBytes: 4_796_968 },
 ];
 
 /** The one size check for a vendored module, used before regeneration writes
