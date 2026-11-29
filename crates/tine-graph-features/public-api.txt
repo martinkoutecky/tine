@@ -1,0 +1,1189 @@
+pub mod tine_graph_features
+pub mod tine_graph_features::assets
+pub enum tine_graph_features::assets::AssetAccessError
+pub tine_graph_features::assets::AssetAccessError::BadName
+pub tine_graph_features::assets::AssetAccessError::Store(tine_store::store::StoreError)
+pub tine_graph_features::assets::AssetAccessError::StreamSymlink
+impl core::fmt::Debug for tine_graph_features::assets::AssetAccessError
+pub fn tine_graph_features::assets::AssetAccessError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub enum tine_graph_features::assets::TrashOutcome
+pub tine_graph_features::assets::TrashOutcome::Referenced
+pub tine_graph_features::assets::TrashOutcome::Trashed
+impl core::clone::Clone for tine_graph_features::assets::TrashOutcome
+pub fn tine_graph_features::assets::TrashOutcome::clone(&self) -> tine_graph_features::assets::TrashOutcome
+impl core::cmp::Eq for tine_graph_features::assets::TrashOutcome
+impl core::cmp::PartialEq for tine_graph_features::assets::TrashOutcome
+pub fn tine_graph_features::assets::TrashOutcome::eq(&self, &tine_graph_features::assets::TrashOutcome) -> bool
+impl core::fmt::Debug for tine_graph_features::assets::TrashOutcome
+pub fn tine_graph_features::assets::TrashOutcome::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_graph_features::assets::TrashOutcome
+impl core::marker::StructuralPartialEq for tine_graph_features::assets::TrashOutcome
+pub fn tine_graph_features::assets::asset_trash_stats(&tine_store::store::Store) -> core::result::Result<tine_core::model::TrashStats, tine_store::store::StoreError>
+pub fn tine_graph_features::assets::choose_import_name(core::option::Option<&str>, core::option::Option<&str>) -> core::result::Result<alloc::string::String, alloc::string::String>
+pub fn tine_graph_features::assets::error_for_user(&tine_store::store::Store, std::io::error::Error) -> alloc::string::String
+pub fn tine_graph_features::assets::import_asset(&tine_store::store::Store, &str, tine_store::transaction::Content) -> std::io::error::Result<alloc::string::String>
+pub fn tine_graph_features::assets::import_asset_file(&tine_store::store::Store, &str, tine_store::transaction::Content) -> std::io::error::Result<alloc::string::String>
+pub fn tine_graph_features::assets::orphan_assets(&tine_store::store::Store) -> std::io::error::Result<alloc::vec::Vec<tine_core::model::AssetInfo>>
+pub fn tine_graph_features::assets::path_for_os_handoff(&tine_store::store::Store, &str) -> core::result::Result<std::path::PathBuf, tine_graph_features::assets::AssetAccessError>
+pub fn tine_graph_features::assets::path_for_os_open(&tine_store::store::Store, &str) -> core::result::Result<std::path::PathBuf, tine_graph_features::assets::AssetAccessError>
+pub fn tine_graph_features::assets::read_asset(&tine_store::store::Store, &str, u64) -> core::result::Result<alloc::vec::Vec<u8>, tine_graph_features::assets::AssetAccessError>
+pub fn tine_graph_features::assets::save_asset(&tine_store::store::Store, &str, &[u8]) -> std::io::error::Result<alloc::string::String>
+pub fn tine_graph_features::assets::trash_asset(&tine_store::store::Store, &str) -> std::io::error::Result<tine_graph_features::assets::TrashOutcome>
+pub fn tine_graph_features::assets::validate_stream_asset(&tine_store::store::Store, &str) -> core::result::Result<(), tine_graph_features::assets::AssetAccessError>
+pub mod tine_graph_features::config
+pub struct tine_graph_features::config::FavoritesAfter
+pub tine_graph_features::config::FavoritesAfter::names: alloc::vec::Vec<alloc::string::String>
+pub tine_graph_features::config::FavoritesAfter::page: core::option::Option<alloc::string::String>
+impl core::clone::Clone for tine_graph_features::config::FavoritesAfter
+pub fn tine_graph_features::config::FavoritesAfter::clone(&self) -> tine_graph_features::config::FavoritesAfter
+impl core::cmp::Eq for tine_graph_features::config::FavoritesAfter
+impl core::cmp::PartialEq for tine_graph_features::config::FavoritesAfter
+pub fn tine_graph_features::config::FavoritesAfter::eq(&self, &tine_graph_features::config::FavoritesAfter) -> bool
+impl core::fmt::Debug for tine_graph_features::config::FavoritesAfter
+pub fn tine_graph_features::config::FavoritesAfter::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_graph_features::config::FavoritesAfter
+impl serde_core::ser::Serialize for tine_graph_features::config::FavoritesAfter
+pub fn tine_graph_features::config::FavoritesAfter::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub fn tine_graph_features::config::custom_css(&tine_store::store::Store) -> std::io::error::Result<alloc::string::String>
+pub fn tine_graph_features::config::set_default_home_page(&tine_store::store::Store, core::option::Option<&str>) -> std::io::error::Result<()>
+pub fn tine_graph_features::config::set_default_journal_template(&tine_store::store::Store, core::option::Option<&str>) -> std::io::error::Result<()>
+pub fn tine_graph_features::config::set_doc_mode_enter_for_new_block(&tine_store::store::Store, bool) -> std::io::error::Result<()>
+pub fn tine_graph_features::config::set_enable_tooltip(&tine_store::store::Store, bool) -> std::io::error::Result<()>
+pub fn tine_graph_features::config::set_favorites(&tine_store::store::Store, &[alloc::string::String], core::option::Option<&str>) -> std::io::error::Result<()>
+pub fn tine_graph_features::config::set_guide_announced(&tine_store::store::Store, bool) -> std::io::error::Result<()>
+pub fn tine_graph_features::config::set_journal_page_title_format(&tine_store::store::Store, &str) -> std::io::error::Result<()>
+pub fn tine_graph_features::config::set_logical_outdenting(&tine_store::store::Store, bool) -> std::io::error::Result<()>
+pub fn tine_graph_features::config::set_preferred_format(&tine_store::store::Store, tine_outline::page_format::Format) -> std::io::error::Result<()>
+pub fn tine_graph_features::config::set_preferred_workflow(&tine_store::store::Store, &str) -> std::io::error::Result<()>
+pub fn tine_graph_features::config::set_show_brackets(&tine_store::store::Store, bool) -> std::io::error::Result<()>
+pub fn tine_graph_features::config::set_start_of_week(&tine_store::store::Store, u32) -> std::io::error::Result<()>
+pub fn tine_graph_features::config::set_timetracking_enabled(&tine_store::store::Store, bool) -> std::io::error::Result<()>
+pub fn tine_graph_features::config::store_journal_page_title_format(&tine_store::store::Store, &str) -> std::io::error::Result<alloc::vec::Vec<alloc::string::String>>
+pub mod tine_graph_features::config_problem
+pub struct tine_graph_features::config_problem::ConfigProblem
+impl core::fmt::Debug for tine_graph_features::config_problem::ConfigProblem
+pub fn tine_graph_features::config_problem::ConfigProblem::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl serde_core::ser::Serialize for tine_graph_features::config_problem::ConfigProblem
+pub fn tine_graph_features::config_problem::ConfigProblem::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub fn tine_graph_features::config_problem::config_problem(&tine_store::store::ConfigState) -> core::option::Option<tine_graph_features::config_problem::ConfigProblem>
+pub mod tine_graph_features::conflicts
+pub struct tine_graph_features::conflicts::ConflictCopyGone
+impl core::error::Error for tine_graph_features::conflicts::ConflictCopyGone
+impl core::fmt::Debug for tine_graph_features::conflicts::ConflictCopyGone
+pub fn tine_graph_features::conflicts::ConflictCopyGone::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for tine_graph_features::conflicts::ConflictCopyGone
+pub fn tine_graph_features::conflicts::ConflictCopyGone::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct tine_graph_features::conflicts::ConflictQueue
+impl tine_graph_features::conflicts::ConflictQueue
+pub fn tine_graph_features::conflicts::ConflictQueue::inventory(&self, &tine_store::store::Store) -> std::io::error::Result<tine_core::concord_queue::ConflictInventory>
+pub fn tine_graph_features::conflicts::ConflictQueue::refresh_change(&self, &tine_store::store::Store, &tine_store::store::Change) -> std::io::error::Result<bool>
+pub fn tine_graph_features::conflicts::ConflictQueue::refresh_files(&self, &tine_store::store::Store, &[tine_core::model::FileId]) -> std::io::error::Result<bool>
+pub fn tine_graph_features::conflicts::ConflictQueue::undecided_copies(&self) -> alloc::vec::Vec<(alloc::string::String, alloc::string::String)>
+impl core::default::Default for tine_graph_features::conflicts::ConflictQueue
+pub fn tine_graph_features::conflicts::ConflictQueue::default() -> tine_graph_features::conflicts::ConflictQueue
+pub fn tine_graph_features::conflicts::conflict_inventory(&tine_store::store::Store) -> std::io::error::Result<tine_core::concord_queue::ConflictInventory>
+pub fn tine_graph_features::conflicts::duplicate_journal_diff(&tine_store::store::Store, &str, &str) -> std::io::error::Result<core::option::Option<tine_core::sync_diff::SyncConflictDiff>>
+pub fn tine_graph_features::conflicts::list_sync_conflicts(&tine_store::store::Store) -> std::io::error::Result<alloc::vec::Vec<tine_core::model::SyncConflict>>
+pub fn tine_graph_features::conflicts::resolve_duplicate_journal_day(&tine_store::store::Store, &tine_store::page_host::binding::PageHost, &str, &str, &std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>, &str, &str, &str) -> std::io::error::Result<()>
+pub fn tine_graph_features::conflicts::resolve_sync_conflict(&tine_store::store::Store, &tine_store::page_host::binding::PageHost, &str, &str, &std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>, &str, &str, core::option::Option<&str>, &[alloc::string::String], &str) -> std::io::error::Result<()>
+pub fn tine_graph_features::conflicts::resolve_vcs_marker_conflict(&tine_store::store::Store, &tine_store::page_host::binding::PageHost, &str, &std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>, &str, &str) -> std::io::error::Result<()>
+pub fn tine_graph_features::conflicts::sync_conflict_diff(&tine_store::store::Store, &str, &str, &[alloc::string::String]) -> std::io::error::Result<core::option::Option<tine_core::sync_diff::SyncConflictDiff>>
+pub fn tine_graph_features::conflicts::sync_copy_of(&tine_store::store::Store, &tine_core::model::FileId) -> core::option::Option<alloc::string::String>
+pub fn tine_graph_features::conflicts::sync_copy_winner(&str) -> core::option::Option<alloc::string::String>
+pub fn tine_graph_features::conflicts::trash_identical_sync_copies(&tine_store::store::Store, &tine_graph_features::conflicts::ConflictQueue) -> std::io::error::Result<alloc::vec::Vec<alloc::string::String>>
+pub fn tine_graph_features::conflicts::trash_sync_conflict(&tine_store::store::Store, core::option::Option<&tine_store::page_host::binding::PageHost>, &str) -> std::io::error::Result<()>
+pub fn tine_graph_features::conflicts::vcs_marker_conflict_diff(&tine_store::store::Store, &str) -> std::io::error::Result<core::option::Option<tine_core::concord_queue::MarkerConflictDiff>>
+pub mod tine_graph_features::custom_css
+pub fn tine_graph_features::custom_css::ensure_custom_css(&tine_store::store::Store) -> std::io::error::Result<std::path::PathBuf>
+pub mod tine_graph_features::graph_change_wire
+pub struct tine_graph_features::graph_change_wire::GraphChange
+pub tine_graph_features::graph_change_wire::GraphChange::created: bool
+pub tine_graph_features::graph_change_wire::GraphChange::kind: tine_core::model::PageKind
+pub tine_graph_features::graph_change_wire::GraphChange::name: alloc::string::String
+pub tine_graph_features::graph_change_wire::GraphChange::path: alloc::string::String
+pub tine_graph_features::graph_change_wire::GraphChange::removed: bool
+impl tine_graph_features::graph_change_wire::GraphChange
+pub fn tine_graph_features::graph_change_wire::GraphChange::of(&tine_core::model::FileId, tine_store::store::ChangeKind, tine_core::model::PageKind, &str) -> Self
+impl core::clone::Clone for tine_graph_features::graph_change_wire::GraphChange
+pub fn tine_graph_features::graph_change_wire::GraphChange::clone(&self) -> tine_graph_features::graph_change_wire::GraphChange
+impl core::cmp::Eq for tine_graph_features::graph_change_wire::GraphChange
+impl core::cmp::PartialEq for tine_graph_features::graph_change_wire::GraphChange
+pub fn tine_graph_features::graph_change_wire::GraphChange::eq(&self, &tine_graph_features::graph_change_wire::GraphChange) -> bool
+impl core::fmt::Debug for tine_graph_features::graph_change_wire::GraphChange
+pub fn tine_graph_features::graph_change_wire::GraphChange::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_graph_features::graph_change_wire::GraphChange
+impl serde_core::ser::Serialize for tine_graph_features::graph_change_wire::GraphChange
+pub fn tine_graph_features::graph_change_wire::GraphChange::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub mod tine_graph_features::graph_read_wire
+pub struct tine_graph_features::graph_read_wire::AutocompleteFacetScope
+impl tine_graph_features::graph_read_wire::AutocompleteFacetScope
+pub fn tine_graph_features::graph_read_wire::AutocompleteFacetScope::into_policy(self) -> core::result::Result<tine_store::store::FacetPolicy, alloc::string::String>
+impl core::fmt::Debug for tine_graph_features::graph_read_wire::AutocompleteFacetScope
+pub fn tine_graph_features::graph_read_wire::AutocompleteFacetScope::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<'de> serde_core::de::Deserialize<'de> for tine_graph_features::graph_read_wire::AutocompleteFacetScope
+pub fn tine_graph_features::graph_read_wire::AutocompleteFacetScope::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub fn tine_graph_features::graph_read_wire::backlink_filter_context(&tine_store::store::WholeGraph, &str, &[tine_core::model::BacklinkFilterTarget]) -> core::result::Result<tine_core::model::BacklinkFilterContext, alloc::string::String>
+pub fn tine_graph_features::graph_read_wire::backlinks(&tine_store::store::WholeGraph, &str) -> core::result::Result<alloc::sync::Arc<alloc::vec::Vec<tine_core::model::RefGroup>>, tine_store::store::QueryError>
+pub fn tine_graph_features::graph_read_wire::block_ref_counts(&tine_store::store::WholeGraph) -> alloc::sync::Arc<std::collections::hash::map::HashMap<alloc::string::String, usize>>
+pub fn tine_graph_features::graph_read_wire::block_referrers(&tine_store::store::WholeGraph, &str) -> core::result::Result<alloc::sync::Arc<alloc::vec::Vec<tine_core::model::RefGroup>>, alloc::string::String>
+pub fn tine_graph_features::graph_read_wire::graph_meta_wire(alloc::string::String, &tine_store::store::ConfigState) -> tine_core::model::GraphMeta
+pub fn tine_graph_features::graph_read_wire::journal_content_days(&tine_store::store::WholeGraph) -> alloc::vec::Vec<i64>
+pub fn tine_graph_features::graph_read_wire::page_icons(&tine_store::store::WholeGraph, &[alloc::string::String]) -> std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>
+pub fn tine_graph_features::graph_read_wire::preview_block(&tine_store::store::WholeGraph, &str, usize) -> core::result::Result<core::option::Option<tine_core::model::BlockPreview>, alloc::string::String>
+pub fn tine_graph_features::graph_read_wire::query_facets(&tine_store::store::WholeGraph, tine_store::store::FacetPolicy) -> alloc::vec::Vec<(alloc::string::String, alloc::vec::Vec<alloc::string::String>)>
+pub fn tine_graph_features::graph_read_wire::resolve_blocks(&tine_store::store::WholeGraph, &[alloc::string::String]) -> core::result::Result<alloc::vec::Vec<core::option::Option<tine_core::model::RefGroup>>, alloc::string::String>
+pub fn tine_graph_features::graph_read_wire::unlinked_refs(&tine_store::store::WholeGraph, &str) -> core::result::Result<alloc::sync::Arc<alloc::vec::Vec<tine_core::model::RefGroup>>, tine_store::store::QueryError>
+pub mod tine_graph_features::graph_verification
+pub struct tine_graph_features::graph_verification::Cancelled
+impl core::cmp::Eq for tine_graph_features::graph_verification::Cancelled
+impl core::cmp::PartialEq for tine_graph_features::graph_verification::Cancelled
+pub fn tine_graph_features::graph_verification::Cancelled::eq(&self, &tine_graph_features::graph_verification::Cancelled) -> bool
+impl core::fmt::Debug for tine_graph_features::graph_verification::Cancelled
+pub fn tine_graph_features::graph_verification::Cancelled::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_graph_features::graph_verification::Cancelled
+pub struct tine_graph_features::graph_verification::Manifest
+pub tine_graph_features::graph_verification::Manifest::aggregate_digest: core::option::Option<alloc::string::String>
+pub tine_graph_features::graph_verification::Manifest::complete: bool
+pub tine_graph_features::graph_verification::Manifest::errors: alloc::vec::Vec<tine_graph_features::graph_verification::VerificationError>
+pub tine_graph_features::graph_verification::Manifest::files: alloc::vec::Vec<tine_graph_features::graph_verification::SourceDigest>
+pub tine_graph_features::graph_verification::Manifest::generated_at_unix_ms: u128
+impl tine_graph_features::graph_verification::Manifest
+pub fn tine_graph_features::graph_verification::Manifest::from_report(&str) -> core::result::Result<Self, alloc::string::String>
+pub fn tine_graph_features::graph_verification::Manifest::to_report(&self) -> core::result::Result<alloc::string::String, serde_json::error::Error>
+pub fn tine_graph_features::graph_verification::Manifest::total_bytes(&self) -> u64
+impl core::clone::Clone for tine_graph_features::graph_verification::Manifest
+pub fn tine_graph_features::graph_verification::Manifest::clone(&self) -> tine_graph_features::graph_verification::Manifest
+impl core::fmt::Debug for tine_graph_features::graph_verification::Manifest
+pub fn tine_graph_features::graph_verification::Manifest::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl serde_core::ser::Serialize for tine_graph_features::graph_verification::Manifest
+pub fn tine_graph_features::graph_verification::Manifest::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_graph_features::graph_verification::Manifest
+pub fn tine_graph_features::graph_verification::Manifest::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_graph_features::graph_verification::SourceDigest
+pub tine_graph_features::graph_verification::SourceDigest::digest: alloc::string::String
+pub tine_graph_features::graph_verification::SourceDigest::length: u64
+pub tine_graph_features::graph_verification::SourceDigest::path: alloc::string::String
+impl core::clone::Clone for tine_graph_features::graph_verification::SourceDigest
+pub fn tine_graph_features::graph_verification::SourceDigest::clone(&self) -> tine_graph_features::graph_verification::SourceDigest
+impl core::cmp::Eq for tine_graph_features::graph_verification::SourceDigest
+impl core::cmp::PartialEq for tine_graph_features::graph_verification::SourceDigest
+pub fn tine_graph_features::graph_verification::SourceDigest::eq(&self, &tine_graph_features::graph_verification::SourceDigest) -> bool
+impl core::fmt::Debug for tine_graph_features::graph_verification::SourceDigest
+pub fn tine_graph_features::graph_verification::SourceDigest::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_graph_features::graph_verification::SourceDigest
+impl serde_core::ser::Serialize for tine_graph_features::graph_verification::SourceDigest
+pub fn tine_graph_features::graph_verification::SourceDigest::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_graph_features::graph_verification::SourceDigest
+pub fn tine_graph_features::graph_verification::SourceDigest::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_graph_features::graph_verification::VerificationError
+pub tine_graph_features::graph_verification::VerificationError::detail: alloc::string::String
+pub tine_graph_features::graph_verification::VerificationError::path: core::option::Option<alloc::string::String>
+impl core::clone::Clone for tine_graph_features::graph_verification::VerificationError
+pub fn tine_graph_features::graph_verification::VerificationError::clone(&self) -> tine_graph_features::graph_verification::VerificationError
+impl core::fmt::Debug for tine_graph_features::graph_verification::VerificationError
+pub fn tine_graph_features::graph_verification::VerificationError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl serde_core::ser::Serialize for tine_graph_features::graph_verification::VerificationError
+pub fn tine_graph_features::graph_verification::VerificationError::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_graph_features::graph_verification::VerificationError
+pub fn tine_graph_features::graph_verification::VerificationError::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub fn tine_graph_features::graph_verification::verify_graph_bytes(&tine_store::store::Store, &dyn core::ops::function::Fn() -> bool, &mut dyn core::ops::function::FnMut(usize, usize)) -> core::result::Result<tine_graph_features::graph_verification::Manifest, tine_graph_features::graph_verification::Cancelled>
+pub mod tine_graph_features::guide
+pub struct tine_graph_features::guide::GuideCopyResult
+pub tine_graph_features::guide::GuideCopyResult::copied_assets: alloc::vec::Vec<alloc::string::String>
+pub tine_graph_features::guide::GuideCopyResult::created: bool
+pub tine_graph_features::guide::GuideCopyResult::created_pages: alloc::vec::Vec<alloc::string::String>
+pub tine_graph_features::guide::GuideCopyResult::name: alloc::string::String
+pub tine_graph_features::guide::GuideCopyResult::skipped_pages: alloc::vec::Vec<alloc::string::String>
+impl core::clone::Clone for tine_graph_features::guide::GuideCopyResult
+pub fn tine_graph_features::guide::GuideCopyResult::clone(&self) -> tine_graph_features::guide::GuideCopyResult
+impl core::fmt::Debug for tine_graph_features::guide::GuideCopyResult
+pub fn tine_graph_features::guide::GuideCopyResult::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl serde_core::ser::Serialize for tine_graph_features::guide::GuideCopyResult
+pub fn tine_graph_features::guide::GuideCopyResult::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub fn tine_graph_features::guide::copy_guide_into_graph(&tine_store::store::Store, &tine_store::page_host::binding::PageHost, &str) -> std::io::error::Result<tine_graph_features::guide::GuideCopyResult>
+pub fn tine_graph_features::guide::create_demo_graph(&std::path::Path, &str) -> core::result::Result<std::path::PathBuf, tine_store::store::OpenError>
+pub mod tine_graph_features::inventory_wire
+pub enum tine_graph_features::inventory_wire::ResolvedWire
+pub tine_graph_features::inventory_wire::ResolvedWire::Absent
+pub tine_graph_features::inventory_wire::ResolvedWire::Absent::id: alloc::string::String
+pub tine_graph_features::inventory_wire::ResolvedWire::Alias
+pub tine_graph_features::inventory_wire::ResolvedWire::Alias::owners: alloc::vec::Vec<alloc::string::String>
+pub tine_graph_features::inventory_wire::ResolvedWire::Existing
+pub tine_graph_features::inventory_wire::ResolvedWire::Existing::id: alloc::string::String
+pub tine_graph_features::inventory_wire::ResolvedWire::Existing::others: alloc::vec::Vec<alloc::string::String>
+impl core::clone::Clone for tine_graph_features::inventory_wire::ResolvedWire
+pub fn tine_graph_features::inventory_wire::ResolvedWire::clone(&self) -> tine_graph_features::inventory_wire::ResolvedWire
+impl core::cmp::Eq for tine_graph_features::inventory_wire::ResolvedWire
+impl core::cmp::PartialEq for tine_graph_features::inventory_wire::ResolvedWire
+pub fn tine_graph_features::inventory_wire::ResolvedWire::eq(&self, &tine_graph_features::inventory_wire::ResolvedWire) -> bool
+impl core::convert::From<&tine_store::store::Resolved> for tine_graph_features::inventory_wire::ResolvedWire
+pub fn tine_graph_features::inventory_wire::ResolvedWire::from(&tine_store::store::Resolved) -> Self
+impl core::convert::From<tine_store::store::Resolved> for tine_graph_features::inventory_wire::ResolvedWire
+pub fn tine_graph_features::inventory_wire::ResolvedWire::from(tine_store::store::Resolved) -> Self
+impl core::fmt::Debug for tine_graph_features::inventory_wire::ResolvedWire
+pub fn tine_graph_features::inventory_wire::ResolvedWire::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_graph_features::inventory_wire::ResolvedWire
+impl serde_core::ser::Serialize for tine_graph_features::inventory_wire::ResolvedWire
+pub fn tine_graph_features::inventory_wire::ResolvedWire::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub struct tine_graph_features::inventory_wire::AliasGroupWire
+pub tine_graph_features::inventory_wire::AliasGroupWire::aliases: alloc::vec::Vec<alloc::string::String>
+pub tine_graph_features::inventory_wire::AliasGroupWire::pages: alloc::vec::Vec<alloc::string::String>
+impl core::clone::Clone for tine_graph_features::inventory_wire::AliasGroupWire
+pub fn tine_graph_features::inventory_wire::AliasGroupWire::clone(&self) -> tine_graph_features::inventory_wire::AliasGroupWire
+impl core::cmp::Eq for tine_graph_features::inventory_wire::AliasGroupWire
+impl core::cmp::PartialEq for tine_graph_features::inventory_wire::AliasGroupWire
+pub fn tine_graph_features::inventory_wire::AliasGroupWire::eq(&self, &tine_graph_features::inventory_wire::AliasGroupWire) -> bool
+impl core::default::Default for tine_graph_features::inventory_wire::AliasGroupWire
+pub fn tine_graph_features::inventory_wire::AliasGroupWire::default() -> tine_graph_features::inventory_wire::AliasGroupWire
+impl core::fmt::Debug for tine_graph_features::inventory_wire::AliasGroupWire
+pub fn tine_graph_features::inventory_wire::AliasGroupWire::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_graph_features::inventory_wire::AliasGroupWire
+impl serde_core::ser::Serialize for tine_graph_features::inventory_wire::AliasGroupWire
+pub fn tine_graph_features::inventory_wire::AliasGroupWire::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub struct tine_graph_features::inventory_wire::CompletionPageEntry
+pub tine_graph_features::inventory_wire::CompletionPageEntry::page: tine_core::model::PageEntry
+impl core::fmt::Debug for tine_graph_features::inventory_wire::CompletionPageEntry
+pub fn tine_graph_features::inventory_wire::CompletionPageEntry::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl serde_core::ser::Serialize for tine_graph_features::inventory_wire::CompletionPageEntry
+pub fn tine_graph_features::inventory_wire::CompletionPageEntry::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub struct tine_graph_features::inventory_wire::LinkWire
+pub tine_graph_features::inventory_wire::LinkWire::kind: &'static str
+pub tine_graph_features::inventory_wire::LinkWire::name: alloc::string::String
+impl core::clone::Clone for tine_graph_features::inventory_wire::LinkWire
+pub fn tine_graph_features::inventory_wire::LinkWire::clone(&self) -> tine_graph_features::inventory_wire::LinkWire
+impl core::fmt::Debug for tine_graph_features::inventory_wire::LinkWire
+pub fn tine_graph_features::inventory_wire::LinkWire::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl serde_core::ser::Serialize for tine_graph_features::inventory_wire::LinkWire
+pub fn tine_graph_features::inventory_wire::LinkWire::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub struct tine_graph_features::inventory_wire::PageInventoryEntryWire
+pub tine_graph_features::inventory_wire::PageInventoryEntryWire::day: core::option::Option<i64>
+pub tine_graph_features::inventory_wire::PageInventoryEntryWire::empty_alias: bool
+pub tine_graph_features::inventory_wire::PageInventoryEntryWire::is_journal: bool
+pub tine_graph_features::inventory_wire::PageInventoryEntryWire::key: alloc::string::String
+pub tine_graph_features::inventory_wire::PageInventoryEntryWire::link: core::option::Option<tine_graph_features::inventory_wire::LinkWire>
+pub tine_graph_features::inventory_wire::PageInventoryEntryWire::name: alloc::string::String
+pub tine_graph_features::inventory_wire::PageInventoryEntryWire::namespace_day: bool
+pub tine_graph_features::inventory_wire::PageInventoryEntryWire::namespace_excluded: bool
+pub tine_graph_features::inventory_wire::PageInventoryEntryWire::namespace_parent: bool
+pub tine_graph_features::inventory_wire::PageInventoryEntryWire::not_namespace: bool
+pub tine_graph_features::inventory_wire::PageInventoryEntryWire::parent: core::option::Option<tine_graph_features::inventory_wire::LinkWire>
+pub tine_graph_features::inventory_wire::PageInventoryEntryWire::target: tine_graph_features::inventory_wire::ResolvedWire
+impl core::clone::Clone for tine_graph_features::inventory_wire::PageInventoryEntryWire
+pub fn tine_graph_features::inventory_wire::PageInventoryEntryWire::clone(&self) -> tine_graph_features::inventory_wire::PageInventoryEntryWire
+impl core::fmt::Debug for tine_graph_features::inventory_wire::PageInventoryEntryWire
+pub fn tine_graph_features::inventory_wire::PageInventoryEntryWire::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl serde_core::ser::Serialize for tine_graph_features::inventory_wire::PageInventoryEntryWire
+pub fn tine_graph_features::inventory_wire::PageInventoryEntryWire::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub struct tine_graph_features::inventory_wire::PageInventoryWire
+pub tine_graph_features::inventory_wire::PageInventoryWire::entries: alloc::vec::Vec<tine_graph_features::inventory_wire::PageInventoryEntryWire>
+pub tine_graph_features::inventory_wire::PageInventoryWire::rev: alloc::string::String
+pub tine_graph_features::inventory_wire::PageInventoryWire::unreadable: alloc::vec::Vec<alloc::string::String>
+impl serde_core::ser::Serialize for tine_graph_features::inventory_wire::PageInventoryWire
+pub fn tine_graph_features::inventory_wire::PageInventoryWire::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub struct tine_graph_features::inventory_wire::PageModifiedWire
+pub tine_graph_features::inventory_wire::PageModifiedWire::modified: alloc::vec::Vec<(alloc::string::String, i64)>
+pub tine_graph_features::inventory_wire::PageModifiedWire::rev: alloc::string::String
+impl serde_core::ser::Serialize for tine_graph_features::inventory_wire::PageModifiedWire
+pub fn tine_graph_features::inventory_wire::PageModifiedWire::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub fn tine_graph_features::inventory_wire::alias_group_wire(&tine_store::store::WholeGraph, &str) -> tine_graph_features::inventory_wire::AliasGroupWire
+pub fn tine_graph_features::inventory_wire::capture_quick_switch(&tine_store::store::WholeGraph, &str, usize, bool) -> alloc::vec::Vec<tine_graph_features::inventory_wire::CompletionPageEntry>
+pub fn tine_graph_features::inventory_wire::completion_entries(alloc::vec::Vec<(tine_core::model::PageEntry, tine_core::query_plan::ObjectiveMatchClass)>) -> alloc::vec::Vec<tine_graph_features::inventory_wire::CompletionPageEntry>
+pub fn tine_graph_features::inventory_wire::entry_wire(&tine_store::store::inventory::InventoryEntry) -> tine_graph_features::inventory_wire::PageInventoryEntryWire
+pub fn tine_graph_features::inventory_wire::page_backlink_counts_wire(&tine_store::store::WholeGraph) -> tine_graph_features::inventory_wire::PageBacklinkCounts
+pub fn tine_graph_features::inventory_wire::page_inventory_wire(&tine_store::store::WholeGraph) -> tine_graph_features::inventory_wire::PageInventoryWire
+pub fn tine_graph_features::inventory_wire::page_modified_wire(&tine_store::store::WholeGraph) -> tine_graph_features::inventory_wire::PageModifiedWire
+pub fn tine_graph_features::inventory_wire::resolve_name(&tine_store::store::WholeGraph, &str, bool) -> tine_graph_features::inventory_wire::ResolvedWire
+pub type tine_graph_features::inventory_wire::PageBacklinkCounts = (alloc::vec::Vec<(alloc::string::String, usize)>, alloc::vec::Vec<(alloc::string::String, usize)>, alloc::string::String)
+pub mod tine_graph_features::journals
+pub struct tine_graph_features::journals::FeedPage<T>
+pub tine_graph_features::journals::FeedPage::as_of_day: i64
+pub tine_graph_features::journals::FeedPage::done: bool
+pub tine_graph_features::journals::FeedPage::next_before_day: core::option::Option<i64>
+pub tine_graph_features::journals::FeedPage::pages: alloc::vec::Vec<T>
+pub tine_graph_features::journals::FeedPage::references_pending: bool
+pub tine_graph_features::journals::FeedPage::unreadable: alloc::vec::Vec<alloc::string::String>
+pub tine_graph_features::journals::FeedPage::upcoming: alloc::vec::Vec<T>
+impl<T> serde_core::ser::Serialize for tine_graph_features::journals::FeedPage<T> where T: serde_core::ser::Serialize
+pub fn tine_graph_features::journals::FeedPage<T>::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub struct tine_graph_features::journals::FeedRead
+pub tine_graph_features::journals::FeedRead::doc: tine_core::model::PageDto
+pub tine_graph_features::journals::FeedRead::id: tine_core::model::PageId
+impl core::convert::From<tine_store::store::page_read::PageRead> for tine_graph_features::page_read_wire::PageWire
+pub fn tine_graph_features::page_read_wire::PageWire::from(tine_store::store::page_read::PageRead) -> Self
+impl serde_core::ser::Serialize for tine_graph_features::page_read_wire::PageWire
+pub fn tine_graph_features::page_read_wire::PageWire::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub struct tine_graph_features::journals::JournalFilenameMigration
+pub tine_graph_features::journals::JournalFilenameMigration::from: alloc::string::String
+pub tine_graph_features::journals::JournalFilenameMigration::to: alloc::string::String
+impl core::clone::Clone for tine_graph_features::journals::JournalFilenameMigration
+pub fn tine_graph_features::journals::JournalFilenameMigration::clone(&self) -> tine_graph_features::journals::JournalFilenameMigration
+impl core::cmp::Eq for tine_graph_features::journals::JournalFilenameMigration
+impl core::cmp::PartialEq for tine_graph_features::journals::JournalFilenameMigration
+pub fn tine_graph_features::journals::JournalFilenameMigration::eq(&self, &tine_graph_features::journals::JournalFilenameMigration) -> bool
+impl core::fmt::Debug for tine_graph_features::journals::JournalFilenameMigration
+pub fn tine_graph_features::journals::JournalFilenameMigration::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_graph_features::journals::JournalFilenameMigration
+impl serde_core::ser::Serialize for tine_graph_features::journals::JournalFilenameMigration
+pub fn tine_graph_features::journals::JournalFilenameMigration::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_graph_features::journals::JournalFilenameMigration
+pub fn tine_graph_features::journals::JournalFilenameMigration::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_graph_features::journals::MigrationResult
+pub tine_graph_features::journals::MigrationResult::migrated: usize
+pub tine_graph_features::journals::MigrationResult::skipped: alloc::vec::Vec<tine_graph_features::journals::MigrationSkip>
+impl core::cmp::Eq for tine_graph_features::journals::MigrationResult
+impl core::cmp::PartialEq for tine_graph_features::journals::MigrationResult
+pub fn tine_graph_features::journals::MigrationResult::eq(&self, &tine_graph_features::journals::MigrationResult) -> bool
+impl core::default::Default for tine_graph_features::journals::MigrationResult
+pub fn tine_graph_features::journals::MigrationResult::default() -> tine_graph_features::journals::MigrationResult
+impl core::fmt::Debug for tine_graph_features::journals::MigrationResult
+pub fn tine_graph_features::journals::MigrationResult::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_graph_features::journals::MigrationResult
+impl serde_core::ser::Serialize for tine_graph_features::journals::MigrationResult
+pub fn tine_graph_features::journals::MigrationResult::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub struct tine_graph_features::journals::MigrationSkip
+pub tine_graph_features::journals::MigrationSkip::file: alloc::string::String
+pub tine_graph_features::journals::MigrationSkip::reason: alloc::string::String
+impl core::clone::Clone for tine_graph_features::journals::MigrationSkip
+pub fn tine_graph_features::journals::MigrationSkip::clone(&self) -> tine_graph_features::journals::MigrationSkip
+impl core::cmp::Eq for tine_graph_features::journals::MigrationSkip
+impl core::cmp::PartialEq for tine_graph_features::journals::MigrationSkip
+pub fn tine_graph_features::journals::MigrationSkip::eq(&self, &tine_graph_features::journals::MigrationSkip) -> bool
+impl core::fmt::Debug for tine_graph_features::journals::MigrationSkip
+pub fn tine_graph_features::journals::MigrationSkip::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_graph_features::journals::MigrationSkip
+impl serde_core::ser::Serialize for tine_graph_features::journals::MigrationSkip
+pub fn tine_graph_features::journals::MigrationSkip::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub fn tine_graph_features::journals::absent_journal_id(&tine_store::store::Store, &str) -> core::result::Result<core::option::Option<tine_core::model::PageId>, tine_store::store::StoreError>
+pub fn tine_graph_features::journals::feed_page_through(&tine_store::store::Store, usize, core::option::Option<i64>, core::option::Option<i64>, bool) -> core::result::Result<tine_graph_features::journals::FeedPage<tine_graph_features::page_read_wire::PageWire>, std::io::error::Error>
+pub fn tine_graph_features::journals::journal_conflicts(&tine_store::store::Store) -> std::io::error::Result<alloc::vec::Vec<tine_core::model::JournalConflict>>
+pub fn tine_graph_features::journals::journal_filename_migrations(&tine_store::store::Store) -> std::io::error::Result<alloc::vec::Vec<tine_graph_features::journals::JournalFilenameMigration>>
+pub fn tine_graph_features::journals::migrate_journal_filenames(&tine_store::store::Store, &tine_store::page_host::binding::PageHost, &[tine_graph_features::journals::JournalFilenameMigration]) -> std::io::error::Result<tine_graph_features::journals::MigrationResult>
+pub fn tine_graph_features::journals::read_journal_file(&tine_store::store::Store, &str) -> std::io::error::Result<alloc::string::String>
+pub fn tine_graph_features::journals::read_view_journal_file(&tine_store::store::WholeGraph, &str) -> std::io::error::Result<alloc::string::String>
+pub fn tine_graph_features::journals::trash_journal_file(&tine_store::store::Store, &tine_store::page_host::binding::PageHost, &str) -> std::io::error::Result<()>
+pub mod tine_graph_features::live_conflict
+pub const tine_graph_features::live_conflict::ABSENT: &str
+pub fn tine_graph_features::live_conflict::live_conflict_diff(&tine_store::store::Store, &str, &tine_core::model::PageDto, core::option::Option<&str>, &[alloc::string::String]) -> std::io::error::Result<tine_core::sync_diff::SyncConflictDiff>
+pub fn tine_graph_features::live_conflict::merge_live_conflict(&tine_store::store::Store, &str, &tine_core::model::PageDto, &str, core::option::Option<&str>, &[alloc::string::String], &std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>, &str) -> std::io::error::Result<tine_core::model::PageDto>
+pub mod tine_graph_features::page_read_wire
+pub enum tine_graph_features::page_read_wire::PageSource<'a>
+pub tine_graph_features::page_read_wire::PageSource::Live(&'a tine_store::store::Store)
+pub tine_graph_features::page_read_wire::PageSource::View(&'a tine_store::store::WholeGraph)
+pub struct tine_graph_features::page_read_wire::PagePathAnswer
+pub tine_graph_features::page_read_wire::PagePathAnswer::page: core::option::Option<tine_graph_features::page_read_wire::PageWire>
+pub tine_graph_features::page_read_wire::PagePathAnswer::source: core::option::Option<tine_store::store::page_read::PageReadSource>
+impl serde_core::ser::Serialize for tine_graph_features::page_read_wire::PagePathAnswer
+pub fn tine_graph_features::page_read_wire::PagePathAnswer::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub struct tine_graph_features::page_read_wire::PageWire
+pub tine_graph_features::page_read_wire::PageWire::doc: tine_core::model::PageDto
+pub tine_graph_features::page_read_wire::PageWire::id: tine_core::model::PageId
+impl core::convert::From<tine_store::store::page_read::PageRead> for tine_graph_features::page_read_wire::PageWire
+pub fn tine_graph_features::page_read_wire::PageWire::from(tine_store::store::page_read::PageRead) -> Self
+impl serde_core::ser::Serialize for tine_graph_features::page_read_wire::PageWire
+pub fn tine_graph_features::page_read_wire::PageWire::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub fn tine_graph_features::page_read_wire::get_page(tine_graph_features::page_read_wire::PageSource<'_>, &str, tine_core::model::PageKind) -> core::result::Result<core::option::Option<tine_graph_features::page_read_wire::PageWire>, tine_store::store::StoreError>
+pub fn tine_graph_features::page_read_wire::get_page_by_path(tine_graph_features::page_read_wire::PageSource<'_>, tine_core::model::PageId) -> core::result::Result<tine_graph_features::page_read_wire::PagePathAnswer, tine_store::store::StoreError>
+pub fn tine_graph_features::page_read_wire::journal_feed_page(tine_graph_features::page_read_wire::PageSource<'_>, usize, core::option::Option<i64>, core::option::Option<i64>, bool) -> std::io::error::Result<tine_graph_features::journals::FeedPage<tine_graph_features::page_read_wire::PageWire>>
+pub mod tine_graph_features::pages
+pub mod tine_graph_features::pages::merge_payload
+pub enum tine_graph_features::pages::merge_payload::MergePart
+pub tine_graph_features::pages::merge_payload::MergePart::Output
+pub tine_graph_features::pages::merge_payload::MergePart::Source
+pub tine_graph_features::pages::merge_payload::MergePart::Survivor
+impl core::clone::Clone for tine_graph_features::pages::merge_payload::MergePart
+pub fn tine_graph_features::pages::merge_payload::MergePart::clone(&self) -> tine_graph_features::pages::merge_payload::MergePart
+impl core::cmp::Eq for tine_graph_features::pages::merge_payload::MergePart
+impl core::cmp::PartialEq for tine_graph_features::pages::merge_payload::MergePart
+pub fn tine_graph_features::pages::merge_payload::MergePart::eq(&self, &tine_graph_features::pages::merge_payload::MergePart) -> bool
+impl core::convert::From<usize> for tine_graph_features::pages::merge_payload::MergePart
+pub fn tine_graph_features::pages::merge_payload::MergePart::from(usize) -> Self
+impl core::fmt::Debug for tine_graph_features::pages::merge_payload::MergePart
+pub fn tine_graph_features::pages::merge_payload::MergePart::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_graph_features::pages::merge_payload::MergePart
+impl core::marker::StructuralPartialEq for tine_graph_features::pages::merge_payload::MergePart
+pub enum tine_graph_features::pages::merge_payload::Origin
+pub tine_graph_features::pages::merge_payload::Origin::Leftover
+pub tine_graph_features::pages::merge_payload::Origin::Source(usize)
+pub tine_graph_features::pages::merge_payload::Origin::Target(usize)
+pub tine_graph_features::pages::merge_payload::Origin::TargetHeader
+impl core::clone::Clone for tine_graph_features::pages::merge_payload::Origin
+pub fn tine_graph_features::pages::merge_payload::Origin::clone(&self) -> tine_graph_features::pages::merge_payload::Origin
+impl core::cmp::Eq for tine_graph_features::pages::merge_payload::Origin
+impl core::cmp::PartialEq for tine_graph_features::pages::merge_payload::Origin
+pub fn tine_graph_features::pages::merge_payload::Origin::eq(&self, &tine_graph_features::pages::merge_payload::Origin) -> bool
+impl core::fmt::Debug for tine_graph_features::pages::merge_payload::Origin
+pub fn tine_graph_features::pages::merge_payload::Origin::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_graph_features::pages::merge_payload::Origin
+pub enum tine_graph_features::pages::merge_payload::RealizationError
+pub tine_graph_features::pages::merge_payload::RealizationError::BodyLaw
+pub tine_graph_features::pages::merge_payload::RealizationError::DirectiveEscape
+pub tine_graph_features::pages::merge_payload::RealizationError::FusedLineEnding
+pub tine_graph_features::pages::merge_payload::RealizationError::HeaderChildren
+pub tine_graph_features::pages::merge_payload::RealizationError::HiddenOccurrence
+pub tine_graph_features::pages::merge_payload::RealizationError::IndentedBody
+pub tine_graph_features::pages::merge_payload::RealizationError::MissingNativeNameRange
+pub tine_graph_features::pages::merge_payload::RealizationError::MissingNativeNameRange::declaration: alloc::string::String
+pub tine_graph_features::pages::merge_payload::RealizationError::SurvivorIdentity
+pub tine_graph_features::pages::merge_payload::RealizationError::Trace(tine_core::text_trace::TraceError)
+impl core::clone::Clone for tine_graph_features::pages::merge_payload::RealizationError
+pub fn tine_graph_features::pages::merge_payload::RealizationError::clone(&self) -> tine_graph_features::pages::merge_payload::RealizationError
+impl core::cmp::Eq for tine_graph_features::pages::merge_payload::RealizationError
+impl core::cmp::PartialEq for tine_graph_features::pages::merge_payload::RealizationError
+pub fn tine_graph_features::pages::merge_payload::RealizationError::eq(&self, &tine_graph_features::pages::merge_payload::RealizationError) -> bool
+impl core::convert::From<tine_core::text_trace::TraceError> for tine_graph_features::pages::merge_payload::RealizationError
+pub fn tine_graph_features::pages::merge_payload::RealizationError::from(tine_core::text_trace::TraceError) -> Self
+impl core::error::Error for tine_graph_features::pages::merge_payload::RealizationError
+impl core::fmt::Debug for tine_graph_features::pages::merge_payload::RealizationError
+pub fn tine_graph_features::pages::merge_payload::RealizationError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for tine_graph_features::pages::merge_payload::RealizationError
+pub fn tine_graph_features::pages::merge_payload::RealizationError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_graph_features::pages::merge_payload::RealizationError
+pub struct tine_graph_features::pages::merge_payload::MergeProposal
+pub tine_graph_features::pages::merge_payload::MergeProposal::origins: alloc::vec::Vec<alloc::vec::Vec<tine_graph_features::pages::merge_payload::Origin>>
+pub tine_graph_features::pages::merge_payload::MergeProposal::rewritten: std::collections::hash::set::HashSet<(alloc::string::String, alloc::string::String)>
+pub tine_graph_features::pages::merge_payload::MergeProposal::text: alloc::string::String
+pub tine_graph_features::pages::merge_payload::MergeProposal::trace: tine_core::text_trace::TextTrace
+pub tine_graph_features::pages::merge_payload::MergeProposal::unrealized: alloc::vec::Vec<(usize, tine_core::refs::rename::Site)>
+impl core::clone::Clone for tine_graph_features::pages::merge_payload::MergeProposal
+pub fn tine_graph_features::pages::merge_payload::MergeProposal::clone(&self) -> tine_graph_features::pages::merge_payload::MergeProposal
+impl core::fmt::Debug for tine_graph_features::pages::merge_payload::MergeProposal
+pub fn tine_graph_features::pages::merge_payload::MergeProposal::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct tine_graph_features::pages::merge_payload::RealizationFailure
+pub tine_graph_features::pages::merge_payload::RealizationFailure::part: tine_graph_features::pages::merge_payload::MergePart
+pub tine_graph_features::pages::merge_payload::RealizationFailure::reason: tine_graph_features::pages::merge_payload::RealizationError
+impl core::clone::Clone for tine_graph_features::pages::merge_payload::RealizationFailure
+pub fn tine_graph_features::pages::merge_payload::RealizationFailure::clone(&self) -> tine_graph_features::pages::merge_payload::RealizationFailure
+impl core::cmp::Eq for tine_graph_features::pages::merge_payload::RealizationFailure
+impl core::cmp::PartialEq for tine_graph_features::pages::merge_payload::RealizationFailure
+pub fn tine_graph_features::pages::merge_payload::RealizationFailure::eq(&self, &tine_graph_features::pages::merge_payload::RealizationFailure) -> bool
+impl core::convert::From<tine_core::text_trace::TraceError> for tine_graph_features::pages::merge_payload::RealizationFailure
+pub fn tine_graph_features::pages::merge_payload::RealizationFailure::from(tine_core::text_trace::TraceError) -> Self
+impl core::error::Error for tine_graph_features::pages::merge_payload::RealizationFailure
+impl core::fmt::Debug for tine_graph_features::pages::merge_payload::RealizationFailure
+pub fn tine_graph_features::pages::merge_payload::RealizationFailure::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for tine_graph_features::pages::merge_payload::RealizationFailure
+pub fn tine_graph_features::pages::merge_payload::RealizationFailure::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_graph_features::pages::merge_payload::RealizationFailure
+pub fn tine_graph_features::pages::merge_payload::propose<'f>(&tine_core::model::PageDto, &str, &tine_core::model::PageDto, &str, &std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>, bool, impl core::convert::Into<tine_core::refs::RenameFormat<'f>>) -> core::result::Result<tine_graph_features::pages::merge_payload::MergeProposal, tine_graph_features::pages::merge_payload::RealizationFailure>
+pub enum tine_graph_features::pages::Disposition
+pub tine_graph_features::pages::Disposition::NormalizedKey
+pub tine_graph_features::pages::Disposition::Unspellable
+impl core::clone::Clone for tine_graph_features::pages::Disposition
+pub fn tine_graph_features::pages::Disposition::clone(&self) -> tine_graph_features::pages::Disposition
+impl core::cmp::Eq for tine_graph_features::pages::Disposition
+impl core::cmp::PartialEq for tine_graph_features::pages::Disposition
+pub fn tine_graph_features::pages::Disposition::eq(&self, &tine_graph_features::pages::Disposition) -> bool
+impl core::fmt::Debug for tine_graph_features::pages::Disposition
+pub fn tine_graph_features::pages::Disposition::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_graph_features::pages::Disposition
+impl core::marker::StructuralPartialEq for tine_graph_features::pages::Disposition
+impl serde_core::ser::Serialize for tine_graph_features::pages::Disposition
+pub fn tine_graph_features::pages::Disposition::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub enum tine_graph_features::pages::OwnRefusal
+pub tine_graph_features::pages::OwnRefusal::AliasLine
+pub tine_graph_features::pages::OwnRefusal::AliasLine::page: alloc::string::String
+pub tine_graph_features::pages::OwnRefusal::AliasLine::path: alloc::string::String
+pub tine_graph_features::pages::OwnRefusal::Other
+pub tine_graph_features::pages::OwnRefusal::Plan
+pub tine_graph_features::pages::OwnRefusal::Plan::reason: tine_graph_features::pages::RenameBlocked
+impl core::clone::Clone for tine_graph_features::pages::OwnRefusal
+pub fn tine_graph_features::pages::OwnRefusal::clone(&self) -> tine_graph_features::pages::OwnRefusal
+impl core::cmp::Eq for tine_graph_features::pages::OwnRefusal
+impl core::cmp::PartialEq for tine_graph_features::pages::OwnRefusal
+pub fn tine_graph_features::pages::OwnRefusal::eq(&self, &tine_graph_features::pages::OwnRefusal) -> bool
+impl core::fmt::Debug for tine_graph_features::pages::OwnRefusal
+pub fn tine_graph_features::pages::OwnRefusal::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_graph_features::pages::OwnRefusal
+impl serde_core::ser::Serialize for tine_graph_features::pages::OwnRefusal
+pub fn tine_graph_features::pages::OwnRefusal::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub enum tine_graph_features::pages::PageReadError
+pub tine_graph_features::pages::PageReadError::Load(tine_store::store::LoadError)
+pub tine_graph_features::pages::PageReadError::Source(alloc::string::String)
+pub tine_graph_features::pages::PageReadError::Store(tine_store::store::StoreError)
+impl core::fmt::Debug for tine_graph_features::pages::PageReadError
+pub fn tine_graph_features::pages::PageReadError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub enum tine_graph_features::pages::RenameBlocked
+pub tine_graph_features::pages::RenameBlocked::AliasHeld
+pub tine_graph_features::pages::RenameBlocked::AliasHeld::alias: alloc::string::String
+pub tine_graph_features::pages::RenameBlocked::AliasHeld::page: alloc::string::String
+pub tine_graph_features::pages::RenameBlocked::AliasHeld::path: alloc::string::String
+pub tine_graph_features::pages::RenameBlocked::Capture
+pub tine_graph_features::pages::RenameBlocked::Capture::image: alloc::string::String
+pub tine_graph_features::pages::RenameBlocked::Capture::name: alloc::string::String
+pub tine_graph_features::pages::RenameBlocked::Capture::page: alloc::string::String
+pub tine_graph_features::pages::RenameBlocked::ConflictMarkers
+pub tine_graph_features::pages::RenameBlocked::ConflictMarkers::file: alloc::string::String
+pub tine_graph_features::pages::RenameBlocked::Contested
+pub tine_graph_features::pages::RenameBlocked::Contested::files: alloc::vec::Vec<alloc::string::String>
+pub tine_graph_features::pages::RenameBlocked::Contested::name: alloc::string::String
+pub tine_graph_features::pages::RenameBlocked::Day
+pub tine_graph_features::pages::RenameBlocked::Day::name: alloc::string::String
+pub tine_graph_features::pages::RenameBlocked::FileTaken
+pub tine_graph_features::pages::RenameBlocked::FileTaken::file: alloc::string::String
+pub tine_graph_features::pages::RenameBlocked::FileTaken::page: alloc::string::String
+pub tine_graph_features::pages::RenameBlocked::NotAPage
+pub tine_graph_features::pages::RenameBlocked::NotAPage::name: alloc::string::String
+pub tine_graph_features::pages::RenameBlocked::OwnChild
+pub tine_graph_features::pages::RenameBlocked::OwnChild::new: alloc::string::String
+pub tine_graph_features::pages::RenameBlocked::OwnChild::old: alloc::string::String
+pub tine_graph_features::pages::RenameBlocked::Taken
+pub tine_graph_features::pages::RenameBlocked::Taken::into: alloc::string::String
+impl tine_graph_features::pages::RenameBlocked
+pub fn tine_graph_features::pages::RenameBlocked::of(&std::io::error::Error) -> core::option::Option<&tine_graph_features::pages::RenameBlocked>
+impl core::clone::Clone for tine_graph_features::pages::RenameBlocked
+pub fn tine_graph_features::pages::RenameBlocked::clone(&self) -> tine_graph_features::pages::RenameBlocked
+impl core::cmp::Eq for tine_graph_features::pages::RenameBlocked
+impl core::cmp::PartialEq for tine_graph_features::pages::RenameBlocked
+pub fn tine_graph_features::pages::RenameBlocked::eq(&self, &tine_graph_features::pages::RenameBlocked) -> bool
+impl core::error::Error for tine_graph_features::pages::RenameBlocked
+impl core::fmt::Debug for tine_graph_features::pages::RenameBlocked
+pub fn tine_graph_features::pages::RenameBlocked::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for tine_graph_features::pages::RenameBlocked
+pub fn tine_graph_features::pages::RenameBlocked::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_graph_features::pages::RenameBlocked
+impl serde_core::ser::Serialize for tine_graph_features::pages::RenameBlocked
+pub fn tine_graph_features::pages::RenameBlocked::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub enum tine_graph_features::pages::RenameChoice<'a>
+pub tine_graph_features::pages::RenameChoice::MergeInto(&'a str)
+pub tine_graph_features::pages::RenameChoice::Rename
+impl<'a> core::clone::Clone for tine_graph_features::pages::RenameChoice<'a>
+pub fn tine_graph_features::pages::RenameChoice<'a>::clone(&self) -> tine_graph_features::pages::RenameChoice<'a>
+impl<'a> core::cmp::Eq for tine_graph_features::pages::RenameChoice<'a>
+impl<'a> core::cmp::PartialEq for tine_graph_features::pages::RenameChoice<'a>
+pub fn tine_graph_features::pages::RenameChoice<'a>::eq(&self, &tine_graph_features::pages::RenameChoice<'a>) -> bool
+impl<'a> core::fmt::Debug for tine_graph_features::pages::RenameChoice<'a>
+pub fn tine_graph_features::pages::RenameChoice<'a>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<'a> core::marker::Copy for tine_graph_features::pages::RenameChoice<'a>
+impl<'a> core::marker::StructuralPartialEq for tine_graph_features::pages::RenameChoice<'a>
+pub enum tine_graph_features::pages::RenameOffer
+pub tine_graph_features::pages::RenameOffer::Alias(tine_graph_features::pages::AliasDialog)
+pub tine_graph_features::pages::RenameOffer::Contested
+pub tine_graph_features::pages::RenameOffer::Contested::files: alloc::vec::Vec<alloc::string::String>
+pub tine_graph_features::pages::RenameOffer::Contested::message: alloc::string::String
+pub tine_graph_features::pages::RenameOffer::Contested::name: alloc::string::String
+pub tine_graph_features::pages::RenameOffer::Contested::opens: core::option::Option<alloc::string::String>
+pub tine_graph_features::pages::RenameOffer::Contested::reason: tine_graph_features::pages::RenameBlocked
+pub tine_graph_features::pages::RenameOffer::DayMove(tine_graph_features::pages::DayMove)
+pub tine_graph_features::pages::RenameOffer::Merge
+pub tine_graph_features::pages::RenameOffer::Merge::into: alloc::string::String
+pub tine_graph_features::pages::RenameOffer::Merge::journal: bool
+pub tine_graph_features::pages::RenameOffer::Merge::name: alloc::string::String
+pub tine_graph_features::pages::RenameOffer::Merge::tags: core::option::Option<tine_graph_features::pages::TagUnion>
+pub tine_graph_features::pages::RenameOffer::Refused
+pub tine_graph_features::pages::RenameOffer::Refused::message: alloc::string::String
+pub tine_graph_features::pages::RenameOffer::Refused::reason: tine_graph_features::pages::RenameBlocked
+pub tine_graph_features::pages::RenameOffer::Rename
+impl core::clone::Clone for tine_graph_features::pages::RenameOffer
+pub fn tine_graph_features::pages::RenameOffer::clone(&self) -> tine_graph_features::pages::RenameOffer
+impl core::cmp::Eq for tine_graph_features::pages::RenameOffer
+impl core::cmp::PartialEq for tine_graph_features::pages::RenameOffer
+pub fn tine_graph_features::pages::RenameOffer::eq(&self, &tine_graph_features::pages::RenameOffer) -> bool
+impl core::fmt::Debug for tine_graph_features::pages::RenameOffer
+pub fn tine_graph_features::pages::RenameOffer::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_graph_features::pages::RenameOffer
+impl serde_core::ser::Serialize for tine_graph_features::pages::RenameOffer
+pub fn tine_graph_features::pages::RenameOffer::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub enum tine_graph_features::pages::RenameOutcome
+pub tine_graph_features::pages::RenameOutcome::Merged
+pub tine_graph_features::pages::RenameOutcome::Renamed
+pub tine_graph_features::pages::RenameOutcome::Unchanged
+impl core::clone::Clone for tine_graph_features::pages::RenameOutcome
+pub fn tine_graph_features::pages::RenameOutcome::clone(&self) -> tine_graph_features::pages::RenameOutcome
+impl core::cmp::Eq for tine_graph_features::pages::RenameOutcome
+impl core::cmp::PartialEq for tine_graph_features::pages::RenameOutcome
+pub fn tine_graph_features::pages::RenameOutcome::eq(&self, &tine_graph_features::pages::RenameOutcome) -> bool
+impl core::fmt::Debug for tine_graph_features::pages::RenameOutcome
+pub fn tine_graph_features::pages::RenameOutcome::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_graph_features::pages::RenameOutcome
+impl core::marker::StructuralPartialEq for tine_graph_features::pages::RenameOutcome
+impl serde_core::ser::Serialize for tine_graph_features::pages::RenameOutcome
+pub fn tine_graph_features::pages::RenameOutcome::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub enum tine_graph_features::pages::RewriteBlocked
+pub tine_graph_features::pages::RewriteBlocked::DifferentFormats
+pub tine_graph_features::pages::RewriteBlocked::DifferentFormats::source: alloc::string::String
+pub tine_graph_features::pages::RewriteBlocked::DifferentFormats::target: alloc::string::String
+pub tine_graph_features::pages::RewriteBlocked::DuplicateFiles
+pub tine_graph_features::pages::RewriteBlocked::DuplicateFiles::files: alloc::vec::Vec<alloc::string::String>
+pub tine_graph_features::pages::RewriteBlocked::MergeConflictMarkers
+pub tine_graph_features::pages::RewriteBlocked::MergeConflictMarkers::file: alloc::string::String
+pub tine_graph_features::pages::RewriteBlocked::ReadOnlyOrg
+pub tine_graph_features::pages::RewriteBlocked::ReadOnlyOrg::file: alloc::string::String
+pub tine_graph_features::pages::RewriteBlocked::SameFile
+pub tine_graph_features::pages::RewriteBlocked::SameFile::file: alloc::string::String
+pub tine_graph_features::pages::RewriteBlocked::StaleMerge
+pub tine_graph_features::pages::RewriteBlocked::StaleMerge::file: alloc::string::String
+pub tine_graph_features::pages::RewriteBlocked::StaleSource
+pub tine_graph_features::pages::RewriteBlocked::StaleSource::file: alloc::string::String
+pub tine_graph_features::pages::RewriteBlocked::Unindexed
+pub tine_graph_features::pages::RewriteBlocked::Unindexed::file: alloc::string::String
+impl tine_graph_features::pages::RewriteBlocked
+pub fn tine_graph_features::pages::RewriteBlocked::of(&std::io::error::Error) -> core::option::Option<&Self>
+impl core::clone::Clone for tine_graph_features::pages::RewriteBlocked
+pub fn tine_graph_features::pages::RewriteBlocked::clone(&self) -> tine_graph_features::pages::RewriteBlocked
+impl core::cmp::Eq for tine_graph_features::pages::RewriteBlocked
+impl core::cmp::PartialEq for tine_graph_features::pages::RewriteBlocked
+pub fn tine_graph_features::pages::RewriteBlocked::eq(&self, &tine_graph_features::pages::RewriteBlocked) -> bool
+impl core::error::Error for tine_graph_features::pages::RewriteBlocked
+impl core::fmt::Debug for tine_graph_features::pages::RewriteBlocked
+pub fn tine_graph_features::pages::RewriteBlocked::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for tine_graph_features::pages::RewriteBlocked
+pub fn tine_graph_features::pages::RewriteBlocked::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_graph_features::pages::RewriteBlocked
+impl serde_core::ser::Serialize for tine_graph_features::pages::RewriteBlocked
+pub fn tine_graph_features::pages::RewriteBlocked::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub struct tine_graph_features::pages::AliasDialog
+pub tine_graph_features::pages::AliasDialog::component: alloc::vec::Vec<tine_graph_features::pages::rename_offer::DialogPage>
+pub tine_graph_features::pages::AliasDialog::merges: alloc::vec::Vec<tine_graph_features::pages::rename_offer::MergeChoice>
+pub tine_graph_features::pages::AliasDialog::merges_refused: alloc::vec::Vec<tine_graph_features::pages::RefusedMerge>
+pub tine_graph_features::pages::AliasDialog::message: alloc::string::String
+pub tine_graph_features::pages::AliasDialog::opens: tine_graph_features::pages::rename_offer::DialogPage
+pub tine_graph_features::pages::AliasDialog::own: core::option::Option<tine_graph_features::pages::rename_offer::OwnChoice>
+pub tine_graph_features::pages::AliasDialog::own_refused: core::option::Option<tine_graph_features::pages::OwnRefusal>
+pub tine_graph_features::pages::AliasDialog::reason: tine_graph_features::pages::RenameBlocked
+pub tine_graph_features::pages::AliasDialog::source: tine_graph_features::pages::rename_offer::DialogPage
+impl core::clone::Clone for tine_graph_features::pages::AliasDialog
+pub fn tine_graph_features::pages::AliasDialog::clone(&self) -> tine_graph_features::pages::AliasDialog
+impl core::cmp::Eq for tine_graph_features::pages::AliasDialog
+impl core::cmp::PartialEq for tine_graph_features::pages::AliasDialog
+pub fn tine_graph_features::pages::AliasDialog::eq(&self, &tine_graph_features::pages::AliasDialog) -> bool
+impl core::fmt::Debug for tine_graph_features::pages::AliasDialog
+pub fn tine_graph_features::pages::AliasDialog::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_graph_features::pages::AliasDialog
+impl serde_core::ser::Serialize for tine_graph_features::pages::AliasDialog
+pub fn tine_graph_features::pages::AliasDialog::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub struct tine_graph_features::pages::AliasEdit
+pub tine_graph_features::pages::AliasEdit::after: core::option::Option<alloc::string::String>
+pub tine_graph_features::pages::AliasEdit::before: alloc::string::String
+pub tine_graph_features::pages::AliasEdit::journal: bool
+pub tine_graph_features::pages::AliasEdit::key: alloc::string::String
+pub tine_graph_features::pages::AliasEdit::page: alloc::string::String
+pub tine_graph_features::pages::AliasEdit::path: alloc::string::String
+impl core::clone::Clone for tine_graph_features::pages::AliasEdit
+pub fn tine_graph_features::pages::AliasEdit::clone(&self) -> tine_graph_features::pages::AliasEdit
+impl core::cmp::Eq for tine_graph_features::pages::AliasEdit
+impl core::cmp::PartialEq for tine_graph_features::pages::AliasEdit
+pub fn tine_graph_features::pages::AliasEdit::eq(&self, &tine_graph_features::pages::AliasEdit) -> bool
+impl core::fmt::Debug for tine_graph_features::pages::AliasEdit
+pub fn tine_graph_features::pages::AliasEdit::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_graph_features::pages::AliasEdit
+impl serde_core::ser::Serialize for tine_graph_features::pages::AliasEdit
+pub fn tine_graph_features::pages::AliasEdit::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub struct tine_graph_features::pages::CheckRefused
+pub tine_graph_features::pages::CheckRefused::file: alloc::string::String
+pub tine_graph_features::pages::CheckRefused::guarantee: tine_store::transaction::model_check::Guarantee
+impl tine_graph_features::pages::CheckRefused
+pub fn tine_graph_features::pages::CheckRefused::of(&std::io::error::Error) -> core::option::Option<&tine_graph_features::pages::CheckRefused>
+impl core::clone::Clone for tine_graph_features::pages::CheckRefused
+pub fn tine_graph_features::pages::CheckRefused::clone(&self) -> tine_graph_features::pages::CheckRefused
+impl core::cmp::Eq for tine_graph_features::pages::CheckRefused
+impl core::cmp::PartialEq for tine_graph_features::pages::CheckRefused
+pub fn tine_graph_features::pages::CheckRefused::eq(&self, &tine_graph_features::pages::CheckRefused) -> bool
+impl core::error::Error for tine_graph_features::pages::CheckRefused
+impl core::fmt::Debug for tine_graph_features::pages::CheckRefused
+pub fn tine_graph_features::pages::CheckRefused::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for tine_graph_features::pages::CheckRefused
+pub fn tine_graph_features::pages::CheckRefused::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_graph_features::pages::CheckRefused
+pub struct tine_graph_features::pages::DayMove
+pub tine_graph_features::pages::DayMove::day: tine_graph_features::pages::rename_offer::DialogPage
+pub tine_graph_features::pages::DayMove::into: core::option::Option<tine_graph_features::pages::rename_offer::DialogPage>
+pub tine_graph_features::pages::DayMove::journal: bool
+pub tine_graph_features::pages::DayMove::message: alloc::string::String
+pub tine_graph_features::pages::DayMove::name: alloc::string::String
+pub tine_graph_features::pages::DayMove::path: alloc::string::String
+pub tine_graph_features::pages::DayMove::reason: tine_graph_features::pages::RenameBlocked
+pub tine_graph_features::pages::DayMove::reference_count: usize
+pub tine_graph_features::pages::DayMove::references: alloc::vec::Vec<alloc::string::String>
+pub tine_graph_features::pages::DayMove::release: core::option::Option<tine_graph_features::pages::AliasEdit>
+pub tine_graph_features::pages::DayMove::retargeted: core::option::Option<tine_graph_features::pages::Retarget>
+impl core::clone::Clone for tine_graph_features::pages::DayMove
+pub fn tine_graph_features::pages::DayMove::clone(&self) -> tine_graph_features::pages::DayMove
+impl core::cmp::Eq for tine_graph_features::pages::DayMove
+impl core::cmp::PartialEq for tine_graph_features::pages::DayMove
+pub fn tine_graph_features::pages::DayMove::eq(&self, &tine_graph_features::pages::DayMove) -> bool
+impl core::fmt::Debug for tine_graph_features::pages::DayMove
+pub fn tine_graph_features::pages::DayMove::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_graph_features::pages::DayMove
+impl serde_core::ser::Serialize for tine_graph_features::pages::DayMove
+pub fn tine_graph_features::pages::DayMove::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub struct tine_graph_features::pages::Effect
+pub tine_graph_features::pages::Effect::page_count: usize
+pub tine_graph_features::pages::Effect::pages: alloc::vec::Vec<alloc::string::String>
+pub tine_graph_features::pages::Effect::retargeted: alloc::vec::Vec<tine_graph_features::pages::Retarget>
+impl core::clone::Clone for tine_graph_features::pages::Effect
+pub fn tine_graph_features::pages::Effect::clone(&self) -> tine_graph_features::pages::Effect
+impl core::cmp::Eq for tine_graph_features::pages::Effect
+impl core::cmp::PartialEq for tine_graph_features::pages::Effect
+pub fn tine_graph_features::pages::Effect::eq(&self, &tine_graph_features::pages::Effect) -> bool
+impl core::fmt::Debug for tine_graph_features::pages::Effect
+pub fn tine_graph_features::pages::Effect::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_graph_features::pages::Effect
+impl serde_core::ser::Serialize for tine_graph_features::pages::Effect
+pub fn tine_graph_features::pages::Effect::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub struct tine_graph_features::pages::IdentityFollow
+pub tine_graph_features::pages::IdentityFollow::config_skipped: core::option::Option<alloc::string::String>
+pub tine_graph_features::pages::IdentityFollow::favorites: core::option::Option<tine_graph_features::config::FavoritesAfter>
+pub tine_graph_features::pages::IdentityFollow::home_page: core::option::Option<alloc::string::String>
+pub tine_graph_features::pages::IdentityFollow::name: core::option::Option<alloc::string::String>
+impl core::clone::Clone for tine_graph_features::pages::IdentityFollow
+pub fn tine_graph_features::pages::IdentityFollow::clone(&self) -> tine_graph_features::pages::IdentityFollow
+impl core::cmp::Eq for tine_graph_features::pages::IdentityFollow
+impl core::cmp::PartialEq for tine_graph_features::pages::IdentityFollow
+pub fn tine_graph_features::pages::IdentityFollow::eq(&self, &tine_graph_features::pages::IdentityFollow) -> bool
+impl core::default::Default for tine_graph_features::pages::IdentityFollow
+pub fn tine_graph_features::pages::IdentityFollow::default() -> tine_graph_features::pages::IdentityFollow
+impl core::fmt::Debug for tine_graph_features::pages::IdentityFollow
+pub fn tine_graph_features::pages::IdentityFollow::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_graph_features::pages::IdentityFollow
+impl serde_core::ser::Serialize for tine_graph_features::pages::IdentityFollow
+pub fn tine_graph_features::pages::IdentityFollow::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub struct tine_graph_features::pages::MergeRefused
+pub tine_graph_features::pages::MergeRefused::file: alloc::string::String
+pub tine_graph_features::pages::MergeRefused::reason: tine_graph_features::pages::merge_payload::RealizationError
+impl tine_graph_features::pages::MergeRefused
+pub fn tine_graph_features::pages::MergeRefused::check_refused(&self) -> core::option::Option<tine_graph_features::pages::CheckRefused>
+pub fn tine_graph_features::pages::MergeRefused::of(&std::io::error::Error) -> core::option::Option<&Self>
+impl core::error::Error for tine_graph_features::pages::MergeRefused
+impl core::fmt::Debug for tine_graph_features::pages::MergeRefused
+pub fn tine_graph_features::pages::MergeRefused::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for tine_graph_features::pages::MergeRefused
+pub fn tine_graph_features::pages::MergeRefused::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct tine_graph_features::pages::RefusedMerge
+pub tine_graph_features::pages::RefusedMerge::name: alloc::string::String
+pub tine_graph_features::pages::RefusedMerge::path: alloc::string::String
+pub tine_graph_features::pages::RefusedMerge::reason: tine_graph_features::pages::RenameBlocked
+impl core::clone::Clone for tine_graph_features::pages::RefusedMerge
+pub fn tine_graph_features::pages::RefusedMerge::clone(&self) -> tine_graph_features::pages::RefusedMerge
+impl core::cmp::Eq for tine_graph_features::pages::RefusedMerge
+impl core::cmp::PartialEq for tine_graph_features::pages::RefusedMerge
+pub fn tine_graph_features::pages::RefusedMerge::eq(&self, &tine_graph_features::pages::RefusedMerge) -> bool
+impl core::fmt::Debug for tine_graph_features::pages::RefusedMerge
+pub fn tine_graph_features::pages::RefusedMerge::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_graph_features::pages::RefusedMerge
+impl serde_core::ser::Serialize for tine_graph_features::pages::RefusedMerge
+pub fn tine_graph_features::pages::RefusedMerge::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub struct tine_graph_features::pages::RenameProbeText
+pub tine_graph_features::pages::RenameProbeText::org: bool
+pub tine_graph_features::pages::RenameProbeText::pre_block: bool
+pub tine_graph_features::pages::RenameProbeText::raw: alloc::string::String
+impl core::clone::Clone for tine_graph_features::pages::RenameProbeText
+pub fn tine_graph_features::pages::RenameProbeText::clone(&self) -> tine_graph_features::pages::RenameProbeText
+impl core::fmt::Debug for tine_graph_features::pages::RenameProbeText
+pub fn tine_graph_features::pages::RenameProbeText::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<'de> serde_core::de::Deserialize<'de> for tine_graph_features::pages::RenameProbeText
+pub fn tine_graph_features::pages::RenameProbeText::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_graph_features::pages::RenameReport
+pub tine_graph_features::pages::RenameReport::config_skipped: core::option::Option<alloc::string::String>
+pub tine_graph_features::pages::RenameReport::favorites: core::option::Option<tine_graph_features::config::FavoritesAfter>
+pub tine_graph_features::pages::RenameReport::home_page: core::option::Option<alloc::string::String>
+pub tine_graph_features::pages::RenameReport::outcome: tine_graph_features::pages::RenameOutcome
+pub tine_graph_features::pages::RenameReport::renamed: alloc::vec::Vec<tine_graph_features::pages::RenamedPage>
+pub tine_graph_features::pages::RenameReport::site_exceptions: alloc::vec::Vec<tine_graph_features::pages::SiteException>
+pub tine_graph_features::pages::RenameReport::skipped_conflicted_referrers: alloc::vec::Vec<alloc::string::String>
+pub tine_graph_features::pages::RenameReport::touched: alloc::vec::Vec<tine_graph_features::pages::TouchedPage>
+impl tine_graph_features::pages::RenameReport
+pub fn tine_graph_features::pages::RenameReport::applied_before_error(&std::io::error::Error) -> core::option::Option<&Self>
+pub fn tine_graph_features::pages::RenameReport::with_config_failure(&std::io::error::Error) -> core::option::Option<Self>
+impl core::clone::Clone for tine_graph_features::pages::RenameReport
+pub fn tine_graph_features::pages::RenameReport::clone(&self) -> tine_graph_features::pages::RenameReport
+impl core::cmp::Eq for tine_graph_features::pages::RenameReport
+impl core::cmp::PartialEq for tine_graph_features::pages::RenameReport
+pub fn tine_graph_features::pages::RenameReport::eq(&self, &tine_graph_features::pages::RenameReport) -> bool
+impl core::fmt::Debug for tine_graph_features::pages::RenameReport
+pub fn tine_graph_features::pages::RenameReport::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_graph_features::pages::RenameReport
+impl serde_core::ser::Serialize for tine_graph_features::pages::RenameReport
+pub fn tine_graph_features::pages::RenameReport::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub struct tine_graph_features::pages::RenamedPage
+pub tine_graph_features::pages::RenamedPage::from: alloc::string::String
+pub tine_graph_features::pages::RenamedPage::path: core::option::Option<alloc::string::String>
+pub tine_graph_features::pages::RenamedPage::to: alloc::string::String
+impl core::clone::Clone for tine_graph_features::pages::RenamedPage
+pub fn tine_graph_features::pages::RenamedPage::clone(&self) -> tine_graph_features::pages::RenamedPage
+impl core::cmp::Eq for tine_graph_features::pages::RenamedPage
+impl core::cmp::PartialEq for tine_graph_features::pages::RenamedPage
+pub fn tine_graph_features::pages::RenamedPage::eq(&self, &tine_graph_features::pages::RenamedPage) -> bool
+impl core::fmt::Debug for tine_graph_features::pages::RenamedPage
+pub fn tine_graph_features::pages::RenamedPage::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_graph_features::pages::RenamedPage
+impl serde_core::ser::Serialize for tine_graph_features::pages::RenamedPage
+pub fn tine_graph_features::pages::RenamedPage::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub struct tine_graph_features::pages::Retarget
+pub tine_graph_features::pages::Retarget::after: alloc::string::String
+pub tine_graph_features::pages::Retarget::before: alloc::string::String
+pub tine_graph_features::pages::Retarget::name: alloc::string::String
+pub tine_graph_features::pages::Retarget::page_count: usize
+pub tine_graph_features::pages::Retarget::pages: alloc::vec::Vec<alloc::string::String>
+impl core::clone::Clone for tine_graph_features::pages::Retarget
+pub fn tine_graph_features::pages::Retarget::clone(&self) -> tine_graph_features::pages::Retarget
+impl core::cmp::Eq for tine_graph_features::pages::Retarget
+impl core::cmp::PartialEq for tine_graph_features::pages::Retarget
+pub fn tine_graph_features::pages::Retarget::eq(&self, &tine_graph_features::pages::Retarget) -> bool
+impl core::fmt::Debug for tine_graph_features::pages::Retarget
+pub fn tine_graph_features::pages::Retarget::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_graph_features::pages::Retarget
+impl serde_core::ser::Serialize for tine_graph_features::pages::Retarget
+pub fn tine_graph_features::pages::Retarget::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub struct tine_graph_features::pages::SiteException
+pub tine_graph_features::pages::SiteException::disposition: tine_graph_features::pages::Disposition
+pub tine_graph_features::pages::SiteException::end: usize
+pub tine_graph_features::pages::SiteException::kind: tine_core::refs::rename::SiteKind
+pub tine_graph_features::pages::SiteException::path: alloc::string::String
+pub tine_graph_features::pages::SiteException::start: usize
+impl core::clone::Clone for tine_graph_features::pages::SiteException
+pub fn tine_graph_features::pages::SiteException::clone(&self) -> tine_graph_features::pages::SiteException
+impl core::cmp::Eq for tine_graph_features::pages::SiteException
+impl core::cmp::PartialEq for tine_graph_features::pages::SiteException
+pub fn tine_graph_features::pages::SiteException::eq(&self, &tine_graph_features::pages::SiteException) -> bool
+impl core::fmt::Debug for tine_graph_features::pages::SiteException
+pub fn tine_graph_features::pages::SiteException::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_graph_features::pages::SiteException
+impl serde_core::ser::Serialize for tine_graph_features::pages::SiteException
+pub fn tine_graph_features::pages::SiteException::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub struct tine_graph_features::pages::TagUnion
+pub tine_graph_features::pages::TagUnion::source: alloc::string::String
+pub tine_graph_features::pages::TagUnion::survivor: alloc::string::String
+pub tine_graph_features::pages::TagUnion::united: alloc::string::String
+impl core::clone::Clone for tine_graph_features::pages::TagUnion
+pub fn tine_graph_features::pages::TagUnion::clone(&self) -> tine_graph_features::pages::TagUnion
+impl core::cmp::Eq for tine_graph_features::pages::TagUnion
+impl core::cmp::PartialEq for tine_graph_features::pages::TagUnion
+pub fn tine_graph_features::pages::TagUnion::eq(&self, &tine_graph_features::pages::TagUnion) -> bool
+impl core::fmt::Debug for tine_graph_features::pages::TagUnion
+pub fn tine_graph_features::pages::TagUnion::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_graph_features::pages::TagUnion
+impl serde_core::ser::Serialize for tine_graph_features::pages::TagUnion
+pub fn tine_graph_features::pages::TagUnion::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub struct tine_graph_features::pages::TouchedPage
+pub tine_graph_features::pages::TouchedPage::moved: bool
+pub tine_graph_features::pages::TouchedPage::path: alloc::string::String
+impl core::clone::Clone for tine_graph_features::pages::TouchedPage
+pub fn tine_graph_features::pages::TouchedPage::clone(&self) -> tine_graph_features::pages::TouchedPage
+impl core::cmp::Eq for tine_graph_features::pages::TouchedPage
+impl core::cmp::PartialEq for tine_graph_features::pages::TouchedPage
+pub fn tine_graph_features::pages::TouchedPage::eq(&self, &tine_graph_features::pages::TouchedPage) -> bool
+impl core::fmt::Debug for tine_graph_features::pages::TouchedPage
+pub fn tine_graph_features::pages::TouchedPage::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_graph_features::pages::TouchedPage
+impl serde_core::ser::Serialize for tine_graph_features::pages::TouchedPage
+pub fn tine_graph_features::pages::TouchedPage::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub fn tine_graph_features::pages::delete_page_expected(&tine_store::store::Store, &tine_store::page_host::binding::PageHost, u64, &str, tine_core::model::PageKind, core::option::Option<&str>) -> std::io::error::Result<tine_store::page_host::binding::PageOperation>
+pub fn tine_graph_features::pages::delete_page_file(&tine_store::store::Store, &tine_store::page_host::binding::PageHost, u64, &str, &str) -> std::io::error::Result<tine_store::page_host::binding::PageOperation>
+pub fn tine_graph_features::pages::delete_target(&tine_store::store::WholeGraph, &str, tine_core::model::PageKind, core::option::Option<&str>) -> std::io::error::Result<core::option::Option<tine_core::model::PageId>>
+pub fn tine_graph_features::pages::follow_page_identity(&tine_store::store::Store, &str, &str) -> std::io::error::Result<tine_graph_features::pages::IdentityFollow>
+pub fn tine_graph_features::pages::merge_pages(&tine_store::store::Store, &tine_store::page_host::binding::PageHost, &str, &str) -> std::io::error::Result<()>
+pub fn tine_graph_features::pages::rename_file_to_page(&tine_store::store::Store, &tine_store::page_host::binding::PageHost, &str, &str) -> std::io::error::Result<()>
+pub fn tine_graph_features::pages::rename_offer(&tine_store::store::Store, &str, &str, core::option::Option<&str>) -> std::io::error::Result<tine_graph_features::pages::RenameOffer>
+pub fn tine_graph_features::pages::rename_or_merge_page(&tine_store::store::Store, &tine_store::page_host::binding::PageHost, &str, &str, core::option::Option<&str>, core::option::Option<&str>, &[alloc::string::String]) -> std::io::error::Result<tine_graph_features::pages::RenameReport>
+pub fn tine_graph_features::pages::rename_page_as(&tine_store::store::Store, &tine_store::page_host::binding::PageHost, &str, &str, core::option::Option<&str>, tine_graph_features::pages::RenameChoice<'_>, &[alloc::string::String]) -> std::io::error::Result<tine_graph_features::pages::RenameReport>
+pub fn tine_graph_features::pages::rename_would_change(&tine_store::store::Store, &str, &str, &[tine_graph_features::pages::RenameProbeText]) -> std::io::error::Result<alloc::vec::Vec<bool>>
+pub fn tine_graph_features::pages::save_page_unchanged(&tine_store::store::Store, &tine_store::page_host::binding::PageHost, &str) -> std::io::error::Result<()>
+pub fn tine_graph_features::pages::source_path_for_os_handoff(&tine_store::store::Store, &str, tine_core::model::PageKind, core::option::Option<&str>) -> core::result::Result<std::path::PathBuf, tine_graph_features::pages::PageReadError>
+pub mod tine_graph_features::pdf
+pub fn tine_graph_features::pdf::open_pdf(&tine_store::store::Store, &str, &str) -> std::io::error::Result<tine_core::pdf::PdfState>
+pub fn tine_graph_features::pdf::read_highlights(&tine_store::store::Store, &str) -> alloc::vec::Vec<tine_core::pdf::Highlight>
+pub fn tine_graph_features::pdf::read_highlights_checked(&tine_store::store::Store, &str) -> std::io::error::Result<alloc::vec::Vec<tine_core::pdf::Highlight>>
+pub fn tine_graph_features::pdf::rollback_pdf_area_image(&tine_store::store::Store, &str, i64, &str, i64) -> std::io::error::Result<()>
+pub fn tine_graph_features::pdf::write_highlights(&tine_store::store::Store, &tine_store::page_host::binding::PageHost, &str, &str, &[tine_core::pdf::Highlight], &[tine_core::pdf::Highlight]) -> std::io::error::Result<alloc::vec::Vec<tine_core::pdf::Highlight>>
+pub fn tine_graph_features::pdf::write_pdf_area_image(&tine_store::store::Store, &str, i64, &str, i64, &[u8]) -> std::io::error::Result<alloc::string::String>
+pub mod tine_graph_features::print
+pub struct tine_graph_features::print::PrintOpts
+pub tine_graph_features::print::PrintOpts::expand_collapsed: bool
+pub tine_graph_features::print::PrintOpts::font_px: u32
+pub tine_graph_features::print::PrintOpts::include_comments: bool
+pub tine_graph_features::print::PrintOpts::margin_mm: u32
+impl core::clone::Clone for tine_graph_features::print::PrintOpts
+pub fn tine_graph_features::print::PrintOpts::clone(&self) -> tine_graph_features::print::PrintOpts
+impl core::default::Default for tine_graph_features::print::PrintOpts
+pub fn tine_graph_features::print::PrintOpts::default() -> Self
+impl core::fmt::Debug for tine_graph_features::print::PrintOpts
+pub fn tine_graph_features::print::PrintOpts::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_graph_features::print::PrintOpts
+impl<'de> serde_core::de::Deserialize<'de> for tine_graph_features::print::PrintOpts where tine_graph_features::print::PrintOpts: core::default::Default
+pub fn tine_graph_features::print::PrintOpts::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub fn tine_graph_features::print::page_print_html(&tine_store::store::Store, &str, tine_graph_features::print::PrintOpts) -> std::io::error::Result<core::option::Option<alloc::string::String>>
+pub fn tine_graph_features::print::page_print_html_with_sheets(&tine_store::store::Store, &str, tine_graph_features::print::PrintOpts, alloc::vec::Vec<tine_graph_features::SheetExport>) -> std::io::error::Result<core::option::Option<alloc::string::String>>
+pub mod tine_graph_features::publish
+pub enum tine_graph_features::publish::SheetScope
+pub tine_graph_features::publish::SheetScope::Live
+pub tine_graph_features::publish::SheetScope::Live::all_pages: bool
+pub tine_graph_features::publish::SheetScope::Live::include_comments: core::option::Option<bool>
+pub tine_graph_features::publish::SheetScope::Print
+pub tine_graph_features::publish::SheetScope::Print::include_comments: core::option::Option<bool>
+pub tine_graph_features::publish::SheetScope::Query
+pub tine_graph_features::publish::SheetScope::Query::request: tine_graph_features::publish_query::QueryExportRequest
+impl core::clone::Clone for tine_graph_features::publish::SheetScope
+pub fn tine_graph_features::publish::SheetScope::clone(&self) -> tine_graph_features::publish::SheetScope
+impl core::fmt::Debug for tine_graph_features::publish::SheetScope
+pub fn tine_graph_features::publish::SheetScope::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<'de> serde_core::de::Deserialize<'de> for tine_graph_features::publish::SheetScope
+pub fn tine_graph_features::publish::SheetScope::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub fn tine_graph_features::publish::sheet_export_inputs(&tine_store::store::Store, core::option::Option<&[alloc::string::String]>, core::option::Option<&tine_graph_features::publish::SheetScope>) -> std::io::error::Result<alloc::vec::Vec<tine_graph_features::SheetInput>>
+pub mod tine_graph_features::publish_query
+pub struct tine_graph_features::publish_query::AssetBudgetExceeded
+pub tine_graph_features::publish_query::AssetBudgetExceeded::len: u64
+pub tine_graph_features::publish_query::AssetBudgetExceeded::limit: u64
+impl core::error::Error for tine_graph_features::publish_query::AssetBudgetExceeded
+impl core::fmt::Debug for tine_graph_features::publish_query::AssetBudgetExceeded
+pub fn tine_graph_features::publish_query::AssetBudgetExceeded::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for tine_graph_features::publish_query::AssetBudgetExceeded
+pub fn tine_graph_features::publish_query::AssetBudgetExceeded::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct tine_graph_features::publish_query::ExportPage
+pub tine_graph_features::publish_query::ExportPage::journal: bool
+pub tine_graph_features::publish_query::ExportPage::name: alloc::string::String
+pub tine_graph_features::publish_query::ExportPage::path: alloc::string::String
+impl core::clone::Clone for tine_graph_features::publish_query::ExportPage
+pub fn tine_graph_features::publish_query::ExportPage::clone(&self) -> tine_graph_features::publish_query::ExportPage
+impl core::fmt::Debug for tine_graph_features::publish_query::ExportPage
+pub fn tine_graph_features::publish_query::ExportPage::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl serde_core::ser::Serialize for tine_graph_features::publish_query::ExportPage
+pub fn tine_graph_features::publish_query::ExportPage::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_graph_features::publish_query::ExportPage
+pub fn tine_graph_features::publish_query::ExportPage::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_graph_features::publish_query::ExportReceipt
+pub tine_graph_features::publish_query::ExportReceipt::files: u64
+pub tine_graph_features::publish_query::ExportReceipt::pages: usize
+pub tine_graph_features::publish_query::ExportReceipt::path: alloc::string::String
+pub tine_graph_features::publish_query::ExportReceipt::retired: core::option::Option<alloc::string::String>
+pub tine_graph_features::publish_query::ExportReceipt::warnings: alloc::vec::Vec<alloc::string::String>
+impl core::clone::Clone for tine_graph_features::publish_query::ExportReceipt
+pub fn tine_graph_features::publish_query::ExportReceipt::clone(&self) -> tine_graph_features::publish_query::ExportReceipt
+impl core::fmt::Debug for tine_graph_features::publish_query::ExportReceipt
+pub fn tine_graph_features::publish_query::ExportReceipt::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl serde_core::ser::Serialize for tine_graph_features::publish_query::ExportReceipt
+pub fn tine_graph_features::publish_query::ExportReceipt::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_graph_features::publish_query::ExportReceipt
+pub fn tine_graph_features::publish_query::ExportReceipt::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_graph_features::publish_query::LeftOutPage
+pub tine_graph_features::publish_query::LeftOutPage::name: alloc::string::String
+pub tine_graph_features::publish_query::LeftOutPage::path: alloc::string::String
+pub tine_graph_features::publish_query::LeftOutPage::reason: tine_graph_features::render::LeftOut
+impl core::clone::Clone for tine_graph_features::publish_query::LeftOutPage
+pub fn tine_graph_features::publish_query::LeftOutPage::clone(&self) -> tine_graph_features::publish_query::LeftOutPage
+impl core::fmt::Debug for tine_graph_features::publish_query::LeftOutPage
+pub fn tine_graph_features::publish_query::LeftOutPage::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl serde_core::ser::Serialize for tine_graph_features::publish_query::LeftOutPage
+pub fn tine_graph_features::publish_query::LeftOutPage::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_graph_features::publish_query::LeftOutPage
+pub fn tine_graph_features::publish_query::LeftOutPage::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_graph_features::publish_query::QueryExportPlan
+pub tine_graph_features::publish_query::QueryExportPlan::anchor: alloc::string::String
+pub tine_graph_features::publish_query::QueryExportPlan::exists: bool
+pub tine_graph_features::publish_query::QueryExportPlan::fingerprint: alloc::string::String
+pub tine_graph_features::publish_query::QueryExportPlan::folder: alloc::string::String
+pub tine_graph_features::publish_query::QueryExportPlan::include_comments: bool
+pub tine_graph_features::publish_query::QueryExportPlan::left_out: alloc::vec::Vec<tine_graph_features::publish_query::LeftOutPage>
+pub tine_graph_features::publish_query::QueryExportPlan::pages: alloc::vec::Vec<tine_graph_features::publish_query::ExportPage>
+pub tine_graph_features::publish_query::QueryExportPlan::path: alloc::string::String
+pub tine_graph_features::publish_query::QueryExportPlan::previous_pages: core::option::Option<alloc::vec::Vec<alloc::string::String>>
+pub tine_graph_features::publish_query::QueryExportPlan::row_count: usize
+pub tine_graph_features::publish_query::QueryExportPlan::selects_host_page: bool
+pub tine_graph_features::publish_query::QueryExportPlan::suggested_folder: core::option::Option<alloc::string::String>
+pub tine_graph_features::publish_query::QueryExportPlan::uses_current_page: bool
+impl core::clone::Clone for tine_graph_features::publish_query::QueryExportPlan
+pub fn tine_graph_features::publish_query::QueryExportPlan::clone(&self) -> tine_graph_features::publish_query::QueryExportPlan
+impl core::fmt::Debug for tine_graph_features::publish_query::QueryExportPlan
+pub fn tine_graph_features::publish_query::QueryExportPlan::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl serde_core::ser::Serialize for tine_graph_features::publish_query::QueryExportPlan
+pub fn tine_graph_features::publish_query::QueryExportPlan::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_graph_features::publish_query::QueryExportPlan
+pub fn tine_graph_features::publish_query::QueryExportPlan::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_graph_features::publish_query::QueryExportRequest
+pub tine_graph_features::publish_query::QueryExportRequest::argument: alloc::string::String
+pub tine_graph_features::publish_query::QueryExportRequest::asset_budget_bytes: core::option::Option<u64>
+pub tine_graph_features::publish_query::QueryExportRequest::current_page: core::option::Option<alloc::string::String>
+pub tine_graph_features::publish_query::QueryExportRequest::dialect: tine_core::query::wire_parse::QueryTextDialect
+pub tine_graph_features::publish_query::QueryExportRequest::folder: core::option::Option<alloc::string::String>
+pub tine_graph_features::publish_query::QueryExportRequest::host_block_id: core::option::Option<alloc::string::String>
+pub tine_graph_features::publish_query::QueryExportRequest::include_comments: core::option::Option<bool>
+pub tine_graph_features::publish_query::QueryExportRequest::include_query_text: bool
+pub tine_graph_features::publish_query::QueryExportRequest::name: alloc::string::String
+pub tine_graph_features::publish_query::QueryExportRequest::properties: alloc::vec::Vec<(alloc::string::String, alloc::string::String)>
+pub tine_graph_features::publish_query::QueryExportRequest::replace: bool
+pub tine_graph_features::publish_query::QueryExportRequest::textual_current_page: core::option::Option<alloc::string::String>
+impl core::clone::Clone for tine_graph_features::publish_query::QueryExportRequest
+pub fn tine_graph_features::publish_query::QueryExportRequest::clone(&self) -> tine_graph_features::publish_query::QueryExportRequest
+impl core::fmt::Debug for tine_graph_features::publish_query::QueryExportRequest
+pub fn tine_graph_features::publish_query::QueryExportRequest::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl serde_core::ser::Serialize for tine_graph_features::publish_query::QueryExportRequest
+pub fn tine_graph_features::publish_query::QueryExportRequest::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_graph_features::publish_query::QueryExportRequest
+pub fn tine_graph_features::publish_query::QueryExportRequest::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub const tine_graph_features::publish_query::QUERY_EXPORT_DEFAULT_ASSET_BUDGET_BYTES: u64
+pub fn tine_graph_features::publish_query::export_epoch() -> std::io::error::Result<i64>
+pub fn tine_graph_features::publish_query::plan_query(&tine_store::store::Store, &tine_graph_features::publish_query::QueryExportRequest) -> std::io::error::Result<tine_graph_features::publish_query::QueryExportPlan>
+pub fn tine_graph_features::publish_query::publish_live(&tine_store::store::Store, &std::path::Path, &str, bool, bool, &[(alloc::string::String, alloc::vec::Vec<u8>)]) -> std::io::error::Result<tine_graph_features::publish_query::ExportReceipt>
+pub fn tine_graph_features::publish_query::publish_live_home(&tine_store::store::Store, &std::path::Path, &str, bool, bool, core::option::Option<&str>, &[(alloc::string::String, alloc::vec::Vec<u8>)]) -> std::io::error::Result<tine_graph_features::publish_query::ExportReceipt>
+pub fn tine_graph_features::publish_query::publish_live_with_sheets(&tine_store::store::Store, &std::path::Path, &str, bool, bool, &[(alloc::string::String, alloc::vec::Vec<u8>)], alloc::vec::Vec<tine_graph_features::SheetExport>) -> std::io::error::Result<tine_graph_features::publish_query::ExportReceipt>
+pub fn tine_graph_features::publish_query::publish_query(&tine_store::store::Store, &tine_graph_features::publish_query::QueryExportRequest, &str, &[(alloc::string::String, alloc::vec::Vec<u8>)]) -> std::io::error::Result<tine_graph_features::publish_query::ExportReceipt>
+pub fn tine_graph_features::publish_query::publish_query_at(&tine_store::store::Store, &tine_graph_features::publish_query::QueryExportRequest, &str, &[(alloc::string::String, alloc::vec::Vec<u8>)], i64) -> std::io::error::Result<tine_graph_features::publish_query::ExportReceipt>
+pub fn tine_graph_features::publish_query::publish_query_with_sheets(&tine_store::store::Store, &tine_graph_features::publish_query::QueryExportRequest, &str, &[(alloc::string::String, alloc::vec::Vec<u8>)], alloc::vec::Vec<tine_graph_features::SheetExport>) -> std::io::error::Result<tine_graph_features::publish_query::ExportReceipt>
+pub fn tine_graph_features::publish_query::publish_static(&tine_store::store::Store, &std::path::Path, &str, bool, bool) -> std::io::error::Result<tine_graph_features::publish_query::ExportReceipt>
+pub fn tine_graph_features::publish_query::query_request_by_uuid(&tine_store::store::Store, &str, core::option::Option<&str>, bool) -> std::io::error::Result<tine_graph_features::publish_query::QueryExportRequest>
+pub fn tine_graph_features::publish_query::query_request_inline(alloc::string::String, &str, bool) -> tine_graph_features::publish_query::QueryExportRequest
+pub fn tine_graph_features::publish_query::query_request_on_page(&tine_store::store::WholeGraph, &tine_core::model::PageId, core::option::Option<&str>, bool) -> std::io::error::Result<tine_graph_features::publish_query::QueryExportRequest>
+pub mod tine_graph_features::query_error_wire
+pub fn tine_graph_features::query_error_wire::query_error(tine_store::store::QueryError) -> alloc::string::String
+pub fn tine_graph_features::query_error_wire::reference_error(tine_store::store::QueryError, impl core::ops::function::FnOnce(&str)) -> alloc::string::String
+pub mod tine_graph_features::query_wire
+pub struct tine_graph_features::query_wire::QueryRunAnswer
+impl serde_core::ser::Serialize for tine_graph_features::query_wire::QueryRunAnswer
+pub fn tine_graph_features::query_wire::QueryRunAnswer::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub const tine_graph_features::query_wire::QUERY_CANCELLED: &str
+pub fn tine_graph_features::query_wire::explain_empty(&tine_store::store::WholeGraph, &tine_core::query::ir::Query, &tine_core::query::ir::ExecutionContext, &tine_store::store::Cancel) -> core::result::Result<tine_core::query::ir::ExplainEmptyResult, alloc::string::String>
+pub fn tine_graph_features::query_wire::parse(&tine_store::store::WholeGraph, &str, tine_core::query::wire_parse::QueryTextDialect, &[(alloc::string::String, alloc::string::String)]) -> core::result::Result<tine_core::query::wire_parse::ParsedQuery, alloc::string::String>
+pub fn tine_graph_features::query_wire::registry(&tine_store::store::WholeGraph) -> core::result::Result<alloc::sync::Arc<tine_core::query::registry::Registry>, alloc::string::String>
+pub fn tine_graph_features::query_wire::run(&tine_store::store::WholeGraph, &tine_core::query::ir::Query, &tine_core::query::ir::ViewSettings, &tine_core::query::ir::ExecutionContext, &tine_store::store::Cancel) -> core::result::Result<tine_core::query::ir::QueryResult, alloc::string::String>
+pub fn tine_graph_features::query_wire::run_wire(&tine_store::store::WholeGraph, &tine_core::query::ir::Query, &tine_core::query::ir::ViewSettings, &tine_core::query::ir::ExecutionContext, &tine_store::store::Cancel) -> core::result::Result<tine_graph_features::query_wire::QueryRunAnswer, alloc::string::String>
+pub fn tine_graph_features::query_wire::tagged_pages(&tine_store::store::WholeGraph, &str, &tine_store::store::Cancel) -> core::result::Result<tine_core::query::ir::QueryResult, alloc::string::String>
+pub fn tine_graph_features::query_wire::validate_query_source(&str) -> core::result::Result<(), alloc::string::String>
+pub mod tine_graph_features::quick_share
+pub enum tine_graph_features::quick_share::OpenError
+pub tine_graph_features::quick_share::OpenError::NewerEnvelope(u8)
+pub tine_graph_features::quick_share::OpenError::NotAShare
+pub tine_graph_features::quick_share::OpenError::NotBase64url
+pub tine_graph_features::quick_share::OpenError::TooLarge
+pub tine_graph_features::quick_share::OpenError::Truncated
+pub tine_graph_features::quick_share::OpenError::Unauthentic
+impl core::cmp::Eq for tine_graph_features::quick_share::OpenError
+impl core::cmp::PartialEq for tine_graph_features::quick_share::OpenError
+pub fn tine_graph_features::quick_share::OpenError::eq(&self, &tine_graph_features::quick_share::OpenError) -> bool
+impl core::fmt::Debug for tine_graph_features::quick_share::OpenError
+pub fn tine_graph_features::quick_share::OpenError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_graph_features::quick_share::OpenError
+pub struct tine_graph_features::quick_share::PreparedShare
+pub tine_graph_features::quick_share::PreparedShare::payload: alloc::vec::Vec<u8>
+pub tine_graph_features::quick_share::PreparedShare::preview: tine_graph_features::quick_share::SharePreview
+pub struct tine_graph_features::quick_share::Sealed
+pub tine_graph_features::quick_share::Sealed::envelope: alloc::string::String
+pub tine_graph_features::quick_share::Sealed::key: [u8; 32]
+pub tine_graph_features::quick_share::Sealed::share_id: [u8; 16]
+pub struct tine_graph_features::quick_share::SharePreview
+pub tine_graph_features::quick_share::SharePreview::config_settings_omitted: bool
+pub tine_graph_features::quick_share::SharePreview::envelope_bytes: usize
+pub tine_graph_features::quick_share::SharePreview::include_comments: bool
+pub tine_graph_features::quick_share::SharePreview::left_out: alloc::vec::Vec<tine_graph_features::publish_query::LeftOutPage>
+pub tine_graph_features::quick_share::SharePreview::pages: alloc::vec::Vec<tine_graph_features::publish_query::ExportPage>
+pub tine_graph_features::quick_share::SharePreview::payload_bytes: usize
+pub tine_graph_features::quick_share::SharePreview::title: alloc::string::String
+impl core::clone::Clone for tine_graph_features::quick_share::SharePreview
+pub fn tine_graph_features::quick_share::SharePreview::clone(&self) -> tine_graph_features::quick_share::SharePreview
+impl core::fmt::Debug for tine_graph_features::quick_share::SharePreview
+pub fn tine_graph_features::quick_share::SharePreview::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl serde_core::ser::Serialize for tine_graph_features::quick_share::SharePreview
+pub fn tine_graph_features::quick_share::SharePreview::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub const tine_graph_features::quick_share::GENERATION: u32
+pub const tine_graph_features::quick_share::MAX_DOCUMENT_BYTES: usize
+pub const tine_graph_features::quick_share::MAX_ENVELOPE_BYTES: usize
+pub const tine_graph_features::quick_share::MAX_PAGES: usize
+pub const tine_graph_features::quick_share::MAX_PAYLOAD_BYTES: usize
+pub fn tine_graph_features::quick_share::b64u(&[u8]) -> alloc::string::String
+pub fn tine_graph_features::quick_share::b64u_decode(&str) -> core::option::Option<alloc::vec::Vec<u8>>
+pub fn tine_graph_features::quick_share::fresh_share_id() -> std::io::error::Result<[u8; 16]>
+pub fn tine_graph_features::quick_share::gunzip_bounded(&[u8], usize) -> std::io::error::Result<alloc::vec::Vec<u8>>
+pub fn tine_graph_features::quick_share::link(&str, &str, &[u8; 32]) -> alloc::string::String
+pub fn tine_graph_features::quick_share::looks_like_gist_id(&str) -> bool
+pub fn tine_graph_features::quick_share::open(&str, &[u8; 32]) -> core::result::Result<alloc::vec::Vec<u8>, tine_graph_features::quick_share::OpenError>
+pub fn tine_graph_features::quick_share::prepare(&tine_store::store::Store, &tine_graph_features::publish_query::QueryExportRequest, &str) -> std::io::error::Result<tine_graph_features::quick_share::PreparedShare>
+pub fn tine_graph_features::quick_share::read_share_summary(&[u8]) -> std::io::error::Result<(alloc::string::String, alloc::string::String, alloc::vec::Vec<alloc::string::String>)>
+pub fn tine_graph_features::quick_share::seal(&[u8], &[u8; 32], &[u8; 16], &[u8; 12]) -> alloc::string::String
+pub fn tine_graph_features::quick_share::seal_fresh_as(&[u8], [u8; 16]) -> std::io::error::Result<tine_graph_features::quick_share::Sealed>
+pub fn tine_graph_features::quick_share::seal_update(&[u8], &[u8; 32], &[u8; 16]) -> std::io::error::Result<alloc::string::String>
+pub fn tine_graph_features::quick_share::validate_legacy_document(&[u8]) -> std::io::error::Result<serde_json::value::Value>
+pub mod tine_graph_features::run_revert
+pub enum tine_graph_features::run_revert::KeptReason
+pub tine_graph_features::run_revert::KeptReason::ChangedSince
+pub tine_graph_features::run_revert::KeptReason::NoBase
+pub tine_graph_features::run_revert::KeptReason::Unclear
+impl tine_graph_features::run_revert::KeptReason
+pub fn tine_graph_features::run_revert::KeptReason::code(self) -> &'static str
+impl core::clone::Clone for tine_graph_features::run_revert::KeptReason
+pub fn tine_graph_features::run_revert::KeptReason::clone(&self) -> tine_graph_features::run_revert::KeptReason
+impl core::cmp::Eq for tine_graph_features::run_revert::KeptReason
+impl core::cmp::PartialEq for tine_graph_features::run_revert::KeptReason
+pub fn tine_graph_features::run_revert::KeptReason::eq(&self, &tine_graph_features::run_revert::KeptReason) -> bool
+impl core::fmt::Debug for tine_graph_features::run_revert::KeptReason
+pub fn tine_graph_features::run_revert::KeptReason::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_graph_features::run_revert::KeptReason
+impl core::marker::StructuralPartialEq for tine_graph_features::run_revert::KeptReason
+pub struct tine_graph_features::run_revert::KeptBlock
+pub tine_graph_features::run_revert::KeptBlock::reason: tine_graph_features::run_revert::KeptReason
+pub tine_graph_features::run_revert::KeptBlock::text: alloc::string::String
+impl core::clone::Clone for tine_graph_features::run_revert::KeptBlock
+pub fn tine_graph_features::run_revert::KeptBlock::clone(&self) -> tine_graph_features::run_revert::KeptBlock
+impl core::cmp::Eq for tine_graph_features::run_revert::KeptBlock
+impl core::cmp::PartialEq for tine_graph_features::run_revert::KeptBlock
+pub fn tine_graph_features::run_revert::KeptBlock::eq(&self, &tine_graph_features::run_revert::KeptBlock) -> bool
+impl core::fmt::Debug for tine_graph_features::run_revert::KeptBlock
+pub fn tine_graph_features::run_revert::KeptBlock::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_graph_features::run_revert::KeptBlock
+pub struct tine_graph_features::run_revert::RevertStep<'a>
+pub tine_graph_features::run_revert::RevertStep::after: &'a str
+pub tine_graph_features::run_revert::RevertStep::before: &'a str
+pub struct tine_graph_features::run_revert::RevertedPage
+pub tine_graph_features::run_revert::RevertedPage::changed: bool
+pub tine_graph_features::run_revert::RevertedPage::doc: tine_core::model::PageDto
+pub tine_graph_features::run_revert::RevertedPage::kept: alloc::vec::Vec<tine_graph_features::run_revert::KeptBlock>
+pub fn tine_graph_features::run_revert::revert_page(&tine_store::store::Store, &tine_core::model::PageId, &str, &[tine_graph_features::run_revert::RevertStep<'_>]) -> core::result::Result<tine_graph_features::run_revert::RevertedPage, tine_core::sync_diff::MergeRefused>
+pub mod tine_graph_features::search
+pub struct tine_graph_features::search::Scope
+pub tine_graph_features::search::Scope::kind: tine_core::model::PageKind
+pub tine_graph_features::search::Scope::name: alloc::string::String
+pub tine_graph_features::search::Scope::path: core::option::Option<alloc::string::String>
+impl<'de> serde_core::de::Deserialize<'de> for tine_graph_features::search::Scope
+pub fn tine_graph_features::search::Scope::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_graph_features::search::SearchLanes(_)
+impl tine_graph_features::search::SearchLanes
+pub fn tine_graph_features::search::SearchLanes::close_workspace(&self, &str)
+impl core::default::Default for tine_graph_features::search::SearchLanes
+pub fn tine_graph_features::search::SearchLanes::default() -> tine_graph_features::search::SearchLanes
+pub fn tine_graph_features::search::find_blocks_sequenced(&tine_store::store::WholeGraph, &tine_graph_features::search::SearchLanes, &str, usize, core::option::Option<&str>, core::option::Option<u64>) -> core::result::Result<alloc::vec::Vec<tine_core::model::RefGroup>, tine_store::store::QueryError>
+pub fn tine_graph_features::search::run_graph_search_sequenced(&tine_store::store::WholeGraph, &tine_graph_features::search::SearchLanes, alloc::string::String, usize, usize, core::option::Option<&str>, core::option::Option<u64>, bool, core::option::Option<tine_graph_features::search::Scope>, core::option::Option<tine_core::query::ir::FriendlyPageMatchScope>, core::option::Option<tine_core::query::ir::ViewSettings>, core::option::Option<tine_core::query::ir::ViewSettings>, bool) -> core::result::Result<tine_core::query_plan::QueryExecution, tine_store::store::QueryError>
+pub mod tine_graph_features::share_admission
+pub fn tine_graph_features::share_admission::check_blocks<'a>(impl core::iter::traits::collect::IntoIterator<Item = &'a tine_core::doc::Document>) -> std::io::error::Result<()>
+pub fn tine_graph_features::share_admission::check_sizes(&str, &str, impl core::iter::traits::exact_size::ExactSizeIterator<Item = (usize, usize)>) -> std::io::error::Result<()>
+pub mod tine_graph_features::templates
+pub enum tine_graph_features::templates::NamedTemplate
+pub tine_graph_features::templates::NamedTemplate::Settled(core::option::Option<tine_core::model::TemplateDto>)
+pub tine_graph_features::templates::NamedTemplate::Unsettled
+impl core::fmt::Debug for tine_graph_features::templates::NamedTemplate
+pub fn tine_graph_features::templates::NamedTemplate::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn tine_graph_features::templates::named_template_from_files(&tine_store::store::Store, &str, impl core::ops::function::Fn() -> bool) -> std::io::error::Result<tine_graph_features::templates::NamedTemplate>
+pub fn tine_graph_features::templates::view_templates(&tine_store::store::WholeGraph, core::option::Option<&str>) -> alloc::vec::Vec<tine_core::model::TemplateDto>
+pub enum tine_graph_features::IncompleteTransaction
+pub tine_graph_features::IncompleteTransaction::Publication(alloc::string::String)
+pub tine_graph_features::IncompleteTransaction::Rollback(alloc::string::String)
+impl core::error::Error for tine_graph_features::IncompleteTransaction
+impl core::fmt::Debug for tine_graph_features::IncompleteTransaction
+pub fn tine_graph_features::IncompleteTransaction::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for tine_graph_features::IncompleteTransaction
+pub fn tine_graph_features::IncompleteTransaction::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct tine_graph_features::ConfigUnreadable
+pub tine_graph_features::ConfigUnreadable::after: core::option::Option<alloc::string::String>
+pub tine_graph_features::ConfigUnreadable::detail: alloc::string::String
+impl core::error::Error for tine_graph_features::ConfigUnreadable
+impl core::fmt::Debug for tine_graph_features::ConfigUnreadable
+pub fn tine_graph_features::ConfigUnreadable::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for tine_graph_features::ConfigUnreadable
+pub fn tine_graph_features::ConfigUnreadable::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct tine_graph_features::SheetExport
+impl core::clone::Clone for tine_graph_features::SheetExport
+pub fn tine_graph_features::SheetExport::clone(&self) -> tine_graph_features::SheetExport
+impl core::fmt::Debug for tine_graph_features::SheetExport
+pub fn tine_graph_features::SheetExport::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<'de> serde_core::de::Deserialize<'de> for tine_graph_features::SheetExport
+pub fn tine_graph_features::SheetExport::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_graph_features::SheetInput
+pub tine_graph_features::SheetInput::fp: alloc::string::String
+pub tine_graph_features::SheetInput::omitted: usize
+pub tine_graph_features::SheetInput::owner: tine_core::model::BlockDto
+pub tine_graph_features::SheetInput::page: alloc::string::String
+pub tine_graph_features::SheetInput::path: alloc::vec::Vec<u32>
+pub tine_graph_features::SheetInput::query: core::option::Option<tine_graph_features::render::render_sheets::QueryRowsInput>
+pub tine_graph_features::SheetInput::rows: alloc::vec::Vec<tine_core::model::BlockDto>
+impl core::clone::Clone for tine_graph_features::SheetInput
+pub fn tine_graph_features::SheetInput::clone(&self) -> tine_graph_features::SheetInput
+impl core::fmt::Debug for tine_graph_features::SheetInput
+pub fn tine_graph_features::SheetInput::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl serde_core::ser::Serialize for tine_graph_features::SheetInput
+pub fn tine_graph_features::SheetInput::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer

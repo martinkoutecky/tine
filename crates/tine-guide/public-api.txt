@@ -1,0 +1,27 @@
+pub mod tine_guide
+pub struct tine_guide::GuideAsset
+pub tine_guide::GuideAsset::bytes: &'static [u8]
+pub tine_guide::GuideAsset::name: &'static str
+pub struct tine_guide::GuidePage
+pub tine_guide::GuidePage::markdown: alloc::string::String
+pub tine_guide::GuidePage::page: tine_core::model::PageDto
+pub tine_guide::GuidePage::title: alloc::string::String
+impl core::clone::Clone for tine_guide::GuidePage
+pub fn tine_guide::GuidePage::clone(&self) -> tine_guide::GuidePage
+impl core::fmt::Debug for tine_guide::GuidePage
+pub fn tine_guide::GuidePage::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl serde_core::ser::Serialize for tine_guide::GuidePage
+pub fn tine_guide::GuidePage::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub struct tine_guide::GuideTemplate
+pub tine_guide::GuideTemplate::markdown: &'static str
+pub tine_guide::GuideTemplate::title: &'static str
+pub const tine_guide::GUIDE_ASSETS: &[tine_guide::GuideAsset]
+pub const tine_guide::GUIDE_COPY_PREFIX: &str
+pub const tine_guide::GUIDE_DISPLAY_PREFIX: &str
+pub const tine_guide::GUIDE_TEMPLATES: &[tine_guide::GuideTemplate]
+pub const tine_guide::QUICK_CAPTURE_PNG: &[u8]
+pub fn tine_guide::bundled_guide_pages() -> alloc::vec::Vec<tine_guide::GuidePage>
+pub fn tine_guide::guide_copy_page_name(&str) -> alloc::string::String
+pub fn tine_guide::guide_link_renames() -> std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>
+pub fn tine_guide::guide_page_name(&str) -> alloc::string::String
+pub fn tine_guide::rewrite_bundled_guide_links(&str, &std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>) -> alloc::string::String
