@@ -53,7 +53,7 @@ pub fn tine_graph_features::config::set_favorites(&tine_store::store::Store, &[a
 pub fn tine_graph_features::config::set_guide_announced(&tine_store::store::Store, bool) -> std::io::error::Result<()>
 pub fn tine_graph_features::config::set_journal_page_title_format(&tine_store::store::Store, &str) -> std::io::error::Result<()>
 pub fn tine_graph_features::config::set_logical_outdenting(&tine_store::store::Store, bool) -> std::io::error::Result<()>
-pub fn tine_graph_features::config::set_preferred_format(&tine_store::store::Store, tine_outline::page_format::Format) -> std::io::error::Result<()>
+pub fn tine_graph_features::config::set_preferred_format(&tine_store::store::Store, tine_base::format::Format) -> std::io::error::Result<()>
 pub fn tine_graph_features::config::set_preferred_workflow(&tine_store::store::Store, &str) -> std::io::error::Result<()>
 pub fn tine_graph_features::config::set_show_brackets(&tine_store::store::Store, bool) -> std::io::error::Result<()>
 pub fn tine_graph_features::config::set_start_of_week(&tine_store::store::Store, u32) -> std::io::error::Result<()>
