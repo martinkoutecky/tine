@@ -135,7 +135,8 @@ impl PageHost {
     /// a conflicted draft is copied recoverably before admission, so
     /// the window's discard after `Applied` loses nothing (L9 review R1).
     /// `Applied` when no conflicted input is held or its copy is durable;
-    /// `Stale` when the file reappeared, `Refused` when the copy or the read
+    /// `Stale` when a held conflicted page's file reappeared (only then is the
+    /// file reread), `Refused` when the copy or the read
     /// failed (input kept either way); `Waiting` while the page is busy.
     fn delete_absent(&self, session: u64, page: &PageId) -> PageOperation {
         let Some((key, spelling, ..)) = self.try_identify(page) else {
