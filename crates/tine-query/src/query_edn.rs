@@ -15,7 +15,8 @@ use serde::Serialize;
 use tine_base::edn::{self, Edn, Mode};
 
 use tine_base::edn::js_whitespace;
-pub use tine_base::edn::{string_end, Form, Kind};
+pub(crate) use tine_base::edn::string_end;
+pub use tine_base::edn::{Form, Kind};
 
 /// The query date-token grammar, which the EDN reader asks about a token its
 /// number reader refuses in the query-syntax and macro modes.
@@ -226,7 +227,7 @@ fn keeps_children(options: &[Form]) -> bool {
 /// `get` returns a stored value as written and `cond->` tests its truthiness, so
 /// exactly the literals `false` and `nil` turn the rule off; any other value, an
 /// absent key and a duplicated key (unreadable as a map) keep it on. O(source bytes).
-pub fn removes_block_children(source: &str) -> bool {
+pub(crate) fn removes_block_children(source: &str) -> bool {
     source.is_empty()
         || edn::forms(source, Mode::Query, date_token)
             .is_none_or(|forms| !keeps_children(option_pairs(&forms)))
@@ -305,7 +306,7 @@ pub enum BeginQueryMatch {
         #[serde(skip_serializing_if = "Option::is_none")]
         title: Option<String>,
         /// The map said `:remove-block-children? false` (or `nil`): OG then keeps every matching
-        /// block, children of matching parents included ([`removes_block_children`]). The query
+        /// block, children of matching parents included (`removes_block_children`). The query
         /// text above cannot carry it for the simple DSL, so the caller forwards it in the macro's
         /// trailing options map.
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]

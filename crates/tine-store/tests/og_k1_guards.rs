@@ -87,12 +87,13 @@ fn fixed_byte_prefixes_are_checked_throughout_core_and_store() {
     let _integration_guard = crate::integration_lock();
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
     let mut violations = Vec::new();
-    // tine-guide and tine-config hold code that moved out of tine-core and
-    // stays under its guard.
+    // tine-guide, tine-config and tine-query hold code that moved out of
+    // tine-core and stays under its guard.
     for source in [
         "tine-core/src",
         "tine-guide/src",
         "tine-config/src",
+        "tine-query/src",
         "tine-store/src",
     ] {
         scan(&root.join(source), &mut violations);

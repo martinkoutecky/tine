@@ -1099,15 +1099,6 @@ pub struct Bounds {
     pub max_bytes: usize,
 }
 
-impl Bounds {
-    pub fn unbounded() -> Bounds {
-        Bounds {
-            max_rows: usize::MAX,
-            max_bytes: usize::MAX,
-        }
-    }
-}
-
 /// One query. Its JSON is pinned by the golden fixtures under
 /// `crates/tine-core/src/query/fixtures/query-ir/` (the TypeScript mirror,
 /// `src/editor/queryIr.ts`, validates the wire variants).
@@ -1178,7 +1169,7 @@ impl Query {
     /// Whether block rows keep only the top-level matches (a match whose
     /// immediate parent also matched is absorbed), OG's rule for every block
     /// result. Only an advanced query can turn it off, with
-    /// `:remove-block-children? false` (see [`crate::query_edn::removes_block_children`]),
+    /// `:remove-block-children? false` (see `query_edn::removes_block_children`),
     /// written in the advanced map itself or in the trailing options map the macro carries.
     /// A BEGIN_QUERY whose map embeds the simple DSL (`{:query (task TODO) ...}`) reaches the
     /// engine as `(task TODO) {:remove-block-children? false}`, so that map is read for an OG

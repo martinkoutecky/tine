@@ -12,7 +12,7 @@ pub(crate) fn like_matches(haystack: &str, pattern: &str) -> bool {
 
 /// Encode literal data in a LIKE pattern; `%`, `_` and `\` are escaped.
 /// Linear in input scalars, with no I/O or failure path.
-pub fn escape_like_literal(text: &str) -> String {
+pub(crate) fn escape_like_literal(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     for ch in text.chars() {
         if matches!(ch, '%' | '_' | '\\') {
@@ -214,7 +214,7 @@ impl Segment {
 impl LikePattern {
     /// Literal prefix when the compiled pattern is exactly `literal%`.
     /// Uses the same decoded tokens as matching; no independent escape grammar.
-    pub fn starts_with_prefix(&self) -> Option<String> {
+    pub(crate) fn starts_with_prefix(&self) -> Option<String> {
         let shape = self.shape.as_ref()?;
         if shape.wildcards != 1 || !shape.trailing_any {
             return None;

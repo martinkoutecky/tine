@@ -453,8 +453,6 @@ pub fn tine_query::ir::ViewKind::deserialize<__D>(__D) -> core::result::Result<S
 pub struct tine_query::ir::Bounds
 pub tine_query::ir::Bounds::max_bytes: usize
 pub tine_query::ir::Bounds::max_rows: usize
-impl tine_query::ir::Bounds
-pub fn tine_query::ir::Bounds::unbounded() -> tine_query::ir::Bounds
 impl core::clone::Clone for tine_query::ir::Bounds
 pub fn tine_query::ir::Bounds::clone(&self) -> tine_query::ir::Bounds
 impl core::cmp::Eq for tine_query::ir::Bounds
@@ -799,7 +797,6 @@ pub fn tine_query::print::word(&str) -> alloc::string::String
 pub mod tine_query::query_edn
 pub use tine_query::query_edn::Form -> tine_base::edn::Form
 pub use tine_query::query_edn::Kind -> tine_base::edn::Kind
-pub use tine_query::query_edn::string_end -> tine_base::edn::string_end
 pub enum tine_query::query_edn::BeginQueryMatch
 pub tine_query::query_edn::BeginQueryMatch::Supported
 pub tine_query::query_edn::BeginQueryMatch::Supported::keeps_block_children: bool
@@ -826,7 +823,6 @@ pub fn tine_query::query_edn::edit_title(&str, &str) -> core::option::Option<all
 pub fn tine_query::query_edn::inspect_begin_query(&str) -> tine_query::query_edn::BeginQueryMatch
 pub fn tine_query::query_edn::options(&str) -> core::option::Option<tine_query::query_edn::Options>
 pub fn tine_query::query_edn::read(&str) -> core::option::Option<tine_base::edn::Form>
-pub fn tine_query::query_edn::removes_block_children(&str) -> bool
 pub fn tine_query::query_edn::split_trailing_map(&str) -> (alloc::string::String, alloc::string::String)
 pub mod tine_query::sort
 pub enum tine_query::sort::SortDecor
@@ -853,12 +849,10 @@ pub struct tine_query::text::LikePattern
 impl tine_query::text::LikePattern
 pub fn tine_query::text::LikePattern::compile(&str) -> tine_query::text::LikePattern
 pub fn tine_query::text::LikePattern::matches(&self, &str) -> bool
-pub fn tine_query::text::LikePattern::starts_with_prefix(&self) -> core::option::Option<alloc::string::String>
 impl core::clone::Clone for tine_query::text::LikePattern
 pub fn tine_query::text::LikePattern::clone(&self) -> tine_query::text::LikePattern
 impl core::fmt::Debug for tine_query::text::LikePattern
 pub fn tine_query::text::LikePattern::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-pub fn tine_query::text::escape_like_literal(&str) -> alloc::string::String
 pub mod tine_query::tql
 pub fn tine_query::tql::page_name_literals(&str) -> alloc::vec::Vec<(core::ops::range::Range<usize>, alloc::string::String)>
 pub mod tine_query::view
