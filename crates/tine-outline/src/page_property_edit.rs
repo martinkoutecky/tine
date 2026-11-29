@@ -1,27 +1,19 @@
 //! The page-properties form's text edit, shared by the window and owner verbs.
 //! Parser-owned entries only; unrelated lines and preamble prose retain bytes.
-use crate::block_regions::parse_document;
+use crate::block_regions::{parse_document, splice, Property};
 
-/// Each page property's LF-line index, key spelling, and whether it is a `#+` row.
-fn entries(raw: &str, org: bool) -> Result<Vec<(usize, String, bool)>, String> {
+/// Each page property's row, with its key spelling and byte ranges.
+fn entries(raw: &str, org: bool) -> Result<Vec<Property>, String> {
     let regions = parse_document(raw, org);
     if regions.quarantined {
         return Err("page properties could not be parsed".into());
     }
-    Ok(regions
-        .page_properties()
-        .map(|p| {
-            (
-                raw[..p.line.0].matches('\n').count(),
-                p.key.clone(),
-                p.directive,
-            )
-        })
-        .collect())
+    Ok(regions.page_properties().cloned().collect())
 }
 
-/// Replace the first match, remove duplicate matches, or prepend a new property
-/// to the first source. Blank values remove. Same policy as the page form.
+/// Write the value into every row of the key, removing nothing but the old
+/// values ([`Property::refill`]), or prepend a new property to the first
+/// source. Blank values remove every row. Same policy as the page form.
 /// O(total source bytes); no I/O or persisted format of its own.
 pub fn set(
     parts: &[String],
@@ -44,33 +36,21 @@ pub fn set(
     let mut out = Vec::new();
     for raw in parts {
         let properties = entries(raw, org)?;
-        let mut lines: Vec<String> = if raw.is_empty() {
+        let rows = properties.iter().filter(|p| p.key.to_lowercase() == lower);
+        if let Some(value) = value {
+            let edits: Vec<_> = rows.map(|p| p.refill(raw, value)).collect();
+            found |= !edits.is_empty();
+            out.push(splice(raw, edits));
+            continue;
+        }
+        let line_of = |p: &Property| raw[..p.line.0].matches('\n').count();
+        let dropped: std::collections::HashSet<_> = rows.map(line_of).collect();
+        found |= !dropped.is_empty();
+        let lines: Vec<&str> = if raw.is_empty() {
             vec![]
         } else {
-            raw.split('\n').map(str::to_owned).collect()
+            raw.split('\n').collect()
         };
-        let mut dropped = std::collections::HashSet::new();
-        for (line, spelling, directive) in &properties {
-            if spelling.to_lowercase() != lower {
-                continue;
-            }
-            if found || value.is_none() {
-                dropped.insert(*line);
-            } else {
-                let old = &lines[*line];
-                let indent = &old[..old.len() - old.trim_start().len()];
-                lines[*line] = if org {
-                    format!(
-                        "{indent}{}{lower}: {}",
-                        if *directive { "#+" } else { ":" },
-                        value.unwrap()
-                    )
-                } else {
-                    format!("{spelling}:: {}", value.unwrap())
-                };
-            }
-            found = true;
-        }
         let mut kept: Vec<_> = lines
             .into_iter()
             .enumerate()
@@ -92,7 +72,7 @@ pub fn set(
             kept.retain(|(i, _)| !empty_drawers.contains(i));
         } else if dropped.contains(&0) {
             if let Some(first) = kept.iter().position(|(_, line)| !line.trim().is_empty()) {
-                if properties.iter().any(|(i, ..)| *i == kept[first].0) {
+                if properties.iter().any(|p| line_of(p) == kept[first].0) {
                     kept.drain(..first);
                 }
             }
@@ -114,7 +94,7 @@ pub fn set(
             // Validate the generated line with the same reader, before touching text.
             if !entries(&line, org)?
                 .iter()
-                .any(|(_, k, _)| k.to_lowercase() == lower)
+                .any(|p| p.key.to_lowercase() == lower)
             {
                 return Err("Invalid page property key".into());
             }
@@ -150,7 +130,7 @@ mod tests {
                 Some("new")
             )
             .unwrap(),
-            ["Tags:: new\n\nprose"]
+            ["Tags:: new\ntags:: new\n\nprose"]
         );
         // A property node after a blank line is prose, not a page property
         // (OG reads only the first node): it keeps its bytes.
@@ -224,5 +204,571 @@ mod tests {
         let out = set(&["\n\nprose".into()], false, "tags", Some("new")).unwrap();
         assert_eq!(out, ["tags:: new\n\n\nprose"]);
         assert_eq!(reading(&out[0]), (vec!["tags".into()], Some("prose")));
+    }
+
+    // Acceptance 8 of `text-directive-refs.md` (W0-W1i, B1), at both writers:
+    // a set made in place writes the value into every row of the key the
+    // writer selects and changes no other byte; no line is deleted.
+    use crate::block_regions::{self, Edit};
+
+    /// mldoc's `spaces`, the table's own copy (the oracle does not call the
+    /// writer's).
+    const SKIP: [char; 4] = [' ', '\t', '\u{c}', '\u{1a}'];
+
+    struct Case {
+        id: String,
+        org: bool,
+        key: String,
+        value: Option<String>,
+        raw: String,
+    }
+    fn case(id: String, org: bool, key: &str, value: Option<&str>, raw: String) -> Case {
+        let (key, value) = (key.to_string(), value.map(str::to_string));
+        Case {
+            id,
+            org,
+            key,
+            value,
+            raw,
+        }
+    }
+
+    /// The as-is writer run's generator loops (`text-directive-refs-gen-edit.py`,
+    /// 4,410 inputs), then the duplicate family: the key twice, the second row in
+    /// both spellings, plain and U+001A-led, every form, page and block.
+    fn generated() -> Vec<Case> {
+        const SUB: &str = "\u{1a}";
+        let leads = [
+            "",
+            " ",
+            "  ",
+            "\t",
+            SUB,
+            "\u{1a}\u{1a}",
+            "\u{1a} ",
+            " \u{1a}",
+            "\t\u{1a}",
+            "\u{1a}\t",
+            "\u{c}",
+            "\u{c}\u{1a}",
+            "\u{feff}",
+            "\u{feff}\u{1a}",
+            "\u{a0}",
+            "\u{3000}",
+            "\u{85}",
+            "\r",
+        ];
+        let forms: [(&str, bool, &str); 13] = [
+            ("md", false, "{k}:: {v}"),
+            ("md2sp", false, "{k}::  {v}"),
+            ("mdtail", false, "{k}:: {v}  "),
+            ("mdempty", false, "{k}::"),
+            ("mdempty1", false, "{k}:: "),
+            ("drawer", true, ":{k}: {v}"),
+            ("drawer2sp", true, ":{k}:  {v}"),
+            ("drawertail", true, ":{k}: {v} "),
+            ("drawerempty", true, ":{k}:"),
+            ("dir", true, "#+{k}: {v}"),
+            ("dir2sp", true, "#+{k}:  {v}"),
+            ("dirtail", true, "#+{k}: {v} "),
+            ("direempty", true, "#+{k}:"),
+        ];
+        let row = |tpl: &str, k: &str, v: &str| tpl.replace("{k}", k).replace("{v}", v);
+        let page = |form: &str, org: bool, lines: &[String], nl: &str| {
+            let lines = lines.join(nl);
+            if form.starts_with("drawer") {
+                [":PROPERTIES:", &lines, ":other: w", ":END:", "Body"].join(nl)
+            } else if org {
+                [&lines, "#+other: w", "", "Body"].join(nl)
+            } else {
+                [&lines, "other:: w", "", "Body"].join(nl)
+            }
+        };
+        let block = |org: bool, lines: &[String], nl: &str| {
+            let lines = lines.join(nl);
+            if org {
+                ["T", ":PROPERTIES:", &lines, ":other: w", ":END:"].join(nl)
+            } else {
+                ["T", &lines, "other:: w"].join(nl)
+            }
+        };
+        let mut out = Vec::new();
+        let ops = [
+            ("set", "old", Some("z")),
+            ("clear", "old", None),
+            ("setother", "other", Some("y")),
+            ("clearother", "other", None),
+        ];
+        for (form, org, tpl) in forms {
+            for lead in leads {
+                for k in ["old", "Old"] {
+                    for nl in ["\n", "\r\n"] {
+                        let text =
+                            page(form, org, &[lead.to_string() + &row(tpl, k, "v [[A]]")], nl);
+                        for (op, key, value) in ops {
+                            let id = format!("{form}|{lead:?}|{k}|{nl:?}|{op}");
+                            out.push(case(id, org, key, value, text.clone()));
+                        }
+                    }
+                }
+            }
+        }
+        for (form, org, tpl) in [forms[0], forms[5], forms[9]] {
+            for lead in [SUB, " ", "\t\u{1a}"] {
+                let line = lead.to_string() + &row(tpl, "old", "v");
+                let text = match form {
+                    "drawer" => [":PROPERTIES:", ":title: T", &line, ":END:", "Body"].join("\n"),
+                    "dir" => ["#+title: T", &line, "", "Body"].join("\n"),
+                    _ => ["title:: T", &line, "", "Body"].join("\n"),
+                };
+                for (op, value) in [("set", Some("z")), ("clear", None)] {
+                    let id = format!("second-{form}|{lead:?}|{op}");
+                    out.push(case(id, org, "old", value, text.clone()));
+                }
+            }
+        }
+        for (form, org, tpl) in &forms[..9] {
+            for lead in leads {
+                for nl in ["\n", "\r\n"] {
+                    let text = block(*org, &[lead.to_string() + &row(tpl, "old", "v [[A]]")], nl);
+                    for (op, value) in [("set", Some("z")), ("clear", None)] {
+                        let id = format!("blk-{form}|{lead:?}|old|{nl:?}|{op}");
+                        out.push(case(id, *org, "old", value, text.clone()));
+                    }
+                }
+            }
+        }
+        assert_eq!(out.len(), 4410, "the generator's family");
+        for (form, org, tpl) in forms {
+            for (k, lead) in [("old", ""), ("Old", ""), ("old", SUB), ("Old", SUB)] {
+                for nl in ["\n", "\r\n"] {
+                    let lines = [row(tpl, "old", "a"), lead.to_string() + &row(tpl, k, "b")];
+                    let texts = [
+                        ("page", page(form, org, &lines, nl)),
+                        ("blk", block(org, &lines, nl)),
+                    ];
+                    for (shape, text) in texts {
+                        for (op, value) in [("set", Some("z")), ("clear", None)] {
+                            let id = format!("dup-{shape}-{form}|{lead:?}|{k}|{nl:?}|{op}");
+                            out.push(case(id, org, "old", value, text.clone()));
+                        }
+                    }
+                }
+            }
+        }
+        out
+    }
+
+    /// The W1f, W1h and B1 witnesses (`in/sol4-min.jsonl`, `in/r7chk*.jsonl`,
+    /// `in/sol5-pad.jsonl`, `in/sol5-move.jsonl`, `in/sol6-*.jsonl`), as `[file/id,
+    /// org, key, value, text]`.
+    fn witnesses() -> Vec<Case> {
+        let rows: Vec<(String, bool, String, Option<String>, String)> =
+            serde_json::from_str(include_str!("../tests/fixtures/property_sets.json")).unwrap();
+        rows.into_iter()
+            .map(|(id, org, key, value, raw)| case(id, org, &key, value.as_deref(), raw))
+            .collect()
+    }
+
+    /// The model's W1i rows: a typed U+001A lead after a kept gap holding a
+    /// byte mldoc does not skip reads with the U+001A.
+    const W1I: [&str; 8] = [
+        "block r7chk3/w1i-bom",
+        "block r7chk3/w1i-nbsp",
+        "block r7chk3/w1i-page-nbsp",
+        "block r7chk3/w1i-u3000",
+        "block sol5-move/blk-bomneither",
+        "block sol6-writer/w1i-drawer",
+        "page r7chk3/w1i-page-nbsp",
+        "page sol6-writer/w1i-drawer",
+    ];
+
+    fn rows(page: bool, raw: &str, org: bool) -> Vec<block_regions::Property> {
+        if page {
+            parse_document(raw, org)
+                .page_properties()
+                .cloned()
+                .collect()
+        } else {
+            block_regions::parse(raw, org).properties
+        }
+    }
+
+    /// The rows of the key the writer edits in place, and the quote-swallowed
+    /// rows it leaves (the writers' unchanged selection).
+    fn selected<'a>(
+        page: bool,
+        c: &Case,
+        rows: &'a [block_regions::Property],
+    ) -> (
+        Vec<&'a block_regions::Property>,
+        Vec<&'a block_regions::Property>,
+    ) {
+        let own = rows.iter().find(|p| p.primary).map(|p| p.region);
+        let swallowed = if page || c.org {
+            Vec::new()
+        } else {
+            crate::swallowed_rows::swallowed_lines(&c.raw, &c.key)
+        };
+        rows.iter()
+            .filter(|p| {
+                if page {
+                    p.key.to_lowercase() == c.key.to_lowercase()
+                } else {
+                    p.key.eq_ignore_ascii_case(&c.key) && (!c.org || Some(p.region) == own)
+                }
+            })
+            .partition(|p| !swallowed.contains(&p.line))
+    }
+
+    /// The input with `value` written into each row (W1: the span replaced, or
+    /// an empty value inserted after the skipped run with a space after the
+    /// delimiter when none is there), and each row's line start in it.
+    fn written(raw: &str, rows: &[&block_regions::Property], value: &str) -> (String, Vec<usize>) {
+        let (mut out, mut at, mut starts) = (String::new(), 0, Vec::new());
+        for p in rows {
+            starts.push(p.line.0 + out.len() - at);
+            let block_regions::Range(start, end) = p.value_range;
+            out.push_str(&raw[at..start]);
+            if start == end && !value.is_empty() {
+                let gap = &raw[start..];
+                let run = gap.len() - gap.trim_start_matches(SKIP).len();
+                if !gap.starts_with(' ') {
+                    out.push(' ');
+                }
+                out.push_str(&gap[..run]);
+                at = start + run;
+            } else {
+                at = end;
+            }
+            out.push_str(value);
+        }
+        out.push_str(&raw[at..]);
+        (out, starts)
+    }
+
+    /// R2's value of a typed value: mldoc's skip, then JavaScript's trim.
+    fn r2(typed: &str) -> &str {
+        crate::editor_text::js_trim(typed.trim_start_matches(SKIP))
+    }
+
+    #[derive(Default)]
+    struct Tally {
+        sets: [usize; 2],
+        added: usize,
+        stuck: usize,
+        skipped: usize,
+        w1i: Vec<String>,
+        wrong: Vec<String>,
+    }
+
+    /// One case at one writer: the output's bytes, then its read-back.
+    fn check(page: bool, c: &Case, t: &mut Tally) {
+        let name = format!("{} {}", if page { "page" } else { "block" }, c.id);
+        let typed = match (&c.value, page) {
+            (Some(v), true) => v.trim(),
+            (Some(v), false) => v.as_str(),
+            (None, _) => "",
+        };
+        let before = rows(page, &c.raw, c.org);
+        let (rows_in_place, stuck) = selected(page, c, &before);
+        let no_row = rows_in_place.is_empty() && stuck.is_empty();
+        if c.value.is_none() || (page && typed.is_empty()) || no_row {
+            t.skipped += 1; // a clear, or a set of a key with no row: r6's output
+            return;
+        }
+        t.sets[usize::from(!page)] += 1;
+        let out = if page {
+            set(&[c.raw.clone()], c.org, &c.key, c.value.as_deref()).map(|o| o.concat())
+        } else {
+            let (key, value) = (c.key.clone(), c.value.clone());
+            block_regions::edit(
+                &c.raw,
+                c.org,
+                Edit::Property {
+                    key,
+                    value,
+                    exact: false,
+                },
+            )
+        };
+        let out = match out {
+            Ok(out) => out,
+            Err(e) => return t.wrong.push(format!("{name}: {e}")),
+        };
+        let (want, mut starts) = written(&c.raw, &rows_in_place, typed);
+        // Add's head row, only where the block writer adds one before the
+        // key's first row (a legacy trailer row).
+        let mut added = None;
+        if out != want && !page && !c.org && out.len() > want.len() {
+            let d = out.len() - want.len();
+            let common = out
+                .bytes()
+                .zip(want.bytes())
+                .take_while(|(a, b)| a == b)
+                .count();
+            let row = format!("{}:: {typed}", c.key);
+            let first = rows_in_place
+                .iter()
+                .chain(&stuck)
+                .map(|p| p.line.0)
+                .min()
+                .unwrap();
+            added = (0..=common.min(first)).rev().find(|&i| {
+                out.get(i + d..) == want.get(i..)
+                    && out.get(..i) == want.get(..i)
+                    && out
+                        .get(i..i + d)
+                        .is_some_and(|s| s.trim_matches(['\r', '\n']) == row)
+            });
+        }
+        if out != want && added.is_none() {
+            return t.wrong.push(format!("{name}: {out:?} != {want:?}"));
+        }
+        if let Some(i) = added {
+            t.added += 1;
+            let d = out.len() - want.len();
+            starts.iter_mut().filter(|s| **s >= i).for_each(|s| *s += d);
+        }
+        let after = rows(page, &out, c.org);
+        let keys = |rows: &[block_regions::Property]| {
+            let mut keys: Vec<_> = rows.iter().map(|p| p.key.to_lowercase()).collect();
+            keys.sort();
+            keys
+        };
+        let mut want_keys = keys(&before);
+        want_keys.extend(added.map(|_| c.key.to_lowercase()));
+        want_keys.sort();
+        if keys(&after) != want_keys {
+            return t
+                .wrong
+                .push(format!("{name}: keys {:?} != {want_keys:?}", keys(&after)));
+        }
+        for s in starts {
+            let row = after
+                .iter()
+                .find(|p| p.line.0 == s && p.key.eq_ignore_ascii_case(&c.key));
+            let read = row.map(|p| p.value.as_str());
+            if read == Some(r2(typed)) {
+                continue;
+            }
+            let w1i = typed.starts_with('\u{1a}');
+            if w1i && read == Some(crate::editor_text::js_trim(typed)) {
+                t.w1i.push(name.clone());
+                continue;
+            }
+            return t
+                .wrong
+                .push(format!("{name}: {out:?} reads {read:?}, typed {typed:?}"));
+        }
+        if !stuck.is_empty() {
+            // Swallowed lines stay byte-identical (`out == want` above); the
+            // AST, which folding reads, has the new value (W1h).
+            t.stuck += 1;
+            let text = tine_text::BlockText::titled(&out, crate::block_text::text_format(c.org));
+            let ast: Vec<_> = (text.tree().iter())
+                .filter_map(|b| match b {
+                    lsdoc::ast::Block::Properties { props, .. } => Some(props),
+                    _ => None,
+                })
+                .flatten()
+                .filter(|p| p.0.eq_ignore_ascii_case(&c.key))
+                .map(|p| p.1.as_str())
+                .collect();
+            // lsdoc's AST value is untrimmed (review `49aa16af3` F2).
+            if ast.is_empty() || ast.iter().any(|v| r2(v) != r2(typed)) {
+                t.wrong.push(format!("{name}: AST {ast:?}"));
+            }
+        }
+    }
+
+    fn table(cases: &[Case]) -> Tally {
+        let mut t = Tally::default();
+        for c in cases {
+            for page in [true, false] {
+                check(page, c, &mut t);
+            }
+        }
+        t.w1i.sort();
+        assert!(
+            t.wrong.is_empty(),
+            "{} wrong:\n{}",
+            t.wrong.len(),
+            t.wrong.join("\n")
+        );
+        t
+    }
+
+    #[test]
+    fn a_generated_set_writes_only_the_values_of_the_keys_rows() {
+        let t = table(&generated());
+        // [page, block] sets made in place; clears and sets of a key with no
+        // row are r6's (pinned below).
+        assert_eq!(
+            (t.sets, t.added, t.stuck, t.skipped),
+            ([1641, 1300], 0, 0, 6711)
+        );
+        assert!(t.w1i.is_empty());
+    }
+
+    #[test]
+    fn a_witness_set_writes_only_the_values_of_the_keys_rows() {
+        let t = table(&witnesses());
+        assert_eq!(
+            (t.sets, t.added, t.stuck, t.skipped),
+            ([84, 143], 29, 20, 349)
+        );
+        assert_eq!(t.w1i, W1I);
+    }
+
+    fn both(org: bool, raw: &str, key: &str, value: Option<&str>) -> [String; 2] {
+        let page = set(&[raw.to_string()], org, key, value).unwrap().concat();
+        let (key, value) = (key.to_string(), value.map(str::to_string));
+        let block = block_regions::edit(
+            raw,
+            org,
+            Edit::Property {
+                key,
+                value,
+                exact: false,
+            },
+        );
+        [page, block.unwrap()]
+    }
+
+    /// Review `49aa16af3` F1: a U+001A-led `old::` line and drawer entry, alone,
+    /// repeated and beside space, tab and FF, LF and CRLF, set and clear, at
+    /// both writers. A set writes the value and keeps the lead (W0, W1b); a
+    /// clear, and the block writer's set where the line is the block's title,
+    /// are r6's output (`out/edit-r6.jsonl`).
+    #[test]
+    fn a_u001a_led_row_is_set_in_place_and_cleared_as_on_r6() {
+        let leads = [
+            "\u{1a}",
+            "\u{1a}\u{1a}",
+            "\u{1a} ",
+            " \u{1a}",
+            "\t\u{1a}",
+            "\u{1a}\t",
+            "\u{c}\u{1a}",
+        ];
+        for lead in leads {
+            for nl in ["\n", "\r\n"] {
+                let md = |row: &str| format!("{lead}old:: {row}{nl}other:: w{nl}{nl}Body");
+                let raw = md("v [[A]]");
+                let title = format!("{lead}old:: v [[A]]{nl}other:: w{nl}old:: z{nl}{nl}Body");
+                assert_eq!(
+                    both(false, &raw, "old", Some("z")),
+                    [md("z"), title],
+                    "{raw:?}"
+                );
+                let cleared = format!("other:: w{nl}{nl}Body");
+                assert_eq!(
+                    both(false, &raw, "old", None),
+                    [cleared, raw.clone()],
+                    "{raw:?}"
+                );
+                let drawer = |row: &str| format!(":PROPERTIES:{nl}{row}:other: w{nl}:END:{nl}Body");
+                let raw = drawer(&format!("{lead}:old: v [[A]]{nl}"));
+                let written = drawer(&format!("{lead}:old: z{nl}"));
+                assert_eq!(
+                    both(true, &raw, "old", Some("z")),
+                    [written.clone(), written]
+                );
+                assert_eq!(
+                    both(true, &raw, "old", None),
+                    [drawer(""), drawer("")],
+                    "{raw:?}"
+                );
+            }
+        }
+    }
+
+    /// A sample of clears and sets of a key with no row, pinned to r6's output
+    /// (`out/edit-r6.jsonl`, `out/sol4-min-r6.jsonl`): `[org, input, key,
+    /// value, page writer, block writer]`.
+    #[test]
+    fn clears_and_new_rows_are_r6s() {
+        let rows = [
+            (
+                true,
+                "\u{1a}#+old: v [[A]]\r\n#+other: w\r\n\r\nBody",
+                "old",
+                None,
+                "#+other: w\r\n\r\nBody",
+                "\u{1a}#+old: v [[A]]\r\n#+other: w\r\n\r\nBody",
+            ),
+            (
+                false,
+                "\u{feff}old:: v [[A]]\nother:: w\n\nBody",
+                "old",
+                Some("z"),
+                "old:: z\n\u{feff}old:: v [[A]]\nother:: w\n\nBody",
+                "\u{feff}old:: z\nother:: w\n\nBody",
+            ),
+            (
+                true,
+                ":PROPERTIES:\r\n:Old:\r\n:other: w\r\n:END:\r\nBody",
+                "old",
+                None,
+                ":PROPERTIES:\r\n:other: w\r\n:END:\r\nBody",
+                ":PROPERTIES:\r\n:other: w\r\n:END:\r\nBody",
+            ),
+            (
+                true,
+                "#+Old: v [[A]]\n#+other: w\n\nBody",
+                "other",
+                None,
+                "#+Old: v [[A]]\n\nBody",
+                "#+Old: v [[A]]\n#+other: w\n\nBody",
+            ),
+            (
+                false,
+                "title:: T\n\t\u{1a}old:: v\n\nBody",
+                "old",
+                None,
+                "title:: T\n\nBody",
+                "title:: T\n\nBody",
+            ),
+            (
+                false,
+                "T\r\n\u{1a}old:: v [[A]]\r\nother:: w",
+                "old",
+                None,
+                "T\r\n\u{1a}old:: v [[A]]\r\nother:: w",
+                "T\r\nother:: w",
+            ),
+            (
+                false,
+                "\u{a0}old:: v [[A]]\nother:: w\n\nBody",
+                "old",
+                None,
+                "\u{a0}old:: v [[A]]\nother:: w\n\nBody",
+                "other:: w\n\nBody",
+            ),
+            (
+                false,
+                "old::  a  \n\u{1a}old:: b\nkeep:: w\n",
+                "old",
+                None,
+                "keep:: w\n",
+                "keep:: w\n",
+            ),
+            (
+                true,
+                "T\n:PROPERTIES:\n\u{1a}:old: v [[A]]\n:other: w\n:END:",
+                "old",
+                None,
+                "T\n:PROPERTIES:\n:other: w\n:END:",
+                "T\n:PROPERTIES:\n:other: w\n:END:",
+            ),
+        ];
+        for (org, raw, key, value, page, block) in rows {
+            assert_eq!(
+                both(org, raw, key, value),
+                [page, block],
+                "{raw:?} {key} {value:?}"
+            );
+        }
     }
 }

@@ -243,7 +243,8 @@ fn legacy_trailing_property_moves_to_the_head_without_touching_body() {
             },
         )
         .unwrap();
-    assert_eq!(out, "Title\nold:: new\nbody");
+    // The head gets the row; the trailer row is refilled in place, not deleted (W1h).
+    assert_eq!(out, "Title\nold:: new\nbody\nold:: new");
 }
 
 #[test]
@@ -394,21 +395,21 @@ fn trailing_builtin_rows_swallowed_by_a_final_quote_stay_owned() {
             )
             .unwrap()
     };
-    // The first collapse of a swallowed row moves it before the quote (the GH #684
-    // placement) so the collapse survives a restart (GH #721 F1); it is no longer
-    // a true -> true rewrite that leaves the row swallowed.
+    // The first collapse of a swallowed row adds an accepted row before the quote
+    // (the GH #684 placement) so the collapse survives a restart (GH #721 F1); the
+    // swallowed line is quote text and stays as written (W1h).
     assert_eq!(
         set(raw, Some("true")),
-        "Outside\ncollapsed:: true\n> Something"
+        "Outside\ncollapsed:: true\n> Something\ncollapsed:: true"
     );
     assert_eq!(set(raw, None), "Outside\n> Something");
-    // Already-stacked rows (as in the report) collapse to one on the next write
-    // and all disappear on expand.
+    // Already-stacked rows (as in the report) stay on the next write, which adds
+    // the accepted row, and all disappear on expand.
     let stacked = "Outside\n> Something\ncollapsed:: true\ncollapsed:: true\ncollapsed:: true";
     assert_eq!(parse(stacked, false).properties.len(), 3);
     assert_eq!(
         set(stacked, Some("true")),
-        "Outside\ncollapsed:: true\n> Something"
+        "Outside\ncollapsed:: true\n> Something\ncollapsed:: true\ncollapsed:: true\ncollapsed:: true"
     );
     assert_eq!(set(stacked, None), "Outside\n> Something");
     // Visible text drops the rows.
@@ -525,23 +526,30 @@ fn collapsing_a_block_with_a_swallowed_row_writes_a_parser_accepted_row() {
     let swallowed = "Outside\n> Something\ncollapsed:: true";
     assert!(!tine_core::DocBlock::new(swallowed.to_string()).collapsed());
     for (raw, expected) in [
-        (swallowed, "Outside\ncollapsed:: true\n> Something"),
+        // The swallowed lines stay as written (W1h).
+        (
+            swallowed,
+            "Outside\ncollapsed:: true\n> Something\ncollapsed:: true",
+        ),
         // A titleless quote: the row goes above it.
-        ("> a\n> b\ncollapsed:: true", "collapsed:: true\n> a\n> b"),
-        // Stacked rows collapse to one.
+        (
+            "> a\n> b\ncollapsed:: true",
+            "collapsed:: true\n> a\n> b\ncollapsed:: true",
+        ),
+        // Stacked rows stay.
         (
             "Outside\n> Something\ncollapsed:: true\ncollapsed:: true",
-            "Outside\ncollapsed:: true\n> Something",
+            "Outside\ncollapsed:: true\n> Something\ncollapsed:: true\ncollapsed:: true",
         ),
         // CRLF is kept.
         (
             "Outside\r\n> Something\r\ncollapsed:: true",
-            "Outside\r\ncollapsed:: true\r\n> Something",
+            "Outside\r\ncollapsed:: true\r\n> Something\r\ncollapsed:: true",
         ),
         // `collapsed:: false` swallowed, collapsing sets true before the quote.
         (
             "Outside\n> Something\ncollapsed:: false",
-            "Outside\ncollapsed:: true\n> Something",
+            "Outside\ncollapsed:: true\n> Something\ncollapsed:: false",
         ),
     ] {
         let out = set(raw, "collapsed", Some("true"));
@@ -567,7 +575,7 @@ fn collapsing_a_block_with_a_swallowed_row_writes_a_parser_accepted_row() {
             "logseq.order-list-type",
             Some("number")
         ),
-        "Outside\nlogseq.order-list-type:: number\n> Something"
+        "Outside\nlogseq.order-list-type:: number\n> Something\nlogseq.order-list-type:: number"
     );
     // A row the parser already accepts (after an id node that ends the quote) and
     // quoted/ordinary lines are not swallowed: nothing moves.
@@ -618,7 +626,7 @@ fn a_property_added_to_a_quote_block_goes_before_the_quote() {
         (
             "> a\n\n> b\ncollapsed:: true",
             "collapsed",
-            "collapsed:: 1\n> a\n\n> b",
+            "collapsed:: 1\n> a\n\n> b\ncollapsed:: true",
         ),
         // A titleless quote followed by ordinary text: the first line is still quoted.
         ("> a\n\nbody", "foo", "foo:: 1\n> a\n\nbody"),

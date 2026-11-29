@@ -27,11 +27,14 @@ it.each([
   const host = document.createElement("div");
   document.body.append(host);
   const dispose = render(() => <Block id="p" />, host);
+  // The swallowed rows are quote text: the first collapse leaves them as written
+  // and adds one accepted row; the first expand removes them all (W1h, r7).
+  const swallowed = rows(raw);
   try {
     for (let i = 0; i < 6; i++) {
       toggleCollapse("p");
       const collapsed = doc.byId.p.collapsed;
-      expect(rows(doc.byId.p.raw)).toBe(collapsed ? 1 : 0);
+      expect(rows(doc.byId.p.raw)).toBe(collapsed ? 1 + (i === 0 ? swallowed : 0) : 0);
       expect(splitProps(doc.byId.p.raw, BUILTIN_HIDE).visible).toBe("Outside\n> Something");
       expect(host.textContent).not.toContain("collapsed::");
     }
@@ -39,10 +42,13 @@ it.each([
   } finally { dispose(); }
 });
 
-it("an expand removes every stacked row and a collapse writes one", () => {
+it("an expand removes every stacked row and a collapse adds one accepted row", () => {
   const stacked = "Outside\n> Something\ncollapsed:: true\ncollapsed:: true\ncollapsed:: true";
   expect(rawWithCollapsed(stacked, false, "md")).toBe("Outside\n> Something");
-  expect(rawWithCollapsed(stacked, true, "md")).toBe("Outside\ncollapsed:: true\n> Something");
+  // The swallowed lines stay as written (W1h, r7).
+  expect(rawWithCollapsed(stacked, true, "md")).toBe(
+    "Outside\ncollapsed:: true\n> Something\ncollapsed:: true\ncollapsed:: true\ncollapsed:: true"
+  );
 });
 
 it("quoted rows and ordinary properties stay content", () => {
@@ -66,8 +72,9 @@ it("the first collapse of a block with a trailing quote row survives a restart",
   try {
     toggleCollapse("p");
     expect(doc.byId.p.collapsed).toBe(true);
-    // What the next load reads: a parser-accepted collapsed property.
-    expect(doc.byId.p.raw).toBe("Outside\ncollapsed:: true\n> Something");
+    // What the next load reads: a parser-accepted collapsed property. The
+    // swallowed line is quote text and stays as written (W1h, r7).
+    expect(doc.byId.p.raw).toBe("Outside\ncollapsed:: true\n> Something\ncollapsed:: true");
     expect(facetsOf(doc.byId.p.raw, "md").properties).toEqual([["collapsed", "true"]]);
     expect(host.textContent).not.toContain("collapsed::");
     toggleCollapse("p");

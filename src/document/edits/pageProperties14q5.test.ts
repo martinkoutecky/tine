@@ -61,11 +61,12 @@ describe("readPageProperties is the rendered page-property set (B1)", () => {
     setPageProperty("Book", "owner", "bob");
     expect(pre("Book")).toBe("#+TITLE:Book\n:PROPERTIES:\n:owner: bob\n:END:\nIntro");
     setPageProperty("Book", "title", "Novel");
-    expect(pre("Book")).toBe("#+title: Novel\n:PROPERTIES:\n:owner: bob\n:END:\nIntro");
+    // Only the value changes: the key's spelling and the empty gap stay (W1c, W1e; r7).
+    expect(pre("Book")).toBe("#+TITLE:Novel\n:PROPERTIES:\n:owner: bob\n:END:\nIntro");
     setPageProperty("Book", "owner", null);
     expect(readPageProperty("Book", "owner")).toBeNull();
     // Our removal emptied the drawer, so the drawer goes too.
-    expect(pre("Book")).toBe("#+title: Novel\nIntro");
+    expect(pre("Book")).toBe("#+TITLE:Novel\nIntro");
   });
 
   it("mixed pre-block + properties-only first root: the writer edits the root line it listed", () => {
@@ -107,11 +108,12 @@ describe("block property Remove/replace is case-insensitive (G3 required neighbo
     expect(doc.byId["B-0"].raw).toBe("title\nbody");
   });
 
-  it("replace keeps one line, in place, with the file's spelling", () => {
+  it("replace writes the value into every duplicate, in place, with the file's spelling", () => {
     load("B", null, ["title\nOwner:: old\nstatus:: x\nOWNER:: dup"]);
     setBlockProperty("B-0", "owner", "new");
-    expect(doc.byId["B-0"].raw).toBe("title\nOwner:: new\nstatus:: x");
-    expect(facetsOf(doc.byId["B-0"].raw, "md").properties).toEqual([["Owner", "new"], ["status", "x"]]);
+    // Every row of the key is refilled; none is deleted (W1g, r7).
+    expect(doc.byId["B-0"].raw).toBe("title\nOwner:: new\nstatus:: x\nOWNER:: new");
+    expect(facetsOf(doc.byId["B-0"].raw, "md").properties).toEqual([["Owner", "new"], ["status", "x"], ["OWNER", "new"]]);
   });
 
   it("a properties-only block (property on its first line) can be removed", () => {

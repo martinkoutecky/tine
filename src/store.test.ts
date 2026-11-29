@@ -2750,11 +2750,12 @@ describe("setBlockProperty placement & fence safety", () => {
     );
   });
 
-  it("removes a legacy trailing property without disturbing the body", () => {
+  it("refills a legacy trailing property in place and removes it without disturbing the body", () => {
     const b = blk("Title\nbody\nold:: legacy");
     load([b]);
     setBlockProperty(b.id, "old", "new");
-    expect(doc.byId[b.id].raw).toBe("Title\nold:: new\nbody");
+    // The head gets the row; the trailer row is refilled, not deleted (W1h, r7).
+    expect(doc.byId[b.id].raw).toBe("Title\nold:: new\nbody\nold:: new");
     setBlockProperty(b.id, "old", null);
     expect(doc.byId[b.id].raw).toBe("Title\nbody");
   });
