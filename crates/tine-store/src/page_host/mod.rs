@@ -22,6 +22,7 @@ mod driver;
 mod driver_tests;
 #[cfg(feature = "test-faults")]
 pub mod faults;
+mod holding;
 mod io;
 mod logical;
 #[cfg(test)]
@@ -50,6 +51,8 @@ mod tests;
 mod writer_census_tests;
 
 use drafts::{Record, Stage, Vehicle};
+#[cfg(test)]
+use holding::Logical;
 use io::{ErrorKind, HostIo, IoFailure, SourceWitness, Witness, WitnessStep};
 use logical::LiveOp;
 use order::{Gates, OperationReply, Removal, Reply, ReplyId};
@@ -446,28 +449,6 @@ struct DraftWorker {
     /// A caller's rename, full or references-only (a deletion writes no
     /// page): another host operation waits for it at most `OPERATION_WAIT` (M6).
     rename: bool,
-}
-
-/// A key's logical state (`Host::logical`).
-#[derive(Clone, Copy, Debug)]
-enum Logical<'a> {
-    /// No page held and no admitted input for it.
-    Absent,
-    /// The applied page; nothing admitted for it is still to apply.
-    Settled(&'a Page),
-    /// Admitted input not applied yet, at the version it carries; never
-    /// clean or published. `conflict` is the in-flight page's.
-    Admitted { version: u64, conflict: bool },
-}
-
-impl Logical<'_> {
-    fn conflict(&self) -> bool {
-        match self {
-            Logical::Absent => false,
-            Logical::Settled(page) => page.conflict,
-            Logical::Admitted { conflict, .. } => *conflict,
-        }
-    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1142,7 +1123,7 @@ impl<F: HostIo> Host<F> {
     }
 
     fn close_clean(&mut self, key: &str) {
-        if self.pages.get(key).is_some_and(Page::clean) && !self.release_blocked(key) {
+        if self.holding(key).close_drops() {
             self.set_page(key, None);
         }
     }
@@ -1273,18 +1254,9 @@ impl<F: HostIo> Host<F> {
         {
             return false;
         }
-        self.keys.iter().all(|key| {
-            let page = self.pages.get(key);
-            #[cfg(test)]
-            assert_eq!(self.draft_of(key), self.logical_drafts().get(key));
-            page.is_none_or(|p| p.clean() || p.risk)
-                && match page.filter(|p| p.risk) {
-                    Some(p) => self.exact_copy(key, p),
-                    // A paired draft still owing a settlement keeps its
-                    // records for the next launch, which reinstalls it.
-                    None => self.draft_of(key).is_none() || self.pair_retains(key),
-                }
-        })
+        self.keys
+            .iter()
+            .all(|key| self.holding(key).switch_may_leave())
     }
 
     fn switch_abort(&mut self) {

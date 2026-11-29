@@ -330,13 +330,7 @@ impl PageHost {
                 .logical_keys()
                 .into_iter()
                 .filter_map(|key| {
-                    let (version, conflict) = match host.logical(&key) {
-                        Logical::Settled(page) if !page.clean() || page.conflict => {
-                            (page.version, page.conflict)
-                        }
-                        Logical::Admitted { version, conflict } => (version, conflict),
-                        _ => return None,
-                    };
+                    let (version, conflict) = host.holding(&key).reported()?;
                     Some(io::UnsavedPage {
                         path: host.fs.spelling(&key),
                         recovered: recovered.get(&key) == Some(&version),
