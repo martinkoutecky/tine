@@ -116,3 +116,31 @@ it("does not trash a duplicate journal after its confirmation outlives the graph
     expect(trash).not.toHaveBeenCalled();
   } finally { dispose(); setJournalConflicts([]); }
 });
+
+it("merges a duplicate day's stray through the keeper check and shows its refusal as the review does", async () => {
+  vi.spyOn(backend(), "getBackupKeep").mockResolvedValue(12);
+  vi.spyOn(backend(), "listBackups").mockResolvedValue([]);
+  const conflicts = [{ title: "Day", files: [
+    { name: "2026_07_22.md", path: "journals/2026_07_22.md", preview: "main", canonical: true },
+    { name: "Day.md", path: "journals/Day.md", preview: "stray", canonical: false },
+  ] }];
+  vi.spyOn(backend(), "listJournalConflicts").mockResolvedValue(conflicts);
+  setJournalConflicts(conflicts);
+  const generic = vi.spyOn(backend(), "mergePages");
+  const merge = vi.spyOn(backend(), "mergeDuplicateJournalDay").mockRejectedValue("that file is not the day's canonical file");
+  const root = document.createElement("div");
+  document.body.append(root);
+  const dispose = render(() => <Settings />, root);
+  try {
+    openSettings("backups");
+    const button = () => [...root.querySelectorAll<HTMLButtonElement>('[data-journal-conflict="journals/Day.md"] button')]
+      .find((b) => b.textContent?.trim() === "Merge");
+    await vi.waitFor(() => expect(button()).toBeDefined());
+    button()!.click();
+    await vi.waitFor(() => expect(toasts().some((toast) => toast.kind === "error"
+      && toast.message === "Couldn’t resolve it: that file is not the day's canonical file")).toBe(true));
+    expect(merge).toHaveBeenCalledWith("journals/2026_07_22.md", "journals/Day.md", ["insert-blocks", "delete-page"], undefined);
+    expect(generic).not.toHaveBeenCalled();
+    expect(toasts().some((toast) => toast.kind === "success")).toBe(false);
+  } finally { dispose(); setJournalConflicts([]); }
+});

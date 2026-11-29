@@ -256,15 +256,16 @@ pub struct RenameProbeText {
 /// rename's name map (`old` and every namespace descendant a file owns, as
 /// [`plan_rename`] pairs them, with `new` as the destination) and its own
 /// rewrite: the window's check before a rename that must leave a stuck page
-/// alone (GH #535). Read-only: one published view (no walk), one inventory
-/// of `old`'s namespace, then O(text bytes) per text.
+/// alone (GH #535). Read-only: one [`Store::plan_view`] (a stat walk of
+/// graph text), one inventory of `old`'s namespace, then O(text bytes) per
+/// text.
 pub fn rename_would_change(
     store: &Store,
     old: &str,
     new: &str,
     texts: &[RenameProbeText],
 ) -> io::Result<Vec<bool>> {
-    let graph = view(store)?;
+    let graph = store.plan_view().map_err(load_error)?;
     let old_key = refs::normalize(old);
     let owned = graph.inventory(tine_store::InventoryScope::FilesAtOrUnder(&old_key));
     let mut renames: HashMap<String, String> = owned
@@ -464,29 +465,19 @@ pub struct IdentityFollow {
 /// when the file at `path` still answers to `old`, is a journal or is gone,
 /// or when `old` still names some page or alias (a stored favorite still
 /// opens a page). Callers: the CLI owner after a page write, the window after
-/// it observed the identity change. Cost: one published-view inventory scan,
-/// one stat walk if the change is not yet published, plus the config step
+/// it observed the identity change. Cost: one [`Store::plan_view`] (a stat
+/// walk of graph text), one inventory scan of it, plus the config step
 /// (O(config.edn bytes)).
 pub fn follow_page_identity(store: &Store, path: &str, old: &str) -> io::Result<IdentityFollow> {
-    let named = |graph: &tine_store::WholeGraph| {
-        graph
-            .inventory(tine_store::InventoryScope::All)
-            .0
-            .iter()
-            .find(|entry| {
-                !entry.is_journal && physical(&entry.target).iter().any(|id| id.as_str() == path)
-            })
-            .map(|entry| entry.name.clone())
-    };
-    let mut graph = view(store)?;
-    let mut name = named(&graph);
-    if name
-        .as_deref()
-        .is_none_or(|name| refs::same_page(name, old))
-    {
-        graph = (*store.plan_view().map_err(load_error)?).clone();
-        name = named(&graph);
-    }
+    let graph = store.plan_view().map_err(load_error)?;
+    let name = graph
+        .inventory(tine_store::InventoryScope::All)
+        .0
+        .iter()
+        .find(|entry| {
+            !entry.is_journal && physical(&entry.target).iter().any(|id| id.as_str() == path)
+        })
+        .map(|entry| entry.name.clone());
     let Some(name) = name.filter(|name| !refs::same_page(name, old)) else {
         return Ok(IdentityFollow::default());
     };
@@ -1235,6 +1226,19 @@ fn trash_rescue_source(store: &Store, src: &FileId, rev: FileRev) -> io::Result<
 /// of both pages (DESIGN §3.1): their unsaved input is saved first. Cost O(source + survivor
 /// bytes and blocks) per try; four complete attempts maximum.
 pub fn merge_pages(store: &Store, host: &PageHost, src_rel: &str, dst_rel: &str) -> io::Result<()> {
+    merge_pages_checked(store, host, src_rel, dst_rel, || Ok(()))
+}
+
+/// [`merge_pages`] whose plan first runs `check`, a refusal of the pairing
+/// that must hold on the disk the plan reads: it runs after the flush of
+/// unsaved input and on every replan, before the merge reads either file.
+pub(crate) fn merge_pages_checked(
+    store: &Store,
+    host: &PageHost,
+    src_rel: &str,
+    dst_rel: &str,
+    check: impl Fn() -> io::Result<()>,
+) -> io::Result<()> {
     let src = text_file(store, src_rel)?;
     let dst = text_file(store, dst_rel)?;
     if src == dst {
@@ -1283,6 +1287,7 @@ pub fn merge_pages(store: &Store, host: &PageHost, src_rel: &str, dst_rel: &str)
     // blocks), from one draft, so a crash between them completes the
     // deletion at relaunch rather than appending the blocks twice.
     let plan = || {
+        check()?;
         let survivor = merged_survivor(store, &src_id, &dst_id, None)?;
         let mut op = crate::retained::plan(transaction(&survivor))?;
         op.moves.push((dst_id.clone(), src_id.clone()));

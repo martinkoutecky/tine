@@ -1,11 +1,11 @@
-//! The view a destructive plan reads: built only by [`Store::plan_view`]
+//! The view a read that decides a write reads: built only by [`Store::plan_view`]
 //! (after its walk) and [`PlanView::latest`].
 /// The published view after one stat walk of graph text and `config.edn`,
-/// taken after the initial parse; a destructive plan reads it. It holds a file an
-/// external edit put on disk before the walk, published or not (the
-/// watcher's 200 ms debounce, Poll mode's 3 s, a watch that reports nothing
-/// on some network mounts); a file that changes after the walk and is not
-/// yet published is not seen.
+/// taken after the initial parse; a read that decides a write reads it. It
+/// holds a file an external edit put on disk before the walk, published or
+/// not (the watcher's 200 ms debounce, Poll mode's 3 s, a watch that reports
+/// nothing on some network mounts); a file that changes after the walk and is
+/// not yet published is not seen.
 #[derive(Clone)]
 pub struct PlanView(super::WholeGraph);
 

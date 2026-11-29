@@ -1236,7 +1236,9 @@ function BackupsTab(): JSX.Element {
 // Duplicate journal days expose per-file reconcile actions.
 function JournalConflictsPanel(): JSX.Element {
   void refreshJournalConflicts(); // refresh when the Backups tab opens
-  const reconcile = async (op: (saveFirst?: string) => Promise<void>, ok: Msg, saveFirst?: string) => {
+  // `resolves`: the action resolves the duplicate day (Merge), so it fails as
+  // the review's Apply does.
+  const reconcile = async (op: (saveFirst?: string) => Promise<void>, ok: Msg, resolves = false, saveFirst?: string) => {
     const owner = bindingOwner();
     try {
       const result = await writeOwned(owner, op(saveFirst));
@@ -1244,8 +1246,9 @@ function JournalConflictsPanel(): JSX.Element {
       pushToast(ok, "success");
       await refreshJournalConflicts();
     } catch (e) {
-      if (!owner() || showRewriteRefusal(e, async (file) => { if (owner()) await reconcile(op, ok, file); })) return;
-      pushToast(msg("settings-ui-couldn-t-do-that", { value1: String(e) }), "error");
+      if (!owner() || showRewriteRefusal(e, async (file) => { if (owner()) await reconcile(op, ok, resolves, file); })) return;
+      if (resolves) pushToast(msg("conflict-resolution-couldn-t-resolve-it", { error: String(e) }), "error");
+      else pushToast(msg("settings-ui-couldn-t-do-that", { value1: String(e) }), "error");
     }
   };
   const trashFile = async (name: string) => {
@@ -1283,8 +1286,9 @@ function JournalConflictsPanel(): JSX.Element {
                     file={f}
                     onOpen={() => openFileRow(f, c.title)}
                     onMerge={!f.canonical && canonical ? () => void reconcile(
-                      (file) => backend().mergePages(f.path, canonical.path, ["insert-blocks", "delete-page"], file),
+                      (file) => backend().mergeDuplicateJournalDay(canonical.path, f.path, ["insert-blocks", "delete-page"], file),
                       msg("settings-journal-file-merged", { name: f.name, canonical: canonical.name }),
+                      true,
                     ) : undefined}
                     onRename={(n) => void reconcile(
                       () => backend().renameFileToPage(f.path, n, "rename-page"),

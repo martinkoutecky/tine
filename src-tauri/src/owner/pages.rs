@@ -251,7 +251,7 @@ pub(super) fn rename_named_page(slot: &GraphSlot, args: &Value) -> Result<Value,
     // It rewrites referrers too, so no command writes the graph meanwhile, and
     // its name resolves after the commands ahead of it have landed (GH #842).
     let _turn = write::graph_turn(slot)?;
-    let page = rename_source(slot, &whole_graph(slot)?, &args.old)?;
+    let page = rename_source(slot, &*super::verbs::plan_view(slot)?, &args.old)?;
     flush_window(slot, None)?;
     let parsed = page
         .as_ref()

@@ -220,7 +220,11 @@ mod tests {
         assert!(
             renamed[..renamed.find("\n}\n").unwrap()].contains("page_gone(app, slot, Some(old)")
         );
-        for name in ["merge_pages", "rename_file_to_page"] {
+        for name in [
+            "merge_pages",
+            "merge_duplicate_journal_day",
+            "rename_file_to_page",
+        ] {
             assert!(
                 body(commands, name).contains("crate::seen::page_gone(&app, &slot"),
                 "{name}"
