@@ -60,8 +60,8 @@ Settings → Keyboard shortcuts, without a default key. Settings → Appearance
 groups its switch with **Show/Hide comments**. It controls the row tint and its
 tooltip only (GH #896's definition of a mark); author chips, comment headers and comment
 visibility remain available. Marks are shown by default, preserving the prior
-default. The device preference uses the existing display-preference writer;
-refused storage leaves its value unchanged and uses the existing error toast.
+default. The device preference uses the display-preference door; when storage
+refuses the write, the change still takes effect and the door's toast says it was not saved.
 
 Cost: the tint is CSS on one class and one tooltip attribute per authored row;
 it adds no DOM element, listener or signal beyond the row's existing author fact

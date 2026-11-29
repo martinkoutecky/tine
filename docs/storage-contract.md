@@ -2,7 +2,8 @@
 
 The graph files are the durable record. A save compares the caller's revision with
 the current file, then publishes whole bytes through a synced temporary file.
-A create uses a no-clobber rename; replacing an existing page uses an ordinary
+A create uses a no-replace rename (where the file system refuses the flag, an
+absence check then a rename); replacing an existing page uses an ordinary
 rename after the final guard. Another local writer can
 replace that file between the final comparison and rename; mandatory cross-process
 locks are outside this plain-file contract. The editor retains unsaved content
@@ -13,8 +14,15 @@ Every such write takes one recipe, `PreparedWrite` in
 `.{name}.{pid}.{seq}{tag}.tmp` (tag `""` for a replacing write, `.new`,
 `.private` (owner-only from creation), `.restore` or `.capture`; a long name's
 stem is cut so the temporary fits whenever the name does) is written and
-fsynced, the caller's final guard runs, the file is renamed into place
-(no-clobber for a create) and its directory is fsynced: one temporary file,
+fsynced; a write over a base then makes its final comparison
+(`PreparedWrite::publish_if`: the target read up to one byte past the base,
+then compared) after the temporary is durable, immediately before the page
+host's containment check and the rename, with nothing else between; the file is
+renamed into place (a create is a no-replace rename where the file system
+honours the flag; where it refuses it, an absence check then a rename, see
+the rename table below) and its
+directory is fsynced. Another program's write landing between the start of
+that read and the rename call is still overwritten (the R1 window). One temporary file,
 two fsyncs and one rename per write, whether the source is bytes or a
 byte-capped open file (on Windows a graph folder's rename is write-through and
 its directory is not flushed). Restore's directory-handle copy and a streamed
@@ -367,6 +375,10 @@ which have no multi-file rollback; a failed one keeps the input in custody.
 The page host revalidates each graph path at the actual I/O boundary, using
 the store's bounded ancestor containment check: before reads, directory and
 temporary-file creation, and again immediately before publication or trash.
+One read comes before its check: a write's final comparison
+(`PreparedWrite::publish_if`) reads the target up to one byte past its base and
+only compares those bytes; the containment check then runs before the rename,
+so a relinked folder can be read for that comparison but is never written.
 Trash destinations and directory syncs use the same boundary. Recovered draft
 registration checks containment before resolving a disk spelling; an unsafe or
 uncheckable target keeps its logical key and draft, and its I/O fails untouched.
@@ -3046,8 +3058,8 @@ seam (`page_host/production.rs`, `cost_counters`). No transport bytes.
 ### Rename reads (GH #623, QF3b)
 
 A rename opens each rewritten referrer five times: the planner's read,
-PagePlan's base-revision stage, the host admission load, the final guard inside
-`atomic_write_with_check`, and the publication read. The planner names only
+PagePlan's base-revision stage, the host admission load, the final comparison
+inside `PreparedWrite::publish_if`, and the publication read. The planner names only
 the renamed page's own files (`WholeGraph::inventory(InventoryScope::FilesAtOrUnder)`), not the
 whole-graph inventory. It queues each unmoved, marker-free referrer with
 `PagePlan::rewrite_refs_prepared` and the old/new text already selected by

@@ -49,22 +49,21 @@ const TS_BASELINE: Record<string, number> = {
   "src/assetCache.ts": 1,
   "src/backend.ts": 1,
   "src/components/ExportModal.tsx": 1,
-  "src/components/LinkedReferences.tsx": 2,
-  "src/components/Macro.tsx": 1,
+  "src/components/LinkedReferences.tsx": 1,
   "src/components/MediaMacros.tsx": 1,
   "src/components/UnlinkedReferences.tsx": 1,
   "src/editor/htmlPaste.ts": 1,
   "src/favorites.ts": 1,
   "src/gpu.ts": 1,
-  "src/graph.ts": 1,
   "src/mediaEditorSettings.ts": 1,
+  // The preference door: a refused read gives the default with a toast (it replaced ten such catches).
+  "src/prefs/index.ts": 1,
   "src/publishedPermalink.ts": 1,
   "src/render/hiccup.ts": 1,
   "src/render/inline.tsx": 1,
   "src/session.ts": 1,
   "src/sheet/exportSheets.ts": 1,
   "src/themeGallery.ts": 1,
-  "src/ui.ts": 5,
   "src/workspaces.ts": 1
 };
 

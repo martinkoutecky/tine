@@ -9,7 +9,9 @@ pub enum Phase {
     Read,
     /// A page's synced temporary file.
     PageTemp,
-    /// A page temporary's publication (no-replace create or replace).
+    /// A page temporary's guarded publication: the comparison with the
+    /// expected bytes, the containment check and the rename (no-replace for
+    /// a create).
     PageRename,
     /// The page directory's sync after a publication.
     PageSync,
@@ -88,6 +90,14 @@ impl WitnessStep {
     pub(super) fn index(self) -> usize {
         self as usize
     }
+}
+
+/// `HostIo::page_publish`'s answer: published, or the page file no longer
+/// holds the expected bytes and nothing was renamed (the temp stays).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum PagePublished {
+    Done,
+    Changed,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -184,7 +194,10 @@ pub(super) trait HostIo {
         None
     }
     fn page_temp(&mut self, page: &str, bytes: &Text) -> IoResult<()>;
-    fn page_rename(&mut self, page: &str) -> IoResult<()>;
+    /// Publish the page's temp only while its file still holds `expected`
+    /// (`None`: absent, a no-replace create), comparing as the last step
+    /// before the containment check and the rename, with nothing between.
+    fn page_publish(&mut self, page: &str, expected: Option<&[u8]>) -> IoResult<PagePublished>;
     fn page_sync(&mut self, page: &str) -> IoResult<Witness>;
     /// A durability witness for the page's current file (a paired
     /// receiver's check, which compares its bytes): it is still the file

@@ -227,7 +227,7 @@ describe("Settings progressive disclosure and search", () => {
     await tick();
     expect(button.getAttribute("aria-expanded")).toBe("false");
     expect(document.activeElement).toBe(button);
-    expect(localStorage.getItem("tine.settings.advanced.editor")).toBe("0");
+    expect(localStorage.getItem("tine.settings.advanced.editor")).toBeNull();
     dispose();
   });
 });

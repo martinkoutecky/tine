@@ -87,7 +87,7 @@ describe("GH #161 P1A1-F2 Settings shortcut recording", () => {
       await tick();
       expect(shortcutOverrides()).toEqual({});
       expect(keycap()!.textContent).toBe("mod+f");
-      expect(localStorage.getItem(SHORTCUTS_KEY)).toBe("{}");
+      expect(localStorage.getItem(SHORTCUTS_KEY)).toBeNull();
 
       // Restore the remap for the recorder cancellation assertions below.
       keycap()!.click();

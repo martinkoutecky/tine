@@ -1,3 +1,5 @@
+import { prefChoices, type PrefValue } from "../prefs";
+
 export const COLORS = ["yellow", "green", "blue", "red", "purple"];
 export const COLOR_RGB: Record<string, string> = {
   yellow: "255, 226, 86",
@@ -9,5 +11,5 @@ export const COLOR_RGB: Record<string, string> = {
 export const COLOR_RGBA: Record<string, string> = Object.fromEntries(
   Object.entries(COLOR_RGB).map(([key, value]) => [key, `rgba(${value}, 0.4)`]),
 );
-export const PDF_THEMES = ["light", "warm", "dark"] as const;
-export type PdfTheme = (typeof PDF_THEMES)[number];
+export const PDF_THEMES = prefChoices("pdfTheme");
+export type PdfTheme = PrefValue<"pdfTheme">;

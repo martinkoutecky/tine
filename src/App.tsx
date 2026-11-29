@@ -46,7 +46,8 @@ import { InPageFind } from "./components/InPageFind";
 import { installKeybindings } from "./keybindings";
 import { installFileDrop } from "./filedrop";
 import { installBlockSelectionDrag } from "./blockDrag";
-import { applyCustomCssChange, applyGraphConfigChange, loadGraphPath, persistedGraphPath } from "./graph";
+import { applyCustomCssChange, applyGraphConfigChange, loadGraphPath } from "./graph";
+import { pref } from "./prefs";
 import { installPageIndex, linkTarget } from "./pageIndex";
 import { t, msg } from "./i18n";
 import { scheduleAutomaticUpdateCheck, setUpdateExitGuard } from "./update";
@@ -739,7 +740,7 @@ export function App(): JSX.Element {
     } catch {
       startup = "";
     }
-    const graphPath = injected || startup || persistedGraphPath();
+    const graphPath = injected || startup || pref("graphPath");
     dbg(`loading graph: ${graphPath || "(default/configured)"}`);
     try {
       await loadGraphPath(graphPath);

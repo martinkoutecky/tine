@@ -245,7 +245,7 @@ impl Driver {
             "flush" | "flushDel" => self.host.busy(&key(p)),
             "check" | "rename" | "dirSync" | "saveFail" => self.host.job.as_ref()
                 .is_some_and(|j| self.host.worker.as_ref().is_some_and(|w| w.pages.contains(&j.page))
-                    || name == "check" && j.phase == SavePhase::Check && self.host.allocator_busy()
+                    || name == "check" && matches!(j.phase, SavePhase::Check | SavePhase::Publish) && self.host.allocator_busy()
                     && j.base != Base::Known(self.host.fs.files.get(&format!("graph/{}", j.page)).cloned())),
             "draftSync" => self.host.worker.is_some(),
             "opRename" => self.host.worker.is_some() || self.host.allocator_busy(),
@@ -321,7 +321,7 @@ impl Driver {
             self.compare("physical scheduler apply disposition");
             return taken && refusals == self.occupied_refusals + self.queued_refusals;
         }
-        if self.oracle.next(name, args).is_none() {
+        if !self.publishes(name) && self.oracle.next(name, args).is_none() {
             match name {
                 "flush" | "flushDel" => {
                     assert_eq!(self.host.start_save(&key(p)), Disposition::Disabled)

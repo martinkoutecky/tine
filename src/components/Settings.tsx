@@ -105,6 +105,7 @@ import { writePreference, loadPreference } from "../preferenceWrites";
 import { bindingOwner, graphOwner, latestOwner, readOwned, writeOwned } from "../owned";
 import { readOr } from "../resourceRead";
 import { activeWindow, listen, queryAllWindows } from "../windowRealm";
+import { pref, setPref } from "../prefs";
 const TABS: { id: SettingsTabId; label: Msg }[] = [
   { id: "appearance", label: msg("settings-ui-appearance") },
   { id: "themes", label: msg("themes-themes") },
@@ -464,22 +465,12 @@ function OgField(props: {
 
 function AdvancedSection(props: { tab: SettingsTabId; forceOpen: boolean; children: JSX.Element }): JSX.Element {
   const layerId = `settings-advanced-${createUniqueId()}`;
-  const key = `tine.settings.advanced.${props.tab}`;
-  let initial = false;
-  try { initial = localStorage.getItem(key) === "1"; }
-  catch { pushToast(msg("settings-ui-could-not-load-advanced-section-preference"), "error"); }
-  const [open, setOpen] = createSignal(initial);
+  const tab = props.tab;
+  const [open, setOpen] = createSignal(pref("settingsAdvanced", tab));
   let button: HTMLButtonElement | undefined;
   const expanded = () => props.forceOpen || open();
-  const persist = (value: boolean) => {
-    try { localStorage.setItem(key, value ? "1" : "0"); }
-    catch { pushToast(msg("settings-ui-could-not-save-advanced-section-preference"), "error"); }
-  };
-  const toggle = () => {
-    const next = !open();
-    setOpen(next);
-    persist(next);
-  };
+  const persist = (value: boolean) => setPref("settingsAdvanced", value, tab);
+  const toggle = () => setOpen(persist(!open()));
   createEffect(() => {
     if (!open() || props.forceOpen) return;
     const unregister = registerTransientLayer({

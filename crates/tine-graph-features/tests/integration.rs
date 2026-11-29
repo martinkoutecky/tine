@@ -315,6 +315,9 @@ mod query_owner_context;
 #[path = "query_publication.rs"]
 mod query_publication;
 
+#[path = "selection_view.rs"]
+mod selection_view;
+
 #[path = "publication_sources.rs"]
 mod publication_sources;
 

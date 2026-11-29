@@ -5,8 +5,8 @@
 //! witnesses, not logical drafts. Only drafts::scan selects logical records.
 //! Reconstruct this adapter after a process crash to enumerate actual survivors.
 use super::io::{
-    DraftStatus, ErrorKind, HostIo, IoFailure, IoResult, MoveResult, Phase, SourceWitness, Witness,
-    WitnessStep,
+    DraftStatus, ErrorKind, HostIo, IoFailure, IoResult, MoveResult, PagePublished, Phase,
+    SourceWitness, Witness, WitnessStep,
 };
 use super::Text;
 #[path = "production_guard.rs"]
@@ -15,7 +15,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
-use tine_files::atomic_file::PreparedWrite;
+use tine_files::atomic_file::{PreparedWrite, Published};
 use tine_files::directory_durability::{self as durability, DirectoryWitness};
 
 pub(super) struct ProductionIo {
@@ -28,7 +28,6 @@ pub(super) struct ProductionIo {
     page_temps: BTreeMap<String, PreparedWrite>,
     draft_temps: BTreeMap<String, PreparedWrite>,
     draft_payloads: BTreeMap<String, Vec<u8>>,
-    creates: BTreeMap<String, bool>,
     readable: BTreeMap<String, Vec<u8>>,
     durable: BTreeMap<String, Vec<u8>>,
     /// Names renamed or unlinked since the last directory sync: the only
@@ -148,7 +147,6 @@ impl ProductionIo {
             trash: trash.to_path_buf(),
             page_temps: BTreeMap::new(),
             draft_temps: BTreeMap::new(),
-            creates: BTreeMap::new(),
             draft_payloads: BTreeMap::new(),
             durable: BTreeMap::new(),
             readable: BTreeMap::new(),
@@ -882,7 +880,6 @@ impl HostIo for ProductionIo {
 
     fn page_finish(&mut self, page: &str) {
         self.page_temps.remove(page);
-        self.creates.remove(page);
         self.publications.remove(page);
     }
 
@@ -895,14 +892,10 @@ impl HostIo for ProductionIo {
         self.check_path(&self.page_path(page))?;
         match read_observed(&self.page_path(page)) {
             Ok((bytes, stamp)) => {
-                self.creates.insert(page.into(), false);
                 self.stamp(page, stamp);
                 Ok(Some(bytes.into()))
             }
-            Err(error) if error.kind() == io::ErrorKind::NotFound => {
-                self.creates.insert(page.into(), true);
-                Ok(None)
-            }
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
             Err(error) => Err(failure(error)),
         }
     }
@@ -929,25 +922,37 @@ impl HostIo for ProductionIo {
         Ok(())
     }
 
-    fn page_rename(&mut self, page: &str) -> IoResult<()> {
+    fn page_publish(&mut self, page: &str, expected: Option<&[u8]>) -> IoResult<PagePublished> {
         self.before(super::io::Phase::PageRename)?;
-        self.check_path(&self.page_path(page))?;
-        self.durable_pages.remove(page);
-        let prepared = self.page_temps.remove(page).ok_or(IoFailure {
+        let path = self.page_path(page);
+        let mut prepared = self.page_temps.remove(page).ok_or(IoFailure {
             kind: ErrorKind::Io,
             completed: false,
             operation: None,
             os_error: None,
         })?;
-        #[cfg(test)]
-        crate::model::assert_checked_target(&self.page_path(page));
-        prepared
-            .publish(self.creates.get(page).copied().unwrap_or(false))
-            .map_err(failure)?;
+        // The containment check, immediately before the rename.
+        let mut refused = None;
+        let published = prepared.publish_if(expected, || {
+            if let Err(error) = self.check_path(&path) {
+                refused = Some(error);
+                return Err(io::Error::other("page path failed its check"));
+            }
+            #[cfg(test)]
+            crate::model::assert_checked_target(&path);
+            self.durable_pages.remove(page);
+            Ok(())
+        });
+        match published.map_err(|error| refused.unwrap_or_else(|| failure(error)))? {
+            Published::Done => {}
+            Published::Changed { .. } => {
+                self.page_temps.insert(page.into(), prepared);
+                return Ok(PagePublished::Changed);
+            }
+        }
         // The publication read (GH #623): the bytes now at the path with
         // their handle's stamp, instead of the watcher's open and hash. A
         // failed read leaves the watcher its own stamp.
-        let path = self.page_path(page);
         let stamps = self
             .check_path(&path)
             .ok()
@@ -955,7 +960,7 @@ impl HostIo for ProductionIo {
             .flatten();
         self.stamp(page, stamps.as_ref().map(|(before, _)| before.clone()));
         self.publications.insert(page.into(), stamps);
-        Ok(())
+        Ok(PagePublished::Done)
     }
 
     fn take_stamp(&mut self, page: &str) -> Option<crate::watch::Stamp> {

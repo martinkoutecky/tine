@@ -195,9 +195,10 @@ fn l9_root_binding_cost_is_metadata_only_and_independent_of_page_size() {
         let stamps = crate::watch::STAMPS_BY_PATH.with(|count| count.get());
         let writes = tine_files::atomic_file::TEMP_WRITES.with(|counts| counts.get());
         assert_eq!(writes, (1, body.len() as u64));
-        // M3-1: six root probes plus one post-sync publication metadata probe,
-        // formerly six plus zero, for both 1 and 60 blocks; no payload reread.
-        assert_eq!((checks, stamps), (6, 1));
+        // M3-1: five root probes (six while the base comparison was a step
+        // of its own) plus one post-sync publication metadata probe, for both
+        // 1 and 60 blocks; no payload reread.
+        assert_eq!((checks, stamps), (5, 1));
         eprintln!("L9 I-25 blocks={blocks}: root identity checks={checks}, post-sync metadata probes={stamps}, total={}, payload writes={writes:?}; added files=0 bytes=0 transport=0", checks + stamps as u64);
         measured.push(checks);
     }
@@ -223,7 +224,7 @@ fn l9_replaced_root_refuses_every_host_graph_io_boundary() {
         let failed = match phase {
             Phase::Read => f.host.fs.read_page("a.md").is_err(),
             Phase::PageTemp => f.host.fs.page_temp("c.md", &text("input")).is_err(),
-            Phase::PageRename => f.host.fs.page_rename("c.md").is_err(),
+            Phase::PageRename => f.host.fs.page_publish("c.md", None).is_err(),
             Phase::TrashMove => f.host.fs.trash_move("a.md", "payload").result.is_err(),
             _ => unreachable!(),
         };
@@ -321,7 +322,7 @@ fn l8_01_actual_io_rechecks_after_admission_and_after_temp() {
         let refused = match phase {
             Phase::Read => f.host.fs.read_page("a.md").is_err(),
             Phase::PageTemp => f.host.fs.page_temp("a.md", &text("typed")).is_err(),
-            Phase::PageRename => f.host.fs.page_rename("a.md").is_err(),
+            Phase::PageRename => f.host.fs.page_publish("a.md", Some(b"old")).is_err(),
             Phase::TrashMove => f.host.fs.trash_move("a.md", "payload").result.is_err(),
             _ => unreachable!(),
         };

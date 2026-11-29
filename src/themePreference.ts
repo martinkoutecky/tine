@@ -2,20 +2,9 @@ import { msg } from "./i18n";
 import { createSignal } from "solid-js";
 import { syncSystemBarAppearance } from "./systemBars";
 import { pushToast } from "./toasts";
-import { persistThemePreference } from "./ui";
+import { pref, setPref, type PrefValue } from "./prefs";
 
-const THEME_KEY = "logseq-claude.theme";
-export type ThemePreference = "light" | "dark" | "system";
-
-function loadThemePreference(): ThemePreference {
-  try {
-    const value = localStorage.getItem(THEME_KEY);
-    if (value === "dark" || value === "light" || value === "system") return value;
-  } catch {
-    if (typeof localStorage !== "undefined") pushToast(msg("theme-preference-could-not-load-theme-preference"), "error");
-  }
-  return "light";
-}
+export type ThemePreference = PrefValue<"theme">;
 
 let colorSchemeMql: MediaQueryList | null | undefined;
 function colorSchemeQuery(): MediaQueryList | null {
@@ -33,7 +22,7 @@ export function resolveTheme(pref: ThemePreference): "light" | "dark" {
   return pref === "system" ? (colorSchemeQuery()?.matches ? "dark" : "light") : pref;
 }
 
-export const [appearancePreference, setAppearancePreferenceSignal] = createSignal<ThemePreference>(loadThemePreference());
+export const [appearancePreference, setAppearancePreferenceSignal] = createSignal(pref("theme"));
 export const [theme, setTheme] = createSignal<"light" | "dark">(resolveTheme(appearancePreference()));
 let colorSchemeListening = false;
 const onColorSchemeChange = () => { if (appearancePreference() === "system") applyTheme(); };
@@ -60,8 +49,7 @@ export function applyTheme() {
 
 /** Persist and apply Light, Dark or System. Storage errors keep this session's
  * choice and show a toast. Cost: O(1) plus one local write and native update. */
-export function setAppearancePreference(pref: ThemePreference) {
-  setAppearancePreferenceSignal(pref);
-  persistThemePreference(THEME_KEY, pref);
+export function setAppearancePreference(choice: ThemePreference) {
+  setAppearancePreferenceSignal(setPref("theme", choice));
   applyTheme();
 }

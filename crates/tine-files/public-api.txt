@@ -22,6 +22,19 @@ impl core::cmp::PartialEq for tine_files::atomic_file::Mode
 pub fn tine_files::atomic_file::Mode::eq(&self, &tine_files::atomic_file::Mode) -> bool
 impl core::marker::Copy for tine_files::atomic_file::Mode
 impl core::marker::StructuralPartialEq for tine_files::atomic_file::Mode
+pub enum tine_files::atomic_file::Published
+pub tine_files::atomic_file::Published::Changed
+pub tine_files::atomic_file::Published::Changed::absent: bool
+pub tine_files::atomic_file::Published::Done
+impl core::clone::Clone for tine_files::atomic_file::Published
+pub fn tine_files::atomic_file::Published::clone(&self) -> tine_files::atomic_file::Published
+impl core::cmp::Eq for tine_files::atomic_file::Published
+impl core::cmp::PartialEq for tine_files::atomic_file::Published
+pub fn tine_files::atomic_file::Published::eq(&self, &tine_files::atomic_file::Published) -> bool
+impl core::fmt::Debug for tine_files::atomic_file::Published
+pub fn tine_files::atomic_file::Published::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_files::atomic_file::Published
+impl core::marker::StructuralPartialEq for tine_files::atomic_file::Published
 pub enum tine_files::atomic_file::Source<'a>
 pub tine_files::atomic_file::Source::Bytes(&'a [u8])
 pub tine_files::atomic_file::Source::File(&'a std::fs::File, u64)
@@ -45,11 +58,12 @@ impl tine_files::atomic_file::PreparedWrite
 pub fn tine_files::atomic_file::PreparedWrite::prepare(&std::path::Path, tine_files::atomic_file::Source<'_>, tine_files::atomic_file::Mode, tine_files::atomic_file::TempTag) -> std::io::error::Result<Self>
 pub fn tine_files::atomic_file::PreparedWrite::publish(self, bool) -> std::io::error::Result<()>
 pub fn tine_files::atomic_file::PreparedWrite::publish_and_sync(self, bool) -> std::io::error::Result<()>
+pub fn tine_files::atomic_file::PreparedWrite::publish_if(&mut self, core::option::Option<&[u8]>, impl core::ops::function::FnOnce() -> std::io::error::Result<()>) -> std::io::error::Result<tine_files::atomic_file::Published>
 impl core::ops::drop::Drop for tine_files::atomic_file::PreparedWrite
 pub fn tine_files::atomic_file::PreparedWrite::drop(&mut self)
+pub fn tine_files::atomic_file::atomic_write(&std::path::Path, &[u8]) -> std::io::error::Result<()>
 pub fn tine_files::atomic_file::atomic_write_new(&std::path::Path, &[u8]) -> std::io::error::Result<()>
 pub fn tine_files::atomic_file::atomic_write_private(&std::path::Path, &[u8]) -> std::io::error::Result<()>
-pub fn tine_files::atomic_file::atomic_write_with_check(&std::path::Path, &[u8], impl core::ops::function::FnOnce() -> std::io::error::Result<()>) -> std::io::error::Result<()>
 pub fn tine_files::atomic_file::fixed_temp_name(tine_files::atomic_file::FixedTempKind, &str) -> alloc::string::String
 pub fn tine_files::atomic_file::is_temp_name(&str) -> bool
 pub fn tine_files::atomic_file::marked_name(&str, &str, &str) -> alloc::string::String

@@ -12,6 +12,20 @@ module.exports = {
       from: { path: "^src/", pathNot: ["^src/document/", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$"] },
       to: { path: "^src/document/", pathNot: "^src/document/index\\.ts$" },
     },
+    {
+      name: "prefs-index-only",
+      comment: "src/prefs is entered through src/prefs/index.ts only (tests and mocks excepted)",
+      severity: "error",
+      from: { path: "^src/", pathNot: ["^src/prefs/", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$"] },
+      to: { path: "^src/prefs/", pathNot: "^src/prefs/index\\.ts$" },
+    },
+    {
+      name: "prefs-leaf",
+      comment: "src/prefs imports only src/toasts.ts and src/i18n/ (its tests excepted)",
+      severity: "error",
+      from: { path: "^src/prefs/", pathNot: "\\.test\\." },
+      to: { pathNot: ["^src/prefs/", "^src/toasts\\.ts$", "^src/i18n/"] },
+    },
   ],
   options: {
     tsConfig: { fileName: "tsconfig.json" },

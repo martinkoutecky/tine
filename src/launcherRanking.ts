@@ -5,6 +5,7 @@ import { writePreference, seedPreference, preferenceChangedElsewhere, preference
 import { pushToast } from "./toasts";
 import { latestOwner, readOwned, revisionOwner, writeOwned } from "./owned";
 import { activeLocale, msg } from "./i18n";
+import { pref, setPref, updatePref } from "./prefs";
 
 const PINYIN_KEY = "pinyin-page-matching";
 const PINYIN_CHANGED = "pinyin-page-matching-changed";
@@ -123,37 +124,14 @@ export function setLauncherRankingEnabled(value: boolean): void {
   writePreference(enabled, setEnabledSignal, value, (next) => backend().setAppBool(SETTING_KEY, next), msg("toast-save-launcher-ranking-failed"));
 }
 
-function graphKey(root: string): string {
-  // FNV-1a keeps graph paths out of the localStorage key while remaining
-  // deterministic and graph-scoped. The data itself contains no graph text.
-  let hash = 0x811c9dc5;
-  for (const char of root) {
-    hash ^= char.codePointAt(0) ?? 0;
-    hash = Math.imul(hash, 0x01000193);
-  }
-  return `tine.launcher-ranking.v1.${(hash >>> 0).toString(16)}`;
-}
-
 function normalizeQuery(query: string): string {
   return query.trim().toLowerCase().normalize("NFC");
 }
 
-function read(root: string, storage: Storage = localStorage): RankingStore {
-  try {
-    const parsed = JSON.parse(storage.getItem(graphKey(root)) ?? "null") as RankingStore | null;
-    if (parsed?.version === VERSION && Array.isArray(parsed.records)) return parsed;
-  } catch {
-    // Corrupt or unavailable device-local history is equivalent to no history.
-  }
-  return { version: VERSION, records: [] };
-}
-
-function write(root: string, store: RankingStore, storage: Storage = localStorage): void {
-  try {
-    storage.setItem(graphKey(root), JSON.stringify(store));
-  } catch {
-    // Ranking is optional; storage failure must never block navigation.
-  }
+/** The stored ranking (keyed by graph; the data itself contains no graph text); a corrupt one is no history. */
+function valid(stored: object): RankingStore {
+  const parsed = stored as Partial<RankingStore>;
+  return parsed.version === VERSION && Array.isArray(parsed.records) ? parsed as RankingStore : { version: VERSION, records: [] };
 }
 
 function bounded(records: ActivationRecord[], now: number): ActivationRecord[] {
@@ -168,22 +146,23 @@ export function recordLauncherActivation(
   query: string,
   identity: string,
   now = Date.now(),
-  storage: Storage = localStorage,
 ): void {
   if (!enabled() || !root || !query.trim() || !identity) return;
   const normalized = normalizeQuery(query);
-  const store = read(root, storage);
-  const existing = store.records.find(
-    (record) => record.query === normalized && record.identity === identity,
-  );
-  if (existing) {
-    existing.count = Math.min(255, existing.count + 1);
-    existing.last = now;
-  } else {
-    store.records.push({ query: normalized, identity, count: 1, last: now });
-  }
-  store.records = bounded(store.records, now);
-  write(root, store, storage);
+  updatePref("launcherRanking", (stored) => {
+    const store = valid(stored);
+    const existing = store.records.find(
+      (record) => record.query === normalized && record.identity === identity,
+    );
+    if (existing) {
+      existing.count = Math.min(255, existing.count + 1);
+      existing.last = now;
+    } else {
+      store.records.push({ query: normalized, identity, count: 1, last: now });
+    }
+    store.records = bounded(store.records, now);
+    return store;
+  }, root);
 }
 
 function frecency(record: ActivationRecord | undefined, now: number): number {
@@ -199,11 +178,10 @@ export function rankLauncherItems<T extends LauncherRankable>(
   query: string,
   items: readonly T[],
   now = Date.now(),
-  storage: Storage = localStorage,
 ): T[] {
   if (!enabled() || !root || !query.trim() || items.length < 2) return [...items];
   const normalized = normalizeQuery(query);
-  const records = read(root, storage).records.filter((record) => record.query === normalized);
+  const records = valid(pref("launcherRanking", root)).records.filter((record) => record.query === normalized);
   const byIdentity = new Map(records.map((record) => [record.identity, record]));
   return items
     .map((item, index) => ({ item, index, score: frecency(byIdentity.get(item.adaptiveIdentity), now) }))
@@ -223,13 +201,8 @@ export function rankLauncherItems<T extends LauncherRankable>(
     .map(({ item }) => item);
 }
 
-export function resetLauncherRanking(root: string, storage: Storage = localStorage): void {
-  if (!root) return;
-  try {
-    storage.removeItem(graphKey(root));
-  } catch {
-    // optional state
-  }
+export function resetLauncherRanking(root: string): void {
+  if (root) setPref("launcherRanking", {}, root);
 }
 
 void initLauncherRankingSetting();
