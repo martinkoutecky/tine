@@ -9,14 +9,14 @@ type Spec =
   | { kind: "bool"; key: string; def: boolean }
   | { kind: "text"; key: string; def: string | null }
   | { kind: "choice"; key: string; choices: string[] }
-  | { kind: "num"; key: string; def: number; coerce: (n: number) => number; bounds: [number, number] }
+  | { kind: "num"; key: string; def: number; coerce: (n: number) => number; bounds: [number, number]; reads?: [number, number] }
   | { kind: "json"; key: string; shape: "object" | "array" };
 const clamp = (lo: number, hi: number, n: number) => Math.min(hi, Math.max(lo, n));
 const bool = (key: string, def: boolean): Spec => ({ kind: "bool", key, def });
 const json = (key: string, shape: "object" | "array"): Spec => ({ kind: "json", key, shape });
 const days = (key: string, lo: number, def: number, fallback: number): Spec =>
   ({ kind: "num", key, def, bounds: [lo, 3650], coerce: (n) => clamp(lo, 3650, Math.floor(n) || fallback) });
-const width = (key: string, def: number): Spec => ({ kind: "num", key, def, bounds: [180, 4096], coerce: (n) => n });
+const width = (key: string, def: number, lo: number, hi: number): Spec => ({ kind: "num", key, def, bounds: [lo, hi], reads: [lo, hi], coerce: (n) => n });
 
 // Entry name → [spec, sub-key]; the families take a settings tab and a graph root.
 const SPECS: Record<string, [Spec, ...string[]]> = {
@@ -40,8 +40,8 @@ const SPECS: Record<string, [Spec, ...string[]]> = {
   rightSidebarOpen: [bool("logseq-claude.rightSidebarOpen", false)],
   theme: [{ kind: "choice", key: "logseq-claude.theme", choices: ["light", "dark", "system"] }],
   zoom: [{ kind: "num", key: "logseq-claude.zoom", def: 1, bounds: [0.5, 3], coerce: (n) => clamp(0.5, 3, Math.round(n * 100) / 100) }],
-  sidebarWidth: [width("logseq-claude.sidebarWidth", 246)],
-  rightSidebarWidth: [width("logseq-claude.rightSidebarWidth", 360)],
+  sidebarWidth: [width("logseq-claude.sidebarWidth", 246, 180, 600)],
+  rightSidebarWidth: [width("logseq-claude.rightSidebarWidth", 360, 220, 4096)],
   commentMarginHidden: [bool("logseq-claude.comment-margin-hidden", false)],
   commentsInPopup: [bool("logseq-claude.comments-in-popup", false)],
   authorMarksHidden: [bool("logseq-claude.author-marks-hidden", false)],
@@ -66,7 +66,7 @@ function expectedRead(s: Spec, raw: string | null): unknown {
     case "choice": return s.choices.includes(raw) ? raw : s.choices[0];
     case "num": {
       const x = raw.trim() === "" ? NaN : Number(raw);
-      return Number.isFinite(x) && s.coerce(x) === x ? x : s.def;
+      return Number.isFinite(x) && s.coerce(x) === x && (!s.reads || (x >= s.reads[0] && x <= s.reads[1])) ? x : s.def;
     }
     case "json": {
       let v: unknown;
@@ -135,7 +135,7 @@ it("reads every raw value as the entry's fixed point or its default, and stores 
       store.clear();
       const w = expectedWrite(spec, value);
       expect(door.setPref(name, value, ...sub), `${name} writing ${String(value)}`).toEqual(w);
-      expect(door.pref(name, ...sub)).toEqual(w);
+      expect(door.pref(name, ...sub)).toEqual(spec.kind === "num" ? expectedRead(spec, String(w)) : w);
       expect(store.has(spec.key), `${name} stores ${String(value)}`).toBe(JSON.stringify(w) !== JSON.stringify(defaultOf(spec)));
     }
   }

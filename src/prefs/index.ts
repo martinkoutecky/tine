@@ -33,6 +33,11 @@ const num = <K extends Key>(key: K, def: number, coerce = (n: number) => n) =>
     const x = raw.trim() === "" ? NaN : Number(raw);
     return Number.isFinite(x) && coerce(x) === x ? x : undefined;
   }, String, (n) => (Number.isFinite(n) ? coerce(n) : def));
+/** A stored width: a number in min..max reads as stored, anything else as the default; a write stores any finite
+ * number (a non-finite one stores the default), so a width beyond the range is kept until the next start. */
+const width = <K extends Key>(key: K, def: number, min: number, max: number) =>
+  entry(key, def, (raw) => (raw.trim() !== "" && Number(raw) >= min && Number(raw) <= max ? Number(raw) : undefined),
+    String, (n) => (Number.isFinite(n) ? n : def));
 /** JSON whose top level is an object (not an array) or an array; owners check the rest. The default is frozen,
  * so an owner that edits a value it read must copy it first. */
 function json<K extends Key, S extends "object" | "array">(key: K, shape: S) {
@@ -76,8 +81,8 @@ const PREFS = {
   theme: choice("logseq-claude.theme", ["light", "dark", "system"]),
   zoom: num("logseq-claude.zoom", 1, (n) => clamp(0.5, 3, Math.round(n * 100) / 100)),
   /** Any finite width; its bounds depend on the window, so the owner (sidebarSizing) applies them. */
-  sidebarWidth: num("logseq-claude.sidebarWidth", 246),
-  rightSidebarWidth: num("logseq-claude.rightSidebarWidth", 360),
+  sidebarWidth: width("logseq-claude.sidebarWidth", 246, 180, 600),
+  rightSidebarWidth: width("logseq-claude.rightSidebarWidth", 360, 220, 4096),
   commentMarginHidden: bool("logseq-claude.comment-margin-hidden", false),
   commentsInPopup: bool("logseq-claude.comments-in-popup", false),
   authorMarksHidden: bool("logseq-claude.author-marks-hidden", false),
