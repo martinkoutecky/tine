@@ -11,7 +11,7 @@ use serde_json::Value;
 use std::fs;
 use std::sync::Arc;
 use tine_core::model::PageDto;
-use tine_core::query::ir::Query;
+use tine_query::ir::Query;
 
 const EXTRA_TARGETS: &[&str] = &[
     "Fresh",
@@ -535,8 +535,8 @@ fn page_lifecycle_timings_on_the_realistic_graph() {
                 continue;
             }
             count += 1;
-            let settings = tine_core::query::ir::ViewSettings {
-                columns: vec![tine_core::query::ir::Field(format!(
+            let settings = tine_query::ir::ViewSettings {
+                columns: vec![tine_query::ir::Field(format!(
                     "bench-{}",
                     RUN.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
                 ))],

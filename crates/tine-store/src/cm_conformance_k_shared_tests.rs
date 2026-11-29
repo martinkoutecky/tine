@@ -69,7 +69,7 @@ pub fn requested_queries(spec: &GraphSpec) -> (Vec<QuerySpec>, Vec<QuerySpec>) {
 /// The model's `QueryPresentation` for a parsed query: Tine's own answers,
 /// never restated here (I-12). The store harness checks they are the plan's
 /// row gates (`presentation_is_the_plans_row_gates`).
-pub fn presentation(parsed: &tine_core::query::ir::Query) -> Value {
+pub fn presentation(parsed: &tine_query::ir::Query) -> Value {
     json!({
         "showHeaders": parsed.shows_header_rows(),
         "removeBlockChildren": parsed.removes_block_children(),

@@ -2,11 +2,11 @@
 //! This is the backend transcription of queryAggregate.ts's arithmetic; the
 //! frontend owns formatting. Neither a group nor the overall fold retains rows.
 
-use super::ir::{
+use std::collections::HashMap;
+use tine_query::ir::{
     AggFn, QueryStatistics, QueryStatisticsCell as Cell, QueryStatisticsGroup,
     QueryStatisticsGroupingStatus as Status, QueryStatisticsMarker as Marker, ViewSettings,
 };
-use std::collections::HashMap;
 
 #[cfg(test)]
 #[path = "statistics_tests.rs"]
@@ -132,7 +132,7 @@ pub struct StatisticsFold {
 
 impl StatisticsFold {
     /// Start a fold for `view`. The view is first replaced by
-    /// [`effective_statistics_view`](super::view::effective_statistics_view)
+    /// [`effective_statistics_view`](tine_query::view::effective_statistics_view)
     /// (Board default grouping, explicit empty grouping cleared, an implicit
     /// whole-result `count` when grouping has no aggregate); [`Self::view`]
     /// returns that effective view.
@@ -145,7 +145,7 @@ impl StatisticsFold {
         view: &ViewSettings,
         max_bytes: usize,
     ) -> Result<Option<Self>, StatisticsResourceLimit> {
-        let view = super::view::effective_statistics_view(view);
+        let view = tine_query::view::effective_statistics_view(view);
         // No aggregates requested and no grouping to imply one: the reader skips
         // the whole fold, and the result carries no statistics at all. Absent
         // statistics is not a zero, and the frontend renders nothing.

@@ -32,9 +32,9 @@ use tine_config::date::JournalDate;
 use tine_core::doc::Document;
 use tine_core::model::{BoundedRefGroups, PageEntry, RefGroup};
 use tine_core::query::atom::ParseConfig;
-use tine_core::query::ir::{QueryResult, QueryRows};
 use tine_core::query::statistics::StatisticsResourceLimit;
 use tine_core::query::AdvancedResult;
+use tine_core::query::{QueryResult, QueryRows};
 
 use super::exec::Plan;
 use super::index::PageFacts;
@@ -365,7 +365,7 @@ mod tests {
         // docs/contracts/tql-links-near.md "Memo": the answer depends on every
         // page, so it never outlives an edit, and the launch checkpoint leaves
         // it out (a build without `near` must still read the checkpoint).
-        use tine_core::query::ir::*;
+        use tine_query::ir::*;
         let memo = QueryMemo::default();
         let config = ParseConfig::default();
         let plan_of = |filter: Filter| {
@@ -410,7 +410,7 @@ mod tests {
 
     #[test]
     fn b_query_memo_charges_statistics_and_compiled_plans_without_refusing_answers() {
-        use tine_core::query::ir::*;
+        use tine_query::ir::*;
         let memo = QueryMemo::default();
         let config = ParseConfig::default();
         let query = Query {
@@ -461,7 +461,7 @@ mod tests {
     /// (checkpoint-5 L02 B3, I-22).
     #[test]
     fn b_query_memo_charges_the_graph_wide_tag_target_set() {
-        use tine_core::query::ir::*;
+        use tine_query::ir::*;
         let memo = QueryMemo::default();
         let config = ParseConfig::default();
         let query = Query {
@@ -504,7 +504,7 @@ mod tests {
     /// tokens stay memoized.
     #[test]
     fn a_query_reading_the_clock_is_not_memoized_but_a_midnight_anchored_one_is() {
-        use tine_core::query::ir::*;
+        use tine_query::ir::*;
         let config = ParseConfig::default();
         let plan_of = |bound: &str| {
             let query = Query {
@@ -545,7 +545,7 @@ mod tests {
 
     #[test]
     fn b_query_memo_charges_statistics_even_when_rows_are_omitted() {
-        use tine_core::query::ir::*;
+        use tine_query::ir::*;
         let memo = QueryMemo::default();
         let config = ParseConfig::default();
         let result = QueryResult {
@@ -596,7 +596,7 @@ mod tests {
 
     #[test]
     fn b_query_memo_total_budget_evicts_program_reservations_and_reuses_small_plans() {
-        use tine_core::query::ir::*;
+        use tine_query::ir::*;
         let memo = QueryMemo::default();
         let config = ParseConfig::default();
         let query = Query::new(

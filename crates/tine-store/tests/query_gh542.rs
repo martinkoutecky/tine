@@ -347,9 +347,10 @@ fn ogs_now_transform_orders_by_priority_with_missing_last() {
 
 #[test]
 fn gh852_reporter_juxt_sorts_run_through_the_rendered_query_path() {
-    use tine_core::query::ir::{ExecutionContext, QueryRows};
     use tine_core::query::registry::Registry;
     use tine_core::query::wire_parse::{parse_query_pair, QueryTextDialect};
+    use tine_core::query::QueryRows;
+    use tine_query::ir::ExecutionContext;
     let _integration_guard = crate::integration_lock();
     let graph = open(
         "gh852",

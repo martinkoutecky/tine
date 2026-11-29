@@ -28,21 +28,23 @@ use tine_config::date::JournalDate;
 use tine_core::doc::{DocBlock, Document};
 use tine_core::model::{BlockDto, PageEntry, PageKind, RefGroup};
 use tine_core::query::atom::ParseConfig;
-use tine_core::query::ir::{
-    Anchor, Attr, Bounds, CmpOp, ExecutionContext, ExplainEmptyResult, Filter, Leaf, PageRow,
-    Quant, Query, QueryResult, QueryRows, Rel, SortDir, ViewSettings,
-};
-use tine_core::query::og::rebase_to_block;
 use tine_core::query::path_refs::{PathRefCounts, PathRefVisitor};
 use tine_core::query::registry::Registry;
-use tine_core::query::sort::{compare_sort_decorations, SortDecor};
 use tine_core::query::statistics::{StatisticsFold, StatisticsResourceLimit};
-use tine_core::query::view::{explain_empty_plan, statistics_execution_view};
-use tine_core::query::{
-    parse_query_input, parse_query_text, resolve_for_execution, AdvancedResult, QueryDialect,
-    QueryInput, ResolvedQuery,
-};
+use tine_core::query::AdvancedResult;
+use tine_core::query::{PageRow, QueryResult, QueryRows};
 use tine_core::refs;
+use tine_query::ir::{
+    Anchor, Attr, Bounds, CmpOp, ExecutionContext, ExplainEmptyResult, Filter, Leaf, Quant, Query,
+    Rel, SortDir, ViewSettings,
+};
+use tine_query::og::rebase_to_block;
+use tine_query::sort::{compare_sort_decorations, SortDecor};
+use tine_query::view::{explain_empty_plan, statistics_execution_view};
+use tine_query::{
+    parse_query_input, parse_query_text, resolve_for_execution, QueryDialect, QueryInput,
+    ResolvedQuery,
+};
 
 use super::eval::ref_classes::RefClasses;
 use super::eval::{self, CompiledLeaves, EvalCache, EvalCtx};
@@ -186,8 +188,8 @@ impl Plan {
     /// anchored at the day's midnight. The memo files answers per day, so a
     /// clock-reading answer must not be retained (checkpoint-5 L02 B3).
     pub(crate) fn reads_clock(&self) -> bool {
-        fn is_now(value: &tine_core::query::ir::Value) -> bool {
-            use tine_core::query::ir::Value;
+        fn is_now(value: &tine_query::ir::Value) -> bool {
+            use tine_query::ir::Value;
             match value {
                 Value::Date { literal } => literal.trim().eq_ignore_ascii_case("now"),
                 Value::List { items } => items.iter().any(is_now),
@@ -803,7 +805,7 @@ fn execute_cancellable(
             Anchor::Page => QueryRows::Page { pages: Vec::new() },
         },
         diagnostics: query.diagnostics.clone(),
-        report: tine_core::query::ir::QueryReport {
+        report: tine_query::ir::QueryReport {
             ran: Vec::new(),
             ignored: Vec::new(),
             supported: true,
@@ -1197,7 +1199,7 @@ fn query_ir_on_day_cancellable(
     use crate::query::memo::Answer;
     let tagged_pages;
     let default_view = ViewSettings::default();
-    let no_context = tine_core::query::ir::ExecutionContext::none();
+    let no_context = tine_query::ir::ExecutionContext::none();
     let (query, view, context) = match request {
         crate::IrRequest::TagTableAvailable { name } => {
             if cancelled() {
@@ -1216,7 +1218,7 @@ fn query_ir_on_day_cancellable(
             return Ok(Some(crate::IrAnswer::Registry(registry)));
         }
         crate::IrRequest::ExplainEmpty { query, context } => {
-            let resolved = tine_core::query::resolve_for_execution(query, context, today);
+            let resolved = tine_query::resolve_for_execution(query, context, today);
             return Ok(
                 explain_empty(graph, &resolved, cancelled).map(crate::IrAnswer::ExplainEmpty)
             );
@@ -1227,14 +1229,14 @@ fn query_ir_on_day_cancellable(
             context,
         } => (query, view, context),
     };
-    let resolved = tine_core::query::resolve_for_execution(query, context, today);
+    let resolved = tine_query::resolve_for_execution(query, context, today);
     let key = format!(
         "R\0{}\0{}",
         serde_json::to_string(&(resolved.query(), resolved.report())).unwrap_or_default(),
         serde_json::to_string(view).unwrap_or_default(),
     );
     let Some(answer) = graph.query_answer_cancellable(key, today, cancelled, || {
-        let bounds = tine_core::query::ir::Bounds {
+        let bounds = tine_query::ir::Bounds {
             max_rows: crate::store::RESULT_BRIDGE_MAX_ROWS,
             max_bytes: crate::store::RESULT_BRIDGE_MAX_BYTES,
         };

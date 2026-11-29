@@ -479,7 +479,7 @@ mod tests {
             current_page: None,
         };
 
-        let oversized = "x".repeat(tine_core::query::QUERY_SOURCE_MAX_BYTES + 1);
+        let oversized = "x".repeat(tine_query::QUERY_SOURCE_MAX_BYTES + 1);
         assert!(render_query(&graph, &oversized, false, &ctx, 0).contains("publication limit"));
         let nested = format!("{}(task TODO){}", "(and ".repeat(1_000), ")".repeat(1_000));
         assert!(render_query(&graph, &nested, false, &ctx, 0).contains("nesting is too deep"));

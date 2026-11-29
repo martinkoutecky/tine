@@ -4,7 +4,7 @@
 use super::*;
 use crate::model::ReadSnapshot;
 use std::sync::Arc;
-use tine_core::query::ir::Field;
+use tine_query::ir::Field;
 
 fn snapshot(pages: &[(String, String)]) -> (tempfile::TempDir, Arc<ReadSnapshot>) {
     let dir = tempfile::tempdir().unwrap();

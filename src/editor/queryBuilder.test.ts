@@ -91,7 +91,7 @@ const pagePropertyFilter = (key: string, value: Parameters<typeof propertyFilter
   leaf: { kind: "rel", rel: "page", quant: "any", pred: propertyFilter(key, value) },
 });
 
-// **The shapes are the contract with `crates/tine-core/src/query/og.rs`.**
+// **The shapes are the contract with `crates/tine-query/src/og.rs`.**
 // A chip added here and the same filter typed as OG text must be the SAME IR, or
 // the round trip (add → print → re-parse) silently rewrites the user's query. So
 // these assert the exact JSON, each naming the `og.rs` construction it mirrors.
@@ -1428,7 +1428,7 @@ describe("no ⟨advanced⟩ for a shape the builder wrote (GH #619 item 5)", () 
 });
 
 // I-12: the TypeScript readers below are twins of Rust functions; each reads
-// the SAME golden file as its Rust test (query/tql_tests.rs, query/parse_tests.rs).
+// the SAME golden file as its Rust test (tine-query tql_tests.rs, parse_tests.rs).
 import likeGolden from "../../tests/fixtures/i12-like-escape-golden.json";
 import propsGolden from "../../tests/fixtures/i12-props-reader-golden.json";
 import { propsParts } from "./queryBuilder";

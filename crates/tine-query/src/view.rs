@@ -6,7 +6,7 @@
 //! query-language behaviour with unit tests, not IPC plumbing (D-4: one
 //! producer). The commands call them and do nothing else.
 
-use crate::query::ir::{
+use crate::ir::{
     AggFn, DisplayDraft, Field, FriendlyPageMatchScope, ScopedDisplaySettings, SortDir, ViewKind,
     ViewSettings,
 };
@@ -22,7 +22,7 @@ fn raw_property<'a>(block_properties: &'a [(String, String)], name: &str) -> Opt
     let wanted = format!("{VIEW_PROPERTY_PREFIX}{name}");
     block_properties
         .iter()
-        .find(|(key, _)| crate::doc::property_key_norm(key) == wanted)
+        .find(|(key, _)| tine_outline::property_visibility::normalize(key) == wanted)
         .map(|(_, value)| value.as_str())
 }
 
@@ -47,7 +47,7 @@ fn property_value<'a>(block_properties: &'a [(String, String)], name: &str) -> O
 /// (`src/editor/queryViewProperties.ts`) are later lanes, and the precedence is
 /// pinned by `query/fixtures/query-columns/resolution.json`.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum QueryColumns {
+pub(crate) enum QueryColumns {
     /// A property named these columns, in this order. Token spelling is
     /// retained; a renderer may deduplicate identical field ids without
     /// rewriting the source.
@@ -103,7 +103,7 @@ fn column_list(value: &str) -> Option<Vec<Field>> {
 ///
 /// Nothing here writes: opening, parsing or rebuilding a graph never rewrites a
 /// note to move a legacy list (I-4).
-pub fn resolve_query_columns(block_properties: &[(String, String)]) -> QueryColumns {
+pub(crate) fn resolve_query_columns(block_properties: &[(String, String)]) -> QueryColumns {
     let raw = |name: &str| raw_property(block_properties, name);
     if let Some(value) = raw("columns") {
         return match column_list(value) {
@@ -137,7 +137,7 @@ pub fn resolve_query_columns(block_properties: &[(String, String)]) -> QueryColu
 /// This is authored METADATA, not a database or authority migration: reading a
 /// legacy value never rewrites the note (I-4).
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum QueryGrouping {
+pub(crate) enum QueryGrouping {
     /// Group by this canonical `FieldId`.
     Field(Field),
     /// `tine.group-field::` is PRESENT and says nothing readable — empty, or a
@@ -231,7 +231,7 @@ fn effective_view_kind(block_properties: &[(String, String)], parsed: &ViewSetti
 /// publisher and TypeScript adapter (`resolveQueryGrouping`) are later lanes.
 /// The precedence is pinned by `query/fixtures/query-grouping/resolution.json`.
 /// Components never interpret the property themselves.
-pub fn resolve_query_grouping(
+pub(crate) fn resolve_query_grouping(
     block_properties: &[(String, String)],
     parsed: &ViewSettings,
 ) -> QueryGrouping {
@@ -610,7 +610,7 @@ pub struct EmptyExplanation {
 pub struct ExplainPlan {
     /// Every probe query, in the order the evaluator must count them. Empty
     /// when the binding failed: there is nothing honest to count then.
-    pub probes: Vec<crate::query::ir::Query>,
+    pub probes: Vec<crate::ir::Query>,
     /// One entry per answer row: the printed conjunct, the index of its `alone`
     /// probe, and of its `without` probe when the root is an `And`.
     rows: Vec<(String, usize, Option<usize>)>,
@@ -639,14 +639,14 @@ impl ExplainPlan {
     /// than by an exception.
     pub fn answer(
         &self,
-        resolved: &crate::query::ResolvedQuery,
+        resolved: &crate::ResolvedQuery,
         counts: &[usize],
-    ) -> Result<crate::query::ir::ExplainEmptyResult, ExplainCountMismatch> {
+    ) -> Result<crate::ir::ExplainEmptyResult, ExplainCountMismatch> {
         if counts.len() != self.probes.len() {
             return Err(ExplainCountMismatch);
         }
         let at = |index: usize| counts.get(index).copied().unwrap_or(0);
-        Ok(crate::query::ir::ExplainEmptyResult {
+        Ok(crate::ir::ExplainEmptyResult {
             rows: self
                 .rows
                 .iter()
@@ -668,10 +668,10 @@ impl ExplainPlan {
 /// count; a 64 KB query source can hold thousands (I-22). Past this bound the
 /// query is explained as one whole conjunct, which is the same honest answer
 /// ("this query matches N rows") without the quadratic plan.
-pub const EXPLAIN_MAX_CONJUNCTS: usize = 64;
+pub(crate) const EXPLAIN_MAX_CONJUNCTS: usize = 64;
 
 /// Build the [`ExplainPlan`] for a resolved query. A non-executable query
-/// ([`ResolvedQuery::is_executable`](crate::query::ResolvedQuery::is_executable)
+/// ([`ResolvedQuery::is_executable`](crate::ResolvedQuery::is_executable)
 /// false) gets an empty plan. Otherwise the evaluable (`Off`-free), normalized
 /// filter is decomposed: a root `And` of two or more conjuncts yields two
 /// probes per conjunct (it alone, then the `And` of all the others), and any
@@ -679,8 +679,8 @@ pub const EXPLAIN_MAX_CONJUNCTS: usize = 64;
 /// query's anchor and source, has its diagnostics cleared, and is printed as
 /// TQL for the row label. Pure; O(conjuncts²) filter clones, bounded by
 /// [`EXPLAIN_MAX_CONJUNCTS`] (beyond it one whole-filter probe, O(conjuncts)).
-pub fn explain_empty_plan(resolved: &crate::query::ResolvedQuery) -> ExplainPlan {
-    use crate::query::ir::Filter;
+pub fn explain_empty_plan(resolved: &crate::ResolvedQuery) -> ExplainPlan {
+    use crate::ir::Filter;
 
     let query = resolved.query();
     let mut plan = ExplainPlan {
@@ -694,7 +694,7 @@ pub fn explain_empty_plan(resolved: &crate::query::ResolvedQuery) -> ExplainPlan
     // The probe carries the query's anchor and its immutable source (so the
     // printer still reads as query text) with the conjunct as its filter and no
     // diagnostics — an explanation counts rows, it does not re-refuse.
-    let probe = |filter: Filter| -> crate::query::ir::Query {
+    let probe = |filter: Filter| -> crate::ir::Query {
         let mut probe = query.clone();
         probe.filter = filter;
         probe.diagnostics.clear();
@@ -703,7 +703,7 @@ pub fn explain_empty_plan(resolved: &crate::query::ResolvedQuery) -> ExplainPlan
     let printed = |filter: &Filter| -> String {
         let mut probe = query.clone();
         probe.filter = filter.clone();
-        crate::query::print::print_tql(&probe)
+        crate::print::print_tql(&probe)
     };
 
     let mut evaluable = query.clone();
@@ -738,7 +738,7 @@ pub fn explain_empty_plan(resolved: &crate::query::ResolvedQuery) -> ExplainPlan
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::query::ir::ViewKind;
+    use crate::ir::ViewKind;
     use serde::Deserialize;
 
     fn properties(pairs: &[(&str, &str)]) -> Vec<(String, String)> {
@@ -805,7 +805,7 @@ mod tests {
     #[test]
     fn the_shared_col_aggregates_golden_parses_as_recorded() {
         let golden: serde_json::Value = serde_json::from_str(include_str!(
-            "../../../../tests/fixtures/i12-col-aggregates-golden.json"
+            "../../../tests/fixtures/i12-col-aggregates-golden.json"
         ))
         .expect("golden parses");
         for case in golden["cases"].as_array().expect("cases") {
@@ -1004,7 +1004,7 @@ mod tests {
     #[test]
     fn scoped_display_properties_follow_the_golden_contract() {
         let fixtures: Vec<ScopedDisplayFixture> = serde_json::from_str(include_str!(
-            "fixtures/query-ir/scoped_display_settings.json"
+            "../../tine-core/src/query/fixtures/query-ir/scoped_display_settings.json"
         ))
         .expect("scoped display fixtures parse");
         for fixture in fixtures {

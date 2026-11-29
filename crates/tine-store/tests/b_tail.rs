@@ -1,4 +1,4 @@
-use tine_core::query::ir::{Anchor, ExecutionContext, Filter, Query, Source, ViewSettings};
+use tine_query::ir::{Anchor, ExecutionContext, Filter, Query, Source, ViewSettings};
 use tine_store::{IrRequest, Store};
 
 #[test]
@@ -20,7 +20,7 @@ fn ir_store_refuses_large_answers_with_its_own_limits() {
             &tine_store::Cancel::default(),
         )
         .map(|answer| answer.expect("never cancelled"));
-    let error = tine_core::query::ir::QueryResult::try_from(answer.unwrap())
+    let error = tine_core::query::QueryResult::try_from(answer.unwrap())
         .expect_err("The store's wire conversion must refuse an exceeded IR result");
     assert_eq!(error, "result-too-large: 20001 matching rows; narrow the query or add a sample (construction limits: 20000 rows / 33554432 bytes)");
     let sampled = graph
@@ -37,7 +37,7 @@ fn ir_store_refuses_large_answers_with_its_own_limits() {
         )
         .map(|answer| answer.expect("never cancelled"))
         .unwrap();
-    let sampled = tine_core::query::ir::QueryResult::try_from(sampled).unwrap();
+    let sampled = tine_core::query::QueryResult::try_from(sampled).unwrap();
     assert_eq!(sampled.total, 5);
     assert_eq!(sampled.matched_total, Some(20_001));
 }
@@ -45,7 +45,8 @@ fn ir_store_refuses_large_answers_with_its_own_limits() {
 #[test]
 fn ir_refusal_uses_the_complete_count_or_total_and_preserves_small_answers() {
     let _integration_guard = crate::integration_lock();
-    use tine_core::query::ir::{QueryReport, QueryResult, QueryRows};
+    use tine_core::query::{QueryResult, QueryRows};
+    use tine_query::ir::QueryReport;
     use tine_store::IrAnswer;
     let result = |matched_total, exceeded| QueryResult {
         statistics: None,

@@ -635,9 +635,9 @@ pub(crate) async fn run_graph_search(
     lane_seq: Option<u64>,
     explain: bool,
     scope: Option<graph_search::Scope>,
-    page_match_scope: Option<tine_core::query::ir::FriendlyPageMatchScope>,
-    page_view: Option<tine_core::query::ir::ViewSettings>,
-    block_view: Option<tine_core::query::ir::ViewSettings>,
+    page_match_scope: Option<tine_query::ir::FriendlyPageMatchScope>,
+    page_view: Option<tine_query::ir::ViewSettings>,
+    block_view: Option<tine_query::ir::ViewSettings>,
     transliteration: Option<bool>,
     state: GraphContext<'_>,
 ) -> Result<tine_core::query_plan::QueryExecution, String> {

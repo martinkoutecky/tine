@@ -26,21 +26,21 @@ import { QUERY_MACRO_NAMES, QUERY_MACRO_SCAFFOLD } from "./editor/queryMacroName
 const REPO = fileURLToPath(new URL("..", import.meta.url));
 const SRC = join(REPO, "src");
 const CRATES = join(REPO, "crates");
-const RUST_CONSTANT_FILE = join(CRATES, "tine-core/src/query/macro_names.rs");
+const RUST_CONSTANT_FILE = join(CRATES, "tine-query/src/macro_names.rs");
 
 const RULE =
   `I-12 / SPEC §7.9 (Y1) — a query macro name is spelled in ONE place per language.\n`
   + `  TypeScript: QUERY_MACRO_NAMES in src/editor/queryMacroName.ts\n`
-  + `  Rust:       QUERY_MACRO_NAMES in crates/tine-core/src/query/macro_names.rs\n`
+  + `  Rust:       QUERY_MACRO_NAMES in crates/tine-query/src/macro_names.rs\n`
   + `A packet may not write a macro name its own tree cannot recognise, re-edit or\n`
   + `export — which is what happens when a new matcher spells "query" inline and the\n`
   + `{{tine-query}} half of the pair silently falls through to literal text.\n`
   + `\n`
   + `EXEMPLARS TO IMITATE (copy one of these, do not invent a third shape):\n`
   + `  • recognising a macro by NAME:   src/editor/queryMacro.ts::isQueryMacroName\n`
-  + `                                   crates/tine-core/src/query/macro_text.rs::is_query_macro_name\n`
+  + `                                   crates/tine-query/src/macro_text.rs::is_query_macro_name\n`
   + `  • finding macros in RAW source:  src/editor/queryMacro.ts::queryMacroExtents\n`
-  + `                                   crates/tine-core/src/query/macro_text.rs::query_macro_extents\n`
+  + `                                   crates/tine-query/src/macro_text.rs::query_macro_extents\n`
   + `  • WRITING a macro:               src/components/Macro.tsx::rewriteMacro (reads the authored name)\n`
   + `                                   src/editor/queryMacroName.ts::QUERY_MACRO_SCAFFOLD (new empty macro)\n`
   + `\n`

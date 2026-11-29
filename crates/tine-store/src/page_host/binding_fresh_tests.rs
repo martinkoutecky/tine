@@ -209,7 +209,7 @@ fn copy_graph(from: &Path, to: &Path) {
 
 /// One query through the IR front door, the whole result serialized.
 fn tql(view: &crate::WholeGraph, source: &str) -> String {
-    use tine_core::query::{parse_query_input, QueryInput};
+    use tine_query::{parse_query_input, QueryInput};
     let (query, plan) = parse_query_input(
         source,
         QueryInput::Tql,
@@ -221,7 +221,7 @@ fn tql(view: &crate::WholeGraph, source: &str) -> String {
             crate::IrRequest::Run {
                 query: &query,
                 view: &plan,
-                context: &tine_core::query::ir::ExecutionContext::default(),
+                context: &tine_query::ir::ExecutionContext::default(),
             },
             &crate::Cancel::default(),
         )

@@ -11,10 +11,11 @@ use quote::ToTokens;
 use std::path::{Path, PathBuf};
 use syn::visit::{self, Visit};
 
-const CRATES: [&str; 10] = [
+const CRATES: [&str; 11] = [
     "tine-base",
     "tine-files",
     "tine-config",
+    "tine-query",
     "lsdoc-wasm",
     "tine-core",
     "tine-outline",

@@ -1,4 +1,5 @@
-use tine_core::{query::view::canonical_group_field, refs::page_key};
+use tine_core::refs::page_key;
+use tine_query::view::canonical_group_field;
 
 #[test]
 fn native_unicode_name_and_group_policy() {

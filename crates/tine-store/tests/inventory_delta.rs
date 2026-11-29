@@ -303,9 +303,9 @@ fn fileless_dates_are_one_journal_in_full_and_incremental_inventory() {
             format!("@page and name = '{title}'"),
             "@page and journal = true and not (name = 'Ordinary')".to_owned(),
         ] {
-            let (query, settings) = tine_core::query::parse_query_text(
+            let (query, settings) = tine_query::parse_query_text(
                 &source,
-                tine_core::query::QueryDialect::Tql,
+                tine_query::QueryDialect::Tql,
                 tine_config::date::JournalDate::today(),
             );
             let answer = view
@@ -322,7 +322,7 @@ fn fileless_dates_are_one_journal_in_full_and_incremental_inventory() {
             let crate::IrAnswer::Result(result) = answer else {
                 panic!("page result")
             };
-            let tine_core::query::ir::QueryRows::Page { pages } = result.rows else {
+            let tine_core::query::QueryRows::Page { pages } = result.rows else {
                 panic!("page rows")
             };
             let page = pages

@@ -4,8 +4,8 @@ use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
 
 use tine_core::model::{BacklinkFilterTarget, PageEntry, PageKind};
-use tine_core::query::ir::{Field, FriendlyPageMatchScope, SortDir, ViewSettings};
 use tine_core::query::QueryExportSpec;
+use tine_query::ir::{Field, FriendlyPageMatchScope, SortDir, ViewSettings};
 use tine_store::{
     Area, Cancel, FacetPolicy, PageId, QueryDialect, QueryError, QueryResult, Resolved,
     SearchRequest, Store, StoreError,
@@ -521,7 +521,7 @@ fn simple_query_rejects_source_and_nesting_limits() {
     let _integration_guard = crate::integration_lock();
     let fixture = Fixture::new();
     let graph = fixture.view();
-    let oversized = "x".repeat(tine_core::query::QUERY_SOURCE_MAX_BYTES + 1);
+    let oversized = "x".repeat(tine_query::QUERY_SOURCE_MAX_BYTES + 1);
     assert!(matches!(
         graph.query(&oversized, QueryDialect::Simple),
         Err(QueryError::Parse(_))
@@ -538,7 +538,7 @@ fn advanced_query_rejects_source_and_nesting_limits() {
     let _integration_guard = crate::integration_lock();
     let fixture = Fixture::new();
     let graph = fixture.view();
-    let oversized = "x".repeat(tine_core::query::QUERY_SOURCE_MAX_BYTES + 1);
+    let oversized = "x".repeat(tine_query::QUERY_SOURCE_MAX_BYTES + 1);
     assert!(matches!(
         graph.query(&oversized, QueryDialect::Advanced),
         Err(QueryError::Parse(_))

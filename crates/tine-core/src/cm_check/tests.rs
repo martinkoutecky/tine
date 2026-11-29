@@ -593,7 +593,7 @@ fn many_aliases_cost_linear_steps() {
 #[test]
 fn many_query_arguments_share_one_macro() {
     let n = 1_000;
-    let name = crate::query::ir::QUERY_MACRO_NAMES[0];
+    let name = tine_query::ir::QUERY_MACRO_NAMES[0];
     let before = format!("- {{{{{name} (or {})}}}}\n", "[[A]] ".repeat(n));
     let after = before.replace("[[A]]", "[[B]]");
     let c = md(&before);

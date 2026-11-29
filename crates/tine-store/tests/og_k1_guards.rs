@@ -87,12 +87,13 @@ fn fixed_byte_prefixes_are_checked_throughout_core_and_store() {
     let _integration_guard = crate::integration_lock();
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
     let mut violations = Vec::new();
-    // tine-guide and tine-config hold code that moved out of tine-core and
-    // stays under its guard.
+    // tine-guide, tine-config and tine-query hold code that moved out of
+    // tine-core and stays under its guard.
     for source in [
         "tine-core/src",
         "tine-guide/src",
         "tine-config/src",
+        "tine-query/src",
         "tine-store/src",
     ] {
         scan(&root.join(source), &mut violations);
@@ -138,11 +139,11 @@ fn transaction_unchanged_path_checks_the_same_guard_as_changed_writes() {
 #[test]
 fn disabled_tql_diagnostics_have_one_owner() {
     let _integration_guard = crate::integration_lock();
-    let source = include_str!("../../tine-core/src/query/tql.rs");
+    let source = include_str!("../../tine-query/src/tql.rs");
     assert_eq!(
         source.matches("self.diagnostics.push(").count(),
         1,
         "I-4/I-12: every TQL lowering diagnostic goes through Lower::diagnose, which marks off() \
-         diagnostics disabled; exemplar tine-core/src/query/tql.rs::diagnose"
+         diagnostics disabled; exemplar tine-query/src/tql.rs::diagnose"
     );
 }

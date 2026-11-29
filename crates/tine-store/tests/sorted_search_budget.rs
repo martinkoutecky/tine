@@ -10,7 +10,7 @@
 //! busy host does not make it flaky.
 use std::sync::{atomic::AtomicBool, Arc};
 use std::time::{Duration, Instant};
-use tine_core::query::ir::{Field, SortDir, ViewSettings};
+use tine_query::ir::{Field, SortDir, ViewSettings};
 use tine_store::{Cancel, SearchRequest, Store};
 
 /// Pages and the blocks each holds. 2,000 pages of 12 blocks, 8 of them

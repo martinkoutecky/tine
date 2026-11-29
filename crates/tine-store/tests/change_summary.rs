@@ -10,7 +10,7 @@ use tine_core::refs::page_key;
 
 const PERSISTED: &str = "00000000-0000-4000-8000-000000000001";
 
-fn mount_fileless_query(store: &Store, id: &str, source: &str) -> tine_core::query::ir::Query {
+fn mount_fileless_query(store: &Store, id: &str, source: &str) -> tine_query::ir::Query {
     use tine_core::query::wire_parse::{parse_query_pair, QueryTextDialect};
     let query = parse_query_pair(
         source,
@@ -34,11 +34,11 @@ fn mount_fileless_query(store: &Store, id: &str, source: &str) -> tine_core::que
 
 fn fileless_query_names(
     store: &Store,
-    query: &tine_core::query::ir::Query,
+    query: &tine_query::ir::Query,
     presentation: &str,
 ) -> Vec<String> {
-    let settings = tine_core::query::ir::ViewSettings {
-        columns: vec![tine_core::query::ir::Field(presentation.into())],
+    let settings = tine_query::ir::ViewSettings {
+        columns: vec![tine_query::ir::Field(presentation.into())],
         ..Default::default()
     };
     let IrAnswer::Result(result) = store
@@ -57,7 +57,7 @@ fn fileless_query_names(
     else {
         panic!("query answer");
     };
-    let tine_core::query::ir::QueryRows::Page { pages } = result.rows else {
+    let tine_core::query::QueryRows::Page { pages } = result.rows else {
         panic!("page rows");
     };
     pages.into_iter().map(|row| row.name).collect()
@@ -326,8 +326,8 @@ const TARGETS: &[&str] = &[
 
 pub(super) fn query_cases() -> Vec<(
     &'static str,
-    tine_core::query::ir::Query,
-    tine_core::query::ir::ViewSettings,
+    tine_query::ir::Query,
+    tine_query::ir::ViewSettings,
 )> {
     use tine_core::query::wire_parse::{parse_query_pair, QueryTextDialect};
     [
@@ -371,7 +371,7 @@ pub(super) fn query_cases() -> Vec<(
             &[],
             tine_core::query::registry::Registry::none(),
         );
-        let resolved = tine_core::query::resolve_for_execution(
+        let resolved = tine_query::resolve_for_execution(
             &parsed.query,
             &Default::default(),
             tine_config::date::JournalDate::today(),
@@ -496,7 +496,7 @@ pub(super) fn strings(value: &Value) -> BTreeSet<String> {
 
 #[test]
 fn search_subscription_skips_unrelated_writes_and_tracks_both_families() {
-    use tine_core::query::ir::FriendlyPageMatchScope;
+    use tine_query::ir::FriendlyPageMatchScope;
     let _guard = crate::test_transactions::integration_lock();
     let (_dir, store) = fixture(60);
     for (id, source, scope) in [
@@ -555,7 +555,7 @@ fn search_subscription_skips_unrelated_writes_and_tracks_both_families() {
 
 #[test]
 fn search_subscription_tracks_virtual_names_from_properties_including_new_pinyin_keys() {
-    use tine_core::query::ir::FriendlyPageMatchScope;
+    use tine_query::ir::FriendlyPageMatchScope;
     let _guard = crate::test_transactions::integration_lock();
     let (_dir, store) = fixture(1);
     for source in ["hiddenneedle", "beijing"] {
@@ -628,7 +628,7 @@ pub(super) fn answers_with(
     root: &std::path::Path,
     extra_targets: &[&str],
     extra_paths: &[&str],
-    extra_queries: &[(&str, tine_core::query::ir::Query)],
+    extra_queries: &[(&str, tine_query::ir::Query)],
 ) -> Answers {
     let view = store.whole_graph().unwrap();
     let mut out = Answers::default();
@@ -647,7 +647,7 @@ pub(super) fn answers_with(
         .iter()
         .map(|(id, query)| (*id, query.clone(), Default::default()));
     for (id, query, mut settings) in query_cases().into_iter().chain(extra) {
-        settings.columns = vec![tine_core::query::ir::Field(format!(
+        settings.columns = vec![tine_query::ir::Field(format!(
             "oracle-{}",
             RUN.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
         ))];
@@ -715,9 +715,9 @@ pub(super) fn answers_with(
         let key = page_key(target);
         out.linked
             .insert(key.clone(), groups(&view.backlinks(target).unwrap()));
-        let (query, table_view) = tine_core::query::parse_query_text(
+        let (query, table_view) = tine_query::parse_query_text(
             &format!("(tag \"{target}\")"),
-            tine_core::query::QueryDialect::Og,
+            tine_query::QueryDialect::Og,
             tine_config::date::JournalDate::today(),
         );
         let IrAnswer::Result(table) = view
@@ -734,7 +734,7 @@ pub(super) fn answers_with(
         else {
             panic!("table answer")
         };
-        let tine_core::query::ir::QueryRows::Block {
+        let tine_core::query::QueryRows::Block {
             groups: table_groups,
         } = table.rows
         else {
@@ -752,7 +752,7 @@ pub(super) fn answers_with(
         else {
             panic!("tagged result")
         };
-        let tine_core::query::ir::QueryRows::Page { pages } = tagged.rows else {
+        let tine_core::query::QueryRows::Page { pages } = tagged.rows else {
             panic!("tagged page rows")
         };
         let rows: BTreeMap<_, _> = pages
@@ -1636,7 +1636,7 @@ fn an_alias_edit_refreshes_a_reference_query_it_does_not_touch() {
         else {
             panic!("query answer");
         };
-        let tine_core::query::ir::QueryRows::Block { groups } = result.rows else {
+        let tine_core::query::QueryRows::Block { groups } = result.rows else {
             panic!("block rows");
         };
         groups

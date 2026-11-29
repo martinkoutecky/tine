@@ -16,7 +16,7 @@
 //! `graph_parser/block.cljs:70-74`), but a rename rewrites the page-name
 //! arguments of every query like links (D-20261031-CMQ, `refs::rename_rewrite`):
 //! every quoted page name an active TQL `name` comparison holds
-//! ([`crate::query::tql::page_name_literals`]), so a definition keeps selecting
+//! ([`tine_query::tql::page_name_literals`]), so a definition keeps selecting
 //! the renamed page and a new page with the old name is not shared. `like`,
 //! `namespace` and property comparisons are not page selectors and stay. An
 //! alias is not a selector target: `name = 'x'` compares the page's own name,
@@ -49,10 +49,10 @@ pub fn is_definition(block: &DocBlock) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use crate::query::print::{query_print, PrintDialect};
     use crate::query::registry::Registry;
     use crate::query::wire_parse::{parse_query_pair, QueryTextDialect};
     use tine_config::FileNameFormat;
+    use tine_query::print::{query_print, PrintDialect};
 
     fn rename(text: &str, org: bool, from: &str, to: &str) -> String {
         crate::refs::rename_rewrite(
@@ -79,7 +79,7 @@ mod tests {
         ] {
             let parsed = parse(selector);
             assert!(parsed.query.diagnostics.is_empty(), "{selector}");
-            assert_eq!(parsed.query.anchor, crate::query::ir::Anchor::Page);
+            assert_eq!(parsed.query.anchor, tine_query::ir::Anchor::Page);
             assert_eq!(parsed.query.filter, parse(typed).query.filter);
             let printed =
                 query_print(&parsed.query, &parsed.view, PrintDialect::TqlMacro, false).unwrap();
@@ -95,12 +95,12 @@ mod tests {
     /// same file, so the two cannot drift.
     #[test]
     fn the_share_dialogs_builder_selector_prints_as_the_contract_selector() {
-        let query: crate::query::ir::Query =
+        let query: tine_query::ir::Query =
             serde_json::from_str(include_str!("query/fixtures/share/page_selector.json"))
                 .expect("the fixture is a query");
         let printed = query_print(
             &query,
-            &crate::query::ir::ViewSettings::default(),
+            &tine_query::ir::ViewSettings::default(),
             PrintDialect::TqlMacro,
             false,
         )

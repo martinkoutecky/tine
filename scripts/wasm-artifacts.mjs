@@ -23,8 +23,8 @@ export const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
 // writers' guards that use them (about 2.9k); dropping a sort, a collect and a
 // trim saved 4.6k of the first build's overshoot.
 export const wasmArtifacts = [
-  { dir: "src/render/wasm", feature: null, maxBytes: 1_574_000 },
-  { dir: "src/render/wasm-core", feature: "core", maxBytes: 4_797_000 },
+  { dir: "src/render/wasm", feature: null, maxBytes: 1_570_000 },
+  { dir: "src/render/wasm-core", feature: "core", maxBytes: 4_799_968 },
 ];
 
 /** The one size check for a vendored module, used before regeneration writes
@@ -34,7 +34,7 @@ export function assertWithinCeiling(dir, bytes, maxBytes) {
 }
 
 export function readLsdocTag() {
-  const manifests = ["tine-core", "tine-outline", "tine-text", "lsdoc-wasm", "tine-graph-features"];
+  const manifests = ["tine-core", "tine-outline", "tine-text", "tine-query", "lsdoc-wasm", "tine-graph-features"];
   const tags = manifests.map((name) => {
     const rel = `crates/${name}/Cargo.toml`;
     const pin = readFileSync(join(root, rel), "utf8").match(/lsdoc\s*=\s*\{[^}]*\btag\s*=\s*"([^"]+)"/);

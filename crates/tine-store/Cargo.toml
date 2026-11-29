@@ -13,6 +13,7 @@ tine-base = { path = "../tine-base" }
 tine-files = { path = "../tine-files" }
 tine-config = { path = "../tine-config" }
 tine-core = { path = "../tine-core" }
+tine-query = { path = "../tine-query" }
 serde = { workspace = true }
 tine-outline = { path = "../tine-outline" }
 serde_json = { workspace = true }

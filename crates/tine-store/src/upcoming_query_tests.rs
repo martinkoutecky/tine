@@ -7,8 +7,10 @@ use std::collections::BTreeSet;
 use std::path::Path;
 
 use tine_config::date::JournalDate;
-use tine_core::query::ir::{ExecutionContext, QueryRows};
-use tine_core::query::{parse_query_input, registry::Registry, QueryInput};
+use tine_core::query::registry::Registry;
+use tine_core::query::QueryRows;
+use tine_query::ir::ExecutionContext;
+use tine_query::{parse_query_input, QueryInput};
 
 use crate::{IrAnswer, IrRequest, Store};
 

@@ -37,9 +37,9 @@ pub(super) fn run_query(
     core: &tine_store::WholeGraph,
     parsed: &tine_core::query::wire_parse::ParsedQuery,
     current_page: Option<&str>,
-) -> tine_core::query::ir::QueryResult {
+) -> tine_core::query::QueryResult {
     let view = tine_core::query::wire_parse::anchored_view(parsed, parsed.query.anchor);
-    let context = tine_core::query::ir::ExecutionContext {
+    let context = tine_query::ir::ExecutionContext {
         current_page: current_page.map(str::to_owned),
     };
     let result = core

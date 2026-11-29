@@ -35,7 +35,7 @@ pub enum Rel {
 }
 
 impl Rel {
-    pub fn tql_name(self) -> &'static str {
+    pub(crate) fn tql_name(self) -> &'static str {
         match self {
             Rel::Refs => "refs",
             Rel::DirectRefs => "direct_refs",

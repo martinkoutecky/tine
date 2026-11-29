@@ -429,9 +429,10 @@ mod tests {
 
     #[test]
     fn pinyin_expansion_never_changes_saved_macro_query_results() {
-        use tine_core::query::ir::{ExecutionContext, QueryRows};
         use tine_core::query::registry::Registry;
-        use tine_core::query::{parse_query_input, QueryInput};
+        use tine_core::query::QueryRows;
+        use tine_query::ir::ExecutionContext;
+        use tine_query::{parse_query_input, QueryInput};
         let root = tempfile::tempdir().unwrap();
         fs::create_dir(root.path().join("pages")).unwrap();
         fs::write(root.path().join("pages/北京.md"), "- 北京\n").unwrap();

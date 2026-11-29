@@ -23,15 +23,13 @@ ammonia = "4"
 lsdoc = { git = "https://github.com/martinkoutecky/lsdoc", tag = "v0.5.16" }
 tine-outline = { path = "../tine-outline" }
 tine-text = { path = "../tine-text" }
+tine-query = { path = "../tine-query" }
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 # OG `url?` (page names that are URLs are not namespaces): the WHATWG parse.
 url = "2"
 unicode-normalization = "0.1"
 unicode-segmentation = "1"
 memchr = "2"
-# TQL (`query::tql`) parses its filter grammar with sqlparser; pure Rust, no
-# SQLite. The version and `visitor` feature match master (0.62).
-sqlparser = { version = "0.62", features = ["visitor"] }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 regex = "1"

@@ -4,8 +4,8 @@
 //! tie. This module only compares already-computed keys and supplies the common
 //! lexical property-or-fallback rule, so a comparator never parses row text.
 
-use crate::doc::property_key_norm;
 use std::cmp::Ordering;
+use tine_outline::property_visibility::normalize as property_key_norm;
 
 /// A result row's precomputed sort key: a numeric axis or lexical text.
 /// Within one requested field every row supplies the same variant.

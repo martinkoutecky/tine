@@ -13,6 +13,7 @@ doctest = false
 [dependencies]
 tine-config = { path = "../tine-config" }
 tine-core = { path = "../tine-core" }
+tine-query = { path = "../tine-query" }
 serde = { workspace = true }
 
 [dev-dependencies]

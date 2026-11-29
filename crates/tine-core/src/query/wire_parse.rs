@@ -5,13 +5,13 @@
 //! query publisher and the frontend's `parseQuery` share the merge order
 //! §4.1 fixes.
 
-use super::ir::{
+use super::registry::Registry;
+use std::sync::LazyLock;
+use tine_base::edn::js_whitespace;
+use tine_query::ir::{
     Attr, CmpOp, Filter, Leaf, Query, ScopedDisplaySettings, Source, Value, ViewSettings,
 };
-use super::registry::Registry;
-use super::QueryInput;
-use crate::query_edn::js_whitespace;
-use std::sync::LazyLock;
+use tine_query::QueryInput;
 
 /// The wire dialect a `query_parse` caller names.
 ///
@@ -230,13 +230,13 @@ pub fn og_query_hint(query: &Query) -> Option<OgQueryHint> {
     if query
         .diagnostics
         .iter()
-        .any(|d| d.message == super::og::DATE_WINDOW_REFUSAL)
+        .any(|d| d.message == tine_query::og::DATE_WINDOW_REFUSAL)
     {
         let mut converted = query.clone();
         converted.filter = query.evaluable_filter();
         converted
             .diagnostics
-            .retain(|d| d.message != super::og::DATE_WINDOW_REFUSAL);
+            .retain(|d| d.message != tine_query::og::DATE_WINDOW_REFUSAL);
         return Some(OgQueryHint {
             bare: vec![],
             no_conditions: false,
@@ -302,7 +302,7 @@ pub fn parse_query_pair(
     block_properties: &[(String, String)],
     registry: &Registry,
 ) -> ParsedQuery {
-    let (query, parsed_view, current_page_input) = super::parse::parse_query_input_details(
+    let (query, parsed_view, current_page_input) = tine_query::parse_query_input_details(
         text,
         dialect.input(),
         tine_config::date::JournalDate::today(),
@@ -310,15 +310,15 @@ pub fn parse_query_pair(
     );
     // OG components/query.cljs query: table? is options OR the host property
     // OR ends-with? on the trimmed query string. Keep this answer in Rust.
-    let legacy_table = crate::query_edn::options(query.source.og_options())
+    let legacy_table = tine_query::query_edn::options(query.source.og_options())
         .is_some_and(|options| options.table)
         || block_properties.iter().any(|(key, value)| {
             crate::doc::property_key_norm(key) == "query-table"
                 && !matches!(value.trim(), "false" | "nil")
         })
-        || matches!(&query.source, super::ir::Source::Og { original, .. }
+        || matches!(&query.source, tine_query::ir::Source::Og { original, .. }
             if original.trim_end().ends_with("table"));
-    let scoped = super::view::read_scoped_display_settings(block_properties);
+    let scoped = tine_query::view::read_scoped_display_settings(block_properties);
     let og_hint = og_query_hint(&query);
     let mut end = 0;
     let mut utf16 = 0;
@@ -334,7 +334,7 @@ pub fn parse_query_pair(
         og_hint,
         query,
         legacy_table,
-        view: super::view::merge_block_property_view(&parsed_view, block_properties),
+        view: tine_query::view::merge_block_property_view(&parsed_view, block_properties),
         scoped,
         current_page_tokens,
         current_page_input,
@@ -346,8 +346,8 @@ pub fn parse_query_pair(
 /// presentation wins over the singular one (default list); a present scoped
 /// draft replaces the singular display wholesale — it does not inherit from
 /// the query text — while an absent one inherits the merged singular view.
-pub fn anchored_view(parsed: &ParsedQuery, anchor: super::ir::Anchor) -> ViewSettings {
-    use super::ir::{Anchor, ViewKind};
+pub fn anchored_view(parsed: &ParsedQuery, anchor: tine_query::ir::Anchor) -> ViewSettings {
+    use tine_query::ir::{Anchor, ViewKind};
     let page = matches!(anchor, Anchor::Page);
     let scoped_presentation = if page {
         parsed.scoped.page_presentation
@@ -381,11 +381,11 @@ pub fn anchored_view(parsed: &ParsedQuery, anchor: super::ir::Anchor) -> ViewSet
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::query::ir::Anchor;
+    use tine_query::ir::Anchor;
 
     #[test]
     fn current_page_uses_effective_edn_inputs() {
-        use crate::query::ir::{ExecutionContext, Quant, Rel};
+        use tine_query::ir::{ExecutionContext, Quant, Rel};
         let vector =
             "[:find (pull ?b [*]) :in $ ?p :where [?page :block/name ?p] [?b :block/page ?page]]";
         let mut cases = vec![
@@ -475,7 +475,7 @@ mod tests {
                 } else {
                     "Owner"
                 };
-                let resolved = super::super::resolve_for_execution(
+                let resolved = tine_query::resolve_for_execution(
                     &parsed.query,
                     &ExecutionContext::on_page(page),
                     tine_config::date::JournalDate::today(),
@@ -616,7 +616,7 @@ mod tests {
     /// it; nothing here writes).
     #[test]
     fn scheduled_deadline_windows_refuse_and_convert_in_every_position() {
-        use crate::query::print::{query_print, PrintDialect};
+        use tine_query::print::{query_print, PrintDialect};
         for field in ["scheduled", "deadline"] {
             let window = format!("(between {field} today +7d)");
             for text in [
@@ -713,7 +713,7 @@ mod tests {
 
     #[test]
     fn the_og_hint_names_bare_heads_and_offers_round_tripping_rewrites() {
-        use crate::query::print::{og_expressible, query_print, PrintDialect};
+        use tine_query::print::{og_expressible, query_print, PrintDialect};
         let hint = |text: &str| {
             parse_query_pair(text, QueryTextDialect::MacroQuery, &[], Registry::none()).og_hint
         };

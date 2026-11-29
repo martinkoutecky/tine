@@ -3,7 +3,7 @@
 //! into SQLite expression text before [`sqlparser`] sees it.
 
 use super::*;
-use crate::query::macro_extent::sql_quoted_end;
+use crate::macro_extent::sql_quoted_end;
 
 // ---------------------------------------------------------------------------
 // 4.2.1 Pre-pass

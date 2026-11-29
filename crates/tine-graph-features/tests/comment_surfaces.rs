@@ -2,10 +2,10 @@
 use crate::publication_sources::{parsed_query, run_query};
 use crate::quick_share::snapshot_graph;
 use std::fs;
-use tine_core::query::ir::FriendlyPageMatchScope;
 use tine_core::query::wire_parse::QueryTextDialect;
 use tine_core::query_plan::QueryHit;
 use tine_graph_features::{print, publish_query, quick_share};
+use tine_query::ir::FriendlyPageMatchScope;
 use tine_store::{Cancel, SearchRequest, Store};
 
 #[test]
@@ -214,7 +214,7 @@ fn comments_off_keeps_header_answer(name: &str, argument: &str, marker: &str, fl
     .unwrap();
     let core = snapshot_graph(&snapshot);
     let result = run_query(&core, &parsed_query(&core, argument, &[]), Some(name));
-    let tine_core::query::ir::QueryRows::Block { groups } = result.rows else {
+    let tine_core::query::QueryRows::Block { groups } = result.rows else {
         panic!("expected block rows")
     };
     assert_eq!(
@@ -345,7 +345,7 @@ fn a_query_home_with_comments_off_contains_only_the_published_body_and_its_ids()
         &parsed_query(&core, &request.argument, &[]),
         Some("Body export"),
     );
-    let tine_core::query::ir::QueryRows::Block { groups } = result.rows else {
+    let tine_core::query::QueryRows::Block { groups } = result.rows else {
         panic!("expected block rows")
     };
     let mut rows: Vec<_> = groups.iter().flat_map(|group| &group.blocks).collect();

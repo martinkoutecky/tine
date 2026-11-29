@@ -1,10 +1,10 @@
 use tine_config::date::JournalDate;
-use tine_core::query::ir::Query;
-use tine_core::query::print::print_tql;
-use tine_core::query::{parse_query_text, QueryDialect};
+use tine_query::ir::Query;
+use tine_query::print::print_tql;
+use tine_query::{parse_query_text, QueryDialect};
 
 /// The first GH852 reporter transform, the literal
-/// `tine-core/src/query/advanced_sort_tests.rs` recognises whole.
+/// `tine-query/src/advanced_sort_tests.rs` recognises whole.
 const FIRST: &str = r#"(fn [result] (sort-by (juxt (fn [h] (get h :block/priority "Z")) (fn [h] (get h :block/content))) result))"#;
 
 fn og(source: &str) -> Query {

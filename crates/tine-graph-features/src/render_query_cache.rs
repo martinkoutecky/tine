@@ -5,7 +5,7 @@
 use std::cell::RefCell;
 use std::collections::HashMap;
 use tine_core::model::RefGroup;
-use tine_core::query::ir::PageRow;
+use tine_core::query::PageRow;
 
 #[derive(Clone)]
 pub(crate) struct BoundedGroups {
@@ -106,8 +106,9 @@ impl QueryCache {
 pub(crate) type SharedQueryCache = RefCell<QueryCache>;
 
 use crate::render::RenderGraph;
-use tine_core::query::ir::{ExecutionContext, QueryRows};
 use tine_core::query::wire_parse::{anchored_view, parse_query_pair, QueryTextDialect};
+use tine_core::query::QueryRows;
+use tine_query::ir::ExecutionContext;
 use tine_store::{IrAnswer, IrRequest};
 
 impl RenderGraph<'_> {

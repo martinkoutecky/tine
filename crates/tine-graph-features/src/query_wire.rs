@@ -4,23 +4,23 @@
 
 use std::sync::Arc;
 
-use tine_core::query::ir::{
-    ExecutionContext, ExplainEmptyResult, Query, QueryResult, ViewSettings,
-};
+use tine_query::ir::{ExecutionContext, ExplainEmptyResult, Query, ViewSettings};
+
 use tine_core::query::registry::Registry;
 use tine_core::query::wire_parse::{parse_query_pair, ParsedQuery, QueryTextDialect};
+use tine_core::query::QueryResult;
 use tine_store::{Cancel, IrAnswer, IrRequest, WholeGraph};
 
 /// O(source bytes); refuse before parsing or acquiring the registry.
 pub fn validate_query_source(query: &str) -> Result<(), String> {
-    if !tine_core::query::query_source_within_limit(query) {
+    if !tine_query::query_source_within_limit(query) {
         return Err(format!(
             "query-too-large: query source is {} bytes (limit: {} bytes)",
             query.len(),
-            tine_core::query::QUERY_SOURCE_MAX_BYTES
+            tine_query::QUERY_SOURCE_MAX_BYTES
         ));
     }
-    if !tine_core::query::query_nesting_within_limit(query) {
+    if !tine_query::query_nesting_within_limit(query) {
         return Err("query-nesting-too-deep: query nesting exceeds the parser limit".into());
     }
     Ok(())

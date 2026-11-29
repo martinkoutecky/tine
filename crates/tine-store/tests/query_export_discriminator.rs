@@ -1,12 +1,14 @@
 //! I-12 (og C3 L02): query export decides simple vs advanced (datalog) with
-//! the one discriminator (`tine_core::query::is_advanced`), not with the
+//! the one discriminator (`tine_query::is_advanced`), not with the
 //! caller's flag. ExportModal.tsx computed that flag with its own regex, a
 //! third answerer: `{{query "meeting :where"}}` then ran through the datalog
 //! engine in the export while the macro showed it as a simple query.
 
 use std::fs;
 
-use tine_core::query::{QueryDialect, QueryExportSpec};
+use tine_query::QueryDialect;
+
+use tine_core::query::QueryExportSpec;
 use tine_store::{OpenOptions, Store};
 
 #[test]

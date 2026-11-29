@@ -14,9 +14,11 @@
 //! parent, a done parent) is its own row; and nesting deeper than one level behaves per immediate parent.
 //! There is no fail-before: og already equals OG, so these are pins.
 
-use tine_core::query::ir::{ExecutionContext, QueryRows};
+use tine_query::ir::ExecutionContext;
+
 use tine_core::query::registry::Registry;
 use tine_core::query::wire_parse::{parse_query_pair, QueryTextDialect};
+use tine_core::query::QueryRows;
 use tine_store::{IrAnswer, IrRequest, Store, WholeGraph};
 
 /// The reporter's page, with a note parent, a done parent and a grandchild added.
@@ -259,11 +261,11 @@ fn remove_block_children_false_applies_to_a_begin_query_map_with_a_dsl_form() {
         "TODO Child of a done task",
     ]);
     let shown = |payload: &str| {
-        let tine_core::query_edn::BeginQueryMatch::Supported {
+        let tine_query::query_edn::BeginQueryMatch::Supported {
             query,
             keeps_block_children,
             ..
-        } = tine_core::query_edn::inspect_begin_query(payload)
+        } = tine_query::query_edn::inspect_begin_query(payload)
         else {
             panic!("`{payload}` is a supported BEGIN_QUERY");
         };

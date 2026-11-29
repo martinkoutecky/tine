@@ -9,11 +9,11 @@ use tine_config::date::JournalDate;
 /// The largest relative offset a date token may carry, in years (and the
 /// same span in days, weeks and months). Within it every resolved date keeps a
 /// monotone `yyyymmdd` ordinal; beyond it the token is [`DateToken::OutOfRange`].
-pub const MAX_DATE_OFFSET_YEARS: i64 = 10_000;
+pub(crate) const MAX_DATE_OFFSET_YEARS: i64 = 10_000;
 
 /// The unit of a relative date token.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum DateUnit {
+pub(crate) enum DateUnit {
     /// `d`
     Day,
     /// `w`
@@ -29,7 +29,7 @@ pub enum DateUnit {
 /// ([`resolve_date_token`]) and the OG printer's bare-or-`[[ ]]` choice both
 /// read it (Rule 3), and the parsers diagnose [`DateToken::OutOfRange`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum DateToken {
+pub(crate) enum DateToken {
     /// `today`/`now` (0), `yesterday` (−1), `tomorrow` (+1), any case: a day
     /// offset.
     Keyword(i64),
@@ -133,7 +133,7 @@ impl DateToken {
     }
 
     /// Whether the OG printer may write this token bare (a title needs `[[ ]]`).
-    pub fn prints_bare(self) -> bool {
+    pub(crate) fn prints_bare(self) -> bool {
         !matches!(self, DateToken::Title(_))
     }
 }
@@ -150,7 +150,7 @@ pub fn resolve_date_token(tok: &str, today: JournalDate) -> Option<i64> {
 /// relative date token, or a timestamp bound (`now`, `-2h`) that is anchored at
 /// it. An answer that reads one is stale once the local date changes (card
 /// hB3Lv8); one that reads none is not. O(token length).
-pub fn date_literal_reads_today(tok: &str) -> bool {
+pub(crate) fn date_literal_reads_today(tok: &str) -> bool {
     let tok = tok.trim();
     clock_offset_ms(tok).is_some() || DateToken::parse(tok).is_some_and(DateToken::reads_today)
 }
@@ -193,7 +193,7 @@ fn clock_offset_ms(token: &str) -> Option<Option<i64>> {
 
 /// Whether `tok` is a bound of a `created_at` / `last_modified_at` range:
 /// everything [`DateToken`] reads, plus `now` and the `h`/`n` clock offsets.
-pub fn is_timestamp_token(tok: &str) -> bool {
+pub(crate) fn is_timestamp_token(tok: &str) -> bool {
     let tok = tok.trim();
     match clock_offset_ms(tok) {
         Some(offset) => offset.is_some(),
@@ -263,7 +263,7 @@ mod date_token_tests {
     #[test]
     fn the_shared_date_token_golden_resolves_as_recorded() {
         let golden: serde_json::Value = serde_json::from_str(include_str!(
-            "../../../../tests/fixtures/i12-date-token-golden.json"
+            "../../../tests/fixtures/i12-date-token-golden.json"
         ))
         .expect("golden parses");
         let mut mismatches = Vec::new();

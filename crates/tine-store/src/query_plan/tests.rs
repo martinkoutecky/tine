@@ -545,7 +545,7 @@ fn sorted_search_builds_breadcrumbs_only_for_the_rows_it_returns() {
     fs::write(dir.path().join("pages/Deep.md"), deep).unwrap();
     let graph = snapshot_for_dir(dir.path());
     let view = ViewSettings {
-        sort: vec![(tine_core::query::ir::Field::new("content"), SortDir::Asc)],
+        sort: vec![(tine_query::ir::Field::new("content"), SortDir::Asc)],
         ..Default::default()
     };
     crate::query::CRUMB_LINES.with(|count| count.set(0));

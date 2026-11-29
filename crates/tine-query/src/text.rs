@@ -6,13 +6,13 @@
 
 /// Test shorthand: compile `pattern` and run [`LikePattern::matches`] once.
 #[cfg(test)]
-pub fn like_matches(haystack: &str, pattern: &str) -> bool {
+pub(crate) fn like_matches(haystack: &str, pattern: &str) -> bool {
     LikePattern::compile(pattern).matches(haystack)
 }
 
 /// Encode literal data in a LIKE pattern; `%`, `_` and `\` are escaped.
 /// Linear in input scalars, with no I/O or failure path.
-pub fn escape_like_literal(text: &str) -> String {
+pub(crate) fn escape_like_literal(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     for ch in text.chars() {
         if matches!(ch, '%' | '_' | '\\') {
@@ -28,7 +28,7 @@ pub fn escape_like_literal(text: &str) -> String {
 /// literal; an unpaired trailing `escape` becomes an unpaired `\` (matches
 /// nothing, as in SQLite); with a different escape a plain `\` is literal.
 /// Linear in input scalars.
-pub fn reencode_like_escape(pattern: &str, escape: char) -> String {
+pub(crate) fn reencode_like_escape(pattern: &str, escape: char) -> String {
     if escape == '\\' {
         return pattern.to_string();
     }
@@ -214,7 +214,7 @@ impl Segment {
 impl LikePattern {
     /// Literal prefix when the compiled pattern is exactly `literal%`.
     /// Uses the same decoded tokens as matching; no independent escape grammar.
-    pub fn starts_with_prefix(&self) -> Option<String> {
+    pub(crate) fn starts_with_prefix(&self) -> Option<String> {
         let shape = self.shape.as_ref()?;
         if shape.wildcards != 1 || !shape.trailing_any {
             return None;
@@ -429,7 +429,7 @@ mod tests {
     #[test]
     fn an_admitted_limit_pattern_costs_linear_work_on_a_long_body() {
         let limit = std::time::Duration::from_secs(5);
-        let max = crate::query::QUERY_SOURCE_MAX_BYTES;
+        let max = crate::QUERY_SOURCE_MAX_BYTES;
         let body = format!("{}c", "a".repeat(256 * 1024));
         let run = "a".repeat(max - 3);
         for pattern in [format!("%{run}b"), format!("%{run}b%"), format!("{run}%b")] {

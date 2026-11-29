@@ -59,7 +59,7 @@ export class UnknownIrVariantError extends Error {
   constructor(readonly where: string, readonly value: unknown) {
     super(
       `Unknown query IR variant in ${where}: ${JSON.stringify(value)}.\n`
-      + `The Rust IR (crates/tine-core/src/query/ir.rs) has a shape this mirror `
+      + `The Rust IR (crates/tine-query/src/ir.rs) has a shape this mirror `
       + `(src/editor/queryIr.ts) does not know. Add it to BOTH, and to the golden `
       + `fixtures in crates/tine-core/tests/fixtures/query-ir/ that pin the pair.`,
     );

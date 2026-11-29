@@ -30,6 +30,7 @@ tine-search = { path = "../tine-search" }
 # which this crate once compiled in by path.
 tine-config = { path = "../tine-config" }
 tine-core = { path = "../tine-core" }
+tine-query = { path = "../tine-query" }
 # The EDN reader and writer, MIME types and the panic report policy.
 tine-base = { path = "../tine-base" }
 # The browser core: the store's whole-graph view of files held in memory, and

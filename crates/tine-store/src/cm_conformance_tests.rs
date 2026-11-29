@@ -73,7 +73,7 @@ fn preamble_projection_keeps_prose_and_outline_positions() {
 fn presentation_is_the_plans_row_gates() {
     use std::sync::Arc;
     use tine_config::date::JournalDate;
-    use tine_core::query::{parse_query_text, QueryDialect};
+    use tine_query::{parse_query_text, QueryDialect};
     let cases = [
         ("[[Target]]", QueryDialect::Og),
         ("(page-ref Target)", QueryDialect::Og),
@@ -547,7 +547,7 @@ fn key_answerers() {
         (
             "inputs_then_key",
             |s| page_key(&s.to_lowercase()),
-            "core query/advanced_patterns.rs :inputs [[page]] lowercase, then Attr::Name page_key",
+            "tine-query advanced_patterns.rs :inputs [[page]] lowercase, then Attr::Name page_key",
         ),
     ];
     let keys: Vec<String> = CORPUS.iter().map(|s| page_key(s)).collect();
