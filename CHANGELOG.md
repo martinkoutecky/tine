@@ -9,7 +9,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 ## [Unreleased]
 
 ### Fixed
-- Deleting a page that another program changed after Tine last read it, before Tine picks up the change, keeps the file and no longer shows a storage error, a raw "stale page target" or a rename's message.
 - When a display preference cannot be saved, the change still takes effect and Tine says it was not saved.
 - Trashing an asset no longer moves it to the trash when a page that uses it was saved by another program moments before and Tine has not shown that change yet: the asset is kept and you are told a page still uses it. On the command line, deleting a block that such a page references now asks first, and deleting a page by a name such a page also claims is refused as ambiguous, as it is when Tine already shows both pages.
 - Query exports (in the window and with `tine export query`) and quick shares now include a page another program saved moments before Tine showed it, with the text on disk, and `tine export query --uuid` or `--page` finds a query block or page saved that way. A query export confirmed after such a save asks you to review it again instead of publishing the reviewed, older text.
