@@ -1,7 +1,7 @@
 //! Cost probes drive the production Store → query_ir entry, never copy content.
 use super::WORK;
 use crate::{IrAnswer, IrRequest, OpenOptions, Store};
-use tine_core::date::JournalDate;
+use tine_config::date::JournalDate;
 use tine_core::query::ir::ExecutionContext;
 use tine_core::query::{parse_query_text, QueryDialect};
 

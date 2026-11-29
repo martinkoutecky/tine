@@ -34,7 +34,7 @@ fn graph_with(pages: usize) -> tempfile::TempDir {
             1 => root.path().join(format!("pages/titled{index}.md")),
             2 => root.path().join(format!("pages/Org {index}.org")),
             _ => {
-                let date = tine_core::date::JournalDate::from_days(20_000 + index as i64);
+                let date = tine_config::date::JournalDate::from_days(20_000 + index as i64);
                 root.path()
                     .join("journals")
                     .join(format!("{}.md", date.file_stem()))

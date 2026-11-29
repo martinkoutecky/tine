@@ -237,7 +237,7 @@ fn config_problems_answer_alike_from_files() {
 #[test]
 fn config_reads_serve_what_they_served() {
     type Served = (Option<std::io::ErrorKind>, bool, bool);
-    let defaults = format!("{:?}", tine_core::config::Config::default());
+    let defaults = format!("{:?}", tine_config::Config::default());
     let served = |state: &crate::ConfigState| -> Served {
         (
             state.problem.as_ref().map(|error| error.kind),

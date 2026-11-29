@@ -24,7 +24,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::hash::{Hash, Hasher};
 use std::sync::{Arc, Mutex, OnceLock};
 
-use tine_core::config::Config;
+use tine_config::Config;
 use tine_core::doc::{property_key_norm, DocBlock, Document};
 use tine_core::model::{Format, PageEntry};
 use tine_core::query::atom::{AtomFormat, ParseConfig};

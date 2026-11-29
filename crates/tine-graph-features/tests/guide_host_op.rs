@@ -44,7 +44,7 @@ fn hosted(files: &[(&str, &str)]) -> Hosted {
 /// The copy of the Guide's first page, "Tine Guide": its name and file.
 fn first_copy() -> (String, String) {
     let name = tine_guide::guide_copy_page_name("Tine Guide");
-    let format = tine_core::config::Config::parse(CONFIG).file_name_format;
+    let format = tine_config::Config::parse(CONFIG).file_name_format;
     let rel = format!(
         "pages/{}.md",
         tine_core::model::encode_page_name(&name, format)
@@ -73,7 +73,7 @@ fn with_a_host_the_guide_copy_creates_absent_pages_and_skips_existing_ones() {
     );
     assert!(copied.created);
     assert_eq!(read(&g.root, &rel), "- mine\n", "an existing page is kept");
-    let format = tine_core::config::Config::parse(CONFIG).file_name_format;
+    let format = tine_config::Config::parse(CONFIG).file_name_format;
     for created in &copied.created_pages {
         let text = read(
             &g.root,

@@ -1756,7 +1756,7 @@ fn a_caller_operations_pages_skip_the_debounce_but_not_a_failed_saves_backoff() 
             &BTreeSet::new(),
             "A",
             "C",
-            tine_core::config::FileNameFormat::TripleLowbar,
+            tine_config::FileNameFormat::TripleLowbar,
         )
     });
     assert_eq!(renamed, Disposition::Pending);

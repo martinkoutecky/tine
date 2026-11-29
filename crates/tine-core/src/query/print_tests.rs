@@ -1,7 +1,7 @@
 use super::*;
-use crate::date::JournalDate;
 use crate::query::ir::{AggFn, Field};
 use crate::query::{parse_query_text, tql::parse_tql};
+use tine_config::date::JournalDate;
 
 fn tql(source: &str) -> Query {
     parse_tql(source, crate::query::registry::Registry::none()).0

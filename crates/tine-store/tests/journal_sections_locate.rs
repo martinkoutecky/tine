@@ -54,7 +54,7 @@ fn the_sections_marker_locates_markdown_and_org_pages_only() {
     let (query, view) = parse_query_input(
         &format!("(or {})", terms.join(" ")),
         QueryInput::MacroQuery,
-        tine_core::date::JournalDate::today(),
+        tine_config::date::JournalDate::today(),
         Registry::none(),
     );
     let IrAnswer::Result(result) = graph

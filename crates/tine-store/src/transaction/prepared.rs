@@ -2,7 +2,7 @@
 //! the queued step for its own preflight, so the rewrite is computed once per
 //! file and not again under the writer and page locks (GH #623).
 use super::*;
-use tine_core::config::FileNameFormat;
+use tine_config::FileNameFormat;
 
 impl PagePlan<'_> {
     pub(super) fn record_kinds(&mut self, kinds: &[crate::EditKind]) {

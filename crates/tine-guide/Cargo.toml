@@ -11,6 +11,7 @@ doctest = false
 # The bundled Guide pages and assets, kept out of tine-core so a Guide-only
 # edit recompiles this crate and its consumers instead of the whole workspace.
 [dependencies]
+tine-config = { path = "../tine-config" }
 tine-core = { path = "../tine-core" }
 serde = { workspace = true }
 

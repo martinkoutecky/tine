@@ -550,7 +550,7 @@ fn refs_only_rerun_excludes_a_held_target_that_references_the_source() {
             &BTreeSet::from(["b.md".into()]),
             "C",
             "A",
-            tine_core::config::FileNameFormat::TripleLowbar
+            tine_config::FileNameFormat::TripleLowbar
         ),
         Disposition::Pending
     );

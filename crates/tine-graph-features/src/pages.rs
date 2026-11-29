@@ -719,7 +719,7 @@ fn multi_rename(
 type SettingsStep = (
     HashMap<String, String>,
     Option<String>,
-    tine_core::date::JournalFormat,
+    tine_config::date::JournalFormat,
 );
 
 /// What a rename writes, as a store transaction of its page steps. Both
@@ -1059,7 +1059,7 @@ fn commit_config_after(
     report: &mut RenameReport,
     lookup: &HashMap<String, String>,
     merged_old: Option<&String>,
-    days: &tine_core::date::JournalFormat,
+    days: &tine_config::date::JournalFormat,
 ) -> io::Result<()> {
     // O8: settings follow O1, the rename's one name map (namespace prefix,
     // days pinned), so a name under the source that only a setting holds
@@ -1096,7 +1096,7 @@ fn commit_config(
     store: &Store,
     renamed: &dyn Fn(&str) -> Option<String>,
     merged_old: Option<&String>,
-    merged_days: Option<&tine_core::date::JournalFormat>,
+    merged_days: Option<&tine_config::date::JournalFormat>,
 ) -> io::Result<crate::config::ConfigAfterRename> {
     let home_renamed = |home: &str| {
         (merged_old != Some(&refs::normalize(home)))

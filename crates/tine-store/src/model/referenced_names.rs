@@ -236,7 +236,7 @@ thread_local! {
 }
 
 /// Every whole-document name collection the spelling owner performs.
-fn collect(doc: &Document, config: &tine_core::config::Config) -> Vec<String> {
+fn collect(doc: &Document, config: &tine_config::Config) -> Vec<String> {
     #[cfg(test)]
     DOCUMENT_COLLECTIONS.with(|count| count.set(count.get() + 1));
     super::collect_document_referenced_names(doc, config)

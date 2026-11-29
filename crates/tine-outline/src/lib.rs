@@ -15,7 +15,6 @@ pub mod editor_text;
 pub mod logbook;
 pub mod outline;
 pub mod page_filename;
-pub mod page_format;
 pub mod page_preamble;
 pub mod page_property_edit;
 pub mod property_line;

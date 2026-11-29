@@ -11,8 +11,7 @@
 
 use std::io;
 
-use tine_base::edn::{Form, Kind};
-use tine_core::config::{edit_entry, edit_is_complete, editable_value, read_for_edit};
+use tine_config::edit::{self, check_root};
 
 use tine_store::{Area, Content, FileId, FileRev, Store, StoreError};
 
@@ -34,18 +33,6 @@ fn read_config(store: &Store, id: &FileId) -> io::Result<Option<(String, FileRev
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
         Err(error) => Err(error),
     }
-}
-
-/// Refusal (external-editor race / sync delivery): a config.edn whose first
-/// form is not a balanced map (truncated mid-delivery, half-saved by an
-/// editor, not a map at all) is never rewritten by a settings change, and no
-/// edit may produce one. A blank or comment-only file is not malformed.
-/// Contract: docs/contracts/config-live-reload.md, refusal table.
-fn check_root(text: &str) -> io::Result<()> {
-    if !edit_is_complete(text) {
-        return Err(refuse("the top-level form is not a balanced map"));
-    }
-    Ok(())
 }
 
 fn update(store: &Store, edit: impl Fn(&str) -> io::Result<String>) -> io::Result<()> {
@@ -96,34 +83,7 @@ pub fn custom_css(store: &Store) -> io::Result<String> {
 /// whose value or top-level form cannot be edited safely is refused
 /// (`InvalidData`) rather than written unparsable.
 pub fn set_favorites(store: &Store, names: &[String], page: Option<&str>) -> io::Result<()> {
-    update(store, |content| edit_favorites(content, names, page))
-}
-
-/// The `:favorites` (and, when given, `:tine/favorites-page`) edit on config
-/// text, shared by the favorites writer and a page rename's config step.
-/// Refuses (`InvalidData`) a value or top-level form it cannot edit safely.
-pub(crate) fn edit_favorites(
-    source: &str,
-    names: &[String],
-    page: Option<&str>,
-) -> io::Result<String> {
-    let mut content = source.to_string();
-    if let Some(page) = page {
-        set_top_level(
-            &mut content,
-            "tine/favorites-page",
-            &edn_string(page),
-            false,
-        )?;
-    }
-    let names: Vec<String> = names.iter().map(|n| edn_string(n)).collect();
-    set_top_level(
-        &mut content,
-        "favorites",
-        &format!("[{}]", names.join(" ")),
-        false,
-    )?;
-    Ok(content)
+    update(store, |content| edit::set_favorites(content, names, page))
 }
 
 /// Set or clear the graph's Logseq `:default-home {:page "Name"}` value.
@@ -132,39 +92,7 @@ pub(crate) fn edit_favorites(
 /// storage conflicts retry through the usual guarded config transaction.
 /// Cost: O(config.edn bytes) per attempt, up to four attempts.
 pub fn set_default_home_page(store: &Store, name: Option<&str>) -> io::Result<()> {
-    update(store, |source| edit_default_home(source, name))
-}
-
-/// The `:default-home {:page …}` edit on config text, shared by the Settings
-/// picker and a page rename (OG `rename-page-aux` moves the home page with its
-/// page). Refuses a malformed root or a non-map `:default-home`.
-pub(crate) fn edit_default_home(source: &str, name: Option<&str>) -> io::Result<String> {
-    let mut content = source.to_owned();
-    let name = name.map(str::trim).filter(|name| !name.is_empty());
-    let root = edit_map(source)?;
-    let home = root
-        .as_ref()
-        .and_then(|root| edit_entry(root, "default-home"))
-        .map(|(_, value)| {
-            value
-                .filter(|form| form.kind == Kind::Map)
-                .ok_or_else(|| refuse(":default-home requires a map"))
-        })
-        .transpose()?;
-    match (home, name) {
-        (None, Some(name)) => {
-            let value = format!("{{:page {}}}", edn_string(name));
-            if let Some(root) = root {
-                insert_key(&mut content, &root, "default-home", &value, true);
-            } else {
-                set_top_level(&mut content, "default-home", &value, false)?;
-            }
-        }
-        (Some(map), Some(name)) => set_nested(&mut content, map, "page", &edn_string(name))?,
-        (Some(map), None) => remove_entry(&mut content, map, "page")?,
-        (None, None) => {}
-    }
-    Ok(content)
+    update(store, |source| edit::set_default_home(source, name))
 }
 
 /// What a page rename (or an observed page-name change) does to
@@ -196,7 +124,7 @@ pub struct FavoritesAfter {
 /// by key (the model's `target`).
 #[derive(PartialEq, Eq, PartialOrd, Ord)]
 enum Target {
-    Day(tine_core::date::JournalDate),
+    Day(tine_config::date::JournalDate),
     Page(String),
 }
 
@@ -214,9 +142,9 @@ enum Target {
 /// name and stays (FAV-ALIAS: the alias still opens the page). O(favorites)
 /// page-key folds and day parses.
 pub(crate) fn favorites_after_rename(
-    config: &tine_core::config::Config,
+    config: &tine_config::Config,
     renamed: &dyn Fn(&str) -> Option<String>,
-    merged_days: Option<&tine_core::date::JournalFormat>,
+    merged_days: Option<&tine_config::date::JournalFormat>,
 ) -> Option<FavoritesAfter> {
     let mut names: Vec<String> = config
         .favorites
@@ -261,7 +189,7 @@ pub(crate) fn config_after_rename(
     store: &Store,
     home_renamed: &dyn Fn(&str) -> Option<String>,
     renamed: &dyn Fn(&str) -> Option<String>,
-    merged_days: Option<&tine_core::date::JournalFormat>,
+    merged_days: Option<&tine_config::date::JournalFormat>,
 ) -> ConfigAfterRename {
     let Ok(id) = config_id(store) else {
         return ConfigAfterRename::default();
@@ -276,12 +204,12 @@ pub(crate) fn config_after_rename(
             }
         }
     };
-    let config = tine_core::config::Config::parse(&text);
+    let config = tine_config::Config::parse(&text);
     let mut step = ConfigAfterRename::default();
     let mut next = text.clone();
-    let mut edit = || -> io::Result<()> {
+    let mut apply = || -> io::Result<()> {
         if let Some(new) = config.default_home.as_deref().and_then(home_renamed) {
-            let edited = edit_default_home(&next, Some(&new))?;
+            let edited = edit::set_default_home(&next, Some(&new))?;
             if edited != next {
                 next = edited;
                 step.home = Some(new);
@@ -291,7 +219,7 @@ pub(crate) fn config_after_rename(
             let page = (after.page != config.favorites_page)
                 .then_some(after.page.as_deref())
                 .flatten();
-            let edited = edit_favorites(&next, &after.names, page)?;
+            let edited = edit::set_favorites(&next, &after.names, page)?;
             if edited != next {
                 next = edited;
                 step.favorites = Some(after);
@@ -299,7 +227,7 @@ pub(crate) fn config_after_rename(
         }
         Ok(())
     };
-    if let Err(error) = edit() {
+    if let Err(error) = apply() {
         return ConfigAfterRename {
             skipped: Some(error.to_string()),
             ..Default::default()
@@ -317,120 +245,8 @@ pub(crate) fn config_after_rename(
     step
 }
 
-fn edit_map(source: &str) -> io::Result<Option<Form>> {
-    read_for_edit(source).ok_or_else(|| refuse("the top-level form is not an editable map"))
-}
-
-fn map_open(source: &str, map: &Form) -> usize {
-    map.span.start + source[map.span.clone()].find('{').unwrap()
-}
-
-fn insert_key(content: &mut String, map: &Form, key: &str, value: &str, top_level: bool) {
-    let open = map_open(content, map);
-    let key = if content.as_bytes()[map.span.start] == b'#' && !key.contains('/') {
-        format!(":_/{key}")
-    } else {
-        format!(":{key}")
-    };
-    let text = if top_level {
-        format!("\n {key} {value}\n")
-    } else {
-        let space = if content[open + 1..map.span.end - 1].trim().is_empty() {
-            ""
-        } else {
-            " "
-        };
-        format!("{key} {value}{space}")
-    };
-    content.insert_str(open + 1, &text);
-}
-
-fn remove_entry(content: &mut String, map: &Form, key: &str) -> io::Result<()> {
-    let Some((token, value)) = edit_entry(map, key) else {
-        return Ok(());
-    };
-    if let Some(value) = value {
-        let span =
-            editable_value(value).ok_or_else(|| refuse("the setting contains authored trivia"))?;
-        content.replace_range(span, "");
-    }
-    content.replace_range(token.span.clone(), "");
-    Ok(())
-}
-
-fn set_nested(content: &mut String, map: &Form, key: &str, value: &str) -> io::Result<()> {
-    if let Some((token, existing)) = edit_entry(map, key) {
-        replace_entry_value(content, token, existing, value, false)
-    } else {
-        insert_key(content, map, key, value, false);
-        Ok(())
-    }
-}
-
-fn edn_string(value: &str) -> String {
-    tine_base::edn::quote(value)
-}
-
-fn refuse(what: &str) -> io::Error {
-    io::Error::new(
-        io::ErrorKind::InvalidData,
-        format!("config.edn: {what}; not editing it"),
-    )
-}
-
-fn replace_entry_value(
-    content: &mut String,
-    token: &Form,
-    existing: Option<&Form>,
-    value: &str,
-    compact_gap: bool,
-) -> io::Result<()> {
-    let end = token.span.end;
-    if let Some(existing) = existing {
-        let span = editable_value(existing)
-            .ok_or_else(|| refuse("the setting contains authored trivia"))?;
-        if compact_gap && content[end..span.start].chars().all(char::is_whitespace) {
-            content.replace_range(end..span.end, &format!(" {value}"));
-        } else {
-            content.replace_range(span, value);
-        }
-    } else {
-        content.insert_str(end, &format!(" {value}"));
-    }
-    Ok(())
-}
-
-fn set_top_level(content: &mut String, key: &str, value: &str, scalar: bool) -> io::Result<()> {
-    let key = key.trim_start_matches(':');
-    let Some(map) = edit_map(content)? else {
-        if !content.is_empty() && !content.ends_with('\n') {
-            content.push('\n');
-        }
-        content.push_str(&format!("{{:{key} {value}}}\n"));
-        return Ok(());
-    };
-    let Some((token, existing)) = edit_entry(&map, key) else {
-        insert_key(content, &map, key, value, true);
-        return Ok(());
-    };
-    let supported = |kind| {
-        matches!(kind, Kind::String | Kind::Atom)
-            || !scalar && matches!(kind, Kind::Vector | Kind::Map | Kind::Set)
-    };
-    if existing.is_some_and(|form| !supported(form.kind)) {
-        return Err(refuse(&format!(
-            ":{key} has a value shape Tine does not edit"
-        )));
-    }
-    replace_entry_value(content, token, existing, value, !scalar)
-}
-
 fn update_scalar(store: &Store, key: &str, value: &str) -> io::Result<()> {
-    update(store, |content| {
-        let mut content = content.to_string();
-        set_top_level(&mut content, key, value, true)?;
-        Ok(content)
-    })
+    update(store, |content| edit::set_scalar(content, key, value))
 }
 
 fn bool_text(value: bool) -> &'static str {
@@ -504,7 +320,11 @@ pub fn set_preferred_format(store: &Store, fmt: tine_core::model::Format) -> io:
 /// (governed by `:journal/file-name-format`, default `yyyy_MM_dd`) is left
 /// untouched, so existing journal files keep working.
 pub fn set_journal_page_title_format(store: &Store, fmt: &str) -> io::Result<()> {
-    update_scalar(store, ":journal/page-title-format", &edn_string(fmt))
+    update_scalar(
+        store,
+        ":journal/page-title-format",
+        &tine_base::edn::quote(fmt),
+    )
 }
 
 /// [`set_journal_page_title_format`], then the reloaded config's journal
@@ -522,34 +342,7 @@ pub fn store_journal_page_title_format(store: &Store, fmt: &str) -> io::Result<V
 /// map on `Some` and left alone on `None`.
 pub fn set_default_journal_template(store: &Store, name: Option<&str>) -> io::Result<()> {
     update(store, |source| {
-        let mut content = source.to_owned();
-        let root = edit_map(source)?;
-        let existing = root
-            .as_ref()
-            .and_then(|root| edit_entry(root, "default-templates"));
-        let map = existing.and_then(|(_, form)| form.filter(|form| form.kind == Kind::Map));
-        match (map, name) {
-            (Some(map), Some(name)) => {
-                set_nested(&mut content, map, "journals", &edn_string(name))?
-            }
-            (Some(map), None) => remove_entry(&mut content, map, "journals")?,
-            (None, Some(name)) => {
-                let value = format!("{{:journals {}}}", edn_string(name));
-                match (root.as_ref(), existing) {
-                    (_, Some((key, old))) => {
-                        replace_entry_value(&mut content, key, old, &value, true)?
-                    }
-                    (Some(root), None) => {
-                        insert_key(&mut content, root, "default-templates", &value, true)
-                    }
-                    (None, None) => {
-                        set_top_level(&mut content, "default-templates", &value, false)?
-                    }
-                }
-            }
-            (None, None) => {}
-        }
-        Ok(content)
+        edit::set_default_journal_template(source, name)
     })
 }
 

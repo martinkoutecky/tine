@@ -9,7 +9,7 @@ use std::sync::{mpsc, Arc};
 use std::time::Duration;
 
 use crate::{EditKind, PageHost, PageId, PageOperation, Store};
-use tine_core::date::JournalDate;
+use tine_config::date::JournalDate;
 use tine_core::model::{BlockDto, Format, PageDto, PageKind};
 
 fn answer(mail: &mpsc::Receiver<serde_json::Value>, id: u64) -> serde_json::Value {

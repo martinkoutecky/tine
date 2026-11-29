@@ -728,7 +728,7 @@ fn early_file_answers_stand_down_while_a_launch_checkpoint_is_served() {
         !store.first_view_pending(),
         "the journal-day and named-template file lookups must not run beside a served checkpoint"
     );
-    let today = tine_core::date::JournalDate::today().title();
+    let today = tine_config::date::JournalDate::today().title();
     assert!(store
         .page_named(&today, PageKind::Journal)
         .unwrap()

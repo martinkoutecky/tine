@@ -20,7 +20,7 @@ fn journal_inventory_keeps_path_validation_allocation_bounded() {
     let root = tempfile::tempdir().unwrap();
     fs::create_dir(root.path().join("journals")).unwrap();
     for index in 0..300 {
-        let date = tine_core::date::JournalDate::from_days(20_000 + index);
+        let date = tine_config::date::JournalDate::from_days(20_000 + index);
         fs::write(
             root.path()
                 .join("journals")

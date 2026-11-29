@@ -222,7 +222,7 @@ impl Store {
     fn validate_file_with_config(
         &self,
         file: &FileId,
-        config: &tine_core::config::Config,
+        config: &tine_config::Config,
     ) -> Result<(), StoreError> {
         let path = file.as_str();
         if path.is_empty()

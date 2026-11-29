@@ -374,7 +374,7 @@ pub(super) fn query_cases() -> Vec<(
         let resolved = tine_core::query::resolve_for_execution(
             &parsed.query,
             &Default::default(),
-            tine_core::date::JournalDate::today(),
+            tine_config::date::JournalDate::today(),
         );
         assert!(
             !resolved.query().is_invalid(),
@@ -718,7 +718,7 @@ pub(super) fn answers_with(
         let (query, table_view) = tine_core::query::parse_query_text(
             &format!("(tag \"{target}\")"),
             tine_core::query::QueryDialect::Og,
-            tine_core::date::JournalDate::today(),
+            tine_config::date::JournalDate::today(),
         );
         let IrAnswer::Result(table) = view
             .query_ir(
@@ -1580,7 +1580,7 @@ fn change_summary_bulk_rebuild_and_config_fallbacks() {
     let rebuilt = serde_json::to_value(sub.try_recv().unwrap().unwrap()).unwrap();
     assert_eq!(rebuilt["summary"]["full"], true);
     fs::create_dir_all(dir.path().join("logseq")).unwrap();
-    // A setting no index reads (outside `checkpoint::config_key`) rebuilds
+    // A setting no index reads (outside `Config::build_key`) rebuilds
     // nothing, so it invalidates no answer; a build-relevant one is `full`.
     fs::write(dir.path().join("logseq/config.edn"), "{:start-of-week 0}\n").unwrap();
     store.refresh(crate::Depth::Stamps).unwrap();

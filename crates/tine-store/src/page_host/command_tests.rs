@@ -227,7 +227,7 @@ fn delete_and_rename_plan_their_locks_before_any_side_effect() {
             &BTreeSet::new(),
             "A",
             "C",
-            tine_core::config::FileNameFormat::TripleLowbar,
+            tine_config::FileNameFormat::TripleLowbar,
         )
     };
     assert_eq!(rename(&mut h), Disposition::Waiting);
@@ -280,7 +280,7 @@ fn a_discard_whose_partner_source_read_fails_changes_nothing() {
             &BTreeSet::new(),
             "A",
             "C",
-            tine_core::config::FileNameFormat::TripleLowbar
+            tine_config::FileNameFormat::TripleLowbar
         ),
         Disposition::Pending
     );

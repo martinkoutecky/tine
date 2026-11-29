@@ -81,7 +81,7 @@ use tine_outline::page_filename;
 /// The native file-format answer, including mixed-case Org extensions.
 #[wasm_bindgen]
 pub fn page_file_format(path: &str) -> String {
-    tine_outline::page_format::Format::from_path(std::path::Path::new(path))
+    tine_base::format::Format::from_path(std::path::Path::new(path))
         .ext()
         .to_string()
 }
@@ -1018,10 +1018,10 @@ pub fn query_macro_is_tql(name: &str) -> bool {
 }
 
 thread_local! {
-    static DATE_FORMATS: std::cell::RefCell<Vec<(String, tine_core::date::Format)>> = const { std::cell::RefCell::new(Vec::new()) };
+    static DATE_FORMATS: std::cell::RefCell<Vec<(String, tine_config::date::Format)>> = const { std::cell::RefCell::new(Vec::new()) };
 }
 
-fn with_date_format<T>(pattern: &str, f: impl FnOnce(&tine_core::date::Format) -> T) -> T {
+fn with_date_format<T>(pattern: &str, f: impl FnOnce(&tine_config::date::Format) -> T) -> T {
     DATE_FORMATS.with(|cache| {
         let mut cache = cache.borrow_mut();
         if let Some((_, format)) = cache.iter().find(|(key, _)| key == pattern) {
@@ -1032,7 +1032,7 @@ fn with_date_format<T>(pattern: &str, f: impl FnOnce(&tine_core::date::Format) -
         }
         cache.push((
             pattern.to_owned(),
-            tine_core::date::Format::compile(pattern),
+            tine_config::date::Format::compile(pattern),
         ));
         f(&cache.last().unwrap().1)
     })
@@ -1053,7 +1053,7 @@ pub fn parse_journal_format_json(text: &str, pattern: &str) -> String {
 }
 
 thread_local! {
-    static JOURNAL_FORMAT: std::cell::RefCell<Option<(String, String, tine_core::date::JournalFormat)>> = const { std::cell::RefCell::new(None) };
+    static JOURNAL_FORMAT: std::cell::RefCell<Option<(String, String, tine_config::date::JournalFormat)>> = const { std::cell::RefCell::new(None) };
 }
 
 /// The graph's journal date answerer for (file, title) format strings ("" =
@@ -1062,7 +1062,7 @@ thread_local! {
 fn with_journal_format<T>(
     file: &str,
     title: &str,
-    f: impl FnOnce(&tine_core::date::JournalFormat) -> T,
+    f: impl FnOnce(&tine_config::date::JournalFormat) -> T,
 ) -> T {
     JOURNAL_FORMAT.with(|cell| {
         let mut cell = cell.borrow_mut();
@@ -1070,14 +1070,14 @@ fn with_journal_format<T>(
             *cell = Some((
                 file.to_owned(),
                 title.to_owned(),
-                tine_core::date::JournalFormat::new(Some(file), Some(title)),
+                tine_config::date::JournalFormat::new(Some(file), Some(title)),
             ));
         }
         f(&cell.as_ref().unwrap().2)
     })
 }
 
-/// Is `name` a journal date, and which day: `tine_core::date::JournalFormat::parse`
+/// Is `name` a journal date, and which day: `tine_config::date::JournalFormat::parse`
 /// (the one list, D-20261102-JDL). `{"y","m","d"}` or null. O(name) warm.
 #[wasm_bindgen]
 pub fn journal_day_json(name: &str, file_format: &str, title_format: &str) -> String {
@@ -1103,7 +1103,7 @@ pub fn absent_link_is_journal(name: &str, file_format: &str, title_format: &str)
 #[wasm_bindgen]
 pub fn format_journal_date(year: i32, month: u32, day: u32, pattern: &str) -> String {
     with_date_format(pattern, |format| {
-        format.format(tine_core::date::JournalDate { year, month, day })
+        format.format(tine_config::date::JournalDate { year, month, day })
     })
 }
 

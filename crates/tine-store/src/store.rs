@@ -45,7 +45,7 @@ use tine_base::clock::Instant;
 use crate::model::{classify_legacy_trash_entry, trash_dir_kind, trash_root, TrashEntryKind};
 
 use serde::{Deserialize, Serialize};
-use tine_core::date::{JournalDate, JournalFormat};
+use tine_config::date::{JournalDate, JournalFormat};
 use tine_core::model::{
     BacklinkFilterContext, BacklinkFilterTarget, BlockPreview, BoundedRefGroups, PageDto,
     PageEntry, PageKind, RefGroup, TemplateDto,
@@ -768,7 +768,7 @@ pub struct ConfigState {
     /// Changing the journal filename format can leave old custom-stem files
     /// without a date claim if neither the new format nor a fallback parses
     /// their stem; callers must plan any file migration separately.
-    pub config: Arc<tine_core::config::Config>,
+    pub config: Arc<tine_config::Config>,
     /// Config read error, if one occurred. A missing config is not an error,
     /// unless an iCloud placeholder stands in for it (`missing_config_problem`).
     /// Unrecognized or malformed config values may default individually and do
@@ -788,7 +788,7 @@ impl ConfigState {
     /// The effective config state of `graph` with its layout display fields.
     pub(crate) fn of(
         graph: &crate::model::Graph,
-        config: Arc<tine_core::config::Config>,
+        config: Arc<tine_config::Config>,
         problem: Option<crate::IoError>,
     ) -> Self {
         Self {
@@ -814,7 +814,7 @@ impl ConfigState {
 }
 
 impl std::ops::Deref for ConfigState {
-    type Target = tine_core::config::Config;
+    type Target = tine_config::Config;
     fn deref(&self) -> &Self::Target {
         &self.config
     }
@@ -1058,7 +1058,7 @@ impl Store {
             .find(|(area, rel, _)| *area == Area::Meta && rel == "config.edn");
         let config_bytes = supplied_config
             .map(|(_, _, bytes)| bytes.as_slice())
-            .unwrap_or(tine_core::config::NEW_GRAPH_CONFIG_EDN.as_bytes());
+            .unwrap_or(tine_config::NEW_GRAPH_CONFIG_EDN.as_bytes());
         crate::model::checked_write_target(&root, &config, "new graph root", None)
             .map_err(|error| failed(&config, error))?;
         crate::model::atomic_write_new(&config, config_bytes)
@@ -3392,7 +3392,7 @@ impl WholeGraph {
 }
 
 /// Absent-journal path from live/captured config and a stem. O(path bytes), no I/O.
-fn proposed_journal_id(config: &tine_core::config::Config, stem: String) -> PageId {
+fn proposed_journal_id(config: &tine_config::Config, stem: String) -> PageId {
     PageId::from(format!(
         "{}/{}.{}",
         config.journals_dir,
@@ -4932,7 +4932,7 @@ mod rev5_tests {
             let (query, _) = tine_core::query::parse_query_text(
                 "@page and name = 'Target'",
                 tine_core::query::QueryDialect::Tql,
-                tine_core::date::JournalDate::today(),
+                tine_config::date::JournalDate::today(),
             );
             register_store
                 .register_query_subscription(

@@ -116,7 +116,7 @@ mod tests {
         let root = temp_root("css-lane");
         let graph = crate::model::Graph::open(&root);
         let scope = AssetScope::new(&graph);
-        let config = tine_core::Config::default();
+        let config = tine_config::Config::default();
         let event = |paths: Vec<PathBuf>| notify::Event {
             kind: notify::EventKind::Modify(notify::event::ModifyKind::Data(
                 notify::event::DataChange::Any,

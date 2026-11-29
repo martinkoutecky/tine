@@ -84,7 +84,7 @@ fn admit_rename(f: &mut Fixture) {
             &BTreeSet::from(["b.md".into()]),
             "A",
             "C",
-            tine_core::config::FileNameFormat::TripleLowbar
+            tine_config::FileNameFormat::TripleLowbar
         ),
         Disposition::Pending
     );
@@ -181,7 +181,7 @@ fn rename_a_to_d(f: &mut Fixture) -> Disposition {
         &BTreeSet::new(),
         "A",
         "D",
-        tine_core::config::FileNameFormat::TripleLowbar,
+        tine_config::FileNameFormat::TripleLowbar,
     )
 }
 
@@ -956,7 +956,7 @@ fn restoring(src: &str) -> Fixture {
             &BTreeSet::from(["b.md".into()]),
             "A",
             "C",
-            tine_core::config::FileNameFormat::TripleLowbar
+            tine_config::FileNameFormat::TripleLowbar
         ),
         Disposition::Pending
     );

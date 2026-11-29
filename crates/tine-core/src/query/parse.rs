@@ -11,7 +11,7 @@ use super::{
     is_advanced, macro_text, og, query_nesting_within_limit, query_source_within_limit, registry,
     tql,
 };
-use crate::date::JournalDate;
+use tine_config::date::JournalDate;
 
 /// Which surface syntax a query's text is written in (SPEC §4).
 ///

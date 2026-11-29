@@ -1604,7 +1604,7 @@ fn the_anchor_flags_round_trip_and_follow_edits_made_while_closed() {
 /// the new config.
 #[test]
 fn a_config_edit_while_closed_rebuilds_only_for_a_setting_the_build_reads() {
-    use tine_core::config::Config;
+    use tine_config::Config;
     const BASE: &str = ":preferred-format :markdown";
     // (field, the edited config's entries, keyed)
     let cases: [(&str, String, bool); 43] = [
@@ -1822,9 +1822,9 @@ fn a_config_edit_while_closed_rebuilds_only_for_a_setting_the_build_reads() {
             "{field}: the edit moves the setting"
         );
         assert_eq!(
-            config_key(&base) != config_key(&edited),
+            base.build_key() != edited.build_key(),
             keyed,
-            "{field}: classified in config_key"
+            "{field}: classified in Config::build_key"
         );
         // Cold checkpoint: the whole generation, byte for byte; warm one:
         // the persisted memos and lazy indexes answer as a fresh build.

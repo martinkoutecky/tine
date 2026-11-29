@@ -2605,6 +2605,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tine-base",
+ "tine-config",
  "tine-core",
  "tine-graph-features",
  "tine-outline",
@@ -5136,6 +5137,7 @@ dependencies = [
  "tauri-plugin-window-state",
  "tempfile",
  "tine-base",
+ "tine-config",
  "tine-core",
  "tine-files",
  "tine-graph-features",
@@ -5167,6 +5169,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "tine-config"
+version = "0.10.0-beta.3"
+dependencies = [
+ "chrono",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tine-base",
+]
+
+[[package]]
 name = "tine-core"
 version = "0.10.0-beta.3"
 dependencies = [
@@ -5183,6 +5196,7 @@ dependencies = [
  "sha2",
  "sqlparser",
  "tine-base",
+ "tine-config",
  "tine-core",
  "tine-outline",
  "tine-search",
@@ -5219,6 +5233,7 @@ dependencies = [
  "tempfile",
  "time",
  "tine-base",
+ "tine-config",
  "tine-core",
  "tine-graph-features",
  "tine-guide",
@@ -5232,6 +5247,7 @@ version = "0.10.0-beta.3"
 dependencies = [
  "serde",
  "serde_json",
+ "tine-config",
  "tine-core",
 ]
 
@@ -5301,6 +5317,7 @@ dependencies = [
  "syn 2.0.117",
  "tempfile",
  "tine-base",
+ "tine-config",
  "tine-core",
  "tine-files",
  "tine-graph-features",

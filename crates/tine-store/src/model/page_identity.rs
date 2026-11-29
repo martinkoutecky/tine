@@ -149,7 +149,7 @@ impl ClaimLookup<'_> {
 /// `kind` is the caller's kind for a name that is no date: a journals-
 /// directory file whose name is no date is looked up as a journal.
 pub(crate) fn claim_lookup<'a>(
-    format: &tine_core::date::JournalFormat,
+    format: &tine_config::date::JournalFormat,
     name: &'a str,
     kind: PageKind,
 ) -> ClaimLookup<'a> {
@@ -325,7 +325,7 @@ mod cold_index_tests {
         let open_reads = GRAPH_PREAMBLE_READS.with(|reads| reads.replace(0));
         let journal = store.journal_id(
             crate::Day(
-                tine_core::date::JournalDate {
+                tine_config::date::JournalDate {
                     year: 2026,
                     month: 9,
                     day: 29,

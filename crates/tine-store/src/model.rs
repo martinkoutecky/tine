@@ -75,10 +75,10 @@ use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::RwLock;
-use tine_core::config::{Config, FileNameFormat};
 #[cfg(test)]
-use tine_core::date::JournalDate;
-use tine_core::date::JournalFormat;
+use tine_config::date::JournalDate;
+use tine_config::date::JournalFormat;
+use tine_config::{Config, FileNameFormat};
 use tine_core::doc::{self, DocBlock, Document};
 #[cfg(test)]
 use tine_core::model::AssetInfo;
@@ -161,12 +161,21 @@ impl std::error::Error for ParserPanicked {}
 /// A config read: the effective config, its read problem and its text.
 pub(crate) type ConfigRead = (Config, Option<crate::IoError>, Option<Arc<str>>);
 
-/// The config an open reads at `path` through `source`: the parsed text; a
-/// missing file is the defaults with [`missing_config_problem`]; another
-/// read error is the defaults with that error.
-pub(crate) fn read_config_in(source: &FileSource, path: &Path) -> ConfigRead {
-    match read_parse_input_in(source, path) {
+/// The config read at `path` through `source`, for open, the browser's file
+/// replace and live reload: the parsed text; a missing file is the defaults
+/// with [`missing_config_problem`], or `None` (keep the config in effect) when
+/// `previous_from_file`, as Logseq's watcher ignores the unlink
+/// (watcher_handler.cljs `handle-changed!`): an iCloud placeholder or a sync
+/// tool's replace must not switch to the defaults' :legacy file names. Another
+/// read error is the defaults with that error. Cost: one read, one parse.
+pub(crate) fn read_config_at(
+    source: &FileSource,
+    path: &Path,
+    previous_from_file: bool,
+) -> Option<ConfigRead> {
+    Some(match read_parse_input_in(source, path) {
         Ok(text) => (Config::parse(&text), None, Some(Arc::from(text.as_ref()))),
+        Err(error) if error.kind() == io::ErrorKind::NotFound && previous_from_file => return None,
         Err(error) if error.kind() == io::ErrorKind::NotFound => (
             Config::default(),
             missing_config_problem(source, path),
@@ -176,7 +185,7 @@ pub(crate) fn read_config_in(source: &FileSource, path: &Path) -> ConfigRead {
             let (config, problem) = config_of_read_error(error);
             (config, problem, None)
         }
-    }
+    })
 }
 
 /// Why a graph with no `logseq/config.edn` must not take the defaults, if it
@@ -185,10 +194,7 @@ pub(crate) fn read_config_in(source: &FileSource, path: &Path) -> ConfigRead {
 /// opens read-only (`ConfigState::problem`) instead of writing under the
 /// default :legacy file names. A plainly absent config.edn is no problem
 /// (Logseq's defaults). Cost: one metadata call.
-pub(crate) fn missing_config_problem(
-    source: &FileSource,
-    config_path: &Path,
-) -> Option<crate::IoError> {
+fn missing_config_problem(source: &FileSource, config_path: &Path) -> Option<crate::IoError> {
     source
         .lstat(&config_placeholder(config_path))
         .is_ok()
@@ -207,12 +213,11 @@ pub(crate) fn config_placeholder(config_path: &Path) -> PathBuf {
 }
 
 /// The config a graph uses when its `config.edn` exists but could not be
-/// read, and the problem it reports: the one mapping graph open (desktop and
-/// browser) and live reload share. Bytes over the store's parse limit are over
+/// read, and the problem it reports. Bytes over the store's parse limit are over
 /// the EDN reader's limit too (both 64 MiB), so they take the reader's verdict
 /// for oversized input, which fails closed; any other read error keeps the
 /// defaults. Cost: one type check.
-pub(crate) fn config_of_read_error(error: io::Error) -> (Config, Option<crate::IoError>) {
+fn config_of_read_error(error: io::Error) -> (Config, Option<crate::IoError>) {
     let too_large = error
         .get_ref()
         .is_some_and(|inner| inner.is::<ParseInputTooLarge>());
@@ -224,12 +229,8 @@ pub(crate) fn config_of_read_error(error: io::Error) -> (Config, Option<crate::I
     (config, Some(error.into()))
 }
 
-pub(crate) fn read_parse_input(path: &Path) -> io::Result<String> {
-    read_parse_input_in(&FileSource::Disk, path).map(std::borrow::Cow::into_owned)
-}
-
-/// [`read_parse_input`] from `source`: a disk read's buffer, or a memory
-/// file's text without a copy.
+/// The parse input at `path` in `source`: a disk read's buffer, or a
+/// memory file's text without a copy.
 pub(crate) fn read_parse_input_in<'a>(
     source: &'a FileSource,
     path: &Path,
@@ -1420,7 +1421,7 @@ impl ReadSnapshot {
             };
         }
         let key = format!("S\0{max_rows}\0{max_bytes}\0{source}");
-        let today = tine_core::date::JournalDate::today();
+        let today = tine_config::date::JournalDate::today();
         let answer = self.query_answer(key, today, || {
             let (groups, plan) =
                 crate::query::exec::run_query_at(self, source, max_rows, max_bytes, today);
@@ -1447,7 +1448,7 @@ impl ReadSnapshot {
             return (crate::query::rejected_advanced_query(reason), false, 0);
         }
         let key = format!("A\0{max_rows}\0{max_bytes}\0{source}");
-        let today = tine_core::date::JournalDate::today();
+        let today = tine_config::date::JournalDate::today();
         let answer = self.query_answer(key, today, || {
             let ((result, exceeded, total), plan) =
                 crate::query::exec::run_advanced_query_at(self, source, max_rows, max_bytes, today);
@@ -1477,7 +1478,7 @@ impl ReadSnapshot {
     pub(crate) fn query_answer(
         &self,
         key: String,
-        today: tine_core::date::JournalDate,
+        today: tine_config::date::JournalDate,
         compute: impl FnOnce() -> (
             crate::query::memo::Answer,
             Option<Arc<crate::query::exec::Plan>>,
@@ -1493,7 +1494,7 @@ impl ReadSnapshot {
     pub(crate) fn query_answer_cancellable(
         &self,
         key: String,
-        today: tine_core::date::JournalDate,
+        today: tine_config::date::JournalDate,
         cancelled: &dyn Fn() -> bool,
         compute: impl FnOnce() -> Option<(
             crate::query::memo::Answer,
@@ -1624,7 +1625,7 @@ impl ReadSnapshot {
     /// listed_entry). Probe only claimants of that name, not every journal.
     pub(crate) fn reference_journal_name(
         &self,
-        day: tine_core::date::JournalDate,
+        day: tine_config::date::JournalDate,
     ) -> Option<String> {
         let title = self.config.journal_format().title(day);
         self.real_page_owners()
@@ -2496,7 +2497,7 @@ fn is_date_stem_entry(entry: &PageEntry, fmt: &JournalFormat) -> bool {
         .and_then(|s| s.to_str())
         .is_some_and(|stem| {
             entry.date_key.is_some_and(|day| {
-                fmt.writes_stem(tine_core::date::JournalDate::from_ordinal(day), stem)
+                fmt.writes_stem(tine_config::date::JournalDate::from_ordinal(day), stem)
             })
         })
 }
@@ -2801,8 +2802,7 @@ impl Graph {
         // The checkpoint key covers exactly the settings the page build and
         // indexes read. Other settings still install and publish live state,
         // but cannot make the cached pages or their disk observations stale.
-        let rebuild = crate::store::checkpoint::config_key(&self.current_config())
-            != crate::store::checkpoint::config_key(&config);
+        let rebuild = self.current_config().build_key() != config.build_key();
         let format = config.journal_format();
         *self.live_config.write().unwrap() = Some(Arc::new(config));
         *self.live_journal_format.write().unwrap() = Some(Arc::new(format));
@@ -2929,7 +2929,8 @@ impl Graph {
     /// `logseq/config.edn`: the one config read of a graph open.
     fn open_from(root: PathBuf, source: FileSource) -> Graph {
         let path = root.join(file_source::CONFIG_FILE);
-        let (config, problem, config_source) = read_config_in(&source, &path);
+        let (config, problem, config_source) = read_config_at(&source, &path, false)
+            .expect("a read that keeps no previous config answers");
         let journal_format = config.journal_format();
         let mut graph = Self::empty_with_config(root, source, config, journal_format);
         graph.config_read_problem = problem;
@@ -2937,7 +2938,7 @@ impl Graph {
         graph
     }
 
-    /// Install a config read ([`read_config_in`]) as the one this graph
+    /// Install a config read ([`read_config_at`]) as the one this graph
     /// opened with: the config, its journal formats, its problem and its
     /// text. Returns the read it replaces.
     pub(crate) fn set_config_read(&mut self, read: ConfigRead) -> ConfigRead {
@@ -3542,7 +3543,7 @@ impl SnapshotMemos {
             )
         };
         let journal = graph.config().journal_format();
-        let today = tine_core::date::JournalDate::today().ordinal_key();
+        let today = tine_config::date::JournalDate::today().ordinal_key();
         // Hold the derived write lock across the WHOLE prune+re-tag. This is
         // deliberately atomic: the keep/evict test (page_affects_*) is re-evaluated
         // against whatever entry is CURRENTLY in the map, so a result a concurrent
@@ -3652,7 +3653,7 @@ impl SnapshotMemos {
         key: String,
         compute: impl FnOnce() -> crate::query::BoundedGroups,
     ) -> BoundedRefGroups {
-        let today = tine_core::date::JournalDate::today().ordinal_key();
+        let today = tine_config::date::JournalDate::today().ordinal_key();
         {
             let mut g = self.derived_cache.write().unwrap();
             if let Some(dc) = g.as_mut() {
@@ -10117,7 +10118,7 @@ mod tests {
                     .derived_memo_bounded(generation, format!("test\0{i}"), empty_groups);
             let _ = snapshot.query_answer(
                 format!("test\0{i}"),
-                tine_core::date::JournalDate::today(),
+                tine_config::date::JournalDate::today(),
                 empty_advanced,
             );
         }
@@ -10128,7 +10129,7 @@ mod tests {
                 .derived_memo_bounded(generation, oversized_key.clone(), empty_groups);
         let _ = snapshot.query_answer(
             oversized_key.clone(),
-            tine_core::date::JournalDate::today(),
+            tine_config::date::JournalDate::today(),
             empty_advanced,
         );
         let derived = snapshot.memos.derived_cache.read().unwrap();

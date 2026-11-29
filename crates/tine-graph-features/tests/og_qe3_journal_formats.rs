@@ -1,6 +1,6 @@
 use std::fs;
-use tine_core::config::Config;
-use tine_core::date::{Format, JournalDate};
+use tine_config::date::{Format, JournalDate};
+use tine_config::Config;
 use tine_graph_features::{config, journals};
 use tine_store::{Day, Store};
 

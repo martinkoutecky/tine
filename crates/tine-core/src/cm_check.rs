@@ -21,9 +21,9 @@ use std::borrow::Cow;
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
 
-use crate::config::FileNameFormat;
 use crate::model::Format;
 use crate::query::macro_text::FormFamily;
+use tine_config::FileNameFormat;
 
 mod observe;
 pub(crate) use observe::observe_with_readings;
@@ -198,7 +198,7 @@ pub struct Semantic {
 pub struct Rename<'a> {
     destination: &'a str,
     pages: HashMap<String, String>,
-    days: Option<&'a crate::date::JournalFormat>,
+    days: Option<&'a tine_config::date::JournalFormat>,
     names: FileNameFormat,
     /// Each query macro read so far ([`Self::macro_legal`]), held by its
     /// observation (the `Arc` keeps the address from being reused).
@@ -209,7 +209,7 @@ impl<'a> Rename<'a> {
     pub fn new(
         old: &'a str,
         destination: &'a str,
-        days: Option<&'a crate::date::JournalFormat>,
+        days: Option<&'a tine_config::date::JournalFormat>,
         names: FileNameFormat,
     ) -> Self {
         let pages = HashMap::from([(crate::refs::page_key(old), destination.to_owned())]);
@@ -224,7 +224,7 @@ impl<'a> Rename<'a> {
 
     /// The empty plan: a merge that renames nothing (`merge_pages`), whose
     /// survivor is checked by [`expected`]'s merge with every site kept.
-    pub fn none(days: Option<&'a crate::date::JournalFormat>, names: FileNameFormat) -> Self {
+    pub fn none(days: Option<&'a tine_config::date::JournalFormat>, names: FileNameFormat) -> Self {
         Self {
             destination: "",
             pages: HashMap::new(),
@@ -267,7 +267,7 @@ impl<'a> Rename<'a> {
     }
 
     /// Lean `Date13.target P D [] s`: a day, else the page key.
-    fn identity(&self, name: &str) -> Result<crate::date::JournalDate, String> {
+    fn identity(&self, name: &str) -> Result<tine_config::date::JournalDate, String> {
         self.days
             .and_then(|days| days.parse(name))
             .ok_or_else(|| crate::refs::page_key(name))

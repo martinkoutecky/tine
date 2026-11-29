@@ -11,7 +11,7 @@
 
 use std::path::Path;
 
-use tine_core::date::JournalDate;
+use tine_config::date::JournalDate;
 use tine_core::model::{PageKind, RefGroup};
 use tine_core::query::ir::{
     Anchor, ExecutionContext, ExplainEmptyResult, Query, QueryResult, QueryRows, Source,

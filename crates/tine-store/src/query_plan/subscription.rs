@@ -25,7 +25,7 @@ impl QueryPlan {
         &self,
         entry: &PageEntry,
         doc: &Document,
-        config: &tine_core::Config,
+        config: &tine_config::Config,
     ) -> bool {
         for branch in &self.branches {
             if branch.target == QueryTarget::Pages

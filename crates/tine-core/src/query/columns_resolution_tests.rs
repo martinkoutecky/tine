@@ -131,7 +131,7 @@ fn the_corpus_covers_every_frozen_branch() {
 #[test]
 fn no_dialect_lifts_a_column_set_out_of_the_query_text() {
     let registry = crate::query::registry::Registry::none();
-    let today = crate::date::JournalDate::today();
+    let today = tine_config::date::JournalDate::today();
     let cases: [(crate::query::QueryInput, &str); 5] = [
         (
             crate::query::QueryInput::Og,

@@ -307,11 +307,11 @@ pub enum ReferenceTarget<'a> {
 /// test and the `links` / `linked_by` link table (I-12).
 pub fn visit_reference_targets(
     reference: &ProjectedPageRef,
-    config: &crate::config::Config,
+    config: &tine_config::Config,
     mut visit: impl FnMut(ReferenceTarget<'_>) -> bool,
 ) -> bool {
     if reference.rule == "explicit_property_key" {
-        return config.property_page_key_enabled(&reference.name)
+        return property_page_key_enabled(config, &reference.name)
             && visit(ReferenceTarget::PropertyKey(
                 &crate::doc::property_key_norm(&reference.name),
             ));
@@ -321,10 +321,18 @@ pub fn visit_reference_targets(
     found
 }
 
+/// Whether a property key names a page: property pages are on and the key is
+/// not on the exclude list (keys compared as property-key folds).
+fn property_page_key_enabled(config: &tine_config::Config, key: &str) -> bool {
+    config.property_pages_enabled
+        && !(config.property_pages_excludelist.iter())
+            .any(|excluded| property_key_norm(excluded) == property_key_norm(key))
+}
+
 fn projected_reference_matches(
     reference: &ProjectedPageRef,
     names_norm: &[String],
-    config: &crate::config::Config,
+    config: &tine_config::Config,
 ) -> bool {
     visit_reference_targets(reference, config, |target| match target {
         ReferenceTarget::PropertyKey(folded) => names_norm
@@ -371,7 +379,7 @@ pub fn occurrences_of_kind_bounded(
     canonical: &str,
     names_norm: &[String],
     kind: ReferenceKind,
-    config: &crate::config::Config,
+    config: &tine_config::Config,
 ) -> BoundedOccurrences {
     occurrences_of_kind_prepared(
         raw,
@@ -391,7 +399,7 @@ pub fn occurrences_of_kind_prepared(
     canonical: &str,
     names: &ReferenceNeedles<'_>,
     kind: ReferenceKind,
-    config: &crate::config::Config,
+    config: &tine_config::Config,
 ) -> BoundedOccurrences {
     let mut out = Vec::new();
     let mut total = 0usize;
@@ -468,7 +476,7 @@ pub fn occurrences_of_kind(
     canonical: &str,
     names_norm: &[String],
     kind: ReferenceKind,
-    config: &crate::config::Config,
+    config: &tine_config::Config,
 ) -> Vec<ReferenceOccurrence> {
     occurrences_of_kind_bounded(raw, projection, canonical, names_norm, kind, config).occurrences
 }
@@ -481,7 +489,7 @@ pub fn has_occurrence_kind(
     projection: ReferenceSource<'_>,
     names_norm: &[String],
     kind: ReferenceKind,
-    config: &crate::config::Config,
+    config: &tine_config::Config,
 ) -> bool {
     has_occurrence_prepared(
         raw,
@@ -498,7 +506,7 @@ pub fn has_occurrence_prepared(
     projection: ReferenceSource<'_>,
     names: &ReferenceNeedles<'_>,
     kind: ReferenceKind,
-    config: &crate::config::Config,
+    config: &tine_config::Config,
 ) -> bool {
     if kind == ReferenceKind::Explicit {
         return projection
@@ -529,7 +537,7 @@ pub fn occurrences(
     projection: ReferenceSource<'_>,
     canonical: &str,
     names_norm: &[String],
-    config: &crate::config::Config,
+    config: &tine_config::Config,
 ) -> Vec<ReferenceOccurrence> {
     let names = ReferenceNeedles::new(names_norm);
     let mut out = occurrences_of_kind_prepared(
@@ -570,6 +578,21 @@ mod tests {
     use super::*;
 
     #[test]
+    fn property_page_keys_follow_the_og_controls() {
+        let defaults = tine_config::Config::parse("{}");
+        assert!(property_page_key_enabled(&defaults, "url"));
+        let configured = tine_config::Config::parse(
+            "{:property-pages/enabled? true
+              :property-pages/excludelist #{:private_key :duration}}",
+        );
+        assert!(!property_page_key_enabled(&configured, "private-key"));
+        assert!(!property_page_key_enabled(&configured, "duration"));
+        assert!(property_page_key_enabled(&configured, "url"));
+        let disabled = tine_config::Config::parse("{:property-pages/enabled? false}");
+        assert!(!property_page_key_enabled(&disabled, "url"));
+    }
+
+    #[test]
     fn utf16_len_agrees_with_encode_utf16() {
         for text in [
             "",
@@ -598,7 +621,7 @@ mod tests {
                 .iter()
                 .map(|name| refs::normalize(name))
                 .collect::<Vec<_>>(),
-            &crate::config::Config::default(),
+            &tine_config::Config::default(),
         )
     }
 
@@ -837,7 +860,7 @@ mod tests {
             "Target",
             &[refs::normalize("Target")],
             ReferenceKind::Plain,
-            &crate::config::Config::default(),
+            &tine_config::Config::default(),
         );
         assert_eq!(got.len(), MAX_OCCURRENCES_PER_BLOCK);
         assert_eq!(occurrence_constructions(), MAX_OCCURRENCES_PER_BLOCK);
@@ -855,7 +878,7 @@ mod tests {
             "Target",
             &[refs::normalize("Target")],
             ReferenceKind::Plain,
-            &crate::config::Config::default(),
+            &tine_config::Config::default(),
         );
         assert_eq!(got.occurrences.len(), MAX_OCCURRENCES_PER_BLOCK);
         assert_eq!(got.total, 70);

@@ -7,7 +7,7 @@ use super::*;
 /// index resolved absent: the first held one's read, and the unheld ones it
 /// asked the watcher to take in.
 pub(super) struct UnindexedDay {
-    day: tine_core::date::JournalDate,
+    day: tine_config::date::JournalDate,
     read: Option<PageRead>,
     unheld: Vec<PageId>,
 }

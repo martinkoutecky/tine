@@ -69,7 +69,7 @@ fn nested_pair() -> Fixture {
             &BTreeSet::from(["b.md".into()]),
             "A",
             "C",
-            tine_core::config::FileNameFormat::TripleLowbar
+            tine_config::FileNameFormat::TripleLowbar
         ),
         Disposition::Pending
     );

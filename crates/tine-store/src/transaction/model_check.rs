@@ -8,8 +8,8 @@
 //! from disk: the step's staged bytes and the writer's reading of them.
 
 use super::*;
+use tine_config::FileNameFormat;
 use tine_core::cm_check::{self, Content as Observed, Expect};
-use tine_core::config::FileNameFormat;
 use tine_core::model::Format;
 
 /// The rename every step of one rename or merge is checked against, shared
@@ -22,7 +22,7 @@ pub struct CheckPlan {
     /// Its new name (Lean `Plan.destination`).
     pub destination: String,
     /// The planning config's journal format.
-    pub days: tine_core::date::JournalFormat,
+    pub days: tine_config::date::JournalFormat,
     /// The planning config's file-name codec.
     pub names: FileNameFormat,
 }

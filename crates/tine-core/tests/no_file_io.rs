@@ -83,6 +83,8 @@ fn tine_core_source_does_no_file_io() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let mut hits = Vec::new();
     scan(&root.join("src"), &mut hits);
+    // The config owner, which left tine-core, stays pure too.
+    scan(&root.join("../tine-config/src"), &mut hits);
     for shared in SHARED_PURE {
         let path = root.join("../tine-base/src").join(shared);
         assert!(

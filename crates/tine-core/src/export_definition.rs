@@ -49,10 +49,10 @@ pub fn is_definition(block: &DocBlock) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use crate::config::FileNameFormat;
     use crate::query::print::{query_print, PrintDialect};
     use crate::query::registry::Registry;
     use crate::query::wire_parse::{parse_query_pair, QueryTextDialect};
+    use tine_config::FileNameFormat;
 
     fn rename(text: &str, org: bool, from: &str, to: &str) -> String {
         crate::refs::rename_rewrite(

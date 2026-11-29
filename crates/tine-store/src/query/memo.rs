@@ -28,7 +28,7 @@
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::{Arc, RwLock};
 
-use tine_core::date::JournalDate;
+use tine_config::date::JournalDate;
 use tine_core::doc::Document;
 use tine_core::model::{BoundedRefGroups, PageEntry, RefGroup};
 use tine_core::query::atom::ParseConfig;
@@ -288,7 +288,7 @@ impl QueryMemo {
     pub(crate) fn drop_fileless_listings(
         &self,
         keys: Option<&[String]>,
-        format: &tine_core::date::JournalFormat,
+        format: &tine_config::date::JournalFormat,
     ) {
         let mut guard = self.inner.write().unwrap();
         let Some(memo) = guard.as_mut() else {

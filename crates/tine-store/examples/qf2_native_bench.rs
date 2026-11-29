@@ -76,7 +76,7 @@ fn query(store: &Store, tql: bool) -> Value {
     let (query, view) = parse_query_text(
         "@block and page.name = 'QF2 Big'",
         Dialect::Tql,
-        tine_core::date::JournalDate::today(),
+        tine_config::date::JournalDate::today(),
     );
     assert!(query.diagnostics.is_empty(), "{:#?}", query.diagnostics);
     let context = ExecutionContext::none();

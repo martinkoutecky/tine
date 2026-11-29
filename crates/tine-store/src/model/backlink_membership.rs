@@ -19,7 +19,7 @@ type Contributions = Arc<[(u32, u32)]>;
 fn visit_source_blocks(
     entry: &PageEntry,
     doc: &Document,
-    config: &tine_core::Config,
+    config: &tine_config::Config,
     mut visit: impl FnMut(&DocBlock, u32),
 ) {
     let parse = tine_core::query::atom::ParseConfig::from_config(config);
@@ -46,7 +46,7 @@ fn visit_source_blocks(
 /// a folded property key PROPERTY), unless the panel's own page is the source.
 /// The Favorites page contributes nothing. Sorted, unique (panel, ordinal).
 fn member_rows(
-    config: &tine_core::Config,
+    config: &tine_config::Config,
     entry: &PageEntry,
     doc: &Document,
     reach: impl Fn(&str, u8, &mut dyn FnMut(u32, &str)),
@@ -105,7 +105,7 @@ impl PanelMembers {
 fn source_target_names(
     entry: &PageEntry,
     doc: &Document,
-    config: &tine_core::Config,
+    config: &tine_config::Config,
 ) -> BTreeSet<String> {
     let mut names = BTreeSet::new();
     visit_source_blocks(entry, doc, config, |block, _| {

@@ -3,7 +3,7 @@
 use super::persistent::Map as SharedMap;
 use super::{PageEntry, PageKind, ReadSnapshot};
 use std::collections::{BTreeMap, BTreeSet};
-use tine_core::date::{JournalDate, JournalFormat};
+use tine_config::date::{JournalDate, JournalFormat};
 use tine_core::refs;
 
 /// Transient support, never checkpointed. Both levels share unchanged tree

@@ -1,7 +1,7 @@
 use super::ir::{ExecutionContext, Field, SortDir};
 use super::registry::Registry;
 use super::{parse_query_input, resolve_for_execution, QueryInput};
-use crate::date::JournalDate;
+use tine_config::date::JournalDate;
 
 const FIRST: &str = r#"(fn [result] (sort-by (juxt (fn [h] (get h :block/priority "Z")) (fn [h] (get h :block/content))) result))"#;
 const SECOND: &str = r#"(fn [result] (sort-by (juxt (fn [h] (get h :block/priority "Z"))

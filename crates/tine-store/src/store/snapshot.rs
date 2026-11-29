@@ -647,14 +647,13 @@ impl ChangeFeed {
     ) -> GraphRev {
         let old = self.snapshot.read().unwrap().clone();
         // Only the settings the page build and indexes read
-        // (`checkpoint::config_key`) rebuild names and indexes; the others
+        // (`Config::build_key`) rebuild names and indexes; the others
         // install with the config state and publish no index change (the
         // config contract). Compared with the previous publication's config,
         // so a reload since then that moved the key is never missed.
         let config_changed = config_changed
             && old.as_ref().is_none_or(|old| {
-                super::checkpoint::config_key(&old.config.config)
-                    != super::checkpoint::config_key(&self.config.read().unwrap().config)
+                old.config.config.build_key() != self.config.read().unwrap().config.build_key()
             });
         // Every file the capture may name, whatever its raw kind: the capture
         // adds a file no publication named yet (a retired or touched row, a

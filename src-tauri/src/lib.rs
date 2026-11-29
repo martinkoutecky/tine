@@ -783,7 +783,7 @@ pub fn run() {
 
     // The backend's zone offset at launch, so the frontend's first "today" is
     // already the backend's (GH #607); `local_clock` keeps it current.
-    let (offset_minutes, unix_ms) = tine_core::date::JournalDate::local_utc_offset_now();
+    let (offset_minutes, unix_ms) = tine_config::date::JournalDate::local_utc_offset_now();
     let builder = builder.append_invoke_initialization_script(format!(
         "globalThis.__TINE_LOCAL_CLOCK__ = {{ offset_minutes: {offset_minutes}, unix_ms: {unix_ms} }};"
     ));

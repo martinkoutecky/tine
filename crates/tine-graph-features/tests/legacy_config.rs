@@ -1,7 +1,7 @@
 use std::fs;
 use std::path::PathBuf;
 
-use tine_core::config::Config;
+use tine_config::Config;
 use tine_core::model::Format;
 use tine_graph_features::config;
 use tine_store::Store;

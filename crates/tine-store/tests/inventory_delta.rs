@@ -306,7 +306,7 @@ fn fileless_dates_are_one_journal_in_full_and_incremental_inventory() {
             let (query, settings) = tine_core::query::parse_query_text(
                 &source,
                 tine_core::query::QueryDialect::Tql,
-                tine_core::date::JournalDate::today(),
+                tine_config::date::JournalDate::today(),
             );
             let answer = view
                 .query_ir(

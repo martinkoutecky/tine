@@ -101,8 +101,7 @@ impl Snapshot {
             }
             // Each key this page aliases or references, with the page's own
             // spelling of a reference (the spelling the graph-wide table may use).
-            let names = |doc: Option<&tine_core::doc::Document>,
-                         config: &tine_core::config::Config| {
+            let names = |doc: Option<&tine_core::doc::Document>, config: &tine_config::Config| {
                 let mut aliases = BTreeSet::new();
                 let mut references = BTreeMap::new();
                 if let Some(doc) = doc {

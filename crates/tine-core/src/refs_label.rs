@@ -98,7 +98,7 @@ pub(crate) fn retained_inner<T>(
 pub(crate) fn file_stem_spelling(
     node: &str,
     to: &str,
-    names: crate::config::FileNameFormat,
+    names: tine_config::FileNameFormat,
 ) -> Option<String> {
     let run = crate::model::org_file_link_stem(node)?;
     let spelling = crate::model::encode_page_name(to, names);

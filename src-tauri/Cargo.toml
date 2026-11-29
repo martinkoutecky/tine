@@ -56,6 +56,7 @@ dirs = "6"
 clap = { version = "4.5", features = ["derive", "env"] }
 tine-base = { path = "../crates/tine-base" }
 tine-files = { path = "../crates/tine-files" }
+tine-config = { path = "../crates/tine-config" }
 tine-core = { path = "../crates/tine-core" }
 tine-guide = { path = "../crates/tine-guide" }
 # The logbook's local timestamp for a command-line marker transition (as the window's Date).

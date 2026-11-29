@@ -153,8 +153,8 @@ fn source_scan_guard_clients_touch_no_path() {
             ".join(",
             "tine_store::model",
         ] {
-            if matches!(name, "config" | "render" | "pages") && forbidden == ".join(" {
-                continue; // EDN, rendered text, page error messages and embedded JavaScript join strings.
+            if matches!(name, "render" | "pages") && forbidden == ".join(" {
+                continue; // Rendered text, page error messages and embedded JavaScript join strings.
             }
             if name == "guide" && forbidden == "std::path" {
                 continue; // Public API accepts the device parent folder for graph creation.
@@ -200,7 +200,7 @@ fn expected_demo_tree() -> std::collections::BTreeMap<String, Vec<u8>> {
     let mut tree = std::collections::BTreeMap::new();
     tree.insert(
         "logseq/config.edn".to_string(),
-        tine_core::config::NEW_GRAPH_CONFIG_EDN.as_bytes().to_vec(),
+        tine_config::NEW_GRAPH_CONFIG_EDN.as_bytes().to_vec(),
     );
     tree.insert(
         "assets/quick-capture.png".to_string(),
@@ -372,7 +372,7 @@ fn guide_copy_rewrites_inter_guide_links_and_keeps_existing_files() {
                 "{}.md",
                 tine_core::model::encode_page_name(
                     &name,
-                    tine_core::config::Config::default().file_name_format
+                    tine_config::Config::default().file_name_format
                 )
             );
             fs::write(new_root.join("pages").join(&file), b"existing").unwrap();
@@ -483,7 +483,7 @@ fn config_setters_match_legacy_values_and_bytes() {
 fn config_setters_insert_qualified_keys_in_namespaced_roots() {
     let _integration_guard = crate::integration_lock();
     type Setter = fn(&Store) -> std::io::Result<()>;
-    type ReadsBack = fn(&tine_core::config::Config) -> bool;
+    type ReadsBack = fn(&tine_config::Config) -> bool;
     let operations: [(Setter, &str, ReadsBack); 8] = [
         (
             |s| config::set_show_brackets(s, false),

@@ -68,7 +68,7 @@ fn b_query_cross_row_atom_uniqueness_and_prefix_matching_reach_the_store() {
     let (query, view) = tine_core::query::parse_query_text(
         r"content like '\a%'",
         tine_core::query::QueryDialect::Tql,
-        tine_core::date::JournalDate::today(),
+        tine_config::date::JournalDate::today(),
     );
     let result = graph
         .query_ir(

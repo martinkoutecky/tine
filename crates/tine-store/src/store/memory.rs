@@ -12,7 +12,7 @@ use std::io;
 use std::path::Path;
 use std::sync::{Arc, RwLock};
 use std::time::SystemTime;
-use tine_core::date::JournalFormat;
+use tine_config::date::JournalFormat;
 use tine_core::model::PageDto;
 
 /// The graph a view built from files reads. Readers share it through `&`
@@ -76,7 +76,7 @@ impl WholeGraph {
             .collect();
         let graph = Graph::in_memory(
             files,
-            tine_core::config::Config::clone(&self.config.config),
+            tine_config::Config::clone(&self.config.config),
             JournalFormat::clone(&self.journal_format),
         )?;
         let view = Self::in_memory(&graph);
@@ -262,9 +262,7 @@ impl WholeGraph {
         let old = &self._snapshot;
         let config = Self::config_of(graph);
         // What the page build and indexes read moved (the desktop's rule).
-        let config_changed = reread
-            && super::checkpoint::config_key(&old.config.config)
-                != super::checkpoint::config_key(&config.config);
+        let config_changed = reread && old.config.config.build_key() != config.config.build_key();
         let snapshot = Snapshot::capture(
             graph,
             &RwLock::new(config),

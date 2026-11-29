@@ -78,7 +78,7 @@ pub(super) fn title_identity(
     format: Format,
     map: &Arc<RenameMap>,
     titles: &mut TitleIndexes,
-    days: &tine_core::date::JournalFormat,
+    days: &tine_config::date::JournalFormat,
 ) -> Result<(), Why> {
     let old = std::str::from_utf8(old).map_err(|_| Why::Refused(Refusal::Undecodable))?;
     let new = std::str::from_utf8(new).map_err(|_| Why::Refused(Refusal::Undecodable))?;
@@ -218,7 +218,7 @@ pub(super) fn validate_config_bytes(store: &Store, bytes: &[u8]) -> Result<(), W
         // existing repair path for callers replacing those raw bytes.
         return Ok(());
     };
-    let config = tine_core::config::Config::parse(text);
+    let config = tine_config::Config::parse(text);
     store
         .graph
         .validate_config_layout(&config)

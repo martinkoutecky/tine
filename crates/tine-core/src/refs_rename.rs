@@ -44,7 +44,6 @@ use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 
-use crate::config::FileNameFormat;
 use crate::doc::{property_key_norm, DocBlock};
 use crate::outline;
 use crate::query::macro_text::{macro_safe, query_macro_extents, recognizable_macro, FormFamily};
@@ -52,6 +51,7 @@ use crate::reference_evidence::RewriteTarget;
 use crate::refs::{is_linkable_property_separator, page_key};
 use crate::text_trace::{TextTrace, TraceError};
 use tine_text::Format;
+use tine_config::FileNameFormat;
 
 /// A covered site model r6 O7 reports: one the span writer cannot faithfully
 /// realize (left as it is), or a property key written in key spelling that
@@ -253,7 +253,7 @@ pub(crate) struct Renames<'a> {
     keys: HashMap<String, &'a str>,
     file_name_format: FileNameFormat,
     /// The graph's journal format: a site spelled as a day stays (O2).
-    days: Option<&'a crate::date::JournalFormat>,
+    days: Option<&'a tine_config::date::JournalFormat>,
     record: bool,
     unrealized: std::cell::RefCell<Vec<Site>>,
 }
@@ -1246,9 +1246,9 @@ mod tests {
     //! Rename reads a property value for code once, however many query macros
     //! it holds (qs-leftovers-1109 round 2; PC-1, PC-3, PC-5).
     use super::{HashMap, HashSet};
-    use crate::config::FileNameFormat;
     use crate::query::page_names::VALUE_PARSES;
     use std::time::{Duration, Instant};
+    use tine_config::FileNameFormat;
 
     /// O2 per site (round 2 finding 1): page `2026 10 26` is no day, but its
     /// property-key spelling `2026-10-26` is, and a query argument spelled as a
@@ -1256,7 +1256,7 @@ mod tests {
     /// link does; the ordinary sites around them follow the rename.
     #[test]
     fn a_day_spelled_property_key_stays() {
-        let days = crate::date::JournalFormat::default();
+        let days = tine_config::date::JournalFormat::default();
         let format = crate::refs::RenameFormat::new(FileNameFormat::TripleLowbar, &days);
         let pages = HashMap::from([("2026 10 26".into(), "New".into())]);
         let text = "- [[2026 10 26]]\n  2026-10-26:: value\n";
@@ -1294,7 +1294,7 @@ mod tests {
 
     #[test]
     fn a_day_spelled_query_argument_stays() {
-        let days = crate::date::JournalFormat::default();
+        let days = tine_config::date::JournalFormat::default();
         let format = || crate::refs::RenameFormat::new(FileNameFormat::TripleLowbar, &days);
         let pages = HashMap::from([
             ("other".into(), "New".into()),
@@ -1447,7 +1447,7 @@ mod tests {
             "title:: Old/[[Old]]\n- body\n",
             false,
             &links,
-            crate::config::FileNameFormat::TripleLowbar,
+            tine_config::FileNameFormat::TripleLowbar,
         )
         .unwrap();
         assert_eq!(

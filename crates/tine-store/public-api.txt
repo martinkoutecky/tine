@@ -52,7 +52,7 @@ pub fn tine_store::publish::PublishReceipt::fmt(&self, &mut core::fmt::Formatter
 pub struct tine_store::publish::SiteWriter
 impl tine_store::publish::SiteWriter
 pub fn tine_store::publish::SiteWriter::write(&mut self, &str, &[u8]) -> core::result::Result<(), tine_store::transaction::IoError>
-pub fn tine_store::publish::publication_page_identities(alloc::vec::Vec<(alloc::string::String, alloc::sync::Arc<alloc::vec::Vec<u8>>)>, core::option::Option<(&str, &[u8])>) -> std::io::error::Result<(tine_core::config::Config, alloc::vec::Vec<(alloc::string::String, alloc::string::String, tine_core::model::PageKind)>, core::option::Option<tine_core::doc::Document>)>
+pub fn tine_store::publish::publication_page_identities(alloc::vec::Vec<(alloc::string::String, alloc::sync::Arc<alloc::vec::Vec<u8>>)>, core::option::Option<(&str, &[u8])>) -> std::io::error::Result<(tine_config::Config, alloc::vec::Vec<(alloc::string::String, alloc::string::String, tine_core::model::PageKind)>, core::option::Option<tine_core::doc::Document>)>
 pub fn tine_store::publish::query_publication_destination(&tine_store::store::Store, &str, core::option::Option<u64>) -> std::io::error::Result<(alloc::string::String, bool, core::option::Option<alloc::string::String>, core::option::Option<alloc::vec::Vec<u8>>)>
 pub mod tine_store::query
 pub mod tine_store::query_plan
@@ -380,14 +380,14 @@ pub fn tine_store::store::Change::serialize<S: serde_core::ser::Serializer>(&sel
 pub struct tine_store::store::ConfigState
 pub tine_store::store::ConfigState::asset_trash_location: std::path::PathBuf
 pub tine_store::store::ConfigState::assets_directory_name: alloc::string::String
-pub tine_store::store::ConfigState::config: alloc::sync::Arc<tine_core::config::Config>
+pub tine_store::store::ConfigState::config: alloc::sync::Arc<tine_config::Config>
 pub tine_store::store::ConfigState::problem: core::option::Option<tine_store::transaction::IoError>
 impl tine_store::store::ConfigState
 pub fn tine_store::store::ConfigState::source(&self) -> core::option::Option<&str>
 impl core::clone::Clone for tine_store::store::ConfigState
 pub fn tine_store::store::ConfigState::clone(&self) -> tine_store::store::ConfigState
 impl core::ops::deref::Deref for tine_store::store::ConfigState
-pub type tine_store::store::ConfigState::Target = tine_core::config::Config
+pub type tine_store::store::ConfigState::Target = tine_config::Config
 pub fn tine_store::store::ConfigState::deref(&self) -> &Self::Target
 pub struct tine_store::store::Day(pub i64)
 impl core::clone::Clone for tine_store::store::Day
@@ -693,7 +693,7 @@ impl serde_core::ser::Serialize for tine_store::Guarantee
 pub fn tine_store::Guarantee::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 pub enum tine_store::transaction::MoveRewrite
 pub tine_store::transaction::MoveRewrite::Prepared
-pub tine_store::transaction::MoveRewrite::Prepared::format: tine_core::config::FileNameFormat
+pub tine_store::transaction::MoveRewrite::Prepared::format: tine_config::FileNameFormat
 pub tine_store::transaction::MoveRewrite::Prepared::old: alloc::string::String
 pub tine_store::transaction::MoveRewrite::Prepared::proposal: tine_core::refs::rename::RenameProposal
 pub tine_store::transaction::MoveRewrite::Prepared::renames: alloc::sync::Arc<tine_store::transaction::RenameMap>
@@ -803,9 +803,9 @@ pub fn tine_store::PageRefusal::from(tine_store::transaction::Why) -> Self
 impl core::fmt::Debug for tine_store::transaction::Why
 pub fn tine_store::transaction::Why::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct tine_store::transaction::CheckPlan
-pub tine_store::transaction::CheckPlan::days: tine_core::date::JournalFormat
+pub tine_store::transaction::CheckPlan::days: tine_config::date::JournalFormat
 pub tine_store::transaction::CheckPlan::destination: alloc::string::String
-pub tine_store::transaction::CheckPlan::names: tine_core::config::FileNameFormat
+pub tine_store::transaction::CheckPlan::names: tine_config::FileNameFormat
 pub tine_store::transaction::CheckPlan::old: core::option::Option<alloc::string::String>
 pub struct tine_store::transaction::IoError
 pub tine_store::transaction::IoError::kind: std::io::error::ErrorKind
@@ -830,7 +830,7 @@ impl core::marker::StructuralPartialEq for tine_store::transaction::IoError
 pub struct tine_store::transaction::PagePlan<'a>
 impl tine_store::transaction::PagePlan<'_>
 pub fn tine_store::transaction::PagePlan<'_>::check(&mut self, &tine_core::model::FileId, tine_store::RenameCheck)
-pub fn tine_store::transaction::PagePlan<'_>::rewrite_refs_prepared(&mut self, &[tine_outline::edit_kind::EditKind], &tine_core::model::PageId, tine_store::store::FileRev, (alloc::string::String, alloc::string::String), core::option::Option<&alloc::sync::Arc<tine_store::transaction::RenameMap>>, tine_core::config::FileNameFormat, tine_core::text_trace::TextTrace)
+pub fn tine_store::transaction::PagePlan<'_>::rewrite_refs_prepared(&mut self, &[tine_outline::edit_kind::EditKind], &tine_core::model::PageId, tine_store::store::FileRev, (alloc::string::String, alloc::string::String), core::option::Option<&alloc::sync::Arc<tine_store::transaction::RenameMap>>, tine_config::FileNameFormat, tine_core::text_trace::TextTrace)
 impl tine_store::transaction::PagePlan<'_>
 pub fn tine_store::transaction::PagePlan<'_>::plan(self) -> core::result::Result<tine_store::HostOp, tine_store::transaction::Why>
 impl<'a> tine_store::transaction::PagePlan<'a>
@@ -1108,7 +1108,7 @@ impl core::fmt::Debug for tine_store::store::LoadError
 pub fn tine_store::store::LoadError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub enum tine_store::MoveRewrite
 pub tine_store::MoveRewrite::Prepared
-pub tine_store::MoveRewrite::Prepared::format: tine_core::config::FileNameFormat
+pub tine_store::MoveRewrite::Prepared::format: tine_config::FileNameFormat
 pub tine_store::MoveRewrite::Prepared::old: alloc::string::String
 pub tine_store::MoveRewrite::Prepared::proposal: tine_core::refs::rename::RenameProposal
 pub tine_store::MoveRewrite::Prepared::renames: alloc::sync::Arc<tine_store::transaction::RenameMap>
@@ -1500,21 +1500,21 @@ impl core::marker::StructuralPartialEq for tine_store::store::Change
 impl serde_core::ser::Serialize for tine_store::store::Change
 pub fn tine_store::store::Change::serialize<S: serde_core::ser::Serializer>(&self, S) -> core::result::Result<<S as serde_core::ser::Serializer>::Ok, <S as serde_core::ser::Serializer>::Error>
 pub struct tine_store::CheckPlan
-pub tine_store::CheckPlan::days: tine_core::date::JournalFormat
+pub tine_store::CheckPlan::days: tine_config::date::JournalFormat
 pub tine_store::CheckPlan::destination: alloc::string::String
-pub tine_store::CheckPlan::names: tine_core::config::FileNameFormat
+pub tine_store::CheckPlan::names: tine_config::FileNameFormat
 pub tine_store::CheckPlan::old: core::option::Option<alloc::string::String>
 pub struct tine_store::ConfigState
 pub tine_store::ConfigState::asset_trash_location: std::path::PathBuf
 pub tine_store::ConfigState::assets_directory_name: alloc::string::String
-pub tine_store::ConfigState::config: alloc::sync::Arc<tine_core::config::Config>
+pub tine_store::ConfigState::config: alloc::sync::Arc<tine_config::Config>
 pub tine_store::ConfigState::problem: core::option::Option<tine_store::transaction::IoError>
 impl tine_store::store::ConfigState
 pub fn tine_store::store::ConfigState::source(&self) -> core::option::Option<&str>
 impl core::clone::Clone for tine_store::store::ConfigState
 pub fn tine_store::store::ConfigState::clone(&self) -> tine_store::store::ConfigState
 impl core::ops::deref::Deref for tine_store::store::ConfigState
-pub type tine_store::store::ConfigState::Target = tine_core::config::Config
+pub type tine_store::store::ConfigState::Target = tine_config::Config
 pub fn tine_store::store::ConfigState::deref(&self) -> &Self::Target
 pub struct tine_store::Day(pub i64)
 impl core::clone::Clone for tine_store::store::Day
@@ -1784,7 +1784,7 @@ pub fn tine_store::PageMail::serialize<__S>(&self, __S) -> core::result::Result<
 pub struct tine_store::PagePlan<'a>
 impl tine_store::transaction::PagePlan<'_>
 pub fn tine_store::transaction::PagePlan<'_>::check(&mut self, &tine_core::model::FileId, tine_store::RenameCheck)
-pub fn tine_store::transaction::PagePlan<'_>::rewrite_refs_prepared(&mut self, &[tine_outline::edit_kind::EditKind], &tine_core::model::PageId, tine_store::store::FileRev, (alloc::string::String, alloc::string::String), core::option::Option<&alloc::sync::Arc<tine_store::transaction::RenameMap>>, tine_core::config::FileNameFormat, tine_core::text_trace::TextTrace)
+pub fn tine_store::transaction::PagePlan<'_>::rewrite_refs_prepared(&mut self, &[tine_outline::edit_kind::EditKind], &tine_core::model::PageId, tine_store::store::FileRev, (alloc::string::String, alloc::string::String), core::option::Option<&alloc::sync::Arc<tine_store::transaction::RenameMap>>, tine_config::FileNameFormat, tine_core::text_trace::TextTrace)
 impl tine_store::transaction::PagePlan<'_>
 pub fn tine_store::transaction::PagePlan<'_>::plan(self) -> core::result::Result<tine_store::HostOp, tine_store::transaction::Why>
 impl<'a> tine_store::transaction::PagePlan<'a>

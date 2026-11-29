@@ -30,9 +30,9 @@
 //! `BlockProjection.refs_page`, which aggregates the whole block's refs without
 //! saying which property value produced each (K11).
 
-use crate::date::JournalDate;
 use crate::doc::property_key_norm;
 use crate::query::ir::ObservedType;
+use tine_config::date::JournalDate;
 use unicode_normalization::UnicodeNormalization;
 
 mod parse_config;
@@ -47,16 +47,16 @@ pub fn atom_key(text: &str) -> String {
 }
 
 impl ParseConfig {
-    /// The graph's journal date answerer, as [`crate::config::Config::journal_format`].
-    pub fn journal_format(&self) -> crate::date::JournalFormat {
-        crate::date::JournalFormat::new(
+    /// The graph's journal date answerer, as [`tine_config::Config::journal_format`].
+    pub fn journal_format(&self) -> tine_config::date::JournalFormat {
+        tine_config::date::JournalFormat::new(
             self.journal_file_name_format.as_deref(),
             self.journal_page_title_format.as_deref(),
         )
     }
 
     /// The parse-relevant slice of `config`. O(configured keys).
-    pub fn from_config(config: &crate::config::Config) -> ParseConfig {
+    pub fn from_config(config: &tine_config::Config) -> ParseConfig {
         ParseConfig {
             separated_by_commas: config.separated_by_commas.clone(),
             ignored_page_references_keywords: config.ignored_page_references_keywords.clone(),
@@ -345,11 +345,11 @@ fn classify_day(text: &str, config: &ParseConfig) -> Option<i64> {
     if let Some(day) = compact_day(trimmed) {
         return Some(day);
     }
-    crate::date::Format::compile(
+    tine_config::date::Format::compile(
         config
             .journal_page_title_format
             .as_deref()
-            .unwrap_or(crate::date::DEFAULT_TITLE_FORMAT),
+            .unwrap_or(tine_config::date::DEFAULT_TITLE_FORMAT),
     )
     .parse(trimmed)
     .map(|date| date.ordinal_key())
@@ -437,7 +437,7 @@ mod tests {
     fn the_default_parse_config_is_the_default_configs_slice() {
         assert_eq!(
             ParseConfig::default(),
-            ParseConfig::from_config(&crate::config::Config::default())
+            ParseConfig::from_config(&tine_config::Config::default())
         );
     }
 

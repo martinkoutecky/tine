@@ -228,8 +228,8 @@ impl<'g> StepChecks<'g> {
         graph: &'g tine_store::WholeGraph,
         old: &str,
         renamed: &[super::RenamedPage],
-        days: &tine_core::date::JournalFormat,
-        names: tine_core::config::FileNameFormat,
+        days: &tine_config::date::JournalFormat,
+        names: tine_config::FileNameFormat,
     ) -> io::Result<Self> {
         let destination = renamed
             .iter()

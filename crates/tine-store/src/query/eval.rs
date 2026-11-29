@@ -31,7 +31,7 @@ use ref_classes::RefClasses;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
-use tine_core::date::JournalDate;
+use tine_config::date::JournalDate;
 use tine_core::doc::{property_key_norm, DocBlock};
 use tine_core::model::PageKind;
 use tine_core::query::atom::{
@@ -197,7 +197,7 @@ pub(crate) struct EvalCache {
     likes: RefCell<HashMap<String, Rc<LikePattern>>>,
     /// The graph's date answerer ([`reference_day`]), compiled once per
     /// execution: the configuration is fixed for it.
-    reference_format: OnceCell<tine_core::date::JournalFormat>,
+    reference_format: OnceCell<tine_config::date::JournalFormat>,
     /// Reference name -> the journal day it denotes, for the digit-bearing
     /// names only (every other name is no day without a parse).
     reference_days: RefCell<HashMap<String, Option<i64>>>,
@@ -646,7 +646,7 @@ fn quantify<T>(
 /// both as ASCII digits), so a name without a digit is never a day. That is
 /// what lets a page with no digit-bearing reference be skipped unparsed
 /// (`Plan::skips`), task markers and priorities included.
-pub(crate) fn reference_day(name: &str, format: &tine_core::date::JournalFormat) -> Option<i64> {
+pub(crate) fn reference_day(name: &str, format: &tine_config::date::JournalFormat) -> Option<i64> {
     if !name.bytes().any(|byte| byte.is_ascii_digit()) {
         return None;
     }

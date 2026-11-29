@@ -503,7 +503,7 @@ fn gh852_content_sort_reads_properties_case_and_utf16_through_the_store() {
 #[test]
 fn gh690_stock_next_uses_direct_refs_and_one_exclusive_date_range() {
     let _integration_guard = crate::integration_lock();
-    let today = tine_core::date::JournalDate::today();
+    let today = tine_config::date::JournalDate::today();
     let title = |offset| today.add_days(offset).title();
     let tasks = format!("- TODO inside [[{}]]\n- NOW start [[{}]]\n- LATER end [[{}]]\n- TODO split [[{}]] [[{}]]\n- DONE closed [[{}]]\n- Parent [[{}]]\n  - TODO inherited only\n- TODO named [[Ordinary]]\n", title(3), title(0), title(14), title(-1), title(15), title(3), title(3));
     let graph = open("gh690", &[("pages/Tasks.md", &tasks)]);
@@ -571,7 +571,7 @@ const GH1017_WHERE: &str = r#"[?h :block/marker ?m]
 /// One open task per branch of GH1017_WHERE, plus tasks it must not list.
 /// Dates are relative to today, so `:7d-after` puts the window end at +7.
 fn gh1017_graph(name: &str, config: Option<&str>) -> Graph {
-    let today = tine_core::date::JournalDate::today();
+    let today = tine_config::date::JournalDate::today();
     let day = |offset| today.add_days(offset);
     let stamp = |offset: i64| {
         let d = day(offset);
@@ -613,7 +613,7 @@ fn gh1017_graph(name: &str, config: Option<&str>) -> Graph {
 }
 
 fn gh1017_expected() -> Vec<String> {
-    let near = tine_core::date::JournalDate::today().add_days(2).title();
+    let near = tine_config::date::JournalDate::today().add_days(2).title();
     let mut expected = vec![
         format!("TODO refs a near journal [[{near}]]"),
         "TODO scheduled soon".to_owned(),

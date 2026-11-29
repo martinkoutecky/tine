@@ -5,9 +5,9 @@ use quote::ToTokens;
 use std::collections::{BTreeMap, BTreeSet};
 use syn::visit::{self, Visit};
 
-const RULE: &str = "ADR 0070 / I-21: `checkpoint::config_key` keys exactly the config fields \
-     tine-store and every tine-core function given a `Config` read (exemplar: the \
-     destructuring in `config_key`); bind a field `_` only if no build or index code reads it";
+const RULE: &str = "ADR 0070 / I-21: `Config::build_key` keys exactly the config fields \
+     tine-store and every tine-core and tine-config function given a `Config` read (exemplar: \
+     the destructuring in `build_key`); bind a field `_` only if no build or index code reads it";
 
 fn crate_dir(rel: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join(rel)
@@ -118,9 +118,7 @@ impl Reads {
 
 impl<'ast> Visit<'ast> for Reads {
     fn visit_item(&mut self, item: &'ast syn::Item) {
-        // `config_key` itself binds the key; it is not evidence of a read.
-        let the_key = matches!(item, syn::Item::Fn(f) if f.sig.ident == "config_key");
-        if !test_only(item_attrs(item)) && !the_key {
+        if !test_only(item_attrs(item)) {
             visit::visit_item(self, item);
         }
     }
@@ -161,9 +159,10 @@ impl<'ast> Visit<'ast> for Reads {
     }
 }
 
-/// tine-core: what every non-test function with a `Config` parameter reads
-/// (`ParseConfig` and other derived values are built inside one), and what
-/// each `impl Config` method reads of `self`. `GraphMeta::from_config` is
+/// tine-core and tine-config: what every non-test function with a `Config`
+/// parameter reads (`ParseConfig` and other derived values are built inside
+/// one), and what each `impl Config` method reads of `self` (`build_key`
+/// itself binds the key; it is not evidence of a read). `GraphMeta::from_config` is
 /// returned to the app as display metadata and never enters the generation
 /// (pinned by `graph_meta_stays_out_of_the_generation` below).
 #[derive(Default)]
@@ -176,6 +175,9 @@ struct CoreReads {
 impl CoreReads {
     fn function(&mut self, name: &str, sig: &syn::Signature, block: &syn::Block) {
         let impl_of = self.in_impl.clone().unwrap_or_default();
+        if impl_of == "Config" && name == "build_key" {
+            return;
+        }
         if impl_of == "Config" && sig.receiver().is_some() {
             let mut reads = Reads::default();
             reads.visit_block(block);
@@ -219,9 +221,9 @@ impl<'ast> Visit<'ast> for CoreReads {
     }
 }
 
-/// The fields of `tine_core::config::Config`, from its definition.
+/// The fields of `tine_config::Config`, from its definition.
 fn config_fields() -> BTreeSet<String> {
-    let file = parse(&crate_dir("../tine-core/src/config.rs"));
+    let file = parse(&crate_dir("../tine-config/src/lib.rs"));
     for item in file.items {
         if let syn::Item::Struct(item) = item {
             if item.ident == "Config" {
@@ -233,15 +235,15 @@ fn config_fields() -> BTreeSet<String> {
             }
         }
     }
-    panic!("no struct Config in tine-core/src/config.rs");
+    panic!("no struct Config in tine-config/src/lib.rs");
 }
 
-/// `config_key`'s pattern: (keyed, bound `_`).
+/// `build_key`'s pattern: (keyed, bound `_`).
 fn key_classification() -> (BTreeSet<String>, BTreeSet<String>) {
     struct Find(Option<(BTreeSet<String>, BTreeSet<String>)>);
     impl<'ast> Visit<'ast> for Find {
-        fn visit_item_fn(&mut self, item: &'ast syn::ItemFn) {
-            if item.sig.ident != "config_key" {
+        fn visit_impl_item_fn(&mut self, item: &'ast syn::ImplItemFn) {
+            if item.sig.ident != "build_key" {
                 return;
             }
             for stmt in &item.block.stmts {
@@ -258,7 +260,7 @@ fn key_classification() -> (BTreeSet<String>, BTreeSet<String>) {
                                 keyed.insert(name.to_string());
                             }
                         }
-                        assert!(pat.rest.is_none(), "{RULE}: no `..` in config_key");
+                        assert!(pat.rest.is_none(), "{RULE}: no `..` in build_key");
                         self.0 = Some((keyed, unkeyed));
                     }
                 }
@@ -266,8 +268,8 @@ fn key_classification() -> (BTreeSet<String>, BTreeSet<String>) {
         }
     }
     let mut find = Find(None);
-    find.visit_file(&parse(&crate_dir("src/store/checkpoint.rs")));
-    find.0.expect("config_key destructures Config")
+    find.visit_file(&parse(&crate_dir("../tine-config/src/build_key.rs")));
+    find.0.expect("build_key destructures Config")
 }
 
 fn store_reads() -> BTreeSet<String> {
@@ -283,6 +285,7 @@ fn store_reads() -> BTreeSet<String> {
 fn core_reads() -> (BTreeSet<String>, BTreeMap<String, BTreeSet<String>>) {
     let mut files = Vec::new();
     rust_files(&crate_dir("../tine-core/src"), &mut files);
+    rust_files(&crate_dir("../tine-config/src"), &mut files);
     let mut core = CoreReads::default();
     for path in files {
         core.visit_file(&parse(&path));

@@ -6,9 +6,9 @@
 //! Master's truth-table and case-matrix halves evaluate queries end to end
 //! over a graph; they belong with execution (og lane Q2) and are not here.
 
-use crate::date::JournalDate;
 use crate::query::ir::Anchor;
 use crate::query::{parse_query_text, QueryDialect};
+use tine_config::date::JournalDate;
 
 /// SPEC §6.2's frozen atom fixture vectors, in the module gate 3 runs.
 ///

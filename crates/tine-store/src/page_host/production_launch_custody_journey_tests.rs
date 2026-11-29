@@ -70,7 +70,7 @@ fn launch_custody_journey_setup() {
             &BTreeSet::new(),
             "Source",
             "Receiver",
-            tine_core::config::FileNameFormat::TripleLowbar
+            tine_config::FileNameFormat::TripleLowbar
         ),
         Disposition::Pending
     );

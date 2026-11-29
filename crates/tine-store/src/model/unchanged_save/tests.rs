@@ -233,7 +233,7 @@ fn the_pure_function_parses_and_serializes_once() {
         SAVE_WORK.with(|w| w.set((0, 0)));
         // The one parse of the candidate, shared by the P2 reading and P3.
         let parsed = parse_doc_with_opts(path, text);
-        let names = tine_core::config::FileNameFormat::TripleLowbar;
+        let names = tine_config::FileNameFormat::TripleLowbar;
         let observed = tine_core::cm_check::observe_parsed(text, &parsed.0, format, names);
         assert_eq!(SAVE_WORK.with(|w| w.get()), (1, 0), "{text:?}");
         assert_eq!(observed, tine_core::cm_check::observe(text, format, names));

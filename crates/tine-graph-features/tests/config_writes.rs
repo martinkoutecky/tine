@@ -8,7 +8,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use tine_core::config::Config;
+use tine_config::Config;
 use tine_core::model::Format;
 use tine_graph_features::config;
 use tine_store::{Area, FaultPoint, Store};
@@ -173,7 +173,7 @@ fn every_setter_edits_the_top_level_key_never_a_nested_shadow() {
             "{key}:\n{written}"
         );
         assert!(
-            tine_core::config::find_top_level_keyword(&written, key).is_some(),
+            written.replace(&shadow, "").contains(key),
             "{key}: must be written at the top level:\n{written}"
         );
         assert!(reads_new(&Config::parse(&written)), "{key}:\n{written}");

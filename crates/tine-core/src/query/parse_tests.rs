@@ -9,7 +9,7 @@ use super::{parse_query_input, QueryInput};
 
 #[test]
 fn gh628_inputs_resolve_without_changing_numeric_dates_or_string_identity() {
-    let today = crate::date::JournalDate::from_ordinal(20261008);
+    let today = tine_config::date::JournalDate::from_ordinal(20261008);
     for (input, ordinal) in [
         ("20261008", 20261008),
         (":today", 20261008),
@@ -99,7 +99,7 @@ fn gh1017_repeated_date_disjunctions_on_one_date_are_refused() {
 
 #[test]
 fn gh628_arbitrary_joins_rules_projections_and_transforms_refuse_whole() {
-    let today = crate::date::JournalDate::from_ordinal(20261008);
+    let today = tine_config::date::JournalDate::from_ordinal(20261008);
     for source in [
         r#"[:find ?b ?m :where [?b :block/marker ?m]]"#,
         r#"[:find (pull ?b [:block/content]) :where [?b :block/marker "TODO"]]"#,
@@ -140,7 +140,7 @@ use super::{
     is_advanced, og, query_nesting_within_limit, query_source_within_limit, resolve_for_execution,
     QUERY_NESTING_MAX, QUERY_SOURCE_MAX_BYTES,
 };
-use crate::date::JournalDate;
+use tine_config::date::JournalDate;
 
 // Fixed "today" so relative-date tests are deterministic: 2026-06-16.
 const TODAY: JournalDate = JournalDate {

@@ -2071,7 +2071,7 @@ fn a_journal_file_delivered_on_a_held_path_during_load_names_its_day() {
     fs::write(temp.path().join(".tine-test-pause-load"), "").unwrap();
     let store = Store::open(temp.path(), Default::default()).unwrap().0;
     let day = crate::Day(
-        tine_core::date::JournalDate {
+        tine_config::date::JournalDate {
             year: 2026,
             month: 10,
             day: 2,

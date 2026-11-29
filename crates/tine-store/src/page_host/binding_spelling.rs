@@ -226,7 +226,7 @@ impl PageHost {
         dst: PageId,
         key: PageKey,
         bytes: Arc<[u8]>,
-        view: Option<(crate::GraphRev, Arc<tine_core::config::Config>)>,
+        view: Option<(crate::GraphRev, Arc<tine_config::Config>)>,
         publications: Option<(Arc<Mutex<BTreeSet<PageId>>>, bool)>,
     ) -> Result<crate::GraphRev, ApplyRefusal> {
         // No buffer/lock handover to a caller: the driver checks clean and

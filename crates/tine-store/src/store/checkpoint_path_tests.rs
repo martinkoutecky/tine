@@ -107,7 +107,7 @@ fn a_checkpoint_path_without_a_stamp_cannot_outlive_an_external_move() {
     write_checkpoint(root.path(), &cp);
     // A disposable checkpoint can carry a page whose watcher baseline has
     // already forgotten the old location. Missing coverage must force recovery.
-    let key = config_key(&tine_core::config::Config::default());
+    let key = tine_config::Config::default().build_key();
     let mut loaded = load(&cp, &stored_root(root.path()), &key, &|| None).unwrap();
     let missing = stored_path(root.path(), "pages/A.md");
     loaded.body.stamps.retain(|(path, _)| *path != missing);
@@ -159,7 +159,7 @@ fn a_stale_checkpoint_claimant_or_name_map_recovers_without_touching_the_real_fi
         let root = graph();
         let cp = root.path().join("launch.bin");
         write_checkpoint(root.path(), &cp);
-        let key = config_key(&tine_core::config::Config::default());
+        let key = tine_config::Config::default().build_key();
         let old = load(&cp, &stored_root(root.path()), &key, &|| None).unwrap();
         let ghost = old.body.claimants.get(&(false, "a".into())).unwrap()[0].clone();
         fs::create_dir_all(root.path().join("pages/sub")).unwrap();

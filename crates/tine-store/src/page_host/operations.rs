@@ -1,7 +1,7 @@
 //! Constrained page operations; rewrites reuse tine-core's pure boundary.
 use super::*;
 #[cfg(test)]
-use tine_core::config::FileNameFormat;
+use tine_config::FileNameFormat;
 #[cfg(test)]
 use tine_core::model::Format;
 

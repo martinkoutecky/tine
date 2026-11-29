@@ -24,7 +24,7 @@ use crate::model::ReadSnapshot;
 use std::collections::HashSet;
 use std::sync::Arc;
 
-use tine_core::date::JournalDate;
+use tine_config::date::JournalDate;
 use tine_core::doc::{DocBlock, Document};
 use tine_core::model::{BlockDto, PageEntry, PageKind, RefGroup};
 use tine_core::query::atom::ParseConfig;
@@ -1165,7 +1165,7 @@ pub(crate) fn query_ir(
     let answer = query_ir_on_day_cancellable(
         graph,
         request,
-        tine_core::date::JournalDate::today(),
+        tine_config::date::JournalDate::today(),
         cancelled,
     );
     if let Some(began) = began {
@@ -1182,7 +1182,7 @@ pub(crate) fn query_ir(
 pub(crate) fn query_ir_on_day(
     graph: &crate::model::ReadSnapshot,
     request: crate::IrRequest<'_>,
-    today: tine_core::date::JournalDate,
+    today: tine_config::date::JournalDate,
 ) -> Result<crate::IrAnswer, StatisticsResourceLimit> {
     query_ir_on_day_cancellable(graph, request, today, &|| false)
         .map(|answer| answer.expect("never cancelled"))
@@ -1191,7 +1191,7 @@ pub(crate) fn query_ir_on_day(
 fn query_ir_on_day_cancellable(
     graph: &crate::model::ReadSnapshot,
     request: crate::IrRequest<'_>,
-    today: tine_core::date::JournalDate,
+    today: tine_config::date::JournalDate,
     cancelled: &dyn Fn() -> bool,
 ) -> Result<Option<crate::IrAnswer>, StatisticsResourceLimit> {
     use crate::query::memo::Answer;

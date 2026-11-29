@@ -700,28 +700,6 @@ pub fn tine_outline::page_filename::decode_escapes_keeping_malformed(&str) -> al
 pub fn tine_outline::page_filename::decode_page_name(&str, bool) -> alloc::string::String
 pub fn tine_outline::page_filename::decode_uri_component(&str) -> core::option::Option<alloc::string::String>
 pub fn tine_outline::page_filename::encode_page_name(&str, bool) -> alloc::string::String
-pub mod tine_outline::page_format
-pub enum tine_outline::page_format::Format
-pub tine_outline::page_format::Format::Md
-pub tine_outline::page_format::Format::Org
-impl tine_outline::page_format::Format
-pub fn tine_outline::page_format::Format::ext(self) -> &'static str
-pub fn tine_outline::page_format::Format::from_path(&std::path::Path) -> tine_outline::page_format::Format
-impl core::clone::Clone for tine_outline::page_format::Format
-pub fn tine_outline::page_format::Format::clone(&self) -> tine_outline::page_format::Format
-impl core::cmp::Eq for tine_outline::page_format::Format
-impl core::cmp::PartialEq for tine_outline::page_format::Format
-pub fn tine_outline::page_format::Format::eq(&self, &tine_outline::page_format::Format) -> bool
-impl core::default::Default for tine_outline::page_format::Format
-pub fn tine_outline::page_format::Format::default() -> tine_outline::page_format::Format
-impl core::fmt::Debug for tine_outline::page_format::Format
-pub fn tine_outline::page_format::Format::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::Copy for tine_outline::page_format::Format
-impl core::marker::StructuralPartialEq for tine_outline::page_format::Format
-impl serde_core::ser::Serialize for tine_outline::page_format::Format
-pub fn tine_outline::page_format::Format::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
-impl<'de> serde_core::de::Deserialize<'de> for tine_outline::page_format::Format
-pub fn tine_outline::page_format::Format::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub mod tine_outline::page_preamble
 pub struct tine_outline::page_preamble::HeaderEntry
 pub tine_outline::page_preamble::HeaderEntry::end: usize

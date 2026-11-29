@@ -3,7 +3,7 @@ use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
 use std::time::{Duration, Instant};
 use tine_base::cost_counters;
-use tine_core::date::JournalDate;
+use tine_config::date::JournalDate;
 use tine_graph_features::journals::feed_page_through;
 use tine_store::Store;
 
@@ -119,7 +119,7 @@ fn measure(enforce_cost: bool) {
                 page.pages
                     .iter()
                     .map(|p| {
-                        tine_core::date::JournalFormat::new(None, None)
+                        tine_config::date::JournalFormat::new(None, None)
                             .parse(&p.doc.title)
                             .unwrap()
                             .ordinal_key()

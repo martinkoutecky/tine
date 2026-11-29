@@ -1079,7 +1079,7 @@ mod snapshot_consistency_tests {
             "I-20: publication uses held reviewed sources"
         );
         let reduced = value["files"][1]["text"].as_str().unwrap();
-        assert_eq!(tine_core::Config::parse(reduced).start_of_week, 1);
+        assert_eq!(tine_config::Config::parse(reduced).start_of_week, 1);
         assert!(!reduced.contains("Private"));
         let repeated = resolve_plan(&store, &graph, &request).unwrap();
         assert_eq!(

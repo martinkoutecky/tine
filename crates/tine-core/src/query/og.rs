@@ -19,12 +19,12 @@
 //! the query invalid and returns zero results — the rest of the tree is still
 //! parsed and shown.
 
-use crate::date::JournalDate;
 use crate::doc::property_key_norm;
 use crate::query::ir::{
     Anchor, Attr, CmpOp, Diagnostic, DiagnosticKind, Field, Filter, Leaf, Quant, Query, Rel,
     SortDir, Source, Span, Value, ViewSettings,
 };
+use tine_config::date::JournalDate;
 
 use super::QUERY_NESTING_MAX;
 use std::ops::Range;

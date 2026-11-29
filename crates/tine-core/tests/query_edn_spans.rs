@@ -92,7 +92,7 @@ fn title_edits_refuse_to_cut_metadata_or_trivia() {
 
 #[test]
 fn plain_title_edits_preserve_options_through_print_and_reopen() {
-    use tine_core::date::JournalDate;
+    use tine_config::date::JournalDate;
     use tine_core::query::{
         ir::Source,
         parse_query_input,
