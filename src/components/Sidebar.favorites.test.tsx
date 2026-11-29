@@ -48,7 +48,7 @@ beforeEach(async () => {
     saved.push({ page: args[3], kinds: args[6] });
     return submit(...args);
   });
-  vi.spyOn(backend(), "setFavorites").mockImplementation(async (names: string[], page?: string | null) => { configWrites.push([names, page]); });
+  vi.spyOn(backend(), "setFavorites").mockImplementation(async (names: string[], page: string | null) => { configWrites.push([names, page]); return null; });
 });
 afterEach(async () => {
   await settle();

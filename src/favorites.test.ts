@@ -1,9 +1,18 @@
 // Family 22 (master 5b3808ce2, d5bb17858, 7b162cb8d): the arrangement page as
 // user data. Drives the real entry points against a fake disk behind the
 // backend: page reads/writes through the document door, config through
-// setFavorites.
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import "./graph"; // installs the Favorites page door, as at app start
+// setFavorites, on config.edn's text.
+//
+// A favorites save is decided by the store's decision on that text. Its answers
+// are the Rust decision's own, recorded in DECISIONS and checked against it by
+// crates/tine-config/tests/favorites_decisions.rs; a save the record lacks fails the
+// test. To add one: run this file with BLESS_FAVORITES=1 (it records the
+// question), then that Rust test with BLESS_FAVORITES=1 (it answers), then
+// this file again.
+import { readFileSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { applyConfigDerivedState } from "./graph"; // installs the Favorites page door, as at app start
 import { backend } from "./backend";
 import { installDiskHost } from "./diskHost.test.support";
 import { bindTestHost } from "./document/host/wiring.test.support";
@@ -17,13 +26,48 @@ import {
 import { ensurePageLoaded } from "./document";
 import { layoutToMarkdown } from "./favoritesLayout";
 import { renamePageInNavigation } from "./ui";
+import { installPageIndex, refreshPageIndex, resetPageIndex } from "./pageIndex";
 import { toasts, setToasts } from "./toasts";
 import type { BlockDto, Format, GraphMeta, PageRead } from "./types";
 
 type DiskPage = { pre_block: string | null; blocks: BlockDto[]; rev: number; format?: Format };
 let disk: Map<string, DiskPage>;
-let config: { names: string[]; page: string | null };
+type Values = { names: string[]; page: string | null };
+/** What config.edn holds, as the backend publishes it. A test may set it;
+ *  the file then holds those values in the plain shape Logseq writes. */
+let config: Values;
+/** config.edn: its text (null when absent) and what that text holds. */
+let file: { text: string | null } & Values;
 let writes: string[];
+/** Runs as a page write lands, once set. */
+let onPageWrite: (() => void) | null = null;
+
+type Answer = { write: string; names: string[]; page: string | null } | { unchanged: true } | { changed: Values } | { invalid: string };
+type Decision = { source: string; names: string[]; page: string | null; expected: Values | null; answer: Answer | null };
+const DECISIONS = path.resolve(__dirname, "../crates/tine-config/tests/fixtures/favorites-decisions.json");
+const decisions = JSON.parse(readFileSync(DECISIONS, "utf8")) as Decision[];
+const question = (d: Omit<Decision, "answer">) => JSON.stringify([d.source, d.names, d.page, d.expected]);
+const answers = new Map(decisions.map((d) => [question(d), d.answer]));
+let unanswered: Decision[] = [];
+const blessed: Decision[] = [];
+const same = (a: Values, b: Values) => a.page === b.page && a.names.length === b.names.length && a.names.every((n, i) => n === b.names[i]);
+const plain = (v: Values) =>
+  `{:favorites [${v.names.map((n) => JSON.stringify(n)).join(" ")}]${v.page === null ? "" : ` :tine/favorites-page ${JSON.stringify(v.page)}`}}\n`;
+/** Deliver config.edn text that holds `values`, as another writer would. */
+const deliver = (text: string | null, { names, page }: Values) => {
+  file = { text, names: [...names], page };
+  config = { names: [...names], page };
+};
+/** Open a graph whose config.edn holds `names` and `page`. */
+const open = (names: string[], page: string | null = null) => {
+  deliver(plain({ names, page }), { names, page });
+  seedFavorites(names, page);
+};
+/** config.edn's publication reaching the window, as graph.ts applies it. */
+const publish = () => {
+  const previous = graphMeta() ?? ({ favorites: [], favorites_page: null } as unknown as GraphMeta);
+  applyConfigDerivedState({ ...previous, favorites: [...config.names], favorites_page: config.page }, previous);
+};
 
 const b = (raw: string, children: BlockDto[] = []): BlockDto => ({ id: "", raw, collapsed: false, children });
 // The real save path writes raw only; a read derives `collapsed` from the raw.
@@ -42,8 +86,9 @@ const shape = (page: DiskPage) => ({ pre: page.pre_block, text: page.blocks.map(
 
 beforeEach(async () => {
   disk = new Map();
-  config = { names: [], page: null };
+  deliver(null, { names: [], page: null });
   writes = [];
+  onPageWrite = null;
   const api = backend();
   vi.spyOn(api, "getPage").mockImplementation(async (name: string) => {
     const page = disk.get(name);
@@ -61,6 +106,7 @@ beforeEach(async () => {
         rev: String(page.rev), format: page.format ?? "md" } : null;
     },
     write: (_key, dto, kinds) => {
+      onPageWrite?.();
       const current = disk.get(dto.name);
       const rev = (current?.rev ?? 0) + 1;
       disk.set(dto.name, { pre_block: dto.pre_block, blocks: toDisk(dto.blocks), rev, format: current?.format ?? preferred() });
@@ -68,13 +114,35 @@ beforeEach(async () => {
       return String(rev);
     },
   });
-  vi.spyOn(api, "setFavorites").mockImplementation(async (names: string[], page?: string | null) => {
-    config = { names: [...names], page: page ?? config.page };
-    writes.push(`config:${names.join("|")}:${page ?? "-"}`);
+  vi.spyOn(api, "setFavorites").mockImplementation(async (names, page, expected) => {
+    if (!same(config, file)) deliver(plain(config), config);
+    const ask = { source: file.text ?? "{}\n", names: [...names], page, expected };
+    const answer = answers.get(question(ask));
+    if (!answer) {
+      unanswered.push({ ...ask, answer: null });
+      throw new Error("no recorded decision for this save");
+    }
+    if ("invalid" in answer) throw new Error(answer.invalid);
+    if ("changed" in answer) return answer.changed;
+    if ("write" in answer) {
+      deliver(answer.write, answer);
+      writes.push(`config:${names.join("|")}:${page ?? "-"}`);
+    }
+    return null;
   });
   seedFavorites([]);
 });
-afterEach(() => { vi.restoreAllMocks(); setToasts([]); setGraphMeta(null); });
+afterEach(() => {
+  vi.restoreAllMocks(); setToasts([]); setGraphMeta(null);
+  const missed = unanswered;
+  unanswered = [];
+  if (process.env.BLESS_FAVORITES) blessed.push(...missed);
+  else expect(missed, "saves with no recorded decision; see the header").toEqual([]);
+});
+afterAll(() => {
+  const fresh = blessed.filter((d, i) => !answers.has(question(d)) && blessed.findIndex((e) => question(e) === question(d)) === i);
+  if (fresh.length) writeFileSync(DECISIONS, JSON.stringify([...decisions, ...fresh], null, 2) + "\n");
+});
 
 describe("favorites arrangement page", () => {
   it("GX4: unrelated saves do not read the arrangement; its page key, full and gaps do", async () => {
@@ -113,7 +181,7 @@ describe("favorites arrangement page", () => {
   it("GH #570: block rows survive reopen and live edits without entering config favorites", async () => {
     const uuid = "57000000-0000-4000-8000-000000000001";
     disk.set("Favorites", { pre_block: "tine/favorites:: true", blocks: [b("Work", [b(`((${uuid}))`), b("[[A]]")])], rev: 1 });
-    seedFavorites(["A"], "Favorites");
+    open(["A"], "Favorites");
     await settle();
     expect(favoritesLayout()[0].children[0].blockId).toBe(uuid);
     expect(writes).toEqual([]);
@@ -197,7 +265,7 @@ describe("favorites arrangement page", () => {
 
   it("adopts an edit to the page as membership, without writing the page back", async () => {
     disk.set("Favs", { pre_block: "tine/favorites:: true", blocks: [b("[[A]]"), b("[[B]]")], rev: 1 });
-    seedFavorites(["A", "B"], "Favs");
+    open(["A", "B"], "Favs");
     await settle();
     disk.set("Favs", { pre_block: "tine/favorites:: true", blocks: [b("Work", [b("[[B]]")]), b("[[D]]")], rev: 2 });
     bumpDataRev();
@@ -213,7 +281,7 @@ describe("favorites arrangement page", () => {
     // `[[a]b]]` links page "a]b"; a referenced bullet carries `id::`; an asset
     // link and an Org file link are not pages.
     disk.set("Favs", { pre_block: "tine/favorites:: true", blocks: [b("[[A]]"), b("[[a]b]]"), b("Work")], rev: 1 });
-    seedFavorites(["A", "a]b"], "Favs");
+    open(["A", "a]b"], "Favs");
     await settle();
     disk.set("Favs", { pre_block: "tine/favorites:: true", rev: 2, blocks: [
       b("[[A]]"), b("[[a]b]]"), b("Home", [b("[[C]]\nid:: 6679f1c2-0000-4000-8000-000000000002"), b("[[assets/x.pdf]]")]),
@@ -232,7 +300,7 @@ describe("favorites arrangement page", () => {
 
   it("does not overwrite an outside edit it has not seen: it adopts it and rolls the change back", async () => {
     disk.set("Favs", { pre_block: "tine/favorites:: true", blocks: [b("[[A]]"), b("Work")], rev: 1 });
-    seedFavorites(["A"], "Favs");
+    open(["A"], "Favs");
     await settle();
     disk.set("Favs", { pre_block: "tine/favorites:: true", blocks: [b("[[A]]"), b("Home")], rev: 2 });
     addFavoriteGroup("Mine");
@@ -385,4 +453,194 @@ it.each(["md", "org"] as const)("arrangement edits preserve the %s page preamble
   await settle();
   expect(disk.get("Favs")!.pre_block).toBe(pre);
   expect(disk.get("Favs")!.blocks.map((x) => x.raw)).toEqual(["[[A]]", "Work", "Home"]);
+});
+
+describe("a favorites save over a config.edn changed meanwhile", () => {
+  const names = () => favorites().map((f) => f.name);
+  const errors = () => toasts().filter((t) => t.kind === "error").length;
+  const flat = (list: string[]) => ({ names: list, page: null });
+  /** The next save waits, before the store reads config.edn, until released. */
+  const holdNextSave = () => {
+    const api = vi.mocked(backend().setFavorites);
+    const store = api.getMockImplementation()!;
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    api.mockImplementationOnce(async (...args) => { await gate; return store(...args); });
+    return release;
+  };
+
+  it.each([
+    ["adding B over a delivered C", ["A"], ["A", "C"], () => toggleFavorite("B")],
+    ["removing A while D was removed", ["A", "D"], ["A"], () => toggleFavorite("A")],
+    ["adding B over a delivered reorder", ["A", "D"], ["D", "A"], () => toggleFavorite("B")],
+  ] as const)("%s is refused and the window shows the file's list", async (_label, start, delivered, act) => {
+    open([...start]);
+    await settle();
+    deliver(plain(flat([...delivered])), flat([...delivered])); // not yet published
+    act();
+    await settle();
+    expect(config.names).toEqual(delivered);
+    expect(writes).toEqual([]);
+    expect(names()).toEqual(delivered);
+    expect(errors()).toBe(1);
+  });
+
+  it("an edit from the old arrangement is refused after an unseen pointer switch", async () => {
+    disk.set("Old", { pre_block: "tine/favorites:: true", blocks: [b("[[A]]"), b("Work")], rev: 1 });
+    open(["A"], "Old");
+    await settle();
+    deliver(plain({ names: ["A"], page: "New" }), { names: ["A"], page: "New" });
+    renameFavoriteGroup([1], "Office");
+    await settle();
+    expect(config).toEqual({ names: ["A"], page: "New" });
+    expect(writes.filter((w) => w.startsWith("config:"))).toEqual([]);
+    expect(errors()).toBe(1);
+  });
+
+  it("a pointer switch published during the page write refuses the config write", async () => {
+    disk.set("Old", { pre_block: "tine/favorites:: true", blocks: [b("[[A]]"), b("Work")], rev: 1 });
+    open(["A"], "Old");
+    await settle();
+    onPageWrite = () => {
+      onPageWrite = null;
+      deliver(plain({ names: ["A"], page: "New" }), { names: ["A"], page: "New" });
+      publish();
+    };
+    renameFavoriteGroup([1], "Office");
+    await settle();
+    expect(config).toEqual({ names: ["A"], page: "New" });
+    expect(writes.filter((w) => w.startsWith("config:"))).toEqual([]);
+    expect(errors()).toBe(1);
+  });
+
+  it("a save after a failed one is checked against the list the failed one was made on", async () => {
+    disk.set("Favs", { pre_block: "tine/favorites:: true", blocks: [b("[[A]]"), b("Work")], rev: 1 });
+    open(["A"], "Favs");
+    await settle();
+    vi.mocked(backend().getPage).mockRejectedValueOnce(new Error("unreadable"));
+    toggleFavorite("B"); // its save fails at the page
+    renameFavoriteGroup([1], "Office"); // made on the list with B
+    await settle();
+    expect(config.names).toEqual(["A"]);
+    expect(names()).toEqual(["A"]);
+    expect(errors()).toBe(1);
+  });
+
+  it("a pointer removed elsewhere and skipped by the publication is not written back", async () => {
+    setGraphMeta({ favorites: ["A"], favorites_page: null } as unknown as GraphMeta);
+    open(["A"]);
+    await settle();
+    addFavoriteGroup("Work");
+    await settle();
+    expect(config).toEqual({ names: ["A"], page: "Favorites" });
+    deliver(plain(flat(["A"])), flat(["A"]));
+    publish(); // equal to the meta the window last saw, so it is not applied
+    renameFavoriteGroup([1], "Office");
+    await settle();
+    expect(config).toEqual(flat(["A"]));
+    expect(errors()).toBe(1);
+  });
+
+  it("a reseed while a save is queued does not let a later save drop the queued favorite", async () => {
+    open(["A"]);
+    await settle();
+    toggleFavorite("B");
+    await settle();
+    const release = holdNextSave();
+    toggleFavorite("C"); // held
+    publish(); // config.edn changed elsewhere: the window is shown A, B
+    toggleFavorite("D");
+    release();
+    await settle();
+    expect(config.names).toEqual(["A", "B", "C"]);
+    expect(names()).toEqual(["A", "B", "C"]);
+    expect(errors()).toBe(1);
+  });
+
+  it("a toggle queued before a rename's config step does not restore the old name", async () => {
+    open(["A", "X"]);
+    await settle();
+    const release = holdNextSave();
+    toggleFavorite("B");
+    deliver(plain(flat(["A", "Y"])), flat(["A", "Y"])); // the rename's config step
+    adoptRenamedFavorites(flat(["A", "Y"]));
+    release();
+    await settle();
+    expect(config.names).toEqual(["A", "Y"]);
+    expect(names()).toEqual(["A", "Y"]);
+    expect(errors()).toBe(1);
+  });
+
+  it("three stars queued over an unseen delivery are all refused", async () => {
+    open(["A"]);
+    await settle();
+    deliver(plain(flat(["A", "C"])), flat(["A", "C"]));
+    toggleFavorite("B");
+    toggleFavorite("D");
+    toggleFavorite("E");
+    await settle();
+    expect(config.names).toEqual(["A", "C"]);
+    expect(writes).toEqual([]);
+    expect(names()).toEqual(["A", "C"]);
+    expect(errors()).toBe(1);
+  });
+
+  it.each([
+    ["[]", "{:favorites []}\n"],
+    ["nil", "{:favorites nil}\n"],
+    ["a missing key", "{:x 1}\n"],
+    ["a missing file", null],
+  ] as const)("unstarring A after the file dropped it as %s writes nothing", async (_label, text) => {
+    open(["A"]);
+    await settle();
+    deliver(text, flat([]));
+    toggleFavorite("A");
+    await settle();
+    expect(file.text).toBe(text);
+    expect(writes).toEqual([]);
+    expect(errors()).toBe(0);
+    expect(names()).toEqual([]);
+  });
+
+  it("a delivered vector holding a comment is not written over", async () => {
+    const text = "{:favorites [\"C\" ; kept\n]}\n";
+    open(["A"]);
+    await settle();
+    deliver(text, flat(["C"]));
+    toggleFavorite("B");
+    await settle();
+    expect(file.text).toBe(text);
+    expect(errors()).toBe(1);
+    publish();
+    await settle();
+    expect(names()).toEqual(["C"]);
+  });
+
+  it("unstarring removes the stored spelling or alias", async () => {
+    vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", entries: [
+      { key: "alpha", name: "Alpha", is_journal: false, day: null, target: { kind: "existing", id: "pages/Alpha.md", others: [] } },
+      { key: "al", name: "Al", is_journal: false, day: null, target: { kind: "alias", owners: ["pages/Alpha.md"] }, link: { name: "Alpha", kind: "page" } },
+    ] } as never);
+    installPageIndex();
+    resetPageIndex();
+    await refreshPageIndex();
+    open(["Al", "Café"]);
+    await settle();
+    toggleFavorite("Alpha");
+    toggleFavorite("café");
+    await settle();
+    expect(config.names).toEqual([]);
+    expect(errors()).toBe(0);
+    resetPageIndex();
+  });
+
+  it("an arranged save keeps the page's order and one entry per page", async () => {
+    disk.set("Favs", { pre_block: "tine/favorites:: true", blocks: [b("[[B]]"), b("[[A]]")], rev: 1 });
+    open(["A", "B", "A"], "Favs");
+    await settle();
+    addFavoriteGroup("Work");
+    await settle();
+    expect(config).toEqual({ names: ["B", "A"], page: "Favs" });
+    expect(errors()).toBe(0);
+  });
 });

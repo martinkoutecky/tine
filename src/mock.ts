@@ -197,7 +197,7 @@ export function mockBackend(options: MockOptions = {}): Backend {
       return (globalThis as unknown as { __tineMockCustomCss?: string }).__tineMockCustomCss ?? "";
     },
     // Settings with no browser config edit stay no-ops: a change does not show in loadGraph.
-    async setFavorites(): Promise<void> {},
+    async setFavorites(): Promise<null> { return null; },
     async setDefaultHome(): Promise<void> {},
     async setPreferredWorkflow(): Promise<void> {},
     async setTimetrackingEnabled(): Promise<void> {},

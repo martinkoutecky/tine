@@ -536,7 +536,10 @@ impl Config {
         cfg.default_home = settings
             .nested_string(":default-home", ":page")
             .filter(|s| !s.trim().is_empty());
-        cfg.favorites = settings.string_vector(":favorites");
+        (cfg.favorites, cfg.favorites_page) = edit::favorites_of(
+            settings.get(":favorites"),
+            settings.get(":tine/favorites-page"),
+        );
         cfg.mobile_gestures_disabled_in_block_with_tags =
             settings.nested_string_vector(":mobile", ":gestures/disabled-in-block-with-tags");
         cfg.quick_capture_template_text =
@@ -552,9 +555,6 @@ impl Config {
         cfg.quick_capture_redirect_page = settings
             .nested_bool(":quick-capture-options", ":redirect-page?")
             .unwrap_or(cfg.quick_capture_redirect_page);
-        cfg.favorites_page = settings
-            .string(":tine/favorites-page")
-            .filter(|s| !s.trim().is_empty());
         let file_format = settings
             .string(":journal/file-name-format")
             .filter(|s| !s.is_empty());
@@ -834,10 +834,6 @@ impl Settings<'_> {
                     })
                     .collect()
             })
-    }
-
-    fn string_vector(&self, key: &str) -> Vec<String> {
-        strings_in_vector(self.get(key))
     }
 
     fn nested_string(&self, outer: &str, key: &str) -> Option<String> {

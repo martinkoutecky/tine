@@ -22,7 +22,7 @@ it("shows a failed sidebar page load instead of a permanent spinner", async () =
 
 it("opening an alias in the sidebar follows its owner without rewriting the favorites config (I-9)", async () => {
   seedFavorites(["Nickname"]);
-  const write = vi.spyOn(backend(), "setFavorites").mockResolvedValue();
+  const write = vi.spyOn(backend(), "setFavorites").mockResolvedValue(null);
   vi.spyOn(backend(), "getBacklinks").mockResolvedValue([]);
   vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue([]);
   vi.spyOn(backend(), "getBlockRefCounts").mockResolvedValue({});

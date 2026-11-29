@@ -67,27 +67,127 @@ pub fn set_scalar(source: &str, key: &str, value: &str) -> io::Result<String> {
     Ok(content)
 }
 
-/// The `:favorites` (and, when given, `:tine/favorites-page`) edit, shared by
-/// the favorites writer and a page rename's config step. The value is replaced
-/// whatever its shape (vector, `nil`, …).
-pub fn set_favorites(source: &str, names: &[String], page: Option<&str>) -> io::Result<String> {
+/// `:favorites` and `:tine/favorites-page` as values: what a save sends, or
+/// what the window believes the file holds. `page: None` leaves the pointer
+/// unwritten and unchecked.
+#[derive(Debug, Clone, Copy)]
+pub struct Favorites<'a> {
+    pub names: &'a [String],
+    pub page: Option<&'a str>,
+}
+
+/// What a favorites save does to the text.
+#[derive(Debug, PartialEq, Eq)]
+pub enum FavoritesEdit {
+    /// The new text.
+    Write(String),
+    /// The file already holds the sent values: nothing to write.
+    Unchanged,
+    /// The file no longer holds the expected values: not written; these are
+    /// the file's.
+    Changed {
+        names: Vec<String>,
+        page: Option<String>,
+    },
+}
+
+/// What `:favorites` and `:tine/favorites-page` denote, from their value
+/// forms: the strings of a vector, and a pointer that is not blank. The one
+/// reading [`crate::Config::parse`] publishes and a favorites save compares.
+pub(crate) fn favorites_of(
+    names: Option<&Form>,
+    page: Option<&Form>,
+) -> (Vec<String>, Option<String>) {
+    let page = page.and_then(|form| match form.leaf.as_ref()? {
+        tine_base::edn::Edn::Str(page) if !page.trim().is_empty() => Some(page.clone()),
+        _ => None,
+    });
+    (tine_base::edn::strings_in_vector(names), page)
+}
+
+/// The favorites save, shared by the favorites writer and a page rename's
+/// config step. In order: a root the edit cannot read is refused; a file that
+/// already holds `sent` is `Unchanged`; a written value whose text is not what
+/// Tine writes for what it denotes (anything but absent, `nil`, or quoted
+/// strings separated by whitespace and commas) is refused (`InvalidData`), so
+/// a write never drops text it cannot read back; a file that does not hold
+/// `expected` (or no `expected`) is `Changed`; else the new text. The pointer
+/// is compared and checked only when `sent.page` is given. Cost: one EDN read
+/// of the text, one more when the pointer is written.
+pub fn set_favorites(
+    source: &str,
+    sent: Favorites,
+    expected: Option<Favorites>,
+) -> io::Result<FavoritesEdit> {
+    let root = edit_map(source)?;
+    let value = |key| root.as_ref().and_then(|map| edit_entry(map, key)?.1);
+    let (names_form, page_form) = (value("favorites"), value("tine/favorites-page"));
+    let (names, page) = favorites_of(names_form, page_form);
+    let holds = |values: &Favorites| {
+        values.names == names && (sent.page.is_none() || values.page == page.as_deref())
+    };
+    if holds(&sent) {
+        return Ok(FavoritesEdit::Unchanged);
+    }
+    let pointer = page.as_deref().map(edn_string);
+    if !written_as(source, names_form, &names)
+        || (sent.page.is_some() && !page_form.is_none_or(|form| text_is(source, form, pointer)))
+    {
+        return Err(refuse(
+            "the favorites hold text Tine cannot write back unchanged",
+        ));
+    }
+    if !expected.is_some_and(|expected| holds(&expected)) {
+        return Ok(FavoritesEdit::Changed { names, page });
+    }
     let mut content = source.to_string();
-    if let Some(page) = page {
-        set_top_level(
+    let mut root = root;
+    if let Some(page) = sent.page {
+        set_top_level_in(
             &mut content,
+            root,
             "tine/favorites-page",
             &edn_string(page),
             false,
         )?;
+        root = edit_map(&content)?;
     }
-    let names: Vec<String> = names.iter().map(|n| edn_string(n)).collect();
-    set_top_level(
-        &mut content,
-        "favorites",
-        &format!("[{}]", names.join(" ")),
-        false,
-    )?;
-    Ok(content)
+    let names: Vec<String> = sent.names.iter().map(|n| edn_string(n)).collect();
+    let names = format!("[{}]", names.join(" "));
+    set_top_level_in(&mut content, root, "favorites", &names, false)?;
+    Ok(FavoritesEdit::Write(content))
+}
+
+/// Whether a value's authored text is `nil` or `text`.
+fn text_is(source: &str, form: &Form, text: Option<String>) -> bool {
+    let authored = &source[form.authored_span()];
+    authored == "nil" || text.is_some_and(|text| authored == text)
+}
+
+/// Whether `:favorites`' text is what Tine writes for `names`: absent, `nil`,
+/// or a plain vector of exactly the quoted names with only whitespace and
+/// commas between them.
+fn written_as(source: &str, form: Option<&Form>, names: &[String]) -> bool {
+    let Some(form) = form else { return true };
+    if text_is(source, form, None) {
+        return true;
+    }
+    let gap = |range: std::ops::Range<usize>| {
+        source[range]
+            .chars()
+            .all(|c| matches!(c, ' ' | '\t' | '\n' | '\r' | ','))
+    };
+    let mut at = form.span.start + 1;
+    form.kind == Kind::Vector
+        && form.authored_span().start == form.span.start
+        && form.children.len() == names.len()
+        && form.children.iter().zip(names).all(|(child, name)| {
+            let ok = gap(at..child.authored_span().start)
+                && source[child.authored_span()] == edn_string(name);
+            at = child.span.end;
+            ok
+        })
+        && gap(at..form.span.end - 1)
 }
 
 /// The `:default-home {:page …}` edit, shared by the Settings picker and a
@@ -236,8 +336,20 @@ fn replace_entry_value(
 }
 
 fn set_top_level(content: &mut String, key: &str, value: &str, scalar: bool) -> io::Result<()> {
+    let map = edit_map(content)?;
+    set_top_level_in(content, map, key, value, scalar)
+}
+
+/// [`set_top_level`] on `content`'s root as already read.
+fn set_top_level_in(
+    content: &mut String,
+    map: Option<Form>,
+    key: &str,
+    value: &str,
+    scalar: bool,
+) -> io::Result<()> {
     let key = key.trim_start_matches(':');
-    let Some(map) = edit_map(content)? else {
+    let Some(map) = map else {
         if !content.is_empty() && !content.ends_with('\n') {
             content.push('\n');
         }
@@ -259,3 +371,7 @@ fn set_top_level(content: &mut String, key: &str, value: &str, scalar: bool) -> 
     }
     replace_entry_value(content, token, existing, value, !scalar)
 }
+
+#[cfg(test)]
+#[path = "favorites_tests.rs"]
+mod favorites_tests;

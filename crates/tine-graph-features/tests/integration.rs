@@ -50,6 +50,32 @@ fn published_site(store: &tine_store::Store) -> std::io::Result<(String, usize)>
     Ok((receipt.path, receipt.pages))
 }
 
+/// A favorites save from a window that read the store's current config;
+/// panics when the store refuses it as changed.
+fn save_favorites(
+    store: &tine_store::Store,
+    names: &[&str],
+    page: Option<&str>,
+) -> std::io::Result<()> {
+    use tine_config::edit::Favorites;
+    let read = store.config().config;
+    let names: Vec<String> = names.iter().map(|name| name.to_string()).collect();
+    let expected = Favorites {
+        names: &read.favorites,
+        page: read.favorites_page.as_deref(),
+    };
+    let refused = tine_graph_features::config::set_favorites(
+        store,
+        Favorites {
+            names: &names,
+            page,
+        },
+        Some(expected),
+    )?;
+    assert_eq!(refused, None, "the store's config is not the file's");
+    Ok(())
+}
+
 /// A running page host for `store`, the only writer of page files
 /// (host-only-writer DESIGN §3.6), under its own app data; it derefs to the
 /// host, so `&test_host(&store)` is a writer's `&PageHost`. Drop it before

@@ -11,7 +11,7 @@
 
 use std::io;
 
-use tine_config::edit::{self, check_root};
+use tine_config::edit::{self, check_root, Favorites, FavoritesEdit};
 
 use tine_store::{Area, Content, FileId, FileRev, Store, StoreError};
 
@@ -36,6 +36,15 @@ fn read_config(store: &Store, id: &FileId) -> io::Result<Option<(String, FileRev
 }
 
 fn update(store: &Store, edit: impl Fn(&str) -> io::Result<String>) -> io::Result<()> {
+    update_or(store, |text| edit(text).map(Ok)).map(|_: Option<()>| ())
+}
+
+/// [`update`] whose edit may decline with a value instead of new text: the
+/// loop ends with it and nothing is written.
+fn update_or<T>(
+    store: &Store,
+    edit: impl Fn(&str) -> io::Result<Result<String, T>>,
+) -> io::Result<Option<T>> {
     if let Some(problem) = store.config().problem {
         return Err(crate::config_unreadable(problem));
     }
@@ -44,9 +53,12 @@ fn update(store: &Store, edit: impl Fn(&str) -> io::Result<String>) -> io::Resul
         let current =
             read_config(store, &id).map_err(|error| crate::config_unreadable(error.into()))?;
         let text = current.as_ref().map_or("{}\n", |(text, _)| text);
-        let next = edit(text)?;
+        let next = match edit(text)? {
+            Ok(next) => next,
+            Err(declined) => return Ok(Some(Some(declined))),
+        };
         if next == text {
-            return Ok(Some(()));
+            return Ok(Some(None));
         }
         check_root(&next)?;
         let mut tx = store.transaction(None);
@@ -55,7 +67,7 @@ fn update(store: &Store, edit: impl Fn(&str) -> io::Result<String>) -> io::Resul
         } else {
             tx.create(&id, Content::Bytes(next.into_bytes()));
         }
-        Ok(crate::commit_retry(tx.commit())?.then_some(()))
+        Ok(crate::commit_retry(tx.commit())?.then_some(None))
     })
 }
 
@@ -73,17 +85,25 @@ pub fn custom_css(store: &Store) -> io::Result<String> {
     }
 }
 
-/// Persist the favorites list to `:favorites [...]`, replacing the existing
-/// value whatever its shape (vector, `nil`, …) or inserting the key into the
-/// top-level map, preserving the rest of the file. `page`, when given, is
-/// recorded as `:tine/favorites-page "Name"` in the SAME guarded write, so
-/// membership and the arrangement page's name never land apart; `None` leaves
-/// that key untouched (it cannot clear it). Conflicts retry with fresh bytes
-/// up to four times, then `WouldBlock`; a missing config.edn is created. A file
-/// whose value or top-level form cannot be edited safely is refused
-/// (`InvalidData`) rather than written unparsable.
-pub fn set_favorites(store: &Store, names: &[String], page: Option<&str>) -> io::Result<()> {
-    update(store, |content| edit::set_favorites(content, names, page))
+/// Save the favorites (`:favorites`, and `:tine/favorites-page` when
+/// `sent.page` is given) in one guarded write, as [`edit::set_favorites`]
+/// decides on the file's current text: `Some` with the file's values when it
+/// no longer holds `expected` (nothing written), `None` when the file now
+/// holds `sent`. A value Tine cannot write back unchanged, or a top-level form
+/// it cannot edit, is refused (`InvalidData`). Conflicts retry with fresh
+/// bytes up to four times, then `WouldBlock`; a missing config.edn is created.
+pub fn set_favorites(
+    store: &Store,
+    sent: Favorites,
+    expected: Option<Favorites>,
+) -> io::Result<Option<FavoritesAfter>> {
+    update_or(store, |source| {
+        Ok(match edit::set_favorites(source, sent, expected)? {
+            FavoritesEdit::Write(next) => Ok(next),
+            FavoritesEdit::Unchanged => Ok(source.to_owned()),
+            FavoritesEdit::Changed { names, page } => Err(FavoritesAfter { names, page }),
+        })
+    })
 }
 
 /// Set or clear the graph's Logseq `:default-home {:page "Name"}` value.
@@ -111,8 +131,9 @@ pub(crate) struct ConfigAfterRename {
     pub(crate) skipped: Option<String>,
 }
 
-/// The favorites list and arrangement page name after a rename.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+/// The favorites list and arrangement page name a file holds: after a rename,
+/// or a favorites save refused because they changed.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct FavoritesAfter {
     /// `:favorites`, in order.
     pub names: Vec<String>,
@@ -219,10 +240,26 @@ pub(crate) fn config_after_rename(
             let page = (after.page != config.favorites_page)
                 .then_some(after.page.as_deref())
                 .flatten();
-            let edited = edit::set_favorites(&next, &after.names, page)?;
-            if edited != next {
-                next = edited;
-                step.favorites = Some(after);
+            let sent = Favorites {
+                names: &after.names,
+                page,
+            };
+            let read = Favorites {
+                names: &config.favorites,
+                page: config.favorites_page.as_deref(),
+            };
+            match edit::set_favorites(&next, sent, Some(read))? {
+                FavoritesEdit::Write(edited) => {
+                    next = edited;
+                    step.favorites = Some(after);
+                }
+                FavoritesEdit::Unchanged => {}
+                FavoritesEdit::Changed { .. } => {
+                    return Err(io::Error::new(
+                        io::ErrorKind::InvalidData,
+                        "config.edn: the favorites read differently while renaming",
+                    ))
+                }
             }
         }
         Ok(())

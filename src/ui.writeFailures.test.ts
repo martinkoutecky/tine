@@ -76,6 +76,8 @@ it("restores confirmed favorites after two queued failures", async () => {
   vi.spyOn(backend(), "setFavorites").mockRejectedValue(new Error("disk full"));
   toggleFavorite("A");
   toggleFavorite("B");
+  // Each save reads its reply through an owned boundary before it settles.
+  await flush();
   await flush();
   await flush();
   expect(favorites()).toEqual([]);

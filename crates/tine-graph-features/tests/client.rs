@@ -430,9 +430,7 @@ fn config_setters_match_legacy_values_and_bytes() {
     let _integration_guard = crate::integration_lock();
     type New = fn(&Store) -> std::io::Result<()>;
     let operations: [(&str, New); 11] = [
-        ("favorites", |s| {
-            config::set_favorites(s, &["A] B".into()], None)
-        }),
+        ("favorites", |s| crate::save_favorites(s, &["A] B"], None)),
         ("workflow", |s| config::set_preferred_workflow(s, "todo")),
         ("timetracking", |s| {
             config::set_timetracking_enabled(s, false)
@@ -521,7 +519,7 @@ fn config_setters_insert_qualified_keys_in_namespaced_roots() {
             |c| c.journal_page_title_format.as_deref() == Some("yyyy-MM-dd"),
         ),
         (
-            |s| config::set_favorites(s, &["Starred".into()], Some("Favorites")),
+            |s| crate::save_favorites(s, &["Starred"], Some("Favorites")),
             ":_/favorites [\"Starred\"]\n\n :tine/favorites-page \"Favorites\"",
             |c| c.favorites == ["Starred"] && c.favorites_page.as_deref() == Some("Favorites"),
         ),

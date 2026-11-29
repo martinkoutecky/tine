@@ -69,6 +69,28 @@ fn o8_a_failed_step_keeps_the_whole_old_settings_record_and_reports_pages_done()
     );
 }
 
+/// A favorites value Tine cannot write back unchanged is not edited by a
+/// rename: `["A" 42]` keeps its bytes (the 42 too), and the report says why.
+#[test]
+fn o8_a_favorites_value_tine_cannot_write_back_is_left_and_reported() {
+    let _integration_guard = crate::integration_lock();
+    let settings = "{:default-home {:page \"A\"} :favorites [\"A\" 42]}\n";
+    let (root, store) = with_config("unwritable-favorites", settings, &[("pages/A.md", "- a\n")]);
+    let report = renamed(&store, "A", "B", RenameChoice::Rename);
+    assert_eq!(report.outcome, RenameOutcome::Renamed);
+    assert!(
+        report
+            .config_skipped
+            .as_ref()
+            .is_some_and(|why| why.contains("cannot write back")),
+        "{:?}",
+        report.config_skipped
+    );
+    assert_eq!(report.favorites, None);
+    assert_eq!(report.home_page, None);
+    assert_eq!(config(&root), settings);
+}
+
 /// O8 (Lean `CutSettingsExamples.favorites_first_name`, `home_merge_stays`):
 /// "after a merge the list then keeps only the first entry of each name".
 /// Favorites `A, X, B`, merge A into B: A's entry becomes B in A's place and

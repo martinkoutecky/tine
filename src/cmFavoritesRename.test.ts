@@ -69,8 +69,9 @@ const showList = (names: string[]) => `[${names.map((n) => JSON.stringify(n)).jo
 async function runScenario(s: Scenario): Promise<string[]> {
   const api = backend();
   const written: { names: string[]; page: string | null }[] = [];
-  vi.spyOn(api, "setFavorites").mockImplementation(async (names: string[], page?: string | null) => {
+  vi.spyOn(api, "setFavorites").mockImplementation(async (names: string[], page: string | null) => {
     written.push({ names: [...names], page: page ?? null });
+    return null;
   });
   // The arrangement page's contents are not this check's question (the
   // backend rewrites its links); an unread page leaves the seeded flat list.

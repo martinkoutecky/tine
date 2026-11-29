@@ -82,17 +82,13 @@ fn audit_l7s1_01_character_literals_keep_hidden_and_surgical_config_edits() {
                 .any(|p| p.name == "Secret"),
             "{literal}: excluded page admitted"
         );
-        config::set_favorites(&store, &["New".into()], None).unwrap();
-        let expected = input.replace(
-            &format!(":favorites [{literal} \"Old\"]"),
-            ":favorites [\"New\"]",
-        );
+        // The character is a favorites element Tine cannot write back, so a
+        // favorites save is refused and leaves every byte.
+        let error = crate::save_favorites(&store, &["New"], None).unwrap_err();
+        assert_eq!(error.kind(), std::io::ErrorKind::InvalidData, "{literal}");
+        let expected = input.clone();
         let text = fs::read_to_string(dir.path().join("logseq/config.edn")).unwrap();
-        assert_eq!(text, expected, "{literal}: bytes outside the edit changed");
-        assert!(
-            tine_base::edn::parse_strict(&text).is_some(),
-            "{literal}: invalid EDN"
-        );
+        assert_eq!(text, expected, "{literal}: a refused save changed bytes");
         config::set_start_of_week(&store, 2).unwrap();
         assert_eq!(
             fs::read_to_string(dir.path().join("logseq/config.edn")).unwrap(),

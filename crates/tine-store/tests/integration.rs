@@ -16,6 +16,24 @@ mod test_temp_dirs;
 // Child workers start a fresh executable and therefore have their own lock.
 static INTEGRATION_LOCK: std::sync::RwLock<()> = std::sync::RwLock::new(());
 
+/// A favorites save from a window that read the store's current config;
+/// panics when the store refuses it as changed.
+fn save_favorites(store: &tine_store::Store, names: &[&str]) {
+    use tine_config::edit::Favorites;
+    let read = store.config().config;
+    let names: Vec<String> = names.iter().map(|name| name.to_string()).collect();
+    let expected = Favorites {
+        names: &read.favorites,
+        page: read.favorites_page.as_deref(),
+    };
+    let sent = Favorites {
+        names: &names,
+        page: None,
+    };
+    let refused = tine_graph_features::config::set_favorites(store, sent, Some(expected)).unwrap();
+    assert_eq!(refused, None, "the store's config is not the file's");
+}
+
 fn integration_lock() -> std::sync::RwLockReadGuard<'static, ()> {
     INTEGRATION_LOCK
         .read()

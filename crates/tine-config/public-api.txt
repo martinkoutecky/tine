@@ -89,10 +89,30 @@ pub const tine_config::date::WIDTH_RENDERINGS_MAX: usize
 pub fn tine_config::date::unsupported_tokens(&str) -> alloc::vec::Vec<tine_config::date::UnsupportedToken>
 pub fn tine_config::date::utc_backup_stamp() -> alloc::string::String
 pub mod tine_config::edit
+pub enum tine_config::edit::FavoritesEdit
+pub tine_config::edit::FavoritesEdit::Changed
+pub tine_config::edit::FavoritesEdit::Changed::names: alloc::vec::Vec<alloc::string::String>
+pub tine_config::edit::FavoritesEdit::Changed::page: core::option::Option<alloc::string::String>
+pub tine_config::edit::FavoritesEdit::Unchanged
+pub tine_config::edit::FavoritesEdit::Write(alloc::string::String)
+impl core::cmp::Eq for tine_config::edit::FavoritesEdit
+impl core::cmp::PartialEq for tine_config::edit::FavoritesEdit
+pub fn tine_config::edit::FavoritesEdit::eq(&self, &tine_config::edit::FavoritesEdit) -> bool
+impl core::fmt::Debug for tine_config::edit::FavoritesEdit
+pub fn tine_config::edit::FavoritesEdit::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_config::edit::FavoritesEdit
+pub struct tine_config::edit::Favorites<'a>
+pub tine_config::edit::Favorites::names: &'a [alloc::string::String]
+pub tine_config::edit::Favorites::page: core::option::Option<&'a str>
+impl<'a> core::clone::Clone for tine_config::edit::Favorites<'a>
+pub fn tine_config::edit::Favorites<'a>::clone(&self) -> tine_config::edit::Favorites<'a>
+impl<'a> core::fmt::Debug for tine_config::edit::Favorites<'a>
+pub fn tine_config::edit::Favorites<'a>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<'a> core::marker::Copy for tine_config::edit::Favorites<'a>
 pub fn tine_config::edit::check_root(&str) -> std::io::error::Result<()>
 pub fn tine_config::edit::set_default_home(&str, core::option::Option<&str>) -> std::io::error::Result<alloc::string::String>
 pub fn tine_config::edit::set_default_journal_template(&str, core::option::Option<&str>) -> std::io::error::Result<alloc::string::String>
-pub fn tine_config::edit::set_favorites(&str, &[alloc::string::String], core::option::Option<&str>) -> std::io::error::Result<alloc::string::String>
+pub fn tine_config::edit::set_favorites(&str, tine_config::edit::Favorites<'_>, core::option::Option<tine_config::edit::Favorites<'_>>) -> std::io::error::Result<tine_config::edit::FavoritesEdit>
 pub fn tine_config::edit::set_scalar(&str, &str, &str) -> std::io::error::Result<alloc::string::String>
 pub enum tine_config::FileNameFormat
 pub tine_config::FileNameFormat::Legacy

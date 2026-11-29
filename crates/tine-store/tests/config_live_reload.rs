@@ -132,7 +132,7 @@ fn settings_only_writes_keep_parsed_pages() {
     let _integration_guard = crate::exclusive_integration_lock();
     let (_dir, store, subscription) = cost_fixture();
     tine_base::cost_counters::reset();
-    tine_graph_features::config::set_favorites(&store, &["Page0".into()], None).unwrap();
+    crate::save_favorites(&store, &["Page0"]);
     assert_no_page_reparse(&store, "favorites toggle + whole graph", 1);
     assert_eq!(store.config().favorites, ["Page0"]);
     let change = subscription.recv().unwrap();

@@ -136,6 +136,8 @@ Session state remains outside the graph, with no additional persisted fields.
 | A settings write finds a config whose first form is not a balanced map (truncated, half-saved, not a map) | `InvalidData`; the bytes are left exactly as they are | Sync delivery / external-editor race |
 | An edit would produce a config without a balanced root map | `InvalidData`; nothing is written | Same: never make a malformed file out of a good one |
 | A key's value has a shape Tine does not edit (`(…)`, reader tags, a collection where a scalar belongs) | `InvalidData`; nothing is written | Hand-edited or newer-Logseq config |
+| A favorites save, or a rename's favorites step, finds `:favorites` or `:tine/favorites-page` written in a way Tine cannot write back unchanged (a non-string element, an escape, a comment or discard inside the vector, metadata) | `InvalidData`; the bytes are left exactly as they are; a rename reports it in `config_skipped` | Hand-edited or newer-Logseq config |
+| A favorites save finds the list or arrangement page in config.edn no longer the one the window read | Nothing is written; the save reports the file's list, the window shows it and toasts that the favorites changed | Sync delivery / external-editor race with a save |
 | A rename finds config.edn malformed, or it becomes unreadable after the graph last loaded it | The rename proceeds; home and favorites are not updated; a value the step cannot edit, or a file it cannot read, is reported as `config_skipped` and the window toasts it | Sync delivery / external-editor race; a bad config must not block page work |
 | config.edn could not be read at open or on a live reload (not valid UTF-8, too large to parse, or inaccessible) | The graph runs on default settings and its editing UI is read-only: the unknown `:file/name-format` cannot safely name a page write. The transaction guard refuses with typed `Refusal::ConfigUnreadable`; a Settings config read failure carries the same internal `config-unreadable` family. The window shows `ui-failure-config-read`, never the raw read error, in the notice, page banner and Settings error. The cause remains available for diagnostics. The page host's own saves do not consult the transaction guard; this change preserves that policy. Fixing or replacing config.edn lifts the graph restriction and clears the notice through the watcher without a restart; intrinsic Org restrictions remain | Sync delivery; external editor; disk/permission error; an undownloaded or corrupted config |
 | A rename's config.edn write fails after its page files were published (disk full, permission, a lost race) | The pages stay renamed and nothing is rolled back; config.edn keeps its old bytes. The app's rename returns the rename as done with the cause in `config_skipped`, so the window refreshes and toasts that the page was renamed but home and favorites may still name the old page; the CLI keeps the error and reports the rename as uncertain (`IncompleteRename`) | Disk error between the last page step and the config step |
@@ -172,10 +174,6 @@ final setting value in a closed map can be repaired. The saved map must pass a
 complete EDN read.
 
 ## 5. What this does not close
-
-`:favorites` is written wholesale from the list the frontend holds. Live
-reload shrinks, but does not close, the window in which a favorite added
-elsewhere is overwritten by the next star toggled in Tine (master §6).
 
 A crash between a rename's last page step and its config step leaves home and
 favorites naming the old page; the user re-picks them. No page content is at
@@ -229,3 +227,8 @@ lists the favorite under its old name, as OG never follows title:: edits.
 - crates/tine-graph-features/tests/cm_favorites_rename.rs::favorites_after_rename_through_the_rust_entry
 - src-tauri/src/owner/owner_tests/cm_favorites_tests.rs::favorites_after_a_headless_cli_rename
 - src/cmFavoritesRename.test.ts
+- crates/tine-config/src/favorites_tests.rs::every_named_input_has_its_disposition
+- crates/tine-config/src/favorites_tests.rs::a_write_replaces_only_text_that_reads_back_as_expected
+- crates/tine-graph-features/tests/favorites_config.rs::a_save_writes_only_over_the_values_the_window_read
+- crates/tine-graph-features/tests/cm_settings.rs::o8_a_favorites_value_tine_cannot_write_back_is_left_and_reported
+- src/favorites.test.ts

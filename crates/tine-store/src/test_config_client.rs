@@ -16,7 +16,18 @@ pub(crate) trait ConfigClient {
 
 impl ConfigClient for Graph {
     fn set_favorites(&self, names: &[String]) -> io::Result<()> {
-        config::set_favorites(&open(self), names, None)
+        use tine_config::edit::Favorites;
+        let store = open(self);
+        let sent = Favorites { names, page: None };
+        // Without `expected` the save writes nothing and answers the file's list.
+        let Some(file) = config::set_favorites(&store, sent, None)? else {
+            return Ok(());
+        };
+        let expected = Favorites {
+            names: &file.names,
+            page: None,
+        };
+        config::set_favorites(&store, sent, Some(expected)).map(|refused| assert_eq!(refused, None))
     }
 
     fn set_preferred_workflow(&self, workflow: &str) -> io::Result<()> {

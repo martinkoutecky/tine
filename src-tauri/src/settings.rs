@@ -1346,17 +1346,31 @@ mod tests {
 }
 
 /// Favorites membership (`:favorites`) and, once the graph has one, the
-/// arrangement page (`:tine/favorites-page`), in one guarded config write.
+/// arrangement page (`:tine/favorites-page`), in one guarded config write over
+/// the values the window believes the file holds (`expected`). `Some` is a
+/// refusal carrying the file's values: they changed since the window read them.
 #[tauri::command]
 pub(crate) async fn set_favorites(
     names: Vec<String>,
     page: Option<String>,
+    expected: Option<tine_graph_features::config::FavoritesAfter>,
     state: GraphContext<'_>,
-) -> Result<(), String> {
+) -> Result<Option<tine_graph_features::config::FavoritesAfter>, String> {
     let slot = slot_for_context(&state)?;
     crate::state::off_ui(move || {
-        tine_graph_features::config::set_favorites(&slot.store, &names, page.as_deref())
-            .map_err(|e| e.to_string())
+        use tine_config::edit::Favorites;
+        tine_graph_features::config::set_favorites(
+            &slot.store,
+            Favorites {
+                names: &names,
+                page: page.as_deref(),
+            },
+            expected.as_ref().map(|e| Favorites {
+                names: &e.names,
+                page: e.page.as_deref(),
+            }),
+        )
+        .map_err(|e| e.to_string())
     })
     .await
 }

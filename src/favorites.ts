@@ -18,7 +18,7 @@ import type { createPage, favoritesArrangementBlocks, favoritesArrangementPage }
 import { graphMeta } from "./graphSession";
 import { hasMarker } from "./tineKeys";
 import { changed, pageChangeKey } from "./changeKeys";
-import { seedGraphSignal, writeGraphSignal } from "./graphPreferences";
+import { graphSignalChangedElsewhere, seedGraphSignal, writeGraphSignal } from "./graphPreferences";
 import { bindingOwner, readOwned, writeOwned } from "./owned";
 import { navigationName } from "./pageIndex";
 import { pageIdentityKey } from "./pageIdentity";
@@ -123,8 +123,22 @@ export function setFavorites(items: FavItem[]): void {
   setLayout(items.map((item) => favoriteNode(item.name, item.kind)));
 }
 
+/** The config names each shown tree was derived against. A save sends its
+ *  tree's as `expected`, so config.edn is written only over the list the change
+ *  was made on. A tree keeps the first; a tree without one sends none. */
+const bases = new WeakMap<FavLayout, string[]>();
+function derived(tree: FavLayout, names: string[]): FavLayout {
+  if (!bases.has(tree)) bases.set(tree, names);
+  return tree;
+}
+/** `:tine/favorites-page` as this window last knew config.edn to hold it, untrimmed. */
+let configPage: string | null = null;
+
 function commit(next: FavLayout): void {
-  writeGraphSignal("favorites", layout, setLayout, next, persistArrangement, msg("toast-save-favorites-failed"));
+  const expected = bases.get(layout());
+  derived(next, layoutMembers(next).map((f) => f.name));
+  writeGraphSignal("favorites", layout, setLayout, next, (tree) => persistArrangement(tree, expected),
+    msg("toast-save-favorites-failed"));
 }
 /** The tree without the rows `hit` selects; their children move up. */
 const dropRows = (nodes: FavNode[], hit: (node: FavNode) => boolean): FavNode[] => nodes.flatMap((node) =>
@@ -177,15 +191,18 @@ const isFavoriteKey = (key: string) => favorites().some((f) => favoriteKey(f.nam
 export function adoptRenamedFavorites(next: FavoritesAfter): void {
   const page = next.page?.trim() || null;
   const current = favorites().map((f) => f.name);
+  derived(layout(), next.names);
+  configPage = next.page;
   if (page === arrangementPage && current.length === next.names.length
     && current.every((name, i) => name === next.names[i])) return;
   setArrangementPage(page);
   if (page) {
-    setLayout(reconcileLayout(layout(), next.names, memberKey));
+    setLayout(derived(reconcileLayout(layout(), next.names, memberKey), next.names));
     seedGraphSignal("favorites");
     void readArrangement({ open: next.names });
   } else {
     setFavorites(next.names.map((name) => ({ name, kind: itemKind(name) })));
+    derived(layout(), next.names);
     seedGraphSignal("favorites");
   }
 }
@@ -196,9 +213,11 @@ export function adoptRenamedFavorites(next: FavoritesAfter): void {
 export function seedFavorites(names: string[], page: string | null = null): void {
   generation += 1;
   setArrangementPage(page?.trim() || null);
+  configPage = page;
   pageBase = null;
   pendingMode = null;
   setFavorites(names.map((name) => ({ name, kind: itemKind(name) })));
+  derived(layout(), names);
   seedGraphSignal("favorites");
   if (arrangementPage) void readArrangement({ open: names });
 }
@@ -253,7 +272,7 @@ async function readArrangement(mode: ReadMode | null): Promise<void> {
     commit(reconcileLayout(disk, favorites().map((f) => f.name), memberKey));
   } else if (owed) {
     pageBase = text;
-    setLayout(reconcileLayout(disk, owed.open, memberKey));
+    setLayout(derived(reconcileLayout(disk, owed.open, memberKey), owed.open));
     seedGraphSignal("favorites");
   } else if (text !== pageBase) {
     pageBase = text;
@@ -312,15 +331,29 @@ async function writeArrangementPage(next: FavLayout, text: string): Promise<stri
   }
 }
 
-function persistArrangement(next: FavLayout): Promise<unknown> {
+/** Save `next`'s membership over `base`, the config names it was derived
+ *  against. Refused because config.edn changed since: show the file's list
+ *  once the queued saves settle, and fail (toast) without a rollback. */
+function persistArrangement(next: FavLayout, base: string[] | undefined): Promise<unknown> {
   const owner = bindingOwner();
+  const expectedPage = configPage;
   const names = layoutMembers(next).map((f) => f.name);
   const text = layoutToMarkdown(next);
+  const save = async (page: string | null) => {
+    const done = await writeOwned(owner, backend().setFavorites(names, page, base ? { names: base, page: expectedPage } : null));
+    if (done.kind !== "current") return;
+    const file = done.value;
+    if (file) {
+      graphSignalChangedElsewhere("favorites", () => seedFavorites(file.names, file.page));
+      throw new Error("the favorites changed in config.edn; showing the file's");
+    }
+    if (page !== null && configPage === expectedPage) configPage = page;
+  };
   if (!(arrangementPage || carriesArrangement(next)) || text === pageBase)
-    return backend().setFavorites(names, arrangementPage);
+    return save(arrangementPage);
   return writeArrangementPage(next, text).then((page) => {
     if (!owner()) throw new Error("graph changed before the favorites write");
-    return writeOwned(owner, backend().setFavorites(names, page)).catch((error: unknown) => {
+    return save(page).catch((error: unknown) => {
       // The page is now ahead of the rolled-back tree: forget what Tine saw so
       // the next data change adopts the page and retries the projection.
       pageBase = null;
