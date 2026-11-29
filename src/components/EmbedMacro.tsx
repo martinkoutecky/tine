@@ -31,7 +31,7 @@ import { internalLinkDest } from "../linkGesture";
 import { openRefTarget } from "../blockRefActions";
 import { editOccurrence, occurrenceEditable, removeOccurrence, createShownOccurrence, useOccurrenceOwner } from "../refOccurrence";
 
-/** `span` is the macro's parser source span in its host block (`blockId`); with
+/** `span` is the macro's UTF-8 position in its host block's raw text (`blockId`); with
  *  it, the embed offers Edit link and Remove for this one occurrence (GH #417). */
 export function EmbedMacro(props: { body: string; blockId?: string; span?: Span }): JSX.Element {
   const insidePeek = useContext(PeekContext);

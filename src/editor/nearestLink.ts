@@ -60,13 +60,12 @@ export function nearestLink(text: string, caret: number, options: { includeUrls?
 
 function collectCandidates(text: string, blocks: Block[], format: Format): NearestLink[] {
   const candidates: NearestLink[] = [];
-  const lead = text.length - text.trimStart().length;
-  const cursor = utf8ToUtf16Cursor(text.trimStart());
+  const cursor = utf8ToUtf16Cursor(text);
   const consider = (inline: Inline, kind: NearestLinkKind, value: string) => {
     const span = inline.span;
-    if (!span || span[0] < 2 || !value.trim()) return;
-    const start = lead + cursor(span[0] - 2);
-    const end = lead + cursor(span[1] - 2);
+    if (!span || !value.trim()) return;
+    const start = cursor(span[0]);
+    const end = cursor(span[1]);
     candidates.push({ kind, value: value.trim(), start, end });
   };
   const inlines = (nodes: readonly Inline[]) => {

@@ -1,5 +1,5 @@
 import { codeFences, type LiteralContainer } from "./fences";
-import { rebulletedSourceByteToRawByte, utf8ByteToUtf16Offset } from "../render/spans";
+import { utf8ByteToUtf16Offset } from "../render/spans";
 
 export interface CodeFenceShape {
   /** Info-string language id ("" when none). "calc" is excluded — those
@@ -53,11 +53,11 @@ export function codeLanguageChange(before: string, text: string, format: "md" | 
   return codeLanguageInput(text, format, text.length, text, before);
 }
 
-/** Map a rendered fence's parser source byte to its language caret in this
+/** Map a rendered fence's start byte in `text` to its language caret in this
  * fragment's visible source, or null for an unmappable span. O(fragment text),
  * cached parser regions; no writes. */
 export function codeSourceCaret(text: string, format: "md" | "org", sourceByte: number): number | null {
-  const start = utf8ByteToUtf16Offset(text, rebulletedSourceByteToRawByte(text, sourceByte));
+  const start = utf8ByteToUtf16Offset(text, sourceByte);
   const fence = codeFences(text, format).find(f => f.start === start);
   return fence ? languageEntry(text, fence).at : null;
 }

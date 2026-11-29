@@ -36,10 +36,10 @@ export function cleanInline(text: string, format: Format, options: MarkupExportO
 
 function cleanInlineResolved(text: string, format: Format, options: MarkupExportOptions, html: boolean, refs: Set<string>, embeds: {raw:string; nodes:ExportNode[]}[] | undefined, budget: {remaining:number}): string {
   const patches: { start: number; end: number; text: string; tag?: boolean; embedded?:ExportNode[] }[] = [];
-  const lead = new TextEncoder().encode(text.slice(0, text.length - text.trimStart().length)).length;
-  const range = (span: readonly number[], base = lead - 2) => ({start:span[0] + base, end:span[1] + base});
+  const range = (span: readonly number[], base: number) => ({start:span[0] + base, end:span[1] + base});
   const escaped = (s: string) => html ? escapeXmlText(s) : s;
-  const visit = (node: unknown, base = lead - 2): void => {
+  // `base`: where in `text` the spans' parse starts: 0 for the block's own tree, a value's start for a property value.
+  const visit = (node: unknown, base = 0): void => {
     if (Array.isArray(node)) { node.forEach(child => visit(child, base)); return; }
     if (!node || typeof node !== "object") return;
     const n = node as { k?: string; kind?: string; span?: number[]; children?: unknown[]; emph?: string; url?: {type: string; v?: string}; label?: unknown[]; name?: string; args?: string[] };
@@ -58,9 +58,8 @@ function cleanInlineResolved(text: string, format: Format, options: MarkupExport
           const first = parseBlock(body, target.format === "org")[0];
           const inline = first && "inline" in first ? first.inline : [];
           const start = inline[0]?.span?.[0], end = inline[inline.length - 1]?.span?.[1];
-          const lead = new TextEncoder().encode(body.slice(0, body.length - body.trimStart().length)).length;
           const raw = start !== undefined && end !== undefined
-            ? new TextDecoder().decode(new TextEncoder().encode(body).slice(start + lead - 2, end + lead - 2)) : "";
+            ? new TextDecoder().decode(new TextEncoder().encode(body).slice(start, end)) : "";
           patches.push({...r, text: cleanInlineResolved(raw, target.format, options, html, next, embeds, budget)});
         }
         return;

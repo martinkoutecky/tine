@@ -240,8 +240,8 @@ pub fn tine_outline::block_regions::RenderPlanning::serialize<__S>(&self, __S) -
 pub const tine_outline::block_regions::OTHER_SPELLING_ERROR: &str
 pub fn tine_outline::block_regions::edit(&str, bool, tine_outline::block_regions::Edit) -> core::result::Result<alloc::string::String, alloc::string::String>
 pub fn tine_outline::block_regions::extend_author_facet(&mut alloc::vec::Vec<(alloc::string::String, alloc::string::String)>, &tine_outline::block_regions::BlockRegions)
-pub fn tine_outline::block_regions::from_blocks(&str, bool, &[lsdoc::projection::Block]) -> tine_outline::block_regions::BlockRegions
-pub fn tine_outline::block_regions::from_blocks_with_planning(&str, bool, &[lsdoc::projection::Block]) -> (tine_outline::block_regions::BlockRegions, alloc::vec::Vec<tine_outline::block_regions::RenderPlanning>)
+pub fn tine_outline::block_regions::from_blocks(&str, bool, &[lsdoc::projection::Block], tine_text::block::Positions) -> tine_outline::block_regions::BlockRegions
+pub fn tine_outline::block_regions::from_blocks_with_planning(&str, bool, &[lsdoc::projection::Block], tine_text::block::Positions) -> (tine_outline::block_regions::BlockRegions, alloc::vec::Vec<tine_outline::block_regions::RenderPlanning>)
 pub fn tine_outline::block_regions::header_tokens(&str, bool) -> tine_outline::block_regions::Header
 pub fn tine_outline::block_regions::is_linkable_property_separator(char) -> bool
 pub fn tine_outline::block_regions::is_property_drawer_marker(&str, bool) -> bool
@@ -255,10 +255,12 @@ pub fn tine_outline::block_regions::page_header_only(&str) -> core::option::Opti
 pub fn tine_outline::block_regions::parse(&str, bool) -> tine_outline::block_regions::BlockRegions
 pub fn tine_outline::block_regions::parse_document(&str, bool) -> tine_outline::block_regions::BlockRegions
 pub fn tine_outline::block_regions::reference_target_name(&str, &str, &str, bool, bool, bool) -> core::option::Option<alloc::string::String>
-pub fn tine_outline::block_regions::strip_swallowed_rows(&str, &mut [lsdoc::projection::Block])
-pub fn tine_outline::block_regions::top_level_render_planning(&str, &[lsdoc::projection::Block]) -> alloc::vec::Vec<tine_outline::block_regions::RenderPlanning>
+pub fn tine_outline::block_regions::strip_swallowed_rows(&str, &mut tine_text::block::BlockText)
+pub fn tine_outline::block_regions::top_level_render_planning(&str, &[lsdoc::projection::Block], tine_text::block::Positions) -> alloc::vec::Vec<tine_outline::block_regions::RenderPlanning>
 pub fn tine_outline::block_regions::unbracket(&str) -> &str
 pub type tine_outline::block_regions::StaticStr = &'static str
+pub mod tine_outline::block_text
+pub fn tine_outline::block_text::text_format(bool) -> tine_text::Format
 pub mod tine_outline::edit_kind
 pub enum tine_outline::edit_kind::EditKind
 pub tine_outline::edit_kind::EditKind::CreatePage
@@ -397,17 +399,6 @@ pub fn tine_outline::logbook::clock_rows(&str, bool) -> alloc::vec::Vec<tine_out
 pub fn tine_outline::logbook::clock_summary_seconds(&str, bool) -> u64
 pub fn tine_outline::logbook::format_compact_duration(u64) -> alloc::string::String
 pub fn tine_outline::logbook::has_logbook_drawer(&str, bool) -> bool
-pub mod tine_outline::lsdoc_block_parse
-pub const tine_outline::lsdoc_block_parse::SOURCE_QUOTE_DEPTH_MAX: usize
-pub fn tine_outline::lsdoc_block_parse::line_quote_depth(&str) -> usize
-pub fn tine_outline::lsdoc_block_parse::parse_block(&str, bool) -> alloc::vec::Vec<lsdoc::projection::Block>
-pub fn tine_outline::lsdoc_block_parse::parse_inline_bounded(&str, &str) -> core::option::Option<alloc::vec::Vec<lsdoc::projection::Inline>>
-pub fn tine_outline::lsdoc_block_parse::parse_outline_bounded(&str, &str) -> core::option::Option<alloc::vec::Vec<lsdoc::outline::OutlineHeader>>
-pub fn tine_outline::lsdoc_block_parse::parse_projection(&str, bool) -> lsdoc::projection::Projection
-pub fn tine_outline::lsdoc_block_parse::parse_property_references_bounded(&str, &str) -> core::option::Option<alloc::vec::Vec<lsdoc::projection::Inline>>
-pub fn tine_outline::lsdoc_block_parse::parse_text_bounded(&str, &str) -> core::option::Option<lsdoc::projection::Projection>
-pub fn tine_outline::lsdoc_block_parse::parse_untitled_block(&str, bool) -> alloc::vec::Vec<lsdoc::projection::Block>
-pub fn tine_outline::lsdoc_block_parse::trim_block_start(&str) -> &str
 pub mod tine_outline::outline
 pub enum tine_outline::outline::Format
 pub tine_outline::outline::Format::Md

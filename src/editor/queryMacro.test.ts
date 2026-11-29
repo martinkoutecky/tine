@@ -21,6 +21,22 @@ import {
   queryMacroExtentAtSpan,
   queryMacroExtents,
 } from "./queryMacro";
+import { parseBlock } from "../render/parse";
+import type { Inline } from "../render/ast";
+
+/** The spans of the macro nodes in `raw`'s parsed tree, in order. */
+function macroSpans(raw: string): [number, number][] {
+  const out: [number, number][] = [];
+  const visit = (value: unknown): void => {
+    if (Array.isArray(value)) { value.forEach(visit); return; }
+    if (!value || typeof value !== "object") return;
+    const node = value as Inline;
+    if (node.k === "macro" && node.span) out.push([node.span[0], node.span[1]]);
+    Object.values(value).forEach(visit);
+  };
+  visit(parseBlock(raw, false));
+  return out;
+}
 
 interface Case {
   why: string;
@@ -63,37 +79,28 @@ describe("the raw query-macro extent reader", () => {
     expect(queryMacroExtent(raw)?.argument).toBe("(task TODO)");
   });
 
-  it("anchors an AST macro to its extent by SPAN, in the parser's own coordinates", () => {
+  it("anchors an AST macro to its extent by SPAN, a UTF-8 position in the raw text", () => {
     const raw = "A {{query (task TODO)}} B {{tine-query @block and [[b]]}}";
     // §4.3.1: "associate an AST query macro by source offset with its full raw
-    // extent". lsdoc parses `"- " + raw.trimStart()` and reports UTF-8 byte
-    // offsets into THAT, so a macro at index i is reported at span start i + 2
-    // (the same `- 2` mapping `render/facets.ts::standaloneSourceLine` uses).
-    const span = (index: number): [number, number] => [index + 2, index + 4];
-    expect(queryMacroExtentAtSpan(raw, span(raw.indexOf("{{tine-query")))?.name).toBe("tine-query");
-    expect(queryMacroExtentAtSpan(raw, span(raw.indexOf("{{query")))?.name).toBe("query");
+    // extent". The parsed tree's spans are UTF-8 byte positions in `raw`.
+    const spans = macroSpans(raw);
+    expect(spans.map((span) => queryMacroExtentAtSpan(raw, span)?.name)).toEqual(["query", "tine-query"]);
     // Anchors EXACTLY: an offset INSIDE a macro is not that macro's start, and a
     // span that points at ordinary text resolves to nothing rather than to the
     // first macro.
-    expect(queryMacroExtentAtSpan(raw, span(raw.indexOf("{{query") + 1))).toBeNull();
-    expect(queryMacroExtentAtSpan(raw, span(0))).toBeNull();
+    expect(queryMacroExtentAtSpan(raw, [spans[0][0] + 1, spans[0][1]])).toBeNull();
+    expect(queryMacroExtentAtSpan(raw, [0, 1])).toBeNull();
     expect(queryMacroExtentAtSpan(raw, undefined)).toBeNull();
   });
 
   it("keeps the mapping right past leading whitespace and non-ASCII text", () => {
-    // `parseBody` re-bullets `raw.trimStart()`, so leading whitespace is not in
-    // the parser's input at all; and the offsets it reports are BYTES, so a
-    // multi-byte character before the macro shifts the span but not the index.
+    // The parse skips the leading whitespace, and spans count BYTES, so a
+    // multi-byte character before the macro moves the span but not the index.
     const raw = "  \u00e4\u00f6 {{query (task TODO)}}";
-    const index = raw.indexOf("{{query");
-    const leadBytes = new TextEncoder().encode("  ").length;
-    const spanStart = new TextEncoder().encode(raw.trimStart()).length
-      - new TextEncoder().encode("{{query (task TODO)}}").length
-      + 2;
-    expect(queryMacroExtentAtSpan(raw, [spanStart, spanStart + 2])?.argument).toBe("(task TODO)");
-    // The naive reading — treat the span as an index into `raw` — lands
-    // somewhere else entirely, which is the defect this mapping exists to avoid.
-    expect(spanStart - 2 + leadBytes).not.toBe(index);
+    const [span] = macroSpans(raw);
+    expect(span[0]).toBe(new TextEncoder().encode(raw.slice(0, raw.indexOf("{{query"))).length);
+    expect(span[0]).not.toBe(raw.indexOf("{{query"));
+    expect(queryMacroExtentAtSpan(raw, span)?.argument).toBe("(task TODO)");
   });
 });
 

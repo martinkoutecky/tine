@@ -3,13 +3,20 @@ import { BUILTIN_HIDE, rawOffsetToVisibleOffset } from "../editor/properties";
 import {
   beyondFinalGlyph,
   literalSpanAttrs,
-  rebulletedSourceByteToRawByte,
   sourceByteFromPlainTextByte,
   typographicPlainSpanAttrs,
   utf16ToUtf8ByteOffset,
   utf8ByteLength,
   utf8ByteToUtf16Offset,
 } from "./spans";
+import { parseBlock } from "./parse";
+
+/** The span of the block's top node and of its first plain run. */
+function readSpans(raw: string): { top: number[] | undefined; plain: number[] | undefined } {
+  const [top] = parseBlock(raw, false);
+  const plain = top && "inline" in top ? top.inline.find((i) => i.k === "plain") : undefined;
+  return { top: top?.span, plain: plain?.span };
+}
 
 function decodeSm(attrs: { "data-sm"?: string } | undefined): [number, number, number][] {
   return (attrs?.["data-sm"] ?? "").split(";").filter(Boolean)
@@ -17,11 +24,9 @@ function decodeSm(attrs: { "data-sm"?: string } | undefined): [number, number, n
 }
 
 describe("span offset helpers", () => {
-  it("uses OG's ECMAScript trim set when rebasing NEL and BOM source bytes", () => {
-    expect("\u0085Title".trimStart()).toBe("\u0085Title");
-    expect("\ufeffTitle".trimStart()).toBe("Title");
-    expect(rebulletedSourceByteToRawByte("\u0085Title", 2)).toBe(0);
-    expect(rebulletedSourceByteToRawByte("\ufeffTitle", 2)).toBe(3);
+  it("places a block's text after OG's ECMAScript trim set: past a BOM, not past NEL", () => {
+    expect(readSpans("\u0085Title").plain?.[0]).toBe(0);
+    expect(readSpans("\ufeffTitle").plain?.[0]).toBe(3);
   });
   it("turns symmetric inline literal delimiters into an exact body span", () => {
     expect(literalSpanAttrs("code", [10, 16])).toEqual({ "data-so": "11", "data-se": "15" });
@@ -60,12 +65,10 @@ describe("span offset helpers", () => {
     expect(sourceByteFromPlainTextByte([10, 22], gapped, 5, 5)).toBe(22);
   });
 
-  it("rebases lsdoc re-bulleted source bytes to raw bytes with leading whitespace", () => {
+  it("gives the tree's positions as raw bytes past the leading whitespace", () => {
     const raw = "  😀abc";
-    expect(rebulletedSourceByteToRawByte(raw, 0)).toBe(0);
-    expect(rebulletedSourceByteToRawByte(raw, 2)).toBe(2);
-    expect(rebulletedSourceByteToRawByte(raw, 6)).toBe(6);
-    expect(rebulletedSourceByteToRawByte(raw, 999)).toBe(utf8ByteLength(raw));
+    // The block's own node starts where its content does, not inside the whitespace.
+    expect(readSpans(raw)).toEqual({ top: [2, utf8ByteLength(raw)], plain: [2, utf8ByteLength(raw)] });
   });
 
   it("typographic plains keep exact mapping: unchanged runs map, glyphs are gaps", () => {

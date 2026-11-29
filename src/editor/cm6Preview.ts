@@ -48,10 +48,8 @@ function preview(raw: string, format: "md" | "org"): { spans: PreviewSpan[]; gly
   if (cached) return cached;
   const result: PreviewSpan[] = [], glyphs: PreviewSpan[] = [];
   const out = { spans: result, glyphs };
+  // Tree spans and region ranges are UTF-8 positions in `raw`.
   const cursor = utf8ToUtf16Cursor(raw);
-  // parseBlock re-bullets trimmed raw with "- " / "* "; region ranges
-  // already use raw coordinates. Same mapping as render/spans.ts.
-  const lead = new TextEncoder().encode(raw.slice(0, raw.length - raw.trimStart().length)).length;
   const regions = blockRegions(raw, format);
   if (regions.quarantined) return out;
   const add = (span: PreviewSpan) => {
@@ -76,8 +74,8 @@ function preview(raw: string, format: "md" | "org"): { spans: PreviewSpan[]; gly
     if ("kind" in n && n.kind === "quote") { const title = calloutLead(n)?.lead; if (title) titles.add(title); }
     if ("k" in n && n.k !== "plain" && n.k !== "emphasis" && n.k !== "subscript" && n.k !== "superscript") typo = false;
     if (n.span) {
-      const from = cursor(n.span[0] - 2 + lead);
-      let to = cursor(n.span[1] - 2 + lead);
+      const from = cursor(n.span[0]);
+      let to = cursor(n.span[1]);
       const chip = "k" in n && n.k === "timestamp" ? chips.get(n.span[0]) : undefined;
       if (chip?.value) {
         // The view draws a standalone planning line as a date chip after the first line, not as body text.
@@ -115,7 +113,7 @@ function preview(raw: string, format: "md" | "org"): { spans: PreviewSpan[]; gly
         // suffix starts where the final header inline ends, in the same AST.
         const end = n.inline.at(-1)?.span?.[1];
         if (end !== undefined) {
-          let start = cursor(end - 2 + lead);
+          let start = cursor(end);
           while (start < to && (raw[start] === " " || raw[start] === "\t")) start++;
           while (to > start && (raw[to - 1] === "\n" || raw[to - 1] === "\r")) to--;
           add({ from: start, to, kind: "header-tags", headerTags: n.htags });

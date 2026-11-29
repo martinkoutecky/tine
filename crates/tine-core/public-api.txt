@@ -828,8 +828,6 @@ pub fn tine_core::doc::SourceMap::payload(&self, usize) -> core::ops::range::Ran
 pub fn tine_core::doc::SourceMap::pre_block(&self) -> core::ops::range::Range<usize>
 pub fn tine_core::doc::SourceMap::read_end(&self) -> usize
 pub fn tine_core::doc::SourceMap::removed(&self, usize) -> usize
-impl core::default::Default for tine_core::doc::SourceMap
-pub fn tine_core::doc::SourceMap::default() -> tine_core::doc::SourceMap
 impl core::fmt::Debug for tine_core::doc::SourceMap
 pub fn tine_core::doc::SourceMap::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub const tine_core::doc::DONE_MARKERS: &[&str]
@@ -841,11 +839,10 @@ pub fn tine_core::doc::line_terminator(&str) -> &'static str
 pub fn tine_core::doc::normalize_line_endings(&str) -> alloc::borrow::Cow<'_, str>
 pub fn tine_core::doc::parse(&str) -> tine_core::doc::Document
 pub fn tine_core::doc::parse_with_opts(&str) -> (tine_core::doc::Document, tine_core::doc::SerializeOpts)
-pub fn tine_core::doc::physical_lines(&str) -> impl core::iter::traits::iterator::Iterator<Item = &str>
 pub fn tine_core::doc::property_key_norm(&str) -> alloc::string::String
 pub fn tine_core::doc::serialize(&tine_core::doc::Document) -> alloc::string::String
 pub fn tine_core::doc::serialize_with(&tine_core::doc::Document, &tine_core::doc::SerializeOpts) -> alloc::string::String
-pub fn tine_core::doc::strip_planning_lines(alloc::vec::Vec<lsdoc::projection::Block>, &str) -> alloc::vec::Vec<lsdoc::projection::Block>
+pub fn tine_core::doc::strip_planning_lines(&mut tine_text::block::BlockText, &str)
 pub mod tine_core::edn
 pub enum tine_core::edn::Edn
 pub tine_core::edn::Edn::Bool(bool)
@@ -3565,8 +3562,8 @@ pub fn tine_core::reference_evidence::linkable_property_names<'a>(tine_core::ref
 pub fn tine_core::reference_evidence::linkable_property_references<'a>(tine_core::reference_evidence::ReferenceSource<'a>, &'a tine_outline::block_regions::BlockRegions) -> impl core::iter::traits::iterator::Iterator<Item = &'a tine_core::reference_evidence::ProjectedPageRef>
 pub fn tine_core::reference_evidence::occurrences(&str, tine_core::reference_evidence::ReferenceSource<'_>, &str, &[alloc::string::String], &tine_core::config::Config) -> alloc::vec::Vec<tine_core::model::ReferenceOccurrence>
 pub fn tine_core::reference_evidence::occurrences_of_kind_prepared(&str, tine_core::reference_evidence::ReferenceSource<'_>, &str, &tine_core::reference_evidence::ReferenceNeedles<'_>, tine_core::model::ReferenceKind, &tine_core::config::Config) -> tine_core::reference_evidence::BoundedOccurrences
-pub fn tine_core::reference_evidence::project(&str, bool, &[lsdoc::projection::Block]) -> tine_core::reference_evidence::ReferenceSourceProjection
-pub fn tine_core::reference_evidence::project_with_config(&str, bool, &[lsdoc::projection::Block], &tine_outline::block_regions::BlockRegions, &tine_core::query::atom::ParseConfig) -> tine_core::reference_evidence::ReferenceSourceProjection
+pub fn tine_core::reference_evidence::project(&str, bool, &tine_text::block::BlockText) -> tine_core::reference_evidence::ReferenceSourceProjection
+pub fn tine_core::reference_evidence::project_with_config(&str, bool, &[lsdoc::projection::Block], tine_text::block::Positions, &tine_outline::block_regions::BlockRegions, &tine_core::query::atom::ParseConfig) -> tine_core::reference_evidence::ReferenceSourceProjection
 pub fn tine_core::reference_evidence::rename_targets(&str, bool) -> alloc::vec::Vec<tine_core::reference_evidence::RewriteTarget>
 pub fn tine_core::reference_evidence::visit_reference_targets(&tine_core::reference_evidence::ProjectedPageRef, &tine_core::config::Config, impl core::ops::function::FnMut(tine_core::reference_evidence::ReferenceTarget<'_>) -> bool) -> bool
 pub mod tine_core::refs
@@ -3692,9 +3689,9 @@ pub mod tine_core::render
 pub fn tine_core::render::block_refs(&str, bool) -> lsdoc::projection::Refs
 pub fn tine_core::render::builtin_macro(&str) -> &'static str
 pub fn tine_core::render::line_quote_depth(&str) -> usize
-pub fn tine_core::render::parse_block(&str, bool) -> alloc::vec::Vec<lsdoc::projection::Block>
+pub fn tine_core::render::parse_block(&str, bool) -> tine_text::block::BlockText
 pub fn tine_core::render::parse_inline_bounded(&str, &str) -> core::option::Option<alloc::vec::Vec<lsdoc::projection::Inline>>
-pub fn tine_core::render::parse_projection(&str, bool) -> lsdoc::projection::Projection
+pub fn tine_core::render::parse_projection(&str, bool) -> (tine_text::block::BlockText, lsdoc::projection::Refs)
 pub fn tine_core::render::parse_text_bounded(&str, bool) -> core::option::Option<lsdoc::projection::Projection>
 pub mod tine_core::render_facets
 pub use tine_core::render_facets::RENDER_HIDDEN -> tine_outline::property_visibility::BUILTIN_HIDDEN

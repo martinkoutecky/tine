@@ -5283,7 +5283,7 @@ dependencies = [
 
 [[package]]
 name = "tine-text"
-version = "0.10.0-beta.2"
+version = "0.10.0-beta.3"
 dependencies = [
  "lsdoc",
  "memchr",

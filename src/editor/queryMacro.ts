@@ -52,12 +52,9 @@ export function queryMacroExtentAtSpan(
   raw: string,
   span: readonly [number, number] | undefined,
 ): MacroExtent | null {
-  if (span === undefined || span[0] < 2) return null;
-  const trimmed = raw.trimStart();
-  const leadBytes = UTF8_ENCODER.encode(raw.slice(0, raw.length - trimmed.length)).length;
-  const wanted = span[0] - 2 + leadBytes;
+  if (span === undefined) return null;
   for (const extent of queryMacroExtents(raw)) {
-    if (UTF8_ENCODER.encode(raw.slice(0, extent.start)).length === wanted) return extent;
+    if (UTF8_ENCODER.encode(raw.slice(0, extent.start)).length === span[0]) return extent;
   }
   return null;
 }

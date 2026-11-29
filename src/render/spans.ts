@@ -44,12 +44,6 @@ export function utf8ByteToUtf16Offset(text: string, byteOffset: number): number 
   return UTF8_DECODER.decode(bytes.subarray(0, clamp(byteOffset, 0, bytes.length))).length;
 }
 
-export function rebulletedSourceByteToRawByte(raw: string, sourceByte: number): number {
-  const rawLen = utf8ByteLength(raw);
-  const lead = rawLen - utf8ByteLength(raw.trimStart());
-  return clamp(sourceByte - 2 + lead, 0, rawLen);
-}
-
 export function sourceByteFromPlainTextByte(
   span: Span,
   spanMap: SpanMap | undefined,
@@ -327,8 +321,7 @@ export function editorOffsetFromRenderedRange(
   }
   if (sourceByte == null) return null;
 
-  const rawByte = rebulletedSourceByteToRawByte(raw, sourceByte);
-  const rawUtf16 = utf8ByteToUtf16Offset(raw, rawByte);
+  const rawUtf16 = utf8ByteToUtf16Offset(raw, sourceByte);
   return rawOffsetToVisibleOffset(raw, rawUtf16, isHidden, format);
 }
 
@@ -342,7 +335,7 @@ export function editorOffsetFromRenderedRange(
  *    whose host span covers only that syntax;
  *  - the leaf's mapped text runs are byte-equal to `raw` at the mapped offsets.
  *  O(leaf bytes + depth). */
-function plainSpanOwnedBy(root: Element, el: Element, data: Extract<SpanDomData, { kind: "plain" }>, rawBytes: Uint8Array, lead: number): boolean {
+function plainSpanOwnedBy(root: Element, el: Element, data: Extract<SpanDomData, { kind: "plain" }>, rawBytes: Uint8Array): boolean {
   if (el.hasAttribute(FOREIGN_SOURCE_ATTR)) return false;
   for (let up = el.parentElement; up && up !== root; up = up.parentElement) {
     if (!root.contains(up) || up.hasAttribute(FOREIGN_SOURCE_ATTR)) return false;
@@ -357,9 +350,8 @@ function plainSpanOwnedBy(root: Element, el: Element, data: Extract<SpanDomData,
     ? data.spanMap
     : [[0, data.span[0], data.span[1] - data.span[0]]];
   for (const [textOff, sourceOff, len] of segments) {
-    const rawOff = sourceOff - 2 + lead;
-    if (rawOff < 0 || rawOff + len > rawBytes.length || textOff + len > text.length) return false;
-    for (let i = 0; i < len; i++) if (text[textOff + i] !== rawBytes[rawOff + i]) return false;
+    if (sourceOff + len > rawBytes.length || textOff + len > text.length) return false;
+    for (let i = 0; i < len; i++) if (text[textOff + i] !== rawBytes[sourceOff + i]) return false;
   }
   return true;
 }
@@ -413,15 +405,12 @@ export function exactEditorOffsetFromRenderedRange(
   const data = el && spanDataFromElement(el);
   if (!el || !data || data.kind !== "plain") return null;
   const rawBytes = UTF8.encode(raw);
-  const lead = rawBytes.length - utf8ByteLength(raw.trimStart());
-  if (!plainSpanOwnedBy(root, el, data, rawBytes, lead)) return null;
+  if (!plainSpanOwnedBy(root, el, data, rawBytes)) return null;
   const { text, caret } = renderedTextCaret(el, range.startContainer, range.startOffset);
   if (caret == null) return null;
-  const sourceByte = exactSourceByteFromPlainTextByte(
+  const rawByte = exactSourceByteFromPlainTextByte(
     data.span, data.spanMap, utf16ToUtf8ByteOffset(text, caret), utf8ByteLength(text), edge);
-  if (sourceByte == null) return null;
-  const rawByte = sourceByte - 2 + lead;
-  if (rawByte < 0 || rawByte > rawBytes.length) return null;
+  if (rawByte == null || rawByte > rawBytes.length) return null;
   return rawOffsetToVisibleOffset(raw, utf8ByteToUtf16Offset(raw, rawByte), isHidden, format);
 }
 
@@ -444,16 +433,13 @@ export function renderedPointFromEditorOffset(
   offset: number,
   edge: "start" | "end",
 ): { node: Node; offset: number } | null {
-  const rawLen = utf8ByteLength(raw);
-  const lead = rawLen - utf8ByteLength(raw.trimStart());
-  // Inverse of rebulletedSourceByteToRawByte (the parser sees a "- " bullet).
-  const sourceByte = visibleOffsetToRawByte(raw, offset, isHidden, format) - lead + 2;
+  const sourceByte = visibleOffsetToRawByte(raw, offset, isHidden, format);
   const rawBytes = UTF8.encode(raw);
   const candidates: Array<{ el: Element; text: string; textByte: number; atEdge: boolean }> = [];
   for (const el of Array.from(root.querySelectorAll("[data-so]"))) {
     if (el.querySelector("[data-so]")) continue; // only leaves hold text positions
     const data = spanDataFromElement(el);
-    if (!data || data.kind !== "plain" || !plainSpanOwnedBy(root, el, data, rawBytes, lead)) continue;
+    if (!data || data.kind !== "plain" || !plainSpanOwnedBy(root, el, data, rawBytes)) continue;
     const text = renderedTextCaret(el, el, 0).text;
     const textLength = utf8ByteLength(text);
     const segments: SpanMap = data.spanMap && data.spanMap.length > 0

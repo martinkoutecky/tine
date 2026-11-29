@@ -1,7 +1,7 @@
 // GH #417 (with #418's toolbar remainder): act on ONE occurrence of a block
 // reference `((uuid))` or an embed `{{embed …}}` inside the block that contains
-// it (its host). The occurrence is located by the parser's source span of the
-// rendered token, so two identical references in one block stay distinct.
+// it (its host). The occurrence is located by the rendered token's span in the
+// host's text, so two identical references in one block stay distinct.
 //
 // "Edit link" opens the host's editor with the occurrence selected (OG's
 // double-click on an embed edits the host block, block.cljs `edit-parent-block`);
@@ -19,7 +19,7 @@ import { graphMeta } from "./graphSession";
 import { startEditing } from "./editorController";
 import { occurrenceSelection } from "./components/ReferenceEvidence";
 import { pushToast } from "./toasts";
-import { rebulletedSourceByteToRawByte, utf8ByteToUtf16Offset } from "./render/spans";
+import { utf8ByteToUtf16Offset } from "./render/spans";
 import { utf8ToUtf16Cursor } from "./render/utf16Cursor";
 import { blockRegions, parserReady } from "./render/parse";
 import { isRenderHiddenProp } from "./render/block";
@@ -29,7 +29,7 @@ import type { Format, Span } from "./render/ast";
 export interface RefOccurrence {
   /** The block whose text contains the occurrence. */
   host: string;
-  /** The parser's source span of the rendered token (UTF-8 bytes, rebulleted source). */
+  /** The rendered token's span in the host's raw text (UTF-8 bytes). */
   span: Span;
   /** "ref" for `((uuid))` / `[label](((uuid)))`, "embed" for `{{embed …}}`. */
   kind: "ref" | "embed";
@@ -80,8 +80,8 @@ export function useOccurrenceOwner(host: () => string | undefined): () => string
 function rawRange(o: RefOccurrence): { start: number; end: number } | null {
   const raw = docNode(o.host)?.raw;
   if (raw === undefined || raw !== o.raw) return null;
-  const start = utf8ByteToUtf16Offset(raw, rebulletedSourceByteToRawByte(raw, o.span[0]));
-  const end = utf8ByteToUtf16Offset(raw, rebulletedSourceByteToRawByte(raw, o.span[1]));
+  const start = utf8ByteToUtf16Offset(raw, o.span[0]);
+  const end = utf8ByteToUtf16Offset(raw, o.span[1]);
   const text = raw.slice(start, end);
   const shaped = o.kind === "embed" ? text.startsWith("{{") && text.endsWith("}}") : text.includes("((");
   return shaped && text.toLowerCase().includes(o.target.toLowerCase()) ? { start, end } : null;

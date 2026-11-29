@@ -8,7 +8,7 @@ import { MARKERS } from "../markers";
 import { setPriority } from "../editor/format";
 import { workflow, timetrackingEnabled, logbookWithSecondSupport } from "../ui";
 import type { Inline } from "../render/ast";
-import { rebulletedSourceByteToRawByte, utf8ByteLength, utf8ByteToUtf16Offset } from "../render/spans";
+import { utf8ByteLength, utf8ByteToUtf16Offset } from "../render/spans";
 import { tagRef } from "../tags";
 import { literalBlockOfLine } from "../editor/literalLines";
 import { parseIsoDateLike } from "./typed";
@@ -103,8 +103,7 @@ function firstLineTagRange(raw: string, tag: string): [number, number] | null {
     if (!("inline" in b) || !Array.isArray(b.inline)) continue;
     if (visitTagInlines(b.inline, (i) => {
       if (!i.span || tagIdentityKey(inlineText(i.children)) !== key) return false;
-      const start = rebulletedSourceByteToRawByte(raw, i.span[0]);
-      const end = rebulletedSourceByteToRawByte(raw, i.span[1]);
+      const [start, end] = i.span;
       if (start < end && end <= firstLineEnd) {
         found = [start, end];
         return true;

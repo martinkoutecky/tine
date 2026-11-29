@@ -11,7 +11,7 @@ import { astText, renderInlines, renderRawHtml, renderSanitizedHtml, MathView, C
 import { EmojiText } from "./emoji";
 import type { Block as AstBlock, Inline as AstInline, ListItem as AstListItem, Format } from "./ast";
 import { hiccupToHtml } from "./hiccup";
-import { coarseSpanAttrs, rebulletedSourceByteToRawByte, utf8ByteToUtf16Offset, type SpanDomAttrs } from "./spans";
+import { coarseSpanAttrs, utf8ByteToUtf16Offset, type SpanDomAttrs } from "./spans";
 import { evalCalc } from "../editor/calc";
 import { toggleListItemAtIndex, formatForBlock, node as docNode } from "../document";
 import { PropertyRows } from "./PropertyRows";
@@ -580,8 +580,8 @@ function firstInlineSpanStart(item: AstListItem): number | undefined {
   return inInlines(item.name);
 }
 
-// Flip the clicked item's own `[ ]`/`[x]`: its label's lsdoc source span (a UTF-8
-// offset into the re-bulleted `sourceRaw`) names its raw line, so literal content
+// Flip the clicked item's own `[ ]`/`[x]`: its label's span (a UTF-8
+// offset into `sourceRaw`) names its raw line, so literal content
 // (code/src/example, `$$` math, drawers) and quoted items never mis-target, and two
 // items with the same label stay independent. No second recognizer of "which line
 // is checkbox N" (I-12). Refuses unless the line's text before the label ends in
@@ -591,7 +591,7 @@ function toggleAstCheckbox(blockId: string, sourceRaw: string, item: AstListItem
   if (!node || node.raw !== sourceRaw) return;
   const start = firstInlineSpanStart(item);
   if (start === undefined) return;
-  const at = utf8ByteToUtf16Offset(sourceRaw, rebulletedSourceByteToRawByte(sourceRaw, start));
+  const at = utf8ByteToUtf16Offset(sourceRaw, start);
   const lineStart = sourceRaw.lastIndexOf("\n", at - 1) + 1;
   const prefix = sourceRaw.slice(lineStart, at).trimEnd();
   const token = prefix.slice(-3);

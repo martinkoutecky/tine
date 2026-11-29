@@ -1,0 +1,226 @@
+pub mod tine_text
+pub mod tine_text::block
+pub struct tine_text::block::BlockText
+impl tine_text::block::BlockText
+pub fn tine_text::block::BlockText::json(&self) -> alloc::string::String
+pub fn tine_text::block::BlockText::positions(&self) -> tine_text::block::Positions
+pub fn tine_text::block::BlockText::projected(&str, tine_text::Format) -> (Self, lsdoc::projection::Refs)
+pub fn tine_text::block::BlockText::titled(&str, tine_text::Format) -> Self
+pub fn tine_text::block::BlockText::tree(&self) -> &[lsdoc::projection::Block]
+pub fn tine_text::block::BlockText::tree_mut(&mut self) -> &mut alloc::vec::Vec<lsdoc::projection::Block>
+pub fn tine_text::block::BlockText::untitled(&str, tine_text::Format) -> Self
+pub struct tine_text::block::Positions
+impl tine_text::block::Positions
+pub fn tine_text::block::Positions::content_start(self) -> usize
+pub fn tine_text::block::Positions::covers(self, lsdoc::projection::Span) -> tine_text::block::StoredRange
+pub fn tine_text::block::Positions::cut(self, lsdoc::projection::Span) -> core::option::Option<tine_text::block::StoredRange>
+impl core::clone::Clone for tine_text::block::Positions
+pub fn tine_text::block::Positions::clone(&self) -> tine_text::block::Positions
+impl core::marker::Copy for tine_text::block::Positions
+pub struct tine_text::block::StoredRange
+impl tine_text::block::StoredRange
+pub fn tine_text::block::StoredRange::end(self) -> usize
+pub fn tine_text::block::StoredRange::range(self) -> core::ops::range::Range<usize>
+pub fn tine_text::block::StoredRange::start(self) -> usize
+impl core::clone::Clone for tine_text::block::StoredRange
+pub fn tine_text::block::StoredRange::clone(&self) -> tine_text::block::StoredRange
+impl core::cmp::Eq for tine_text::block::StoredRange
+impl core::cmp::PartialEq for tine_text::block::StoredRange
+pub fn tine_text::block::StoredRange::eq(&self, &tine_text::block::StoredRange) -> bool
+impl core::fmt::Debug for tine_text::block::StoredRange
+pub fn tine_text::block::StoredRange::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_text::block::StoredRange
+impl core::marker::StructuralPartialEq for tine_text::block::StoredRange
+pub mod tine_text::bound
+pub const tine_text::bound::SOURCE_QUOTE_DEPTH_MAX: usize
+pub fn tine_text::bound::line_quote_depth(&str) -> usize
+pub fn tine_text::bound::parse_inline_bounded(&str, &str) -> core::option::Option<alloc::vec::Vec<lsdoc::projection::Inline>>
+pub fn tine_text::bound::parse_outline_bounded(&str, bool) -> core::option::Option<alloc::vec::Vec<lsdoc::outline::OutlineHeader>>
+pub fn tine_text::bound::parse_property_references_bounded(&str, &str) -> core::option::Option<alloc::vec::Vec<lsdoc::projection::Inline>>
+pub fn tine_text::bound::parse_text_bounded(&str, &str) -> core::option::Option<lsdoc::projection::Projection>
+pub fn tine_text::bound::quote_depth_within(&str, usize) -> bool
+pub fn tine_text::bound::trim_block_start(&str) -> &str
+pub enum tine_text::Break
+pub tine_text::Break::Continues
+pub tine_text::Break::Cr
+pub tine_text::Break::CrLf
+pub tine_text::Break::Eof
+pub tine_text::Break::Lf
+impl tine_text::Break
+pub fn tine_text::Break::as_str(self) -> &'static str
+impl core::clone::Clone for tine_text::Break
+pub fn tine_text::Break::clone(&self) -> tine_text::Break
+impl core::cmp::Eq for tine_text::Break
+impl core::cmp::PartialEq for tine_text::Break
+pub fn tine_text::Break::eq(&self, &tine_text::Break) -> bool
+impl core::fmt::Debug for tine_text::Break
+pub fn tine_text::Break::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_text::Break
+impl core::marker::StructuralPartialEq for tine_text::Break
+pub enum tine_text::Format
+pub tine_text::Format::Markdown
+pub tine_text::Format::Org
+impl core::clone::Clone for tine_text::Format
+pub fn tine_text::Format::clone(&self) -> tine_text::Format
+impl core::cmp::Eq for tine_text::Format
+impl core::cmp::PartialEq for tine_text::Format
+pub fn tine_text::Format::eq(&self, &tine_text::Format) -> bool
+impl core::fmt::Debug for tine_text::Format
+pub fn tine_text::Format::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_text::Format
+impl core::marker::StructuralPartialEq for tine_text::Format
+pub enum tine_text::HeaderKind
+pub tine_text::HeaderKind::MarkdownBullet
+pub tine_text::HeaderKind::MarkdownHeading
+pub tine_text::HeaderKind::OrgHeadline
+impl core::clone::Clone for tine_text::HeaderKind
+pub fn tine_text::HeaderKind::clone(&self) -> tine_text::HeaderKind
+impl core::cmp::Eq for tine_text::HeaderKind
+impl core::cmp::PartialEq for tine_text::HeaderKind
+pub fn tine_text::HeaderKind::eq(&self, &tine_text::HeaderKind) -> bool
+impl core::fmt::Debug for tine_text::HeaderKind
+pub fn tine_text::HeaderKind::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_text::HeaderKind
+impl core::marker::StructuralPartialEq for tine_text::HeaderKind
+pub enum tine_text::Owner
+pub tine_text::Owner::Preamble
+pub tine_text::Owner::Slot(usize)
+impl core::clone::Clone for tine_text::Owner
+pub fn tine_text::Owner::clone(&self) -> tine_text::Owner
+impl core::cmp::Eq for tine_text::Owner
+impl core::cmp::PartialEq for tine_text::Owner
+pub fn tine_text::Owner::eq(&self, &tine_text::Owner) -> bool
+impl core::fmt::Debug for tine_text::Owner
+pub fn tine_text::Owner::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_text::Owner
+impl core::marker::StructuralPartialEq for tine_text::Owner
+pub enum tine_text::Refusal
+pub tine_text::Refusal::Invalid
+pub tine_text::Refusal::Invalid::event: usize
+pub tine_text::Refusal::NotUtf8
+pub tine_text::Refusal::Unowned
+impl core::clone::Clone for tine_text::Refusal
+pub fn tine_text::Refusal::clone(&self) -> tine_text::Refusal
+impl core::cmp::Eq for tine_text::Refusal
+impl core::cmp::PartialEq for tine_text::Refusal
+pub fn tine_text::Refusal::eq(&self, &tine_text::Refusal) -> bool
+impl core::fmt::Debug for tine_text::Refusal
+pub fn tine_text::Refusal::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_text::Refusal
+impl core::marker::StructuralPartialEq for tine_text::Refusal
+pub struct tine_text::BlockText
+impl tine_text::block::BlockText
+pub fn tine_text::block::BlockText::json(&self) -> alloc::string::String
+pub fn tine_text::block::BlockText::positions(&self) -> tine_text::block::Positions
+pub fn tine_text::block::BlockText::projected(&str, tine_text::Format) -> (Self, lsdoc::projection::Refs)
+pub fn tine_text::block::BlockText::titled(&str, tine_text::Format) -> Self
+pub fn tine_text::block::BlockText::tree(&self) -> &[lsdoc::projection::Block]
+pub fn tine_text::block::BlockText::tree_mut(&mut self) -> &mut alloc::vec::Vec<lsdoc::projection::Block>
+pub fn tine_text::block::BlockText::untitled(&str, tine_text::Format) -> Self
+pub struct tine_text::ContentMap<'p>
+impl tine_text::ContentMap<'_>
+pub fn tine_text::ContentMap<'_>::break_at(&self, usize) -> tine_text::Break
+pub fn tine_text::ContentMap<'_>::final_break(&self) -> tine_text::Break
+pub fn tine_text::ContentMap<'_>::is_empty(&self) -> bool
+pub fn tine_text::ContentMap<'_>::len(&self) -> usize
+pub fn tine_text::ContentMap<'_>::pieces(&self) -> impl core::iter::traits::iterator::Iterator<Item = (usize, tine_text::Piece)> + '_
+pub fn tine_text::ContentMap<'_>::to_content(&self, usize) -> usize
+pub fn tine_text::ContentMap<'_>::to_file(&self, usize) -> usize
+impl<'p> core::clone::Clone for tine_text::ContentMap<'p>
+pub fn tine_text::ContentMap<'p>::clone(&self) -> tine_text::ContentMap<'p>
+impl<'p> core::fmt::Debug for tine_text::ContentMap<'p>
+pub fn tine_text::ContentMap<'p>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct tine_text::Layout
+impl tine_text::Layout
+pub fn tine_text::Layout::content_map(&self, tine_text::Owner) -> tine_text::ContentMap<'_>
+pub fn tine_text::Layout::format(&self) -> tine_text::Format
+pub fn tine_text::Layout::line(&self, usize) -> (core::ops::range::Range<usize>, usize)
+pub fn tine_text::Layout::line_at(&self, usize) -> usize
+pub fn tine_text::Layout::line_count(&self) -> usize
+pub fn tine_text::Layout::line_layout(&self, usize) -> usize
+pub fn tine_text::Layout::line_offset(&self, usize) -> usize
+pub fn tine_text::Layout::opens_line(&self, usize) -> bool
+pub fn tine_text::Layout::pieces(&self, tine_text::Owner) -> impl core::iter::traits::iterator::Iterator<Item = tine_text::Piece> + '_
+pub fn tine_text::Layout::range(&self, tine_text::Owner) -> core::ops::range::Range<usize>
+pub fn tine_text::Layout::read_end(&self) -> usize
+pub fn tine_text::Layout::read_lines(&self) -> usize
+pub fn tine_text::Layout::slots(&self) -> &[tine_text::Slot]
+pub fn tine_text::Layout::trailer(&self, tine_text::Owner) -> impl core::iter::traits::iterator::Iterator<Item = tine_text::Piece> + '_
+impl core::clone::Clone for tine_text::Layout
+pub fn tine_text::Layout::clone(&self) -> tine_text::Layout
+impl core::fmt::Debug for tine_text::Layout
+pub fn tine_text::Layout::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct tine_text::PageText<'a>
+impl<'a> tine_text::PageText<'a>
+pub fn tine_text::PageText<'a>::content(&self, usize) -> alloc::string::String
+pub fn tine_text::PageText<'a>::into_layout(self) -> tine_text::Layout
+pub fn tine_text::PageText<'a>::preamble_only(&'a str, tine_text::Format) -> Self
+pub fn tine_text::PageText<'a>::read(&'a [u8], tine_text::Format) -> core::result::Result<Self, tine_text::Refusal>
+pub fn tine_text::PageText<'a>::read_lf(&'a str, &str, tine_text::Format) -> core::result::Result<Self, tine_text::Refusal>
+pub fn tine_text::PageText<'a>::read_text(&'a str, tine_text::Format) -> core::result::Result<Self, tine_text::Refusal>
+pub fn tine_text::PageText<'a>::text(&self) -> &'a str
+impl core::ops::deref::Deref for tine_text::PageText<'_>
+pub type tine_text::PageText<'_>::Target = tine_text::Layout
+pub fn tine_text::PageText<'_>::deref(&self) -> &tine_text::Layout
+impl<'a> core::clone::Clone for tine_text::PageText<'a>
+pub fn tine_text::PageText<'a>::clone(&self) -> tine_text::PageText<'a>
+impl<'a> core::fmt::Debug for tine_text::PageText<'a>
+pub fn tine_text::PageText<'a>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct tine_text::Piece
+pub tine_text::Piece::brk: core::ops::range::Range<usize>
+pub tine_text::Piece::kind: tine_text::Break
+pub tine_text::Piece::layout: core::ops::range::Range<usize>
+pub tine_text::Piece::text: core::ops::range::Range<usize>
+impl tine_text::Piece
+pub fn tine_text::Piece::range(&self) -> core::ops::range::Range<usize>
+impl core::clone::Clone for tine_text::Piece
+pub fn tine_text::Piece::clone(&self) -> tine_text::Piece
+impl core::cmp::Eq for tine_text::Piece
+impl core::cmp::PartialEq for tine_text::Piece
+pub fn tine_text::Piece::eq(&self, &tine_text::Piece) -> bool
+impl core::fmt::Debug for tine_text::Piece
+pub fn tine_text::Piece::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_text::Piece
+pub struct tine_text::Positions
+impl tine_text::block::Positions
+pub fn tine_text::block::Positions::content_start(self) -> usize
+pub fn tine_text::block::Positions::covers(self, lsdoc::projection::Span) -> tine_text::block::StoredRange
+pub fn tine_text::block::Positions::cut(self, lsdoc::projection::Span) -> core::option::Option<tine_text::block::StoredRange>
+impl core::clone::Clone for tine_text::block::Positions
+pub fn tine_text::block::Positions::clone(&self) -> tine_text::block::Positions
+impl core::marker::Copy for tine_text::block::Positions
+pub struct tine_text::Slot
+impl tine_text::Slot
+pub fn tine_text::Slot::dedent(&self) -> usize
+pub fn tine_text::Slot::indent(&self) -> usize
+pub fn tine_text::Slot::kind(&self) -> tine_text::HeaderKind
+pub fn tine_text::Slot::level(&self) -> u32
+pub fn tine_text::Slot::line(&self) -> usize
+pub fn tine_text::Slot::opaque(&self) -> bool
+pub fn tine_text::Slot::start(&self) -> usize
+impl core::clone::Clone for tine_text::Slot
+pub fn tine_text::Slot::clone(&self) -> tine_text::Slot
+impl core::cmp::Eq for tine_text::Slot
+impl core::cmp::PartialEq for tine_text::Slot
+pub fn tine_text::Slot::eq(&self, &tine_text::Slot) -> bool
+impl core::fmt::Debug for tine_text::Slot
+pub fn tine_text::Slot::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_text::Slot
+impl core::marker::StructuralPartialEq for tine_text::Slot
+pub struct tine_text::StoredRange
+impl tine_text::block::StoredRange
+pub fn tine_text::block::StoredRange::end(self) -> usize
+pub fn tine_text::block::StoredRange::range(self) -> core::ops::range::Range<usize>
+pub fn tine_text::block::StoredRange::start(self) -> usize
+impl core::clone::Clone for tine_text::block::StoredRange
+pub fn tine_text::block::StoredRange::clone(&self) -> tine_text::block::StoredRange
+impl core::cmp::Eq for tine_text::block::StoredRange
+impl core::cmp::PartialEq for tine_text::block::StoredRange
+pub fn tine_text::block::StoredRange::eq(&self, &tine_text::block::StoredRange) -> bool
+impl core::fmt::Debug for tine_text::block::StoredRange
+pub fn tine_text::block::StoredRange::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_text::block::StoredRange
+impl core::marker::StructuralPartialEq for tine_text::block::StoredRange
+pub fn tine_text::lf_form(&str) -> alloc::borrow::Cow<'_, str>
+pub fn tine_text::lines(&str) -> impl core::iter::traits::iterator::Iterator<Item = (core::ops::range::Range<usize>, tine_text::Break)> + '_
+pub fn tine_text::removed_indent(&[u8], usize) -> usize

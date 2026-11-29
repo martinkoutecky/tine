@@ -3,7 +3,7 @@ import { splitProps, BUILTIN_HIDE } from "../editor/properties";
 import type { OutlineNode } from "../editor/outline";
 import type { Inline, TableBlock } from "../render/ast";
 import { inlineText, parseBody } from "../render/facets";
-import { rebulletedSourceByteToRawByte, utf8ByteToUtf16Offset } from "../render/spans";
+import { utf8ByteToUtf16Offset } from "../render/spans";
 import { blockIsGridView, blockPageReadOnly, deleteBlock, formatForBlock, insertEmptyChildBlock, setBlockProperty, setRaw, withUndoUnit, node as docNode } from "../document";
 import { pushToast } from "../toasts";
 import { sheetConfigFromRaw } from "./config";
@@ -32,9 +32,7 @@ export function canConvertPipeTableToGrid(id: string): boolean {
 }
 
 function rawUtf16SliceFromSourceBytes(raw: string, sourceStart: number, sourceEnd: number): string {
-  const rawStart = rebulletedSourceByteToRawByte(raw, sourceStart);
-  const rawEnd = rebulletedSourceByteToRawByte(raw, sourceEnd);
-  return raw.slice(utf8ByteToUtf16Offset(raw, rawStart), utf8ByteToUtf16Offset(raw, rawEnd));
+  return raw.slice(utf8ByteToUtf16Offset(raw, sourceStart), utf8ByteToUtf16Offset(raw, sourceEnd));
 }
 
 function trimTrailingBlankLines(raw: string): string {
@@ -43,8 +41,7 @@ function trimTrailingBlankLines(raw: string): string {
 
 function rawWithoutTable(raw: string, table: TableBlock): string {
   if (!table.span) return raw;
-  const start = rebulletedSourceByteToRawByte(raw, table.span[0]);
-  const end = rebulletedSourceByteToRawByte(raw, table.span[1]);
+  const [start, end] = table.span;
   const next = raw.slice(0, utf8ByteToUtf16Offset(raw, start)) + raw.slice(utf8ByteToUtf16Offset(raw, end));
   return trimTrailingBlankLines(next);
 }

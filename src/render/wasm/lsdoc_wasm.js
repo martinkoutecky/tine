@@ -1032,11 +1032,12 @@ function __tine_raw_parse_block_bundle_json(raw, is_org, untitled) {
 }
 
 /**
- * Parse one de-bulleted block body into lsdoc's render AST, serialized to JSON.
+ * Read one block's stored text into lsdoc's render tree, serialized to JSON with
+ * stored positions ([`BlockText::json`]).
  *
- * Mirrors `tine_core::render::parse_block` exactly. Both bridges compile the same
- * shared boundary helper: OG-compatible re-bullet parsing plus Tine's deliberate
- * correction for line-leading Markdown inline code containing `::`.
+ * Mirrors `tine_core::render::parse_block` exactly: both call the same read,
+ * OG-compatible parsing plus Tine's deliberate correction for line-leading
+ * Markdown inline code containing `::`.
  * @param {string} raw
  * @param {boolean} is_org
  * @returns {string}

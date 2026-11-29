@@ -330,14 +330,14 @@ describe("rendered point from editor offset (GH #375 re-selection)", () => {
 
   it("exact selection mapping takes only the host's own plain spans; clicks keep snapping (GH #375 review)", async () => {
     const { exactEditorOffsetFromRenderedRange } = await import("./spans");
-    // Hand-built: the parser sees "- " + raw, so host source byte 2 is raw byte 0.
+    // Hand-built: stamps are UTF-8 positions in raw.
     const raw = "prefix [[Target]] tail";
     const root = document.createElement("div");
     root.innerHTML =
-      `<span data-so="2" data-se="9">prefix </span>` +
-      `<a data-so="9" data-sce="19">Target</a>` +
-      `<div data-foreign-source="macro"><span data-so="2" data-se="9">prefix </span></div>` +
-      `<span data-so="2" data-se="9">zzzzzz </span>`;
+      `<span data-so="0" data-se="7">prefix </span>` +
+      `<a data-so="7" data-sce="17">Target</a>` +
+      `<div data-foreign-source="macro"><span data-so="0" data-se="7">prefix </span></div>` +
+      `<span data-so="0" data-se="7">zzzzzz </span>`;
     document.body.append(root);
     const [own, link, foreign, mismatched] = Array.from(root.children);
     const at = (el: Element, offset: number) => ({ startContainer: el.firstChild!, startOffset: offset });

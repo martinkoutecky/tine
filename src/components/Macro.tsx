@@ -190,7 +190,7 @@ export function QueryMacro(props: {
   /** The parsed node's exact raw extent. Every write must still target these bytes. */
   sourceExtent?: MacroExtent;
   sourceRaw?: string;
-  /** Parser offset when this query is rendered without a raw macro extent. */
+  /** The node's UTF-8 position in its source when this query is rendered without a raw macro extent. */
   sourceOffset?: number;
   title?: string;
   /** Owner page context for read-only surfaces such as BEGIN_QUERY. */

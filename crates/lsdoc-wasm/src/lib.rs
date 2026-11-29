@@ -485,12 +485,11 @@ pub fn parse_block_bundle_json(raw: &str, is_org: bool, untitled: bool) -> Strin
         node
     });
     format!(
-        "{{\"blocks\":{},\"regions\":{},\"render_planning\":{},\"sole_macro\":{},\"content_start\":{}}}",
+        "{{\"blocks\":{},\"regions\":{},\"render_planning\":{},\"sole_macro\":{}}}",
         text.json(),
         serde_json::to_string(&regions).unwrap(),
         serde_json::to_string(&render_planning).unwrap(),
         serde_json::to_string(&sole_macro).unwrap(),
-        positions.content_start()
     )
 }
 /// The window's cached regions for exactly `raw`, as the structural editors take them.

@@ -38,7 +38,7 @@ import { linkTarget, ownerPath, resolvedTarget, type LinkDestination } from "../
 import { pageIdentityKey } from "../pageIdentity";
 import { pageIcon } from "../pageIconBatch";
 import { PageIcon } from "../components/PageIcon";
-import { coarseSpanAttrs, literalSpanAttrs, rebulletedSourceByteToRawByte, utf8ByteToUtf16Offset, type SpanDomAttrs } from "./spans";
+import { coarseSpanAttrs, literalSpanAttrs, utf8ByteToUtf16Offset, type SpanDomAttrs } from "./spans";
 import { QuoteHighlightContext } from "./quoteHighlight";
 import { renderPlain, renderQuotedPlain } from "./plainText";
 import { literalBlockOfLine } from "../editor/literalLines";
@@ -656,7 +656,7 @@ interface MediaToken {
 // redirects the edit to another token; null means "not found, edit nothing".
 function locateMediaToken(blockId: string, raw: string, token: MediaToken): number | null {
   if (token.span) {
-    const at = utf8ByteToUtf16Offset(raw, rebulletedSourceByteToRawByte(raw, token.span[0]));
+    const at = utf8ByteToUtf16Offset(raw, token.span[0]);
     if (raw.startsWith(token.full, at)) return at;
   }
   const literal = literalBlockOfLine(raw, formatForBlock(blockId) ?? "md");

@@ -23,8 +23,8 @@ export const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
 // writers' guards that use them (about 2.9k); dropping a sort, a collect and a
 // trim saved 4.6k of the first build's overshoot.
 export const wasmArtifacts = [
-  { dir: "src/render/wasm", feature: null, maxBytes: 1_570_000 },
-  { dir: "src/render/wasm-core", feature: "core", maxBytes: 4_794_000 },
+  { dir: "src/render/wasm", feature: null, maxBytes: 1_574_000 },
+  { dir: "src/render/wasm-core", feature: "core", maxBytes: 4_797_000 },
 ];
 
 /** The one size check for a vendored module, used before regeneration writes

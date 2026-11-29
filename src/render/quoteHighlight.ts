@@ -12,8 +12,8 @@ import { facetsOf } from "./facets";
 import { utf8ByteLength } from "./spans";
 import type { Format } from "./ast";
 
-/** A quoted passage: byte range [start, end) in the parent's rebulleted parse
- * source, and the comment that quotes it. */
+/** A quoted passage: byte range [start, end) of the parent's raw text, and the
+ * comment that quotes it. */
 export type QuotedRange = readonly [start: number, end: number, commentId: string];
 
 export interface QuoteHighlight {
@@ -72,9 +72,9 @@ function openSelector(raw: string, format: Format): QuoteSelector | null {
   return resolvedOf(properties) ? null : quoteSelectorOf(properties);
 }
 
-/** Where the passages quoted by `parentId`'s comment children sit in the parse
- * source of its raw text (`"- "` + raw without leading whitespace, the form the
- * inline spans count in). A stale or whole-block quote contributes nothing.
+/** Where the passages quoted by `parentId`'s comment children sit in its raw
+ * text, in UTF-8 bytes (the positions the inline spans carry). A stale or
+ * whole-block quote contributes nothing.
  * Cost O(children) facet lookups plus O(raw × occurrences) per comment child. */
 export function quotedSourceRanges(parentId: string, format: Format): QuotedRange[] {
   const parent = docNode(parentId);
@@ -91,12 +91,11 @@ export function quotedSourceRanges(parentId: string, format: Format): QuotedRang
 }
 
 export function rangesForSelectors(raw: string, selectors: Iterable<readonly [string, QuoteSelector]>, format: Format): QuotedRange[] {
-  const lead = raw.length - raw.trimStart().length;
   const out: QuotedRange[] = [];
   for (const [childId, selector] of selectors) {
     const anchor = anchorQuote(raw, selector, format);
-    if (anchor.kind !== "range" || anchor.start < lead) continue;
-    const start = utf8ByteLength(raw.slice(lead, anchor.start)) + 2;
+    if (anchor.kind !== "range") continue;
+    const start = utf8ByteLength(raw.slice(0, anchor.start));
     out.push([start, start + utf8ByteLength(raw.slice(anchor.start, anchor.end)), childId]);
   }
   return out;
