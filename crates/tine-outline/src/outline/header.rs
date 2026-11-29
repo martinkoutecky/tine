@@ -16,26 +16,14 @@ pub(super) fn is_first_root_header(tx: &PageTx, key: &str) -> bool {
 /// after the caret leaves the header, into a new block below it (never a
 /// child). Differs from OG on a non-property line of a header draft, where OG
 /// splits: here the split would leave page properties in the outline (see
-/// [`header_root_kept`]). `et` and `offset` are the block's editor text and
-/// the caret in it.
+/// [`header_root_kept`]). `cut` is where the caret cuts the block's text.
 pub(super) fn newline_in_header(
     cx: &mut Cx,
     t: usize,
     key: &str,
-    et: &editor_text::EditorText,
-    offset: usize,
-    format: Format,
+    cut: &text::Cut,
 ) -> Result<(), Reason> {
-    let text = format!("{}\n{}", &et.visible[..offset], &et.visible[offset..]);
-    let raw = join(&text, &et.hidden, format)?;
-    let regions = block_regions::parse(&raw, format.is_org());
-    let caret = editor_text::visible_to_raw_with(
-        &raw,
-        format.is_org(),
-        &regions,
-        &HidePolicy::Builtin,
-        offset + 1,
-    );
+    let (raw, caret) = cut.newline()?;
     let tx = &mut cx.txs[t];
     tx.block_mut(key)?.raw = raw;
     tx.kind(&[EditKind::SaveBlock]);

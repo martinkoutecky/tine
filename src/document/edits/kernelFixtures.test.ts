@@ -51,7 +51,7 @@ import { loadFeed, resetStore } from "../workingSet";
 import { deleteBlock, indentBlock, insertEmptyChildBlock, insertOutlineAfter, insertOutlineBefore, insertOutlineChildren, insertOutlineWithEdit, mergeWithNext, outdentBlock, splitBlock } from "./blocks";
 import { outlineChange, applyOutlineChange, markOutlineDirty, type OutlineVerb } from "../kernel";
 import { installReferenceChangeCounter } from "../../toasts";
-import { moveBlock, moveBlocksRelative, moveItem, moveSelectionItems } from "./moves";
+import { moveBlocksRelative, moveItem, moveSelectionItems } from "./moves";
 import { clearSelection, deleteSelection, extendSelectionTo, indentSelection, outdentSelection, selectBlock, topSelected } from "./selection";
 
 interface TreeNode { key: string; raw: string; children?: TreeNode[]; collapsed?: boolean }
@@ -175,8 +175,12 @@ async function run(c: Case): Promise<Expect> {
     case "move_to": {
       const to = v.to;
       if (to.at === "slot") {
-        if (v.keys.length !== 1 || (v.inherit_from ?? null) !== to.parent) throw new Error(`${c.name}: a slot move is moveBlock's: one key, inheriting from the parent`);
-        await moveBlock(v.keys[0], to.parent, to.index, to.page);
+        // No window gesture makes a slot move inside one page: run the verb.
+        const change = outlineChange(v as OutlineVerb, [c.page.name]);
+        if (!("refused" in change)) {
+          applyOutlineChange(change);
+          markOutlineDirty(change);
+        }
       } else {
         if (v.inherit_from !== to.key) throw new Error(`${c.name}: a relative move inherits from its target`);
         await moveBlocksRelative(v.keys, to.key, to.at === "last_child" ? "child" : to.at);

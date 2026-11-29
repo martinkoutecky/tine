@@ -442,13 +442,6 @@ function orderedFromProperties(properties: readonly (readonly [string, string])[
   return properties.find(([key]) => propertyKeyNorm(key) === ORDER_KEY)?.[1].trim() === "number";
 }
 
-export function orderListTypeFromRaw(raw: string, format: Format): string | null {
-  for (const [key, value] of facetsOf(raw, format).properties) {
-    if (propertyKeyNorm(key) === ORDER_KEY) return value.trim();
-  }
-  return null;
-}
-
 /** The one format-aware raw transform for the block-level list property.
  * `splitProps`/`joinProps` are the audited metadata path: they preserve visible
  * body bytes, ignore property lookalikes inside fences, and emit Org drawers.
