@@ -38,19 +38,30 @@ async function resolvePastedIds(owner: () => boolean, ids: readonly string[]) {
 
 type ClipboardProperty = { key: string; value: string };
 
-/** Each primary row's key and the value a row of it reads back (the writers' `storable`), so a translated row
- *  carries no padding and reads as its source. */
-function clipboardProperties(raw: string, format: Format): ClipboardProperty[] {
+function primaryRows(raw: string, format: Format) {
   const regions = blockRegions(raw, format);
   if (regions.quarantined) throw new Error("Clipboard paste refused: block parsing is quarantined");
-  return regions.properties.filter((property) => property.primary)
-    .map((property) => ({ key: property.key, value: storable_property_value(property.value) }));
+  return regions.properties.filter((property) => property.primary);
 }
 
-function clipboardIdsForBlock(block: ClipboardBlock): string[] {
-  return clipboardProperties(block.raw, block.sourceFormat)
+/** Each primary row's key and the text paste has always read for its id and fold: after the delimiter, less the
+ *  whitespace Rust's `trim` drops (JavaScript's but U+FEFF, and U+0085; none when that is all the line holds), to
+ *  the line end, `trimStart`. */
+function clipboardRowTexts(raw: string, format: Format): ClipboardProperty[] {
+  const bytes = new TextEncoder().encode(raw);
+  const decoder = new TextDecoder();
+  const delimiter = format === "org" ? 1 : 2;
+  return primaryRows(raw, format).map((property) => {
+    const rest = decoder.decode(bytes.subarray(property.key_range[1] + delimiter, property.line[1]))
+      .replace(/\r?\n$/, "");
+    return { key: property.key, value: (rest.replace(/^(?:[^\S\uFEFF]|\u0085)+/, "") || rest).trimStart() };
+  });
+}
+
+export function clipboardIdsForBlock(block: ClipboardBlock): string[] {
+  return clipboardRowTexts(block.raw, block.sourceFormat)
     .filter((property) => property.key.toLowerCase() === "id")
-    .map((property) => property.value);
+    .map((property) => property.value.trim());
 }
 
 /** Check pasted IDs against loaded blocks and backend resolveBlocks calls of
@@ -115,17 +126,17 @@ function clipboardRawForTarget(
   // its relative order across Markdown `key:: value` and Org drawer forms.
   const parts = splitProps(block.raw, HIDE_ALL, block.sourceFormat);
   const drawers = splitLogbook(parts.hidden, "md").drawers;
-  const properties = clipboardProperties(block.raw, block.sourceFormat)
+  // A translated row is written with the value the target row reads back (`storable`), no padding.
+  const properties = primaryRows(block.raw, block.sourceFormat)
     .filter((property) => preserveIds || property.key.toLowerCase() !== "id");
-  const translated = properties.map(({ key, value }) =>
-    targetFormat === "org" ? `:${key}: ${value}` : `${key}:: ${value}`
-  ).join("\n");
+  const translated = properties.map(({ key, value }) => [key, storable_property_value(value)])
+    .map(([key, value]) => targetFormat === "org" ? `:${key}: ${value}` : `${key}:: ${value}`).join("\n");
   return joinProps(parts.visible, [translated, drawers].filter(Boolean).join("\n"), targetFormat);
 }
 
-function clipboardCollapsed(block: ClipboardBlock): boolean {
-  return clipboardProperties(block.raw, block.sourceFormat)
-    .some(({ key, value }) => key.toLowerCase() === "collapsed" && value.toLowerCase() === "true");
+export function clipboardCollapsed(block: ClipboardBlock): boolean {
+  return clipboardRowTexts(block.raw, block.sourceFormat)
+    .some(({ key, value }) => key.toLowerCase() === "collapsed" && value.trim().toLowerCase() === "true");
 }
 
 /** Whether any loaded block references `id` as live text: a `((id))` spelling outside literal source

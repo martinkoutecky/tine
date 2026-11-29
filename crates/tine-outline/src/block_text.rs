@@ -54,17 +54,32 @@ impl Coords {
 /// read of `typed` as a row value (`tine.k:: typed`), again until it no longer
 /// changes, since a read can expose a character only a second read drops
 /// (`\u{a0}\u{1a}z` reads `\u{1a}z`, which reads `z`). What both writers and
-/// a cross-format paste write. O(value) per read; a read only shortens it.
+/// a cross-format paste write. O(value bytes): one read of `typed`; a read of
+/// that one trimmed line drops only its leading characters the parser skips or
+/// the trim drops, so the rest is a scan of that run, each distinct character
+/// asked of the reader once (a read of it before `z`).
 pub fn storable(typed: &str) -> String {
-    let mut value = typed.to_string();
-    loop {
-        let row = crate::block_regions::parse_document(&format!("tine.k:: {value}"), false);
-        let read = row.page_properties().next().map(|p| &p.value);
-        match read {
-            Some(read) if *read != value => value = read.clone(),
-            _ => return value,
+    let Some(read) = read_back(typed).filter(|read| read != typed) else {
+        return typed.to_string();
+    };
+    let mut drops: Vec<(char, bool)> = Vec::new();
+    let mut dropped = |c: char| match drops.iter().find(|(d, _)| *d == c) {
+        Some(&(_, d)) => d,
+        None => {
+            let d = read_back(&format!("{c}z")).is_some_and(|r| r == "z");
+            drops.push((c, d));
+            d
         }
-    }
+    };
+    let start = read.find(|c| !dropped(c)).unwrap_or(read.len());
+    read[start..].to_string()
+}
+
+/// One read of `value` as a row value. O(value bytes).
+fn read_back(value: &str) -> Option<String> {
+    let row = crate::block_regions::parse_document(&format!("tine.k:: {value}"), false);
+    let value = row.page_properties().next().map(|p| p.value.clone());
+    value
 }
 
 /// Where a block's stored content starts after the leading whitespace its
@@ -356,5 +371,104 @@ mod tests {
             Some(0)
         );
         assert_eq!(parse("\n:LOGBOOK:\n:END:", true).headline_end, Some(1));
+    }
+
+    /// `storable` as the model defines it: `typed` read as a row value, again
+    /// until the read no longer changes.
+    fn stable_read(typed: &str) -> String {
+        let mut value = typed.to_string();
+        while let Some(read) = read_back(&value).filter(|read| *read != value) {
+            value = read;
+        }
+        value
+    }
+
+    /// Acceptance 11: the one-read-and-scan `storable` equals the
+    /// repeat-until-stable definition on edges built from every character the
+    /// parser skips or a trim drops, and from ones neither drops.
+    #[test]
+    fn storable_is_the_stable_read() {
+        let pool = [
+            "\u{1a}", "\u{a0}", "\u{feff}", "\u{b}", "\u{85}", "\t", " ", "\u{c}", "\u{3000}",
+            "\u{2028}", "\u{2003}", ":", "a", "\\", "😀", "\r", "\n",
+        ];
+        let edges: Vec<String> = std::iter::once(String::new())
+            .chain(pool.iter().map(|a| a.to_string()))
+            .chain(
+                pool.iter()
+                    .flat_map(|a| pool.iter().map(move |b| format!("{a}{b}"))),
+            )
+            .collect();
+        let cores = [
+            "",
+            "z",
+            "#+tag:",
+            "[a]",
+            "x\u{1a}y",
+            "s:: v",
+            "\u{1a}\u{a0}\u{1a}z",
+        ];
+        let mut count = 0;
+        for lead in &edges {
+            for tail in &pool {
+                for core in cores {
+                    let typed = format!("{lead}{core}{tail}");
+                    assert_eq!(storable(&typed), stable_read(&typed), "{typed:?}");
+                    count += 1;
+                }
+            }
+        }
+        assert_eq!(count, 307 * 17 * 7);
+    }
+
+    /// Acceptance 11: `storable`, and both writers through it, take time linear
+    /// in the value on the r9 review's witness, where each read exposes one more
+    /// character to drop (the repeated read took 529-621 ms at n = 4096). The
+    /// fastest of three runs keeps a loaded machine's noise out.
+    #[test]
+    fn storable_cost_is_linear() {
+        use crate::block_regions::{edit, Edit};
+        let typed = |n: usize| format!("{}{}", "\u{a0}\u{1a}".repeat(n), "z".repeat(n));
+        let paths: [(&str, fn(&str)); 3] = [
+            ("storable", |t| {
+                std::hint::black_box(storable(t));
+            }),
+            ("page writer", |t| {
+                let parts = ["old:: x\n".to_string()];
+                std::hint::black_box(crate::page_property_edit::set(
+                    &parts,
+                    false,
+                    "old",
+                    Some(t),
+                ))
+                .unwrap();
+            }),
+            ("block writer", |t| {
+                let request = Edit::Property {
+                    key: "old".into(),
+                    value: Some(t.into()),
+                    exact: false,
+                };
+                std::hint::black_box(edit("T\nold:: x", false, request)).unwrap();
+            }),
+        ];
+        for (name, path) in paths {
+            let fastest = |text: &str| {
+                (0..3)
+                    .map(|_| {
+                        let started = std::time::Instant::now();
+                        path(text);
+                        started.elapsed()
+                    })
+                    .min()
+                    .unwrap()
+            };
+            let (small, large) = (fastest(&typed(4096)), fastest(&typed(8192)));
+            assert!(
+                large < small * 3,
+                "{name}: {small:?} -> {large:?} for doubled input"
+            );
+        }
+        assert_eq!(storable(&typed(4096)), "z".repeat(4096));
     }
 }

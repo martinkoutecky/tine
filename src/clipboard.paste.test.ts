@@ -21,6 +21,10 @@ import { setToasts, toasts } from "./toasts";
 import { parseOutline } from "./editor/outline";
 import { bindTestHost } from "./document/host/wiring.test.support";
 import { installDiskHost } from "./diskHost.test.support";
+import { clipboardCollapsed, clipboardIdsForBlock } from "./document/edits/paste";
+import { HIDE_ID, splitProps } from "./editor/properties";
+import developReads from "./fixtures/paste-develop-reads.json";
+import { storable_property_value } from "./render/wasm/lsdoc_wasm.js";
 
 const HOST = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const ID1 = "11111111-1111-4111-8111-111111111111";
@@ -626,13 +630,66 @@ describe("clipboard payload insertion and identity validation", () => {
     expect(wrong).toEqual([]);
   });
 
-  // P2: an empty `id::` row's padding is no id, for the cut's id check as for its text.
-  it("checks the id of a padded empty id row as the id of an empty one", async () => {
-    await seed([page("Target", [block(HOST, "host")])]);
-    for (const raw of ["item\nid::", "item\nid::\u001a", "item\nid:: \u001a\ufeff"]) {
-      await sanitizeOutlineIdsForPaste(HOST, [{ raw, children: [] }]);
+  // Acceptance 11: the wasm export a translated row is written through is linear in the value: doubling the r9
+  // review's witness, where each read exposes one more character to drop, at most triples the fastest of five runs.
+  it("writes a translated value in time linear in it", () => {
+    const typed = (n: number) => "\u00a0\u001a".repeat(n) + "z".repeat(n);
+    const fastest = (value: string) => Math.min(...[0, 1, 2, 3, 4].map(() => {
+      const started = performance.now();
+      for (let i = 0; i < 4; i++) storable_property_value(value);
+      return performance.now() - started;
+    }));
+    const [small, large] = [fastest(typed(4096)), fastest(typed(8192))];
+    expect(large).toBeLessThan(small * 3);
+    expect(storable_property_value(typed(4096))).toBe("z".repeat(4096));
+  });
+
+  // Acceptance 10: which ids a pasted block claims (the ordinary paste's lookup, the cut's id check) and whether
+  // it is folded are develop's reads (`620594a9d`), recorded from develop's wasm on the generated family: C114 P1's
+  // gaps, U+001A after the parser's padding or after NBSP, U+3000, BOM, U+2003, U+2028 or VT, NEL, NBSP and BOM
+  // edges, empty and padded-empty rows, upper case, duplicates, both formats.
+  it("reads a pasted block's ids and fold as develop does", () => {
+    expect(developReads.length).toBe(313);
+    const wrong = developReads.flatMap(({ format, raw, ids, collapsed }) => {
+      const pasted = { raw, sourceFormat: format as Format, children: [] };
+      const read = { ids: clipboardIdsForBlock(pasted), collapsed: clipboardCollapsed(pasted) };
+      return JSON.stringify(read) === JSON.stringify({ ids, collapsed }) ? [] : [JSON.stringify({ raw, ids, collapsed, read })];
+    });
+    expect(wrong).toEqual([]);
+  });
+
+  // ... so an ordinary paste drops an id row exactly when develop's lookup hits, against a holder of the bare
+  // UUID or of a padded spelling (`\u00a0\u001a<uuid>`, which develop looks up as `\u001a<uuid>`).
+  it.each(["md", "org"] as const)("an ordinary %s paste drops an id row exactly when develop's lookup hits", async (format) => {
+    const U = "aaaaaaaa-0000-4000-8000-000000000001";
+    const cases = developReads.filter((c) => c.format === format && c.ids.length);
+    for (const holder of [U, `\u00a0\u001a${U}`, `\u001a${U}`]) {
+      await seed([page("Target", [block(HOST, "host")], { format })]);
+      vi.mocked(backend().resolveBlocks).mockImplementation(async (ids) =>
+        ids.map((id) => id === holder.toLowerCase() ? { page: "Elsewhere", kind: "page", blocks: [] } : null));
+      const out = (await sanitizeOutlineIdsForPaste(HOST, cases.map(({ raw }) => ({ raw, children: [] }))))!;
+      const wrong = cases.flatMap(({ raw, ids }, n) => {
+        const hit = ids.some((id) => id.toLowerCase() === holder.toLowerCase());
+        return out[n].raw === (hit ? splitProps(raw, HIDE_ID, format).visible : raw) ? [] : [JSON.stringify({ holder, raw })];
+      });
+      expect(wrong).toEqual([]);
     }
-    expect(vi.mocked(backend().resolveBlocks).mock.calls).toEqual([[[""]], [[""]], [[""]]]);
+  });
+
+  // C171: the cut's id check reads `id::\u001a` as develop does (`\u001a`) and `id::` as ``; neither is a UUID, so
+  // a cut of either reaches the grant and pastes as a copy, its id row left behind.
+  it.each([
+    ["md", "item\nid::"], ["md", "item\nid::\u001a"],
+    ["org", "item\n:PROPERTIES:\n:id:\n:END:"], ["org", "item\n:PROPERTIES:\n:id:\u001a\n:END:"],
+  ] as const)("a %s cut of the empty id row %j pastes as a copy", async (format, raw) => {
+    await seed([page("Source", [block(ID1, raw)], { format }), page("Target", [block(HOST, "")], { format })]);
+    await record("cut", "- item", buildClipboardPayload([ID1])!);
+    deleteBlock(ID1);
+    const inserted = (await paste())!;
+    expect(inserted).not.toBe(ID1);
+    expect(doc.byId[inserted].raw).toBe("item");
+    expect(toasts().some((toast) => /references.*will not follow/i.test(toast.message))).toBe(true);
+    expect(backend().resolveBlocks).not.toHaveBeenCalled();
   });
 
   it("aborts entirely when graph authority changes during validation", async () => {
