@@ -43,7 +43,9 @@ fn page_keys<'a>(
 /// data the app needs to compute it for a static export; bounded per
 /// `render_sheets` limits. A print (names, no scope) reads only the named pages
 /// (fresh) and resolves the rest by key from the published view: cost O(those
-/// pages + what they embed). Publish scopes refresh and copy the corpus.
+/// pages + what they embed). Every other call reads one `selection_view` and
+/// copies its corpus; a query scope's publication boundary is resolved on that
+/// same view.
 pub fn sheet_export_inputs(
     store: &Store,
     pages: Option<&[String]>,
@@ -72,12 +74,7 @@ pub fn sheet_export_inputs(
         graph.include_comments = include_comments;
         return Ok(render::sheet_inputs(&corpus, pages, Some(&graph), None));
     }
-    store
-        .refresh(tine_store::Depth::Stamps)
-        .map_err(|error| io::Error::other(format!("graph refresh failed: {error:?}")))?;
-    let whole = store
-        .whole_graph()
-        .map_err(|error| io::Error::other(format!("graph load failed: {error:?}")))?;
+    let whole = crate::publish_query::selection_view(store)?;
     let mut corpus = whole.corpus(None, true);
     // Page order comes from directory enumeration, which differs by platform;
     // hand sheets over by page name so the handoff and its MAX_SHEETS cut are stable.
@@ -93,9 +90,9 @@ pub fn sheet_export_inputs(
                 corpus.pages.iter().filter(|page| selection.includes(page)),
             ))
         }
-        Some(SheetScope::Query { request }) => {
-            Some(crate::publish_query::planned_page_keys(store, request)?)
-        }
+        Some(SheetScope::Query { request }) => Some(crate::publish_query::planned_page_keys(
+            store, &whole, request,
+        )?),
     };
     Ok(render::sheet_inputs(
         &corpus,
