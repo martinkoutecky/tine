@@ -1325,6 +1325,46 @@ mod tests {
         }
     }
 
+    /// REG-PROP-VALUE-LEAD: a value's rename replaces only `Old`, keeping the edges the value
+    /// reader drops (`tags:: \u{1a}Old` → `tags:: \u{1a}New`), over the value lines that name
+    /// `Old` (`key_ref_tests::value_cases`), the bare-CR pages (renamed as on develop) and the
+    /// NEL-led prose (D7: its links rename, its `#+key` never).
+    #[test]
+    fn a_value_rename_keeps_the_edges_the_value_drops() {
+        use crate::reference_evidence::key_ref_tests as table;
+        let pages = HashMap::from([("old".into(), "New".into())]);
+        let rename = |text: &str, org| {
+            crate::refs::rename_proposal(text, org, &pages, FileNameFormat::TripleLowbar)
+                .map(|p| p.text)
+                .ok()
+        };
+        let values = table::value_cases().into_iter().map(|v| v.case);
+        let mut cases: Vec<_> = values.filter(|c| c.text.contains("Old")).collect();
+        cases.extend(table::bare_cr_pages());
+        for (text, _, want) in table::NEL_PROSE {
+            let (text, want) = (text.into(), want.into());
+            cases.push(table::Case {
+                text,
+                org: false,
+                want,
+            });
+        }
+        let wrong = (cases.iter())
+            .filter(|case| rename(&case.text, case.org).as_deref() != Some(&*case.want))
+            .map(|case| (&case.text, rename(&case.text, case.org)))
+            .collect::<Vec<_>>();
+        let n = cases.len();
+        assert!(wrong.is_empty(), "{} of {n}: {wrong:?}", wrong.len());
+        // R2e: the row and its evidence name `\u{1a}Old` (Logseq's name too), but the page
+        // header rename re-parses its rows written as native lines and skips the second U+001A
+        // there: the concepts KNA row (a second answerer), recorded as it is, not a goal.
+        let text = "#+tags: \u{1a}\u{feff}\u{1a}Old\n* B";
+        assert_eq!(
+            rename(text, true).as_deref(),
+            Some("#+tags: \u{1a}\u{feff}\u{1a}New\n* B")
+        );
+    }
+
     #[test]
     fn a_day_spelled_query_argument_stays() {
         let days = tine_config::date::JournalFormat::default();

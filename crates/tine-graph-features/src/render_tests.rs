@@ -2,6 +2,11 @@ use super::*;
 use crate::render_query_cache::{QUERY_CACHE_MAX_BYTES, QUERY_CACHE_MAX_ENTRIES};
 use std::fs;
 
+// The property value table (REG-PROP-VALUE-LEAD), read by the publishing flags' test.
+#[allow(dead_code)]
+#[path = "../../tine-core/src/reference_evidence/key_ref_tests.rs"]
+mod key_ref_tests;
+
 fn no_refs() -> RefIndex {
     RefIndex::new()
 }
@@ -582,4 +587,51 @@ fn a_render_reads_the_config_of_its_view() {
     let render = RenderGraph::new(&corpus, &view, &store, None);
     assert_eq!(render.hidden_props, ["mine"]);
     store.close();
+}
+
+/// REG-PROP-VALUE-LEAD (R2b, R2b'): over the page rows of the property value table, every page
+/// form's `public` and `tine.exports` value is read as its parser row (Logseq's trimmed value), so
+/// publishing keeps `true` (`= true ?pub`), leaves out `false` (`= false ?pub`), and an edged
+/// value that is neither is no flag.
+#[test]
+fn publishing_reads_the_page_flags_logseq_reads() {
+    let mut wrong = Vec::new();
+    for v in key_ref_tests::value_cases() {
+        if !v.page || !matches!(v.key, "public" | "tine.exports") {
+            continue;
+        }
+        let (text, org) = (&v.case.text, v.case.org);
+        let page = CorpusPage {
+            id: if org { "pages/P.org" } else { "pages/P.md" }.into(),
+            name: "P".into(),
+            kind: PageKind::Page,
+            document: Arc::new(if org {
+                tine_core::org::parse_org(text)
+            } else {
+                doc::parse(text)
+            }),
+        };
+        let value = v.value.as_deref();
+        let exports = v.key == "tine.exports" && value == Some("true");
+        let public = (v.key == "public").then_some(value).flatten();
+        let left_out = if exports {
+            Some(LeftOut::ExportsPage)
+        } else {
+            (public == Some("false")).then_some(LeftOut::Private)
+        };
+        let want = (
+            !exports && public == Some("true"),
+            !exports && public != Some("false"),
+            left_out,
+        );
+        let got = (
+            PageSelection::Marked.includes(&page),
+            PageSelection::AllButOptedOut.includes(&page),
+            export_left_out(&page),
+        );
+        if got != want {
+            wrong.push((text.clone(), got));
+        }
+    }
+    assert!(wrong.is_empty(), "{} wrong: {wrong:?}", wrong.len());
 }

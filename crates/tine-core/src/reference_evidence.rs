@@ -758,6 +758,21 @@ mod tests {
         }
         assert!(seen > 1000, "{seen} key ranges");
         assert!(wrong.is_empty(), "{} of {seen}: {wrong:?}", wrong.len());
+        // D7: a NEL-led `#+key:` line is prose; its tag covers exactly `#+key`.
+        for (text, key, _) in key_ref_tests::NEL_PROSE {
+            let doc = crate::doc::parse(text);
+            let mut tags = Vec::new();
+            let pre = doc.pre_block.clone().map(crate::doc::DocBlock::new);
+            for block in pre.into_iter().chain(doc.roots.iter().cloned()) {
+                for r in block.projection().reference_source().explicit {
+                    if r.rule == "explicit_tag" && r.name.starts_with('+') {
+                        tags.push((r.name.clone(), block.raw()[r.range.clone()].to_owned()));
+                    }
+                }
+            }
+            let want = (format!("+{key}"), format!("#+{key}"));
+            assert_eq!(tags, [want], "{text:?}");
+        }
         let raw = "Title\n#+ x: value";
         let (text, _) = crate::render::parse_projection(raw, false);
         let key = project(raw, false, &text)
@@ -766,6 +781,65 @@ mod tests {
             .find(|r| r.rule == "explicit_property_key")
             .unwrap();
         assert_eq!(key.range, 9..10);
+    }
+
+    /// REG-PROP-VALUE-LEAD: in every form, block and page, a property's row holds the parser's
+    /// value trimmed as Logseq trims it, and a page's title reads the same value.
+    #[test]
+    fn a_property_value_is_the_parsed_value_logseq_trims() {
+        let mut wrong = Vec::new();
+        for v in key_ref_tests::value_cases() {
+            let (text, org) = (&v.case.text, v.case.org);
+            let doc = if org {
+                crate::org::parse_org(text)
+            } else {
+                crate::doc::parse(text)
+            };
+            let rows = if v.page {
+                let pre = doc.pre_block.as_deref().unwrap();
+                let regions = block_regions::parse_document(pre, org);
+                let rows = regions.page_properties().filter(|p| p.key == v.key);
+                rows.map(|p| p.value.clone()).collect::<Vec<_>>()
+            } else {
+                let regions = block_regions::parse(doc.roots[0].raw(), org);
+                let rows = regions.properties.into_iter().filter(|p| p.key == v.key);
+                rows.map(|p| p.value).collect()
+            };
+            if rows != Vec::from_iter(v.value.clone()) {
+                wrong.push((text.clone(), rows));
+            }
+            if v.key == "title" {
+                let format = if org {
+                    crate::model::Format::Org
+                } else {
+                    crate::model::Format::Md
+                };
+                let title = crate::model::page_title_from_header(text, format);
+                if title != v.value.clone().filter(|_| v.page) {
+                    wrong.push((text.clone(), Vec::from_iter(title)));
+                }
+            }
+        }
+        assert!(wrong.is_empty(), "{} wrong: {wrong:?}", wrong.len());
+    }
+
+    /// REG-PROP-VALUE-LEAD (M2/W3): a live raw block's `#+` line that shares its LF line with
+    /// other text through a bare CR has no row and no evidence; a whitespace or U+FEFF
+    /// remainder keeps the row, valued without it.
+    #[test]
+    fn a_directive_sharing_its_line_through_a_bare_cr_has_no_row() {
+        for (raw, org, rows, evidence) in key_ref_tests::BARE_CR {
+            let got = (block_regions::parse(raw, org).properties.iter())
+                .map(|p| format!("{}={}", p.key, p.value))
+                .collect::<Vec<_>>();
+            assert_eq!(got.join(";"), rows, "{raw:?}");
+            let mut block = crate::doc::DocBlock::new(raw);
+            block.set_org(org);
+            let got = (block.projection().reference_source().explicit.iter())
+                .map(|r| format!("{}@{}", r.name, &raw[r.range.clone()]))
+                .collect::<Vec<_>>();
+            assert_eq!(got.join(";"), evidence, "{raw:?}");
+        }
     }
 
     #[test]

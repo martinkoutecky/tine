@@ -8,11 +8,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 
 ## [Unreleased]
 
+### Changed
+- A property value that starts or ends with a next-line character (U+0085) now keeps it, as Logseq does: a `public:: false` with a U+0085 before `false` no longer marks the page private (so publishing all pages includes it), a `title::` value led by U+0085 names the page with that character, and a `tine.exports:: true` marker with a U+0085 edge no longer marks the exports page (internal REG-PROP-VALUE-LEAD).
+
 ### Fixed
 - In a block whose text starts with a byte-order mark (U+FEFF) or a next-line character (U+0085), renaming a linked page, finding its links and repairing a query's text now place each link and query where the parser read it, where the old placement was off by the width of that character.
-- In a Markdown block, a `#+key: value` line whose key links pages (`#+alias:`, or a key whose property values link pages) and whose value starts or ends with a byte-order mark (U+FEFF) now links the page named without that mark, as Logseq trims it.
 - Renaming a page no longer deletes the whitespace around a property or `#+` key that names it: a `#+ old : value` line below a block's first line becomes `#+ new : value`, in Markdown and Org files, and the same holds for `old:: value` lines with a non-breaking or other Unicode space before the `::`, and for Org drawer entries with a tab or other whitespace inside their colons (internal REG-MD-DIRECTIVE-RENAME-WS).
-- A `#+key: value` line led by the control character U+001A is now read as Logseq reads it wherever it stands in a Markdown block, and a `#+` value that starts with U+001A links the page named without it (renaming that page keeps the U+001A; internal REG-MD-DIRECTIVE-RENAME-WS).
+- A `#+key: value` line led by the control character U+001A is now a directive wherever it stands in a Markdown block, as Logseq reads it (internal REG-MD-DIRECTIVE-RENAME-WS). A property value in any form (`key::`, an Org `:key:` drawer entry, `#+key:`) that starts with U+001A, a byte-order mark (U+FEFF), a non-breaking space or another Unicode space such as U+3000, or ends with one of the last three, is now read without it, as Logseq reads it: it links the page named without it (renaming that page keeps the character), and a `public`, `title`, `id` or `collapsed` value is read without it, so a `public:: false` led by U+001A keeps the page out of every publication (internal REG-PROP-VALUE-LEAD).
 - In Org files, removing or changing a page property no longer deletes text that shares its line through a lone carriage return, and changing a `#+` page property keeps it a `#+` line.
 
 ## [0.10.0-beta.2] - 2026-11-28
