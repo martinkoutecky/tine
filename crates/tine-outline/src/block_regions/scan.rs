@@ -3,7 +3,7 @@ use super::{
     Property, Range,
 };
 use crate::block_text::Coords;
-use lsdoc::ast::{Block, EntrySyntax, Inline, ListItem};
+use lsdoc::ast::{Block, EntrySyntax, Inline, ListItem, Span};
 use serde::Serialize;
 use std::collections::HashMap;
 use tine_text::BlockText;
@@ -110,12 +110,17 @@ pub(super) fn visit_blocks(
                     let index = out.property_regions.len();
                     out.property_regions.push(r);
                     // lsdoc answers which lines are drawer delimiters, folded
-                    // ones (`:END: tail`) included: none of them is a row.
+                    // ones (`:END: tail`) included: none of them is a row. An
+                    // entry folded after a closer starts where the closer ends.
                     let mut delimiters = Vec::new();
+                    let mut closer_tails = Vec::new();
                     for d in drawers {
                         for span in [d.open, d.close] {
                             if let Some(line) = raw_range(raw, &Some(span), coords) {
                                 delimiters.push(whole_line(raw, line).0);
+                                if !line.slice(raw).ends_with(['\n', '\r']) {
+                                    closer_tails.push(line.1);
+                                }
                             }
                         }
                     }
@@ -129,27 +134,30 @@ pub(super) fn visit_blocks(
                         let name = &property.0;
                         names.entry(name.to_ascii_lowercase()).or_insert(name);
                     }
-                    // The parse's entries (one per prop) say where each sits.
+                    // The parse's entries (one per prop) say where each sits:
+                    // a row is its entry's bytes, its own terminator included.
                     for (property, entry) in props.iter().zip(entries) {
+                        let (delimiter, directive, appropriate) = match entry.syntax {
+                            EntrySyntax::Markdown => (2, false, !org),
+                            EntrySyntax::Drawer => (1, false, org),
+                            EntrySyntax::Directive => (1, true, false),
+                        };
                         let place = |span| coords.part(raw, span);
-                        let (Some(line), Some(key_range), Some(value_range)) = (
-                            place(entry.line),
-                            place(entry.key),
-                            coords.value(raw, entry.value),
-                        ) else {
+                        let (Some(line), Some(key_range)) = (place(entry.line), place(entry.key))
+                        else {
                             continue;
                         };
-                        let line = whole_line(raw, line);
-                        if delimiters.contains(&line.0) {
+                        let line = Range(coords.row_start(raw, line.0), line.1);
+                        let Some(value_range) =
+                            row_value(raw, coords, key_range, delimiter, entry.value)
+                        else {
+                            continue;
+                        };
+                        if closer_tails.contains(&line.0) {
                             continue;
                         }
                         // Other-format entries own spans (template id removal), not
                         // metadata; a `#+` line's references count (OG hoists it).
-                        let (directive, appropriate) = match entry.syntax {
-                            EntrySyntax::Markdown => (false, !org),
-                            EntrySyntax::Drawer => (false, org),
-                            EntrySyntax::Directive => (true, false),
-                        };
                         out.properties.push(Property {
                             key: names[&property.0.to_ascii_lowercase()].clone(),
                             value: value_range.slice(raw).to_string(),
@@ -183,7 +191,9 @@ pub(super) fn visit_blocks(
                     let region = out.property_regions.len();
                     out.property_regions.push(line);
                     let key_range = key.and_then(|k| coords.part(raw, k));
-                    let value_range = value_span.and_then(|v| coords.value(raw, v));
+                    let value_range = key_range
+                        .zip(*value_span)
+                        .and_then(|(k, v)| row_value(raw, coords, k, 1, v));
                     if let (Some(key_range), Some(value_range)) = (key_range, value_range) {
                         out.properties.push(Property {
                             key: name.clone(),
@@ -227,6 +237,23 @@ pub(super) fn visit_blocks(
             _ => {}
         }
     }
+}
+/// A row's value: the parse's value, trimmed ([`Coords::value`]). An empty one
+/// is the empty range right after the key's `delimiter` bytes (`::` or `:`),
+/// the slot where a refill writes its value. O(value).
+fn row_value(
+    raw: &str,
+    coords: Coords,
+    key: Range,
+    delimiter: usize,
+    value: Span,
+) -> Option<Range> {
+    let value = coords.value(raw, value)?;
+    Some(if value.0 == value.1 {
+        Range(key.1 + delimiter, key.1 + delimiter)
+    } else {
+        value
+    })
 }
 /// Whether an Org property region is exactly one drawer whose opener is its
 /// first line and whose closer is its last, so the editor may drop that frame.
