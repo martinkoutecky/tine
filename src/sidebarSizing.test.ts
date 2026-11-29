@@ -59,7 +59,7 @@ describe("right sidebar maximum width (GH #521)", () => {
     expect(rightSidebarWidth()).toBeGreaterThanOrEqual(RIGHT_MIN);
   });
 
-  it("a width dragged past 4096px in a 7680px window stays on release and after a restart", async () => {
+  it("a width dragged past 4096px in a 7680px window stays on release", () => {
     const store = new Map<string, string>();
     vi.stubGlobal("localStorage", { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) });
     vi.stubGlobal("innerWidth", 7680);
@@ -71,9 +71,6 @@ describe("right sidebar maximum width (GH #521)", () => {
     adjustSidebarWidth("right", false);
     adjustSidebarWidth("right", true);
     expect(rightSidebarWidth()).toBe(5376);
-    vi.resetModules();
-    vi.stubGlobal("innerWidth", 1000); // a narrow launch window keeps the stored width; CSS caps the display
-    expect((await import("./sidebarSizing")).rightSidebarWidth()).toBe(5376);
   });
 
   it("the stylesheet guard for a stale wide stored width uses the same bounds", () => {

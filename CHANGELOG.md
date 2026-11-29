@@ -9,7 +9,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 ## [Unreleased]
 
 ### Fixed
-- A sidebar width dragged beyond its limits stops at the limit and is kept, instead of being reset at the next start.
 - When a display preference cannot be saved, the change still takes effect and Tine says it was not saved.
 - Trashing an asset no longer moves it to the trash when a page that uses it was saved by another program moments before and Tine has not shown that change yet: the asset is kept and you are told a page still uses it. On the command line, deleting a block that such a page references now asks first, and deleting a page by a name such a page also claims is refused as ambiguous, as it is when Tine already shows both pages.
 

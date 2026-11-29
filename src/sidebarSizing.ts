@@ -1,8 +1,6 @@
 /** Device-local sidebar widths. Reads and changes are O(1), independent of the graph.
- * boundedWidth is the one answer to how wide dragging and the keyboard may make a sidebar.
- * A stored width is kept at start (only the window-independent minimum applies), so a narrow
- * launch window does not shrink it; the stylesheet caps what is shown. commitSidebarWidth
- * persists the current width.
+ * boundedWidth is the one answer to how wide dragging and the keyboard may make a sidebar;
+ * commitSidebarWidth persists the current width.
  * Callers need no knowledge of storage keys or bounds; live drag updates commit on release.
  */
 import { createSignal } from "solid-js";
@@ -42,8 +40,10 @@ function currentWindowWidth(): number {
 function boundedWidth(side: Side, width: number, windowWidth = currentWindowWidth()): number {
   return side === "left" ? Math.min(500, Math.max(180, width)) : Math.min(rightSidebarMaxWidth(windowWidth), Math.max(RIGHT_MIN, width));
 }
-export const [sidebarWidth, setSidebarWidth] = createSignal(boundedWidth("left", pref("sidebarWidth")));
-export const [rightSidebarWidth, setRightSidebarWidth] = createSignal(Math.max(RIGHT_MIN, pref("rightSidebarWidth")));
+/** A stored width in range is restored as stored; anything else gives the default. */
+const stored = (v: number, min: number, max: number, fallback: number) => (v >= min && v <= max ? v : fallback);
+export const [sidebarWidth, setSidebarWidth] = createSignal(stored(pref("sidebarWidth"), 180, 600, 246));
+export const [rightSidebarWidth, setRightSidebarWidth] = createSignal(stored(pref("rightSidebarWidth"), RIGHT_MIN, 4096, 360));
 
 /** Set the side's width in pixels, clamped by boundedWidth. O(1); does not persist
  * until commitSidebarWidth is called. */
