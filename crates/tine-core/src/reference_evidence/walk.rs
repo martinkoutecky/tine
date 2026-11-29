@@ -569,7 +569,7 @@ pub(crate) fn header_alias_members(raw: &str, is_org: bool) -> Vec<String> {
         return header_alias_members(&format!("{}{}", &raw[..p.0], &raw[p.1..]), is_org);
     }
     let raw = &raw[..prose.map_or(raw.len(), |p| p.0)];
-    let (text, _) = BlockText::projected(raw, tine_outline::block_text::text_format(is_org));
+    let text = BlockText::titled(raw, tine_outline::block_text::text_format(is_org));
     let regions = super::block_regions::from_blocks(raw, is_org, &text);
     let mut projection = ReferenceSourceProjection::default();
     let mut slots = Vec::new();
@@ -693,44 +693,30 @@ pub(crate) fn markdown_directives(
     is_org: bool,
     text: &BlockText,
 ) -> Vec<super::block_regions::Property> {
-    let mapper = SpanMapper::Block(text.positions());
-    let lines = text
-        .tree()
-        .iter()
-        .filter(|_| !is_org)
-        .filter_map(|b| match b {
-            Block::Directive {
-                name,
-                value,
-                span: Some(span),
-                ..
-            } => Some((name, value, mapper.map(span, raw.len())?)),
-            _ => None,
-        });
-    let mut out = Vec::new();
-    for (name, value, span) in lines {
-        let start = span.start + (raw[span.clone()].len() - raw[span.clone()].trim_start().len());
-        let text = raw[start..span.end].trim_end();
-        let (Some(rest), Some(colon)) = (text.strip_prefix("#+"), text.find(':')) else {
-            continue;
-        };
-        let lead = rest.len() - rest.trim_start().len();
-        let after = &text[colon + 1..];
-        let value_start = start + colon + 1 + (after.len() - after.trim_start().len());
-        let range = |a: usize, b: usize| super::block_regions::Range(a, b);
-        out.push(super::block_regions::Property {
+    let at = tine_outline::block_text::Coords::Block(text.positions());
+    let blocks = text.tree().iter().filter(|_| !is_org);
+    (blocks.filter_map(|b| match b {
+        Block::Directive {
+            name,
+            value,
+            line,
+            key,
+            value_span,
+            ..
+        } => Some(super::block_regions::Property {
             key: name.clone(),
             value: value.clone(),
-            line: range(start, start + text.len()),
-            key_range: range(start + 2 + lead, start + colon),
-            value_range: range(value_start.min(start + text.len()), start + text.len()),
+            line: at.part(raw, (*line)?)?,
+            key_range: at.part(raw, (*key)?)?,
+            value_range: at.value(raw, (*value_span)?)?,
             region: usize::MAX,
             primary: false,
             directive: false,
             applicable: true,
-        });
-    }
-    out
+        }),
+        _ => None,
+    }))
+    .collect()
 }
 
 fn structural_property(key: &str, raw: &str, is_org: bool) -> bool {
@@ -902,57 +888,16 @@ pub(crate) fn project_into(
     walk_blocks(blocks, mapper, raw, is_org, projection);
     // OG graph-parser/block.cljs `with-page-refs` (0.10.9 and 1.0.0) concatenates
     // `[marker priority]` into the BLOCK's refs, not task-looking headings
-    // nested in its body. The first parser header owns both, just as it owns the
-    // DTO's task and priority facets. A priority `[#A]` references the page "A"
+    // nested in its body. The block's header owns both, as it owns the DTO's
+    // task and priority facets. A priority `[#A]` references the page "A"
     // (OG lowercases to `:block/name "a"`), as TODO references the page "todo".
-    if let Some(
-        Block::Heading {
-            marker,
-            priority,
-            span: Some(span),
-            ..
-        }
-        | Block::Bullet {
-            marker,
-            priority,
-            span: Some(span),
-            ..
-        },
-    ) = blocks.first()
-    {
-        if marker.is_some() || priority.is_some() {
-            if let Some(range) = mapper.covers(span, raw.len()) {
-                let header = raw[range.clone()].lines().next().unwrap_or_default();
-                let mut after_marker = 0;
-                if let Some(marker) = marker {
-                    if let Some(offset) = header.find(marker.as_str()) {
-                        let start = range.start + offset;
-                        push_explicit_range(
-                            projection,
-                            marker.to_owned(),
-                            start..start + marker.len(),
-                            raw.len(),
-                            "explicit_task_marker",
-                        );
-                        after_marker = offset + marker.len();
-                    }
-                }
-                if let Some(priority) = priority {
-                    // The parser's accepted header token is `[#P]`; it follows
-                    // the marker, so search from there.
-                    let token = format!("[#{priority}]");
-                    if let Some(offset) = header[after_marker..].find(&token) {
-                        let start = range.start + after_marker + offset;
-                        push_explicit_range(
-                            projection,
-                            priority.to_owned(),
-                            start..start + token.len(),
-                            raw.len(),
-                            "explicit_priority",
-                        );
-                    }
-                }
-            }
+    let header = &regions.header;
+    for (name, range, rule) in [
+        (&header.marker, header.marker_range, "explicit_task_marker"),
+        (&header.priority, header.priority_range, "explicit_priority"),
+    ] {
+        if let (Some(name), Some(r)) = (name, range) {
+            push_explicit_range(projection, name.clone(), r.0..r.1, raw.len(), rule);
         }
     }
     let directives = markdown_directives(raw, is_org, text);

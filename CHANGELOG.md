@@ -8,6 +8,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 
 ## [Unreleased]
 
+### Fixed
+- In a Markdown block, a `#+key: value` line whose value starts or ends with a byte-order mark (U+FEFF) now links the page named without that mark, as Logseq trims it. When such a line has whitespace after `#+`, the linked-references excerpt now highlights its key from just after `#+`, as for an Org `#+key:` line.
+
 ## [0.10.0-beta.2] - 2026-11-28
 
 ### Added

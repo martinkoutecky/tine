@@ -687,6 +687,43 @@ mod tests {
     }
 
     #[test]
+    fn an_indexed_read_places_the_header_tokens() {
+        let raw = "TODO [#A] call Alice";
+        let (text, _) = crate::render::parse_projection(raw, false);
+        let header = crate::block_regions::from_blocks(raw, false, &text).header;
+        let range = |r: Option<crate::block_regions::Range>| r.map(|r| r.0..r.1);
+        assert_eq!(range(header.marker_range), Some(0..4));
+        assert_eq!(range(header.priority_range), Some(5..9));
+    }
+
+    #[test]
+    fn markdown_directive_rows_are_the_parse_parts() {
+        let rows = |raw: &str| {
+            let (text, _) = crate::render::parse_projection(raw, false);
+            markdown_directives(raw, false, &text)
+                .iter()
+                .map(|p| {
+                    let (k, v) = (p.key_range, p.value_range);
+                    format!("{}|{}", &raw[k.0..k.1], &raw[v.0..v.1])
+                })
+                .collect::<Vec<_>>()
+                .join(";")
+        };
+        // The key part starts after `#+`, as the Org arm reads it.
+        assert_eq!(rows("Title\n#+ x: value"), " x|value");
+        // The value is trimmed as Logseq trims it: U+FEFF goes, U+0085 stays.
+        assert_eq!(rows("Title\n#+x: value\u{feff}"), "x|value");
+        assert_eq!(rows("Title\n#+x: \u{85}value\u{85}"), "x|\u{85}value\u{85}");
+        assert_eq!(rows("Title\r\n#+x: value \r\nafter"), "x|value");
+    }
+
+    #[test]
+    fn a_directive_value_names_the_page_logseq_trims_it_to() {
+        let doc = crate::doc::parse("- Title\n  #+alias: value\u{feff}");
+        assert_eq!(doc.roots[0].projection().refs_page(), ["value"]);
+    }
+
+    #[test]
     fn unicode_boundaries_and_properties_use_parser_ranges() {
         let got = evidence("note:: Target\nŽTargetX Target", &["Target"]);
         let plains = got

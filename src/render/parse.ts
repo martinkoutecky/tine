@@ -186,8 +186,9 @@ export function parseBlock(text: string, isOrg: boolean, untitled = false): Bloc
       return quarantine(key, text);
     }
   }
-  const bundle = JSON.parse(json) as { blocks: Block[]; regions: BlockRegions; render_planning: RenderPlanning[]; sole_macro: MacroInline | null };
-  soleMacroCache.set(bundle.blocks, bundle.sole_macro);
+  const bundle = JSON.parse(json) as { blocks: Block[]; regions: BlockRegions; render_planning: RenderPlanning[]; sole_macro: [number, number] | null };
+  const at = bundle.sole_macro;
+  soleMacroCache.set(bundle.blocks, at ? ((bundle.blocks[at[0]] as { inline: Inline[] }).inline[at[1]] as MacroInline) : null);
   regionCache.set(bundle.blocks, bundle.regions);
   if (bundle.render_planning.length) renderPlanningCache.set(bundle.blocks, bundle.render_planning);
   return cache.remember(key, bundle.blocks, json.length);

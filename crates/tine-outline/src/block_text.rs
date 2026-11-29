@@ -15,7 +15,7 @@ pub fn text_format(is_org: bool) -> Format {
 /// Where a parse's offsets sit in the text it read: a whole document's are
 /// its own; a block read's are [`Positions::covers`]'.
 #[derive(Clone, Copy)]
-pub(crate) enum Coords {
+pub enum Coords {
     Document,
     Block(Positions),
 }
@@ -24,14 +24,14 @@ impl Coords {
     pub(crate) fn raw(self, raw: &str, at: usize) -> usize {
         match self {
             Coords::Document => at.min(raw.len()),
-            Coords::Block(positions) => positions.covers(Span(at, at)).start,
+            Coords::Block(positions) => positions.cover(at),
         }
     }
 
     /// The stored bytes of a parse's part: [`Positions::cut`] in a block read,
     /// the span itself in a whole document; `None` when they are not
     /// characters of `raw`. O(1).
-    pub(crate) fn part(self, raw: &str, span: Span) -> Option<Range> {
+    pub fn part(self, raw: &str, span: Span) -> Option<Range> {
         let r = match self {
             Coords::Document => span.0..span.1,
             Coords::Block(positions) => positions.cut(span)?,
@@ -42,7 +42,7 @@ impl Coords {
 
     /// A property value's stored bytes: [`Self::part`] less the whitespace
     /// Logseq's (JavaScript) `trim` removes at both ends ([`js_trim`]). O(value).
-    pub(crate) fn value(self, raw: &str, span: Span) -> Option<Range> {
+    pub fn value(self, raw: &str, span: Span) -> Option<Range> {
         let Range(start, end) = self.part(raw, span)?;
         let s = js_trim(&raw[start..end]);
         let at = s.as_ptr() as usize - raw.as_ptr() as usize;

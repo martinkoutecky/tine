@@ -52,18 +52,14 @@ impl BlockText {
         BlockText { tree, positions }
     }
 
-    /// [`Self::titled`] read through lsdoc's projection, with the references
-    /// it finds outside property values (property values' members are
-    /// `property_refs`' answer). One parse, as [`Self::titled`].
+    /// [`Self::titled`], with the references lsdoc finds in its tree outside
+    /// property values (property values' members are `property_refs`'
+    /// answer). One parse, as [`Self::titled`].
     pub fn projected(raw: &str, format: Format) -> (Self, Refs) {
-        let parse = lsdoc::parse_format_without_property_page_refs;
-        let (mut projection, positions) = parse_with(raw, format, false, parse, |p| &mut p.blocks);
-        restore_bare_task(raw, format, positions, &mut projection.blocks);
-        let text = BlockText {
-            tree: projection.blocks,
-            positions,
-        };
-        (text, projection.refs)
+        let text = Self::titled(raw, format);
+        let lsdoc_format = if format == Format::Org { "org" } else { "md" };
+        let refs = lsdoc::refs_without_property_page_refs(&text.tree, lsdoc_format);
+        (text, refs)
     }
 
     /// The parsed tree. Its spans are parser offsets; [`Self::positions`]
@@ -126,7 +122,8 @@ impl Positions {
         self.lead
     }
 
-    fn cover(self, at: usize) -> usize {
+    /// The stored byte a parser offset names: [`Self::covers`] of one point. O(1).
+    pub fn cover(self, at: usize) -> usize {
         (at.saturating_sub(HEAD) + self.lead).min(self.len)
     }
 }
@@ -519,43 +516,25 @@ thread_local! {
     static LEAD_SCANS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
+/// One parse of `raw`'s framed input, the hidden code restored, under the
+/// tree bound.
 fn parse_framed(raw: &str, format: Format, untitled: bool) -> (Vec<Block>, Positions) {
-    parse_with(
-        raw,
-        format,
-        untitled,
-        lsdoc::parse_with_source_parts,
-        |blocks| blocks,
-    )
-}
-
-/// One parse of `raw`'s framed input with `parse` (lsdoc's tree or
-/// projection; `tree` is its tree), the hidden code restored, under the tree
-/// bound.
-fn parse_with<T>(
-    raw: &str,
-    format: Format,
-    untitled: bool,
-    parse: fn(&str, &str) -> T,
-    tree: fn(&mut T) -> &mut Vec<Block>,
-) -> (T, Positions) {
     #[cfg(test)]
     PARSES.with(|n| n.set(n.get() + 1));
     admit_block_source(raw);
     let (trimmed, positions) = trimmed(raw);
     let (input, protected) = prepare(trimmed, format, untitled);
     let lsdoc_format = if format == Format::Org { "org" } else { "md" };
-    let mut parsed = parse(&input, lsdoc_format);
+    let mut blocks = lsdoc::parse_with_source_parts(&input, lsdoc_format);
     let mut restored = vec![false; protected.len()];
-    restore_blocks(tree(&mut parsed), &protected, &mut restored);
+    restore_blocks(&mut blocks, &protected, &mut restored);
     if !restored.iter().all(|value| *value) {
         // Fail closed: an unanticipated parser shape may retain lsdoc's original
         // classification, but transformed bytes must never leak into the AST.
-        parsed = parse(&format!("{}{trimmed}", head(format, untitled)), "md");
+        let input = format!("{}{trimmed}", head(format, untitled));
+        blocks = lsdoc::parse_with_source_parts(&input, "md");
     }
-    let blocks = tree(&mut parsed);
-    *blocks = bounded_blocks(std::mem::take(blocks));
-    (parsed, positions)
+    (bounded_blocks(blocks), positions)
 }
 
 #[cfg(test)]

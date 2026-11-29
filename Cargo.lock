@@ -2587,8 +2587,8 @@ checksum = "953f07c43838f8e6f9758cab68bf5bed85465e7587ebe0b823f1bcd81978ad3a"
 
 [[package]]
 name = "lsdoc"
-version = "0.5.15"
-source = "git+https://github.com/martinkoutecky/lsdoc?tag=v0.5.15#7da48862d37171d0b06f707db9c9ded347be5e4b"
+version = "0.5.16"
+source = "git+https://github.com/martinkoutecky/lsdoc?tag=v0.5.16#9fc1817687a83cc4f85f70987c09c73ad1d7a537"
 dependencies = [
  "memchr",
  "phf 0.11.3",

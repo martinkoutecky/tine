@@ -260,6 +260,15 @@ pub fn tine_outline::block_regions::top_level_render_planning(&str, &tine_text::
 pub fn tine_outline::block_regions::unbracket(&str) -> &str
 pub type tine_outline::block_regions::StaticStr = &'static str
 pub mod tine_outline::block_text
+pub enum tine_outline::block_text::Coords
+pub tine_outline::block_text::Coords::Block(tine_text::block::Positions)
+pub tine_outline::block_text::Coords::Document
+impl tine_outline::block_text::Coords
+pub fn tine_outline::block_text::Coords::part(self, &str, lsdoc::projection::Span) -> core::option::Option<tine_outline::block_regions::Range>
+pub fn tine_outline::block_text::Coords::value(self, &str, lsdoc::projection::Span) -> core::option::Option<tine_outline::block_regions::Range>
+impl core::clone::Clone for tine_outline::block_text::Coords
+pub fn tine_outline::block_text::Coords::clone(&self) -> tine_outline::block_text::Coords
+impl core::marker::Copy for tine_outline::block_text::Coords
 pub fn tine_outline::block_text::text_format(bool) -> tine_text::Format
 pub mod tine_outline::edit_kind
 pub enum tine_outline::edit_kind::EditKind
@@ -740,8 +749,6 @@ pub fn tine_outline::page_preamble::preamble_content_range(&str, bool) -> core::
 pub fn tine_outline::page_preamble::preamble_content_range_in(&str, bool, &tine_outline::block_regions::BlockRegions) -> core::option::Option<tine_outline::block_regions::Range>
 pub mod tine_outline::page_property_edit
 pub fn tine_outline::page_property_edit::set(&[alloc::string::String], bool, &str, core::option::Option<&str>) -> core::result::Result<alloc::vec::Vec<alloc::string::String>, alloc::string::String>
-pub mod tine_outline::property_line
-pub fn tine_outline::property_line::parse_property_line(&str) -> core::option::Option<(&str, &str)>
 pub mod tine_outline::property_refs
 pub enum tine_outline::property_refs::Grammar
 pub tine_outline::property_refs::Grammar::Linkable

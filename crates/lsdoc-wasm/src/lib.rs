@@ -76,28 +76,12 @@ pub fn color_only_styles(values: &str, lengths: &[u32], kept_lengths: &mut [u32]
     kept
 }
 
-use tine_outline::page_filename;
-
 /// The native file-format answer, including mixed-case Org extensions.
 #[wasm_bindgen]
 pub fn page_file_format(path: &str) -> String {
     tine_base::format::Format::from_path(std::path::Path::new(path))
         .ext()
         .to_string()
-}
-
-/// Encode a Windows-safe Logseq page stem; legacy selects percent-encoded
-/// namespaces, false selects triple-lowbar. O(title bytes), no I/O or failure.
-#[wasm_bindgen]
-pub fn encode_page_name(name: &str, legacy: bool) -> String {
-    page_filename::encode_page_name(name, legacy)
-}
-
-/// Decode a Logseq page stem in legacy or triple-lowbar (legacy = false) format.
-/// O(stem bytes), no I/O; malformed percent escapes are preserved.
-#[wasm_bindgen]
-pub fn decode_page_name(stem: &str, legacy: bool) -> String {
-    page_filename::decode_page_name(stem, legacy)
 }
 
 /// Split already-parsed linkable property values with the native separator.
@@ -167,7 +151,7 @@ pub fn is_editable_linkable_built_in(key: &str) -> bool {
 /// plus one inline parse per property value or macro argument; no I/O.
 #[wasm_bindgen]
 pub fn block_reference_names(raw: &str, is_org: bool) -> Vec<String> {
-    let (text, _) = BlockText::projected(raw, text_format(is_org));
+    let text = BlockText::titled(raw, text_format(is_org));
     let regions = block_regions::from_blocks(raw, is_org, &text);
     tine_core::reference_evidence::project_with_config(
         raw,
@@ -242,14 +226,14 @@ use tine_outline::editor_text;
 use tine_outline::block_text::text_format;
 use tine_outline::logbook;
 use tine_outline::outline;
-use tine_outline::property_line;
 use tine_text::{bound, BlockText};
 
 /// Accepted single Markdown property line, using the native borrowed grammar.
 /// O(line bytes), no parse or I/O; malformed input serializes as null.
 #[wasm_bindgen]
 pub fn property_line_json(line: &str) -> String {
-    serde_json::to_string(&property_line::parse_property_line(line)).unwrap()
+    let pair = lsdoc::markdown_property_line(line).map(|(k, v)| (&line[k], &line[v]));
+    serde_json::to_string(&pair).unwrap()
 }
 
 /// Whole-preamble property ownership, with parser-owned literals excluded.
@@ -322,20 +306,6 @@ pub fn parse_block_json(raw: &str, is_org: bool) -> String {
     BlockText::titled(raw, text_format(is_org)).json()
 }
 
-/// Parse a WHOLE FILE (raw graph file text, NOT re-bulleted) into lsdoc's observable
-/// projection `{blocks, refs}`, serialized to JSON — the same thing the `lsdoc-parse`
-/// CLI emits. Unlike `parse_block_json` (one de-bulleted block), this is document-level,
-/// for the "Help improve Tine" diff panel, which compares whole files against mldoc
-/// exactly as `lsdoc/tools/graph-check.mjs` does. Not on the render path.
-#[wasm_bindgen]
-pub fn parse_document_json(text: &str, is_org: bool) -> String {
-    let fmt = if is_org { "org" } else { "md" };
-    // Too deep for the bounded door (I-22) ⇒ the same "{}" as a failed encode.
-    bound::parse_text_bounded(text, fmt)
-        .and_then(|projection| lsdoc::projection_to_json(&projection).ok())
-        .unwrap_or_else(|| "{}".to_string())
-}
-
 /// Render one de-bulleted block body to lsdoc's CANONICAL HTML skeleton (M3 render
 /// contract — `lsdoc::render_html`): structural tags + classes + `data-*` hooks, no
 /// ref/asset/math/macro resolution. Re-bullets EXACTLY like `parse_block_json` so the
@@ -359,16 +329,6 @@ pub fn render_block_html(raw: &str, is_org: bool) -> String {
         block_regions::strip_swallowed_rows(raw, &mut text);
     }
     lsdoc::render_html(text.tree(), &lsdoc::RenderOpts { format: rfmt })
-}
-
-#[wasm_bindgen]
-pub fn logbook_clock_in(raw: &str, is_org: bool, with_seconds: bool) -> String {
-    logbook::clock_in_at(raw, logbook_format(is_org), with_seconds, now_parts())
-}
-
-#[wasm_bindgen]
-pub fn logbook_clock_out(raw: &str, is_org: bool, with_seconds: bool) -> String {
-    logbook::clock_out_at(raw, logbook_format(is_org), with_seconds, now_parts())
 }
 
 #[wasm_bindgen]
@@ -468,17 +428,20 @@ pub fn parse_block_bundle_json(raw: &str, is_org: bool, untitled: bool) -> Strin
     if !is_org {
         block_regions::strip_swallowed_rows(raw, &mut text);
     }
-    // The sole macro's span in stored positions, as the tree's.
-    let sole_macro = tine_core::standalone_macro::sole_macro(text.tree()).map(|node| {
-        let mut node = node.clone();
-        if let lsdoc::ast::Inline::Macro {
-            span: Some(span), ..
-        } = &mut node
-        {
-            let stored = text.positions().covers(*span);
-            *span = lsdoc::ast::Span(stored.start, stored.end);
-        }
-        node
+    // The sole macro as its place in the tree: [top-level block, inline].
+    let blocks = text.tree();
+    let sole_macro = tine_core::standalone_macro::sole_macro(blocks).and_then(|node| {
+        blocks
+            .iter()
+            .enumerate()
+            .find_map(|(b, block)| match block {
+                lsdoc::ast::Block::Paragraph { inline, .. }
+                | lsdoc::ast::Block::Bullet { inline, .. } => inline
+                    .iter()
+                    .position(|n| std::ptr::eq(n, node))
+                    .map(|i| (b, i)),
+                _ => None,
+            })
     });
     format!(
         "{{\"blocks\":{},\"regions\":{},\"render_planning\":{},\"sole_macro\":{}}}",

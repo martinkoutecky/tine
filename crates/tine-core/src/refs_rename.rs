@@ -50,8 +50,8 @@ use crate::query::macro_text::{macro_safe, query_macro_extents, recognizable_mac
 use crate::reference_evidence::RewriteTarget;
 use crate::refs::{is_linkable_property_separator, page_key};
 use crate::text_trace::{TextTrace, TraceError};
-use tine_text::Format;
 use tine_config::FileNameFormat;
+use tine_text::Format;
 
 /// A covered site model r6 O7 reports: one the span writer cannot faithfully
 /// realize (left as it is), or a property key written in key spelling that

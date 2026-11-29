@@ -217,6 +217,34 @@ mod tests {
     }
 
     #[test]
+    fn titles_round_trip_in_both_naming_formats() {
+        let titles = [
+            "a/b",
+            "a___b",
+            "a_/b",
+            "%2F",
+            "a:b",
+            "CON",
+            "LPT³",
+            "trailing dot.",
+            "trailing space ",
+            "Release 1.0",
+            "é/字",
+        ];
+        for legacy in [true, false] {
+            for title in titles {
+                assert_eq!(
+                    decode_page_name(&encode_page_name(title, legacy), legacy),
+                    title,
+                    "legacy={legacy}"
+                );
+            }
+        }
+        assert_eq!(decode_page_name("Parent.Child", true), "Parent/Child");
+        assert_eq!(decode_page_name("Parent___Child", false), "Parent/Child");
+    }
+
+    #[test]
     fn a_name_with_a_percent_round_trips() {
         for name in ["%E9", "bad%E9", "50%25 of 100%", "100%", "%", "lead"] {
             for legacy in [true, false] {

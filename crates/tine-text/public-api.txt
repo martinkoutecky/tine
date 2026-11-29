@@ -12,6 +12,7 @@ pub fn tine_text::block::BlockText::untitled(&str, tine_text::Format) -> Self
 pub struct tine_text::block::Positions
 impl tine_text::block::Positions
 pub fn tine_text::block::Positions::content_start(self) -> usize
+pub fn tine_text::block::Positions::cover(self, usize) -> usize
 pub fn tine_text::block::Positions::covers(self, lsdoc::projection::Span) -> core::ops::range::Range<usize>
 pub fn tine_text::block::Positions::cut(self, lsdoc::projection::Span) -> core::option::Option<core::ops::range::Range<usize>>
 impl core::clone::Clone for tine_text::block::Positions
@@ -85,6 +86,7 @@ pub fn tine_text::Layout::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt
 pub struct tine_text::Positions
 impl tine_text::block::Positions
 pub fn tine_text::block::Positions::content_start(self) -> usize
+pub fn tine_text::block::Positions::cover(self, usize) -> usize
 pub fn tine_text::block::Positions::covers(self, lsdoc::projection::Span) -> core::ops::range::Range<usize>
 pub fn tine_text::block::Positions::cut(self, lsdoc::projection::Span) -> core::option::Option<core::ops::range::Range<usize>>
 impl core::clone::Clone for tine_text::block::Positions

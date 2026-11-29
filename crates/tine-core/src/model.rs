@@ -94,7 +94,7 @@ pub fn preamble_read(prefix: &str, format: Format) -> PreambleRead {
     let last = body.rsplit(['\r', '\n']).next().unwrap_or("");
     let trimmed = last.trim_start();
     let inert = trimmed.trim_end().is_empty()
-        || crate::doc::parse_property_line(last).is_some()
+        || lsdoc::markdown_property_line(last).is_some()
         || (format == Format::Org && org_meta_line(trimmed));
     if inert {
         return PreambleRead::More;

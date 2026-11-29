@@ -671,8 +671,6 @@ pub fn property_key_norm(key: &str) -> String {
     key.trim().to_ascii_lowercase().replace([' ', '_'], "-")
 }
 
-pub use crate::property_line::parse_property_line;
-
 /// Rewrite every line terminator to `\n`. Page text ends a line at `\r\n`,
 /// `\n` or a lone `\r`, as mldoc (`eol_chars = ['\r'; '\n']`) and lsdoc's lexer
 /// do. Borrows when the text has no `\r`; otherwise two O(n) copies (CRLF

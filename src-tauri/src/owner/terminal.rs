@@ -813,7 +813,9 @@ fn split_author<'a>(
 }
 
 fn author_value(line: &str) -> Option<&str> {
-    if let Some((key, value)) = tine_core::property_line::parse_property_line(line) {
+    if let Some((key, value)) =
+        tine_core::markdown_property_line(line).map(|(k, v)| (&line[k], &line[v]))
+    {
         return is_author_key(key).then_some(value);
     }
     // Org drawer: `:tine.author: value`.

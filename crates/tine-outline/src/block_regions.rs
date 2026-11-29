@@ -157,8 +157,8 @@ pub struct Header {
     pub priority: Option<String>,
     pub heading: Option<u32>,
     /// Source bytes of the accepted marker / `[#X]` priority token (I-12: one
-    /// answer for readers and writers): the parse's part, `None` when the
-    /// read has none (a projected read, or an accepted token without a part).
+    /// answer for readers and writers): the parse's part, `None` for an
+    /// accepted token without a part.
     pub marker_range: Option<Range>,
     pub priority_range: Option<Range>,
 }
@@ -1276,23 +1276,8 @@ impl BlockRegions {
                 !after.quarantined,
                 "I-2: edited region shape must remain parseable"
             );
-            // The token ranges compare only where both reads have them: a
-            // projected read carries none.
-            let header = |h: &Header, other: &Header| {
-                let both = |r: Option<Range>, o: Option<Range>| r.filter(|_| o.is_some());
-                let marker = both(h.marker_range, other.marker_range);
-                let priority = both(h.priority_range, other.priority_range);
-                (
-                    h.marker.clone(),
-                    h.priority.clone(),
-                    h.heading,
-                    marker,
-                    priority,
-                )
-            };
             debug_assert_eq!(
-                header(&self.header, &after.header),
-                header(&after.header, &self.header),
+                self.header, after.header,
                 "I-4: structural edits preserve the parsed header"
             );
             let properties = |r: &BlockRegions| {

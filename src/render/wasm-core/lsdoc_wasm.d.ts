@@ -198,12 +198,6 @@ export function color_only_styles(values: string, lengths: Uint32Array, kept_len
  */
 export function comment_quote(properties: string): string | undefined;
 
-/**
- * Decode a Logseq page stem in legacy or triple-lowbar (legacy = false) format.
- * O(stem bytes), no I/O; malformed percent escapes are preserved.
- */
-export function decode_page_name(stem: string, legacy: boolean): string;
-
 export function edit_block_regions_json(raw: string, is_org: boolean, regions: any, request: any): string;
 
 /**
@@ -223,12 +217,6 @@ export function editor_text_join(visible: string, hidden: string, is_org: boolea
  * `policy` is a kernel `HidePolicy` as JSON. O(block bytes), no parse.
  */
 export function editor_text_json(raw: string, is_org: boolean, regions: any, policy: string): string;
-
-/**
- * Encode a Windows-safe Logseq page stem; legacy selects percent-encoded
- * namespaces, false selects triple-lowbar. O(title bytes), no I/O or failure.
- */
-export function encode_page_name(name: string, legacy: boolean): string;
 
 /**
  * Native date formatter over explicit civil parts; same bounded format cache.
@@ -279,7 +267,7 @@ export function is_query_macro_name(name: string): boolean;
 export function is_render_hidden_prop(key: string, user_hidden: string[], pre_block: boolean): boolean;
 
 /**
- * Is `name` a journal date, and which day: `tine_core::date::JournalFormat::parse`
+ * Is `name` a journal date, and which day: `tine_config::date::JournalFormat::parse`
  * (the one list, D-20261102-JDL). `{"y","m","d"}` or null. O(name) warm.
  */
 export function journal_day_json(name: string, file_format: string, title_format: string): string;
@@ -331,10 +319,6 @@ export function linkable_property_names(value: string, is_org: boolean): string[
 export function local_target_json(url_type: number, v: string, protocol: string | null | undefined, link: string | null | undefined, origin: number): string;
 
 export function logbook_apply_marker_transition(raw: string, is_org: boolean, old_raw: string, enabled: boolean, with_seconds: boolean): string;
-
-export function logbook_clock_in(raw: string, is_org: boolean, with_seconds: boolean): string;
-
-export function logbook_clock_out(raw: string, is_org: boolean, with_seconds: boolean): string;
 
 export function logbook_info_json(raw: string, is_org: boolean): string;
 
@@ -437,15 +421,6 @@ export function parse_block_bundle_json(raw: string, is_org: boolean, untitled: 
  * Markdown inline code containing `::`.
  */
 export function parse_block_json(raw: string, is_org: boolean): string;
-
-/**
- * Parse a WHOLE FILE (raw graph file text, NOT re-bulleted) into lsdoc's observable
- * projection `{blocks, refs}`, serialized to JSON — the same thing the `lsdoc-parse`
- * CLI emits. Unlike `parse_block_json` (one de-bulleted block), this is document-level,
- * for the "Help improve Tine" diff panel, which compares whole files against mldoc
- * exactly as `lsdoc/tools/graph-check.mjs` does. Not on the render path.
- */
-export function parse_document_json(text: string, is_org: boolean): string;
 
 /**
  * Inline-only parsing for property values: bounded by the same shared native
@@ -627,12 +602,10 @@ export interface InitOutput {
     readonly canonical_group_field: (a: number, b: number) => [number, number];
     readonly color_only_styles: (a: number, b: number, c: number, d: number, e: number, f: number, g: any) => [number, number];
     readonly comment_quote: (a: number, b: number) => [number, number, number, number];
-    readonly decode_page_name: (a: number, b: number, c: number) => [number, number];
     readonly edit_block_regions_json: (a: number, b: number, c: number, d: any, e: any) => [number, number, number, number];
     readonly editor_offset_of_raw: (a: number, b: number, c: number, d: any, e: number, f: number, g: number) => [number, number, number];
     readonly editor_text_join: (a: number, b: number, c: number, d: number, e: number, f: any, g: number, h: number, i: number, j: number) => [number, number, number, number];
     readonly editor_text_json: (a: number, b: number, c: number, d: any, e: number, f: number) => [number, number, number, number];
-    readonly encode_page_name: (a: number, b: number, c: number) => [number, number];
     readonly format_journal_date: (a: number, b: number, c: number, d: number, e: number) => [number, number];
     readonly header_tokens_json: (a: number, b: number, c: number) => [number, number];
     readonly hidden_from_all_pages: (a: number, b: number) => number;
@@ -651,8 +624,6 @@ export interface InitOutput {
     readonly linkable_property_names: (a: number, b: number, c: number) => [number, number];
     readonly local_target_json: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => [number, number];
     readonly logbook_apply_marker_transition: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number];
-    readonly logbook_clock_in: (a: number, b: number, c: number, d: number) => [number, number];
-    readonly logbook_clock_out: (a: number, b: number, c: number, d: number) => [number, number];
     readonly logbook_info_json: (a: number, b: number, c: number) => [number, number];
     readonly lsdoc_tag: () => [number, number];
     readonly mime_from_path: (a: number, b: number) => [number, number];
@@ -671,7 +642,6 @@ export interface InitOutput {
     readonly page_regions_json: (a: number, b: number, c: number) => [number, number];
     readonly parse_block_bundle_json: (a: number, b: number, c: number, d: number) => [number, number];
     readonly parse_block_json: (a: number, b: number, c: number) => [number, number];
-    readonly parse_document_json: (a: number, b: number, c: number) => [number, number];
     readonly parse_inline_json: (a: number, b: number, c: number) => [number, number];
     readonly parse_journal_format_json: (a: number, b: number, c: number, d: number) => [number, number];
     readonly pdf_asset_file: (a: number, b: number) => [number, number];

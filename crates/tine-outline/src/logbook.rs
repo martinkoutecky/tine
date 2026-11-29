@@ -306,7 +306,7 @@ fn insert_logbook_line(raw: &str, format: LogbookFormat, value: &str) -> String 
 
 #[cfg(test)]
 fn is_md_property_line(line: &str) -> bool {
-    crate::property_line::parse_property_line(line).is_some()
+    lsdoc::markdown_property_line(line).is_some()
 }
 
 fn clock_lines(raw: &str, is_org: bool) -> Vec<&str> {
@@ -466,7 +466,7 @@ mod tests {
         for key in accepted.iter().map(|k| k.to_string()).chain(class) {
             let line = format!("{key}:: v");
             assert_eq!(
-                crate::property_line::parse_property_line(&line),
+                lsdoc::markdown_property_line(&line).map(|(k, v)| (&line[k], &line[v])),
                 Some((key.as_str(), "v")),
                 "{key}"
             );
@@ -479,7 +479,7 @@ mod tests {
         for line in ["klíč:: v", "a.b:: v", "\tkey:: v", "empty::"] {
             assert_eq!(
                 is_md_property_line(line),
-                crate::property_line::parse_property_line(line).is_some(),
+                lsdoc::markdown_property_line(line).is_some(),
                 "{line:?}"
             );
         }

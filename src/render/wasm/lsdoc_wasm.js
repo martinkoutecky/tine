@@ -153,28 +153,6 @@ function __tine_raw_comment_quote(properties) {
 }
 
 /**
- * Decode a Logseq page stem in legacy or triple-lowbar (legacy = false) format.
- * O(stem bytes), no I/O; malformed percent escapes are preserved.
- * @param {string} stem
- * @param {boolean} legacy
- * @returns {string}
- */
-function __tine_raw_decode_page_name(stem, legacy) {
-    let deferred2_0;
-    let deferred2_1;
-    try {
-        const ptr0 = passStringToWasm0(stem, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-        const len0 = WASM_VECTOR_LEN;
-        const ret = wasm.decode_page_name(ptr0, len0, legacy);
-        deferred2_0 = ret[0];
-        deferred2_1 = ret[1];
-        return getStringFromWasm0(ret[0], ret[1]);
-    } finally {
-        wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
-    }
-}
-
-/**
  * @param {string} raw
  * @param {boolean} is_org
  * @param {any} regions
@@ -291,28 +269,6 @@ function __tine_raw_editor_text_json(raw, is_org, regions, policy) {
         return getStringFromWasm0(ptr3, len3);
     } finally {
         wasm.__wbindgen_free(deferred4_0, deferred4_1, 1);
-    }
-}
-
-/**
- * Encode a Windows-safe Logseq page stem; legacy selects percent-encoded
- * namespaces, false selects triple-lowbar. O(title bytes), no I/O or failure.
- * @param {string} name
- * @param {boolean} legacy
- * @returns {string}
- */
-function __tine_raw_encode_page_name(name, legacy) {
-    let deferred2_0;
-    let deferred2_1;
-    try {
-        const ptr0 = passStringToWasm0(name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-        const len0 = WASM_VECTOR_LEN;
-        const ret = wasm.encode_page_name(ptr0, len0, legacy);
-        deferred2_0 = ret[0];
-        deferred2_1 = ret[1];
-        return getStringFromWasm0(ret[0], ret[1]);
-    } finally {
-        wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
     }
 }
 
@@ -456,7 +412,7 @@ function __tine_raw_is_render_hidden_prop(key, user_hidden, pre_block) {
 }
 
 /**
- * Is `name` a journal date, and which day: `tine_core::date::JournalFormat::parse`
+ * Is `name` a journal date, and which day: `tine_config::date::JournalFormat::parse`
  * (the one list, D-20261102-JDL). `{"y","m","d"}` or null. O(name) warm.
  * @param {string} name
  * @param {string} file_format
@@ -625,48 +581,6 @@ function __tine_raw_logbook_apply_marker_transition(raw, is_org, old_raw, enable
         return getStringFromWasm0(ret[0], ret[1]);
     } finally {
         wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
-    }
-}
-
-/**
- * @param {string} raw
- * @param {boolean} is_org
- * @param {boolean} with_seconds
- * @returns {string}
- */
-function __tine_raw_logbook_clock_in(raw, is_org, with_seconds) {
-    let deferred2_0;
-    let deferred2_1;
-    try {
-        const ptr0 = passStringToWasm0(raw, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-        const len0 = WASM_VECTOR_LEN;
-        const ret = wasm.logbook_clock_in(ptr0, len0, is_org, with_seconds);
-        deferred2_0 = ret[0];
-        deferred2_1 = ret[1];
-        return getStringFromWasm0(ret[0], ret[1]);
-    } finally {
-        wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
-    }
-}
-
-/**
- * @param {string} raw
- * @param {boolean} is_org
- * @param {boolean} with_seconds
- * @returns {string}
- */
-function __tine_raw_logbook_clock_out(raw, is_org, with_seconds) {
-    let deferred2_0;
-    let deferred2_1;
-    try {
-        const ptr0 = passStringToWasm0(raw, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-        const len0 = WASM_VECTOR_LEN;
-        const ret = wasm.logbook_clock_out(ptr0, len0, is_org, with_seconds);
-        deferred2_0 = ret[0];
-        deferred2_1 = ret[1];
-        return getStringFromWasm0(ret[0], ret[1]);
-    } finally {
-        wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
     }
 }
 
@@ -1049,31 +963,6 @@ function __tine_raw_parse_block_json(raw, is_org) {
         const ptr0 = passStringToWasm0(raw, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
         const len0 = WASM_VECTOR_LEN;
         const ret = wasm.parse_block_json(ptr0, len0, is_org);
-        deferred2_0 = ret[0];
-        deferred2_1 = ret[1];
-        return getStringFromWasm0(ret[0], ret[1]);
-    } finally {
-        wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
-    }
-}
-
-/**
- * Parse a WHOLE FILE (raw graph file text, NOT re-bulleted) into lsdoc's observable
- * projection `{blocks, refs}`, serialized to JSON — the same thing the `lsdoc-parse`
- * CLI emits. Unlike `parse_block_json` (one de-bulleted block), this is document-level,
- * for the "Help improve Tine" diff panel, which compares whole files against mldoc
- * exactly as `lsdoc/tools/graph-check.mjs` does. Not on the render path.
- * @param {string} text
- * @param {boolean} is_org
- * @returns {string}
- */
-function __tine_raw_parse_document_json(text, is_org) {
-    let deferred2_0;
-    let deferred2_1;
-    try {
-        const ptr0 = passStringToWasm0(text, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-        const len0 = WASM_VECTOR_LEN;
-        const ret = wasm.parse_document_json(ptr0, len0, is_org);
         deferred2_0 = ret[0];
         deferred2_1 = ret[1];
         return getStringFromWasm0(ret[0], ret[1]);
@@ -1965,12 +1854,10 @@ export const builtin_macro = __tineGuard("builtin_macro", __tine_raw_builtin_mac
 export const canonical_group_field = __tineGuard("canonical_group_field", __tine_raw_canonical_group_field);
 export const color_only_styles = __tineGuard("color_only_styles", __tine_raw_color_only_styles);
 export const comment_quote = __tineGuard("comment_quote", __tine_raw_comment_quote);
-export const decode_page_name = __tineGuard("decode_page_name", __tine_raw_decode_page_name);
 export const edit_block_regions_json = __tineGuard("edit_block_regions_json", __tine_raw_edit_block_regions_json);
 export const editor_offset_of_raw = __tineGuard("editor_offset_of_raw", __tine_raw_editor_offset_of_raw);
 export const editor_text_join = __tineGuard("editor_text_join", __tine_raw_editor_text_join);
 export const editor_text_json = __tineGuard("editor_text_json", __tine_raw_editor_text_json);
-export const encode_page_name = __tineGuard("encode_page_name", __tine_raw_encode_page_name);
 export const format_journal_date = __tineGuard("format_journal_date", __tine_raw_format_journal_date);
 export const header_tokens_json = __tineGuard("header_tokens_json", __tine_raw_header_tokens_json);
 export const hidden_from_all_pages = __tineGuard("hidden_from_all_pages", __tine_raw_hidden_from_all_pages);
@@ -1989,8 +1876,6 @@ export const link_scheme_prefix_bytes = __tineGuard("link_scheme_prefix_bytes", 
 export const linkable_property_names = __tineGuard("linkable_property_names", __tine_raw_linkable_property_names);
 export const local_target_json = __tineGuard("local_target_json", __tine_raw_local_target_json);
 export const logbook_apply_marker_transition = __tineGuard("logbook_apply_marker_transition", __tine_raw_logbook_apply_marker_transition);
-export const logbook_clock_in = __tineGuard("logbook_clock_in", __tine_raw_logbook_clock_in);
-export const logbook_clock_out = __tineGuard("logbook_clock_out", __tine_raw_logbook_clock_out);
 export const logbook_info_json = __tineGuard("logbook_info_json", __tine_raw_logbook_info_json);
 export const lsdoc_tag = __tineGuard("lsdoc_tag", __tine_raw_lsdoc_tag);
 export const mime_from_path = __tineGuard("mime_from_path", __tine_raw_mime_from_path);
@@ -2009,7 +1894,6 @@ export const page_preamble_content_json = __tineGuard("page_preamble_content_jso
 export const page_regions_json = __tineGuard("page_regions_json", __tine_raw_page_regions_json);
 export const parse_block_bundle_json = __tineGuard("parse_block_bundle_json", __tine_raw_parse_block_bundle_json);
 export const parse_block_json = __tineGuard("parse_block_json", __tine_raw_parse_block_json);
-export const parse_document_json = __tineGuard("parse_document_json", __tine_raw_parse_document_json);
 export const parse_inline_json = __tineGuard("parse_inline_json", __tine_raw_parse_inline_json);
 export const parse_journal_format_json = __tineGuard("parse_journal_format_json", __tine_raw_parse_journal_format_json);
 export const pdf_asset_file = __tineGuard("pdf_asset_file", __tine_raw_pdf_asset_file);
