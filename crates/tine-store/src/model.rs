@@ -11060,8 +11060,8 @@ mod tests {
         let store =
             std::sync::Arc::new(tine_store::Store::open(&dir, Default::default()).unwrap().0);
 
-        let stale = delete(&store, "Twin", Some("pages/client-b/Twin.md")).unwrap_err();
-        assert_eq!(stale.kind(), io::ErrorKind::NotFound);
+        let stale = delete(&store, "Twin", Some("pages/client-b/Twin.md")).unwrap();
+        assert_eq!(stale, tine_store::PageOperation::Stale);
         assert_eq!(fs::read_to_string(&a).unwrap(), "- client a\n");
 
         fs::write(&b, "- client b\n").unwrap();

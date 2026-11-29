@@ -1,23 +1,25 @@
 //! Page deletion: by name ([`delete_page_expected`]) and by exact file
 //! ([`delete_page_file`]). Both hand the page host one deletion bound to the
-//! bytes their check read; the host's own read under the page lock refuses a
-//! difference (Q-P2b-5), so neither adds a file-removal path.
+//! bytes their check read; the host answers a difference `Stale` (Q-P2b-5),
+//! so neither adds a file-removal path. A target their own check finds
+//! changed answers `Stale` too, and nothing is deleted.
 use std::io;
 
 use tine_core::model::PageKind;
 use tine_store::{Area, FileRev, PageHost, PageId, PageOperation, Store, StoreError, WholeGraph};
 
-use super::{error, existing, load_error, text_file, validate_target};
+use super::{error, existing, load_error, text_file, validate_target, RewriteBlocked};
 use crate::store_error;
+use RewriteBlocked::StaleSource;
 
 /// Delete one named page or journal through the page host (GH #620, STEP3
 /// §12, Q-P2b-5). The identity checks run here against a refreshed
 /// inventory and a fresh read: twins refuse as ambiguous, and a displayed
-/// path that no longer holds the name is a stale target, unless a fresh read
+/// path that no longer holds the name answers `Stale`, unless a fresh read
 /// confirms that file is also absent (external deletion during
 /// confirmation), which succeeds without a write; an absent name with no
 /// displayed path is a no-op. The host's deletion is bound to the bytes the
-/// check read and refuses if its own read differs. The window waits for a
+/// check read and answers `Stale` if they changed. The window waits for a
 /// `Pending` deletion to publish (§4.4). Cost one stat walk of the graph's
 /// text files (O(P), [`Store::plan_view`]) plus the file's bytes.
 pub fn delete_page_expected(
@@ -29,13 +31,17 @@ pub fn delete_page_expected(
     expected_path: Option<&str>,
 ) -> io::Result<PageOperation> {
     let graph = store.plan_view().map_err(load_error)?;
-    let Some(id) = delete_target(&graph, name, kind, expected_path)? else {
+    let target = delete_target(&graph, name, kind, expected_path);
+    if let Err(Some(StaleSource { .. })) = target.as_ref().map_err(RewriteBlocked::of) {
+        return Ok(PageOperation::Stale);
+    }
+    let Some(id) = target? else {
         if let Some(path) = expected_path.filter(|path| !path.trim().is_empty()) {
             let file = text_file(store, path)?;
             match store.read(&file, Some(tine_store::PARSE_INPUT_MAX_BYTES)) {
                 Err(StoreError::NotFound(_)) => {}
                 Err(error) => return Err(store_error(error)),
-                Ok(_) => return Err(error(io::ErrorKind::NotFound, "stale page target")),
+                Ok(_) => return Ok(PageOperation::Stale),
             }
             // A conflicted draft of the vanished file is kept recoverably
             // before the window discards it (L9 review R1).
@@ -78,10 +84,10 @@ pub fn delete_target(
 /// consulted, and nothing else is written: the remaining claimants keep their
 /// bytes. Refusals: a path that is not a page file of this graph
 /// (`InvalidInput`; in-scope scenario: a frontend defect or web content
-/// passing a path), and bytes whose revision is not `base_rev`
-/// (`NotFound`, "stale page target"; in-scope scenario: an external editor,
-/// a sync delivery or another instance changed the file after the window
-/// read it, so the user would delete text they have not seen). A file already
+/// passing a path). Bytes whose revision is not `base_rev` answer `Stale`
+/// and delete nothing (in-scope scenario: an external editor, a sync
+/// delivery or another instance changed the file after the window read it,
+/// so the user would delete text they have not seen). A file already
 /// gone succeeds without a write, as for a delete by name (GH #620). Cost: one
 /// read of the file's bytes, no graph walk.
 pub fn delete_page_file(
@@ -105,6 +111,6 @@ pub fn delete_page_file(
         Ok((checked, rev)) if rev == FileRev::from(base_rev.to_owned()) => {
             Ok(host.delete(session, &page, Some(&checked[..])))
         }
-        Ok(_) => Err(error(io::ErrorKind::NotFound, "stale page target")),
+        Ok(_) => Ok(PageOperation::Stale),
     }
 }

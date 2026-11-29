@@ -457,6 +457,8 @@ enum Disposition {
     Pending,
     Waiting,
     Refused,
+    /// The base the request names is no longer the page's.
+    Stale,
     Disabled,
 }
 

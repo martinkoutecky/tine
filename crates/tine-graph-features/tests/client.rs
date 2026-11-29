@@ -1919,7 +1919,7 @@ fn page_merge_delete_and_rescue_match_legacy_bytes() {
         let page = tine_store::PageId::from("pages/delete.md");
         assert_eq!(
             host.delete(session, &page, Some(&stale[..])),
-            tine_store::PageOperation::Refused
+            tine_store::PageOperation::Stale
         );
         assert_eq!(disk_tree(&a), before_delete, "stale delete changed disk");
         assert_eq!(

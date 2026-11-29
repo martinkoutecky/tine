@@ -11,6 +11,7 @@ import { deletePage, flushPage, isConflicted, isDirty, pageByName, resetStore, s
 import { loadSingle } from "./workingSet";
 import { bindTestHost, type TestHost } from "./host/wiring.test.support";
 import { pageWritable } from "./edits/properties";
+import { msg } from "../i18n";
 
 let host: TestHost;
 beforeAll(() => initParser());
@@ -103,7 +104,7 @@ describe("delete semantics (master 695527da9)", () => {
     expect(await deleting).toBe(true);
     expect(recovery).toBe("last irreplaceable keystroke");
   });
-  it.each(["refused", "waiting", "pending", "uncertain", "superseded", "throw"])("L2-04: a %s delete retains conflicted input", async (outcome) => {
+  it.each(["refused", "stale", "waiting", "pending", "uncertain", "superseded", "throw"])("L2-04: a %s delete retains conflicted input", async (outcome) => {
     loadSingle({ name: "Clash", kind: "page", title: "Clash", pre_block: null, id: "pages/Clash.md", rev: "r1",
       blocks: [{ id: "c1", raw: "base", collapsed: false, children: [] }] });
     const admitted: Array<{ id: number; key: string }> = [];
@@ -124,6 +125,16 @@ describe("delete semantics (master 695527da9)", () => {
     expect(isConflicted("Clash")).toBe(true);
     const { doc } = await import("./model");
     expect(doc.byId.c1.raw).toBe("my irreplaceable draft");
+  });
+  it("a delete the host finds stale says the page target changed and keeps the page", async () => {
+    loadSingle({ name: "Plain", kind: "page", title: "Plain", pre_block: null, id: "pages/Plain.md", rev: "r1",
+      blocks: [{ id: "p1", raw: "base", collapsed: false, children: [] }] });
+    vi.spyOn(backend(), "pageDelete").mockResolvedValue("stale");
+    const report = vi.fn();
+    expect(await deletePage("Plain", "page", "pages/Plain.md", undefined, report)).toBe(false);
+    expect(report).toHaveBeenCalledWith(msg("delete-reason-target"));
+    expect(pageWritable("Plain")).toBe(true);
+    expect(pageByName("Plain")).toBeDefined();
   });
   it("deletes a page that is not loaded, by name", async () => {
     const remove = vi.spyOn(backend(), "pageDelete").mockResolvedValue("applied");

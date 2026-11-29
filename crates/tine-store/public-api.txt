@@ -1152,6 +1152,7 @@ pub enum tine_store::PageOperation
 pub tine_store::PageOperation::Applied
 pub tine_store::PageOperation::Pending
 pub tine_store::PageOperation::Refused
+pub tine_store::PageOperation::Stale
 pub tine_store::PageOperation::Superseded
 pub tine_store::PageOperation::Uncertain
 pub tine_store::PageOperation::Waiting

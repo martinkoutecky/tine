@@ -1,7 +1,8 @@
 //! Where a held page's newest text lives, and whether the host may let it
 //! go: the one reader of the facts behind the doors that drop a page, hand
 //! its key back to the watcher, leave it to its draft at a stop or a
-//! departure, or report it unsaved or owed.
+//! departure, report it unsaved or owed, or admit a change planned on its
+//! bytes.
 use super::*;
 use crate::FileRev;
 
@@ -173,6 +174,18 @@ impl<'a, F: HostIo> Holding<'a, F> {
     /// The key holds input that is not in its file ([`Self::reported`]).
     pub(super) fn unsaved(&self) -> bool {
         self.reported().is_some()
+    }
+
+    /// May a change planned on `base` (the page's full bytes, None for no
+    /// file) be admitted now: None admits; `Refused` while the key holds
+    /// input not in its file ([`Self::unsaved`], queued and applying
+    /// requests included); `Stale` when the held page's bytes are not
+    /// `base`. No I/O.
+    pub(super) fn admits(&self, base: Option<&[u8]>) -> Option<Disposition> {
+        if self.unsaved() {
+            return Some(Disposition::Refused);
+        }
+        (self.page().map(|page| page.buf.as_deref()) != Some(base)).then_some(Disposition::Stale)
     }
 
     /// The version `page_owed` lists for the key: admitted input always, at

@@ -144,9 +144,9 @@ pub(super) fn delete_named_page(slot: &GraphSlot, args: &Value) -> Result<Value,
     }
     if let Some(rev) = args.rev {
         if String::from(parsed.rev.clone()) != rev {
-            let mut body = ErrorBody::new("stale", "the page changed; read it again", false);
-            body.detail = Some(json!({"admitted":false,"rev":String::from(parsed.rev)}));
-            return Err(body);
+            return Err(stale(
+                json!({"admitted":false,"rev":String::from(parsed.rev)}),
+            ));
         }
     }
     // Count linked page referrers and references to every deleted block id,
@@ -179,38 +179,7 @@ pub(super) fn delete_named_page(slot: &GraphSlot, args: &Value) -> Result<Value,
     let result =
         crate::page_commands::with_host(slot, |host| host.delete(None, &page, Some(&bytes)))
             .map_err(host_failed)?;
-    match result {
-        PageOperation::Applied => {}
-        PageOperation::Waiting => {
-            return Err(refused(
-                "page-busy",
-                Some(&page),
-                "the page is busy; nothing changed",
-            ))
-        }
-        PageOperation::Refused => {
-            return Err(refused(
-                "host",
-                Some(&page),
-                "the host refused the deletion; nothing changed",
-            ))
-        }
-        PageOperation::Pending => {
-            return Err(apply_refused(
-                tine_store::ApplyRefusal::Unwritten(page.clone()),
-                &page,
-            ))
-        }
-        PageOperation::Superseded => {
-            return Err(apply_refused(
-                tine_store::ApplyRefusal::Superseded(page.clone()),
-                &page,
-            ))
-        }
-        PageOperation::Uncertain => {
-            return Err(apply_refused(tine_store::ApplyRefusal::Uncertain, &page))
-        }
-    }
+    host_deleted(result, &page)?;
     if let Some(window) = slot.window.get() {
         window.removed(page.as_str(), &parsed.doc.name, parsed.doc.kind);
     }
@@ -220,6 +189,40 @@ pub(super) fn delete_named_page(slot: &GraphSlot, args: &Value) -> Result<Value,
     );
     write::commit_if_in_run(slot, &page, Some(&bytes), None, &mut reply);
     Ok(reply)
+}
+
+/// The page changed since the caller read it; nothing was deleted.
+fn stale(detail: Value) -> ErrorBody {
+    let mut body = ErrorBody::new("stale", "the page changed; read it again", false);
+    body.detail = Some(detail);
+    body
+}
+
+/// The host's answer to a page deletion as this command's: `Ok` once applied.
+pub(super) fn host_deleted(result: PageOperation, page: &PageId) -> Result<(), ErrorBody> {
+    match result {
+        PageOperation::Applied => Ok(()),
+        PageOperation::Waiting => Err(refused(
+            "page-busy",
+            Some(page),
+            "the page is busy; nothing changed",
+        )),
+        PageOperation::Refused => Err(refused(
+            "host",
+            Some(page),
+            "the host refused the deletion; nothing changed",
+        )),
+        PageOperation::Stale => Err(stale(json!({"admitted": false, "page": page.as_str()}))),
+        PageOperation::Pending => Err(apply_refused(
+            tine_store::ApplyRefusal::Unwritten(page.clone()),
+            page,
+        )),
+        PageOperation::Superseded => Err(apply_refused(
+            tine_store::ApplyRefusal::Superseded(page.clone()),
+            page,
+        )),
+        PageOperation::Uncertain => Err(apply_refused(tine_store::ApplyRefusal::Uncertain, page)),
+    }
 }
 
 #[derive(Deserialize)]

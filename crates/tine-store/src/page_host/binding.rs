@@ -325,6 +325,8 @@ pub enum PageOperation {
     /// Refused (unsaved input, a stopped host; for a delete also a failed
     /// draft write, so nothing changed).
     Refused,
+    /// The page changed since the caller read it; nothing was deleted.
+    Stale,
     /// Admitted, but neither its answer nor its publication arrived within
     /// the bound: it may still complete; Tine keeps trying.
     Uncertain,

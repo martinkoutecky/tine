@@ -1061,9 +1061,10 @@ impl<F: ConformanceIo> Driver<F> {
             .map(|(dst, src)| (key(dst), key(src)))
             .collect();
         match self.host.apply(&effects, &moves) {
-            Disposition::Refused | Disposition::Disabled => Err(ApplyRefusal::Changed),
             Disposition::Waiting => Err(ApplyRefusal::Busy),
-            disposition => Ok(disposition),
+            disposition @ (Disposition::Applied | Disposition::Pending) => Ok(disposition),
+            // Refused, Stale, Disabled.
+            _ => Err(ApplyRefusal::Changed),
         }
     }
 

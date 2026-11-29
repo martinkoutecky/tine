@@ -41,11 +41,10 @@ impl PagePlan<'_> {
     /// (in-scope scenario: an external editor or sync service changes a
     /// referrer or `config.edn` between plan and commit; the caller replans).
     pub(super) fn stale_view(&self) -> Option<TxOutcome> {
-        let (rev, config) = self.view.as_ref()?;
-        let current = self.store.changes.rev();
-        if *rev == current && std::sync::Arc::ptr_eq(config, &self.store.config().config) {
+        if self.store.view_current(&self.view) {
             return None;
         }
+        let current = self.store.changes.rev();
         let file = FileId::from("logseq/config.edn".to_owned());
         let disk = FileRev::from_file(&self.store.graph.root.join(file.as_str())).ok();
         Some(TxOutcome::NotCommitted {

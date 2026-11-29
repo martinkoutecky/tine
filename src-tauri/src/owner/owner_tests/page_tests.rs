@@ -640,3 +640,24 @@ fn cli_graph_discovery_needs_logseq_config_not_a_bare_logseq_folder() {
         Some(graph.as_path())
     );
 }
+
+/// A deletion the host found stale (the page changed after the command read
+/// it) answers the command's `stale`, as its own revision check does; any
+/// other host refusal stays `refused` with reason `host`.
+#[test]
+fn a_stale_host_deletion_answers_stale_and_a_refusal_stays_host() {
+    use crate::owner::pages::host_deleted;
+    use tine_store::PageOperation;
+    let page = PageId::from("pages/a.md".to_owned());
+    let stale = host_deleted(PageOperation::Stale, &page).unwrap_err();
+    assert_eq!(stale.code, "stale");
+    assert_eq!(stale.message, "the page changed; read it again");
+    assert_eq!(
+        stale.detail,
+        Some(json!({"admitted": false, "page": "pages/a.md"}))
+    );
+    let refused = host_deleted(PageOperation::Refused, &page).unwrap_err();
+    assert_eq!(refused.code, "refused");
+    assert_eq!(refused.detail.unwrap()["reason"], "host");
+    assert!(host_deleted(PageOperation::Applied, &page).is_ok());
+}

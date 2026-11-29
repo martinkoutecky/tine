@@ -2687,8 +2687,8 @@ fn q_p2b_4_a_deletion_in_flight_is_owed_and_unpublished_until_its_file_is_gone()
 
 /// Q-P2b-5: the deletion is bound to the bytes the identity checks read. An
 /// external editor or sync service that changes the file between the checks
-/// and the host's operation read makes the deletion refuse, and the file
-/// keeps the new bytes (docs/storage-contract.md
+/// and the host's operation read makes the deletion answer `Stale`, and the
+/// file keeps the new bytes (docs/storage-contract.md
 /// `tine-store::page_host::delete`).
 #[test]
 fn q_p2b_5_a_deletion_refuses_when_the_file_changed_after_its_checks() {
@@ -2698,7 +2698,7 @@ fn q_p2b_5_a_deletion_refuses_when_the_file_changed_after_its_checks() {
     std::fs::write(live.root.join("pages/a.md"), "- external\n").unwrap();
     assert_eq!(
         live.host.delete(session, &page, Some(&b"- one\n"[..])),
-        PageOperation::Refused
+        PageOperation::Stale
     );
     assert_eq!(
         std::fs::read(live.root.join("pages/a.md")).unwrap(),

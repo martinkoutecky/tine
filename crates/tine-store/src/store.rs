@@ -1346,6 +1346,14 @@ impl Store {
         self.config_state.read().unwrap().clone()
     }
 
+    /// A planner's view, the graph revision and config it read, is still
+    /// current (none is): nothing published and no config delivered since.
+    pub(crate) fn view_current(&self, view: &Option<(GraphRev, Arc<tine_config::Config>)>) -> bool {
+        view.as_ref().is_none_or(|(rev, config)| {
+            self.changes.rev() == *rev && Arc::ptr_eq(config, &self.config().config)
+        })
+    }
+
     /// Test oracle: whether graph-wide answers are ready, without waiting
     /// for parsing or recovery. Production asks domain questions instead
     /// (`page_named` routes on readiness internally). `Ok(false)` means still loading; `Err(Failed)` means `page()`
