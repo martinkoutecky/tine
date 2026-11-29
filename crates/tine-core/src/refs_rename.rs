@@ -1292,46 +1292,37 @@ mod tests {
         }
     }
 
-    /// REG-MD-DIRECTIVE-RENAME-WS: renaming the page a Markdown `#+` directive's
-    /// key names rewrites only the key, keeping the whitespace after `#+`
-    /// (spaces, a tab, NBSP, NEL; LF and CRLF), byte for byte as develop does.
+    /// REG-MD-DIRECTIVE-RENAME-WS: a rename replaces only the bytes of the old
+    /// name in a property or directive key or value, keeping the whitespace
+    /// around it, over the generated cases (`key_ref_tests`) and the past
+    /// findings' inputs (the reviews of eeaea2fee F6 and a1ce3f8cd F1).
     #[test]
-    fn a_directive_key_rename_keeps_the_whitespace_after_the_hash_plus() {
+    fn a_rename_writes_the_new_name_in_the_name_slot_only() {
         let pages = HashMap::from([("old".into(), "New".into())]);
-        let mut wrong = Vec::new();
-        for ws in [" ", "   ", "\t", " \t ", "\u{a0}", "\u{85}"] {
-            for (before, after) in [
-                ("Title\n#+{ws}old: value", "Title\n#+{ws}new: value"),
-                ("Title\r\n#+{ws}old: value", "Title\r\n#+{ws}new: value"),
-                (
-                    "Title\n#+{ws}old: value\nBody\n",
-                    "Title\n#+{ws}new: value\nBody\n",
-                ),
-                (
-                    "Title\r\n#+{ws}old: value\r\nBody\r\n",
-                    "Title\r\n#+{ws}new: value\r\nBody\r\n",
-                ),
-                (
-                    "- Title\n  #+{ws}old: value\n",
-                    "- Title\n  #+{ws}new: value\n",
-                ),
-            ] {
-                let text = before.replace("{ws}", ws);
-                let got = crate::refs::rename_proposal(
-                    &text,
-                    false,
-                    &pages,
-                    FileNameFormat::TripleLowbar,
-                )
+        let rename = |text: &str, org| {
+            crate::refs::rename_proposal(text, org, &pages, FileNameFormat::TripleLowbar)
                 .map(|p| p.text)
-                .ok();
-                let want = after.replace("{ws}", ws);
-                if got.as_deref() != Some(&*want) {
-                    wrong.push((text, got));
-                }
-            }
+                .ok()
+        };
+        let cases = crate::reference_evidence::key_ref_tests::cases();
+        let wrong = (cases.iter())
+            .filter(|case| rename(&case.text, case.org).as_deref() != Some(&*case.want))
+            .map(|case| (&case.text, rename(&case.text, case.org)))
+            .collect::<Vec<_>>();
+        let n = cases.len();
+        assert!(wrong.is_empty(), "{} of {n}: {wrong:?}", wrong.len());
+        for text in [
+            "- Title\n  \u{1a}#+ old : value\n",
+            "- Title\n  \u{1a}#+\told\t: value\n",
+            "- Title\n  \u{1a}#+\u{c}old: value\n",
+            "- Title\n   \u{1a} #+old: value\n",
+            "- Title\n  #+tags: \u{1a}Old\n",
+            "Title\n#+ old: value\nBody\n",
+            "Title\r\n#+\u{85}old: value\r\nBody\r\n",
+        ] {
+            let want = text.replace("old", "new").replace("Old", "New");
+            assert_eq!(rename(text, false), Some(want), "{text:?}");
         }
-        assert!(wrong.is_empty(), "{} of 30 rows: {wrong:?}", wrong.len());
     }
 
     #[test]

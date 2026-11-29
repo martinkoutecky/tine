@@ -11,6 +11,8 @@ use std::ops::Range;
 use std::sync::OnceLock;
 
 #[cfg(test)]
+pub(crate) mod key_ref_tests;
+#[cfg(test)]
 mod name_slot_tests;
 mod plain_match;
 mod signature;
@@ -709,14 +711,61 @@ mod tests {
                 .collect::<Vec<_>>()
                 .join(";")
         };
-        // The key is the parser's part without the whitespace after `#+`
-        // (REG-MD-DIRECTIVE-RENAME-WS); its trailing whitespace stays.
-        assert_eq!(rows("Title\n#+ x: value"), "x|value");
-        assert_eq!(rows("Title\n#+\t\u{a0}\u{85}x : value"), "x |value");
+        // The key is the parser's part, whitespace included; the evidence
+        // walk trims it (`a_property_key_reference_is_its_trimmed_key_part`).
+        assert_eq!(rows("Title\n#+ x: value"), " x|value");
+        assert_eq!(
+            rows("Title\n#+\t\u{a0}\u{85}x : value"),
+            "\t\u{a0}\u{85}x |value"
+        );
         // The value is trimmed as Logseq trims it: U+FEFF goes, U+0085 stays.
         assert_eq!(rows("Title\n#+x: value\u{feff}"), "x|value");
         assert_eq!(rows("Title\n#+x: \u{85}value\u{85}"), "x|\u{85}value\u{85}");
         assert_eq!(rows("Title\r\n#+x: value \r\nafter"), "x|value");
+    }
+
+    /// REG-MD-DIRECTIVE-RENAME-WS: over the generated property and directive
+    /// cases, every key evidence range holds exactly the bytes the key's name
+    /// is read from (no edge whitespace); `Title\n#+ x: value` highlights `x`.
+    #[test]
+    fn a_property_key_reference_is_its_trimmed_key_part() {
+        fn keys(block: &crate::doc::DocBlock, out: &mut Vec<(String, String)>) {
+            for r in block.projection().reference_source().explicit {
+                if r.rule == "explicit_property_key" {
+                    out.push((r.name.clone(), block.raw()[r.range.clone()].to_owned()));
+                }
+            }
+            block.children.iter().for_each(|c| keys(c, out));
+        }
+        let (mut wrong, mut seen) = (Vec::new(), 0);
+        for case in key_ref_tests::cases() {
+            let doc = if case.org {
+                crate::org::parse_org(&case.text)
+            } else {
+                crate::doc::parse(&case.text)
+            };
+            let mut got = Vec::new();
+            if let (Some(pre), false) = (&doc.pre_block, case.org) {
+                keys(&crate::doc::DocBlock::new(pre.clone()), &mut got);
+            }
+            doc.roots.iter().for_each(|b| keys(b, &mut got));
+            for (name, bytes) in got {
+                seen += 1;
+                if bytes.trim() != bytes || property_key_norm(&bytes) != name {
+                    wrong.push((case.text.clone(), name, bytes));
+                }
+            }
+        }
+        assert!(seen > 1000, "{seen} key ranges");
+        assert!(wrong.is_empty(), "{} of {seen}: {wrong:?}", wrong.len());
+        let raw = "Title\n#+ x: value";
+        let (text, _) = crate::render::parse_projection(raw, false);
+        let key = project(raw, false, &text)
+            .explicit
+            .into_iter()
+            .find(|r| r.rule == "explicit_property_key")
+            .unwrap();
+        assert_eq!(key.range, 9..10);
     }
 
     #[test]

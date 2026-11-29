@@ -688,9 +688,6 @@ fn project_property_value(
 /// so its key and value are references as a property's are; Tine keeps the
 /// line where it is written, shown as text and no property, and reads those
 /// references there (REG-CM-MD-DIRECTIVE-LINK). Ranges in `raw`; O(blocks).
-/// The key range is the parser's key part without the whitespace after `#+`,
-/// so the evidence highlight and the rename slot both leave that whitespace
-/// alone (REG-MD-DIRECTIVE-RENAME-WS).
 pub(crate) fn markdown_directives(
     raw: &str,
     is_org: bool,
@@ -710,10 +707,7 @@ pub(crate) fn markdown_directives(
             key: name.clone(),
             value: value.clone(),
             line: at.part(raw, (*line)?)?,
-            key_range: at.part(raw, (*key)?).map(|k| {
-                let part = k.slice(raw);
-                super::block_regions::Range(k.1 - part.trim_start().len(), k.1)
-            })?,
+            key_range: at.part(raw, (*key)?)?,
             value_range: at.value(raw, (*value_span)?)?,
             region: usize::MAX,
             primary: false,
@@ -914,7 +908,13 @@ pub(crate) fn project_into(
         .chain(&directives)
     {
         let key = &property.key;
-        let key_range = property.key_range.0..property.key_range.1;
+        // A key's reference is its key part without the surrounding
+        // whitespace: the bytes `property_key_norm` reads the name from, so
+        // the highlight and the rename slot never cover whitespace
+        // (REG-MD-DIRECTIVE-RENAME-WS).
+        let part = property.key_range.slice(raw);
+        let start = property.key_range.1 - part.trim_start().len();
+        let key_range = start..start + part.trim().len();
         let offset = property.value_range.0;
         let value = property.value_range.slice(raw);
         project_property_key(projection, key, key_range.clone(), raw.len());
