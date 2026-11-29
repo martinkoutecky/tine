@@ -31,6 +31,15 @@ pub fn tine_graph_features::assets::save_asset(&tine_store::store::Store, &str, 
 pub fn tine_graph_features::assets::trash_asset(&tine_store::store::Store, &str) -> std::io::error::Result<tine_graph_features::assets::TrashOutcome>
 pub fn tine_graph_features::assets::validate_stream_asset(&tine_store::store::Store, &str) -> core::result::Result<(), tine_graph_features::assets::AssetAccessError>
 pub mod tine_graph_features::config
+pub enum tine_graph_features::config::FavoriteOp
+pub tine_graph_features::config::FavoriteOp::Place
+pub tine_graph_features::config::FavoriteOp::Place::before: core::option::Option<alloc::string::String>
+pub tine_graph_features::config::FavoriteOp::Place::name: alloc::string::String
+pub tine_graph_features::config::FavoriteOp::Remove(alloc::string::String)
+impl core::fmt::Debug for tine_graph_features::config::FavoriteOp
+pub fn tine_graph_features::config::FavoriteOp::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<'de> serde_core::de::Deserialize<'de> for tine_graph_features::config::FavoriteOp
+pub fn tine_graph_features::config::FavoriteOp::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub struct tine_graph_features::config::FavoritesAfter
 pub tine_graph_features::config::FavoritesAfter::names: alloc::vec::Vec<alloc::string::String>
 pub tine_graph_features::config::FavoritesAfter::page: core::option::Option<alloc::string::String>
@@ -49,7 +58,7 @@ pub fn tine_graph_features::config::set_default_home_page(&tine_store::store::St
 pub fn tine_graph_features::config::set_default_journal_template(&tine_store::store::Store, core::option::Option<&str>) -> std::io::error::Result<()>
 pub fn tine_graph_features::config::set_doc_mode_enter_for_new_block(&tine_store::store::Store, bool) -> std::io::error::Result<()>
 pub fn tine_graph_features::config::set_enable_tooltip(&tine_store::store::Store, bool) -> std::io::error::Result<()>
-pub fn tine_graph_features::config::set_favorites(&tine_store::store::Store, &[alloc::string::String], core::option::Option<&str>) -> std::io::error::Result<()>
+pub fn tine_graph_features::config::set_favorites(&tine_store::store::Store, &[tine_graph_features::config::FavoriteOp], core::option::Option<&str>) -> std::io::error::Result<()>
 pub fn tine_graph_features::config::set_guide_announced(&tine_store::store::Store, bool) -> std::io::error::Result<()>
 pub fn tine_graph_features::config::set_journal_page_title_format(&tine_store::store::Store, &str) -> std::io::error::Result<()>
 pub fn tine_graph_features::config::set_logical_outdenting(&tine_store::store::Store, bool) -> std::io::error::Result<()>

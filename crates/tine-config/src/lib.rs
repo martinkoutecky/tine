@@ -1842,6 +1842,11 @@ mod key_position_tests {
         );
         assert_eq!(at(":kk 1 :k 2", ":k"), Some(6), "token boundary");
         assert_eq!(at(":a 1 ; :k 2\n :b 3", ":k"), None, "comment");
+        assert_eq!(
+            at(":shadow {:k {:x 1}} :k 2", ":k"),
+            Some(20),
+            "a nested map's key is not the top-level key"
+        );
     }
 
     /// The readers answer through the same selector, so a keyword value never

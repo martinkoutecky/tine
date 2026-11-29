@@ -30,7 +30,7 @@ import { refreshAfterRename } from "./graph";
 import { applyOwnerPageRename, followPageIdentity, followRename } from "./document/graphRewrite";
 import { seedFavorites, favorites } from "./favorites";
 import { allPages, installPageIndex, refreshPageIndex, resetPageIndex } from "./pageIndex";
-import type { PageInventoryEntry } from "./types";
+import type { FavoriteOp, PageInventoryEntry } from "./types";
 
 interface Scenario {
   id: string;
@@ -68,9 +68,9 @@ const showList = (names: string[]) => `[${names.map((n) => JSON.stringify(n)).jo
 
 async function runScenario(s: Scenario): Promise<string[]> {
   const api = backend();
-  const written: { names: string[]; page: string | null }[] = [];
-  vi.spyOn(api, "setFavorites").mockImplementation(async (names: string[], page?: string | null) => {
-    written.push({ names: [...names], page: page ?? null });
+  const written: { ops: FavoriteOp[]; page: string | null }[] = [];
+  vi.spyOn(api, "setFavorites").mockImplementation(async (ops: FavoriteOp[], page?: string | null) => {
+    written.push({ ops: [...ops], page: page ?? null });
   });
   // The arrangement page's contents are not this check's question (the
   // backend rewrites its links); an unread page leaves the seeded flat list.
@@ -107,7 +107,7 @@ async function runScenario(s: Scenario): Promise<string[]> {
     } as never);
   }
   await settle();
-  if (written.length) diffs.push(`frontend wrote favorites: ${written.map((w) => showList(w.names)).join("; ")}`);
+  if (written.length) diffs.push(`frontend wrote favorites: ${written.map((w) => JSON.stringify(w.ops)).join("; ")}`);
   const shown = favorites().map((f) => f.name);
   if (JSON.stringify(shown) !== JSON.stringify(s.target.favorites)) {
     diffs.push(`frontend sidebar: target ${showList(s.target.favorites)}, shown ${showList(shown)}`);

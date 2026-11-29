@@ -14,6 +14,7 @@ import type {
 } from "./editor/queryIr";
 import type {
   BacklinkFilterContext,
+  FavoriteOp,
   BacklinkFilterTarget,
   AssetInfo,
   GuideCopyResult,
@@ -315,9 +316,10 @@ export interface Backend {
   queryFacets(scope: FacetScope): Promise<[string, string[]][]>;
   /** `icon::` property for each named page that has one (page-name → icon). */
   pageIcons(names: string[]): Promise<Record<string, string>>;
-  /** Persist favorited page names to config.edn `:favorites` and, when given,
-   *  the arrangement page to `:tine/favorites-page`, in one config write. */
-  setFavorites(names: string[], page?: string | null): Promise<void>;
+  /** Apply a favorites change to config.edn `:favorites` as the file holds it
+   *  and, when given, record the arrangement page as `:tine/favorites-page`,
+   *  in one config write. */
+  setFavorites(ops: FavoriteOp[], page?: string | null): Promise<void>;
   /** Persist (or clear) `:default-home {:page "…"}` through the graph config writer. */
   setDefaultHome(name: string | null): Promise<void>;
   /** Persist the task workflow to config.edn `:preferred-workflow`. */

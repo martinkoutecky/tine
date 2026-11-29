@@ -12,7 +12,7 @@ use tine_base::edn::{Form, Kind};
 /// locates its key here: the depth-blind keyword search returned a nested
 /// shadow first and the setter spliced over it (master DUP-3, 4ae2f6f4f).
 /// `None` when the key is absent or there is no balanced root map.
-pub fn find_top_level_keyword(s: &str, key: &str) -> Option<usize> {
+pub(crate) fn find_top_level_keyword(s: &str, key: &str) -> Option<usize> {
     let map = read_for_edit(s)??;
     edit_entry(&map, key).map(|(key, _)| key.span.start)
 }

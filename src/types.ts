@@ -179,6 +179,10 @@ export interface RenameSiteException {
   disposition: "unspellable" | "normalizedKey";
 }
 
+/** One change to config.edn `:favorites`, applied by the backend to the list
+ *  the file holds when it writes (`config::FavoriteOp`). */
+export type FavoriteOp = { remove: string } | { place: { name: string; before: string | null } };
+
 /** Favorites membership and arrangement page as the backend computed them. */
 export interface FavoritesAfter {
   names: string[];

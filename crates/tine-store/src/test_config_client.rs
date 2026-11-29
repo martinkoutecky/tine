@@ -6,7 +6,7 @@ use crate::model::Graph;
 use tine_graph_features::config;
 
 pub(crate) trait ConfigClient {
-    fn set_favorites(&self, names: &[String]) -> io::Result<()>;
+    fn set_favorites(&self, old: &[&str], new: &[&str]) -> io::Result<()>;
     fn set_preferred_workflow(&self, workflow: &str) -> io::Result<()>;
     fn set_default_journal_template(&self, name: Option<&str>) -> io::Result<()>;
     fn set_start_of_week(&self, n: u32) -> io::Result<()>;
@@ -15,8 +15,17 @@ pub(crate) trait ConfigClient {
 }
 
 impl ConfigClient for Graph {
-    fn set_favorites(&self, names: &[String]) -> io::Result<()> {
-        config::set_favorites(&open(self), names, None)
+    /// The change from the list `old` to `new`: each old name removed, then
+    /// each new one added at the end.
+    fn set_favorites(&self, old: &[&str], new: &[&str]) -> io::Result<()> {
+        let remove = old
+            .iter()
+            .map(|name| config::FavoriteOp::Remove(name.to_string()));
+        let place = new.iter().map(|name| config::FavoriteOp::Place {
+            name: name.to_string(),
+            before: None,
+        });
+        config::set_favorites(&open(self), &remove.chain(place).collect::<Vec<_>>(), None)
     }
 
     fn set_preferred_workflow(&self, workflow: &str) -> io::Result<()> {

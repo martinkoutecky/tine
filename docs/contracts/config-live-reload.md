@@ -171,11 +171,13 @@ unqualified key uses `:_/key` and a qualified key keeps its namespace. A missing
 final setting value in a closed map can be repaired. The saved map must pass a
 complete EDN read.
 
-## 5. What this does not close
+A favorites change reaches the store as operations on names (remove a name;
+place a name in front of another, or at the end), never as the list the window
+holds. The store applies them to the `:favorites` the file holds when the write
+runs, and again on a conflict retry, so a favorite added elsewhere in the
+meantime stays; removing a name the file no longer has does nothing.
 
-`:favorites` is written wholesale from the list the frontend holds. Live
-reload shrinks, but does not close, the window in which a favorite added
-elsewhere is overwritten by the next star toggled in Tine (master §6).
+## 5. What this does not close
 
 A crash between a rename's last page step and its config step leaves home and
 favorites naming the old page; the user re-picks them. No page content is at
@@ -198,6 +200,8 @@ lists the favorite under its old name, as OG never follows title:: edits.
 - crates/tine-store/tests/config_live_reload.rs::outside_settings_keep_parsed_pages_but_build_config_reparses
 - crates/tine-store/tests/config_live_reload.rs::own_build_config_change_still_reparses_pages
 - crates/tine-store/tests/og_perf_publish.rs::creates_and_a_favourite_toggle_list_and_open_no_other_page
+- crates/tine-graph-features/tests/favorites_config.rs::a_favorite_delivered_while_a_toggle_is_on_its_way_is_kept
+- src/favoritesLayout.test.ts
 - crates/tine-store/tests/og_perf_publish.rs::an_outside_favourite_edit_rescans_nothing_but_a_hidden_edit_does
 - crates/tine-store/tests/config_live_reload.rs::an_unsafe_delivered_config_keeps_the_served_one_and_pages_stay_observed
 - crates/tine-store/tests/config_live_reload.rs::a_removed_config_keeps_its_settings_until_it_returns

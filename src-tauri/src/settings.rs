@@ -1345,17 +1345,18 @@ mod tests {
     }
 }
 
-/// Favorites membership (`:favorites`) and, once the graph has one, the
-/// arrangement page (`:tine/favorites-page`), in one guarded config write.
+/// A favorites change (`:favorites`, applied to the list the file holds) and,
+/// once the graph has one, the arrangement page (`:tine/favorites-page`), in
+/// one guarded config write.
 #[tauri::command]
 pub(crate) async fn set_favorites(
-    names: Vec<String>,
+    ops: Vec<tine_graph_features::config::FavoriteOp>,
     page: Option<String>,
     state: GraphContext<'_>,
 ) -> Result<(), String> {
     let slot = slot_for_context(&state)?;
     crate::state::off_ui(move || {
-        tine_graph_features::config::set_favorites(&slot.store, &names, page.as_deref())
+        tine_graph_features::config::set_favorites(&slot.store, &ops, page.as_deref())
             .map_err(|e| e.to_string())
     })
     .await

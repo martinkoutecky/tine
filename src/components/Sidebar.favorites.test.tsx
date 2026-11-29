@@ -7,7 +7,8 @@ import { render } from "solid-js/web";
 import "../graph"; // installs the Favorites page door, as at app start
 import { backend } from "../backend";
 import type { EditKinds } from "../editKind";
-import type { PageDto } from "../types";
+import type { FavoriteOp, PageDto } from "../types";
+import { applyFavoriteOps } from "../favoriteOps.test.support";
 import { bindTestHost } from "../document/host/wiring.test.support";
 import { contextMenu, favorites, seedFavorites, setContextMenu, setRecentPages } from "../ui";
 import { openJournals, route } from "../router";
@@ -31,11 +32,14 @@ const touch = (type: string, x: number, y: number) => {
 
 /** What the page host was handed: each submitted page and its edit kinds. */
 let saved: { page: PageDto; kinds: EditKinds }[];
+/** Each config write's resulting `:favorites` (the fake file, seeded by `mount`) and page. */
 let configWrites: [string[], string | null | undefined][];
+let configNames: string[];
 beforeEach(async () => {
   await bindTestHost();
   saved = [];
   configWrites = [];
+  configNames = [];
   // The store holds what the page host took (it publishes every take), at the
   // revision the host answers an Open with.
   vi.spyOn(backend(), "getPage").mockImplementation(async (name: string) => {
@@ -48,7 +52,10 @@ beforeEach(async () => {
     saved.push({ page: args[3], kinds: args[6] });
     return submit(...args);
   });
-  vi.spyOn(backend(), "setFavorites").mockImplementation(async (names: string[], page?: string | null) => { configWrites.push([names, page]); });
+  vi.spyOn(backend(), "setFavorites").mockImplementation(async (ops: FavoriteOp[], page?: string | null) => {
+    configNames = applyFavoriteOps(configNames, ops);
+    configWrites.push([configNames, page]);
+  });
 });
 afterEach(async () => {
   await settle();
@@ -61,6 +68,7 @@ afterEach(async () => {
 
 function mount(names = ["Alpha", "Beta", "Gamma"], onActiveNavigationComplete?: () => void) {
   seedFavorites(names);
+  configNames = [...names];
   const root = document.createElement("div");
   document.body.appendChild(root);
   const dispose = render(() => <Sidebar onActiveNavigationComplete={onActiveNavigationComplete} />, root);

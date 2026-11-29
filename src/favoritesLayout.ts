@@ -12,7 +12,7 @@
 //
 // One node type. Every bullet round-trips verbatim; a blank bullet is dropped
 // but its children are kept.
-import type { BlockDto, Format, PageKind } from "./types";
+import type { BlockDto, FavoriteOp, Format, PageKind } from "./types";
 import { linkTarget } from "./pageIndex";
 import { pageIdentityKey } from "./pageIdentity";
 import { parseBlock } from "./render/parse";
@@ -93,6 +93,33 @@ export function layoutMembers(layout: FavLayout): FavItem[] {
     ...(node.target ? [{ name: node.target, kind: node.kind ?? itemKind(node.target) }] : []),
     ...layoutMembers(node.children),
   ]);
+}
+
+/** The `:favorites` change from `before` to `after` as backend operations:
+ *  the removals, then, from the end, each name that is new or out of order
+ *  placed in front of its successor. Names keeping their relative order (one
+ *  longest increasing run) stay where the file has them, so the operations
+ *  reapply over a list another writer changed meanwhile. O(n log n). */
+export function favoritesChange(before: string[], after: string[]): FavoriteOp[] {
+  const kept = new Set(after);
+  const ops: FavoriteOp[] = [...new Set(before)].filter((name) => !kept.has(name)).map((remove) => ({ remove }));
+  const at = new Map<string, number>();
+  before.forEach((name, i) => { if (!at.has(name)) at.set(name, i); });
+  const tails: number[] = []; // per run length, the index in `after` ending the lowest such run
+  const prev = after.map(() => -1);
+  after.forEach((name, i) => {
+    const p = at.get(name);
+    if (p === undefined) return;
+    let lo = 0, hi = tails.length;
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (at.get(after[tails[mid]])! < p) lo = mid + 1; else hi = mid; }
+    prev[i] = lo > 0 ? tails[lo - 1] : -1;
+    tails[lo] = i;
+  });
+  const stays = new Set<number>();
+  for (let i = tails.at(-1) ?? -1; i >= 0; i = prev[i]) stays.add(i);
+  for (let i = after.length - 1; i >= 0; i--)
+    if (!stays.has(i)) ops.push({ place: { name: after[i], before: after[i + 1] ?? null } });
+  return ops;
 }
 
 /** Fold a membership list into the arrangement: a removed favorite's children
