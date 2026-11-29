@@ -398,7 +398,10 @@ fn physical_step(fs: &mut ModelFs, phase: Phase) -> io::IoResult<()> {
     match phase {
         Phase::Read => fs.read_page("a.md").map(|_| ()),
         Phase::PageTemp => fs.page_temp("new.md", &text(3)),
-        Phase::PageRename => fs.page_rename("a.md"),
+        Phase::PageRename => {
+            let current = fs.alpha("a.md", false);
+            fs.page_publish("a.md", current.as_deref()).map(|_| ())
+        }
         Phase::PageSync => fs.page_sync("a.md").map(|_| ()),
         Phase::TrashMove => fs.trash_move("a.md", "payload").result,
         Phase::TrashSync => fs.trash_sync("a.md", "payload").map(|_| ()),
@@ -535,9 +538,10 @@ fn m2_driver_rejects_escape_even_on_disabled_step() {
     d.host
         .fs
         .apply_env(EnvStep::SymlinkSwap("pages/sub".into()));
-    assert!(d.host.fs.page_rename(&key(0)).is_err());
+    let current = d.host.fs.alpha(&key(0), false);
+    assert!(d.host.fs.page_publish(&key(0), current.as_deref()).is_err());
     d.host.fs.assert_no_escapes();
-    // Same physical mutation as page_rename, deliberately bypassing only its
+    // Same physical mutation as page_publish, deliberately bypassing only its
     // adapter guard. α alone cannot see the changed, out-of-domain bytes.
     d.host.fs.publish_page(&key(0));
     assert_eq!(d.host.fs.files["graph/0000.md"], text(3).unwrap());

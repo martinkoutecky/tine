@@ -258,8 +258,9 @@ fn m4_c7_model_partial_external_reads_conflict_without_publishing() {
                 assert_eq!(h.pages[PAGE].base, Base::Known(bytes(&EXTERNAL[..prefix])));
                 h.fs.external(PAGE, bytes(EXTERNAL), true);
             } else {
+                // The save's base comparison is its publication's own read.
                 h.fs.inject_env(
-                    Phase::Read,
+                    Phase::PageRename,
                     0,
                     EnvStep::ExternalInPlace(PAGE.into(), Arc::from(EXTERNAL), prefix),
                 );
@@ -270,8 +271,13 @@ fn m4_c7_model_partial_external_reads_conflict_without_publishing() {
                 assert_eq!(h.pages[PAGE].obs, Some(bytes(&EXTERNAL[..prefix])));
             }
             assert_eq!(h.pages[PAGE].buf, bytes(INPUT));
-            assert!(!h.fs.calls.contains(&Phase::PageRename));
+            // The publication compared and refused: nothing was renamed.
+            assert!(!h
+                .events
+                .iter()
+                .any(|e| matches!(e, Event::Renamed { .. } | Event::Published { .. })));
             if !at_open {
+                assert_eq!(h.fs.alpha(PAGE, false), bytes(&EXTERNAL[..prefix]));
                 h.fs.external(PAGE, bytes(EXTERNAL), true);
             }
             assert_eq!(h.fs.alpha(PAGE, false), bytes(EXTERNAL));
@@ -431,7 +437,7 @@ fn assert_model_aliases_refused(pairs: &[(&str, &str)]) {
         assert_eq!(fs.read_page("creating-key").unwrap(), bytes(OLD));
         fs.page_temp("creating-key", &bytes(INPUT)).unwrap();
         assert_eq!(
-            fs.page_rename("creating-key").unwrap_err().kind,
+            fs.page_publish("creating-key", Some(OLD)).unwrap_err().kind,
             ErrorKind::Collision
         );
         assert_eq!(fs.alpha(existing, false), bytes(OLD));
@@ -458,7 +464,7 @@ fn assert_model_aliases_refused(pairs: &[(&str, &str)]) {
         fs.external(existing, bytes(OLD), true);
         assert_eq!(fs.case_alias(proposed), None);
         fs.page_temp(proposed, &bytes(INPUT)).unwrap();
-        fs.page_rename(proposed).unwrap();
+        fs.page_publish(proposed, None).unwrap();
         fs.page_sync(proposed).unwrap();
         assert_eq!(fs.alpha(existing, true), bytes(OLD));
         assert_eq!(fs.alpha(proposed, true), bytes(INPUT));
@@ -484,7 +490,7 @@ fn sb1_c8_model_respelled_key_can_still_save_its_own_file() {
         );
         assert_eq!(fs.read_page("same-key").unwrap(), bytes(OLD));
         fs.page_temp("same-key", &bytes(INPUT)).unwrap();
-        fs.page_rename("same-key").unwrap();
+        fs.page_publish("same-key", Some(OLD)).unwrap();
         fs.page_sync("same-key").unwrap();
         assert_eq!(fs.alpha("same-key", true), bytes(INPUT));
     }

@@ -321,7 +321,8 @@ fn save_with_publication_read(
 ) -> (Outcome, Option<&'static str>) {
     assert_eq!(f.host.start_save(page), Disposition::Pending);
     let start = f.host.events.len();
-    while f.host.job.as_ref().unwrap().phase != SavePhase::Rename {
+    // The step before the publication (the comparison and the rename).
+    while f.host.job.as_ref().unwrap().phase != SavePhase::Check {
         f.host.advance_save();
     }
     let path = f.graph.join(page);
@@ -696,11 +697,22 @@ fn failed_fsync_and_failed_rename_leave_original_bytes_and_report_failed() {
 fn a_failed_save_carries_its_platform_step_and_os_error() {
     let mut f = Fixture::new();
     f.edit("c.md", "mine");
+    let before: Vec<_> = fs::read_dir(&f.graph)
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .collect();
     assert_eq!(f.host.start_save("c.md"), Disposition::Pending);
     f.host.advance_save(); // synced temp
-    f.host.advance_save(); // absent base guard
-    fs::write(f.graph.join("c.md"), b"other").unwrap();
-    f.host.advance_save(); // real EEXIST
+                           // An occupant is now read and adopted before the publication, and one
+                           // inside it answers `Changed`; remove the temp so the no-replace rename
+                           // itself fails (ENOENT).
+    for entry in fs::read_dir(&f.graph).unwrap() {
+        let path = entry.unwrap().path();
+        if path.is_file() && !before.contains(&path) {
+            fs::remove_file(path).unwrap();
+        }
+    }
+    f.host.advance_save(); // absent base, guard, failed rename
     let cause = f
         .host
         .events
@@ -725,7 +737,7 @@ fn a_failed_save_carries_its_platform_step_and_os_error() {
     let step = "MoveFileExW(MOVEFILE_WRITE_THROUGH)";
     assert_eq!(cause.operation, Some(step));
     #[cfg(not(target_os = "windows"))]
-    assert_eq!(cause.os_error, Some(libc::EEXIST));
+    assert_eq!(cause.os_error, Some(libc::ENOENT));
 }
 
 #[test]
@@ -742,17 +754,18 @@ fn create_race_after_guard(flag_refused: bool) {
     f.edit("c.md", "mine");
     assert_eq!(f.host.start_save("c.md"), Disposition::Pending);
     f.host.advance_save(); // synced temp
-    f.host.advance_save(); // absent base guard
     fs::write(f.graph.join("c.md"), b"other").unwrap();
     tine_files::no_replace::REFUSE_NOREPLACE_FLAG.with(|flag| flag.set(flag_refused));
-    f.host.advance_save(); // real EEXIST
+    f.host.advance_save(); // the publication's read finds the occupant
     tine_files::no_replace::REFUSE_NOREPLACE_FLAG.with(|flag| flag.set(false));
     assert_eq!(fs::read(f.graph.join("c.md")).unwrap(), b"other");
-    assert!(f.host.events.iter().any(|e| matches!(
+    // Develop failed one attempt here and observed the conflict after it;
+    // the publication now reads the occupant first: a conflict, no failure.
+    assert!(!f.host.events.iter().any(|e| matches!(
         e,
         Event::SaveOutcome { page, outcome: Outcome::Failed, .. } if page == "c.md"
     )));
-    assert_eq!(f.host.observe("c.md"), Disposition::Applied);
+    assert!(f.host.job.is_none());
     assert!(f.host.pages["c.md"].conflict);
     assert_eq!(
         f.host.pages["c.md"].buf.as_deref(),
@@ -772,7 +785,7 @@ fn graph_unsupported_is_distinct_and_does_not_refuse_betas_tolerated_set() {
         assert_eq!(f.host.fs.page_sync("a.md"), Ok(Witness::Unsupported));
         f.edit("a.md", "mine");
         assert_eq!(f.host.start_save("a.md"), Disposition::Pending);
-        for _ in 0..3 {
+        for _ in 0..2 {
             f.host.advance_save();
         }
         tine_files::directory_durability::SYNC_ERROR.with(|error| error.set(Some(kind)));
@@ -787,7 +800,7 @@ fn missing_directory_sync_is_an_uncertain_save_not_unsupported() {
     let mut f = Fixture::new();
     f.edit("a.md", "mine");
     assert_eq!(f.host.start_save("a.md"), Disposition::Pending);
-    for _ in 0..3 {
+    for _ in 0..2 {
         f.host.advance_save();
     }
     tine_files::directory_durability::SYNC_ERROR
@@ -808,7 +821,7 @@ fn post_rename_sync_error_is_tagged_uncertain_and_retry_preserves_input() {
     let mut f = Fixture::new();
     f.edit("a.md", "mine");
     assert_eq!(f.host.start_save("a.md"), Disposition::Pending);
-    for _ in 0..3 {
+    for _ in 0..2 {
         f.host.advance_save();
     }
     tine_files::directory_durability::SYNC_ERROR
@@ -2396,11 +2409,13 @@ fn a_real_alternate_extension_twin_fails_or_annotates_a_creating_save() {
 
     let mut f = Fixture::new();
     f.edit("c.md", "created");
+    // The twin arrives after the creation guard: during the publication's
+    // own read, right after the rename (no step boundary comes earlier).
+    let twin = f.graph.join("c.org");
+    crate::model::READ_PARSE_BYTES_HOOK.with(|hook| {
+        *hook.borrow_mut() = Some(Box::new(move || fs::write(&twin, b"* org").unwrap()));
+    });
     assert_eq!(f.host.start_save("c.md"), Disposition::Pending);
-    while f.host.job.as_ref().unwrap().phase != SavePhase::Rename {
-        f.host.advance_save();
-    }
-    fs::write(f.graph.join("c.org"), b"* org").unwrap();
     while f.host.job.is_some() {
         f.host.advance_save();
     }

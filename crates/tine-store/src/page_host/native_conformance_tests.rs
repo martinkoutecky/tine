@@ -4,7 +4,9 @@
 //! API witnesses, not power-cut evidence. Power and speculative `.fail()` forks
 //! stay ModelFs-only, explicitly excluded by the corpus selector below.
 use super::*;
-use crate::page_host::io::{DraftStatus, IoResult, MoveResult, SourceWitness, Witness};
+use crate::page_host::io::{
+    DraftStatus, IoResult, MoveResult, PagePublished, SourceWitness, Witness,
+};
 use crate::page_host::production::ProductionIo;
 use std::fs;
 use std::io;
@@ -62,7 +64,7 @@ fn l9_native_and_model_refuse_the_same_detached_root_phases() {
                 match phase {
                     Phase::Read => fs.read_page("a.md").map(|_| ()),
                     Phase::PageTemp => fs.page_temp("a.md", &Some(Arc::from(&b"typed"[..]))),
-                    Phase::PageRename => fs.page_rename("a.md"),
+                    Phase::PageRename => fs.page_publish("a.md", None).map(|_| ()),
                     Phase::PageSync => fs.page_sync("a.md").map(|_| ()),
                     Phase::TrashMove => fs.trash_move("a.md", "payload").result,
                     _ => unreachable!(),
@@ -283,12 +285,7 @@ impl ConformanceIo for NativeFs {
         match &bytes {
             Some(bytes) => {
                 if durable {
-                    tine_files::atomic_file::atomic_write_with_check(
-                        &self.graph.join(page),
-                        bytes,
-                        || Ok(()),
-                    )
-                    .unwrap();
+                    tine_files::atomic_file::atomic_write(&self.graph.join(page), bytes).unwrap();
                 } else {
                     fs::write(self.graph.join(page), bytes).unwrap();
                 }
@@ -361,11 +358,11 @@ impl HostIo for NativeFs {
             |fs| fs.page_temp(page, bytes),
         )
     }
-    fn page_rename(&mut self, page: &str) -> IoResult<()> {
+    fn page_publish(&mut self, page: &str, expected: Option<&[u8]>) -> IoResult<PagePublished> {
         self.phase(
             Phase::PageRename,
-            |fs| fs.page_rename(page),
-            |fs| fs.page_rename(page),
+            |fs| fs.page_publish(page, expected),
+            |fs| fs.page_publish(page, expected),
         )
     }
     fn page_sync(&mut self, page: &str) -> IoResult<Witness> {
@@ -614,11 +611,11 @@ fn native_temp_rename_sync_faults_preserve_whole_bytes_and_retry() {
             Phase::PageTemp => fs.page_temp(&page, &new),
             Phase::PageRename => {
                 fs.page_temp(&page, &new).unwrap();
-                fs.page_rename(&page)
+                fs.page_publish(&page, old.as_deref()).map(|_| ())
             }
             Phase::PageSync => {
                 fs.page_temp(&page, &new).unwrap();
-                fs.page_rename(&page).unwrap();
+                fs.page_publish(&page, old.as_deref()).unwrap();
                 fs.page_sync(&page).map(|_| ())
             }
             _ => unreachable!(),
@@ -636,8 +633,9 @@ fn native_temp_rename_sync_faults_preserve_whole_bytes_and_retry() {
             }
         );
         // Repeating from preparation is safe after any of the three errors.
+        let current = fs.read_page(&page).unwrap();
         fs.page_temp(&page, &new).unwrap();
-        fs.page_rename(&page).unwrap();
+        fs.page_publish(&page, current.as_deref()).unwrap();
         fs.page_sync(&page).unwrap();
         fs.page_finish(&page);
         fs.crash(); // adapter reattach, explicitly not an OS process kill

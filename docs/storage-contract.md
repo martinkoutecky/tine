@@ -13,8 +13,13 @@ Every such write takes one recipe, `PreparedWrite` in
 `.{name}.{pid}.{seq}{tag}.tmp` (tag `""` for a replacing write, `.new`,
 `.private` (owner-only from creation), `.restore` or `.capture`; a long name's
 stem is cut so the temporary fits whenever the name does) is written and
-fsynced, the caller's final guard runs, the file is renamed into place
-(no-clobber for a create) and its directory is fsynced: one temporary file,
+fsynced; a write over a base then makes its final comparison
+(`PreparedWrite::publish_if`: the target read up to one byte past the base,
+then compared) after the temporary is durable, immediately before the page
+host's containment check and the rename, with nothing else between; the file is
+renamed into place (no-clobber for a create, the kernel's comparison) and its
+directory is fsynced. Another program's write landing between the start of
+that read and the rename call is still overwritten (the R1 window). One temporary file,
 two fsyncs and one rename per write, whether the source is bytes or a
 byte-capped open file (on Windows a graph folder's rename is write-through and
 its directory is not flushed). Restore's directory-handle copy and a streamed
@@ -3046,8 +3051,8 @@ seam (`page_host/production.rs`, `cost_counters`). No transport bytes.
 ### Rename reads (GH #623, QF3b)
 
 A rename opens each rewritten referrer five times: the planner's read,
-PagePlan's base-revision stage, the host admission load, the final guard inside
-`atomic_write_with_check`, and the publication read. The planner names only
+PagePlan's base-revision stage, the host admission load, the final comparison
+inside `PreparedWrite::publish_if`, and the publication read. The planner names only
 the renamed page's own files (`WholeGraph::inventory(InventoryScope::FilesAtOrUnder)`), not the
 whole-graph inventory. It queues each unmoved, marker-free referrer with
 `PagePlan::rewrite_refs_prepared` and the old/new text already selected by

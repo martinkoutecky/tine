@@ -24,7 +24,7 @@ const TEMP_NAME_FLOOR: usize = 100;
 /// never taken for Tine's.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TempTag {
-    /// A replacing save ([`atomic_write_with_check`], the page host).
+    /// A replacing save ([`atomic_write`], [`PreparedWrite::publish_if`]).
     Replace,
     /// A create-new publication ([`atomic_write_new`]).
     New,
@@ -459,9 +459,9 @@ pub enum Mode {
 
 /// The one write-temp, fsync, rename recipe (`docs/storage-contract.md`), split at
 /// its synced-temp barrier: [`PreparedWrite::prepare`] leaves a written and
-/// fsynced same-directory temp, and the caller's base-revision check runs
-/// between it and [`PreparedWrite::publish`]. The caller retains its base guard
-/// and page lock through publication and sync. Cost per write: 1 temp file, 1
+/// fsynced same-directory temp, and [`PreparedWrite::publish_if`] makes the
+/// caller's base-revision comparison as the last step before the rename. The
+/// caller retains its page lock through publication and sync. Cost per write: 1 temp file, 1
 /// file fsync, 1 rename, plus 1 directory fsync in
 /// [`PreparedWrite::publish_and_sync`] (the page host syncs the directory
 /// itself, for its witness).
@@ -517,6 +517,48 @@ impl PreparedWrite {
     /// Rename the temp onto the target: no-replace for a `create`, else
     /// replace. The caller owns the directory sync.
     pub fn publish(mut self, create: bool) -> io::Result<()> {
+        self.rename(create)
+    }
+
+    /// Publish only while the target still holds `expected` (`None`: absent,
+    /// published no-replace, the kernel's comparison). The target is read up
+    /// to `expected.len() + 1` bytes and compared; then `last` runs (the
+    /// caller's containment check; a no-op for the transaction) and the
+    /// rename follows, with nothing else between. On `Changed` the temporary
+    /// file stays prepared, so the caller may publish again or drop it. The
+    /// caller owns the directory sync.
+    pub fn publish_if(
+        &mut self,
+        expected: Option<&[u8]>,
+        last: impl FnOnce() -> io::Result<()>,
+    ) -> io::Result<Published> {
+        if let Some(expected) = expected {
+            let file = match fs::File::open(&self.target) {
+                Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                    return Ok(Published::Changed { absent: true })
+                }
+                file => file.map_err(at("open target before rename"))?,
+            };
+            let mut current = Vec::with_capacity(expected.len() + 1);
+            io::Read::read_to_end(
+                &mut io::Read::take(file, expected.len() as u64 + 1),
+                &mut current,
+            )
+            .map_err(at("read target before rename"))?;
+            if current != expected {
+                return Ok(Published::Changed { absent: false });
+            }
+        }
+        last()?;
+        match self.rename(expected.is_none()) {
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists && expected.is_none() => {
+                Ok(Published::Changed { absent: false })
+            }
+            result => result.map(|()| Published::Done),
+        }
+    }
+
+    fn rename(&mut self, create: bool) -> io::Result<()> {
         if create {
             super::no_replace::move_file_noreplace(&self.temporary, &self.target)?;
         } else {
@@ -537,6 +579,17 @@ impl PreparedWrite {
         self.publish(create)?;
         sync_target_directory(&dir)
     }
+}
+
+/// The outcome of a guarded publication ([`PreparedWrite::publish_if`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Published {
+    Done,
+    /// The target no longer holds the expected bytes (`absent`: it is gone);
+    /// nothing was renamed.
+    Changed {
+        absent: bool,
+    },
 }
 
 impl Drop for PreparedWrite {
@@ -665,7 +718,7 @@ pub fn atomic_write_new(path: &Path, bytes: &[u8]) -> io::Result<()> {
         .publish_and_sync(true)
 }
 
-/// [`atomic_write_with_check`] without a check, owner-only ([`Mode::Private`];
+/// [`atomic_write`], owner-only ([`Mode::Private`];
 /// temp tag `.private`). Only the app's `device_io` calls it.
 #[allow(dead_code)]
 pub fn atomic_write_private(path: &Path, bytes: &[u8]) -> io::Result<()> {
@@ -709,17 +762,12 @@ pub fn sync_file_handle(file: &fs::File) -> io::Result<()> {
     file.sync_all()
 }
 
-/// A replacing write of `bytes` whose `check` (the caller's base-revision
-/// guard) runs after the temp is synced and before the rename.
-pub fn atomic_write_with_check(
-    path: &Path,
-    bytes: &[u8],
-    check: impl FnOnce() -> io::Result<()>,
-) -> io::Result<()> {
-    let prepared =
-        PreparedWrite::prepare(path, Source::Bytes(bytes), Mode::Default, TempTag::Replace)?;
-    check()?;
-    prepared.publish_and_sync(false)
+/// An unguarded replacing write of `bytes`: for files no
+/// other program writes (app data) and test fixtures. A caller with a base
+/// guards it with [`PreparedWrite::publish_if`].
+pub fn atomic_write(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    PreparedWrite::prepare(path, Source::Bytes(bytes), Mode::Default, TempTag::Replace)?
+        .publish_and_sync(false)
 }
 
 /// User file names shaped like Tine's temps that no Tine version writes (an
@@ -1112,5 +1160,68 @@ mod tests {
         }
         assert_eq!(prefixed_name("s__", "A.md"), "s__A.md");
         assert_eq!(marked_name("A", "_1", ".pdf"), "A_1.pdf");
+    }
+
+    /// The guarded publication compares the whole target (a longer file with
+    /// the expected prefix differs), keeps the temp on `Changed` so it can
+    /// publish again, refuses an occupant for a create, and runs `last` after
+    /// the comparison: a write landing there is still overwritten (the
+    /// residual window).
+    #[test]
+    fn publish_if_compares_then_runs_last_then_renames() {
+        let dir = tempfile::tempdir().unwrap();
+        let target = dir.path().join("a.md");
+        let prepare = || {
+            PreparedWrite::prepare(
+                &target,
+                Source::Bytes(b"mine"),
+                Mode::Default,
+                TempTag::Replace,
+            )
+            .unwrap()
+        };
+        fs::write(&target, b"base plus").unwrap();
+        let mut prepared = prepare();
+        let unrun = || -> io::Result<()> { panic!("`last` runs only after an equal comparison") };
+        assert_eq!(
+            prepared.publish_if(Some(b"base"), unrun).unwrap(),
+            Published::Changed { absent: false }
+        );
+        assert_eq!(fs::read(&target).unwrap(), b"base plus");
+        assert!(prepared.temporary.exists(), "the temp stays prepared");
+        let refused = prepared.publish_if(Some(b"base plus"), || Err(io::Error::other("moved")));
+        assert!(refused.is_err());
+        assert_eq!(fs::read(&target).unwrap(), b"base plus");
+        let late = || fs::write(&target, b"another program");
+        assert_eq!(
+            prepared.publish_if(Some(b"base plus"), late).unwrap(),
+            Published::Done
+        );
+        assert_eq!(fs::read(&target).unwrap(), b"mine");
+        drop(prepared);
+        assert_eq!(
+            fs::read_dir(dir.path()).unwrap().count(),
+            1,
+            "no temp is left"
+        );
+
+        fs::remove_file(&target).unwrap();
+        let mut prepared = prepare();
+        assert_eq!(
+            prepared.publish_if(Some(b"mine"), || Ok(())).unwrap(),
+            Published::Changed { absent: true }
+        );
+        fs::write(&target, b"occupant").unwrap();
+        assert_eq!(
+            prepared.publish_if(None, || Ok(())).unwrap(),
+            Published::Changed { absent: false }
+        );
+        assert_eq!(fs::read(&target).unwrap(), b"occupant");
+        fs::remove_file(&target).unwrap();
+        assert_eq!(
+            prepared.publish_if(None, || Ok(())).unwrap(),
+            Published::Done
+        );
+        assert_eq!(fs::read(&target).unwrap(), b"mine");
     }
 }
