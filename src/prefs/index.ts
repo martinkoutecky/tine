@@ -1,7 +1,7 @@
 // The window's device preferences kept in the webview's localStorage. Each entry states its key, its default and
 // which values are valid, once; this file is the only code that reads or writes that storage. Owners keep the
 // window's current value (their signals) and the side effects of a change.
-import { msg } from "../i18n";
+import { msg, type Msg } from "../i18n";
 import { pushToast } from "../toasts";
 
 type Key = string | ((sub: string) => string);
@@ -28,7 +28,7 @@ function choice<K extends Key, const C extends readonly [string, ...string[]]>(k
   return { ...e, choices };
 }
 /** A number read with `Number`; a non-finite write stores the default. */
-const num = <K extends Key>(key: K, def: number, coerce: (n: number) => number) =>
+const num = <K extends Key>(key: K, def: number, coerce = (n: number) => n) =>
   entry(key, def, (raw) => {
     const x = raw.trim() === "" ? NaN : Number(raw);
     return Number.isFinite(x) && coerce(x) === x ? x : undefined;
@@ -75,8 +75,9 @@ const PREFS = {
   rightSidebarOpen: bool("logseq-claude.rightSidebarOpen", false),
   theme: choice("logseq-claude.theme", ["light", "dark", "system"]),
   zoom: num("logseq-claude.zoom", 1, (n) => clamp(0.5, 3, Math.round(n * 100) / 100)),
-  sidebarWidth: num("logseq-claude.sidebarWidth", 246, (n) => clamp(180, 600, n)),
-  rightSidebarWidth: num("logseq-claude.rightSidebarWidth", 360, (n) => clamp(220, 4096, n)),
+  /** Any finite width; its bounds depend on the window, so the owner (sidebarSizing) applies them. */
+  sidebarWidth: num("logseq-claude.sidebarWidth", 246),
+  rightSidebarWidth: num("logseq-claude.rightSidebarWidth", 360),
   commentMarginHidden: bool("logseq-claude.comment-margin-hidden", false),
   commentsInPopup: bool("logseq-claude.comments-in-popup", false),
   authorMarksHidden: bool("logseq-claude.author-marks-hidden", false),
@@ -102,12 +103,20 @@ function lookup<N extends PrefName>(name: N, sub: string[]): { e: Entry<PrefValu
   return { e, key: typeof e.key === "string" ? e.key : e.key(sub[0]) };
 }
 
+const pending = { load: false, save: false };
+/** The door is non-reactive: a refusal is toasted in a microtask, once per kind, so the effect or memo that read
+ * or wrote neither reads nor changes `toasts()` and is not re-run by it. */
+function refused(kind: keyof typeof pending, text: Msg): void {
+  if (pending[kind]) return;
+  pending[kind] = true;
+  queueMicrotask(() => { pending[kind] = false; pushToast(text, "error"); });
+}
 /** The stored string; null when missing or when there is no storage at all; undefined when storage refused. */
 function stored(key: string): string | null | undefined {
   try {
     return typeof globalThis.localStorage === "undefined" ? null : globalThis.localStorage.getItem(key);
   } catch {
-    pushToast(msg("ui-ui-could-not-load-display-preference"), "error");
+    refused("load", msg("ui-ui-could-not-load-display-preference"));
     return undefined;
   }
 }
@@ -141,7 +150,7 @@ function setPref<N extends PrefName>(name: N, value: PrefValue<N>, ...sub: SubKe
     if (text === null ? next === e.def : text === e.encode(e.def)) globalThis.localStorage.removeItem(key);
     else globalThis.localStorage.setItem(key, text ?? e.encode(next));
   } catch {
-    pushToast(msg("ui-save-preference-failed"), "error");
+    refused("save", msg("ui-save-preference-failed"));
   }
   return next;
 }

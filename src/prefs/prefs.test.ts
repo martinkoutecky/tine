@@ -1,5 +1,6 @@
 // The door over generated inputs: what every stored string reads as, what every write stores, and what a refused
 // or missing storage does. The keys are the stored data's compatibility surface, so they are spelled here.
+import { createEffect, createRoot } from "solid-js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { pref, prefChoices, setPref, updatePref } from ".";
 import { setToasts, toasts } from "../toasts";
@@ -15,8 +16,7 @@ const bool = (key: string, def: boolean): Spec => ({ kind: "bool", key, def });
 const json = (key: string, shape: "object" | "array"): Spec => ({ kind: "json", key, shape });
 const days = (key: string, lo: number, def: number, fallback: number): Spec =>
   ({ kind: "num", key, def, bounds: [lo, 3650], coerce: (n) => clamp(lo, 3650, Math.floor(n) || fallback) });
-const width = (key: string, def: number, lo: number, hi: number): Spec =>
-  ({ kind: "num", key, def, bounds: [lo, hi], coerce: (n) => clamp(lo, hi, n) });
+const width = (key: string, def: number): Spec => ({ kind: "num", key, def, bounds: [180, 4096], coerce: (n) => n });
 
 // Entry name → [spec, sub-key]; the families take a settings tab and a graph root.
 const SPECS: Record<string, [Spec, ...string[]]> = {
@@ -40,8 +40,8 @@ const SPECS: Record<string, [Spec, ...string[]]> = {
   rightSidebarOpen: [bool("logseq-claude.rightSidebarOpen", false)],
   theme: [{ kind: "choice", key: "logseq-claude.theme", choices: ["light", "dark", "system"] }],
   zoom: [{ kind: "num", key: "logseq-claude.zoom", def: 1, bounds: [0.5, 3], coerce: (n) => clamp(0.5, 3, Math.round(n * 100) / 100) }],
-  sidebarWidth: [width("logseq-claude.sidebarWidth", 246, 180, 600)],
-  rightSidebarWidth: [width("logseq-claude.rightSidebarWidth", 360, 220, 4096)],
+  sidebarWidth: [width("logseq-claude.sidebarWidth", 246)],
+  rightSidebarWidth: [width("logseq-claude.rightSidebarWidth", 360)],
   commentMarginHidden: [bool("logseq-claude.comment-margin-hidden", false)],
   commentsInPopup: [bool("logseq-claude.comments-in-popup", false)],
   authorMarksHidden: [bool("logseq-claude.author-marks-hidden", false)],
@@ -124,7 +124,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it("reads every raw value as the entry's fixed point or its default, and stores exactly what it returns", () => {
+it("reads every raw value as the entry's fixed point or its default, and stores exactly what it returns", async () => {
   for (const [name, [spec, ...sub]] of Object.entries(SPECS)) {
     for (const raw of [null, ...rawCases(spec)]) {
       store.clear();
@@ -140,15 +140,17 @@ it("reads every raw value as the entry's fixed point or its default, and stores 
     }
   }
   expect(prefChoices("pdfTheme")).toEqual(["light", "warm", "dark"]);
+  await Promise.resolve();
   expect(toasts()).toEqual([]);
 });
 
-it("a refused write returns the value and toasts once; a refused read gives the default, toasts once and writes nothing", () => {
+it("a refused write returns the value and toasts once; a refused read gives the default, toasts once and writes nothing", async () => {
   refuse("setItem");
   refuse("removeItem");
   for (const [name, [spec, ...sub]] of Object.entries(SPECS)) {
     for (const value of writeCases(spec)) expect(door.setPref(name, value, ...sub)).toEqual(expectedWrite(spec, value));
   }
+  await Promise.resolve();
   expect(toastTexts()).toEqual(["Could not save display preference."]);
   vi.restoreAllMocks();
 
@@ -164,6 +166,7 @@ it("a refused write returns the value and toasts once; a refused read gives the 
   expect(setItem).not.toHaveBeenCalled();
   expect(removeItem).not.toHaveBeenCalled();
   expect(store.get("logseq-claude.refFilters")).toBe('{"A":{"b":"in"}}');
+  await Promise.resolve();
   expect(toastTexts()).toEqual(["Could not load display preference."]);
 });
 
@@ -173,11 +176,25 @@ it("updatePref replaces a malformed stored map with the updated one", () => {
   expect(store.get("logseq-claude.queryCollapsed")).toBe('{"q":true}');
 });
 
-it("with no storage at all, reads give the default and writes are dropped, silently", () => {
+it("with no storage at all, reads give the default and writes are dropped, silently", async () => {
   vi.stubGlobal("localStorage", undefined);
   for (const [name, [spec, ...sub]] of Object.entries(SPECS)) {
     expect(door.pref(name, ...sub)).toEqual(defaultOf(spec));
     expect(door.setPref(name, writeCases(spec)[1], ...sub)).toEqual(expectedWrite(spec, writeCases(spec)[1]));
   }
+  await Promise.resolve();
   expect(toasts()).toEqual([]);
+});
+
+it("a refusal inside a tracking computation runs it once and toasts once per kind, after it", async () => {
+  let attempts = 0; // storage recovers after three refusals, so a re-running computation stops
+  const flaky = () => { if (++attempts <= 3) throw new Error("denied"); return null; };
+  vi.spyOn(storage, "getItem").mockImplementation(flaky);
+  vi.spyOn(storage, "setItem").mockImplementation(() => void flaky());
+  let runs = 0;
+  const dispose = createRoot((dispose) => { createEffect(() => { runs++; pref("refFilters"); setPref("wide", true); }); return dispose; });
+  await Promise.resolve();
+  dispose();
+  expect(runs).toBe(1);
+  expect(toasts().map((t) => [t.message, t.count ?? 1])).toEqual([["Could not load display preference.", 1], ["Could not save display preference.", 1]]);
 });

@@ -590,7 +590,7 @@ export function applySidebarSession(s: SidebarSessionState) {
   normalizeSidebarDrawers();
 }
 
-export { sidebarWidth, setSidebarWidth, persistSidebarWidth, rightSidebarWidth, setRightSidebarWidth, persistRightSidebarWidth } from "./sidebarSizing";
+export { sidebarWidth, setSidebarWidth, rightSidebarWidth, setRightSidebarWidth } from "./sidebarSizing";
 
 // Favorites live in ./favorites (one arrangement tree, one identity key).
 export { favorites, favoriteKey, isFavorite, seedFavorites, setFavorites, toggleFavorite, type FavItem } from "./favorites";

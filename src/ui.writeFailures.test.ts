@@ -22,11 +22,12 @@ it("reports a failed graph preference and restores the previous value", async ()
   expect(toasts().filter((toast) => toast.kind === "error")).toHaveLength(2);
 });
 
-it("applies a display preference that storage refuses to save, and says it was not saved", () => {
+it("applies a display preference that storage refuses to save, and says it was not saved", async () => {
   const old = wideMode();
   vi.stubGlobal("localStorage", { setItem: () => { throw new Error("quota"); }, removeItem: () => { throw new Error("quota"); } });
   toggleWideMode();
   expect(wideMode()).toBe(!old);
+  await flush();
   expect(toasts().some((toast) => toast.kind === "error" && toast.message === "Could not save display preference.")).toBe(true);
   vi.unstubAllGlobals();
 });
@@ -123,10 +124,11 @@ it("says so when the duplicate-journal listing fails instead of showing no dupli
   expect(toasts().some((toast) => toast.kind === "error" && toast.message.includes("duplicate journal days"))).toBe(true);
 });
 
-it("applies a shortcut that storage refuses to save, and says it was not saved", () => {
+it("applies a shortcut that storage refuses to save, and says it was not saved", async () => {
   setShortcutOverrides({});
   vi.stubGlobal("localStorage", { setItem: () => { throw new Error("quota"); }, getItem: () => null, removeItem: () => {} });
   setShortcutOverride("toggle-sidebar", "mod+shift+k");
   expect(shortcutOverrides()["toggle-sidebar"]).toBeDefined();
+  await flush();
   expect(toasts().some((toast) => toast.kind === "error" && toast.message === "Could not save display preference.")).toBe(true);
 });
