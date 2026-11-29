@@ -220,7 +220,7 @@ impl WholeGraph {
             writes.push((rel, bytes.clone()));
             written.push((bytes, document));
         }
-        let now = tine_core::clock::system_now();
+        let now = tine_base::clock::system_now();
         let (replaced, reread) = graph.replace_memory_files(writes, now)?;
         let graph: &Graph = graph;
         let (mut files, mut published) = (Vec::with_capacity(replaced.len()), HashMap::new());

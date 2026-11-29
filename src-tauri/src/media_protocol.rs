@@ -84,7 +84,7 @@ pub(crate) fn respond<R: Runtime>(
     if len == 0 {
         return Response::builder()
             .status(StatusCode::OK)
-            .header(header::CONTENT_TYPE, tine_core::media_mime::from_path(name))
+            .header(header::CONTENT_TYPE, tine_base::media_mime::from_path(name))
             .header(header::ACCEPT_RANGES, "bytes")
             .header(header::CONTENT_LENGTH, 0)
             .body(Vec::new())
@@ -93,7 +93,7 @@ pub(crate) fn respond<R: Runtime>(
     if request.method() == tauri::http::Method::HEAD {
         return Response::builder()
             .status(StatusCode::OK)
-            .header(header::CONTENT_TYPE, tine_core::media_mime::from_path(name))
+            .header(header::CONTENT_TYPE, tine_base::media_mime::from_path(name))
             .header(header::ACCEPT_RANGES, "bytes")
             .header(header::CONTENT_LENGTH, len)
             .body(Vec::new())
@@ -134,7 +134,7 @@ pub(crate) fn respond<R: Runtime>(
         } else {
             StatusCode::OK
         })
-        .header(header::CONTENT_TYPE, tine_core::media_mime::from_path(name))
+        .header(header::CONTENT_TYPE, tine_base::media_mime::from_path(name))
         .header(header::ACCEPT_RANGES, "bytes")
         .header(header::CONTENT_LENGTH, count);
     if partial {

@@ -282,13 +282,13 @@ pub(crate) fn inspect_graph_access(
             .is_some_and(|path| inspection.approves_external_assets(&path).unwrap_or(false));
     Ok(GraphAccessInspection {
         wsl_rootfs: cfg!(target_os = "windows")
-            && tine_core::graph_paths::is_windows_wsl_rootfs(&root.to_string_lossy()),
+            && tine_base::graph_paths::is_windows_wsl_rootfs(&root.to_string_lossy()),
         graph_root: root.display().to_string(),
-        display_graph_root: tine_core::graph_paths::display_graph_path(&root.display().to_string()),
+        display_graph_root: tine_base::graph_paths::display_graph_path(&root.display().to_string()),
         display_external_assets_path: inspection
             .external_assets
             .as_ref()
-            .map(|path| tine_core::graph_paths::normalize_graph_path(&path.display().to_string())),
+            .map(|path| tine_base::graph_paths::normalize_graph_path(&path.display().to_string())),
         external_assets_path: inspection
             .external_assets
             .map(|path| path.display().to_string()),
@@ -942,7 +942,7 @@ pub(crate) async fn create_graph(dir: String, name: String) -> Result<CreatedGra
     // Writes and fsyncs every demo page (R3): off the main thread.
     crate::state::off_ui(move || {
         create_graph_blocking(dir, name).map(|root| CreatedGraph {
-            display_root: tine_core::graph_paths::display_graph_path(&root),
+            display_root: tine_base::graph_paths::display_graph_path(&root),
             root,
         })
     })

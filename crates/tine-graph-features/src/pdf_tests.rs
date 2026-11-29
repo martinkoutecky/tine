@@ -315,11 +315,11 @@ fn a_page_failure_after_the_sidecar_save_says_the_highlights_were_saved() {
     store.close();
 }
 
-fn c3u_entries(raw: &str) -> Vec<tine_core::edn::Edn> {
-    tine_core::edn::parse_strict(raw)
+fn c3u_entries(raw: &str) -> Vec<tine_base::edn::Edn> {
+    tine_base::edn::parse_strict(raw)
         .unwrap()
         .get("highlights")
-        .and_then(tine_core::edn::Edn::as_vec)
+        .and_then(tine_base::edn::Edn::as_vec)
         .unwrap()
         .to_vec()
 }
@@ -366,7 +366,7 @@ fn unreadable_sidecar_entries_and_their_page_blocks_survive_a_highlight_add() {
         write_highlights(&store, &host, "paper.pdf", "Paper", &next, &loaded).unwrap();
 
         let written = std::fs::read_to_string(root.join("assets/paper.edn")).unwrap();
-        let bad_value = tine_core::edn::parse_strict(bad).unwrap();
+        let bad_value = tine_base::edn::parse_strict(bad).unwrap();
         assert!(
             c3u_entries(&written).contains(&bad_value),
             "shape {n}: unreadable entry dropped from sidecar:\n{written}"
@@ -489,14 +489,14 @@ fn unchanged_entries_keep_fields_og_cannot_read_across_an_unrelated_edit() {
         .find(|e| {
             e.get("content")
                 .and_then(|c| c.get("text"))
-                .and_then(tine_core::edn::Edn::as_str)
+                .and_then(tine_base::edn::Edn::as_str)
                 == Some("bee")
         })
         .unwrap();
     assert_eq!(
         b.get("position")
             .and_then(|p| p.get("rects"))
-            .and_then(tine_core::edn::Edn::as_vec)
+            .and_then(tine_base::edn::Edn::as_vec)
             .map(<[_]>::len),
         Some(2),
         "unreadable rect dropped by a recolour:\n{written}"
@@ -601,7 +601,7 @@ fn diagnostics() -> &'static std::sync::Mutex<Vec<String>> {
     static SEEN: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
     static INSTALLED: std::sync::Once = std::sync::Once::new();
     INSTALLED.call_once(|| {
-        tine_core::diag_line::set_diagnostic_line_sink(|line| {
+        tine_base::diag_line::set_diagnostic_line_sink(|line| {
             SEEN.lock().unwrap().push(line.to_owned());
         });
     });

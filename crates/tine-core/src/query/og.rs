@@ -321,8 +321,8 @@ fn read_page_ref(src: &str, at: usize) -> (String, usize) {
 /// Keep authored extents while decoding values as OG's EDN reader does.
 fn read_string(src: &str, at: usize) -> (Option<String>, usize) {
     let end = crate::query_edn::string_end(src, at).unwrap_or(src.len());
-    let text = match crate::edn::parse_strict(&src[at..end]) {
-        Some(crate::edn::Edn::Str(text)) => Some(text),
+    let text = match tine_base::edn::parse_strict(&src[at..end]) {
+        Some(tine_base::edn::Edn::Str(text)) => Some(text),
         _ => None,
     };
     (text, end)

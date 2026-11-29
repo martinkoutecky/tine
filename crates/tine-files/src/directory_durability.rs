@@ -16,6 +16,13 @@ use std::path::Path;
 #[cfg(target_os = "windows")]
 mod windows;
 
+/// Process-wide outcomes of the best-effort Windows directory flush since
+/// launch, as (API succeeded, API failed). Two relaxed loads.
+#[cfg(target_os = "windows")]
+pub fn windows_directory_flushes() -> (u64, u64) {
+    windows::flushes()
+}
+
 #[derive(Debug)]
 struct DirectorySyncFailure(io::Error);
 
@@ -27,7 +34,7 @@ impl std::fmt::Display for DirectorySyncFailure {
 
 impl std::error::Error for DirectorySyncFailure {}
 
-pub(crate) fn is_directory_sync_failure(error: &io::Error) -> bool {
+pub fn is_directory_sync_failure(error: &io::Error) -> bool {
     error
         .get_ref()
         .and_then(|cause| cause.downcast_ref::<DirectorySyncFailure>())
@@ -36,7 +43,7 @@ pub(crate) fn is_directory_sync_failure(error: &io::Error) -> bool {
 
 /// The platform step an I/O error names: one labelled by
 /// `platform_step::at`, or a directory sync. O(1), no I/O.
-pub(crate) fn failure_step(error: &io::Error) -> Option<(&'static str, Option<i32>)> {
+pub fn failure_step(error: &io::Error) -> Option<(&'static str, Option<i32>)> {
     crate::platform_step::step_of(error).or_else(|| {
         let failure = error.get_ref()?.downcast_ref::<DirectorySyncFailure>()?;
         Some(("fsync directory", failure.0.raw_os_error()))
@@ -49,7 +56,7 @@ thread_local! {
 }
 
 #[cfg(all(feature = "test-faults", unix))]
-pub(crate) fn fail_next_sync() {
+pub fn fail_next_sync() {
     FAIL_NEXT_SYNC.with(|fail| fail.set(true));
 }
 
@@ -103,10 +110,10 @@ pub fn sync_private_directory(dir: &Path) -> io::Result<()> {
     sync_directory(dir, true).map(|_| ())
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-faults"))]
 thread_local! {
-    pub(crate) static SYNC_ERROR: std::cell::Cell<Option<io::ErrorKind>> = const { std::cell::Cell::new(None) };
-    pub(crate) static BEFORE_CREATE_CHECK: std::cell::RefCell<Option<Box<dyn FnOnce()>>> = const { std::cell::RefCell::new(None) };
+    pub static SYNC_ERROR: std::cell::Cell<Option<io::ErrorKind>> = const { std::cell::Cell::new(None) };
+    pub static BEFORE_CREATE_CHECK: std::cell::RefCell<Option<Box<dyn FnOnce()>>> = const { std::cell::RefCell::new(None) };
     static BEFORE_MKDIR: std::cell::RefCell<Option<Box<dyn FnOnce()>>> = const { std::cell::RefCell::new(None) };
 }
 
@@ -119,7 +126,7 @@ fn sync_directory(dir: &Path, private: bool) -> io::Result<DirectoryWitness> {
             "injected directory sync I/O failure",
         )));
     }
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-faults"))]
     if let Some(kind) = SYNC_ERROR.with(|error| error.take()) {
         return classify_sync(
             Err(io::Error::new(kind, "injected directory sync failure")),
@@ -187,7 +194,7 @@ fn classify_sync(result: io::Result<()>, private: bool) -> io::Result<DirectoryW
 /// binding/containment check before each mkdir and parent sync, plus entry and
 /// parent identity captures and pre/post-sync probes for retained debt. An
 /// existing dir costs one `metadata` and no directory creation or debt probes.
-pub(crate) fn create_dir_all_durable(
+pub fn create_dir_all_durable(
     dir: &Path,
     bound: &Path,
     binding: &crate::root_binding::RootBinding,
@@ -195,7 +202,7 @@ pub(crate) fn create_dir_all_durable(
     DirectoryCreation::new(dir, bound)?.finish(binding, sync_directory_entry)
 }
 
-pub(crate) fn create_dir_all_with_sync(
+pub fn create_dir_all_with_sync(
     dir: &Path,
     sync: impl Fn(&Path) -> io::Result<()>,
 ) -> io::Result<()> {
@@ -221,7 +228,7 @@ pub(crate) fn create_dir_all_with_sync(
 
 /// The same audited directory-chain creation with retained sync custody. A
 /// retry after a successful mkdir cannot infer durability from its existence.
-pub(crate) struct DirectoryCreation {
+pub struct DirectoryCreation {
     bound: std::path::PathBuf,
     target: std::path::PathBuf,
     missing: std::collections::VecDeque<std::path::PathBuf>,
@@ -251,7 +258,7 @@ impl DirectoryDebt {
 }
 
 impl DirectoryCreation {
-    pub(crate) fn new(dir: &Path, bound: &Path) -> io::Result<Self> {
+    pub fn new(dir: &Path, bound: &Path) -> io::Result<Self> {
         if !dir.starts_with(bound) {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
@@ -304,14 +311,14 @@ impl DirectoryCreation {
         })
     }
 
-    pub(crate) fn has_sync_debt(&self) -> bool {
+    pub fn has_sync_debt(&self) -> bool {
         // A re-plan can replace recorded debt with missing components. They
         // still owe parent syncs once created (or restored before mkdir), so an
         // error before the first mkdir must not make this plan disposable.
         !self.parents.is_empty() || !self.missing.is_empty()
     }
 
-    pub(crate) fn finish(
+    pub fn finish(
         &mut self,
         binding: &crate::root_binding::RootBinding,
         sync: impl Fn(&Path) -> io::Result<()>,
@@ -360,7 +367,7 @@ impl DirectoryCreation {
             *self = next;
         }
         while let Some(path) = self.missing.front() {
-            #[cfg(test)]
+            #[cfg(any(test, feature = "test-faults"))]
             {
                 let step = BEFORE_CREATE_CHECK.with(|step| step.borrow_mut().take());
                 if let Some(step) = step {
@@ -373,7 +380,7 @@ impl DirectoryCreation {
             // the final check-to-create race remains (see A-PATH-IDENTITY).
             self.check_directory(parent, binding)?;
             let parent_identity = crate::root_binding::RootBinding::new(parent);
-            #[cfg(test)]
+            #[cfg(any(test, feature = "test-faults"))]
             {
                 let step = BEFORE_MKDIR.with(|step| step.borrow_mut().take());
                 if let Some(step) = step {
@@ -438,7 +445,7 @@ impl DirectoryCreation {
 /// guarantee that filesystem cannot give; the file bytes themselves are
 /// already written and fsynced. A real `EIO`/`ENOSPC` still fails the save,
 /// because then the rename may not survive a crash.
-pub(crate) fn dir_sync_is_unsupported(error: &io::Error) -> bool {
+pub fn dir_sync_is_unsupported(error: &io::Error) -> bool {
     if matches!(
         error.kind(),
         io::ErrorKind::Unsupported | io::ErrorKind::InvalidInput | io::ErrorKind::PermissionDenied

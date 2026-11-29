@@ -33,7 +33,7 @@ fn install_panic_hook() {
             .location()
             .map(|l| format!("{}:{}", l.file(), l.line()))
             .unwrap_or_default();
-        let message = tine_core::wasm_panic_report::panic_report(&place, info.payload());
+        let message = tine_base::wasm_panic_report::panic_report(&place, info.payload());
         LAST_PANIC.with(|slot| {
             if let Ok(mut slot) = slot.try_borrow_mut() {
                 *slot = message.clone();
@@ -310,7 +310,7 @@ pub fn nested_reference_names(content: &str) -> Vec<String> {
 /// Unknown extensions return application/octet-stream. Shared with native media.
 #[wasm_bindgen]
 pub fn mime_from_path(path: &str) -> String {
-    tine_core::media_mime::from_path(path).to_string()
+    tine_base::media_mime::from_path(path).to_string()
 }
 
 /// Read one block's stored text into lsdoc's render tree, serialized to JSON with
@@ -976,7 +976,7 @@ pub fn query_edn_json(source: &str, operation: &str, value: &str) -> String {
     match operation {
         #[cfg(feature = "edn-oracle")]
         "observe-first" | "observe-stream" | "observe-strict" => {
-            tine_core::edn::observe(source, operation)
+            tine_base::edn::observe(source, operation)
         }
         "begin_query" => {
             serde_json::to_string(&tine_core::query_edn::inspect_begin_query(source)).unwrap()
@@ -985,13 +985,13 @@ pub fn query_edn_json(source: &str, operation: &str, value: &str) -> String {
         "title" => serde_json::to_string(&tine_core::query_edn::edit_title(source, value)).unwrap(),
         "read" => serde_json::to_string(&tine_core::query_edn::read(source)).unwrap(),
         "image_meta" => {
-            serde_json::to_string(&tine_core::edn::read_image_metadata(source)).unwrap()
+            serde_json::to_string(&tine_base::edn::read_image_metadata(source)).unwrap()
         }
         "split" => {
             serde_json::to_string(&tine_core::query_edn::split_trailing_map(source)).unwrap()
         }
-        "quote" => serde_json::to_string(&tine_core::edn::quote(source)).unwrap(),
-        "unquote" => serde_json::to_string(&tine_core::edn::read_string(source)).unwrap(),
+        "quote" => serde_json::to_string(&tine_base::edn::quote(source)).unwrap(),
+        "unquote" => serde_json::to_string(&tine_base::edn::read_string(source)).unwrap(),
         _ => "null".into(),
     }
 }

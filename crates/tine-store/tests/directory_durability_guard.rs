@@ -16,7 +16,7 @@ fn rust_files(dir: &Path, files: &mut Vec<std::path::PathBuf>) {
 fn directory_sync_has_one_owner_and_no_discarded_result() {
     let _integration_guard = crate::integration_lock();
     let crate_root = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let owner = crate_root.join("src/directory_durability.rs");
+    let owner = crate_root.join("../tine-files/src/directory_durability.rs");
     let helper = fs::read_to_string(&owner).unwrap();
     for target in ["linux", "android", "macos", "ios", "windows"] {
         assert!(
@@ -27,6 +27,7 @@ fn directory_sync_has_one_owner_and_no_discarded_result() {
 
     let mut files = Vec::new();
     rust_files(&crate_root.join("src"), &mut files);
+    rust_files(&crate_root.join("../tine-files/src"), &mut files);
     rust_files(&crate_root.join("../../src-tauri/src"), &mut files);
     for path in files {
         if path == owner {
@@ -69,7 +70,7 @@ fn directory_sync_tolerates_filesystems_without_directory_sync() {
 
     let missing = base.join("gone");
     assert_eq!(
-        tine_store::directory_durability::sync_directory_entry(&missing)
+        tine_files::directory_durability::sync_directory_entry(&missing)
             .expect_err("M3-1: a vanished parent is not Unsupported")
             .kind(),
         std::io::ErrorKind::NotFound
@@ -78,7 +79,7 @@ fn directory_sync_tolerates_filesystems_without_directory_sync() {
     let unreadable = base.join("unreadable");
     fs::create_dir(&unreadable).unwrap();
     fs::set_permissions(&unreadable, fs::Permissions::from_mode(0o300)).unwrap();
-    let result = tine_store::directory_durability::sync_directory_entry(&unreadable);
+    let result = tine_files::directory_durability::sync_directory_entry(&unreadable);
     fs::set_permissions(&unreadable, fs::Permissions::from_mode(0o700)).unwrap();
     result.expect("EACCES on a directory open is tolerated as in master");
     let _ = fs::remove_dir_all(&base);

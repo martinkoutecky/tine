@@ -137,7 +137,7 @@ fn config_and_pdf_sidecar_fixtures_remain_edn() {
         ),
     ] {
         let text = fs::read_to_string(root.join(rel)).unwrap();
-        assert!(tine_core::edn::parse(&text).is_some(),
+        assert!(tine_base::edn::parse(&text).is_some(),
             "I-4: {emitter} fixture must remain Logseq-readable EDN; exemplar store_save.rs:293; fixture {rel}");
     }
 }

@@ -170,7 +170,7 @@ fn page_lf<'a>(text: &'a str, lf: &str, format: OutlineFormat) -> Result<PageTex
 /// whole text as the pre-block when the outline is not representable.
 pub(crate) fn page_or_preamble<'a>(text: &'a str, lf: &str, format: OutlineFormat) -> PageText<'a> {
     page_lf(text, lf, format).unwrap_or_else(|refusal| {
-        crate::diag_line::diagnostic_line(match refusal {
+        tine_base::diag_line::diagnostic_line(match refusal {
             Refusal::Read(tine_text::Refusal::Invalid { .. }) => {
                 "page outline events invalid; shown as page text"
             }

@@ -74,7 +74,7 @@ impl ReadSnapshot {
         let mut edits = Vec::new();
         for path in changed_paths {
             #[cfg(feature = "test-faults")]
-            crate::cost_counters::memo_page_probes(2);
+            tine_base::cost_counters::memo_page_probes(2);
             let before = old_positions
                 .get(path)
                 .and_then(|&i| old.pages.get(i))
@@ -123,7 +123,7 @@ impl ReadSnapshot {
             .iter()
             .filter_map(|path| {
                 #[cfg(feature = "test-faults")]
-                crate::cost_counters::lifecycle_probe();
+                tine_base::cost_counters::lifecycle_probe();
                 let change = (side(0, path), side(1, path));
                 (change.0.is_some() || change.1.is_some()).then_some(change)
             })

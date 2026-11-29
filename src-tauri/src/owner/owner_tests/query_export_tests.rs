@@ -67,8 +67,8 @@ fn warm_owner_query_export_matches_shared_publisher_without_source_reopen() {
         code(conn.call("query.export", json!({"uuid":QUERY_ID,"force":"invalid"}))),
         "bad-args"
     );
-    tine_store::cost_counters::take_query_export_work(&graph.root);
-    tine_store::cost_counters::take_query_uuid_blocks(QUERY_ID);
+    tine_base::cost_counters::take_query_export_work(&graph.root);
+    tine_base::cost_counters::take_query_uuid_blocks(QUERY_ID);
     let receipt = conn
         .call(
             "query.export",
@@ -81,11 +81,11 @@ fn warm_owner_query_export_matches_shared_publisher_without_source_reopen() {
         expected_files
     );
     assert_eq!(
-        tine_store::cost_counters::take_query_export_work(&graph.root).opens,
+        tine_base::cost_counters::take_query_export_work(&graph.root).opens,
         0
     );
     assert_eq!(
-        tine_store::cost_counters::take_query_uuid_blocks(QUERY_ID),
+        tine_base::cost_counters::take_query_uuid_blocks(QUERY_ID),
         (1, 0)
     );
     let refused = conn.call(
@@ -157,7 +157,7 @@ fn query_export_source_bytes_match_dialog() {
         source["name"] = json!("Review");
         source["force"] = json!(true);
         source["epoch"] = json!(0);
-        tine_store::cost_counters::take_query_export_work(&graph.root);
+        tine_base::cost_counters::take_query_export_work(&graph.root);
         let receipt = conn.call("query.export", source).unwrap();
         assert_eq!(receipt["pages"], 1);
         assert_eq!(
@@ -166,7 +166,7 @@ fn query_export_source_bytes_match_dialog() {
         );
         assert!(Path::new(receipt["retired"].as_str().unwrap()).is_dir());
         assert_eq!(
-            tine_store::cost_counters::take_query_export_work(&graph.root).opens,
+            tine_base::cost_counters::take_query_export_work(&graph.root).opens,
             0
         );
     }
@@ -177,7 +177,7 @@ fn cold_store_owner_query_export_loads_once() {
     let _guard = EXPORT_TEST.lock().unwrap();
     let graph = query_graph();
     graph.store.close();
-    tine_store::cost_counters::take_query_export_work(&graph.root);
+    tine_base::cost_counters::take_query_export_work(&graph.root);
     let store = Arc::new(Store::open(&graph.root, Default::default()).unwrap().0);
     let mut slot = GraphSlot::new(store, graph.root.clone());
     *slot.host.get_mut().unwrap() =
@@ -201,7 +201,7 @@ fn cold_store_owner_query_export_loads_once() {
     .unwrap();
     assert_eq!(snapshot["exported_at"], "1970-01-02T00:00:00Z");
     assert_eq!(
-        tine_store::cost_counters::take_query_export_work(&graph.root).opens,
+        tine_base::cost_counters::take_query_export_work(&graph.root).opens,
         1
     );
 }

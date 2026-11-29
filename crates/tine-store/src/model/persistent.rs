@@ -15,7 +15,7 @@ struct Node<K, V> {
 impl<K, V> Clone for Node<K, V> {
     fn clone(&self) -> Self {
         #[cfg(feature = "test-faults")]
-        crate::cost_counters::shared_tree_node_copy();
+        tine_base::cost_counters::shared_tree_node_copy();
         Self {
             entry: self.entry.clone(),
             left: self.left.clone(),
@@ -422,7 +422,7 @@ impl Pages {
     }
     pub(crate) fn get_mut(&mut self, slot: usize) -> Option<&mut Page> {
         #[cfg(feature = "test-faults")]
-        crate::cost_counters::cache_page_copies(1);
+        tine_base::cost_counters::cache_page_copies(1);
         self.rows.get_mut(&slot)
     }
     pub(crate) fn push(&mut self, page: Page) -> usize {
@@ -543,7 +543,7 @@ impl EntryList {
             .iter()
             .inspect(|_| {
                 #[cfg(feature = "test-faults")]
-                crate::cost_counters::journal_day_visit();
+                tine_base::cost_counters::journal_day_visit();
             })
             .filter_map(|(_, slot)| self.rows.get(slot))
     }
@@ -553,7 +553,7 @@ impl EntryList {
             .rev_before(&before)
             .inspect(|_| {
                 #[cfg(feature = "test-faults")]
-                crate::cost_counters::journal_day_visit();
+                tine_base::cost_counters::journal_day_visit();
             })
             .filter_map(|(_, slot)| self.rows.get(slot))
     }

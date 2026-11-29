@@ -26,7 +26,7 @@ pub(crate) struct DisplayKnownGraph {
 impl From<KnownGraph> for DisplayKnownGraph {
     fn from(graph: KnownGraph) -> Self {
         Self {
-            display_path: tine_core::graph_paths::display_graph_path(&graph.path),
+            display_path: tine_base::graph_paths::display_graph_path(&graph.path),
             path: graph.path,
             name: graph.name,
         }
@@ -764,7 +764,7 @@ fn atomic_write_workspaces(
     atomic_write_json_with_sync(
         path,
         data,
-        tine_store::directory_durability::sync_directory_entry,
+        tine_files::directory_durability::sync_directory_entry,
     )
 }
 
@@ -923,7 +923,7 @@ fn atomic_write_session(path: &std::path::Path, data: &str) -> Result<(), String
     atomic_write_session_with_sync(
         path,
         data,
-        tine_store::directory_durability::sync_directory_entry,
+        tine_files::directory_durability::sync_directory_entry,
     )
 }
 

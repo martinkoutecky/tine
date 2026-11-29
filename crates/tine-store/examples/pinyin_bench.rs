@@ -78,12 +78,12 @@ fn main() {
         let writer = test_host_writer::HostWriter::start(&store);
         let mut save_ms = Vec::new();
         let mut publication_ms = Vec::new();
-        let mut last = tine_store::cost_counters::snapshot();
+        let mut last = tine_base::cost_counters::snapshot();
         for n in 0..31 {
             let read = store.page(&id).unwrap();
             let mut doc = read.doc;
             doc.blocks[0].raw = format!("benchmark body {n}");
-            tine_store::cost_counters::reset();
+            tine_base::cost_counters::reset();
             let start = Instant::now();
             writer
                 .save(
@@ -93,7 +93,7 @@ fn main() {
                     &doc,
                 )
                 .unwrap();
-            last = tine_store::cost_counters::snapshot();
+            last = tine_base::cost_counters::snapshot();
             if n > 0 {
                 save_ms.push(start.elapsed().as_secs_f64() * 1000.0);
                 publication_ms.push(last.snapshot_nanos as f64 / 1e6);

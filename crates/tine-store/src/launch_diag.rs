@@ -18,15 +18,15 @@ use std::collections::VecDeque;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, SystemTime};
-use tine_core::clock::Instant;
+use tine_base::clock::Instant;
 
 /// Entries kept in each recent-event ring.
 const RECENT: usize = 16;
 /// Load passes kept (a pass restarts only when a file changed while parsing).
 const MAX_PASSES: usize = 8;
 
-pub(crate) use tine_core::latency::micros;
-use tine_core::latency::{ms, LatencyHist};
+pub(crate) use tine_base::latency::micros;
+use tine_base::latency::{ms, LatencyHist};
 
 /// Accumulates the time spent inside an iterator's `next` (the directory
 /// listing syscalls), leaving the loop body's own time (stat) to the caller.
@@ -364,7 +364,7 @@ impl DiagRecorder {
     pub(crate) fn new() -> Self {
         Self {
             began: Instant::now(),
-            began_unix_ms: tine_core::clock::system_now()
+            began_unix_ms: tine_base::clock::system_now()
                 .duration_since(SystemTime::UNIX_EPOCH)
                 .map_or(0, |d| d.as_millis().min(u128::from(u64::MAX)) as u64),
             state: Mutex::new(State::default()),
@@ -712,7 +712,7 @@ mod tests {
         assert_eq!(json["buckets"].as_array().unwrap().len(), 6);
         assert_eq!(
             json["lastMs"].as_array().unwrap().len(),
-            tine_core::latency::LATENCY_RECENT
+            tine_base::latency::LATENCY_RECENT
         );
         assert_eq!(json["maxMs"], 9000.0);
         // 0 ms, 1 ms and the 1000 sub-ms records sit at or under the 1 ms bound.

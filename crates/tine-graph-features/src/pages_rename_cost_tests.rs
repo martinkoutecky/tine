@@ -4,7 +4,7 @@ use super::*;
 use std::fs;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
-use tine_store::cost_counters::{self, Counts};
+use tine_base::cost_counters::{self, Counts};
 
 fn measure(blocks: usize, referrers: usize) -> (Counts, Duration) {
     let temp = tempfile::tempdir().unwrap();

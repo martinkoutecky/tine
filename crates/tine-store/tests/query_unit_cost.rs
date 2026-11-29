@@ -8,10 +8,10 @@ use std::fs;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Mutex;
 
+use tine_base::cost_counters::{self, Counts};
 use tine_core::date::JournalDate;
 use tine_core::query::ir::{ExecutionContext, ViewSettings};
 use tine_core::query::{parse_query_text, QueryDialect as IrDialect};
-use tine_store::cost_counters::{self, Counts};
 use tine_store::{IrAnswer, IrRequest, PageId, QueryDialect, SaveBase, Store, WholeGraph};
 
 /// Counts bytes allocated while `COUNTING` is set, process-wide except the

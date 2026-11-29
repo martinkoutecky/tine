@@ -35,7 +35,7 @@ pub(crate) fn take_parses() -> usize {
 /// whole-page serializer run).
 pub(super) fn counted_serialization() {
     #[cfg(feature = "test-faults")]
-    crate::cost_counters::save_serialization();
+    tine_base::cost_counters::save_serialization();
     #[cfg(test)]
     SAVE_WORK.with(|w| w.set((w.get().0, w.get().1 + 1)));
 }

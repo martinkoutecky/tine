@@ -80,7 +80,7 @@ impl WholeGraph {
             .unreadable
             .binary_search_by(|(file, _)| {
                 #[cfg(feature = "test-faults")]
-                crate::cost_counters::unreadable_path_probe();
+                tine_base::cost_counters::unreadable_path_probe();
                 file.as_str().cmp(path)
             })
             .ok()?;
@@ -552,7 +552,7 @@ impl Snapshot {
                         .iter()
                         .all(|path| {
                             #[cfg(feature = "test-faults")]
-                            crate::cost_counters::lifecycle_probe();
+                            tine_base::cost_counters::lifecycle_probe();
                             active.contains(path.as_path())
                         })
                         .then_some(changes);

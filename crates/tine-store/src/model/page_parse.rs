@@ -142,7 +142,7 @@ pub(super) fn isolate_page_parse(
                 .copied()
                 .or_else(|| payload.downcast_ref::<String>().map(String::as_str))
                 .unwrap_or("unknown panic payload");
-            tine_core::diag_line::diagnostic_line(
+            tine_base::diag_line::diagnostic_line(
                 "Tine search index skipped a page after parse/projection panic producer=page-parse",
             );
             Err(PageParseFailure::Panic(

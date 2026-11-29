@@ -11,8 +11,8 @@ use std::fmt::Write as _;
 use std::io;
 use std::path::Path;
 use std::sync::Arc;
+use tine_base::edn::{self, Edn};
 use tine_core::config::Config;
-use tine_core::edn::{self, Edn};
 use tine_core::model::PageKind;
 use tine_core::{Corpus, CorpusPage};
 use tine_store::WholeGraph;
@@ -756,7 +756,7 @@ mod tests {
     #[test]
     #[ignore = "run alone for native preamble counts and wall time"]
     fn prior_membership_cost_at_1200_pages() {
-        use tine_store::cost_counters;
+        use tine_base::cost_counters;
         let body = "- unrelated paragraph with [[Ref]]\n".repeat(60);
         let mut files = (0..1200)
             .map(|i| SourceFile {

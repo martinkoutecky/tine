@@ -23,7 +23,7 @@ const TEMP_NAME_FLOOR: usize = 100;
 /// so a user's file that only looks alike (`.report.2026.11.backup.tmp`) is
 /// never taken for Tine's.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum TempTag {
+pub enum TempTag {
     /// A replacing save ([`atomic_write_with_check`], the page host).
     Replace,
     /// A create-new publication ([`atomic_write_new`]).
@@ -66,7 +66,7 @@ impl TempTag {
 /// temp's extension; uniqueness comes from pid + seq alone. The only temp-name
 /// format in tine-store for a user-named target (C3Y Y1; guarded by
 /// `tests/c3y_derived_names_guard.rs`). The tags: [`TempTag`].
-pub(crate) fn temp_path(path: &Path, seq: u64, tag: TempTag) -> PathBuf {
+pub fn temp_path(path: &Path, seq: u64, tag: TempTag) -> PathBuf {
     let dir = path.parent().unwrap_or_else(|| Path::new("."));
     let fname = path.file_name().and_then(|s| s.to_str()).unwrap_or("page");
     let suffix = format!(".{}.{seq}{}.tmp", std::process::id(), tag.suffix());
@@ -155,7 +155,7 @@ pub(crate) fn parse_temp_name(name: &str) -> Option<(&str, &'static str)> {
 /// v0.7.0-beta.1 crates/tine-store/src/transaction.rs:1072), so no fixed shape
 /// is legacy-only.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum FixedTempKind {
+pub enum FixedTempKind {
     /// A streamed transaction's stage: `{ms}-{seq}` (`trash_stamp`).
     Tx,
     /// Restore's directory-handle copy: `{pid}-{seq}`.
@@ -193,7 +193,7 @@ fn fixed_unique(kind: FixedTempKind, unique: &str) -> bool {
 /// user-named target of its own (restore's directory-handle copy, a streamed
 /// transaction's stage). `unique` is `{first}-{seq}` ([`fixed_unique`]). Never
 /// shortened: `kind` and `unique` are Tine's.
-pub(crate) fn fixed_temp_name(kind: FixedTempKind, unique: &str) -> String {
+pub fn fixed_temp_name(kind: FixedTempKind, unique: &str) -> String {
     debug_assert!(fixed_unique(kind, unique), "{unique}");
     format!(".tine-{}-{unique}.tmp", kind.word())
 }
@@ -222,7 +222,7 @@ pub(crate) fn is_fixed_temp_name(name: &str) -> bool {
 /// app's `device_io` copy of this file) only ask it. A user's file spelled
 /// exactly like one is taken as scratch: it is a name Tine writes. Guarded by
 /// `tests/temp_name_owner_guard.rs`. O(name length), no I/O.
-pub(crate) fn is_temp_name(name: &str) -> bool {
+pub fn is_temp_name(name: &str) -> bool {
     is_fixed_temp_name(name) || parse_temp_name(name).is_some()
 }
 
@@ -230,21 +230,21 @@ pub(crate) fn is_temp_name(name: &str) -> bool {
 /// that fits NAME_MAX whenever `name` itself does: the stem is cut at a char
 /// boundary and its extension kept, so the copy is still recognized by kind
 /// and recoverable; the unique stamp in `prefix` survives intact (C3Y Y2).
-pub(crate) fn prefixed_name(prefix: &str, name: &str) -> String {
+pub fn prefixed_name(prefix: &str, name: &str) -> String {
     let (stem, ext) = split_short_ext(name);
     fit_name(prefix, stem, ext, NAME_MAX_BYTES)
 }
 
 /// A collision candidate `{stem}{mark}{ext}` (e.g. `_1`) that fits NAME_MAX
 /// whenever the uncollided name does (C3Y Y2).
-pub(crate) fn marked_name(stem: &str, mark: &str, ext: &str) -> String {
+pub fn marked_name(stem: &str, mark: &str, ext: &str) -> String {
     fit_name("", stem, &format!("{mark}{ext}"), NAME_MAX_BYTES)
 }
 
 /// A probe of a derived name (the `.md`/`.org` twin) that the filesystem
 /// reports absent or unable to exist — a 255-byte `.md` page's `.org` twin is
 /// 256 bytes — found nothing (C3Y Y3: the twin probe used to fail the create).
-pub(crate) fn names_nothing(error: &io::Error) -> bool {
+pub fn names_nothing(error: &io::Error) -> bool {
     matches!(
         error.kind(),
         io::ErrorKind::NotFound | io::ErrorKind::InvalidFilename
@@ -253,15 +253,15 @@ pub(crate) fn names_nothing(error: &io::Error) -> bool {
 
 // GH #811: the mtime reset after a replacing rename on Android is best
 // effort; its outcomes are counted process-wide, for the storage
-// diagnostics (`androidMtimeReset`, D-20261031-MTIME). Kept here, not in
+// diagnostics (`androidMtimeReset`). Kept here, not in
 // `storage_diag`, because the app crate also includes this file.
 #[cfg(target_os = "android")]
 #[allow(dead_code)]
-pub(crate) static ANDROID_MTIME_RESET_SUCCEEDED: std::sync::atomic::AtomicU64 =
+pub static ANDROID_MTIME_RESET_SUCCEEDED: std::sync::atomic::AtomicU64 =
     std::sync::atomic::AtomicU64::new(0);
 #[cfg(target_os = "android")]
 #[allow(dead_code)]
-pub(crate) static ANDROID_MTIME_RESET_FAILED: std::sync::atomic::AtomicU64 =
+pub static ANDROID_MTIME_RESET_FAILED: std::sync::atomic::AtomicU64 =
     std::sync::atomic::AtomicU64::new(0);
 
 /// `path`'s mtime without opening it (utimensat, the atime untouched): one
@@ -321,9 +321,9 @@ fn fit_name(prefix: &str, stem: &str, tail: &str, limit: usize) -> String {
 
 /// Shared replace-allowed platform rename (rename(2) / MoveFileExW with
 /// REPLACE_EXISTING). The caller owns its guard and directory durability.
-pub(crate) fn rename_replace(src: &Path, dst: &Path) -> io::Result<()> {
+pub fn rename_replace(src: &Path, dst: &Path) -> io::Result<()> {
     #[cfg(feature = "test-faults")]
-    crate::cost_counters::file_rename();
+    tine_base::cost_counters::file_rename();
     #[cfg(target_os = "windows")]
     {
         // std's own call plus MOVEFILE_WRITE_THROUGH, on the shared native
@@ -365,7 +365,7 @@ pub(crate) fn rename_replace(src: &Path, dst: &Path) -> io::Result<()> {
         {
             // The rename has landed; failing here would report a published
             // file as unwritten. A failure leaves MediaProvider's mtime and
-            // is counted in the storage diagnostics (D-20261031-MTIME).
+            // is counted in the storage diagnostics.
             let reset = modified.and_then(|modified| set_modified_at(dst, modified));
             let counter = if reset.is_ok() {
                 &ANDROID_MTIME_RESET_SUCCEEDED
@@ -433,7 +433,7 @@ pub(crate) fn native_path(path: &Path) -> Vec<u16> {
 }
 
 /// What a prepared temporary holds.
-pub(crate) enum Source<'a> {
+pub enum Source<'a> {
     /// The whole payload.
     Bytes(&'a [u8]),
     /// An open file copied in, refused once it passes the byte cap
@@ -446,7 +446,7 @@ pub(crate) enum Source<'a> {
 
 /// The temporary's file mode at creation.
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Mode {
+pub enum Mode {
     /// The platform default (umask, inherited ACL).
     Default,
     /// Owner-only for a file that holds secrets (quick share's account token
@@ -465,7 +465,7 @@ pub(crate) enum Mode {
 /// file fsync, 1 rename, plus 1 directory fsync in
 /// [`PreparedWrite::publish_and_sync`] (the page host syncs the directory
 /// itself, for its witness).
-pub(crate) struct PreparedWrite {
+pub struct PreparedWrite {
     temporary: PathBuf,
     target: PathBuf,
     published: bool,
@@ -475,7 +475,7 @@ impl PreparedWrite {
     /// Create `temp_path(target, seq, tag)` with `mode`, write `source` into
     /// it and fsync it. On any failure the temp is gone and the target is
     /// untouched.
-    pub(crate) fn prepare(
+    pub fn prepare(
         target: &Path,
         source: Source<'_>,
         mode: Mode,
@@ -516,7 +516,7 @@ impl PreparedWrite {
 
     /// Rename the temp onto the target: no-replace for a `create`, else
     /// replace. The caller owns the directory sync.
-    pub(crate) fn publish(mut self, create: bool) -> io::Result<()> {
+    pub fn publish(mut self, create: bool) -> io::Result<()> {
         if create {
             super::no_replace::move_file_noreplace(&self.temporary, &self.target)?;
         } else {
@@ -528,7 +528,7 @@ impl PreparedWrite {
     }
 
     /// [`Self::publish`], then fsync the target's directory.
-    pub(crate) fn publish_and_sync(self, create: bool) -> io::Result<()> {
+    pub fn publish_and_sync(self, create: bool) -> io::Result<()> {
         let dir = self
             .target
             .parent()
@@ -578,15 +578,15 @@ fn temp_options(mode: Mode) -> io::Result<fs::OpenOptions> {
     Ok(options)
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-faults"))]
 thread_local! {
-    pub(crate) static FAIL_FILE_SYNC: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
-    pub(crate) static FILE_SYNCS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
-    pub(crate) static TEMP_WRITES: std::cell::Cell<(u64, u64)> = const { std::cell::Cell::new((0, 0)) };
+    pub static FAIL_FILE_SYNC: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    pub static FILE_SYNCS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+    pub static TEMP_WRITES: std::cell::Cell<(u64, u64)> = const { std::cell::Cell::new((0, 0)) };
 }
 
-/// The process-wide `test-faults` cost counters (the app crate, which also
-/// compiles this file, has none: [`counting`] is a no-op there).
+/// The process-wide `test-faults` cost counters (without the feature,
+/// [`counting`] is a no-op).
 #[cfg(feature = "test-faults")]
 mod counting {
     use std::cell::Cell;
@@ -608,13 +608,13 @@ mod counting {
 
     pub(super) fn fsync() {
         if !UNCOUNTED.with(Cell::get) {
-            crate::cost_counters::fsync();
+            tine_base::cost_counters::fsync();
         }
     }
 
     pub(super) fn wrote(bytes: u64) {
         if !UNCOUNTED.with(Cell::get) {
-            crate::cost_counters::wrote(bytes as usize);
+            tine_base::cost_counters::wrote(bytes as usize);
         }
     }
 }
@@ -632,7 +632,7 @@ mod counting {
 /// that are no part of a measured graph operation and may run on their own
 /// thread during one (the launch checkpoint), which would race every
 /// measured window. The thread-local unit-test counters still see them.
-pub(crate) fn uncounted<R>(write: impl FnOnce() -> R) -> R {
+pub fn uncounted<R>(write: impl FnOnce() -> R) -> R {
     counting::uncounted(write)
 }
 
@@ -643,7 +643,7 @@ fn count_fsync() {
 
 /// Count one temp payload of `bytes` for the cost tests.
 fn count_write(bytes: u64) {
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-faults"))]
     TEMP_WRITES.with(|count| {
         let (files, written) = count.get();
         count.set((files + 1, written + bytes));
@@ -653,14 +653,14 @@ fn count_write(bytes: u64) {
 
 /// Fsync `dir`'s entries ([`super::directory_durability::sync_directory_entry`]),
 /// counted like a file fsync.
-pub(crate) fn sync_target_directory(dir: &Path) -> io::Result<()> {
+pub fn sync_target_directory(dir: &Path) -> io::Result<()> {
     count_fsync();
     super::directory_durability::sync_directory_entry(dir)
 }
 
 /// Create-new publication of `bytes` at `path` (temp tag `.new`): fails with
 /// `AlreadyExists` if a file appeared there after the caller's check.
-pub(crate) fn atomic_write_new(path: &Path, bytes: &[u8]) -> io::Result<()> {
+pub fn atomic_write_new(path: &Path, bytes: &[u8]) -> io::Result<()> {
     PreparedWrite::prepare(path, Source::Bytes(bytes), Mode::Default, TempTag::New)?
         .publish_and_sync(true)
 }
@@ -668,7 +668,7 @@ pub(crate) fn atomic_write_new(path: &Path, bytes: &[u8]) -> io::Result<()> {
 /// [`atomic_write_with_check`] without a check, owner-only ([`Mode::Private`];
 /// temp tag `.private`). Only the app's `device_io` calls it.
 #[allow(dead_code)]
-pub(crate) fn atomic_write_private(path: &Path, bytes: &[u8]) -> io::Result<()> {
+pub fn atomic_write_private(path: &Path, bytes: &[u8]) -> io::Result<()> {
     PreparedWrite::prepare(path, Source::Bytes(bytes), Mode::Private, TempTag::Private)?
         .publish_and_sync(false)
 }
@@ -680,7 +680,7 @@ pub(crate) fn atomic_write_private(path: &Path, bytes: &[u8]) -> io::Result<()> 
 /// (Syncthing) writes the user's unsaved text without fsync, Tine's save finds
 /// equal bytes, and a power cut then reverts the file (storage.qnt mutant MQ).
 /// Windows needs a writable handle for FlushFileBuffers.
-pub(crate) fn sync_existing(path: &Path) -> io::Result<()> {
+pub fn sync_existing(path: &Path) -> io::Result<()> {
     let dir = path.parent().unwrap_or_else(|| Path::new("."));
     sync_file_bytes(path)?;
     sync_target_directory(dir)
@@ -698,11 +698,11 @@ fn sync_file_bytes(path: &Path) -> io::Result<()> {
 
 /// The one file fsync: every count of it (`FILE_SYNCS` for unit tests, the
 /// `test-faults` cost counters) and its injected failure live here.
-pub(crate) fn sync_file_handle(file: &fs::File) -> io::Result<()> {
-    #[cfg(test)]
+pub fn sync_file_handle(file: &fs::File) -> io::Result<()> {
+    #[cfg(any(test, feature = "test-faults"))]
     FILE_SYNCS.with(|count| count.set(count.get() + 1));
     count_fsync();
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-faults"))]
     if FAIL_FILE_SYNC.with(|fail| fail.replace(false)) {
         return Err(io::Error::other("injected file sync failure"));
     }
@@ -711,7 +711,7 @@ pub(crate) fn sync_file_handle(file: &fs::File) -> io::Result<()> {
 
 /// A replacing write of `bytes` whose `check` (the caller's base-revision
 /// guard) runs after the temp is synced and before the rename.
-pub(crate) fn atomic_write_with_check(
+pub fn atomic_write_with_check(
     path: &Path,
     bytes: &[u8],
     check: impl FnOnce() -> io::Result<()>,
@@ -728,8 +728,8 @@ pub(crate) fn atomic_write_with_check(
 /// the writer's type): every caller of [`is_temp_name`] must leave them to the
 /// user. The acceptance names of the reviews of 6fb074e9f (B) and 5582895519
 /// (B2) lead. The table the watchers' and Git's tests share.
-#[cfg(test)]
-pub(crate) const TEMP_LOOK_ALIKES: &[&str] = &[
+#[cfg(any(test, feature = "test-faults"))]
+pub const TEMP_LOOK_ALIKES: &[&str] = &[
     ".report.2026.11.backup.tmp",
     // Targets no writer takes from a file (review of a7de52a73, B1).
     "...1.2.new.tmp",
@@ -764,8 +764,8 @@ pub(crate) const TEMP_LOOK_ALIKES: &[&str] = &[
 /// [`LEGACY_TEMP_TAGS`] entry spelled as its release wrote it, one per
 /// [`FixedTempKind`] and a tagged temp of each, and the writers' largest
 /// numbers. The table the watchers' and Git's tests share.
-#[cfg(test)]
-pub(crate) fn tine_temp_names(target: &str) -> Vec<String> {
+#[cfg(any(test, feature = "test-faults"))]
+pub fn tine_temp_names(target: &str) -> Vec<String> {
     let name = |path: PathBuf| path.file_name().unwrap().to_str().unwrap().to_owned();
     let dir = Path::new("/g");
     let mut names: Vec<String> = TempTag::ALL
@@ -1112,278 +1112,5 @@ mod tests {
         }
         assert_eq!(prefixed_name("s__", "A.md"), "s__A.md");
         assert_eq!(marked_name("A", "_1", ".pdf"), "A_1.pdf");
-    }
-
-    /// Cases that need the rest of tine-store (`model`'s copy helpers, the
-    /// cost counters, the crate's own sources): the app crate compiles this
-    /// file too, without them.
-    #[cfg(feature = "test-faults")]
-    mod store {
-        use super::*;
-
-        type Helper<'a> = (&'static str, Box<dyn Fn(&Path) -> io::Result<()> + 'a>);
-
-        /// Every write helper, in one place: the four copies this file and
-        /// `model.rs` used to carry, and the replacing write.
-        fn helpers(source: &Path) -> Vec<Helper<'_>> {
-            vec![
-                (
-                    "atomic_write_new",
-                    Box::new(|p| atomic_write_new(p, b"payload")),
-                ),
-                (
-                    "atomic_write_private",
-                    Box::new(|p| atomic_write_private(p, b"payload")),
-                ),
-                (
-                    "atomic_write_with_check",
-                    Box::new(|p| atomic_write_with_check(p, b"payload", || Ok(()))),
-                ),
-                (
-                    "atomic_copy_new",
-                    Box::new(move |p| crate::model::atomic_copy_new(source, p)),
-                ),
-                (
-                    "atomic_copy_file_new",
-                    Box::new(move |p| {
-                        crate::model::atomic_copy_file_new(&mut fs::File::open(source)?, p, 64)
-                    }),
-                ),
-            ]
-        }
-
-        fn entries(dir: &Path) -> Vec<String> {
-            let mut names: Vec<String> = fs::read_dir(dir)
-                .unwrap()
-                .map(|entry| entry.unwrap().file_name().into_string().unwrap())
-                .collect();
-            names.sort();
-            names
-        }
-
-        /// One call of each helper: one temp payload, one file fsync and one
-        /// directory fsync on the thread's counters, and at least those two on
-        /// the process-wide cost counters (other tests' writes only add to them;
-        /// the exact count is `tests/cb1_temp_recipe.rs`'s, under the lock). The
-        /// copy helpers used to report 0 file fsyncs here.
-        #[test]
-        fn every_write_helper_syncs_its_file_and_directory_once() {
-            let root = tempfile::tempdir().unwrap();
-            let source = root.path().join("source.bin");
-            fs::write(&source, b"payload").unwrap();
-            crate::model::checked_write_target(root.path(), root.path(), "fixture", None).unwrap();
-            for (name, write) in helpers(&source) {
-                let target = root.path().join(format!("{name}.bin"));
-                FILE_SYNCS.with(|count| count.set(0));
-                TEMP_WRITES.with(|count| count.set((0, 0)));
-                let _ = crate::directory_durability::take_synced_directories();
-                let before = crate::cost_counters::snapshot();
-                write(&target).unwrap();
-                let after = crate::cost_counters::snapshot();
-                assert_eq!(FILE_SYNCS.with(std::cell::Cell::get), 1, "{name}");
-                assert_eq!(TEMP_WRITES.with(std::cell::Cell::get), (1, 7), "{name}");
-                assert_eq!(
-                    crate::directory_durability::take_synced_directories(),
-                    [root.path()],
-                    "{name}"
-                );
-                assert!(after.fsyncs - before.fsyncs >= 2, "{name}");
-                assert!(after.files_written > before.files_written, "{name}");
-                assert_eq!(fs::read(&target).unwrap(), b"payload", "{name}");
-            }
-            let mut expected: Vec<String> = helpers(&source)
-                .iter()
-                .map(|(name, _)| format!("{name}.bin"))
-                .chain(["source.bin".into()])
-                .collect();
-            expected.sort();
-            assert_eq!(entries(root.path()), expected, "no temp is left");
-        }
-
-        /// A failed file fsync under each helper fails the write, leaves no temp
-        /// and leaves the target as it was (absent, or its old bytes).
-        #[test]
-        fn a_failed_file_sync_leaves_no_temp_and_an_unchanged_target() {
-            let root = tempfile::tempdir().unwrap();
-            let source = root.path().join("source.bin");
-            fs::write(&source, b"payload").unwrap();
-            crate::model::checked_write_target(root.path(), root.path(), "fixture", None).unwrap();
-            for (name, write) in helpers(&source) {
-                let target = root.path().join(format!("{name}.bin"));
-                let replaces = matches!(name, "atomic_write_private" | "atomic_write_with_check");
-                if replaces {
-                    fs::write(&target, b"old").unwrap();
-                }
-                FAIL_FILE_SYNC.with(|fail| fail.set(true));
-                let error = write(&target).unwrap_err();
-                assert_eq!(error.to_string(), "injected file sync failure", "{name}");
-                assert_eq!(
-                    fs::read(&target).ok(),
-                    replaces.then(|| b"old".to_vec()),
-                    "{name}"
-                );
-                let mut expected = vec!["source.bin".to_string()];
-                if replaces {
-                    expected.push(format!("{name}.bin"));
-                }
-                expected.sort();
-                assert_eq!(entries(root.path()), expected, "{name}: a temp was left");
-                let _ = fs::remove_file(&target);
-            }
-        }
-
-        /// A capture past its cap fails, leaves no temp and creates no target.
-        #[test]
-        fn an_over_cap_capture_leaves_nothing() {
-            let root = tempfile::tempdir().unwrap();
-            let source = root.path().join("source.bin");
-            fs::write(&source, b"payload").unwrap();
-            crate::model::checked_write_target(root.path(), root.path(), "fixture", None).unwrap();
-            let target = root.path().join("capture.bin");
-            let error = crate::model::atomic_copy_file_new(
-                &mut fs::File::open(&source).unwrap(),
-                &target,
-                3,
-            )
-            .unwrap_err();
-            assert_eq!(error.kind(), io::ErrorKind::InvalidData);
-            assert_eq!(entries(root.path()), ["source.bin"]);
-        }
-
-        /// This thread's read and write syscall counts (`/proc/thread-self/io`),
-        /// so a parallel test's I/O cannot leak into the window. Linux only.
-        fn thread_syscalls() -> (u64, u64) {
-            let io = fs::read_to_string("/proc/thread-self/io").unwrap();
-            let field = |name: &str| -> u64 {
-                io.lines()
-                    .find_map(|line| line.strip_prefix(name))
-                    .and_then(|rest| rest.trim().parse().ok())
-                    .unwrap()
-            };
-            (field("syscr:"), field("syscw:"))
-        }
-
-        /// A file-backed copy keeps std's file-to-file fast path: an 8 MiB
-        /// import costs a handful of read and write syscalls, not one per
-        /// 8 KiB buffer (2,048 here), in the unlimited, the at-cap and the
-        /// over-cap forms; the cap still leaves nothing past it. Linux only (a
-        /// runtime check, so it adds no platform arm to I-16's census).
-        #[test]
-        fn a_streamed_copy_keeps_the_file_to_file_fast_path() {
-            if !cfg!(target_os = "linux") {
-                return;
-            }
-            const LEN: usize = 8 << 20;
-            let root = tempfile::tempdir().unwrap();
-            let source = root.path().join("source.bin");
-            let payload: Vec<u8> = (0..LEN).map(|i| (i % 251) as u8).collect();
-            fs::write(&source, &payload).unwrap();
-            crate::model::checked_write_target(root.path(), root.path(), "fixture", None).unwrap();
-            let len = LEN as u64;
-            let copies: [(&str, Box<dyn Fn(&Path) -> io::Result<()>>); 3] = [
-                (
-                    "atomic_copy_new",
-                    Box::new(|p| crate::model::atomic_copy_new(&source, p)),
-                ),
-                (
-                    "atomic_copy_file_new at cap",
-                    Box::new(|p| {
-                        crate::model::atomic_copy_file_new(&mut fs::File::open(&source)?, p, len)
-                    }),
-                ),
-                (
-                    "atomic_copy_file_new over cap",
-                    Box::new(|p| {
-                        crate::model::atomic_copy_file_new(
-                            &mut fs::File::open(&source)?,
-                            p,
-                            len - 1,
-                        )
-                    }),
-                ),
-            ];
-            for (index, (name, copy)) in copies.iter().enumerate() {
-                let target = root.path().join(format!("copy-{index}.bin"));
-                let (reads, writes) = thread_syscalls();
-                let started = std::time::Instant::now();
-                let result = copy(&target);
-                let elapsed = started.elapsed();
-                let (reads_after, writes_after) = thread_syscalls();
-                let syscalls = (reads_after - reads, writes_after - writes);
-                eprintln!("{name}: {syscalls:?} read/write syscalls, {elapsed:?}");
-                assert!(
-                    syscalls.0 + syscalls.1 < 64,
-                    "{name}: {syscalls:?} read/write syscalls for {LEN} bytes"
-                );
-                if name.ends_with("over cap") {
-                    assert_eq!(result.unwrap_err().kind(), io::ErrorKind::InvalidData);
-                    assert!(!target.exists(), "{name}: nothing past the cap");
-                } else {
-                    result.unwrap();
-                    assert!(fs::read(&target).unwrap() == payload, "{name}: bytes");
-                }
-            }
-            assert_eq!(
-                entries(root.path()),
-                ["copy-0.bin", "copy-1.bin", "source.bin"]
-            );
-        }
-
-        /// The recipe stays single: outside restore's capability-handle
-        /// copy and the publisher's staging protocol, `create_new(true)` appears
-        /// once in tine-store's shipped code (`temp_options`), and a file's
-        /// `sync_all()` only inside `sync_file_handle` (`directory_durability`
-        /// syncs directory handles). Not caught: a recipe in `src-tauri` written
-        /// with plain `std::fs`, or a new fixed temp name.
-        #[test]
-        fn the_write_recipe_has_one_create_and_one_file_sync() {
-            fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
-                for entry in fs::read_dir(dir).unwrap() {
-                    let path = entry.unwrap().path();
-                    if path.is_dir() {
-                        walk(&path, out);
-                    } else if path.extension().is_some_and(|ext| ext == "rs") {
-                        out.push(path);
-                    }
-                }
-            }
-            let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
-            let mut files = vec![];
-            walk(&src, &mut files);
-            let (mut creates, mut syncs) = (vec![], vec![]);
-            for file in files {
-                let relative = file
-                    .strip_prefix(&src)
-                    .unwrap()
-                    .to_string_lossy()
-                    .into_owned();
-                let stem = file.file_stem().unwrap().to_string_lossy();
-                if stem.contains("test") || matches!(relative.as_str(), "restore.rs" | "publish.rs")
-                {
-                    continue;
-                }
-                let source = fs::read_to_string(&file).unwrap();
-                let shipped = source
-                    .find("#[cfg(test)]\nmod tests")
-                    .map_or(source.as_str(), |end| &source[..end]);
-                for line in shipped
-                    .lines()
-                    .filter(|l| !l.trim_start().starts_with("//"))
-                {
-                    if line.contains("create_new(true)") {
-                        creates.push(relative.clone());
-                    }
-                    if line.contains("sync_all()") {
-                        syncs.push(relative.clone());
-                    }
-                }
-            }
-            assert_eq!(creates, ["atomic_file.rs"]);
-            syncs.sort();
-            assert_eq!(syncs, ["atomic_file.rs", "directory_durability.rs"]);
-            let atomic = include_str!("atomic_file.rs");
-            let body = &atomic[atomic.find("pub(crate) fn sync_file_handle").unwrap()..];
-            assert!(body[..body.find("\n}\n").unwrap()].contains("file.sync_all()"));
-        }
     }
 }

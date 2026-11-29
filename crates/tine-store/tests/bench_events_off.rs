@@ -1,4 +1,4 @@
-//! Bench events off (`tine_store::bench_events`): with `TINE_BENCH_EVENTS`
+//! Bench events off (`tine_base::bench_events`): with `TINE_BENCH_EVENTS`
 //! unset, asking and emitting start no writer thread. It counts the process's
 //! threads, so it runs in a child process of its own (`isolated_case`): in the
 //! shared integration binary, libtest threads of other cases come and go.
@@ -19,8 +19,8 @@ fn unset_spawns_no_writer_thread() {
     #[cfg(target_os = "linux")]
     let before = threads();
     // The first question reads the variable; a writer would start here.
-    assert!(!tine_store::bench_events::enabled());
-    tine_store::bench_events::unfreeze(1.0);
+    assert!(!tine_base::bench_events::enabled());
+    tine_base::bench_events::unfreeze(1.0);
     #[cfg(target_os = "linux")]
     assert_eq!(
         threads(),

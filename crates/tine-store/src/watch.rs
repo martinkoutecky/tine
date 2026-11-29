@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Mutex, RwLock};
 use std::time::{Duration, SystemTime};
-use tine_core::clock::Instant;
+use tine_base::clock::Instant;
 
 use notify::Watcher;
 
@@ -332,7 +332,7 @@ fn collect_dir(
                     times.stat += began.elapsed();
                     times.files += 1;
                     #[cfg(feature = "test-faults")]
-                    crate::cost_counters::listing_stamp();
+                    tine_base::cost_counters::listing_stamp();
                     if let Some(value) = value {
                         files.insert(path, value);
                     }
@@ -377,7 +377,7 @@ fn collect_with_revs(root: &Path, config: &tine_core::Config) -> HashMap<PathBuf
     files
 }
 
-/// Tine scratch ([`crate::atomic_file::is_temp_name`], the one answer): a
+/// Tine scratch ([`tine_files::atomic_file::is_temp_name`], the one answer): a
 /// temp of any of its writers, this version's or a shipped one's. Its content
 /// reaches the graph only through a rename that is reported itself (the
 /// target's own event: a page is reread, `config.edn` and `custom.css` raise
@@ -390,7 +390,7 @@ fn collect_with_revs(root: &Path, config: &tine_core::Config) -> HashMap<PathBuf
 fn atomic_temp(path: &Path) -> bool {
     path.file_name()
         .and_then(|part| part.to_str())
-        .is_some_and(crate::atomic_file::is_temp_name)
+        .is_some_and(tine_files::atomic_file::is_temp_name)
 }
 
 /// The exact graph-text paths an event names, or `None` when it needs the
@@ -841,7 +841,7 @@ impl Core {
             if id.as_str().starts_with("assets/") {
                 self.assets.note_own(&path);
             }
-            let observed = tine_core::clock::system_now();
+            let observed = tine_base::clock::system_now();
             let current = match observed_before.get(id) {
                 // The watcher already holds exactly this observation (the
                 // publication read a file the watcher had stamped, unchanged):
@@ -1416,7 +1416,7 @@ fn install_watch(
         // buffer per ReadDirectoryChangesW completion; how many completions
         // land in a measured save depends on the host's scheduling.
         #[cfg(feature = "test-faults")]
-        crate::cost_counters::mark_watcher_thread();
+        tine_base::cost_counters::mark_watcher_thread();
         #[cfg(test)]
         barrier.pass_gate(&event);
         #[cfg(feature = "test-faults")]
@@ -1475,7 +1475,7 @@ fn watch_external_assets(
         }
         Err(message) => {
             if last_failure.as_ref() != Some(&message) {
-                tine_core::diag_line::diagnostic_line(
+                tine_base::diag_line::diagnostic_line(
                     "Tine could not watch the external assets folder; polling it instead",
                 );
                 *last_failure = Some(message);
@@ -2447,14 +2447,14 @@ mod tests {
                 attrs: Default::default(),
             })
         };
-        let mut tine = crate::atomic_file::tine_temp_names("A.md");
-        tine.extend(crate::atomic_file::tine_temp_names("x.png"));
-        tine.extend(crate::atomic_file::tine_temp_names("config.edn"));
+        let mut tine = tine_files::atomic_file::tine_temp_names("A.md");
+        tine.extend(tine_files::atomic_file::tine_temp_names("x.png"));
+        tine.extend(tine_files::atomic_file::tine_temp_names("config.edn"));
         for name in &tine {
             assert!(atomic_temp(&pages.join(name)), "{name}");
             assert_eq!(route(name), Some(Vec::new()), "{name}");
         }
-        let mut user: Vec<&str> = crate::atomic_file::TEMP_LOOK_ALIKES.to_vec();
+        let mut user: Vec<&str> = tine_files::atomic_file::TEMP_LOOK_ALIKES.to_vec();
         user.extend([
             "A.md.tmp",
             ".A.md.tmp",
@@ -2493,7 +2493,7 @@ mod tests {
             .write(true)
             .open(&path)
             .unwrap()
-            .set_modified(tine_core::clock::system_now() - Duration::from_secs(3600))
+            .set_modified(tine_base::clock::system_now() - Duration::from_secs(3600))
             .unwrap();
         store
             .graph

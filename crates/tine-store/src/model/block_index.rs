@@ -299,7 +299,7 @@ impl SnapshotBlockIndex {
             );
         for ((_, exact), owners) in strings {
             #[cfg(feature = "test-faults")]
-            crate::cost_counters::query_uuid_index_key(id);
+            tine_base::cost_counters::query_uuid_index_key(id);
             if exact != &lower {
                 slots.extend_from_slice(owners.slots());
             }

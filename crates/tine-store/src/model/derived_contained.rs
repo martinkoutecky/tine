@@ -91,7 +91,7 @@ impl Graph {
         let id = crate::FileId::from(rel);
         let mut unreadable = self.derived.unreadable_pages.write().unwrap();
         if !unreadable.iter().any(|(known, _)| *known == id) {
-            tine_core::diag_line::diagnostic_line(producer);
+            tine_base::diag_line::diagnostic_line(producer);
             Arc::make_mut(&mut unreadable).push((id, reason));
         }
     }

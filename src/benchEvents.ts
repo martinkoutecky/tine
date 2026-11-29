@@ -1,4 +1,4 @@
-// Bench-only events for the storage A/B harness (`tine_store::bench_events`,
+// Bench-only events for the storage A/B harness (`tine_base::bench_events`,
 // `docs/bench-storage-ab.md` on the og-storage-perf-ab branch).
 
 let unavailable = false;

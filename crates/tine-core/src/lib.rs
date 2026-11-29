@@ -5,26 +5,20 @@
 
 pub mod asset_refs;
 pub mod block_id;
-pub mod clock;
 pub use tine_outline::block_regions;
 pub mod cm_check;
 pub mod concord_queue;
 pub mod config;
 pub mod corpus;
 pub mod date;
-pub mod diag_line;
 pub mod doc;
-pub mod edn;
 pub mod export_definition;
 pub use tine_outline::editor_text;
 pub use tine_outline::outline as outline_kernel;
-pub mod graph_paths;
 pub mod html_sanitize;
-pub mod latency;
 pub mod link_scheme;
 pub mod local_target;
 pub use tine_outline::logbook;
-pub mod media_mime;
 pub mod model;
 pub mod org;
 mod outline;
@@ -64,5 +58,3 @@ pub mod standalone_macro;
 
 pub mod ordinal;
 pub mod pdf_key;
-/// Pure policy of the browser module's panic hook (lsdoc-wasm).
-pub mod wasm_panic_report;

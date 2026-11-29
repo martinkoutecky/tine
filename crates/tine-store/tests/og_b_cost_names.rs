@@ -1,6 +1,7 @@
 //! Structural publication cost at the real guarded Store save door.
 use std::fs;
-use tine_store::{cost_counters, EditKind, OpenOptions, PageId, SaveBase, Store};
+use tine_base::cost_counters;
+use tine_store::{EditKind, OpenOptions, PageId, SaveBase, Store};
 #[test]
 fn created_page_patches_reference_tables() {
     let _integration_guard = crate::exclusive_integration_lock();

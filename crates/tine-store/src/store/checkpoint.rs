@@ -34,7 +34,7 @@ use crate::model::{GraphState, LazyMarks, NotCaptured, PagesIn, PagesOut};
 use crate::watch::Stamp;
 use sha2::{Digest, Sha256};
 use std::time::Duration;
-use tine_core::clock::Instant;
+use tine_base::clock::Instant;
 
 const MAGIC: &[u8; 8] = b"TINECKPT";
 /// Bump whenever anything a checkpoint holds changes meaning or shape: a
@@ -981,7 +981,7 @@ pub(crate) fn launch_from(
         graph
             .diag
             .checkpoint_load(reason.token(), began.elapsed(), bytes);
-        tine_core::diag_line::diagnostic_line(reason.line());
+        tine_base::diag_line::diagnostic_line(reason.line());
         false
     };
     // A race (a page held, a publication deferred or published, the store
@@ -1013,7 +1013,7 @@ pub(crate) fn launch_from(
         Err(reason) => return declined(reason, bytes),
     };
     graph.diag.checkpoint_load("loaded", began.elapsed(), bytes);
-    tine_core::diag_line::diagnostic_line(SERVED);
+    tine_base::diag_line::diagnostic_line(SERVED);
     if let Some(signal) = changes.checkpoint.get() {
         signal.loaded(lazy_marks(changes));
     }
@@ -1229,8 +1229,8 @@ impl Publisher {
             }
         }
         // App data on its own thread: off the process-wide cost counters.
-        match crate::atomic_file::uncounted(|| {
-            crate::atomic_file::atomic_write_with_check(&self.path, &bytes, || Ok(()))
+        match tine_files::atomic_file::uncounted(|| {
+            tine_files::atomic_file::atomic_write_with_check(&self.path, &bytes, || Ok(()))
         }) {
             Ok(()) => CheckpointWrite::Written {
                 raw_bytes,

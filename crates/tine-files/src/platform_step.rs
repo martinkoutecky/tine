@@ -30,7 +30,7 @@ impl std::error::Error for PlatformStepFailure {
 
 /// Label an error with the platform step that raised it. An error that
 /// already names its step keeps the innermost name. O(1), no I/O.
-pub(crate) fn at(operation: &'static str) -> impl FnOnce(io::Error) -> io::Error {
+pub fn at(operation: &'static str) -> impl FnOnce(io::Error) -> io::Error {
     move |error| match step_of(&error) {
         Some(_) => error,
         None => io::Error::new(
@@ -45,7 +45,7 @@ pub(crate) fn at(operation: &'static str) -> impl FnOnce(io::Error) -> io::Error
 
 /// The fixed step name and OS error code an error carries, if [`at`]
 /// labelled it. O(1), no I/O.
-pub(crate) fn step_of(error: &io::Error) -> Option<(&'static str, Option<i32>)> {
+pub fn step_of(error: &io::Error) -> Option<(&'static str, Option<i32>)> {
     let step = error.get_ref()?.downcast_ref::<PlatformStepFailure>()?;
     Some((step.operation, step.source.raw_os_error()))
 }

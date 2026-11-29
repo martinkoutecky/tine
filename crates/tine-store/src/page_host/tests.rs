@@ -1651,12 +1651,12 @@ fn lazy_group_with_d() -> Host<ModelFs> {
     h
 }
 
-/// Bench events (`crate::bench_events`): a save's `save_begin` comes before
+/// Bench events (`tine_base::bench_events`): a save's `save_begin` comes before
 /// its `published`, under one key, and `published` carries the version
 /// and text the host recorded as Published.
 #[test]
 fn bench_events_a_save_begins_then_publishes_under_one_key() {
-    use crate::bench_events::{capture_on_this_thread, Writer};
+    use tine_base::bench_events::{capture_on_this_thread, Writer};
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("events.ndjson");
     let writer = Arc::new(Writer::start(&path).unwrap());

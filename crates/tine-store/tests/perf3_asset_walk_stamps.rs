@@ -8,7 +8,8 @@
 //! Counted, not timed (Linux has no per-open cost): one test per process, the
 //! counters are process-global.
 use std::fs;
-use tine_store::{cost_counters, OpenOptions, Store, WatchMode};
+use tine_base::cost_counters;
+use tine_store::{OpenOptions, Store, WatchMode};
 
 /// By-path asset stamps at open and in two unchanged rescans of a graph with
 /// `assets` asset files (config.edn and similar fixed files stamp by path too,

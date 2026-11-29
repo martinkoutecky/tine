@@ -13,11 +13,12 @@
 //!   (recovery: Connect writes a fresh one; the token is re-obtainable).
 
 use super::Token;
-use crate::device_io::{atomic_write_private, read_app_text};
+use crate::device_io::read_app_text;
 use serde::{Deserialize, Serialize};
 use std::io;
 use std::path::PathBuf;
 use std::sync::Mutex;
+use tine_files::atomic_file::atomic_write_private;
 
 pub(crate) const ACCOUNT_FILE: &str = "quick-share-account.json";
 pub(crate) const SHARES_FILE: &str = "quick-shares.json";
@@ -160,7 +161,7 @@ impl Records {
     /// Callers hold [`lock`].
     pub(crate) fn remove_account(&self) -> io::Result<()> {
         match std::fs::remove_file(self.path(ACCOUNT_FILE)) {
-            Ok(()) => tine_store::directory_durability::sync_directory_entry(&self.dir),
+            Ok(()) => tine_files::directory_durability::sync_directory_entry(&self.dir),
             Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
             Err(error) => Err(error),
         }

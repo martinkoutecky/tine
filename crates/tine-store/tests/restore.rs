@@ -1117,7 +1117,7 @@ fn restore_makes_the_recovery_tree_durable_before_publishing_replacements() {
     fs::write(graph_root.join("pages/B.md"), b"- unlisted\n").unwrap();
     let source = root.join("A.md");
     fs::write(&source, b"- from backup\n").unwrap();
-    tine_store::directory_durability::take_synced_directories();
+    tine_files::directory_durability::take_synced_directories();
     let report = store
         .restore(
             tine_store::EditKind::ReplacePage,
@@ -1125,7 +1125,7 @@ fn restore_makes_the_recovery_tree_durable_before_publishing_replacements() {
             None,
         )
         .unwrap();
-    let synced = tine_store::directory_durability::take_synced_directories();
+    let synced = tine_files::directory_durability::take_synced_directories();
     let recovery = &report.recovery[0];
     let canonical = fs::canonicalize(&graph_root).unwrap();
     assert_eq!(

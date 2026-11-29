@@ -127,7 +127,7 @@ fn check_repack_metadata_boundary(boundary: &'static str) {
         for file in planted {
             fs::write(replacement.join(file), b"replacement-owned").unwrap();
         }
-        tine_store::directory_durability::take_synced_directories();
+        tine_files::directory_durability::take_synced_directories();
         witnessed.set(true);
     });
     let result = repack_guarded(&checked);
@@ -135,7 +135,7 @@ fn check_repack_metadata_boundary(boundary: &'static str) {
     assert!(result.is_err(), "{boundary}");
     assert!(reached.get(), "{boundary} must reach its own substitution");
     assert!(
-        tine_store::directory_durability::take_synced_directories()
+        tine_files::directory_durability::take_synced_directories()
             .iter()
             .all(|dir| !dir.starts_with(&gitdir)),
         "{boundary}: synced replacement metadata"
@@ -270,7 +270,7 @@ fn autocommit_index_is_durable_before_the_branch_moves() {
     let gitdir = f.repo.path().to_path_buf();
     let seen = std::rc::Rc::new(std::cell::Cell::new(None));
     let record = seen.clone();
-    let _ = tine_store::directory_durability::take_synced_directories();
+    let _ = tine_files::directory_durability::take_synced_directories();
     lock_test_hook::install_before_ref_move(move || {
         record.set(Some(lock_test_hook::durable_entry(&gitdir, "pages/a.md")));
     });
@@ -1511,10 +1511,10 @@ fn tine_temp_matches_only_the_atomic_save_shape() {
     assert!(!tine_temp("pages/notes.tmp"));
     assert!(!tine_temp("pages/.hidden.tmp"));
     assert!(!tine_temp("pages/a.x.y.tmp"));
-    for name in crate::device_io::atomic_file::tine_temp_names("a.md") {
+    for name in tine_files::atomic_file::tine_temp_names("a.md") {
         assert!(tine_temp(&format!("assets/{name}")), "{name}");
     }
-    for name in crate::device_io::atomic_file::TEMP_LOOK_ALIKES {
+    for name in tine_files::atomic_file::TEMP_LOOK_ALIKES {
         assert!(!tine_temp(&format!("assets/{name}")), "{name}");
     }
 }

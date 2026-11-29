@@ -244,7 +244,7 @@ fn collect(
                 // The live reader reads a vector's strings with their
                 // escapes (`a`); the EDN reader decodes them alike.
                 Inline::Hiccup { v, .. } if v.contains("\\u") => {
-                    if let Some(form) = crate::edn::parse(v) {
+                    if let Some(form) = tine_base::edn::parse(v) {
                         hiccup_strings(&form, into);
                     }
                 }
@@ -620,8 +620,8 @@ fn widen_text(text: &str, property: bool, into: &mut HashSet<String>) {
 }
 
 /// The `assets` mentions of every string in a Hiccup vector. O(form size).
-fn hiccup_strings(form: &crate::edn::Edn, into: &mut HashSet<String>) {
-    use crate::edn::Edn;
+fn hiccup_strings(form: &tine_base::edn::Edn, into: &mut HashSet<String>) {
+    use tine_base::edn::Edn;
     match form {
         Edn::Str(text) => mentions(text, true, into),
         Edn::Vec(items) | Edn::Set(items) | Edn::List(items) => {

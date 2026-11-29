@@ -72,7 +72,7 @@ pub(super) fn failed_trash_dir(error: io::Error, parent: &Path) -> Why {
 pub(super) fn sync_move_dirs(store: &Store, source: &Path, destination: &Path) -> io::Result<()> {
     #[cfg(all(feature = "test-faults", unix))]
     if fault(store, FaultPoint::DirectorySyncIo) {
-        crate::directory_durability::fail_next_sync();
+        tine_files::directory_durability::fail_next_sync();
     }
     #[cfg(not(all(feature = "test-faults", unix)))]
     let _ = store;
@@ -82,8 +82,8 @@ pub(super) fn sync_move_dirs(store: &Store, source: &Path, destination: &Path) -
             .filter(|parent| Some(*parent) != source.parent()),
     ) {
         #[cfg(feature = "test-faults")]
-        crate::cost_counters::fsync();
-        crate::directory_durability::sync_directory_entry(parent)?;
+        tine_base::cost_counters::fsync();
+        tine_files::directory_durability::sync_directory_entry(parent)?;
     }
     Ok(())
 }

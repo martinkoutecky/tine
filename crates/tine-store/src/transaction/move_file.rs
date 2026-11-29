@@ -179,7 +179,7 @@ impl PagePlan<'_> {
         }
         match same_file::is_same_file(src, resolved_dst) {
             Ok(same) => Ok(same),
-            Err(error) if crate::atomic_file::names_nothing(&error) => Ok(false),
+            Err(error) if tine_files::atomic_file::names_nothing(&error) => Ok(false),
             Err(error) => Err(error),
         }
     }
@@ -261,7 +261,7 @@ impl PagePlan<'_> {
                 return Err(error);
             }
             if !fault(self.store, FaultPoint::CaseMoveAliasNoop) {
-                rename_spelling_replace(src, dst).map_err(crate::platform_step::at(
+                rename_spelling_replace(src, dst).map_err(tine_files::platform_step::at(
                     "rename source over its folded alias",
                 ))?;
             }
@@ -312,7 +312,7 @@ impl PagePlan<'_> {
     fn respell_through_temporary(&self, src: &Path, dst: &Path) -> io::Result<()> {
         let temp = case_move_temporary(&self.store.graph.root, dst)?;
         let parent = temp.parent().unwrap();
-        crate::directory_durability::create_dir_all_durable(
+        tine_files::directory_durability::create_dir_all_durable(
             parent,
             self.store.graph.creation_bound(parent),
             &self.store.graph.root_binding,
@@ -461,11 +461,11 @@ impl PagePlan<'_> {
         let name = leaf.to_string_lossy();
         let trash = crate::model::trash_root(&self.store.graph.root)
             .join("pages")
-            .join(crate::atomic_file::prefixed_name(
+            .join(tine_files::atomic_file::prefixed_name(
                 &format!("{}__respell__", crate::model::trash_stamp()),
                 &name,
             ));
-        crate::directory_durability::create_dir_all_durable(
+        tine_files::directory_durability::create_dir_all_durable(
             trash.parent().unwrap(),
             self.store.graph.creation_bound(trash.parent().unwrap()),
             &self.store.graph.root_binding,
@@ -490,7 +490,7 @@ impl PagePlan<'_> {
         self.verify(&plan.src, Some(old), index)?;
         self.verify_move_destination(&plan.src, dst_id, index)?;
         if let Some(parent) = dst.parent() {
-            crate::directory_durability::create_dir_all_durable(
+            tine_files::directory_durability::create_dir_all_durable(
                 parent,
                 self.store.graph.creation_bound(parent),
                 &self.store.graph.root_binding,
@@ -552,7 +552,7 @@ impl PagePlan<'_> {
                 ))
             }
         }) {
-            if crate::directory_durability::is_directory_sync_failure(&error) {
+            if tine_files::directory_durability::is_directory_sync_failure(&error) {
                 undo.new = Some(Expected::Bytes(new.clone()));
             }
             return Err(failed(error));
@@ -579,7 +579,7 @@ impl PagePlan<'_> {
 fn rename_spelling_replace(src: &Path, dst: &Path) -> io::Result<()> {
     #[cfg(test)]
     crate::model::assert_checked_target(dst);
-    crate::atomic_file::rename_replace(src, dst)
+    tine_files::atomic_file::rename_replace(src, dst)
 }
 
 pub(super) use crate::file_kind::case_only_paths as case_only;

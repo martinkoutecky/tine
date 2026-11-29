@@ -72,10 +72,6 @@ impl serde_core::ser::Serialize for tine_core::block_id::BlockId
 pub fn tine_core::block_id::BlockId::serialize<S: serde_core::ser::Serializer>(&self, S) -> core::result::Result<<S as serde_core::ser::Serializer>::Ok, <S as serde_core::ser::Serializer>::Error>
 impl<'de> serde_core::de::Deserialize<'de> for tine_core::block_id::BlockId
 pub fn tine_core::block_id::BlockId::deserialize<D: serde_core::de::Deserializer<'de>>(D) -> core::result::Result<Self, <D as serde_core::de::Deserializer>::Error>
-pub mod tine_core::clock
-pub use tine_core::clock::Instant -> std::time::Instant
-pub fn tine_core::clock::system_now() -> std::time::SystemTime
-pub fn tine_core::clock::utc_backup_stamp() -> alloc::string::String
 pub mod tine_core::cm_check
 pub enum tine_core::cm_check::Atom
 pub tine_core::cm_check::Atom::Site(tine_core::cm_check::Site)
@@ -513,7 +509,7 @@ pub fn tine_core::config::Config::journal_format(&self) -> tine_core::date::Jour
 pub fn tine_core::config::Config::over_read_limit() -> tine_core::config::Config
 pub fn tine_core::config::Config::parse(&str) -> tine_core::config::Config
 pub fn tine_core::config::Config::parse_for_publication(&str) -> core::option::Option<Self>
-pub fn tine_core::config::Config::publication_reading_values(&self) -> alloc::vec::Vec<(&'static str, tine_core::edn::Edn)>
+pub fn tine_core::config::Config::publication_reading_values(&self) -> alloc::vec::Vec<(&'static str, tine_base::edn::Edn)>
 impl core::clone::Clone for tine_core::config::Config
 pub fn tine_core::config::Config::clone(&self) -> tine_core::config::Config
 impl core::default::Default for tine_core::config::Config
@@ -551,11 +547,11 @@ impl core::marker::StructuralPartialEq for tine_core::config::LogbookSettings
 pub const tine_core::config::DEFAULT_LINKED_REFERENCES_COLLAPSED_THRESHOLD: u32
 pub const tine_core::config::DEFAULT_REF_OPEN_BLOCKS_LEVEL: i32
 pub const tine_core::config::NEW_GRAPH_CONFIG_EDN: &str
-pub fn tine_core::config::edit_entry<'a>(&'a tine_core::edn::Form, &str) -> core::option::Option<(&'a tine_core::edn::Form, core::option::Option<&'a tine_core::edn::Form>)>
+pub fn tine_core::config::edit_entry<'a>(&'a tine_base::edn::Form, &str) -> core::option::Option<(&'a tine_base::edn::Form, core::option::Option<&'a tine_base::edn::Form>)>
 pub fn tine_core::config::edit_is_complete(&str) -> bool
-pub fn tine_core::config::editable_value(&tine_core::edn::Form) -> core::option::Option<core::ops::range::Range<usize>>
+pub fn tine_core::config::editable_value(&tine_base::edn::Form) -> core::option::Option<core::ops::range::Range<usize>>
 pub fn tine_core::config::find_top_level_keyword(&str, &str) -> core::option::Option<usize>
-pub fn tine_core::config::read_for_edit(&str) -> core::option::Option<core::option::Option<tine_core::edn::Form>>
+pub fn tine_core::config::read_for_edit(&str) -> core::option::Option<core::option::Option<tine_base::edn::Form>>
 pub mod tine_core::corpus
 pub struct tine_core::corpus::Corpus
 pub tine_core::corpus::Corpus::pages: alloc::vec::Vec<tine_core::corpus::CorpusPage>
@@ -661,15 +657,7 @@ pub const tine_core::date::DEFAULT_FILE_FORMAT: &str
 pub const tine_core::date::DEFAULT_TITLE_FORMAT: &str
 pub const tine_core::date::WIDTH_RENDERINGS_MAX: usize
 pub fn tine_core::date::unsupported_tokens(&str) -> alloc::vec::Vec<tine_core::date::UnsupportedToken>
-pub mod tine_core::diag_line
-pub struct tine_core::diag_line::ContainedPanics(_)
-impl tine_core::diag_line::ContainedPanics
-pub fn tine_core::diag_line::ContainedPanics::enter() -> Self
-impl core::ops::drop::Drop for tine_core::diag_line::ContainedPanics
-pub fn tine_core::diag_line::ContainedPanics::drop(&mut self)
-pub fn tine_core::diag_line::diagnostic_line(&'static str)
-pub fn tine_core::diag_line::panics_contained() -> bool
-pub fn tine_core::diag_line::set_diagnostic_line_sink(impl core::ops::function::Fn(&str) + core::marker::Send + core::marker::Sync + 'static)
+pub fn tine_core::date::utc_backup_stamp() -> alloc::string::String
 pub mod tine_core::doc
 pub use tine_core::doc::parse_property_line -> tine_outline::property_line::parse_property_line
 pub mod tine_core::doc::native
@@ -843,102 +831,15 @@ pub fn tine_core::doc::property_key_norm(&str) -> alloc::string::String
 pub fn tine_core::doc::serialize(&tine_core::doc::Document) -> alloc::string::String
 pub fn tine_core::doc::serialize_with(&tine_core::doc::Document, &tine_core::doc::SerializeOpts) -> alloc::string::String
 pub fn tine_core::doc::strip_planning_lines(&mut tine_text::block::BlockText, &str)
-pub mod tine_core::edn
-pub enum tine_core::edn::Edn
-pub tine_core::edn::Edn::Bool(bool)
-pub tine_core::edn::Edn::Float(f64)
-pub tine_core::edn::Edn::Int(i64)
-pub tine_core::edn::Edn::Keyword(alloc::string::String)
-pub tine_core::edn::Edn::List(alloc::vec::Vec<tine_core::edn::Edn>)
-pub tine_core::edn::Edn::Map(alloc::vec::Vec<(tine_core::edn::Edn, tine_core::edn::Edn)>)
-pub tine_core::edn::Edn::Nil
-pub tine_core::edn::Edn::Set(alloc::vec::Vec<tine_core::edn::Edn>)
-pub tine_core::edn::Edn::Str(alloc::string::String)
-pub tine_core::edn::Edn::Symbol(alloc::string::String)
-pub tine_core::edn::Edn::Tagged(alloc::string::String, alloc::boxed::Box<tine_core::edn::Edn>)
-pub tine_core::edn::Edn::Utf16(alloc::vec::Vec<u16>)
-pub tine_core::edn::Edn::Vec(alloc::vec::Vec<tine_core::edn::Edn>)
-impl tine_core::edn::Edn
-pub fn tine_core::edn::Edn::as_f64(&self) -> core::option::Option<f64>
-pub fn tine_core::edn::Edn::as_i64(&self) -> core::option::Option<i64>
-pub fn tine_core::edn::Edn::as_str(&self) -> core::option::Option<&str>
-pub fn tine_core::edn::Edn::as_vec(&self) -> core::option::Option<&[tine_core::edn::Edn]>
-pub fn tine_core::edn::Edn::get(&self, &str) -> core::option::Option<&tine_core::edn::Edn>
-impl core::clone::Clone for tine_core::edn::Edn
-pub fn tine_core::edn::Edn::clone(&self) -> tine_core::edn::Edn
-impl core::cmp::PartialEq for tine_core::edn::Edn
-pub fn tine_core::edn::Edn::eq(&self, &tine_core::edn::Edn) -> bool
-impl core::fmt::Debug for tine_core::edn::Edn
-pub fn tine_core::edn::Edn::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::StructuralPartialEq for tine_core::edn::Edn
-pub enum tine_core::edn::Kind
-pub tine_core::edn::Kind::Atom
-pub tine_core::edn::Kind::List
-pub tine_core::edn::Kind::Map
-pub tine_core::edn::Kind::Set
-pub tine_core::edn::Kind::String
-pub tine_core::edn::Kind::Tagged
-pub tine_core::edn::Kind::Vector
-impl core::clone::Clone for tine_core::edn::Kind
-pub fn tine_core::edn::Kind::clone(&self) -> tine_core::edn::Kind
-impl core::cmp::PartialEq for tine_core::edn::Kind
-pub fn tine_core::edn::Kind::eq(&self, &tine_core::edn::Kind) -> bool
-impl core::fmt::Debug for tine_core::edn::Kind
-pub fn tine_core::edn::Kind::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::Copy for tine_core::edn::Kind
-impl core::marker::StructuralPartialEq for tine_core::edn::Kind
-impl serde_core::ser::Serialize for tine_core::edn::Kind
-pub fn tine_core::edn::Kind::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
-pub struct tine_core::edn::Form
-pub tine_core::edn::Form::children: alloc::vec::Vec<tine_core::edn::Form>
-pub tine_core::edn::Form::kind: tine_core::edn::Kind
-pub tine_core::edn::Form::span: core::ops::range::Range<usize>
-impl core::clone::Clone for tine_core::edn::Form
-pub fn tine_core::edn::Form::clone(&self) -> tine_core::edn::Form
-impl core::cmp::PartialEq for tine_core::edn::Form
-pub fn tine_core::edn::Form::eq(&self, &tine_core::edn::Form) -> bool
-impl core::fmt::Debug for tine_core::edn::Form
-pub fn tine_core::edn::Form::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::StructuralPartialEq for tine_core::edn::Form
-impl serde_core::ser::Serialize for tine_core::edn::Form
-pub fn tine_core::edn::Form::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
-pub fn tine_core::edn::parse(&str) -> core::option::Option<tine_core::edn::Edn>
-pub fn tine_core::edn::parse_strict(&str) -> core::option::Option<tine_core::edn::Edn>
-pub fn tine_core::edn::quote(&str) -> alloc::string::String
-pub fn tine_core::edn::read_image_metadata(&str) -> core::option::Option<tine_core::edn::Form>
-pub fn tine_core::edn::read_string(&str) -> core::option::Option<alloc::string::String>
-pub fn tine_core::edn::string_end(&str, usize) -> core::option::Option<usize>
-pub fn tine_core::edn::to_string(&tine_core::edn::Edn) -> alloc::string::String
 pub mod tine_core::export_definition
 pub const tine_core::export_definition::DESTINATION_KEYS: [&str; 2]
 pub fn tine_core::export_definition::definitions_query() -> alloc::string::String
 pub fn tine_core::export_definition::is_definition(&tine_core::doc::DocBlock) -> bool
-pub mod tine_core::graph_paths
-pub fn tine_core::graph_paths::display_graph_path(&str) -> alloc::string::String
-pub fn tine_core::graph_paths::ios_container_parts(&std::path::Path) -> core::option::Option<(alloc::vec::Vec<alloc::string::String>, uuid::Uuid, alloc::vec::Vec<alloc::string::String>)>
-pub fn tine_core::graph_paths::is_windows_wsl_rootfs(&str) -> bool
-pub fn tine_core::graph_paths::normalize_graph_path(&str) -> alloc::string::String
 pub mod tine_core::html_sanitize
 pub fn tine_core::html_sanitize::color_only_style(&str) -> alloc::string::String
 pub fn tine_core::html_sanitize::color_only_styles(&str, &[u32]) -> (alloc::string::String, alloc::vec::Vec<u32>)
 pub fn tine_core::html_sanitize::safe_export_url(&str) -> core::option::Option<&str>
 pub fn tine_core::html_sanitize::sanitize(&str) -> alloc::string::String
-pub mod tine_core::latency
-pub struct tine_core::latency::LatencyHist
-impl tine_core::latency::LatencyHist
-pub fn tine_core::latency::LatencyHist::new() -> Self
-pub fn tine_core::latency::LatencyHist::record(&mut self, core::time::Duration)
-pub fn tine_core::latency::LatencyHist::to_json(&self) -> serde_json::value::Value
-impl core::clone::Clone for tine_core::latency::LatencyHist
-pub fn tine_core::latency::LatencyHist::clone(&self) -> tine_core::latency::LatencyHist
-impl core::default::Default for tine_core::latency::LatencyHist
-pub fn tine_core::latency::LatencyHist::default() -> tine_core::latency::LatencyHist
-impl core::fmt::Debug for tine_core::latency::LatencyHist
-pub fn tine_core::latency::LatencyHist::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-pub const tine_core::latency::LATENCY_BOUNDS_MS: [u64; 5]
-pub const tine_core::latency::LATENCY_RECENT: usize
-pub fn tine_core::latency::micros(core::time::Duration) -> u64
-pub fn tine_core::latency::ms(u64) -> f64
 pub mod tine_core::link_scheme
 pub enum tine_core::link_scheme::PreviewResource
 pub tine_core::link_scheme::PreviewResource::Browser
@@ -1097,8 +998,6 @@ pub fn tine_core::local_target::local_target(tine_core::local_target::Destinatio
 pub fn tine_core::local_target::pdf_asset_file(&str) -> alloc::string::String
 pub fn tine_core::local_target::percent_decode(&str) -> alloc::string::String
 pub fn tine_core::local_target::resolve_file(&tine_core::local_target::Route, &str) -> core::option::Option<alloc::string::String>
-pub mod tine_core::media_mime
-pub fn tine_core::media_mime::from_path(&str) -> &'static str
 pub mod tine_core::model
 pub use tine_core::model::Format -> tine_outline::page_format::Format
 pub enum tine_core::model::PageKind
@@ -1674,7 +1573,7 @@ pub fn tine_core::pdf::legacy_asset_key(&str) -> alloc::string::String
 pub fn tine_core::pdf::merge_hls_page_for_format(core::option::Option<&tine_core::doc::Document>, &str, &str, &[tine_core::pdf::Highlight], &std::collections::hash::set::HashSet<alloc::string::String>, tine_outline::page_format::Format) -> tine_core::doc::Document
 pub fn tine_core::pdf::parse_highlights(&str) -> alloc::vec::Vec<tine_core::pdf::Highlight>
 pub fn tine_core::pdf::parse_pdf_state(&str) -> tine_core::pdf::PdfState
-pub fn tine_core::pdf::parse_sidecar(&str) -> core::option::Option<tine_core::edn::Edn>
+pub fn tine_core::pdf::parse_sidecar(&str) -> core::option::Option<tine_base::edn::Edn>
 pub fn tine_core::pdf::write_highlights(&[tine_core::pdf::Highlight], &str) -> alloc::string::String
 pub mod tine_core::pdf_key
 pub enum tine_core::pdf_key::PdfSuffix
@@ -3168,6 +3067,9 @@ pub fn tine_core::query::resolve_date_token(&str, tine_core::date::JournalDate) 
 pub fn tine_core::query::resolve_for_execution(&tine_core::query::ir::Query, &tine_core::query::ir::ExecutionContext, tine_core::date::JournalDate) -> tine_core::query::ResolvedQuery
 pub fn tine_core::query::resolve_timestamp_token(&str, tine_core::date::JournalDate, i64) -> core::option::Option<i64>
 pub mod tine_core::query_edn
+pub use tine_core::query_edn::Form -> tine_base::edn::Form
+pub use tine_core::query_edn::Kind -> tine_base::edn::Kind
+pub use tine_core::query_edn::string_end -> tine_base::edn::string_end
 pub enum tine_core::query_edn::BeginQueryMatch
 pub tine_core::query_edn::BeginQueryMatch::Supported
 pub tine_core::query_edn::BeginQueryMatch::Supported::keeps_block_children: bool
@@ -3182,37 +3084,6 @@ pub fn tine_core::query_edn::BeginQueryMatch::fmt(&self, &mut core::fmt::Formatt
 impl core::marker::StructuralPartialEq for tine_core::query_edn::BeginQueryMatch
 impl serde_core::ser::Serialize for tine_core::query_edn::BeginQueryMatch
 pub fn tine_core::query_edn::BeginQueryMatch::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
-pub enum tine_core::query_edn::Kind
-pub tine_core::query_edn::Kind::Atom
-pub tine_core::query_edn::Kind::List
-pub tine_core::query_edn::Kind::Map
-pub tine_core::query_edn::Kind::Set
-pub tine_core::query_edn::Kind::String
-pub tine_core::query_edn::Kind::Tagged
-pub tine_core::query_edn::Kind::Vector
-impl core::clone::Clone for tine_core::edn::Kind
-pub fn tine_core::edn::Kind::clone(&self) -> tine_core::edn::Kind
-impl core::cmp::PartialEq for tine_core::edn::Kind
-pub fn tine_core::edn::Kind::eq(&self, &tine_core::edn::Kind) -> bool
-impl core::fmt::Debug for tine_core::edn::Kind
-pub fn tine_core::edn::Kind::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::Copy for tine_core::edn::Kind
-impl core::marker::StructuralPartialEq for tine_core::edn::Kind
-impl serde_core::ser::Serialize for tine_core::edn::Kind
-pub fn tine_core::edn::Kind::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
-pub struct tine_core::query_edn::Form
-pub tine_core::query_edn::Form::children: alloc::vec::Vec<tine_core::edn::Form>
-pub tine_core::query_edn::Form::kind: tine_core::edn::Kind
-pub tine_core::query_edn::Form::span: core::ops::range::Range<usize>
-impl core::clone::Clone for tine_core::edn::Form
-pub fn tine_core::edn::Form::clone(&self) -> tine_core::edn::Form
-impl core::cmp::PartialEq for tine_core::edn::Form
-pub fn tine_core::edn::Form::eq(&self, &tine_core::edn::Form) -> bool
-impl core::fmt::Debug for tine_core::edn::Form
-pub fn tine_core::edn::Form::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::StructuralPartialEq for tine_core::edn::Form
-impl serde_core::ser::Serialize for tine_core::edn::Form
-pub fn tine_core::edn::Form::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 pub struct tine_core::query_edn::Options
 pub tine_core::query_edn::Options::collapsed: bool
 pub tine_core::query_edn::Options::table: bool
@@ -3225,10 +3096,9 @@ pub fn tine_core::query_edn::declares_option(&str, &str) -> bool
 pub fn tine_core::query_edn::edit_title(&str, &str) -> core::option::Option<alloc::string::String>
 pub fn tine_core::query_edn::inspect_begin_query(&str) -> tine_core::query_edn::BeginQueryMatch
 pub fn tine_core::query_edn::options(&str) -> core::option::Option<tine_core::query_edn::Options>
-pub fn tine_core::query_edn::read(&str) -> core::option::Option<tine_core::edn::Form>
+pub fn tine_core::query_edn::read(&str) -> core::option::Option<tine_base::edn::Form>
 pub fn tine_core::query_edn::removes_block_children(&str) -> bool
 pub fn tine_core::query_edn::split_trailing_map(&str) -> (alloc::string::String, alloc::string::String)
-pub fn tine_core::query_edn::string_end(&str, usize) -> core::option::Option<usize>
 pub mod tine_core::query_plan
 pub enum tine_core::query_plan::ObjectiveMatchClass
 pub tine_core::query_plan::ObjectiveMatchClass::BodyEvidence
@@ -3928,8 +3798,6 @@ pub fn tine_core::text_trace::alias_nonsyntax(&str, core::ops::range::Range<usiz
 pub fn tine_core::text_trace::alias_syntax(&str) -> bool
 pub fn tine_core::text_trace::blank(&str) -> bool
 pub fn tine_core::text_trace::layout(&str) -> bool
-pub mod tine_core::wasm_panic_report
-pub fn tine_core::wasm_panic_report::panic_report(&str, &(dyn core::any::Any + core::marker::Send)) -> alloc::string::String
 pub enum tine_core::PageKind
 pub tine_core::PageKind::Journal
 pub tine_core::PageKind::Page
@@ -4093,7 +3961,7 @@ pub fn tine_core::config::Config::journal_format(&self) -> tine_core::date::Jour
 pub fn tine_core::config::Config::over_read_limit() -> tine_core::config::Config
 pub fn tine_core::config::Config::parse(&str) -> tine_core::config::Config
 pub fn tine_core::config::Config::parse_for_publication(&str) -> core::option::Option<Self>
-pub fn tine_core::config::Config::publication_reading_values(&self) -> alloc::vec::Vec<(&'static str, tine_core::edn::Edn)>
+pub fn tine_core::config::Config::publication_reading_values(&self) -> alloc::vec::Vec<(&'static str, tine_base::edn::Edn)>
 impl core::clone::Clone for tine_core::config::Config
 pub fn tine_core::config::Config::clone(&self) -> tine_core::config::Config
 impl core::default::Default for tine_core::config::Config

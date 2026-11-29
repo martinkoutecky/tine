@@ -304,12 +304,12 @@ fn o4_touched_names_are_found_without_visiting_unrelated_names() {
             .collect();
         let (_, store) = fixture(&format!("touched-cost-{unrelated}"), &borrowed);
         store.whole_graph().unwrap();
-        tine_store::cost_counters::reset();
+        tine_base::cost_counters::reset();
         assert_eq!(
             rename_offer(&store, "A", "B", None).unwrap(),
             RenameOffer::Rename
         );
-        tine_store::cost_counters::snapshot().namespace_name_visits
+        tine_base::cost_counters::snapshot().namespace_name_visits
     };
     let few = visits(5);
     let many = visits(200);

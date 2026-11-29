@@ -402,6 +402,8 @@ fn inventory() -> BTreeMap<(String, String), Owner> {
     let root = repo();
     let mut result = BTreeMap::new();
     for dir in [
+        "crates/tine-base/src",
+        "crates/tine-files/src",
         "crates/tine-store/src",
         "crates/tine-graph-features/src",
         "src-tauri/src",

@@ -11,8 +11,8 @@
 
 use std::io;
 
+use tine_base::edn::{Form, Kind};
 use tine_core::config::{edit_entry, edit_is_complete, editable_value, read_for_edit};
-use tine_core::edn::{Form, Kind};
 
 use tine_store::{Area, Content, FileId, FileRev, Store, StoreError};
 
@@ -368,7 +368,7 @@ fn set_nested(content: &mut String, map: &Form, key: &str, value: &str) -> io::R
 }
 
 fn edn_string(value: &str) -> String {
-    tine_core::edn::quote(value)
+    tine_base::edn::quote(value)
 }
 
 fn refuse(what: &str) -> io::Error {

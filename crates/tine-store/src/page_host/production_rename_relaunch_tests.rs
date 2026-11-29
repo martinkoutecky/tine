@@ -1094,7 +1094,7 @@ fn a_use_disk_whose_source_file_sync_fails_keeps_custody() {
     assert_eq!(f.save("c.md"), Outcome::Published);
     assert_eq!(f.save("b.md"), Outcome::Published);
     replace_outside(&f, "c.md", OLD);
-    crate::atomic_file::FAIL_FILE_SYNC.with(|fail| fail.set(true));
+    tine_files::atomic_file::FAIL_FILE_SYNC.with(|fail| fail.set(true));
     f.send("c.md", RequestKind::Discard);
     assert!(f.host.order.restorable("a.md").is_some(), "retained");
     retire_drafts(&mut f);

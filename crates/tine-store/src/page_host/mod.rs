@@ -79,7 +79,7 @@ pub(crate) enum Work {
 fn work(kind: Work, count: usize) {
     #[cfg(feature = "test-faults")]
     {
-        use crate::cost_counters as c;
+        use tine_base::cost_counters as c;
         let counter = match kind {
             Work::Reconcile => &c::HOST_RECONCILE_VISITS,
             Work::DraftRecords => &c::HOST_DRAFT_RECORD_VISITS,

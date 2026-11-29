@@ -25,7 +25,7 @@ def prepare():
                 assert source.read_bytes() == dest.read_bytes()
                 sources.append((str(relative), hashlib.sha256(source.read_bytes()).hexdigest()))
     for filename in ["atomic_file.rs", "directory_durability.rs", "no_replace.rs", "platform_step.rs"]:
-        source = ROOT / "crates/tine-store/src" / filename
+        source = ROOT / "crates/tine-files/src" / filename
         dest = WORK / "src" / filename
         shutil.copyfile(source, dest)
         assert source.read_bytes() == dest.read_bytes()

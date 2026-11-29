@@ -584,7 +584,7 @@ impl Plan {
         {
             fn count(blocks: &[DocBlock]) {
                 for block in blocks {
-                    crate::cost_counters::query_carry_block_probe();
+                    tine_base::cost_counters::query_carry_block_probe();
                     count(&block.children);
                 }
             }
@@ -1160,8 +1160,8 @@ pub(crate) fn query_ir(
     cancelled: &dyn Fn() -> bool,
 ) -> Result<Option<crate::IrAnswer>, StatisticsResourceLimit> {
     let began = (matches!(&request, crate::IrRequest::Run { .. })
-        && crate::bench_events::enabled())
-    .then(tine_core::clock::Instant::now);
+        && tine_base::bench_events::enabled())
+    .then(tine_base::clock::Instant::now);
     let answer = query_ir_on_day_cancellable(
         graph,
         request,
@@ -1169,7 +1169,7 @@ pub(crate) fn query_ir(
         cancelled,
     );
     if let Some(began) = began {
-        crate::bench_events::mark(
+        tine_base::bench_events::mark(
             "query_run_us",
             began.elapsed().as_micros().try_into().unwrap_or(u64::MAX),
         );

@@ -7,7 +7,7 @@ fn asset_mime_matches_the_browser_fixture_for_every_extension() {
             format!("nested/voice.{ext}"),
             format!("žluťoučký/VOICE.{}", ext.to_ascii_uppercase()),
         ] {
-            assert_eq!(tine_core::media_mime::from_path(&name), mime, "{name}");
+            assert_eq!(tine_base::media_mime::from_path(&name), mime, "{name}");
         }
     }
 }

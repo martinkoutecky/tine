@@ -793,13 +793,17 @@ fn an_edit_that_adds_or_drops_a_reference_names_queries_over_its_fileless_pages(
             );
         }
     }
-    let before = crate::cost_counters::lifecycle_work();
+    let before = tine_base::cost_counters::lifecycle_work();
     let (summary, _) = oracle.step("typing", |o| {
         edit(&o.store, "pages/A.md", |doc| {
             doc.blocks[0].raw = "see nothing yet".into()
         })
     });
-    assert_eq!(crate::cost_counters::lifecycle_work(), before, "{summary}");
+    assert_eq!(
+        tine_base::cost_counters::lifecycle_work(),
+        before,
+        "{summary}"
+    );
     assert!(
         !strings(&summary["queryTo"]).contains("brand-parent"),
         "{summary}"
@@ -840,9 +844,9 @@ fn page_lifecycle_batch_work_is_linear_and_nothing_over_the_bound() {
             )
             .unwrap();
         }
-        let before = crate::cost_counters::lifecycle_work();
+        let before = tine_base::cost_counters::lifecycle_work();
         store.refresh(crate::Depth::Stamps).unwrap();
-        let spent = crate::cost_counters::lifecycle_work() - before;
+        let spent = tine_base::cost_counters::lifecycle_work() - before;
         crate::test_host_writer::HostWriter::for_store(store).settle();
         let mut summaries = Vec::new();
         while let Some(change) = sub.try_recv().unwrap() {

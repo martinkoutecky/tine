@@ -61,7 +61,7 @@ fn census_entries(dir: &Path) -> io::Result<fs::ReadDir> {
 }
 
 fn container_parts(path: &Path) -> Option<(Vec<String>, uuid::Uuid, Vec<String>)> {
-    tine_core::graph_paths::ios_container_parts(path)
+    tine_base::graph_paths::ios_container_parts(path)
 }
 
 /// Pure validator is tested on the host; only iOS may authorize it in production.
@@ -162,7 +162,7 @@ fn rename_empty_target_with_sync(
     }
     // Existing audited move: no replacement, with WRITE_THROUGH on Windows,
     // where private-directory sync has no OS flush primitive.
-    crate::device_io::move_file_noreplace(old, new)?;
+    tine_files::no_replace::move_file_noreplace(old, new)?;
     Ok(NamespaceMove::Moved {
         durability_error: sync(new.parent().expect("namespace parent")).err(),
     })

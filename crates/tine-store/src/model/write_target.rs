@@ -62,7 +62,7 @@ pub(crate) fn checked_write_target(
     root: &Path,
     target: &Path,
     label: &str,
-    binding: Option<&crate::root_binding::RootBinding>,
+    binding: Option<&tine_files::root_binding::RootBinding>,
 ) -> io::Result<()> {
     #[cfg(test)]
     LAST_CHECKED_TARGET.with(|checked| *checked.borrow_mut() = None);

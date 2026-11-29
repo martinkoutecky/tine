@@ -888,18 +888,6 @@ fn public_paths_are_only_inputs_and_handoffs() {
     // FileId/PageId. New signatures require a reason even if SURFACE accepts them.
     let allowed = [
         (
-            "directory_durability::sync_directory_entry",
-            "app-data directory outside any graph (settings, backup) handed to the OS for sync",
-        ),
-        (
-            "directory_durability::sync_directory_witness",
-            "app-data backup directory outside any graph handed to the OS for sync; the weak/strong answer gates backup pruning",
-        ),
-        (
-            "directory_durability::sync_private_directory",
-            "app-data namespace adoption directory outside any graph handed to the OS for the private Windows flush",
-        ),
-        (
             "store::Store::create_graph",
             "user-chosen parent input; created root to user",
         ),
@@ -935,10 +923,6 @@ fn public_paths_are_only_inputs_and_handoffs() {
         (
             "store::Store::path_for_os_handoff",
             "validated file path to OS",
-        ),
-        (
-            "regular_file::open_regular_file",
-            "user-picked device file or external PDF, or a validated graph path, handed to the OS open",
         ),
         (
             "root_binding::BoundDirectory::new",

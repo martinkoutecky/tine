@@ -294,11 +294,11 @@ fn macos_home_directory_sync_is_a_strong_witness() {
     let home = PathBuf::from(std::env::var_os("HOME").expect("HOME"));
     let dir = home.join(format!(".tine-dir-sync-probe-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    let witness = tine_store::directory_durability::sync_directory_witness(&dir);
+    let witness = tine_files::directory_durability::sync_directory_witness(&dir);
     let _ = std::fs::remove_dir_all(&dir);
     assert_eq!(
         witness.unwrap(),
-        tine_store::directory_durability::DirectoryWitness::Durable
+        tine_files::directory_durability::DirectoryWitness::Durable
     );
 }
 
@@ -616,7 +616,7 @@ fn backup_writer_child() {
     };
     let base = PathBuf::from(std::env::var_os("TINE_BACKUP_CHILD_BASE").unwrap());
     let refuse = std::env::var_os("TINE_BACKUP_CHILD_REFUSE_NOREPLACE").is_some();
-    crate::device_io::REFUSE_NOREPLACE_FLAG.with(|flag| flag.set(refuse));
+    tine_files::no_replace::REFUSE_NOREPLACE_FLAG.with(|flag| flag.set(refuse));
     let store = Store::open(&graph, Default::default()).unwrap().0;
     let source = BackupSource::from_store(&store, &graph).unwrap();
     hook(
@@ -1259,15 +1259,16 @@ fn concurrent_writers_serialize_on_the_namespace_lock() {
                 let patient = other.clone();
                 waiter_tx
                     .send(std::thread::spawn(move || {
-                        crate::device_io::REFUSE_NOREPLACE_FLAG.with(|flag| flag.set(refuse_flag));
+                        tine_files::no_replace::REFUSE_NOREPLACE_FLAG
+                            .with(|flag| flag.set(refuse_flag));
                         patient.snap("pre-journal-rename", 1)
                     }))
                     .unwrap();
             })),
         );
-        crate::device_io::REFUSE_NOREPLACE_FLAG.with(|flag| flag.set(refuse_flag));
+        tine_files::no_replace::REFUSE_NOREPLACE_FLAG.with(|flag| flag.set(refuse_flag));
         assert!(g.snap("", 1).failure.is_none());
-        crate::device_io::REFUSE_NOREPLACE_FLAG.with(|flag| flag.set(false));
+        tine_files::no_replace::REFUSE_NOREPLACE_FLAG.with(|flag| flag.set(false));
         assert_eq!(busy_rx.recv().unwrap(), Some("busy"));
         let busy = BackupOutcome::failed(1, "busy", ErrorKind::WouldBlock);
         assert_eq!(

@@ -1,6 +1,7 @@
 //! I-13/I-25: rename checks known page identities without rereading headers.
 use std::fs;
-use tine_store::{cost_counters, Store};
+use tine_base::cost_counters;
+use tine_store::Store;
 
 /// Renames are the page host's (STEP3 §7): each runs through a host started
 /// for it under its own app data, as the app's graph binding runs one.

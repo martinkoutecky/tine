@@ -233,9 +233,9 @@ fn fileless_change_producer_probes_only_changed_names() {
         let publish = |path: &str, raw: &str| {
             fs::write(dir.path().join(path), raw).unwrap();
             let sub = store.subscribe();
-            let before = crate::cost_counters::lifecycle_work();
+            let before = tine_base::cost_counters::lifecycle_work();
             store.refresh(crate::Depth::Stamps).unwrap();
-            let probes = crate::cost_counters::lifecycle_work() - before;
+            let probes = tine_base::cost_counters::lifecycle_work() - before;
             crate::test_host_writer::HostWriter::for_store(&store).settle();
             let mut changes = Vec::new();
             while let Some(change) = sub.try_recv().unwrap() {

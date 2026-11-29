@@ -18,7 +18,7 @@ pub fn ms(us: u64) -> f64 {
 }
 
 /// Upper bounds (ms) of the latency buckets; the last bucket is open-ended.
-pub const LATENCY_BOUNDS_MS: [u64; 5] = [1, 10, 100, 500, 2000];
+const LATENCY_BOUNDS_MS: [u64; 5] = [1, 10, 100, 500, 2000];
 /// Most recent durations a histogram keeps verbatim.
 pub const LATENCY_RECENT: usize = 8;
 

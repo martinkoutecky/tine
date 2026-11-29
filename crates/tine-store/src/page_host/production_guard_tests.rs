@@ -29,7 +29,7 @@ fn windows_junction_at_mkdir_recheck_keeps_cold_draft_then_retries() {
         let destination = outside.clone();
         let moved = detached.clone();
         let substituted = swap.clone();
-        crate::directory_durability::BEFORE_CREATE_CHECK.with(|step| {
+        tine_files::directory_durability::BEFORE_CREATE_CHECK.with(|step| {
             *step.borrow_mut() = Some(Box::new(move || {
                 fs::rename(&substituted, moved).unwrap();
                 crate::page_host::conformance::junction(&destination, &substituted);
@@ -37,9 +37,8 @@ fn windows_junction_at_mkdir_recheck_keeps_cold_draft_then_retries() {
         });
         let events = f.host.events.len();
         assert_ne!(f.save("c.md"), Outcome::Published);
-        assert!(
-            crate::directory_durability::BEFORE_CREATE_CHECK.with(|step| step.borrow().is_none())
-        );
+        assert!(tine_files::directory_durability::BEFORE_CREATE_CHECK
+            .with(|step| step.borrow().is_none()));
         assert!(!f.host.events[events..]
             .iter()
             .any(|event| matches!(event, Event::Published { .. })));
@@ -99,7 +98,7 @@ fn dircreate_swap_during_save_keeps_input_in_durable_device_draft() {
             f.graph.join("pages")
         };
         let destination = outside.clone();
-        crate::directory_durability::BEFORE_CREATE_CHECK.with(|step| {
+        tine_files::directory_durability::BEFORE_CREATE_CHECK.with(|step| {
             *step.borrow_mut() = Some(Box::new(move || {
                 fs::rename(&swap, detached).unwrap();
                 if swap_root {
@@ -113,9 +112,8 @@ fn dircreate_swap_during_save_keeps_input_in_durable_device_draft() {
             }));
         });
         assert_ne!(f.save("c.md"), Outcome::Published);
-        assert!(
-            crate::directory_durability::BEFORE_CREATE_CHECK.with(|step| step.borrow().is_none())
-        );
+        assert!(tine_files::directory_durability::BEFORE_CREATE_CHECK
+            .with(|step| step.borrow().is_none()));
         assert_eq!(f.host.pages["c.md"].buf, text(input));
         assert_eq!(f.host.begin_draft("c.md"), Disposition::Pending);
         f.drain();
@@ -189,13 +187,13 @@ fn l9_root_binding_cost_is_metadata_only_and_independent_of_page_size() {
         let mut f = Fixture::new();
         let body = "- typed\n".repeat(blocks);
         f.edit("a.md", &body);
-        crate::root_binding::CHECKS.with(|count| count.set(0));
+        tine_files::root_binding::CHECKS.with(|count| count.set(0));
         crate::watch::STAMPS_BY_PATH.with(|count| count.set(0));
-        crate::atomic_file::TEMP_WRITES.with(|counts| counts.set((0, 0)));
+        tine_files::atomic_file::TEMP_WRITES.with(|counts| counts.set((0, 0)));
         assert_eq!(f.save("a.md"), Outcome::Published);
-        let checks = crate::root_binding::CHECKS.with(|count| count.get());
+        let checks = tine_files::root_binding::CHECKS.with(|count| count.get());
         let stamps = crate::watch::STAMPS_BY_PATH.with(|count| count.get());
-        let writes = crate::atomic_file::TEMP_WRITES.with(|counts| counts.get());
+        let writes = tine_files::atomic_file::TEMP_WRITES.with(|counts| counts.get());
         assert_eq!(writes, (1, body.len() as u64));
         // M3-1: six root probes plus one post-sync publication metadata probe,
         // formerly six plus zero, for both 1 and 60 blocks; no payload reread.
@@ -286,10 +284,10 @@ fn l8_01_metadata_cost_is_independent_of_page_size() {
         let body = "- typed\n".repeat(blocks);
         f.edit("a.md", &body);
         TARGET_PROBES.with(|counts| counts.set((0, 0, 0)));
-        crate::atomic_file::TEMP_WRITES.with(|counts| counts.set((0, 0)));
+        tine_files::atomic_file::TEMP_WRITES.with(|counts| counts.set((0, 0)));
         assert_eq!(f.save("a.md"), Outcome::Published);
         let probes = TARGET_PROBES.with(|counts| counts.get());
-        let writes = crate::atomic_file::TEMP_WRITES.with(|counts| counts.get());
+        let writes = tine_files::atomic_file::TEMP_WRITES.with(|counts| counts.get());
         assert_eq!(
             writes,
             (1, body.len() as u64),

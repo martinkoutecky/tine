@@ -90,7 +90,7 @@ fn audit_l7s1_01_character_literals_keep_hidden_and_surgical_config_edits() {
         let text = fs::read_to_string(dir.path().join("logseq/config.edn")).unwrap();
         assert_eq!(text, expected, "{literal}: bytes outside the edit changed");
         assert!(
-            tine_core::edn::parse_strict(&text).is_some(),
+            tine_base::edn::parse_strict(&text).is_some(),
             "{literal}: invalid EDN"
         );
         config::set_start_of_week(&store, 2).unwrap();

@@ -137,7 +137,7 @@ pub struct RenameMap(pub Vec<(String, String)>);
 impl Clone for RenameMap {
     fn clone(&self) -> Self {
         #[cfg(feature = "test-faults")]
-        crate::cost_counters::rename_map_clone();
+        tine_base::cost_counters::rename_map_clone();
         Self(self.0.clone())
     }
 }
@@ -622,7 +622,7 @@ pub(crate) fn alternate_extension_twin(path: &Path) -> io::Result<Option<PathBuf
     };
     match fs::symlink_metadata(&alt) {
         Ok(_) => Ok(Some(alt)),
-        Err(error) if crate::atomic_file::names_nothing(&error) => Ok(None),
+        Err(error) if tine_files::atomic_file::names_nothing(&error) => Ok(None),
         Err(error) => Err(error),
     }
 }
@@ -1245,7 +1245,7 @@ impl<'a> PagePlan<'a> {
             .unwrap_or("file");
         FileId::from(format!(
             "logseq/.tine-trash/{kind}/{}",
-            crate::atomic_file::prefixed_name(&format!("{}__", trash_stamp()), name)
+            tine_files::atomic_file::prefixed_name(&format!("{}__", trash_stamp()), name)
         ))
     }
 
@@ -1260,7 +1260,7 @@ impl<'a> PagePlan<'a> {
             .unwrap_or("file");
         let id = FileId::from(format!(
             "logseq/.tine-trash/conflicts/{}",
-            crate::atomic_file::prefixed_name(&format!("{}__markers__", trash_stamp()), name)
+            tine_files::atomic_file::prefixed_name(&format!("{}__markers__", trash_stamp()), name)
         ));
         self.write_trash_copy(&id, old)?;
         #[cfg(feature = "test-faults")]
@@ -1275,7 +1275,7 @@ impl<'a> PagePlan<'a> {
     fn write_trash_copy(&self, id: &FileId, old: &[u8]) -> Result<PathBuf, Why> {
         let path = self.path(id)?;
         if let Some(parent) = path.parent() {
-            crate::directory_durability::create_dir_all_durable(
+            tine_files::directory_durability::create_dir_all_durable(
                 parent,
                 self.store.graph.creation_bound(parent),
                 &self.store.graph.root_binding,
@@ -1291,7 +1291,7 @@ impl<'a> PagePlan<'a> {
             // An external writer, not a Tine mutation: like fault_twin, it
             // bypasses the cfg(test) checked-target assertion (on a folding
             // volume `Old.md` names the checked `old.md` in another spelling).
-            let _ = crate::atomic_file::atomic_write_new(path, b"external collision");
+            let _ = tine_files::atomic_file::atomic_write_new(path, b"external collision");
         }
     }
 
@@ -1311,7 +1311,7 @@ impl<'a> PagePlan<'a> {
     fn arm_directory_sync_fault(&self) {
         #[cfg(all(feature = "test-faults", unix))]
         if fault(self.store, FaultPoint::DirectorySyncIo) {
-            crate::directory_durability::fail_next_sync();
+            tine_files::directory_durability::fail_next_sync();
         }
     }
 
@@ -1347,14 +1347,14 @@ impl<'a> PagePlan<'a> {
                 if old == Some(new.as_slice()) {
                     // Equal bytes are reported as a success, so make them durable
                     // first: they may be another program's unsynced write.
-                    crate::atomic_file::sync_existing(&src).map_err(failed)?;
+                    tine_files::atomic_file::sync_existing(&src).map_err(failed)?;
                     return Ok(StepResult::Unchanged {
                         file: plan.src.clone(),
                         rev: FileRev::from_bytes(new),
                     });
                 }
                 if let Some(parent) = src.parent() {
-                    crate::directory_durability::create_dir_all_durable(
+                    tine_files::directory_durability::create_dir_all_durable(
                         parent,
                         self.store.graph.creation_bound(parent),
                         &self.store.graph.root_binding,
@@ -1388,7 +1388,7 @@ impl<'a> PagePlan<'a> {
                     atomic_write_new(&src, new)
                 };
                 if let Err(error) = result {
-                    if crate::directory_durability::is_directory_sync_failure(&error) {
+                    if tine_files::directory_durability::is_directory_sync_failure(&error) {
                         undo.created = true;
                     }
                     return Err(collision(&plan.src, error, &src));
@@ -1409,7 +1409,11 @@ impl<'a> PagePlan<'a> {
                         let rel = if attempt == 0 {
                             format!("{stem}{ext}")
                         } else {
-                            crate::atomic_file::marked_name(&stem, &format!("_{attempt}"), &ext)
+                            tine_files::atomic_file::marked_name(
+                                &stem,
+                                &format!("_{attempt}"),
+                                &ext,
+                            )
                         };
                         self.store
                             .file_id(area, &rel)
@@ -1425,7 +1429,7 @@ impl<'a> PagePlan<'a> {
                     }
                     let path = self.path(&file)?;
                     if let Some(parent) = path.parent() {
-                        crate::directory_durability::create_dir_all_durable(
+                        tine_files::directory_durability::create_dir_all_durable(
                             parent,
                             self.store.graph.creation_bound(parent),
                             &self.store.graph.root_binding,
@@ -1436,13 +1440,16 @@ impl<'a> PagePlan<'a> {
                         Content::Bytes(bytes) => Expected::Bytes(bytes.clone()),
                         Content::Stream { source, max_bytes } => {
                             source.seek(SeekFrom::Start(0)).map_err(failed)?;
-                            let stage = path.with_file_name(crate::atomic_file::fixed_temp_name(
-                                crate::atomic_file::FixedTempKind::Tx,
-                                &trash_stamp(),
-                            ));
+                            let stage =
+                                path.with_file_name(tine_files::atomic_file::fixed_temp_name(
+                                    tine_files::atomic_file::FixedTempKind::Tx,
+                                    &trash_stamp(),
+                                ));
                             self.check_write_target(&stage).map_err(failed)?;
                             if let Err(error) = atomic_copy_file_new(source, &stage, *max_bytes) {
-                                if crate::directory_durability::is_directory_sync_failure(&error) {
+                                if tine_files::directory_durability::is_directory_sync_failure(
+                                    &error,
+                                ) {
                                     let _ = fs::remove_file(&stage);
                                 }
                                 return Err(failed(error));
@@ -1482,7 +1489,7 @@ impl<'a> PagePlan<'a> {
                             continue
                         }
                         Err(error) => {
-                            if crate::directory_durability::is_directory_sync_failure(&error) {
+                            if tine_files::directory_durability::is_directory_sync_failure(&error) {
                                 undo.created = true;
                             }
                             return Err(collision(&file, error, &path));
@@ -1498,7 +1505,7 @@ impl<'a> PagePlan<'a> {
                 let trash_id = self.trash_id(&plan.src);
                 let trash = self.path(&trash_id)?;
                 if let Some(parent) = trash.parent() {
-                    crate::directory_durability::create_dir_all_durable(
+                    tine_files::directory_durability::create_dir_all_durable(
                         parent,
                         self.store.graph.creation_bound(parent),
                         &self.store.graph.root_binding,
@@ -1707,14 +1714,14 @@ impl<'a> PagePlan<'a> {
             .unwrap_or("file");
         let copy = FileId::from(format!(
             "logseq/.tine-trash/conflicts/{}",
-            crate::atomic_file::prefixed_name(&format!("{}__tx-old__", trash_stamp()), name)
+            tine_files::atomic_file::prefixed_name(&format!("{}__tx-old__", trash_stamp()), name)
         ));
         let recovery = self.store.graph.root.join(copy.as_str());
         self.store.graph.ensure_write_target(&recovery)?;
         recovery
             .parent()
             .map(|parent| {
-                crate::directory_durability::create_dir_all_durable(
+                tine_files::directory_durability::create_dir_all_durable(
                     parent,
                     &self.store.graph.root,
                     &self.store.graph.root_binding,
@@ -1906,7 +1913,7 @@ impl<'a> PagePlan<'a> {
                     #[cfg(test)]
                     self.check_write_target(&trash)?;
                     crate::model::remove_graph_file(&trash)?;
-                    crate::directory_durability::sync_directory_entry(
+                    tine_files::directory_durability::sync_directory_entry(
                         trash.parent().expect("trash parent"),
                     )
                 })();

@@ -64,9 +64,9 @@ fn query_publish_inventory_work_tracks_only_selected_pages() {
         };
         let plan = plan_query(&store, &request).unwrap();
         assert_eq!(plan.pages.len(), 1);
-        tine_store::cost_counters::reset();
+        tine_base::cost_counters::reset();
         let receipt = publish_query(&store, &request, &plan.fingerprint, &bundle()).unwrap();
-        let work = tine_store::cost_counters::snapshot().name_inventory_entries;
+        let work = tine_base::cost_counters::snapshot().name_inventory_entries;
         inventory_work.push(work);
         assert_eq!(receipt.pages, 1);
         let snapshot: serde_json::Value = serde_json::from_slice(
@@ -129,18 +129,18 @@ fn uuid_query_resolution_visits_only_candidate_blocks_at_graph_scale() {
         let store = Store::open(root.path(), Default::default()).unwrap().0;
         store.stop_watcher_for_tests();
         store.whole_graph().unwrap();
-        tine_store::cost_counters::take_query_uuid_blocks(uuid);
-        tine_store::cost_counters::reset();
+        tine_base::cost_counters::take_query_uuid_blocks(uuid);
+        tine_base::cost_counters::reset();
         let started = std::time::Instant::now();
         let request = query_request_by_uuid(&store, uuid, None, false).unwrap();
         assert_eq!(request.current_page.as_deref(), Some("Query"));
-        let count = tine_store::cost_counters::take_query_uuid_blocks(uuid);
+        let count = tine_base::cost_counters::take_query_uuid_blocks(uuid);
         eprintln!(
             "unrelated_pages={unrelated} (uuid_blocks,index_keys)={count:?} lookup_us={}",
             started.elapsed().as_micros()
         );
         visits.push(count);
-        let io = tine_store::cost_counters::snapshot();
+        let io = tine_base::cost_counters::snapshot();
         io_work.push((
             io.readdir,
             io.full_reads,

@@ -12,6 +12,7 @@ doctest = false
 serde_json = { workspace = true }
 
 [dependencies]
+tine-base = { path = "../tine-base" }
 tine-search = { path = "../tine-search" }
 serde = { workspace = true }
 serde_json = { workspace = true }
@@ -22,8 +23,6 @@ lsdoc = { git = "https://github.com/martinkoutecky/lsdoc", tag = "v0.5.14" }
 tine-outline = { path = "../tine-outline" }
 tine-text = { path = "../tine-text" }
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
-# The one clock (`clock`): std natively, the browser's on wasm32.
-web-time = "1"
 # OG `url?` (page names that are URLs are not namespaces): the WHATWG parse.
 url = "2"
 unicode-normalization = "0.1"
@@ -50,7 +49,7 @@ test-counters = []
 # Test-only fault hooks and test-support helpers (items only tests call, such
 # as `DocBlock::refs_contains`) for this crate's integration tests and
 # downstream crates' tests (tine-store); a shipped build never enables it.
-test-faults = []
+test-faults = ["tine-base/test-faults"]
 
 [dev-dependencies]
 # The integration tests link the library without `cfg(test)`.

@@ -9,8 +9,8 @@ use std::fs;
 use std::sync::{mpsc, Arc, Mutex};
 use std::time::{Duration, SystemTime};
 
+use tine_base::cost_counters::{self, Counts};
 use tine_core::model::PageKind;
-use tine_store::cost_counters::{self, Counts};
 use tine_store::{EditKind, PageHost, PageId, Store};
 
 /// The counters are process-global: one case at a time.

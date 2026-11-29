@@ -27,7 +27,7 @@ use std::time::UNIX_EPOCH;
 const TEXT_LIMIT: usize = 65536;
 
 /// One event; the writer thread formats it.
-pub(crate) enum Ev {
+pub enum Ev {
     /// The host starts persisting `version` of the page (its save job).
     SaveBegin {
         key: u64,
@@ -121,7 +121,7 @@ fn prefix(bytes: &[u8]) -> &str {
 }
 
 fn now_ms() -> f64 {
-    tine_core::clock::system_now()
+    crate::clock::system_now()
         .duration_since(UNIX_EPOCH)
         .map_or(0.0, |since| since.as_secs_f64() * 1000.0)
 }
@@ -129,19 +129,19 @@ fn now_ms() -> f64 {
 enum Msg {
     Line(f64, Ev),
     /// Answered once every earlier line is written (tests).
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-faults"))]
     Sync(Sender<()>),
 }
 
 /// An events file's writer thread and the channel to it.
-pub(crate) struct Writer {
+pub struct Writer {
     tx: Sender<Msg>,
 }
 
 impl Writer {
     /// Open `path` for appending and start its writer thread; None when it
     /// cannot be opened or the thread cannot start.
-    pub(crate) fn start(path: &Path) -> Option<Self> {
+    pub fn start(path: &Path) -> Option<Self> {
         let file = std::fs::OpenOptions::new()
             .create(true)
             .append(true)
@@ -160,8 +160,8 @@ impl Writer {
     }
 
     /// Wait until every line sent so far is written (tests).
-    #[cfg(test)]
-    pub(crate) fn sync(&self) {
+    #[cfg(any(test, feature = "test-faults"))]
+    pub fn sync(&self) {
         let (tx, rx) = channel();
         if self.tx.send(Msg::Sync(tx)).is_ok() {
             let _ = rx.recv();
@@ -182,7 +182,7 @@ fn write_lines(mut file: File, rx: Receiver<Msg>) {
                     let _ = file.write_all(&line);
                 }
             }
-            #[cfg(test)]
+            #[cfg(any(test, feature = "test-faults"))]
             Msg::Sync(done) => {
                 let _ = done.send(());
             }
@@ -201,7 +201,7 @@ fn global() -> Option<&'static Writer> {
         .as_ref()
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-faults"))]
 thread_local! {
     /// A test's writer for events emitted on its own thread.
     static TEST_WRITER: std::cell::RefCell<Option<Arc<Writer>>> =
@@ -209,13 +209,13 @@ thread_local! {
 }
 
 /// Route this thread's events to `writer` (tests); None stops it.
-#[cfg(test)]
-pub(crate) fn capture_on_this_thread(writer: Option<Arc<Writer>>) {
+#[cfg(any(test, feature = "test-faults"))]
+pub fn capture_on_this_thread(writer: Option<Arc<Writer>>) {
     TEST_WRITER.with(|w| *w.borrow_mut() = writer);
 }
 
 fn with_writer(send: impl FnOnce(&Writer)) {
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-faults"))]
     if let Some(writer) = TEST_WRITER.with(|w| w.borrow().clone()) {
         return send(&writer);
     }
@@ -226,7 +226,7 @@ fn with_writer(send: impl FnOnce(&Writer)) {
 
 /// Whether events are written. The first call reads `TINE_BENCH_EVENTS`.
 pub fn enabled() -> bool {
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-faults"))]
     if TEST_WRITER.with(|w| w.borrow().is_some()) {
         return true;
     }
@@ -234,14 +234,14 @@ pub fn enabled() -> bool {
 }
 
 /// Emit the event `make` builds; it runs only when events are written.
-pub(crate) fn emit(make: impl FnOnce() -> Ev) {
+pub fn emit(make: impl FnOnce() -> Ev) {
     with_writer(|writer| writer.send(make()));
 }
 
 /// Run `parse`, one page-mail DTO parse of the page at `path`; with events
 /// on, its wall time is a `mail_parse` event.
-pub(crate) fn mail_parse<T>(path: &str, parse: impl FnOnce() -> T) -> T {
-    let began = enabled().then(tine_core::clock::Instant::now);
+pub fn mail_parse<T>(path: &str, parse: impl FnOnce() -> T) -> T {
+    let began = enabled().then(crate::clock::Instant::now);
     let parsed = parse();
     if let Some(began) = began {
         let parse_us = u64::try_from(began.elapsed().as_micros()).unwrap_or(u64::MAX);
@@ -257,7 +257,7 @@ static NEXT_SAVE: AtomicU64 = AtomicU64::new(1);
 
 /// `save_begin` for `version` of the page at `path`: the save's key for its
 /// `published`, or 0 when events are off (nothing is built).
-pub(crate) fn save_begin(version: u64, path: impl FnOnce() -> String) -> u64 {
+pub fn save_begin(version: u64, path: impl FnOnce() -> String) -> u64 {
     let mut key = 0;
     with_writer(|writer| {
         key = NEXT_SAVE.fetch_add(1, Ordering::Relaxed);
@@ -368,6 +368,6 @@ mod tests {
 }
 
 /// Emit a [`Ev::Mark`]; nothing is built when events are off.
-pub(crate) fn mark(name: &'static str, n: u64) {
+pub fn mark(name: &'static str, n: u64) {
     emit(|| Ev::Mark { name, n });
 }

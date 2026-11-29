@@ -57,9 +57,9 @@ impl Sink for Bridge {
                 }
                 for publication in delivery.publications {
                     #[cfg(feature = "test-faults")]
-                    crate::cost_counters::host_publication_probes(1);
+                    tine_base::cost_counters::host_publication_probes(1);
                     let started =
-                        crate::bench_events::enabled().then(tine_core::clock::Instant::now);
+                        tine_base::bench_events::enabled().then(tine_base::clock::Instant::now);
                     #[cfg(test)]
                     let fault = self.fault();
                     #[cfg(not(test))]
@@ -69,7 +69,10 @@ impl Sink for Bridge {
                         false => index(store, &publication),
                     };
                     if let Some(started) = started {
-                        crate::bench_events::mark("index_us", started.elapsed().as_micros() as u64);
+                        tine_base::bench_events::mark(
+                            "index_us",
+                            started.elapsed().as_micros() as u64,
+                        );
                     }
                     results.push((publication, indexing));
                 }
@@ -219,7 +222,7 @@ fn page_mail(store: &Store, key: PageKey, mail: Mail, facts: MailFacts) -> PageM
                 rev: page.buf.as_deref().map(FileRev::from_bytes),
             },
             None => MailText::NoFile,
-            Some(bytes) => match crate::bench_events::mail_parse(&facts.spelling, || {
+            Some(bytes) => match tine_base::bench_events::mail_parse(&facts.spelling, || {
                 graph.page_dto_for_bytes(&graph.root.join(&facts.spelling), bytes)
             }) {
                 Ok(Some(dto)) => MailText::Page { dto: Box::new(dto) },

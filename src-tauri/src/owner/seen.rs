@@ -239,7 +239,7 @@ pub(crate) fn forget(data: &Path, root: &Path) -> Result<(), String> {
     let _guard = RECORD_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let path = record_path(data, root);
     match std::fs::remove_file(&path) {
-        Ok(()) => tine_store::directory_durability::sync_directory_entry(path.parent().unwrap())
+        Ok(()) => tine_files::directory_durability::sync_directory_entry(path.parent().unwrap())
             .map_err(|e| e.to_string()),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
         Err(e) => Err(e.to_string()),

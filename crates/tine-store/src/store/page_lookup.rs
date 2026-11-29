@@ -76,7 +76,7 @@ impl WholeGraph {
             return corpus;
         }
         #[cfg(feature = "test-faults")]
-        crate::cost_counters::corpus();
+        tine_base::cost_counters::corpus();
         let pages = {
             let pages = if active_only {
                 &self.graph.pages

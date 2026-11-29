@@ -116,7 +116,7 @@ fn cost_fixture() -> (tempfile::TempDir, Store, Subscription) {
 fn assert_no_page_reparse(store: &Store, label: &str, config_reads: u64) {
     let view = store.whole_graph().unwrap();
     assert_eq!(view.corpus(None, false).pages.len(), 12);
-    let counts = tine_store::cost_counters::snapshot();
+    let counts = tine_base::cost_counters::snapshot();
     // read_config uses the same full-read counter as pages. Own reloads
     // read that one file here; watcher-thread reads are counted separately.
     eprintln!(
@@ -131,7 +131,7 @@ fn assert_no_page_reparse(store: &Store, label: &str, config_reads: u64) {
 fn settings_only_writes_keep_parsed_pages() {
     let _integration_guard = crate::exclusive_integration_lock();
     let (_dir, store, subscription) = cost_fixture();
-    tine_store::cost_counters::reset();
+    tine_base::cost_counters::reset();
     tine_graph_features::config::set_favorites(&store, &["Page0".into()], None).unwrap();
     assert_no_page_reparse(&store, "favorites toggle + whole graph", 1);
     assert_eq!(store.config().favorites, ["Page0"]);
@@ -141,7 +141,7 @@ fn settings_only_writes_keep_parsed_pages() {
         .iter()
         .any(|(id, _, _)| id.as_str() == "logseq/config.edn"));
 
-    tine_store::cost_counters::reset();
+    tine_base::cost_counters::reset();
     tine_graph_features::config::set_default_journal_template(&store, Some("Daily")).unwrap();
     assert_no_page_reparse(&store, "journal template + whole graph", 1);
     assert_eq!(
@@ -149,7 +149,7 @@ fn settings_only_writes_keep_parsed_pages() {
         Some("Daily")
     );
 
-    tine_store::cost_counters::reset();
+    tine_base::cost_counters::reset();
     tine_graph_features::config::set_show_brackets(&store, false).unwrap();
     assert_no_page_reparse(&store, "display setting + whole graph", 1);
     assert!(!store.config().show_brackets);
@@ -160,7 +160,7 @@ fn settings_only_writes_keep_parsed_pages() {
 fn outside_settings_keep_parsed_pages_but_build_config_reparses() {
     let _integration_guard = crate::exclusive_integration_lock();
     let (dir, store, subscription) = cost_fixture();
-    tine_store::cost_counters::reset();
+    tine_base::cost_counters::reset();
     deliver(
         dir.path(),
         "logseq/config.edn",
@@ -174,7 +174,7 @@ fn outside_settings_keep_parsed_pages_but_build_config_reparses() {
     assert_no_page_reparse(&store, "external favorites + whole graph", 0);
     assert_eq!(store.config().favorites, ["Page1"]);
 
-    tine_store::cost_counters::reset();
+    tine_base::cost_counters::reset();
     deliver(
         dir.path(),
         "logseq/config.edn",
@@ -189,7 +189,7 @@ fn outside_settings_keep_parsed_pages_but_build_config_reparses() {
         store.whole_graph().unwrap().corpus(None, false).pages.len(),
         11
     );
-    let counts = tine_store::cost_counters::snapshot();
+    let counts = tine_base::cost_counters::snapshot();
     eprintln!(
         "external hidden: page reads={}, parses={}",
         counts.full_reads, counts.parses
@@ -202,13 +202,13 @@ fn outside_settings_keep_parsed_pages_but_build_config_reparses() {
 fn own_build_config_change_still_reparses_pages() {
     let _integration_guard = crate::exclusive_integration_lock();
     let (_dir, store, _subscription) = cost_fixture();
-    tine_store::cost_counters::reset();
+    tine_base::cost_counters::reset();
     tine_graph_features::config::set_journal_page_title_format(&store, "yyyy-MM-dd").unwrap();
     assert_eq!(
         store.whole_graph().unwrap().corpus(None, false).pages.len(),
         12
     );
-    let counts = tine_store::cost_counters::snapshot();
+    let counts = tine_base::cost_counters::snapshot();
     eprintln!(
         "own journal format: page reads={}, parses={}",
         counts.full_reads, counts.parses

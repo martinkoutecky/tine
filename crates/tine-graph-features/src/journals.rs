@@ -91,7 +91,7 @@ fn collect_feed_iter<T>(
             Loaded::Page(value) => out.push(value),
             Loaded::Gone => {}
             Loaded::Unreadable(reason) => {
-                tine_core::diag_line::diagnostic_line(
+                tine_base::diag_line::diagnostic_line(
                     "Tine unreadable file producer=journal-feed-read",
                 );
                 unreadable.push(format!("{}: {reason}", id.as_str()));

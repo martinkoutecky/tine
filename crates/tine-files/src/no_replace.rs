@@ -6,10 +6,10 @@ use std::path::Path;
 use {cap_std::fs::Dir, std::ffi::OsStr};
 
 /// Move an absolute or caller-resolved path atomically if its destination is absent.
-pub(crate) fn move_file_noreplace(src: &Path, dest: &Path) -> io::Result<()> {
+pub fn move_file_noreplace(src: &Path, dest: &Path) -> io::Result<()> {
     #[cfg(feature = "test-faults")]
-    crate::cost_counters::file_rename();
-    #[cfg(test)]
+    tine_base::cost_counters::file_rename();
+    #[cfg(any(test, feature = "test-faults"))]
     if let Some(kind) = MOVE_ERRORS.with(|errors| errors.borrow_mut().pop_front()) {
         return Err(io::Error::new(kind, "injected no-replace move failure"));
     }
@@ -45,7 +45,7 @@ pub(crate) fn move_file_noreplace(src: &Path, dest: &Path) -> io::Result<()> {
 
 /// Move a name between already-open directory handles without replacing a target.
 #[cfg(not(target_arch = "wasm32"))]
-pub(crate) fn rename_noreplace_dir(
+pub fn rename_noreplace_dir(
     from_dir: &Dir,
     from: &Path,
     to_dir: &Dir,
@@ -103,9 +103,9 @@ fn move_at(
     use std::os::unix::ffi::OsStrExt;
     let from = std::ffi::CString::new(from.as_os_str().as_bytes())?;
     let to = std::ffi::CString::new(to.as_os_str().as_bytes())?;
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-faults"))]
     let refused_for_test = REFUSE_NOREPLACE_FLAG.with(std::cell::Cell::get) || refused_by_name(&to);
-    #[cfg(not(test))]
+    #[cfg(not(any(test, feature = "test-faults")))]
     let refused_for_test = false;
     #[cfg(any(target_os = "linux", target_os = "android"))]
     let result = if refused_for_test {
@@ -206,13 +206,12 @@ fn destination_absent_where_the_flag_is_refused(
 
 /// A destination leaf with this prefix fails as flag-refusing storage does, on
 /// any thread: the page host publishes off its caller's thread.
-#[cfg(test)]
-pub(crate) const REFUSE_NOREPLACE_LEAF: &str = "gh538-flag-refused";
-#[cfg(test)]
-pub(crate) static REFUSED_BY_NAME: std::sync::atomic::AtomicUsize =
-    std::sync::atomic::AtomicUsize::new(0);
+#[cfg(any(test, feature = "test-faults"))]
+pub const REFUSE_NOREPLACE_LEAF: &str = "gh538-flag-refused";
+#[cfg(any(test, feature = "test-faults"))]
+pub static REFUSED_BY_NAME: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
-#[cfg(all(test, unix))]
+#[cfg(all(any(test, feature = "test-faults"), unix))]
 fn refused_by_name(to: &std::ffi::CStr) -> bool {
     let leaf = to
         .to_bytes()
@@ -226,13 +225,13 @@ fn refused_by_name(to: &std::ffi::CStr) -> bool {
     refused
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-faults"))]
 thread_local! {
     /// Fault the audited move boundary without changing either real path.
-    pub(crate) static MOVE_ERRORS: std::cell::RefCell<std::collections::VecDeque<io::ErrorKind>> = const { std::cell::RefCell::new(std::collections::VecDeque::new()) };
+    pub static MOVE_ERRORS: std::cell::RefCell<std::collections::VecDeque<io::ErrorKind>> = const { std::cell::RefCell::new(std::collections::VecDeque::new()) };
     /// Make this thread's no-replace moves fail as flag-refusing storage does
     /// (`EINVAL`, GH #538); `no_replace_tests.rs` drives it through the store.
-    pub(crate) static REFUSE_NOREPLACE_FLAG: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    pub static REFUSE_NOREPLACE_FLAG: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 #[cfg(windows)]

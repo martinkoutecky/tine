@@ -1,5 +1,5 @@
+use tine_base::edn::{self, Edn};
 use tine_core::config::{Config, FileNameFormat, ShortcutBinding};
-use tine_core::edn::{self, Edn};
 
 #[test]
 fn config_reads_only_direct_entries_at_each_map_level() {
@@ -81,7 +81,7 @@ fn config_values_come_from_the_shared_edn_reader() {
         );
     }
     assert!(
-        readers.contains("crate::edn::config_entries"),
+        readers.contains("tine_base::edn::config_entries"),
         "I-12: Config::parse consumes the EDN reader's entries"
     );
     assert!(!readers.contains("form_end("));

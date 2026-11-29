@@ -126,15 +126,15 @@ export const APPROVED_WRITER_SITES = Object.freeze({
   // Not a new format: rename_replace's one rename gained a Windows arm
   // (MoveFileExW with WRITE_THROUGH, falling back to std's rename; REVIEW-2b F10).
   // Plus the private writer (create_new owner-only temporary + write_all, then fsync + rename) of the two quick
-  // share records, the only caller (src-tauri/src/quick_share/records.rs via device_io::atomic_write_private).
-  "crates/tine-store/src/atomic_file.rs": { sites: 3, approval: "storage s3 step 2b (Martin 2026-10-08/09 delegation); same graph-text rename, per-platform arm. +2: atomic_write_private, Martin 2026-10-18 D-20261018-Q1 S1; docs/adr/0076" },
+  // share records, the only caller (src-tauri/src/quick_share/records.rs via tine_files::atomic_file::atomic_write_private).
+  "crates/tine-files/src/atomic_file.rs": { sites: 3, approval: "storage s3 step 2b (Martin 2026-10-08/09 delegation); same graph-text rename, per-platform arm. +2: atomic_write_private, Martin 2026-10-18 D-20261018-Q1 S1; docs/adr/0076" },
   // Not a persisted format: the in-memory gzip of the share document. Martin 2026-10-18 D-20261018-Q1 S1;
   // docs/adr/0076.
   "crates/tine-graph-features/src/quick_share.rs": { sites: 1, approval: "Martin 2026-10-18 D-20261018-Q1 S1 (in-memory gzip); docs/adr/0076" },
   // Bench-only NDJSON event log: written only when TINE_BENCH_EVENTS names a
   // path, never read back by Tine, absent in normal use (docs/bench-storage-ab.md
   // on og-storage-perf-ab). Not a persisted format.
-  "crates/tine-store/src/bench_events.rs": { sites: 1, approval: "Martin 2026-10-11 (\"ok\" to approved-writer, not a format); storage s3 gate-2 A/B" },
+  "crates/tine-base/src/bench_events.rs": { sites: 1, approval: "Martin 2026-10-11 (\"ok\" to approved-writer, not a format); storage s3 gate-2 A/B" },
   // The one prepared.json write of the share inbox; producers are native
   // code outside this census, and they never write the graph.
   "src-tauri/src/share_inbox.rs": { sites: 2, approval: "Martin 2026-10-10 (Rule 8 new persisted format: share-inbox); docs/adr/0073. Second site: the commit tombstone inside that format (review round 2, manager-specified)" },
@@ -197,6 +197,17 @@ export function readWriterSiteCounts(root) {
   // A build output, not a persisted format.
   baseline["src-tauri/build.rs"] -= 1;
   baseline["crates/tine-core/build.rs"] = 1;
+  // The shared leaf utilities and the file-write recipe moved into their own
+  // crates, tine-base and tine-files. Transfer each moved file's allowance.
+  for (const [from, to] of [
+    ["crates/tine-store/src/bench_events.rs", "crates/tine-base/src/bench_events.rs"],
+    ["crates/tine-store/src/atomic_file.rs", "crates/tine-files/src/atomic_file.rs"],
+    ["crates/tine-store/src/no_replace.rs", "crates/tine-files/src/no_replace.rs"],
+    ["crates/tine-store/src/directory_durability.rs", "crates/tine-files/src/directory_durability.rs"],
+  ]) {
+    baseline[to] = (baseline[to] ?? 0) + (baseline[from] ?? 0);
+    baseline[from] = 0;
+  }
   const current = Object.fromEntries(currentFiles(root).map((file) => [file, writerSiteCounts(fs.readFileSync(path.join(root, file), "utf8"))]));
   return { current, baseline };
 }

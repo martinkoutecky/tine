@@ -31,7 +31,7 @@
 //! subscription. These calls have no general timeout. Run blocking calls off
 //! a UI thread.
 
-use crate::path_identity::canonical_existing_path;
+use tine_files::path_identity::canonical_existing_path;
 mod page_identity;
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::fs::{self, File};
@@ -40,7 +40,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, RwLock};
 use std::time::SystemTime;
-use tine_core::clock::Instant;
+use tine_base::clock::Instant;
 
 use crate::model::{classify_legacy_trash_entry, trash_dir_kind, trash_root, TrashEntryKind};
 
@@ -270,9 +270,9 @@ pub struct Change {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct WatchBatch {
     /// First notification of the drained batch; `None` for a poll cycle.
-    pub first_event_at: Option<tine_core::clock::Instant>,
+    pub first_event_at: Option<tine_base::clock::Instant>,
     /// When reconciliation of the batch began.
-    pub reconcile_started: tine_core::clock::Instant,
+    pub reconcile_started: tine_base::clock::Instant,
     /// The cycle ran without live notifications (poll mode or refused watch).
     pub poll: bool,
     /// The full stat-diff branch ran (poll, unclassifiable event, burst).
@@ -1165,7 +1165,7 @@ impl Store {
         let checkpoint = opts.launch_checkpoint.clone();
         let root = Self::canonical_root(root)?;
         #[cfg(feature = "test-faults")]
-        crate::cost_counters::source_store_open(&root);
+        tine_base::cost_counters::source_store_open(&root);
         let mut graph =
             Graph::open_checked_with_assets_inner(&root, opts.approved_external_assets.as_deref())
                 .map_err(|error| match error {
@@ -1276,7 +1276,7 @@ impl Store {
                 }
                 if matches!(completed, Ok(true)) {
                     if matches!(*worker_load.status.lock().unwrap(), LoadStatus::Loading) {
-                        let publish_began = tine_core::clock::Instant::now();
+                        let publish_began = tine_base::clock::Instant::now();
                         let published = first_view::contain_index_publication(
                             &worker_graph,
                             &worker_load,
@@ -1750,9 +1750,12 @@ impl Store {
     ) -> Result<(Vec<u8>, FileRev), StoreError> {
         let path = self.path_for_os_handoff(file, false)?;
         #[cfg(feature = "test-faults")]
-        crate::cost_counters::store_read();
-        let (mut input, meta) = crate::open_regular_file(&path, crate::FinalSymlink::Follow)
-            .map_err(|error| StoreError::from_open(error, file))?;
+        tine_base::cost_counters::store_read();
+        let (mut input, meta) = tine_files::regular_file::open_regular_file(
+            &path,
+            tine_files::regular_file::FinalSymlink::Follow,
+        )
+        .map_err(|error| StoreError::from_open(error, file))?;
         let len = meta.len();
         if let Some(limit) = max_bytes {
             if len > limit {
@@ -1795,8 +1798,11 @@ impl Store {
         } else {
             self.graph.root.join(file.as_str())
         };
-        let (input, meta) = crate::open_regular_file(&raw, crate::FinalSymlink::Refuse)
-            .map_err(|error| StoreError::from_open(error, file))?;
+        let (input, meta) = tine_files::regular_file::open_regular_file(
+            &raw,
+            tine_files::regular_file::FinalSymlink::Refuse,
+        )
+        .map_err(|error| StoreError::from_open(error, file))?;
         Ok((input, meta.len()))
     }
 
@@ -2346,13 +2352,20 @@ impl StoreError {
         }
     }
 
-    /// A refused [`crate::open_regular_file`]: a non-regular file is an
+    /// A refused [`tine_files::regular_file::open_regular_file`]: a non-regular file is an
     /// invalid target, a refused final symlink a stream-symlink refusal.
-    pub(crate) fn from_open(error: crate::OpenRegularError, file: &FileId) -> Self {
+    pub(crate) fn from_open(
+        error: tine_files::regular_file::OpenRegularError,
+        file: &FileId,
+    ) -> Self {
         match error {
-            crate::OpenRegularError::Io(error) => Self::from_io(error),
-            crate::OpenRegularError::NotRegular => Self::InvalidTarget(file.as_str().to_owned()),
-            crate::OpenRegularError::FinalSymlink => Self::StreamSymlink(file.clone()),
+            tine_files::regular_file::OpenRegularError::Io(error) => Self::from_io(error),
+            tine_files::regular_file::OpenRegularError::NotRegular => {
+                Self::InvalidTarget(file.as_str().to_owned())
+            }
+            tine_files::regular_file::OpenRegularError::FinalSymlink => {
+                Self::StreamSymlink(file.clone())
+            }
         }
     }
 }
@@ -2377,7 +2390,7 @@ impl FileRev {
     /// The revision of exact bytes (FNV-1a-64 hex), as a guarded write compares it.
     pub fn from_bytes(bytes: &[u8]) -> Self {
         #[cfg(feature = "test-faults")]
-        crate::cost_counters::byte_hash();
+        tine_base::cost_counters::byte_hash();
         Self(format!("{:016x}", fnv_update(0xcbf2_9ce4_8422_2325, bytes)))
     }
 
@@ -2385,7 +2398,7 @@ impl FileRev {
         let mut file = File::open(path)?;
         #[cfg(feature = "test-faults")]
         if crate::file_kind::is_graph_text_path(path) {
-            crate::cost_counters::hash_read();
+            tine_base::cost_counters::hash_read();
         }
         let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
         let mut buf = [0u8; 64 * 1024];
@@ -4325,9 +4338,9 @@ mod rev5_tests {
         fs::remove_dir_all(root.join("pages")).unwrap();
         fs::create_dir_all(root.join("pages")).unwrap();
         fs::write(root.join("pages/B.md"), "- after\n").unwrap();
-        let deadline = tine_core::clock::Instant::now() + Duration::from_secs(8);
+        let deadline = tine_base::clock::Instant::now() + Duration::from_secs(8);
         let mut observed = false;
-        while tine_core::clock::Instant::now() < deadline {
+        while tine_base::clock::Instant::now() < deadline {
             if let Some(change) = changes.try_recv().unwrap() {
                 if change.origin == Origin::External
                     && change.files.iter().any(|(id, kind, _)| {
@@ -4813,9 +4826,9 @@ mod rev5_tests {
     fn wait_hook(pause: &TestPause) {
         let (state, ready) = &**pause;
         let mut state = state.lock().unwrap();
-        let deadline = tine_core::clock::Instant::now() + Duration::from_secs(10);
+        let deadline = tine_base::clock::Instant::now() + Duration::from_secs(10);
         while !state.0 {
-            let remaining = deadline.saturating_duration_since(tine_core::clock::Instant::now());
+            let remaining = deadline.saturating_duration_since(tine_base::clock::Instant::now());
             assert!(!remaining.is_zero(), "test pause hook was not reached");
             state = ready.wait_timeout(state, remaining).unwrap().0;
         }
@@ -4988,7 +5001,7 @@ mod rev5_tests {
     #[test]
     fn whole_graph_concurrent_reader_writer_watcher_loop() {
         use std::sync::atomic::AtomicUsize;
-        use tine_core::clock::Instant;
+        use tine_base::clock::Instant;
         let root = crate::test_support::fresh_dir("tine-d3-loop-");
         fs::create_dir_all(root.join("pages")).unwrap();
         fs::write(root.join("pages/Writer.md"), "- [[Target]] initial\n").unwrap();

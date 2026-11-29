@@ -1075,7 +1075,7 @@ impl GraphMeta {
         journal_format: &crate::date::JournalFormat,
     ) -> Self {
         Self {
-            display_root: crate::graph_paths::display_graph_path(&root),
+            display_root: tine_base::graph_paths::display_graph_path(&root),
             root,
             default_journal_queries: config.default_journal_queries.clone(),
             disable_scheduled_and_deadline_query: config.disable_scheduled_and_deadline_query,
@@ -1170,5 +1170,14 @@ mod property_key_meta_tests {
             let meta = GraphMeta::from_config("graph".into(), &config, &JournalFormat::default());
             assert_eq!(meta.property_pages_enabled, enabled, "{edn}");
         }
+    }
+
+    #[test]
+    fn graph_metadata_preserves_identity_and_supplies_a_display_path() {
+        let config = crate::config::Config::default();
+        let format = crate::date::JournalFormat::new(None, None);
+        let meta = crate::model::GraphMeta::from_config(r"\\?\C:\x".into(), &config, &format);
+        assert_eq!(meta.root, r"\\?\C:\x");
+        assert_eq!(meta.display_root, r"C:\x");
     }
 }

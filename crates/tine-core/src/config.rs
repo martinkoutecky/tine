@@ -3,8 +3,8 @@
 //! Direct settings consume effective values from the shared EDN reader.
 //! Surgical setters locate authored spans to preserve unrelated bytes.
 
-use crate::edn::{self, strings_in_vector, ConfigEntry, Edn, Form, Kind, UnreadableExclusion};
 use std::collections::HashMap;
+use tine_base::edn::{self, strings_in_vector, ConfigEntry, Edn, Form, Kind, UnreadableExclusion};
 
 /// OG shortcut values retain a single string or all vector alternatives over IPC.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -314,8 +314,8 @@ impl Default for LogbookSettings {
 impl Config {
     /// Effective reading settings for a source publication, excluding defaults.
     /// O(retained settings and their values), with no access to authored text.
-    pub fn publication_reading_values(&self) -> Vec<(&'static str, crate::edn::Edn)> {
-        use crate::edn::Edn;
+    pub fn publication_reading_values(&self) -> Vec<(&'static str, tine_base::edn::Edn)> {
+        use tine_base::edn::Edn;
 
         // Exhaustive so that a new field requires a disclosure decision.
         let Self {
@@ -441,7 +441,7 @@ impl Config {
     /// values. A journal date pattern with parts Tine does not support keeps its
     /// value and adds a `journal_config_diagnostics` entry (card g4czVA).
     pub fn parse(edn: &str) -> Config {
-        Self::parse_settings(crate::edn::config_entries(edn))
+        Self::parse_settings(tine_base::edn::config_entries(edn))
     }
 
     /// The config of input over the reader's byte limit, for a caller whose
@@ -455,10 +455,10 @@ impl Config {
     /// Refuses a malformed form or a non-map. Empty source uses defaults.
     /// This reads the entire admitted form once, within the config size limit.
     pub fn parse_for_publication(source: &str) -> Option<Self> {
-        let Some(form) = crate::edn::first_form(source)? else {
+        let Some(form) = tine_base::edn::first_form(source)? else {
             return Some(Self::default());
         };
-        let entries = crate::edn::map_entries(form)?;
+        let entries = tine_base::edn::map_entries(form)?;
         Some(Self::parse_settings(Ok(entries)))
     }
 
@@ -636,8 +636,8 @@ fn journal_setting_value(settings: &Settings<'_>, key: &str) -> Option<Option<Ed
 
 // OG query-title accepts vectors as hiccup. Extract only static text children;
 // attributes, symbols, lists and tags can never become markup or graph code.
-fn journal_title(value: &crate::edn::Edn) -> Option<String> {
-    use crate::edn::Edn;
+fn journal_title(value: &tine_base::edn::Edn) -> Option<String> {
+    use tine_base::edn::Edn;
     match value {
         Edn::Str(s) => Some(s.clone()),
         Edn::Int(n) => Some(n.to_string()),
@@ -691,7 +691,7 @@ struct JournalSettings {
 
 fn parse_journal_settings(settings: &Settings<'_>) -> JournalSettings {
     let mut cfg = JournalSettings::default();
-    use crate::edn::{self, Edn};
+    use tine_base::edn::{self, Edn};
     let horizon = ":scheduled/future-days";
     if let Some(value) = journal_setting_value(settings, horizon) {
         match value {
@@ -871,13 +871,17 @@ pub fn find_top_level_keyword(s: &str, key: &str) -> Option<usize> {
 /// Config edit spans from the shared reader. Missing final values in a closed
 /// map are visible for repair. Blank input is valid without a map.
 pub fn read_for_edit(source: &str) -> Option<Option<Form>> {
-    crate::edn::read_config_edit(source)
+    tine_base::edn::read_config_edit(source)
 }
 
 /// A settings write must leave a complete EDN map within the config bound.
 pub fn edit_is_complete(source: &str) -> bool {
-    crate::edn::read(source, crate::edn::MAX_INPUT_BYTES, crate::edn::Mode::Edn)
-        .is_some_and(|form| form.kind == Kind::Map)
+    tine_base::edn::read(
+        source,
+        tine_base::edn::MAX_INPUT_BYTES,
+        tine_base::edn::Mode::Edn,
+    )
+    .is_some_and(|form| form.kind == Kind::Map)
 }
 
 /// The keyword token and optional value at the effective key in this map.
@@ -986,7 +990,7 @@ mod tests {
                 .strip_prefix("#+BEGIN_QUERY\n")
                 .and_then(|rest| rest.strip_suffix("\n#+END_QUERY"))
                 .unwrap();
-            assert_eq!(crate::edn::parse(inner), crate::edn::parse(original));
+            assert_eq!(tine_base::edn::parse(inner), tine_base::edn::parse(original));
         }
         let title = Config::parse(
             r#"{:default-queries {:journals [{:title ["span" {:onclick "ignored"} "Count " 2 (graph-code)] :query (task TODO)}]}}"#,
@@ -1317,7 +1321,7 @@ mod tests {
 
     #[test]
     fn oversized_config_fails_closed() {
-        let limit = crate::edn::MAX_INPUT_BYTES;
+        let limit = tine_base::edn::MAX_INPUT_BYTES;
         let source = " ".repeat(limit + 1);
         let cfg = Config::parse(&source[..limit]);
         assert!(!cfg.hidden_parse_failed_closed);

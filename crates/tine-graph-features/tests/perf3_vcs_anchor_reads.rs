@@ -14,8 +14,9 @@
 
 use std::fs;
 use std::time::{Duration, SystemTime};
+use tine_base::cost_counters;
 use tine_graph_features::conflicts::conflict_inventory;
-use tine_store::{cost_counters, Store};
+use tine_store::Store;
 
 fn backdate(path: &std::path::Path) {
     let old = SystemTime::now() - Duration::from_secs(3600);

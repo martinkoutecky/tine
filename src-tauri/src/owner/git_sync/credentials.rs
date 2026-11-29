@@ -2,7 +2,7 @@
 //! (`https://host[:port]`) with the username it was given for. Kept in the
 //! private app-data file `git-credentials.json`, like quick share's account
 //! file (ADR 0076): written only through the owner-only atomic writer
-//! (`device_io::atomic_write_private`), never in a graph, the repository
+//! (`tine_files::atomic_file::atomic_write_private`), never in a graph, the repository
 //! config, the webview's settings file, a log or an error. Storage choice:
 //! GIT-CRED (open for Martin); this module is the only reader and writer, so
 //! an OS keychain could replace the file without touching its callers.
@@ -19,7 +19,8 @@ use std::sync::Mutex;
 use serde::{Deserialize, Serialize};
 
 use super::{Credentials, Token};
-use crate::device_io::{atomic_write_private, read_app_text};
+use crate::device_io::read_app_text;
+use tine_files::atomic_file::atomic_write_private;
 
 pub(crate) const FILE: &str = "git-credentials.json";
 const VERSION: u32 = 1;
@@ -71,7 +72,7 @@ impl Tokens {
     fn write(&self, accounts: Vec<Account>) -> io::Result<()> {
         if accounts.is_empty() {
             return match std::fs::remove_file(self.path()) {
-                Ok(()) => tine_store::directory_durability::sync_directory_entry(&self.dir),
+                Ok(()) => tine_files::directory_durability::sync_directory_entry(&self.dir),
                 Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
                 Err(error) => Err(error),
             };

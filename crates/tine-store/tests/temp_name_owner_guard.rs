@@ -1,4 +1,4 @@
-//! One answer to "is this one of Tine's temporary names": `src/atomic_file.rs`
+//! One answer to "is this one of Tine's temporary names": `tine-files/src/atomic_file.rs`
 //! (`parse_temp_name`, `is_fixed_temp_name`, `is_temp_name`) owns the grammar of
 //! the temps it makes. A second recogniser elsewhere drifts: Git autocommit's own
 //! reader missed every tagged temp (`.new`, `.capture`, …) and the fixed-form
@@ -10,7 +10,7 @@ use std::path::Path;
 
 use crate::c3y_derived_names_guard::{production_lines, sources};
 
-const OWNER: &str = "crates/tine-store/src/atomic_file.rs";
+const OWNER: &str = "crates/tine-files/src/atomic_file.rs";
 
 /// Ways code recognises a temp file by its `.tmp` suffix.
 const RECOGNISERS: &[&str] = &[
@@ -107,8 +107,8 @@ fn only_atomic_file_recognises_tine_temp_names() {
     );
     assert!(
         violations.is_empty(),
-        "a Tine temp name is recognised outside {OWNER}; call `atomic_file::is_temp_name` \
-         or `parse_temp_name` (the app reaches them through `device_io::atomic_file`), or list the line in OTHER_QUESTIONS \
+        "a Tine temp name is recognised outside {OWNER}; call `tine_files::atomic_file::is_temp_name`, \
+         or list the line in OTHER_QUESTIONS \
          with the different question it answers. Found:\n{}",
         violations.join("\n")
     );

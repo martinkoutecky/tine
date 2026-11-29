@@ -473,13 +473,13 @@ fn m3_partial_replan_refusal_retains_root_sync_until_restoration() {
     let mut f = Fixture::new();
     f.host.fs.spell("c.md", "new/deep/c.md");
     f.edit("c.md", "- retained input\n");
-    crate::directory_durability::take_synced_directories();
+    tine_files::directory_durability::take_synced_directories();
 
     // Create new, then move it before deep's parent check: root sync is owed.
     let root = f.graph.clone();
-    crate::directory_durability::BEFORE_CREATE_CHECK.with(|hook| {
+    tine_files::directory_durability::BEFORE_CREATE_CHECK.with(|hook| {
         *hook.borrow_mut() = Some(Box::new(move || {
-            crate::directory_durability::BEFORE_CREATE_CHECK.with(|hook| {
+            tine_files::directory_durability::BEFORE_CREATE_CHECK.with(|hook| {
                 *hook.borrow_mut() = Some(Box::new(move || {
                     fs::rename(root.join("new"), root.join("old-new")).unwrap();
                 }));
@@ -488,7 +488,7 @@ fn m3_partial_replan_refusal_retains_root_sync_until_restoration() {
     });
     assert_ne!(f.save("c.md"), Outcome::Published);
     assert!(f.host.pages["c.md"].risk);
-    assert!(crate::directory_durability::take_synced_directories().is_empty());
+    assert!(tine_files::directory_durability::take_synced_directories().is_empty());
 
     // The re-plan has only missing components. Refuse an outside substitution
     // before its first mkdir can record parent debt; custody must still survive.
@@ -496,14 +496,14 @@ fn m3_partial_replan_refusal_retains_root_sync_until_restoration() {
     fs::create_dir(&outside).unwrap();
     let root = f.graph.clone();
     let link_to = outside.clone();
-    crate::directory_durability::BEFORE_CREATE_CHECK.with(|hook| {
+    tine_files::directory_durability::BEFORE_CREATE_CHECK.with(|hook| {
         *hook.borrow_mut() = Some(Box::new(move || {
             std::os::unix::fs::symlink(link_to, root.join("new")).unwrap();
         }));
     });
     assert_ne!(f.save("c.md"), Outcome::Published);
     assert!(f.host.pages["c.md"].risk);
-    assert!(crate::directory_durability::take_synced_directories().is_empty());
+    assert!(tine_files::directory_durability::take_synced_directories().is_empty());
     assert!(!outside.join("deep").exists());
 
     // End interference, restore the first created ancestor, and retry through
@@ -511,7 +511,7 @@ fn m3_partial_replan_refusal_retains_root_sync_until_restoration() {
     fs::remove_file(f.graph.join("new")).unwrap();
     fs::rename(f.graph.join("old-new"), f.graph.join("new")).unwrap();
     let outcome = f.save("c.md");
-    let synced = crate::directory_durability::take_synced_directories();
+    let synced = tine_files::directory_durability::take_synced_directories();
     eprintln!(
         "restored host: outcome={outcome:?}; clean={}; risk={}; synced={synced:?}",
         f.host.pages["c.md"].clean(),
@@ -541,7 +541,8 @@ fn m3_partial_replan_refusal_retains_root_sync_until_restoration() {
 #[test]
 fn launch_sync_error_is_reported_best_effort_without_refusing_graph_saves() {
     let mut f = Fixture::new();
-    crate::directory_durability::SYNC_ERROR.with(|error| error.set(Some(io::ErrorKind::Other)));
+    tine_files::directory_durability::SYNC_ERROR
+        .with(|error| error.set(Some(io::ErrorKind::Other)));
     f.host
         .fs
         .graph_launch(&BTreeSet::from(["a.md".into()]), &[]);
@@ -624,7 +625,7 @@ fn quarantine_retries_only_collision_and_preserves_source_on_other_move_errors()
     let source = root.join(name);
     fs::create_dir(root.join("unreadable")).unwrap();
     fs::write(&source, b"unrecoverable bytes").unwrap();
-    crate::no_replace::MOVE_ERRORS.with(|errors| {
+    tine_files::no_replace::MOVE_ERRORS.with(|errors| {
         *errors.borrow_mut() = [
             io::ErrorKind::AlreadyExists,
             io::ErrorKind::PermissionDenied,
@@ -635,7 +636,7 @@ fn quarantine_retries_only_collision_and_preserves_source_on_other_move_errors()
     assert_eq!(error.kind, super::io::ErrorKind::Io);
     assert_eq!(fs::read(&source).unwrap(), b"unrecoverable bytes");
     assert_eq!(fs::read_dir(root.join("unreadable")).unwrap().count(), 0);
-    assert!(crate::no_replace::MOVE_ERRORS.with(|errors| errors.borrow().is_empty()));
+    assert!(tine_files::no_replace::MOVE_ERRORS.with(|errors| errors.borrow().is_empty()));
     f.host.fs.quarantine(name).unwrap();
     assert!(!source.exists());
     assert_eq!(fs::read_dir(root.join("unreadable")).unwrap().count(), 1);
@@ -650,12 +651,13 @@ fn quarantine_destination_sync_precedes_source_sync_and_is_retried_after_error()
     fs::create_dir(&unreadable).unwrap();
     fs::write(root.join(name), b"preserved bytes").unwrap();
     #[cfg(feature = "test-faults")]
-    crate::directory_durability::take_synced_directories();
-    crate::directory_durability::SYNC_ERROR.with(|error| error.set(Some(io::ErrorKind::Other)));
+    tine_files::directory_durability::take_synced_directories();
+    tine_files::directory_durability::SYNC_ERROR
+        .with(|error| error.set(Some(io::ErrorKind::Other)));
     assert!(f.host.fs.quarantine(name).is_err());
     #[cfg(feature = "test-faults")]
     assert_eq!(
-        crate::directory_durability::take_synced_directories(),
+        tine_files::directory_durability::take_synced_directories(),
         vec![unreadable.clone()]
     );
     assert!(!root.join(name).exists());
@@ -663,7 +665,7 @@ fn quarantine_destination_sync_precedes_source_sync_and_is_retried_after_error()
     f.host.fs.quarantine(name).unwrap();
     #[cfg(feature = "test-faults")]
     assert_eq!(
-        crate::directory_durability::take_synced_directories(),
+        tine_files::directory_durability::take_synced_directories(),
         vec![unreadable, root]
     );
 }
@@ -674,7 +676,7 @@ fn failed_fsync_and_failed_rename_leave_original_bytes_and_report_failed() {
         let mut f = Fixture::new();
         f.edit("a.md", "mine");
         if fsync {
-            crate::atomic_file::FAIL_FILE_SYNC.with(|flag| flag.set(true));
+            tine_files::atomic_file::FAIL_FILE_SYNC.with(|flag| flag.set(true));
         } else {
             f.host
                 .fs
@@ -742,9 +744,9 @@ fn create_race_after_guard(flag_refused: bool) {
     f.host.advance_save(); // synced temp
     f.host.advance_save(); // absent base guard
     fs::write(f.graph.join("c.md"), b"other").unwrap();
-    crate::no_replace::REFUSE_NOREPLACE_FLAG.with(|flag| flag.set(flag_refused));
+    tine_files::no_replace::REFUSE_NOREPLACE_FLAG.with(|flag| flag.set(flag_refused));
     f.host.advance_save(); // real EEXIST
-    crate::no_replace::REFUSE_NOREPLACE_FLAG.with(|flag| flag.set(false));
+    tine_files::no_replace::REFUSE_NOREPLACE_FLAG.with(|flag| flag.set(false));
     assert_eq!(fs::read(f.graph.join("c.md")).unwrap(), b"other");
     assert!(f.host.events.iter().any(|e| matches!(
         e,
@@ -766,14 +768,14 @@ fn graph_unsupported_is_distinct_and_does_not_refuse_betas_tolerated_set() {
         io::ErrorKind::PermissionDenied,
     ] {
         let mut f = Fixture::new();
-        crate::directory_durability::SYNC_ERROR.with(|error| error.set(Some(kind)));
+        tine_files::directory_durability::SYNC_ERROR.with(|error| error.set(Some(kind)));
         assert_eq!(f.host.fs.page_sync("a.md"), Ok(Witness::Unsupported));
         f.edit("a.md", "mine");
         assert_eq!(f.host.start_save("a.md"), Disposition::Pending);
         for _ in 0..3 {
             f.host.advance_save();
         }
-        crate::directory_durability::SYNC_ERROR.with(|error| error.set(Some(kind)));
+        tine_files::directory_durability::SYNC_ERROR.with(|error| error.set(Some(kind)));
         f.host.advance_save();
         assert!(f.host.pages["a.md"].clean());
         assert_eq!(fs::read(f.graph.join("a.md")).unwrap(), b"mine");
@@ -788,7 +790,8 @@ fn missing_directory_sync_is_an_uncertain_save_not_unsupported() {
     for _ in 0..3 {
         f.host.advance_save();
     }
-    crate::directory_durability::SYNC_ERROR.with(|error| error.set(Some(io::ErrorKind::NotFound)));
+    tine_files::directory_durability::SYNC_ERROR
+        .with(|error| error.set(Some(io::ErrorKind::NotFound)));
     f.host.advance_save();
     assert!(f.host.pages["a.md"].risk);
     assert!(f.host.events.iter().any(|event| matches!(
@@ -808,10 +811,12 @@ fn post_rename_sync_error_is_tagged_uncertain_and_retry_preserves_input() {
     for _ in 0..3 {
         f.host.advance_save();
     }
-    crate::directory_durability::SYNC_ERROR.with(|error| error.set(Some(io::ErrorKind::Other)));
+    tine_files::directory_durability::SYNC_ERROR
+        .with(|error| error.set(Some(io::ErrorKind::Other)));
     let error = f.host.fs.page_sync("a.md").unwrap_err();
     assert!(error.completed);
-    crate::directory_durability::SYNC_ERROR.with(|error| error.set(Some(io::ErrorKind::Other)));
+    tine_files::directory_durability::SYNC_ERROR
+        .with(|error| error.set(Some(io::ErrorKind::Other)));
     f.host.advance_save();
     assert!(f.host.events.iter().any(|e| matches!(
         e,
@@ -855,7 +860,7 @@ fn weak_trash_and_strong_source_sync_do_not_claim_strong_delete_durability() {
     f.host.advance_save(); // guard
     f.host.advance_save(); // marker
     f.host.advance_save(); // move
-    crate::directory_durability::SYNC_ERROR
+    tine_files::directory_durability::SYNC_ERROR
         .with(|error| error.set(Some(io::ErrorKind::InvalidInput)));
     f.host.advance_save();
     f.host.advance_save();
@@ -881,7 +886,8 @@ fn trashed_external_payload_is_named_durably_before_the_deletion_witness() {
     f.host.advance_save(); // marker
     fs::write(f.graph.join("a.md"), b"unflushed-external").unwrap(); // R1
     f.host.advance_save(); // moves actual external bytes
-    crate::directory_durability::SYNC_ERROR.with(|error| error.set(Some(io::ErrorKind::Other)));
+    tine_files::directory_durability::SYNC_ERROR
+        .with(|error| error.set(Some(io::ErrorKind::Other)));
     f.host.advance_save();
     assert!(f.host.pages["a.md"].risk);
     assert!(f.host.events.iter().any(|e| matches!(
@@ -903,10 +909,13 @@ fn trashed_external_payload_is_named_durably_before_the_deletion_witness() {
     // A retry whose source is already absent still needs to finish the previous
     // payload witness, otherwise it could report a clean deletion too early.
     assert_eq!(f.host.observe("a.md"), Disposition::Applied);
-    crate::atomic_file::FILE_SYNCS.with(|count| count.set(0));
+    tine_files::atomic_file::FILE_SYNCS.with(|count| count.set(0));
     assert_eq!(f.save("a.md"), Outcome::Published);
     // Only the retry's marker: no custody phase syncs payload data.
-    assert_eq!(crate::atomic_file::FILE_SYNCS.with(std::cell::Cell::get), 1);
+    assert_eq!(
+        tine_files::atomic_file::FILE_SYNCS.with(std::cell::Cell::get),
+        1
+    );
 }
 
 #[test]
@@ -963,7 +972,7 @@ fn markers(f: &mut Fixture) -> usize {
 }
 
 fn syncs() -> u64 {
-    crate::atomic_file::FILE_SYNCS.with(std::cell::Cell::get)
+    tine_files::atomic_file::FILE_SYNCS.with(std::cell::Cell::get)
 }
 
 thread_local! {
@@ -973,7 +982,7 @@ thread_local! {
 }
 
 fn reset_syncs() {
-    crate::atomic_file::FILE_SYNCS.with(|count| count.set(0));
+    tine_files::atomic_file::FILE_SYNCS.with(|count| count.set(0));
 }
 
 fn trash_holds(f: &Fixture, bytes: &[u8]) -> bool {
@@ -1016,14 +1025,14 @@ fn relaunch(f: &mut Fixture) -> Vec<PathBuf> {
     f.host.fs = ProductionIo::attach(&f.graph, &f.app, "test-graph", &f.trash);
     f.host.fs.faults = faults;
     #[cfg(feature = "test-faults")]
-    crate::directory_durability::take_synced_directories();
+    tine_files::directory_durability::take_synced_directories();
     assert!(matches!(
         f.host.launch(),
         Disposition::Applied | Disposition::Pending
     ));
     LAUNCH_SYNCS.with(|count| count.set(syncs()));
     #[cfg(feature = "test-faults")]
-    let synced = crate::directory_durability::take_synced_directories();
+    let synced = tine_files::directory_durability::take_synced_directories();
     #[cfg(not(feature = "test-faults"))]
     let synced = vec![];
     f.drain();
@@ -1074,14 +1083,14 @@ fn every_deletion_producer_takes_the_one_delete_phase() {
         }
         reset_syncs();
         #[cfg(feature = "test-faults")]
-        crate::directory_durability::take_synced_directories();
+        tine_files::directory_durability::take_synced_directories();
         assert_eq!(f.save("a.md"), Outcome::Published, "{producer}");
         assert!(!f.graph.join("a.md").exists());
         // The marker's own temp fsync only: RO3 (a) syncs no payload data.
         assert_eq!(syncs(), 1, "{producer}: file syncs");
         #[cfg(feature = "test-faults")]
         {
-            let synced = crate::directory_durability::take_synced_directories();
+            let synced = tine_files::directory_durability::take_synced_directories();
             let retire = synced.iter().rposition(|d| *d == custody_dir(&f)).unwrap();
             let written = synced.iter().position(|d| *d == custody_dir(&f)).unwrap();
             let trash = synced.iter().position(|d| *d == f.trash).unwrap();
@@ -1112,7 +1121,7 @@ fn launch_redoes_ancestor_custody_before_retiring_the_marker() {
         fs::remove_dir_all(f.graph.join("logseq")).unwrap();
         delete_through_move(&mut f);
         if !crash_before_b {
-            crate::directory_durability::SYNC_ERROR
+            tine_files::directory_durability::SYNC_ERROR
                 .with(|error| error.set(Some(io::ErrorKind::Other)));
             f.host.advance_save();
             assert!(f.host.pages["a.md"].risk);
@@ -1194,13 +1203,17 @@ fn launch_syncs_the_existing_trash_chain() {
 fn a_failed_trash_chain_sync_is_redone_before_the_next_move() {
     let f = &mut Fixture::new();
     fs::remove_dir_all(f.graph.join("logseq")).unwrap();
-    crate::directory_durability::SYNC_ERROR.with(|error| error.set(Some(io::ErrorKind::Other)));
+    tine_files::directory_durability::SYNC_ERROR
+        .with(|error| error.set(Some(io::ErrorKind::Other)));
     assert!(f.host.fs.trash_move("a.md", "p1").result.is_err());
     assert!(f.trash.is_dir() && f.graph.join("a.md").exists());
-    crate::directory_durability::take_synced_directories();
+    tine_files::directory_durability::take_synced_directories();
     assert!(f.host.fs.trash_move("a.md", "p1").result.is_ok());
     let owed = ["", "logseq", "logseq/.tine-trash"].map(|dir| f.graph.join(dir));
-    assert_eq!(crate::directory_durability::take_synced_directories(), owed);
+    assert_eq!(
+        tine_files::directory_durability::take_synced_directories(),
+        owed
+    );
     assert_eq!(fs::read(f.trash.join("p1")).unwrap(), b"A");
 }
 
@@ -1244,7 +1257,7 @@ fn restart_must_not_forget_unflushed_trash_payload() {
     f.host.advance_save();
     fs::write(f.graph.join("a.md"), b"unflushed-external").unwrap();
     f.host.advance_save();
-    crate::atomic_file::FAIL_FILE_SYNC.with(|flag| flag.set(true));
+    tine_files::atomic_file::FAIL_FILE_SYNC.with(|flag| flag.set(true));
     f.host.advance_save();
     assert_eq!(markers(&mut f), 1);
     reset_syncs();
@@ -1347,7 +1360,7 @@ fn weak_trash_cycles_leave_zero_markers_and_bounded_work() {
                 f.host.job.as_ref().unwrap().phase,
                 SavePhase::TrashSync | SavePhase::Custody
             ) {
-                crate::directory_durability::SYNC_ERROR
+                tine_files::directory_durability::SYNC_ERROR
                     .with(|error| error.set(Some(io::ErrorKind::InvalidInput)));
             }
             f.host.advance_save();
@@ -1492,7 +1505,8 @@ fn discard_has_no_trash_barrier_and_launch_completes_custody() {
     f.host.advance_save();
     fs::write(f.graph.join("a.md"), b"unflushed R1 payload").unwrap();
     f.host.advance_save();
-    crate::directory_durability::SYNC_ERROR.with(|error| error.set(Some(io::ErrorKind::Other)));
+    tine_files::directory_durability::SYNC_ERROR
+        .with(|error| error.set(Some(io::ErrorKind::Other)));
     f.host.advance_save();
     fs::write(f.graph.join("a.md"), b"externally recreated").unwrap();
     f.send("a.md", RequestKind::Discard);
@@ -1712,7 +1726,8 @@ fn new_graph_directory_retry_keeps_the_missing_ancestor_sync_obligation() {
     let mut f = Fixture::new();
     let parent = f.graph.join("new/deeper");
     let page = "new/deeper/d.md";
-    crate::directory_durability::SYNC_ERROR.with(|error| error.set(Some(io::ErrorKind::Other)));
+    tine_files::directory_durability::SYNC_ERROR
+        .with(|error| error.set(Some(io::ErrorKind::Other)));
     assert!(f
         .host
         .fs
@@ -1720,14 +1735,14 @@ fn new_graph_directory_retry_keeps_the_missing_ancestor_sync_obligation() {
         .is_err());
     assert!(parent.exists());
     #[cfg(feature = "test-faults")]
-    crate::directory_durability::take_synced_directories();
+    tine_files::directory_durability::take_synced_directories();
     f.host
         .fs
         .page_temp(page, &Some(Arc::from(b"draft".as_slice())))
         .unwrap();
     #[cfg(feature = "test-faults")]
     assert_eq!(
-        crate::directory_durability::take_synced_directories(),
+        tine_files::directory_durability::take_synced_directories(),
         vec![f.graph.clone(), f.graph.join("new")]
     );
     f.host.fs.page_finish(page);
@@ -1845,7 +1860,7 @@ fn app_data_einval_and_persistent_errors_never_become_unsupported_or_release_cus
     f.host.advance_draft();
     f.host.advance_draft();
     for _ in 0..3 {
-        crate::directory_durability::SYNC_ERROR
+        tine_files::directory_durability::SYNC_ERROR
             .with(|error| error.set(Some(io::ErrorKind::InvalidInput)));
         f.host.advance_draft();
     }
@@ -1855,7 +1870,8 @@ fn app_data_einval_and_persistent_errors_never_become_unsupported_or_release_cus
     );
     f.host.advance_draft();
     for _ in 0..4 {
-        crate::directory_durability::SYNC_ERROR.with(|error| error.set(Some(io::ErrorKind::Other)));
+        tine_files::directory_durability::SYNC_ERROR
+            .with(|error| error.set(Some(io::ErrorKind::Other)));
         f.host.advance_draft();
         assert_eq!(
             f.host.worker.as_ref().unwrap().task.stage,
@@ -2177,11 +2193,11 @@ fn r2_marker_temp_crash_cuts_do_not_accumulate() {
         fs::create_dir_all(&dir).unwrap();
         let marker = dir.join(format!("{i}.tcm"));
         std::mem::forget(
-            crate::atomic_file::PreparedWrite::prepare(
+            tine_files::atomic_file::PreparedWrite::prepare(
                 &marker,
-                crate::atomic_file::Source::Bytes(b"M"),
-                crate::atomic_file::Mode::Default,
-                crate::atomic_file::TempTag::Replace,
+                tine_files::atomic_file::Source::Bytes(b"M"),
+                tine_files::atomic_file::Mode::Default,
+                tine_files::atomic_file::TempTag::Replace,
             )
             .unwrap(),
         );
@@ -2560,7 +2576,7 @@ fn b_q1_a_failed_quarantine_leaves_the_vehicle_and_recovers_the_rest() {
     let dir = f.app.join("drafts-v2/test-graph");
     let corrupt = b"unrecoverable bytes";
     fs::write(dir.join("p-broken.draft"), corrupt).unwrap();
-    crate::no_replace::MOVE_ERRORS
+    tine_files::no_replace::MOVE_ERRORS
         .with(|errors| *errors.borrow_mut() = [io::ErrorKind::PermissionDenied].into());
     start_over(&mut f, &[]);
     assert_eq!(
@@ -2827,7 +2843,7 @@ fn settle(f: &Fixture) {
 #[cfg(all(feature = "test-faults", unix))]
 #[test]
 fn trash_ancestors_are_synced_once_per_incarnation() {
-    use crate::directory_durability::{take_synced_directories, SYNC_ERROR};
+    use tine_files::directory_durability::{take_synced_directories, SYNC_ERROR};
     let f = &mut Fixture::new();
     for name in ["p1", "p2", "p3", "p4", "p5"] {
         fs::write(f.trash.join(name), name).unwrap();

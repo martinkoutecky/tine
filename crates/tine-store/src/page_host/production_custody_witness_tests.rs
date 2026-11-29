@@ -320,7 +320,7 @@ fn the_witness_fails_when_the_path_names_another_file_afterwards() {
     let mut f = fixture();
     let (path, graph) = (f.graph.join("a.md"), f.graph.clone());
     WITNESS_READS.with(|reads| reads.set(0));
-    crate::atomic_file::FILE_SYNCS.with(|syncs| syncs.set(0));
+    tine_files::atomic_file::FILE_SYNCS.with(|syncs| syncs.set(0));
     // A successful witness is weak on Windows by design.
     let good = if cfg!(windows) {
         SourceWitness::Weak
@@ -329,7 +329,10 @@ fn the_witness_fails_when_the_path_names_another_file_afterwards() {
     };
     assert_eq!(f.host.fs.source_witnessed("a.md", &bytes(OLD)), good);
     assert_eq!(WITNESS_READS.with(std::cell::Cell::get), 2);
-    assert_eq!(crate::atomic_file::FILE_SYNCS.with(std::cell::Cell::get), 1);
+    assert_eq!(
+        tine_files::atomic_file::FILE_SYNCS.with(std::cell::Cell::get),
+        1
+    );
     before_witness_step(WitnessStep::Replaced, move || {
         let temp = graph.join(".a.outside");
         fs::write(&temp, OLD).unwrap();
@@ -343,7 +346,7 @@ fn the_witness_fails_when_the_path_names_another_file_afterwards() {
         f.host.fs.source_witnessed("a.md", &bytes("- other\n")),
         SourceWitness::Failed(WitnessStep::Changed)
     );
-    crate::atomic_file::FAIL_FILE_SYNC.with(|fail| fail.set(true));
+    tine_files::atomic_file::FAIL_FILE_SYNC.with(|fail| fail.set(true));
     assert_eq!(
         f.host.fs.source_witnessed("a.md", &bytes(OLD)),
         SourceWitness::Failed(WitnessStep::FileSync)
@@ -449,7 +452,7 @@ fn launch_witness_cost_for_1000_pairs_under_4_directories() {
     let counts = || {
         (
             DIR_SYNCS.with(|syncs| syncs.replace(0)),
-            crate::atomic_file::FILE_SYNCS.with(|syncs| syncs.replace(0)),
+            tine_files::atomic_file::FILE_SYNCS.with(|syncs| syncs.replace(0)),
             WITNESS_READS.with(|reads| reads.replace(0)),
         )
     };
@@ -501,8 +504,8 @@ fn launch_witness_cost_for_1000_pairs_under_4_directories() {
 /// Launch's witness evidence for a decided pair: (witness reads, file
 /// fsyncs, directory identities) taken by `run`.
 fn witness_cost<T>(run: impl FnOnce() -> T) -> (T, (u64, u64, u64)) {
-    use crate::atomic_file::FILE_SYNCS;
     use crate::watch::DIRECTORY_IDENTITIES;
+    use tine_files::atomic_file::FILE_SYNCS;
     WITNESS_READS.with(|reads| reads.set(0));
     FILE_SYNCS.with(|syncs| syncs.set(0));
     DIRECTORY_IDENTITIES.with(|ids| ids.set(0));

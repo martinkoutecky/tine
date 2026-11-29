@@ -95,16 +95,12 @@ mod upcoming_query_tests;
 pub use file_kind::{is_asset_sidecar, is_graph_text};
 pub use model::{not_utf8, parse_input_depth_within_limit, PARSE_INPUT_MAX_BYTES};
 mod asset_watch;
-mod atomic_file;
-pub mod bench_events;
-#[cfg(feature = "test-faults")]
-pub mod cost_counters;
-pub mod directory_durability;
+#[cfg(all(test, feature = "test-faults"))]
+mod atomic_file_store_tests;
 mod launch_diag;
 mod storage_diag;
 pub use storage_diag::DraftAdoptionReason;
 pub mod link_identity;
-mod no_replace;
 #[cfg(test)]
 mod no_replace_tests;
 mod page_backlinks;
@@ -125,15 +121,12 @@ mod merge_reader_guard_tests;
 #[cfg(test)]
 mod page_state;
 mod path_identity;
-mod platform_step;
 #[cfg(test)]
 mod production_index_guard_tests;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod publish;
 pub mod query;
 pub mod query_plan;
-mod regular_file;
-pub use regular_file::{open_regular_file, FinalSymlink, OpenRegularError};
 #[cfg(not(target_arch = "wasm32"))]
 pub mod restore;
 #[cfg(test)]

@@ -43,7 +43,7 @@ The protocol, and who owns each piece:
   (`crates/tine-store/src/page_host/`) is the only writer of page edits and owns
   the base revisions, conflicts and drafts; the frontend reaches it only through
   `src/document/host/wiring.ts`. Writes use `PreparedWrite`
-  (`crates/tine-store/src/atomic_file.rs`), self-writes are still recorded by
+  (`crates/tine-files/src/atomic_file.rs`), self-writes are still recorded by
   `note_self_write`, and `reloadDisposition` now lives in
   `src/document/workingSet.ts`.)*
 - **Graph transitions are quiescent and leased.** Switch, restore, and close first

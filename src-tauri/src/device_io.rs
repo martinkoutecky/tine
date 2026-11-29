@@ -3,27 +3,11 @@
 use std::fs;
 use std::io;
 use std::path::Path;
+use tine_files::atomic_file::{atomic_write_new, atomic_write_with_check};
+use tine_files::directory_durability;
+use tine_files::no_replace::move_file_noreplace;
 
-// Compile the one audited no-replace primitive in both crates without adding
-// a graph-independent device path to tine-store's public API.
-#[allow(dead_code)]
-#[path = "../../crates/tine-store/src/no_replace.rs"]
-mod no_replace;
-/// Lets the backup tests force the no-replace fallback (flag-refusing storage).
-#[cfg(test)]
-pub(crate) use no_replace::REFUSE_NOREPLACE_FLAG;
-
-// The app uses the atomic writers of this shared source, and its temp-name
-// answer (`is_temp_name`, for Git autocommit and pull).
-#[allow(dead_code)]
-#[path = "../../crates/tine-store/src/atomic_file.rs"]
-pub(crate) mod atomic_file;
-#[allow(dead_code)]
-#[path = "../../crates/tine-store/src/platform_step.rs"]
-mod platform_step;
-use tine_store::directory_durability;
-
-/// Reads a regular file ([`tine_store::open_regular_file`], following a final
+/// Reads a regular file ([`tine_files::regular_file::open_regular_file`], following a final
 /// symlink: the caller chose the path) and never more than `max`
 /// bytes: the read stops at `max + 1` so a file that grows (or lies about its
 /// length) after the check cannot allocate past the limit (I-22). A larger file
@@ -31,7 +15,10 @@ use tine_store::directory_durability;
 /// caller-selected images all read through it.
 pub(crate) fn read_bounded(path: &Path, max: u64) -> io::Result<Option<Vec<u8>>> {
     use std::io::Read;
-    let (file, meta) = tine_store::open_regular_file(path, tine_store::FinalSymlink::Follow)?;
+    let (file, meta) = tine_files::regular_file::open_regular_file(
+        path,
+        tine_files::regular_file::FinalSymlink::Follow,
+    )?;
     if meta.len() > max {
         return Ok(None);
     }
@@ -77,9 +64,11 @@ pub(crate) fn import_asset_from_path(
     let source_filename = Path::new(path).file_name().and_then(|value| value.to_str());
     let chosen = tine_graph_features::assets::choose_import_name(source_filename, name)
         .map_err(DeviceAssetImportError::Name)?;
-    let (source, _) =
-        tine_store::open_regular_file(Path::new(path), tine_store::FinalSymlink::Follow)
-            .map_err(|error| DeviceAssetImportError::Io(error.into()))?;
+    let (source, _) = tine_files::regular_file::open_regular_file(
+        Path::new(path),
+        tine_files::regular_file::FinalSymlink::Follow,
+    )
+    .map_err(|error| DeviceAssetImportError::Io(error.into()))?;
     tine_graph_features::assets::import_asset(
         store,
         &chosen,
@@ -379,35 +368,13 @@ mod tests {
     }
 }
 
-/// Atomically move one file without ever replacing an existing destination.
-/// Platform-native no-replace rename semantics ensure the source name and inode
-/// cannot be swapped between a check and an unlink.
-pub(crate) fn move_file_noreplace(src: &Path, dest: &Path) -> io::Result<()> {
-    no_replace::move_file_noreplace(src, dest)
-}
-
-/// Atomically publish a newly-created file without clobbering a destination that
-/// appeared after the caller's collision check. The payload is fsynced in a
-/// same-directory temp, then atomically renamed into the final name only if absent.
-pub(crate) fn atomic_write_new(path: &Path, bytes: &[u8]) -> io::Result<()> {
-    atomic_file::atomic_write_new(path, bytes)
-}
-
 /// Atomic write: write to a temp file in the same directory, then rename. The
 /// temp name is unique per write (pid + sequence) so two concurrent writers to
 /// the same path (e.g. an autosave and a highlight/rename rewrite) can't truncate
 /// each other's temp; the rename is still atomic. The temp is removed if the
 /// write fails, so a unique name never leaks an orphan behind.
 pub(crate) fn atomic_write(path: &Path, bytes: &[u8]) -> io::Result<()> {
-    atomic_file::atomic_write_with_check(path, bytes, || Ok(()))
-}
-
-/// [`atomic_write`] for an app-data file that holds secrets: the temporary is
-/// owner-only from creation (0600 on Unix-family targets), so neither it nor
-/// the renamed file is ever readable by others (quick share records, DESIGN
-/// §1.5).
-pub(crate) fn atomic_write_private(path: &Path, bytes: &[u8]) -> io::Result<()> {
-    atomic_file::atomic_write_private(path, bytes)
+    atomic_write_with_check(path, bytes, || Ok(()))
 }
 
 /// Read–modify–write a small text file (config.edn, device settings) under a lock,
@@ -508,7 +475,7 @@ pub(crate) fn publish_directory_entry(from: &Path, to: &Path) -> io::Result<()> 
 }
 
 fn sync_dir(dir: &Path) -> io::Result<()> {
-    tine_store::directory_durability::sync_directory_entry(dir)
+    tine_files::directory_durability::sync_directory_entry(dir)
 }
 
 /// App-data renames need a strong witness. Add Store's best-effort private

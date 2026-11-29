@@ -220,7 +220,7 @@ guard = ""
 test = "src-tauri/src/root_identity.rs#relocation_never_merges_nonempty_namespaces"
 oracle = false
 note = "App-data rename excludes bound/retiring namespaces under graph_load and the registry; recovery also holds desktop owner locks and the saved-stop barrier. The production wrapper supplies private-directory sync; a failed sync is distinguished from a failed move."
-mutations = "device_io::move_file_noreplace=1, fs::remove_dir=1"
+mutations = "fs::remove_dir=1, no_replace::move_file_noreplace=1"
 
 [[site]]
 file = "src-tauri/src/backup/old_locations.rs"
@@ -243,7 +243,7 @@ note = "App-data caller of the shared private Windows flush, followed by the exi
 mutations = "directory_durability::sync_directory_witness=1, directory_durability::sync_private_directory=1"
 
 [[site]]
-file = "crates/tine-store/src/root_binding.rs"
+file = "crates/tine-files/src/root_binding.rs"
 fn = "identity"
 domain = "primitive"
 guard = ""
@@ -344,7 +344,7 @@ note = "In-memory gzip of the share document; the private build graph is with_bu
 mutations = ".write_all=1"
 
 [[site]]
-file = "crates/tine-store/src/atomic_file.rs"
+file = "crates/tine-files/src/atomic_file.rs"
 fn = "PreparedWrite::drop"
 domain = "primitive"
 guard = ""
@@ -354,7 +354,7 @@ note = "Shared I/O primitive; target policy belongs to the caller. Own body is c
 mutations = "fs::remove_file=1"
 
 [[site]]
-file = "crates/tine-store/src/atomic_file.rs"
+file = "crates/tine-files/src/atomic_file.rs"
 fn = "PreparedWrite::publish"
 domain = "primitive"
 guard = ""
@@ -364,7 +364,7 @@ note = "Shared I/O primitive; target policy belongs to the caller. Own body is c
 mutations = "no_replace::move_file_noreplace=1, rename_replace=1"
 
 [[site]]
-file = "crates/tine-store/src/atomic_file.rs"
+file = "crates/tine-files/src/atomic_file.rs"
 fn = "PreparedWrite::prepare"
 domain = "primitive"
 guard = ""
@@ -374,7 +374,7 @@ note = "Shared I/O primitive; target policy belongs to the caller. Own body is c
 mutations = ".write_all=1, sync_file_handle=1"
 
 [[site]]
-file = "crates/tine-store/src/atomic_file.rs"
+file = "crates/tine-files/src/atomic_file.rs"
 fn = "PreparedWrite::publish_and_sync"
 domain = "primitive"
 guard = ""
@@ -384,7 +384,7 @@ note = "Shared I/O primitive; target policy belongs to the caller. Own body is c
 mutations = ".publish=1, sync_target_directory=1"
 
 [[site]]
-file = "crates/tine-store/src/atomic_file.rs"
+file = "crates/tine-files/src/atomic_file.rs"
 fn = "atomic_write_new"
 domain = "primitive"
 guard = ""
@@ -394,7 +394,7 @@ note = "Shared I/O primitive; target policy belongs to the caller. Own body is c
 mutations = "PreparedWrite::prepare=1"
 
 [[site]]
-file = "crates/tine-store/src/atomic_file.rs"
+file = "crates/tine-files/src/atomic_file.rs"
 fn = "atomic_write_private"
 domain = "primitive"
 guard = ""
@@ -404,7 +404,7 @@ note = "Shared I/O primitive; target policy belongs to the caller. Own body is c
 mutations = "PreparedWrite::prepare=1"
 
 [[site]]
-file = "crates/tine-store/src/atomic_file.rs"
+file = "crates/tine-files/src/atomic_file.rs"
 fn = "atomic_write_with_check"
 domain = "primitive"
 guard = ""
@@ -414,7 +414,7 @@ note = "Shared I/O primitive; target policy belongs to the caller. Own body is c
 mutations = "PreparedWrite::prepare=1"
 
 [[site]]
-file = "crates/tine-store/src/atomic_file.rs"
+file = "crates/tine-files/src/atomic_file.rs"
 fn = "rename_replace"
 domain = "primitive"
 guard = ""
@@ -424,7 +424,7 @@ note = "Shared I/O primitive; target policy belongs to the caller. Own body is c
 mutations = "MoveFileExW=1, fs::rename=2"
 
 [[site]]
-file = "crates/tine-store/src/atomic_file.rs"
+file = "crates/tine-files/src/atomic_file.rs"
 fn = "sync_existing"
 domain = "primitive"
 guard = ""
@@ -434,7 +434,7 @@ note = "Shared I/O primitive; target policy belongs to the caller. Own body is c
 mutations = "sync_target_directory=1"
 
 [[site]]
-file = "crates/tine-store/src/atomic_file.rs"
+file = "crates/tine-files/src/atomic_file.rs"
 fn = "sync_file_bytes"
 domain = "primitive"
 guard = ""
@@ -444,7 +444,7 @@ note = "Shared I/O primitive; target policy belongs to the caller. Own body is c
 mutations = ".write=1, OpenOptions::new=1, sync_file_handle=1"
 
 [[site]]
-file = "crates/tine-store/src/atomic_file.rs"
+file = "crates/tine-files/src/atomic_file.rs"
 fn = "sync_file_handle"
 domain = "primitive"
 guard = ""
@@ -454,7 +454,7 @@ note = "Shared I/O primitive; target policy belongs to the caller. Own body is c
 mutations = ".sync_all=1"
 
 [[site]]
-file = "crates/tine-store/src/atomic_file.rs"
+file = "crates/tine-files/src/atomic_file.rs"
 fn = "sync_target_directory"
 domain = "primitive"
 guard = ""
@@ -464,7 +464,7 @@ note = "Shared I/O primitive; target policy belongs to the caller. Own body is c
 mutations = "directory_durability::sync_directory_entry=1"
 
 [[site]]
-file = "crates/tine-store/src/atomic_file.rs"
+file = "crates/tine-files/src/atomic_file.rs"
 fn = "temp_options"
 domain = "primitive"
 guard = ""
@@ -474,7 +474,7 @@ note = "Shared I/O primitive; target policy belongs to the caller. Own body is c
 mutations = ".create_new=1, .write=1, OpenOptions::new=1"
 
 [[site]]
-file = "crates/tine-store/src/bench_events.rs"
+file = "crates/tine-base/src/bench_events.rs"
 fn = "Writer::start"
 domain = "scratch"
 guard = ""
@@ -484,7 +484,7 @@ note = "Opt-in TINE_BENCH_EVENTS caller-selected diagnostic output; append only,
 mutations = ".create=1, OpenOptions::new=1"
 
 [[site]]
-file = "crates/tine-store/src/bench_events.rs"
+file = "crates/tine-base/src/bench_events.rs"
 fn = "write_lines"
 domain = "scratch"
 guard = ""
@@ -504,7 +504,7 @@ note = "Developer export CLI directly overwrites block-raws.json in each supplie
 mutations = "fs::write=1"
 
 [[site]]
-file = "crates/tine-store/src/directory_durability.rs"
+file = "crates/tine-files/src/directory_durability.rs"
 fn = "DirectoryCreation::finish_current_chain"
 domain = "primitive"
 guard = ""
@@ -514,7 +514,7 @@ note = "Every path-based mkdir rechecks the original caller binding and actual p
 mutations = "fs::create_dir=1"
 
 [[site]]
-file = "crates/tine-store/src/directory_durability.rs"
+file = "crates/tine-files/src/directory_durability.rs"
 fn = "create_dir_all_durable"
 domain = "primitive"
 guard = ""
@@ -524,7 +524,7 @@ note = "Shared I/O primitive; target policy belongs to the caller. Own body is c
 mutations = "DirectoryCreation::new=1"
 
 [[site]]
-file = "crates/tine-store/src/directory_durability.rs"
+file = "crates/tine-files/src/directory_durability.rs"
 fn = "create_dir_all_with_sync"
 domain = "primitive"
 guard = ""
@@ -534,7 +534,7 @@ note = "Shared I/O primitive; target policy belongs to the caller. Own body is c
 mutations = "DirectoryCreation::new=1"
 
 [[site]]
-file = "crates/tine-store/src/directory_durability.rs"
+file = "crates/tine-files/src/directory_durability.rs"
 fn = "sync_directory"
 domain = "primitive"
 guard = ""
@@ -644,7 +644,7 @@ note = "Shared I/O primitive; target policy belongs to the caller. Own body is c
 mutations = "no_replace::move_file_noreplace=1"
 
 [[site]]
-file = "crates/tine-store/src/no_replace.rs"
+file = "crates/tine-files/src/no_replace.rs"
 fn = "move_at"
 domain = "primitive"
 guard = ""
@@ -654,7 +654,7 @@ note = "Shared I/O primitive; target policy belongs to the caller. Own body is c
 mutations = "libc::renameat=1, libc::renameatx_np=1, libc::syscall=1"
 
 [[site]]
-file = "crates/tine-store/src/no_replace.rs"
+file = "crates/tine-files/src/no_replace.rs"
 fn = "move_windows"
 domain = "primitive"
 guard = ""
@@ -1241,7 +1241,7 @@ guard = ""
 test = ""
 oracle = false
 note = "Zip backup namespace in app data; namespace lock, no-replace publication and sync chain settle complete archives; partial/retention cleanup stays there."
-mutations = ".create_new=1, .write=1, .write_all=1, OpenOptions::new=1, device_io::move_file_noreplace=1, fs::remove_file=1"
+mutations = ".create_new=1, .write=1, .write_all=1, OpenOptions::new=1, fs::remove_file=1, no_replace::move_file_noreplace=1"
 
 [[site]]
 file = "src-tauri/src/backup.rs"
@@ -1461,27 +1461,7 @@ guard = ""
 test = ""
 oracle = false
 note = "Shared device-file copy/atomic/sync primitive; app-data, backup and scratch callers own the namespace. No page save uses this door."
-mutations = "atomic_file::atomic_write_with_check=1"
-
-[[site]]
-file = "src-tauri/src/device_io.rs"
-fn = "atomic_write_new"
-domain = "primitive"
-guard = ""
-test = ""
-oracle = false
-note = "Shared device-file copy/atomic/sync primitive; app-data, backup and scratch callers own the namespace. No page save uses this door."
-mutations = "atomic_file::atomic_write_new=1"
-
-[[site]]
-file = "src-tauri/src/device_io.rs"
-fn = "atomic_write_private"
-domain = "primitive"
-guard = ""
-test = ""
-oracle = false
-note = "Shared device-file copy/atomic/sync primitive; app-data, backup and scratch callers own the namespace. No page save uses this door."
-mutations = "atomic_file::atomic_write_private=1"
+mutations = "atomic_write_with_check=1"
 
 [[site]]
 file = "src-tauri/src/device_io.rs"
@@ -1492,16 +1472,6 @@ test = ""
 oracle = false
 note = "Shared device-file copy/atomic/sync primitive; app-data, backup and scratch callers own the namespace. No page save uses this door."
 mutations = "atomic_write_new=1, fs::create_dir_all=1, fs::set_permissions=1"
-
-[[site]]
-file = "src-tauri/src/device_io.rs"
-fn = "move_file_noreplace"
-domain = "primitive"
-guard = ""
-test = ""
-oracle = false
-note = "Shared device-file copy/atomic/sync primitive; app-data, backup and scratch callers own the namespace. No page save uses this door."
-mutations = "no_replace::move_file_noreplace=1"
 
 [[site]]
 file = "src-tauri/src/device_io.rs"
@@ -1881,7 +1851,7 @@ guard = ""
 test = ""
 oracle = false
 note = "App-data plugin package stages/store/recovery; no graph fs-plugin writes."
-mutations = "device_io::atomic_write_new=1, device_io::move_file_noreplace=1, fs::create_dir=1, fs::create_dir_all=1"
+mutations = "atomic_file::atomic_write_new=1, fs::create_dir=1, fs::create_dir_all=1, no_replace::move_file_noreplace=1"
 
 [[site]]
 file = "src-tauri/src/plugins.rs"
@@ -1911,7 +1881,7 @@ guard = ""
 test = ""
 oracle = false
 note = "App-data plugin package stages/store/recovery; no graph fs-plugin writes."
-mutations = "device_io::move_file_noreplace=1, fs::remove_dir=1"
+mutations = "fs::remove_dir=1, no_replace::move_file_noreplace=1"
 
 [[site]]
 file = "src-tauri/src/plugins.rs"

@@ -16,7 +16,7 @@ pub use observation::observe;
 // A sidecar is user-controlled input opened by the native process. These limits
 // are intentionally far above any realistic highlight file, but keep malformed
 // or hostile EDN from consuming unbounded native memory or stack.
-pub(crate) const MAX_INPUT_BYTES: usize = 64 * 1024 * 1024;
+pub const MAX_INPUT_BYTES: usize = 64 * 1024 * 1024;
 const MAX_DEPTH: usize = 128;
 const MAX_NODES: usize = 1_000_000;
 const MAX_COLLECTION_ITEMS: usize = 250_000;
@@ -42,28 +42,28 @@ pub enum Edn {
 }
 
 impl Edn {
-    pub(crate) fn symbol(&self) -> Option<&str> {
+    pub fn symbol(&self) -> Option<&str> {
         match self {
             Self::Symbol(name) => Some(name),
             _ => None,
         }
     }
 
-    pub(crate) fn keyword(&self) -> Option<&str> {
+    pub fn keyword(&self) -> Option<&str> {
         match self {
             Self::Keyword(name) => Some(name),
             _ => None,
         }
     }
 
-    pub(crate) fn text(&self) -> Option<&str> {
+    pub fn text(&self) -> Option<&str> {
         match self {
             Self::Str(value) => Some(value),
             _ => None,
         }
     }
 
-    pub(crate) fn exact_integer(&self) -> Option<i64> {
+    pub fn exact_integer(&self) -> Option<i64> {
         let number = self.as_f64()?;
         let integer = number as i64;
         (number == integer as f64 && number < -(i64::MIN as f64)).then_some(integer)
@@ -129,9 +129,9 @@ pub struct Form {
     #[serde(skip)]
     authored_start: usize,
     #[serde(skip)]
-    pub(crate) leaf: Option<Edn>,
+    pub leaf: Option<Edn>,
     #[serde(skip)]
-    pub(crate) protected_trivia: bool,
+    pub protected_trivia: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, serde::Serialize)]
@@ -148,7 +148,7 @@ pub enum Kind {
 
 impl Form {
     /// The source range of the form, including any attached metadata.
-    pub(crate) fn authored_span(&self) -> std::ops::Range<usize> {
+    pub fn authored_span(&self) -> std::ops::Range<usize> {
         self.authored_start..self.span.end
     }
 
@@ -159,12 +159,12 @@ impl Form {
                 && !raw.starts_with(['\\', '#', '[']))
     }
 
-    pub(crate) fn symbol(&self) -> Option<&str> {
+    pub fn symbol(&self) -> Option<&str> {
         self.is_symbol()
             .then(|| self.leaf.as_ref().unwrap().as_str().unwrap())
     }
 
-    pub(crate) fn keyword(&self) -> Option<&str> {
+    pub fn keyword(&self) -> Option<&str> {
         match self.leaf.as_ref()? {
             Edn::Keyword(key) => Some(key),
             _ => None,
@@ -187,11 +187,11 @@ impl Form {
         }
     }
 
-    pub(crate) fn value(&self) -> Edn {
+    pub fn value(&self) -> Edn {
         self.value_with_tags(true)
     }
 
-    pub(crate) fn value_with_tags(&self, decode_js: bool) -> Edn {
+    pub fn value_with_tags(&self, decode_js: bool) -> Edn {
         let children = || {
             self.children
                 .iter()
@@ -234,7 +234,7 @@ impl Form {
 }
 
 #[derive(Clone, Copy, PartialEq)]
-pub(crate) enum Mode {
+pub enum Mode {
     Edn,
     Query,
     // Refusal diagnostics can identify an explicitly authored option around
@@ -259,9 +259,9 @@ pub(crate) enum Mode {
     ConfigEdit,
 }
 
-pub(crate) const QUERY_BYTES: usize = 1024 * 1024;
+pub const QUERY_BYTES: usize = 1024 * 1024;
 
-pub(crate) fn js_whitespace(c: char) -> bool {
+pub fn js_whitespace(c: char) -> bool {
     c == '\u{feff}' || (c != '\u{0085}' && c.is_whitespace())
 }
 
@@ -269,7 +269,7 @@ pub fn parse(input: &str) -> Option<Edn> {
     Some(first_form(input)?.map_or(Edn::Nil, |form| form.value()))
 }
 
-pub(crate) fn first_form(input: &str) -> Option<Option<Form>> {
+pub fn first_form(input: &str) -> Option<Option<Form>> {
     let mut reader = Reader::new(input, MAX_INPUT_BYTES, Mode::Edn)?;
     reader.trivia(0)?;
     if reader.byte().is_none() {
@@ -278,7 +278,7 @@ pub(crate) fn first_form(input: &str) -> Option<Option<Form>> {
     reader.form(0).map(Some)
 }
 
-pub(crate) fn read_config_edit(input: &str) -> Option<Option<Form>> {
+pub fn read_config_edit(input: &str) -> Option<Option<Form>> {
     let mut reader = Reader::new(input, MAX_INPUT_BYTES, Mode::ConfigEdit)?;
     reader.trivia(0)?;
     if reader.byte().is_none() {
@@ -300,7 +300,7 @@ pub fn read_string(input: &str) -> Option<String> {
     }
 }
 
-pub(crate) fn read(input: &str, limit: usize, mode: Mode) -> Option<Form> {
+pub fn read(input: &str, limit: usize, mode: Mode) -> Option<Form> {
     Reader::new(input, limit, mode)?.one()
 }
 
@@ -311,25 +311,31 @@ pub fn read_image_metadata(input: &str) -> Option<Form> {
 }
 
 /// A BEGIN_QUERY read retains the duplicate root key for its refusal message.
-pub(crate) fn read_query_map(input: &str) -> Result<Form, Option<&str>> {
-    #[cfg(test)]
+pub fn read_query_map(input: &str) -> Result<Form, Option<&str>> {
+    #[cfg(any(test, feature = "test-faults"))]
     STREAM_READS.with(|count| count.set(count.get() + 1));
     let mut reader = Reader::new(input, QUERY_BYTES, Mode::Query).ok_or(None)?;
     reader.one().ok_or(reader.duplicate_root_key)
 }
 
-pub(crate) fn forms(input: &str, mode: Mode) -> Option<Vec<Form>> {
-    read_forms(input, mode, false)
+pub fn forms(input: &str, mode: Mode, date_token: fn(&str) -> bool) -> Option<Vec<Form>> {
+    read_forms(input, mode, false, date_token)
 }
 
-pub(crate) fn query_macro_forms(input: &str) -> Option<Vec<Form>> {
-    read_forms(input, Mode::Query, true)
+pub fn query_macro_forms(input: &str, date_token: fn(&str) -> bool) -> Option<Vec<Form>> {
+    read_forms(input, Mode::Query, true, date_token)
 }
 
-fn read_forms(input: &str, mode: Mode, macro_head: bool) -> Option<Vec<Form>> {
-    #[cfg(test)]
+fn read_forms(
+    input: &str,
+    mode: Mode,
+    macro_head: bool,
+    date_token: fn(&str) -> bool,
+) -> Option<Vec<Form>> {
+    #[cfg(any(test, feature = "test-faults"))]
     STREAM_READS.with(|count| count.set(count.get() + 1));
     let mut reader = Reader::new(input, QUERY_BYTES, mode)?;
+    reader.date_token = date_token;
     let mut forms = Vec::new();
     loop {
         reader.trivia(0)?;
@@ -352,12 +358,12 @@ fn read_forms(input: &str, mode: Mode, macro_head: bool) -> Option<Vec<Form>> {
     }
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-faults"))]
 thread_local! {
-    pub(crate) static STREAM_READS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    pub static STREAM_READS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
-pub(crate) type ConfigEntry = (Form, Option<Form>);
+pub type ConfigEntry = (Form, Option<Form>);
 
 enum ConfigRoot<'a> {
     Ignore,
@@ -376,12 +382,12 @@ enum Operand {
 }
 
 #[derive(Clone, Copy)]
-pub(crate) struct UnreadableExclusion;
+pub struct UnreadableExclusion;
 
 /// Recover local config entries within the reader bounds (EDN model R4b). After any
 /// refusal or stop, the config excludes pages as read only when no `hidden` keyword
 /// is unaccounted for; otherwise it is an unreadable exclusion.
-pub(crate) fn config_entries(input: &str) -> Result<Vec<ConfigEntry>, UnreadableExclusion> {
+pub fn config_entries(input: &str) -> Result<Vec<ConfigEntry>, UnreadableExclusion> {
     let mut reader =
         Reader::new(input, MAX_INPUT_BYTES, Mode::Config).ok_or(UnreadableExclusion)?;
     let mut entries = Vec::new();
@@ -504,7 +510,7 @@ fn token_end(input: &str, from: usize) -> usize {
         .map_or(input.len(), |end| from + end)
 }
 
-pub(crate) fn map_entries(form: Form) -> Option<Vec<ConfigEntry>> {
+pub fn map_entries(form: Form) -> Option<Vec<ConfigEntry>> {
     if form.kind != Kind::Map {
         return None;
     }
@@ -513,9 +519,7 @@ pub(crate) fn map_entries(form: Form) -> Option<Vec<ConfigEntry>> {
 }
 
 /// Decode the effective exclusion, preserving the existing vector bounds.
-pub(crate) fn config_exclusions(
-    entries: &[ConfigEntry],
-) -> Result<Vec<String>, UnreadableExclusion> {
+pub fn config_exclusions(entries: &[ConfigEntry]) -> Result<Vec<String>, UnreadableExclusion> {
     let Some((_, value)) = entries
         .iter()
         .find(|(key, _)| key.keyword() == Some("hidden"))
@@ -529,7 +533,7 @@ pub(crate) fn config_exclusions(
     Ok(strings_in_vector(Some(value)))
 }
 
-pub(crate) fn strings_in_vector(form: Option<&Form>) -> Vec<String> {
+pub fn strings_in_vector(form: Option<&Form>) -> Vec<String> {
     form.filter(|form| form.kind == Kind::Vector)
         .map_or_else(Vec::new, |form| {
             form.children
@@ -556,6 +560,9 @@ struct Reader<'a> {
     refused: bool,
     duplicate_root_key: Option<&'a str>,
     hash: std::collections::hash_map::RandomState,
+    // Whether a token the number reader refuses is a query date token
+    // (`-7d`, `2026-01-05`); consulted only in the query-syntax and macro modes.
+    date_token: fn(&str) -> bool,
 }
 
 impl<'a> Reader<'a> {
@@ -572,6 +579,7 @@ impl<'a> Reader<'a> {
             refused: false,
             duplicate_root_key: None,
             hash: Default::default(),
+            date_token: |_| false,
         })
     }
 
@@ -930,7 +938,7 @@ impl<'a> Reader<'a> {
                         .or_else(|| {
                             (self.mode == Mode::ImageMetadata
                                 || (matches!(self.mode, Mode::QuerySyntax | Mode::Macro)
-                                    && crate::query::date_token::DateToken::parse(token).is_some()))
+                                    && (self.date_token)(token)))
                             .then(|| Edn::Symbol(token.into()))
                         }),
                     _ if valid_name(token) || self.mode == Mode::Macro => {

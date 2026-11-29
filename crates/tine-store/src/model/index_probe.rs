@@ -31,7 +31,7 @@ impl Graph {
         #[cfg(test)]
         ProbeCost::count_build(&self.root);
         // The panic this provokes is caught right here: no crash to record.
-        let _contained = tine_core::diag_line::ContainedPanics::enter();
+        let _contained = tine_base::diag_line::ContainedPanics::enter();
         let entries: Vec<PageEntry> = rows.iter().map(|(entry, _)| entry.clone()).collect();
         let config = (*self.current_config()).clone();
         std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {

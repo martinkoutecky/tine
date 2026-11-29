@@ -36,7 +36,7 @@ impl PagePlan<'_> {
         let mut file_undos: HashMap<&FileId, Vec<&Undo>> = HashMap::new();
         for record in done {
             #[cfg(feature = "test-faults")]
-            crate::cost_counters::transaction_record_probe();
+            tine_base::cost_counters::transaction_record_probe();
             file_undos.entry(&record.src).or_default().push(record);
             if let Some(dst) = &record.dst {
                 if dst != &record.src {
@@ -116,7 +116,7 @@ impl PagePlan<'_> {
             }
             let own_final = file_undos.get(&id).into_iter().flatten().any(|record| {
                 #[cfg(feature = "test-faults")]
-                crate::cost_counters::transaction_record_probe();
+                tine_base::cost_counters::transaction_record_probe();
                 if record.src != id && record.dst.as_ref() != Some(&id) {
                     return false;
                 }

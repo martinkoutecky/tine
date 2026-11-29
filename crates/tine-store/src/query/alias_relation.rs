@@ -392,7 +392,7 @@ impl AliasRelation {
     /// one touches nothing. Returns whether the relation changed.
     pub(crate) fn replace(&mut self, path: &Path, row: Option<AliasRow>) -> bool {
         #[cfg(feature = "test-faults")]
-        crate::cost_counters::alias_page_probe();
+        tine_base::cost_counters::alias_page_probe();
         let before = self.rows.get(path).cloned();
         if before.as_deref() == row.as_ref() {
             return false;

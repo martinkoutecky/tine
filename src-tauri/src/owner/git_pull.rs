@@ -1281,7 +1281,7 @@ fn barrier(slot: &GraphSlot, root: &Path, changes: &[Change]) -> std::io::Result
     if test_hook::crash(Step::BarrierFails) {
         return Err(std::io::Error::other("test: the barrier's sync failed"));
     }
-    use tine_store::directory_durability::sync_directory_witness;
+    use tine_files::directory_durability::sync_directory_witness;
     // Each file is opened only after the store's containment check binds it
     // to the graph root (the work tree root, ADR §1).
     let bound = tine_store::BoundDirectory::new(root)?;

@@ -71,7 +71,7 @@ impl AssetScope {
 
 /// Whether the file at `path` (under the assets directory `root`) is one of
 /// Tine's own writes: a temp of any of its atomic publishers
-/// ([`crate::atomic_file::is_temp_name`], the one temp-name answer), or a file
+/// ([`tine_files::atomic_file::is_temp_name`], the one temp-name answer), or a file
 /// in restore recovery ([`in_restore_recovery`]). Only the final rename is a
 /// logical asset change. The temp rule is for files only: a folder with a
 /// temp-shaped name is the user's and is walked (model check of c897398d8).
@@ -79,7 +79,7 @@ fn is_tine_file(path: &Path, root: &Path) -> bool {
     let atomic_temp = path
         .file_name()
         .and_then(|name| name.to_str())
-        .is_some_and(crate::atomic_file::is_temp_name);
+        .is_some_and(tine_files::atomic_file::is_temp_name);
     atomic_temp || in_restore_recovery(path.strip_prefix(root).unwrap_or(path))
 }
 
@@ -222,7 +222,7 @@ fn collect(root: &Path) -> (HashMap<PathBuf, Stamp>, bool) {
                     continue;
                 }
                 #[cfg(feature = "test-faults")]
-                crate::cost_counters::asset_listing_stamp();
+                tine_base::cost_counters::asset_listing_stamp();
                 // The listing's own metadata (no-follow; on Windows from
                 // FindNextFileW), so a walk opens no file: a per-file
                 // `symlink_metadata` here cost one open per asset, under the
@@ -358,12 +358,12 @@ mod tests {
         let exact_observer = AssetObserver::new(AssetScope::new(&graph));
         let full_observer = AssetObserver::new(AssetScope::new(&graph));
 
-        let mut tine: Vec<PathBuf> = crate::atomic_file::tine_temp_names("pic.png")
+        let mut tine: Vec<PathBuf> = tine_files::atomic_file::tine_temp_names("pic.png")
             .iter()
             .map(|name| assets.join(name))
             .collect();
         tine.push(assets.join(ASSET_RECOVERY).join("restore-1/pic.png"));
-        let mut user: Vec<PathBuf> = crate::atomic_file::TEMP_LOOK_ALIKES
+        let mut user: Vec<PathBuf> = tine_files::atomic_file::TEMP_LOOK_ALIKES
             .iter()
             .map(|name| assets.join(name))
             .collect();

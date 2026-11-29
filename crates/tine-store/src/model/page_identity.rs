@@ -579,7 +579,7 @@ fn read_effective_page_name(
     #[cfg(test)]
     super::GRAPH_PREAMBLE_READS.with(|reads| reads.set(reads.get() + 1));
     #[cfg(feature = "test-faults")]
-    crate::cost_counters::preamble_read();
+    tine_base::cost_counters::preamble_read();
     let len = file.len;
     if len > PARSE_INPUT_MAX_BYTES {
         return Err(io::Error::new(
@@ -939,7 +939,7 @@ pub(crate) fn launch_listing_walk(graph: &Graph) -> LaunchListing {
         // lacks it, so the watcher's next diff re-reads it. Unknown is never
         // recorded as unchanged.
         if let Some(stamp) = source.stamp(entry) {
-            stamps.insert(path.clone(), (stamp, tine_core::clock::system_now()));
+            stamps.insert(path.clone(), (stamp, tine_base::clock::system_now()));
         }
         if !eligible {
             tracked_only.push(path);
@@ -1016,7 +1016,7 @@ fn walk_graph_text_files(
     let mut pending = vec![start.to_path_buf()];
     while let Some(dir) = pending.pop() {
         #[cfg(feature = "test-faults")]
-        crate::cost_counters::readdir();
+        tine_base::cost_counters::readdir();
         let entries = match source.read_dir(&dir) {
             Ok(entries) => entries,
             Err(error) if error.kind() == io::ErrorKind::NotFound => continue,

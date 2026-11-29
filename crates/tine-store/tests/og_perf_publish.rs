@@ -9,9 +9,10 @@ use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
 use crate::test_host_writer::HostWriter;
+use tine_base::cost_counters;
 use tine_core::date::JournalDate;
 use tine_core::model::{BlockDto, Format, PageDto, PageKind};
-use tine_store::{cost_counters, EditKind, PageId, Resolved, SaveBase, Store};
+use tine_store::{EditKind, PageId, Resolved, SaveBase, Store};
 
 const PAGES: usize = 40;
 

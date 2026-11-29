@@ -4,7 +4,8 @@
 //! the file), and both copies are counted; before the recipe was shared, the
 //! copy helpers' four fsyncs and two payloads were invisible to these counters.
 use std::fs;
-use tine_store::{cost_counters, Area, Content, Store, TxOutcome};
+use tine_base::cost_counters;
+use tine_store::{Area, Content, Store, TxOutcome};
 
 #[test]
 fn a_streamed_create_counts_both_of_its_writes() {

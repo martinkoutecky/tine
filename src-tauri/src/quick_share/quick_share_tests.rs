@@ -1546,7 +1546,7 @@ fn the_private_temporary_is_owner_only_from_creation() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("secret.json");
     let old = unsafe { libc::umask(0) };
-    let result = crate::device_io::atomic_write_private(&path, b"{}");
+    let result = tine_files::atomic_file::atomic_write_private(&path, b"{}");
     unsafe { libc::umask(old) };
     result.unwrap();
     assert_eq!(
@@ -1569,7 +1569,7 @@ const FIVE: [&str; 5] = ["linux", "windows", "macos", "ios", "android"];
 /// branches together cover the five, with the rest a compile error.
 #[test]
 fn quick_share_platform_cfgs_name_all_five_targets() {
-    let atomic = include_str!("../../../crates/tine-store/src/atomic_file.rs");
+    let atomic = include_str!("../../../crates/tine-files/src/atomic_file.rs");
     // The owner-only arm and its refusal stub live in the shared recipe's
     // temp options, which `atomic_write_private` takes with `Mode::Private`.
     let private = &atomic[atomic.find("fn temp_options(mode: Mode)").unwrap()..];

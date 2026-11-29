@@ -1,0 +1,42 @@
+pub mod tine_search
+pub enum tine_search::Matcher
+pub tine_search::Matcher::Boolean(alloc::vec::Vec<tine_search::AndGroup>)
+pub tine_search::Matcher::Empty
+pub tine_search::Matcher::InvalidRegex(alloc::string::String)
+pub tine_search::Matcher::Regex(regex::regex::string::Regex)
+impl tine_search::Matcher
+pub fn tine_search::Matcher::first_span(&self, &str, bool) -> core::option::Option<core::ops::range::Range<usize>>
+pub fn tine_search::Matcher::spans(&self, &str, usize, bool) -> alloc::vec::Vec<core::ops::range::Range<usize>>
+impl tine_search::Matcher
+pub fn tine_search::Matcher::matches(&self, &str, &str) -> bool
+pub fn tine_search::Matcher::parse(&str) -> tine_search::Matcher
+pub fn tine_search::Matcher::parse_exact(&str) -> tine_search::Matcher
+pub fn tine_search::Matcher::parse_with_policy(&str, bool) -> tine_search::Matcher
+pub fn tine_search::Matcher::score_name(&self, &str, &str) -> core::option::Option<i32>
+pub fn tine_search::Matcher::simple_term(&self) -> core::option::Option<&str>
+impl core::clone::Clone for tine_search::Matcher
+pub fn tine_search::Matcher::clone(&self) -> tine_search::Matcher
+impl core::fmt::Debug for tine_search::Matcher
+pub fn tine_search::Matcher::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct tine_search::Term
+pub tine_search::Term::negated: bool
+pub tine_search::Term::quoted: bool
+pub tine_search::Term::text: alloc::string::String
+impl core::clone::Clone for tine_search::Term
+pub fn tine_search::Term::clone(&self) -> tine_search::Term
+impl core::cmp::Eq for tine_search::Term
+impl core::cmp::PartialEq for tine_search::Term
+pub fn tine_search::Term::eq(&self, &tine_search::Term) -> bool
+impl core::fmt::Debug for tine_search::Term
+pub fn tine_search::Term::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_search::Term
+pub const tine_search::REGEX_PROGRAM_MAX_BYTES: usize
+pub fn tine_search::canonical_fold(&str) -> alloc::string::String
+pub fn tine_search::canonical_fold_with_map(&str) -> (alloc::string::String, alloc::vec::Vec<core::ops::range::Range<usize>>)
+pub fn tine_search::compile_regex(&str) -> core::result::Result<regex::regex::string::Regex, regex::error::Error>
+pub fn tine_search::exact_text(&str) -> alloc::borrow::Cow<'_, str>
+pub fn tine_search::literal_fold(&str) -> alloc::string::String
+pub fn tine_search::literal_fold_with_map(&str) -> (alloc::string::String, alloc::vec::Vec<core::ops::range::Range<usize>>)
+pub fn tine_search::regex_spans(&regex::regex::string::Regex, &str, usize) -> alloc::vec::Vec<core::ops::range::Range<usize>>
+pub fn tine_search::substring_spans(&str, &str, usize, bool) -> alloc::vec::Vec<core::ops::range::Range<usize>>
+pub type tine_search::AndGroup = alloc::vec::Vec<tine_search::Term>

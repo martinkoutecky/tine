@@ -66,7 +66,7 @@ fn merge_highlight(loaded: &Highlight, local: &Highlight, disk: &Highlight) -> H
 mod tests;
 
 fn valid_edn(raw: &str) -> io::Result<()> {
-    if raw.trim().is_empty() || matches!(pdf::parse_sidecar(raw), Some(tine_core::edn::Edn::Map(_)))
+    if raw.trim().is_empty() || matches!(pdf::parse_sidecar(raw), Some(tine_base::edn::Edn::Map(_)))
     {
         Ok(())
     } else {
@@ -294,7 +294,7 @@ const DELETED_CROP_LEFT: &str =
 /// line (I-5: no names) reaches stderr and the host's `--debug` log.
 fn report_cleanup(outcome: tine_store::TxOutcome, line: &'static str) {
     if !matches!(crate::commit_retry(outcome), Ok(true)) {
-        tine_core::diag_line::diagnostic_line(line);
+        tine_base::diag_line::diagnostic_line(line);
     }
 }
 
@@ -335,7 +335,7 @@ fn rollback_pdf_area_file(
         })?;
         let entries = parsed
             .get("highlights")
-            .and_then(tine_core::edn::Edn::as_vec)
+            .and_then(tine_base::edn::Edn::as_vec)
             .ok_or_else(|| {
                 io::Error::new(io::ErrorKind::InvalidData, "PDF sidecar missing highlights")
             })?;
@@ -618,7 +618,7 @@ fn retire(
         // leaves an orphan image behind.
         match rollback_pdf_area_file(store, pdf_name, &crop, &item.id, stamp) {
             Err(error) if error.kind() != io::ErrorKind::NotFound => {
-                tine_core::diag_line::diagnostic_line(DELETED_CROP_LEFT);
+                tine_base::diag_line::diagnostic_line(DELETED_CROP_LEFT);
             }
             _ => {}
         }
@@ -798,7 +798,7 @@ pub fn write_highlights(
         )
         .inspect_err(|_| {
             if old.is_some() {
-                tine_core::diag_line::diagnostic_line(LEGACY_SIDECAR_LEFT);
+                tine_base::diag_line::diagnostic_line(LEGACY_SIDECAR_LEFT);
             }
         })
         .map_err(|error| crate::after_partial("The highlights were saved", error))?;

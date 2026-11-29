@@ -279,7 +279,7 @@ fn a_block_edit_spends_its_lower_bound() {
         println!("{out}\n{err}");
         return;
     }
-    use tine_store::cost_counters;
+    use tine_base::cost_counters;
     let id = format!("  id:: {}\n", super::UUID);
     let edit = |text: String| ("block.edit", json!({ "handle": super::UUID, "text": text }));
     // A move of a subtree (#960) costs what an edit costs.
