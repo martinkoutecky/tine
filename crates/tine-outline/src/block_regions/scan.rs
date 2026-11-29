@@ -110,17 +110,12 @@ pub(super) fn visit_blocks(
                     let index = out.property_regions.len();
                     out.property_regions.push(r);
                     // lsdoc answers which lines are drawer delimiters, folded
-                    // ones (`:END: tail`) included: none of them is a row. An
-                    // entry folded after a closer starts where the closer ends.
+                    // ones (`:END: tail`) included (the frame check below).
                     let mut delimiters = Vec::new();
-                    let mut closer_tails = Vec::new();
                     for d in drawers {
                         for span in [d.open, d.close] {
                             if let Some(line) = raw_range(raw, &Some(span), coords) {
                                 delimiters.push(whole_line(raw, line).0);
-                                if !line.slice(raw).ends_with(['\n', '\r']) {
-                                    closer_tails.push(line.1);
-                                }
                             }
                         }
                     }
@@ -134,8 +129,7 @@ pub(super) fn visit_blocks(
                         let name = &property.0;
                         names.entry(name.to_ascii_lowercase()).or_insert(name);
                     }
-                    // The parse's entries (one per prop) say where each sits:
-                    // a row is its entry's bytes, its own terminator included.
+                    // The parse's entries (one per prop) say where each sits.
                     for (property, entry) in props.iter().zip(entries) {
                         let (delimiter, directive, appropriate) = match entry.syntax {
                             EntrySyntax::Markdown => (2, false, !org),
@@ -143,19 +137,17 @@ pub(super) fn visit_blocks(
                             EntrySyntax::Directive => (1, true, false),
                         };
                         let place = |span| coords.part(raw, span);
-                        let (Some(line), Some(key_range)) = (place(entry.line), place(entry.key))
-                        else {
+                        let (Some(line), Some(key_range)) = (
+                            place(entry.line).and_then(|l| row_line(raw, l)),
+                            place(entry.key),
+                        ) else {
                             continue;
                         };
-                        let line = Range(coords.row_start(raw, line.0), line.1);
                         let Some(value_range) =
                             row_value(raw, coords, key_range, delimiter, entry.value)
                         else {
                             continue;
                         };
-                        if closer_tails.contains(&line.0) {
-                            continue;
-                        }
                         // Other-format entries own spans (template id removal), not
                         // metadata; a `#+` line's references count (OG hoists it).
                         out.properties.push(Property {
@@ -175,21 +167,17 @@ pub(super) fn visit_blocks(
             Block::Directive {
                 name,
                 span,
+                line,
                 key,
                 value_span,
                 ..
             } if org => {
-                // A directive that does not start its line (after a bare CR or
-                // a folded `:END:`) stays text of the line it shares.
-                let starts_line = |r: &Range| {
-                    raw[whole_line(raw, *r).0..r.0]
-                        .bytes()
-                        .all(|b| b == b' ' || b == b'\t')
-                };
-                if let Some(r) = raw_range(raw, span, coords).filter(starts_line) {
-                    let line = whole_line(raw, r);
+                // The row is the directive's own line; the node's region keeps the
+                // empty lines lsdoc folds after it.
+                let row = raw_range(raw, line, coords).and_then(|r| row_line(raw, r));
+                if let (Some(line), Some(node)) = (row, raw_range(raw, span, coords)) {
                     let region = out.property_regions.len();
-                    out.property_regions.push(line);
+                    out.property_regions.push(whole_line(raw, node));
                     let key_range = key.and_then(|k| coords.part(raw, k));
                     let value_range = key_range
                         .zip(*value_span)
@@ -237,6 +225,14 @@ pub(super) fn visit_blocks(
             _ => {}
         }
     }
+}
+/// The bytes a parsed entry's row owns: the whole LF line holding `entry`, when
+/// only whitespace shares that line with it (a bare CR is a byte of the line).
+/// Otherwise no row: the entry stays text of the line it shares. O(line).
+fn row_line(raw: &str, entry: Range) -> Option<Range> {
+    let line = whole_line(raw, entry);
+    let blank = |s: &str| s.chars().all(|c| c.is_whitespace() || c == '\u{feff}');
+    (blank(&raw[line.0..entry.0]) && blank(&raw[entry.1..line.1])).then_some(line)
 }
 /// A row's value: the parse's value, trimmed ([`Coords::value`]). An empty one
 /// is the empty range right after the key's `delimiter` bytes (`::` or `:`),

@@ -2,14 +2,21 @@
 //! Parser-owned entries only; unrelated lines and preamble prose retain bytes.
 use crate::block_regions::parse_document;
 
-fn entries(raw: &str, org: bool) -> Result<Vec<(usize, String)>, String> {
+/// Each page property's LF-line index, key spelling, and whether it is a `#+` row.
+fn entries(raw: &str, org: bool) -> Result<Vec<(usize, String, bool)>, String> {
     let regions = parse_document(raw, org);
     if regions.quarantined {
         return Err("page properties could not be parsed".into());
     }
     Ok(regions
         .page_properties()
-        .map(|p| (raw[..p.line.0].matches('\n').count(), p.key.clone()))
+        .map(|p| {
+            (
+                raw[..p.line.0].matches('\n').count(),
+                p.key.clone(),
+                p.directive,
+            )
+        })
         .collect())
 }
 
@@ -43,7 +50,7 @@ pub fn set(
             raw.split('\n').map(str::to_owned).collect()
         };
         let mut dropped = std::collections::HashSet::new();
-        for (line, spelling) in &properties {
+        for (line, spelling, directive) in &properties {
             if spelling.to_lowercase() != lower {
                 continue;
             }
@@ -55,11 +62,7 @@ pub fn set(
                 lines[*line] = if org {
                     format!(
                         "{indent}{}{lower}: {}",
-                        if old.trim_start().starts_with("#+") {
-                            "#+"
-                        } else {
-                            ":"
-                        },
+                        if *directive { "#+" } else { ":" },
                         value.unwrap()
                     )
                 } else {
@@ -89,7 +92,7 @@ pub fn set(
             kept.retain(|(i, _)| !empty_drawers.contains(i));
         } else if dropped.contains(&0) {
             if let Some(first) = kept.iter().position(|(_, line)| !line.trim().is_empty()) {
-                if properties.iter().any(|(i, _)| *i == kept[first].0) {
+                if properties.iter().any(|(i, ..)| *i == kept[first].0) {
                     kept.drain(..first);
                 }
             }
@@ -111,7 +114,7 @@ pub fn set(
             // Validate the generated line with the same reader, before touching text.
             if !entries(&line, org)?
                 .iter()
-                .any(|(_, k)| k.to_lowercase() == lower)
+                .any(|(_, k, _)| k.to_lowercase() == lower)
             {
                 return Err("Invalid page property key".into());
             }

@@ -12,7 +12,7 @@ impl BlockRegions {
         let at = self.head_end(raw, true);
         self.property_regions
             .iter()
-            .position(|r| (r.0 == at || r.0 == 0) && is_properties_drawer(raw, r))
+            .position(|r| super::at_head(raw, at, r.0) && is_properties_drawer(raw, r))
     }
     /// Whether a `:PROPERTIES:` drawer region starts at `at`.
     pub fn properties_drawer_at(&self, raw: &str, at: usize) -> bool {

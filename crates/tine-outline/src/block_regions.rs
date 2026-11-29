@@ -665,6 +665,13 @@ pub fn may_have_logbook(raw: &str) -> bool {
         .any(|word| word.eq_ignore_ascii_case(b":LOGBOOK:"))
 }
 
+/// Whether a row (a whole LF line) starting at `start` opens the head ending at
+/// `head`: it starts the block, or starts at `head`, or `head` sits on its line
+/// after only the lead the read trims (`\n\u{feff}key:: v`). O(lead).
+pub(super) fn at_head(raw: &str, head: usize, start: usize) -> bool {
+    let lead = |c: char| c != '\n' && (c.is_whitespace() || c == '\u{feff}');
+    start == 0 || raw.get(start..head).is_some_and(|s| s.chars().all(lead))
+}
 fn splice(raw: &str, mut edits: Vec<(Range, String)>) -> String {
     edits.sort_by_key(|(r, _)| r.0);
     let mut merged: Vec<(Range, String)> = Vec::new();
@@ -820,7 +827,7 @@ impl BlockRegions {
                 return false;
             };
             previous = Some((r.0, i));
-            let chained = r.0 == 0 || r.0 == head || end.is_some_and(|end| r.0 <= end);
+            let chained = at_head(raw, head, r.0) || end.is_some_and(|end| r.0 <= end);
             if chained {
                 end = Some(end.map_or(r.1, |end| end.max(r.1)));
             }
@@ -1061,7 +1068,7 @@ impl BlockRegions {
                 let limit = quote.as_ref().and_then(|t| t.start).unwrap_or(usize::MAX);
                 self.property_regions
                     .iter()
-                    .find(|r| r.1 <= limit && (r.0 == head || r.0 == 0))
+                    .find(|r| r.1 <= limit && at_head(raw, head, r.0))
                     .map_or(head, |r| r.1)
             };
             (at, lines.to_string())

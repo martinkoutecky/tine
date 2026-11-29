@@ -40,18 +40,6 @@ impl Coords {
         Some(Range(r.start, r.end))
     }
 
-    /// Where a parsed row starting at stored byte `at` begins: `at`, unless the
-    /// read trimmed the block's lead (only whitespace) right before it, which
-    /// belongs to the row from the start of its line. O(lead).
-    pub(crate) fn row_start(self, raw: &str, at: usize) -> usize {
-        match self {
-            Coords::Block(positions) if at == positions.content_start() => {
-                raw[..at].rfind('\n').map_or(0, |p| p + 1)
-            }
-            _ => at,
-        }
-    }
-
     /// A property value's stored bytes: [`Self::part`] less the whitespace
     /// Logseq's (JavaScript) `trim` removes at both ends ([`js_trim`]). O(value).
     pub fn value(self, raw: &str, span: Span) -> Option<Range> {
