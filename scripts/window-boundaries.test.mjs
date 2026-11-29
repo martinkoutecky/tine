@@ -62,6 +62,28 @@ test("src/document is entered through its index only, by every import form", () 
   }), ["a", "b", "c", "d", "e"].map((f) => `document-index-only: src/deep.ts -> src/document/${f}.ts`));
 });
 
+test("src/prefs is entered through its index only, and imports only the toasts and the catalog", () => {
+  const prefs = {
+    "src/toasts.ts": 'import { msg } from "./i18n";\nexport const toast = msg;\n',
+    "src/i18n/index.ts": "export const msg = 1;\n",
+    "src/ui.ts": "export const ui = 1;\n",
+    "src/prefs/index.ts": 'import { toast } from "../toasts";\nimport { msg } from "../i18n";\nexport { table } from "./table";\nexport const x = [toast, msg];\n',
+    "src/prefs/table.ts": "export const table = 1;\n",
+    "src/prefs/door.test.ts": 'import { ui } from "../ui";\nexport const y = ui;\n',
+    "src/owner.ts": 'import { table } from "./prefs";\nexport const z = table;\n',
+  };
+  assert.deepEqual(violations(prefs), []);
+  assert.deepEqual(violations({
+    ...prefs,
+    "src/prefs/index.ts": 'import { ui } from "../ui";\nimport "solid-js";\nexport const x = ui;\n',
+    "src/deep.ts": 'export { table } from "./prefs/table";\n',
+  }), [
+    "prefs-index-only: src/deep.ts -> src/prefs/table.ts",
+    "prefs-leaf: src/prefs/index.ts -> solid-js",
+    "prefs-leaf: src/prefs/index.ts -> src/ui.ts",
+  ]);
+});
+
 test("a deep import is caught whatever its paths are called; only the real node_modules is skipped", () => {
   assert.deepEqual(violations({
     ...documentFolder,

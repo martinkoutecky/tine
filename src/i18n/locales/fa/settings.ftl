@@ -193,8 +193,6 @@ settings-og-reference-spacing = Logseq: بدون فاصله؛ نشانگر در�
 settings-og-copy-collapsed = Logseq: ::collapsed را در متن کپی‌شده نگه می‌دارد (فقط ::id حذف می‌شود).
 settings-og-reference-zoom = Logseq: با کلیک روی بلوک ارجاع‌شده بزرگ‌نمایی می‌کند.
 settings-ui-match-logseq = ↩ مانند Logseq
-settings-ui-could-not-load-advanced-section-preference = ترجیح بخش پیشرفته بارگذاری نشد.
-settings-ui-could-not-save-advanced-section-preference = ترجیح بخش پیشرفته ذخیره نشد.
 settings-ui-advanced = <slot1>{ $choice1 ->
         [yes] ▾
        *[no] ◂

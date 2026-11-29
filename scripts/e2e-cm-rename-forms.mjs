@@ -5,6 +5,7 @@
 // `word#Old`, an Org labelled link and an Org headline tag; it leaves a code
 // block whose fence opens on the bullet line and a URL's bracketed query
 // string as written. Written by the cm-rename-scanner lane.
+import "./lib/e2e-auto-account-home.mjs"; // first: the app takes its owner lock under the account home
 import { spawn, execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";

@@ -341,21 +341,11 @@ share-ingest-shared-item-retry = A shared item couldn't be added to today's jour
 # $error is an untranslated diagnostic from the operating system or backend.
 share-ingest-couldn-t-read-tine-s-share-inbox = Couldn't read Tine's share inbox: { $error }
 
-sidebar-sizing-could-not-load-sidebar-width = Could not load sidebar width.
-
-sidebar-sizing-could-not-save-sidebar-width = Could not save sidebar width.
-
-sidebar-sizing-could-not-load-right-sidebar-width = Could not load right sidebar width.
-
-sidebar-sizing-could-not-save-right-sidebar-width = Could not save right sidebar width.
-
 smooth-scroll-could-not-load-smooth-scrolling-preference = Could not load smooth scrolling preference.
 
 source-page-is-no-longer-there = "{ $page }" is no longer there. { $not_done }
 
 theme-gallery-could-not-load-gallery-theme = Could not load gallery theme.
-
-theme-preference-could-not-load-theme-preference = Could not load theme preference.
 
 theme-preference-could-not-update-system-bar-appearance = Could not update system bar appearance.
 
@@ -376,8 +366,6 @@ workspace-windows-couldn-t-open-a-new-window = Couldn't open a new window.
 workspaces-workspace-changes-are-visible-but-directory-sync-failed = Workspace changes are visible, but directory sync failed; they may not survive a power loss.
 
 zoom-could-not-apply-interface-zoom = Could not apply interface zoom.
-
-zoom-could-not-save-interface-zoom = Could not save interface zoom.
 
 ui-failure-custom-css = Couldn't read custom.css. No custom CSS was applied; if you just edited it, the previous version is still in effect. Fix the file and save it again.
 
