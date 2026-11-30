@@ -260,9 +260,10 @@ fn host_publication_witnesses_cover_exactly_the_five_shipped_targets() {
         // two counters, `set_modified_at`, and the read and reset around
         // rename_replace's rename (D-20261031-MTIME).
         // The page replace's exchange (`PreparedWrite::swap`) adds three: its
-        // per-target block (Unix, Windows refused, the stub), the exchange call
-        // per Unix family, and the standalone refusal memory.
-        ("../tine-files/src/atomic_file.rs", 13),
+        // per-target block (Unix, Windows refused, the stub), and the
+        // standalone refusal memory; the `exchange` it and the put-back share
+        // adds two: its per-target block and its call per Unix family.
+        ("../tine-files/src/atomic_file.rs", 14),
         // The Windows-only best-effort flush module adds a standalone arm, and
         // its process-wide flush counts (read by tine-store's storage report)
         // another.
@@ -280,21 +281,28 @@ fn host_publication_witnesses_cover_exactly_the_five_shipped_targets() {
     let atomic = fs::read_to_string(root.join("../tine-files/src/atomic_file.rs")).unwrap();
     assert!(atomic.contains("MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH"));
     // The exchange's arms: renameat2 EXCHANGE on Linux and Android,
-    // renameatx_np SWAP on macOS and iOS, refused on Windows and the stub.
-    let swap = &atomic[atomic.find("fn swap(&mut self)").unwrap()..];
-    let swap = &swap[..swap.find("\n    }\n").unwrap()];
+    // renameatx_np SWAP on macOS and iOS, unsupported on Windows and the
+    // stub; the swap is refused on Windows and the stub.
+    let exchange = &atomic[atomic.find("fn exchange(from: &Path").unwrap()..];
+    let exchange = &exchange[..exchange.find("\n}\n").unwrap()];
     for arm in [
-        "#[cfg(any(target_os = \"linux\", target_os = \"android\"))]\n            let call",
+        "#[cfg(any(target_os = \"linux\", target_os = \"android\"))]\n        let call",
         "libc::RENAME_EXCHANGE",
-        "#[cfg(any(target_os = \"macos\", target_os = \"ios\"))]\n            let call",
+        "#[cfg(any(target_os = \"macos\", target_os = \"ios\"))]\n        let call",
         "libc::RENAME_SWAP",
-        "#[cfg(target_os = \"windows\")]\n        {\n            Ok(Swap::Refused)",
+        "#[cfg(target_os = \"windows\")]\n    {\n        let _ = (from, to);\n        Err(io::ErrorKind::Unsupported.into())",
     ] {
         assert!(
-            swap.contains(arm),
+            exchange.contains(arm),
             "I-16: the exchange's arm is missing: {arm}"
         );
     }
+    let swap = &atomic[atomic.find("fn swap(&mut self)").unwrap()..];
+    let swap = &swap[..swap.find("\n    }\n").unwrap()];
+    assert!(
+        swap.contains("#[cfg(target_os = \"windows\")]\n        {\n            Ok(Swap::Refused)"),
+        "I-16: the swap's Windows arm is missing"
+    );
     assert!(swap.ends_with("target_os = \"windows\"\n        )))]\n        {\n            Ok(Swap::Refused)\n        }"));
     let directory =
         fs::read_to_string(root.join("../tine-files/src/directory_durability.rs")).unwrap();
@@ -367,10 +375,10 @@ fn every_positive_ios_cfg_omission_is_rejected() {
             probed += 1;
         }
     }
-    // atomic 5 (rename_replace, atomic_write_private, the exchange's block,
-    // its macOS/iOS call, the refusal memory), directory 1, no_replace 7
-    // (four paired, three standalone).
-    assert_eq!(probed, 13);
+    // atomic 6 (rename_replace, atomic_write_private, the swap's block, the
+    // exchange's block, its macOS/iOS call, the refusal memory), directory 1,
+    // no_replace 7 (four paired, three standalone).
+    assert_eq!(probed, 14);
 }
 
 fn walk(dir: &Path) -> Vec<std::path::PathBuf> {

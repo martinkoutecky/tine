@@ -380,8 +380,28 @@ domain = "primitive"
 guard = ""
 test = ""
 oracle = false
-note = "Shared I/O primitive; target policy belongs to the caller. Own body is censused separately; no independent oracle claim. The replace's tag move (no-replace) and its exchange (renameat2 EXCHANGE / renameatx_np SWAP), tested by atomic_file_swap_tests.rs."
-mutations = "libc::renameatx_np=1, libc::syscall=1, no_replace::move_file_noreplace=1"
+note = "Shared I/O primitive; target policy belongs to the caller. Own body is censused separately; no independent oracle claim. The replace's tag move (no-replace) before its exchange, tested by atomic_file_swap_tests.rs."
+mutations = "no_replace::move_file_noreplace=1"
+
+[[site]]
+file = "crates/tine-files/src/atomic_file.rs"
+fn = "exchange"
+domain = "primitive"
+guard = ""
+test = ""
+oracle = false
+note = "Shared I/O primitive; target policy belongs to the caller. Own body is censused separately; no independent oracle claim. The atomic exchange of two names (renameat2 EXCHANGE / renameatx_np SWAP), which unlinks nothing; tested by atomic_file_swap_tests.rs."
+mutations = "libc::renameatx_np=1, libc::syscall=1"
+
+[[site]]
+file = "crates/tine-files/src/atomic_file.rs"
+fn = "PreparedWrite::put_back"
+domain = "primitive"
+guard = ""
+test = ""
+oracle = false
+note = "Shared I/O primitive; target policy belongs to the caller. Own body is censused separately; no independent oracle claim. A displaced entry that is not a regular file is exchanged back to the page path and the temp renamed over it as develop's rename; tested by every_kind_of_displaced_entry_matches_develop_or_is_kept."
+mutations = "rename_replace=1"
 
 [[site]]
 file = "crates/tine-files/src/atomic_file.rs"

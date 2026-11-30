@@ -962,7 +962,7 @@ impl HostIo for ProductionIo {
         });
         match published.map_err(|error| refused.unwrap_or_else(|| failure(error)))? {
             // `Kept`: the page holds the save; the version it displaced is a
-            // conflict copy beside it, which the sync-copy surface lists.
+            // conflict copy beside it.
             Published::Done | Published::Kept { .. } => {}
             Published::Changed { .. } => {
                 self.page_temps.insert(page.into(), prepared);

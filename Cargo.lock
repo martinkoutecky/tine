@@ -5276,6 +5276,7 @@ dependencies = [
  "lsdoc",
  "serde",
  "serde_json",
+ "tine-base",
 ]
 
 [[package]]

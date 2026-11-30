@@ -144,40 +144,138 @@ fn an_absent_name_at_the_exchange_is_changed_or_an_error() {
     assert_eq!(names(dir.path()), ["a.md", "elsewhere"]);
 }
 
-/// A displaced entry that is a directory or a symlink is moved to a copy
-/// unread, and the page is Tine's regular file.
+/// Every kind of entry that can stand at the page path at the exchange.
+#[cfg(unix)]
+const KINDS: [&str; 8] = [
+    "file",
+    "empty dir",
+    "dir with a note",
+    "symlink to a file",
+    "symlink to a dir",
+    "dangling symlink",
+    "fifo",
+    "socket",
+];
+
+/// Put an entry of `kind` at `page` (removing the page's file first), with
+/// its link targets beside it.
+#[cfg(unix)]
+fn install(page: &Path, kind: &str) -> io::Result<()> {
+    use std::os::unix::{ffi::OsStrExt, fs::symlink};
+    let dir = page.parent().unwrap();
+    fs::write(dir.join("linked.md"), b"LINKED")?;
+    fs::create_dir_all(dir.join("folder"))?;
+    fs::write(dir.join("folder/inside.md"), b"INSIDE")?;
+    fs::remove_file(page)?;
+    match kind {
+        "file" => fs::write(page, EXT),
+        "empty dir" => fs::create_dir(page),
+        "dir with a note" => {
+            fs::create_dir(page)?;
+            fs::write(page.join("child.md"), b"CHILD")
+        }
+        "symlink to a file" => symlink("linked.md", page),
+        "symlink to a dir" => symlink("folder", page),
+        "dangling symlink" => symlink("missing", page),
+        "fifo" => {
+            let path = std::ffi::CString::new(page.as_os_str().as_bytes())?;
+            match unsafe { libc::mkfifo(path.as_ptr(), 0o644) } {
+                0 => Ok(()),
+                _ => Err(io::Error::last_os_error()),
+            }
+        }
+        _ => std::os::unix::net::UnixListener::bind(page).map(drop),
+    }
+}
+
+/// Every visible entry under `dir` (hidden temp names left out) with its
+/// kind and, for a regular file, its bytes; symlinks unfollowed.
+#[cfg(unix)]
+fn tree(dir: &Path) -> Vec<(String, String)> {
+    let mut out = vec![];
+    let mut stack = vec![dir.to_path_buf()];
+    while let Some(next) = stack.pop() {
+        for entry in fs::read_dir(&next).unwrap() {
+            let path = entry.unwrap().path();
+            let rel = path.strip_prefix(dir).unwrap().display().to_string();
+            if path.file_name().unwrap().to_str().unwrap().starts_with('.') {
+                continue;
+            }
+            let kind = fs::symlink_metadata(&path).unwrap().file_type();
+            let what = if kind.is_symlink() {
+                format!("-> {}", fs::read_link(&path).unwrap().display())
+            } else if kind.is_dir() {
+                stack.push(path.clone());
+                "dir".into()
+            } else if kind.is_file() {
+                String::from_utf8(fs::read(&path).unwrap()).unwrap()
+            } else {
+                "special".into()
+            };
+            out.push((rel, what));
+        }
+    }
+    out.sort();
+    out
+}
+
+/// For every kind of entry that can stand at the page path when the
+/// exchange runs, against develop's answer (its rename of the temp over
+/// whatever stands there): a regular file is kept as one conflict copy;
+/// anything else never leaves the page path: the answer (published or the
+/// rename's error) and the visible tree, a directory's notes included, are
+/// develop's.
 #[cfg(unix)]
 #[test]
-fn a_displaced_directory_or_symlink_is_kept_unread() {
-    for symlink in [false, true] {
+fn every_kind_of_displaced_entry_matches_develop_or_is_kept() {
+    let mut differ = vec![];
+    for kind in KINDS {
         let (dir, page) = fixture();
         let mut prepared = prepare(&page);
-        let swapped = page.clone();
-        on_step(&page, "exchange", move || {
-            fs::remove_file(&swapped)?;
-            match symlink {
-                true => std::os::unix::fs::symlink("missing-target", &swapped),
-                false => fs::create_dir(&swapped),
-            }
-        });
-        let published = prepared.publish_if(Some(BASE), || Ok(())).unwrap();
+        let installed = page.clone();
+        on_step(&page, "exchange", move || install(&installed, kind));
+        let published = prepared.publish_if(Some(BASE), || Ok(()));
         drop(prepared);
-        let copy = the_copy(dir.path());
-        assert_eq!(
-            published,
-            Published::Kept {
-                copy: Some(copy.clone())
-            }
-        );
-        let kind = fs::symlink_metadata(&copy).unwrap().file_type();
-        assert!(if symlink {
-            kind.is_symlink()
-        } else {
-            kind.is_dir()
-        });
-        assert!(fs::symlink_metadata(&page).unwrap().is_file());
-        assert_eq!(fs::read(&page).unwrap(), MINE);
+        if kind == "file" {
+            let copy = the_copy_among(dir.path(), &["a.md", "folder", "linked.md"]);
+            assert_eq!(
+                published.unwrap(),
+                Published::Kept {
+                    copy: Some(copy.clone())
+                }
+            );
+            assert_eq!(fs::read(&copy).unwrap(), EXT);
+            assert_eq!(fs::read(&page).unwrap(), MINE);
+            continue;
+        }
+        let (develop, base_page) = fixture();
+        install(&base_page, kind).unwrap();
+        let side = develop.path().join(".temp");
+        fs::write(&side, MINE).unwrap();
+        let renamed = rename_replace(&side, &base_page).map(|()| Published::Done);
+        let ours = (published.map_err(|e| e.kind()), tree(dir.path()));
+        let theirs = (renamed.map_err(|e| e.kind()), tree(develop.path()));
+        if ours != theirs {
+            differ.push(format!("{kind}: {ours:?}\n  develop: {theirs:?}"));
+        }
     }
+    assert!(differ.is_empty(), "{}", differ.join("\n"));
+}
+
+/// The one file beside the `fixed` names, which must be a conflict copy of
+/// `a.md`.
+#[cfg(unix)]
+fn the_copy_among(dir: &Path, fixed: &[&str]) -> PathBuf {
+    let others: Vec<_> = names(dir)
+        .into_iter()
+        .filter(|n| !fixed.contains(&n.as_str()))
+        .collect();
+    assert_eq!(others.len(), 1, "{others:?}");
+    assert!(
+        others[0].starts_with("a (Tine conflicted copy "),
+        "{others:?}"
+    );
+    dir.join(&others[0])
 }
 
 /// A failure after the exchange (the inspection, or the copy's move) is

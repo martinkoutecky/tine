@@ -570,7 +570,8 @@ impl PreparedWrite {
     /// displaced name and exchanges it with the target, where the filesystem
     /// honours an exchange ([`Self::swap`]); the displaced file is then
     /// compared with `expected` again: equal, it is removed (`Done`);
-    /// different, it becomes a conflict copy beside the target (`Kept`).
+    /// different, it becomes a conflict copy beside the target (`Kept`); not
+    /// a regular file, it is exchanged back and the temp renamed over it.
     /// Where the exchange is refused, the temp is renamed over the target.
     /// On `Changed` the temporary file stays prepared, so the caller may
     /// publish again or drop it. The caller owns the directory sync.
@@ -598,7 +599,7 @@ impl PreparedWrite {
         }
         last()?;
         match self.swap()? {
-            Swap::Done => Ok(self.keep(expected)),
+            Swap::Done => self.keep(expected),
             Swap::Absent { page: true } => {
                 // The target is gone; the temp goes back to its name.
                 if super::no_replace::move_file_noreplace(&self.displaced, &self.temporary).is_ok()
@@ -644,7 +645,7 @@ impl PreparedWrite {
             target_os = "ios"
         ))]
         {
-            use std::os::unix::{ffi::OsStrExt, fs::MetadataExt};
+            use std::os::unix::fs::MetadataExt;
             let device = |path: &Path| fs::symlink_metadata(path).map(|m| m.dev());
             let refused = REFUSED_SWAP.lock().unwrap_or_else(|e| e.into_inner());
             if !refused.is_empty() && device(&self.temporary).is_ok_and(|d| refused.contains(&d)) {
@@ -655,36 +656,8 @@ impl PreparedWrite {
                 return Ok(Swap::Refused);
             }
             self.published = true;
-            let from = std::ffi::CString::new(self.displaced.as_os_str().as_bytes())?;
-            let to = std::ffi::CString::new(self.target.as_os_str().as_bytes())?;
-            #[cfg(feature = "test-faults")]
-            tine_base::cost_counters::file_rename();
-            #[cfg(any(target_os = "linux", target_os = "android"))]
-            let call = || unsafe {
-                // Android's renameat2 wrapper is unavailable on older API levels.
-                libc::syscall(
-                    libc::SYS_renameat2,
-                    libc::AT_FDCWD,
-                    from.as_ptr(),
-                    libc::AT_FDCWD,
-                    to.as_ptr(),
-                    libc::RENAME_EXCHANGE as libc::c_uint,
-                )
-            };
-            #[cfg(any(target_os = "macos", target_os = "ios"))]
-            let call = || unsafe {
-                libc::renameatx_np(
-                    libc::AT_FDCWD,
-                    from.as_ptr(),
-                    libc::AT_FDCWD,
-                    to.as_ptr(),
-                    libc::RENAME_SWAP as libc::c_uint,
-                ) as libc::c_long
-            };
-            let exchanged = step(&self.target, "exchange").and_then(|()| match call() {
-                0 => Ok(()),
-                _ => Err(io::Error::last_os_error()),
-            });
+            let exchanged = step(&self.target, "exchange")
+                .and_then(|()| exchange(&self.displaced, &self.target));
             match exchanged {
                 Ok(()) => Ok(Swap::Done),
                 Err(error) if super::no_replace::refuses_flag(&error) => {
@@ -718,34 +691,49 @@ impl PreparedWrite {
         }
     }
 
-    /// After the exchange: the displaced name holds what the
-    /// target held at that instant. A regular file equal to `expected` is
-    /// removed (`Done`); anything else is moved unread, if not a regular
-    /// file, to a conflict copy beside the target (`Kept`). The name already
-    /// gone: `Done`. Every failure here is `Kept { copy: None }`, the file left
-    /// under its displaced name for launch ([`keep_displaced`]): the target
-    /// holds this write either way.
-    fn keep(&self, expected: &[u8]) -> Published {
+    /// After the exchange: the displaced name holds what the target held at
+    /// that instant. A regular file equal to `expected` is removed (`Done`);
+    /// a different one is moved to a conflict copy beside the target
+    /// (`Kept`). The name already gone: `Done`. Every failure here is
+    /// `Kept { copy: None }`, the file left under its displaced name for
+    /// launch ([`keep_displaced`]): the target holds this write either way.
+    /// Anything that is not a regular file is put back ([`Self::put_back`]).
+    fn keep(&self, expected: &[u8]) -> io::Result<Published> {
         let displaced = &self.displaced;
-        let equal = step(&self.target, "inspect")
-            .and_then(|()| fs::symlink_metadata(displaced))
-            .and_then(|metadata| match metadata.is_file() {
-                true => holds(displaced, expected),
-                false => Ok(false),
-            });
+        let equal =
+            match step(&self.target, "inspect").and_then(|()| fs::symlink_metadata(displaced)) {
+                Ok(metadata) if !metadata.is_file() => return self.put_back(),
+                kind => kind.and_then(|_| holds(displaced, expected)),
+            };
         let removed = match equal {
             Ok(true) => fs::remove_file(displaced),
             Ok(false) => {
-                return Published::Kept {
+                return Ok(Published::Kept {
                     copy: conflict_copy(displaced, &self.target).ok(),
-                }
+                })
             }
             Err(error) => Err(error),
         };
-        match removed {
+        Ok(match removed {
             Err(error) if error.kind() != io::ErrorKind::NotFound => Published::Kept { copy: None },
             _ => Published::Done,
+        })
+    }
+
+    /// A displaced entry that is not a regular file (a directory, a symlink,
+    /// a FIFO, a socket) never leaves the page path: a second exchange puts
+    /// it back and the temp back under the displaced name, and the temp is
+    /// renamed over it as on a refused exchange, so the answer is the
+    /// rename's (a directory refuses it). Neither exchange unlinks anything;
+    /// a temp the rename leaves stays for launch. The exchange back failing
+    /// is `Kept { copy: None }`.
+    fn put_back(&self) -> io::Result<Published> {
+        if exchange(&self.displaced, &self.target).is_err() {
+            return Ok(Published::Kept { copy: None });
         }
+        rename_replace(&self.displaced, &self.target)
+            .map_err(at("rename temporary file over target"))?;
+        Ok(Published::Done)
     }
 
     fn rename(&mut self, create: bool) -> io::Result<()> {
@@ -788,6 +776,66 @@ pub enum Published {
     Kept {
         copy: Option<PathBuf>,
     },
+}
+
+/// Exchange the entries at `from` and `to` atomically, or fail with both
+/// untouched; unsupported where no exchange exists.
+fn exchange(from: &Path, to: &Path) -> io::Result<()> {
+    #[cfg(feature = "test-faults")]
+    tine_base::cost_counters::file_rename();
+    #[cfg(any(
+        target_os = "linux",
+        target_os = "android",
+        target_os = "macos",
+        target_os = "ios"
+    ))]
+    {
+        use std::os::unix::ffi::OsStrExt;
+        let from = std::ffi::CString::new(from.as_os_str().as_bytes())?;
+        let to = std::ffi::CString::new(to.as_os_str().as_bytes())?;
+        #[cfg(any(target_os = "linux", target_os = "android"))]
+        let call = unsafe {
+            // Android's renameat2 wrapper is unavailable on older API levels.
+            libc::syscall(
+                libc::SYS_renameat2,
+                libc::AT_FDCWD,
+                from.as_ptr(),
+                libc::AT_FDCWD,
+                to.as_ptr(),
+                libc::RENAME_EXCHANGE as libc::c_uint,
+            )
+        };
+        #[cfg(any(target_os = "macos", target_os = "ios"))]
+        let call = unsafe {
+            libc::renameatx_np(
+                libc::AT_FDCWD,
+                from.as_ptr(),
+                libc::AT_FDCWD,
+                to.as_ptr(),
+                libc::RENAME_SWAP as libc::c_uint,
+            ) as libc::c_long
+        };
+        match call {
+            0 => Ok(()),
+            _ => Err(io::Error::last_os_error()),
+        }
+    }
+    #[cfg(target_os = "windows")]
+    {
+        let _ = (from, to);
+        Err(io::ErrorKind::Unsupported.into())
+    }
+    #[cfg(not(any(
+        target_os = "linux",
+        target_os = "android",
+        target_os = "macos",
+        target_os = "ios",
+        target_os = "windows"
+    )))]
+    {
+        let _ = (from, to);
+        Err(io::ErrorKind::Unsupported.into())
+    }
 }
 
 /// What [`PreparedWrite::swap`] did.
@@ -869,25 +917,13 @@ fn whole_copy_name(name: &str, mark: &str) -> Option<String> {
     (copy.len() == name.len() + mark.len()).then_some(copy)
 }
 
-/// `YYYY-MM-DD HH-MM-SS` of `time` in UTC (days to a civil date by Howard
-/// Hinnant's `civil_from_days`).
+/// `YYYY-MM-DD HH-MM-SS` of `time` in UTC.
 fn utc_stamp(time: std::time::SystemTime) -> String {
     let secs = time
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |since| since.as_secs());
-    let (days, time) = ((secs / 86_400) as i64 + 719_468, secs % 86_400);
-    let (era, day_of_era) = (days / 146_097, days % 146_097);
-    let year_of_era =
-        (day_of_era - day_of_era / 1460 + day_of_era / 36_524 - day_of_era / 146_096) / 365;
-    let day_of_year = day_of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
-    let shifted = (5 * day_of_year + 2) / 153;
-    let day = day_of_year - (153 * shifted + 2) / 5 + 1;
-    let month = if shifted < 10 {
-        shifted + 3
-    } else {
-        shifted - 9
-    };
-    let year = year_of_era + era * 400 + i64::from(month <= 2);
+    let (year, month, day) = tine_base::civil::civil_from_days((secs / 86_400) as i64);
+    let time = secs % 86_400;
     format!(
         "{year:04}-{month:02}-{day:02} {:02}-{:02}-{:02}",
         time / 3600,
