@@ -151,11 +151,11 @@ pub(crate) fn headline_end(raw: &str, blocks: &[Block], positions: Positions) ->
 /// The block-level list property (OG `:logseq.order-list-type`).
 pub(crate) const ORDER_LIST_KEY: &str = "logseq.order-list-type";
 
-/// The block's own list type, trimmed: the value of its first top-level
-/// property (every parser Properties node, in order, as the window's facets
-/// read them, `render/facets.ts`) whose key is the list key under
-/// `property_key_norm` (the window's `isOrdered` compares keys so).
-pub(crate) fn own_list_type(raw: &str, is_org: bool) -> Option<String> {
+/// The value of the block's first top-level property (every parser
+/// Properties node, in order, as the window's facets read them,
+/// `render/facets.ts`) whose key is the list key under `property_key_norm`
+/// (the window's `isOrdered` compares keys so), untrimmed.
+fn own_list_value(raw: &str, is_org: bool) -> Option<String> {
     let key = property_key_norm(ORDER_LIST_KEY);
     let mut read = tine_text::BlockText::titled(raw, text_format(is_org));
     std::mem::take(read.tree_mut())
@@ -166,7 +166,18 @@ pub(crate) fn own_list_type(raw: &str, is_org: bool) -> Option<String> {
         })
         .flatten()
         .find(|p| property_key_norm(&p.0) == key)
-        .map(|p| js_trim(&p.1).to_string())
+        .map(|p| p.1)
+}
+
+/// The block's own list type, trimmed.
+pub(crate) fn own_list_type(raw: &str, is_org: bool) -> Option<String> {
+    own_list_value(raw, is_org).map(|v| js_trim(&v).to_string())
+}
+
+/// The window's `isOrdered` (`edits/properties.ts`): the block's list type
+/// is `number`.
+pub(crate) fn is_ordered(raw: &str, is_org: bool) -> bool {
+    own_list_value(raw, is_org).is_some_and(|v| v.trim() == "number")
 }
 
 #[cfg(test)]
