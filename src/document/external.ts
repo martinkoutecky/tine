@@ -184,7 +184,7 @@ async function applyObservedChange(c: GraphChange, ui: ExternalChangeUi | undefi
       if (own && graphRewriteFrozen()) { deferExternalReload(currentName, c, own, ui); return; }
       if (!dto) { disappeared = !!loaded?.id; return; }
       if (exact && dto.id !== exact) return;
-      if (exact && dto.name !== currentName && !rekeyPageIdentityByPath(exact, dto.name, dto.rev ?? null)) return;
+      if (exact && dto.name !== currentName && !rekeyPageIdentityByPath(exact, dto.name)) return;
       if (!reloadPageIfStillSafe(dto.name, toLoadablePage(dto, dto.name))) deferExternalReload(currentName, c, own, ui);
     });
     if (result.kind === "stale") return;

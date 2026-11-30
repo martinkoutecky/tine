@@ -10,12 +10,12 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { readFileSync, readdirSync } from "node:fs";
 import { initParser } from "../render/parse";
 import { backend, type GraphChange } from "../backend";
-import { applyGraphChange, ensurePageLoaded, flushPage, installExternalChangeUiHandler, isConflicted, loadFeed, pageByName, pinPageWhileDrafting, resetStore, setRaw } from "./index";
+import { appendQueryBlock, applyGraphChange, ensurePageLoaded, flushPage, installExternalChangeUiHandler, isConflicted, loadFeed, pageByName, pinPageWhileDrafting, resetStore, setRaw } from "./index";
 import { installPageIdentityNavigation, loadSingle, rekeyPageIdentityByPath } from "./workingSet";
-import { baseRevFor, resolveConflict } from "./host/wiring";
+import { baseRevFor, hostHolds, resolveConflict } from "./host/wiring";
 import { moveBlocksRelative } from "./edits/moves";
 import { doc } from "./model";
-import { pageToDto } from "./convert";
+import { pageToDto, queryBlockRaw } from "./convert";
 import { endEdit, startEditing } from "../editorController";
 import { applyHeldExternalChange, dismissHeldExternalChange, heldExternalChangeFor, setConflictPolicyAlwaysAsk } from "../conflictPolicy";
 import type { BlockDto, PageDto } from "../types";
@@ -64,7 +64,7 @@ beforeEach(async () => {
   vi.spyOn(backend(), "pageOpen").mockImplementation(async (_session, id, request) => {
     const key = request.path ?? `pages/${request.name}.md`;
     const dto = openNoFile ? null
-      : disk[request.name] ?? (pageByName(request.name) ? { ...pageToDto(request.name)!, id: key, rev: baseRevFor(request.name) ?? "r0" } : null);
+      : Object.values(disk).find((d) => d.id === key) ?? disk[request.name] ?? (pageByName(request.name) ? { ...pageToDto(request.name)!, id: key, rev: baseRevFor(request.name) ?? "r0" } : null);
     const at = ++version;
     queueMicrotask(() => host.deliver({ key, page: mailPage(at, dto), answer: { id, version: at, took: false, outcome: { kind: "applied" } } }));
     return { key, baselineEntry: true };
@@ -289,17 +289,110 @@ const cases: Case[] = [
     loadMine(false); setConflictPolicyAlwaysAsk(ask);
     installPageIdentityNavigation(() => {});
     disk[N] = dtoOf(N, theirs, "r-theirs", PATH);
-    expect(rekeyPageIdentityByPath(PATH, N, "r-theirs")).toBe(true);
+    expect(rekeyPageIdentityByPath(PATH, N)).toBe(true);
     const save = vi.spyOn(backend(), "pageSubmit");
     await openEditor(N);
     const seen = `${shown(N)} ${bar(N)}`;
     await typeAndSave(N, "typed after the retitle");
     return `${seen} ${sentAt(save, { "host-version": version })}`;
   } },
+  // B1's class (a rekey keeps the old body, so it keeps the old revision): no
+  // Open grants the new file's version to that body, however the Open lands.
+  { cell: "B1 a rekeyed retitle, an editor opens the page under a draft pin, unpin, then typing", off: "theirs - host-version", on: "mine bar stale", async run(ask) {
+    const N = retitled(ask);
+    const save = vi.spyOn(backend(), "pageSubmit");
+    const unpin = pinPageWhileDrafting(() => N);
+    await openEditor(N);
+    unpin();
+    await settle();
+    const seen = `${shown(N)} ${bar(N)}`;
+    await typeAndSave(N, "typed after the retitle");
+    return `${seen} ${sentAt(save, { "host-version": version })}`;
+  } },
+  { cell: "B1 a rekeyed retitle, typing before the editor's Open answer", off: "mine-typed - stale", on: "mine-typed - stale", async run(ask) {
+    const N = retitled(ask);
+    const save = vi.spyOn(backend(), "pageSubmit");
+    await typeAndSave(N, "typed after the retitle");
+    await settle();
+    return `${shown(N, { "mine-typed": [mine[0], "typed after the retitle", ...mine.slice(2)] })} ${bar(N)} ${sentAt(save, { "host-version": version })}`;
+  } },
+  { cell: "F8 a watcher-held retitle, then an Open holds the new body, the editor closes, Use disk version", off: null, on: "theirs - Held Page Renamed", async run() {
+    const N = "Held Page Renamed";
+    loadMine(false); setConflictPolicyAlwaysAsk(true);
+    installPageIdentityNavigation(() => {});
+    disk[N] = dtoOf(N, theirs, "r-theirs", PATH);
+    await applyGraphChange({ ...changed(N), path: PATH });
+    await openEditor(P);
+    endEdit("page-navigation");
+    await vi.waitFor(() => expect(hostHolds(P)).toBe(false));
+    applyHeldExternalChange(P);
+    await vi.waitFor(() => expect(pageByName(N)).toBeDefined());
+    return `${shown(N)} ${bar(N)} ${doc.pages.map((p) => p.name).join(",")}`;
+  } },
+  // A conflict's Use disk version is never asked (T1b), also when a draft pin
+  // defers its answer until the pin ends (T1c).
+  ...(["file", "no-file"] as const).map((kind): Case => ({ cell: `T1c a pinned conflict's Use disk version (${kind}), then unpin`, off: kind === "file" ? "theirs -" : "empty -", on: kind === "file" ? "theirs -" : "empty -", async run(ask) {
+    loadMine(false); setConflictPolicyAlwaysAsk(ask);
+    await openEditor(P);
+    vi.spyOn(backend(), "pageSubmit").mockImplementationOnce(async (_session, id, key) => {
+      const at = ++version;
+      queueMicrotask(() => host.deliver({ key, answer: { id, version: at, took: true, outcome: { kind: "applied" } },
+        page: { version: at, conflict: true, risk: true, disk: { kind: "file", rev: "r-theirs" }, text: { kind: "unchanged", rev: "r-typed" } } }));
+      return null;
+    });
+    await typeAndSave(P, "typed D");
+    await settle();
+    expect(isConflicted(P)).toBe(true);
+    const unpin = pinPageWhileDrafting(() => P);
+    vi.spyOn(backend(), "pageDiscard").mockImplementation(async (_session, id, key) => {
+      const at = ++version;
+      queueMicrotask(() => host.deliver({ key, answer: { id, version: at, took: false, outcome: { kind: "applied" } },
+        page: kind === "file" ? mailPage(at, dtoOf(P, theirs, "r-theirs")) : mailPage(at, null) }));
+      return null;
+    });
+    void resolveConflict(P, "disk");
+    await settle();
+    unpin();
+    await settle();
+    return `${shown(P, { empty: [""] })} ${bar(P)}`;
+  } })),
 ];
+
+/** B1's setup: the file was retitled to a new name and its body changed by
+ * another program; a route read rekeyed the loaded page, which keeps its text. */
+function retitled(ask: boolean): string {
+  const N = "Held Page Renamed";
+  loadMine(false); setConflictPolicyAlwaysAsk(ask);
+  installPageIdentityNavigation(() => {});
+  disk[N] = dtoOf(N, theirs, "r-theirs", PATH);
+  expect(rekeyPageIdentityByPath(PATH, N)).toBe(true);
+  return N;
+}
 
 describe.each([false, true])("always ask %s", (ask) => {
   it.each(cases.filter((c) => ask || c.off !== null).map((c) => [c.cell, c] as const))("%s", async (_cell, c) => {
     expect(await c.run(ask)).toBe(ask ? c.on : c.off);
+  });
+});
+
+// A write that builds on a read (capture, here the share dialog's definition on
+// an exports page) sees the text it read, as with the setting off: "always
+// ask" never keeps the older copy under a write. Every combination of the
+// definition being in the loaded copy and in the file.
+describe("a write's own read is never asked", () => {
+  const def = queryBlockRaw("{{query (page \"x\")}}", [["tine.export", "a-site"]], "md");
+  const grid = [true, false].flatMap((loaded) => [true, false].map((onDisk) => ({ loaded, onDisk })));
+  it.each(grid.flatMap((g) => [false, true].map((ask) => [`loaded ${g.loaded}, on disk ${g.onDisk}, ask ${ask}`, g, ask] as const)))("%s", async (_name, g, ask) => {
+    const loadedText = g.loaded ? [...mine, def] : mine;
+    const diskText = g.onDisk ? [...theirs, def] : theirs;
+    ensurePageLoaded(dtoOf(P, loadedText, "r-mine"));
+    disk[P] = dtoOf(P, diskText, "r-theirs");
+    setConflictPolicyAlwaysAsk(ask);
+    const save = vi.spyOn(backend(), "pageSubmit");
+    expect(await appendQueryBlock(P, "{{query (page \"x\")}}", [["tine.export", "a-site"]])).toBe(true);
+    await settle();
+    // Develop's answer: the file's text, with the definition appended only when the file lacks it.
+    expect(raws(P)).toEqual([...theirs, def]);
+    expect(save.mock.calls.length > 0).toBe(!g.onDisk);
   });
 });

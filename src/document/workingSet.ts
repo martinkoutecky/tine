@@ -41,10 +41,11 @@ export function installPageIdentityNavigation(handler: (from: PageTarget, to: Pa
 }
 
 /** Adopt an effective-name change for the same physical page. Navigation is
- * rekeyed first, then the working set and its save baseline change together.
+ * rekeyed first, then the working set and its save baseline change together;
+ * the page keeps its text, so it keeps the revision that text was read at.
  * External changes require a safe reload disposition; an acknowledged own
  * save may retain newer unsaved editor text under the new name. */
-export function rekeyPageIdentityByPath(id: string, newName: string, rev: string | null, ownSaved = false): boolean {
+export function rekeyPageIdentityByPath(id: string, newName: string, ownSaved = false): boolean {
   const old = doc.pages.find((page) => page.id === id && page.name !== newName);
   if (!old) return false;
   const oldName = old.name;
@@ -56,7 +57,7 @@ export function rekeyPageIdentityByPath(id: string, newName: string, rev: string
   publishIdentityNavigation(from, to);
   invalidatePageRead(oldName);
   invalidatePageRead(newName);
-  rekeyPage(oldName, newName, rev);
+  rekeyPage(oldName, newName);
   setDoc(produce((state) => {
     const page = state.pages.find((candidate) => candidate.id === id && candidate.name === oldName);
     if (page) { page.name = newName; page.title = newName; }
@@ -303,14 +304,16 @@ export function reportPageLoadRefusal(refusal: PageLoadRefusal, after?: string):
  *  already-loaded page's in-progress edits. Returns null when the slot now holds
  *  the requested file (or its live copy), else the refusal. Every caller must
  *  act on it and never read `pageByName` as though the file loaded (guard:
- *  `src/refusedReplacement.guard.test.ts`). Cost O(loaded pages + page blocks). */
-export function ensurePageLoaded(dto: PageDto & { id?: string }): PageLoadRefusal | null {
+ *  `src/refusedReplacement.guard.test.ts`). `write`: a write builds on this
+ *  read, so "always ask" never keeps the older copy in its place. Cost
+ *  O(loaded pages + page blocks). */
+export function ensurePageLoaded(dto: PageDto & { id?: string }, write = false): PageLoadRefusal | null {
   const existing = doc.pages.find((p) => p.name === dto.name);
   if (existing && (existing.id ?? "") === (dto.id ?? "")) {
     // Same file does not mean same content: a merge can publish while this
     // window holds only a loaded copy. Reuse the feed's guarded replacement
     // and deferred replay; unchanged revisions need no body comparison.
-    if (dto.rev !== undefined && dto.rev !== baseRevFor(dto.name)) return upsertUnlessDirty(dto);
+    if (dto.rev !== undefined && dto.rev !== baseRevFor(dto.name)) return upsertUnlessDirty(dto, !write);
     adoptFileKind(dto);
     return null;
   }
@@ -338,7 +341,7 @@ export function ensurePageLoaded(dto: PageDto & { id?: string }): PageLoadRefusa
 export async function admitPageFile(name: string, kind: PageKind, owner: Owner, absent: PageDto): Promise<PageAdmission> {
   const result = await admitRead(owner, () => backend().getPage(name, kind), dto => [name, ...(dto ? [dto.name] : [])], (dto): PageAdmission => {
     const page: PageDto & { id?: string } = dto ?? absent;
-    const refusal = ensurePageLoaded(page);
+    const refusal = ensurePageLoaded(page, true);
     return refusal ? { kind: "refused", refusal } : { kind: "admitted", target: { name: page.name, file: page.id || null } };
   });
   return result.kind === "stale" ? result : result.value;
@@ -624,7 +627,7 @@ export function resetStore() {
 //
 // Returns the refusal when ANOTHER file holding the name has unsaved input; the
 // caller must not publish the name as though the requested file were loaded.
-function upsertUnlessDirty(dto: PageDto & { id?: string }): PageLoadRefusal | null {
+function upsertUnlessDirty(dto: PageDto & { id?: string }, asks = true): PageLoadRefusal | null {
   const refusal = slotRefusal(dto);
   if (refusal) return refusal;
   const loaded = pageByName(dto.name);
@@ -635,7 +638,7 @@ function upsertUnlessDirty(dto: PageDto & { id?: string }): PageLoadRefusal | nu
   // ba80a151e). A "conflict" page's own save settles it.
   if (disp === "skip" && (dto.rev == null || dto.rev !== baseRevFor(dto.name))) deferExternalReload(dto.name, { name: dto.name, kind: dto.kind, path: dto.id, created: false, removed: false });
   // "Always ask" keeps a loaded copy of the same file; the bar offers the read.
-  if (disp === "reload" && !((loaded?.id ?? "") === (dto.id ?? "") && alwaysAskHolds(dto.name, { kind: "page", dto }))) upsertPage(dto);
+  if (disp === "reload" && !(asks && (loaded?.id ?? "") === (dto.id ?? "") && alwaysAskHolds(dto.name, { kind: "page", dto }))) upsertPage(dto);
   return null;
 }
 
@@ -649,7 +652,7 @@ export function alwaysAskHolds(name: string, incoming: Content | null, change?: 
   const page = pageByName(name);
   if (!page || !conflictPolicyAlwaysAsk()) return false;
   if (incoming && pageContentMatches(hostPageText(name, incoming.kind === "page" ? incoming.dto : null), page)) return false;
-  holdExternalChange(name, change ?? { name, kind: page.kind, path: page.id, created: false, removed: false });
+  holdExternalChange(name, change ?? { name, kind: page.kind, path: page.id, created: false, removed: false }, !change);
   return true;
 }
 

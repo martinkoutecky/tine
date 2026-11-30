@@ -576,7 +576,7 @@ async function settleTitleIdentity(name: string, path: string, dto: PageDto): Pr
     }
   }
   if (host() !== c || pageInstanceGeneration(name) !== generation || pageByName(name)?.id !== path) return;
-  if (effective && effective !== name && !rekeyPageIdentityByPath(path, effective, baseRev.get(name) ?? null, true)) {
+  if (effective && effective !== name && !rekeyPageIdentityByPath(path, effective, true)) {
     pushToast(msg("document-wiring-saved-the-title-but-its-page-identity-could-not-be"), "error");
     return;
   }
@@ -584,11 +584,12 @@ async function settleTitleIdentity(name: string, path: string, dto: PageDto): Pr
 }
 
 /** A title-identity rename moved the loaded instance to `newName`. */
-export function rekeyPage(oldName: string, newName: string, rev: string | null): void {
+export function rekeyPage(oldName: string, newName: string): void {
   client?.rekey(oldName, newName);
   rekeyPageInstance(oldName, newName);
+  const rev = baseRev.get(oldName);
   baseRev.delete(oldName);
-  baseRev.set(newName, rev);
+  if (rev !== undefined) baseRev.set(newName, rev);
   const pending = early.get(oldName);
   early.delete(oldName);
   if (pending) early.set(newName, pending);
@@ -1071,7 +1072,7 @@ async function landAliasDraft(c: HostClient, name: string, ownerPath: string): P
   let owned;
   try { owned = await admitRead(bindingOwner(() => host() === c), () => backend().getPageByPath(ownerPath), dto => [name, ...(dto ? [dto.name] : [])], dto => {
     if (!dto || dto.read_only || dto.guide) return null;
-    const refused = ensurePageLoaded(dto);
+    const refused = ensurePageLoaded(dto, true);
     if (refused) { reportPageLoadRefusal(refused); return null; }
     return dto;
   }); }

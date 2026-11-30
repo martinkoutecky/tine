@@ -278,7 +278,7 @@ export async function persistBlockRefTarget(
   if (!resolveBlockRef(ref, { locator })) {
     const result = await admitRead(owner, () => path
       ? backend().getPageByPath(path)
-      : backend().getPage(page, kind), dto => [page, ...(dto ? [dto.name] : [])], dto => dto && ensurePageLoaded(dto));
+      : backend().getPage(page, kind), dto => [page, ...(dto ? [dto.name] : [])], dto => dto && ensurePageLoaded(dto, true));
     if (result.kind === "stale") return false;
     // A refused load leaves another file in the slot: nothing safe to stamp.
     if (result.value) return false;
