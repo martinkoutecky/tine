@@ -180,6 +180,11 @@ export function block_reference_names(raw: string, is_org: boolean): string[];
 export function builtin_macro(name: string): string;
 
 /**
+ * A quote's callout lead as `[kind, title]`, or `null` (`tine_render::callout_lead`).
+ */
+export function callout_lead_json(text: string): string;
+
+/**
  * Native group-field grammar: O(value bytes), no I/O; invalid tokens return null.
  */
 export function canonical_group_field(value: string): string | undefined;
@@ -535,6 +540,12 @@ export function search_spans_json(query: string, remove_accents: boolean, text: 
 export function search_substring_spans_json(text: string, needle: string, limit: number, remove_accents: boolean): string;
 
 /**
+ * A block's shown text as pieces with their file positions in UTF-16 units, for
+ * Find, Replace and rendered Copy (`tine_render::shown`). O(block bytes).
+ */
+export function shown_text_json(raw: string, is_org: boolean, strip_links: boolean, remove_tags: boolean, remove_properties: boolean): string;
+
+/**
  * Split already-parsed linkable property values with the native separator.
  * O(value bytes), without parsing or I/O. Empty members retain their position.
  */
@@ -599,6 +610,7 @@ export interface InitOutput {
     readonly browsergraph_tagged_pages_json: (a: number, b: number, c: number) => [number, number, number, number];
     readonly browsergraph_version: (a: number, b: number, c: number) => bigint;
     readonly builtin_macro: (a: number, b: number) => [number, number];
+    readonly callout_lead_json: (a: number, b: number) => [number, number];
     readonly canonical_group_field: (a: number, b: number) => [number, number];
     readonly color_only_styles: (a: number, b: number, c: number, d: number, e: number, f: number, g: any) => [number, number];
     readonly comment_quote: (a: number, b: number) => [number, number, number, number];
@@ -659,6 +671,7 @@ export interface InitOutput {
     readonly search_query_json: (a: number, b: number, c: number) => [number, number];
     readonly search_spans_json: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number];
     readonly search_substring_spans_json: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number];
+    readonly shown_text_json: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number];
     readonly split_linkable_property: (a: number, b: number) => [number, number];
     readonly task_checkbox_state: (a: number, b: number) => number;
     readonly tine_key_aliases: () => [number, number];

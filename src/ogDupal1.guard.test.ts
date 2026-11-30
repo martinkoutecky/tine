@@ -23,7 +23,7 @@ describe("OG-DUPAL1 shared computation owners", () => {
     expect(source("crates/tine-core/src/html_sanitize.rs")).not.toMatch(/const TAGS|tag_attrs\.insert/);
   });
   it("F09 I-12: browser URL formatting belongs to render/urlDest.ts", () => {
-    for (const path of ["src/render/inline.tsx", "src/render/renderedText.ts"]) {
+    for (const path of ["src/render/inline.tsx", "src/render/shownText.ts"]) {
       expect(importsFrom(path, "urlDest", "src/render/urlDest"), `I-12: ${path} must import urlDest from render/urlDest.ts`).toBe(true);
       expect(declaresFunction(path, "urlDest"), `I-12: ${path} must not declare its own urlDest`).toBe(false);
     }

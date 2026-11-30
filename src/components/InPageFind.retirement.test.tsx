@@ -7,7 +7,7 @@ import { closeInPageFind, inPageFindActiveIndex, inPageFindMatches, openInPageFi
 import { resetPaneLayoutToSingle, paneRouter } from "../panes";
 import { ensurePageLoaded, loadFeed, mainPages, node, resetStore, retireFeedPages } from "../document";
 import { setDoc } from "../document/model";
-import { renderedBlockTextCallCountForTests, resetRenderedBlockTextCallCountForTests } from "../render/renderedText";
+import { shownTextCallCountForTests, resetShownTextCallCountForTests } from "../render/shownText";
 
 beforeAll(async () => { await initParser(); Range.prototype.getClientRects = vi.fn(() => [] as unknown as DOMRectList); });
 afterEach(() => { closeInPageFind({ restoreFocus: false }); resetStore(); document.body.innerHTML = ""; vi.unstubAllGlobals(); });
@@ -34,12 +34,12 @@ it.each([390, 1200].flatMap(width => ["before", "after"].map(when => ({ width, w
     ensurePageLoaded(days[0]);
     expect(host.querySelector(".inpage-find-count")?.textContent).toBe("1 / 390");
     expect(host.querySelector(".inpage-find-retired")?.textContent).toContain("47 older days not searched");
-    resetRenderedBlockTextCallCountForTests();
+    resetShownTextCallCountForTests();
     retireFeedPages(["Day48"]);
     expect(host.querySelectorAll(".ls-block")).toHaveLength(360);
     expect(host.querySelector(".inpage-find-count")?.textContent).toBe("1 / 360");
     expect(host.querySelector(".inpage-find-retired")?.textContent).toContain("48 older days not searched");
-    expect(renderedBlockTextCallCountForTests()).toBe(0);
+    expect(shownTextCallCountForTests()).toBe(0);
     const renderedIds = new Set([...host.querySelectorAll<HTMLElement>(".ls-block")].map(block => block.dataset.blockId));
     expect(new Set(inPageFindMatches().map(match => match.blockId))).toEqual(renderedIds);
     expect(scopedInPageFindMatchesForQuery("needle").every(match => renderedIds.has(match.blockId))).toBe(true);
@@ -49,7 +49,7 @@ it.each([390, 1200].flatMap(width => ["before", "after"].map(when => ({ width, w
     expect(inPageFindActiveIndex()).toBe(0);
     setDoc("byId", "b0-0", "raw", "needle needle edited after reload");
     expect(host.querySelector(".inpage-find-count")?.textContent).toBe("1 / 361");
-    expect(renderedBlockTextCallCountForTests()).toBe(1);
+    expect(shownTextCallCountForTests()).toBe(1);
   } finally { dispose(); }
 });
 it("ignores displayed rows and text surfaces whose containing journal day is unloaded", () => {

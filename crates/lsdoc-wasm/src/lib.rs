@@ -208,16 +208,41 @@ pub fn page_opening_groups_json(text: &str, is_org: bool) -> String {
 #[wasm_bindgen]
 pub fn is_render_hidden_prop(key: &str, user_hidden: Vec<String>, pre_block: bool) -> bool {
     if pre_block {
-        tine_core::render_facets::is_render_hidden_page_prop(key, &user_hidden)
+        tine_render::render_facets::is_render_hidden_page_prop(key, &user_hidden)
     } else {
-        tine_core::render_facets::is_render_hidden_prop(key, &user_hidden)
+        tine_render::render_facets::is_render_hidden_prop(key, &user_hidden)
     }
 }
 
 /// The checkbox a task marker draws: true checked, false empty, undefined none.
 #[wasm_bindgen]
 pub fn task_checkbox_state(marker: &str) -> Option<bool> {
-    tine_core::render_facets::task_checkbox_state(marker)
+    tine_render::render_facets::task_checkbox_state(marker)
+}
+
+/// A block's shown text as pieces with their file positions in UTF-16 units, for
+/// Find, Replace and rendered Copy (`tine_render::shown`). O(block bytes).
+#[wasm_bindgen]
+pub fn shown_text_json(
+    raw: &str,
+    is_org: bool,
+    strip_links: bool,
+    remove_tags: bool,
+    remove_properties: bool,
+) -> String {
+    let options = tine_render::ShownOptions {
+        strip_links,
+        remove_tags,
+        remove_properties,
+    };
+    tine_render::shown(raw, text_format(is_org), options).json_utf16(raw)
+}
+
+/// A quote's callout lead as `[kind, title]`, or `null` (`tine_render::callout_lead`).
+#[wasm_bindgen]
+pub fn callout_lead_json(text: &str) -> String {
+    let lead = tine_render::callout_lead(text).map(|l| (&text[l.kind], &text[l.title..]));
+    serde_json::to_string(&lead).unwrap()
 }
 
 use tine_outline::block_regions;

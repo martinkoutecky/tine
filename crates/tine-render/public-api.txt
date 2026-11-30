@@ -1,0 +1,100 @@
+pub mod tine_render
+pub mod tine_render::render_facets
+pub use tine_render::render_facets::RENDER_HIDDEN -> tine_outline::property_visibility::BUILTIN_HIDDEN
+pub fn tine_render::render_facets::is_render_hidden_page_prop(&str, &[alloc::string::String]) -> bool
+pub fn tine_render::render_facets::is_render_hidden_prop(&str, &[alloc::string::String]) -> bool
+pub fn tine_render::render_facets::normalize(&str) -> alloc::string::String
+pub fn tine_render::render_facets::task_checkbox_state(&str) -> core::option::Option<bool>
+pub enum tine_render::Class
+pub tine_render::Class::Drawn
+pub tine_render::Class::Literal
+pub tine_render::Class::Undrawn
+impl core::clone::Clone for tine_render::Class
+pub fn tine_render::Class::clone(&self) -> tine_render::Class
+impl core::cmp::Eq for tine_render::Class
+impl core::cmp::PartialEq for tine_render::Class
+pub fn tine_render::Class::eq(&self, &tine_render::Class) -> bool
+impl core::fmt::Debug for tine_render::Class
+pub fn tine_render::Class::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_render::Class
+impl core::marker::StructuralPartialEq for tine_render::Class
+impl serde_core::ser::Serialize for tine_render::Class
+pub fn tine_render::Class::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub enum tine_render::Kind
+pub tine_render::Kind::BlockRef
+pub tine_render::Kind::Code
+pub tine_render::Kind::CodeBlock
+pub tine_render::Kind::Email
+pub tine_render::Kind::Entity
+pub tine_render::Kind::Footnote
+pub tine_render::Kind::Hiccup
+pub tine_render::Kind::Html
+pub tine_render::Kind::Latex
+pub tine_render::Kind::Link
+pub tine_render::Kind::Macro
+pub tine_render::Kind::Markup
+pub tine_render::Kind::NestedLink
+pub tine_render::Kind::PageRef
+pub tine_render::Kind::Plain
+pub tine_render::Kind::Property
+pub tine_render::Kind::Separator
+pub tine_render::Kind::Tag
+pub tine_render::Kind::Target
+pub tine_render::Kind::Timestamp
+impl core::clone::Clone for tine_render::Kind
+pub fn tine_render::Kind::clone(&self) -> tine_render::Kind
+impl core::cmp::Eq for tine_render::Kind
+impl core::cmp::PartialEq for tine_render::Kind
+pub fn tine_render::Kind::eq(&self, &tine_render::Kind) -> bool
+impl core::fmt::Debug for tine_render::Kind
+pub fn tine_render::Kind::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_render::Kind
+impl core::marker::StructuralPartialEq for tine_render::Kind
+impl serde_core::ser::Serialize for tine_render::Kind
+pub fn tine_render::Kind::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub struct tine_render::CalloutLead
+pub tine_render::CalloutLead::kind: core::ops::range::Range<usize>
+pub tine_render::CalloutLead::title: usize
+impl core::clone::Clone for tine_render::CalloutLead
+pub fn tine_render::CalloutLead::clone(&self) -> tine_render::CalloutLead
+impl core::cmp::Eq for tine_render::CalloutLead
+impl core::cmp::PartialEq for tine_render::CalloutLead
+pub fn tine_render::CalloutLead::eq(&self, &tine_render::CalloutLead) -> bool
+impl core::fmt::Debug for tine_render::CalloutLead
+pub fn tine_render::CalloutLead::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_render::CalloutLead
+pub struct tine_render::Generated(_)
+impl tine_render::Generated
+pub fn tine_render::Generated::node(&self) -> &serde_json::value::Value
+impl core::clone::Clone for tine_render::Generated
+pub fn tine_render::Generated::clone(&self) -> tine_render::Generated
+impl core::fmt::Debug for tine_render::Generated
+pub fn tine_render::Generated::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct tine_render::Piece
+impl tine_render::Piece
+pub fn tine_render::Piece::class(&self) -> tine_render::Class
+pub fn tine_render::Piece::generated(&self) -> core::option::Option<&tine_render::Generated>
+pub fn tine_render::Piece::kind(&self) -> tine_render::Kind
+pub fn tine_render::Piece::source(&self) -> core::ops::range::Range<usize>
+pub fn tine_render::Piece::text(&self) -> core::option::Option<&str>
+impl core::clone::Clone for tine_render::Piece
+pub fn tine_render::Piece::clone(&self) -> tine_render::Piece
+impl core::fmt::Debug for tine_render::Piece
+pub fn tine_render::Piece::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct tine_render::ShownOptions
+pub tine_render::ShownOptions::remove_properties: bool
+pub tine_render::ShownOptions::remove_tags: bool
+pub tine_render::ShownOptions::strip_links: bool
+impl core::clone::Clone for tine_render::ShownOptions
+pub fn tine_render::ShownOptions::clone(&self) -> tine_render::ShownOptions
+impl core::default::Default for tine_render::ShownOptions
+pub fn tine_render::ShownOptions::default() -> tine_render::ShownOptions
+impl core::fmt::Debug for tine_render::ShownOptions
+pub fn tine_render::ShownOptions::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_render::ShownOptions
+pub struct tine_render::ShownText
+impl tine_render::ShownText
+pub fn tine_render::ShownText::json_utf16(&self, &str) -> alloc::string::String
+pub fn tine_render::ShownText::pieces(&self) -> &[tine_render::Piece]
+pub fn tine_render::callout_lead(&str) -> core::option::Option<tine_render::CalloutLead>
+pub fn tine_render::shown(&str, tine_text::Format, tine_render::ShownOptions) -> tine_render::ShownText

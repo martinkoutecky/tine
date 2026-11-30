@@ -155,7 +155,7 @@ function searchTargetIsPage(v: string): boolean {
   return !/^\(\([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\)\)$/i.test(v);
 }
 
-function isOgOrgPageRefImageTarget(target: string): boolean {
+export function isOgOrgPageRefImageTarget(target: string): boolean {
   const isLocalAsset = /^[./]*assets/.test(target);
   return (isLocalAsset || OG_ORG_PAGE_REF_MEDIA_SUFFIX.test(target))
     && !OG_ORG_PAGE_REF_IMAGE_EXCLUSIONS.has(extOf(target));
@@ -434,6 +434,13 @@ export function PageRef(props: { name: string; alias?: JSX.Element; tag?: boolea
   );
 }
 
+/** A bare web URL with a media extension draws as the media, not as its text. */
+export function bareLinkDrawsMedia(s: Extract<Inline, { k: "link" }>): boolean {
+  const dest = urlDest(s.url);
+  const web = (s.url.type === "search" ? anchorDecision(s.url.v) : anchorDecision(dest)) === "web";
+  return web && !s.image && hasWebUrlPrefix(s.full.trimStart()) && ["image", "video", "audio"].includes(mediaKind(dest) ?? "");
+}
+
 function renderLink(
   s: Extract<Inline, { k: "link" }>,
   blockId?: string,
@@ -513,12 +520,11 @@ function renderLink(
   // util/text.cljs:31 media-link?): a BARE http(s) URL ending in a media
   // extension auto-renders inline as media. Keyed on s.full (OG full_text) so a
   // labeled [text](x.png) — full_text not http-prefixed — stays a plain link.
-  if (web && !s.image && hasWebUrlPrefix(s.full.trimStart())) {
+  if (bareLinkDrawsMedia(s)) {
     const k = mediaKind(dest);
     if (k === "image")
       return <AssetImage url={dest} decision={decision} alt="" blockId={blockId} token={token} spanAttrs={spanAttrs} />;
-    if (k === "video" || k === "audio")
-      return <MediaEmbed url={dest} external kind={k} alt="" blockId={blockId} token={token} spanAttrs={spanAttrs} />;
+    return <MediaEmbed url={dest} external kind={k as "video" | "audio"} alt="" blockId={blockId} token={token} spanAttrs={spanAttrs} />;
   }
   const activate = () => {
     if (assetTarget !== null) void readOwned(graphOwner(), backend().openAsset(assetTarget, backend().graphBindingGeneration())).catch((error) => reportLinkOpenFailure(dest, error));

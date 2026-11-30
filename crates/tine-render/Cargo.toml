@@ -1,0 +1,21 @@
+# What a block shows: its shown text with the file bytes each piece comes from,
+# the render facts every renderer answers alike, and the callout lead rule.
+# Compiled natively and to wasm32 (lsdoc-wasm), so it stays light.
+[package]
+name = "tine-render"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+doctest = false
+
+[dependencies]
+tine-text = { path = "../tine-text" }
+tine-outline = { path = "../tine-outline" }
+tine-query = { path = "../tine-query" }
+# Keep this pin IN SYNC with the other lsdoc pins (scripts/wasm-artifacts.mjs checks them).
+lsdoc = { git = "https://github.com/martinkoutecky/lsdoc", tag = "v0.5.16" }
+serde = { workspace = true }
+serde_json = { workspace = true }

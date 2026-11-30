@@ -13,7 +13,7 @@ use tine_core::doc::DocBlock;
 /// checkbox + marker badge and the `[#A]` priority badge (matches the app's Block header).
 pub(super) fn emit_header_facets(marker: Option<&str>, priority: Option<&str>, out: &mut String) {
     if let Some(m) = marker {
-        match tine_core::render_facets::task_checkbox_state(m) {
+        match tine_render::render_facets::task_checkbox_state(m) {
             Some(true) => out.push_str("<span class=\"task-checkbox checked\"></span>"),
             Some(false) => out.push_str("<span class=\"task-checkbox\"></span>"),
             None => {}
@@ -65,11 +65,11 @@ pub(super) fn emit_trailer_facets(
             clocked % 60
         ));
     }
-    // The app's own predicate (`tine_core::render_facets`): the graph's
+    // The app's own predicate (`tine_render::render_facets`): the graph's
     // `:block-hidden-properties` hide chips here exactly as they do live.
     let visible: Vec<&(String, String)> = props
         .iter()
-        .filter(|(k, _)| !tine_core::render_facets::is_render_hidden_prop(k, hidden))
+        .filter(|(k, _)| !tine_render::render_facets::is_render_hidden_prop(k, hidden))
         .collect();
     if !visible.is_empty() {
         out.push_str("<div class=\"block-props\">");

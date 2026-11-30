@@ -6,28 +6,27 @@ import { msg } from "./i18n";
 // the page host's base-revision-guarded save and external-change handling
 // behave exactly as typing does. This module never touches a file.
 //
-// Find matches what a block SHOWS (rendered text); an edit changes what the
-// editor shows (raw minus hidden property lines). A rendered occurrence is
-// replaced only after a re-render proves the edit lands on that occurrence: a
-// private-use sentinel goes where the replacement would, and the block must then
-// render as the original with exactly that match swapped for the sentinel.
-// Hidden properties (`id::`, `collapsed::`) are never in the edited text, and an
-// occurrence find did not show (a link target) can never pass the proof.
+// Find matches what a block SHOWS (render/shownText.ts). A match is written only
+// where the window draws the file's bytes as they are: copy pieces over one
+// stretch of the file, whole characters the query named, and a re-read of the
+// written block showing the same pieces outside the replacement, none of the
+// replacement hidden or undrawn. Everything else is counted as skipped.
 import { createRoot, createSignal } from "solid-js";
 import { blockWritable, formatForBlock, node as docNode, setRaw, withUndoUnit } from "./document";
 import { annotationInfo } from "./editor/annotation";
-import { BUILTIN_HIDE, HIDE_ALL, joinProps, splitProps } from "./editor/properties";
+import { searchSubstringSpans } from "./editor/searchQuery";
 import { facetsOf } from "./render/facets";
+import { shownPieces, type ShownPiece } from "./render/shownPieces";
 import type { Format } from "./types";
 import {
   activateInPageFindIndex,
   findTextOccurrences,
   inPageFindActiveIndex,
-  inPageFindBlockText,
+  inPageFindDrawnCounts,
   inPageFindMatches,
   inPageFindPaneScopeId,
   inPageFindQuery,
-  inPageFindRenderedText,
+  inPageFindShownText,
   type InPageFindMatch,
 } from "./inpageFind";
 import { searchRemoveAccents } from "./ui";
@@ -39,51 +38,70 @@ export interface BlockReplacementPlan {
   /** The block's new raw (the old raw when nothing was replaced). */
   raw: string;
   replaced: number;
-  /** Matches find showed that could not be proven to be an editable occurrence. */
+  /** Targeted matches not written. */
   skipped: number;
 }
 
-const SENTINEL_BASE = 0xe000;
-const SENTINEL_LIMIT = 0x1900; // the BMP private-use area: U+E000..U+F8FF
-/** Candidate occurrences tried per match when the order-preserving alignment
- *  does not prove out; bounds a pathological block to O(matches × this) parses. */
-const MAX_CANDIDATES_PER_MATCH = 8;
+const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+const clusters = (s: string) => Array.from(graphemes.segment(s), (g) => g.segment);
+// A cluster without its accents; a keycap, skin tone or joiner stays.
+const bare = (s: string) => s.normalize("NFD").replace(/\p{Mn}/gu, "");
 
-/** Order-preserving map from rendered offsets onto the visible text: each
- *  rendered character takes the next equal visible character, or -1 when it has
- *  none (a glyph the source spells differently, like `\alpha`). O(visible) per
- *  mapped character, linear when rendered text is visible text minus markup. */
-function alignRenderedToVisible(rendered: string, visible: string): Int32Array {
-  const map = new Int32Array(rendered.length).fill(-1);
-  let from = 0;
-  for (let i = 0; i < rendered.length; i++) {
-    const at = visible.indexOf(rendered[i], from);
-    if (at < 0) continue;
-    map[i] = at;
-    from = at + 1;
+/** The match names whole characters, each named by the query's (Find's matcher widens a hit to whole clusters). */
+function namesWholeClusters(matched: string, query: string, removeAccents: boolean): boolean {
+  const m = clusters(matched);
+  const q = clusters(query);
+  const whole = (a: string, b: string) => searchSubstringSpans(a, b, 1, removeAccents).some((s) => s.start === 0 && s.end === a.length);
+  return m.length === q.length && m.every((c, i) => whole(bare(c), bare(q[i])) && whole(bare(q[i]), bare(c)));
+}
+
+/** The file interval of a shown match covered by copy pieces of one stretch of the file, else null. */
+function copyInterval(pieces: readonly ShownPiece[], m: Span, raw: string, matched: string): Span | null {
+  let start = -1;
+  let end = -1;
+  for (const { shown: [a, b], source, cls } of pieces) {
+    if (!(a < m.end && b > m.start || a === b && a > m.start && a < m.end)) continue;
+    if (cls !== "copy") return null;
+    const s = source[0] + Math.max(m.start - a, 0);
+    if (start >= 0 && s !== end) return null;
+    if (start < 0) start = s;
+    end = source[0] + Math.min(m.end, b) - a;
   }
-  return map;
+  return start >= 0 && raw.slice(start, end) === matched ? { start, end } : null;
 }
 
-function alignedSpan(map: Int32Array, match: Span): Span | null {
-  const start = map[match.start];
-  if (start < 0) return null;
-  for (let i = match.start + 1; i < match.end; i++) if (map[i] !== start + (i - match.start)) return null;
-  return { start, end: start + (match.end - match.start) };
+/** The pieces outside `spans` (file intervals) in order, copy pieces cut at their ends,
+ *  each with the gap it lies in; null when a piece other than copy crosses an end,
+ *  or (`written`) when a written byte is undrawn or in no piece. */
+function outsidePieces(pieces: readonly ShownPiece[], spans: readonly Span[], written: boolean): string[] | null {
+  const out: string[] = [];
+  const covered: Span[] = [];
+  const gap = (x: number) => spans.filter((s) => s.start < x || s.end <= x).length;
+  for (const p of pieces) {
+    const [a, b] = p.source;
+    const hits = spans.filter((s) => s.start < b && a < s.end || a === b && s.start < a && a < s.end);
+    if (hits.length && written && p.cls === "undrawn") return null;
+    for (const s of hits) covered.push({ start: Math.max(a, s.start), end: Math.min(b, s.end) });
+    if (hits.length && p.cls !== "copy") {
+      if (hits.length === 1 && hits[0].start <= a && b <= hits[0].end) continue;
+      return null;
+    }
+    let at = a;
+    for (const s of [...hits, { start: b, end: b }]) {
+      if (at < s.start || a === b) out.push(`${gap(at)}\0${p.kind}\0${p.cls}\0${p.text.slice(at - a, s.start - a)}`);
+      at = Math.max(at, s.end);
+      if (a === b) break;
+    }
+  }
+  covered.sort((x, y) => x.start - y.start);
+  const reach = (s: Span) => covered.reduce((r, c) => (c.start <= r && c.end > r ? c.end : r), s.start);
+  return written && spans.some((s) => reach(s) < s.end) ? null : out;
 }
 
-function splice(text: string, spans: readonly Span[], insert: (index: number) => string): string {
-  let out = text;
-  for (let i = spans.length - 1; i >= 0; i--) out = out.slice(0, spans[i].start) + insert(i) + out.slice(spans[i].end);
-  return out;
-}
-
-const overlaps = (a: Span, b: Span) => a.start < b.end && b.start < a.end;
-
-/** Plan replacing find's rendered occurrences `ordinals` (or all) of `query` in
- *  one block. Pure: reads nothing but its arguments and the parser. Cost: one
- *  split and one proof render when the alignment holds; otherwise O(matches ×
- *  MAX_CANDIDATES_PER_MATCH) proof renders. */
+/** Plan replacing find's shown occurrences `ordinals` (or all) of `query` in one
+ *  block. `drawnCounts`: the hits each mounted copy of the block draws; a copy
+ *  drawing another count than the block shows refuses the block. Pure but for the
+ *  parser and the window's drawing decisions. Cost: one pieces read, one re-read. */
 export function planBlockReplacement(
   raw: string,
   format: Format,
@@ -91,51 +109,36 @@ export function planBlockReplacement(
   replacement: string,
   ordinals: readonly number[] | "all",
   removeAccents: boolean,
-  renderedText: string = inPageFindRenderedText(raw, format),
+  drawnCounts: readonly number[] = [],
+  blockId?: string,
 ): BlockReplacementPlan {
   const q = query.trim();
-  const unchanged = (skipped: number): BlockReplacementPlan => ({ raw, replaced: 0, skipped });
-  const shown = q ? findTextOccurrences(renderedText, q, removeAccents) : [];
-  const targets = (ordinals === "all" ? shown.map((_, i) => i) : [...new Set(ordinals)].filter((i) => i >= 0 && i < shown.length))
-    .sort((a, b) => a - b);
-  if (!targets.length) return unchanged(0);
-  if (targets.length > SENTINEL_LIMIT) return unchanged(targets.length);
-  const hide = annotationInfo(facetsOf(raw, format).properties) ? HIDE_ALL : BUILTIN_HIDE;
-  const { visible, hidden } = splitProps(raw, hide, format);
-  // Refusal (in-scope scenario: malformed or hand-edited imported Markdown/Org
-  // whose property lines are not where the editor puts them): rejoining would
-  // rewrite bytes the user never touched, so the block is left as it is.
-  if (joinProps(visible, hidden, format, raw, hide) !== raw) return unchanged(targets.length);
-  const sentinel = (i: number) => String.fromCharCode(SENTINEL_BASE + i);
-  for (let i = 0; i < targets.length; i++) if (raw.includes(sentinel(i))) return unchanged(targets.length);
-
-  const proves = (spans: readonly Span[], matchIndexes: readonly number[]): boolean => {
-    const candidate = joinProps(splice(visible, spans, sentinel), hidden, format, raw, hide);
-    const expected = splice(renderedText, matchIndexes.map((m) => shown[m]), sentinel);
-    return inPageFindRenderedText(candidate, format) === expected;
-  };
-
-  const map = alignRenderedToVisible(renderedText, visible);
-  const aligned = targets.map((t) => alignedSpan(map, shown[t]));
-  let accepted: { target: number; span: Span }[] = [];
-  if (aligned.every((s): s is Span => !!s) && proves(aligned, targets)) {
-    accepted = targets.map((target, i) => ({ target, span: aligned[i]! }));
-  } else {
-    const occurrences = findTextOccurrences(visible, q, removeAccents);
-    for (let i = 0; i < targets.length; i++) {
-      const target = targets[i];
-      const free = (s: Span) => !accepted.some((a) => overlaps(a.span, s));
-      const candidates = [aligned[i], ...occurrences].filter((s): s is Span => !!s && free(s)).slice(0, MAX_CANDIDATES_PER_MATCH);
-      const proven = candidates.find((span) => proves([span], [target]));
-      if (proven) accepted.push({ target, span: proven });
-    }
-    accepted.sort((a, b) => a.span.start - b.span.start);
-    // The individually proven edits must also hold together.
-    if (accepted.length && !proves(accepted.map((a) => a.span), accepted.map((a) => a.target))) accepted = [];
+  const shown = inPageFindShownText(raw, format);
+  const hits = q ? findTextOccurrences(shown.text, q, removeAccents) : [];
+  const targeted = ordinals === "all" ? hits.map((_, i) => i) : [...new Set(ordinals)];
+  const unchanged = { raw, replaced: 0, skipped: targeted.length };
+  // The window draws an annotation's first line re-parsed, not the block's text.
+  if (!hits.length || drawnCounts.some((n) => n !== hits.length) || annotationInfo(facetsOf(raw, format).properties)) return unchanged;
+  const pieces = shownPieces(shown, blockId);
+  const spans: Span[] = [];
+  for (const t of targeted.filter((i) => i >= 0 && i < hits.length).sort((a, b) => a - b)) {
+    const matched = shown.text.slice(hits[t].start, hits[t].end);
+    const at = namesWholeClusters(matched, q, removeAccents) ? copyInterval(pieces, hits[t], raw, matched) : null;
+    if (at && !spans.some((s) => s.start < at.end && at.start < s.end)) spans.push(at);
   }
-  if (!accepted.length) return unchanged(targets.length);
-  const next = joinProps(splice(visible, accepted.map((a) => a.span), () => replacement), hidden, format, raw, hide);
-  return { raw: next, replaced: accepted.length, skipped: targets.length - accepted.length };
+  spans.sort((a, b) => a.start - b.start);
+  let next = raw;
+  for (const s of [...spans].reverse()) next = next.slice(0, s.start) + replacement + next.slice(s.end);
+  let shift = 0;
+  const written = spans.map((s) => {
+    const start = s.start + shift;
+    shift += replacement.length - (s.end - s.start);
+    return { start, end: start + replacement.length };
+  });
+  const before = outsidePieces(pieces, spans, false);
+  const after = spans.length ? outsidePieces(shownPieces(inPageFindShownText(next, format), blockId), written, true) : null;
+  if (!before || !after || JSON.stringify(before) !== JSON.stringify(after)) return unchanged;
+  return { raw: next, replaced: spans.length, skipped: targeted.length - spans.length };
 }
 
 export interface InPageReplaceOutcome {
@@ -171,7 +174,7 @@ function applyPlans(byBlock: Map<string, readonly number[] | "all">, query: stri
     if (!node) continue;
     const format = formatForBlock(id);
     const plan = planBlockReplacement(node.raw, format, query, replacement, ordinals, removeAccents,
-      inPageFindBlockText(id, node.raw, format));
+      inPageFindDrawnCounts(id, query), id);
     skipped += plan.skipped;
     if (plan.replaced && plan.raw !== node.raw) writes.push({ id, raw: plan.raw, replaced: plan.replaced });
   }

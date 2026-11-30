@@ -86,6 +86,26 @@ function __tine_raw_builtin_macro(name) {
 }
 
 /**
+ * A quote's callout lead as `[kind, title]`, or `null` (`tine_render::callout_lead`).
+ * @param {string} text
+ * @returns {string}
+ */
+function __tine_raw_callout_lead_json(text) {
+    let deferred2_0;
+    let deferred2_1;
+    try {
+        const ptr0 = passStringToWasm0(text, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.callout_lead_json(ptr0, len0);
+        deferred2_0 = ret[0];
+        deferred2_1 = ret[1];
+        return getStringFromWasm0(ret[0], ret[1]);
+    } finally {
+        wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
+    }
+}
+
+/**
  * Native group-field grammar: O(value bytes), no I/O; invalid tokens return null.
  * @param {string} value
  * @returns {string | undefined}
@@ -1367,6 +1387,31 @@ function __tine_raw_search_substring_spans_json(text, needle, limit, remove_acce
 }
 
 /**
+ * A block's shown text as pieces with their file positions in UTF-16 units, for
+ * Find, Replace and rendered Copy (`tine_render::shown`). O(block bytes).
+ * @param {string} raw
+ * @param {boolean} is_org
+ * @param {boolean} strip_links
+ * @param {boolean} remove_tags
+ * @param {boolean} remove_properties
+ * @returns {string}
+ */
+function __tine_raw_shown_text_json(raw, is_org, strip_links, remove_tags, remove_properties) {
+    let deferred2_0;
+    let deferred2_1;
+    try {
+        const ptr0 = passStringToWasm0(raw, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.shown_text_json(ptr0, len0, is_org, strip_links, remove_tags, remove_properties);
+        deferred2_0 = ret[0];
+        deferred2_1 = ret[1];
+        return getStringFromWasm0(ret[0], ret[1]);
+    } finally {
+        wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
+    }
+}
+
+/**
  * Split already-parsed linkable property values with the native separator.
  * O(value bytes), without parsing or I/O. Empty members retain their position.
  * @param {string} value
@@ -1851,6 +1896,7 @@ export const asset_rel_path = __tineGuard("asset_rel_path", __tine_raw_asset_rel
 export const block_may_have_logbook = __tineGuard("block_may_have_logbook", __tine_raw_block_may_have_logbook);
 export const block_reference_names = __tineGuard("block_reference_names", __tine_raw_block_reference_names);
 export const builtin_macro = __tineGuard("builtin_macro", __tine_raw_builtin_macro);
+export const callout_lead_json = __tineGuard("callout_lead_json", __tine_raw_callout_lead_json);
 export const canonical_group_field = __tineGuard("canonical_group_field", __tine_raw_canonical_group_field);
 export const color_only_styles = __tineGuard("color_only_styles", __tine_raw_color_only_styles);
 export const comment_quote = __tineGuard("comment_quote", __tine_raw_comment_quote);
@@ -1911,6 +1957,7 @@ export const search_matches = __tineGuard("search_matches", __tine_raw_search_ma
 export const search_query_json = __tineGuard("search_query_json", __tine_raw_search_query_json);
 export const search_spans_json = __tineGuard("search_spans_json", __tine_raw_search_spans_json);
 export const search_substring_spans_json = __tineGuard("search_substring_spans_json", __tine_raw_search_substring_spans_json);
+export const shown_text_json = __tineGuard("shown_text_json", __tine_raw_shown_text_json);
 export const split_linkable_property = __tineGuard("split_linkable_property", __tine_raw_split_linkable_property);
 export const task_checkbox_state = __tineGuard("task_checkbox_state", __tine_raw_task_checkbox_state);
 export const tine_key_aliases = __tineGuard("tine_key_aliases", __tine_raw_tine_key_aliases);

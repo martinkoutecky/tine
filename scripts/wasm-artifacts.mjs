@@ -24,9 +24,12 @@ export const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
 // trim saved 4.6k of the first build's overshoot.
 // 2026-11-30, the tine-text crate: the core ceiling moved to 4,801,000 (the module
 // measures 4,800,634 with tine-text's reader, lsdoc v0.5.16).
+// 2026-11-30, the tine-render crate: both ceilings rose by the measured cost of
+// shown text and the callout lead (parser 1,569,163 to 1,597,231, +28,068; core
+// 4,800,634 to 4,828,097, +27,463).
 export const wasmArtifacts = [
-  { dir: "src/render/wasm", feature: null, maxBytes: 1_570_000 },
-  { dir: "src/render/wasm-core", feature: "core", maxBytes: 4_801_000 },
+  { dir: "src/render/wasm", feature: null, maxBytes: 1_598_068 },
+  { dir: "src/render/wasm-core", feature: "core", maxBytes: 4_828_463 },
 ];
 
 /** The one size check for a vendored module, used before regeneration writes
@@ -36,7 +39,7 @@ export function assertWithinCeiling(dir, bytes, maxBytes) {
 }
 
 export function readLsdocTag() {
-  const manifests = ["tine-core", "tine-outline", "tine-text", "tine-query", "lsdoc-wasm", "tine-graph-features"];
+  const manifests = ["tine-core", "tine-outline", "tine-text", "tine-render", "tine-query", "lsdoc-wasm", "tine-graph-features"];
   const tags = manifests.map((name) => {
     const rel = `crates/${name}/Cargo.toml`;
     const pin = readFileSync(join(root, rel), "utf8").match(/lsdoc\s*=\s*\{[^}]*\btag\s*=\s*"([^"]+)"/);

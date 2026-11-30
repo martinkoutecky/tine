@@ -1,6 +1,8 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { initParser } from "./parse";
-import { renderedBlockText, type RenderedTextOptions } from "./renderedText";
+import type { RenderedTextOptions } from "./renderedText";
+import { shownText } from "./shownText";
+const renderedBlockText = (...a: Parameters<typeof shownText>): string => shownText(...a).text;
 import { exportOutline } from "../editor/exportText";
 
 beforeAll(async () => {

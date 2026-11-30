@@ -5,7 +5,8 @@
 // policies over parser-owned spans, shared with markup export.
 
 import { cleanInline, expandExportNodes } from "./exportMarkup";
-import { renderedBlockText, type RenderedTextOptions } from "../render/renderedText";
+import type { RenderedTextOptions } from "../render/renderedText";
+import { shownText } from "../render/shownText";
 import type { Format } from "../render/ast";
 import { projectExportNodes, exportCommentLabel, exportSourceRaw } from "./exportProjection";
 
@@ -73,7 +74,7 @@ export interface ExportNode {
  *  markers only exist in source. */
 function blockExportLines(n: ExportNode, opts: ExportOptions): string[] {
   if (opts.content === "rendered") {
-    const lines = renderedBlockText(n.raw, n.format ?? "md", {
+    const lines = shownText(n.raw, n.format ?? "md", {
       typographicGlyphs: opts.typographicGlyphs ?? false,
       stripLinks: opts.stripLinks,
       removeTags: opts.removeTags,
@@ -82,7 +83,7 @@ function blockExportLines(n: ExportNode, opts: ExportOptions): string[] {
       mathAsUnicode: opts.mathAsUnicode ?? false,
       resolveBlockRef: opts.resolveBlockRef,
       resolveMacro: opts.resolveMacro,
-    }).split("\n");
+    }).text.split("\n");
     if (n.comment) lines[0] = `[${exportCommentLabel(n)}] ${lines[0]}`;
     return lines;
   }

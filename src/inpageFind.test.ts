@@ -12,7 +12,7 @@ import {
   closeInPageFind,
   setInPageFindQuery,
 } from "./inpageFind";
-import { renderedBlockTextCallCountForTests, resetRenderedBlockTextCallCountForTests } from "./render/renderedText";
+import { shownTextCallCountForTests, resetShownTextCallCountForTests } from "./render/shownText";
 import { focusPane, resetPaneLayoutToSingle, restorePaneLayout } from "./panes";
 import { resetStore } from "./document";
 import { setDoc } from "./document/model";
@@ -41,7 +41,7 @@ const querySnapshot = (): PaneSnapshot => ({
 afterEach(() => {
   setGraphMeta(null);
   clearInPageFindRenderedTextCacheForTests();
-  resetRenderedBlockTextCallCountForTests();
+  resetShownTextCallCountForTests();
   resetStore();
   resetPaneLayoutToSingle(journalsSnapshot());
   document.body.innerHTML = "";
@@ -169,7 +169,7 @@ describe("in-page find model", () => {
 
     for (const query of ["n", "ne", "nee", "need"]) collectInPageFindMatches(blocks, query, "md");
 
-    expect(renderedBlockTextCallCountForTests()).toBe(80);
+    expect(shownTextCallCountForTests()).toBe(80);
   });
 
   it("searches both the journals feed and the routed split page", () => {

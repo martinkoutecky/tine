@@ -2246,12 +2246,6 @@ pub fn tine_core::render::parse_block(&str, bool) -> tine_text::block::BlockText
 pub fn tine_core::render::parse_inline_bounded(&str, &str) -> core::option::Option<alloc::vec::Vec<lsdoc::projection::Inline>>
 pub fn tine_core::render::parse_projection(&str, bool) -> (tine_text::block::BlockText, lsdoc::projection::Refs)
 pub fn tine_core::render::parse_text_bounded(&str, bool) -> core::option::Option<lsdoc::projection::Projection>
-pub mod tine_core::render_facets
-pub use tine_core::render_facets::RENDER_HIDDEN -> tine_outline::property_visibility::BUILTIN_HIDDEN
-pub fn tine_core::render_facets::is_render_hidden_page_prop(&str, &[alloc::string::String]) -> bool
-pub fn tine_core::render_facets::is_render_hidden_prop(&str, &[alloc::string::String]) -> bool
-pub fn tine_core::render_facets::normalize(&str) -> alloc::string::String
-pub fn tine_core::render_facets::task_checkbox_state(&str) -> core::option::Option<bool>
 pub mod tine_core::search_query
 pub use tine_core::search_query::<<tine_search::*>> -> tine_search
 pub mod tine_core::standalone_macro

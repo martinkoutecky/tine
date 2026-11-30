@@ -53,6 +53,7 @@ test-faults = ["tine-base/test-faults"]
 [dev-dependencies]
 # The integration tests link the library without `cfg(test)`.
 tine-core = { path = ".", features = ["test-faults"] }
+tine-render = { path = "../tine-render" }
 libc = "0.2"
 postcard = { version = "1", default-features = false, features = ["use-std"] }
 pretty_assertions = "1"

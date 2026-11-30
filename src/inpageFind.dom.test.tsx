@@ -9,9 +9,10 @@ import {
   openInPageFind,
   setInPageFindQuery,
   inPageFindActiveIndex, stepInPageFind, revealInPageFindMatch, refreshInPageFindHighlights,
+  inPageFindDrawnCounts,
 } from "./inpageFind";
 import { initParser } from "./render/parse";
-import { renderedBlockTextCallCountForTests, resetRenderedBlockTextCallCountForTests } from "./render/renderedText";
+import { shownTextCallCountForTests, resetShownTextCallCountForTests } from "./render/shownText";
 import { focusPane, resetPaneLayoutToSingle, restorePaneLayout, togglePaneMaximize } from "./panes";
 import { resetStore } from "./document";
 import { setDoc } from "./document/model";
@@ -37,7 +38,7 @@ afterEach(() => {
   closeInPageFind({ restoreFocus: false });
   document.body.innerHTML = "";
   clearInPageFindRenderedTextCacheForTests();
-  resetRenderedBlockTextCallCountForTests();
+  resetShownTextCallCountForTests();
   closeAllRightSidebarItems();
   resetStore();
   resetPaneLayoutToSingle(journalsSnapshot());
@@ -46,6 +47,17 @@ afterEach(() => {
 });
 
 describe("in-page find DOM scoping", () => {
+  it("counts the hits each drawn copy of a block shows, in the find pane only", () => {
+    restorePaneLayout({ kind: "pane", paneId: "main" }, new Map([["main", pageSnapshot("Host")]]), "main");
+    document.body.innerHTML = `<div data-pane-id="main">
+      <div class="ls-block" data-block-id="b"><div class="block-content">needle and needle</div></div>
+      <div class="ls-block" data-block-id="b"><div class="block-content">one needle</div></div></div>
+      <div data-pane-id="other"><div class="ls-block" data-block-id="b"><div class="block-content">needle</div></div></div>`;
+    openInPageFind();
+    expect(inPageFindDrawnCounts("b", "needle")).toEqual([2, 1]);
+    expect(inPageFindDrawnCounts("absent", "needle")).toEqual([]);
+  });
+
   it("finds displayed query-table and embed blocks outside the page tree once", () => {
     Object.defineProperty(Range.prototype, "getClientRects", { configurable: true, value: () => [] });
     setDoc({ loaded: true, feed: [], pages: [{ name: "Host", kind: "page", title: "Host", preBlock: null,
@@ -225,10 +237,10 @@ describe("in-page find DOM scoping", () => {
         await vi.advanceTimersByTimeAsync(25);
       }
 
-      expect(renderedBlockTextCallCountForTests()).toBe(0);
+      expect(shownTextCallCountForTests()).toBe(0);
       await vi.advanceTimersByTimeAsync(110);
       expect(inPageFindMatches()).toHaveLength(64);
-      expect(renderedBlockTextCallCountForTests()).toBe(64);
+      expect(shownTextCallCountForTests()).toBe(64);
     } finally {
       dispose();
       host.remove();

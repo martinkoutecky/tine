@@ -1,6 +1,6 @@
 //! Checkpoint-5 packet R (I-12): the render facts shared with the app.
 use tine_core::doc;
-use tine_core::render_facets::{
+use tine_render::render_facets::{
     is_render_hidden_page_prop, is_render_hidden_prop, normalize, task_checkbox_state,
     RENDER_HIDDEN,
 };

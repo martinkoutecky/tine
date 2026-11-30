@@ -2,7 +2,8 @@ import { revealOutlineBlock } from "./outlineViewport";
 import { revealFindSheetBlock } from "./sheet/find";
 import { batch, createMemo, createRoot, createSignal, onCleanup, untrack, type Accessor } from "solid-js";
 import { mainPages, pageByName, feedNames, revealNode, resolveBlockRef, onBlockRawChanged, node as docNode } from "./document";
-import { renderedBlockText, type RenderedTextOptions } from "./render/renderedText";
+import type { RenderedTextOptions } from "./render/renderedText";
+import { shownText, type ShownText } from "./render/shownText";
 import { renderedBlocks } from "./lazyObserve";
 import { createPendingFindHosts } from "./inpageFindHosts";
 import type { Format } from "./types";
@@ -83,7 +84,7 @@ function cachedRenderedBlockText(blockId: string, raw: string, format: Format): 
     renderedTextCache.set(blockId, cached);
     return cached.text;
   }
-  const text = renderedBlockText(raw, format, renderedTextOptions);
+  const text = shownText(raw, format, renderedTextOptions).text;
   renderedTextCache.set(blockId, { raw, format, text });
   while (renderedTextCache.size > RENDERED_TEXT_CACHE_LIMIT) {
     const oldest = renderedTextCache.keys().next().value;
@@ -93,16 +94,17 @@ function cachedRenderedBlockText(blockId: string, raw: string, format: Format): 
   return text;
 }
 
-/** The text find searches for one block: what the block shows, uncached. Replace
- *  re-renders a candidate raw with it to prove an edit lands on the occurrence
- *  find showed (src/inpageReplace.ts). O(block bytes), one parse. */
-export function inPageFindRenderedText(raw: string, format: Format): string {
-  return renderedBlockText(raw, format, renderedTextOptions);
+/** What find searches in one block, with its pieces, uncached. Replace reads the
+ *  pieces of a block and of its candidate raw (src/inpageReplace.ts). O(block bytes). */
+export function inPageFindShownText(raw: string, format: Format): ShownText {
+  return shownText(raw, format, renderedTextOptions);
 }
 
-/** The cached form of {@link inPageFindRenderedText} that the match walk reads. */
-export function inPageFindBlockText(blockId: string, raw: string, format: Format): string {
-  return cachedRenderedBlockText(blockId, raw, format);
+/** The hits of `query` each mounted copy of `blockId` in find's pane draws (the
+ *  paint's own count); empty when none is mounted. O(copies × block DOM). */
+export function inPageFindDrawnCounts(blockId: string, query: string): number[] {
+  const copies = findScopeElement(currentFindPaneId())?.querySelectorAll<HTMLElement>(blockSelector(blockId)) ?? [];
+  return Array.from(copies, findBlockTextRoot).flatMap((root) => (root ? [textRanges(root, query).length] : []));
 }
 
 export function clearInPageFindRenderedTextCacheForTests() {

@@ -28,6 +28,7 @@ import { QueryMacro } from "../components/Macro";
 import { hasQueryMacroCandidate, queryMacroRenderExtents, queryMacroRenderRun } from "./queryMacroRender";
 import { PeekContext } from "./PeekPopup";
 import { CodeLanguage } from "./CodeLanguage";
+import { callout_lead_json } from "./wasm/lsdoc_wasm.js";
 
 function escapeHtml(code: string): string {
   return code.replace(/&/g, "&amp;").replace(/</g, "&lt;");
@@ -251,11 +252,11 @@ function renderBlock(b: AstBlock, blockId?: string, macroExpansion = false, form
 // paragraph's leading plain text is `[!TYPE] …` — re-detect it. (Org `#+BEGIN_NOTE`
 // is a `custom` block, handled in renderCustom.) Otherwise render a blockquote.
 // The lead run is returned too: the view draws the title as raw text, and so does the editor.
-export function calloutLead(b: Extract<AstBlock, { kind: "quote" }>): { lead: AstInline; match: RegExpExecArray } | null {
+export function calloutLead(b: Extract<AstBlock, { kind: "quote" }>): { lead: AstInline; match: [unused: string, kind: string, title: string] } | null {
   const first = b.children[0];
   const lead = first?.kind === "paragraph" ? first.inline[0] : undefined;
-  const match = lead?.k === "plain" ? /^\[!(\w+)\]\s*(.*)$/.exec(lead.text) : null;
-  return lead && match ? { lead, match } : null;
+  const found: [string, string] | null = lead?.k === "plain" ? JSON.parse(callout_lead_json(lead.text)) : null;
+  return lead && found ? { lead, match: ["", ...found] } : null;
 }
 
 function renderQuote(b: Extract<AstBlock, { kind: "quote" }>, blockId?: string, macroExpansion = false, format: Format = "md", tableOptions?: TableV2Options): JSX.Element {

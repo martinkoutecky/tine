@@ -10,7 +10,9 @@ import type { JSX } from "solid-js";
 import { AstBody } from "./body";
 import { initParser } from "./parse";
 import { setGraphMeta } from "../graphSession";
-import { renderedBlockText, type RenderedTextOptions } from "./renderedText";
+import type { RenderedTextOptions } from "./renderedText";
+import { shownText } from "./shownText";
+const renderedBlockText = (...a: Parameters<typeof shownText>): string => shownText(...a).text;
 import { MACRO_EXPANSION_LIMIT_LABEL, MAX_MACRO_EXPANSIONS } from "./expansionBudget";
 
 beforeAll(async () => {

@@ -67,6 +67,81 @@ describe("planBlockReplacement: only what find shows, only where the editor edit
   });
 });
 
+// REG-REPLACE-SHOWN-TEXT: Replace writes only text the window draws as the file
+// holds it; every other targeted match is left alone and counted as skipped.
+describe("planBlockReplacement: only text the window draws character for character", () => {
+  const refused = (raw: string, query: string, replacement = "X", ordinals: readonly number[] | "all" = "all", format: "md" | "org" = "md") => {
+    const p = planBlockReplacement(raw, format, query, replacement, ordinals, true);
+    expect(p.raw, `${query} in ${raw}`).toBe(raw);
+    expect(p.replaced).toBe(0);
+    expect(p.skipped).toBeGreaterThan(0);
+  };
+
+  it("leaves query input, a query block's body and an annotation's text alone", () => {
+    refused("see {{query (and [[a]] needle)}}", "needle");
+    refused("{{query \"a}} needle\"}} after", "needle");
+    refused("#+BEGIN_QUERY\n{:title \"needle\"}\n#+END_QUERY", "needle");
+    refused("needle highlight\nls-type:: annotation\nhl-page:: 2", "needle");
+  });
+
+  it("leaves a callout's kind alone and writes its title", () => {
+    refused("> [!NOTE] needle\n> body", "NOTE");
+    refused("> [!NOTE]\n> needle body", "NOTE");
+    expect(plan("> [!NOTE] needle\n> body", "needle", "X").raw).toBe("> [!NOTE] X\n> body");
+  });
+
+  it("does not replace a whole emoji for a joiner, keycap or skin tone alone", () => {
+    for (const accents of [true, false]) {
+      for (const [raw, query] of [["a 🧑‍💻 b", "‍"], ["a 1️⃣ b", "⃣"], ["a 👍🏽 b", "🏽"]]) {
+        expect(planBlockReplacement(raw, "md", query, "X", "all", accents).raw).toBe(raw);
+      }
+    }
+    refused("a 1⃣ b", "1");
+    refused("a 1️⃣ b", "1");
+    refused("👍🏽 b", "👍");
+    refused("a 🧑‍💻 b", "🧑");
+    expect(plan("a 👍🏽 b", "👍🏽", "X").raw).toBe("a X b");
+    expect(plan("a café b", "cafe", "X").raw).toBe("a X b");
+  });
+
+  it("does not write a replacement that would become a task marker or a hidden property", () => {
+    refused("needle work", "needle", "DOING");
+    refused("text\nneedle", "needle", `id:: ${ID}`);
+  });
+
+  it("refuses a block whose drawn hits differ from its shown hits, and counts ordinals past the text", () => {
+    const p = planBlockReplacement("a\nb later ab", "md", "ab", "X", [0], true, [2]);
+    expect(p).toEqual({ raw: "a\nb later ab", replaced: 0, skipped: 1 });
+    expect(planBlockReplacement("foo", "md", "foo", "X", [0, 3], true)).toEqual({ raw: "X", replaced: 1, skipped: 1 });
+  });
+
+  it("refuses hidden source: block refs, embeds, macros, link destinations in a property, markup brackets", () => {
+    refused(`see ((${ID}))`, "6501f00a");
+    refused("{{embed [[e]]}}", "e");
+    refused("text\nsrc:: [label](https://e.org/needle)", "needle");
+    refused("a $needle^2$ b", "needle");
+    refused("a [[needle]] b", "[[");
+    refused("a\nb", "a\nb");
+    refused("a <b>needle</b> b", "<b>");
+    refused("a \\*needle\\* b", "*");
+    expect(plan("a <needle@e.org> b", "needle", "X").raw).toBe("a <X@e.org> b");
+    expect(plan("a <b>needle</b> b", "needle", "X").raw).toBe("a <b>X</b> b");
+    expect(plan("text\nsrc:: [needle](https://e.org/x)", "needle", "X").raw).toBe("text\nsrc:: [X](https://e.org/x)");
+    expect(plan("text\nsrc:: [[needle page]]", "needle", "X").raw).toBe("text\nsrc:: [[X page]]");
+  });
+
+  it("writes a footnote name and Markdown's literal entity, not Org's entity", () => {
+    expect(plan("a[^needle] b", "needle", "X").raw).toBe("a[^X] b");
+    expect(plan("R&amp;D", "R&amp;D", "X").raw).toBe("X");
+    refused("R \\amp D", "&", "X", "all", "org");
+  });
+
+  it("writes only the match in a block with property lines after its body", () => {
+    const raw = "a:: 1\nneedle body\nb:: 2";
+    expect(plan(raw, "needle", "X")).toEqual({ raw: "a:: 1\nX body\nb:: 2", replaced: 1, skipped: 0 });
+  });
+});
+
 let serial = 0;
 const block = (raw: string, children: BlockDto[] = []): BlockDto => ({ id: `rp-${++serial}`, raw, collapsed: false, children });
 const pageDto = (name: string, blocks: BlockDto[], extra: Pick<PageDto, "read_only"> = {}): PageDto & { id: string; rev: string } => ({

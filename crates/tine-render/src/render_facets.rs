@@ -12,8 +12,8 @@
 pub use tine_outline::property_visibility::BUILTIN_HIDDEN as RENDER_HIDDEN;
 
 /// A property key's comparison form: trimmed, ASCII-lowercased, spaces and
-/// underscores as hyphens. Byte-for-byte `doc::property_key_norm`;
-/// `tests/og_r_render_facets.rs` pins the two together because this file cannot
+/// underscores as hyphens. Byte-for-byte tine-core `doc::property_key_norm`;
+/// `tine-core/tests/og_r_render_facets.rs` pins the two together because this file cannot
 /// depend on `doc`.
 pub fn normalize(key: &str) -> String {
     tine_outline::property_visibility::normalize(key)
@@ -62,7 +62,7 @@ pub fn is_render_hidden_page_prop(key: &str, user_hidden: &[String]) -> bool {
 /// The checkbox a task marker draws: `Some(true)` checked (`DONE`),
 /// `Some(false)` an empty box (every open marker), `None` no box (`CANCELED`,
 /// `CANCELLED`, anything that is not a task marker). OG `block-checkbox`.
-/// `tests/og_r_render_facets.rs` pins the marker set to `doc::MARKERS` and the
+/// `tine-core/tests/og_r_render_facets.rs` pins the marker set to tine-core `doc::MARKERS` and the
 /// app's `taskCheckboxState` (`src/markers.ts`) tests assert the same table.
 pub fn task_checkbox_state(marker: &str) -> Option<bool> {
     match marker {

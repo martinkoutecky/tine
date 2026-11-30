@@ -2610,6 +2610,7 @@ dependencies = [
  "tine-graph-features",
  "tine-outline",
  "tine-query",
+ "tine-render",
  "tine-search",
  "tine-store",
  "tine-text",
@@ -5201,6 +5202,7 @@ dependencies = [
  "tine-core",
  "tine-outline",
  "tine-query",
+ "tine-render",
  "tine-search",
  "tine-text",
  "unicode-normalization",
@@ -5241,6 +5243,7 @@ dependencies = [
  "tine-graph-features",
  "tine-guide",
  "tine-query",
+ "tine-render",
  "tine-store",
  "tine-text",
 ]
@@ -5302,6 +5305,18 @@ dependencies = [
  "tine-base",
  "tine-config",
  "tine-outline",
+ "tine-text",
+]
+
+[[package]]
+name = "tine-render"
+version = "0.10.0-beta.3"
+dependencies = [
+ "lsdoc",
+ "serde",
+ "serde_json",
+ "tine-outline",
+ "tine-query",
  "tine-text",
 ]
 

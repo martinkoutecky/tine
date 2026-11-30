@@ -21,7 +21,7 @@ export { propertyKeyNorm };
 // Property keys NOT shown as rendered chips (id/uuid/collapsed + Logseq internals
 // + display-only keys, `tine.*`, `logseq.table.*`, and the user's
 // `:block-hidden-properties`). ONE answerer for Block.tsx's live chip filter,
-// body.tsx's renderProps and the static export: crates/tine-core/src/render_facets.rs,
+// body.tsx's renderProps and the static export: crates/tine-render/src/render_facets.rs,
 // reached through the WASM bridge (I-12, no TS twin of the key list).
 //
 // The editor and both rendered surfaces share Rust's built-ins. Each rendered
