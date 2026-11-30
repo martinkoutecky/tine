@@ -365,13 +365,23 @@ mutations = ".rename=1"
 
 [[site]]
 file = "crates/tine-files/src/atomic_file.rs"
+fn = "PreparedWrite::unmove"
+domain = "primitive"
+guard = ""
+test = ""
+oracle = false
+note = "Shared I/O primitive; target policy belongs to the caller. Own body is censused separately; no independent oracle claim. When no exchange happened, Tine's temp goes back from its displaced name to its temp name with no-replace, never touching the page path; tested by a_failed_exchange_leaves_no_displaced_name."
+mutations = "no_replace::move_file_noreplace=1"
+
+[[site]]
+file = "crates/tine-files/src/atomic_file.rs"
 fn = "PreparedWrite::publish_if"
 domain = "primitive"
 guard = ""
 test = ""
 oracle = false
 note = "Shared I/O primitive; target policy belongs to the caller. Own body is censused separately; no independent oracle claim."
-mutations = ".rename=1, no_replace::move_file_noreplace=1, rename_replace=1"
+mutations = ".rename=1, rename_replace=1"
 
 [[site]]
 file = "crates/tine-files/src/atomic_file.rs"

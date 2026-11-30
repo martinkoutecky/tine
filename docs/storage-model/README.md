@@ -113,8 +113,8 @@ every profile, allowing only the two explicitly named newly refused creating
 flushes. Detailed ITF, comparison and mutant logs live in `artifacts/sb1-model/`.
 
 **Accepted, not losses** (SPEC-s2 §5, SPEC-s3 §3):
-- R1: another program writing a file between Tine's guard check and its rename. Its text is overwritten. No
-  portable OS mechanism closes this window.
+- R1: another program writing a file between Tine's guard check and its rename. Where a page replace is an
+  ordinary rename (see the storage contract), its text is overwritten. No portable OS mechanism closes this window.
 - R3: a weak filesystem that reverts a save it acknowledged, on a power cut.
 - An external write after Tine's published save (it wins).
 - Text Tine never acknowledged: unsent input lost by a window reload, a renderer crash or an OS kill of a

@@ -48,8 +48,7 @@ each `.displaced` name in the pages and journals folders (with their
 subfolders) and the top of `logseq/` is taken by its kind: a regular file
 becomes such a conflict copy, a directory moves back to its page's name when
 nothing stands there, anything else stays; nothing is deleted. One temporary
-file, two fsyncs and one rename per create (two per replace where the exchange
-is honoured, three when it displaced a directory), whether the source is bytes or a
+file, two fsyncs and one rename per create, whether the source is bytes or a
 byte-capped open file (on Windows a graph folder's rename is write-through and
 its directory is not flushed). Restore's directory-handle copy and a streamed
 create's stage use the fixed form `.tine-{kind}-{unique}.tmp` instead (matched

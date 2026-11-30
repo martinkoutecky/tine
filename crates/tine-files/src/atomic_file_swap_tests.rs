@@ -633,3 +633,18 @@ fn a_refused_exchange_is_the_rename_and_is_remembered() {
     assert!(status.success());
     assert!(scratch.path().join("passed").exists(), "the worker ran");
 }
+
+/// An exchange that fails for another reason (a locked or immutable page):
+/// the error is returned, and the temp leaves the displaced name, so no copy
+/// of Tine's own bytes is left for launch.
+#[cfg(unix)]
+#[test]
+fn a_failed_exchange_leaves_no_displaced_name() {
+    let (dir, page) = fixture();
+    let mut prepared = prepare(&page);
+    on_step(&page, "exchange", || Err(io::Error::from_raw_os_error(1)));
+    prepared.publish_if(Some(BASE), || Ok(())).unwrap_err();
+    drop(prepared);
+    assert_eq!(fs::read(&page).unwrap(), BASE);
+    assert_eq!(names(dir.path()), ["a.md"]);
+}

@@ -607,10 +607,7 @@ impl PreparedWrite {
             Swap::Done => self.keep(expected),
             Swap::Absent { page: true } => {
                 // The target is gone; the temp goes back to its name.
-                if super::no_replace::move_file_noreplace(&self.displaced, &self.temporary).is_ok()
-                {
-                    self.published = false;
-                }
+                self.unmove();
                 Ok(Published::Changed { absent: true })
             }
             Swap::Absent { page: false } => Err(io::Error::new(
@@ -622,11 +619,24 @@ impl PreparedWrite {
                     true => &self.displaced,
                     false => &self.temporary,
                 };
-                rename_replace(source, &self.target)
-                    .map_err(at("rename temporary file over target"))?;
+                if let Err(error) = rename_replace(source, &self.target) {
+                    self.unmove();
+                    return Err(at("rename temporary file over target")(error));
+                }
                 self.published = true;
                 Ok(Published::Done)
             }
+        }
+    }
+
+    /// The temp back from its displaced name to the temp name when no
+    /// exchange happened, so `Drop` removes it and launch never finds Tine's
+    /// own bytes under a displaced name. A no-op when it never moved.
+    fn unmove(&mut self) {
+        if self.published
+            && super::no_replace::move_file_noreplace(&self.displaced, &self.temporary).is_ok()
+        {
+            self.published = false;
         }
     }
 
@@ -638,7 +648,8 @@ impl PreparedWrite {
     /// or this filesystem refuses one, which
     /// is remembered by device for the process so the next save skips both
     /// steps. `Absent`: ENOENT, `page` when the target is the missing
-    /// name. Any other error is returned, the target untouched.
+    /// name. Any other error is returned, the target untouched and the temp
+    /// back under its temp name.
     fn swap(&mut self) -> io::Result<Swap> {
         if !self.swaps {
             return Ok(Swap::Refused);
@@ -677,7 +688,10 @@ impl PreparedWrite {
                 Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(Swap::Absent {
                     page: fs::symlink_metadata(&self.displaced).is_ok(),
                 }),
-                Err(error) => Err(at("exchange the displaced name with the target")(error)),
+                Err(error) => {
+                    self.unmove();
+                    Err(at("exchange the displaced name with the target")(error))
+                }
             }
         }
         #[cfg(target_os = "windows")]
