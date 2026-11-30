@@ -4,7 +4,7 @@ import { beginPageHeaderEdit, carryUnfinished, isDirty, loadFeed, moveBlockFeed,
 import { backend } from "../../backend";
 import { doc, setDoc } from "../model";
 import { loadSingle } from "../workingSet";
-import { moveBlock } from "../edits/moves";
+import { moveBlocksRelative } from "../edits/moves";
 import { pushUndo, undo } from "../history";
 import { capturePages, persistTransfer } from "./wiring";
 import { bindTestHost } from "./wiring.test.support";
@@ -31,7 +31,7 @@ function loadPair(): void {
 
 it("L2-14: a drag across pages with no page host leaves the block in its source and says so", async () => {
   loadPair();
-  await moveBlock("Src", null, pageByName("Dst")!.roots.length, "Dst");
+  await moveBlocksRelative(["Src"], pageByName("Dst")!.roots.at(-1)!, "after");
   expect(doc.byId.Src.page).toBe("Src");
   expect(pageByName("Src")!.roots).toEqual(["Src"]);
   expect(pageByName("Dst")!.roots).toEqual(["Dst"]);

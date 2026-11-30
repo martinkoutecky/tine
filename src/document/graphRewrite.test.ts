@@ -8,7 +8,7 @@ import { createPage } from "./host/wiring";
 import { bindTestHost } from "./host/wiring.test.support";
 import { setRaw } from "./edits/blocks";
 import { pasteClipboardPayload } from "./edits/paste";
-import { moveBlock, moveItem } from "./edits/moves";
+import { moveBlocksRelative, moveItem } from "./edits/moves";
 import { installRenameRefreshHandler, renamePageOnDisk } from "./graphRewrite";
 import { graphRewriteFrozen } from "./graphRewriteState";
 import { bumpGraphEpoch, graphMeta, setGraphMeta } from "../graphSession";
@@ -35,7 +35,7 @@ it("refuses typing, paste, and move while rename IPC is in flight", async () => 
   await vi.waitFor(() => expect(rename).toHaveBeenCalledTimes(1));
   setRaw("a", "typed", { timetracking: false });
   moveItem("a", 1);
-  await moveBlock("a", null, 2);
+  await moveBlocksRelative(["a"], "b", "after");
   expect(doc.byId.a.raw).toBe("first");
   expect(doc.pages[0].roots).toEqual(["a", "b"]);
   // The paste intent shares blockWritable with typing and moves.

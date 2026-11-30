@@ -5,7 +5,7 @@
 import { afterEach, beforeEach, expect, it, vi, type MockInstance } from "vitest";
 import { backend, type Backend } from "../../backend";
 import { setToasts, toasts } from "../../toasts";
-import { deletePage, isConflicted, loadFeed, moveBlock, pageByName, resetStore } from "../index";
+import { deletePage, isConflicted, loadFeed, moveBlocksRelative, pageByName, resetStore } from "../index";
 import { startEditing } from "../../editorController";
 import { acceptPageMoves, bindTestHost, type TestHost } from "../host/wiring.test.support";
 import type { PageDto } from "../../types";
@@ -16,6 +16,7 @@ const page = (name: string, blocks: typeof moved[] = []) => ({
   pre_block: null, rev: `${name}-rev`, blocks,
 });
 const staying = { id: "delete-group-stay", raw: "Y", collapsed: false, children: [] };
+const receiving = { id: "delete-group-receive", raw: "Z", collapsed: false, children: [] };
 const raws = (dto: PageDto) => dto.blocks.map((block) => block.raw);
 
 beforeEach(() => { resetStore(); setToasts([]); });
@@ -23,7 +24,7 @@ afterEach(() => { vi.restoreAllMocks(); resetStore(); });
 
 async function setup(holdA = false): Promise<{ host: TestHost; move: MockInstance<Backend["pageMove"]>;
   remove: MockInstance<Backend["pageDelete"]>; submit: MockInstance<Backend["pageSubmit"]> }> {
-  loadFeed([page("A", holdA ? [moved, staying] : [moved]), page("B")]);
+  loadFeed([page("A", holdA ? [moved, staying] : [moved]), page("B", [receiving])]);
   const host = await bindTestHost();
   // The user is editing A's other block: the window holds A, so the host's
   // mail for A reaches it.
@@ -31,7 +32,7 @@ async function setup(holdA = false): Promise<{ host: TestHost; move: MockInstanc
   const move = acceptPageMoves();
   const submit = vi.spyOn(backend(), "pageSubmit");
   const remove = vi.spyOn(backend(), "pageDelete").mockResolvedValue("applied");
-  await moveBlock(moved.id, null, 0, "B");
+  await moveBlocksRelative([moved.id], receiving.id, "before");
   await vi.waitFor(() => expect(move).toHaveBeenCalledOnce());
   return { host, move, remove, submit };
 }
@@ -42,7 +43,7 @@ it.each(["A", "B"])("P1: deleting %s after a cross-page move sends the move as o
   expect(move).toHaveBeenCalledOnce();
   const [, , [sourceKey, sourceDto], [receiverKey, receiverDto]] = move.mock.calls[0];
   expect([sourceKey, raws(sourceDto)]).toEqual(["pages/A.md", []]);
-  expect([receiverKey, raws(receiverDto)]).toEqual(["pages/B.md", ["X"]]);
+  expect([receiverKey, raws(receiverDto)]).toEqual(["pages/B.md", ["X", "Z"]]);
   expect(submit).not.toHaveBeenCalled();
   expect(remove).toHaveBeenCalledOnce();
   expect(remove.mock.calls[0].slice(1, 3)).toEqual([name, "page"]);

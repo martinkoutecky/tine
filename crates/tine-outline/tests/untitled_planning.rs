@@ -2,6 +2,7 @@
 //! empty first line (`-` then `  SCHEDULED: <d>`), because Logseq reads a
 //! block's first line as its title and takes no date from it. Enter and merge
 //! on that shape keep the date off the first line.
+use crate::support;
 use tine_outline::outline::{self, Format, KeySource, OutlinePage, Verb};
 
 const S: &str = "SCHEDULED: <2026-10-03 Sat>";
@@ -18,7 +19,7 @@ fn page(format: Format, a: &str, b: &str) -> OutlinePage {
 fn run(page: OutlinePage, verb: Verb) -> OutlinePage {
     let change = outline::apply(&[page.clone()], &verb, &KeySource::default()).unwrap();
     let mut page = page;
-    change.pages[0].apply_to(&mut page);
+    change.apply_to(&mut page);
     page
 }
 
@@ -45,17 +46,21 @@ fn enter_at_the_date_line_keeps_the_empty_first_line() {
         for raw in [format!("\n{S}"), format!("\n{S}\n{LB}")] {
             for offset in [0, 1] {
                 let after = split(format, &raw, offset);
-                assert_eq!(after.blocks["a"].raw, raw, "{format:?} {raw:?} at {offset}");
+                assert_eq!(
+                    support::raw(&after.blocks["a"]),
+                    *raw,
+                    "{format:?} {raw:?} at {offset}"
+                );
                 assert_eq!(after.roots.len(), 3, "{raw:?}");
                 assert_eq!(after.roots[1], "a", "the new empty block goes before");
-                assert_eq!(after.blocks[&after.roots[0]].raw, "");
+                assert_eq!(support::raw(&after.blocks[&after.roots[0]]), "");
             }
         }
     }
     // A titled block splits as before.
     let after = split(Format::Md, &format!("x\n{S}"), 1);
-    assert_eq!(after.blocks["a"].raw, "x");
-    assert_eq!(after.blocks[&after.roots[1]].raw, S);
+    assert_eq!(support::raw(&after.blocks["a"]), "x");
+    assert_eq!(support::raw(&after.blocks[&after.roots[1]]), S);
 }
 
 /// Merging the new shape into the block before it joins the texts at the empty
@@ -71,8 +76,13 @@ fn merging_the_new_shape_keeps_the_date_on_its_own_line() {
                 absorbed_referenced: false,
             },
         );
-        assert_eq!(after.blocks["a"].raw, format!("x\n{S}"), "{format:?}");
-        let regions = tine_outline::block_regions::parse(&after.blocks["a"].raw, format.is_org());
+        assert_eq!(
+            support::raw(&after.blocks["a"]),
+            format!("x\n{S}"),
+            "{format:?}"
+        );
+        let regions =
+            tine_outline::block_regions::parse(&support::raw(&after.blocks["a"]), format.is_org());
         assert!(regions.planning.iter().any(|p| p.kind == "Scheduled"));
     }
 }

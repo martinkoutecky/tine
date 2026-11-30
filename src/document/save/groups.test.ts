@@ -9,7 +9,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { backend } from "../../backend";
 import { cycleSelectionTasks, deleteSelection, ensurePageLoaded, extendSelectionTo, flushAll, flushPage, insertEmptyChildBlock,
-  isConflicted, loadFeed, moveBlock, pageByName, resetStore, selectBlock, setRaw, undo } from "../index";
+  isConflicted, loadFeed, moveBlocksRelative, pageByName, resetStore, selectBlock, setRaw, undo } from "../index";
 import { doc } from "../model";
 import { carryUnfinished } from "../edits/carry";
 import { journalTitle } from "../../journal";
@@ -26,6 +26,8 @@ const block = (raw: string): BlockDto => ({ id: `group-${++serial}`, raw, collap
 const page = (name: string, raws: string[], id = `pages/${name}.md`): PageRead => ({
   id, name, title: name, kind: "page", pre_block: null, rev: `initial-${name}`, blocks: raws.map(block),
 });
+/** Drag `id` onto the top of page `name`, before its first block. */
+const dragToTop = (id: string, name: string) => moveBlocksRelative([id], pageByName(name)!.roots[0], "before");
 const memory = (name: string) => pageByName(name)?.roots.map((id) => doc.byId[id].raw) ?? [];
 const raws = (dto: PageDto) => dto.blocks.map((b) => b.raw);
 const deferred = <T,>() => {
@@ -122,9 +124,9 @@ describe("multi-page edits on the page host", () => {
   // prefix and in exactly one at the end.
   it("B3/N2: chained moves keep the block in exactly one page, the display matching the files", async () => {
     const moved = block("X");
-    const { log, disk } = await load([{ ...page("A", []), blocks: [moved] }, page("B", []), page("C", [])]);
-    await moveBlock(moved.id, null, 0, "B");
-    await moveBlock(moved.id, null, 0, "C");
+    const { log, disk } = await load([{ ...page("A", []), blocks: [moved] }, page("B", ["b"]), page("C", ["c"])]);
+    await dragToTop(moved.id, "B");
+    await dragToTop(moved.id, "C");
     expect(await flushAll()).toBe(true);
     await vi.waitFor(() => expect(log.filter((request) => !request.refused).length).toBeGreaterThanOrEqual(1));
     await vi.waitFor(() => expect({ A: memory("A"), B: memory("B"), C: memory("C") }).toEqual(disk()));
@@ -136,13 +138,13 @@ describe("multi-page edits on the page host", () => {
 
   it("S1: a single send in flight finishes before the move snapshots that page", async () => {
     const moved = block("X");
-    const { log, control, disk } = await load([{ ...page("A", []), blocks: [moved] }, page("B", [])]);
+    const { log, control, disk } = await load([{ ...page("A", []), blocks: [moved] }, page("B", ["b"])]);
     const prior = deferred<void>();
     control.hold = prior.promise;
     setRaw(moved.id, "X edited");
     const first = flushPage("A");
     await vi.waitFor(() => expect(log).toHaveLength(1));
-    const moving = moveBlock(moved.id, null, 0, "B");
+    const moving = dragToTop(moved.id, "B");
     await Promise.resolve();
     expect(log).toHaveLength(1);
     prior.resolve();
@@ -153,8 +155,8 @@ describe("multi-page edits on the page host", () => {
     expect(log.map((request) => request.request)).toEqual(["submit", "move"]);
     const [source, receiver] = log[1].pages;
     expect([source.name, raws(source)]).toEqual(["A", []]);
-    expect([receiver.name, raws(receiver)]).toEqual(["B", ["X edited"]]);
-    expect(disk()).toEqual({ A: [], B: ["X edited"] });
+    expect([receiver.name, raws(receiver)]).toEqual(["B", ["X edited", "b"]]);
+    expect(disk()).toEqual({ A: [], B: ["X edited", "b"] });
   });
 
   // STEP3 §8 step 1: a move's endpoints are read-only while it runs, so "no
@@ -162,17 +164,17 @@ describe("multi-page edits on the page host", () => {
   // sends it after the move, it is never silently dropped.
   it("X3: an edit typed on an endpoint while its move is in flight is refused or saved, never dropped", async () => {
     const moved = block("X"), keeper = block("keeper");
-    const { log, control, disk } = await load([{ ...page("A", []), blocks: [moved, keeper] }, page("B", [])]);
+    const { log, control, disk } = await load([{ ...page("A", []), blocks: [moved, keeper] }, page("B", ["b"])]);
     const pending = deferred<void>();
     control.hold = pending.promise;
-    const moving = moveBlock(moved.id, null, 0, "B");
+    const moving = dragToTop(moved.id, "B");
     await vi.waitFor(() => expect(log).toHaveLength(1));
     setRaw(keeper.id, "later");
     const accepted = memory("A").includes("later");
     pending.resolve();
     await moving;
     expect(await flushAll()).toBe(true);
-    expect(disk().B).toEqual(["X"]);
+    expect(disk().B).toEqual(["X", "b"]);
     if (accepted) {
       expect(memory("A"), "an accepted edit on a move endpoint stays on screen").toEqual(["later"]);
       expect(disk().A, "an accepted edit on a move endpoint reaches the file").toEqual(["later"]);
@@ -183,22 +185,22 @@ describe("multi-page edits on the page host", () => {
 
   it("X1/X2/N3: an undo during an in-flight move waits, and the later undo moves the block back in one request", async () => {
     const moved = block("X");
-    const { log, control, disk } = await load([{ ...page("A", []), blocks: [moved] }, page("B", [])]);
+    const { log, control, disk } = await load([{ ...page("A", []), blocks: [moved] }, page("B", ["b"])]);
     const pending = deferred<void>();
     control.hold = pending.promise;
-    const moving = moveBlock(moved.id, null, 0, "B");
+    const moving = dragToTop(moved.id, "B");
     await vi.waitFor(() => expect(log).toHaveLength(1));
     expect(undo()).toBe(false);
     pending.resolve();
     await moving;
     expect(await flushAll()).toBe(true);
-    await vi.waitFor(() => expect(memory("B")).toEqual(["X"]));
+    await vi.waitFor(() => expect(memory("B")).toEqual(["X", "b"]));
     expect(undo()).toBe(true);
     await vi.waitFor(() => expect(log).toHaveLength(2));
     expect(await flushAll()).toBe(true);
     expect(log.map((request) => request.request)).toEqual(["move", "move"]);
-    expect(log[1].pages.map((dto) => [dto.name, raws(dto)]).sort()).toEqual([["A", ["X"]], ["B", []]]);
-    expect(disk()).toEqual({ A: ["X"], B: [] });
+    expect(log[1].pages.map((dto) => [dto.name, raws(dto)]).sort()).toEqual([["A", ["X"]], ["B", ["b"]]]);
+    expect(disk()).toEqual({ A: ["X"], B: ["b"] });
     await vi.waitFor(() => expect(memory("A")).toEqual(["X"]));
   });
 
@@ -208,7 +210,7 @@ describe("multi-page edits on the page host", () => {
   it("undo of a landed cross-page move writes both pages in one request, and a refusal writes neither", async () => {
     const moved = block("X");
     const { log, control, disk } = await load([{ ...page("A", []), blocks: [moved, block("a")] }, page("B", ["b"])]);
-    await moveBlock(moved.id, null, 0, "B");
+    await dragToTop(moved.id, "B");
     expect(await flushAll()).toBe(true);
     await vi.waitFor(() => expect(disk()).toEqual({ A: ["a"], B: ["X", "b"] }));
 
@@ -265,7 +267,7 @@ describe("multi-page edits on the page host", () => {
     await vi.waitFor(() => expect(log).toHaveLength(1));
     host.notice("pages/B.md", { conflictReported: true }, { version: 9, conflict: true, risk: true, disk: { kind: "file", rev: "ext" } });
     await vi.waitFor(() => expect(isConflicted("B")).toBe(true));
-    await moveBlock(moved.id, null, 0, "B");
+    await dragToTop(moved.id, "B");
     expect(memory("A")).toEqual(["X"]);
     expect(memory("B")).toEqual(["b typed"]);
     expect(await flushPage("A")).toBe(true);
@@ -341,7 +343,7 @@ describe("multi-page edits on the page host", () => {
       const { log } = intent === "drag"
         ? await load([{ ...page("A", []), blocks: source }, { ...page("B", []), blocks: many("destination") }])
         : await load([{ ...page(today, []), kind: "journal", blocks: many("today") }, { ...page(old, []), kind: "journal", blocks: source }]);
-      if (intent === "drag") await moveBlock(source[0].id, null, 0, "B");
+      if (intent === "drag") await dragToTop(source[0].id, "B");
       else expect(carryUnfinished([old], false, null).moved).toBe(1);
       expect(await flushAll()).toBe(true);
       await vi.waitFor(() => expect(log).toHaveLength(1));

@@ -1,7 +1,9 @@
 //! GH #764: merging a run of selected blocks into the first one.
+use crate::support::{answer, upsert, upsert_raw};
+use serde_json::json;
 use tine_outline::{
     editor_text::HidePolicy,
-    outline::{self, KeySource, Notice, OutlinePage, Reason, Verb},
+    outline::{self, KeySource, OutlinePage, Reason, Verb},
 };
 
 const ID: &str = "aaaaaaaa-0000-4000-8000-000000000001";
@@ -31,14 +33,6 @@ fn run(
     )
 }
 
-fn upsert<'a>(change: &'a outline::Change, key: &str) -> &'a outline::Upsert {
-    change.pages[0]
-        .upserts
-        .iter()
-        .find(|u| u.key == key)
-        .unwrap()
-}
-
 #[test]
 fn joins_texts_with_line_breaks_and_keeps_every_child_in_order() {
     let p = page(
@@ -53,10 +47,10 @@ fn joins_texts_with_line_breaks_and_keeps_every_child_in_order() {
     );
     let change = run(&[p], &["b", "c"], &[]).unwrap();
     let a = upsert(&change, "a");
-    assert_eq!(a.raw, "one\ntwo\nthree");
-    assert_eq!(a.children, ["a1", "b1", "c1"]);
-    assert_eq!(change.pages[0].roots.as_deref().unwrap(), ["a", "z"]);
-    assert_eq!(change.pages[0].deleted, ["b", "c"]);
+    assert_eq!(a["raw"], "one\ntwo\nthree");
+    assert_eq!(a["children"], json!(["a1", "b1", "c1"]));
+    assert_eq!(answer(&change)["pages"][0]["roots"], json!(["a", "z"]));
+    assert_eq!(answer(&change)["pages"][0]["deleted"], json!(["b", "c"]));
 }
 
 #[test]
@@ -74,10 +68,16 @@ fn a_selection_across_levels_merges_a_block_with_its_own_child() {
     );
     let change = run(&[p], &["a1", "a11", "b", "b1"], &[]).unwrap();
     let a = upsert(&change, "a");
-    assert_eq!(a.raw, "A\nA1\nA11\nB\nB1");
-    assert_eq!(a.children, ["a2"]);
-    assert_eq!(change.pages[0].roots.as_deref().unwrap(), ["a"]);
-    assert_eq!(change.pages[0].deleted.len(), 4);
+    assert_eq!(a["raw"], "A\nA1\nA11\nB\nB1");
+    assert_eq!(a["children"], json!(["a2"]));
+    assert_eq!(answer(&change)["pages"][0]["roots"], json!(["a"]));
+    assert_eq!(
+        answer(&change)["pages"][0]["deleted"]
+            .as_array()
+            .unwrap()
+            .len(),
+        4
+    );
 }
 
 #[test]
@@ -92,8 +92,12 @@ fn an_unselected_child_of_a_merged_block_keeps_its_subtree() {
         }),
     );
     let change = run(&[p], &["b"], &[]).unwrap();
-    assert_eq!(upsert(&change, "a").children, ["x"]);
-    assert!(change.pages[0].upserts.iter().all(|u| u.key != "x"));
+    assert_eq!(upsert(&change, "a")["children"], json!(["x"]));
+    assert!(answer(&change)["pages"][0]["upserts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .all(|u| u["key"] != "x"));
 }
 
 #[test]
@@ -104,7 +108,7 @@ fn an_empty_text_adds_no_blank_line() {
         serde_json::json!({ "a": { "raw": "" }, "b": { "raw": "two" }, "c": { "raw": "" } }),
     );
     let change = run(&[p], &["b", "c"], &[]).unwrap();
-    assert_eq!(upsert(&change, "a").raw, "two");
+    assert_eq!(upsert_raw(&change, "a"), "two");
 }
 
 #[test]
@@ -115,7 +119,7 @@ fn org_blocks_join_with_a_line_break_too() {
         serde_json::json!({ "a": { "raw": "one" }, "b": { "raw": "two" } }),
     );
     let change = run(&[p], &["b"], &[]).unwrap();
-    assert_eq!(upsert(&change, "a").raw, "one\ntwo");
+    assert_eq!(upsert_raw(&change, "a"), "one\ntwo");
 }
 
 #[test]
@@ -131,9 +135,14 @@ fn a_referenced_id_moves_to_the_survivor_when_it_has_none() {
     );
     // c's id is not referenced: it goes with its block, as in Backspace.
     let change = run(&[p], &["b", "c"], &["b"]).unwrap();
-    let a = upsert(&change, "a");
-    assert_eq!(a.raw, format!("one\ntwo\nthree\nid:: {ID}"));
-    assert!(matches!(change.notices[..], [Notice::IdTransferred { .. }]));
+    assert_eq!(
+        upsert_raw(&change, "a"),
+        format!("one\ntwo\nthree\nid:: {ID}")
+    );
+    assert_eq!(
+        answer(&change)["notices"],
+        json!([{ "kind": "id_transferred", "from": "b", "to": "a" }])
+    );
 }
 
 #[test]
