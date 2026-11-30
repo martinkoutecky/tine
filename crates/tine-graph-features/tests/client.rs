@@ -34,8 +34,8 @@ mod fs {
     }
 }
 
-use tine_core::pdf::{Highlight, Position, Rect};
 use tine_graph_features::{assets, config, conflicts, guide, journals, pages, pdf};
+use tine_ops::pdf::{Highlight, Position, Rect};
 use tine_store::{Area, Content, Day, FaultPoint, Store};
 
 fn assert_disk_tree(root: &std::path::Path, test: &str, case: &str) {
@@ -1058,13 +1058,13 @@ fn pdf_open_preserves_sidecars_and_never_repairs_missing_notes() {
     let _integration_guard = crate::integration_lock();
     for pdf_name in ["paper.pdf", "My Paper.pdf"] {
         for key in [
-            tine_core::pdf::asset_key(pdf_name),
-            tine_core::pdf::legacy_asset_key(pdf_name),
+            tine_ops::pdf::asset_key(pdf_name),
+            tine_ops::pdf::legacy_asset_key(pdf_name),
         ] {
             let (root, store) = fixture("pdf-existing-read-only");
             let item = highlight("existing");
             // An OG-written sidecar carrying view state (`:extra`).
-            let raw = tine_core::pdf::write_highlights(
+            let raw = tine_ops::pdf::write_highlights(
                 &[item.clone()],
                 "{:highlights [] :extra {:page 2 :scale 1.5}}",
             );
@@ -1522,15 +1522,15 @@ fn legacy_pdf_artifacts_stay_on_open_and_match_after_write_migration() {
     let (a, store) = fixture("migration-new");
     let host = crate::test_host(&store);
     let pdf_name = "My Paper.pdf";
-    let key = tine_core::pdf::asset_key(pdf_name);
-    let legacy = tine_core::pdf::legacy_asset_key(pdf_name);
+    let key = tine_ops::pdf::asset_key(pdf_name);
+    let legacy = tine_ops::pdf::legacy_asset_key(pdf_name);
     let h = highlight("one");
     fs::write(
         a.join("assets").join(format!("{legacy}.edn")),
         include_bytes!("fixtures/legacy_pdf_artifacts_stay_on_open_and_match_after_write_migration/after_migration/assets/My Paper.edn"),
     )
     .unwrap();
-    let page = tine_core::pdf::hls_page_document_for_format(
+    let page = tine_ops::pdf::hls_page_document_for_format(
         pdf_name,
         "My Paper",
         &[h.clone()],
@@ -1650,7 +1650,7 @@ fn malformed_sidecar_refusal_matches_legacy_text_and_keeps_bytes() {
 fn annotation_notes_survive_update_with_legacy_bytes() {
     let _integration_guard = crate::integration_lock();
     let h = highlight("one");
-    let mut doc = tine_core::pdf::hls_page_document_for_format(
+    let mut doc = tine_ops::pdf::hls_page_document_for_format(
         "paper.pdf",
         "Paper",
         &[h.clone()],
@@ -1663,7 +1663,7 @@ fn annotation_notes_survive_update_with_legacy_bytes() {
     let (a, _) = fixture("notes-new");
     fs::write(
         a.join("assets/paper.edn"),
-        tine_core::pdf::write_highlights(&[h.clone()], ""),
+        tine_ops::pdf::write_highlights(&[h.clone()], ""),
     )
     .unwrap();
     fs::write(a.join("pages/hls__paper.md"), &page).unwrap();
@@ -1688,7 +1688,7 @@ fn empty_sanitized_pdf_key_keeps_legacy_crop_location() {
     let _integration_guard = crate::integration_lock();
     let (a, store) = fixture("empty-key-new");
     let pdf_name = "??.pdf";
-    assert_eq!(tine_core::pdf::asset_key(pdf_name), "");
+    assert_eq!(tine_ops::pdf::asset_key(pdf_name), "");
     assert_eq!(
         pdf::write_pdf_area_image(&store, pdf_name, 1, "crop", 5, b"png").unwrap(),
         "/1_crop_5.png"

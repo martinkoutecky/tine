@@ -24,7 +24,6 @@ pub mod org;
 mod outline;
 pub mod page_header;
 pub mod page_properties;
-pub mod pdf;
 pub mod projection;
 pub use lsdoc::markdown_property_line;
 pub use tine_outline::page_property_edit;
@@ -55,4 +54,3 @@ pub use model::{BlockDto, BlockPreview, GraphMeta, PageDto, PageEntry, PageKind,
 pub mod standalone_macro;
 
 pub mod ordinal;
-pub mod pdf_key;

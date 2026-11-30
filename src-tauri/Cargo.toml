@@ -64,6 +64,7 @@ tine-guide = { path = "../crates/tine-guide" }
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 tine-store = { path = "../crates/tine-store" }
 tine-names = { path = "../crates/tine-names" }
+tine-ops = { path = "../crates/tine-ops" }
 tine-owner = { path = "../crates/tine-owner" }
 tine-graph-features = { path = "../crates/tine-graph-features" }
 # data_home: probe the app-data home with an unnamed temporary file (og I1a).

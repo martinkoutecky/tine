@@ -660,7 +660,7 @@ fn journal_backlinks_follow_a_newly_typed_lenient_spelling() {
 
 #[test]
 fn write_highlights_preserves_externally_added_ones() {
-    use tine_core::pdf::{Highlight, Position, Rect};
+    use tine_ops::pdf::{Highlight, Position, Rect};
     let root = mk("hlmerge");
     let store = std::sync::Arc::new(Store::open(&root, Default::default()).unwrap().0);
     let host = crate::test_fixture_io::test_host(&store);
@@ -705,10 +705,10 @@ fn write_highlights_preserves_externally_added_ones() {
     // An external editor (OG) adds H2 to the same EDN.
     let edn_path = root
         .join("assets")
-        .join(format!("{}.edn", tine_core::pdf::asset_key("paper.pdf")));
-    let mut both = tine_core::pdf::parse_highlights(&std::fs::read_to_string(&edn_path).unwrap());
+        .join(format!("{}.edn", tine_ops::pdf::asset_key("paper.pdf")));
+    let mut both = tine_ops::pdf::parse_highlights(&std::fs::read_to_string(&edn_path).unwrap());
     both.push(mk_hl("H2", "two"));
-    crate::test_fixture_io::atomic_write(&edn_path, tine_core::pdf::write_highlights(&both, ""))
+    crate::test_fixture_io::atomic_write(&edn_path, tine_ops::pdf::write_highlights(&both, ""))
         .unwrap();
     // Tine, baseline [H1], adds H3 and writes — H2 (external) must NOT be dropped.
     pdf::write_highlights(
@@ -755,7 +755,7 @@ fn highlight_write_is_not_seen_as_external_change() {
     // Saving a highlight rewrites the hls__ notes page, which is a normal watched
     // page. A watcher poll after the write must not raise a false "changed on disk"
     // against it — post-write, disk_revs reflects the write and suppresses the poll.
-    use tine_core::pdf::{Highlight, Position, Rect};
+    use tine_ops::pdf::{Highlight, Position, Rect};
     let root = mk("hlself");
     let store = std::sync::Arc::new(Store::open(&root, Default::default()).unwrap().0);
     let host = crate::test_fixture_io::test_host(&store);

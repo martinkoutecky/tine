@@ -2,7 +2,7 @@ import * as wasm from "./render/wasm/lsdoc_wasm.js";
 import { describe, expect, it, vi } from "vitest";
 import { areaHighlightPosition, assetKey, hlsPageName, rectInPageSpace, rectWithSourceSpace } from "./pdf";
 
-// These MUST match the Rust asset_key tests (crates/tine-core/src/pdf.rs) so the
+// These MUST match the Rust asset_key tests (crates/tine-ops/src/pdf.rs) so the
 // frontend's hls__ page name equals the page the backend reads/writes.
 describe("assetKey (OG sanitize-filename parity with Rust)", () => {
   it("preserves case, `-`, `_`, spaces; keeps `-` and `_` distinct", () => {

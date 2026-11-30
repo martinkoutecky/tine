@@ -8701,8 +8701,8 @@ mod tests {
         }
     }
 
-    fn mkhl(id: &str, page: i64, text: Option<&str>) -> tine_core::pdf::Highlight {
-        let r = tine_core::pdf::Rect {
+    fn mkhl(id: &str, page: i64, text: Option<&str>) -> tine_ops::pdf::Highlight {
+        let r = tine_ops::pdf::Rect {
             top: 1.0,
             left: 2.0,
             width: 3.0,
@@ -8710,10 +8710,10 @@ mod tests {
             source_width: None,
             source_height: None,
         };
-        tine_core::pdf::Highlight {
+        tine_ops::pdf::Highlight {
             id: id.into(),
             page,
-            position: tine_core::pdf::Position {
+            position: tine_ops::pdf::Position {
                 page,
                 bounding: r.clone(),
                 rects: vec![r],
@@ -8730,7 +8730,7 @@ mod tests {
         let store =
             std::sync::Arc::new(tine_store::Store::open(&dir, Default::default()).unwrap().0);
         let host = crate::test_fixture_io::test_host(&store);
-        let key = tine_core::pdf::asset_key("paper.pdf");
+        let key = tine_ops::pdf::asset_key("paper.pdf");
         let edn_path = dir.join("assets").join(format!("{key}.edn"));
         fs::create_dir_all(dir.join("assets")).unwrap();
         let unknown = b"\xff\xfeunknown sidecar bytes";
@@ -8780,10 +8780,7 @@ mod tests {
             .unwrap();
 
         let sidecar = fs::read_to_string(dir.join("assets").join("paper.edn")).unwrap();
-        assert_eq!(
-            tine_core::pdf::parse_pdf_state(&sidecar).highlights.len(),
-            1
-        );
+        assert_eq!(tine_ops::pdf::parse_pdf_state(&sidecar).highlights.len(), 1);
         let org_path = dir.join("pages").join("hls__paper.org");
         assert!(org_path.exists());
         assert!(!dir.join("pages").join("hls__paper.md").exists());
@@ -8804,11 +8801,11 @@ mod tests {
         let store =
             std::sync::Arc::new(tine_store::Store::open(&dir, Default::default()).unwrap().0);
         let host = crate::test_fixture_io::test_host(&store);
-        let key = tine_core::pdf::asset_key("paper.pdf");
+        let key = tine_ops::pdf::asset_key("paper.pdf");
         let sidecar_path = dir.join("assets").join(format!("{key}.edn"));
         fs::create_dir_all(dir.join("assets")).unwrap();
         let h = mkhl("11111111-1111-1111-1111-111111111111", 3, Some("text"));
-        let original = tine_core::pdf::write_highlights(
+        let original = tine_ops::pdf::write_highlights(
             &[h.clone()],
             "{:extra {:page 8 :scale 1.9 :plugin \"keep\"}}",
         );
@@ -8826,7 +8823,7 @@ mod tests {
         .unwrap();
 
         let written = fs::read_to_string(&sidecar_path).unwrap();
-        let state = tine_core::pdf::parse_pdf_state(&written);
+        let state = tine_ops::pdf::parse_pdf_state(&written);
         assert_eq!(state.highlights, vec![h, h2]);
         assert_eq!(state.page, Some(8));
         assert_eq!(state.scale, Some(1.9));
@@ -8900,7 +8897,7 @@ mod tests {
         let store =
             std::sync::Arc::new(tine_store::Store::open(&dir, Default::default()).unwrap().0);
         let host = crate::test_fixture_io::test_host(&store);
-        let key = tine_core::pdf::asset_key("paper.pdf");
+        let key = tine_ops::pdf::asset_key("paper.pdf");
         let page_path = dir.join("pages").join(format!("hls__{key}.md"));
         let unknown = b"\xff\xfeunknown notes bytes";
         fs::write(&page_path, unknown).unwrap();
@@ -8933,7 +8930,7 @@ mod tests {
             "{:preferred-format \"Org\"}\n",
         )
         .unwrap();
-        let key = tine_core::pdf::asset_key("paper.pdf");
+        let key = tine_ops::pdf::asset_key("paper.pdf");
         let page_path = dir.join("pages").join(format!("hls__{key}.org"));
         fs::write(&page_path, "* a\n*** c\n").unwrap();
         let sidecar_path = dir.join("assets").join(format!("{key}.edn"));
@@ -8974,7 +8971,7 @@ mod tests {
         use std::os::unix::fs::PermissionsExt;
 
         let dir = scratch("highlights-page-commit-rollback");
-        let key = tine_core::pdf::asset_key("paper.pdf");
+        let key = tine_ops::pdf::asset_key("paper.pdf");
         let page_path = dir.join("pages").join(format!("hls__{key}.md"));
         let page_before = "- Existing annotation note\n";
         fs::write(&page_path, page_before).unwrap();
@@ -9048,7 +9045,7 @@ mod tests {
         use std::os::unix::fs::PermissionsExt;
 
         let dir = scratch("highlights-new-sidecar-page-failure");
-        let key = tine_core::pdf::asset_key("paper.pdf");
+        let key = tine_ops::pdf::asset_key("paper.pdf");
         let page_path = dir.join("pages").join(format!("hls__{key}.md"));
         let page_before = "- Existing annotation note\n";
         fs::write(&page_path, page_before).unwrap();
@@ -9095,7 +9092,7 @@ mod tests {
         let store =
             std::sync::Arc::new(tine_store::Store::open(&dir, Default::default()).unwrap().0);
         let host = crate::test_fixture_io::test_host(&store);
-        let key = tine_core::pdf::asset_key("paper.pdf");
+        let key = tine_ops::pdf::asset_key("paper.pdf");
         let edn_path = dir.join("assets").join(format!("{key}.edn"));
         fs::create_dir_all(dir.join("assets")).unwrap();
         let malformed = "{:highlights [BROKEN :sentinel \"keep me\"";
@@ -9125,7 +9122,7 @@ mod tests {
         let store =
             std::sync::Arc::new(tine_store::Store::open(&dir, Default::default()).unwrap().0);
         let host = crate::test_fixture_io::test_host(&store);
-        let key = tine_core::pdf::asset_key("paper.pdf");
+        let key = tine_ops::pdf::asset_key("paper.pdf");
         let edn_path = dir.join("assets").join(format!("{key}.edn"));
         fs::create_dir_all(dir.join("assets")).unwrap();
         let malformed = "{:highlights [] :extra {}} TRAILING-SYNC-DATA";
@@ -9156,8 +9153,8 @@ mod tests {
         // artifacts to the new key (removing the stale legacy ones).
         let dir = scratch("hlmig");
         let pdf = "My Paper.pdf";
-        let legacy_key = tine_core::pdf::legacy_asset_key(pdf); // "my_paper"
-        let new_key = tine_core::pdf::asset_key(pdf); // "My Paper"
+        let legacy_key = tine_ops::pdf::legacy_asset_key(pdf); // "my_paper"
+        let new_key = tine_ops::pdf::asset_key(pdf); // "My Paper"
         assert_ne!(legacy_key, new_key);
         let assets = dir.join("assets");
         fs::create_dir_all(&assets).unwrap();
@@ -9168,15 +9165,11 @@ mod tests {
         );
         fs::write(
             assets.join(format!("{legacy_key}.edn")),
-            tine_core::pdf::write_highlights(&[h1.clone()], ""),
+            tine_ops::pdf::write_highlights(&[h1.clone()], ""),
         )
         .unwrap();
-        let legacy_page = tine_core::pdf::hls_page_document_for_format(
-            pdf,
-            "My Paper",
-            &[h1.clone()],
-            Format::Md,
-        );
+        let legacy_page =
+            tine_ops::pdf::hls_page_document_for_format(pdf, "My Paper", &[h1.clone()], Format::Md);
         fs::write(
             dir.join("pages").join(format!("hls__{legacy_key}.md")),
             doc::serialize(&legacy_page),
@@ -9206,7 +9199,7 @@ mod tests {
         // New-key artifacts exist with both highlights; the legacy ones are gone.
         let new_edn = assets.join(format!("{new_key}.edn"));
         assert!(new_edn.exists(), "new-key edn written");
-        let migrated = tine_core::pdf::parse_highlights(&fs::read_to_string(&new_edn).unwrap());
+        let migrated = tine_ops::pdf::parse_highlights(&fs::read_to_string(&new_edn).unwrap());
         assert_eq!(migrated.len(), 2, "both highlights carried forward");
         assert!(
             dir.join("pages")
@@ -9239,16 +9232,16 @@ mod tests {
         )
         .unwrap();
         let pdf = "My Paper.pdf";
-        let legacy_key = tine_core::pdf::legacy_asset_key(pdf);
-        let new_key = tine_core::pdf::asset_key(pdf);
+        let legacy_key = tine_ops::pdf::legacy_asset_key(pdf);
+        let new_key = tine_ops::pdf::asset_key(pdf);
         let h = mkhl("11111111-1111-1111-1111-111111111111", 3, Some("legacy"));
         fs::write(
             dir.join("assets").join(format!("{legacy_key}.edn")),
-            tine_core::pdf::write_highlights(&[h.clone()], ""),
+            tine_ops::pdf::write_highlights(&[h.clone()], ""),
         )
         .unwrap();
         let mut legacy_page =
-            tine_core::pdf::hls_page_document_for_format(pdf, "Paper", &[h.clone()], Format::Md);
+            tine_ops::pdf::hls_page_document_for_format(pdf, "Paper", &[h.clone()], Format::Md);
         legacy_page.roots[0]
             .children
             .push(DocBlock::new("private note"));
@@ -9295,9 +9288,9 @@ mod tests {
         fs::write(assets.join(lower_pdf), b"lower pdf").unwrap();
         fs::write(assets.join(spaced_pdf), b"spaced pdf").unwrap();
 
-        let lower_key = tine_core::pdf::asset_key(lower_pdf);
-        let spaced_key = tine_core::pdf::asset_key(spaced_pdf);
-        let spaced_legacy_key = tine_core::pdf::legacy_asset_key(spaced_pdf);
+        let lower_key = tine_ops::pdf::asset_key(lower_pdf);
+        let spaced_key = tine_ops::pdf::asset_key(spaced_pdf);
+        let spaced_legacy_key = tine_ops::pdf::legacy_asset_key(spaced_pdf);
         assert_eq!(lower_key, spaced_legacy_key);
         assert_ne!(spaced_key, spaced_legacy_key);
 
@@ -9306,11 +9299,11 @@ mod tests {
             3,
             Some("lower pdf highlight"),
         );
-        let lower_edn = tine_core::pdf::write_highlights(&[lower_highlight.clone()], "");
+        let lower_edn = tine_ops::pdf::write_highlights(&[lower_highlight.clone()], "");
         let lower_edn_path = assets.join(format!("{lower_key}.edn"));
         fs::write(&lower_edn_path, &lower_edn).unwrap();
 
-        let mut lower_page = tine_core::pdf::hls_page_document_for_format(
+        let mut lower_page = tine_ops::pdf::hls_page_document_for_format(
             lower_pdf,
             "Lower Paper",
             &[lower_highlight.clone()],
@@ -9322,7 +9315,7 @@ mod tests {
         let lower_page_bytes = doc::serialize(&lower_page);
         let lower_page_path = dir
             .join("pages")
-            .join(format!("{}.md", tine_core::pdf::hls_page_name(&lower_key)));
+            .join(format!("{}.md", tine_ops::pdf::hls_page_name(&lower_key)));
         fs::write(&lower_page_path, &lower_page_bytes).unwrap();
 
         let store =
@@ -9364,7 +9357,7 @@ mod tests {
 
         let spaced_edn_path = assets.join(format!("{spaced_key}.edn"));
         let spaced_edn = fs::read_to_string(&spaced_edn_path).unwrap();
-        let spaced_highlights = tine_core::pdf::parse_highlights(&spaced_edn);
+        let spaced_highlights = tine_ops::pdf::parse_highlights(&spaced_edn);
         assert_eq!(spaced_highlights.len(), 1);
         assert_eq!(
             spaced_highlights[0].id,
@@ -9373,7 +9366,7 @@ mod tests {
 
         let spaced_page_path = dir
             .join("pages")
-            .join(format!("{}.md", tine_core::pdf::hls_page_name(&spaced_key)));
+            .join(format!("{}.md", tine_ops::pdf::hls_page_name(&spaced_key)));
         let spaced_page = fs::read_to_string(&spaced_page_path).unwrap();
         assert!(
             !spaced_page.contains("lower pdf private note"),
@@ -10432,7 +10425,7 @@ mod tests {
                 None
             )
             .is_err());
-        let area_key = tine_core::pdf::asset_key("Escaping area.pdf");
+        let area_key = tine_ops::pdf::asset_key("Escaping area.pdf");
         symlink(&other, outside.join(&area_key)).unwrap();
         assert!(tine_graph_features::pdf::write_pdf_area_image(
             &store,

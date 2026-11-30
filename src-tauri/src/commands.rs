@@ -2216,7 +2216,7 @@ mod read_highlights_worker;
 pub(crate) async fn read_highlights(
     pdf: String,
     state: GraphContext<'_>,
-) -> Result<Vec<tine_core::pdf::Highlight>, String> {
+) -> Result<Vec<tine_ops::pdf::Highlight>, String> {
     let slot = slot_for_context(&state)?;
     read_highlights_worker::read(slot, pdf).await
 }
@@ -2226,7 +2226,7 @@ pub(crate) async fn open_pdf(
     pdf: String,
     label: String,
     state: GraphContext<'_>,
-) -> Result<tine_core::pdf::PdfState, String> {
+) -> Result<tine_ops::pdf::PdfState, String> {
     let slot = slot_for_context(&state)?;
     tauri::async_runtime::spawn_blocking(move || {
         tine_graph_features::pdf::open_pdf(&slot.store, &pdf, &label).map_err(feature_pdf_error)
@@ -2242,10 +2242,10 @@ pub(crate) async fn open_pdf(
 pub(crate) async fn write_highlights(
     pdf: String,
     label: String,
-    highlights: Vec<tine_core::pdf::Highlight>,
-    base_highlights: Vec<tine_core::pdf::Highlight>,
+    highlights: Vec<tine_ops::pdf::Highlight>,
+    base_highlights: Vec<tine_ops::pdf::Highlight>,
     state: GraphContext<'_>,
-) -> Result<Vec<tine_core::pdf::Highlight>, String> {
+) -> Result<Vec<tine_ops::pdf::Highlight>, String> {
     let slot = slot_for_context(&state)?;
     tauri::async_runtime::spawn_blocking(move || {
         tine_graph_features::pdf::write_highlights(

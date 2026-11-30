@@ -1156,12 +1156,12 @@ pub fn ordered_list_glyph(index: u32, depth: u32) -> String {
 /// PDF identity with the existing preview/native suffix policy. O(filename bytes).
 #[wasm_bindgen]
 pub fn pdf_asset_key(filename: &str, preview: bool) -> String {
-    tine_core::pdf_key::asset_key(
+    tine_ops::pdf_key::asset_key(
         filename,
         if preview {
-            tine_core::pdf_key::PdfSuffix::Preview
+            tine_ops::pdf_key::PdfSuffix::Preview
         } else {
-            tine_core::pdf_key::PdfSuffix::Native
+            tine_ops::pdf_key::PdfSuffix::Native
         },
     )
 }
