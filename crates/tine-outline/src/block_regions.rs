@@ -751,6 +751,21 @@ impl BlockRegions {
             .iter()
             .find(|p| p.key.eq_ignore_ascii_case(key))
     }
+    /// The region of the block's first own row: Org's own drawer, Markdown's
+    /// first group (the one OG keeps), where a new row joins.
+    pub(crate) fn own_region(&self) -> Option<usize> {
+        self.properties.iter().find(|p| p.primary).map(|p| p.region)
+    }
+    /// Whether a row is the block's own, one a clear or a strip may remove: a
+    /// row Tine reads as the block's (`primary`) or any row of the block's
+    /// first property region, which OG reads as the block's properties
+    /// (`extract-blocks` keeps the first properties node; mldoc folds `key::`
+    /// rows, a drawer and `#+` lines into it). A later drawer or `#+` line,
+    /// planning and body text are the user's text.
+    pub(crate) fn owns(&self) -> impl Fn(&Property) -> bool + '_ {
+        let first = self.properties.first().map(|p| p.region);
+        move |p| p.primary || Some(p.region) == first
+    }
     pub fn literal_at(&self, at: usize) -> bool {
         self.literals.iter().any(|r| r.contains(at))
     }
@@ -1007,6 +1022,7 @@ impl BlockRegions {
                 }),
                 newline(raw),
                 edits,
+                true,
             );
         }
         Ok(splice(raw, edits))
@@ -1020,6 +1036,7 @@ impl BlockRegions {
         trailer: bool,
         row_end: &str,
         mut edits: Vec<(Range, String)>,
+        hoist: bool,
     ) -> Result<String, String> {
         let own = self.own_org_region(raw);
         let (at, text) = if org {
@@ -1035,10 +1052,8 @@ impl BlockRegions {
                 let text = format!(":PROPERTIES:{}{lines}{row_end}:END:", newline(raw));
                 // OG places accepted planning above a new drawer even when
                 // authored below body content. Literal lookalikes are absent.
-                if self
-                    .planning
-                    .iter()
-                    .any(|p| p.kind != "Closed" && p.line.0 >= at)
+                if hoist
+                    && (self.planning.iter()).any(|p| p.kind != "Closed" && p.line.0 >= at)
                 {
                     return Ok(self.hoist_planning(raw, org, &text));
                 }
@@ -1111,7 +1126,15 @@ impl BlockRegions {
         // These rows already carry their original CR bytes. Add only LF at a
         // row boundary, even when the textarea and retained rows use different
         // line endings; normal property edits still use newline(raw).
-        self.add_properties(raw, true, &payload, false, "\n", Vec::new())
+        self.add_properties(raw, true, &payload, false, "\n", Vec::new(), true)
+    }
+    /// One Org property `row` added to the own drawer, or in a new drawer where
+    /// [`Self::reattach_org_properties`] puts one, moving no planning line.
+    pub(crate) fn add_org_row(&self, raw: &str, row: &str) -> Result<String, String> {
+        if self.quarantined {
+            return Err("Property reattachment refused: block parsing is quarantined".into());
+        }
+        self.add_properties(raw, true, row, false, "\n", Vec::new(), false)
     }
     /// Apply an operation using these regions from EXACTLY this raw source.
     /// Reuses regions except drawer restoration's ownership reparse; debug also checks literals.
@@ -1162,9 +1185,12 @@ impl BlockRegions {
                     }
                 }
                 if value.is_none() {
-                    let own = org.then(|| self.own_org_region(raw)).flatten();
+                    // Org clears its own drawer (with the `#+` lines folded
+                    // into it); a lone directive is not a block property.
+                    let (owns, own) = (self.owns(), self.own_org_region(raw));
                     self.remove_properties(raw, org, |p| {
-                        p.key.eq_ignore_ascii_case(&key) && (!org || Some(p.region) == own)
+                        p.key.eq_ignore_ascii_case(&key)
+                            && if org { Some(p.region) == own } else { owns(p) }
                     })
                 } else {
                     self.set_values(raw, org, vec![(key, value.unwrap())])?
@@ -1212,14 +1238,18 @@ impl BlockRegions {
                     )
                 }
             }
-            Edit::StripCopy { template } => self.remove_properties(raw, org, |p| {
-                p.key.eq_ignore_ascii_case("id")
-                    || (template
-                        && matches!(
-                            p.key.to_ascii_lowercase().as_str(),
-                            "template" | "template-including-parent"
-                        ))
-            }),
+            Edit::StripCopy { template } => {
+                let owns = self.owns();
+                self.remove_properties(raw, org, |p| {
+                    owns(p)
+                        && (p.key.eq_ignore_ascii_case("id")
+                            || (template
+                                && matches!(
+                                    p.key.to_ascii_lowercase().as_str(),
+                                    "template" | "template-including-parent"
+                                )))
+                })
+            }
             Edit::Visible => {
                 let own = org.then(|| self.own_org_region(raw)).flatten();
                 let edits: Vec<_> = self

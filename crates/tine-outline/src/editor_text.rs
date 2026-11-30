@@ -732,12 +732,7 @@ fn join_into_visible_group(visible: &str, hidden: &str, regions: &BlockRegions) 
     if regions.quarantined {
         return None;
     }
-    let Some(region) = regions
-        .properties
-        .iter()
-        .find(|p| p.primary)
-        .map(|p| p.region)
-    else {
+    let Some(region) = regions.own_region() else {
         return if hidden.is_empty() {
             None
         } else {
@@ -778,6 +773,11 @@ fn join_into_visible_group(visible: &str, hidden: &str, regions: &BlockRegions) 
     if hidden.is_empty() {
         return Some(visible.to_string());
     }
+    into_group(visible, hidden, regions, region)
+}
+
+/// `hidden` after the last row of property region `region` of `visible`.
+fn into_group(visible: &str, hidden: &str, regions: &BlockRegions, region: usize) -> Option<String> {
     let last = regions
         .properties
         .iter()
@@ -991,11 +991,14 @@ impl<'a> Cut<'a> {
     }
 
     /// The new block's text: the text after the cut (nothing on a blank head),
-    /// with the list type of a numbered item (OG inherits
-    /// `:logseq.order-list-type`).
+    /// with the list type of a numbered item when that text has none of its
+    /// own (OG `blocks-with-ordered-list-props`, `outliner/core.cljs:420-433`).
     pub(crate) fn split_off(&self) -> Result<String, Refusal> {
+        use crate::block_text::own_list_type;
         let text = if self.head { "" } else { self.after() };
-        if crate::block_text::own_list_type(self.raw, self.is_org).as_deref() == Some("number") {
+        if own_list_type(self.raw, self.is_org).as_deref() == Some("number")
+            && own_list_type(text, self.is_org).is_none()
+        {
             with_list_type(text, self.is_org, "number")
         } else {
             Ok(text.to_string())
@@ -1085,22 +1088,32 @@ pub(crate) fn without_id(raw: &str, is_org: bool) -> String {
     split(raw, is_org, &hide).visible
 }
 
-/// The text with its list type set to `value`: the window's
-/// `rawWithOrderListType` (`edits/properties.ts`). OG writes the property at
-/// `outliner/core.cljs:420-433` (6e7afa8eb).
+/// The text with its list type set to `value`, changing only the block's own
+/// rows (`BlockRegions::own_region`): an own row of the key takes the value;
+/// otherwise the row is added where the window's `rawWithOrderListType`
+/// (`edits/properties.ts`) adds it, without regrouping later rows or moving
+/// planning. OG writes the property at `outliner/core.cljs:420-433` (6e7afa8eb).
 pub(crate) fn with_list_type(raw: &str, is_org: bool, value: &str) -> Result<String, Refusal> {
     use crate::block_text::ORDER_LIST_KEY;
-    let hide = HidePolicy::Keys {
-        keys: vec![ORDER_LIST_KEY.to_string()],
-        norm: true,
-    };
-    let visible = split(raw, is_org, &hide).visible;
-    let property = if is_org {
-        format!(":{ORDER_LIST_KEY}: {value}")
-    } else {
-        format!("{ORDER_LIST_KEY}:: {value}")
-    };
-    join_or_refuse(&visible, &property, is_org)
+    let regions = block_regions::parse(raw, is_org);
+    let key = property_key_norm(ORDER_LIST_KEY);
+    let rows: Vec<_> = (regions.properties.iter())
+        .filter(|p| p.primary && property_key_norm(&p.key) == key)
+        .map(|p| p.refill(raw, value))
+        .collect();
+    if !rows.is_empty() {
+        return Ok(block_regions::splice(raw, rows));
+    }
+    if is_org {
+        let row = format!(":{ORDER_LIST_KEY}: {value}");
+        return (regions.add_org_row(raw, &row)).map_err(|_| Refusal::Unparseable);
+    }
+    let row = format!("{ORDER_LIST_KEY}:: {value}");
+    let visible = raw.strip_suffix('\r').unwrap_or(raw);
+    match regions.own_region() {
+        Some(group) => into_group(visible, &row, &regions, group).ok_or(Refusal::Unparseable),
+        None => join_or_refuse(raw, &row, false),
+    }
 }
 
 /// The window's `rawWithCollapsed(raw, false)` (`edits/properties.ts`):
@@ -1687,5 +1700,149 @@ mod tests {
         assert_eq!(byte_to_utf16(s, 5), 3);
         assert!(js_blank(" \u{FEFF}\n"));
         assert!(!js_blank("\u{85}"));
+    }
+
+    /// `raw`'s lines (line ends trimmed), each with whether it is one of the
+    /// block's own rows (`BlockRegions::owns`) or, in Org, a delimiter of a
+    /// drawer holding one.
+    fn own_lines(raw: &str, org: bool) -> Vec<(&str, bool)> {
+        let r = block_regions::parse(raw, org);
+        let owns = r.owns();
+        let own: Vec<_> = (r.properties.iter()).filter(|p| owns(p)).collect();
+        let rows: Vec<_> = own.iter().map(|p| p.line.0).collect();
+        let drawers: Vec<_> = own.iter().map(|p| r.property_regions[p.region]).collect();
+        block_regions::line_ranges(raw, block_regions::Range(0, raw.len()))
+            .into_iter()
+            .map(|l| {
+                let text = l.slice(raw).trim_end_matches(['\r', '\n']);
+                let delimiter = org
+                    && drawers.iter().any(|d| d.contains(l.0))
+                    && [true, false].iter().any(|&o| block_regions::is_property_drawer_marker(text, o));
+                (text, rows.contains(&l.0) || delimiter)
+            })
+            .collect()
+    }
+
+    /// Whether `out` is `raw` with only own lines removed or added: every
+    /// other line is kept, in its order.
+    fn only_own_lines_change(raw: &str, out: &str, org: bool) -> bool {
+        let (a, b) = (own_lines(raw, org), own_lines(out, org));
+        // ok[i][j]: a[i..] aligns with b[j..].
+        let mut ok = vec![vec![false; b.len() + 1]; a.len() + 1];
+        for i in (0..=a.len()).rev() {
+            for j in (0..=b.len()).rev() {
+                ok[i][j] = (i == a.len() && j == b.len())
+                    || (i < a.len() && j < b.len() && a[i].0 == b[j].0 && ok[i + 1][j + 1])
+                    || (i < a.len() && a[i].1 && ok[i + 1][j])
+                    || (j < b.len() && b[j].1 && ok[i][j + 1]);
+            }
+        }
+        ok[0][0]
+    }
+
+    /// Generated layouts: a title, the block's own rows, body text, then later
+    /// material holding the same keys (rows, drawers, `#+` lines, planning).
+    fn layouts(org: bool) -> Vec<String> {
+        let (own, later): (&[&[&str]], &[&str]) = if org {
+            (
+                &[&[], &[":collapsed: true"], &[":id: x", ":a: 1"], &[":logseq.order-list-type: bullet"]],
+                &[
+                    "SCHEDULED: <2026-01-02 Fri> prose",
+                    "DEADLINE: <2026-01-03 Sat>",
+                    ":PROPERTIES:\n:collapsed: t\n:id: y\n:logseq.order-list-type: bullet\n:END:",
+                    "#+collapsed: e",
+                    "#+id: y",
+                    "#+template: q",
+                    ":LOGBOOK:\nCLOCK: [2026-01-01 Thu 10:00]\n:END:",
+                ],
+            )
+        } else {
+            (
+                &[&[], &["collapsed:: true"], &["id:: x", "a:: 1"], &["logseq.order-list-type:: bullet"]],
+                &[
+                    "collapsed:: true",
+                    "id:: y",
+                    "logseq.order-list-type:: bullet",
+                    ":PROPERTIES:\n:collapsed: t\n:id: y\n:END:",
+                    "#+collapsed: e",
+                    "#+id: y",
+                    "> quote",
+                    "SCHEDULED: <2026-01-01 Thu> p",
+                    "template:: t",
+                ],
+            )
+        };
+        let mut tails = vec![vec![]];
+        for (i, a) in later.iter().enumerate() {
+            tails.push(vec![*a]);
+            for b in &later[i + 1..] {
+                tails.push(vec![*a, "text", *b]);
+            }
+        }
+        let titles: &[&str] = if org { &["* T", "* T\nSCHEDULED: <2026-01-01 Thu>"] } else { &["T", ""] };
+        let mut out = vec![];
+        for title in titles {
+            for rows in own {
+                let rows = if org && !rows.is_empty() {
+                    format!(":PROPERTIES:\n{}\n:END:", rows.join("\n"))
+                } else {
+                    rows.join("\n")
+                };
+                for body in ["", "body\nmore"] {
+                    for tail in &tails {
+                        let parts = [*title, &rows, body].into_iter().chain(tail.iter().copied());
+                        let raw = parts.filter(|s| !s.is_empty()).collect::<Vec<_>>().join("\n");
+                        out.push(raw.clone());
+                        out.push(raw.replace('\n', "\r\n"));
+                    }
+                }
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn the_property_writers_change_nothing_outside_the_own_region() {
+        let mut wrong = vec![];
+        for org in [false, true] {
+            for raw in layouts(org) {
+                let unset = |key: &str| block_regions::Edit::Property {
+                    key: key.into(),
+                    value: None,
+                    exact: false,
+                };
+                let strip = |template| block_regions::Edit::StripCopy { template };
+                let writes: [(&str, &dyn Fn() -> Result<String, String>); 6] = [
+                    ("unset collapsed", &|| block_regions::edit(&raw, org, unset("collapsed"))),
+                    ("unset id", &|| block_regions::edit(&raw, org, unset("id"))),
+                    ("unset list", &|| block_regions::edit(&raw, org, unset("logseq.order-list-type"))),
+                    ("strip", &|| block_regions::edit(&raw, org, strip(false))),
+                    ("strip template", &|| block_regions::edit(&raw, org, strip(true))),
+                    ("list type", &|| with_list_type(&raw, org, "number").map_err(|e| format!("{e:?}"))),
+                ];
+                for (name, write) in writes {
+                    let out = match std::panic::catch_unwind(std::panic::AssertUnwindSafe(write)) {
+                        Ok(Ok(out)) => out,
+                        Ok(Err(e)) => {
+                            wrong.push(format!("{name} {raw:?} refused: {e}"));
+                            continue;
+                        }
+                        // Debug builds' I-4 check: removing a Markdown block's
+                        // only own row unfolds a `#+` line of another key that
+                        // followed it from the parser's property node. Its
+                        // bytes stay; develop's removal is the same here.
+                        Err(_) if !org && name.starts_with("unset") && raw.contains("\n#+") => continue,
+                        Err(_) => {
+                            wrong.push(format!("{name} {raw:?} panicked"));
+                            continue;
+                        }
+                    };
+                    if !only_own_lines_change(&raw, &out, org) {
+                        wrong.push(format!("{name} {raw:?} -> {out:?}"));
+                    }
+                }
+            }
+        }
+        assert!(wrong.is_empty(), "{}:\n{}", wrong.len(), wrong.join("\n"));
     }
 }

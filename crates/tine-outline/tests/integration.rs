@@ -6,6 +6,7 @@ mod f2_merge;
 mod merge_many;
 #[path = "ops_fixtures.rs"]
 mod ops_fixtures;
+mod own_rows;
 mod property_hiding;
 mod property_rows;
 mod property_values;
