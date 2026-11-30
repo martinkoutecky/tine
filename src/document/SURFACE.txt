@@ -2,10 +2,10 @@ CreatePageRefusal
 DiskToken  # why: backend wire type of the page host protocol; batch-og-s3b
 DraftStatus  # why: graph open reports crash-draft storage status; batch-og-s3b
 FeedPage
+HeadingState  # why: the heading state a selection heading command passes to setHeadings; batch-crate-wactions-1
 HistoryRouteContext
 Node
 OutlineScope
-OutlineSelectionTarget  # why: hand the keyboard dispatcher a rendered outline and selection lifetime; batch-fix-793-selall
 OwedPage  # why: backend wire type of the page host protocol; batch-og-s3b
 PageLoadRefusal  # why: GH #254 family: one typed answer to whether a page file took its name slot; batchJ1
 PageMail  # why: backend wire type of the page host protocol; batch-og-s3b
@@ -29,7 +29,6 @@ applyLiveResolution  # why: conflict dock applies a live-buffer resolution throu
 authoredBlockId  # why: `tine page current` links only a block whose text carries an authored id::, never the runtime key (CURRENT-PAGE-LINKS, discussion 925); batch-og-page-current-links
 beginPageHeaderEdit
 bindHost  # why: graph open binds the page host client; explicit L9-01 draft adoption can refresh loaded pages from relaunched host custody without requiring publication; batch-og-s3b
-blankOutlineSelection  # why: retire only the selection from blank-space Ctrl/Cmd+A (GH #793); batch-fix-793-narrow
 blockExternalId
 blockHasFoldableBody  # why: the bullet arrow, keyboard folds and setCollapsed share one answer to whether a block has a body to fold (children, a page embed, a query macro: OG collapsable?) (GH #619); batch-fix-gh619-query-oct18
 blockHasPageEmbed  # why: host disclosure and keyboard folds share parser-owned page-embed eligibility (GH #694); batch-embed-find
@@ -52,7 +51,6 @@ captureToPage
 carryTodayPage
 carryUnfinished
 childIds
-clearSelection
 collapseEpochOf  # why: query bulk-fold requests reject stale source collapse generations (GH #792); batch21c
 collapsibleDescendantIds
 commentMessageIds  # why: dated margin replies are messages with outline bodies (MC5/MC6, #891); batch-mc-messages-1111
@@ -62,14 +60,15 @@ conflictReason  # why: conflict bar reason text; batch03
 conflicts
 consumedAnswer  # why: backup restore waits on the host answer watermark; batch-og-s3b
 createPage
-cycleSelectionTasks
+cycleTasks  # why: cycle the task markers of a block list the block selection supplies; batch-crate-wactions-1
 datedThreadRoot  # why: dated margin replies are messages with outline bodies (MC5/MC6, #891); batch-mc-messages-1111
 dayMovePlan  # why: the one day-transfer planner: which root is the retained header (decided before the alias release) and which blocks move (D-20261111-CMDF, D-20261115-HELP); batch-cm-helpers-day-move
 deleteBlock
 deletePage
-deleteSelection
+deleteRoots  # why: delete the subtree roots the block selection supplies; the caller shows the returned notice; batch-crate-wactions-1
 demoJournalPage
 depthOf
+depthsOf  # why: the block selection's topology memo reads the depths of its visible order; batch-crate-wactions-1
 dtoSubtreeMarkdown
 emptyPage
 ensureBlockId
@@ -80,11 +79,9 @@ evictIfNeeded  # why: a query fold over many source pages trims the working set 
 existingBlockId  # why: editor buffers reuse the shared parser-owned identity answer instead of a second seed lookup; batchog-p10b2
 exitMultilineBlock  # why: the double-Enter exit writes its trailing-line trim and inserts the sibling as one gesture, asking the kernel before it writes; batch-og-wasm-enter-trap
 expandAncestors  # why: navigation reveals a block hidden in collapsed ancestors (GH #258); batch17a
-expandBlockSelection  # why: Ctrl/Cmd+A ladder in block selection (GH #262); batch17a
 exportNodesFor
 exportsPage  # why: the exports page DTO uses the canonical guarded-create boundary (export definitions); batch-share-dialog-ui
 extendFeedForScroll
-extendSelectionTo
 favoritesArrangementBlocks  # why: favorites arrangement read with collapsed:: moved off the raw; batch12c
 favoritesArrangementPage  # why: favorites arrangement page written whole through createPage; batch12c
 feedNames
@@ -98,10 +95,9 @@ formatForPage
 formatOfFile  # why: the day move holds a new destination in its file's format, so the format check sees an Org page as Org (merge review d326456c6 finding 3); batch-cm-helpers-day-move
 graphRewriteFrozen  # why: hide query crossing Undo while graph rewrites freeze edits; batch14q4a-followup
 hasMessageDate  # why: dated margin replies are messages with outline bodies (MC5/MC6, #891); batch-mc-messages-1111
-hasSelection
 historyReplaying  # why: an editor that undo or redo closes during a composition saves nothing, so history keeps its stacks (GH #767); batch-fix-767-composition
 indentBlock
-indentSelection
+indentRoots  # why: indent the subtree roots the block selection supplies, within its view scope; batch-crate-wactions-1
 insertEditorOutline  # why: a template completion and a multi-line paste in either editor choose where their outline goes and say why it was refused in one place; batch-og-enter-family-1109
 insertEmptyChildBlock
 insertOutlineAfter
@@ -120,7 +116,6 @@ isConflicted
 isDirty
 isLoaded
 isSaving
-isSelected
 journalSectionsPage  # why: seeded sections page DTO uses the canonical guarded-create boundary (GH #605); batchSections
 journalTemplatePage
 liveConflictDraft  # why: the in-page resolver reviews a disk-changed editor draft with the revision it was edited from (og 8e); batch21a
@@ -132,15 +127,14 @@ loadedPage
 mainPages
 makeOwnNumberedList
 markDirty
-mergeSelection  # why: Merge selected blocks joins a selection into its first block in one kernel step (GH #764); batch-og-merge-sibling-764-818
+mergeBlocks  # why: merge the blocks the block selection supplies; the caller selects the survivor, then shows the notice; batch-crate-wactions-1
 mergeWithNext  # why: Delete at block end forward-merges (GH #213); batch17a
 mergeWithPrev
 moveBlockFeed
 moveBlocksRelative  # why: bullet drag moves the captured selection relative to a target (GH #240); batch19b
 moveDayBlocks  # why: the day move moves a day's blocks to a page in one two-page transfer and keeps its header (D-20261111-CMDF, D-20261115-HELP); batch-cm-helpers-day-move
 moveItem
-moveSelection
-moveSelectionItems
+moveRoots  # why: move the subtree roots the block selection supplies, with the binding captured before the selection was read; batch-crate-wactions-1
 nextVisible
 nextVisibleOrExtend
 node
@@ -148,9 +142,8 @@ onBlockRawChanged  # why: outline window geometry keeps one raw-change listener 
 onPageRawChanged  # why: one comment index per surface follows raw edits of its pages with one listener per page, not one per block (GH #891 review round 3); batch-og-mc010-popup
 orderedListMarker
 outdentBlock
-outdentSelection
+outdentRoots  # why: outdent the subtree roots the block selection supplies, within its view scope; batch-crate-wactions-1
 outlineFits  # why: one placement cap shared by editor paste and structural sheet paste; batch15b-followup
-ownSelectionSurface  # why: rendered surfaces retire only their own block selection on route change or unmount; batch-route-selection-1113
 pageAliasNames  # why: the page header alias list is the store answer through wasm (census Q7); batch-cm-keys
 pageByName
 pageHeaderProperties  # why: one answerer for the rendered page header and the properties panel (Rule 3); batch14q5-followup
@@ -176,6 +169,7 @@ readSchedule
 redo
 refuseConflictedMove  # why: carry conflict preflight before mutation; batch03
 registerPaneRouteProvider
+registerSelectedRootsProvider  # why: eviction keeps the pages of selected blocks loaded without the document importing the selection; batch-crate-wactions-1
 rekeyPageIdentityByPath  # why: watcher and own save adopt a changed effective title by physical path; batch11e
 removeOwnNumberedList
 renamePageOnDisk
@@ -194,12 +188,7 @@ revealNode
 sameLiveDraft  # why: a live resolution applies only to the exact draft the user reviewed (og 8e); batch21a
 sanitizeOutlineIdsForPaste  # why: prevent off-screen ID collisions in ordinary paste; batch05
 seenPageSnapshot  # why: "changed since you last looked" sends the page's unsaved-inclusive text to the git read and maps block paths back to runtime ids (ADR 0079); batch-og-seen-ui
-selectBlock
-selectBlockSubtree  # why: Ctrl/Cmd+A escalation from the editor (GH #262); batch17a
-selectedIds
-selectionClaim  # why: one answer to whether a pending Cut still owns the selection (GH #793); batch-fix-793-paste
-selectionMarkdown
-selectionScope  # why: one-level fold commands resolve the selected occurrence's collapse surface instead of its source (GH #768); batch-fix-gh768
+selectionOrder  # why: the visible order a block selection is resolved against, a read of the outline; batch-crate-wactions-1
 setBlockProperty
 setCellProperty  # why: a table or board cell's property write refuses beside another spelling of its key; batch-fix-key-spelling-step1
 setCollapsed
@@ -209,12 +198,11 @@ setCollapsedDescendants
 setCollapsedTrees  # why: GH #785 batches page and selected subtree folding into one save notification per page; batch-sweep-nav
 setFeedExtender
 setHeading
+setHeadings  # why: set the heading of the blocks a heading command acts on; batch-crate-wactions-1
 setPageProperty
 setRaw
 setSchedule
-setSelectionHeading  # why: context-menu heading applies to the whole selection in one undo (GH #240); batch19b
 settleBlockRef  # why: a restored position ref becomes the block's live identity once found (GH #623); batch-nav
-singleSelectedId  # why: lone selection target reuses the memo for palette availability; batch-small-1110-r2
 someBlockInTrees  # why: the margin comment scan reads blocks untracked and re-runs only when the document structure moves (BIGLOAD-090b); batch-og-bigload-090b
 sourceFormatForPage  # why: result bodies, titles and breadcrumbs use one bounded source format resolver with a plain-text fallback; batch-org-rows-format
 splitBlock
@@ -229,7 +217,6 @@ toggleCollapse
 toggleListItemAtIndex
 toggleOwnNumberedList
 toggleUndoRedoMode
-topSelected  # why: expose the selection owner's roots for editing subtree units without re-deriving them; batch-sel-941
 trackAssetWrite
 tryFreezeGraphRewrite  # why: graph switch freezes all input before its last flush (STEP3 6 step 1); batch-og-s3b
 undo

@@ -2,11 +2,12 @@
 // operations deliberately treat a whole comment thread as an annotation.
 import { afterEach, describe, expect, it } from "vitest";
 import {
-  canIndentBlock, deleteBlock, extendSelectionTo, indentBlock, indentSelection, insertOutlineAfter, insertOutlineBefore,
+  canIndentBlock, deleteBlock, indentBlock, insertOutlineAfter, insertOutlineBefore,
   insertOutlineChildren, mergeWithNext, mergeWithPrev, moveBlocksRelative, moveItem,
-  node, nextVisible, prevVisible, outdentBlock, outdentSelection, pageByName, pasteClipboardPayload,
-  resetStore, selectBlock, selectedIds, moveSelection, setRaw, splitBlock, undo,
+  node, nextVisible, prevVisible, outdentBlock, pageByName, pasteClipboardPayload,
+  resetStore, setRaw, splitBlock, undo,
 } from ".";
+import { extendSelectionTo, indentSelection, outdentSelection, selectBlock, selectedIds, moveSelection } from "../actions";
 import { loadSingle } from "./workingSet";
 import { persistCommentMarginHidden } from "../commentMarginPref";
 import type { BlockDto, Format } from "../types";

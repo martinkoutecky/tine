@@ -156,7 +156,8 @@ const positive = [
       if (name === "second journal body") await page.addStyleTag({ content: ".journal-feed-day .page-blocks { padding-block-end: 5px }" });
       await page.evaluate(async () => {
         const { backend } = await import("/src/backend.ts");
-        const { node, topSelected } = await import("/src/document/index.ts");
+        const { node } = await import("/src/document/index.ts");
+        const { topSelected } = await import("/src/actions/index.ts");
         const observed = { clipboard: null, events: [], read: ids => ids.map(id => node(id)?.raw ?? null), roots: topSelected };
         backend().writeRich = async (text, html) => { observed.clipboard = { text, html }; };
         window.addEventListener("keydown", event => queueMicrotask(() => observed.events.push([event.key, event.defaultPrevented])), true);

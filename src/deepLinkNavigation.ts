@@ -14,6 +14,7 @@ import { focusedRouter, focusedPaneId } from "./panes";
 import { pushToast } from "./toasts";
 import { parseTineLink, parseAppRoute, type AppRoute } from "./deepLinks";
 import { admitPageFile, captureEmptyPage, pageByName, reportPageLoadRefusal } from "./document";
+import { paneSurface } from "./actions";
 import { journalTitle, appNow } from "./journal";
 import { openSwitcher } from "./ui";
 import { open } from "./navigation";
@@ -139,7 +140,7 @@ async function openAppRoute(app: AppRoute, current: () => boolean): Promise<void
   if (admitted.kind === "refused") reportPageLoadRefusal(admitted.refusal, "Nothing was opened for writing.");
   if (admitted.kind !== "admitted" || !owner()) return;
   const pane = focusedPaneId();
-  if (focusPageTrailing(pageByName(today), pane === "main" ? "main" : `pane:${pane}`)) await showKeyboardForFocusedInput(current);
+  if (focusPageTrailing(pageByName(today), paneSurface(pane))) await showKeyboardForFocusedInput(current);
 }
 
 const ROUTE_FOCUS_FRAMES = 60;

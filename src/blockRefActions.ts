@@ -3,19 +3,15 @@ import { collapseCommandRow, queryResultFolds, queryResultLists, type CommandCol
 import {
   blockHasFoldableBody,
   buildClipboardPayload,
-  hasSelection,
   blockHasPageEmbed,
   blockHasQueryBody,
   blockIsGridView,
   insertEmptyChildBlock,
-  mergeSelection,
   formatForBlock,
   insertOutlineAfter,
   insertOutlineBefore,
   pageByName,
   pasteClipboardPayload,
-  selectedIds,
-  topSelected,
   setCollapsed,
   storedFold,
   withUndoUnit,
@@ -24,6 +20,7 @@ import {
   setBlockProperty,
   node as docNode,
 } from "./document";
+import { hasSelection, mergeSelection, selectedIds, topSelected } from "./actions";
 import { openSwitcher } from "./ui";
 import { focusedPaneId, paneRouter } from "./panes";
 import { editingId, editingSurface, endEdit, startEditing } from "./editorController";

@@ -1,6 +1,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { startEditing, endEdit } from "../editorController";
-import { isSelected, resetStore, selectBlock } from "../document";
+import { resetStore } from "../document";
+import { isSelected, selectBlock } from "../actions";
 import { type FeedPage, type Node as StoreNode } from "../document/model";
 import { doc, setDoc } from "../document/model";
 import { initParser } from "../render/parse";

@@ -28,7 +28,6 @@ import { renderEnglish } from "../i18n";
 import { resetReferenceSectionState } from "../referenceSectionState";
 import { dbg } from "../debug";
 import { msg, type UiText } from "../i18n";
-import { topSelected } from "./edits/selection";
 import { admitRead, invalidatePageRead } from "./readAdmission";
 import { conflictPolicyAlwaysAsk, holdExternalChange } from "../conflictPolicy";
 import type { GraphChange } from "../backend";
@@ -467,6 +466,11 @@ let paneRouteProvider: () => Route[] = () => [];
 export function registerPaneRouteProvider(provider: () => Route[]) {
   paneRouteProvider = provider;
 }
+let selectedRootsProvider: () => readonly string[] = () => [];
+/** The block selection's roots, whose pages eviction keeps loaded. */
+export function registerSelectedRootsProvider(provider: () => readonly string[]) {
+  selectedRootsProvider = provider;
+}
 const draftPins = new Set<() => string | null | undefined>();
 /** Keep the page a draft outside the block editor will write to (e.g. a sheet
  * prop cell, the page-title rename input) from being evicted OR replaced by a
@@ -516,7 +520,7 @@ function pinnedPages(includeFeed = true): Set<string> {
   for (const name of unsettledPages()) pin.add(name);
   const ed = editingId();
   if (ed && doc.byId[ed]) pin.add(doc.byId[ed].page);
-  for (const id of topSelected()) if (doc.byId[id]) pin.add(doc.byId[id].page);
+  for (const id of selectedRootsProvider()) if (doc.byId[id]) pin.add(doc.byId[id].page);
   return pin;
 }
 

@@ -16,8 +16,9 @@ vi.mock("../model", async (importOriginal) => {
 import { initParser } from "../../render/parse";
 import { createRoot, createComputed } from "solid-js";
 import {
-  extendSelectionTo, isDirty, isSelected, indentSelection, loadFeed, outdentSelection, redo, resetStore, selectBlock, selectedIds, undo,
+  isDirty, loadFeed, redo, resetStore, undo,
 } from "..";
+import { extendSelectionTo, isSelected, indentSelection, outdentSelection, selectBlock, selectedIds } from "../../actions";
 import { doc, setDoc } from "../model";
 import type { BlockDto, PageDto } from "../../types";
 

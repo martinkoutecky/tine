@@ -4,7 +4,8 @@
 // target day holds the same block twice (duplicate content, duplicate `id::`).
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { initParser } from "../../render/parse";
-import { appendFeed, loadFeed, moveBlockFeed, moveSelectionItems, pageByName, resetStore, selectBlock, setFeedExtender } from "../index";
+import { appendFeed, loadFeed, moveBlockFeed, pageByName, resetStore, setFeedExtender } from "../index";
+import { moveSelectionItems, selectBlock } from "../../actions";
 import { pageToDto } from "../convert";
 import { doc } from "../model";
 import type { BlockDto, PageDto } from "../../types";

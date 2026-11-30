@@ -21,10 +21,10 @@ const ONE_PAGE = new Map([
 // each entry says why nothing transfers.
 const INDEPENDENT = new Map([
   ["src/document/edits/properties.ts::setCollapsedTrees", "rewrites fold properties in place on each page; no block changes page"],
-  ["src/document/edits/moves.ts::moveSelectionItems", "reorders siblings within each page; no block changes page"],
-  ["src/document/edits/selection.ts::cycleSelectionTasks", "rewrites each selected block's marker in place"],
-  ["src/document/edits/selection.ts::deleteSelection", "removes blocks from their own pages; nothing is inserted elsewhere"],
-  ["src/document/edits/selection.ts::setSelectionHeading", "rewrites each selected block's heading in place"],
+  ["src/document/edits/moves.ts::moveRoots", "reorders siblings within each page; no block changes page"],
+  ["src/document/edits/manyBlocks.ts::cycleTasks", "rewrites each selected block's marker in place"],
+  ["src/document/edits/manyBlocks.ts::deleteRoots", "removes blocks from their own pages; nothing is inserted elsewhere"],
+  ["src/document/edits/manyBlocks.ts::setHeadings", "rewrites each selected block's heading in place"],
   ["src/renameHelpers.ts::applyHelperEdits", "rewrites one header property (alias:: or tags::) in place on each page; no block changes page (D-20261115-HELP, D-20261116-TAGH)"],
 ]);
 

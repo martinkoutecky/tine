@@ -7,9 +7,10 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { initParser } from "../../render/parse";
 import { clearSeededFacets } from "../../render/facets";
 import {
-  beginPageHeaderEdit, canIndentBlock, indentBlock, indentSelection, insertOutlineBefore, isDirty, moveBlockFeed,
-  moveBlocksRelative, moveItem, moveSelectionItems, resetStore, selectBlock, undo,
+  beginPageHeaderEdit, canIndentBlock, indentBlock, insertOutlineBefore, isDirty, moveBlockFeed,
+  moveBlocksRelative, moveItem, resetStore, undo,
 } from "..";
+import { indentSelection, moveSelectionItems, selectBlock } from "../../actions";
 import { doc } from "../model";
 import { loadFeed, loadSingle } from "../workingSet";
 import { pageToDto } from "../convert";

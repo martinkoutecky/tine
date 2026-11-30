@@ -3,7 +3,8 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { render } from "solid-js/web";
 import { backend } from "../backend";
 import { initParser } from "../render/parse";
-import { blockProperty, hasSelection, pageByName, resetStore, setCollapsed, undo } from "../document";
+import { blockProperty, pageByName, resetStore, setCollapsed, undo } from "../document";
+import { hasSelection } from "../actions";
 import { ensurePageLoaded, loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
 import type { BlockDto, PageDto, RefGroup } from "../types";

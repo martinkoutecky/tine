@@ -3,12 +3,12 @@ import type { EditorView } from "@codemirror/view";
 import {
   beginPageHeaderEdit, blockHasFoldableBody, deleteBlock, exitMultilineBlock, indentBlock, insertOutlineAfter, insertSiblingAfterSubtree,
   moveBlockFeed, moveItem,
-  node, outdentBlock, pageByName, prevVisible, selectBlock,
-  selectBlockSubtree, setCollapsed, withBlockMoving, type OutlineScope,
+  node, outdentBlock, pageByName, prevVisible, setCollapsed, withBlockMoving, type OutlineScope,
   removeOwnNumberedList, stopOwnNumberedListOnEmptyEnter,
   setRaw,
   bodyNeighbor, type PendingEdit,
 } from "../document";
+import { selectBlock, selectBlockSubtree } from "../actions";
 import { captureEditIntent, editingId, endEdit, startEditing, type EditorSelection as CaretSelection } from "../editorController";
 import { navigateJournalDown } from "./journalNavigation";
 import { isPermittedTabGesture, isTabLikeEvent } from "../keybindings";

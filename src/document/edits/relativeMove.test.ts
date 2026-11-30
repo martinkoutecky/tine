@@ -4,9 +4,10 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { initParser } from "../../render/parse";
 import { clearSeededFacets } from "../../render/facets";
 import {
-  extendSelectionTo, flushAll, isDirty, loadFeed, moveBlocksRelative, pageByName, redo, resetStore,
-  selectBlock, selectedIds, setSelectionHeading, undo,
+  flushAll, isDirty, loadFeed, moveBlocksRelative, pageByName, redo, resetStore,
+  undo,
 } from "..";
+import { extendSelectionTo, selectBlock, selectedIds, setSelectionHeading } from "../../actions";
 import { loadSingle } from "../workingSet";
 import { doc } from "../model";
 import { backend } from "../../backend";

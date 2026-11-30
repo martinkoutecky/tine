@@ -103,6 +103,27 @@ test("src/navigation is entered through its index only", () => {
   ]);
 });
 
+test("src/actions is entered through its index only, and src/document never imports it", () => {
+  const actions = {
+    ...documentFolder,
+    "src/actions/index.ts": 'export { select } from "./selection";\n',
+    "src/actions/selection.ts": 'import { a } from "../document";\nexport const select = a;\n',
+    "src/actions/selection.test.ts": 'import { select } from "./selection";\nexport const t = select;\n',
+    "src/document/door.test.ts": 'import { select } from "../actions/selection";\nexport const t = select;\n',
+    "src/keys.ts": 'import { select } from "./actions";\nexport const k = select;\n',
+    "src/deep.test.ts": 'export { select } from "./actions/selection";\n',
+  };
+  assert.deepEqual(violations(actions), []);
+  assert.deepEqual(violations({
+    ...actions,
+    "src/keys.ts": 'import type { select } from "./actions/selection";\nexport type K = typeof select;\n',
+    "src/document/b.ts": 'export const lazy = () => import("../actions");\n',
+  }), [
+    "actions-index-only: src/keys.ts -> src/actions/selection.ts",
+    "document-below-actions: src/document/b.ts -> src/actions/index.ts",
+  ]);
+});
+
 test("a deep import is caught whatever its paths are called; only the real node_modules is skipped", () => {
   assert.deepEqual(violations({
     ...documentFolder,

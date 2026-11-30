@@ -1,7 +1,8 @@
 import { editorIn, maybeEditorIn } from "../tests/editorDriver";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { ensurePageLoaded, isSelected, node, resetStore, selectedIds, setBlockProperty } from "../document";
+import { ensurePageLoaded, node, resetStore, setBlockProperty } from "../document";
+import { isSelected, selectedIds } from "../actions";
 import { editingId, endEdit } from "../editorController";
 import { installKeybindings } from "../keybindings";
 import { adoptResults, captureResultsTicket } from "../queryResultsEpoch";
