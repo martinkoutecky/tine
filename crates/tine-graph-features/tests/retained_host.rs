@@ -10,8 +10,8 @@ use std::path::{Path, PathBuf};
 use std::sync::{mpsc, Arc};
 use std::time::Duration;
 
-use tine_core::pdf::{self, Highlight};
 use tine_graph_features::{conflicts, guide, journals, pages, pdf as features_pdf};
+use tine_ops::pdf::{self, Highlight};
 use tine_store::{PageHost, PageId, Store};
 
 const CONFIG: &str = "{:file/name-format :triple-lowbar\n :default-home {:page \"Start\"}}\n";

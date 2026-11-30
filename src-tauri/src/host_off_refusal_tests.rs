@@ -138,7 +138,7 @@ fn an_off_host_refuses_the_journal_trash_and_migration() {
 
 #[test]
 fn an_off_host_refuses_a_highlight_save() {
-    let rect = tine_core::pdf::Rect {
+    let rect = tine_ops::pdf::Rect {
         top: 1.0,
         left: 1.0,
         width: 2.0,
@@ -146,10 +146,10 @@ fn an_off_host_refuses_a_highlight_save() {
         source_width: None,
         source_height: None,
     };
-    let highlight = tine_core::pdf::Highlight {
+    let highlight = tine_ops::pdf::Highlight {
         id: "h1".into(),
         page: 1,
-        position: tine_core::pdf::Position {
+        position: tine_ops::pdf::Position {
             page: 1,
             bounding: rect.clone(),
             rects: vec![rect],
