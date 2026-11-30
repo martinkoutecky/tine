@@ -113,16 +113,6 @@ note = "Graph site retirement and invalid-stage isolation through the bound reco
 mutations = ".rename=1"
 
 [[site]]
-file = "crates/tine-store/src/restore.rs"
-fn = "remove_restore_temp"
-domain = "graph"
-guard = "crates/tine-store/src/restore.rs#real_parent"
-test = "crates/tine-store/src/restore.rs#rg7_unchecked_restore_capability_mutations_panic_before_io"
-oracle = false
-note = "Failed restore-copy temp cleanup through its bound live parent; real_parent rejects symlink/non-directory components. Same removal, with test-only RG7 scope assertion."
-mutations = ".remove_file=1"
-
-[[site]]
 file = "crates/tine-store/src/transaction/move_file.rs"
 fn = "rename_spelling_replace"
 domain = "graph"
@@ -1020,8 +1010,8 @@ domain = "graph"
 guard = "crates/tine-store/src/restore.rs#real_parent"
 test = "crates/tine-store/tests/i02_crash_gaps.rs#restore_kill_reopen_keeps_live_or_recovery_bytes"
 oracle = false
-note = "cap-std live/recovery directory handles; real_parent rejects symlink/non-directory components. Outside HostIo oracle; native crash journey covers live-or-recovery preservation."
-mutations = ".create_new=1, .write=1, OpenOptions::new=1, atomic_file::sync_file_handle=1, atomic_file::sync_target_directory=1, remove_restore_temp=1"
+note = "real_parent checks the live parent on cap-std handles (creates missing folders, rejects symlink/non-directory components); then the shared no-replace create by path. Outside HostIo oracle; native crash journey covers live-or-recovery preservation."
+mutations = "model::atomic_write_new=1"
 
 [[site]]
 file = "crates/tine-store/src/restore.rs"
@@ -1032,16 +1022,6 @@ test = "crates/tine-store/tests/i02_crash_gaps.rs#restore_kill_reopen_keeps_live
 oracle = false
 note = "cap-std live/recovery directory handles; real_parent rejects symlink/non-directory components. Outside HostIo oracle; native crash journey covers live-or-recovery preservation."
 mutations = ".create_new=1, .write=1, OpenOptions::new=1, atomic_file::sync_file_handle=1, directory_durability::sync_directory_entry=2, no_replace::rename_noreplace_dir=1"
-
-[[site]]
-file = "crates/tine-store/src/restore.rs"
-fn = "publish_temp"
-domain = "graph"
-guard = "crates/tine-store/src/restore.rs#real_parent"
-test = "crates/tine-store/tests/i02_crash_gaps.rs#restore_kill_reopen_keeps_live_or_recovery_bytes"
-oracle = false
-note = "cap-std live/recovery directory handles; real_parent rejects symlink/non-directory components. Outside HostIo oracle; native crash journey covers live-or-recovery preservation."
-mutations = ".hard_link=1, .remove_file=1, no_replace::rename_noreplace_dir=1"
 
 [[site]]
 file = "crates/tine-store/src/restore.rs"
