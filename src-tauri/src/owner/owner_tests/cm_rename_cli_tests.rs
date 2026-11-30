@@ -289,3 +289,31 @@ fn cli_a_typed_day_is_refused_under_a_yearless_title_format() {
     assert!(body.message.contains("journal day"), "{}", body.message);
     assert_eq!(files(&graph.root), before, "nothing written");
 }
+
+/// The source lookup sees the disk: of two files titled `Duplicate`, one was
+/// deleted by another program a moment ago and the watcher has not published
+/// that, so the name names one file and the rename goes ahead.
+#[test]
+fn cli_renames_a_title_whose_twin_was_deleted_a_moment_before() {
+    let graph = Graph::seeded(
+        tine_store::WatchMode::Poll,
+        &[
+            ("pages/one.md", "title:: Duplicate\n\n- a\n"),
+            ("pages/two.md", "title:: Duplicate\n\n- b\n"),
+        ],
+    );
+    graph.store.stop_watcher_for_tests();
+    std::fs::remove_file(graph.root.join("pages/two.md")).unwrap();
+    let reply = verb(
+        &graph.slot(),
+        "page.rename",
+        json!({"old":"Duplicate","new":"Destination"}),
+    )
+    .unwrap();
+    assert_eq!(reply["name"], "Destination", "{reply}");
+    let renamed: Vec<String> = files(&graph.root)
+        .into_values()
+        .filter(|text| text.contains("title:: Destination"))
+        .collect();
+    assert_eq!(renamed.len(), 1, "{:?}", files(&graph.root));
+}

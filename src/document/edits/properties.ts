@@ -200,8 +200,9 @@ export function readPageProperty(pageName: string, key: string): string | null {
   return readPageProperties(pageName).find(([k]) => k.toLowerCase() === lower)?.[1] ?? null;
 }
 
-/** Set/clear a page property on the line {@link readPageProperties} lists it
- *  from (first match replaced in place, case-insensitive duplicates removed); a
+/** Set/clear a page property on the lines {@link readPageProperties} lists it
+ *  from: a set writes the value into every case-insensitive match and changes
+ *  no other byte of their lines; a clear removes every match's line; a
  *  new key is prepended to the first property source (pre-block, or the
  *  header root when that is the whole source). Missing/read-only pages and
  *  no-op writes are ignored. Records undo and schedules a guarded page save.

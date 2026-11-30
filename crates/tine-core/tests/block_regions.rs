@@ -243,7 +243,8 @@ fn legacy_trailing_property_moves_to_the_head_without_touching_body() {
             },
         )
         .unwrap();
-    assert_eq!(out, "Title\nold:: new\nbody");
+    // The head gets the row; the trailer row is refilled in place, not deleted.
+    assert_eq!(out, "Title\nold:: new\nbody\nold:: new");
 }
 
 #[test]

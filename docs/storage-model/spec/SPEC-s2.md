@@ -190,8 +190,8 @@ write to the previous stable bytes. (The model's `extWriteD(p, v, dur)`; this ho
   compared as bytes.
 
 **Accepted (not losses):**
-- R1: another program writing between guard check and rename. Its text is silently overwritten; no
-  in-process lock can close this race.
+- R1: another program writing between guard check and rename. Where a page replace is an ordinary rename (see the
+  storage contract), its text is silently overwritten; no in-process lock can close this race.
 - R3: a weak filesystem reverting an acknowledged save on power cut (including moved text).
 - An external write after Tine's published save (it wins).
 - Input that was never acknowledged: unsent input lost by a window reload, and text the backend accepted but

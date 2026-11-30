@@ -40,7 +40,7 @@ impl PageHost {
             Err(_) => Err(RenameRefusal::Refused),
         };
         let mut tx = self.store.page_plan(Some(EditKind::RenamePage));
-        tx.expect_view(view);
+        tx.expect_view(&crate::PlanView::unwalked_for_tests(view.clone()));
         let mut writes = false;
         let mut changed = Vec::new();
         let shared = std::sync::Arc::new(map.clone());

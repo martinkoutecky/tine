@@ -8,6 +8,7 @@ import { exportPagePdf, DEFAULT_PRINT_OPTS } from "../print";
 import type { PrintOpts } from "../types";
 import { registerTransientLayer } from "../transientLayers";
 import { activeWindow, isElementNode, listen } from "../windowRealm";
+import { pref, setPref } from "../prefs";
 
 // Deferred catalog messages; property getters resolve in the consuming computation.
 const UI_MESSAGES = {
@@ -28,25 +29,13 @@ const UI_MESSAGES = {
   "pdf-export-24mm": msg("pdf-export-24mm"),
 };
 
-const STORE_KEY = "tine.pdfExportOpts";
-
 // Persist the last-used options so the dialog opens the way you left it.
 function loadOpts(): PrintOpts {
-  try {
-    const raw = localStorage.getItem(STORE_KEY);
-    if (raw) return { ...DEFAULT_PRINT_OPTS, ...JSON.parse(raw), include_comments: true };
-  } catch {
-    /* ignore malformed/missing */
-  }
-  return { ...DEFAULT_PRINT_OPTS };
+  return { ...DEFAULT_PRINT_OPTS, ...pref("pdfExportOptions"), include_comments: true };
 }
 function saveOpts(o: PrintOpts): void {
-  try {
-    const { include_comments: _, ...saved } = o;
-    localStorage.setItem(STORE_KEY, JSON.stringify(saved));
-  } catch {
-    /* storage unavailable — non-fatal */
-  }
+  const { include_comments: _, ...saved } = o;
+  setPref("pdfExportOptions", saved);
 }
 
 const COLLAPSED: { value: boolean; label: string; hint: string }[] = [

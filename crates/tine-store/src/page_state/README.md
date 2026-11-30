@@ -1,7 +1,7 @@
 # s3.5 executable storage model
 
 This private, unwired module transcribes `storage-s35.qnt` s3.5, SHA-256
-`b2423457e3580604422586328d8c6ff8b30f0f4f718b5884a88c3105f1ca3d13`.
+`aae06e7e288a0869b1030c3ab258e915f28400b7b6ed3106b6a1a6e2708b059c`.
 The scenario source is `scenarios-s35.inc` s3.5, SHA-256
 `bf9605a64f6a0f1ea7b9d2984191a7865ba0997df25f6990ceaf1324ee8c4960`.
 s3.4 adds durable external name claimants (`Sys.claimed`, `extClaim`), the

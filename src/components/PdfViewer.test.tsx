@@ -2414,7 +2414,7 @@ describe("PdfViewer released-OG themes and outline", () => {
         button(first.host, `button[aria-label="${theme[0].toUpperCase()}${theme.slice(1)} PDF theme"]`).click();
         await flush();
         expect(viewer.getAttribute("data-theme")).toBe(theme);
-        expect(localStorage.getItem("ls-pdf-viewer-theme")).toBe(theme);
+        expect(localStorage.getItem("ls-pdf-viewer-theme")).toBe(theme === "light" ? null : theme); // the default is not stored
       }
       expect(firstPage.render).toHaveBeenCalledOnce();
       expect(firstPdf.getPage).toHaveBeenCalledTimes(getPageCallsBeforeThemes);

@@ -90,10 +90,11 @@ export type PageRefusal =
  * (published); applied but unpublished until the user acts (a conflict or a
  * persistent save error; it completes once it can); the page is busy (retry
  * once it is clean); refused (unsaved input, a stopped host, another session,
- * or a failed draft: nothing changed); not confirmed within the bound (Tine
+ * or a failed draft: nothing changed); stale (the page changed since it was
+ * read: nothing was deleted); not confirmed within the bound (Tine
  * keeps trying); or superseded (a later edit or discard changed the page
  * before it published). */
-export type PageOperation = "applied" | "pending" | "waiting" | "refused" | "uncertain" | "superseded";
+export type PageOperation = "applied" | "pending" | "waiting" | "refused" | "stale" | "uncertain" | "superseded";
 
 /** Crash-draft storage status at graph open (`io.rs` `DraftStatus`):
  * `unavailable` is why draft I/O is down; `unreadable` names draft files left in

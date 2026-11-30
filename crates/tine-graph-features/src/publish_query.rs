@@ -28,7 +28,7 @@ use tine_core::query::wire_parse::{
 use tine_core::query::{QueryResult, QueryRows};
 use tine_core::refs::page_key;
 use tine_query::ir::ExecutionContext;
-use tine_store::{IrAnswer, IrRequest, Store, WholeGraph};
+use tine_store::{IrAnswer, IrRequest, PlanView, Store, WholeGraph};
 
 const MAX_PAGES: usize = 20_000;
 const MAX_EXPORT_BYTES: usize = 128 * 1024 * 1024;
@@ -339,12 +339,20 @@ fn resolve_plan_review(
     })
 }
 
+/// The view a selection output (query review, confirm, quick share, the CLI's query sources) and the sheet step of
+/// every export outside a print (`publish::sheet_export_inputs`) read: after the initial parse and one stat walk of
+/// graph text and `config.edn` (`Store::plan_view`). A file written before the walk is seen; one that keeps its length
+/// and timestamp may be missed. Cost: one planning refresh (`Store::plan_view`'s).
+pub fn selection_view(store: &Store) -> io::Result<PlanView> {
+    store
+        .plan_view()
+        .map_err(|e| io::Error::other(format!("graph load failed: {e:?}")))
+}
+
 /// Resolve one query through og's in-memory answerer and return the complete
 /// owner-page set with a source-revision fingerprint. No output is written.
 pub fn plan_query(store: &Store, request: &QueryExportRequest) -> io::Result<QueryExportPlan> {
-    let graph = store
-        .whole_graph()
-        .map_err(|e| io::Error::other(format!("graph load failed: {e:?}")))?;
+    let graph = selection_view(store)?;
     // Match the existing export byte ceiling. Only the read-only review asks
     // for membership evidence; confirmation and quick-share preparation do not.
     Ok(resolve_plan_review(store, &graph, request, Some(MAX_EXPORT_BYTES as u64))?.plan)
@@ -617,15 +625,14 @@ fn commit(
 }
 
 /// The `page_key` of every page a query export would publish (its planned
-/// selection), for the sheet inputs' publication boundary.
+/// selection on `graph`, the caller's view), for the sheet inputs' publication
+/// boundary.
 pub(crate) fn planned_page_keys(
     store: &Store,
+    graph: &WholeGraph,
     request: &QueryExportRequest,
 ) -> io::Result<HashSet<String>> {
-    let graph = store
-        .whole_graph()
-        .map_err(|e| io::Error::other(format!("graph load failed: {e:?}")))?;
-    let planned = resolve_plan(store, &graph, request)?;
+    let planned = resolve_plan(store, graph, request)?;
     Ok(planned
         .selected
         .pages
@@ -681,9 +688,7 @@ fn publish_at(
     sheets: Vec<SheetExport>,
     epoch: i64,
 ) -> io::Result<ExportReceipt> {
-    let graph = store
-        .whole_graph()
-        .map_err(|e| io::Error::other(format!("graph load failed: {e:?}")))?;
+    let graph = selection_view(store)?;
     let planned = resolve_plan(store, &graph, request)?;
     if planned.plan.fingerprint != fingerprint {
         return Err(refusal("query export changed; review it again"));

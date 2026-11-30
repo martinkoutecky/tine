@@ -4,8 +4,8 @@
 //! atomicity and A4 rule 5. Each HostIo call is a sequence of system calls, and
 //! `Fault::Cut` lands between any two of them (REVIEW-2b-r2 R1).
 use super::io::{
-    DraftStatus, ErrorKind, HostIo, IoFailure, IoResult, MoveResult, Phase, SourceWitness, Witness,
-    WitnessStep,
+    DraftStatus, ErrorKind, HostIo, IoFailure, IoResult, MoveResult, PagePublished, Phase,
+    SourceWitness, Witness, WitnessStep,
 };
 use super::Text;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
@@ -99,6 +99,9 @@ pub(super) struct ModelFs {
     /// directory sync up to the root, a denied flush open): the model's
     /// witness input, until removed.
     pub(super) witness_faults: BTreeMap<String, WitnessStep>,
+    /// Another program's writes `(page, bytes, durable)` that land inside the
+    /// next page publication, after its comparison and before its rename.
+    pub(super) in_publish: Vec<(String, Text, bool)>,
 }
 
 /// One power outcome for readable trash names that are not yet durable.
@@ -705,10 +708,18 @@ impl HostIo for ModelFs {
         })
     }
 
-    fn page_rename(&mut self, page: &str) -> IoResult<()> {
+    /// One guarded publication: the comparison with `expected` (`None`: no
+    /// file may be there), then the checks and the rename, in one step.
+    fn page_publish(&mut self, page: &str, expected: Option<&[u8]>) -> IoResult<PagePublished> {
         self.run(Phase::PageRename, |fs| {
             fs.root_step()?;
             fs.check_parent(&format!("graph/{page}"))?;
+            if fs.alpha(page, false).as_deref() != expected {
+                return Ok(PagePublished::Changed);
+            }
+            for (other, bytes, durable) in std::mem::take(&mut fs.in_publish) {
+                fs.external(&other, bytes, durable);
+            }
             if fs.case_alias(page).is_some() {
                 return Err(IoFailure {
                     kind: ErrorKind::Collision,
@@ -716,6 +727,10 @@ impl HostIo for ModelFs {
                     operation: None,
                     os_error: None,
                 });
+            }
+            // A create publishes without replacing, as the native rename does.
+            if expected.is_none() && fs.alpha(page, false).is_some() {
+                return Ok(PagePublished::Changed);
             }
             // A directory replacement can remove a prepared temp's epoch.
             // Native PreparedWrite cannot publish a missing temporary either.
@@ -728,7 +743,7 @@ impl HostIo for ModelFs {
                 });
             }
             fs.publish_page(page);
-            Ok(())
+            Ok(PagePublished::Done)
         })
     }
 

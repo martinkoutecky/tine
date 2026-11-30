@@ -1,7 +1,6 @@
 import { msg, renderEnglish } from "./i18n";
 // Device-local view/navigation preferences (persisted in tine-settings.json via the
-// generic app_bool backend, so they survive a restart; localStorage does not in the
-// Tine app on WebKitGTK).
+// generic app_bool backend).
 
 import { createSignal } from "solid-js";
 import { backend } from "./backend";

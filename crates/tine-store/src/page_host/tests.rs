@@ -98,21 +98,24 @@ fn l9_root_faults_preserve_admitted_input_in_device_drafts() {
             Phase::PageRename,
             Phase::PageSync,
         ] {
+            // A save over a known present base compares inside its
+            // publication (PageRename); a creating save reads first.
+            let page = if phase == Phase::Read { "c.md" } else { "a.md" };
             let mut h = host();
-            open(&mut h, "a.md");
-            edit(&mut h, "a.md", "input after move");
+            open(&mut h, page);
+            edit(&mut h, page, "input after move");
             h.fs.inject(phase, [fault]);
-            assert_eq!(h.start_save("a.md"), Disposition::Pending);
+            assert_eq!(h.start_save(page), Disposition::Pending);
             for _ in 0..12 {
                 if h.job.is_none() {
                     break;
                 }
                 h.advance_save();
             }
-            assert!(!h.pages["a.md"].clean(), "{phase:?}/{fault:?}");
-            draft(&mut h, "a.md");
+            assert!(!h.pages[page].clean(), "{phase:?}/{fault:?}");
+            draft(&mut h, page);
             assert_eq!(
-                drafts::scan(h.fs.draft_files(true)).logical["a.md"].bytes,
+                drafts::scan(h.fs.draft_files(true)).logical[page].bytes,
                 text("input after move")
             );
             assert!(
@@ -549,9 +552,8 @@ fn save_guard_mismatch_and_uncertain_never_report_clean() {
         },
     );
     h.start_save("a.md");
-    h.advance_save();
-    h.advance_save();
-    h.advance_save_at(1);
+    h.advance_save(); // temp
+    h.advance_save_at(1); // publish
     h.fs.inject(Phase::PageSync, [Fault::Before]);
     h.advance_save_at(1);
     assert!(h.pages["a.md"].risk && h.pages["a.md"].typed);
@@ -988,20 +990,52 @@ const CENSUS_CALL_SITES: &[&str] = &[
 /// Production `PageHost::start(` lines the census below saw.
 static PRODUCTION_STARTS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
-/// Q-P2b-4 (STEP3-DESIGN, "Manager decisions on the P2b checkpoint
-/// questions"): a barrier query reads a key's logical state through
-/// `Host::logical`, never the applied `pages` map, which lags admitted input
-/// (an in-flight deletion vouched for before its file moved). Shape plus
-/// guard: no `pages` read in the barrier files outside the listed planners.
-/// Exemplar: `binding_publication.rs` `owed`.
+/// Where a held page's text lives is read through `Host::holding`: the
+/// doors that let a key go or report it (the binding files whole, and the
+/// door functions of `mod.rs` and `progress.rs` by name) read no applied
+/// page, clean, risk or conflict bit, logical state, durable draft or
+/// paired-draft retention themselves, outside the listed planners. The
+/// applied pages lag admitted input: a barrier that read them vouched for a
+/// deletion before its file moved. Textual and line-based: an alias, or an
+/// expression split across lines, escapes it.
 #[test]
 fn barrier_queries_read_the_logical_state() {
-    // (file, enclosing fn, why it may read the applied pages)
+    const BANS: &[&str] = &[
+        "host.pages",
+        ".clean()",
+        ".risk",
+        ".conflict",
+        "exact_copy(",
+        "draft_of(",
+        "pair_retains(",
+        "logical(",
+    ];
+    // (file, enclosing fn, why it may read them)
     const PLANNERS: &[(&str, &str, &str)] = &[
         (
-            "binding_retained.rs",
-            "rename",
-            "the rename's own plan inside its driver step, over the pages it rewrites",
+            "binding.rs",
+            "own",
+            "an orphan from the start: ownership, not a let-go",
+        ),
+        (
+            "binding.rs",
+            "collect",
+            "a delivery's ownership, handoff and mail bookkeeping",
+        ),
+        (
+            "binding.rs",
+            "source",
+            "a submit's source text: admission reads the applied page",
+        ),
+        (
+            "binding_launch.rs",
+            "quiescent_for_tests",
+            "a test-only drain check",
+        ),
+        (
+            "binding_publication.rs",
+            "pages_recoverable",
+            "a test-only barrier",
         ),
         (
             "binding_retained.rs",
@@ -1009,32 +1043,65 @@ fn barrier_queries_read_the_logical_state() {
             "whether `open` still runs its create checks; not a barrier answer",
         ),
     ];
-    for (file, source) in [
+    // (file, source, its door functions; None: every function)
+    let files: [(&str, &str, Option<&[&str]>); 7] = [
+        ("binding.rs", include_str!("binding.rs"), None),
+        ("binding_delete.rs", include_str!("binding_delete.rs"), None),
+        ("binding_launch.rs", include_str!("binding_launch.rs"), None),
         (
             "binding_publication.rs",
             include_str!("binding_publication.rs"),
+            None,
         ),
-        ("binding_retained.rs", include_str!("binding_retained.rs")),
-    ] {
+        (
+            "binding_retained.rs",
+            include_str!("binding_retained.rs"),
+            None,
+        ),
+        (
+            "mod.rs",
+            include_str!("mod.rs"),
+            Some(&["can_switch", "close_clean"]),
+        ),
+        (
+            "progress.rs",
+            include_str!("progress.rs"),
+            Some(&["retiring"]),
+        ),
+    ];
+    // A ban ending in a name matches only the whole name (`.conflict`, not
+    // `.conflicted_input`).
+    let reads = |line: &str, ban: &str| {
+        line.match_indices(ban).any(|(at, _)| {
+            ban.ends_with(['(', ')'])
+                || !(line[at + ban.len()..].starts_with(|c: char| c.is_alphanumeric() || c == '_'))
+        })
+    };
+    for (file, source, doors) in files {
         let mut function = "";
         for line in source.lines() {
             let code = line.trim_start();
             if code.starts_with("//") {
                 continue;
             }
-            for prefix in ["pub fn ", "pub(crate) fn ", "pub(super) fn ", "fn "] {
-                if let Some(rest) = code.strip_prefix(prefix) {
-                    function = rest.split(['(', '<']).next().unwrap_or("");
-                }
+            let mut decl = code;
+            if let Some(rest) = decl.strip_prefix("pub") {
+                let rest = rest.strip_prefix('(').and_then(|r| r.split_once(')'));
+                decl = rest.map_or(&decl[3..], |(_, r)| r).trim_start();
             }
-            if line.contains("host.pages") {
+            if let Some(rest) = decl.strip_prefix("fn ") {
+                function = rest.split(['(', '<']).next().unwrap_or("");
+            }
+            if doors.is_some_and(|doors| !doors.contains(&function)) {
+                continue;
+            }
+            if let Some(ban) = BANS.iter().find(|ban| reads(line, ban)) {
                 assert!(
                     PLANNERS
                         .iter()
                         .any(|(f, name, _)| *f == file && *name == function),
-                    "Q-P2b-4: barrier code reads a key's logical state through \
-                     `Host::logical`, not the applied pages (exemplar \
-                     binding_publication.rs `owed`): {file} `{function}`: {line}"
+                    "where a held page's text lives is read through `Host::holding`: \
+                     {file} `{function}` reads `{ban}`: {line}"
                 );
             }
         }
@@ -1235,6 +1302,7 @@ fn host_and_oracle_stay_private_one_path_starts_a_host_and_runtime_has_no_filesy
         ("driver.rs", include_str!("driver.rs")),
         // Built under the `test-faults` feature only, but scanned as runtime.
         ("faults.rs", include_str!("faults.rs")),
+        ("holding.rs", include_str!("holding.rs")),
         ("io.rs", include_str!("io.rs")),
         ("logical.rs", include_str!("logical.rs")),
         ("operations.rs", include_str!("operations.rs")),
@@ -1684,4 +1752,72 @@ fn bench_events_a_save_begins_then_publishes_under_one_key() {
     assert_eq!(published["text"], "A2");
     assert_eq!(published["bytes_len"], 2);
     assert!(begin["t"].as_f64().unwrap() <= published["t"].as_f64().unwrap());
+}
+
+/// The publication wait and the pre-write flush poll each needed page's
+/// conflict bit: `in_conflict` is `reported`'s bit, read from the flag, so
+/// a clean page's cost does not grow with its size (equal, distinct 1 MiB
+/// buffer and base, against 1 byte).
+#[test]
+fn the_conflict_bit_a_refusal_polls_costs_no_buffer_compare() {
+    let mut h = host();
+    open(&mut h, "a.md");
+    let reported = |h: &Host<ModelFs>| h.holding("a.md").reported().is_some_and(|(_, c)| c);
+    assert!(!h.holding("a.md").in_conflict() && !reported(&h), "clean");
+    h.pages.get_mut("a.md").unwrap().conflict = true;
+    let conflicted = h.holding("a.md").in_conflict() && reported(&h);
+    assert!(conflicted, "conflicted");
+    h.pages.get_mut("a.md").unwrap().conflict = false;
+    let time = |h: &Host<ModelFs>, len: usize| {
+        let page = h.pages.get("a.md").unwrap();
+        assert!(page.clean() && page.buf.as_ref().unwrap().len() == len);
+        (0..5)
+            .map(|_| {
+                let start = std::time::Instant::now();
+                for _ in 0..2_000 {
+                    assert!(!std::hint::black_box(h.holding("a.md")).in_conflict());
+                }
+                start.elapsed()
+            })
+            .min()
+            .unwrap()
+    };
+    let page = h.pages.get_mut("a.md").unwrap();
+    page.buf = Some(Arc::from(vec![b'x'; 1 << 20]));
+    page.base = Base::Known(Some(Arc::from(vec![b'x'; 1 << 20])));
+    let big = time(&h, 1 << 20);
+    let page = h.pages.get_mut("a.md").unwrap();
+    (page.buf, page.base) = (text("x"), Base::Known(text("x")));
+    let small = time(&h, 1);
+    assert!(big < small * 20, "1 MiB {big:?} against 1 byte {small:?}");
+}
+
+/// Departure asks the door's own terms (its draft-failure search) only
+/// once the page's cheap rejects passed: a clean page, a need past the
+/// held version, a busy key or vehicle debt never runs it.
+#[test]
+fn departure_asks_its_draft_failures_only_after_the_cheap_rejects() {
+    let mut h = host();
+    open(&mut h, "a.md");
+    let version = h.pages["a.md"].version;
+    let asked = std::cell::Cell::new(0);
+    let leaves = |h: &Host<ModelFs>, need: u64| {
+        let terms = || {
+            asked.set(asked.get() + 1);
+            true
+        };
+        h.holding("a.md").leaves_to_draft(need, terms)
+    };
+    assert!(!leaves(&h, version), "clean");
+    h.pages.get_mut("a.md").unwrap().conflict = true;
+    assert!(!leaves(&h, version + 1), "past the held version");
+    h.paused_for_tests.insert("a.md".into());
+    assert!(!leaves(&h, version), "busy");
+    h.paused_for_tests.clear();
+    h.vehicle_debt.insert("a.md".into());
+    assert!(!leaves(&h, version), "vehicle debt");
+    assert_eq!(asked.get(), 0, "a cheap reject ran the door's terms");
+    h.vehicle_debt.clear();
+    assert!(!leaves(&h, version), "no exact durable draft");
+    assert_eq!(asked.get(), 1, "the terms run once the cheap rejects pass");
 }

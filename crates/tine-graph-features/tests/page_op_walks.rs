@@ -1,10 +1,11 @@
 //! og-perf-rename-walks (cost-model audit 2026-11-02 row 5): a rename, a
 //! page delete and a rescue (rename file to page) walk the graph's text files
-//! once per operation, never its assets. Before, a rename stat-walked every
+//! once per operation, never its assets; an orphan-asset trash once per
+//! attempt. Before, a rename stat-walked every
 //! page file and every asset twice (plan and plan reuse, once more per
 //! replan), a delete and each rescue try once with the assets. The one walk
 //! left is the plan's only proof that it sees an external edit the watcher
-//! has not published yet (`pages::refreshed_view`); both tests pin it.
+//! has not published yet (`Store::plan_view`); both tests pin it.
 use std::fs;
 use std::sync::Arc;
 use std::time::Duration;
@@ -74,11 +75,11 @@ fn one_text_walk(what: &str, graph: &Graph, counts: Counts) {
         counts.listing_stamps, graph.text_files,
         "{what}: exactly one stat walk of the graph's text files per operation, not one \
          per plan, and not none: it is the only proof against an unpublished external \
-         edit (og-perf-rename-walks; exemplar pages.rs refreshed_view): {counts:?}"
+         edit (og-perf-rename-walks; exemplar Store::plan_view): {counts:?}"
     );
     assert_eq!(
         counts.asset_listing_stamps, 0,
-        "{what}: no page plan reads assets, so it walks none (Depth::PageStamps): {counts:?}"
+        "{what}: no page plan reads assets, so it walks none (Store::plan_view): {counts:?}"
     );
 }
 
@@ -110,6 +111,16 @@ fn a_page_operation_walks_the_graph_text_once_and_no_asset() {
     });
     assert!(graph.root.join("pages/Rescued.md").is_file());
     one_text_walk("rename file to page", &graph, rescued);
+
+    let trashed = measured(&graph, || {
+        let outcome = tine_graph_features::assets::trash_asset(&graph.store, "image0000.png");
+        assert_eq!(
+            outcome.unwrap(),
+            tine_graph_features::assets::TrashOutcome::Trashed
+        );
+    });
+    assert!(!graph.root.join("assets/image0000.png").exists());
+    one_text_walk("orphan trash", &graph, trashed);
 
     let session = serde_json::to_value(graph.host.window_reloaded()).unwrap()["session"]
         .as_u64()

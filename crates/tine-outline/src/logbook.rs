@@ -375,7 +375,7 @@ fn parse_timestamp_seconds(ts: &str, with_seconds: bool) -> Option<i64> {
     let year: i32 = d.next()?.parse().ok()?;
     let month: u32 = d.next()?.parse().ok()?;
     let day: u32 = d.next()?.parse().ok()?;
-    if d.next().is_some() {
+    if d.next().is_some() || !(1..=12).contains(&month) || !(1..=31).contains(&day) {
         return None;
     }
     let mut t = time.split(':');
@@ -396,24 +396,11 @@ fn parse_timestamp_seconds(ts: &str, with_seconds: bool) -> Option<i64> {
         return None;
     }
     Some(
-        days_from_civil(year, month, day)? * 86_400
+        tine_base::civil::days_from_civil(year, month, day) * 86_400
             + (hour as i64) * 3_600
             + (minute as i64) * 60
             + second as i64,
     )
-}
-
-fn days_from_civil(year: i32, month: u32, day: u32) -> Option<i64> {
-    if !(1..=12).contains(&month) || !(1..=31).contains(&day) {
-        return None;
-    }
-    let y = year as i64 - if month <= 2 { 1 } else { 0 };
-    let era = if y >= 0 { y } else { y - 399 } / 400;
-    let yoe = y - era * 400;
-    let mp = month as i64 + if month > 2 { -3 } else { 9 };
-    let doy = (153 * mp + 2) / 5 + day as i64 - 1;
-    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
-    Some(era * 146_097 + doe - 719_468)
 }
 
 fn format_span(seconds: i64, with_seconds: bool) -> String {

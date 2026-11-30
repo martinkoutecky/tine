@@ -22,9 +22,6 @@ trait ConformanceIo: HostIo {
     fn inject_env(&mut self, _phase: Phase, _k: usize, _step: model_fs::EnvStep) {
         panic!("environment syscall replay is ModelFs-only until M3");
     }
-    fn native_create_refinement() -> bool {
-        false
-    }
     fn fresh(profile: &str, count: usize) -> Self;
     fn physical(&self) -> &ModelFs;
     fn physical_mut(&mut self) -> &mut ModelFs;
@@ -479,7 +476,7 @@ impl<F: ConformanceIo> Driver<F> {
             || json!({"on":false,"p":0,"bytes":0,"base":0,"ver":0,"phase":0,"ep":0}),
             |j| json!({"on":true,"p":index(&j.page),
                 "bytes":label(&j.bytes),"base":base(&j.base),"ver":self.version(j.version),
-                "phase":match j.phase { SavePhase::Custody|SavePhase::Temp|SavePhase::Check=>1,
+                "phase":match j.phase { SavePhase::Custody|SavePhase::Temp|SavePhase::Publish|SavePhase::Check=>1,
                     SavePhase::Marker|SavePhase::Rename=>2,SavePhase::TrashSync|SavePhase::DirectorySync=>3 },"ep":j.epoch})
         );
         let disk = |durable| -> Vec<_> {
@@ -1061,9 +1058,10 @@ impl<F: ConformanceIo> Driver<F> {
             .map(|(dst, src)| (key(dst), key(src)))
             .collect();
         match self.host.apply(&effects, &moves) {
-            Disposition::Refused | Disposition::Disabled => Err(ApplyRefusal::Changed),
             Disposition::Waiting => Err(ApplyRefusal::Busy),
-            disposition => Ok(disposition),
+            disposition @ (Disposition::Applied | Disposition::Pending) => Ok(disposition),
+            // Refused, Stale, Disabled.
+            _ => Err(ApplyRefusal::Changed),
         }
     }
 
@@ -1239,24 +1237,6 @@ impl<F: ConformanceIo> Driver<F> {
                         .iter()
                         .map(|e| self.oracle.eval_observed(e, &self.observed))
                         .collect();
-                    if F::native_create_refinement()
-                        && op[1] == "rename"
-                        && self.host.job.as_ref().is_some_and(|job| {
-                            job.bytes.is_some()
-                                && job.base == Base::Known(None)
-                                && self
-                                    .host
-                                    .fs
-                                    .physical()
-                                    .files
-                                    .contains_key(&format!("graph/{}", job.page))
-                        })
-                    {
-                        // The design explicitly refines contested creates into
-                        // saveFail; the unchanged replace-model expectations
-                        // are checked separately by the native no-replace test.
-                        return Err("native-create-refinement");
-                    }
                     if !self.step(op[1].as_str().unwrap(), &args) {
                         return Err("disabled");
                     }
@@ -1267,6 +1247,12 @@ impl<F: ConformanceIo> Driver<F> {
                     }
                     if self.effective_renames > effective_renames {
                         return Err("effective-rename-refinement");
+                    }
+                    if op[1] == "rename" && self.twin_suffix {
+                        // The host's comparison found the write the script
+                        // puts after the model's check; that check's mismatch
+                        // was compared, the scripted publication is not taken.
+                        return Err("publish-refinement");
                     }
                 }
                 _ => panic!("unsupported program opcode {op}"),

@@ -11,9 +11,10 @@ fn preflight_rename(
     store: &Store,
     old: &str,
     plan: RenamePlan,
+    planned: &tine_store::PlanView,
     unsaved_paths: &[String],
 ) -> io::Result<Option<()>> {
-    preflight_rename_after(store, old, plan, unsaved_paths, || {})
+    preflight_rename_after(store, old, plan, planned, unsaved_paths, || {})
 }
 
 /// [`preflight_rename`] with `between` run after the transaction is built
@@ -22,10 +23,11 @@ fn preflight_rename_after(
     store: &Store,
     old: &str,
     plan: RenamePlan,
+    planned: &tine_store::PlanView,
     unsaved_paths: &[String],
     between: impl FnOnce(),
 ) -> io::Result<Option<()>> {
-    let tx = match rename_transaction(store, old, plan, unsaved_paths)? {
+    let tx = match rename_transaction(store, old, plan, planned, unsaved_paths)? {
         RenameTransaction::Unchanged { .. } => return Ok(Some(())),
         RenameTransaction::Writes { tx, .. } => tx,
     };
@@ -310,10 +312,23 @@ fn prepared_referrer_rewrite_still_refuses_an_external_edit() {
         ("pages/Old.md", "- source\n"),
         ("pages/r.md", "- [[Old]]\n"),
     ]);
-    let mut first = plan_rename(&store, "Old", "New", None, RenameChoice::Rename, &|| {}).unwrap();
+    let walked = store.plan_view().unwrap();
+    let mut first = plan_rename(
+        &store,
+        tine_store::WholeGraph::clone(&walked),
+        "Old",
+        "New",
+        None,
+        RenameChoice::Rename,
+        &|| {},
+    )
+    .unwrap();
     first.pages(&store).unwrap();
     disk::write(root.join("pages/r.md"), "- [[Old]] outside edit\n").unwrap();
-    assert_eq!(preflight_rename(&store, "Old", first, &[]).unwrap(), None);
+    assert_eq!(
+        preflight_rename(&store, "Old", first, &walked, &[]).unwrap(),
+        None
+    );
     assert_eq!(text_at(&root, "pages/r.md"), "- [[Old]] outside edit\n");
     assert!(!root.join("pages/New.md").exists());
 }
@@ -333,11 +348,21 @@ fn a_carried_move_rewrite_still_refuses_an_external_edit() {
             ("pages/Ns.md", "- ns\n"),
             ("pages/Ns%2Fchild.md", "- child [[Ns/child]]\n"),
         ]);
-        let mut plan = plan_rename(&store, old, new, None, RenameChoice::Rename, &|| {}).unwrap();
+        let walked = store.plan_view().unwrap();
+        let mut plan = plan_rename(
+            &store,
+            tine_store::WholeGraph::clone(&walked),
+            old,
+            new,
+            None,
+            RenameChoice::Rename,
+            &|| {},
+        )
+        .unwrap();
         plan.pages(&store).unwrap();
         let before = b2_tree(&root);
         let edited = "- edited outside, still naming [[Old]] and [[Ns/child]]\n";
-        let result = preflight_rename_after(&store, old, plan, &[], || {
+        let result = preflight_rename_after(&store, old, plan, &walked, &[], || {
             disk::write(root.join(moved), edited).unwrap();
         });
         assert_eq!(result.unwrap(), None, "{moved}: a stale plan replans");
@@ -379,9 +404,19 @@ fn a_single_org_title_rebind_keeps_its_unwritable_refusal() {
 fn absent_destination_at_preflight_still_refuses_an_arrival_at_admission() {
     let (_temp, root, store) = b2_graph(&[("pages/Old.md", "- source\n")]);
     hosted(&store, |host| {
-        let first = plan_rename(&store, "Old", "New", None, RenameChoice::Rename, &|| {}).unwrap();
+        let walked = store.plan_view().unwrap();
+        let first = plan_rename(
+            &store,
+            tine_store::WholeGraph::clone(&walked),
+            "Old",
+            "New",
+            None,
+            RenameChoice::Rename,
+            &|| {},
+        )
+        .unwrap();
         let RenameTransaction::Writes { tx, .. } =
-            rename_transaction(&store, "Old", first, &[]).unwrap()
+            rename_transaction(&store, "Old", first, &walked, &[]).unwrap()
         else {
             panic!("move")
         };
@@ -405,13 +440,22 @@ fn general_rename_includes_a_held_referrer_missing_from_the_plan() {
             .unwrap();
         host.open(session, 1, &PageId::from("pages/r.md"), "r")
             .unwrap();
-        let plan = || {
-            let mut first =
-                plan_rename(&store, "Old", "New", None, RenameChoice::Rename, &|| {}).unwrap();
+        let plan = |graph| {
+            let mut first = plan_rename(
+                &store,
+                graph,
+                "Old",
+                "New",
+                None,
+                RenameChoice::Rename,
+                &|| {},
+            )
+            .unwrap();
             first.candidates.retain(|id| id.as_str() != "pages/r.md");
             Ok(first)
         };
-        let report = multi_rename(&store, host, "Old", plan().unwrap(), &plan, &[])
+        let first = plan(store.whole_graph().unwrap()).unwrap();
+        let report = multi_rename(&store, host, "Old", first, &plan, &[])
             .unwrap()
             .unwrap();
         assert!(report.touched.iter().any(|page| page.path == "pages/r.md"));
@@ -428,14 +472,24 @@ fn clean_namespace_flush_reuses_its_selected_plan() {
     ]);
     hosted(&store, |host| {
         assert!(host.quiesce_for_tests(std::time::Duration::from_secs(10)));
-        let first = plan_rename(&store, "Old", "New", None, RenameChoice::Rename, &|| {}).unwrap();
+        let graph = store.whole_graph().unwrap();
+        let first = plan_rename(
+            &store,
+            graph,
+            "Old",
+            "New",
+            None,
+            RenameChoice::Rename,
+            &|| {},
+        )
+        .unwrap();
         assert!(first.single(&store).unwrap().is_none());
         multi_rename(
             &store,
             host,
             "Old",
             first,
-            &|| unreachable!("unchanged flush must reuse selection"),
+            &|_| unreachable!("unchanged flush must reuse selection"),
             &[],
         )
         .unwrap()
@@ -892,6 +946,7 @@ fn a_hosted_rename_routes_by_the_plan_shape() {
     let shape = |old: &str, new: &str, into: Option<&str>| {
         let plan = plan_rename(
             &store,
+            store.whole_graph().unwrap(),
             old,
             new,
             None,
@@ -1006,8 +1061,10 @@ fn a_rename_planned_before_a_config_change_commits_nothing() {
             ("pages/Merged.md", "- merged\n"),
             ("pages/Done.md", "title:: Half\n\n- interrupted\n"),
         ]);
+        let walked = store.plan_view().unwrap();
         let plan = plan_rename(
             &store,
+            tine_store::WholeGraph::clone(&walked),
             old,
             new,
             None,
@@ -1018,7 +1075,9 @@ fn a_rename_planned_before_a_config_change_commits_nothing() {
         b2_deliver(&store, &root, B2_LOWBAR);
         let before = b2_tree(&root);
         assert!(
-            preflight_rename(&store, old, plan, &[]).unwrap().is_none(),
+            preflight_rename(&store, old, plan, &walked, &[])
+                .unwrap()
+                .is_none(),
             "{case}: a stale plan replans"
         );
         assert_eq!(b2_tree(&root), before, "{case}: nothing written");
@@ -1036,7 +1095,17 @@ fn a_config_change_between_targets_and_write_set_replans() {
         ("pages/Ns.md", "- ns\n"),
         ("pages/Ns%2Fchild.md", "- child\n"),
     ]);
-    let mut plan = plan_rename(&store, "Ns", "Space", None, RenameChoice::Rename, &|| {}).unwrap();
+    let walked = store.plan_view().unwrap();
+    let mut plan = plan_rename(
+        &store,
+        tine_store::WholeGraph::clone(&walked),
+        "Ns",
+        "Space",
+        None,
+        RenameChoice::Rename,
+        &|| {},
+    )
+    .unwrap();
     b2_deliver(&store, &root, B2_LOWBAR);
     let pages = plan.pages(&store).unwrap();
     assert!(
@@ -1046,7 +1115,9 @@ fn a_config_change_between_targets_and_write_set_replans() {
         "the stale plan spells the old format: {pages:?}"
     );
     let before = b2_tree(&root);
-    assert!(preflight_rename(&store, "Ns", plan, &[]).unwrap().is_none());
+    assert!(preflight_rename(&store, "Ns", plan, &walked, &[])
+        .unwrap()
+        .is_none());
     assert_eq!(b2_tree(&root), before);
     hosted(&store, |host| {
         rename_page_expected(&store, host, "Ns", "Space", None)

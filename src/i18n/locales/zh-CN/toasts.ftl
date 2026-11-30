@@ -309,21 +309,11 @@ share-ingest-shared-item-retry = 无法将分享项目添加到今天的日记�
 
 share-ingest-couldn-t-read-tine-s-share-inbox = 无法读取 Tine 分享收件箱：{ $error }
 
-sidebar-sizing-could-not-load-sidebar-width = 无法加载侧边栏宽度。
-
-sidebar-sizing-could-not-save-sidebar-width = 无法保存侧边栏宽度。
-
-sidebar-sizing-could-not-load-right-sidebar-width = 无法加载右侧边栏宽度。
-
-sidebar-sizing-could-not-save-right-sidebar-width = 无法保存右侧边栏宽度。
-
 smooth-scroll-could-not-load-smooth-scrolling-preference = 无法加载平滑滚动偏好。
 
 source-page-is-no-longer-there = “{ $page }”已不存在。{ $not_done }
 
 theme-gallery-could-not-load-gallery-theme = 无法加载主题画廊主题。
-
-theme-preference-could-not-load-theme-preference = 无法加载主题偏好。
 
 theme-preference-could-not-update-system-bar-appearance = 无法更新系统栏外观。
 
@@ -344,8 +334,6 @@ workspace-windows-couldn-t-open-a-new-window = 无法打开新窗口。
 workspaces-workspace-changes-are-visible-but-directory-sync-failed = 工作区更改已显示，但目录同步失败，断电后可能无法保留。
 
 zoom-could-not-apply-interface-zoom = 无法应用界面缩放。
-
-zoom-could-not-save-interface-zoom = 无法保存界面缩放。
 
 ui-failure-custom-css = 无法读取 custom.css。未应用新的自定义 CSS；如果刚编辑过，旧版仍然生效。请修复文件并再次保存。
 

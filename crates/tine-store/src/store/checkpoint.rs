@@ -22,7 +22,7 @@
 //! written or loaded, so a read-only session that builds one is checkpointed
 //! on the same cadence. Capture takes the store writer only to clone `Arc`s and the
 //! revision table; serialization, compression and the atomic replace
-//! (`atomic_write_with_check`: temp + fsync + rename + directory fsync) run on
+//! (`atomic_write`: temp + fsync + rename + directory fsync) run on
 //! the `tine-checkpoint` thread. A write killed at any point leaves the
 //! previous checkpoint usable.
 //!
@@ -1121,7 +1121,7 @@ impl Publisher {
         }
         // App data on its own thread: off the process-wide cost counters.
         match tine_files::atomic_file::uncounted(|| {
-            tine_files::atomic_file::atomic_write_with_check(&self.path, &bytes, || Ok(()))
+            tine_files::atomic_file::atomic_write(&self.path, &bytes)
         }) {
             Ok(()) => CheckpointWrite::Written {
                 raw_bytes,

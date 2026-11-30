@@ -29,10 +29,4 @@ describe("typographic replacements default", () => {
     (await freshUi()).setTypographyMode("render");
     expect((await freshUi()).typographyMode()).toBe("render");
   });
-
-  it("reads a value stored by an earlier version the same way", async () => {
-    // Earlier versions stored "render" and "type"; their "off" was the absent key.
-    localStorage.setItem("logseq-claude.typography", "render");
-    expect((await freshUi()).typographyMode()).toBe("render");
-  });
 });

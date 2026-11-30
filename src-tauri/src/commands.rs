@@ -550,6 +550,7 @@ mod graph_wide_command_boundary_tests {
             "rename_offer",
             "rename_page",
             "merge_pages",
+            "merge_duplicate_journal_day",
             "rename_file_to_page",
         ] {
             let signature = format!("pub(crate) async fn {name}(");

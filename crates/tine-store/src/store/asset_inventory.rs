@@ -179,6 +179,9 @@ mod tests {
             assert!(store.referenced_assets().unwrap().is_empty());
             let id = store.file_id(Area::Assets, "photo.png").unwrap();
             let (_, rev) = store.read(&id, None).unwrap();
+            // The trash's walk comes first, as in `assets::trash_asset`: the
+            // change below lands during the commit's own inventory read.
+            let plan = store.plan_view().unwrap();
 
             // Sync changes the file after the inventory opened it, before it
             // reads that descriptor. Replacements/rewrites keep length + mtime.
@@ -211,7 +214,7 @@ mod tests {
             });
             let result = if trash {
                 let mut tx = store.transaction(None);
-                tx.trash(&id, rev, crate::TrashIf::UnreferencedAsset);
+                tx.trash(&id, rev, crate::TrashIf::UnreferencedAsset(&plan));
                 match tx.commit() {
                     crate::TxOutcome::NotCommitted {
                         why: crate::Why::Failed(error),

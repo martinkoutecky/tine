@@ -780,22 +780,7 @@ impl<F: HostIo, C: Clock> Progress<F, C> {
             }
             next = next_after(&self.saves, Some(&key));
         }
-        // Model close: retire clean operation/recovery slots once their draft
-        // cleanup completes, keeping window and admitted-request custody.
-        let host = &self.host;
-        let requests = || host.applying.iter().chain(&host.queue);
-        let retire =
-            self.clean
-                .iter()
-                .find(|key| {
-                    work(Work::Candidates, 1 + host.queue.len());
-                    host.draft_of(key).is_none() && !host.busy(key) && !host.release_blocked(key)
-                && !host.subscriptions.contains(*key)
-                && !requests().any(|r| r.page == **key
-                    || matches!(&r.kind, RequestKind::Move { receiver, .. } if receiver == *key))
-                })
-                .cloned();
-        if let Some(key) = retire {
+        if let Some(key) = self.retiring() {
             let keys = BTreeSet::from([key.clone()]);
             if self.host.lacks_locks(&keys) {
                 return Disposition::Waiting;
@@ -822,6 +807,18 @@ impl<F: HostIo, C: Clock> Progress<F, C> {
             return self.host.dequeue();
         }
         Disposition::Disabled
+    }
+
+    /// Model close: a clean operation or recovery slot to retire once its
+    /// draft cleanup completes, keeping window and admitted-request custody.
+    fn retiring(&self) -> Option<PageKey> {
+        let host = &self.host;
+        (self.clean.iter())
+            .find(|key| {
+                work(Work::Candidates, 1 + host.queue.len());
+                !host.subscriptions.contains(*key) && host.holding(key).retires()
+            })
+            .cloned()
     }
 }
 

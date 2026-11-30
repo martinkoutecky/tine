@@ -6,10 +6,7 @@ ui-sync-conflicts =
        *[other] { NUMBER($count, useGrouping: 0) } new sync conflicts need review
     }
 ui-review = Review
-ui-save-preference-failed = Could not save { $preference ->
-        [keyboard] keyboard shortcuts
-       *[other] display preference
-    }.
+ui-save-preference-failed = Could not save display preference.
 
 ui-ui-could-not-load-display-preference = Could not load display preference.
 

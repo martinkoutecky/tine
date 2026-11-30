@@ -9,15 +9,14 @@ use tine_store::{PageHost, PageId, Store};
 
 use super::rename_helpers::{self, AliasEdit, Effect, TagUnion};
 use super::rename_plan::{name_of, plan_released_rename, plan_rename, RenameBlocked, RenameChoice};
-use super::{error, existing, refreshed_view, rename_page_after_inventory, view, RenameReport};
+use super::{error, existing, load_error, rename_page_after_inventory, RenameReport};
 
 /// What renaming `old` to `new` asks of the user, decided by the rename's own
 /// planner (one guard: the dialog never re-derives it). See [`RenameOffer`].
-/// Read-only: one plan from the published view, and after a refusal one
-/// page-stamps walk and a second plan, as the rename itself decides a
-/// refusal only on a walked view. Cost: the rename's planning cost (O(P)
-/// with the walk); a merge adds the two files' reads for its tag union, and
-/// an alias-held name the alias dialog's reads ([`alias_dialog`]).
+/// Read-only: one [`Store::plan_view`] (a stat walk of graph text); the plan
+/// and every dialog detail read that view. Cost: the walk plus the rename's
+/// planning cost (O(P)); a merge adds the two files' reads for its tag union,
+/// and an alias-held name the alias dialog's reads ([`alias_dialog`]).
 pub fn rename_offer(
     store: &Store,
     old: &str,
@@ -31,24 +30,17 @@ pub fn rename_offer(
     if old.is_empty() {
         return Ok(RenameOffer::Rename);
     }
-    let plan = || {
-        plan_rename(
-            store,
-            old,
-            new,
-            expected_path,
-            RenameChoice::Rename,
-            #[cfg(test)]
-            &|| {},
-        )
-    };
-    let planned = match plan() {
-        Ok(planned) => Ok(planned),
-        Err(_) => {
-            refreshed_view(store)?;
-            plan()
-        }
-    };
+    let graph = store.plan_view().map_err(load_error)?;
+    let planned = plan_rename(
+        store,
+        (*graph).clone(),
+        old,
+        new,
+        expected_path,
+        RenameChoice::Rename,
+        #[cfg(test)]
+        &|| {},
+    );
     let blocked = match planned {
         Ok(_) => return Ok(RenameOffer::Rename),
         Err(e) => match RenameBlocked::of(&e) {
@@ -56,7 +48,6 @@ pub fn rename_offer(
             None => return Err(e),
         },
     };
-    let graph = view(store)?;
     let entry = |path: &str| {
         graph
             .inventory(tine_store::InventoryScope::File(&PageId::from(
@@ -275,8 +266,8 @@ fn dialog_page(graph: &tine_store::WholeGraph, id: &PageId) -> DialogPage {
 /// the component from the alias-group inventory, each merge request's plan,
 /// the released rename's plan ([`plan_released_rename`]), and one file read
 /// per other declarer. Cost: one plan per component page other than the
-/// source plus one, on the view the typed request's refusal refreshed (no
-/// further walk), O(declarers) file reads and each merge's tag reads.
+/// source plus one, on the offer's view `graph` (no further walk),
+/// O(declarers) file reads and each merge's tag reads.
 fn alias_dialog(
     store: &Store,
     graph: &tine_store::WholeGraph,
@@ -329,7 +320,7 @@ fn alias_dialog(
         .unwrap_or_else(|| dialog_page(graph, &PageId::from(opens_path.clone())));
     // Choice 1, per component page: the ordinary request "rename the source
     // to that page's name", answered by merging into it. Planned exactly
-    // (`MergeInto`) on the view the typed request's refusal refreshed; a
+    // (`MergeInto`) on the offer's view; a
     // merge the planner would not ask about (the name opens another file)
     // is no choice, as the rename's own question would not offer it.
     let (mut merges, mut merges_refused) = (Vec::new(), Vec::new());
@@ -340,6 +331,7 @@ fn alias_dialog(
         let into = target.path.clone().unwrap_or_default();
         match plan_rename(
             store,
+            graph.clone(),
             old,
             &target.name,
             expected_path,
@@ -393,7 +385,7 @@ fn alias_dialog(
     }
     let mut own = None;
     if own_refused.is_none() {
-        match plan_released_rename(store, old, new, expected_path) {
+        match plan_released_rename(store, graph.clone(), old, new, expected_path) {
             Ok(plan) if !plan.unchanged => {
                 let released: Vec<PageId> = edits
                     .iter()

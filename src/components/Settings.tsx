@@ -105,6 +105,7 @@ import { writePreference, loadPreference } from "../preferenceWrites";
 import { bindingOwner, graphOwner, latestOwner, readOwned, writeOwned } from "../owned";
 import { readOr } from "../resourceRead";
 import { activeWindow, listen, queryAllWindows } from "../windowRealm";
+import { pref, setPref } from "../prefs";
 const TABS: { id: SettingsTabId; label: Msg }[] = [
   { id: "appearance", label: msg("settings-ui-appearance") },
   { id: "themes", label: msg("themes-themes") },
@@ -464,22 +465,12 @@ function OgField(props: {
 
 function AdvancedSection(props: { tab: SettingsTabId; forceOpen: boolean; children: JSX.Element }): JSX.Element {
   const layerId = `settings-advanced-${createUniqueId()}`;
-  const key = `tine.settings.advanced.${props.tab}`;
-  let initial = false;
-  try { initial = localStorage.getItem(key) === "1"; }
-  catch { pushToast(msg("settings-ui-could-not-load-advanced-section-preference"), "error"); }
-  const [open, setOpen] = createSignal(initial);
+  const tab = props.tab;
+  const [open, setOpen] = createSignal(pref("settingsAdvanced", tab));
   let button: HTMLButtonElement | undefined;
   const expanded = () => props.forceOpen || open();
-  const persist = (value: boolean) => {
-    try { localStorage.setItem(key, value ? "1" : "0"); }
-    catch { pushToast(msg("settings-ui-could-not-save-advanced-section-preference"), "error"); }
-  };
-  const toggle = () => {
-    const next = !open();
-    setOpen(next);
-    persist(next);
-  };
+  const persist = (value: boolean) => setPref("settingsAdvanced", value, tab);
+  const toggle = () => setOpen(persist(!open()));
   createEffect(() => {
     if (!open() || props.forceOpen) return;
     const unregister = registerTransientLayer({
@@ -1245,7 +1236,9 @@ function BackupsTab(): JSX.Element {
 // Duplicate journal days expose per-file reconcile actions.
 function JournalConflictsPanel(): JSX.Element {
   void refreshJournalConflicts(); // refresh when the Backups tab opens
-  const reconcile = async (op: (saveFirst?: string) => Promise<void>, ok: Msg, saveFirst?: string) => {
+  // `resolves`: the action resolves the duplicate day (Merge), so it fails as
+  // the review's Apply does.
+  const reconcile = async (op: (saveFirst?: string) => Promise<void>, ok: Msg, resolves = false, saveFirst?: string) => {
     const owner = bindingOwner();
     try {
       const result = await writeOwned(owner, op(saveFirst));
@@ -1253,8 +1246,9 @@ function JournalConflictsPanel(): JSX.Element {
       pushToast(ok, "success");
       await refreshJournalConflicts();
     } catch (e) {
-      if (!owner() || showRewriteRefusal(e, async (file) => { if (owner()) await reconcile(op, ok, file); })) return;
-      pushToast(msg("settings-ui-couldn-t-do-that", { value1: String(e) }), "error");
+      if (!owner() || showRewriteRefusal(e, async (file) => { if (owner()) await reconcile(op, ok, resolves, file); })) return;
+      if (resolves) pushToast(msg("conflict-resolution-couldn-t-resolve-it", { error: String(e) }), "error");
+      else pushToast(msg("settings-ui-couldn-t-do-that", { value1: String(e) }), "error");
     }
   };
   const trashFile = async (name: string) => {
@@ -1292,8 +1286,9 @@ function JournalConflictsPanel(): JSX.Element {
                     file={f}
                     onOpen={() => openFileRow(f, c.title)}
                     onMerge={!f.canonical && canonical ? () => void reconcile(
-                      (file) => backend().mergePages(f.path, canonical.path, ["insert-blocks", "delete-page"], file),
+                      (file) => backend().mergeDuplicateJournalDay(canonical.path, f.path, ["insert-blocks", "delete-page"], file),
                       msg("settings-journal-file-merged", { name: f.name, canonical: canonical.name }),
+                      true,
                     ) : undefined}
                     onRename={(n) => void reconcile(
                       () => backend().renameFileToPage(f.path, n, "rename-page"),

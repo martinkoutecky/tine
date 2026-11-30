@@ -212,7 +212,7 @@ impl<'ast> Visit<'ast> for Mutations {
                     | "atomic_write"
                     | "atomic_write_new"
                     | "atomic_write_private"
-                    | "atomic_write_with_check"
+                    | "replace_if"
                     | "atomic_copy_new"
                     | "atomic_copy_file_new"
                     | "sync_existing"
@@ -280,6 +280,7 @@ impl<'ast> Visit<'ast> for Mutations {
                     | "create_dir"
                     | "create_dir_all"
                     | "publish"
+                    | "publish_if"
                     | "withdraw_file_to_conflict_if"
                     | "graph_directory"
                     | "graph_sync"
@@ -834,10 +835,10 @@ fn oracle_rows_cover_the_mutating_phase_list_and_exceptions_are_pinned() {
         if name == "Read" {
             continue;
         } // the sole non-mutating fault phase
-        let method = if name == "CustodyList" {
-            "custody_markers".into()
-        } else {
-            snake.replace_all(&name, "${1}_${2}").to_lowercase()
+        let method = match name.as_str() {
+            "CustodyList" => "custody_markers".into(),
+            "PageRename" => "page_publish".into(),
+            _ => snake.replace_all(&name, "${1}_${2}").to_lowercase(),
         };
         assert!(
             rows.iter().any(

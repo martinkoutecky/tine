@@ -205,3 +205,28 @@ fn cold_store_owner_query_export_loads_once() {
         1
     );
 }
+
+#[test]
+fn page_source_exports_a_page_saved_on_disk_and_not_yet_published() {
+    let _guard = EXPORT_TEST.lock().unwrap();
+    let graph = query_graph();
+    graph.store.whole_graph_reconciled().unwrap();
+    graph.store.stop_watcher_for_tests();
+    std::fs::write(
+        graph.root.join("pages/Late.md"),
+        "- {{query (task TODO)}}\n",
+    )
+    .unwrap();
+    let args = super::super::query_export::Args {
+        source: super::super::query_export::Source::Page {
+            page: "Late".into(),
+        },
+        name: Some("Late review".into()),
+        force: false,
+        no_comments: false,
+        epoch: 0,
+    };
+    let receipt =
+        super::super::query_export::publish(&graph.store, args, &crate::cli::bundle()).unwrap();
+    assert_eq!(receipt.pages, 1);
+}

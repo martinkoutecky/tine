@@ -21,10 +21,8 @@ import { activePane } from "./ui";
 import { platformKind } from "./platform";
 import { pushToast } from "./toasts";
 import { onEachWindow, requestFrame } from "./windowRealm";
+import { pref, setPref } from "./prefs";
 
-const ZOOM_KEY = "logseq-claude.zoom";
-const MIN = 0.5;
-const MAX = 3.0;
 // DOM WheelEvent has no trackpad phase/momentum flag. Treat wheel events separated
 // by at most this gap as one gesture so a modifier added during a macOS momentum
 // tail is consumed without becoming an accidental zoom.
@@ -41,24 +39,12 @@ export type WheelZoomGestureDecision = {
   state: WheelZoomGestureState;
 };
 
-function load(): number {
-  try {
-    const v = parseFloat(localStorage.getItem(ZOOM_KEY) ?? "");
-    if (Number.isFinite(v) && v >= MIN && v <= MAX) return v;
-  } catch {
-    // ignore
-  }
-  return 1;
-}
-
-const [interfaceZoom, setInterfaceZoomSig] = createSignal(load());
+const [interfaceZoom, setInterfaceZoomSig] = createSignal(pref("zoom"));
 export { interfaceZoom };
 // DOM rects/visualViewport use viewport pixels; CSS positions inside the mobile
 // document use pre-zoom pixels. Native desktop zoom already converts that space.
 const [cssInterfaceZoom, setCssInterfaceZoom] = createSignal(1);
 export { cssInterfaceZoom };
-
-const clamp = (z: number) => Math.min(MAX, Math.max(MIN, Math.round(z * 100) / 100));
 
 /** Push the current zoom to the webview. Tauri-only (no-op on the web build).
  *  Call once at startup to restore the saved level. */
@@ -103,15 +89,7 @@ export function applyZoomToWebview(label: string, scale = interfaceZoom()): void
 }
 
 function setZoom(z: number) {
-  const next = clamp(z);
-  setInterfaceZoomSig(next);
-  // Store only non-default values; an empty/absent key reads back as 100%.
-  try {
-    if (next === 1) localStorage.removeItem(ZOOM_KEY);
-    else localStorage.setItem(ZOOM_KEY, String(next));
-  } catch {
-    pushToast(msg("zoom-could-not-save-interface-zoom"), "error");
-  }
+  setInterfaceZoomSig(setPref("zoom", z));
   applyZoom();
 }
 

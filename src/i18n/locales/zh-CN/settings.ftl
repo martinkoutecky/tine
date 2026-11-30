@@ -383,10 +383,6 @@ settings-og-reference-zoom = Logseq：点击后聚焦到被引用的块。
 
 settings-ui-match-logseq = ↩ 与 Logseq 一致
 
-settings-ui-could-not-load-advanced-section-preference = 无法加载高级区域偏好。
-
-settings-ui-could-not-save-advanced-section-preference = 无法保存高级区域偏好。
-
 settings-ui-advanced = <slot1>{ $choice1 ->
     [yes] ▾
    *[no] ▸

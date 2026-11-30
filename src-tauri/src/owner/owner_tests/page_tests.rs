@@ -475,6 +475,20 @@ fn page_delete_stale_guard_and_duplicate_identity_refuse_without_changes() {
     assert!(graph.root.join("pages/twin.md").exists());
 }
 
+/// A same-name twin on disk that the watcher has not published (a sync
+/// client delivered it a moment ago; here the watcher is stopped) makes the
+/// delete ambiguous: both files stay. Before, it deleted one of them.
+#[test]
+fn page_delete_sees_a_twin_the_watcher_has_not_published() {
+    let graph = Graph::lagging();
+    std::fs::write(graph.root.join("pages/twin.md"), "title:: a\n\n- twin\n").unwrap();
+    let slot = graph.slot();
+    let refused = verb(&slot, "page.delete", json!({"name":"a","yes":true}));
+    assert_eq!(error_code(refused).0, "ambiguous");
+    assert!(graph.root.join("pages/a.md").exists());
+    assert!(graph.root.join("pages/twin.md").exists());
+}
+
 #[test]
 fn rename_options_and_destination_alias_refuse_before_writing() {
     let graph = Graph::new();
@@ -625,4 +639,25 @@ fn cli_graph_discovery_needs_logseq_config_not_a_bare_logseq_folder() {
         graph_around(&graph.join("logseq/bak")).as_deref(),
         Some(graph.as_path())
     );
+}
+
+/// A deletion the host found stale (the page changed after the command read
+/// it) answers the command's `stale`, as its own revision check does; any
+/// other host refusal stays `refused` with reason `host`.
+#[test]
+fn a_stale_host_deletion_answers_stale_and_a_refusal_stays_host() {
+    use crate::owner::pages::host_deleted;
+    use tine_store::PageOperation;
+    let page = PageId::from("pages/a.md".to_owned());
+    let stale = host_deleted(PageOperation::Stale, &page).unwrap_err();
+    assert_eq!(stale.code, "stale");
+    assert_eq!(stale.message, "the page changed; read it again");
+    assert_eq!(
+        stale.detail,
+        Some(json!({"admitted": false, "page": "pages/a.md"}))
+    );
+    let refused = host_deleted(PageOperation::Refused, &page).unwrap_err();
+    assert_eq!(refused.code, "refused");
+    assert_eq!(refused.detail.unwrap()["reason"], "host");
+    assert!(host_deleted(PageOperation::Applied, &page).is_ok());
 }
