@@ -12,7 +12,7 @@ import { timetrackingEnabled, logbookWithSecondSupport, logicalOutdenting, remov
 import { pushRawUndo, pushUndo, undo, undoTopTag, withUndoUnit } from "../history";
 import { markDirty, noteTitleIdentityIntent } from "../host/wiring";
 import { produce } from "solid-js/store";
-import { applyOutlineChange, markOutlineDirty, noteOutlineRefusal, outlineChange, type OutlineChange, type OutlinePlace } from "../kernel";
+import { applyOutlineChange, markOutlineDirty, noteOutlineRefusal, outlineChange, outlinePasteNeeds, type OutlineChange, type OutlinePlace } from "../kernel";
 import { outlineMaxDepth, outlineDepth, type OutlineNode } from "../../editor/outline";
 import { isEditorEmpty, BUILTIN_HIDE, isPropertiesOnly, readPropertyValue, visibleOffsetToRawByte, type HidePolicy } from "../../editor/properties";
 import { startEditing, editingId, endEdit, type EditorSelection } from "../../editorController";
@@ -22,7 +22,7 @@ import { depthOf, existingSubtreeFits, OutlineScope } from "../tree";
 import { existingBlockId } from "./identity";
 import { captureReferenceChangeCount, pushReferenceChangeNotice, pushToast } from "../../toasts";
 import { graphEpoch } from "../../graphSession";
-import { parserReady, pastedBlock, removalRefs, soleBlockMacro } from "../../render/parse";
+import { answeredLookups, parserReady, removalRefs, soleBlockMacro, type PasteLookups } from "../../render/parse";
 import { queryMacroExtent } from "../../editor/queryMacro";
 import { bodyNeighbor } from "../bodyNavigation";
 
@@ -61,20 +61,31 @@ export function prepareReferenceChangeNotice(roots: readonly string[], subtree: 
 // ---------------------------------------------------------------------------
 
 
-/** Supply graph identity context; insertion and duplicate handling live in Rust. The ids held outside the outline
- *  are `held` (a paste's graph lookup) and those of the ids the outline's blocks could claim that a loaded block
- *  holds. `edited` names a block whose text a same-gesture edit is about to write (see `PendingEdit`): the kernel
- *  reads that text. */
-function importedOutlineChange(anchor: string, nodes: OutlineNode[], place: OutlinePlace, reuse?: string, edited?: { id: string; raw: string }, held: readonly string[] = []) {
-  const claims: string[] = [];
-  const format = formatForBlock(anchor);
-  const visit = (node: OutlineNode) => {
-    for (const id of pastedBlock(node.raw, format, () => true).claims) claims.push(id.toLowerCase());
-    node.children.forEach(visit);
-  };
-  nodes.forEach(visit);
-  const liveIds = [...new Set([...held, ...loadedPasteHolders(claims)])];
-  return outlineChange({ verb: "insert_outline", place, blocks: nodes, live_ids: liveIds, reuse }, [doc.byId[anchor].page], edited);
+/** The kernel request that inserts `nodes` at `place` beside block `id`, with the same-gesture `edit` the kernel
+ *  reads instead of the block's stored text. */
+function outlineRequest(id: string, nodes: OutlineNode[], edit: PendingEdit | null, place: "before" | "after" | "children" | "replace-empty") {
+  const at: OutlinePlace = place === "children" ? { at: "last_child", key: id } : { at: place === "after" ? "after" : "before", key: id };
+  const reuse = place === "replace-empty" ? id : undefined;
+  const verb = { verb: "insert_outline" as const, place: at, blocks: nodes, reuse };
+  return { verb, pages: [doc.byId[id].page], edited: edit ? { id, raw: edit.raw } : undefined, reuse };
+}
+export type OutlineRequest = ReturnType<typeof outlineRequest>;
+
+/** Insertion and duplicate handling live in Rust. A paste brings the `lookups` it settled with the graph
+ *  (`sanitizeOutlineIdsForPaste`); any other import settles its ids here against the loaded blocks only, one kernel
+ *  ask per round (at most three). */
+function importedOutlineChange(request: OutlineRequest, lookups?: PasteLookups) {
+  let settled = lookups ?? {};
+  for (let round = 0; !lookups && round < 3; round++) {
+    const need = outlinePasteNeeds({ ...request.verb, lookups: settled }, request.pages, request.edited);
+    if ("refused" in need) return need;
+    if ("ready" in need) {
+      settled = need.ready.lookups;
+      break;
+    }
+    settled = answeredLookups(need.lookup.lookups, need.lookup.ids, loadedPasteHolders(need.lookup.ids, request.reuse));
+  }
+  return outlineChange({ ...request.verb, lookups: settled }, request.pages, request.edited);
 }
 
 type SetRawOptions = { timetracking?: boolean; markerBaseline?: string };
@@ -426,7 +437,7 @@ export function insertOutlineWithEdit(
   edit: PendingEdit | null,
   tag: string,
   place: "before" | "after" | "children" | "replace-empty",
-  held: readonly string[] = [],
+  lookups?: PasteLookups,
 ): EditedInsert {
   const host = doc.byId[id];
   // Read-only gate at the choke point: file drops (and any future caller) must not mutate a page the
@@ -434,8 +445,7 @@ export function insertOutlineWithEdit(
   if (!nodes.length || !host || !blockWritable(id)) return { refused: "refused" };
   if (!outlineFits(id, nodes, place === "children" ? 1 : 0)) return { refused: "too_deep" };
   if (place === "replace-empty" && (host.children.length || !isEditorEmpty(edit?.raw ?? host.raw, BUILTIN_HIDE, formatForBlock(id)))) return { refused: "refused" };
-  const at: OutlinePlace = place === "children" ? { at: "last_child", key: id } : { at: place === "after" ? "after" : "before", key: id };
-  const change = importedOutlineChange(id, nodes, at, place === "replace-empty" ? id : undefined, edit ? { id, raw: edit.raw } : undefined, held);
+  const change = importedOutlineChange(outlineRequest(id, nodes, edit, place), lookups);
   if ("refused" in change) {
     if (change.refused === "depth_cap") return { refused: "too_deep" };
     noteOutlineRefusal(change.refused);
@@ -451,26 +461,35 @@ export function insertOutlineWithEdit(
   return inserted === undefined ? { refused: "refused" } : { inserted };
 }
 
+export type EditorOutlineOptions = { children?: boolean; hide?: HidePolicy };
+/** Where an editor gesture's outline goes (`insertEditorOutline`). */
+function editorOutlinePlace(id: string, edit: PendingEdit, opts: EditorOutlineOptions) {
+  const host = doc.byId[id];
+  const empty = !opts.children && !!host && !host.children.length
+    && (opts.hide ? isEditorEmpty(edit.raw, opts.hide, formatForBlock(id)) : edit.raw.trim() === "");
+  return opts.children ? "children" : empty ? "replace-empty" : "after";
+}
+/** The kernel request `insertEditorOutline` asks with the same arguments. */
+export function editorOutlineRequest(id: string, nodes: OutlineNode[], edit: PendingEdit, opts: EditorOutlineOptions): OutlineRequest {
+  return outlineRequest(id, nodes, edit, editorOutlinePlace(id, edit, opts));
+}
 /** An editor gesture's outline with its text edit: a template completed from the slash menu or a
  *  multi-line paste. The outline goes in as the block's last children when `children`, else in place of
  *  a block the edit leaves empty and childless (OG 6e7afa8eb `insert-blocks!` `replace-empty-target?`,
  *  for both gestures), else after it. `hide` is the editor's hide policy: the block is empty when its
  *  edited text shows nothing under it. Without one only a blank text is, so a template keeps a block that
  *  holds hidden properties (an `id::` another block references) and goes after it. A refusal the user has
- *  not been told about shows `tooDeep` or `refused` as the one error toast. `held`: ids the graph holds (a
- *  paste's lookup, `sanitizeOutlineIdsForPaste`), whose rows the kernel removes. Returns the block to focus,
+ *  not been told about shows `tooDeep` or `refused` as the one error toast. `lookups`: a paste's ids, settled with
+ *  the graph by `sanitizeOutlineIdsForPaste` over the same gesture. Returns the block to focus,
  *  or null when nothing changed. Cost: `insertOutlineWithEdit`'s, plus with `hide` the parser's emptiness check. */
 export function insertEditorOutline(
   id: string,
   nodes: OutlineNode[],
   edit: PendingEdit,
   tag: string,
-  opts: { children?: boolean; hide?: HidePolicy; tooDeep: Msg; refused: Msg; held?: readonly string[] },
+  opts: EditorOutlineOptions & { tooDeep: Msg; refused: Msg; lookups?: PasteLookups },
 ): string | null {
-  const host = doc.byId[id];
-  const empty = !opts.children && !!host && !host.children.length
-    && (opts.hide ? isEditorEmpty(edit.raw, opts.hide, formatForBlock(id)) : edit.raw.trim() === "");
-  const result = insertOutlineWithEdit(id, nodes, edit, tag, opts.children ? "children" : empty ? "replace-empty" : "after", opts.held);
+  const result = insertOutlineWithEdit(id, nodes, edit, tag, editorOutlinePlace(id, edit, opts), opts.lookups);
   if ("inserted" in result) return result.inserted;
   if (result.refused !== "told") pushToast(result.refused === "too_deep" ? opts.tooDeep : opts.refused, "error");
   return null;

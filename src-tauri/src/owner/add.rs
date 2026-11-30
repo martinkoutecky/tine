@@ -301,6 +301,7 @@ pub(super) fn add_block(slot: &GraphSlot, args: &Value) -> Result<Value, ErrorBo
                     blocks,
                     live_ids,
                     reuse: None,
+                    lookups: None,
                 },
                 &KeySource {
                     prefix: "added".into(),

@@ -1,5 +1,43 @@
 use super::*;
 
+/// What the paste `verb` ([`Verb::InsertOutline`] with `lookups`) must still
+/// ask before it applies, over the same snapshot [`apply_with_policy`] reads.
+/// Any other verb is incomplete. Cost: `insert::paste_lookups`'.
+pub fn paste_ids(
+    pages: &[OutlinePage],
+    verb: &Verb,
+    hide: &HidePolicy,
+) -> Result<PasteIds, Reason> {
+    let mut cx = Cx {
+        pages,
+        hide,
+        txs: Vec::new(),
+        keys: KeySource::default(),
+        used: 0,
+        focus: None,
+        notices: Vec::new(),
+        transfers: Vec::new(),
+    };
+    let Verb::InsertOutline {
+        place,
+        blocks,
+        live_ids,
+        reuse,
+        lookups,
+    } = verb
+    else {
+        return Err(Reason::Incomplete);
+    };
+    insert::paste_lookups(
+        &mut cx,
+        place,
+        blocks,
+        live_ids,
+        reuse.as_deref(),
+        lookups.clone().unwrap_or_default(),
+    )
+}
+
 /// Run a verb with the host's graph-configured editor projection. No graph
 /// reads or mutable global policy: every offset and mutation sees one snapshot.
 pub fn apply_with_policy(
@@ -24,7 +62,15 @@ pub fn apply_with_policy(
             blocks,
             live_ids,
             reuse,
-        } => insert_outline(&mut cx, place, blocks, live_ids, reuse.as_deref())?,
+            lookups,
+        } => insert_outline(
+            &mut cx,
+            place,
+            blocks,
+            live_ids,
+            reuse.as_deref(),
+            lookups.as_ref(),
+        )?,
         Verb::Split {
             key,
             raw_offset,

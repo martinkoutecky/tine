@@ -1,6 +1,7 @@
 //! Imported-forest insertion, shared by the window and command line.
 use super::*;
-use crate::block_identity;
+use crate::block_identity::{self, Built, Lookups, Plan};
+use std::collections::HashSet;
 
 #[cfg(test)]
 mod tests {
@@ -42,6 +43,7 @@ mod tests {
             blocks: vec![node],
             live_ids: vec![],
             reuse: None,
+            lookups: None,
         };
         assert_eq!(
             apply(&[page()], &verb, &Default::default())
@@ -69,6 +71,7 @@ mod tests {
             }],
             live_ids: vec![uuid.to_uppercase()],
             reuse: None,
+            lookups: None,
         };
         let mut p = page();
         p.frozen = true;
@@ -88,19 +91,23 @@ mod tests {
     }
 }
 
-/// The window's createOutline / insertOutlineBeside / insertOutlineChildren.
-/// Keys are allocated in pre-order. An id is held when `live_ids` names it
-/// (the window's loaded blocks and graph lookup), a block of the target page
-/// claims it, or an earlier block of the outline claims it, in document order
-/// (a block before its children); a held id's row is removed as paste removes
-/// it ([`block_identity::paste`]). Every descendant inherits from the same anchor.
-pub(super) fn insert_outline(
+/// Where an imported forest goes, and what the kernel's steps add to its
+/// blocks: the anchor's inherited list type, and the reused host's hidden
+/// metadata.
+struct Target {
+    t: usize,
+    parent: Option<Key>,
+    at: usize,
+    inherited: Option<String>,
+    hidden: Option<String>,
+}
+
+fn target(
     cx: &mut Cx,
     place: &Place,
     nodes: &[OutlineNode],
-    live_ids: &[String],
     reuse: Option<&str>,
-) -> Result<(), Reason> {
+) -> Result<Target, Reason> {
     let (t, parent, anchor) = match place {
         Place::Before { key } | Place::After { key } => {
             let t = cx.tx_of(key)?;
@@ -159,60 +166,147 @@ pub(super) fn insert_outline(
     } else {
         None
     };
-    let mut ids: std::collections::HashSet<String> =
-        live_ids.iter().map(|id| id.to_lowercase()).collect();
-    for page in cx.pages {
-        for block in page.blocks.values() {
-            if let Some(id) = block_identity::claim(&block.raw, page.format.is_org()).id {
-                ids.insert(id.to_lowercase());
-            }
+    Ok(Target {
+        t,
+        parent,
+        at,
+        inherited,
+        hidden,
+    })
+}
+
+/// Paste's rule ([`block_identity::plan`]) over the forest in document order
+/// (a block before its children). Block `i`'s final raw is the kernel's: the
+/// first block joined with the reused host's hidden metadata, then the
+/// inherited list type on every block without its own. An id is held when
+/// `live_ids` names it (the window's loaded blocks and graph lookup), a block
+/// of the given pages other than the reused host claims it, `lookups` holds
+/// it, or an earlier pasted block claims it. Without `lookups` every id is
+/// known (an import with no graph to ask).
+fn planned(
+    cx: &Cx,
+    target: &Target,
+    nodes: &[OutlineNode],
+    live_ids: &[String],
+    reuse: Option<&str>,
+    lookups: &mut Lookups,
+    asks: bool,
+) -> Result<Plan, Reason> {
+    fn preorder<'a>(nodes: &'a [OutlineNode], out: &mut Vec<&'a str>) {
+        for node in nodes {
+            out.push(&node.raw);
+            preorder(&node.children, out);
         }
     }
+    let mut raws = Vec::new();
+    preorder(nodes, &mut raws);
+    let format = cx.txs[target.t].base.format;
+    let org = format.is_org();
+    // A step that fails is a quarantined parse.
+    let mut build = |i: usize, raw: &str| -> Option<Built> {
+        let mut out = raw.to_string();
+        if let Some(hidden) = target.hidden.as_deref().filter(|_| i == 0) {
+            out = join(&out, hidden, format).ok()?;
+        }
+        if let Some(value) = target.inherited.as_deref() {
+            if own_property(&out, format, ORDER_LIST_KEY, true).is_none() {
+                out = raw_with_order_list_type(&out, Some(value), format).ok()?;
+            }
+        }
+        Some(if out == raw {
+            Built::same(raw, org)
+        } else {
+            Built::from_steps(raw, out, org)
+        })
+    };
+    let live: HashSet<String> = live_ids.iter().map(|id| id.to_lowercase()).collect();
+    let mut pages: Option<HashSet<String>> = None;
+    let mut holds = |id: &str| {
+        live.contains(id)
+            || pages
+                .get_or_insert_with(|| {
+                    cx.pages
+                        .iter()
+                        .flat_map(|page| {
+                            page.blocks
+                                .iter()
+                                .filter(|(key, _)| Some(key.as_str()) != reuse)
+                                .filter_map(|(_, block)| {
+                                    block_identity::claim(&block.raw, page.format.is_org()).id
+                                })
+                        })
+                        .map(|id| id.to_lowercase())
+                        .collect()
+                })
+                .contains(id)
+    };
+    block_identity::plan(&raws, org, &mut build, &mut holds, lookups, asks)
+        .ok_or(Reason::Unparseable)
+}
+
+/// The window's createOutline / insertOutlineBeside / insertOutlineChildren.
+/// Keys are allocated in pre-order; each block's raw and fold are
+/// [`planned`]'s. `lookups` are a paste's ([`paste_lookups`]): an id they
+/// leave unknown refuses as incomplete, a block still holding a held id
+/// after its one removal as [`Reason::IdHeld`]. Every descendant inherits
+/// from the same anchor.
+pub(super) fn insert_outline(
+    cx: &mut Cx,
+    place: &Place,
+    nodes: &[OutlineNode],
+    live_ids: &[String],
+    reuse: Option<&str>,
+    lookups: Option<&Lookups>,
+) -> Result<(), Reason> {
+    let target = target(cx, place, nodes, reuse)?;
+    let mut lookups = lookups.cloned();
+    let asks = lookups.is_some();
+    let plan = planned(
+        cx,
+        &target,
+        nodes,
+        live_ids,
+        reuse,
+        lookups.get_or_insert_with(Lookups::default),
+        asks,
+    )?;
+    let blocks = match plan {
+        Plan::Pasted(blocks) => blocks,
+        Plan::Lookup(_) => return Err(Reason::Incomplete),
+        Plan::Refused => return Err(Reason::IdHeld),
+    };
+    let Target { t, parent, at, .. } = target;
     fn create(
         cx: &mut Cx,
         t: usize,
         node: &OutlineNode,
-        inherited: Option<&str>,
-        ids: &mut std::collections::HashSet<String>,
-        host: Option<(&str, &str)>,
+        blocks: &mut std::vec::IntoIter<block_identity::Pasted>,
+        host: Option<&str>,
     ) -> Result<Key, Reason> {
-        let key = host.map_or_else(|| cx.fresh_key(), |(key, _)| key.to_string());
+        let key = host.map_or_else(|| cx.fresh_key(), str::to_string);
         if host.is_none() && cx.pages.iter().any(|p| p.blocks.contains_key(&key)) {
             return Err(Reason::Incomplete);
         }
-        let format = cx.txs[t].base.format;
-        let pasted = block_identity::paste(&node.raw, format.is_org(), &mut |id| {
-            ids.contains(&id.to_lowercase())
-        });
-        if let Some(id) = &pasted.id {
-            ids.insert(id.to_lowercase());
-        }
-        let mut raw = pasted.raw;
+        let pasted = blocks.next().ok_or(Reason::Incomplete)?;
         let mut children = Vec::new();
         for child in &node.children {
-            children.push(create(cx, t, child, inherited, ids, None)?);
+            children.push(create(cx, t, child, blocks, None)?);
         }
-        if let Some((_, hidden)) = host {
-            raw = join(&raw, hidden, format)?;
-        }
-        if let Some(value) = inherited {
-            if own_property(&raw, format, ORDER_LIST_KEY, true).is_none() {
-                raw = raw_with_order_list_type(&raw, Some(value), format)?;
-            }
-        }
-        let collapsed = block_identity::claim(&raw, format.is_org()).collapsed;
-        cx.txs[t].insert(key.clone(), Block { raw, children });
-        cx.txs[t].collapsed.insert(key.clone(), collapsed);
+        cx.txs[t].insert(
+            key.clone(),
+            Block {
+                raw: pasted.built,
+                children,
+            },
+        );
+        cx.txs[t].collapsed.insert(key.clone(), pasted.collapsed);
         Ok(key)
     }
+    let mut blocks = blocks.into_iter();
     let mut roots = Vec::new();
     for (index, node) in nodes.iter().enumerate() {
-        let host = if index == 0 {
-            reuse.zip(hidden.as_deref())
-        } else {
-            None
-        };
-        roots.push(create(cx, t, node, inherited.as_deref(), &mut ids, host)?);
+        let host = reuse.filter(|_| index == 0);
+        roots.push(create(cx, t, node, &mut blocks, host)?);
     }
     if roots.is_empty() {
         return Ok(());
@@ -236,4 +330,24 @@ pub(super) fn insert_outline(
         raw_offset: None,
     });
     Ok(())
+}
+
+/// What an [`Verb::InsertOutline`] paste must still ask, given what it was
+/// told (`lookups`): the ids to ask about next, or lookups with which it
+/// applies. A block still holding a held id after its one removal refuses
+/// with [`Reason::IdHeld`]. Cost: [`block_identity::plan`]'s.
+pub(super) fn paste_lookups(
+    cx: &mut Cx,
+    place: &Place,
+    nodes: &[OutlineNode],
+    live_ids: &[String],
+    reuse: Option<&str>,
+    mut lookups: Lookups,
+) -> Result<PasteIds, Reason> {
+    let target = target(cx, place, nodes, reuse)?;
+    match planned(cx, &target, nodes, live_ids, reuse, &mut lookups, true)? {
+        Plan::Lookup(ids) => Ok(PasteIds::Lookup { ids, lookups }),
+        Plan::Pasted(_) => Ok(PasteIds::Ready { lookups }),
+        Plan::Refused => Err(Reason::IdHeld),
+    }
 }

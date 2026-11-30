@@ -11,6 +11,7 @@
 //! numbers at `b217e8727`), and OG's where one exists. Cost: O(blocks of the
 //! touched pages) to derive parents, plus O(affected blocks) of edit work.
 
+use crate::block_identity::Lookups;
 use crate::block_regions;
 use crate::edit_kind::EditKind;
 use crate::editor_text::{self, js_blank, js_trim, HidePolicy};
@@ -19,7 +20,7 @@ use std::collections::{BTreeMap, HashMap};
 
 mod apply;
 mod header;
-pub use apply::apply_with_policy;
+pub use apply::{apply_with_policy, paste_ids};
 mod insert;
 mod merge_many;
 mod outdent;
@@ -113,6 +114,20 @@ pub enum Reason {
     Incomplete,
     /// A block's parse is quarantined, so its metadata cannot be edited.
     Unparseable,
+    /// A pasted block still claims an id another block holds after its one
+    /// removal ([`crate::block_identity::plan`]): nothing is pasted.
+    IdHeld,
+}
+
+/// What a paste ([`Verb::InsertOutline`]) must still ask before it applies.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PasteIds {
+    /// Ask whether `ids` (lower case) are held, add the answer to `lookups`
+    /// (`held`, `asked`) and ask again.
+    Lookup { ids: Vec<String>, lookups: Lookups },
+    /// Every id is known: the verb applies with `lookups`.
+    Ready { lookups: Lookups },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -231,6 +246,10 @@ pub enum Verb {
         /// Empty-leaf paste keeps its host key and hidden properties.
         #[serde(default)]
         reuse: Option<Key>,
+        /// A paste's ids as [`paste_ids`] left them; none for an import with
+        /// no graph to ask, whose ids are all known.
+        #[serde(default)]
+        lookups: Option<Lookups>,
     },
     /// Enter at `raw_offset`. `children_visible`: the block's children are
     /// shown in this view; `keep_start_in_scope`: a split at the head of a
@@ -2108,6 +2127,7 @@ mod tests {
                 }],
                 live_ids: vec![],
                 reuse: None,
+                lookups: None,
             },
         ];
         for verb in verbs {

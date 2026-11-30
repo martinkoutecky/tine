@@ -72,11 +72,13 @@ export function cm6Clipboard(ctx: ClipboardContext) {
       if (!prepared?.nodes.length || !owner()) return;
       // One gesture (og-enter-family-1109): the text as typed and the pasted outline are written together,
       // once the kernel has answered; a refusal or a parser failure writes neither.
-      const lastId = insertEditorOutline(ctx.id, prepared.nodes, ctx.stage(rawAtPaste), tag, { children: asChildren, hide: ctx.hiddenProperties,
-        tooDeep: msg("editor-block-pasted-outline-is-too-deep"), refused: msg("editor-block-pasted-outline-was-refused"), held: prepared.held });
+      const lastId = insertEditorOutline(ctx.id, prepared.nodes, ctx.stage(rawAtPaste), tag, { ...placement,
+        tooDeep: msg("editor-block-pasted-outline-is-too-deep"), refused: msg("editor-block-pasted-outline-was-refused"), lookups: prepared.lookups });
       if (!asChildren && lastId && node(lastId)) runGridOutline(ctx.cell, () => startEditing(lastId, node(lastId).raw.length));
     };
-    const prepared = sanitizeOutlineIdsForPaste(ctx.id, nodes);
+    const placement = { children: asChildren, hide: ctx.hiddenProperties };
+    let prepared: ReturnType<typeof sanitizeOutlineIdsForPaste>;
+    try { prepared = sanitizeOutlineIdsForPaste(ctx.id, nodes, ctx.stage(rawAtPaste), placement); } catch (error) { reportUiFailure("clipboard-association", error); return; }
     if (prepared instanceof Promise) void prepared.then(insert).catch(error => reportUiFailure("clipboard-association", error));
     else insert(prepared);
   };

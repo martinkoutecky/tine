@@ -1,19 +1,22 @@
 // A pasted block's id and fold against an independent oracle, then against the
 // reopened page (the native reader), over a generated family of id and fold
 // rows in both formats: ordinary paste with no holder, a bare holder, a holder of
-// the spelling reopen reads and of the trimmed spelling; copy; cut with the
-// source retired; a parent with a child; across formats.
+// the spelling reopen reads and of the trimmed spelling, two holders; copy; cut
+// with the source retired, a parent with a child; across formats against a holder
+// of the translated id; the reuse path into a metadata-only host; after a
+// numbered anchor. A block still holding a held id after its one removal refuses
+// the paste.
 import { readFileSync } from "node:fs";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { backend } from "./backend";
 import { clearClipboardPayload, copyBlockOutline, peekClipboardPayload, type ClipboardPayloadData } from "./clipboard";
-import { buildClipboardPayload, deleteBlock, flushPage, loadFeed, pageByName, pasteClipboardPayload, resetStore, sanitizeOutlineIdsForPaste } from "./document";
-import { insertOutlineWithEdit } from "./document/edits/blocks";
+import { buildClipboardPayload, deleteBlock, flushPage, insertEditorOutline, loadFeed, pageByName, pasteClipboardPayload, resetStore, sanitizeOutlineIdsForPaste } from "./document";
 import { doc } from "./document/model";
 import { bindTestHost } from "./document/host/wiring.test.support";
 import { installDiskHost } from "./diskHost.test.support";
-import { initParser } from "./render/parse";
-import { parse_block_json } from "./render/wasm/lsdoc_wasm.js";
+import { BUILTIN_HIDE, HIDE_ALL, splitProps } from "./editor/properties";
+import { blockRegions, initParser } from "./render/parse";
+import * as wasm from "./render/wasm/lsdoc_wasm.js";
 import { loadBrowserCore } from "./browserCore";
 import { setGraphEpoch, setGraphMeta } from "./graphSession";
 import { setGraphTransitioning } from "./ui";
@@ -24,6 +27,9 @@ const U = "aaaaaaaa-0000-4000-8000-000000000001";
 const V = "bbbbbbbb-0000-4000-8000-000000000002";
 const HOST = "cccccccc-0000-4000-8000-000000000003";
 const SOURCE = "dddddddd-0000-4000-8000-000000000004";
+const CHILD = "eeeeeeee-0000-4000-8000-000000000005";
+const Z = "ffffffff-0000-4000-8000-00000000000f";
+const X = "abababab-0000-4000-8000-0000000000ab";
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // ---- The oracle: the native reader's rule over the parser's properties ----
@@ -40,7 +46,7 @@ const asciiLower = (s: string) => s.replace(/[A-Z]/g, (c) => c.toLowerCase());
 const isKey = (key: string, name: string) => asciiLower(rustTrim(key)) === name;
 const normalized = (raw: string) => raw.replace(/\r\n?/g, "\n");
 function entries(raw: string, org: boolean): [string, string][] {
-  const tree = JSON.parse(parse_block_json(normalized(raw), org)) as { kind: string; props?: [string, string][] }[];
+  const tree = JSON.parse(wasm.parse_block_json(normalized(raw), org)) as { kind: string; props?: [string, string][] }[];
   return tree.filter((b) => b.kind === "properties").flatMap((b) => b.props ?? []);
 }
 function readId(raw: string, org: boolean): string | null {
@@ -53,21 +59,22 @@ function readFold(raw: string, org: boolean): boolean {
 const idEntries = (raw: string, org: boolean) => entries(raw, org).filter(([key]) => isKey(key, "id")).map(([, v]) => v);
 const lines = (raw: string) => raw.match(/[^\r\n]*(?:\r\n|\r|\n)|[^\r\n]+$/g) ?? [];
 const exactFrame = (line: string | undefined, frame: string) => line !== undefined && line.replace(/^[\t\n\f\r ]+|[\t\n\f\r ]+$/g, "") === frame;
-/** The raw with the row that carries the block's id removed (its own
- *  terminator, or the one before it when it is the last line), and a drawer
- *  frame left empty when both frame lines are exact; null when no single line
- *  removes exactly that entry. */
-function withoutIdRow(raw: string, org: boolean, id: string): string | null {
-  const before = idEntries(raw, org);
+type Step = (p: string) => string;
+const asIs: Step = (p) => p;
+/** `raw` (P) with the row its final raw `F(P)` reads the id from removed (its own terminator, or the one before
+ *  it when it is the last line), and a drawer frame left empty when both frame lines are exact: the first row of P
+ *  whose removal changes the id entries of F; null when no row of P does. */
+function withoutIdRow(raw: string, org: boolean, id: string, F: Step): string | null {
+  const before = idEntries(F(raw), org);
   const rows = lines(raw);
   for (let i = 0; i < rows.length; i++) {
     if (!rows[i].includes(id) || !/id/i.test(rows[i])) continue;
     const kept = rows.filter((_, j) => j !== i);
     const last = i === rows.length - 1 && !/[\r\n]$/.test(rows[i]);
     if (last && i > 0) kept[i - 1] = kept[i - 1].replace(/(\r\n|\r|\n)$/, "");
-    if (idEntries(kept.join(""), org).join("\u0000") === before.join("\u0000")) continue;
-    const drawerRow = /^[^:]*:id:/i.test(rows[i]);
-    if (drawerRow && i > 0 && i + 1 < rows.length && exactFrame(rows[i - 1], ":PROPERTIES:") && exactFrame(rows[i + 1], ":END:")) {
+    if (idEntries(F(kept.join("")), org).join("\u0000") === before.join("\u0000")) continue;
+    // The frame lines around the row: the drawer is left with no entries.
+    if (i > 0 && i + 1 < rows.length && exactFrame(rows[i - 1], ":PROPERTIES:") && exactFrame(rows[i + 1], ":END:")) {
       const framed = rows.filter((_, j) => j < i - 1 || j > i + 1);
       if (i + 1 === rows.length - 1 && !/[\r\n]$/.test(rows[i + 1]) && i - 1 > 0) framed[i - 2] = framed[i - 2].replace(/(\r\n|\r|\n)$/, "");
       return framed.join("");
@@ -76,19 +83,53 @@ function withoutIdRow(raw: string, org: boolean, id: string): string | null {
   }
   return null;
 }
-/** Paste's rule: while the block's id is held, its row goes and the block is
- *  read again. */
-function oraclePaste(raw: string, org: boolean, held: (id: string) => boolean) {
-  let out = raw, removed = false;
-  for (;;) {
-    const id = readId(out, org);
-    if (id === null || !held(id)) return { raw: out, id, removed, fold: readFold(out, org) };
-    const next = withoutIdRow(out, org, id);
-    if (next === null) return { raw: out, id, removed, fold: readFold(out, org) };
-    out = next;
-    removed = true;
-  }
+type Expected = { refused: true } | { refused: false; raw: string; id: string | null; fold: boolean; removed: boolean };
+/** Paste's rule for one block: read F(P); when its id is held, remove that row from P once, apply F again and
+ *  read once more; a held id then refuses the paste. An id no row of P carries is the host's (F added it): the
+ *  block claims it. */
+function oraclePaste(raw: string, org: boolean, held: (id: string) => boolean, F: Step = asIs): Expected {
+  const built = F(raw);
+  const id = readId(built, org);
+  const final = { refused: false as const, raw: built, id, fold: readFold(built, org), removed: false };
+  if (id === null || !held(id) || !raw.includes(id)) return final;
+  const next = withoutIdRow(raw, org, id, F);
+  if (next === null) return { refused: true };
+  const again = F(next);
+  const second = readId(again, org);
+  if (second !== null && held(second)) return { refused: true };
+  return { refused: false, raw: again, id: second, fold: readFold(again, org), removed: true };
 }
+/** Every block of a paste in document order: each later block is held against the ids earlier ones claim. */
+function oracleForest(raws: string[], org: boolean, holders: string[], steps: Step[] = []): Expected[] | null {
+  const claimed = new Set(holders.map((h) => h.toLowerCase()));
+  const out: Expected[] = [];
+  for (const [i, raw] of raws.entries()) {
+    const e = oraclePaste(raw, org, (id) => claimed.has(id.toLowerCase()), steps[i] ?? asIs);
+    if (e.refused) return null;
+    if (e.id !== null) claimed.add(e.id.toLowerCase());
+    out.push(e);
+  }
+  return out;
+}
+const storable = (value: string): string => (wasm as any).storable_property_value?.(value) ?? value;
+/** The kernel's join (`editor_text::join`, a step taken as given): `hidden` rows placed in `p`. */
+const join = (p: string, hidden: string, format: Format) =>
+  wasm.editor_text_join(p, hidden, format === "org", blockRegions(p, format as "md" | "org"), undefined, undefined);
+/** C114's translation, computed here from the source raw: every primary row in the target syntax with the value
+ *  the target row reads back, placed in the text by the join. */
+function translated(raw: string, from: Format, to: Format): string {
+  if (from === to) return raw;
+  const visible = splitProps(raw, HIDE_ALL, from).visible;
+  const rows = blockRegions(raw, from as "md" | "org").properties.filter((p) => p.primary)
+    .map(({ key, value }) => to === "org" ? `:${key}: ${storable(value)}` : `${key}:: ${storable(value)}`);
+  return rows.length ? join(visible, rows.join("\n"), to) : visible;
+}
+/** The kernel's join of a reused host's hidden metadata (its step, as given). */
+const joined = (hidden: string, format: Format): Step => (p) => join(p, hidden, format);
+const LIST_ORG = ":logseq.order-list-type: number";
+const LIST_MD = "logseq.order-list-type:: number";
+/** The kernel's inherited list type (its step, as given). */
+const listed = (format: Format): Step => joined(format === "org" ? LIST_ORG : LIST_MD, format);
 
 // ---- The generated family ----
 type Case = { name: string; raw: string; org: boolean; child?: string };
@@ -118,12 +159,15 @@ function family(): Case[] {
     add(`md fold ${JSON.stringify(f)}`, md(`collapsed:: ${f}\nid:: ${U}`), false);
     add(`org fold ${JSON.stringify(f)}`, org(`:collapsed: ${f}\n:id: ${U}`), true);
   }
-  // The check's items and the recheck.
+  // The check's items and the rechecks.
   add("md bare CR", md(`id:: ${U}\rid:: ${V}`), false);
   add("org bare CR", org(`:id: ${U}\r:id: ${V}`), true);
   add("md bare CR before x", md(`id:: ${U}\rid:: x`), false);
   add("md CR after BOM", md(`﻿\rid:: ${U}`), false);
   add("md second id row", md(`id:: ${U}\nid:: ${V}`), false);
+  add("org second id row", org(`:id: ${U}\n:id: ${V}`), true);
+  add("md same id twice", md(`id:: ${U}\nid:: ${U}`), false);
+  add("org same id twice", org(`:id: ${U}\n:id: ${U}`), true);
   add("md second row led by SUB", md(`id:: ${U}\n\u001aid:: ${V}`), false);
   add("md empty then id", md(`id::\nid:: ${U}`), false);
   add("md empty SUB", md("id::\u001a"), false);
@@ -141,19 +185,21 @@ function family(): Case[] {
   add("md directive fold", md("k:: v\n#+collapsed: true"), false);
   add("md directive fold BOM", md("k:: v\n#+collapsed: ﻿true"), false);
   add("md SUB-led fold", md("\u001acollapsed:: true"), false);
+  add("org fold trailing space", org(":collapsed: true "), true);
   add("org BOM fold parent", org(`:collapsed:﻿\u0085true\n:id:﻿\u0085${U}`), true, `C\n:PROPERTIES:\n:id: ${V}\n:END:`);
   add("md parent and child share an id", md(`id:: ${U}`), false, md(`id:: ${U}`));
   add("org parent and child share an id", org(`:id: ${U}`), true, org(`:id: ${U}`));
-  add("md parent and child, padded and plain", md(`id::  \u001a${U}`), false, md(`id:: \u001a${U}`));
+  add("md parent and child, padded and plain", md(`id:: \u00a0\u001a${U}`), false, md(`id:: \u001a${U}`));
+  add("md parent with a child of its own id", md(`id:: ${V}`), false, md(`id:: ${U}`));
   return out;
 }
 
-/** The holder sets a case is pasted against: none, a bare holder of U, and when
- *  the block reads an id, a holder of that spelling and of its JS-trimmed one.
- *  A holder is a saved block, so only a spelling its own row reads back as. */
-function holderSets(c: Case): string[][] {
-  const id = readId(c.raw, c.org);
-  const sets = [[], [U]];
+/** The holder sets a case is pasted against: none, a bare holder of U, both U and V, and when the block reads an
+ *  id, a holder of that spelling and of its JS-trimmed one. A holder is a saved block, so only a spelling its own
+ *  row reads back as. */
+function holderSets(c: Case, isOrg = c.org, raw = c.raw): string[][] {
+  const id = readId(raw, isOrg);
+  const sets = [[], [U], [U, V]];
   if (id !== null) sets.push([id], [id.trim()]);
   const seen = new Set<string>();
   return sets
@@ -187,20 +233,21 @@ afterEach(() => {
 });
 
 const fileOf = (format: Format) => `pages/Target.${format === "org" ? "org" : "md"}`;
+const dto = (id: string, raw: string, children: BlockDto[] = [], collapsed = false): BlockDto => ({ id, raw, collapsed, children } as BlockDto);
 function page(name: string, blocks: BlockDto[], format: Format): PageDto & { id: string } {
-  return { id: name === "Target" ? fileOf(format) : `pages/${name}.md`, rev: "r0", name, kind: "page", title: name, pre_block: null, blocks, format } as any;
+  return { id: name === "Target" ? fileOf(format) : `pages/${name}.${format === "org" ? "org" : "md"}`, rev: "r0", name, kind: "page", title: name, pre_block: null, blocks, format } as any;
 }
 async function seed(pages: (PageDto & { id: string })[]): Promise<void> {
   loadFeed(pages);
   setGraphMeta({ root: "/graph" } as any);
-  files = new Map(pages.map((dto) => [dto.name, structuredClone(dto)]));
+  files = new Map(pages.map((p) => [p.name, structuredClone(p)]));
   writes = [];
   let rev = 0;
   installDiskHost(await bindTestHost(), {
     read: (_key, name) => files.get(name) ?? null,
-    write: (key, dto) => {
-      writes.push(dto);
-      files.set(dto.name, { ...dto, id: key, rev: `w${++rev}` } as PageDto);
+    write: (key, written) => {
+      writes.push(written);
+      files.set(written.name, { ...written, id: key, rev: `w${++rev}` } as PageDto);
       return `w${rev}`;
     },
   });
@@ -208,11 +255,11 @@ async function seed(pages: (PageDto & { id: string })[]): Promise<void> {
 const encode = (text: string) => new TextEncoder().encode(text);
 const holderFile = (): [string, string] => ["pages/Holder.md", holders.map((h) => `- held\n  id:: ${h}`).join("\n") + "\n"];
 /** The target page saved by the native writer and read again as reopen reads it. */
-function reopened(format: Format, dto: PageDto) {
+function reopened(format: Format, saved: PageDto) {
   const key = fileOf(format);
-  const host: [string, string] = [key, format === "org" ? "* host\n" : "- host\n"];
-  const writer = new core.BrowserGraph([holderFile()[0], key], [encode(holderFile()[1]), encode(host[1])], JSON.stringify({ editable: true }));
-  const answer = JSON.parse(writer.submit_page_json(key, JSON.stringify(dto), writer.version(key)));
+  const host = format === "org" ? "* host\n" : "- host\n";
+  const writer = new core.BrowserGraph([holderFile()[0], key], [encode(holderFile()[1]), encode(host)], JSON.stringify({ editable: true }));
+  const answer = JSON.parse(writer.submit_page_json(key, JSON.stringify(saved), writer.version(key)));
   writer.free();
   const text: string = answer.written?.text;
   if (typeof text !== "string") throw new Error(`native save refused: ${JSON.stringify(answer)}`);
@@ -220,35 +267,36 @@ function reopened(format: Format, dto: PageDto) {
 }
 type Live = { key: string; raw: string; collapsed: boolean; children: Live[] };
 const live = (key: string): Live => ({ key, raw: doc.byId[key].raw, collapsed: !!doc.byId[key].collapsed, children: doc.byId[key].children.map(live) });
+const flatLive = (blocks: Live[]): Live[] => blocks.flatMap((b) => [b, ...flatLive(b.children)]);
 
-/** (ii): every pasted block, on the reopened page, has the id and fold paste
- *  gave it, and an id two blocks claim is none of them. */
+/** (ii): every pasted block, on the reopened page, has the id and fold paste gave it, and an id two blocks claim
+ *  is none of them. */
 async function readBack(format: Format, pasted: Live[]): Promise<string[]> {
   expect(await flushPage("Target")).toBe(true);
-  const dto = writes.filter((w) => w.name === "Target").at(-1);
-  if (!dto) return ["the target page was not saved"];
-  const graph = reopened(format, dto);
+  const saved = writes.filter((w) => w.name === "Target").at(-1);
+  if (!saved) return ["the target page was not saved"];
+  const graph = reopened(format, saved);
   const problems: string[] = [];
   try {
     const flat = (blocks: BlockDto[]): BlockDto[] => blocks.flatMap((b) => [b, ...flat(b.children)]);
-    const saved = flat(JSON.parse(graph.get_page_json("Target", false)).blocks as BlockDto[]);
+    const rows = flat(JSON.parse(graph.get_page_json("Target", false)).blocks as BlockDto[]);
     const claimed = new Map<string, string>();
-    for (const h of holders) claimed.set(h, "held");
-    const walk = (blocks: Live[]) => blocks.forEach((b) => {
-      const row = saved.find((s) => normalized(s.raw) === normalized(b.raw));
-      if (!row) return problems.push(`not saved: ${JSON.stringify(b.raw)}`);
+    for (const h of holders) claimed.set(h.toLowerCase(), "held");
+    for (const b of flatLive(pasted)) {
+      const row = rows.find((s) => normalized(s.raw) === normalized(b.raw));
+      if (!row) {
+        problems.push(`not saved: ${JSON.stringify(b.raw)}`);
+        continue;
+      }
       if (row.collapsed !== b.collapsed) problems.push(`fold ${b.collapsed} reopens as ${row.collapsed}: ${JSON.stringify(b.raw)}`);
       const id = readId(b.raw, format === "org");
-      if (id !== null) {
-        if (claimed.has(id)) problems.push(`id ${JSON.stringify(id)} claimed twice`);
-        claimed.set(id, b.raw);
-        const [group] = JSON.parse(graph.resolve_blocks_json(JSON.stringify([id])));
-        const found = (group?.blocks ?? []) as BlockDto[];
-        if (!found.some((f) => normalized(f.raw) === normalized(b.raw))) problems.push(`id ${JSON.stringify(id)} reopens elsewhere: ${JSON.stringify(found.map((f) => f.raw))}`);
-      }
-      walk(b.children);
-    });
-    walk(pasted);
+      if (id === null) continue;
+      if (claimed.has(id.toLowerCase())) problems.push(`id ${JSON.stringify(id)} claimed twice`);
+      claimed.set(id.toLowerCase(), b.raw);
+      const [group] = JSON.parse(graph.resolve_blocks_json(JSON.stringify([id])));
+      const found = (group?.blocks ?? []) as BlockDto[];
+      if (!found.some((f) => normalized(f.raw) === normalized(b.raw))) problems.push(`id ${JSON.stringify(id)} reopens elsewhere: ${JSON.stringify(found.map((f) => f.raw))}`);
+    }
     for (const h of holders) {
       const [group] = JSON.parse(graph.resolve_blocks_json(JSON.stringify([h])));
       if (!(group?.blocks ?? []).some((f: BlockDto) => f.raw.startsWith("held"))) problems.push(`holder ${JSON.stringify(h)} reopens elsewhere`);
@@ -259,29 +307,70 @@ async function readBack(format: Format, pasted: Live[]): Promise<string[]> {
   return problems;
 }
 
-const pastedRoots = () => pageByName("Target")!.roots.filter((key) => key !== HOST);
 const show = (s: unknown) => JSON.stringify(s);
+const targetRoots = () => pageByName("Target")!.roots;
+const batches = () => vi.mocked(backend().resolveBlocks).mock.calls.length;
 
-/** Ordinary outline paste: the sanitizer, then the kernel, as the editor calls them. */
-async function ordinary(c: Case, format: Format): Promise<string[]> {
-  await seed([page("Target", [{ id: HOST, raw: "host", collapsed: false, children: [] }], format)]);
-  const nodes = [{ raw: c.raw, children: c.child ? [{ raw: c.child, children: [] }] : [] }];
-  const prepared: any = await sanitizeOutlineIdsForPaste(HOST, nodes);
-  if (!prepared) return ["nothing pasted"];
-  const list = Array.isArray(prepared) ? prepared : prepared.nodes;
-  (insertOutlineWithEdit as any)(HOST, list, null, "paste", "after", prepared.held ?? []);
-  return check(c, format, "ordinary", false);
+/** What the window pasted, against the oracle's blocks in document order (null: refused). */
+function compare(expected: Expected[] | null, pasted: Live[], refused: boolean, path: string): string[] {
+  if (expected === null) return refused && !pasted.length ? [] : [`${path}: should refuse, pasted ${show(flatLive(pasted).map((b) => b.raw))}`];
+  if (refused) return [`${path}: refused, expected ${show(expected.map((e) => !e.refused && e.raw))}`];
+  const got = flatLive(pasted);
+  if (got.length !== expected.length) return [`${path}: ${got.length} blocks pasted, expected ${expected.length}`];
+  const problems: string[] = [];
+  got.forEach((b, i) => {
+    const e = expected[i] as Exclude<Expected, { refused: true }>;
+    if (b.raw !== e.raw) problems.push(`block ${i} text ${show(b.raw)}, expected ${show(e.raw)}`);
+    if (b.collapsed !== e.fold) problems.push(`block ${i} live fold ${b.collapsed}, expected ${e.fold}`);
+  });
+  return problems;
 }
 
+/** The editor's multi-line paste into `host` (raw `hostRaw`): the sanitizer, then the insertion, as `Block.tsx`
+ *  calls them. True when the paste was refused. */
+async function editorPaste(host: string, hostRaw: string, nodes: { raw: string; children: any[] }[]): Promise<boolean> {
+  const edit = { raw: hostRaw, write() {} };
+  const placement = { children: false, hide: BUILTIN_HIDE };
+  let prepared: any;
+  try {
+    prepared = await (sanitizeOutlineIdsForPaste as any)(host, nodes, edit, placement);
+  } catch {
+    return true;
+  }
+  if (!prepared) return true;
+  const list = Array.isArray(prepared) ? prepared : prepared.nodes;
+  if (!list.length) return true;
+  const inserted = (insertEditorOutline as any)(host, list, edit, "paste", {
+    ...placement, tooDeep: "too deep", refused: "refused", held: prepared.held, lookups: prepared.lookups,
+  });
+  return inserted === null;
+}
+
+/** Ordinary outline paste after a plain host. */
+async function ordinary(c: Case, format: Format): Promise<string[]> {
+  await seed([page("Target", [dto(HOST, "host")], format)]);
+  const refused = await editorPaste(HOST, "host", [{ raw: c.raw, children: c.child ? [{ raw: c.child, children: [] }] : [] }]);
+  const pasted = targetRoots().filter((k) => k !== HOST).map(live);
+  const expected = oracleForest(c.child ? [c.raw, c.child] : [c.raw], format === "org", holders);
+  const problems = compare(expected, pasted, refused, "ordinary");
+  return problems.length || !pasted.length ? problems : readBack(format, pasted);
+}
+
+/** A private copy or cut (the source retired) from `sourceFormat` into a `format` page. */
 async function viaSlot(c: Case, format: Format, op: "copy" | "cut", sourceFormat: Format): Promise<string[]> {
   const sourceOrg = sourceFormat === "org";
-  const id = readId(c.raw, sourceOrg);
-  const key = id !== null && UUID_RE.test(id) ? id.toLowerCase() : SOURCE;
-  const target = page("Target", [{ id: HOST, raw: "", collapsed: false, children: [] }], format);
+  const keyOf = (raw: string, fallback: string, taken?: string) => {
+    const id = readId(raw, sourceOrg);
+    const key = id !== null && UUID_RE.test(id) ? id.toLowerCase() : fallback;
+    return key === taken ? fallback : key;
+  };
+  const key = keyOf(c.raw, SOURCE);
+  const childKey = c.child ? keyOf(c.child, CHILD, key) : undefined;
+  const target = page("Target", [dto(HOST, "")], format);
   if (op === "cut") {
-    await seed([page("Source", [{ id: key, raw: c.raw, collapsed: readFold(c.raw, sourceOrg), children: [] }], sourceFormat), target]);
-    const payload = buildClipboardPayload([key])!;
-    await copyBlockOutline("cut", "- T", payload);
+    const child = c.child ? [dto(childKey!, c.child, [], readFold(c.child, sourceOrg))] : [];
+    await seed([page("Source", [dto(key, c.raw, child, readFold(c.raw, sourceOrg))], sourceFormat), target]);
+    await copyBlockOutline("cut", "- T", buildClipboardPayload([key])!);
     deleteBlock(key);
   } else {
     await seed([target]);
@@ -293,66 +382,26 @@ async function viaSlot(c: Case, format: Format, op: "copy" | "cut", sourceFormat
   }
   const slot = peekClipboardPayload();
   if (!slot) return ["no clipboard slot"];
+  let refused = false;
   try {
     await pasteClipboardPayload(HOST, slot);
-  } catch (error) {
-    return [`paste threw: ${error}`];
+  } catch {
+    refused = true;
   }
-  const problems = check(c, format, op, sourceFormat !== format);
-  if (op === "cut") {
-    const roots = pastedRoots();
-    const final = doc.byId[roots[0]]?.raw ?? "";
-    const crossed = sourceFormat !== format;
-    // Across formats a cut moves only when the target raw reads the source's id
-    // and kept it (a held translated id is removed, so the two then differ).
-    const finalId = readId(final, format === "org");
-    const expectMove = crossed
-      ? readId(c.raw, sourceOrg) === finalId && (finalId === null || !held()(finalId))
-      : !oraclePaste(c.raw, sourceOrg, held()).removed;
-    const moved = roots[0] === key;
-    if (moved !== expectMove) problems.push(`cut ${expectMove ? "should move" : "should copy"}, ${moved ? "moved" : "copied"} (key ${roots[0]}): ${show(final)}`);
+  const raws = (c.child ? [c.raw, c.child] : [c.raw]).map((raw) => translated(raw, sourceFormat, format));
+  const expected = oracleForest(raws, format === "org", holders);
+  const pasted = targetRoots().filter((k) => k !== HOST).map(live);
+  const problems = compare(expected, pasted, refused, op);
+  if (expected === null && !peekClipboardPayload()) problems.push("a refused paste dropped the clipboard slot");
+  if (op === "cut" && expected !== null && pasted.length) {
+    // A move iff no row was removed and, across formats, every block claims on the target the id its source claims.
+    const sources = c.child ? [c.raw, c.child] : [c.raw];
+    const expectMove = expected.every((e) => !e.refused && !e.removed)
+      && sources.every((raw, i) => sourceFormat === format || readId(raw, sourceOrg) === (expected[i] as any).id);
+    const moved = pasted[0].key === key;
+    if (moved !== expectMove) problems.push(`cut ${expectMove ? "should move" : "should copy"}, ${moved ? "moved" : "copied"} (key ${pasted[0].key})`);
   }
-  return problems;
-}
-
-const held = () => {
-  const lower = new Set(holders.map((h) => h.toLowerCase()));
-  return (id: string) => lower.has(id.toLowerCase());
-};
-
-/** (i) and (ii) for the pasted roots. */
-async function checkAll(problems: string[], format: Format): Promise<string[]> {
-  if (problems.length) return problems;
-  return readBack(format, pastedRoots().map(live));
-}
-function check(c: Case, format: Format, path: string, crossed: boolean): string[] {
-  const problems: string[] = [];
-  const roots = pastedRoots();
-  if (roots.length !== 1) return [`${path}: ${roots.length} roots pasted`];
-  const root = live(roots[0]);
-  const isOrg = format === "org";
-  if (crossed) {
-    // Across formats the translated raw is C114's; the id and fold are what M1 reads on it.
-    const id = readId(root.raw, isOrg);
-    if (id !== null && held()(id) && withoutIdRow(root.raw, isOrg, id) !== null) problems.push(`kept a held id ${show(id)}: ${show(root.raw)}`);
-    if (root.collapsed !== readFold(root.raw, isOrg)) problems.push(`live fold ${root.collapsed} on ${show(root.raw)}`);
-    return problems;
-  }
-  const claimed = new Set(holders.map((h) => h.toLowerCase()));
-  const expected = oraclePaste(c.raw, isOrg, (id) => claimed.has(id.toLowerCase()));
-  if (root.raw !== expected.raw) problems.push(`text ${show(root.raw)}, expected ${show(expected.raw)}`);
-  if (root.collapsed !== expected.fold) problems.push(`live fold ${root.collapsed}, expected ${expected.fold}`);
-  if (c.child) {
-    if (expected.id !== null) claimed.add(expected.id.toLowerCase());
-    const child = oraclePaste(c.child, isOrg, (id) => claimed.has(id.toLowerCase()));
-    const got = root.children[0];
-    if (!got) problems.push("child missing");
-    else {
-      if (got.raw !== child.raw) problems.push(`child text ${show(got.raw)}, expected ${show(child.raw)}`);
-      if (got.collapsed !== child.fold) problems.push(`child live fold ${got.collapsed}, expected ${child.fold}`);
-    }
-  }
-  return problems;
+  return problems.length || !pasted.length ? problems : readBack(format, pasted);
 }
 
 type Run = { path: "ordinary" | "copy" | "cut"; target: Format; source: Format };
@@ -368,15 +417,20 @@ const ACROSS: Run[] = [
   { path: "cut", target: "md", source: "org" },
 ];
 
-async function run(c: Case, r: Run, hs: string[]): Promise<string[]> {
+/** One run's problems; null when the run does not apply to the case (not counted). */
+async function run(c: Case, r: Run, hs: string[]): Promise<string[] | null> {
+  const crossed = r.source !== r.target;
+  if (crossed && (r.source === "org") !== c.org) return null;
   holders = hs;
   try {
-    const own = c.org ? "org" : "md";
-    const target = r.source === r.target ? (own as Format) : r.target;
-    if (r.source !== r.target && (r.source === "org") !== c.org) return [];
-    if (r.path === "cut" && c.child) return [];
-    const problems = r.path === "ordinary" ? await ordinary(c, target) : await viaSlot(c, target, r.path, r.source === r.target ? target : r.source);
-    return await checkAll(problems, target);
+    const own: Format = c.org ? "org" : "md";
+    const target = crossed ? r.target : own;
+    const before = batches();
+    const problems = r.path === "ordinary" ? await ordinary(c, target) : await viaSlot(c, target, r.path, crossed ? r.source : own);
+    if (batches() - before > 2) problems.push(`${batches() - before} lookup batches`);
+    return problems;
+  } catch (error) {
+    return [`threw: ${error}`];
   } finally {
     clearClipboardPayload();
     resetStore();
@@ -387,41 +441,140 @@ async function run(c: Case, r: Run, hs: string[]): Promise<string[]> {
 it("a pasted block keeps an id or fold exactly when the reopened page reads it (generated family)", async () => {
   const failures: string[] = [];
   let runs = 0;
+  const record = (label: string, problems: string[] | null) => {
+    if (problems === null) return;
+    runs++;
+    for (const p of problems) failures.push(`${label} | ${p}`);
+  };
   for (const c of family()) {
     for (const hs of holderSets(c)) {
-      for (const r of RUNS) {
-        runs++;
-        for (const p of await run(c, r, hs)) failures.push(`${c.name} | ${r.path} ${c.org ? "org" : "md"} | holders ${show(hs)} | ${p}`);
-      }
+      for (const r of RUNS) record(`${c.name} | ${r.path} ${c.org ? "org" : "md"} | holders ${show(hs)}`, await run(c, r, hs));
     }
-    for (const hs of [[], [U]]) {
-      for (const r of ACROSS) {
-        runs++;
-        for (const p of await run(c, r, hs)) failures.push(`${c.name} | ${r.path} ${r.source}->${r.target} | holders ${show(hs)} | ${p}`);
+    for (const r of ACROSS) {
+      if ((r.source === "org") !== c.org) continue;
+      // Holders of the translated id too: the oracle translates the source raw itself.
+      for (const hs of holderSets(c, r.target === "org", translated(c.raw, r.source, r.target))) {
+        record(`${c.name} | ${r.path} ${r.source}->${r.target} | holders ${show(hs)}`, await run(c, r, hs));
       }
     }
   }
-  expect(runs).toBeGreaterThan(500);
+  expect(runs).toBeGreaterThan(900);
+  expect(failures.length, `${failures.length} of ${runs} runs:\n${failures.slice(0, 80).join("\n")}`).toBe(0);
+});
+
+// ---- The reuse path: the first block replaces a visually empty host and keeps its hidden metadata ----
+const idRow = (isOrg: boolean, v: string) => isOrg ? `:PROPERTIES:\n:id: ${v}\n:END:` : `id:: ${v}`;
+/** A parent with a child, then a later sibling, pasted into the metadata-only host `hostRaw`. */
+async function intoHost(format: Format, hostRaw: string, parent: string, child: string, sibling: string): Promise<string[]> {
+  await seed([page("Target", [dto(HOST, hostRaw)], format)]);
+  const isOrg = format === "org";
+  const hidden = splitProps(hostRaw, BUILTIN_HIDE, format).hidden;
+  const refused = await editorPaste(HOST, hostRaw, [{ raw: parent, children: [{ raw: child, children: [] }] }, { raw: sibling, children: [] }]);
+  const pasted = targetRoots().map(live);
+  const expected = oracleForest([parent, child, sibling], isOrg, holders, [joined(hidden, format)]);
+  const problems = compare(expected, pasted, refused, "reuse");
+  if (!refused && pasted[0]?.key !== HOST) problems.push(`the host was not reused (roots ${show(targetRoots())})`);
+  return problems.length || refused ? problems : readBack(format, pasted);
+}
+function reuseInputs(): { name: string; format: Format; host: string; parent: string; child: string; sibling: string; holders: string[][] }[] {
+  const out: ReturnType<typeof reuseInputs> = [];
+  for (const format of ["md", "org"] as Format[]) {
+    const isOrg = format === "org";
+    const hosts = [idRow(isOrg, Z), isOrg ? ":PROPERTIES:\n:collapsed: true\n:END:" : "collapsed:: true",
+      isOrg ? ":PROPERTIES:\n:collapsed: false\n:END:" : "collapsed:: false"];
+    const parents = [`P\n${idRow(isOrg, X)}`, `P\nbody\n${idRow(isOrg, X)}`, `P\n#+id: ${X}`, "P", `P\n${idRow(isOrg, Z)}`];
+    for (const host of hosts) {
+      for (const parent of parents) {
+        out.push({ name: `${format} host ${show(host)} parent ${show(parent)}`, format, host, parent,
+          child: `C\n${idRow(isOrg, X)}`, sibling: `S\n${idRow(isOrg, X)}`, holders: [[], [X]] });
+      }
+    }
+  }
+  return out;
+}
+
+it("the reuse path reads each block's joined raw in document order, and the host is not a holder against itself", async () => {
+  const failures: string[] = [];
+  let runs = 0;
+  for (const input of reuseInputs()) {
+    for (const hs of input.holders) {
+      holders = hs;
+      runs++;
+      try {
+        for (const p of await intoHost(input.format, input.host, input.parent, input.child, input.sibling)) failures.push(`${input.name} | holders ${show(hs)} | ${p}`);
+      } catch (error) {
+        failures.push(`${input.name} | holders ${show(hs)} | threw: ${error}`);
+      } finally {
+        resetStore();
+        setToasts([]);
+      }
+    }
+  }
+  expect(runs).toBe(60);
   expect(failures.length, `${failures.length} of ${runs} runs:\n${failures.slice(0, 60).join("\n")}`).toBe(0);
 });
 
-// The model's acceptance inputs, named (expected outcomes as the model's table states them).
+it("N1: a host id the join dropped is kept once the pasted held id's row goes (both formats)", async () => {
+  for (const format of ["md", "org"] as Format[]) {
+    const isOrg = format === "org";
+    holders = [X];
+    expect(await intoHost(format, idRow(isOrg, Z), `P\n${idRow(isOrg, X)}`, "C", "S")).toEqual([]);
+    expect(doc.byId[HOST].raw).toBe(`P\n${idRow(isOrg, Z)}`);
+    resetStore();
+  }
+});
+
+// ---- After a numbered anchor: every block, children included, gets the list type ----
+async function afterNumbered(format: Format, nodes: { raw: string; children: any[] }[], flat: string[]): Promise<string[]> {
+  const anchor = format === "org" ? `A\n:PROPERTIES:\n${LIST_ORG}\n:END:` : `A\n${LIST_MD}`;
+  await seed([page("Target", [dto(HOST, anchor)], format)]);
+  const refused = await editorPaste(HOST, anchor, nodes);
+  const pasted = targetRoots().filter((k) => k !== HOST).map(live);
+  const expected = oracleForest(flat, format === "org", holders, flat.map(() => listed(format)));
+  const problems = compare(expected, pasted, refused, "numbered");
+  return problems.length || refused ? problems : readBack(format, pasted);
+}
+
+it("N2: the list type is part of the raw paste reads (the list-type inputs, children included)", async () => {
+  const cases: [string, Format, { raw: string; children: any[] }[], string[], string[]][] = [];
+  for (const format of ["org", "md"] as Format[]) {
+    const isOrg = format === "org";
+    cases.push([`${format} directive id held`, format, [{ raw: `P\n#+id: ${X}`, children: [] }], [`P\n#+id: ${X}`], [X]]);
+    cases.push([`${format} directive id`, format, [{ raw: `P\n#+id: ${X}`, children: [] }], [`P\n#+id: ${X}`], []]);
+    cases.push([`${format} directive fold`, format, [{ raw: "P\n#+collapsed: true", children: [] }], ["P\n#+collapsed: true"], []]);
+    const parent = `P\n${idRow(isOrg, X)}`;
+    cases.push([`${format} child directive under its id`, format, [{ raw: parent, children: [{ raw: `C\n#+id: ${X}`, children: [] }] }], [parent, `C\n#+id: ${X}`], []]);
+  }
+  const failures: string[] = [];
+  for (const [name, format, nodes, flat, hs] of cases) {
+    holders = hs;
+    for (const p of await afterNumbered(format, nodes, flat)) failures.push(`${name} | ${p}`);
+    resetStore();
+  }
+  expect(failures).toEqual([]);
+  // Org: below the list-type drawer `#+id: X` is a property; held, it goes.
+  holders = [X];
+  expect(await afterNumbered("org", [{ raw: `P\n#+id: ${X}`, children: [] }], [`P\n#+id: ${X}`])).toEqual([]);
+  expect(doc.byId[targetRoots()[1]].raw).toBe(`P\n:PROPERTIES:\n${LIST_ORG}\n:END:`);
+});
+
+// ---- Named cases: the model's acceptance inputs ----
 async function one(raw: string, isOrg: boolean, path: Run["path"], hs: string[], child?: string) {
   holders = hs;
   const c = { name: "", raw, org: isOrg, child };
   const format: Format = isOrg ? "org" : "md";
   const problems = path === "ordinary" ? await ordinary(c, format) : await viaSlot(c, format, path, format);
-  const roots = pastedRoots();
-  const root = live(roots[0]);
-  const back = problems.length ? problems : await readBack(format, [root]);
-  const out = { raw: root.raw, collapsed: root.collapsed, child: root.children[0]?.raw, moved: roots[0] !== undefined && doc.byId[roots[0]] !== undefined && path === "cut" && (roots[0] === U || roots[0] === SOURCE), problems: back };
+  const roots = targetRoots().filter((k) => k !== HOST);
+  const root = roots[0] ? live(roots[0]) : undefined;
+  const out = { refused: !root, raw: root?.raw, collapsed: root?.collapsed, child: root?.children[0]?.raw,
+    moved: path === "cut" && !!root && (root.key === U || root.key === SOURCE), problems };
   clearClipboardPayload();
   resetStore();
   return out;
 }
 
 it("acceptance 1: a padded id is held only by its own spelling", async () => {
-  for (const [raw, isOrg] of [[md(`id::  \u001a${U}`), false], [org(`:id:  \u001a${U}`), true]] as const) {
+  for (const [raw, isOrg] of [[md(`id:: \u00a0\u001a${U}`), false], [org(`:id: \u00a0\u001a${U}`), true]] as const) {
     expect(await one(raw, isOrg, "ordinary", [U])).toMatchObject({ raw, problems: [] });
     expect(await one(raw, isOrg, "ordinary", [` \u001a${U}`])).toMatchObject({ raw: "T", problems: [] });
   }
@@ -445,7 +598,7 @@ it("acceptance 3: a BOM-led padded id is kept beside a bare holder, moves on a c
   expect(await one(parent, true, "copy", [], `C\n:PROPERTIES:\n:id: ${V}\n:END:`)).toMatchObject({ raw: parent, collapsed: false, problems: [] });
 });
 
-it("acceptance 4: rows led by invisible characters, a bare CR, and the recheck's R1-R2", async () => {
+it("acceptance 4: rows led by invisible characters, a bare CR, and the rechecks' R1-R2", async () => {
   expect(await one(md(`\u001aid:: ${U}`), false, "ordinary", [U])).toMatchObject({ raw: "T", problems: [] });
   expect(await one(org(`\u001a:id: ${U}`), true, "ordinary", [U])).toMatchObject({ raw: "T", problems: [] });
   for (const raw of [md(`\u001aid:: ${U}`), md("\u001aid::"), md("\u001aid:: x"), md(`id:: ${U}\n\u001aid:: ${V}`)]) {
@@ -458,26 +611,46 @@ it("acceptance 4: rows led by invisible characters, a bare CR, and the recheck's
   expect(await one(md(`﻿id:: ${U}`), false, "ordinary", [U])).toMatchObject({ raw: md(`﻿id:: ${U}`), problems: [] });
   expect(await one(md(`\u0085id:: ${U}`), false, "ordinary", [U])).toMatchObject({ raw: "T", problems: [] });
   expect(await one(`T\n:PROPERTIES:\n:id: ${U}\n:END: junk`, true, "ordinary", [U])).toMatchObject({ raw: "T\n:PROPERTIES:\n:END: junk", problems: [] });
+  // R1: V's row goes; `#+id: U` is then body text, kept.
   expect(await one(md(`id:: ${V}\n#+id: ${U}`), false, "ordinary", [U, V])).toMatchObject({ raw: md(`#+id: ${U}`), problems: [] });
-  const untitled = await one(`\nid:: ${V}\n﻿id:: ${U}`, false, "ordinary", [U, V]);
-  expect(untitled.raw).not.toContain(U);
-  expect(untitled.raw).not.toContain(V);
-  expect(untitled.problems).toEqual([]);
+  // R2: once V's row goes the next row reads U, held too: the paste is refused, and the clipboard keeps the block.
+  for (const path of ["ordinary", "copy"] as const) {
+    expect(await one(`\nid:: ${V}\n﻿id:: ${U}`, false, path, [U, V])).toMatchObject({ refused: true, problems: [] });
+  }
 });
 
-it("acceptance 5: folds read as reopen reads them", async () => {
-  const fold = async (rows: string) => (await one(md(rows), false, "copy", [])).collapsed;
-  expect(await fold("collapsed::  \u001atrue")).toBe(false);
-  expect(await fold("collapsed:: \u001atrue")).toBe(true);
-  expect(await fold("collapsed:: \u0085true")).toBe(false);
-  expect(await fold("collapsed:: TRUE")).toBe(false);
-  expect(await fold("collapsed:: false\ncollapsed:: true")).toBe(false);
-  expect(await fold("> Q\n collapsed:: true")).toBe(false);
-  expect(await fold("k:: v\n#+collapsed: ﻿true")).toBe(false);
+it("acceptance 5 and F2: folds read as reopen reads them", async () => {
+  const fold = async (raw: string, isOrg = false) => (await one(raw, isOrg, "copy", [])).collapsed;
+  expect(await fold(md("collapsed::  \u001atrue"))).toBe(false);
+  expect(await fold(md("collapsed:: \u001atrue"))).toBe(true);
+  expect(await fold(md("collapsed:: \u0085true"))).toBe(false);
+  expect(await fold(md("collapsed:: TRUE"))).toBe(false);
+  expect(await fold(md("collapsed:: false\ncollapsed:: true"))).toBe(false);
+  expect(await fold(md("> Q\n collapsed:: true"))).toBe(false);
+  expect(await fold(md("k:: v\n#+collapsed: ﻿true"))).toBe(false);
+  // F2: what develop's private paste folded.
+  for (const v of [" true", "　true", "﻿true", "\u0085true"]) {
+    expect(await fold(md(`collapsed:: ${v}`)), show(v)).toBe(false);
+    expect(await fold(org(`:collapsed: ${v}`), true), show(v)).toBe(false);
+  }
+  expect(await fold(org(":collapsed: true "), true)).toBe(false);
 });
 
-// Acceptance 7: reopen's two call sites and paste read through the one reader;
-// nothing else selects an id or fold key, or trims a value, for paste.
+it("I9: a block still holding a held id after its one removal refuses the whole paste", async () => {
+  for (const path of ["ordinary", "copy"] as const) {
+    expect(await one(md(`id:: ${U}\nid:: ${U}`), false, path, [U])).toMatchObject({ refused: true, problems: [] });
+    expect(await one(md(`id:: ${U}\nid:: ${V}`), false, path, [U, V])).toMatchObject({ refused: true, problems: [] });
+    expect(await one(org(`:id: ${U}\n:id: ${V}`), true, path, [U, V])).toMatchObject({ refused: true, problems: [] });
+  }
+});
+
+it("a cut of a parent with children moves when nothing is removed, else copies", async () => {
+  expect(await one(md(`id:: ${U}`), false, "cut", [], md(`id:: ${V}`))).toMatchObject({ raw: md(`id:: ${U}`), child: md(`id:: ${V}`), moved: true, problems: [] });
+  expect(await one(md(`id:: ${U}`), false, "cut", [V], md(`id:: ${V}`))).toMatchObject({ raw: md(`id:: ${U}`), child: "T", moved: false, problems: [] });
+});
+
+// Acceptance 7: reopen's two call sites and paste read through the one reader; nothing else selects an id or fold
+// key, or trims a value, for paste.
 it("one reader: the native reader and paste select no id or fold key themselves", () => {
   const read = (path: string) => readFileSync(path, "utf8");
   /** From `marker` to the end of the item it opens (the first line that closes at its indent). */
@@ -494,8 +667,8 @@ it("one reader: the native reader and paste select no id or fold key themselves"
   const collapsed = item(read("crates/tine-core/src/doc.rs"), "pub fn collapsed(&self)");
   expect(collapsed).toContain("block_identity::folded(");
   expect(collapsed).not.toMatch(/"collapsed"|eq_ignore_ascii_case|"true"/);
-  const kernel = item(read("crates/tine-outline/src/outline/insert.rs"), "pub(super) fn insert_outline(");
-  expect(kernel).toContain("block_identity::paste(");
+  const kernel = item(read("crates/tine-outline/src/outline/insert.rs"), "fn planned(");
+  expect(kernel).toContain("block_identity::plan(");
   expect(kernel).not.toMatch(/"id"|"collapsed"|block_regions::parse|HidePolicy::Keys|\.trim\(\)/);
   const typescript = [
     read("src/document/edits/paste.ts"),
@@ -505,7 +678,7 @@ it("one reader: the native reader and paste select no id or fold key themselves"
   for (const text of typescript) {
     expect(text).not.toMatch(/["'](id|collapsed)["']|HIDE_ID|\.trim(Start|End)?\(|"true"/);
   }
-  for (const gone of ["clipboardProperties", "clipboardRowTexts", "clipboardIdsForBlock", "clipboardCollapsed", "idsValid"]) {
+  for (const gone of ["clipboardProperties", "clipboardRowTexts", "clipboardIdsForBlock", "clipboardCollapsed", "idsValid", "pastedBlock("]) {
     expect(read("src/document/edits/paste.ts")).not.toContain(gone);
     expect(read("src/document/index.ts")).not.toContain(gone);
   }

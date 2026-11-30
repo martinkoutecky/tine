@@ -229,16 +229,16 @@ describe("clipboard payload insertion and identity validation", () => {
       { page: "Offscreen", kind: "page", blocks: [] }, null,
     ]);
     const nodes = parseOutline(`- duplicate\n  id:: ${ID1}\n- new\n  id:: ${ID2}`);
-    const clean = (await sanitizeOutlineIdsForPaste(HOST, nodes))!;
-    expect(clean.held).toEqual([ID1]);
-    expect(backend().resolveBlocks).toHaveBeenCalledWith([ID1, ID2]);
-    insertOutlineWithEdit(HOST, clean.nodes, null, "paste", "after", clean.held);
+    const clean = (await sanitizeOutlineIdsForPaste(HOST, nodes, { raw: "host" } as any, {}))!;
+    expect(clean.lookups?.held).toEqual([ID1.toLowerCase()]);
+    expect(backend().resolveBlocks).toHaveBeenCalledWith([ID1.toLowerCase(), ID2.toLowerCase()]);
+    insertOutlineWithEdit(HOST, clean.nodes, null, "paste", "after", clean.lookups);
     expect(roots("Target").slice(1).map((id) => doc.byId[id].raw)).toEqual(["duplicate", `new\nid:: ${ID2}`]);
   });
   it("bounds ordinary paste ID lookup and preserves uncertain IDs only when lookup succeeds", async () => {
     await seed([page("Target", [block(HOST, "host")])]);
     const nodes = Array.from({ length: 129 }, (_, n) => ({ raw: `item\nid:: ${bulkId(n)}`, children: [] }));
-    const clean = await sanitizeOutlineIdsForPaste(HOST, nodes);
+    const clean = await sanitizeOutlineIdsForPaste(HOST, nodes, { raw: "host" } as any, {});
     expect(clean?.nodes).toHaveLength(129);
     expect(vi.mocked(backend().resolveBlocks).mock.calls.map(([ids]) => ids.length)).toEqual([128, 1]);
   });
@@ -248,7 +248,7 @@ describe("clipboard payload insertion and identity validation", () => {
     const nodes = Array.from({ length: 129 }, (_, n) => ({ raw: `item\nid:: ${bulkId(n)}`, children: [] }));
     vi.mocked(backend().resolveBlocks).mockImplementationOnce(async (ids) => ids.map(() => null))
       .mockRejectedValueOnce(new Error("lookup failed"));
-    await expect(sanitizeOutlineIdsForPaste(HOST, nodes)).rejects.toThrow("lookup failed");
+    await expect(sanitizeOutlineIdsForPaste(HOST, nodes, { raw: "host" } as any, {})).rejects.toThrow("lookup failed");
     expect(vi.mocked(backend().resolveBlocks).mock.calls.map(([ids]) => ids.length)).toEqual([128, 1]);
   });
 

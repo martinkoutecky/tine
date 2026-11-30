@@ -2214,11 +2214,13 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
       if (!prepared?.nodes.length || !ref.isConnected || ref.value !== rawAtPaste || docNode(props.id)?.page !== pageAtPaste) return;
       // One gesture (og-enter-family-1109): the text as typed and the pasted outline are written together,
       // once the kernel has answered; a refusal or a parser failure writes neither.
-      const lastId = insertEditorOutline(props.id, prepared.nodes, stage(rawAtPaste), tag, { children: asChildren, hide: hideFn(),
-        tooDeep: msg("editor-block-pasted-outline-is-too-deep"), refused: msg("editor-block-pasted-outline-was-refused"), held: prepared.held });
+      const lastId = insertEditorOutline(props.id, prepared.nodes, stage(rawAtPaste), tag, { ...placement,
+        tooDeep: msg("editor-block-pasted-outline-is-too-deep"), refused: msg("editor-block-pasted-outline-was-refused"), lookups: prepared.lookups });
       if (!asChildren && lastId && docNode(lastId)) runGridOutline(sheetCell, () => startEditing(lastId, docNode(lastId).raw.length));
     };
-    const prepared = sanitizeOutlineIdsForPaste(props.id, nodes);
+    const placement = { children: asChildren, hide: hideFn() };
+    let prepared: ReturnType<typeof sanitizeOutlineIdsForPaste>;
+    try { prepared = sanitizeOutlineIdsForPaste(props.id, nodes, stage(rawAtPaste), placement); } catch (error) { reportUiFailure("clipboard-association", error); return; }
     if (prepared instanceof Promise) void prepared.then(insert).catch((error) => reportUiFailure("clipboard-association", error));
     else insert(prepared);
   }
