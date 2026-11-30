@@ -57,9 +57,13 @@ export function heldExternalChangeFor(name: string | undefined): boolean {
 }
 
 /** Record a change the policy asks about; the latest observation wins (the
- *  apply refetches the page, so only the newest change matters). */
-export function holdExternalChange(name: string, change: GraphChange): void {
-  setHeldChanges({ ...(heldChanges() ?? {}), [name]: change });
+ *  apply refetches the page, so only the newest change matters). `keep`: a
+ *  record already naming the same file stays (a watcher's change carries the
+ *  file's new name, which a hold synthesized from the page does not). */
+export function holdExternalChange(name: string, change: GraphChange, keep = false): void {
+  const current = heldChanges() ?? {};
+  if (keep && current[name] && current[name].path === change.path) return;
+  setHeldChanges({ ...current, [name]: change });
 }
 
 function take(name: string): GraphChange | undefined {

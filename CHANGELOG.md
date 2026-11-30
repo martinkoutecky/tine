@@ -14,6 +14,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 - A middle-click in All pages, Namespaces or the search workspace now opens the background tab in the active pane, as everywhere else.
 
 ### Fixed
+- With "Always ask before applying an external change" on, opening the page in the editor, navigating to it, or a journal feed or sidebar load no longer replaces the version you were reading (or chose to keep) with the other program's: the page keeps its text and asks again. "Use disk version" no longer replaces text you typed after the bar appeared (internal REG-ALWAYS-ASK-EVERY-PATH).
 - Printing a page right after opening a graph no longer shows the page as it was before changes made while Tine was closed.
 - Right after opening a graph, the `tine` commands `page show`, `block show`, `refs`, `search`, `query`, `pages`, `add`, `edit`, `move`, `delete`, `prop`, `page create`, `ref` and `embed` no longer use the graph as it was before changes made while Tine was closed (a new alias, a page or block id another file now also claims): they wait until those changes are read. `tine journal` is not changed.
 - In a block whose text starts with a byte-order mark (U+FEFF) or a next-line character (U+0085), renaming a linked page, finding its links and repairing a query's text now place each link and query where the parser read it, where the old placement was off by the width of that character.

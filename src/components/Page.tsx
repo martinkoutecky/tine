@@ -565,7 +565,7 @@ export function PageView(): JSX.Element {
             }
             if (dto?.id && dto.kind === r.pageKind && dto.name !== r.name
                 && dto.id === (r.path ?? loadedPath)) {
-              if (!rekeyPageIdentityByPath(dto.id, dto.name, dto.rev ?? null)
+              if (!rekeyPageIdentityByPath(dto.id, dto.name)
                   && loadedPage(r.name)?.id === dto.id) {
                 throw new Error("The selected physical page has an active edit or conflicting identity.");
               }

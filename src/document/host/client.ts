@@ -44,8 +44,9 @@ export interface DocumentPort {
   /** Content holds outside the client: a block move in flight, or an open
    * editor on a different file (today's `reloadDisposition` "skip"). */
   holds(name: string): boolean;
-  /** "Always ask": a push for a clean page waits in the external-change bar. */
-  holdsPush(name: string): boolean;
+  /** "Always ask": the host's disk text `content` waits in the external-change
+   * bar instead of replacing the page's shown text (`alwaysAskHolds`). */
+  holdsPush(name: string, content: Content): boolean;
   /** The page was deleted in this window (delete tombstone). */
   tombstoned(name: string): boolean;
   /** Retire read applicability when the host takes this instance's text. */
@@ -98,6 +99,17 @@ function dtoHolds(dto: PageDto, ids: readonly string[]): boolean {
   return missing.size === 0;
 }
 
+/** Whether host text is what "always ask" asks about: the host's last disk
+ * observation (equal revisions, or no file), clean and not at risk. Other
+ * text (another window's input, a conflicted buffer, a recovered draft)
+ * installs or waits as with the setting off. */
+function asksAlways(mail: MailPage): boolean {
+  if (mail.conflict || mail.risk) return false;
+  const disk = mail.disk;
+  return mail.text.kind === "no-file" ? disk?.kind === "no-file"
+    : mail.text.kind === "page" && disk?.kind === "file" && mail.text.dto.rev === disk.rev;
+}
+
 interface Acquisition {
   pin: boolean;
   commit?: () => Promise<boolean> | boolean;
@@ -122,8 +134,9 @@ interface Page {
   baseline: (PageFacts & { version: number | null; entry: boolean }) | null;
   observed: { disk: DiskToken | null; conflict: boolean } | null;
   notice: MailNotice | null;
-  /** Host content withheld from the text by the installation gate (S4). */
-  held: { content: Content; version: number } | null;
+  /** Host content withheld from the text by the installation gate (S4);
+   * `asks`: "always ask" may hold it when the gate opens (`asksAlways`). */
+  held: { content: Content; version: number; asks: boolean } | null;
   /** The latest version the host took from this window: what must publish (S1). */
   needed: number | null;
   /** Nonconflicted inputs the host took and no proof has published yet. */
@@ -754,6 +767,9 @@ export class HostClient {
       if (answer.took) watch.held = watch.sent.holds ? answer.version : null;
       watch.sent = null;
     }
+    // Text held from before the host took this window's input must never be
+    // installed over that input: the host's conflict carries the other side.
+    if (answer.took) page.held = null;
     if (!mail.page) {
       // The host released the page (an Open whose read failed holds
       // nothing): a failed Open keeps the text and shows the refusal.
@@ -781,14 +797,20 @@ export class HostClient {
     this.observe(page, mail.page);
     const content = this.contentOf(mail.page);
     const newer = page.editSeq > page.sentSeq;
-    if (newer || this.holds(page)) {
+    // A refusal's text is the rollback of the window's own request; a discard,
+    // move or close answer is no external change: none of them is asked.
+    const asks = (request === "open" || request === "submit") && answer.outcome.kind !== "refused" && asksAlways(mail.page);
+    const kept = newer || this.holds(page);
+    const asked = !kept && !!content && asks && this.doc.holdsPush(page.name, content);
+    if (kept || asked) {
       // Local input (or a component draft) newer than this request keeps its
       // text. It moves to the answer's version only when the host took the
-      // request's text; an Open grants a version only by the baseline rule (D-b);
-      // otherwise it keeps the version it was typed on.
+      // request's text; an Open grants a version only by the baseline rule (D-b),
+      // never to text kept instead of the answer's ("always ask"); otherwise it
+      // keeps the version it was typed on.
       if (answer.took) page.version = answer.version;
-      else if (request === "open" && this.openGrants(page, mail.page)) page.version = mail.page.version;
-      page.held = !newer && content ? { content, version: mail.page.version } : null;
+      else if (!asked && request === "open" && this.openGrants(page, mail.page)) page.version = mail.page.version;
+      page.held = !newer && content ? { content, version: mail.page.version, asks } : null;
     } else if (content) {
       this.install(page, content, mail.page.version);
     } else if (answer.took) {
@@ -810,9 +832,10 @@ export class HostClient {
     this.observe(page, mail.page);
     const content = this.contentOf(mail.page);
     if (!content) { this.onChange(); this.maybeClose(page); return; }
-    if (page.phase.kind === "idle" && page.editSeq === page.sentSeq && !this.holds(page) && !this.doc.holdsPush(page.name))
+    const asks = asksAlways(mail.page);
+    if (page.phase.kind === "idle" && page.editSeq === page.sentSeq && !this.holds(page) && !(asks && this.doc.holdsPush(page.name, content)))
       this.install(page, content, mail.page.version);
-    else page.held = { content, version: mail.page.version };
+    else page.held = { content, version: mail.page.version, asks };
     this.onChange();
     this.maybeClose(page);
   }
@@ -853,8 +876,8 @@ export class HostClient {
   private reevaluate(page: Page, acceptPush = false): void {
     if (!page.held || page.phase.kind !== "idle") return;
     if (page.editSeq > page.sentSeq) { page.held = null; return; }
-    if (this.holds(page) || (!acceptPush && this.doc.holdsPush(page.name))) return;
-    const { content, version } = page.held;
+    const { content, version, asks } = page.held;
+    if (this.holds(page) || (!acceptPush && asks && this.doc.holdsPush(page.name, content))) return;
     this.install(page, content, version);
   }
 

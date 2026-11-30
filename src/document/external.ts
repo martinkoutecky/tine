@@ -5,7 +5,7 @@ import { changeSummary } from "../changeSummary";
 import { changeKeyPending } from "../changeKeys";
 import { backend, type GraphChange, type GraphAnswersChange } from "../backend";
 import { captureBinding, bindingCurrent } from "../binding";
-import { conflictPolicyAlwaysAsk, holdExternalChange, installHeldExternalChangeApplier } from "../conflictPolicy";
+import { installHeldExternalChangeApplier } from "../conflictPolicy";
 import { pushToast } from "../toasts";
 import { bindingOwner, latestOwner, readOwned } from "../owned";
 import { reportUiFailure } from "../uiFailure";
@@ -16,7 +16,7 @@ import { admitRead, invalidatePageRead, invalidatePageReadKey } from "./readAdmi
 import { graphRewriteFrozen } from "./graphRewriteState";
 import { acceptHeldPush, hostHolds, isConflicted } from "./host/wiring";
 import { deferExternalReload, installDeferredReloadReplay } from "./deferredReload";
-import { forgetPage, rekeyPageIdentityByPath, reloadDisposition, reloadPageIfStillSafe, reportPageLoadRefusal, restoreTodayJournalInFeed } from "./workingSet";
+import { alwaysAskHolds, forgetPage, rekeyPageIdentityByPath, reloadDisposition, reloadPageIfStillSafe, reportPageLoadRefusal, restoreTodayJournalInFeed } from "./workingSet";
 
 /** Route and feed actions belong to the app; the document module owns the
  * decision to call them. The snapshot keeps one watcher event on one UI view. */
@@ -176,10 +176,7 @@ async function applyObservedChange(c: GraphChange, ui: ExternalChangeUi | undefi
   // "Always ask": reached only after the conflict/skip branches, so it turns
   // the one SILENT case (a loaded, clean page) into an asked one and changes
   // nothing that already asked or deferred.
-  if (!bypassPolicy && conflictPolicyAlwaysAsk() && pageByName(currentName)) {
-    holdExternalChange(currentName, c);
-    return;
-  }
+  if (!bypassPolicy && alwaysAskHolds(currentName, null, c)) return;
   if (pageByName(currentName) || ui?.pageOpen(c.name)) {
     const exact = c.path && loadedName && (own || loadedName !== c.name) ? c.path : null;
     let disappeared = false;
@@ -187,7 +184,7 @@ async function applyObservedChange(c: GraphChange, ui: ExternalChangeUi | undefi
       if (own && graphRewriteFrozen()) { deferExternalReload(currentName, c, own, ui); return; }
       if (!dto) { disappeared = !!loaded?.id; return; }
       if (exact && dto.id !== exact) return;
-      if (exact && dto.name !== currentName && !rekeyPageIdentityByPath(exact, dto.name, dto.rev ?? null)) return;
+      if (exact && dto.name !== currentName && !rekeyPageIdentityByPath(exact, dto.name)) return;
       if (!reloadPageIfStillSafe(dto.name, toLoadablePage(dto, dto.name))) deferExternalReload(currentName, c, own, ui);
     });
     if (result.kind === "stale") return;

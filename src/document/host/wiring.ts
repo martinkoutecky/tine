@@ -11,7 +11,6 @@ import { captureTransferRollback } from "../history";
 import { benchEvent } from "../../benchEvents";
 import { captureBinding, clearOnBindingInvalidated } from "../../binding";
 import type { ClipboardSourcePage } from "../../clipboard";
-import { conflictPolicyAlwaysAsk, holdExternalChange } from "../../conflictPolicy";
 import type { EditKind, EditKinds } from "../../editKind";
 import { editingId } from "../../editorController";
 import { pagePropertyEntries } from "../../editor/properties";
@@ -32,7 +31,7 @@ import { graphRewriteFrozen } from "../graphRewriteState";
 import { pageInstanceGeneration, rekeyPageInstance } from "../instance";
 import { doc, pageByName, pageReadOnly, setPageId } from "../model";
 import { ownerPath } from "../../pageIndex";
-import { draftPinned, ensurePageLoaded, forgetPage, installPageContent, rekeyPageIdentityByPath, reportPageLoadRefusal } from "../workingSet";
+import { alwaysAskHolds, draftPinned, ensurePageLoaded, forgetPage, installPageContent, rekeyPageIdentityByPath, reportPageLoadRefusal } from "../workingSet";
 import { admitRead, invalidatePageRead } from "../readAdmission";
 import { applyOwnerPageRename } from "../graphRewrite";
 import { HostClient, reviewedDiskToken, type BaselineRev, type BlockWatch, type DocumentPort, type HostCutSource } from "./client";
@@ -143,12 +142,7 @@ const documentPort: DocumentPort = {
     installPageContent(name, dto, client?.keyOf(name));
   },
   holds: (name) => isBlockMoving() || draftPinned(name),
-  holdsPush(name) {
-    const page = pageByName(name);
-    if (!page || !conflictPolicyAlwaysAsk()) return false;
-    holdExternalChange(name, { name, kind: page.kind, path: page.id, created: false, removed: false });
-    return true;
-  },
+  holdsPush: (name, content) => alwaysAskHolds(name, content),
   tombstoned: (name) => deletedPages.has(name),
   took: invalidatePageRead,
   published: (name, rev) => { baseRev.set(name, rev); },
@@ -163,7 +157,7 @@ function portFor(current: () => boolean): DocumentPort {
   return {
     ...documentPort,
     install: (name, content) => { if (current()) documentPort.install(name, content); },
-    holdsPush: (name) => current() && documentPort.holdsPush(name),
+    holdsPush: (name, content) => current() && documentPort.holdsPush(name, content),
     took: (name) => { if (current()) documentPort.took(name); },
     published: (name, rev) => { if (current()) documentPort.published(name, rev); },
     released: name => { if (current()) documentPort.released(name); },
@@ -582,7 +576,7 @@ async function settleTitleIdentity(name: string, path: string, dto: PageDto): Pr
     }
   }
   if (host() !== c || pageInstanceGeneration(name) !== generation || pageByName(name)?.id !== path) return;
-  if (effective && effective !== name && !rekeyPageIdentityByPath(path, effective, baseRev.get(name) ?? null, true)) {
+  if (effective && effective !== name && !rekeyPageIdentityByPath(path, effective, true)) {
     pushToast(msg("document-wiring-saved-the-title-but-its-page-identity-could-not-be"), "error");
     return;
   }
@@ -590,11 +584,12 @@ async function settleTitleIdentity(name: string, path: string, dto: PageDto): Pr
 }
 
 /** A title-identity rename moved the loaded instance to `newName`. */
-export function rekeyPage(oldName: string, newName: string, rev: string | null): void {
+export function rekeyPage(oldName: string, newName: string): void {
   client?.rekey(oldName, newName);
   rekeyPageInstance(oldName, newName);
+  const rev = baseRev.get(oldName);
   baseRev.delete(oldName);
-  baseRev.set(newName, rev);
+  if (rev !== undefined) baseRev.set(newName, rev);
   const pending = early.get(oldName);
   early.delete(oldName);
   if (pending) early.set(newName, pending);
@@ -1077,7 +1072,7 @@ async function landAliasDraft(c: HostClient, name: string, ownerPath: string): P
   let owned;
   try { owned = await admitRead(bindingOwner(() => host() === c), () => backend().getPageByPath(ownerPath), dto => [name, ...(dto ? [dto.name] : [])], dto => {
     if (!dto || dto.read_only || dto.guide) return null;
-    const refused = ensurePageLoaded(dto);
+    const refused = ensurePageLoaded(dto, true);
     if (refused) { reportPageLoadRefusal(refused); return null; }
     return dto;
   }); }
