@@ -2345,6 +2345,31 @@ fn cli_delete_checks_incoming_references_to_children() {
     }
 }
 
+/// A referrer on disk that the watcher has not published (another editor
+/// saved it a moment ago; here the watcher is stopped) still counts: the
+/// delete asks for confirmation and writes nothing. Before, it deleted.
+#[test]
+fn cli_delete_counts_a_referrer_the_watcher_has_not_published() {
+    let id = "7d4f0c9a-1111-4abc-9def-0123456789ab";
+    let before = format!("- target\n  id:: {id}\n- keep\n");
+    let graph = Graph::seeded(tine_store::WatchMode::Poll, &[("pages/proof.md", &before)]);
+    graph.store.stop_watcher_for_tests();
+    std::fs::write(
+        graph.root.join("pages/late.md"),
+        format!("- see (({id}))\n"),
+    )
+    .unwrap();
+    let slot = graph.slot();
+    let err = verb(&slot, "block.delete", json!({"handle": id})).unwrap_err();
+    let detail = err.detail.unwrap();
+    assert_eq!(detail["reason"], "confirmation");
+    assert_eq!(detail["broken_refs"], 1);
+    assert_eq!(
+        std::fs::read_to_string(graph.root.join("pages/proof.md")).unwrap(),
+        before
+    );
+}
+
 #[test]
 fn cli_delete_internal_references_need_no_confirmation() {
     let graph = Graph::new();

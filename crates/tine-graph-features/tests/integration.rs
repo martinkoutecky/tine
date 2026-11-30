@@ -189,6 +189,9 @@ mod host_moves;
 #[path = "host_op_conflicts.rs"]
 mod host_op_conflicts;
 
+#[path = "swap_conflict_copy.rs"]
+mod swap_conflict_copy;
+
 #[path = "i04_roundtrip.rs"]
 mod i04_roundtrip;
 
@@ -315,6 +318,9 @@ mod query_owner_context;
 #[path = "query_publication.rs"]
 mod query_publication;
 
+#[path = "selection_view.rs"]
+mod selection_view;
+
 #[path = "publication_sources.rs"]
 mod publication_sources;
 
@@ -356,3 +362,6 @@ mod transport_flows;
 
 #[path = "org_link_spans_in_tags.rs"]
 mod org_link_spans_in_tags;
+
+#[path = "write_deciding_views.rs"]
+mod write_deciding_views;

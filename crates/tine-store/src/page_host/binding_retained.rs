@@ -92,11 +92,7 @@ pub(in crate::page_host) fn unsaved<F: HostIo>(
     keys: &BTreeSet<PageKey>,
 ) -> BTreeMap<PageKey, PageId> {
     keys.iter()
-        .filter(|key| match host.logical(key) {
-            Logical::Settled(page) => !page.clean(),
-            Logical::Admitted { .. } => true,
-            Logical::Absent => false,
-        })
+        .filter(|key| host.holding(key).unsaved())
         .map(|key| (key.clone(), PageId::from(host.fs.spelling(key))))
         .collect()
 }
@@ -334,7 +330,7 @@ impl PageHost {
             let host = &progress.host;
             let stuck: BTreeSet<PageId> = pages
                 .iter()
-                .filter(|key| host.logical(key).conflict() || progress.notice(key).save_error)
+                .filter(|key| host.holding(key).in_conflict() || progress.notice(key).save_error)
                 .map(|key| PageId::from(host.fs.spelling(key)))
                 .collect();
             if !stuck.is_empty() {

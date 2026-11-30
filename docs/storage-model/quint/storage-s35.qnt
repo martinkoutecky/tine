@@ -99,6 +99,9 @@ module storage {
   pure val UNKNOWN = -3         // base of a text typed on a version the backend has moved past
   // Environment capabilities (accepted races and faults). The driver rewrites this line per profile.
   pure val RACES: Set[str] = Set("crash", "power")
+  // The steps that can run inside an edit save's publication (see commit).
+  pure val PUBLISH_STEPS: Set[str] = Set("rename", "saveFail", "extWrite", "extClaim", "crash", "windowCrash", "power",
+    "weak", "wOpen", "wEdit", "wSend", "wDiscard", "wClose", "wRecv", "wAck", "wResolve", "wOp", "MAK", "MDA", "MWA")
   // Deliberately broken variants, to show the properties catch losses. "none" is the spec.
   pure val MUTANT: str = "none"
   // SWEEP-MUTS: {'MRN1': 'base', 'MRN2': 'base', 'MRN3': 'base', 'MRN4': 'base', 'MRN5': 'base', 'MTS': 'base', 'MDT': 'base', 'MC': 'base', 'MC1': 'R1', 'MQ': 'base', 'MLS': 'base', 'MLO': 'base', 'MCL': 'base', 'MX': 'base', 'MST': 'base', 'MWA': 'base', 'MOD': 'base', 'MIS': 'base', 'MDQ': 'base', 'MRB': 'base', 'MRE': 'base', 'MAK': 'base', 'MDO': 'base', 'MBD': 'base', 'MDA': 'base', 'MDE': 'base', 'MDD': 'base', 'MDF': 'base', 'MRD': 'base', 'MPR': 'base', 'MCV': 'base', 'MRF': 'base', 'MEX': 'base', 'MAC': 'base', 'MAN': 'base', 'MAM': 'base', 'MNS': 'base', 'MRH': 'base', 'MForgetChoice': 'base', 'MForgetGates': 'base', 'MSkipPrecheck': 'base', 'MSkipPostcheck': 'base', 'MNoResave': 'base', 'MDropRetained': 'base', 'MRejectRetainedSwitch': 'base', 'MForgetTouches': 'base', 'MSkipDecision': 'base', 'MKeepSettled': 'base', 'MDoubleOwner': 'base', 'MUnownedDelete': 'base', 'MOverlapMoves': 'base', 'MSharedChoice': 'base', 'MDropSibling': 'base', 'MDropShared': 'base', 'MRewriteOnFailure': 'base', 'MDropPreimage': 'base', 'MUseLaunchBytes': 'base'}
@@ -396,7 +399,11 @@ module storage {
           or a.conflict != b.conflict or a.held != b.held))
         { on: true, held: b.held, ver: b.ver, text: b.buf, obs: b.obs, conf: b.conflict, ack: if (m.on) m.ack else -1, took: m.on and m.took }
       else m })
+    // An edit save compares and renames in one host step: between its check and its rename only the rename
+    // (or its failure) and the environment (other programs, crashes, power cuts, the window process) move.
+    val inPublish = s.job.on and s.job.phase == 2 and s.job.bytes != ABSENT and not(PUBLISH_STEPS.contains(name))
     all {
+      not(inPublish),
       s' = { ...nsys, mb: mb },
       // G: a window's text (received or typed) is seen. A conflict's file bytes are seen only once the user
       // resolves against them (wResolve): shown in the conflict view, they are not yet decided on.

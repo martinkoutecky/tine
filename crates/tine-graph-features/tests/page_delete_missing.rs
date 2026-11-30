@@ -80,8 +80,10 @@ fn absent_identity_does_not_trash_a_live_file_with_a_changed_title() {
     let _integration_guard = crate::integration_lock();
     let bytes = "title:: Someone Else\n\n- external editor content\n";
     let (root, store) = fixture(&[("pages/Old.md", bytes)]);
-    let error = delete(&store, "Old", PageKind::Page, Some("pages/Old.md")).unwrap_err();
-    assert_eq!(error.kind(), std::io::ErrorKind::NotFound);
+    assert_eq!(
+        delete(&store, "Old", PageKind::Page, Some("pages/Old.md")).unwrap(),
+        PageOperation::Stale
+    );
     assert_eq!(
         fs::read_to_string(root.path().join("pages/Old.md")).unwrap(),
         bytes
@@ -92,7 +94,10 @@ fn absent_identity_does_not_trash_a_live_file_with_a_changed_title() {
 fn removed_file_does_not_authorize_deleting_a_replacement_claimant() {
     let _integration_guard = crate::integration_lock();
     let (root, store) = fixture(&[("pages/Replacement.md", "title:: Old\n\n- replacement\n")]);
-    assert!(delete(&store, "Old", PageKind::Page, Some("pages/Old.md")).is_err());
+    assert_eq!(
+        delete(&store, "Old", PageKind::Page, Some("pages/Old.md")).unwrap(),
+        PageOperation::Stale
+    );
     assert_eq!(
         fs::read(root.path().join("pages/Replacement.md")).unwrap(),
         b"title:: Old\n\n- replacement\n"

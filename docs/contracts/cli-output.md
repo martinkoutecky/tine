@@ -150,7 +150,7 @@ one frontend question/answer, O(name + URL bytes + bounded identity I/O).
 After ordinary CLI endpoint discovery, a graph-window request reads only the
 small identity (at most 128 bytes) through its existing bounded metadata checks;
 the first request creates one 37-byte file through the guarded transaction
-(temp, fsync, no-clobber publication, lock). Repeated requests only read it.
+(temp, fsync, no-replace publication where the file system honours it, lock). Repeated requests only read it.
 There are zero other graph reads, writes, stats, fsyncs or renders. A missing
 owner/window returns absence without identity work. There is no
 cached route: the frontend reads its existing focused-window/pane state once, and

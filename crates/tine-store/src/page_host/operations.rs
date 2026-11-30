@@ -25,8 +25,9 @@ impl<F: HostIo> Host<F> {
     }
 
     /// `delete`, bound to the bytes the caller's identity check read
-    /// (Q-P2b-5, GH #620): refused when the operation's read differs, so no
-    /// gap separates the check from the deletion. In-scope scenario: an
+    /// (Q-P2b-5, GH #620): `Stale` when the page's bytes differ, `Refused`
+    /// while it holds input not in its file ([`Holding::admits`]), so no gap
+    /// separates the check from the deletion. In-scope scenario: an
     /// external editor or sync service changed the file after the check.
     /// `resolved` is the binding's checked-disk plan after preserving conflicted
     /// input; it is never installed before the operation's durable draft applies.
@@ -76,14 +77,19 @@ impl<F: HostIo> Host<F> {
             if host.test.loaded_deletes && !host.pages.contains_key(key) {
                 return Disposition::Refused;
             }
+            let unresolved = resolved.is_none();
             let Ok(mut page) = resolved.map(Ok).unwrap_or_else(|| host.operation_page(key)) else {
                 return Disposition::Refused;
             };
-            if !page.clean() || page.buf.is_none() {
-                return Disposition::Refused;
-            }
-            if checked.is_some_and(|checked| page.buf.as_deref() != Some(checked)) {
-                return Disposition::Refused;
+            let refusal = match (checked, unresolved) {
+                (Some(checked), true) => host.holding(key).admits(Some(checked)),
+                // `prepare_delete`'s disk copy: its reread equals `checked`.
+                (Some(_), false) => None,
+                // The unchecked test entries: `opDelete`'s applied-page guard.
+                (None, _) => (!page.clean() || page.buf.is_none()).then_some(Disposition::Refused),
+            };
+            if let Some(refusal) = refusal {
+                return refusal;
             }
             page.buf = None;
             page.typed = true;
@@ -249,14 +255,6 @@ impl<F: HostIo> Host<F> {
         if self.worker.is_some() || self.allocator_busy() {
             return Disposition::Waiting;
         }
-        // A known dirty page already disproves the operation guard; refuse
-        // before loading any other path.
-        if keys
-            .iter()
-            .any(|key| self.pages.get(key).is_some_and(|p| !p.clean()))
-        {
-            return Disposition::Refused;
-        }
         // D4 with no chaining: a running order's pages wait
         // for its end.
         if self.order.touches(&keys) {
@@ -274,8 +272,8 @@ impl<F: HostIo> Host<F> {
                 let Ok(mut page) = host.operation_page(key) else {
                     return Disposition::Refused;
                 };
-                if !page.clean() || page.buf != *expected {
-                    return Disposition::Refused;
+                if let Some(refusal) = host.holding(key).admits(expected.as_deref()) {
+                    return refusal;
                 }
                 page.buf = new.clone();
                 pages.insert(key.clone(), page);

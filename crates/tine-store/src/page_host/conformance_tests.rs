@@ -413,7 +413,6 @@ fn directory_sync_does_not_make_external_unsynced_payload_durable() {
             ("wRecv", json!([0])),
             ("flush", json!([0])),
             ("check", json!([])),
-            ("extWriteD", json!([0, 3, false])),
             ("rename", json!([])),
             ("extWriteD", json!([0, 3, false])),
             ("dirSync", json!([true])),
@@ -476,6 +475,7 @@ fn all_s3_scenarios_in_four_profiles() {
     let mut queued = 0;
     let mut effective = 0;
     let mut mismatches = Vec::new();
+    let mut published = Vec::new();
     for oracle in fixture["oracles"]
         .as_array()
         .unwrap()
@@ -500,7 +500,9 @@ fn all_s3_scenarios_in_four_profiles() {
                     continue;
                 }
             };
-            if outcome != Err("twin-saveFail-refinement") {
+            if outcome == Err("publish-refinement") {
+                published.push(format!("{profile}/{name}"));
+            } else if outcome != Err("twin-saveFail-refinement") {
                 let observed = outcome.map_or_else(|e| e, |_| "pass");
                 let expected = &oracle["outcomes"][name];
                 if expected != observed {
@@ -524,10 +526,22 @@ fn all_s3_scenarios_in_four_profiles() {
         mismatches.len(),
         mismatches.join("\n")
     );
+    // A write the script puts between an edit save's check and rename lands
+    // before the host's comparison: a conflict that keeps it, not R1's loss.
+    let r1 = [
+        "ownRenameTargetR1",
+        "qR1DeleteUncertainDiscard",
+        "qStaleEqualThenR1",
+    ];
+    let expected: Vec<_> = ["R1", "all"]
+        .iter()
+        .flat_map(|p| r1.map(|n| format!("{p}/{n}")))
+        .collect();
+    assert_eq!(published, expected);
     assert_eq!(comparisons, 824);
     assert_eq!(
         (actions, barriers, twins, occupied, queued, effective),
-        (8162, 11446, 4, 0, 0, 8)
+        (8492, 11430, 4, 0, 0, 8)
     );
     eprintln!("host scenarios: {comparisons} outcomes / {actions} actions / {barriers} barriers / {twins} twin saveFail / {occupied} occupied stutters / {queued} queued stutters / {effective} effective renames");
 }
@@ -614,7 +628,8 @@ fn s35_refinement_rejects_save_failure_without_twin() {
     // A host failing this check without a physical twin cannot use the
     // saveFail alternative merely because saveFail is model-enabled.
     d.host.fs.inject(Phase::Read, [Fault::Before]);
-    d.step("check", &[]);
+    assert!(d.step("check", &[]));
+    d.step("rename", &[]);
 }
 
 #[test]
@@ -660,13 +675,13 @@ pub(super) fn creation_control<F: ConformanceIo>(d: &mut Driver<F>, twin: bool) 
     }
     assert!(d.step("flush", &[json!(2)]));
     assert!(d.step("check", &[]));
+    assert!(d.step("rename", &[]));
     if twin {
         assert_eq!(d.twin_failures, 1);
         assert!(!d.host.pages[&key(2)].clean());
         assert_eq!(label(&d.host.pages[&key(2)].buf), 3);
         assert!(!d.host.fs.physical().files.contains_key("graph/0002.md"));
     } else {
-        assert!(d.step("rename", &[]));
         assert!(d.step("dirSync", &[json!(true)]));
         assert_eq!(
             label(&d.host.fs.physical().files.get("graph/0002.md").cloned()),
@@ -860,7 +875,7 @@ fn ratchet(r: &Replayed, expected: &str) {
 fn committed_itf_traces_through_host() {
     let fixture: Value =
         serde_json::from_str(include_str!("../../tests/fixtures/s2/traces.json")).unwrap();
-    ratchet(&replay(&fixture, None), "Replayed { traces: 32, scripted: 1280, actions: 1281, barriers: 2259, twins: 1, occupied: 0, queued: 4, effective: 0, save_kinds: 0, stutters: {\"refusal-continuation/check\": 3, \"refusal-continuation/dirSync\": 1, \"refusal-continuation/flushDel\": 3, \"refusal-continuation/observe\": 1, \"refusal-continuation/opRenamePacked\": 1, \"refusal-continuation/rename\": 2, \"refusal-continuation/wEdit\": 2, \"refusal-continuation/wRecv\": 2, \"refusal-continuation/wSend\": 1, \"twin-suffix/dirSync\": 1, \"twin-suffix/rename\": 1}, truncated: [], unreplayed: 0 }");
+    ratchet(&replay(&fixture, None), "Replayed { traces: 32, scripted: 1280, actions: 1301, barriers: 2203, twins: 2, occupied: 0, queued: 2, effective: 0, save_kinds: 0, stutters: {\"publish/check\": 28, \"refusal-continuation/wRecv\": 1, \"twin-continuation/draftSync\": 1, \"twin-continuation/observe\": 1, \"twin-suffix/dirSync\": 2}, truncated: [], unreplayed: 0 }");
 }
 
 fn frozen_twin_then_delete() -> Value {
@@ -875,7 +890,7 @@ fn frozen_twin_then_delete() -> Value {
 // have published is now Unsaved, and Host must refuse it without mutation.
 #[test]
 fn audit_1019_twin_then_delete_host_replay() {
-    ratchet(&replay(&frozen_twin_then_delete(), None), "Replayed { traces: 1, scripted: 29, actions: 29, barriers: 37, twins: 1, occupied: 0, queued: 0, effective: 0, save_kinds: 0, stutters: {\"twin-continuation/opDelete\": 1, \"twin-suffix/dirSync\": 1, \"twin-suffix/rename\": 1}, truncated: [], unreplayed: 0 }");
+    ratchet(&replay(&frozen_twin_then_delete(), None), "Replayed { traces: 1, scripted: 29, actions: 29, barriers: 36, twins: 1, occupied: 0, queued: 0, effective: 0, save_kinds: 0, stutters: {\"publish/check\": 1, \"twin-continuation/opDelete\": 1, \"twin-suffix/dirSync\": 1}, truncated: [], unreplayed: 0 }");
 }
 
 /// Every compared component, as a deliberately mutating refusal changes it.
@@ -984,7 +999,11 @@ fn generated_itf_traces_through_host() {
         panic!("{} generated traces stop: {stops:?}", stops.len())
     });
     assert_eq!(r.traces, declared, "every generated trace replays");
-    let stutters: usize = r.stutters.values().sum();
+    // An edit save's passed check stutters until its Publish compares it.
+    let stutters: usize = (r.stutters.iter())
+        .filter(|(kind, _)| !kind.starts_with("publish/"))
+        .map(|(_, n)| n)
+        .sum();
     assert!(
         stutters * 100 <= r.scripted * MAX_STUTTER_PERCENT,
         "{stutters} of {} scripted actions replayed as stutters",
@@ -1004,7 +1023,7 @@ fn generated_itf_traces_through_host() {
 fn committed_witnesses_through_host() {
     let fixture: Value =
         serde_json::from_str(include_str!("../../tests/fixtures/s2/witnesses.json")).unwrap();
-    ratchet(&replay(&fixture, None), "Replayed { traces: 44, scripted: 8513, actions: 8513, barriers: 10733, twins: 0, occupied: 0, queued: 0, effective: 0, save_kinds: 0, stutters: {}, truncated: [], unreplayed: 0 }");
+    ratchet(&replay(&fixture, None), "Replayed { traces: 44, scripted: 8511, actions: 8534, barriers: 10729, twins: 0, occupied: 0, queued: 0, effective: 0, save_kinds: 0, stutters: {\"publish/check\": 25}, truncated: [\"truncated/publish@6:R1/save-phases-and-r1-race\"], unreplayed: 2 }");
 }
 
 #[test]
@@ -1017,7 +1036,7 @@ fn short_witnesses_through_host() {
         .as_array_mut()
         .unwrap()
         .retain(|trace| trace["states"].as_array().unwrap().len() <= 100);
-    ratchet(&replay(&fixture, None), "Replayed { traces: 41, scripted: 504, actions: 504, barriers: 722, twins: 0, occupied: 0, queued: 0, effective: 0, save_kinds: 0, stutters: {}, truncated: [], unreplayed: 0 }");
+    ratchet(&replay(&fixture, None), "Replayed { traces: 41, scripted: 502, actions: 525, barriers: 718, twins: 0, occupied: 0, queued: 0, effective: 0, save_kinds: 0, stutters: {\"publish/check\": 25}, truncated: [\"truncated/publish@6:R1/save-phases-and-r1-race\"], unreplayed: 2 }");
 }
 
 /// The directed paired-recovery vocabulary of the model's

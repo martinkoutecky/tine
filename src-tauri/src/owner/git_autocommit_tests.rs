@@ -1469,6 +1469,37 @@ fn around_brackets_an_operation_with_two_commits_when_the_graph_autocommits() {
     assert_eq!(head(&f.repo).id(), tip);
 }
 
+/// A stale page deletion deleted nothing: like a failed operation it leaves
+/// only the first commit, so an edit landing meanwhile is not committed
+/// under the deletion's message.
+#[test]
+fn a_stale_page_deletion_leaves_only_the_first_commit() {
+    use tine_store::PageOperation;
+    let f = fixture(&[("pages/a.md", "- a\n")]);
+    let (worker, _) = registry::get_or_insert(&f.work);
+    worker.state.lock().unwrap().settings = GitSettings {
+        policy: Policy::Commit,
+        interval: minutes(10),
+    };
+    write(&f.work, "pages/a.md", "- pending\n");
+    let deleted = crate::page_commands::around_delete(
+        &f.work,
+        || "Delete page \"a\"".into(),
+        || {
+            write(&f.work, "pages/a.md", "- edited meanwhile\n");
+            Ok(PageOperation::Stale)
+        },
+        || panic!("a stale deletion deleted nothing"),
+    );
+    assert_eq!(deleted, Ok(PageOperation::Stale));
+    assert_eq!(head(&f.repo).message().ok(), Some(MESSAGE));
+    assert_eq!(
+        at_head(&f.repo, "pages/a.md").as_deref(),
+        Some("- pending\n")
+    );
+    registry::unregister(&worker);
+}
+
 #[test]
 fn settings_round_trip_through_the_device_settings_json() {
     let root = Path::new("/graphs/Notes");

@@ -8,7 +8,7 @@ import { resetPaneLayoutToSingle, restorePaneLayout, type LayoutNode } from "./p
 import { mainRouter } from "./panes";
 import { resetWorkspacesForTest } from "./workspaces";
 import type { PaneSnapshot } from "./router";
-import { applySidebarSession, favoritesSectionExpanded, recentSectionExpanded, rightSidebar, parseStoredSidebarItems, openBlockInSidebar, openPageInSidebar, recentPages, setRecentPages, setRightSidebar, setFavoritesSectionExpanded, setRecentSectionExpanded } from "./ui";
+import { applySidebarSession, favoritesSectionExpanded, recentSectionExpanded, rightSidebar, openBlockInSidebar, openPageInSidebar, recentPages, setRecentPages, setRightSidebar, setFavoritesSectionExpanded, setRecentSectionExpanded } from "./ui";
 
 const journals = (): PaneSnapshot => ({
   tabs: [{ history: [{ kind: "journals" }], pos: 0, pinned: false }],
@@ -390,11 +390,12 @@ describe("persisted split session", () => {
     expect(rightSidebar()[0].collapsed).toBeUndefined();
   });
 
-  it("accepts legacy pathless localStorage items and round-trips new exact paths", () => {
-    expect(parseStoredSidebarItems(JSON.stringify([
+  it("accepts legacy pathless items and round-trips new exact paths", () => {
+    applySidebarSession({ items: [
       { kind: "page", name: "Legacy", pageKind: "page" },
       { kind: "block", uuid: "legacy-id", page: "Legacy", pageKind: "page" },
-    ]))).toEqual([
+    ] });
+    expect(rightSidebar()).toEqual([
       { kind: "page", name: "Legacy", pageKind: "page" },
       { kind: "block", uuid: "legacy-id", page: "Legacy", pageKind: "page" },
     ]);
@@ -403,7 +404,8 @@ describe("persisted split session", () => {
       { kind: "page" as const, name: "Twin", pageKind: "page" as const, path: "pages/noncanonical/Twin.md" },
       { kind: "block" as const, uuid: "twin-id", page: "Twin", pageKind: "page" as const, path: "pages/noncanonical/Twin.md" },
     ];
-    expect(parseStoredSidebarItems(JSON.stringify(pathful))).toEqual(pathful);
+    applySidebarSession({ items: pathful });
+    expect(rightSidebar()).toEqual(pathful);
   });
 
   it("replaces an incompatible same-name physical sidebar owner", () => {

@@ -97,7 +97,8 @@ describe("property line helpers", () => {
   it("round-trips Org page directives without changing unrelated preamble text", () => {
     const old = "#+TITLE: Book\n#+STATUS: old\nIntro";
     const [updated] = pagePartsWithProperty([old], "org", "status", "new");
-    expect(updated).toBe("#+TITLE: Book\n#+status: new\nIntro");
+    // A set writes the value only; the key keeps the file's spelling (W1e, r7).
+    expect(updated).toBe("#+TITLE: Book\n#+STATUS: new\nIntro");
     expect(pagePropertyEntries(updated, "org").map((e) => [e.key, e.value])).toEqual([["title", "Book"], ["status", "new"]]);
     expect(pagePartsWithProperty([updated], "org", "status", null)).toEqual(["#+TITLE: Book\nIntro"]);
     expect(pagePartsWithProperty([""], "org", "tags", "x")).toEqual(["#+tags: x"]);

@@ -574,11 +574,7 @@ pub(crate) fn serialized(document: &tine_core::doc::Document, path: &Path) -> St
     }
 }
 
-pub(crate) enum EntryKind {
-    File,
-    Dir,
-    Other,
-}
+pub(crate) use tine_files::atomic_file::EntryKind;
 
 /// One directory entry. A disk entry keeps its `DirEntry`, whose metadata
 /// needs no file open on Windows (the launch listing's stamps); a memory

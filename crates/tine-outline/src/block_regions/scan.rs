@@ -3,7 +3,7 @@ use super::{
     Property, Range,
 };
 use crate::block_text::Coords;
-use lsdoc::ast::{Block, EntrySyntax, Inline, ListItem, Span};
+use lsdoc::ast::{Block, EntrySyntax, Inline, ListItem};
 use serde::Serialize;
 use std::collections::HashMap;
 use tine_text::BlockText;
@@ -131,10 +131,10 @@ pub(super) fn visit_blocks(
                     }
                     // The parse's entries (one per prop) say where each sits.
                     for (property, entry) in props.iter().zip(entries) {
-                        let (delimiter, directive, appropriate) = match entry.syntax {
-                            EntrySyntax::Markdown => (2, false, !org),
-                            EntrySyntax::Drawer => (1, false, org),
-                            EntrySyntax::Directive => (1, true, false),
+                        let (directive, appropriate) = match entry.syntax {
+                            EntrySyntax::Markdown => (false, !org),
+                            EntrySyntax::Drawer => (false, org),
+                            EntrySyntax::Directive => (true, false),
                         };
                         let place = |span| coords.part(raw, span);
                         let (Some(line), Some(key_range)) = (
@@ -143,9 +143,7 @@ pub(super) fn visit_blocks(
                         ) else {
                             continue;
                         };
-                        let Some(value_range) =
-                            row_value(raw, coords, key_range, delimiter, entry.value)
-                        else {
+                        let Some(value_range) = coords.value(raw, entry.value) else {
                             continue;
                         };
                         // Other-format entries own spans (template id removal), not
@@ -179,9 +177,7 @@ pub(super) fn visit_blocks(
                     let region = out.property_regions.len();
                     out.property_regions.push(whole_line(raw, node));
                     let key_range = key.and_then(|k| coords.part(raw, k));
-                    let value_range = key_range
-                        .zip(*value_span)
-                        .and_then(|(k, v)| row_value(raw, coords, k, 1, v));
+                    let value_range = value_span.and_then(|v| coords.value(raw, v));
                     if let (Some(key_range), Some(value_range)) = (key_range, value_range) {
                         out.properties.push(Property {
                             key: name.clone(),
@@ -233,23 +229,6 @@ fn row_line(raw: &str, entry: Range) -> Option<Range> {
     let line = whole_line(raw, entry);
     let blank = |s: &str| s.chars().all(|c| c.is_whitespace() || c == '\u{feff}');
     (blank(&raw[line.0..entry.0]) && blank(&raw[entry.1..line.1])).then_some(line)
-}
-/// A row's value: the parse's value, trimmed ([`Coords::value`]). An empty one
-/// is the empty range right after the key's `delimiter` bytes (`::` or `:`),
-/// the slot where a refill writes its value. O(value).
-fn row_value(
-    raw: &str,
-    coords: Coords,
-    key: Range,
-    delimiter: usize,
-    value: Span,
-) -> Option<Range> {
-    let value = coords.value(raw, value)?;
-    Some(if value.0 == value.1 {
-        Range(key.1 + delimiter, key.1 + delimiter)
-    } else {
-        value
-    })
 }
 /// Whether an Org property region is exactly one drawer whose opener is its
 /// first line and whose closer is its last, so the editor may drop that frame.

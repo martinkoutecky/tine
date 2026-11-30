@@ -33,28 +33,18 @@ import type { BlockDto, PageDto, QueryExportResult, QueryExportSpec, RefGroup } 
 import { registerTransientLayer } from "../transientLayers";
 import { activeWindow, listen } from "../windowRealm";
 import { parseYoutubeTimestamp, formatYoutubeTimestamp } from "../youtubeTimestamp";
+import { pref, setPref } from "../prefs";
 
-const STORE_KEY = "tine.exportOptions";
 type ExportFormat = "text" | "opml" | "html";
 
 // Persist the last-used options so the modal opens the way you left it (the
 // indent style especially — most people pick one and keep it).
 function loadOptions(): ExportOptions {
-  try {
-    const raw = localStorage.getItem(STORE_KEY);
-    if (raw) return { ...DEFAULT_EXPORT_OPTIONS, ...JSON.parse(raw), includeComments: true };
-  } catch {
-    /* ignore malformed/missing */
-  }
-  return { ...DEFAULT_EXPORT_OPTIONS };
+  return { ...DEFAULT_EXPORT_OPTIONS, ...pref("exportOptions"), includeComments: true };
 }
 function saveOptions(o: ExportOptions): void {
-  try {
-    const { includeComments: _, ...saved } = o;
-    localStorage.setItem(STORE_KEY, JSON.stringify(saved));
-  } catch {
-    /* storage unavailable — non-fatal */
-  }
+  const { includeComments: _, ...saved } = o;
+  setPref("exportOptions", saved);
 }
 
 // The two content choices name the OUTPUT the user gets, not the internal mode

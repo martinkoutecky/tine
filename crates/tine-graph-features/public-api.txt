@@ -84,6 +84,7 @@ pub fn tine_graph_features::conflicts::ConflictQueue::default() -> tine_graph_fe
 pub fn tine_graph_features::conflicts::conflict_inventory(&tine_store::store::Store) -> std::io::error::Result<tine_core::concord_queue::ConflictInventory>
 pub fn tine_graph_features::conflicts::duplicate_journal_diff(&tine_store::store::Store, &str, &str) -> std::io::error::Result<core::option::Option<tine_core::sync_diff::SyncConflictDiff>>
 pub fn tine_graph_features::conflicts::list_sync_conflicts(&tine_store::store::Store) -> std::io::error::Result<alloc::vec::Vec<tine_core::model::SyncConflict>>
+pub fn tine_graph_features::conflicts::merge_duplicate_journal_day(&tine_store::store::Store, &tine_store::page_host::binding::PageHost, &str, &str) -> std::io::error::Result<()>
 pub fn tine_graph_features::conflicts::resolve_duplicate_journal_day(&tine_store::store::Store, &tine_store::page_host::binding::PageHost, &str, &str, &std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>, &str, &str, &str) -> std::io::error::Result<()>
 pub fn tine_graph_features::conflicts::resolve_sync_conflict(&tine_store::store::Store, &tine_store::page_host::binding::PageHost, &str, &str, &std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>, &str, &str, core::option::Option<&str>, &[alloc::string::String], &str) -> std::io::error::Result<()>
 pub fn tine_graph_features::conflicts::resolve_vcs_marker_conflict(&tine_store::store::Store, &tine_store::page_host::binding::PageHost, &str, &std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>, &str, &str) -> std::io::error::Result<()>
@@ -1022,6 +1023,7 @@ pub fn tine_graph_features::publish_query::publish_static(&tine_store::store::St
 pub fn tine_graph_features::publish_query::query_request_by_uuid(&tine_store::store::Store, &str, core::option::Option<&str>, bool) -> std::io::error::Result<tine_graph_features::publish_query::QueryExportRequest>
 pub fn tine_graph_features::publish_query::query_request_inline(alloc::string::String, &str, bool) -> tine_graph_features::publish_query::QueryExportRequest
 pub fn tine_graph_features::publish_query::query_request_on_page(&tine_store::store::WholeGraph, &tine_core::model::PageId, core::option::Option<&str>, bool) -> std::io::error::Result<tine_graph_features::publish_query::QueryExportRequest>
+pub fn tine_graph_features::publish_query::selection_view(&tine_store::store::Store) -> std::io::error::Result<tine_store::store::plan_view::PlanView>
 pub mod tine_graph_features::query_error_wire
 pub fn tine_graph_features::query_error_wire::query_error(tine_store::store::QueryError) -> alloc::string::String
 pub fn tine_graph_features::query_error_wire::reference_error(tine_store::store::QueryError, impl core::ops::function::FnOnce(&str)) -> alloc::string::String

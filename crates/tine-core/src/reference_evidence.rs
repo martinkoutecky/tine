@@ -11,6 +11,8 @@ use std::ops::Range;
 use std::sync::OnceLock;
 
 #[cfg(test)]
+pub(crate) mod key_ref_tests;
+#[cfg(test)]
 mod name_slot_tests;
 mod plain_match;
 mod signature;
@@ -709,14 +711,135 @@ mod tests {
                 .collect::<Vec<_>>()
                 .join(";")
         };
-        // The key is the parser's part without the whitespace after `#+`
-        // (REG-MD-DIRECTIVE-RENAME-WS); its trailing whitespace stays.
-        assert_eq!(rows("Title\n#+ x: value"), "x|value");
-        assert_eq!(rows("Title\n#+\t\u{a0}\u{85}x : value"), "x |value");
+        // The key is the parser's part, whitespace included; the evidence
+        // walk trims it (`a_property_key_reference_is_its_trimmed_key_part`).
+        assert_eq!(rows("Title\n#+ x: value"), " x|value");
+        assert_eq!(
+            rows("Title\n#+\t\u{a0}\u{85}x : value"),
+            "\t\u{a0}\u{85}x |value"
+        );
         // The value is trimmed as Logseq trims it: U+FEFF goes, U+0085 stays.
         assert_eq!(rows("Title\n#+x: value\u{feff}"), "x|value");
         assert_eq!(rows("Title\n#+x: \u{85}value\u{85}"), "x|\u{85}value\u{85}");
         assert_eq!(rows("Title\r\n#+x: value \r\nafter"), "x|value");
+    }
+
+    /// REG-MD-DIRECTIVE-RENAME-WS: over the generated property and directive
+    /// cases, every key evidence range holds exactly the bytes the key's name
+    /// is read from (no edge whitespace); `Title\n#+ x: value` highlights `x`.
+    #[test]
+    fn a_property_key_reference_is_its_trimmed_key_part() {
+        fn keys(block: &crate::doc::DocBlock, out: &mut Vec<(String, String)>) {
+            for r in block.projection().reference_source().explicit {
+                if r.rule == "explicit_property_key" {
+                    out.push((r.name.clone(), block.raw()[r.range.clone()].to_owned()));
+                }
+            }
+            block.children.iter().for_each(|c| keys(c, out));
+        }
+        let (mut wrong, mut seen) = (Vec::new(), 0);
+        for case in key_ref_tests::cases() {
+            let doc = if case.org {
+                crate::org::parse_org(&case.text)
+            } else {
+                crate::doc::parse(&case.text)
+            };
+            let mut got = Vec::new();
+            if let (Some(pre), false) = (&doc.pre_block, case.org) {
+                keys(&crate::doc::DocBlock::new(pre.clone()), &mut got);
+            }
+            doc.roots.iter().for_each(|b| keys(b, &mut got));
+            for (name, bytes) in got {
+                seen += 1;
+                if bytes.trim() != bytes || property_key_norm(&bytes) != name {
+                    wrong.push((case.text.clone(), name, bytes));
+                }
+            }
+        }
+        assert!(seen > 1000, "{seen} key ranges");
+        assert!(wrong.is_empty(), "{} of {seen}: {wrong:?}", wrong.len());
+        // D7: a NEL-led `#+key:` line is prose; its tag covers exactly `#+key`.
+        for (text, key, _) in key_ref_tests::NEL_PROSE {
+            let doc = crate::doc::parse(text);
+            let mut tags = Vec::new();
+            let pre = doc.pre_block.clone().map(crate::doc::DocBlock::new);
+            for block in pre.into_iter().chain(doc.roots.iter().cloned()) {
+                for r in block.projection().reference_source().explicit {
+                    if r.rule == "explicit_tag" && r.name.starts_with('+') {
+                        tags.push((r.name.clone(), block.raw()[r.range.clone()].to_owned()));
+                    }
+                }
+            }
+            let want = (format!("+{key}"), format!("#+{key}"));
+            assert_eq!(tags, [want], "{text:?}");
+        }
+        let raw = "Title\n#+ x: value";
+        let (text, _) = crate::render::parse_projection(raw, false);
+        let key = project(raw, false, &text)
+            .explicit
+            .into_iter()
+            .find(|r| r.rule == "explicit_property_key")
+            .unwrap();
+        assert_eq!(key.range, 9..10);
+    }
+
+    /// REG-PROP-VALUE-LEAD: in every form, block and page, a property's row holds the parser's
+    /// value trimmed as Logseq trims it, and a page's title reads the same value.
+    #[test]
+    fn a_property_value_is_the_parsed_value_logseq_trims() {
+        let mut wrong = Vec::new();
+        for v in key_ref_tests::value_cases() {
+            let (text, org) = (&v.case.text, v.case.org);
+            let doc = if org {
+                crate::org::parse_org(text)
+            } else {
+                crate::doc::parse(text)
+            };
+            let rows = if v.page {
+                let pre = doc.pre_block.as_deref().unwrap();
+                let regions = block_regions::parse_document(pre, org);
+                let rows = regions.page_properties().filter(|p| p.key == v.key);
+                rows.map(|p| p.value.clone()).collect::<Vec<_>>()
+            } else {
+                let regions = block_regions::parse(doc.roots[0].raw(), org);
+                let rows = regions.properties.into_iter().filter(|p| p.key == v.key);
+                rows.map(|p| p.value).collect()
+            };
+            if rows != Vec::from_iter(v.value.clone()) {
+                wrong.push((text.clone(), rows));
+            }
+            if v.key == "title" {
+                let format = if org {
+                    crate::model::Format::Org
+                } else {
+                    crate::model::Format::Md
+                };
+                let title = crate::model::page_title_from_header(text, format);
+                if title != v.value.clone().filter(|_| v.page) {
+                    wrong.push((text.clone(), Vec::from_iter(title)));
+                }
+            }
+        }
+        assert!(wrong.is_empty(), "{} wrong: {wrong:?}", wrong.len());
+    }
+
+    /// REG-PROP-VALUE-LEAD (M2/W3): a live raw block's `#+` line that shares its LF line with
+    /// other text through a bare CR has no row and no evidence; a whitespace or U+FEFF
+    /// remainder keeps the row, valued without it.
+    #[test]
+    fn a_directive_sharing_its_line_through_a_bare_cr_has_no_row() {
+        for (raw, org, rows, evidence) in key_ref_tests::BARE_CR {
+            let got = (block_regions::parse(raw, org).properties.iter())
+                .map(|p| format!("{}={}", p.key, p.value))
+                .collect::<Vec<_>>();
+            assert_eq!(got.join(";"), rows, "{raw:?}");
+            let mut block = crate::doc::DocBlock::new(raw);
+            block.set_org(org);
+            let got = (block.projection().reference_source().explicit.iter())
+                .map(|r| format!("{}@{}", r.name, &raw[r.range.clone()]))
+                .collect::<Vec<_>>();
+            assert_eq!(got.join(";"), evidence, "{raw:?}");
+        }
     }
 
     #[test]

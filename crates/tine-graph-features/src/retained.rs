@@ -57,6 +57,13 @@ pub(crate) fn plan(tx: tine_store::PagePlan<'_>) -> io::Result<HostOp> {
     })
 }
 
+// Run once on this thread between `operation`'s flush and its first plan.
+#[cfg(test)]
+thread_local! {
+    pub(crate) static AFTER_FLUSH: std::cell::RefCell<Option<Box<dyn FnOnce()>>> =
+        std::cell::RefCell::new(None);
+}
+
 /// A feature's write as one host operation (host-only-writer P2, DESIGN
 /// §3.1), planned from the store, under the writer's `input` policy, which
 /// the operation carries. `plan` reads and computes the operation, or None
@@ -86,6 +93,10 @@ pub(crate) fn operation(
     if input == Input::Flush {
         host.flush_input(pages).map_err(fail)?;
         saved.extend_from_slice(pages);
+    }
+    #[cfg(test)]
+    if let Some(run) = AFTER_FLUSH.with(|hook| hook.borrow_mut().take()) {
+        run();
     }
     crate::retry_on_conflict(exhausted, || {
         let planned = match plan() {

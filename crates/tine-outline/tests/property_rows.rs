@@ -9,6 +9,8 @@
 //! want]` per case. The first 475 are the as-is run's model column
 //! (`text-row-bytes` table, develop's output outside the listed cells M1-M5 and
 //! step 1's value-slot cells); the rest are the model's extra M1/M3/M4/M5 cells.
+//! A set's bytes are `text-directive-refs.md`'s W1 (r7): every row of the key
+//! refilled in place, nothing but its old value removed, no line deleted.
 //! `want` is the output text, or `{"err": message}`.
 use serde_json::Value;
 use tine_outline::block_regions::{self, Edit};

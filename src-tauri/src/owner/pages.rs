@@ -6,7 +6,9 @@ use tine_core::block_regions::{self, Edit};
 use tine_core::model::{Format, PageDto};
 use tine_store::{EditKind, HostReadError, PageId, PageOperation, Resolved};
 
-use super::verbs::{parse, rename_source, resolve_write_page, whole_graph, Named};
+use super::verbs::{
+    graph_load_failed, parse, rename_source, resolve_write_page, whole_graph, Named,
+};
 use super::wire::{ok, ErrorBody};
 use super::write::{self, apply_refused, host_failed, refused, store_refused, Planned};
 use crate::state::GraphSlot;
@@ -26,12 +28,6 @@ fn name_valid(name: &str) -> Result<(), ErrorBody> {
     } else {
         Ok(())
     }
-}
-
-/// Unlike a read's preferred claimant, a mutation must not choose among twins
-/// (`verbs::write_claimant`, CLI-DUPNAME).
-fn unique_page(slot: &GraphSlot, name: &str) -> Result<PageId, ErrorBody> {
-    resolve_write_page(slot, &whole_graph(slot)?, name)
 }
 
 pub(super) fn create_named_page(slot: &GraphSlot, args: &Value) -> Result<Value, ErrorBody> {
@@ -105,7 +101,11 @@ pub(super) fn delete_named_page(slot: &GraphSlot, args: &Value) -> Result<Value,
     // A delete expects the bytes it read, like a write, and its name resolves
     // after the commands ahead of it have landed (GH #842).
     let _turn = write::graph_turn(slot)?;
-    let page = unique_page(slot, &args.name)?;
+    // Unlike a read's preferred claimant, a mutation must not choose among
+    // twins (`verbs::write_claimant`, CLI-DUPNAME), including one on disk the
+    // watcher has not published.
+    let planned = super::verbs::plan_view(slot)?;
+    let page = resolve_write_page(slot, &planned, &args.name)?;
     if run.is_some() {
         super::git_run::check_page(slot, &page)?;
     }
@@ -144,14 +144,14 @@ pub(super) fn delete_named_page(slot: &GraphSlot, args: &Value) -> Result<Value,
     }
     if let Some(rev) = args.rev {
         if String::from(parsed.rev.clone()) != rev {
-            let mut body = ErrorBody::new("stale", "the page changed; read it again", false);
-            body.detail = Some(json!({"admitted":false,"rev":String::from(parsed.rev)}));
-            return Err(body);
+            return Err(stale(
+                json!({"admitted":false,"rev":String::from(parsed.rev)}),
+            ));
         }
     }
     // Count linked page referrers and references to every deleted block id,
     // using the same removal counter as block delete and the app's notice.
-    let graph = whole_graph(slot)?;
+    let graph = planned.latest(&slot.store).map_err(graph_load_failed)?;
     let page_refs = graph
         .backlinks(&parsed.doc.name)
         .map_err(|e| refused("store", Some(&page), format!("{e:?}")))?
@@ -179,38 +179,7 @@ pub(super) fn delete_named_page(slot: &GraphSlot, args: &Value) -> Result<Value,
     let result =
         crate::page_commands::with_host(slot, |host| host.delete(None, &page, Some(&bytes)))
             .map_err(host_failed)?;
-    match result {
-        PageOperation::Applied => {}
-        PageOperation::Waiting => {
-            return Err(refused(
-                "page-busy",
-                Some(&page),
-                "the page is busy; nothing changed",
-            ))
-        }
-        PageOperation::Refused => {
-            return Err(refused(
-                "host",
-                Some(&page),
-                "the host refused the deletion; nothing changed",
-            ))
-        }
-        PageOperation::Pending => {
-            return Err(apply_refused(
-                tine_store::ApplyRefusal::Unwritten(page.clone()),
-                &page,
-            ))
-        }
-        PageOperation::Superseded => {
-            return Err(apply_refused(
-                tine_store::ApplyRefusal::Superseded(page.clone()),
-                &page,
-            ))
-        }
-        PageOperation::Uncertain => {
-            return Err(apply_refused(tine_store::ApplyRefusal::Uncertain, &page))
-        }
-    }
+    host_deleted(result, &page)?;
     if let Some(window) = slot.window.get() {
         window.removed(page.as_str(), &parsed.doc.name, parsed.doc.kind);
     }
@@ -220,6 +189,40 @@ pub(super) fn delete_named_page(slot: &GraphSlot, args: &Value) -> Result<Value,
     );
     write::commit_if_in_run(slot, &page, Some(&bytes), None, &mut reply);
     Ok(reply)
+}
+
+/// The page changed since the caller read it; nothing was deleted.
+fn stale(detail: Value) -> ErrorBody {
+    let mut body = ErrorBody::new("stale", "the page changed; read it again", false);
+    body.detail = Some(detail);
+    body
+}
+
+/// The host's answer to a page deletion as this command's: `Ok` once applied.
+pub(super) fn host_deleted(result: PageOperation, page: &PageId) -> Result<(), ErrorBody> {
+    match result {
+        PageOperation::Applied => Ok(()),
+        PageOperation::Waiting => Err(refused(
+            "page-busy",
+            Some(page),
+            "the page is busy; nothing changed",
+        )),
+        PageOperation::Refused => Err(refused(
+            "host",
+            Some(page),
+            "the host refused the deletion; nothing changed",
+        )),
+        PageOperation::Stale => Err(stale(json!({"admitted": false, "page": page.as_str()}))),
+        PageOperation::Pending => Err(apply_refused(
+            tine_store::ApplyRefusal::Unwritten(page.clone()),
+            page,
+        )),
+        PageOperation::Superseded => Err(apply_refused(
+            tine_store::ApplyRefusal::Superseded(page.clone()),
+            page,
+        )),
+        PageOperation::Uncertain => Err(apply_refused(tine_store::ApplyRefusal::Uncertain, page)),
+    }
 }
 
 #[derive(Deserialize)]
@@ -248,7 +251,7 @@ pub(super) fn rename_named_page(slot: &GraphSlot, args: &Value) -> Result<Value,
     // It rewrites referrers too, so no command writes the graph meanwhile, and
     // its name resolves after the commands ahead of it have landed (GH #842).
     let _turn = write::graph_turn(slot)?;
-    let page = rename_source(slot, &whole_graph(slot)?, &args.old)?;
+    let page = rename_source(slot, &*super::verbs::plan_view(slot)?, &args.old)?;
     flush_window(slot, None)?;
     let parsed = page
         .as_ref()

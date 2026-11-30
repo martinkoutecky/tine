@@ -274,8 +274,6 @@ settings-og-reference-spacing = Logseq: no space — the caret sits right after 
 settings-og-copy-collapsed = Logseq: keeps collapsed:: in the copied text (only id:: is stripped).
 settings-og-reference-zoom = Logseq: zooms into the referenced block on click.
 settings-ui-match-logseq = ↩ Match Logseq
-settings-ui-could-not-load-advanced-section-preference = Could not load Advanced section preference.
-settings-ui-could-not-save-advanced-section-preference = Could not save Advanced section preference.
 settings-ui-advanced = <slot1>{ $choice1 ->
         [yes] ▾
        *[no] ▸

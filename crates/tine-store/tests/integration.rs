@@ -169,6 +169,9 @@ mod i13_edit_cost;
 #[path = "i16_platform_arms.rs"]
 mod i16_platform_arms;
 
+#[path = "pagehost_swap.rs"]
+mod pagehost_swap;
+
 #[path = "i21_owners.rs"]
 mod i21_owners;
 

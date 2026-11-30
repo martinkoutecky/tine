@@ -123,42 +123,14 @@ pub(crate) fn rename_busy() -> io::Error {
 }
 
 fn view(store: &Store) -> io::Result<tine_store::WholeGraph> {
-    store.whole_graph().map_err(|failure| match failure {
+    store.whole_graph().map_err(load_error)
+}
+
+pub(crate) fn load_error(failure: tine_store::LoadError) -> io::Error {
+    match failure {
         tine_store::LoadError::Failed { reason } => error(io::ErrorKind::Other, &reason),
         tine_store::LoadError::Closed => error(io::ErrorKind::BrokenPipe, "store closed"),
-    })
-}
-
-/// The view after one stat walk of graph text and config
-/// (`Depth::PageStamps`; the walk waits for Ready, so the view is never the
-/// launch checkpoint). A page operation takes it once (a rename once per
-/// attempt, in `multi_rename`'s plan reuse check). The walk is the only
-/// proof that the plan sees an external edit or sync delivery the watcher
-/// has not published yet (its 200 ms debounce, a watch that reports nothing
-/// on some network and FUSE mounts, Poll mode's 3 s): a referrer, a twin or a
-/// claimant anywhere in the graph (B20d). After the walk, a planned page's
-/// edit is refused by the commit's byte check, and a change the watcher
-/// publishes before admission by the host's bound-view admission (B2); both
-/// replan. A page that becomes a referrer, twin or claimant after the walk
-/// and is not published by admission is not seen, the window the walk always
-/// had (`docs/storage-contract.md`). Assets and `custom.css` are not walked:
-/// no page plan reads them. Cost O(P stamps).
-fn refreshed_view(store: &Store) -> io::Result<tine_store::WholeGraph> {
-    #[cfg(test)]
-    PAGE_STAMP_WALKS.with(|n| n.set(n.get() + 1));
-    store
-        .refresh(tine_store::Depth::PageStamps)
-        .map_err(|failure| match failure {
-            tine_store::LoadError::Failed { reason } => error(io::ErrorKind::Other, &reason),
-            tine_store::LoadError::Closed => error(io::ErrorKind::BrokenPipe, "store closed"),
-        })?;
-    view(store)
-}
-
-#[cfg(test)]
-thread_local! {
-    /// Graph-wide `PageStamps` refreshes [`refreshed_view`] ran on this thread.
-    static PAGE_STAMP_WALKS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    }
 }
 
 /// Whether a page FILENAME in the pages area that the view does not admit (a
@@ -280,19 +252,20 @@ pub struct RenameProbeText {
     pub pre_block: bool,
 }
 
-/// Per text, whether renaming `old` to `new` would rewrite it: the rename's
-/// own name map (`old` and every namespace descendant a file owns, as
-/// [`plan_rename`] pairs them) and its own rewrite, so the window's check
-/// before a rename that must leave a stuck page alone (GH #535) cannot
-/// disagree with what the rename writes. Read-only: one view, one inventory
-/// of `old`'s namespace, then O(text bytes) per text.
+/// Per text, whether renaming `old` to `new` would rewrite it, by the
+/// rename's name map (`old` and every namespace descendant a file owns, as
+/// [`plan_rename`] pairs them, with `new` as the destination) and its own
+/// rewrite: the window's check before a rename that must leave a stuck page
+/// alone (GH #535). Read-only: one [`Store::plan_view`] (a stat walk of
+/// graph text), one inventory of `old`'s namespace, then O(text bytes) per
+/// text.
 pub fn rename_would_change(
     store: &Store,
     old: &str,
     new: &str,
     texts: &[RenameProbeText],
 ) -> io::Result<Vec<bool>> {
-    let graph = view(store)?;
+    let graph = store.plan_view().map_err(load_error)?;
     let old_key = refs::normalize(old);
     let owned = graph.inventory(tine_store::InventoryScope::FilesAtOrUnder(&old_key));
     let mut renames: HashMap<String, String> = owned
@@ -492,29 +465,19 @@ pub struct IdentityFollow {
 /// when the file at `path` still answers to `old`, is a journal or is gone,
 /// or when `old` still names some page or alias (a stored favorite still
 /// opens a page). Callers: the CLI owner after a page write, the window after
-/// it observed the identity change. Cost: one published-view inventory scan,
-/// one stat walk if the change is not yet published, plus the config step
+/// it observed the identity change. Cost: one [`Store::plan_view`] (a stat
+/// walk of graph text), one inventory scan of it, plus the config step
 /// (O(config.edn bytes)).
 pub fn follow_page_identity(store: &Store, path: &str, old: &str) -> io::Result<IdentityFollow> {
-    let named = |graph: &tine_store::WholeGraph| {
-        graph
-            .inventory(tine_store::InventoryScope::All)
-            .0
-            .iter()
-            .find(|entry| {
-                !entry.is_journal && physical(&entry.target).iter().any(|id| id.as_str() == path)
-            })
-            .map(|entry| entry.name.clone())
-    };
-    let mut graph = view(store)?;
-    let mut name = named(&graph);
-    if name
-        .as_deref()
-        .is_none_or(|name| refs::same_page(name, old))
-    {
-        graph = refreshed_view(store)?;
-        name = named(&graph);
-    }
+    let graph = store.plan_view().map_err(load_error)?;
+    let name = graph
+        .inventory(tine_store::InventoryScope::All)
+        .0
+        .iter()
+        .find(|entry| {
+            !entry.is_journal && physical(&entry.target).iter().any(|id| id.as_str() == path)
+        })
+        .map(|entry| entry.name.clone());
     let Some(name) = name.filter(|name| !refs::same_page(name, old)) else {
         return Ok(IdentityFollow::default());
     };
@@ -560,9 +523,10 @@ fn rename_page_after_inventory(
     if old.is_empty() {
         return Ok(RenameReport::unchanged());
     }
-    let plan = || {
+    let plan = |graph| {
         plan_rename(
             store,
+            graph,
             old,
             new,
             expected_path,
@@ -575,11 +539,11 @@ fn rename_page_after_inventory(
         // Planned from the published view; the attempt's walk runs in
         // `multi_rename`, after the flush. A refusal (or nothing to do) is
         // never decided on an unwalked view: walk and plan again (`unchanged` needs none).
-        let first = match plan() {
+        let first = match view(store).and_then(plan) {
             Ok(first) if !first.map.0.is_empty() || first.unchanged => first,
             _ => {
-                refreshed_view(store)?;
-                plan()?
+                store.plan_view().map_err(load_error)?;
+                view(store).and_then(plan)?
             }
         };
         if first.map.0.is_empty() {
@@ -603,7 +567,7 @@ fn multi_rename(
     host: &PageHost,
     old: &str,
     mut first: RenamePlan,
-    plan: &dyn Fn() -> io::Result<RenamePlan>,
+    plan: &dyn Fn(tine_store::WholeGraph) -> io::Result<RenamePlan>,
     unsaved_paths: &[String],
 ) -> io::Result<Option<RenameReport>> {
     let single = first.single(store)?.is_some();
@@ -617,6 +581,7 @@ fn multi_rename(
     let graph = first.graph.clone();
     let refused = |page: &str| unsaved_error(&graph, page);
     let mut initial = Some(first);
+    let mut walked: Option<tine_store::PlanView> = None;
     let built = std::cell::RefCell::new(None);
     let replan = std::cell::Cell::new(false);
     crate::retained::operation(
@@ -629,25 +594,27 @@ fn multi_rename(
         || {
             built.replace(None);
             // Reuse only while view/config and held input still match. The
-            // first call takes the attempt's one walk (`refreshed_view`),
+            // first call takes the attempt's one walk (`Store::plan_view`),
             // after the flush and as near the host's admission as planning
             // gets: the first plan read the published view, so it is reused
-            // only if the walk published nothing. A replan reads the
-            // published view.
-            let retained = match initial.take() {
-                Some(first) => {
-                    let current = refreshed_view(store)?;
-                    (current.rev() == first.graph.rev()
-                        && std::sync::Arc::ptr_eq(&store.config().config, &first.config.config)
-                        && host.inputs().is_ok_and(|now| now == before_flush))
-                    .then_some(first)
-                }
-                None => None,
-            };
+            // only if the walk published nothing. A replan reads the newest
+            // publication after the walk; the commit expects the view it
+            // planned from.
+            let attempt = walked.take().map_or_else(|| store.plan_view(), Ok);
+            let attempt = attempt.map_err(load_error)?;
+            walked = Some(attempt.clone());
+            let retained = initial.take().filter(|first| {
+                attempt.rev() == first.graph.rev()
+                    && std::sync::Arc::ptr_eq(&store.config().config, &first.config.config)
+                    && host.inputs().is_ok_and(|now| now == before_flush)
+            });
             let reused = retained.is_some();
-            let mut plan = match retained {
-                Some(first) => first,
-                None => plan()?,
+            let (planned, mut plan) = match retained {
+                Some(first) => (attempt, first),
+                None => {
+                    let latest = attempt.latest(store).map_err(load_error)?;
+                    (latest.clone(), plan((*latest).clone())?)
+                }
             };
             let now_single = plan.single(store)?.is_some();
             let now_input = if now_single {
@@ -671,7 +638,7 @@ fn multi_rename(
                 }
                 plan.pages(store)?;
             }
-            match rename_transaction(store, old, plan, unsaved_paths)? {
+            match rename_transaction(store, old, plan, &planned, unsaved_paths)? {
                 RenameTransaction::Unchanged { report, home } => {
                     if inputs
                         .as_ref()
@@ -749,6 +716,7 @@ fn rename_transaction<'s>(
     store: &'s Store,
     old: &str,
     plan: RenamePlan,
+    planned: &tine_store::PlanView,
     unsaved_paths: &[String],
 ) -> io::Result<RenameTransaction<'s>> {
     let RenamePlan {
@@ -771,7 +739,7 @@ fn rename_transaction<'s>(
     let map = Arc::new(map); // shared by the steps: one move per namespace child
     let mut tx = store.page_plan(Some(tine_store::EditKind::RenamePage));
     // Every step, rewrite or not, commits only in the planning context.
-    tx.expect_view(&graph);
+    tx.expect_view(planned);
     // Crash order (I-2): survivor, then referrer rewrites, then namespace
     // descendant moves, then the source trash, then config.edn LAST. The
     // survivor is queued first because referrer rewrites are queued as the
@@ -1192,18 +1160,19 @@ pub fn rename_file_to_page(
             "a page with that name already exists",
         )
     };
-    // Once per operation (`refreshed_view`): the walk, and the
+    // Once per operation (`Store::plan_view`): the walk, and the
     // listing that alone sees a retained non-portable legacy filename
     // (`pages/A:B.md`), which is no view claimant but OG loads as that page:
     // refuse like a live claimant (external-editor / multi-device graph;
-    // master 46a0e8c27). A try then resolves on the published view; the
+    // master 46a0e8c27). A try then resolves on the newest publication; the
     // host rechecks the destination's name slot at admission.
-    refreshed_view(store)?;
+    let walked = store.plan_view().map_err(load_error)?;
     if retained_legacy_page_identity_exists(store, name)? {
         return Err(taken());
     }
     let unclaimed = || {
-        if !existing(view(store)?.resolve(name, false)).is_empty() {
+        let latest = walked.latest(store).map_err(load_error)?;
+        if !existing(latest.resolve(name, false)).is_empty() {
             return Err(taken());
         }
         Ok(())
@@ -1257,6 +1226,19 @@ fn trash_rescue_source(store: &Store, src: &FileId, rev: FileRev) -> io::Result<
 /// of both pages (DESIGN §3.1): their unsaved input is saved first. Cost O(source + survivor
 /// bytes and blocks) per try; four complete attempts maximum.
 pub fn merge_pages(store: &Store, host: &PageHost, src_rel: &str, dst_rel: &str) -> io::Result<()> {
+    merge_pages_checked(store, host, src_rel, dst_rel, || Ok(()))
+}
+
+/// [`merge_pages`] whose plan first runs `check`, a refusal of the pairing
+/// that must hold on the disk the plan reads: it runs after the flush of
+/// unsaved input and on every replan, before the merge reads either file.
+pub(crate) fn merge_pages_checked(
+    store: &Store,
+    host: &PageHost,
+    src_rel: &str,
+    dst_rel: &str,
+    check: impl Fn() -> io::Result<()>,
+) -> io::Result<()> {
     let src = text_file(store, src_rel)?;
     let dst = text_file(store, dst_rel)?;
     if src == dst {
@@ -1305,6 +1287,7 @@ pub fn merge_pages(store: &Store, host: &PageHost, src_rel: &str, dst_rel: &str)
     // blocks), from one draft, so a crash between them completes the
     // deletion at relaunch rather than appending the blocks twice.
     let plan = || {
+        check()?;
         let survivor = merged_survivor(store, &src_id, &dst_id, None)?;
         let mut op = crate::retained::plan(transaction(&survivor))?;
         op.moves.push((dst_id.clone(), src_id.clone()));

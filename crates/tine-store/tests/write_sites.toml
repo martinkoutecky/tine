@@ -361,6 +361,96 @@ guard = ""
 test = ""
 oracle = false
 note = "Shared I/O primitive; target policy belongs to the caller. Own body is censused separately; no independent oracle claim."
+mutations = ".rename=1"
+
+[[site]]
+file = "crates/tine-files/src/atomic_file.rs"
+fn = "PreparedWrite::unmove"
+domain = "primitive"
+guard = ""
+test = ""
+oracle = false
+note = "Shared I/O primitive; target policy belongs to the caller. Own body is censused separately; no independent oracle claim. When no exchange happened, Tine's temp goes back from its displaced name to its temp name with no-replace, never touching the page path; tested by a_failed_exchange_leaves_no_displaced_name."
+mutations = "no_replace::move_file_noreplace=1"
+
+[[site]]
+file = "crates/tine-files/src/atomic_file.rs"
+fn = "PreparedWrite::publish_if"
+domain = "primitive"
+guard = ""
+test = ""
+oracle = false
+note = "Shared I/O primitive; target policy belongs to the caller. Own body is censused separately; no independent oracle claim."
+mutations = ".rename=1, rename_replace=1"
+
+[[site]]
+file = "crates/tine-files/src/atomic_file.rs"
+fn = "PreparedWrite::swap"
+domain = "primitive"
+guard = ""
+test = ""
+oracle = false
+note = "Shared I/O primitive; target policy belongs to the caller. Own body is censused separately; no independent oracle claim. The replace's tag move (no-replace) before its exchange, tested by atomic_file_swap_tests.rs."
+mutations = "no_replace::move_file_noreplace=1"
+
+[[site]]
+file = "crates/tine-files/src/atomic_file.rs"
+fn = "exchange"
+domain = "primitive"
+guard = ""
+test = ""
+oracle = false
+note = "Shared I/O primitive; target policy belongs to the caller. Own body is censused separately; no independent oracle claim. The atomic exchange of two names (renameat2 EXCHANGE / renameatx_np SWAP), which unlinks nothing; tested by atomic_file_swap_tests.rs."
+mutations = "libc::renameatx_np=1, libc::syscall=1"
+
+[[site]]
+file = "crates/tine-files/src/atomic_file.rs"
+fn = "PreparedWrite::restore_directory"
+domain = "primitive"
+guard = ""
+test = ""
+oracle = false
+note = "Shared I/O primitive; target policy belongs to the caller. Own body is censused separately; no independent oracle claim. A displaced directory is exchanged back to the page path; then only the temp as synced is removed from the displaced name, never anything at the page path; tested by displaced_entry_custody_table."
+mutations = "fs::remove_file=1"
+
+[[site]]
+file = "crates/tine-files/src/atomic_file.rs"
+fn = "PreparedWrite::keep"
+domain = "primitive"
+guard = ""
+test = ""
+oracle = false
+note = "Shared I/O primitive; target policy belongs to the caller. Own body is censused separately; no independent oracle claim. Removes only the displaced file that equals the expected base, or a displaced symlink, FIFO, socket or device node the plain rename would have replaced; tested by displaced_entry_custody_table."
+mutations = "fs::remove_file=2"
+
+[[site]]
+file = "crates/tine-files/src/atomic_file.rs"
+fn = "keep_displaced"
+domain = "primitive"
+guard = ""
+test = ""
+oracle = false
+note = "Shared I/O primitive; target policy belongs to the caller. Own body is censused separately; no independent oracle claim. Launch moves a leftover displaced directory back to its page name with no-replace (never over an entry), and never exchanges or unlinks; tested by displaced_entry_custody_table."
+mutations = "no_replace::move_file_noreplace=1"
+
+[[site]]
+file = "crates/tine-files/src/atomic_file.rs"
+fn = "conflict_copy"
+domain = "primitive"
+guard = ""
+test = ""
+oracle = false
+note = "Shared I/O primitive; target policy belongs to the caller. Own body is censused separately; no independent oracle claim. The displaced file's no-replace move to a visible conflict copy."
+mutations = "no_replace::move_file_noreplace=1"
+
+[[site]]
+file = "crates/tine-files/src/atomic_file.rs"
+fn = "PreparedWrite::rename"
+domain = "primitive"
+guard = ""
+test = ""
+oracle = false
+note = "Shared I/O primitive; target policy belongs to the caller. Own body is censused separately; no independent oracle claim."
 mutations = "no_replace::move_file_noreplace=1, rename_replace=1"
 
 [[site]]
@@ -405,7 +495,7 @@ mutations = "PreparedWrite::prepare=1"
 
 [[site]]
 file = "crates/tine-files/src/atomic_file.rs"
-fn = "atomic_write_with_check"
+fn = "atomic_write"
 domain = "primitive"
 guard = ""
 test = ""
@@ -611,7 +701,7 @@ guard = ""
 test = ""
 oracle = false
 note = "Shared I/O primitive; target policy belongs to the caller. Own body is censused separately; no independent oracle claim."
-mutations = "atomic_write_with_check=1"
+mutations = "atomic_file::atomic_write=1"
 
 [[site]]
 file = "crates/tine-store/src/model.rs"
@@ -625,13 +715,13 @@ mutations = "atomic_file::atomic_write_new=1"
 
 [[site]]
 file = "crates/tine-store/src/model.rs"
-fn = "atomic_write_with_check"
+fn = "replace_if"
 domain = "primitive"
 guard = ""
 test = ""
 oracle = false
 note = "Shared I/O primitive; target policy belongs to the caller. Own body is censused separately; no independent oracle claim."
-mutations = "atomic_file::atomic_write_with_check=1"
+mutations = ".publish_if=1, PreparedWrite::prepare=1, atomic_file::sync_target_directory=1"
 
 [[site]]
 file = "crates/tine-store/src/model.rs"
@@ -755,13 +845,13 @@ mutations = "DirectoryCreation::new=1, durability::sync_directory_entry=1"
 
 [[site]]
 file = "crates/tine-store/src/page_host/production.rs"
-fn = "ProductionIo::page_rename"
+fn = "ProductionIo::page_publish"
 domain = "graph"
 guard = "crates/tine-store/src/page_host/production_guard.rs#ProductionIo::check_path"
 test = "crates/tine-store/src/page_host/production_guard_tests.rs#l8_01_actual_io_rechecks_after_admission_and_after_temp"
 oracle = true
 note = "Host graph path rechecked at I/O; directory creation is unbounded (A-ROOT-BOUND). Helper rows are reached by phases but are not themselves HostIo methods."
-mutations = ".publish=1"
+mutations = ".publish_if=1"
 
 [[site]]
 file = "crates/tine-store/src/page_host/production.rs"
@@ -1021,7 +1111,7 @@ guard = ""
 test = ""
 oracle = false
 note = "Disposable launch checkpoint in app data, published atomically; mismatch rebuilds it and no page content is written."
-mutations = "atomic_file::atomic_write_with_check=1, fs::create_dir_all=1"
+mutations = "atomic_file::atomic_write=1, fs::create_dir_all=1"
 
 [[site]]
 file = "crates/tine-store/src/store/page_read.rs"
@@ -1061,7 +1151,7 @@ guard = "crates/tine-store/src/transaction/preflight.rs#PagePlan::path"
 test = "crates/tine-store/src/transaction_environment_tests.rs#m3_transaction_apply_and_apply_move_c2_c3_escape_only"
 oracle = false
 note = "Transaction target resolves through PagePlan::path; move helpers use spelled_path. Parent mkdir is bounded by graph/approved-assets root. Full root-fault coverage and rollback/cleanup remain outside HostIo refinement."
-mutations = "atomic_copy_file_new=1, atomic_copy_new=1, atomic_file::sync_existing=1, atomic_write=1, atomic_write_new=2, atomic_write_with_check=1, directory_durability::create_dir_all_durable=3, fs::remove_file=2, move_file_noreplace=1, sync_move_dirs=1"
+mutations = "atomic_copy_file_new=1, atomic_copy_new=1, atomic_file::sync_existing=1, atomic_write=1, atomic_write_new=2, directory_durability::create_dir_all_durable=3, fs::remove_file=2, move_file_noreplace=1, replace_if=1, sync_move_dirs=1"
 
 [[site]]
 file = "crates/tine-store/src/transaction.rs"
@@ -1131,7 +1221,7 @@ guard = "crates/tine-store/src/transaction/preflight.rs#PagePlan::path"
 test = "crates/tine-store/src/transaction_environment_tests.rs#m3_transaction_apply_and_apply_move_c2_c3_escape_only"
 oracle = false
 note = "Transaction target resolves through PagePlan::path; move helpers use spelled_path. Parent mkdir is bounded by graph/approved-assets root. Full root-fault coverage and rollback/cleanup remain outside HostIo refinement."
-mutations = "atomic_write_with_check=1, directory_durability::create_dir_all_durable=1"
+mutations = "directory_durability::create_dir_all_durable=1, replace_if=1"
 
 [[site]]
 file = "crates/tine-store/src/transaction/move_file.rs"
@@ -1461,7 +1551,7 @@ guard = ""
 test = ""
 oracle = false
 note = "Shared device-file copy/atomic/sync primitive; app-data, backup and scratch callers own the namespace. No page save uses this door."
-mutations = "atomic_write_with_check=1"
+mutations = "atomic_file::atomic_write=1"
 
 [[site]]
 file = "src-tauri/src/device_io.rs"

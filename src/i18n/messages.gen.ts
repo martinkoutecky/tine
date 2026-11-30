@@ -2834,8 +2834,6 @@ export interface MessageArgs {
   "settings-ui-config-edn-could-not-be-read-this-graph-is": {};
   "settings-ui-conflicts": {};
   "settings-ui-controls-enter-for-non-exact-name-and-name-completion": {};
-  "settings-ui-could-not-load-advanced-section-preference": {};
-  "settings-ui-could-not-save-advanced-section-preference": {};
   "settings-ui-couldn-t-do-that": { "value1": string | number };
   "settings-ui-couldn-t-empty-trash": { "value1": string | number };
   "settings-ui-couldn-t-find-it-set-the-command-manually": {};
@@ -3142,10 +3140,6 @@ export interface MessageArgs {
   "sidebar-open-graph": {};
   "sidebar-recent": {};
   "sidebar-review-the-pages-that-need-a-decision": {};
-  "sidebar-sizing-could-not-load-right-sidebar-width": {};
-  "sidebar-sizing-could-not-load-sidebar-width": {};
-  "sidebar-sizing-could-not-save-right-sidebar-width": {};
-  "sidebar-sizing-could-not-save-sidebar-width": {};
   "sidebar-tine": {};
   "smooth-scroll-could-not-load-smooth-scrolling-preference": {};
   "source-page-is-no-longer-there": { "not_done": string | number; "page": string | number };
@@ -3166,7 +3160,6 @@ export interface MessageArgs {
   "tagged-pages-heading": { "name": string | number };
   "tagged-pages-some-tagged-pages-are-omitted-because-the-query": {};
   "theme-gallery-could-not-load-gallery-theme": {};
-  "theme-preference-could-not-load-theme-preference": {};
   "theme-preference-could-not-update-system-bar-appearance": {};
   "themes-behavioral-port-of-for-credited-to": { "authors": string | number; "ecosystem": string | number; "name": string | number };
   "themes-choose-theme-json": {};
@@ -3346,7 +3339,7 @@ export interface MessageArgs {
   "ui-main-community-extensions-unavailable": { "value1": string | number };
   "ui-main-plugins-unavailable": { "value1": string | number };
   "ui-review": {};
-  "ui-save-preference-failed": { "preference": string | number };
+  "ui-save-preference-failed": {};
   "ui-sync-conflicts": { "count": number };
   "ui-ui-could-not-check-for-duplicate-journal-days": { "value1": string | number };
   "ui-ui-could-not-check-some-sidebar-blocks-try-again-after-the": {};
@@ -3426,7 +3419,6 @@ export interface MessageArgs {
   "workspace-windows-couldn-t-open-a-new-window": {};
   "workspaces-workspace-changes-are-visible-but-directory-sync-failed": {};
   "zoom-could-not-apply-interface-zoom": {};
-  "zoom-could-not-save-interface-zoom": {};
 }
 
 export type MessageId = keyof MessageArgs;

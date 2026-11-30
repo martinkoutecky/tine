@@ -502,10 +502,10 @@ impl<'a> PagePlan<'a> {
             Step::Trash {
                 file,
                 expected,
-                orphan_only,
+                orphan_of,
             } => {
-                if *orphan_only {
-                    self.check_orphan_asset(file)?;
+                if let Some(plan) = orphan_of {
+                    self.check_orphan_asset(file, plan)?;
                 }
                 if file.as_str().starts_with("logseq/.tine-trash/") {
                     return Err(Why::Refused(Refusal::InvalidTarget(file.as_str().into())));

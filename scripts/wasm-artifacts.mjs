@@ -22,9 +22,11 @@ export const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
 // 0.5% above the vendored 1,562,761) for lsdoc v0.5.13's drawer spans and the
 // writers' guards that use them (about 2.9k); dropping a sort, a collect and a
 // trim saved 4.6k of the first build's overshoot.
+// 2026-11-30, the tine-text crate: the core ceiling moved to 4,801,000 (the module
+// measures 4,800,634 with tine-text's reader, lsdoc v0.5.16).
 export const wasmArtifacts = [
   { dir: "src/render/wasm", feature: null, maxBytes: 1_570_000 },
-  { dir: "src/render/wasm-core", feature: "core", maxBytes: 4_799_968 },
+  { dir: "src/render/wasm-core", feature: "core", maxBytes: 4_801_000 },
 ];
 
 /** The one size check for a vendored module, used before regeneration writes

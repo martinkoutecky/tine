@@ -3,7 +3,7 @@
 //! [`Store::open`] returns after listing graph files and starts parsing in the
 //! background. [`Store::whole_graph`] returns a stable view for graph-wide
 //! queries, waiting for that first parse unless a launch checkpoint can answer
-//! first (destructive planners use [`Store::whole_graph_reconciled`]). [`Store::page`] reads one page;
+//! first (a destructive plan reads [`Store::plan_view`], taken after a walk of the disk). [`Store::page`] reads one page;
 //! [`Store::read`] and [`Store::open_read`] provide raw file data. These calls
 //! are synchronous and should run off a UI thread.
 //!
@@ -14,7 +14,8 @@
 //! asset/config changes pass `None`. Restore also declares
 //! `replace-page`. The kinds remain in memory and add no disk bytes. A
 //! structured save without a kind panics before writing (OG-RULES Rule 8). A [`FileRev`] identifies the bytes an edit was
-//! based on. Creates use a no-clobber rename; replacements use an ordinary
+//! based on. Creates use a no-replace rename (an absence check then a rename
+//! where the file system refuses the flag); replacements use an ordinary
 //! rename after the final revision guard. An external process can replace a
 //! file between that comparison and the rename; an expectation likewise leaves
 //! a window before a later step's write. Keep unsaved
@@ -162,9 +163,9 @@ pub use store::{
     Area, Budget, Cancel, Change, ChangeKind, ConfigState, CorpusScope, Day, Depth, FacetPolicy,
     FileEntry, FileId, FileMeta, FileRev, GraphAccessInspection, GraphRev, Inventory,
     InventoryEntry, InventoryScope, IrAnswer, IrRequest, LinkTarget, Listing, LoadError,
-    NameOwners, OpenError, OpenOptions, Origin, PageId, PageRead, PageReadSource, QueryError,
-    Resolved, SaveBase, SearchRequest, Store, StoreError, Subscription, SubscriptionEnd, TrashKind,
-    WatchBatch, WatchMode, WholeGraph,
+    NameOwners, OpenError, OpenOptions, Origin, PageId, PageRead, PageReadSource, PlanView,
+    QueryError, Resolved, SaveBase, SearchRequest, Store, StoreError, Subscription,
+    SubscriptionEnd, TrashKind, WatchBatch, WatchMode, WholeGraph,
 };
 #[cfg(any(test, feature = "test-faults"))]
 pub use store::{QueryDialect, QueryResult};

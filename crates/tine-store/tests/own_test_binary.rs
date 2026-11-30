@@ -79,6 +79,8 @@ fn no_test_spawns_current_exe_itself() {
     let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     // Each file that may name `current_exe()`, with its count.
     let allowed = [
+        // Below the store, it spells the helper's rule inline.
+        ("crates/tine-files/src/atomic_file_swap_tests.rs", 1),
         ("crates/tine-store/src/test_binary.rs", 1),
         // Hard-links the running binary above; it spawns the link.
         ("crates/tine-store/tests/own_test_binary.rs", 1),

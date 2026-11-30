@@ -81,14 +81,14 @@ fn a_markdown_row_after_a_suffixed_closer_is_set_in_place() {
 fn a_markdown_drawer_after_a_bare_cr_closer_is_set_in_place() {
     let n = Some("N");
     let two = "T\n:PROPERTIES:\n:a: A\n:END:\r:PROPERTIES:\n:b: B\n:END:\nafter";
-    let two_set = "T\n:PROPERTIES:\n:a: A\n:END:\r:PROPERTIES:\n:b:  N\n:END:\nafter";
+    let two_set = "T\n:PROPERTIES:\n:a: A\n:END:\r:PROPERTIES:\n:b: N\n:END:\nafter";
     let double = "T\n:PROPERTIES:\n:a: A\n:END:\r\r:PROPERTIES:\n:b: B\n:END:\nafter";
-    let double_set = "T\n:PROPERTIES:\n:a: A\n:END:\r\r:PROPERTIES:\n:b:  N\n:END:\nafter";
+    let double_set = "T\n:PROPERTIES:\n:a: A\n:END:\r\r:PROPERTIES:\n:b: N\n:END:\nafter";
     let three =
         "T\n:PROPERTIES:\n:a: A\n:END:\r:PROPERTIES:\n:b: B\n:END:\r:PROPERTIES:\n:b: C\n:END:\nafter";
-    // The duplicate `b` row goes, as every Set removes duplicates.
+    // The duplicate `b` row is refilled too: a set deletes no row (W1g).
     let three_set =
-        "T\n:PROPERTIES:\n:a: A\n:END:\r:PROPERTIES:\n:b:  N\n:END:\r:PROPERTIES:\n:END:\nafter";
+        "T\n:PROPERTIES:\n:a: A\n:END:\r:PROPERTIES:\n:b: N\n:END:\r:PROPERTIES:\n:b: N\n:END:\nafter";
     let titleless = &two[2..];
     let titleless_set = &two_set[2..];
     let id_row = two.replace(":a: A", ":id: A");
@@ -208,7 +208,7 @@ fn the_page_writer_keeps_the_delimiters_and_a_directive_beside_a_closer() {
             ":PROPERTIES:\n:a: A\n:END:\n#+END: own\nafter".into(),
             "END",
             Some("N"),
-            ":PROPERTIES:\n:a: A\n:END:\n#+end: N\nafter".into(),
+            ":PROPERTIES:\n:a: A\n:END:\n#+END: N\nafter".into(),
         ),
         // A directive after a bare CR does not own the prose before it.
         (prose.into(), "x", None, prose.into()),

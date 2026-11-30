@@ -7,8 +7,8 @@ impl PageHost {
     /// draft is copied recoverably before deleting the checked disk bytes.
     /// Waiting means the page is busy (retry when clean). `checked` is the
     /// file's bytes the caller's identity check read (GH #620,
-    /// `pages::delete_page_expected`); the operation refuses when its own
-    /// read differs (Q-P2b-5). An admitted deletion is waited for, at most
+    /// `pages::delete_page_expected`); the operation answers `Stale` when the
+    /// page's bytes differ (Q-P2b-5), and nothing is deleted. An admitted deletion is waited for, at most
     /// `OPERATION_WAIT` (Finding B): `Applied` once its own save
     /// published it; `Refused` when its draft failed (nothing changed);
     /// `Pending` when the page cannot publish without the user (a conflict
@@ -93,6 +93,7 @@ impl PageHost {
             // Not admitted in time: the page stayed busy (a path lock held).
             Ok((Disposition::Waiting, _)) | Err(Unanswered::Withdrawn) => PageOperation::Waiting,
             Err(Unanswered::Late) => PageOperation::Uncertain,
+            Ok((Disposition::Stale, _)) => PageOperation::Stale,
             _ => PageOperation::Refused,
         }
     }
@@ -114,13 +115,8 @@ impl PageHost {
             .shared
             .read(move |state| {
                 (state.book.session == session).then(|| {
-                    state
-                        .progress
-                        .host
-                        .pages
-                        .get(&key)
-                        .filter(|page| page.conflict)
-                        .map(|page| page.buf.clone())
+                    let input = state.progress.host.holding(&key).conflicted_input();
+                    input.map(|(buf, _)| buf)
                 })
             })
             .ok()
@@ -139,8 +135,9 @@ impl PageHost {
     /// a conflicted draft is copied recoverably before admission, so
     /// the window's discard after `Applied` loses nothing (L9 review R1).
     /// `Applied` when no conflicted input is held or its copy is durable;
-    /// `Refused` when the file reappeared or the copy failed (input kept);
-    /// `Waiting` while the page is busy.
+    /// `Stale` when a held conflicted page's file reappeared (only then is the
+    /// file reread), `Refused` when the copy or the read
+    /// failed (input kept either way); `Waiting` while the page is busy.
     fn delete_absent(&self, session: u64, page: &PageId) -> PageOperation {
         let Some((key, spelling, ..)) = self.try_identify(page) else {
             return PageOperation::Refused;
@@ -161,11 +158,7 @@ impl PageHost {
                 return Disposition::Refused;
             }
             state.progress.with_host(|host| {
-                let input = host
-                    .pages
-                    .get(&key)
-                    .filter(|page| page.conflict)
-                    .map(|page| page.buf.clone());
+                let input = host.holding(&key).conflicted_input().map(|(buf, _)| buf);
                 if input != staged {
                     return Disposition::Waiting;
                 }
@@ -177,16 +170,18 @@ impl PageHost {
                     return Disposition::Waiting;
                 }
                 // Still absent under the page lock, or this is not that case.
-                if !host.fs.read_page(&key).is_ok_and(|now| now.is_none()) {
-                    return Disposition::Refused;
+                match host.fs.read_page(&key) {
+                    Ok(None) => Disposition::Applied,
+                    Ok(Some(_)) => Disposition::Stale,
+                    Err(_) => Disposition::Refused,
                 }
-                Disposition::Applied
             })
         };
         match (self.driver.shared).locked_step(Deadline::At(deadline), stage) {
             Ok(Disposition::Applied) => PageOperation::Applied,
             Ok(Disposition::Waiting) | Err(Unanswered::Withdrawn) => PageOperation::Waiting,
             Err(Unanswered::Late) => PageOperation::Uncertain,
+            Ok(Disposition::Stale) => PageOperation::Stale,
             _ => PageOperation::Refused,
         }
     }
@@ -198,16 +193,11 @@ fn prepare_delete(
     checked: &[u8],
     staged: &Option<Text>,
 ) -> Result<Option<Page>, Disposition> {
-    if &host
-        .pages
-        .get(key)
-        .filter(|page| page.conflict)
-        .map(|page| page.buf.clone())
-        != staged
-    {
+    let original = host.holding(key).conflicted_input();
+    if original.as_ref().map(|(buf, _)| buf) != staged.as_ref() {
         return Err(Disposition::Waiting);
     }
-    let Some(original) = host.pages.get(key).filter(|page| page.conflict).cloned() else {
+    let Some((_, version)) = original else {
         return Ok(None);
     };
     let keys = BTreeSet::from([key.to_owned()]);
@@ -220,15 +210,13 @@ fn prepare_delete(
         return Err(Disposition::Waiting);
     }
     // The identity check must still name the disk file, under the page lock.
-    if !host
-        .fs
-        .read_page(key)
-        .is_ok_and(|now| now.as_deref() == Some(checked))
-    {
-        return Err(Disposition::Refused);
+    match host.fs.read_page(key) {
+        Ok(now) if now.as_deref() == Some(checked) => {}
+        Ok(_) => return Err(Disposition::Stale),
+        Err(_) => return Err(Disposition::Refused),
     }
     // Supply a read-only plan against disk. The live host page remains intact
     // until the operation's durable draft applies; there is no temporary discard.
-    let disk = Host::<ProductionIo>::initial_page(Some(Arc::from(checked)), original.version);
+    let disk = Host::<ProductionIo>::initial_page(Some(Arc::from(checked)), version);
     Ok(Some(disk))
 }
