@@ -13,11 +13,11 @@ it("author marks have an independent palette command without a default key", () 
   expect(commandDefaults().find(c => c.id === ID)?.binding).toBe("");
   expect(paletteCommands().find(c => c.id === ID)?.label).toBe("Show/Hide author marks");
 });
-it("shown by default; storage refusal leaves the visible preference unchanged", () => {
+it("shown by default; a refused storage write still hides them", () => {
   expect(authorMarksHidden()).toBe(false);
   vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("quota"); });
-  expect(setAuthorMarksHidden(true)).toBe(false);
-  expect(authorMarksHidden()).toBe(false);
+  expect(setAuthorMarksHidden(true)).toBe(true);
+  expect(authorMarksHidden()).toBe(true);
 });
 it("the command persists a separate opt-out and follows a rebound shortcut", () => {
   const commentsWereHidden = commentMarginHidden();

@@ -170,9 +170,7 @@ impl PageHost {
             if inputs.as_ref().is_some_and(|inputs| !inputs.current(host)) {
                 return Wait::Ready(Err(ApplyRefusal::Changed));
             }
-            if view.as_ref().is_some_and(|(rev, config)| {
-                store.changes.rev() != *rev || !Arc::ptr_eq(config, &store.config().config)
-            }) {
+            if !store.view_current(&view) {
                 return Wait::Ready(Err(ApplyRefusal::Changed));
             }
             if let Some(page) = super::retained::unsaved(host, &keys).into_values().next() {
@@ -256,10 +254,7 @@ impl PageHost {
             }) {
                 return Wait::Ready(Err(ApplyRefusal::Changed));
             }
-            if view.as_ref().is_some_and(|(rev, config)| {
-                store.changes.rev() != *rev || !Arc::ptr_eq(config, &store.config().config)
-            }) || host.fs.spelling(&key) != src.as_str()
-            {
+            if !store.view_current(&view) || host.fs.spelling(&key) != src.as_str() {
                 return Wait::Ready(Err(ApplyRefusal::Changed));
             }
             let keys = BTreeSet::from([key.clone()]);

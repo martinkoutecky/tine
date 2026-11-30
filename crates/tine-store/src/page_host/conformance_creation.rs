@@ -118,6 +118,7 @@ mod tests {
                 .insert(key(2), "pages/owner-arrived.md".into());
             assert!(d.step("flush", &[json!(2)]));
             assert!(d.step("check", &[]));
+            assert!(d.step("rename", &[]));
             assert_eq!(d.owner_failures, 1);
             assert_eq!(label(&d.host.pages[&key(2)].buf), 3);
             assert!(!d.host.pages[&key(2)].clean());
@@ -139,6 +140,7 @@ mod tests {
             .owners
             .insert(key(2), "pages/owner-unrelated.md".into());
         assert!(d.step("flush", &[json!(2)]));
-        d.step("check", &[]);
+        assert!(d.step("check", &[]));
+        d.step("rename", &[]);
     }
 }

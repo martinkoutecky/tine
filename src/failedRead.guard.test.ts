@@ -49,22 +49,21 @@ const TS_BASELINE: Record<string, number> = {
   "src/assetCache.ts": 1,
   "src/backend.ts": 1,
   "src/components/ExportModal.tsx": 1,
-  "src/components/LinkedReferences.tsx": 2,
-  "src/components/Macro.tsx": 1,
+  "src/components/LinkedReferences.tsx": 1,
   "src/components/MediaMacros.tsx": 1,
   "src/components/UnlinkedReferences.tsx": 1,
   "src/editor/htmlPaste.ts": 1,
   "src/favorites.ts": 1,
   "src/gpu.ts": 1,
-  "src/graph.ts": 1,
   "src/mediaEditorSettings.ts": 1,
+  // The preference door: a refused read gives the default with a toast (it replaced ten such catches).
+  "src/prefs/index.ts": 1,
   "src/publishedPermalink.ts": 1,
   "src/render/hiccup.ts": 1,
   "src/render/inline.tsx": 1,
   "src/session.ts": 1,
   "src/sheet/exportSheets.ts": 1,
   "src/themeGallery.ts": 1,
-  "src/ui.ts": 5,
   "src/workspaces.ts": 1
 };
 
@@ -126,8 +125,11 @@ it("I-2: trash asset checks use the latest publication under the writer; exempla
     expect(writer, RULE).toBeLessThan(source.indexOf("self.prepare_steps("));
   }
   expect(preflight).toMatch(/fn prepare_steps[\s\S]*?\.preflight\(step/);
-  expect(preflight).toContain("self.check_orphan_asset(file)?");
-  expect(checks).toContain("self.store.whole_graph()");
+  expect(preflight).toContain("self.check_orphan_asset(file, plan)?");
+  expect(checks).toContain("plan.latest(self.store)");
+  // `PlanView::latest` is the newest publication, no walk and no older view.
+  const planView = readFileSync("crates/tine-store/src/store/plan_view.rs", "utf8");
+  expect(planView).toMatch(/pub fn latest\([^)]*\)[^{]*\{\s*store\.whole_graph\(\)\.map\(PlanView\)\s*\}/);
   expect(checks).toContain(".asset_referenced_in(&view, name)");
   // The inventory fails on unreadable files and includes set-aside files (audit L8-03).
   // Parsed pages answer from the view's asset index (cost-model audit row 9a).

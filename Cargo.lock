@@ -5237,6 +5237,7 @@ dependencies = [
  "tine-base",
  "tine-config",
  "tine-core",
+ "tine-files",
  "tine-graph-features",
  "tine-guide",
  "tine-query",
@@ -5278,6 +5279,7 @@ dependencies = [
  "lsdoc",
  "serde",
  "serde_json",
+ "tine-base",
  "tine-text",
 ]
 

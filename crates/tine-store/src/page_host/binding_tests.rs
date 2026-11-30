@@ -1755,14 +1755,17 @@ fn mailed(delivery: &Delivery, page: &str) -> Option<BindingNotice> {
 /// Run `page`'s save to its end, collecting after each step.
 fn save_through(u: &mut Unit, page: &str, twin_at_rename: bool) -> Option<BindingNotice> {
     let mut notice = None;
+    if twin_at_rename {
+        // Delivered inside the publication, after its creation guard and
+        // comparison and before its rename.
+        u.progress
+            .host
+            .fs
+            .in_publish
+            .push(("c.org".into(), Some(Arc::from(&b"twin"[..])), true));
+    }
     assert_eq!(u.progress.host.start_save(page), Disposition::Pending);
-    while let Some(job) = &u.progress.host.job {
-        if twin_at_rename && job.phase == SavePhase::Rename {
-            u.progress
-                .host
-                .fs
-                .external("c.org", Some(Arc::from(&b"twin"[..])), true);
-        }
+    while u.progress.host.job.is_some() {
         u.progress.host.advance_save();
         notice = mailed(&u.collect(), page).or(notice);
     }
@@ -2687,8 +2690,8 @@ fn q_p2b_4_a_deletion_in_flight_is_owed_and_unpublished_until_its_file_is_gone()
 
 /// Q-P2b-5: the deletion is bound to the bytes the identity checks read. An
 /// external editor or sync service that changes the file between the checks
-/// and the host's operation read makes the deletion refuse, and the file
-/// keeps the new bytes (docs/storage-contract.md
+/// and the host's operation read makes the deletion answer `Stale`, and the
+/// file keeps the new bytes (docs/storage-contract.md
 /// `tine-store::page_host::delete`).
 #[test]
 fn q_p2b_5_a_deletion_refuses_when_the_file_changed_after_its_checks() {
@@ -2698,7 +2701,7 @@ fn q_p2b_5_a_deletion_refuses_when_the_file_changed_after_its_checks() {
     std::fs::write(live.root.join("pages/a.md"), "- external\n").unwrap();
     assert_eq!(
         live.host.delete(session, &page, Some(&b"- one\n"[..])),
-        PageOperation::Refused
+        PageOperation::Stale
     );
     assert_eq!(
         std::fs::read(live.root.join("pages/a.md")).unwrap(),
@@ -2932,6 +2935,34 @@ fn review_p1_m2_a_key_with_vehicle_debt_is_not_evicted() {
     assert_eq!(book.evictable(&host, &[]), ["b.md"]);
     host.vehicle_debt.insert("b.md".into());
     assert!(book.evictable(&host, &[]).is_empty());
+}
+
+/// An owned key the host no longer holds stays owned while a queued or
+/// applying Move names it as receiver, as retirement keeps a held one: the
+/// move installs text on it. It is handed back once the move leaves.
+#[test]
+fn a_move_receiver_stays_owned_while_the_move_waits() {
+    let mut u = Unit::new();
+    u.book.own(["b.md".to_string()], &u.progress.host);
+    let request = Request {
+        id: 1,
+        generation: u.progress.host.generation,
+        page: "a.md".into(),
+        kind: RequestKind::Move {
+            receiver: "b.md".into(),
+            source_text: text("A"),
+            receiver_text: text("B"),
+            source_version: 1,
+            receiver_version: 1,
+        },
+    };
+    u.progress.host.queue.push_back(request.clone());
+    assert!(evicted(&u.collect()).is_empty(), "queued");
+    u.progress.host.queue.clear();
+    u.progress.host.applying = Some(request);
+    assert!(evicted(&u.collect()).is_empty(), "applying");
+    u.progress.host.applying = None;
+    assert_eq!(evicted(&u.collect()), ["b.md"]);
 }
 
 /// PERF-FIXES D4: an Open applying (waiting for its page's lock) keeps its

@@ -24,7 +24,7 @@ const TEMP_NAME_FLOOR: usize = 100;
 /// never taken for Tine's.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TempTag {
-    /// A replacing save ([`atomic_write_with_check`], the page host).
+    /// A replacing save ([`atomic_write`], [`PreparedWrite::publish_if`]).
     Replace,
     /// A create-new publication ([`atomic_write_new`]).
     New,
@@ -34,15 +34,20 @@ pub enum TempTag {
     Restore,
     /// A streamed capture into a new name.
     Capture,
+    /// A replacing save's temp from its move before the exchange, then the
+    /// entry the exchange displaced ([`PreparedWrite::publish_if`]); launch
+    /// takes a leftover by its kind ([`keep_displaced`]).
+    Displaced,
 }
 
 impl TempTag {
-    pub(crate) const ALL: [Self; 5] = [
+    pub(crate) const ALL: [Self; 6] = [
         Self::Replace,
         Self::New,
         Self::Private,
         Self::Restore,
         Self::Capture,
+        Self::Displaced,
     ];
 
     /// The text the tag puts before `.tmp`.
@@ -53,6 +58,7 @@ impl TempTag {
             Self::Private => ".private",
             Self::Restore => ".restore",
             Self::Capture => ".capture",
+            Self::Displaced => ".displaced",
         }
     }
 }
@@ -65,14 +71,36 @@ impl TempTag {
 /// and a short extension is kept, so [`parse_temp_name`] still finds a page
 /// temp's extension; uniqueness comes from pid + seq alone. The only temp-name
 /// format in tine-store for a user-named target (C3Y Y1; guarded by
-/// `tests/c3y_derived_names_guard.rs`). The tags: [`TempTag`].
+/// `tests/c3y_derived_names_guard.rs`). The tags: [`TempTag`]. A
+/// [`TempTag::Displaced`] name may take all of NAME_MAX: a move to it that
+/// fails only refuses the swap ([`carries_target`]).
 pub fn temp_path(path: &Path, seq: u64, tag: TempTag) -> PathBuf {
     let dir = path.parent().unwrap_or_else(|| Path::new("."));
     let fname = path.file_name().and_then(|s| s.to_str()).unwrap_or("page");
     let suffix = format!(".{}.{seq}{}.tmp", std::process::id(), tag.suffix());
-    let limit = fname.len().max(TEMP_NAME_FLOOR).min(NAME_MAX_BYTES);
+    let limit = match tag {
+        TempTag::Displaced => NAME_MAX_BYTES,
+        _ => fname.len().max(TEMP_NAME_FLOOR).min(NAME_MAX_BYTES),
+    };
     let (stem, ext) = split_short_ext(fname);
     dir.join(fit_name(".", stem, &format!("{ext}{suffix}"), limit))
+}
+
+/// Whether the displaced name `displaced` and every conflict copy name
+/// [`conflict_copy`] can give carry `target`'s name whole, so launch's
+/// [`keep_displaced`] and the sync-copy pairing name the page it was
+/// displaced from. Not (a name past 210 bytes): no swap, 2a's rename.
+fn carries_target(displaced: &Path, target: &Path) -> bool {
+    fn name(path: &Path) -> Option<&str> {
+        path.file_name().and_then(|s| s.to_str())
+    }
+    let widest = copy_mark(&utc_stamp(std::time::UNIX_EPOCH), 9);
+    match (name(displaced).and_then(parse_temp_name), name(target)) {
+        (Some((carried, _)), Some(target)) => {
+            carried == target && whole_copy_name(target, &widest).is_some()
+        }
+        _ => false,
+    }
 }
 
 /// Tags a shipped release's temp writer put before `.tmp` that no current
@@ -459,15 +487,27 @@ pub enum Mode {
 
 /// The one write-temp, fsync, rename recipe (`docs/storage-contract.md`), split at
 /// its synced-temp barrier: [`PreparedWrite::prepare`] leaves a written and
-/// fsynced same-directory temp, and the caller's base-revision check runs
-/// between it and [`PreparedWrite::publish`]. The caller retains its base guard
-/// and page lock through publication and sync. Cost per write: 1 temp file, 1
+/// fsynced same-directory temp, and [`PreparedWrite::publish_if`] makes the
+/// caller's base-revision comparison as the last step before the rename. The
+/// caller retains its page lock through publication and sync. Cost per write: 1 temp file, 1
 /// file fsync, 1 rename, plus 1 directory fsync in
 /// [`PreparedWrite::publish_and_sync`] (the page host syncs the directory
-/// itself, for its witness).
+/// itself, for its witness). A guarded replace where the exchange is honoured
+/// adds at least 1 rename and 1 `symlink_metadata`, then what the displaced
+/// entry's kind needs; every prepare adds 1 `fstat` of the temp.
 pub struct PreparedWrite {
     temporary: PathBuf,
+    /// The temp's name from its move before the exchange, which then
+    /// holds the file the exchange displaced.
+    displaced: PathBuf,
+    /// Whether `displaced` and every conflict copy name carry the target's
+    /// name whole ([`carries_target`]); if not, no swap.
+    swaps: bool,
     target: PathBuf,
+    /// The temp file as synced: what [`Self::restore_directory`] tells it by.
+    mine: Option<fs::Metadata>,
+    /// The temp name no longer holds this write: published, or moved to
+    /// `displaced`. `Drop` then removes nothing.
     published: bool,
 }
 
@@ -482,13 +522,18 @@ impl PreparedWrite {
         tag: TempTag,
     ) -> io::Result<Self> {
         let options = temp_options(mode)?;
-        let temporary = temp_path(target, TMP_SEQ.fetch_add(1, Ordering::Relaxed), tag);
+        let seq = TMP_SEQ.fetch_add(1, Ordering::Relaxed);
+        let temporary = temp_path(target, seq, tag);
         let mut file = options
             .open(&temporary)
             .map_err(at("create temporary file"))?;
-        let prepared = Self {
+        let displaced = temp_path(target, seq, TempTag::Displaced);
+        let mut prepared = Self {
             temporary,
+            swaps: carries_target(&displaced, target),
+            displaced,
             target: target.to_path_buf(),
+            mine: None,
             published: false,
         };
         let written = match source {
@@ -511,12 +556,226 @@ impl PreparedWrite {
         };
         count_write(written);
         sync_file_handle(&file).map_err(at("fsync temporary file"))?;
+        prepared.mine = file.metadata().ok();
         Ok(prepared)
     }
 
     /// Rename the temp onto the target: no-replace for a `create`, else
     /// replace. The caller owns the directory sync.
     pub fn publish(mut self, create: bool) -> io::Result<()> {
+        self.rename(create)
+    }
+
+    /// Publish only while the target still holds `expected` (`None`: absent,
+    /// published no-replace, or an absence check then a rename where the file
+    /// system refuses the flag). The target is read up
+    /// to `expected.len() + 1` bytes and compared; then `last` runs (the
+    /// caller's containment check; a no-op for the transaction). A create
+    /// renames next. A replace moves the temp with no-replace to its
+    /// displaced name and exchanges it with the target, where the filesystem
+    /// honours an exchange ([`Self::swap`]); the displaced file is then
+    /// compared with `expected` again: equal, it is removed (`Done`);
+    /// different, it becomes a conflict copy beside the target (`Kept`); any
+    /// other kind as [`Self::keep`] says (a directory is put back).
+    /// Where the exchange is refused, the temp is renamed over the target.
+    /// On `Changed` the temporary file stays prepared, so the caller may
+    /// publish again or drop it. The caller owns the directory sync.
+    pub fn publish_if(
+        &mut self,
+        expected: Option<&[u8]>,
+        last: impl FnOnce() -> io::Result<()>,
+    ) -> io::Result<Published> {
+        let Some(expected) = expected else {
+            last()?;
+            return match self.rename(true) {
+                Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
+                    Ok(Published::Changed { absent: false })
+                }
+                result => result.map(|()| Published::Done),
+            };
+        };
+        match holds(&self.target, expected) {
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                return Ok(Published::Changed { absent: true })
+            }
+            Err(error) => return Err(error),
+            Ok(false) => return Ok(Published::Changed { absent: false }),
+            Ok(true) => {}
+        }
+        last()?;
+        match self.swap()? {
+            Swap::Done => self.keep(expected),
+            Swap::Absent { page: true } => {
+                // The target is gone; the temp goes back to its name.
+                self.unmove();
+                Ok(Published::Changed { absent: true })
+            }
+            Swap::Absent { page: false } => Err(io::Error::new(
+                io::ErrorKind::NotFound,
+                "the displaced name was gone at the exchange",
+            )),
+            Swap::Refused => {
+                let source = match self.published {
+                    true => &self.displaced,
+                    false => &self.temporary,
+                };
+                if let Err(error) = rename_replace(source, &self.target) {
+                    self.unmove();
+                    return Err(at("rename temporary file over target")(error));
+                }
+                self.published = true;
+                Ok(Published::Done)
+            }
+        }
+    }
+
+    /// The temp back from its displaced name to the temp name when no
+    /// exchange happened, so `Drop` removes it and launch never finds Tine's
+    /// own bytes under a displaced name. A no-op when it never moved.
+    fn unmove(&mut self) {
+        if self.published
+            && super::no_replace::move_file_noreplace(&self.displaced, &self.temporary).is_ok()
+        {
+            self.published = false;
+        }
+    }
+
+    /// The exchange of the temp and the target. Where the target
+    /// has one, the temp first moves with no-replace to its displaced name
+    /// (that move failing: `Refused`, the temp unmoved); then the displaced
+    /// name and the target are exchanged atomically. `Refused`: no exchange
+    /// on this target (Windows, a displaced name that cannot carry it whole)
+    /// or this filesystem refuses one, which
+    /// is remembered by device for the process so the next save skips both
+    /// steps. `Absent`: ENOENT, `page` when the target is the missing
+    /// name. Any other error is returned, the target untouched and the temp
+    /// back under its temp name.
+    fn swap(&mut self) -> io::Result<Swap> {
+        if !self.swaps {
+            return Ok(Swap::Refused);
+        }
+        #[cfg(any(
+            target_os = "linux",
+            target_os = "android",
+            target_os = "macos",
+            target_os = "ios"
+        ))]
+        {
+            use std::os::unix::fs::MetadataExt;
+            let device = |path: &Path| fs::symlink_metadata(path).map(|m| m.dev());
+            let refused = REFUSED_SWAP.lock().unwrap_or_else(|e| e.into_inner());
+            if !refused.is_empty() && device(&self.temporary).is_ok_and(|d| refused.contains(&d)) {
+                return Ok(Swap::Refused);
+            }
+            drop(refused);
+            if super::no_replace::move_file_noreplace(&self.temporary, &self.displaced).is_err() {
+                return Ok(Swap::Refused);
+            }
+            self.published = true;
+            let exchanged = step(&self.target, "exchange")
+                .and_then(|()| exchange(&self.displaced, &self.target));
+            match exchanged {
+                Ok(()) => Ok(Swap::Done),
+                Err(error) if super::no_replace::refuses_flag(&error) => {
+                    if let Ok(device) = device(&self.displaced) {
+                        REFUSED_SWAP
+                            .lock()
+                            .unwrap_or_else(|e| e.into_inner())
+                            .push(device);
+                    }
+                    Ok(Swap::Refused)
+                }
+                Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(Swap::Absent {
+                    page: fs::symlink_metadata(&self.displaced).is_ok(),
+                }),
+                Err(error) => {
+                    self.unmove();
+                    Err(at("exchange the displaced name with the target")(error))
+                }
+            }
+        }
+        #[cfg(target_os = "windows")]
+        {
+            Ok(Swap::Refused)
+        }
+        #[cfg(not(any(
+            target_os = "linux",
+            target_os = "android",
+            target_os = "macos",
+            target_os = "ios",
+            target_os = "windows"
+        )))]
+        {
+            Ok(Swap::Refused)
+        }
+    }
+
+    /// After the exchange: the displaced name holds what the target held at
+    /// that instant, classified once. A regular file equal to `expected` is
+    /// removed (`Done`); a different one is moved to a conflict copy beside
+    /// the target (`Kept`), or stays under its name (`Kept { copy: None }`)
+    /// when that move or its read fails. A symlink, FIFO, socket or device
+    /// node, which the plain rename would have replaced, is unlinked
+    /// (`Done`; the unlink failing: `Kept { copy: None }`). A directory is put
+    /// back ([`Self::restore_directory`]). A failed inspection or an unknown
+    /// kind leaves the name alone: `Kept { copy: None }`. Nothing here
+    /// touches the target but a directory's one exchange back.
+    fn keep(&self, expected: &[u8]) -> io::Result<Published> {
+        let displaced = &self.displaced;
+        let kind =
+            match step(&self.target, "inspect").and_then(|()| fs::symlink_metadata(displaced)) {
+                Ok(metadata) => metadata.file_type(),
+                Err(_) => return Ok(Published::Kept { copy: None }),
+            };
+        let removed = if kind.is_dir() {
+            return self.restore_directory();
+        } else if kind.is_file() {
+            match holds(displaced, expected) {
+                Ok(true) => fs::remove_file(displaced),
+                Ok(false) => {
+                    return Ok(Published::Kept {
+                        copy: conflict_copy(displaced, &self.target).ok(),
+                    })
+                }
+                Err(error) => Err(error),
+            }
+        } else if is_node(kind) {
+            fs::remove_file(displaced)
+        } else {
+            return Ok(Published::Kept { copy: None });
+        };
+        Ok(match removed {
+            Err(error) if error.kind() != io::ErrorKind::NotFound => Published::Kept { copy: None },
+            _ => Published::Done,
+        })
+    }
+
+    /// A directory displaced by the exchange is exchanged back to the target;
+    /// what that takes from the target then stands at the displaced name: the
+    /// temp as synced is removed, another regular file is moved to a conflict
+    /// copy (left where that fails), anything else is left. The answer is
+    /// the plain rename's over a directory, an error (the save is not done);
+    /// the exchange back failing is its own error.
+    fn restore_directory(&self) -> io::Result<Published> {
+        exchange(&self.displaced, &self.target)
+            .map_err(at("exchange the displaced directory back"))?;
+        match fs::symlink_metadata(&self.displaced) {
+            Ok(entry)
+                if entry.is_file() && self.mine.as_ref().is_some_and(|m| unchanged(m, &entry)) =>
+            {
+                let _ = fs::remove_file(&self.displaced);
+            }
+            Ok(entry) if entry.is_file() => {
+                let _ = conflict_copy(&self.displaced, &self.target);
+            }
+            _ => {}
+        }
+        Err(at("rename temporary file over target")(
+            io::Error::from_raw_os_error(libc::EISDIR),
+        ))
+    }
+
+    fn rename(&mut self, create: bool) -> io::Result<()> {
         if create {
             super::no_replace::move_file_noreplace(&self.temporary, &self.target)?;
         } else {
@@ -539,13 +798,296 @@ impl PreparedWrite {
     }
 }
 
+/// The outcome of a guarded publication ([`PreparedWrite::publish_if`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Published {
+    Done,
+    /// The target no longer holds the expected bytes (`absent`: it is gone);
+    /// nothing was renamed.
+    Changed {
+        absent: bool,
+    },
+    /// The target holds the new bytes and the exchange displaced something
+    /// that is not removed: a regular file that differed from the expected
+    /// bytes, at `copy` (a conflict copy beside the target); or (`None`) a
+    /// step after the exchange failed, and whatever the displaced name still
+    /// holds is left for launch's rule ([`keep_displaced`]).
+    Kept {
+        copy: Option<PathBuf>,
+    },
+}
+
+/// Exchange the entries at `from` and `to` atomically, or fail with both
+/// untouched; unsupported where no exchange exists.
+fn exchange(from: &Path, to: &Path) -> io::Result<()> {
+    #[cfg(feature = "test-faults")]
+    tine_base::cost_counters::file_rename();
+    #[cfg(any(
+        target_os = "linux",
+        target_os = "android",
+        target_os = "macos",
+        target_os = "ios"
+    ))]
+    {
+        use std::os::unix::ffi::OsStrExt;
+        let from = std::ffi::CString::new(from.as_os_str().as_bytes())?;
+        let to = std::ffi::CString::new(to.as_os_str().as_bytes())?;
+        #[cfg(any(target_os = "linux", target_os = "android"))]
+        let call = unsafe {
+            // Android's renameat2 wrapper is unavailable on older API levels.
+            libc::syscall(
+                libc::SYS_renameat2,
+                libc::AT_FDCWD,
+                from.as_ptr(),
+                libc::AT_FDCWD,
+                to.as_ptr(),
+                libc::RENAME_EXCHANGE as libc::c_uint,
+            )
+        };
+        #[cfg(any(target_os = "macos", target_os = "ios"))]
+        let call = unsafe {
+            libc::renameatx_np(
+                libc::AT_FDCWD,
+                from.as_ptr(),
+                libc::AT_FDCWD,
+                to.as_ptr(),
+                libc::RENAME_SWAP as libc::c_uint,
+            ) as libc::c_long
+        };
+        match call {
+            0 => Ok(()),
+            _ => Err(io::Error::last_os_error()),
+        }
+    }
+    #[cfg(target_os = "windows")]
+    {
+        let _ = (from, to);
+        Err(io::ErrorKind::Unsupported.into())
+    }
+    #[cfg(not(any(
+        target_os = "linux",
+        target_os = "android",
+        target_os = "macos",
+        target_os = "ios",
+        target_os = "windows"
+    )))]
+    {
+        let _ = (from, to);
+        Err(io::ErrorKind::Unsupported.into())
+    }
+}
+
+/// What [`PreparedWrite::swap`] did.
+enum Swap {
+    Done,
+    Refused,
+    Absent { page: bool },
+}
+
+/// The devices whose filesystem refused the exchange in this process.
+#[cfg(any(
+    target_os = "linux",
+    target_os = "android",
+    target_os = "macos",
+    target_os = "ios"
+))]
+static REFUSED_SWAP: std::sync::Mutex<Vec<u64>> = std::sync::Mutex::new(Vec::new());
+
 impl Drop for PreparedWrite {
     fn drop(&mut self) {
-        // Only this protocol's unpublished scratch file; never the target.
+        // Only this protocol's unpublished scratch file, while it holds the
+        // temp name; never the target or the displaced name.
         if !self.published {
             let _ = fs::remove_file(&self.temporary);
         }
     }
+}
+
+/// Whether `path` holds exactly `expected`, reading at most
+/// `expected.len() + 1` bytes: the comparison before a replace and the one of
+/// the file it displaced.
+fn holds(path: &Path, expected: &[u8]) -> io::Result<bool> {
+    let file = fs::File::open(path).map_err(at("open target before rename"))?;
+    let mut current = Vec::with_capacity(expected.len() + 1);
+    io::Read::read_to_end(
+        &mut io::Read::take(file, expected.len() as u64 + 1),
+        &mut current,
+    )
+    .map_err(at("read target before rename"))?;
+    Ok(current == expected)
+}
+
+/// Whether `kind` is a symlink, FIFO, socket or device node: an entry the
+/// plain rename replaces without touching what it names or holds.
+fn is_node(kind: fs::FileType) -> bool {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::FileTypeExt;
+        kind.is_symlink()
+            || kind.is_fifo()
+            || kind.is_socket()
+            || kind.is_block_device()
+            || kind.is_char_device()
+    }
+    #[cfg(not(unix))]
+    {
+        kind.is_symlink()
+    }
+}
+
+/// Whether `entry` is still the file `mine` describes, unwritten since: the
+/// same device and inode, length and modification time.
+fn unchanged(mine: &fs::Metadata, entry: &fs::Metadata) -> bool {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        let id = |m: &fs::Metadata| (m.dev(), m.ino(), m.len(), m.mtime(), m.mtime_nsec());
+        id(mine) == id(entry)
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = (mine, entry);
+        false
+    }
+}
+
+/// Move `displaced` with no-replace to a visible conflict copy beside `page`:
+/// `{stem} (Tine conflicted copy YYYY-MM-DD HH-MM-SS){ext}` in UTC, then the
+/// same with ` 2` to ` 9` inside the parentheses. The sync-copy
+/// listing pairs it with `page` by that name, so a name that would cut
+/// `page`'s stem is never made: `InvalidFilename`, the file stays. Every
+/// name taken: the last `AlreadyExists`.
+fn conflict_copy(displaced: &Path, page: &Path) -> io::Result<PathBuf> {
+    let dir = page.parent().unwrap_or_else(|| Path::new("."));
+    let name = page.file_name().and_then(|s| s.to_str());
+    let stamp = utc_stamp(tine_base::clock::system_now());
+    let mut taken = io::Error::from(io::ErrorKind::AlreadyExists);
+    for n in 1..=9 {
+        let copy = name.and_then(|name| whole_copy_name(name, &copy_mark(&stamp, n)));
+        let copy = dir.join(copy.ok_or(io::ErrorKind::InvalidFilename)?);
+        match super::no_replace::move_file_noreplace(displaced, &copy) {
+            Ok(()) => return Ok(copy),
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => taken = error,
+            Err(error) => return Err(error),
+        }
+    }
+    Err(taken)
+}
+
+/// The `n`th (1 to 9) conflict copy mark of `stamp`.
+fn copy_mark(stamp: &str, n: u32) -> String {
+    match n {
+        1 => format!(" (Tine conflicted copy {stamp})"),
+        n => format!(" (Tine conflicted copy {stamp} {n})"),
+    }
+}
+
+/// `{stem}{mark}{ext}` of the page name `name`, or `None` where NAME_MAX
+/// would cut its stem: a cut name pairs with a different page.
+fn whole_copy_name(name: &str, mark: &str) -> Option<String> {
+    let (stem, ext) = split_short_ext(name);
+    let copy = marked_name(stem, mark, ext);
+    (copy.len() == name.len() + mark.len()).then_some(copy)
+}
+
+/// `YYYY-MM-DD HH-MM-SS` of `time` in UTC.
+fn utc_stamp(time: std::time::SystemTime) -> String {
+    let secs = time
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |since| since.as_secs());
+    let (year, month, day) = tine_base::civil::civil_from_days((secs / 86_400) as i64);
+    let time = secs % 86_400;
+    format!(
+        "{year:04}-{month:02}-{day:02} {:02}-{:02}-{:02}",
+        time / 3600,
+        time / 60 % 60,
+        time % 60
+    )
+}
+
+/// What a directory listing says an entry is, without following a link.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum EntryKind {
+    File,
+    Dir,
+    Other,
+}
+
+/// Whether `name` is a displaced name ([`TempTag::Displaced`], read by the
+/// one parser, [`parse_temp_name`]): what a launch listing hands to
+/// [`keep_displaced`].
+pub fn is_displaced_name(name: &str) -> bool {
+    parse_temp_name(name).is_some_and(|(_, tag)| tag == TempTag::Displaced.suffix())
+}
+
+/// Launch's rule for one entry a listing found under a displaced name (a
+/// save a crash interrupted after its tag move), by the kind the listing
+/// gave: a regular file is moved to a conflict copy beside the page its name
+/// carries, uncompared and never removed; a directory is moved back to that
+/// page's name when nothing stands there; anything else, and anything a move
+/// cannot place (every copy name taken, an I/O error), stays, with a fixed
+/// diagnostic line (no path: I-5). An entry gone since the listing is left
+/// alone. Launch never exchanges and never unlinks. Returns the copy made.
+/// Cost: no listing, no read, one rename; no lock: every move is no-replace.
+pub fn keep_displaced(entry: &Path, kind: EntryKind) -> Option<PathBuf> {
+    let name = entry.file_name().and_then(|name| name.to_str());
+    let page = match name.and_then(parse_temp_name) {
+        Some((page, tag)) if tag == TempTag::Displaced.suffix() => entry.with_file_name(page),
+        _ => return None,
+    };
+    let placed = match kind {
+        EntryKind::File => conflict_copy(entry, &page).map(Some),
+        EntryKind::Dir => super::no_replace::move_file_noreplace(entry, &page).map(|()| None),
+        EntryKind::Other => Err(io::ErrorKind::Unsupported.into()),
+    };
+    match placed {
+        Ok(copy) => copy,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => None,
+        Err(_) => {
+            tine_base::diag_line::diagnostic_line(
+                "A displaced entry stays under its hidden .displaced name",
+            );
+            None
+        }
+    }
+}
+
+#[cfg(any(test, feature = "test-faults"))]
+type StepHook = Box<dyn FnOnce() -> io::Result<()> + Send>;
+#[cfg(any(test, feature = "test-faults"))]
+static STEP_HOOKS: std::sync::Mutex<Vec<(PathBuf, &str, StepHook)>> =
+    std::sync::Mutex::new(Vec::new());
+
+/// Run `hook` once, on the publishing thread, at `step` of the next guarded
+/// replace of `target`, any thread's: `"exchange"` between the move to the
+/// displaced name and the exchange (an error is the exchange's own), or
+/// `"inspect"` between the exchange and the displaced file's inspection (an
+/// error is the inspection's).
+#[cfg(any(test, feature = "test-faults"))]
+pub fn on_step(
+    target: &Path,
+    step: &'static str,
+    hook: impl FnOnce() -> io::Result<()> + Send + 'static,
+) {
+    let mut hooks = STEP_HOOKS.lock().unwrap_or_else(|e| e.into_inner());
+    hooks.push((target.to_path_buf(), step, Box::new(hook)));
+}
+
+/// A test's [`on_step`] hook for `target` at `name`; `Ok` without one.
+fn step(target: &Path, name: &str) -> io::Result<()> {
+    #[cfg(any(test, feature = "test-faults"))]
+    {
+        let mut hooks = STEP_HOOKS.lock().unwrap_or_else(|e| e.into_inner());
+        let found = hooks
+            .iter()
+            .position(|(path, at, _)| path == target && *at == name);
+        if let Some(hook) = found.map(|i| hooks.remove(i).2) {
+            drop(hooks);
+            return hook();
+        }
+    }
+    let _ = (target, name);
+    Ok(())
 }
 
 /// The temp's open options: always a new file, owner-only for [`Mode::Private`].
@@ -665,7 +1207,7 @@ pub fn atomic_write_new(path: &Path, bytes: &[u8]) -> io::Result<()> {
         .publish_and_sync(true)
 }
 
-/// [`atomic_write_with_check`] without a check, owner-only ([`Mode::Private`];
+/// [`atomic_write`], owner-only ([`Mode::Private`];
 /// temp tag `.private`). Only the app's `device_io` calls it.
 #[allow(dead_code)]
 pub fn atomic_write_private(path: &Path, bytes: &[u8]) -> io::Result<()> {
@@ -709,17 +1251,12 @@ pub fn sync_file_handle(file: &fs::File) -> io::Result<()> {
     file.sync_all()
 }
 
-/// A replacing write of `bytes` whose `check` (the caller's base-revision
-/// guard) runs after the temp is synced and before the rename.
-pub fn atomic_write_with_check(
-    path: &Path,
-    bytes: &[u8],
-    check: impl FnOnce() -> io::Result<()>,
-) -> io::Result<()> {
-    let prepared =
-        PreparedWrite::prepare(path, Source::Bytes(bytes), Mode::Default, TempTag::Replace)?;
-    check()?;
-    prepared.publish_and_sync(false)
+/// An unguarded replacing write of `bytes`: for files no
+/// other program writes (app data) and test fixtures. A caller with a base
+/// guards it with [`PreparedWrite::publish_if`].
+pub fn atomic_write(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    PreparedWrite::prepare(path, Source::Bytes(bytes), Mode::Default, TempTag::Replace)?
+        .publish_and_sync(false)
 }
 
 /// User file names shaped like Tine's temps that no Tine version writes (an
@@ -793,6 +1330,10 @@ pub fn tine_temp_names(target: &str) -> Vec<String> {
     }
     names
 }
+
+#[cfg(test)]
+#[path = "atomic_file_swap_tests.rs"]
+mod swap_tests;
 
 #[cfg(test)]
 mod tests {
@@ -1112,5 +1653,74 @@ mod tests {
         }
         assert_eq!(prefixed_name("s__", "A.md"), "s__A.md");
         assert_eq!(marked_name("A", "_1", ".pdf"), "A_1.pdf");
+    }
+
+    /// The guarded publication compares the whole target (a longer file with
+    /// the expected prefix differs), keeps the temp on `Changed` so it can
+    /// publish again, refuses an occupant for a create, and runs `last` after
+    /// the comparison: a write landing there is kept as a conflict copy
+    /// where the exchange is honoured, and overwritten on Windows.
+    #[test]
+    fn publish_if_compares_then_runs_last_then_renames() {
+        let dir = tempfile::tempdir().unwrap();
+        let target = dir.path().join("a.md");
+        let prepare = || {
+            PreparedWrite::prepare(
+                &target,
+                Source::Bytes(b"mine"),
+                Mode::Default,
+                TempTag::Replace,
+            )
+            .unwrap()
+        };
+        fs::write(&target, b"base plus").unwrap();
+        let mut prepared = prepare();
+        let unrun = || -> io::Result<()> { panic!("`last` runs only after an equal comparison") };
+        assert_eq!(
+            prepared.publish_if(Some(b"base"), unrun).unwrap(),
+            Published::Changed { absent: false }
+        );
+        assert_eq!(fs::read(&target).unwrap(), b"base plus");
+        assert!(prepared.temporary.exists(), "the temp stays prepared");
+        let refused = prepared.publish_if(Some(b"base plus"), || Err(io::Error::other("moved")));
+        assert!(refused.is_err());
+        assert_eq!(fs::read(&target).unwrap(), b"base plus");
+        let late = || fs::write(&target, b"another program");
+        let published = prepared.publish_if(Some(b"base plus"), late).unwrap();
+        assert_eq!(fs::read(&target).unwrap(), b"mine");
+        drop(prepared);
+        if cfg!(windows) {
+            assert_eq!(published, Published::Done);
+        } else {
+            let Published::Kept { copy: Some(copy) } = published else {
+                panic!("{published:?}")
+            };
+            assert_eq!(fs::read(&copy).unwrap(), b"another program");
+            fs::remove_file(copy).unwrap();
+        }
+        assert_eq!(
+            fs::read_dir(dir.path()).unwrap().count(),
+            1,
+            "no temp is left"
+        );
+
+        fs::remove_file(&target).unwrap();
+        let mut prepared = prepare();
+        assert_eq!(
+            prepared.publish_if(Some(b"mine"), || Ok(())).unwrap(),
+            Published::Changed { absent: true }
+        );
+        fs::write(&target, b"occupant").unwrap();
+        assert_eq!(
+            prepared.publish_if(None, || Ok(())).unwrap(),
+            Published::Changed { absent: false }
+        );
+        assert_eq!(fs::read(&target).unwrap(), b"occupant");
+        fs::remove_file(&target).unwrap();
+        assert_eq!(
+            prepared.publish_if(None, || Ok(())).unwrap(),
+            Published::Done
+        );
+        assert_eq!(fs::read(&target).unwrap(), b"mine");
     }
 }

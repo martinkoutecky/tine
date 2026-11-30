@@ -179,11 +179,7 @@ fn destination_absent_where_the_flag_is_refused(
     to_dir: std::os::fd::RawFd,
     to: &std::ffi::CStr,
 ) -> io::Result<()> {
-    let refused = [libc::EINVAL, libc::ENOSYS, libc::EOPNOTSUPP, libc::ENOTSUP];
-    if !error
-        .raw_os_error()
-        .is_some_and(|errno| refused.contains(&errno))
-    {
+    if !refuses_flag(&error) {
         return Err(error);
     }
     let mut stat = std::mem::MaybeUninit::<libc::stat>::uninit();
@@ -202,6 +198,22 @@ fn destination_absent_where_the_flag_is_refused(
         true => Ok(()),
         false => Err(error),
     }
+}
+
+/// Whether a rename flag's `error` says the filesystem refuses the flag
+/// (`EINVAL`, `ENOSYS`, `EOPNOTSUPP`/`ENOTSUP`): the no-replace flag here, the
+/// exchange in `atomic_file`'s swap. The one classification.
+#[cfg(any(
+    target_os = "linux",
+    target_os = "android",
+    target_os = "macos",
+    target_os = "ios"
+))]
+pub(crate) fn refuses_flag(error: &io::Error) -> bool {
+    let refused = [libc::EINVAL, libc::ENOSYS, libc::EOPNOTSUPP, libc::ENOTSUP];
+    error
+        .raw_os_error()
+        .is_some_and(|errno| refused.contains(&errno))
 }
 
 /// A destination leaf with this prefix fails as flag-refusing storage does, on

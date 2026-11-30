@@ -127,7 +127,6 @@ impl<'a> core::convert::From<core::option::Option<&'a str>> for tine_store::stor
 pub fn tine_store::store::CorpusScope<'a>::from(core::option::Option<&'a str>) -> Self
 pub enum tine_store::store::Depth
 pub tine_store::store::Depth::Bytes
-pub tine_store::store::Depth::PageStamps
 pub tine_store::store::Depth::Rebuild
 pub tine_store::store::Depth::Stamps
 impl core::clone::Clone for tine_store::store::Depth
@@ -531,6 +530,14 @@ pub tine_store::store::PageRead::id: tine_core::model::PageId
 pub tine_store::store::PageRead::read_only: core::option::Option<alloc::string::String>
 pub tine_store::store::PageRead::rev: tine_store::store::FileRev
 pub tine_store::store::PageRead::source: tine_store::PageReadSource
+pub struct tine_store::store::PlanView(_)
+impl tine_store::PlanView
+pub fn tine_store::PlanView::latest(&self, &tine_store::store::Store) -> core::result::Result<tine_store::PlanView, tine_store::store::LoadError>
+impl core::clone::Clone for tine_store::PlanView
+pub fn tine_store::PlanView::clone(&self) -> tine_store::PlanView
+impl core::ops::deref::Deref for tine_store::PlanView
+pub type tine_store::PlanView::Target = tine_store::store::WholeGraph
+pub fn tine_store::PlanView::deref(&self) -> &tine_store::store::WholeGraph
 pub struct tine_store::store::SearchRequest
 pub tine_store::store::SearchRequest::block_limit: usize
 pub tine_store::store::SearchRequest::block_view: core::option::Option<tine_query::ir::ViewSettings>
@@ -582,6 +589,8 @@ pub fn tine_store::store::Store::page_of(&self, &tine_core::model::PageId, &[u8]
 pub fn tine_store::store::Store::stage_marker_copy(&self, &tine_core::model::FileId, &[u8]) -> core::result::Result<tine_core::model::FileId, tine_store::transaction::Why>
 impl tine_store::store::Store
 pub fn tine_store::store::Store::page_plan(&self, core::option::Option<tine_outline::edit_kind::EditKind>) -> tine_store::transaction::PagePlan<'_>
+impl tine_store::store::Store
+pub fn tine_store::store::Store::plan_view(&self) -> core::result::Result<tine_store::PlanView, tine_store::store::LoadError>
 impl tine_store::store::Store
 pub fn tine_store::store::Store::publish(&self, tine_store::publish::PublishDest<'_>, &mut dyn core::ops::function::FnMut(&mut tine_store::publish::SiteWriter) -> core::result::Result<(), tine_store::transaction::IoError>) -> core::result::Result<tine_store::publish::PublishReceipt, tine_store::publish::PublishFailed>
 impl tine_store::store::Store
@@ -763,18 +772,12 @@ impl core::fmt::Debug for tine_store::transaction::TitleRebind
 pub fn tine_store::transaction::TitleRebind::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for tine_store::transaction::TitleRebind
 impl core::marker::StructuralPartialEq for tine_store::transaction::TitleRebind
-pub enum tine_store::transaction::TrashIf
+pub enum tine_store::transaction::TrashIf<'a>
 pub tine_store::transaction::TrashIf::Any
-pub tine_store::transaction::TrashIf::UnreferencedAsset
-impl core::clone::Clone for tine_store::transaction::TrashIf
-pub fn tine_store::transaction::TrashIf::clone(&self) -> tine_store::transaction::TrashIf
-impl core::cmp::Eq for tine_store::transaction::TrashIf
-impl core::cmp::PartialEq for tine_store::transaction::TrashIf
-pub fn tine_store::transaction::TrashIf::eq(&self, &tine_store::transaction::TrashIf) -> bool
-impl core::fmt::Debug for tine_store::transaction::TrashIf
-pub fn tine_store::transaction::TrashIf::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::Copy for tine_store::transaction::TrashIf
-impl core::marker::StructuralPartialEq for tine_store::transaction::TrashIf
+pub tine_store::transaction::TrashIf::UnreferencedAsset(&'a tine_store::PlanView)
+impl<'a> core::clone::Clone for tine_store::transaction::TrashIf<'a>
+pub fn tine_store::transaction::TrashIf<'a>::clone(&self) -> tine_store::transaction::TrashIf<'a>
+impl<'a> core::marker::Copy for tine_store::transaction::TrashIf<'a>
 pub enum tine_store::transaction::TxOutcome
 pub tine_store::transaction::TxOutcome::Committed
 pub tine_store::transaction::TxOutcome::Committed::change: core::option::Option<tine_store::store::Change>
@@ -835,12 +838,12 @@ impl tine_store::transaction::PagePlan<'_>
 pub fn tine_store::transaction::PagePlan<'_>::plan(self) -> core::result::Result<tine_store::HostOp, tine_store::transaction::Why>
 impl<'a> tine_store::transaction::PagePlan<'a>
 pub fn tine_store::transaction::PagePlan<'a>::create(&mut self, &tine_core::model::FileId, tine_store::transaction::Content) -> &mut Self
-pub fn tine_store::transaction::PagePlan<'a>::expect_view(&mut self, &tine_store::store::WholeGraph) -> &mut Self
+pub fn tine_store::transaction::PagePlan<'a>::expect_view(&mut self, &tine_store::PlanView) -> &mut Self
 pub fn tine_store::transaction::PagePlan<'a>::move_file(&mut self, &tine_core::model::FileId, tine_store::store::FileRev, &tine_core::model::FileId, impl core::convert::Into<tine_store::transaction::MoveRewrite>) -> &mut Self
 pub fn tine_store::transaction::PagePlan<'a>::replace_page_bytes(&mut self, &tine_core::model::PageId, tine_store::store::FileRev, alloc::vec::Vec<u8>) -> &mut Self
 pub fn tine_store::transaction::PagePlan<'a>::rewrite_refs(&mut self, &tine_core::model::PageId, tine_store::store::FileRev, core::option::Option<&str>, &alloc::sync::Arc<tine_store::transaction::RenameMap>, tine_store::transaction::TitleRebind) -> tine_store::transaction::RewriteEffect
 pub fn tine_store::transaction::PagePlan<'a>::save_page(&mut self, &[tine_outline::edit_kind::EditKind], &tine_core::model::PageId, tine_store::store::SaveBase, &tine_core::model::PageDto) -> &mut Self
-pub fn tine_store::transaction::PagePlan<'a>::trash(&mut self, &tine_core::model::FileId, tine_store::store::FileRev, tine_store::transaction::TrashIf) -> &mut Self
+pub fn tine_store::transaction::PagePlan<'a>::trash(&mut self, &tine_core::model::FileId, tine_store::store::FileRev, tine_store::transaction::TrashIf<'_>) -> &mut Self
 pub struct tine_store::transaction::RenameCheck
 pub tine_store::transaction::RenameCheck::fixed: bool
 pub tine_store::transaction::RenameCheck::observed: core::option::Option<alloc::sync::Arc<tine_core::cm_check::Content>>
@@ -867,10 +870,10 @@ pub fn tine_store::transaction::Transaction<'_>::commit(self) -> tine_store::tra
 pub fn tine_store::transaction::Transaction<'_>::create(&mut self, &tine_core::model::FileId, tine_store::transaction::Content) -> &mut Self
 pub fn tine_store::transaction::Transaction<'_>::create_unique(&mut self, tine_store::store::Area, &str, &str, tine_store::transaction::Content) -> &mut Self
 pub fn tine_store::transaction::Transaction<'_>::expect(&mut self, &tine_core::model::FileId, tine_store::store::FileRev) -> &mut Self
-pub fn tine_store::transaction::Transaction<'_>::expect_view(&mut self, &tine_store::store::WholeGraph) -> &mut Self
+pub fn tine_store::transaction::Transaction<'_>::expect_view(&mut self, &tine_store::PlanView) -> &mut Self
 pub fn tine_store::transaction::Transaction<'_>::move_file(&mut self, &tine_core::model::FileId, tine_store::store::FileRev, &tine_core::model::FileId, core::option::Option<&tine_store::transaction::RenameMap>) -> &mut Self
 pub fn tine_store::transaction::Transaction<'_>::replace(&mut self, &tine_core::model::FileId, tine_store::store::FileRev, alloc::vec::Vec<u8>) -> &mut Self
-pub fn tine_store::transaction::Transaction<'_>::trash(&mut self, &tine_core::model::FileId, tine_store::store::FileRev, tine_store::transaction::TrashIf) -> &mut Self
+pub fn tine_store::transaction::Transaction<'_>::trash(&mut self, &tine_core::model::FileId, tine_store::store::FileRev, tine_store::transaction::TrashIf<'_>) -> &mut Self
 pub fn tine_store::transaction::Transaction<'_>::validate(&mut self) -> core::result::Result<(), tine_store::transaction::Why>
 pub enum tine_store::ApplyRefusal
 pub tine_store::ApplyRefusal::Busy
@@ -946,7 +949,6 @@ impl<'a> core::convert::From<core::option::Option<&'a str>> for tine_store::stor
 pub fn tine_store::store::CorpusScope<'a>::from(core::option::Option<&'a str>) -> Self
 pub enum tine_store::Depth
 pub tine_store::Depth::Bytes
-pub tine_store::Depth::PageStamps
 pub tine_store::Depth::Rebuild
 pub tine_store::Depth::Stamps
 impl core::clone::Clone for tine_store::store::Depth
@@ -1150,6 +1152,7 @@ pub enum tine_store::PageOperation
 pub tine_store::PageOperation::Applied
 pub tine_store::PageOperation::Pending
 pub tine_store::PageOperation::Refused
+pub tine_store::PageOperation::Stale
 pub tine_store::PageOperation::Superseded
 pub tine_store::PageOperation::Uncertain
 pub tine_store::PageOperation::Waiting
@@ -1404,18 +1407,12 @@ impl core::fmt::Debug for tine_store::transaction::TitleRebind
 pub fn tine_store::transaction::TitleRebind::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for tine_store::transaction::TitleRebind
 impl core::marker::StructuralPartialEq for tine_store::transaction::TitleRebind
-pub enum tine_store::TrashIf
+pub enum tine_store::TrashIf<'a>
 pub tine_store::TrashIf::Any
-pub tine_store::TrashIf::UnreferencedAsset
-impl core::clone::Clone for tine_store::transaction::TrashIf
-pub fn tine_store::transaction::TrashIf::clone(&self) -> tine_store::transaction::TrashIf
-impl core::cmp::Eq for tine_store::transaction::TrashIf
-impl core::cmp::PartialEq for tine_store::transaction::TrashIf
-pub fn tine_store::transaction::TrashIf::eq(&self, &tine_store::transaction::TrashIf) -> bool
-impl core::fmt::Debug for tine_store::transaction::TrashIf
-pub fn tine_store::transaction::TrashIf::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::Copy for tine_store::transaction::TrashIf
-impl core::marker::StructuralPartialEq for tine_store::transaction::TrashIf
+pub tine_store::TrashIf::UnreferencedAsset(&'a tine_store::PlanView)
+impl<'a> core::clone::Clone for tine_store::transaction::TrashIf<'a>
+pub fn tine_store::transaction::TrashIf<'a>::clone(&self) -> tine_store::transaction::TrashIf<'a>
+impl<'a> core::marker::Copy for tine_store::transaction::TrashIf<'a>
 pub enum tine_store::TrashKind
 pub tine_store::TrashKind::Asset
 pub tine_store::TrashKind::Conflict
@@ -1789,18 +1786,26 @@ impl tine_store::transaction::PagePlan<'_>
 pub fn tine_store::transaction::PagePlan<'_>::plan(self) -> core::result::Result<tine_store::HostOp, tine_store::transaction::Why>
 impl<'a> tine_store::transaction::PagePlan<'a>
 pub fn tine_store::transaction::PagePlan<'a>::create(&mut self, &tine_core::model::FileId, tine_store::transaction::Content) -> &mut Self
-pub fn tine_store::transaction::PagePlan<'a>::expect_view(&mut self, &tine_store::store::WholeGraph) -> &mut Self
+pub fn tine_store::transaction::PagePlan<'a>::expect_view(&mut self, &tine_store::PlanView) -> &mut Self
 pub fn tine_store::transaction::PagePlan<'a>::move_file(&mut self, &tine_core::model::FileId, tine_store::store::FileRev, &tine_core::model::FileId, impl core::convert::Into<tine_store::transaction::MoveRewrite>) -> &mut Self
 pub fn tine_store::transaction::PagePlan<'a>::replace_page_bytes(&mut self, &tine_core::model::PageId, tine_store::store::FileRev, alloc::vec::Vec<u8>) -> &mut Self
 pub fn tine_store::transaction::PagePlan<'a>::rewrite_refs(&mut self, &tine_core::model::PageId, tine_store::store::FileRev, core::option::Option<&str>, &alloc::sync::Arc<tine_store::transaction::RenameMap>, tine_store::transaction::TitleRebind) -> tine_store::transaction::RewriteEffect
 pub fn tine_store::transaction::PagePlan<'a>::save_page(&mut self, &[tine_outline::edit_kind::EditKind], &tine_core::model::PageId, tine_store::store::SaveBase, &tine_core::model::PageDto) -> &mut Self
-pub fn tine_store::transaction::PagePlan<'a>::trash(&mut self, &tine_core::model::FileId, tine_store::store::FileRev, tine_store::transaction::TrashIf) -> &mut Self
+pub fn tine_store::transaction::PagePlan<'a>::trash(&mut self, &tine_core::model::FileId, tine_store::store::FileRev, tine_store::transaction::TrashIf<'_>) -> &mut Self
 pub struct tine_store::PageRead
 pub tine_store::PageRead::doc: tine_core::model::PageDto
 pub tine_store::PageRead::id: tine_core::model::PageId
 pub tine_store::PageRead::read_only: core::option::Option<alloc::string::String>
 pub tine_store::PageRead::rev: tine_store::store::FileRev
 pub tine_store::PageRead::source: tine_store::PageReadSource
+pub struct tine_store::PlanView(_)
+impl tine_store::PlanView
+pub fn tine_store::PlanView::latest(&self, &tine_store::store::Store) -> core::result::Result<tine_store::PlanView, tine_store::store::LoadError>
+impl core::clone::Clone for tine_store::PlanView
+pub fn tine_store::PlanView::clone(&self) -> tine_store::PlanView
+impl core::ops::deref::Deref for tine_store::PlanView
+pub type tine_store::PlanView::Target = tine_store::store::WholeGraph
+pub fn tine_store::PlanView::deref(&self) -> &tine_store::store::WholeGraph
 pub struct tine_store::PublishFailed
 pub tine_store::PublishFailed::cause: tine_store::transaction::IoError
 pub tine_store::PublishFailed::previous_kept: core::option::Option<std::path::PathBuf>
@@ -1934,6 +1939,8 @@ pub fn tine_store::store::Store::stage_marker_copy(&self, &tine_core::model::Fil
 impl tine_store::store::Store
 pub fn tine_store::store::Store::page_plan(&self, core::option::Option<tine_outline::edit_kind::EditKind>) -> tine_store::transaction::PagePlan<'_>
 impl tine_store::store::Store
+pub fn tine_store::store::Store::plan_view(&self) -> core::result::Result<tine_store::PlanView, tine_store::store::LoadError>
+impl tine_store::store::Store
 pub fn tine_store::store::Store::publish(&self, tine_store::publish::PublishDest<'_>, &mut dyn core::ops::function::FnMut(&mut tine_store::publish::SiteWriter) -> core::result::Result<(), tine_store::transaction::IoError>) -> core::result::Result<tine_store::publish::PublishReceipt, tine_store::publish::PublishFailed>
 impl tine_store::store::Store
 pub fn tine_store::store::Store::read_is_current(&self, &tine_core::model::FileId, &std::fs::File) -> core::result::Result<bool, tine_store::store::StoreError>
@@ -1960,10 +1967,10 @@ pub fn tine_store::transaction::Transaction<'_>::commit(self) -> tine_store::tra
 pub fn tine_store::transaction::Transaction<'_>::create(&mut self, &tine_core::model::FileId, tine_store::transaction::Content) -> &mut Self
 pub fn tine_store::transaction::Transaction<'_>::create_unique(&mut self, tine_store::store::Area, &str, &str, tine_store::transaction::Content) -> &mut Self
 pub fn tine_store::transaction::Transaction<'_>::expect(&mut self, &tine_core::model::FileId, tine_store::store::FileRev) -> &mut Self
-pub fn tine_store::transaction::Transaction<'_>::expect_view(&mut self, &tine_store::store::WholeGraph) -> &mut Self
+pub fn tine_store::transaction::Transaction<'_>::expect_view(&mut self, &tine_store::PlanView) -> &mut Self
 pub fn tine_store::transaction::Transaction<'_>::move_file(&mut self, &tine_core::model::FileId, tine_store::store::FileRev, &tine_core::model::FileId, core::option::Option<&tine_store::transaction::RenameMap>) -> &mut Self
 pub fn tine_store::transaction::Transaction<'_>::replace(&mut self, &tine_core::model::FileId, tine_store::store::FileRev, alloc::vec::Vec<u8>) -> &mut Self
-pub fn tine_store::transaction::Transaction<'_>::trash(&mut self, &tine_core::model::FileId, tine_store::store::FileRev, tine_store::transaction::TrashIf) -> &mut Self
+pub fn tine_store::transaction::Transaction<'_>::trash(&mut self, &tine_core::model::FileId, tine_store::store::FileRev, tine_store::transaction::TrashIf<'_>) -> &mut Self
 pub fn tine_store::transaction::Transaction<'_>::validate(&mut self) -> core::result::Result<(), tine_store::transaction::Why>
 pub struct tine_store::WatchBatch
 pub tine_store::WatchBatch::event_paths: usize

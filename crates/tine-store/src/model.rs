@@ -657,6 +657,8 @@ pub(crate) struct Graph {
     /// Taken once by the load worker; `None` when the cache was built by
     /// another path (an on-demand build), which falls back to a baseline walk.
     launch_observations: std::sync::Mutex<Option<LaunchObservations>>,
+    /// What the graph walks listed under a displaced name, for the page host.
+    launch_displaced: page_identity::LaunchDisplaced,
     /// When this graph was opened. A file the launch pass finds written since
     /// then may already have been read by a client (`Store::page` works while
     /// loading), so the Ready publication announces it (`LaunchObservations`).
@@ -3006,6 +3008,7 @@ impl Graph {
             held: Default::default(),
             build_lock: std::sync::Mutex::new(()),
             launch_observations: std::sync::Mutex::new(None),
+            launch_displaced: Default::default(),
             opened_at: tine_base::clock::system_now(),
             recent_writes: std::sync::Mutex::new(std::collections::HashMap::new()),
             page_locks: std::sync::Mutex::new(std::collections::HashMap::new()),
@@ -4828,18 +4831,36 @@ pub(crate) fn atomic_write_new(path: &Path, bytes: &[u8]) -> io::Result<()> {
 /// each other's temp; the rename is still atomic. The temp is removed if the
 /// write fails, so a unique name never leaks an orphan behind.
 pub(crate) fn atomic_write(path: &Path, bytes: &[u8]) -> io::Result<()> {
-    atomic_write_with_check(path, bytes, || Ok(()))
-}
-
-/// Sync the replacement before the caller's final disk guard and rename.
-pub(crate) fn atomic_write_with_check(
-    path: &Path,
-    bytes: &[u8],
-    check: impl FnOnce() -> io::Result<()>,
-) -> io::Result<()> {
     #[cfg(test)]
     write_target::assert_checked_target(path);
-    tine_files::atomic_file::atomic_write_with_check(path, bytes, check)
+    tine_files::atomic_file::atomic_write(path, bytes)
+}
+
+/// Replace `path` with `bytes` only while it still holds `old`: the temp is
+/// synced, `after_temp_sync` runs (a fault point), then the comparison and
+/// the rename (`PreparedWrite::publish_if`), then the directory sync, whose
+/// failure follows a completed rename (`is_directory_sync_failure`). A
+/// changed file is the caller's `changed(absent)` error.
+pub(crate) fn replace_if(
+    path: &Path,
+    bytes: &[u8],
+    old: &[u8],
+    after_temp_sync: impl FnOnce() -> io::Result<()>,
+    changed: impl FnOnce(bool) -> io::Error,
+) -> io::Result<()> {
+    use tine_files::atomic_file::{Mode, PreparedWrite, Published, Source, TempTag};
+    #[cfg(test)]
+    write_target::assert_checked_target(path);
+    let mut prepared =
+        PreparedWrite::prepare(path, Source::Bytes(bytes), Mode::Default, TempTag::Replace)?;
+    after_temp_sync()?;
+    match prepared.publish_if(Some(old), || Ok(()))? {
+        // `Kept`: the bytes are at `path`, the displaced version beside it.
+        Published::Done | Published::Kept { .. } => tine_files::atomic_file::sync_target_directory(
+            path.parent().unwrap_or_else(|| Path::new(".")),
+        ),
+        Published::Changed { absent } => Err(changed(absent)),
+    }
 }
 
 /// Copy into a newly-created destination without replacing a path that appeared
@@ -11060,8 +11081,8 @@ mod tests {
         let store =
             std::sync::Arc::new(tine_store::Store::open(&dir, Default::default()).unwrap().0);
 
-        let stale = delete(&store, "Twin", Some("pages/client-b/Twin.md")).unwrap_err();
-        assert_eq!(stale.kind(), io::ErrorKind::NotFound);
+        let stale = delete(&store, "Twin", Some("pages/client-b/Twin.md")).unwrap();
+        assert_eq!(stale, tine_store::PageOperation::Stale);
         assert_eq!(fs::read_to_string(&a).unwrap(), "- client a\n");
 
         fs::write(&b, "- client b\n").unwrap();

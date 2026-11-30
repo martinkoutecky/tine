@@ -19,6 +19,7 @@ mod planning_probe {
             let start = std::time::Instant::now();
             let plan = plan_rename(
                 &store,
+                store.whole_graph().unwrap(),
                 &old,
                 "Rename probe destination",
                 None,
@@ -35,7 +36,7 @@ mod planning_probe {
 }
 
 /// What one rename attempt writes, planned from one published view (the
-/// attempt's walk, `refreshed_view`, decides reuse) and the config captured with it;
+/// attempt's walk, `Store::plan_view`, decides reuse) and the config captured with it;
 /// commit and the host admit it only while both are current (A-W1, B2).
 pub(super) struct RenamePlan {
     pub(super) graph: tine_store::WholeGraph,
@@ -674,6 +675,7 @@ fn unasked(file: &str) -> io::Error {
 
 pub(super) fn plan_rename(
     store: &Store,
+    graph: tine_store::WholeGraph,
     old: &str,
     new: &str,
     expected_path: Option<&str>,
@@ -682,6 +684,7 @@ pub(super) fn plan_rename(
 ) -> io::Result<RenamePlan> {
     plan_request(
         store,
+        graph,
         old,
         new,
         expected_path,
@@ -697,16 +700,18 @@ pub(super) fn plan_rename(
 /// planned once every page other than the source has dropped `new` from its
 /// alias lines (the dialog's first step, ordinary edits). Only O3's
 /// alias-held refusal is not raised; every other rule decides as for the
-/// rename itself, on this view. Read-only: the plan is never committed (the
+/// rename itself, on `graph`. Read-only: the plan is never committed (the
 /// rename after the edits plans again, on the edited files). Cost: one plan.
 pub(super) fn plan_released_rename(
     store: &Store,
+    graph: tine_store::WholeGraph,
     old: &str,
     new: &str,
     expected_path: Option<&str>,
 ) -> io::Result<RenamePlan> {
     plan_request(
         store,
+        graph,
         old,
         new,
         expected_path,
@@ -719,6 +724,7 @@ pub(super) fn plan_released_rename(
 
 fn plan_request(
     store: &Store,
+    graph: tine_store::WholeGraph,
     old: &str,
     new: &str,
     expected_path: Option<&str>,
@@ -730,9 +736,6 @@ fn plan_request(
         RenameChoice::MergeInto(into) => Some(into),
         _ => None,
     };
-    // The published view: the caller walks once per attempt
-    // (`refreshed_view`, in `multi_rename`'s reuse check).
-    let graph = view(store)?;
     // The planning context: every format decision below uses this config,
     // and commit checks it is still the view's (B2).
     let config = store.config();

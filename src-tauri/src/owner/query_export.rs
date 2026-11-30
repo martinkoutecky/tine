@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 use tine_graph_features::publish_query::{
     plan_query, publish_query_at, query_request_by_uuid, query_request_inline,
-    query_request_on_page, ExportReceipt,
+    query_request_on_page, selection_view, ExportReceipt,
 };
 use tine_store::Store;
 
@@ -30,9 +30,9 @@ pub(crate) enum Source {
     Page { page: String },
 }
 
-/// Run publication in the owning Store, preserving review and confirmation.
-/// UUID resolution reads indexed candidate documents; query evaluation and
-/// selected-page output retain the publisher's costs and refusal semantics.
+/// Run publication in the owning Store, preserving review and confirmation. The uuid and page
+/// lookups, review and confirm each read after one stat walk (`selection_view`, one stamp per
+/// graph file); query evaluation and selected-page output keep the publisher's costs and refusals.
 pub(crate) fn publish(
     store: &Store,
     args: Args,
@@ -47,9 +47,7 @@ pub(crate) fn publish(
             args.force,
         )),
         Source::Page { page } => {
-            let graph = store
-                .whole_graph()
-                .map_err(|e| format!("graph load failed: {e:?}"))?;
+            let graph = selection_view(store).map_err(|e| e.to_string())?;
             let id = super::verbs::resolve_read_page(&graph, &page).map_err(|e| e.message)?;
             query_request_on_page(&graph, &id, name, args.force)
         }

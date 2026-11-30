@@ -3,7 +3,7 @@
 use std::fs;
 use std::io;
 use std::path::Path;
-use tine_files::atomic_file::{atomic_write_new, atomic_write_with_check};
+use tine_files::atomic_file::atomic_write_new;
 use tine_files::directory_durability;
 use tine_files::no_replace::move_file_noreplace;
 
@@ -374,7 +374,7 @@ mod tests {
 /// each other's temp; the rename is still atomic. The temp is removed if the
 /// write fails, so a unique name never leaks an orphan behind.
 pub(crate) fn atomic_write(path: &Path, bytes: &[u8]) -> io::Result<()> {
-    atomic_write_with_check(path, bytes, || Ok(()))
+    tine_files::atomic_file::atomic_write(path, bytes)
 }
 
 /// Read–modify–write a small text file (config.edn, device settings) under a lock,

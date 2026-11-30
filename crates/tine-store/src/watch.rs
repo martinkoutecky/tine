@@ -1016,7 +1016,7 @@ impl WatchHandle {
         self.scan_refresh_with(DiffTrigger::Rescan)
     }
 
-    /// `scan_refresh` of graph text and config only (`Depth::PageStamps`):
+    /// `scan_refresh` of graph text and config only (`Store::plan_view`):
     /// on a ready graph neither the asset walk nor the `custom.css` stamp.
     pub(crate) fn scan_refresh_pages(&self) -> Result<(), LoadError> {
         self.scan_refresh_scoped(DiffTrigger::Rescan, false)
@@ -1486,7 +1486,7 @@ mod tests {
         }
         // The owner vanishes after accepting the forward, with no reply.
         *store.watch.core.forward.lock().unwrap() = Some(Box::new(|_, _| {}));
-        let result = store.refresh(crate::Depth::PageStamps);
+        let result = store.plan_view();
         store.close();
         assert!(
             matches!(result, Err(LoadError::Failed { reason }) if reason == "page owner stopped before observation")

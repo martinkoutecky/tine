@@ -34,6 +34,7 @@ let storage: Storage;
 
 beforeEach(() => {
   storage = new TestStorage();
+  vi.stubGlobal("localStorage", storage);
   setLauncherRankingEnabled(true);
   vi.restoreAllMocks();
 });
@@ -59,20 +60,20 @@ describe("Pinyin preference and relevance (GH #151)", () => {
   it("favorites and repeated choices cannot promote expansion over native fuzzy", () => {
     const native = item("native", "fuzzy");
     const expansion = { ...item("expansion", "transliteration"), adaptiveFavorite: true };
-    recordLauncherActivation("graph", "bj", "expansion", 100, storage);
-    recordLauncherActivation("graph", "bj", "expansion", 101, storage);
-    expect(rankLauncherItems("graph", "bj", [expansion, native], 101, storage)).toEqual([native, expansion]);
+    recordLauncherActivation("graph", "bj", "expansion", 100);
+    recordLauncherActivation("graph", "bj", "expansion", 101);
+    expect(rankLauncherItems("graph", "bj", [expansion, native], 101)).toEqual([native, expansion]);
   });
 });
 
 describe("bounded Ctrl+K frecency (GH #143)", () => {
   it("requires repetition and never crosses objective classes", () => {
     const items = [item("exact", "exact"), item("a", "prefix"), item("b", "prefix")];
-    recordLauncherActivation("graph", "ti", "b", 100, storage);
-    expect(rankLauncherItems("graph", "ti", items, 100, storage).map((x) => x.adaptiveIdentity))
+    recordLauncherActivation("graph", "ti", "b", 100);
+    expect(rankLauncherItems("graph", "ti", items, 100).map((x) => x.adaptiveIdentity))
       .toEqual(["exact", "a", "b"]);
-    recordLauncherActivation("graph", "ti", "b", 101, storage);
-    expect(rankLauncherItems("graph", "ti", items, 101, storage).map((x) => x.adaptiveIdentity))
+    recordLauncherActivation("graph", "ti", "b", 101);
+    expect(rankLauncherItems("graph", "ti", items, 101).map((x) => x.adaptiveIdentity))
       .toEqual(["exact", "b", "a"]);
   });
 
@@ -81,33 +82,33 @@ describe("bounded Ctrl+K frecency (GH #143)", () => {
     const ordinary = item("ordinary", "prefix");
     const favorite = { ...item("favorite", "prefix"), adaptiveFavorite: true };
     const weakerFavorite = { ...item("weaker-favorite", "substring"), adaptiveFavorite: true };
-    expect(rankLauncherItems("graph", "ti", [exact, ordinary, favorite, weakerFavorite], 100, storage)
+    expect(rankLauncherItems("graph", "ti", [exact, ordinary, favorite, weakerFavorite], 100)
       .map((x) => x.adaptiveIdentity))
       .toEqual(["exact", "favorite", "ordinary", "weaker-favorite"]);
     // Defend the contract even if a future producer accidentally interleaves
     // shallow rows; the ranking comparator must remain transitive.
-    expect(rankLauncherItems("graph", "ti", [ordinary, weakerFavorite, favorite, exact], 100, storage)
+    expect(rankLauncherItems("graph", "ti", [ordinary, weakerFavorite, favorite, exact], 100)
       .map((x) => x.adaptiveIdentity))
       .toEqual(["exact", "favorite", "ordinary", "weaker-favorite"]);
   });
 
   it("isolates queries and graphs, decays, resets, and obeys disable", () => {
     const items = [item("a", "body_evidence"), item("b", "body_evidence")];
-    recordLauncherActivation("one", "query", "b", 100, storage);
-    recordLauncherActivation("one", "query", "b", 101, storage);
-    expect(rankLauncherItems("one", "other", items, 101, storage)[0].adaptiveIdentity).toBe("a");
-    expect(rankLauncherItems("two", "query", items, 101, storage)[0].adaptiveIdentity).toBe("a");
-    resetLauncherRanking("one", storage);
-    expect(rankLauncherItems("one", "query", items, 101, storage)[0].adaptiveIdentity).toBe("a");
+    recordLauncherActivation("one", "query", "b", 100);
+    recordLauncherActivation("one", "query", "b", 101);
+    expect(rankLauncherItems("one", "other", items, 101)[0].adaptiveIdentity).toBe("a");
+    expect(rankLauncherItems("two", "query", items, 101)[0].adaptiveIdentity).toBe("a");
+    resetLauncherRanking("one");
+    expect(rankLauncherItems("one", "query", items, 101)[0].adaptiveIdentity).toBe("a");
     setLauncherRankingEnabled(false);
-    recordLauncherActivation("one", "query", "b", 102, storage);
-    recordLauncherActivation("one", "query", "b", 103, storage);
-    expect(rankLauncherItems("one", "query", items, 103, storage)[0].adaptiveIdentity).toBe("a");
+    recordLauncherActivation("one", "query", "b", 102);
+    recordLauncherActivation("one", "query", "b", 103);
+    expect(rankLauncherItems("one", "query", items, 103)[0].adaptiveIdentity).toBe("a");
   });
 
   it("keeps storage bounded and never writes while ranking", () => {
     for (let index = 0; index < 520; index += 1) {
-      recordLauncherActivation("graph", `q${index}`, `id${index}`, index, storage);
+      recordLauncherActivation("graph", `q${index}`, `id${index}`, index);
     }
     const key = storage.key(0)!;
     const parsed = JSON.parse(storage.getItem(key)!) as { records: unknown[] };
@@ -118,15 +119,14 @@ describe("bounded Ctrl+K frecency (GH #143)", () => {
       "q519",
       [item("id518", "fuzzy"), item("id519", "fuzzy")],
       520,
-      storage,
     );
     expect((storage as TestStorage).writes).toBe(writes);
   });
 
   it("shares adaptive history across canonically equivalent query forms", () => {
     const items = [item("a", "fuzzy"), item("b", "fuzzy")];
-    recordLauncherActivation("graph", "Cafe\u0301", "b", 100, storage);
-    recordLauncherActivation("graph", "Cafe\u0301", "b", 101, storage);
-    expect(rankLauncherItems("graph", "Café", items, 101, storage)[0].adaptiveIdentity).toBe("b");
+    recordLauncherActivation("graph", "Cafe\u0301", "b", 100);
+    recordLauncherActivation("graph", "Cafe\u0301", "b", 101);
+    expect(rankLauncherItems("graph", "Café", items, 101)[0].adaptiveIdentity).toBe("b");
   });
 });

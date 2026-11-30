@@ -130,11 +130,11 @@ fn a_file_delete_at_a_stale_revision_or_outside_the_pages_refuses_and_writes_not
     // An external editor or a sync delivery changes the file after the window read it.
     let external = "- edited elsewhere after the window loaded it\n";
     fs::write(root.path().join(SUBFOLDER), external).unwrap();
-    let error = with_session(&store, |host, session| {
+    let outcome = with_session(&store, |host, session| {
         pages::delete_page_file(&store, host, session, SUBFOLDER, &loaded)
     })
-    .unwrap_err();
-    assert_eq!(error.kind(), std::io::ErrorKind::NotFound);
+    .unwrap();
+    assert_eq!(outcome, PageOperation::Stale);
     assert_eq!(
         fs::read_to_string(root.path().join(SUBFOLDER)).unwrap(),
         external

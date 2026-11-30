@@ -39,6 +39,7 @@ import { pdfProbe } from "./pdfProbe";
 import { createPdfPinch } from "./pdfPinch";
 import { createWheelZoomAccumulator, highestPriorityPage, PDF_PREFETCH_PAGES, PDF_ZOOM_SETTLE_MS } from "./pdfRenderQueue";
 import { COLOR_RGB, COLOR_RGBA, type PdfTheme } from "./pdfViewerPalette";
+import { pref, setPref } from "../prefs";
 export { PDF_FIND_TEXT_CACHE_BYTES, PDF_FIND_PAGE_TEXT_BYTES, PDF_FIND_MATCH_CAP } from "./pdfFind";
 import {
   isPdfOwnershipCurrent,
@@ -48,8 +49,8 @@ import {
   trackPdfMutation,
   type PdfOwnership,
 } from "../pdfOwnership";
-import { PDF_THEME_KEY, MAX_PDF_PAGES, PDF_CANVAS_CACHE_PIXEL_BUDGET,
-  PDF_CANVAS_CACHE_PAGE_CAP, storedPdfTheme, isPdfPageRef,
+import { MAX_PDF_PAGES, PDF_CANVAS_CACHE_PIXEL_BUDGET,
+  PDF_CANVAS_CACHE_PAGE_CAP, isPdfPageRef,
   isPdfAreaModifier, pageDimensionsError, safeCanvasSize, cropPdfArea,
   errorMessage, renderPdfPage, type PendingArea, type PdfTarget } from "./pdfViewerPrimitives";
 import { newIntersectionObserver, requestFrame, useOwnerWindow } from "../windowRealm";
@@ -119,7 +120,7 @@ export function PdfViewer(props: {
   let pageInputFocused = false;
   let scrollRaf: (() => void) | undefined;
   let viewStateReady = false;
-  const [theme, setTheme] = createSignal<PdfTheme>(storedPdfTheme());
+  const [theme, setTheme] = createSignal<PdfTheme>(pref("pdfTheme"));
   const [settingsOpen, setSettingsOpen] = createSignal(false);
   const [outlineOpen, setOutlineOpen] = createSignal(false);
   const [outlineReady, setOutlineReady] = createSignal(false);
@@ -135,14 +136,7 @@ export function PdfViewer(props: {
   let disposed = false;
   let activeHighlightId: string | undefined;
 
-  const chooseTheme = (next: PdfTheme) => {
-    setTheme(next);
-    try {
-      window.localStorage.setItem(PDF_THEME_KEY, next);
-    } catch {
-      // The current mount still changes presentation when storage is unavailable.
-    }
-  };
+  const chooseTheme = (next: PdfTheme) => setTheme(setPref("pdfTheme", next));
 
   const toggleOutlineItem = (id: string) => {
     setExpandedOutlineIds((current) => {

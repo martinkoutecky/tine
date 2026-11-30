@@ -181,7 +181,7 @@ fn store::Store::path_for_os_handoff
 struct store::Day
 struct store::FileRev
 
-## Reads (ceiling: 23)
+## Reads (ceiling: 26)
 # Audit L8-03: the orphan-asset inventory moved from WholeGraph::referenced_assets
 # (parsed pages only, cannot read set-aside duplicate-day files or fail on an
 # unreadable one) to the store, which can; the WholeGraph question left the surface.
@@ -233,6 +233,13 @@ fn store::Store::whole_graph
 # GH #181: a one-shot lookup (a cold-start link) that misses in a served launch
 # checkpoint asks again after the launch diff, which may have added its target.
 fn store::Store::whole_graph_reconciled
+# The view a destructive plan reads (23 -> 26): `refresh(Depth)` answers a
+# revision, not a view, and `whole_graph` takes no walk, so neither can give the
+# plan a view a stat walk of the disk preceded; the type is what an orphan-asset
+# trash and `expect_view` require. `Depth::PageStamps` left the surface with it.
+struct store::PlanView
+fn store::Store::plan_view
+fn store::PlanView::latest
 struct store::PageRead
 
 ## Config (ceiling: 7)
@@ -730,7 +737,7 @@ field page_host::HostRead.bytes
 field page_host::HostRead.revision
 enum page_host::HostReadError
 # SB1-ACCEPT2 merge with SB2-DIAG: both branches added one re-export (13 -> 14).
-## Re-exports (ceiling: 17)
+## Re-exports (ceiling: 18)
 # SB1's existing app-facing directory identity/containment witness, above.
 use crate::root_binding::BoundDirectory
 use crate::storage_diag::DraftAdoptionReason
@@ -751,11 +758,13 @@ use transaction::model_check::{CheckPlan,Guarantee,RenameCheck}
 use transaction::refusal::Refusal
 use crate::publish::{PublishDest,PublishFailed,PublishReceipt,SiteWriter}
 use crate::restore::{RestoreFailed,RestoreFile,RestoreReport}
-use crate::store::{Area,Budget,Cancel,Change,ChangeKind,ConfigState,CorpusScope,Day,Depth,FacetPolicy,FileEntry,FileId,FileMeta,FileRev,GraphAccessInspection,GraphRev,Inventory,InventoryEntry,InventoryScope,IrAnswer,IrRequest,LinkTarget,Listing,LoadError,NameOwners,OpenError,OpenOptions,Origin,PageId,PageRead,PageReadSource,QueryError,Resolved,SaveBase,SearchRequest,Store,StoreError,Subscription,SubscriptionEnd,TrashKind,WatchBatch,WatchMode,WholeGraph,}
+use crate::store::{Area,Budget,Cancel,Change,ChangeKind,ConfigState,CorpusScope,Day,Depth,FacetPolicy,FileEntry,FileId,FileMeta,FileRev,GraphAccessInspection,GraphRev,Inventory,InventoryEntry,InventoryScope,IrAnswer,IrRequest,LinkTarget,Listing,LoadError,NameOwners,OpenError,OpenOptions,Origin,PageId,PageRead,PageReadSource,PlanView,QueryError,Resolved,SaveBase,SearchRequest,Store,StoreError,Subscription,SubscriptionEnd,TrashKind,WatchBatch,WatchMode,WholeGraph,}
 use store::tine_core::model::{FileId,PageId}
 # Card hB9Zjw: the inventory types moved beside their implementation in
 # store/inventory.rs (size ratchet seam); the same items, re-exported by store.
 use store::inventory::{Inventory,InventoryEntry,InventoryScope,LinkTarget}
+# The plan view lives beside its producer in store/plan_view.rs; the same item, re-exported by store.
+use store::plan_view::PlanView
 # GH #863: PageRead moved beside its producer in store/page_read.rs with its
 # source enum (size ratchet seam, as hB9Zjw); the same items, re-exported by store.
 use store::page_read::{PageRead,PageReadSource}

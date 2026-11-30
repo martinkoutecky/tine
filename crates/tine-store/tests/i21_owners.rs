@@ -176,8 +176,10 @@ const OWNERS: &[(&str, &str, usize, &str, &str)] = &[
     (
         "src-tauri/src/commands/file_merge.rs",
         "spawn_blocking(",
-        1,
-        "merge_pages command future (moved from commands.rs)",
+        // merge_pages and merge_duplicate_journal_day, each awaited by its
+        // command future.
+        2,
+        "merge_pages / merge_duplicate_journal_day command future",
         "caller awaits blocking result",
     ),
     (

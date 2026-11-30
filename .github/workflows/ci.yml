@@ -436,6 +436,9 @@ jobs:
       # (`_EMBED_INFO_PLIST` already defined).
       - name: macOS backup, file-lock and owner tests (A-ONE-HOST, A-DRAFT-DURABLE)
         run: "cargo test --no-fail-fast -p tine --lib --features custom-protocol -- backup:: file_lock:: owner:: owner_protection:: data_home:: root_identity:: host_retirement:: flight::tests::storage_report_is_copyable_and_private --nocapture"
+      - name: macOS tine-files tests (page replace exchange)
+        if: ${{ !cancelled() }}
+        run: cargo test --no-fail-fast -p tine-files
       - name: macOS resolved app-data storage acceptance
         if: ${{ !cancelled() }}
         run: |

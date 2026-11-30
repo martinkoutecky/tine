@@ -176,7 +176,7 @@ pub(crate) const OUTCOME_CANCELLED: &str = "cancelled";
 #[derive(Clone, Copy)]
 pub(crate) enum DiffTrigger {
     /// `refresh(Depth::Stamps)` on a ready graph: the rescan on return to the
-    /// window; also `Depth::PageStamps`, a page planner's walk.
+    /// window; also `Store::plan_view`, a destructive planner's walk.
     Rescan,
     /// `refresh` retrying a failed load.
     Recovery,

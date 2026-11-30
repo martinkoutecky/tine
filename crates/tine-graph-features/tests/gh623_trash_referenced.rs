@@ -83,3 +83,32 @@ fn other_trash_failures_stay_errors() {
     assert!(assets::trash_asset(&store, "gone.png").is_err());
     assert!(assets::trash_asset(&store, "../pages/P.md").is_err());
 }
+
+/// A page that uses the asset, written by another program a moment before
+/// the trash and not yet published (inside the watcher's debounce, or inside
+/// a poll period), keeps the asset: the trash reports `Referenced`. Before,
+/// the asset went to the trash and the page showed a broken image.
+#[test]
+fn an_unpublished_page_that_uses_the_asset_keeps_it() {
+    let _integration_guard = crate::integration_lock();
+    for watch in [tine_store::WatchMode::Notify, tine_store::WatchMode::Poll] {
+        let (root, store) = fixture(&[("pages/P.md", "- hi\n"), ("assets/x.png", "png")]);
+        store.set_watch_mode(watch);
+        // The mode change wakes the watcher; let that tick pass first.
+        std::thread::sleep(std::time::Duration::from_millis(400));
+        let published = store.whole_graph().unwrap().rev();
+        fs::write(
+            root.path().join("pages/New.md"),
+            "- uses ![a](../assets/x.png)\n",
+        )
+        .unwrap();
+        assert_eq!(store.whole_graph().unwrap().rev(), published, "{watch:?}");
+        assert_eq!(
+            assets::trash_asset(&store, "x.png").unwrap(),
+            TrashOutcome::Referenced,
+            "{watch:?}"
+        );
+        assert!(root.path().join("assets/x.png").exists(), "{watch:?}");
+        store.close();
+    }
+}

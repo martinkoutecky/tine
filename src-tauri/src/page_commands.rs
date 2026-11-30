@@ -168,6 +168,27 @@ pub(crate) async fn page_close(
     hosted(ctx, move |host| host.close(session, id, &key).err()).await
 }
 
+/// A page deletion inside autocommit's two commits (`git_settings::around`),
+/// then `gone` once it may have deleted. A refused, stale or waiting one
+/// changed nothing; a stale one, like a failed one, leaves only the first commit.
+pub(crate) fn around_delete(
+    root: &std::path::Path,
+    verb: impl FnOnce() -> String,
+    op: impl FnOnce() -> Result<PageOperation, String>,
+    gone: impl FnOnce(),
+) -> Result<PageOperation, String> {
+    let deleted = crate::git_settings::around(root, verb, || match op() {
+        Ok(PageOperation::Stale) => Err(Ok(PageOperation::Stale)),
+        done => done.map_err(Err),
+    })
+    .or_else(|failed| failed);
+    use PageOperation::{Refused, Stale, Waiting};
+    if !matches!(deleted, Ok(Refused | Stale | Waiting) | Err(_)) {
+        gone();
+    }
+    deleted
+}
+
 #[tauri::command]
 pub(crate) async fn page_delete(
     session: u64,
@@ -179,7 +200,7 @@ pub(crate) async fn page_delete(
 ) -> Result<PageOperation, String> {
     let slot = slot_for_context(&ctx)?;
     off_ui(move || {
-        crate::git_settings::around(
+        around_delete(
             &slot.root_key,
             || format!("Delete page \"{name}\""),
             || {
@@ -195,14 +216,11 @@ pub(crate) async fn page_delete(
                     .map_err(|error| error.to_string())
                 })?
             },
-        )
-        .inspect(|operation| {
-            // A refused or waiting delete changed nothing.
-            if !matches!(operation, PageOperation::Refused | PageOperation::Waiting) {
+            || {
                 let path: Vec<&str> = expected_path.as_deref().into_iter().collect();
                 crate::seen::page_gone(&app, &slot, Some(&name), &path);
-            }
-        })
+            },
+        )
     })
     .await
 }
@@ -220,7 +238,7 @@ pub(crate) async fn page_delete_file(
 ) -> Result<PageOperation, String> {
     let slot = slot_for_context(&ctx)?;
     off_ui(move || {
-        crate::git_settings::around(
+        around_delete(
             &slot.root_key,
             || format!("Delete file \"{path}\""),
             || {
@@ -235,12 +253,8 @@ pub(crate) async fn page_delete_file(
                     .map_err(|error| error.to_string())
                 })?
             },
+            || crate::seen::page_gone(&app, &slot, None, &[path.as_str()]),
         )
-        .inspect(|operation| {
-            if !matches!(operation, PageOperation::Refused | PageOperation::Waiting) {
-                crate::seen::page_gone(&app, &slot, None, &[path.as_str()]);
-            }
-        })
     })
     .await
 }
@@ -291,6 +305,7 @@ pub(crate) async fn page_wait(
             // `wait_published` answers only Applied, Pending or Refused.
             PageOperation::Pending
             | PageOperation::Waiting
+            | PageOperation::Stale
             | PageOperation::Uncertain
             | PageOperation::Superseded => None,
             PageOperation::Refused if stuck.is_empty() => Some(serde_json::json!(false)),

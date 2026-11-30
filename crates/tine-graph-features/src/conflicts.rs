@@ -759,11 +759,13 @@ pub fn resolve_sync_conflict(
         merge_base_rev,
         bases,
         pre_choice,
+        || Ok(()),
     )
 }
 
 /// The guarded two-file fold shared by a sync copy and a duplicate journal
-/// day, once the caller has proved the pairing: `conf` is merged into `win`
+/// day, once the pairing holds (`check`, run first in each plan, refuses it
+/// on the disk the plan reads): `conf` is merged into `win`
 /// per the row decisions and trashed recoverably. Unsaved input in either
 /// page is refused as a change on disk would be, so the fold never drops it.
 ///
@@ -784,6 +786,7 @@ fn fold_pair(
     merge_base_rev: Option<&str>,
     bases: &[String],
     pre_choice: &str,
+    check: impl Fn() -> io::Result<()>,
 ) -> io::Result<()> {
     const EXHAUSTED: &str = "conflict files changed repeatedly during merge";
     let page = store.as_page(win).ok_or_else(invalid_path)?;
@@ -823,6 +826,7 @@ fn fold_pair(
     };
     let mut copy_rev = None;
     let plan = || {
+        check()?;
         let fold = fold()?;
         if copy.is_none() {
             copy_rev = Some(fold.conf_rev.clone());
@@ -1070,33 +1074,29 @@ pub fn duplicate_journal_diff(
     sync_conflict_diff(store, canonical, stray, &[])
 }
 
-/// Fold one stray of a duplicate journal day into the day's canonical file per
-/// the reviewed row decisions and trash the stray recoverably, through the
-/// same guarded fold as a sync copy (revision guards, org round-trip firewall,
-/// one transaction). Refusals, each with its scenario: the two paths are not
-/// files of ONE duplicate day, or `canonical` is not that day's keeper (a stale
-/// review after sync-service delivery, an external rename or a journal-format
-/// change re-sorted the day; never a merge of two unrelated pages); a
-/// cross-format pair (malformed pairing: an Org body would be rewritten as
-/// Markdown or the reverse). Cost O(journal listing + both file bytes).
-#[allow(clippy::too_many_arguments)]
-pub fn resolve_duplicate_journal_day(
-    store: &Store,
-    host: &PageHost,
-    canonical: &str,
-    stray: &str,
-    decisions: &HashMap<String, String>,
-    base_rev: &str,
-    stray_rev: &str,
-    pre_choice: &str,
-) -> io::Result<()> {
+fn same_file() -> io::Error {
+    io::Error::new(
+        io::ErrorKind::InvalidInput,
+        "canonical and stray are the same file",
+    )
+}
+
+/// Refuses unless `canonical` is, on the walked disk, the keeper of a
+/// duplicate journal day that `stray` also claims: the one answer to which
+/// file a write that merges a stray into its day goes to. Refusals: the two
+/// paths are the same file or not files of ONE duplicate day, or `canonical`
+/// is not that day's keeper (a stale list after sync-service delivery, an
+/// external rename or a journal-format change re-sorted the day; never a
+/// merge of two unrelated pages). Both duplicate-day writes run it inside
+/// their host operation's plan, after its flush and on every replan, so the
+/// keeper it answers is the one on the disk the plan reads. Cost: one
+/// [`Store::plan_view`] (a stat walk of graph text) and the journal listing.
+fn duplicate_day_keeper(store: &Store, canonical: &str, stray: &str) -> io::Result<()> {
     let refuse = |kind, why| Err(io::Error::new(kind, why));
     if canonical == stray {
-        return refuse(
-            io::ErrorKind::InvalidInput,
-            "canonical and stray are the same file",
-        );
+        return Err(same_file());
     }
+    store.plan_view().map_err(crate::pages::load_error)?;
     let Some(day) = crate::journals::journal_conflicts(store)?
         .into_iter()
         .find(|day| day.files.iter().any(|file| file.path == canonical))
@@ -1121,12 +1121,33 @@ pub fn resolve_duplicate_journal_day(
             "that file is not the day's canonical file",
         );
     }
+    Ok(())
+}
+
+/// Fold one stray of a duplicate journal day into the day's canonical file per
+/// the reviewed row decisions and trash the stray recoverably, through the
+/// same guarded fold as a sync copy (revision guards, org round-trip firewall,
+/// one transaction). Refuses what [`duplicate_day_keeper`] refuses, and a
+/// cross-format pair (malformed pairing: an Org body would be rewritten as
+/// Markdown or the reverse). Cost per plan: the keeper check and both files'
+/// bytes.
+#[allow(clippy::too_many_arguments)]
+pub fn resolve_duplicate_journal_day(
+    store: &Store,
+    host: &PageHost,
+    canonical: &str,
+    stray: &str,
+    decisions: &HashMap<String, String>,
+    base_rev: &str,
+    stray_rev: &str,
+    pre_choice: &str,
+) -> io::Result<()> {
     let (keep, other) = (id(store, canonical)?, id(store, stray)?);
     if format(&keep) != format(&other) {
-        return refuse(
+        return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
             "a Markdown and an Org file of one day cannot be merged",
-        );
+        ));
     }
     fold_pair(
         store,
@@ -1137,7 +1158,27 @@ pub fn resolve_duplicate_journal_day(
         None,
         &[],
         pre_choice,
+        || duplicate_day_keeper(store, canonical, stray),
     )
+}
+
+/// Merge one stray of a duplicate journal day into the day's canonical file
+/// whole (blocks appended, aliases united) and trash the stray recoverably,
+/// through the file merge [`crate::pages::merge_pages`]. Refuses what
+/// [`duplicate_day_keeper`] refuses, writing nothing. Cost per plan: the
+/// keeper check and the merge.
+pub fn merge_duplicate_journal_day(
+    store: &Store,
+    host: &PageHost,
+    canonical: &str,
+    stray: &str,
+) -> io::Result<()> {
+    if canonical == stray {
+        return Err(same_file());
+    }
+    crate::pages::merge_pages_checked(store, host, stray, canonical, || {
+        duplicate_day_keeper(store, canonical, stray)
+    })
 }
 
 /// Block diff of a marker-bearing page's own sides: 3-way against the diff3

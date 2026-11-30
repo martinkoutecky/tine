@@ -418,8 +418,12 @@ export interface Backend {
    *  Uses the same single page-read IPC. */
   getPageByPath(path: string, source?: (value: import("./types").PageReadSource | null) => void): Promise<import("./types").PageRead | null>;
   /** Append the blocks of `src` (graph-root-relative path) onto `dst`, then trash
-   *  `src` — fold a duplicate-day stray into the canonical day (#21). */
+   *  `src`: the file merge of two claimants of one name. */
   mergePages(src: string, dst: string, kinds: EditKinds, saveFirst?: string): Promise<void>;
+  /** The file merge of a duplicate journal day's `stray` into its `canonical`
+   *  file (#21); refused, nothing written, when `canonical` no longer keeps the
+   *  day on disk. */
+  mergeDuplicateJournalDay(canonical: string, stray: string, kinds: EditKinds, saveFirst?: string): Promise<void>;
   /** Move a stray file (graph-root-relative path) to a uniquely-named page so it
    *  stops colliding and becomes normally navigable (#21). */
   renameFileToPage(path: string, newName: string, kind: "rename-page"): Promise<void>;

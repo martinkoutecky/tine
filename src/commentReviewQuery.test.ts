@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { buildPersistedSession, parsePersistedSession } from "./session";
 import { resetPaneLayoutToSingle } from "./panes";
 import { resetWorkspacesForTest } from "./workspaces";
-import { applySidebarSession, parseStoredSidebarItems, rightSidebar, rightSidebarOpen, setRightSidebar, sidebarItemKey, type SidebarItem, type SidebarQuery } from "./ui";
+import { applySidebarSession, rightSidebar, rightSidebarOpen, setRightSidebar, sidebarItemKey, type SidebarItem, type SidebarQuery } from "./ui";
 import { openCommentReviewInSidebar, openThreadsQuery, setCommentReviewAuthor } from "./commentReviewQuery";
 
 const fixture = JSON.parse(readFileSync(new URL("../crates/tine-store/tests/fixtures/comment-review-queries.json", import.meta.url), "utf8")) as {
@@ -84,12 +84,12 @@ describe("session restore", () => {
 
   it("round-trips through the localStorage copy", () => {
     setRightSidebar(items());
-    expect(parseStoredSidebarItems(localStorage.getItem("logseq-claude.rightSidebarItems"))).toEqual(items());
+    expect(JSON.parse(localStorage.getItem("logseq-claude.rightSidebarItems")!)).toEqual(items());
   });
 
   it("drops a kind this build does not know and restores the rest (a session written by a newer version)", () => {
-    const stored = JSON.stringify([{ kind: "timeline", scope: "page" }, ...items(), { kind: "query", scope: "everything", page: "", pageKind: "page" }]);
-    expect(parseStoredSidebarItems(stored)).toEqual(items());
+    applySidebarSession({ items: [{ kind: "timeline", scope: "page" }, ...items(), { kind: "query", scope: "everything", page: "", pageKind: "page" }] as SidebarItem[] });
+    expect(rightSidebar()).toEqual(items());
     const session = JSON.parse(JSON.stringify(buildPersistedSession())) as { rightSidebarItems?: unknown[] };
     session.rightSidebarItems = [{ kind: "timeline" }, ...items()];
     applySidebarSession(parsePersistedSession(JSON.stringify(session))!.sidebar);
@@ -102,6 +102,9 @@ describe("session restore", () => {
       { kind: "query", scope: "graph", page: "", pageKind: "other" },
       { kind: "query", scope: "graph", page: "", pageKind: "page", author: "" },
       { kind: "query", scope: "graph", page: 4, pageKind: "page" },
-    ]) expect(parseStoredSidebarItems(JSON.stringify([bad]))).toEqual([]);
+    ]) {
+      applySidebarSession({ items: [bad] as SidebarItem[] });
+      expect(rightSidebar()).toEqual([]);
+    }
   });
 });
