@@ -1255,7 +1255,7 @@ describe("SheetTable", () => {
     input!.value = "new";
     keydown(input!, "Enter");
 
-    // The head gets the row; the trailer row is refilled in place, not deleted (W1h, r7).
+    // The head gets the row; the trailer row is refilled in place, not deleted.
     expect(doc.byId.r1.raw).toBe("Task\nowner:: new\nbody line\nowner:: new");
     dispose();
   });

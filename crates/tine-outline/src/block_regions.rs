@@ -964,17 +964,17 @@ impl BlockRegions {
                 .filter(|p| p.key.eq_ignore_ascii_case(&key) && (!org || Some(p.region) == own))
                 .collect();
             // Rows the final quote swallowed are not accepted properties: OG loads
-            // them as quote text, so a write leaves them as they are and, when
-            // the key has no other row, adds one before the quote (GH #721 F1).
+            // them as quote text, so a write moves them before the quote, or the
+            // old value stays beside the new one (GH #721 F1).
             let swallowed = if org {
                 Vec::new()
             } else {
                 crate::swallowed_rows::swallowed_lines(raw, &key)
             };
-            let matching: Vec<_> = matching
+            let (stuck, matching): (Vec<_>, Vec<_>) = matching
                 .into_iter()
-                .filter(|p| !swallowed.contains(&p.line))
-                .collect();
+                .partition(|p| swallowed.contains(&p.line));
+            edits.extend(stuck.iter().map(|p| (p.line, String::new())));
             // Every row of the key gets the value; no line is deleted (W1).
             edits.extend(matching.iter().map(|p| p.refill(raw, &value)));
             // A legacy trailing user property also gets a row at the head.

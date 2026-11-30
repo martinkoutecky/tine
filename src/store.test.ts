@@ -2754,7 +2754,7 @@ describe("setBlockProperty placement & fence safety", () => {
     const b = blk("Title\nbody\nold:: legacy");
     load([b]);
     setBlockProperty(b.id, "old", "new");
-    // The head gets the row; the trailer row is refilled, not deleted (W1h, r7).
+    // The head gets the row; the trailer row is refilled, not deleted.
     expect(doc.byId[b.id].raw).toBe("Title\nold:: new\nbody\nold:: new");
     setBlockProperty(b.id, "old", null);
     expect(doc.byId[b.id].raw).toBe("Title\nbody");

@@ -431,7 +431,7 @@ mod tests {
     }
 
     /// The rows of the key the writer edits in place, and the quote-swallowed
-    /// rows it leaves (the writers' unchanged selection).
+    /// rows it deletes (the writers' selection).
     fn selected<'a>(
         page: bool,
         c: &Case,
@@ -459,11 +459,28 @@ mod tests {
 
     /// The input with `value` written into each row (W1: the span replaced, or
     /// an empty value inserted after the skipped run; G1: a space after the
-    /// delimiter when the gap before the value does not start with one), and
-    /// each row's line start in it.
-    fn written(raw: &str, rows: &[&block_regions::Property], value: &str) -> (String, Vec<usize>) {
+    /// delimiter when the gap before the value does not start with one) and
+    /// each quote-swallowed row deleted, and each written row's line start in it.
+    fn written(
+        raw: &str,
+        rows: &[&block_regions::Property],
+        stuck: &[&block_regions::Property],
+        value: &str,
+    ) -> (String, Vec<usize>) {
         let (mut out, mut at, mut starts) = (String::new(), 0, Vec::new());
-        for p in rows {
+        let mut all: Vec<_> = rows.iter().map(|p| (p, false)).collect();
+        all.extend(stuck.iter().map(|p| (p, true)));
+        all.sort_by_key(|(p, _)| p.line.0);
+        for (p, delete) in all {
+            if delete {
+                out.push_str(&raw[at..p.line.0]);
+                at = p.line.1;
+                if at == raw.len() && !raw.ends_with('\n') {
+                    // An unterminated last line goes with the line break before it.
+                    out.truncate(out.trim_end_matches('\n').trim_end_matches('\r').len());
+                }
+                continue;
+            }
             starts.push(p.line.0 + out.len() - at);
             let after_key = &raw[p.key_range.1..];
             let delimiter = raw.len() - after_key.trim_start_matches(':').len();
@@ -551,7 +568,7 @@ mod tests {
             return;
         }
         t.sets[usize::from(!page)] += 1;
-        let (want, mut starts) = written(&c.raw, &rows_in_place, typed);
+        let (want, mut starts) = written(&c.raw, &rows_in_place, &stuck, typed);
         // Add's head row, only where the block writer adds one before the
         // key's first row (a legacy trailer row).
         let mut added = None;
@@ -592,6 +609,13 @@ mod tests {
             keys
         };
         let mut want_keys = keys(&before);
+        for _ in &stuck {
+            let at = want_keys
+                .iter()
+                .position(|k| *k == c.key.to_lowercase())
+                .unwrap();
+            want_keys.remove(at);
+        }
         want_keys.extend(added.map(|_| c.key.to_lowercase()));
         want_keys.sort();
         if keys(&after) != want_keys {
@@ -611,9 +635,19 @@ mod tests {
                 .wrong
                 .push(format!("{name}: {out:?} reads {read:?}, typed {typed:?}"));
         }
+        // Every row of the key, the quote's recovered rows included (which paste
+        // and insertion read), has the new value: no old value stays beside it.
+        if let Some(old) = after
+            .iter()
+            .find(|p| p.key.eq_ignore_ascii_case(&c.key) && stored(&p.value) != typed)
+        {
+            return t
+                .wrong
+                .push(format!("{name}: {out:?} keeps {:?}", old.value));
+        }
         if !stuck.is_empty() {
-            // Swallowed lines stay byte-identical (`out == want` above); the
-            // AST, which folding reads, has the new value (W1h).
+            // Swallowed lines are deleted (`out == want` above); the AST, which
+            // folding reads, has the new value.
             t.stuck += 1;
             let text = tine_text::BlockText::titled(&out, crate::block_text::text_format(c.org));
             let ast: Vec<_> = (text.tree().iter())

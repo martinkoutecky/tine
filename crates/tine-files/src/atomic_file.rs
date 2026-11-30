@@ -770,9 +770,9 @@ impl PreparedWrite {
             }
             _ => {}
         }
-        Err(at("rename temporary file over target")(
-            io::Error::from_raw_os_error(libc::EISDIR),
-        ))
+        Err(at("rename temporary file over target")(io::Error::from(
+            io::ErrorKind::IsADirectory,
+        )))
     }
 
     fn rename(&mut self, create: bool) -> io::Result<()> {
