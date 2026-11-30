@@ -517,7 +517,10 @@ Restore checks the same binding before reserving recovery and before moving or
 creating each file. It checks a file's folders on directory handles, then
 creates the file through the shared no-replace create by path, so a folder
 renamed or replaced after that check is followed by path; the create is still
-no-replace and overwrites nothing. ModelFs has Gone/Replaced epochs and
+no-replace, so it overwrites no file already there, except on storage that
+refuses the exclusive rename (NFS, Android shared storage), where the shared
+`no_replace` fallback (an absence check, then a plain rename) can overwrite a
+file another program creates at the destination in between. ModelFs has Gone/Replaced epochs and
 syscall-boundary root faults; native tests replay phase-boundary root moves.
 Reopening also refuses to adopt a retiring Store whose binding is detached:
 it waits for that host's draft-preserving stop, then captures a fresh witness.
