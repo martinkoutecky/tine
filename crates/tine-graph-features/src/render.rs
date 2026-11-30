@@ -2330,7 +2330,7 @@ pub(crate) fn publish_graph(
     }
     let mut exported_ids = HashMap::with_capacity(public.len());
     for (name, kind, _, _) in &public {
-        if let tine_store::Resolved::Existing { id, .. } =
+        if let tine_names::Resolved::Existing { id, .. } =
             graph.whole.resolve(name, *kind == PageKind::Journal)
         {
             if let Some(slug) = slugs.get(&tine_core::refs::page_key(name)) {
@@ -2339,7 +2339,7 @@ pub(crate) fn publish_graph(
         }
     }
     for entry in &graph.whole.inventory(tine_store::InventoryScope::All).0 {
-        if let alias @ tine_store::Resolved::Alias { .. } = &entry.target {
+        if let alias @ tine_names::Resolved::Alias { .. } = &entry.target {
             if let Some(slug) = alias.page_owner().and_then(|owner| exported_ids.get(owner)) {
                 slugs
                     .entry(tine_core::refs::page_key(&entry.name))

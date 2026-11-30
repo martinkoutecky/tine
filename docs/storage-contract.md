@@ -52,9 +52,10 @@ becomes such a conflict copy, a directory moves back to its page's name when
 nothing stands there, anything else stays; nothing is deleted. One temporary
 file, two fsyncs and one rename per create, whether the source is bytes or a
 byte-capped open file (on Windows a graph folder's rename is write-through and
-its directory is not flushed). Restore's directory-handle copy and a streamed
-create's stage use the fixed form `.tine-{kind}-{unique}.tmp` instead (matched
-by its `.tine-` prefix and `.tmp` suffix alone). The watchers read the first
+its directory is not flushed). Restore creates each file through this same
+create. A streamed create's stage uses the fixed form `.tine-{kind}-{unique}.tmp`
+instead, as do temp files left by an earlier restore (matched by its `.tine-`
+prefix and `.tmp` suffix alone). The watchers read the first
 form through one parser (`parse_temp_name`), the second through
 `is_fixed_temp_name`, and skip both: the rename onto the real name is the
 change.
@@ -183,6 +184,7 @@ Printing a page (and its sheet inputs) reads the printed page through
 embeds, block references and queries from the last published view, which the
 watcher keeps current. It runs no graph-wide stamp refresh: an external edit to
 an embedded page that the watcher has not yet published prints as before it.
+A print waits for the launch diff and never prints from the launch checkpoint.
 
 `Store::read_is_current` compares a streaming descriptor with a fresh validated
 open using the existing cross-platform file-identity primitive, O(1). Verification
@@ -512,8 +514,14 @@ window as well. Initial open-time binding capture can itself race with root
 replacement, and weak identities may not distinguish it. There is no fresh
 creation-time root capture that substitutes for the original graph binding.
 No full native no-escape or original-parent sync guarantee covers these windows.
-Restore's capability path checks the same binding before reserving recovery and
-before moving or publishing each file. ModelFs has Gone/Replaced epochs and
+Restore checks the same binding before reserving recovery and before moving or
+creating each file. It checks a file's folders on directory handles, then
+creates the file through the shared no-replace create by path, so a folder
+renamed or replaced after that check is followed by path; the create is still
+no-replace, so it overwrites no file already there, except on storage that
+refuses the exclusive rename (NFS, Android shared storage), where the shared
+`no_replace` fallback (an absence check, then a plain rename) can overwrite a
+file another program creates at the destination in between. ModelFs has Gone/Replaced epochs and
 syscall-boundary root faults; native tests replay phase-boundary root moves.
 Reopening also refuses to adopt a retiring Store whose binding is detached:
 it waits for that host's draft-preserving stop, then captures a fresh witness.
@@ -747,8 +755,10 @@ complete baseline reconciles normally. This adds no persisted field or
 per-edit work, and never deletes or overwrites a graph file to repair a cache.
 
 `whole_graph_reconciled()` never serves the checkpoint: it waits for the launch
-diff, for graph-wide destructive operations and for a one-shot lookup that
-missed in the checkpoint (a cold-start `tine://` link, GH #181). The public operation
+diff, for graph-wide destructive operations, for a one-shot lookup that
+missed in the checkpoint (a cold-start `tine://` link, GH #181) and for every
+command-line answer taken through the CLI's view door (`owner::verbs::whole_graph`;
+`tine journal` does not use it). The public operation
 surface is 63 operations: the methods of `Store`, `Transaction` and `PagePlan` plus every
 public function taking either. `crates/tine-store/SURFACE.txt` budgets it per
 concept and `crates/tine-store/tests/shallow_ratchet.rs` keeps this count true.

@@ -1,6 +1,7 @@
 use std::fs;
 use tine_core::model::PageKind;
-use tine_store::{EditKind, PageId, Resolved, SaveBase, Store};
+use tine_names::Resolved;
+use tine_store::{EditKind, PageId, SaveBase, Store};
 
 /// Renames are the page host's (STEP3 §7): each runs through a host started
 /// for it under its own app data, as the app's graph binding runs one.
@@ -64,7 +65,7 @@ fn normalization_alias_opens_only_the_listed_disk_spelling() {
     store.whole_graph().unwrap();
     let read = store.page(&PageId::from(alias)).unwrap();
     assert_eq!(read.id.as_str(), listed);
-    let Resolved::Existing { id, others } = store.whole_graph().unwrap().resolve("café", false)
+    let Resolved::Existing { id, others, .. } = store.whole_graph().unwrap().resolve("café", false)
     else {
         panic!("the listed page must resolve");
     };
@@ -298,7 +299,7 @@ fn safe_new_filename_and_legacy_existing_path_keep_master_bytes() {
     let host_writer = crate::test_host_writer::HostWriter::start(&store);
     let title = "2026-07-23_18:01:20";
     let id = match store.whole_graph().unwrap().resolve(title, false) {
-        Resolved::Absent { id } => id,
+        Resolved::Absent { id, .. } => id,
         _ => panic!("new page expected"),
     };
     assert_eq!(id.as_str(), "pages/2026-07-23_18%3A01%3A20.md");
@@ -496,7 +497,7 @@ fn file_names_with_malformed_escapes_and_empty_namespace_parts_get_ogs_name() {
         }
         // Creating such a page: the proposed file reads back as that page.
         for name in ["%E9", "bad%E9", "lead", "50%25 of 100%"] {
-            let Resolved::Absent { id } = graph.resolve(&format!("{name} new"), false) else {
+            let Resolved::Absent { id, .. } = graph.resolve(&format!("{name} new"), false) else {
                 panic!("{name} new exists");
             };
             let stem = id

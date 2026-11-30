@@ -3,10 +3,8 @@ import { bulkCollapseTarget } from "../collapseToggle";
 import { For, Show, createEffect, type JSX } from "solid-js";
 import { createKeyedGroupCollapse } from "../referenceGroupCollapse";
 import { backend } from "../backend";
-import { openPage, openPageInNewTab } from "../router";
-import { openRouteInOtherPane } from "../panes";
-import { internalLinkAuxClick, internalLinkDest, internalLinkMouseDown } from "../linkGesture";
-import { openPageInSidebar, openPageContextMenu } from "../ui";
+import { linkAuxClick, linkMouseDown, open, whereOf } from "../navigation";
+import { openPageContextMenu } from "../ui";
 import { LiveRefGroup } from "./LiveRefGroup";
 import { shouldOpenTextContextMenu } from "../contextMenuPolicy";
 import { blockExternalId } from "../document";
@@ -72,15 +70,9 @@ export function BlockReferences(props: { id: string }): JSX.Element {
               ><ReferenceDisclosure collapsed={groupCollapsed(g)} /></button>
               <div
                 class="reference-page"
-                onMouseDown={internalLinkMouseDown}
-                onClick={(e) => {
-                  const dest = internalLinkDest(e);
-                  if (dest === "sidebar") openPageInSidebar(g.page, g.kind);
-                  else if (dest === "background") openPageInNewTab(g.page, g.kind);
-                  else if (dest === "pane") openRouteInOtherPane({ kind: "page", name: g.page, pageKind: g.kind });
-                  else openPage(g.page, g.kind);
-                }}
-                onAuxClick={(e) => internalLinkAuxClick(e, () => openPageInNewTab(g.page, g.kind))}
+                onMouseDown={linkMouseDown}
+                onClick={(e) => open({ name: g.page, pageKind: g.kind }, whereOf(e))}
+                onAuxClick={(e) => linkAuxClick(e, () => open({ name: g.page, pageKind: g.kind }, "background"))}
                 onContextMenu={(e) => {
                   if (!shouldOpenTextContextMenu(e.target)) return;
                   e.preventDefault();

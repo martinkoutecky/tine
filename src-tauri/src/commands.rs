@@ -20,7 +20,7 @@ use tine_graph_features::inventory_wire::{
 };
 use tine_graph_features::journals::{self, JournalFilenameMigration};
 use tine_graph_features::{config, search as graph_search, IncompleteTransaction as IncompleteTx};
-use tine_store::{PageId, Resolved, StoreError, WholeGraph};
+use tine_store::{PageId, StoreError, WholeGraph};
 #[cfg(test)]
 mod browser_core_fixture_tests;
 mod device_reads;
@@ -615,16 +615,10 @@ pub(crate) async fn export_query_subtrees(
     specs: Vec<tine_core::query::QueryExportSpec>,
     state: GraphContext<'_>,
 ) -> Result<tine_core::query::QueryExportBatch, String> {
-    let slot = slot_for_context(&state)?;
-    tauri::async_runtime::spawn_blocking(move || {
-        let view = slot
-            .store
-            .whole_graph()
-            .map_err(|e| format!("graph load failed: {e:?}"))?;
+    off_ui_graph_read(&state, move |view| {
         view.export_query_subtrees(&specs).map_err(query_error)
     })
     .await
-    .map_err(|error| error.to_string())?
 }
 
 #[tauri::command]

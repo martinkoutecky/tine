@@ -21,8 +21,7 @@ use tine_core::model::PageKind;
 /// The store names the shared code uses (`super::store_crate` there).
 mod store_crate {
     pub(crate) use crate::{
-        Cancel, InventoryEntry, InventoryScope, IrAnswer, IrRequest, LinkTarget, Resolved, Store,
-        WholeGraph,
+        Cancel, InventoryEntry, InventoryScope, IrAnswer, IrRequest, LinkTarget, Store, WholeGraph,
     };
 }
 
@@ -712,11 +711,11 @@ fn alias_header_cases() {
         let mut resolves = BTreeMap::new();
         for alias in &declared {
             let to = match view.resolve(alias, false) {
-                crate::Resolved::Existing { id, .. } => Some(id.as_str().to_owned()),
-                crate::Resolved::Alias { owners } => {
+                tine_names::Resolved::Existing { id, .. } => Some(id.as_str().to_owned()),
+                tine_names::Resolved::Alias { owners, .. } => {
                     owners.first().map(|id| id.as_str().to_owned())
                 }
-                crate::Resolved::Absent { .. } => None,
+                tine_names::Resolved::Absent { .. } => None,
             };
             resolves.insert(alias.clone(), to);
         }

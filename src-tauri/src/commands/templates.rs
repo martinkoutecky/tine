@@ -1,7 +1,7 @@
 //! Early answers for an empty today's daily template (BqbeQ): the configured
 //! template and the absent day's file id, without waiting for the graph-wide
 //! parse when the graph's files settle them.
-use super::{GraphSlot, PageKind, Resolved, ResolvedWire, StoreError, WholeGraph};
+use super::{GraphSlot, PageKind, ResolvedWire, StoreError, WholeGraph};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use tine_core::model::TemplateDto;
@@ -47,7 +47,7 @@ pub(super) fn early_absent_journal(
         return None;
     }
     match tine_graph_features::journals::absent_journal_id(&slot.store, name) {
-        Ok(Some(id)) => Some(Ok(Resolved::Absent { id }.into())),
+        Ok(Some(id)) => Some(Ok(ResolvedWire::Absent { id: id.to_string() })),
         Err(StoreError::Closed) => Some(Err("graph load failed: Closed".to_owned())),
         // Claimed, not a day, or a read error: the graph-wide answer decides.
         Ok(None) | Err(_) => None,

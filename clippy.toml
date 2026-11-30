@@ -3,5 +3,11 @@
 # scripts/arch/ban-owners.txt. A wrapper that hands the item on is caught by the public-interface rules
 # (scripts/arch/api-rules.tsv), so the two lists work together. A question another check already answers
 # gets no ban here: crates/tine-core/tests/lsdoc_parse_boundary.rs decides who may call lsdoc::parse.
-disallowed-methods = []
+disallowed-methods = [
+    { path = "tine_names::Resolved::claimed", reason = "only the index builds a name's answer from its lists; read one through `WholeGraph::resolve`" },
+    { path = "tine_names::Resolved::declared", reason = "only the index builds a name's answer from its lists; read one through `WholeGraph::resolve`" },
+    { path = "tine_names::Resolved::absent", reason = "only the index builds a name's answer from its lists; read one through `WholeGraph::resolve`" },
+    { path = "tine_names::Resolved::absent_page", reason = "only the index builds a name's answer from its lists; read one through `WholeGraph::resolve`" },
+    { path = "tine_names::Resolved::absent_day", reason = "only the index builds a name's answer from its lists; read one through `WholeGraph::resolve`" },
+]
 disallowed-types = []

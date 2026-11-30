@@ -138,7 +138,7 @@ it("restores each tab's own position when the rendered route has the same value"
   await runFrames(2);
   const firstTab = router.activeId();
   const renderedRoute = router.route();
-  router.openPageInNewTab("Deep", "page", undefined, true);
+  router.openInNewTab({ kind: "page", name: "Deep", pageKind: "page" }, true);
   router.restoreScrollFor(renderedRoute);
   await runFrames(1);
   expect(scroller.scrollTop).toBe(0);
@@ -169,7 +169,7 @@ it("remembers deliberate user scrolling after an interrupted restore", async () 
 it("remembers the reader's new position after a background tab closes during the restore", async () => {
   const router = await leaveDeepPage();
   const shown = router.activeId();
-  router.openPageInNewTab("Background", "page");
+  router.openInNewTab({ kind: "page", name: "Background", pageKind: "page" });
   const background = router.tabs().find((tab) => tab.id !== shown)!.id;
   await router.closeTab(background);
   height = 20_000;
@@ -304,7 +304,7 @@ it("ends once position and height have held, so a later user scroll is left alon
 
 it("a stable route() read searches no tabs, however many are open", () => {
   const router = createPaneRouter(`restore-test-${Math.random()}`);
-  for (let i = 0; i < 300; i++) router.openPageInNewTab(`Tab ${i}`, "page", undefined, true);
+  for (let i = 0; i < 300; i++) router.openInNewTab({ kind: "page", name: `Tab ${i}`, pageKind: "page" }, true);
   const search = vi.spyOn(Array.prototype, "find");
   const searchIndex = vi.spyOn(Array.prototype, "findIndex");
   try {

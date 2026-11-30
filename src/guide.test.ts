@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { backend } from "./backend";
 import { copyGuideIntoGraph, ensureGuidePagesLoaded, maybeShowGuideAnnouncement, openGuide } from "./guide";
 import * as router from "./router";
+import * as navigation from "./navigation";
 import { dismissToast, setToasts, toasts } from "./toasts";
 import { graphMeta, pageInventoryRev, setGraphMeta } from "./graphSession";
 import { resetStore } from "./document";
@@ -147,7 +148,7 @@ describe("guide copy inventory", () => {
 describe("I-20: Guide navigation belongs to the surface that asked", () => {
   it("opens the Guide in a new tab when nothing moved", async () => {
     vi.spyOn(backend(), "guidePages").mockResolvedValue([]);
-    const open = vi.spyOn(router, "openPageInNewTab").mockImplementation(() => {});
+    const open = vi.spyOn(navigation, "open").mockImplementation(() => {});
     await seedMeta("/mock/guide-open-same");
     await openGuide();
     expect(open).toHaveBeenCalledOnce();
@@ -155,7 +156,7 @@ describe("I-20: Guide navigation belongs to the surface that asked", () => {
   it("does not open a Guide tab after the user moved to another route while it loaded", async () => {
     let finish!: (pages: GuidePage[]) => void;
     vi.spyOn(backend(), "guidePages").mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
-    const open = vi.spyOn(router, "openPageInNewTab").mockImplementation(() => {});
+    const open = vi.spyOn(navigation, "open").mockImplementation(() => {});
     await seedMeta("/mock/guide-open-moved");
     const pending = openGuide();
     router.openPage("Elsewhere (open test)");

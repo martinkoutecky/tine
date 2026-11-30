@@ -6,7 +6,7 @@ import { BlockList } from "./BlockList";
 import { CommentSurface } from "./CommentSurface";
 import { resizeSidebar, commitSidebarWidth, setLeftSidebarReserve } from "../sidebarSizing";
 import { For, Match, Show, Switch, createEffect, createSignal, createUniqueId, onCleanup, type JSX } from "solid-js";
-import { rightSidebar, rightSidebarOpen, toggleRightSidebar, closeRightSidebarItem, closeOtherRightSidebarItems, collapseOtherRightSidebarItems, moveRightSidebarItem, closeAllRightSidebarItems, setRightSidebarItemCollapsed, setAllRightSidebarItemsCollapsed, rightSidebarWidth, sidebarOpen, sidebarWidth, sidebarItemKey, adoptResolvedPageName, registerRightSidebarClosePreparation, replaceSidebarBlock, openBlockInSidebar, type SidebarBlock, type SidebarItem, type SidebarQuery } from "../ui";
+import { rightSidebar, rightSidebarOpen, toggleRightSidebar, closeRightSidebarItem, closeOtherRightSidebarItems, collapseOtherRightSidebarItems, moveRightSidebarItem, closeAllRightSidebarItems, setRightSidebarItemCollapsed, setAllRightSidebarItemsCollapsed, rightSidebarWidth, sidebarOpen, sidebarWidth, sidebarItemKey, adoptResolvedPageName, registerRightSidebarClosePreparation, replaceSidebarBlock, type SidebarBlock, type SidebarItem, type SidebarQuery } from "../ui";
 import { replaceSidebarItem } from "../sidebarReplace";
 import { beginRowReorderDrag, rowReorderClickSuppressed, type RowDropTarget } from "./rowReorder";
 import "../styles/rightSidebarReorder.css";
@@ -15,12 +15,10 @@ import { mobileDrawerMode } from "../mobileDrawers";
 import { dismissOnOutsidePointer, registerTransientLayer } from "../transientLayers";
 import { FloatingPortal } from "./FloatingPortal";
 import { MobileDrawerPanel, dismissDrawerAndRestore } from "./MobileDrawerShell";
-import { openPageTarget, openPageAtBlock, openPageTargetInNewTab, openInNewTab } from "../router";
 import { InlineText } from "../render/inline";
 import { visibleBody } from "../render/block";
 import { nearestAncestors } from "../render/blockTrail";
-import { openRouteInOtherPane } from "../panes";
-import { internalLinkAuxClick, internalLinkDest, internalLinkMouseDown } from "../linkGesture";
+import { linkAuxClick, linkMouseDown, open as openAt, whereOf } from "../navigation";
 import { EmojiText } from "../render/emoji";
 import { pageIcon } from "../pageIconBatch";
 import { PageIcon } from "./PageIcon";
@@ -394,7 +392,7 @@ function ItemActions(props: { index: number; surfaceKey: string; page?: { name: 
               <button type="button" role="menuitem" data-right-sidebar-item-action="collapse-others" onClick={run(() => { prepareOthers(); collapseOtherRightSidebarItems(props.index); })}>{t("right-sidebar-collapse-others")}</button>
             </Show>
             <Show when={props.page}>
-              {(p) => <button type="button" role="menuitem" data-right-sidebar-item-action="open-as-page" onClick={run(() => openPageTarget({ name: p().name, pageKind: p().pageKind, path: p().path }))}>{t("right-sidebar-open-as-page")}</button>}
+              {(p) => <button type="button" role="menuitem" data-right-sidebar-item-action="open-as-page" onClick={run(() => openAt({ name: p().name, pageKind: p().pageKind, path: p().path }))}>{t("right-sidebar-open-as-page")}</button>}
             </Show>
           </div>
         </FloatingPortal>
@@ -421,6 +419,7 @@ function PageItem(props: {
     const loaded = pageByName(props.item.name);
     return props.item.path && loaded?.id !== props.item.path ? undefined : loaded;
   };
+  const target = () => ({ name: props.item.name, pageKind: props.item.pageKind, path: props.item.path });
   const bodyId = `rs-item-body-${createUniqueId()}`;
   return (
     <div class="rs-item" data-sidebar-surface={props.surfaceKey} data-row-index={props.row.index} classList={{ collapsed: props.collapsed, "row-drop-before": props.row.before(), "row-drop-after": props.row.after() }}>
@@ -428,17 +427,13 @@ function PageItem(props: {
         <button class="rs-item-toggle" type="button" aria-label={props.collapsed ? t("right-sidebar-expand-sidebar-item") : t("right-sidebar-collapse-sidebar-item")} aria-expanded={!props.collapsed} aria-controls={bodyId} data-right-sidebar-item-toggle onClick={(event) => props.onToggle(event.currentTarget)}>
           <span aria-hidden="true">▸</span>
         </button>
-        <a class="rs-item-title" onMouseDown={internalLinkMouseDown} onClick={(e) => {
+        <a class="rs-item-title" onMouseDown={linkMouseDown} onClick={(e) => {
           if (rowReorderClickSuppressed()) return;
-          const target = { name: props.item.name, pageKind: props.item.pageKind, path: props.item.path };
           // The shift destination (right sidebar) is meaningless for a title
           // already IN the sidebar, so it keeps the ordinary navigation.
-          const dest = internalLinkDest(e);
-          if (dest === "background") openPageTargetInNewTab(target);
-          else if (dest === "pane") openRouteInOtherPane({ kind: "page", ...target });
-          else openPageTarget(target);
-        }} onAuxClick={(e) => internalLinkAuxClick(e, () =>
-          openPageTargetInNewTab({ name: props.item.name, pageKind: props.item.pageKind, path: props.item.path }))}>
+          const where = whereOf(e);
+          openAt(target(), where === "sidebar" ? "here" : where);
+        }} onAuxClick={(e) => linkAuxClick(e, () => openAt(target(), "background"))}>
           <Show when={pageIcon(props.item.name)}>{icon => <><PageIcon value={icon()} name={props.item.name} />{" "}</>}</Show><EmojiText text={props.item.name} />
         </a>
         <ItemActions index={props.row.index} surfaceKey={props.surfaceKey} page={props.item} collapsed={props.collapsed} onClose={props.onClose} />
@@ -521,13 +516,10 @@ function BlockItem(props: {
   const openCrumb = (aid: string, event: MouseEvent) => {
     if (rowReorderClickSuppressed()) return;
     const ref = blockPositionRef(blockRef(aid));
-    const dest = internalLinkDest(event);
-    const where = { ...(ref.path ? { path: ref.path } : {}), ...(ref.blockPos ? { blockPos: [...ref.blockPos] } : {}) };
-    const route = { kind: "page" as const, name: ref.page, pageKind: ref.pageKind, block: ref.uuid, ...where };
-    if (dest === "sidebar") openBlockInSidebar(ref);
-    else if (dest === "background") openInNewTab(route);
-    else if (dest === "pane") openRouteInOtherPane(route);
-    else replaceSidebarItem(props.item as SidebarBlock, { kind: "block", uuid: ref.uuid, page: ref.page, pageKind: ref.pageKind, ...where, collapsed: false });
+    const at = { ...(ref.path ? { path: ref.path } : {}), ...(ref.blockPos ? { blockPos: [...ref.blockPos] } : {}) };
+    const where = whereOf(event);
+    if (where === "here") replaceSidebarItem(props.item as SidebarBlock, { kind: "block", uuid: ref.uuid, page: ref.page, pageKind: ref.pageKind, ...at, collapsed: false });
+    else openAt({ name: ref.page, pageKind: ref.pageKind, block: ref.uuid, ...at }, where);
   };
   const bodyId = `rs-item-body-${createUniqueId()}`;
   return (
@@ -538,12 +530,12 @@ function BlockItem(props: {
         </button>
         <a
           class="rs-item-title"
-          onClick={() => rowReorderClickSuppressed() || openPageAtBlock({
+          onClick={() => rowReorderClickSuppressed() || openAt({
             name: props.item.page,
             pageKind: props.item.pageKind,
             block: props.item.uuid,
             path: props.item.path,
-          })}
+          }, "here", { show: "in-page" })}
           title={t("right-sidebar-on", { page: String(props.item.page) })}
         >
           {title()}
@@ -557,8 +549,8 @@ function BlockItem(props: {
               {(aid) => (
                 <>
                   <span class="crumb-sep">›</span>
-                  <a class="rs-crumb" onMouseDown={internalLinkMouseDown} onClick={(e) => openCrumb(aid, e)}
-                    onAuxClick={(e) => internalLinkAuxClick(e, () => openCrumb(aid, e))}>
+                  <a class="rs-crumb" onMouseDown={linkMouseDown} onClick={(e) => openCrumb(aid, e)}
+                    onAuxClick={(e) => linkAuxClick(e, () => openCrumb(aid, e))}>
                     <InlineText text={visibleBody(docNode(aid)?.raw ?? "", formatForBlock(aid))[0] || "…"} format={formatForBlock(aid)} />
                   </a>
                 </>

@@ -50,8 +50,10 @@ vi.mock("./Rendered", () => ({
     return m ? { kind: "query", inner: m[1] } : null;
   },
 }));
+vi.mock("../navigation", () => ({
+  open: (target: { name: string }, where: string) => (where === "sidebar" ? h.sidebar : h.opened).push(target.name),
+}));
 vi.mock("../ui", () => ({
-  openPageInSidebar: (name: string) => h.sidebar.push(name),
   agendaQuery: () => "query (agenda)",
   agendaTql: () => "agenda tql",
 }));

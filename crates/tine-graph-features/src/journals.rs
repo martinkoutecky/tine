@@ -351,7 +351,7 @@ fn indexed_feed_entries(
             .0
             .iter()
             .filter_map(|entry| {
-                let tine_store::Resolved::Existing { id, .. } = &entry.target else {
+                let tine_names::Resolved::Existing { id, .. } = &entry.target else {
                     return None;
                 };
                 Some((entry.day?, id.clone()))
@@ -719,7 +719,7 @@ fn indexed_days_through(graph: &tine_store::WholeGraph, cutoff: Day) -> Vec<(Day
         .iter()
         .filter_map(|entry| {
             let day = entry.day.filter(|day| *day <= cutoff)?;
-            let tine_store::Resolved::Existing { id, .. } = &entry.target else {
+            let tine_names::Resolved::Existing { id, .. } = &entry.target else {
                 return None;
             };
             entry.is_journal.then(|| (day, id.clone()))

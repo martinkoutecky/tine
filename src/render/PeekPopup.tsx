@@ -1,5 +1,5 @@
 import { For, Show, children, createContext, createEffect, createSignal, createUniqueId, onCleanup, onMount, type JSX } from "solid-js";
-import { openInNewTab } from "../router";
+import { open } from "../navigation";
 import { t } from "../i18n";
 import { contextMenu, openPageContextMenu } from "../ui";
 import { PagePropertyValue } from "../components/PagePropertyValue";
@@ -142,7 +142,7 @@ export function PeekPopup(props: {
   });
   const openSource = (block?: string) => {
     if (!props.page) return;
-    openInNewTab({ kind: "page", name: props.page, pageKind: props.pageKind ?? "page", ...(block ? { block } : {}) }, true);
+    open({ name: props.page, pageKind: props.pageKind ?? "page", block }, "tab");
     props.onDismiss();
   };
 

@@ -247,7 +247,7 @@ mod tests {
                 .0
                 .iter()
                 .map(|entry| {
-                    let Resolved::Existing { id, others } = &entry.target else {
+                    let Resolved::Existing { id, others, .. } = &entry.target else {
                         panic!("active file target")
                     };
                     assert!(others.is_empty());

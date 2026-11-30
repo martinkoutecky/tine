@@ -1,5 +1,6 @@
 use tine_core::model::PageKind;
-use tine_store::{PageId, Resolved, Store};
+use tine_names::Resolved;
+use tine_store::{PageId, Store};
 
 /// CM-DAYFILE and CM-ORDER (D-20261111-CMR14, D-20261110-CM): a pages file
 /// whose effective name is a date is that day's journal where it lies, and a
@@ -100,7 +101,7 @@ fn day_opens(root: &std::path::Path, names: &[&str]) -> Vec<(String, String, Str
         .zip(cold)
         .map(|(name, cold)| {
             let ready = match view.resolve(name, true) {
-                Resolved::Existing { id, others } => std::iter::once(id)
+                Resolved::Existing { id, others, .. } => std::iter::once(id)
                     .chain(others)
                     .map(|id| id.as_str().to_owned())
                     .collect::<Vec<_>>()

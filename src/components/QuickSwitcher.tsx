@@ -7,14 +7,15 @@ import { backend } from "../backend";
 import { bindingIdentity, captureBinding } from "../binding";
 import { bindingOwner, graphOwner, latestOwner, readOwned, writeOwned, type Owned } from "../owned";
 import { coalescedRead } from "../coalescedRead";
-import { switcherOpen, closeSwitcher, switcherMode, switcherEmbryo, switcherPrefill, switcherPluginBlock, recentPages, isFavorite, openPageInSidebar, openBlockInSidebar, openPageContextMenu } from "../ui";
+import { switcherOpen, closeSwitcher, switcherMode, switcherEmbryo, switcherPrefill, switcherPluginBlock, recentPages, isFavorite, openPageContextMenu } from "../ui";
+import { open, type OpenTarget } from "../navigation";
 import { createLongPress } from "../render/longPress";
 import { shouldOpenTextContextMenu } from "../contextMenuPolicy";
 import { graphMeta } from "../graphSession";
 import { pushToast } from "../toasts";
-import { openPage, openPageTarget, openPageAtBlock, openPageInNewTab, openFile, openInNewTab, route, type PageTarget } from "../router";
+import { openPage, openPageTarget, route, type PageTarget } from "../router";
 import { paletteCommands } from "../keybindings";
-import { closePane, focusPane, focusedRouter, layoutPaneIds, openRouteInOtherPane, paneRouter } from "../panes";
+import { closePane, focusPane, focusedRouter, layoutPaneIds, paneRouter } from "../panes";
 import { fuzzyScore } from "../editor/autocomplete";
 import { SEARCH_SYNTAX } from "../editor/searchQuery";
 import { EmojiText } from "../render/emoji";
@@ -344,7 +345,8 @@ export function QuickSwitcher(): JSX.Element {
     recordChoice(it);
     switch (it.t) {
       case "page":
-        it.path ? openFile(it.path, it.name, it.pageKind) : openPage(it.name, it.pageKind);
+      case "block":
+        open(hitTarget(it), "here", { show: "in-page" });
         break;
       case "create":
         void createPage(it.name);
@@ -353,13 +355,13 @@ export function QuickSwitcher(): JSX.Element {
         closeSwitcher();
         it.run();
         return;
-      case "block":
-        if (it.pageHeader) it.path ? openFile(it.path, it.page, it.pageKind) : openPage(it.page, it.pageKind);
-        else openPageAtBlock(it.page, it.pageKind, it.blockId, it.path);
-        break;
     }
     closeSwitcher();
   };
+
+  const hitTarget = (it: Extract<Item, { t: "page" | "block" }>): OpenTarget => it.t === "page"
+    ? { name: it.name, pageKind: it.pageKind, path: it.path }
+    : { name: it.page, pageKind: it.pageKind, path: it.path, block: it.pageHeader ? undefined : it.blockId };
 
   const recordChoice = (it: Item) => {
     if (it.t !== "page" && it.t !== "block") return;
@@ -371,19 +373,16 @@ export function QuickSwitcher(): JSX.Element {
     const router = paneRouter(paneId);
     switch (it.t) {
       case "page":
-        it.path ? router.openFile(it.path, it.name, it.pageKind) : router.openPage(it.name, it.pageKind);
+      case "block":
+        open(hitTarget(it), "here", { router, show: "in-page" });
         break;
       case "create":
         {
           const created = await createPageFile(it.name);
           if (created.kind === "stale") return;
           const target = created.value;
-          target?.path ? router.openFile(target.path, target.name, target.pageKind) : router.openPage(it.name, "page");
+          open(target?.path ? target : { name: it.name, pageKind: "page" }, "here", { router });
         }
-        break;
-      case "block":
-        if (it.pageHeader) it.path ? router.openFile(it.path, it.page, it.pageKind) : router.openPage(it.page, it.pageKind);
-        else router.openPageAtBlock(it.page, it.pageKind, it.blockId, it.path);
         break;
       case "command":
         it.run();
@@ -397,21 +396,19 @@ export function QuickSwitcher(): JSX.Element {
     recordChoice(it);
     switch (it.t) {
       case "page":
-        openRouteInOtherPane({ kind: "page", name: it.name, pageKind: it.pageKind, path: it.path });
+      case "block":
+        open(hitTarget(it), "pane");
         break;
       case "create":
         {
           const created = await createPageFile(it.name);
           if (created.kind === "stale") return;
           const target = created.value;
-          openRouteInOtherPane({ kind: "page", name: target?.name ?? it.name, pageKind: target?.pageKind ?? "page", path: target?.path });
+          open({ name: target?.name ?? it.name, pageKind: target?.pageKind ?? "page", path: target?.path }, "pane");
         }
         break;
       case "command":
         it.run();
-        break;
-      case "block":
-        openRouteInOtherPane({ kind: "page", name: it.page, pageKind: it.pageKind, block: it.pageHeader ? undefined : it.blockId, path: it.path });
         break;
     }
     closeSwitcher();
@@ -419,15 +416,9 @@ export function QuickSwitcher(): JSX.Element {
 
   const chooseSidebar = async (it: Extract<Item, { t: "page" | "block" }>) => {
     recordChoice(it);
-    if (it.t === "page") {
-      openPageInSidebar(it.name, it.pageKind, it.path);
-    } else if (it.pageHeader) {
-      openPageInSidebar(it.page, it.pageKind, it.path);
-    } else {
-      // Search results can target a page that is not loaded in the frontend.
-      // Opening is read-only (OG writes an id:: only when a reference is created).
-      openBlockInSidebar({ uuid: it.blockId, page: it.page, pageKind: it.pageKind, path: it.path });
-    }
+    // Search results can target a page that is not loaded in the frontend.
+    // Opening is read-only (OG writes an id:: only when a reference is created).
+    open(hitTarget(it), "sidebar");
     closeSwitcher();
   };
 
@@ -437,13 +428,7 @@ export function QuickSwitcher(): JSX.Element {
   // create/command have no background-tab meaning, so they're ignored.
   const openInBackground = async (it: Item) => {
     recordChoice(it);
-    if (it.t === "page")
-      it.path
-        ? openInNewTab({ kind: "page", name: it.name, pageKind: it.pageKind, path: it.path })
-        : openPageInNewTab(it.name, it.pageKind);
-    else if (it.t === "block") openInNewTab({
-      kind: "page", name: it.page, pageKind: it.pageKind, block: it.pageHeader ? undefined : it.blockId, path: it.path,
-    });
+    if (it.t === "page" || it.t === "block") open(hitTarget(it), "background");
   };
 
   // `stale` means the graph changed while the page was being created: the caller

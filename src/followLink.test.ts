@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { followLinkUnderCaret, openLinkUnderCaretInSidebar } from "./followLink";
 import * as router from "./router";
-import * as ui from "./ui";
+import * as navigation from "./navigation";
 import { backend } from "./backend";
 import { setToasts, toasts } from "./toasts";
 import { setFileNameFormat } from "./render/pageRefs";
@@ -14,16 +14,15 @@ afterEach(() => { vi.restoreAllMocks(); setToasts([]); });
 // :editor/open-link-in-sidebar (mod+shift+o).
 describe("follow the link at the caret", () => {
   it("routes cached Org file links with the current graph filename format in the page and sidebar", () => {
-    const openPage = vi.spyOn(router, "openPage").mockImplementation(() => {});
-    const sidebar = vi.spyOn(ui, "openPageInSidebar").mockImplementation(() => {});
+    const go = vi.spyOn(navigation, "open").mockImplementation(() => {});
     const deps = { read: read("see [[file:./Ten___Child.org][ten]]", 12, "org") };
     try {
       for (const [codec, target] of [["legacy", "Ten___Child"], ["triple-lowbar", "Ten/Child"], ["legacy", "Ten___Child"]]) {
         setFileNameFormat(codec);
         expect(followLinkUnderCaret(deps)).toBe(true);
-        expect(openPage).toHaveBeenLastCalledWith(target);
+        expect(go).toHaveBeenLastCalledWith({ name: target, pageKind: "page" }, "here");
         expect(openLinkUnderCaretInSidebar(deps)).toBe(true);
-        expect(sidebar).toHaveBeenLastCalledWith(target);
+        expect(go).toHaveBeenLastCalledWith({ name: target, pageKind: "page" }, "sidebar");
       }
     } finally {
       setFileNameFormat("legacy");
@@ -31,27 +30,27 @@ describe("follow the link at the caret", () => {
   });
 
   it("navigates to a page ref", () => {
-    const openPage = vi.spyOn(router, "openPage").mockImplementation(() => {});
+    const openPage = vi.spyOn(navigation, "open").mockImplementation(() => {});
     expect(followLinkUnderCaret({ read: read("see [[Some Page]] here", 8) })).toBe(true);
-    expect(openPage).toHaveBeenCalledWith("Some Page");
+    expect(openPage).toHaveBeenCalledWith({ name: "Some Page", pageKind: "page" }, "here");
   });
 
   it("navigates to a tag's page, hash stripped", () => {
-    const openPage = vi.spyOn(router, "openPage").mockImplementation(() => {});
+    const openPage = vi.spyOn(navigation, "open").mockImplementation(() => {});
     expect(followLinkUnderCaret({ read: read("a #project note", 4) })).toBe(true);
-    expect(openPage).toHaveBeenCalledWith("project");
+    expect(openPage).toHaveBeenCalledWith({ name: "project", pageKind: "page" }, "here");
   });
 
   it("opens a URL externally instead of navigating", () => {
     const openExternal = vi.spyOn(backend(), "openExternal").mockResolvedValue(undefined);
-    const openPage = vi.spyOn(router, "openPage").mockImplementation(() => {});
+    const openPage = vi.spyOn(navigation, "open").mockImplementation(() => {});
     expect(followLinkUnderCaret({ read: read("docs at https://example.test/a", 12) })).toBe(true);
     expect(openExternal).toHaveBeenCalledWith("https://example.test/a");
     expect(openPage).not.toHaveBeenCalled();
   });
 
   it("does nothing when the block holds no link", () => {
-    const openPage = vi.spyOn(router, "openPage").mockImplementation(() => {});
+    const openPage = vi.spyOn(navigation, "open").mockImplementation(() => {});
     expect(followLinkUnderCaret({ read: read("just prose", 4) })).toBe(false);
     expect(openPage).not.toHaveBeenCalled();
   });
@@ -63,16 +62,14 @@ describe("follow the link at the caret", () => {
 
 describe("open the link at the caret in the sidebar", () => {
   it("opens a page ref in the sidebar, not in place", () => {
-    const sidebar = vi.spyOn(ui, "openPageInSidebar").mockImplementation(() => {});
-    const openPage = vi.spyOn(router, "openPage").mockImplementation(() => {});
+    const go = vi.spyOn(navigation, "open").mockImplementation(() => {});
     expect(openLinkUnderCaretInSidebar({ read: read("see [[Some Page]]", 8) })).toBe(true);
-    expect(sidebar).toHaveBeenCalledWith("Some Page");
-    expect(openPage).not.toHaveBeenCalled();
+    expect(go.mock.calls).toEqual([[{ name: "Some Page", pageKind: "page" }, "sidebar"]]);
   });
 
   it("ignores URLs — a URL has no sidebar representation, as in OG", () => {
     const openExternal = vi.spyOn(backend(), "openExternal").mockResolvedValue(undefined);
-    const sidebar = vi.spyOn(ui, "openPageInSidebar").mockImplementation(() => {});
+    const sidebar = vi.spyOn(navigation, "open").mockImplementation(() => {});
     expect(openLinkUnderCaretInSidebar({ read: read("docs at https://example.test/a", 12) })).toBe(false);
     expect(openExternal).not.toHaveBeenCalled();
     expect(sidebar).not.toHaveBeenCalled();
@@ -85,10 +82,10 @@ describe("follow a block ref at the caret", () => {
     vi.spyOn(backend(), "resolveBlocks").mockResolvedValue([
       { page: "Owner", kind: "page", blocks: [] },
     ] as never);
-    const openAt = vi.spyOn(router, "openPageAtBlock").mockImplementation(() => {});
+    const openAt = vi.spyOn(navigation, "open").mockImplementation(() => {});
     expect(followLinkUnderCaret({ read: read(`x ((${uuid}))`, 3) })).toBe(true);
     await vi.waitFor(() => expect(openAt).toHaveBeenCalled());
-    expect(openAt).toHaveBeenCalledWith({ name: "Owner", pageKind: "page", block: uuid });
+    expect(openAt).toHaveBeenCalledWith({ name: "Owner", pageKind: "page", block: uuid }, "here", { show: "in-page" });
   });
 });
 
@@ -97,7 +94,7 @@ describe("I-20/I-9: a block-ref follow is owned by the surface that asked", () =
   it("does not navigate after the user moved to another route", async () => {
     let finish!: (groups: never) => void;
     vi.spyOn(backend(), "resolveBlocks").mockImplementation(() => new Promise((resolve) => { finish = resolve as never; }));
-    const openAt = vi.spyOn(router, "openPageAtBlock").mockImplementation(() => {});
+    const openAt = vi.spyOn(navigation, "open").mockImplementation(() => {});
     expect(followLinkUnderCaret({ read: read(`x ((${uuid}))`, 3) })).toBe(true);
     await vi.waitFor(() => expect(finish).toBeTypeOf("function"));
     router.openPage("Elsewhere");
@@ -121,15 +118,15 @@ describe("I-20/I-9: a block-ref follow is owned by the surface that asked", () =
 
 describe("OG-DUPD1 caret dispatch", () => {
   it("does not navigate from code and strips tag punctuation before routing", () => {
-    const openPage = vi.spyOn(router, "openPage").mockImplementation(() => {});
+    const openPage = vi.spyOn(navigation, "open").mockImplementation(() => {});
     expect(followLinkUnderCaret({ read: read("`[[Hidden]]`", 4) })).toBe(false);
     expect(openPage).not.toHaveBeenCalled();
     expect(followLinkUnderCaret({ read: read("#foo,", 2) })).toBe(true);
-    expect(openPage).toHaveBeenCalledWith("foo");
+    expect(openPage).toHaveBeenCalledWith({ name: "foo", pageKind: "page" }, "here");
   });
 
   it("uses the editing page's format: Org code is literal, the same text in Markdown is a link", () => {
-    const openPage = vi.spyOn(router, "openPage").mockImplementation(() => {});
+    const openPage = vi.spyOn(navigation, "open").mockImplementation(() => {});
     expect(followLinkUnderCaret({ read: read("~[[Hidden]]~", 4, "org") })).toBe(false);
     expect(openPage).not.toHaveBeenCalled();
     expect(followLinkUnderCaret({ read: read("~[[Hidden]]~", 4, "md") })).toBe(true);

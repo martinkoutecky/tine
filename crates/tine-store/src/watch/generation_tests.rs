@@ -214,7 +214,7 @@ fn a_config_and_page_batch_publishes_one_current_view() {
     let graph = store.whole_graph().unwrap();
     assert!(matches!(
         graph.resolve("B", false),
-        crate::Resolved::Absent { .. }
+        tine_names::Resolved::Absent { .. }
     ));
     assert_eq!(graph.explicit_referrers(&["Target".into()]).len(), 1);
     core.reconcile(None, true, false, DiffTrigger::Test)

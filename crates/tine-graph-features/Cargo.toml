@@ -20,6 +20,7 @@ tine-core = { path = "../tine-core" }
 tine-query = { path = "../tine-query" }
 tine-guide = { path = "../tine-guide" }
 tine-store = { path = "../tine-store" }
+tine-names = { path = "../tine-names" }
 # A block's read and its positions (`tine_text::block`); lsdoc only.
 tine-text = { path = "../tine-text" }
 serde = { workspace = true }

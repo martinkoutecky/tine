@@ -433,16 +433,14 @@ impl WholeGraph {
                     |parent| format!("{}/", tine_core::refs::page_key(parent)),
                 );
                 let owners = self.graph.real_page_owners();
+                let dir = &self.config.config.journals_dir;
                 Arc::new(Inventory(
                     owners
                         .under(&prefix)
                         .filter_map(|entry| {
                             Some(InventoryEntry {
                                 name: entry.name.clone(),
-                                target: Resolved::Existing {
-                                    id: entry.rel_path.clone()?,
-                                    others: Vec::new(),
-                                },
+                                target: Resolved::claimed(dir, std::slice::from_ref(entry))?,
                                 is_journal: entry.kind == PageKind::Journal,
                                 day: entry.date_key.map(Day),
                                 link: None,
@@ -511,12 +509,10 @@ impl WholeGraph {
                     .into_iter()
                     .flatten()
                     .filter_map(|entry| {
+                        let dir = &self.config.config.journals_dir;
                         Some(InventoryEntry {
+                            target: Resolved::claimed(dir, std::slice::from_ref(&entry))?,
                             name: entry.name,
-                            target: Resolved::Existing {
-                                id: entry.rel_path?,
-                                others: Vec::new(),
-                            },
                             is_journal: entry.kind == PageKind::Journal,
                             day: entry.date_key.map(Day),
                             link: None,
@@ -701,13 +697,13 @@ impl WholeGraph {
                 slot.1.push(owner);
             }
         }
-        for (_, (name, mut owners)) in alias_owners {
-            owners.sort();
+        let declared = alias_owners.into_values();
+        for (name, target) in declared.filter_map(|(n, o)| Some((n, Resolved::declared(o)?))) {
             let answer =
                 crate::model::fileless_names::FilelessName::new(&self.journal_format, &name);
             entries.push(InventoryEntry {
                 name,
-                target: Resolved::Alias { owners },
+                target,
                 is_journal: answer.day.is_some(),
                 day: answer.day.map(|day| Day(day.ordinal_key())),
                 link: None,
@@ -830,31 +826,27 @@ impl WholeGraph {
     /// key), each with the target `resolve` gives: the bucket's first
     /// claimant, then every other claimant.
     fn claimed_entries(&self, page: &PageEntry, _key: String) -> Vec<InventoryEntry> {
-        let claimants = self.all_name_claimants(&page.name);
+        let mut claimants = self.all_name_claimants(&page.name);
         let winner = claimants.first().unwrap_or(page);
         let is_journal = winner.kind == PageKind::Journal;
+        let day = winner.date_key.map(Day);
+        claimants.retain(|claimant| claimant.rel_path.is_some());
+        let Some(target) = Resolved::claimed(&self.config.config.journals_dir, &claimants) else {
+            return Vec::new();
+        };
         let mut names: Vec<String> = Vec::new();
-        let mut ids: Vec<PageId> = Vec::new();
-        {
-            for claimant in &claimants {
-                if let Some(id) = &claimant.rel_path {
-                    if !names.contains(&claimant.name) {
-                        names.push(claimant.name.clone());
-                    }
-                    ids.push(id.clone());
-                }
+        for claimant in &claimants {
+            if !names.contains(&claimant.name) {
+                names.push(claimant.name.clone());
             }
         }
         names
             .into_iter()
             .map(|name| InventoryEntry {
                 name,
-                target: Resolved::Existing {
-                    id: ids[0].clone(),
-                    others: ids[1..].to_vec(),
-                },
+                target: target.clone(),
                 is_journal,
-                day: winner.date_key.map(Day),
+                day,
                 link: None,
                 namespace_parent: false,
                 parent: None,
@@ -914,10 +906,8 @@ impl Snapshot {
             return None;
         }
         let spelling = table.get(key).map(|referrers| referrers.spelling.as_str());
-        if let Some(owners) = self
-            .graph
-            .alias_owner_paths(key, day)
-            .filter(|owners| !owners.is_empty())
+        if let Some(target) = (self.graph.alias_owner_paths(key, day))
+            .and_then(|owners| Resolved::declared(owners.into_iter().map(PageId::from).collect()))
         {
             let mut answer = crate::model::fileless_names::FilelessName::new(
                 &self.journal_format,
@@ -937,9 +927,7 @@ impl Snapshot {
             }
             return Some(InventoryEntry {
                 name: answer.name,
-                target: Resolved::Alias {
-                    owners: owners.into_iter().map(PageId::from).collect(),
-                },
+                target,
                 is_journal: answer.day.is_some(),
                 day: answer.day.map(|day| Day(day.ordinal_key())),
                 link: None,
@@ -961,15 +949,8 @@ impl Snapshot {
                 return None;
             }
             return self.graph.fileless_page_for_day(day).map(|answer| {
-                fileless_entry(
-                    answer,
-                    Resolved::Absent {
-                        id: proposed_journal_id(
-                            &self.config.config,
-                            self.journal_format.file_stem(day),
-                        ),
-                    },
-                )
+                let target = Resolved::absent_day(&self.config.config, &self.journal_format, day);
+                fileless_entry(answer, target)
             });
         }
         // A key no reference names may still be a namespace parent.
@@ -987,20 +968,9 @@ impl Snapshot {
             return None; // its canonical day key is handled above
         }
         answer.namespace_parent = namespace_parent;
-        let target = Resolved::Absent {
-            id: proposed_page_id(&self.config.config, &answer.name),
-        };
+        let target = Resolved::absent_page(&self.config.config, &answer.name);
         Some(fileless_entry(answer, target))
     }
-}
-
-/// The file a page named `name` would be created as: the configured pages
-/// directory, the encoded name and the preferred format (`resolve`'s absent
-/// answer for an ordinary page).
-pub(crate) fn proposed_page_id(config: &tine_config::Config, name: &str) -> PageId {
-    let dir = &config.pages_dir;
-    let stem = tine_core::model::encode_page_name(name, config.file_name_format);
-    PageId::from(format!("{dir}/{stem}.{}", config.preferred_format.ext()))
 }
 
 fn sort_inventory(entries: &mut [InventoryEntry]) {

@@ -109,7 +109,7 @@ fn rename_collision_merges_content_and_rewrites_graph_refs() {
     let graph = store.whole_graph().unwrap();
     assert!(matches!(
         graph.resolve("Old", false),
-        tine_store::Resolved::Absent { .. }
+        tine_names::Resolved::Absent { .. }
     ));
     drop(store);
     fs::remove_dir_all(root).unwrap();
@@ -151,11 +151,11 @@ fn rename_merge_keeps_survivor_identity_and_joins_aliases() {
     let graph = store.whole_graph().unwrap();
     for name in ["New", "Former", "Kept", "Shared"] {
         match graph.resolve(name, false) {
-            tine_store::Resolved::Existing { id, .. } => assert_eq!(id.as_str(), "pages/New.md"),
-            tine_store::Resolved::Alias { owners } => {
+            tine_names::Resolved::Existing { id, .. } => assert_eq!(id.as_str(), "pages/New.md"),
+            tine_names::Resolved::Alias { owners, .. } => {
                 assert_eq!(owners[0].as_str(), "pages/New.md", "{name}")
             }
-            tine_store::Resolved::Absent { .. } => panic!("{name} lost its page"),
+            tine_names::Resolved::Absent { .. } => panic!("{name} lost its page"),
         }
     }
     assert_eq!(
@@ -260,7 +260,7 @@ fn namespaced_title_pages_rebind_their_own_title_on_rename() {
         assert!(
             matches!(
                 graph.resolve(name, false),
-                tine_store::Resolved::Existing { .. }
+                tine_names::Resolved::Existing { .. }
             ),
             "{name}"
         );
@@ -289,7 +289,7 @@ fn plain_merge_never_carries_the_source_title_into_the_survivor_header() {
     let graph = store.whole_graph().unwrap();
     assert!(matches!(
         graph.resolve("dst", false),
-        tine_store::Resolved::Existing { .. }
+        tine_names::Resolved::Existing { .. }
     ));
     drop(host);
     drop(store);
@@ -447,9 +447,9 @@ fn org_merge_keeps_the_source_directives() {
     let graph = store.whole_graph().unwrap();
     for name in ["New", "Former", "Kept"] {
         let owner = match graph.resolve(name, false) {
-            tine_store::Resolved::Existing { id, .. } => id,
-            tine_store::Resolved::Alias { owners } => owners[0].clone(),
-            tine_store::Resolved::Absent { .. } => panic!("{name} lost its page"),
+            tine_names::Resolved::Existing { id, .. } => id,
+            tine_names::Resolved::Alias { owners, .. } => owners[0].clone(),
+            tine_names::Resolved::Absent { .. } => panic!("{name} lost its page"),
         };
         assert_eq!(owner.as_str(), "pages/New.org", "{name}");
     }

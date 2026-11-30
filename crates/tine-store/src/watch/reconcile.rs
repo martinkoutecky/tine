@@ -1189,9 +1189,9 @@ mod tests {
                 let live = store.whole_graph().unwrap();
                 let cold = fresh.whole_graph_reconciled().unwrap();
                 let claim = |view: &crate::WholeGraph, name: &str| match view.resolve(name, false) {
-                    crate::Resolved::Existing { id, others } => (true, id, others),
-                    crate::Resolved::Absent { id } => (false, id, Vec::new()),
-                    crate::Resolved::Alias { .. } => panic!("unexpected alias"),
+                    tine_names::Resolved::Existing { id, others, .. } => (true, id, others),
+                    tine_names::Resolved::Absent { id, .. } => (false, id, Vec::new()),
+                    tine_names::Resolved::Alias { .. } => panic!("unexpected alias"),
                 };
                 for name in ["Before", "Delivered", "P0"] {
                     assert_eq!(claim(&live, name), claim(&cold, name), "resolve {name}");
@@ -1378,7 +1378,10 @@ mod tests {
         }
         let view = store.whole_graph().unwrap();
         assert!(
-            matches!(view.resolve("P0", false), crate::Resolved::Existing { .. }),
+            matches!(
+                view.resolve("P0", false),
+                tine_names::Resolved::Existing { .. }
+            ),
             "a failed file observation must retain its last good page"
         );
         assert!(view
@@ -1808,15 +1811,15 @@ mod tests {
         let graph = store.whole_graph().unwrap();
         assert!(matches!(
             graph.resolve("New", false),
-            crate::Resolved::Existing { .. }
+            tine_names::Resolved::Existing { .. }
         ));
         assert!(matches!(
             graph.resolve("P1", false),
-            crate::Resolved::Absent { .. }
+            tine_names::Resolved::Absent { .. }
         ));
         assert!(matches!(
             graph.resolve("P2", false),
-            crate::Resolved::Absent { .. }
+            tine_names::Resolved::Absent { .. }
         ));
         store.close();
     }
@@ -1837,7 +1840,7 @@ mod tests {
         );
         assert!(matches!(
             store.whole_graph().unwrap().resolve("P2", false),
-            crate::Resolved::Absent { .. }
+            tine_names::Resolved::Absent { .. }
         ));
         store.close();
     }

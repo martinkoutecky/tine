@@ -5,7 +5,8 @@ import { applySidebarSession, rightSidebar, setFavorites, setRecentPages } from 
 import { setToasts, toasts, toUiText } from "../toasts";
 import { renderEnglish } from "../i18n";
 import { GraphSwitcher, Sidebar } from "./Sidebar";
-import { mainPaneRouter, openJournals, openPageInNewTab, resetTabsToJournals, route, tabRoute, type Route } from "../router";
+import { open } from "../navigation";
+import { mainPaneRouter, openJournals, resetTabsToJournals, route, tabRoute, type Route } from "../router";
 import { appNow, journalTitle } from "../journal";
 import { runGlobalCommand } from "../keybindings";
 import { readFileSync } from "node:fs";
@@ -21,7 +22,7 @@ it("GH #926: the named close icon shares the graph picker row and first-level ro
   setFavorites([{ name: "Tine", kind: "page" }]);
   setRecentPages([{ name: "Tine", kind: "page" }]);
   mainPaneRouter.openPage("Project", "page", { inPlace: false });
-  openPageInNewTab("Second project", "page");
+  open({ name: "Second project", pageKind: "page" }, "background");
   const close = vi.fn();
   const host = document.body.appendChild(document.createElement("div"));
   const dispose = render(() => <Sidebar onClose={close} />, host);

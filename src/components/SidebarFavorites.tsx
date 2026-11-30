@@ -10,10 +10,9 @@ import { changed } from "../changeKeys";
 import { readOr } from "../resourceRead";
 import { visibleBody } from "../render/block";
 import { formatForPage } from "../document";
-import { openPageTarget, replaceActiveRoute, openInNewTab } from "../router";
-import { openRouteInOtherPane } from "../panes";
-import { openBlockInSidebar, openBlockRefContextMenu } from "../ui";
-import { internalLinkAuxClick, internalLinkDest, internalLinkMouseDown } from "../linkGesture";
+import { openPageTarget, replaceActiveRoute } from "../router";
+import { openBlockRefContextMenu } from "../ui";
+import { linkAuxClick, linkMouseDown, open as openAt, whereOf, type Where } from "../navigation";
 import {
   addFavoriteGroup, deleteFavoriteGroup, favoritesLayout, moveFavoriteRow,
   renameFavoriteGroup, setFavoriteRowCollapsed,
@@ -64,7 +63,7 @@ function startDrag(from: number, event: PointerEvent) {
 export function SidebarFavorites(props: {
   isActive: (name: string) => boolean;
   targetName: (name: string, kind: PageKind) => string;
-  open: (name: string, kind: PageKind, gesture: "normal" | "sidebar" | "new-tab" | "pane" | "context", point?: { x: number; y: number }) => void;
+  open: (name: string, kind: PageKind, where: Exclude<Where, "tab"> | "context", point?: { x: number; y: number }) => void;
   onActiveNavigationComplete?: () => void;
 }): JSX.Element {
   return (
@@ -106,29 +105,26 @@ export function SidebarFavorites(props: {
           );
           const kind = row.node.kind ?? itemKind(name ?? "");
           const title = () => row.node.blockId ? (source()?.blocks[0] ? visibleBody(source()!.blocks[0].raw, formatForPage(source()!.page)).join(" ") : row.node.blockId) : name!;
-          const open = (gesture: "normal" | "sidebar" | "new-tab" | "pane" | "context", point?: { x: number; y: number }) => {
-            if (!row.node.blockId) { props.open(name!, kind, gesture, point); return; }
+          const open = (where: Exclude<Where, "tab"> | "context", point?: { x: number; y: number }) => {
+            if (!row.node.blockId) { props.open(name!, kind, where, point); return; }
             const group = source();
             if (!group) return;
             const target = blockRefTarget(row.node.blockId, group);
             const route = { kind: "page" as const, name: target.page, pageKind: target.pageKind, block: target.uuid, ...(target.path ? { path: target.path } : {}) };
-            if (gesture === "sidebar") openBlockInSidebar(target);
-            else if (gesture === "new-tab") openInNewTab(route);
-            else if (gesture === "pane") openRouteInOtherPane(route);
-            else if (gesture === "context" && point) openBlockRefContextMenu(point.x, point.y, target.uuid, target.page, target.pageKind, target.path);
-            else { openPageTarget(route); replaceActiveRoute(route); props.onActiveNavigationComplete?.(); }
+            if (where === "context" && point) openBlockRefContextMenu(point.x, point.y, target.uuid, target.page, target.pageKind, target.path);
+            else if (where === "here" || where === "context") { openPageTarget(route); replaceActiveRoute(route); props.onActiveNavigationComplete?.(); }
+            else openAt(route, where);
           };
           return (
             <div class="nav-page" data-row-index={i()} classList={{ active: name !== null && props.isActive(props.targetName(name, kind)), ...rowClass() }}
               style={style()}
               onPointerDown={(e) => startDrag(i(), e)}
-              onMouseDown={internalLinkMouseDown}
+              onMouseDown={linkMouseDown}
               onClick={(e) => {
                 if (rowReorderClickSuppressed()) return;
-                const dest = internalLinkDest(e);
-                open(dest === "sidebar" ? "sidebar" : dest === "background" ? "new-tab" : dest === "pane" ? "pane" : "normal");
+                open(whereOf(e));
               }}
-              onAuxClick={(e) => internalLinkAuxClick(e, () => open("new-tab"))}
+              onAuxClick={(e) => linkAuxClick(e, () => open("background"))}
               onContextMenu={(e) => {
                 e.preventDefault();
                 open("context", { x: e.clientX, y: e.clientY });

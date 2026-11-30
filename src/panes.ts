@@ -8,6 +8,7 @@ import {
   historyRouteContextAdapter,
   mainPaneRouter,
   makePdfRoute,
+  resolvePageTarget,
   tabRoute,
   type AdoptedTab,
   type PaneSnapshot,
@@ -647,7 +648,8 @@ export function openRouteInOtherPane(route: Route, sourcePaneId = focusedPaneId(
     else if (route.path) router.openFile(route.path, route.name, route.pageKind);
     else router.openPage(route.name, route.pageKind);
   } else {
-    router.openInNewTab(route, true);
+    // A page (no block) carries the name it resolves to, as a created pane's open does.
+    router.openInNewTab(route.kind === "page" && !route.block ? { kind: "page", ...resolvePageTarget(route) } : route, true);
   }
   setFocusedPaneId(sourcePaneId);
   return target;

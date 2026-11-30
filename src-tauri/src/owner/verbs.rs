@@ -8,7 +8,8 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 use tine_config::date::JournalDate;
 use tine_core::query::wire_parse::QueryTextDialect;
-use tine_store::{Day, HostReadError, InventoryScope, PageId, Resolved, StoreError, WholeGraph};
+use tine_names::Resolved;
+use tine_store::{Day, HostReadError, InventoryScope, PageId, StoreError, WholeGraph};
 
 use super::endpoint::busy;
 use super::wire::{ok, ErrorBody, Request};
@@ -147,9 +148,7 @@ pub(crate) fn answer_verb(slot: &GraphSlot, request: &Request) -> Result<Value, 
                 pages,
                 blocks,
             } = parse(args)?;
-            let view = slot.store.whole_graph_reconciled().map_err(|error| {
-                read_failed(Diag::ReadFailed, format!("graph load failed: {error:?}"))
-            })?;
+            let view = whole_graph(slot)?;
             let execution = tine_graph_features::search::run_graph_search_sequenced(
                 &view,
                 &slot.block_search_lanes,
@@ -427,9 +426,12 @@ fn read_failed(diag: Diag, message: String) -> ErrorBody {
     }
 }
 
+/// The graph view, taken after the launch diff, never from the launch checkpoint.
 pub(super) fn whole_graph(slot: &GraphSlot) -> Result<WholeGraph, ErrorBody> {
     super::op_counts::count(&slot.root_key, super::op_counts::Op::View);
-    slot.store.whole_graph().map_err(graph_load_failed)
+    slot.store
+        .whole_graph_reconciled()
+        .map_err(graph_load_failed)
 }
 
 /// The view a read that decides a write takes
@@ -472,8 +474,8 @@ pub(super) fn check_uuid(uuid: &str) -> Result<(), ErrorBody> {
 pub(super) fn resolve_read_page(graph: &WholeGraph, name: &str) -> Result<PageId, ErrorBody> {
     match graph.resolve(name, false) {
         Resolved::Existing { id, .. } => return Ok(id),
-        Resolved::Alias { mut owners } if owners.len() == 1 => return Ok(owners.swap_remove(0)),
-        Resolved::Alias { owners } => {
+        Resolved::Alias { mut owners, .. } if owners.len() == 1 => return Ok(owners.swap_remove(0)),
+        Resolved::Alias { owners, .. } => {
             let mut body = ErrorBody::new(
                 "ambiguous",
                 format!("`{name}` is an alias of {} pages", owners.len()),
@@ -501,7 +503,7 @@ pub(super) fn resolve_read_page(graph: &WholeGraph, name: &str) -> Result<PageId
 /// (a sync conflict copy, a case twin, a `title::` collision); writing the
 /// owner silently edits one twin while the agent never learns of the other.
 /// `None`: nothing claims the name. The claimants are the store's answer
-/// (`Resolved::Existing { id, others }`), never a second computation.
+/// (`Resolved::Existing { id, others, .. }`), never a second computation.
 pub(super) fn write_claimant(
     slot: &GraphSlot,
     graph: &WholeGraph,
@@ -555,12 +557,12 @@ fn lookup(slot: &GraphSlot, graph: &WholeGraph, name: &str, journal: bool) -> Re
 /// owners; `Err` with the id a new page would get when nothing does.
 fn claimants(resolved: Resolved) -> Result<(Vec<PageId>, bool), PageId> {
     match resolved {
-        Resolved::Existing { id, mut others } => {
+        Resolved::Existing { id, mut others, .. } => {
             others.insert(0, id);
             Ok((others, false))
         }
-        Resolved::Alias { owners } => Ok((owners, true)),
-        Resolved::Absent { id } => Err(id),
+        Resolved::Alias { owners, .. } => Ok((owners, true)),
+        Resolved::Absent { id, .. } => Err(id),
     }
 }
 
@@ -650,7 +652,7 @@ pub(super) fn journal_write_page(
         .config()
         .journal_format()
         .identifying_spelling(day);
-    if let Resolved::Existing { id, mut others } = lookup(slot, graph, &title, true) {
+    if let Resolved::Existing { id, mut others, .. } = lookup(slot, graph, &title, true) {
         if !others.is_empty() {
             others.insert(0, id);
             return Err(several_claimants(&title, &others, false));

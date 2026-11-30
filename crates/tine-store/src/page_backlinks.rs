@@ -31,7 +31,7 @@ impl WholeGraph {
                 continue;
             };
             let owner = match self.resolve(&entry.name, entry.kind == PageKind::Journal) {
-                crate::Resolved::Existing { id, .. } => id,
+                tine_names::Resolved::Existing { id, .. } => id,
                 _ => continue,
             };
             if owner.as_str() != path.as_str() {
@@ -610,7 +610,7 @@ mod tests {
             .0
             .iter()
             .filter_map(|entry| match &entry.target {
-                crate::Resolved::Existing { id, .. } => {
+                tine_names::Resolved::Existing { id, .. } => {
                     Some((id.as_str().to_owned(), entry.name.clone()))
                 }
                 _ => None,

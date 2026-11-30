@@ -62,7 +62,7 @@ describe("persisted split session", () => {
     router.togglePin(router.activeId());
     router.openPage("Tasks");
     router.togglePin(router.activeId());
-    router.openPageInNewTab("Paralg 2026");
+    router.openInNewTab({ kind: "page", name: "Paralg 2026", pageKind: "page" });
     router.setActiveTab(router.tabs()[2].id);
     router.openPage("Courses/Paralg 2026");
     const saved = JSON.stringify(buildPersistedSession());

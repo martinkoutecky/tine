@@ -14,7 +14,8 @@ use std::fs;
 use std::path::Path;
 
 use tine_graph_features::pages;
-use tine_store::{Resolved, Store};
+use tine_names::Resolved;
+use tine_store::Store;
 
 /// (case, source file, its text, survivor file, its text, spellings each page
 /// declares before the merge). The source page's name is its file stem.
@@ -107,7 +108,7 @@ fn owner(store: &Store, name: &str) -> Option<String> {
     let graph = store.whole_graph().unwrap();
     match graph.resolve(name, false) {
         Resolved::Existing { id, .. } => Some(id.as_str().to_owned()),
-        Resolved::Alias { owners } => owners.first().map(|id| id.as_str().to_owned()),
+        Resolved::Alias { owners, .. } => owners.first().map(|id| id.as_str().to_owned()),
         Resolved::Absent { .. } => None,
     }
 }

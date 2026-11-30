@@ -1,0 +1,48 @@
+pub mod tine_names
+pub mod tine_names::claims
+pub struct tine_names::claims::ClaimLookup<'a>
+pub tine_names::claims::ClaimLookup::day: core::option::Option<i64>
+pub tine_names::claims::ClaimLookup::kind: tine_core::model::PageKind
+pub tine_names::claims::ClaimLookup::name: alloc::borrow::Cow<'a, str>
+impl tine_names::claims::ClaimLookup<'_>
+pub fn tine_names::claims::ClaimLookup<'_>::holds(&self, &tine_core::model::PageEntry) -> bool
+pub fn tine_names::claims::claim_lookup<'a>(&tine_config::date::JournalFormat, &'a str, tine_core::model::PageKind) -> tine_names::claims::ClaimLookup<'a>
+pub fn tine_names::claims::page_file_claim(&tine_config::date::JournalFormat, alloc::string::String) -> (alloc::string::String, tine_core::model::PageKind, core::option::Option<i64>)
+pub fn tine_names::claims::set_page_file_claim(&tine_config::date::JournalFormat, &mut tine_core::model::PageEntry, alloc::string::String)
+pub enum tine_names::Resolved
+#[non_exhaustive] pub tine_names::Resolved::Absent
+pub tine_names::Resolved::Absent::id: tine_core::model::PageId
+#[non_exhaustive] pub tine_names::Resolved::Alias
+pub tine_names::Resolved::Alias::owners: alloc::vec::Vec<tine_core::model::PageId>
+#[non_exhaustive] pub tine_names::Resolved::Existing
+pub tine_names::Resolved::Existing::id: tine_core::model::PageId
+pub tine_names::Resolved::Existing::others: alloc::vec::Vec<tine_core::model::PageId>
+impl tine_names::Resolved
+pub fn tine_names::Resolved::absent(&tine_config::Config, &tine_config::date::JournalFormat, &str, bool) -> Self
+pub fn tine_names::Resolved::absent_day(&tine_config::Config, &tine_config::date::JournalFormat, tine_config::date::JournalDate) -> Self
+pub fn tine_names::Resolved::absent_page(&tine_config::Config, &str) -> Self
+pub fn tine_names::Resolved::claimed(&str, &[tine_core::model::PageEntry]) -> core::option::Option<Self>
+pub fn tine_names::Resolved::declared(alloc::vec::Vec<tine_core::model::PageId>) -> core::option::Option<Self>
+pub fn tine_names::Resolved::page_owner(&self) -> core::option::Option<&tine_core::model::PageId>
+impl core::clone::Clone for tine_names::Resolved
+pub fn tine_names::Resolved::clone(&self) -> tine_names::Resolved
+impl core::cmp::Eq for tine_names::Resolved
+impl core::cmp::PartialEq for tine_names::Resolved
+pub fn tine_names::Resolved::eq(&self, &tine_names::Resolved) -> bool
+impl core::fmt::Debug for tine_names::Resolved
+pub fn tine_names::Resolved::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_names::Resolved
+pub struct tine_names::NameOwners
+pub tine_names::NameOwners::claimants: alloc::vec::Vec<tine_core::model::PageEntry>
+pub tine_names::NameOwners::declarers: alloc::vec::Vec<tine_core::model::PageId>
+pub tine_names::NameOwners::journals_dir: alloc::string::String
+pub tine_names::NameOwners::spellings: alloc::vec::Vec<alloc::string::String>
+impl tine_names::NameOwners
+pub fn tine_names::NameOwners::opens(&self) -> core::option::Option<&tine_core::model::PageId>
+impl core::clone::Clone for tine_names::NameOwners
+pub fn tine_names::NameOwners::clone(&self) -> tine_names::NameOwners
+impl core::fmt::Debug for tine_names::NameOwners
+pub fn tine_names::NameOwners::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn tine_names::claimants(&tine_config::date::JournalFormat, &str, tine_core::model::PageKind, impl core::ops::function::FnOnce(&str, tine_core::model::PageKind) -> alloc::vec::Vec<tine_core::model::PageEntry>, impl core::ops::function::FnOnce(&str) -> alloc::vec::Vec<tine_core::model::PageEntry>) -> alloc::vec::Vec<tine_core::model::PageEntry>
+pub fn tine_names::proposed_day_file(&tine_config::Config, &tine_config::date::JournalFormat, tine_config::date::JournalDate) -> tine_core::model::PageId
+pub fn tine_names::proposed_file(&tine_config::Config, &tine_config::date::JournalFormat, &str, bool) -> tine_core::model::PageId

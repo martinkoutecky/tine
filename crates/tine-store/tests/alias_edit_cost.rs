@@ -40,7 +40,7 @@ fn read_aliases(store: &Store, alias: &str) -> usize {
     let view = store.whole_graph().unwrap();
     view.backlinks(alias).unwrap();
     match view.resolve(alias, false) {
-        crate::Resolved::Alias { owners } => owners.len(),
+        tine_names::Resolved::Alias { owners, .. } => owners.len(),
         _ => 0,
     }
 }

@@ -5,10 +5,8 @@ import { For, Show, createResource, createSignal, createMemo, createEffect, merg
 import { backend } from "../backend";
 import { classifyReferenceLoadError, referenceLoadErrorMessage, type ReferenceLoadError } from "../referenceLoadError";
 import { graphOwner, latestOwner, readOwned } from "../owned";
-import { openPage, openPageInNewTab } from "../router";
-import { openRouteInOtherPane } from "../panes";
-import { internalLinkAuxClick, internalLinkDest, internalLinkMouseDown } from "../linkGesture";
-import { openPageInSidebar, openPageContextMenu, searchRemoveAccents } from "../ui";
+import { linkAuxClick, linkMouseDown, open, whereOf } from "../navigation";
+import { openPageContextMenu, searchRemoveAccents } from "../ui";
 import { graphMeta } from "../graphSession";
 import { LiveRefGroup } from "./LiveRefGroup";
 import type { BacklinkFilterEntry, BacklinkFilterTarget, BlockDto, RefGroup } from "../types";
@@ -582,14 +580,10 @@ export function ReferenceSection(input: { name: string; unlinked?: boolean; jour
                         e.stopPropagation();
                         return;
                       }
-                      const dest = internalLinkDest(e);
-                      if (dest === "sidebar") openPageInSidebar(group().page, group().kind);
-                      else if (dest === "background") openPageInNewTab(group().page, group().kind);
-                      else if (dest === "pane") openRouteInOtherPane({ kind: "page", name: group().page, pageKind: group().kind });
-                      else openPage(group().page, group().kind);
+                      open({ name: group().page, pageKind: group().kind }, whereOf(e));
                     }}
-                    onMouseDown={internalLinkMouseDown}
-                    onAuxClick={(e) => internalLinkAuxClick(e, () => openPageInNewTab(group().page, group().kind))}
+                    onMouseDown={linkMouseDown}
+                    onAuxClick={(e) => linkAuxClick(e, () => open({ name: group().page, pageKind: group().kind }, "background"))}
                     onPointerDown={longPress.onPointerDown}
                     onPointerMove={longPress.onPointerMove}
                     onPointerUp={longPress.onPointerUp}

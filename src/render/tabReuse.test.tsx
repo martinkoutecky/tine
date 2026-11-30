@@ -87,7 +87,7 @@ it("OFF and explicit in-place keep navigation in the source tab", () => {
 it("explicit new-tab navigation still duplicates the destination", () => {
   const { router, dispose } = setup({ kind: "page", name: "Target", pageKind: "page", path: "pages/Target.md" });
   try {
-    router.openPageInNewTab("Target");
+    router.openInNewTab({ kind: "page", name: "Target", pageKind: "page" });
     expect(router.tabs()).toHaveLength(3);
     expect(router.tabRoute(router.tabs()[1])).toMatchObject({ name: "Source" });
     expect(router.activeId()).toBe(router.tabs()[1].id);

@@ -281,7 +281,7 @@ fn rename_then_delete(old: &str, new: &str, namespace: bool) {
         assert!(
             matches!(
                 graph.store.whole_graph().unwrap().resolve(&name, false),
-                tine_store::Resolved::Existing { .. }
+                tine_names::Resolved::Existing { .. }
             ),
             "completed rename lost {name}"
         );
@@ -660,4 +660,138 @@ fn a_stale_host_deletion_answers_stale_and_a_refusal_stays_host() {
     assert_eq!(refused.code, "refused");
     assert_eq!(refused.detail.unwrap()["reason"], "host");
     assert!(host_deleted(PageOperation::Applied, &page).is_ok());
+}
+
+/// A warm launch held before Ready, with a page host that started while the
+/// store was Loading (as `tine serve` and the app start theirs) and the launch
+/// checkpoint served: `files` were saved in the checkpoint, `change` ran while
+/// Tine was closed. Removing `hold` lets the launch diff run to Ready.
+struct HeldLaunch {
+    _dir: tempfile::TempDir,
+    root: PathBuf,
+    store: Arc<Store>,
+    slot: GraphSlot,
+    hold: PathBuf,
+}
+
+fn held_launch(
+    files: &[(&str, &str)],
+    change: impl FnOnce(&Path),
+    served: impl FnOnce(&tine_store::WholeGraph),
+) -> HeldLaunch {
+    use tine_store::{CheckpointWrite, OpenOptions, WatchMode};
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().join("graph");
+    let app_data = dir.path().join("app");
+    std::fs::create_dir_all(&app_data).unwrap();
+    let options = || OpenOptions {
+        watch: WatchMode::Poll,
+        launch_checkpoint: Some(app_data.join("launch.bin")),
+        ..Default::default()
+    };
+    let config = [("logseq/config.edn", "{:file/name-format :triple-lowbar}\n")];
+    for (relative, text) in config.iter().chain(files) {
+        let path = root.join(relative);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    }
+    let store = Store::open(&root, options()).unwrap().0;
+    store.whole_graph_reconciled().unwrap();
+    assert!(matches!(
+        store.write_checkpoint_now(),
+        Some(CheckpointWrite::Written { .. })
+    ));
+    store.close();
+    drop(store);
+    change(&root);
+    let load = root.join(".tine-test-pause-load");
+    let hold = root.join(".tine-test-pause-launch-diff");
+    std::fs::write(&load, "").unwrap();
+    std::fs::write(&hold, "").unwrap();
+    let store = Arc::new(Store::open(&root, options()).unwrap().0);
+    let host = PageHost::start_for_tests(&store, &app_data).unwrap();
+    assert!(matches!(store.is_graph_ready(), Ok(false)), "host first");
+    std::fs::remove_file(&load).unwrap();
+    let view = store.whole_graph().unwrap();
+    assert!(matches!(store.is_graph_ready(), Ok(false)), "served");
+    served(&view);
+    let mut slot = GraphSlot::new(store.clone(), Store::canonical_root(&root).unwrap());
+    *slot.host.get_mut().unwrap() = PageHostSlot::Running(host);
+    HeldLaunch {
+        _dir: dir,
+        root,
+        store,
+        slot,
+        hold,
+    }
+}
+
+impl HeldLaunch {
+    /// The verb, asked while the checkpoint is served; the launch diff is
+    /// released about 300 ms later.
+    fn verb(&self, name: &str, args: Value) -> Result<Value, ErrorBody> {
+        let hold = self.hold.clone();
+        let release = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(300));
+            std::fs::remove_file(hold).unwrap();
+        });
+        let answer = verb(&self.slot, name, args);
+        release.join().unwrap();
+        answer
+    }
+}
+
+/// A CLI write to an alias added while Tine was closed, asked right after a
+/// warm launch, lands in the alias's page, as it does once the graph is ready,
+/// instead of creating a file named for the alias.
+#[test]
+fn a_cli_add_to_an_alias_added_while_closed_lands_in_its_page_right_after_launch() {
+    let launch = held_launch(
+        &[("pages/zqx-alias-owner.md", "- alias owner\n")],
+        |root| {
+            std::fs::write(
+                root.join("pages/zqx-alias-owner.md"),
+                "alias:: Zqx Alias\n\n- alias owner\n",
+            )
+            .unwrap()
+        },
+        |view| assert_eq!(view.resolve("Zqx Alias", false).page_owner(), None),
+    );
+    launch
+        .verb(
+            "block.add",
+            json!({"page": "Zqx Alias", "content": "- zqx added"}),
+        )
+        .expect("added");
+    let owner = std::fs::read_to_string(launch.root.join("pages/zqx-alias-owner.md")).unwrap();
+    assert!(owner.contains("zqx added"), "{owner}");
+    let pages: Vec<String> = std::fs::read_dir(launch.root.join("pages"))
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    assert_eq!(pages, ["zqx-alias-owner.md"]);
+    launch.store.close();
+}
+
+/// A CLI delete of a block id that a copy made while Tine was closed put on a
+/// second page, asked right after a warm launch, is refused as ambiguous, as
+/// it is once the graph is ready, and deletes nothing.
+#[test]
+fn a_cli_delete_of_an_id_duplicated_while_closed_is_refused_right_after_launch() {
+    const ID: &str = "7c1e0f52-3b9a-4d61-9e2f-5a8b6c4d3e21";
+    let page_a = format!("- keep\n- doomed\n  id:: {ID}\n");
+    let launch = held_launch(
+        &[("pages/a.md", page_a.as_str())],
+        |root| std::fs::write(root.join("pages/c.md"), format!("- copy\n  id:: {ID}\n")).unwrap(),
+        |view| assert_eq!(view.block_pages(ID).len(), 1),
+    );
+    let refused = launch
+        .verb("block.delete", json!({"handle": ID}))
+        .expect_err("refused");
+    assert_eq!(refused.code, "ambiguous", "{}", refused.message);
+    assert_eq!(
+        std::fs::read_to_string(launch.root.join("pages/a.md")).unwrap(),
+        page_a
+    );
+    launch.store.close();
 }

@@ -2,7 +2,8 @@ import { msg } from "./i18n";
 import { backend } from "./backend";
 import { bindingOwner, graphOwner, readOwned, writeOwned, type Owner, type WriteOwner } from "./owned";
 import { focusedSurfaceOwner } from "./focusedSurface";
-import { openPage, openPageInNewTab } from "./router";
+import { openPage } from "./router";
+import { open } from "./navigation";
 import { loadGuidePages, pageByName } from "./document";
 import { bumpPageInventoryRev, graphMeta, setGraphMeta } from "./graphSession";
 import { pushToast, setToasts, toasts } from "./toasts";
@@ -88,7 +89,7 @@ export async function openGuide(title = GUIDE_INDEX_TITLE, block?: string): Prom
   try {
     await ensureGuidePagesLoaded(true);
     if (!owner()) return;
-    openPageInNewTab(guidePageName(title), "page", block, true);
+    open({ name: guidePageName(title), pageKind: "page", block }, "tab");
   } catch (e) {
     if (graphWhenAsked()) pushToast(msg("guide-couldn-t-open-the-guide", { error: String(e) }), "error");
   }

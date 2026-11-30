@@ -1208,7 +1208,7 @@ mod tests {
         assert_eq!(window_events(&change), (vec![], true));
         assert!(matches!(
             slot.store.whole_graph().unwrap().resolve("New", false),
-            tine_store::Resolved::Existing { id, others }
+            tine_names::Resolved::Existing { id, others, .. }
                 if id.as_str() == "pages/New.md" && others.is_empty()
         ));
         assert!(

@@ -17,7 +17,7 @@ import { setFocusFullscreen } from "./focusFullscreen";
 import { captureBinding, clearOnBindingInvalidated, graphScopedSignal } from "./binding";
 import { bindingOwner, graphOwner, latestOwner, ownedWhen, readOwned, readOwnedResource, writeOwned } from "./owned";
 // Zoom is route state; these are call-time only, so the ui↔router cycle is safe.
-import { route, focusBlock, scheduleSessionSave, openPageTarget } from "./routerBridge";
+import { route, focusBlock, scheduleSessionSave, openPageTarget, resolvePageTarget } from "./routerBridge";
 import { beginConflictRefresh, conflictQueue, conflictRefreshCurrent, forgetArrivalNotice, setConflictInventory, trackArrivalNotice } from "./conflictQueue";
 export { conflictQueue, settleArtifactConflict, syncConflicts, setSyncConflicts } from "./conflictQueue";
 import { parseBlockPos, type PageFollower, type PageTarget } from "./routeTypes";
@@ -25,7 +25,6 @@ import { PaneContext } from "./paneContext";
 import { exitPaneSelect } from "./paneSelect";
 import { DEFAULT_TITLE_FORMAT, setJournalTitleFormat } from "./journal";
 import { clearDrawerOpener, mobileDrawerMode, captureDrawerOpener, restoreDrawerFocus, type DrawerSide } from "./mobileDrawers";
-import { navigationTarget } from "./pageIndex";
 import { forgetDeletedFavorite } from "./favorites";
 import { changeGraphSetting } from "./graphPreferences";
 import { pref, setPref, type PrefValue } from "./prefs";
@@ -994,12 +993,10 @@ export function openPageInSidebar(
   pageKind: PageKind = "page",
   path?: string,
 ) {
-  let { name, pageKind: kind, path: targetPath } = typeof targetOrName === "string"
-    ? { name: targetOrName, pageKind, path }
-    : targetOrName;
-  pageKind = kind;
-  path = targetPath;
-  if (pageKind === "page" && !path) ({ name, kind: pageKind } = navigationTarget(name));
+  const target = resolvePageTarget(typeof targetOrName === "string" ? { name: targetOrName, pageKind, path } : targetOrName);
+  const { name } = target;
+  pageKind = target.pageKind;
+  path = target.path;
   setRightSidebarOpen(true);
   // The working set is intentionally name-keyed. A duplicate physical file with
   // the same logical page name therefore replaces that one live sidebar slot;

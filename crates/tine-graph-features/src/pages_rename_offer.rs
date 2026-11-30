@@ -283,7 +283,7 @@ fn alias_dialog(
         unreachable!("the alias dialog answers O3's alias-held refusal only");
     };
     let owners = match graph.resolve(new, false) {
-        tine_store::Resolved::Alias { owners } => owners,
+        tine_names::Resolved::Alias { owners, .. } => owners,
         _ => Vec::new(),
     };
     let source_id = existing(graph.resolve(old, false))
@@ -305,7 +305,7 @@ fn alias_dialog(
         .0
         .iter()
         .filter_map(|entry| match &entry.target {
-            tine_store::Resolved::Existing { id, .. } => Some(id.clone()),
+            tine_names::Resolved::Existing { id, .. } => Some(id.clone()),
             _ => None,
         })
         .chain(owners.iter().cloned())
@@ -464,7 +464,7 @@ fn day_move(
     let mut retargeted = None;
     let mut path = None;
     let into = match graph.resolve(new, false) {
-        tine_store::Resolved::Existing { id, others } => {
+        tine_names::Resolved::Existing { id, others, .. } => {
             if !others.is_empty() {
                 let mut files: Vec<String> = std::iter::once(&id)
                     .chain(&others)
@@ -478,7 +478,7 @@ fn day_move(
             }
             Some(dialog_page(graph, &id))
         }
-        ref alias @ tine_store::Resolved::Alias { ref owners } => match alias.page_owner() {
+        ref alias @ tine_names::Resolved::Alias { ref owners, .. } => match alias.page_owner() {
             // MOA: the day's own alias becomes a page; the day keeps the line.
             Some(first) if *first == day_id => {
                 if owners.len() > 1 {
@@ -499,7 +499,7 @@ fn day_move(
             Some(first) => Some(dialog_page(graph, first)),
             None => None,
         },
-        tine_store::Resolved::Absent { id } => {
+        tine_names::Resolved::Absent { id, .. } => {
             path = Some(id.as_str().to_owned());
             None
         }
@@ -540,7 +540,7 @@ fn day_move(
 /// opens now. Cost: one name resolution.
 fn contested(graph: &tine_store::WholeGraph, name: String, files: Vec<String>) -> RenameOffer {
     let opens = match graph.resolve(&name, false) {
-        tine_store::Resolved::Existing { id, .. } => Some(id.as_str().to_owned()),
+        tine_names::Resolved::Existing { id, .. } => Some(id.as_str().to_owned()),
         _ => None,
     };
     let reason = RenameBlocked::Contested {

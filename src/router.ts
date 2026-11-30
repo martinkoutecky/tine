@@ -152,8 +152,6 @@ export interface PaneRouter {
   openPageAtBlock(target: BlockTarget): void;
   openPageAtBlock(name: string, pageKind: PageKind, blockId: string, path?: string): void;
   openInNewTab(r: Route, foreground?: boolean): void;
-  openPageTargetInNewTab(target: PageTarget, foreground?: boolean): void;
-  openPageInNewTab(name: string, pageKind?: "journal" | "page", block?: string, foreground?: boolean): void;
   rewritePageTarget(from: PageTarget, to: PageTarget): void;
   rewritePages(follow: PageFollower): void;
   removePageTarget(target: PageTarget): void;
@@ -295,6 +293,21 @@ export function makeQueryRoute(
 
 function isGuideRouteName(name: string): boolean {
   return name.startsWith(GUIDE_DISPLAY_PREFIX);
+}
+
+/** The page a page target opens: a logical page name (kind page, no path, not a
+ *  `Tine-guide/` page) becomes the name and kind it navigates to, so an alias
+ *  opens as its page; an exact physical owner (a path) is authoritative. The one
+ *  answer for a page-target open, and a fixed point (resolving its answer again
+ *  gives the same); never applied to a block target.
+ *  O(1) in-memory inventory lookup. */
+export function resolvePageTarget(target: PageTarget): PageTarget {
+  if (target.pageKind !== "page" || target.path || isGuideRouteName(target.name)) return target;
+  // An alias's link names its declarer, whose own entry gives the owner's spelling; one more lookup makes the
+  // answer a fixed point, so a caller that resolved first opens the same name (develop's double lookup).
+  let { name, kind } = navigationTarget(target.name);
+  if (kind === "page" && name !== target.name) ({ name, kind } = navigationTarget(name));
+  return { name, pageKind: kind };
 }
 
 /** RECENT is a graph-global MRU of pages the user actually brought to the
@@ -590,15 +603,8 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
   }
 
   function openPageTarget(target: PageTarget, opts: { inPlace?: boolean } = {}) {
-    // An exact physical owner is authoritative. Alias resolution is only valid
-    // for deliberately logical targets.
-    const { name, kind: pageKind } = target.pageKind === "page" && !target.path && !isGuideRouteName(target.name)
-      ? navigationTarget(target.name)
-      : { name: target.name, kind: target.pageKind };
-    navigate(
-      { kind: "page", name, pageKind, ...(target.path ? { path: target.path } : {}) },
-      { sticky: !opts.inPlace },
-    );
+    const { name, pageKind, path } = resolvePageTarget(target);
+    navigate({ kind: "page", name, pageKind, ...(path ? { path } : {}) }, { sticky: !opts.inPlace });
   }
 
   function openOverview(kind: "journals" | "conflicts" | "all-pages" | "namespaces" | "all-graphs", opts: { inPlace?: boolean } = {}) {
@@ -736,7 +742,7 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
 
   /** Zoom the active tab into a block (or back out, when null). Zoom is part of the
    *  route, so it joins the per-tab back/forward history and a block can be opened
-   *  pre-zoomed in its own tab via openPageInNewTab(name, kind, uuid).
+   *  pre-zoomed in its own tab.
    *
    *  Zooming navigates to the block's OWN page (not whichever route you're on), so
    *  it works from the journals feed, a linked-reference, or the command palette -
@@ -839,24 +845,6 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
       activateCurrentRoute();
     }
     persist();
-  }
-
-  function openPageTargetInNewTab(target: PageTarget, foreground = false) {
-    const { name, kind: pageKind } = target.pageKind === "page" && !target.path && !isGuideRouteName(target.name)
-      ? navigationTarget(target.name)
-      : { name: target.name, kind: target.pageKind };
-    openInNewTab({ kind: "page", name, pageKind, ...(target.path ? { path: target.path } : {}) }, foreground);
-  }
-
-  function openPageInNewTab(
-    name: string,
-    pageKind: "journal" | "page" = "page",
-    block?: string,
-    foreground = false
-  ) {
-    const target: PageTarget = { name, pageKind };
-    if (block) openInNewTab({ kind: "page", ...target, block }, foreground);
-    else openPageTargetInNewTab(target, foreground);
   }
 
   const targetIdentityMatches = (route: Route, target: PageTarget) =>
@@ -1218,8 +1206,6 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
     zoomToBlock,
     openPageAtBlock,
     openInNewTab,
-    openPageTargetInNewTab,
-    openPageInNewTab,
     rewritePageTarget,
     rewritePages,
     removePageTarget,
@@ -1413,19 +1399,6 @@ export function openInNewTab(r: Route, foreground = false) {
   focusedRouterInstance().openInNewTab(r, foreground);
 }
 
-export function openPageTargetInNewTab(target: PageTarget, foreground = false) {
-  focusedRouterInstance().openPageTargetInNewTab(target, foreground);
-}
-
-export function openPageInNewTab(
-  name: string,
-  pageKind: "journal" | "page" = "page",
-  block?: string,
-  foreground = false
-) {
-  focusedRouterInstance().openPageInNewTab(name, pageKind, block, foreground);
-}
-
 export function canGoBack(): boolean {
   return focusedRouterInstance().canGoBack();
 }
@@ -1484,4 +1457,4 @@ export function restoreSession(): Promise<void> {
   return mainRouterInstance().restoreSession();
 }
 
-installRouterBridge({ route, focusBlock, scheduleSessionSave, openPageTarget });
+installRouterBridge({ route, focusBlock, scheduleSessionSave, openPageTarget, resolvePageTarget });

@@ -8,8 +8,7 @@ import { initParser } from "./parse";
 import { MARKERS } from "../markers";
 import { parseBody } from "./facets";
 import { bumpDataRev } from "../graphSession";
-import * as router from "../router";
-import * as ui from "../ui";
+import * as navigation from "../navigation";
 
 // GH #518: an unaliased `((block-reference))` must visibly preserve the
 // referenced block's task state, the same way the source block does.
@@ -135,16 +134,16 @@ describe("block-reference task state rendering (GH #518)", () => {
 
   it("clicking the task chip navigates to the source; shift-click opens its sidebar", async () => {
     const id = "51800000-0000-4000-8000-0000000000af";
-    const open = vi.spyOn(router, "openPageAtBlock").mockImplementation(() => {});
-    const sidebar = vi.spyOn(ui, "openBlockInSidebar").mockImplementation(() => {});
+    const open = vi.spyOn(navigation, "open").mockImplementation(() => {});
     const { host, dispose } = setupTaskTarget(id, "TODO buy milk", `((${id}))`);
     try {
       await vi.waitFor(() => expect(host.querySelector(".block-ref-missing")).toBeNull());
       const chip = host.querySelector(".block-ref .block-marker")!;
       chip.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-      expect(open).toHaveBeenCalledWith(expect.objectContaining({ name: "Reference source", block: id }));
+      expect(open).toHaveBeenLastCalledWith(expect.objectContaining({ name: "Reference source", block: id }), "here", expect.objectContaining({ show: "ref" }));
       chip.dispatchEvent(new MouseEvent("click", { bubbles: true, shiftKey: true }));
-      expect(sidebar).toHaveBeenCalledWith(expect.objectContaining({ page: "Reference source", uuid: id }));
+      expect(open).toHaveBeenLastCalledWith(expect.objectContaining({ name: "Reference source", block: id }), "sidebar", expect.anything());
+      expect(open).toHaveBeenCalledTimes(2);
       expect(host.querySelector(".block-ref")?.textContent?.trim()).toBe("TODO buy milk");
     } finally {
       dispose();

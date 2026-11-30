@@ -28,7 +28,7 @@ fn save_named(
 ) {
     let host_writer = crate::test_host_writer_ext::HostWriter::start(store);
     let id = match store.whole_graph().unwrap().resolve(name, false) {
-        tine_store::Resolved::Existing { id, .. } => id,
+        tine_names::Resolved::Existing { id, .. } => id,
         _ => panic!("missing page {name}"),
     };
     let mut read = store.page(&id).unwrap();
@@ -1373,7 +1373,7 @@ fn legacy_namespace_file_round_trips() {
     let host_writer = crate::test_host_writer_ext::HostWriter::start(&store);
     // Discoverable under the decoded, slashed name.
     let id = match store.whole_graph().unwrap().resolve("math/algebra", false) {
-        tine_store::Resolved::Existing { id, .. } => id,
+        tine_names::Resolved::Existing { id, .. } => id,
         _ => panic!("legacy %2F file should resolve under its slashed name"),
     };
     let read = store.page(&id).unwrap();
@@ -1736,7 +1736,7 @@ fn opening_text_between_directives_and_directive_lines_is_indexed() {
     let alias = |name| {
         matches!(
             graph.resolve(name, false),
-            tine_store::Resolved::Alias { .. }
+            tine_names::Resolved::Alias { .. }
         )
     };
     assert_eq!(

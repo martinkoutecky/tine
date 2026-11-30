@@ -193,7 +193,7 @@ pub fn resolved_page(
     };
     match r {
         Resolved::Existing { id, .. } => entry_of(id),
-        Resolved::Alias { owners } => entry_of(&owners[0]),
+        Resolved::Alias { owners, .. } => entry_of(&owners[0]),
         Resolved::Absent { .. } if journal_kind => ("journal".to_owned(), key(journal, name)),
         Resolved::Absent { .. } => ("page".to_owned(), page_key(name)),
     }
@@ -257,7 +257,7 @@ pub fn compare(view: &WholeGraph, spec: &GraphSpec, input: &Value, model: &Value
     let mut tine_conflicts = BTreeSet::new();
     let mut tine_active = BTreeSet::new();
     for e in &real {
-        if let Resolved::Existing { id, others } = &e.target {
+        if let Resolved::Existing { id, others, .. } = &e.target {
             tine_active.insert(id.as_str().to_owned());
             if !others.is_empty() {
                 tine_conflicts.insert(entry_page(&journal, e).1);

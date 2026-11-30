@@ -13,8 +13,7 @@ import { nearestLink, type NearestLink } from "./editor/nearestLink";
 import { node as docNode, pageByName } from "./document";
 import { editingId } from "./editorController";
 import type { Format } from "./render/ast";
-import { openPage, openPageAtBlock } from "./router";
-import { openPageInSidebar, openBlockInSidebar } from "./ui";
+import { open } from "./navigation";
 import { pushToast } from "./toasts";
 import { openOutboundLink } from "./components/ExternalLink";
 import { blockRefTarget, resolveBlockBatched } from "./resolveBatch";
@@ -95,14 +94,12 @@ function dispatch(link: NearestLink, where: "here" | "sidebar"): boolean {
       if (g === undefined) return;
       if (!g) { pushToast(msg("follow-link-couldn-t-find-the-referenced-block"), "error"); return; }
       const ref = blockRefTarget(uuid, g);
-      if (where === "sidebar") openBlockInSidebar(ref);
-      else openPageAtBlock({ name: ref.page, pageKind: ref.pageKind, block: ref.uuid, ...(ref.path ? { path: ref.path } : {}) });
+      open({ name: ref.page, pageKind: ref.pageKind, block: ref.uuid, path: ref.path }, where, { show: "in-page" });
     });
     return true;
   }
   // Page and tag are the same destination; OG strips the `#` and routes both
   // through the page name.
-  if (where === "sidebar") openPageInSidebar(link.value);
-  else openPage(link.value);
+  open({ name: link.value, pageKind: "page" }, where);
   return true;
 }

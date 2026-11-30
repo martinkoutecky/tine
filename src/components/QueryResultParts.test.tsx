@@ -11,7 +11,7 @@ import { render } from "solid-js/web";
 import { createSignal, type JSX } from "solid-js";
 import type { PageRow } from "../editor/queryIr";
 import { QueryPageRows, QueryStatisticsSummary, type QueryView } from "./QueryResultParts";
-import * as router from "../router";
+import * as navigation from "../navigation";
 import * as ui from "../ui";
 import { backend } from "../backend";
 import { pageByName, resetStore } from "../document";
@@ -183,16 +183,16 @@ describe("QueryPageRows", () => {
 
   // master q3_page_row_navigation_carries_the_hosts_link_gestures
   it("opens the page by path, and in the sidebar with Shift", () => {
-    const opened = vi.spyOn(router, "openPageTarget").mockImplementation(() => {});
-    const sidebar = vi.spyOn(ui, "openPageInSidebar").mockImplementation(() => {});
+    const opened = vi.spyOn(navigation, "open").mockImplementation(() => {});
     const { root, dispose } = mount(() => <QueryPageRows rows={[row("Alpha", "pages/Alpha.md")]} view="list" />);
     try {
       const link = root.querySelector<HTMLButtonElement>(".query-page-link")!;
       expect(link.dataset.pageKind).toBe("page");
       link.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-      expect(opened).toHaveBeenCalledWith({ name: "Alpha", pageKind: "page", path: "pages/Alpha.md" });
+      expect(opened).toHaveBeenLastCalledWith({ name: "Alpha", pageKind: "page", path: "pages/Alpha.md" }, "here");
       link.dispatchEvent(new MouseEvent("click", { bubbles: true, shiftKey: true }));
-      expect(sidebar).toHaveBeenCalledWith({ name: "Alpha", pageKind: "page", path: "pages/Alpha.md" });
+      expect(opened).toHaveBeenLastCalledWith({ name: "Alpha", pageKind: "page", path: "pages/Alpha.md" }, "sidebar");
+      expect(opened).toHaveBeenCalledTimes(2);
     } finally {
       dispose();
     }

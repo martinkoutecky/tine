@@ -4,12 +4,11 @@ import type { PaneRouter } from "../router";
 import type { PageKind } from "../types";
 import { allPageNames, allPages } from "../pages";
 import { installPageIndex } from "../pageIndex";
-import { openPageContextMenu, openPageInSidebar } from "../ui";
-import { openRouteInOtherPane } from "../panes";
+import { openPageContextMenu } from "../ui";
 import { pageIcon } from "../pageIconBatch";
 import { PageIcon } from "./PageIcon";
 import { ReferenceDisclosure } from "./ReferenceDisclosure";
-import { internalLinkAuxClick, internalLinkDest, internalLinkMouseDown } from "../linkGesture";
+import { linkAuxClick, linkMouseDown, open as openAt, whereOf } from "../navigation";
 import { newResizeObserver } from "../windowRealm";
 import { namespaceTreeFor, nsNodeTarget } from "./Namespace";
 import { visibleRange } from "../allPagesList";
@@ -75,13 +74,8 @@ export function Namespaces(props: { router: PaneRouter }): JSX.Element {
     setExpanded(next);
   };
 
-  const openPage = ({ name, kind }: { name: string; kind: PageKind }, event: MouseEvent) => {
-    const dest = internalLinkDest(event);
-    if (dest === "sidebar") openPageInSidebar(name, kind);
-    else if (dest === "background") props.router.openPageTargetInNewTab({ name, pageKind: kind });
-    else if (dest === "pane") void openRouteInOtherPane({ kind: "page", name, pageKind: kind });
-    else props.router.openPageTarget({ name, pageKind: kind });
-  };
+  const openPage = ({ name, kind }: { name: string; kind: PageKind }, event: MouseEvent) =>
+    openAt({ name, pageKind: kind }, whereOf(event), { router: props.router });
 
   return (
     <div class="all-pages ns-view">
@@ -130,7 +124,7 @@ export function Namespaces(props: { router: PaneRouter }): JSX.Element {
                       aria-level={entry().depth + 1}
                       aria-expanded={!filtering() && hasChildren() ? open().has(name()) : undefined}
                       style={{ height: `${NAMESPACES_ROW_HEIGHT}px` }}
-                      onMouseDown={internalLinkMouseDown}
+                      onMouseDown={linkMouseDown}
                       onContextMenu={(event) => {
                         event.preventDefault();
                         openPageContextMenu(event.clientX, event.clientY, { name: target().name, pageKind: target().kind });
@@ -157,7 +151,7 @@ export function Namespaces(props: { router: PaneRouter }): JSX.Element {
                           class="all-pages-open ns-view-open"
                           title={name()}
                           onClick={(event) => openPage(target(), event)}
-                          onAuxClick={(event) => internalLinkAuxClick(event, () => props.router.openPageTargetInNewTab({ name: target().name, pageKind: target().kind }))}
+                          onAuxClick={(event) => linkAuxClick(event, () => openAt({ name: target().name, pageKind: target().kind }, "background"))}
                         >
                           <Show when={pageIcon(name())}>{(icon) => <span class="all-pages-icon"><PageIcon value={icon()} name={name()} /> </span>}</Show>
                           <Show when={filtering() && pathPrefix(entry())}>

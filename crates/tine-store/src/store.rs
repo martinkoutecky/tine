@@ -55,6 +55,7 @@ pub use tine_core::model::{FileId, PageId};
 use tine_core::query::AdvancedResult;
 use tine_core::query::{QueryExportBatch, QueryExportSpec};
 use tine_core::query_plan::QueryExecution;
+use tine_names::{claims, NameOwners, Resolved};
 
 use crate::model::{CheckedOpenError, Graph, ReadSnapshot};
 
@@ -1565,9 +1566,10 @@ impl Store {
         if let Some(id) = self.journal_ids.lock().unwrap().get(&day) {
             return id.clone();
         }
-        proposed_journal_id(
+        tine_names::proposed_day_file(
             &self.graph.current_config(),
-            self.graph.current_journal_format().file_stem(date),
+            &self.graph.current_journal_format(),
+            date,
         )
     }
     /// Every day the day index holds a file for, in any directory (a
@@ -2462,75 +2464,6 @@ pub enum SaveBase {
     ResolvingMarkers(FileRev),
 }
 
-/// Result of resolving a page name or journal day in one snapshot.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Resolved {
-    /// One or more files claim the name. The canonical file comes first;
-    /// removing it can reveal another claimant with different content. In the
-    /// next published view that claimant becomes the canonical participant in
-    /// references, backlinks, and search. A
-    /// subscriber should re-resolve this name after a claimant is removed.
-    /// For an `Origin::Own` removal, remember the name from the earlier view:
-    /// `Change::pages` has no parsed name for that event.
-    Existing {
-        /// Canonical claimant.
-        id: PageId,
-        /// Other claimants.
-        others: Vec<PageId>,
-    },
-    /// Name belongs to pages that declare it as an alias. Navigation can choose
-    /// an owner; saving requires an actual owner's `PageId`, not the alias.
-    Alias {
-        /// Alias owners, each page once, in plain text order of graph-relative
-        /// paths. The first is the page the name opens (AL2/CI4); every reader
-        /// takes it rather than choosing again.
-        owners: Vec<PageId>,
-    },
-    /// No claimant; this is the id a new page would use.
-    Absent {
-        /// Proposed file identity.
-        id: PageId,
-    },
-}
-
-/// What decides the page a name opens in one view (CM SPEC §2.2, §4.3).
-#[derive(Clone, Debug)]
-pub struct NameOwners {
-    /// The files claiming the name (a date: its day's files in any
-    /// directory), as the resolver selects them.
-    pub claimants: Vec<PageEntry>,
-    /// The pages declaring the name as an alias (a date: any spelling of
-    /// its day), each once.
-    pub declarers: Vec<PageId>,
-    /// The page keys a reference to the same name may spell: the name's
-    /// own, and for a date every rendering of its day
-    /// (`query::journal_spelling_keys`); the first is the same for every
-    /// spelling of one name.
-    pub spellings: Vec<String>,
-    journals_dir: String,
-}
-
-impl NameOwners {
-    /// The page the name opens: the first claimant in claimant order (the
-    /// journals directory first, then the graph-relative path,
-    /// `compare_page_claimants`), else the declarer with the least relative
-    /// path (D-20261019-AL2/CI4), else none. The one owner rule: the
-    /// resolver answers with it. Pure, O(claimants + declarers).
-    pub fn opens(&self) -> Option<&PageId> {
-        owner(&self.journals_dir, &self.claimants, &self.declarers)
-    }
-}
-
-fn owner<'a>(dir: &str, claimants: &'a [PageEntry], declarers: &'a [PageId]) -> Option<&'a PageId> {
-    match claimants
-        .iter()
-        .min_by(|a, b| crate::model::compare_page_claimants(dir, a, b))
-    {
-        Some(entry) => entry.rel_path.as_ref(),
-        None => declarers.iter().min_by(|a, b| a.as_str().cmp(b.as_str())),
-    }
-}
-
 /// Inputs for the query-plan graph search.
 pub struct SearchRequest {
     /// Search expression.
@@ -3392,15 +3325,6 @@ impl WholeGraph {
 }
 
 /// Absent-journal path from live/captured config and a stem. O(path bytes), no I/O.
-fn proposed_journal_id(config: &tine_config::Config, stem: String) -> PageId {
-    PageId::from(format!(
-        "{}/{}.{}",
-        config.journals_dir,
-        stem,
-        config.preferred_format.ext()
-    ))
-}
-
 fn export_bytes_error(bytes: usize) -> QueryError {
     QueryError::ResultTooLarge {
         what: Budget::ExportBytes,
@@ -3533,7 +3457,9 @@ mod rev5_tests {
                 .map(|(_, _, path)| PageId::from(path))
                 .collect();
             match view.resolve(name, false) {
-                Resolved::Alias { owners } => assert_eq!(owners, legacy, "alias owners for {name}"),
+                Resolved::Alias { owners, .. } => {
+                    assert_eq!(owners, legacy, "alias owners for {name}")
+                }
                 Resolved::Absent { .. } => assert!(legacy.is_empty(), "lost alias for {name}"),
                 Resolved::Existing { .. } => assert!(
                     tine_core::refs::same_page(name, "Café")
@@ -3547,15 +3473,23 @@ mod rev5_tests {
             let actual = view.resolve(&entry.name, entry.is_journal);
             let target = &entry.target;
             match (actual, target) {
-                (Resolved::Alias { owners: a }, Resolved::Alias { owners: b }) => assert_eq!(&a, b),
+                (Resolved::Alias { owners: a, .. }, Resolved::Alias { owners: b, .. }) => {
+                    assert_eq!(&a, b)
+                }
                 (
-                    Resolved::Existing { id: a, others: aa },
-                    Resolved::Existing { id: b, others: bb },
+                    Resolved::Existing {
+                        id: a, others: aa, ..
+                    },
+                    Resolved::Existing {
+                        id: b, others: bb, ..
+                    },
                 ) => {
                     assert_eq!(&a, b);
                     assert_eq!(&aa, bb);
                 }
-                (Resolved::Absent { id: a }, Resolved::Absent { id: b }) => assert_eq!(&a, b),
+                (Resolved::Absent { id: a, .. }, Resolved::Absent { id: b, .. }) => {
+                    assert_eq!(&a, b)
+                }
                 _ => panic!("inventory differs from resolve for {}", entry.name),
             }
         }
@@ -5083,9 +5017,9 @@ mod rev5_tests {
             QueryResult::Advanced(rows) => format!("{rows:?}"),
         };
         let resolved = |name| match view.resolve(name, false) {
-            Resolved::Existing { id, others } => format!("existing:{id:?}:{others:?}"),
-            Resolved::Alias { owners } => format!("alias:{owners:?}"),
-            Resolved::Absent { id } => format!("absent:{id:?}"),
+            Resolved::Existing { id, others, .. } => format!("existing:{id:?}:{others:?}"),
+            Resolved::Alias { owners, .. } => format!("alias:{owners:?}"),
+            Resolved::Absent { id, .. } => format!("absent:{id:?}"),
         };
         let mut assets: Vec<_> = view.referenced_assets().iter().cloned().collect();
         assets.sort();

@@ -77,7 +77,7 @@ pub(crate) fn delete(
             .unwrap()
             .resolve(name, kind == PageKind::Journal)
         {
-            tine_store::Resolved::Existing { id, .. } => {
+            tine_names::Resolved::Existing { id, .. } => {
                 Some(store.path_for_os_handoff(&id.file(), false).unwrap())
             }
             _ => None,

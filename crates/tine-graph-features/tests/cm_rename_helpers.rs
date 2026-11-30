@@ -643,8 +643,8 @@ fn a_contested_name_offers_its_claiming_files() {
 fn resolved_name(store: &Store, name: &str) -> String {
     let graph = store.whole_graph().unwrap();
     let id = match graph.resolve(name, false) {
-        tine_store::Resolved::Existing { id, .. } => id,
-        tine_store::Resolved::Alias { owners } => owners[0].clone(),
+        tine_names::Resolved::Existing { id, .. } => id,
+        tine_names::Resolved::Alias { owners, .. } => owners[0].clone(),
         other => panic!("{name} resolves to {other:?}"),
     };
     id.as_str().to_owned()
@@ -1280,9 +1280,9 @@ fn every_surviving_link_that_opens_another_page_is_listed() {
 /// opens its page with no file, shown by the name.
 fn page_at(graph: &tine_store::WholeGraph, spelling: &str) -> (String, String) {
     let id = match graph.resolve(spelling, false) {
-        tine_store::Resolved::Existing { id, .. } => id,
-        tine_store::Resolved::Alias { owners } => owners[0].clone(),
-        tine_store::Resolved::Absent { .. } => return (String::new(), spelling.to_owned()),
+        tine_names::Resolved::Existing { id, .. } => id,
+        tine_names::Resolved::Alias { owners, .. } => owners[0].clone(),
+        tine_names::Resolved::Absent { .. } => return (String::new(), spelling.to_owned()),
     };
     let name = graph.inventory(tine_store::InventoryScope::File(&id)).0[0]
         .name
