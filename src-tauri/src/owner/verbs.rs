@@ -148,9 +148,7 @@ pub(crate) fn answer_verb(slot: &GraphSlot, request: &Request) -> Result<Value, 
                 pages,
                 blocks,
             } = parse(args)?;
-            let view = slot.store.whole_graph_reconciled().map_err(|error| {
-                read_failed(Diag::ReadFailed, format!("graph load failed: {error:?}"))
-            })?;
+            let view = whole_graph(slot)?;
             let execution = tine_graph_features::search::run_graph_search_sequenced(
                 &view,
                 &slot.block_search_lanes,
@@ -428,9 +426,12 @@ fn read_failed(diag: Diag, message: String) -> ErrorBody {
     }
 }
 
+/// The graph view, taken after the launch diff, never from the launch checkpoint.
 pub(super) fn whole_graph(slot: &GraphSlot) -> Result<WholeGraph, ErrorBody> {
     super::op_counts::count(&slot.root_key, super::op_counts::Op::View);
-    slot.store.whole_graph().map_err(graph_load_failed)
+    slot.store
+        .whole_graph_reconciled()
+        .map_err(graph_load_failed)
 }
 
 /// The view a read that decides a write takes
