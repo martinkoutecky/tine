@@ -44,8 +44,10 @@ when a `.displaced` or copy name holding the page's whole file name cannot be
 made (a cut name would pair the copy with another page), and on Windows, the replace is an ordinary rename and a write landing in that
 window is still overwritten (the R1 window). A crash between the move and
 the exchange, or after it, leaves the displaced name in place. When the page host starts for a graph,
-each `.displaced` name in the pages and journals folders (with their
-subfolders) and the top of `logseq/` is taken by its kind: a regular file
+each `.displaced` name the graph's open listing saw (every folder it lists
+for pages: the pages and journals folders, `logseq/` and the graph's other
+folders, but no hidden, excluded or symlinked one) is taken by its kind, with
+no listing of its own: a regular file
 becomes such a conflict copy, a directory moves back to its page's name when
 nothing stands there, anything else stays; nothing is deleted. One temporary
 file, two fsyncs and one rename per create, whether the source is bytes or a

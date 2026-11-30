@@ -828,19 +828,17 @@ impl HostIo for ProductionIo {
         // the directories of those sources' chains keep evidence (identity and
         // result): with no decided source the pass is the plain one above.
         // First, a save a crash interrupted after its temp took its displaced
-        // name left that entry: each in the pages and journals trees and the
-        // top of `logseq/` is taken by `keep_displaced`'s rule. One that
-        // cannot be listed or moved stays for the next launch.
+        // name left that entry: each one the store's open listing saw (every
+        // folder the graph walk lists) is taken by `keep_displaced`'s rule,
+        // with no listing of its own. One that cannot be moved stays for the
+        // next launch.
         if let Some(store) = self.store.upgrade() {
-            let config = store.graph.current_config();
-            let areas = [&config.pages_dir, &config.journals_dir];
-            let trees = areas.map(|area| (self.graph.join(area), true));
-            for (dir, below) in trees
-                .into_iter()
-                .chain([(self.graph.join("logseq"), false)])
-            {
-                if self.check_path(&dir).is_ok() {
-                    let _ = tine_files::atomic_file::keep_displaced(&dir, below);
+            for (entry, kind) in store.graph.take_launch_displaced() {
+                if entry
+                    .parent()
+                    .is_some_and(|dir| self.check_path(dir).is_ok())
+                {
+                    let _ = tine_files::atomic_file::keep_displaced(&entry, kind);
                 }
             }
         }

@@ -116,3 +116,83 @@ fn a_crash_inside_the_exchange_leaves_a_conflict_copy_after_relaunch() {
         fs::remove_dir_all(root).unwrap();
     }
 }
+
+/// Launch takes every displaced-named file in each folder the store's graph
+/// walk lists (the pages and journals trees, the top of `logseq/` and the
+/// graph's other folders) and makes it a conflict copy beside the page its
+/// name carries. A hidden folder and a symlinked folder are not walked, and
+/// no other temp moves.
+#[test]
+fn launch_moves_only_displaced_names_in_the_folders_the_graph_walk_lists() {
+    use tine_files::atomic_file::{temp_path, TempTag};
+    let _integration_guard = crate::integration_lock();
+    let root = graph("walk");
+    let leftover = |folder: &str| {
+        let folder = root.join(folder);
+        fs::create_dir_all(&folder).unwrap();
+        let page = folder.join("p.md");
+        let name = temp_path(&page, 3, TempTag::Displaced);
+        fs::write(&name, MINE).unwrap();
+        fs::write(temp_path(&page, 4, TempTag::Replace), BASE).unwrap();
+        name
+    };
+    let taken = ["pages", "pages/x/y", "journals", "logseq", "notes"].map(leftover);
+    let kept = ["pages/.hidden", "logseq/bak"].map(leftover);
+    std::os::unix::fs::symlink(root.join("pages/x"), root.join("pages/link")).unwrap();
+    let store = open(&root);
+    let host = HostWriter::start(&store);
+    for name in taken {
+        let folder = name.parent().unwrap();
+        let mut copies: Vec<_> = fs::read_dir(folder)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+            .filter(|name| name.starts_with("p (Tine conflicted copy "))
+            .collect();
+        assert!(!name.exists(), "{name:?}");
+        assert_eq!(copies.len(), 1, "{folder:?}: {copies:?}");
+        let copy = folder.join(copies.pop().unwrap());
+        assert_eq!(fs::read(copy).unwrap(), MINE);
+        assert_eq!(
+            fs::read(temp_path(&folder.join("p.md"), 4, TempTag::Replace)).unwrap(),
+            BASE
+        );
+    }
+    for name in kept {
+        assert_eq!(fs::read(&name).unwrap(), MINE, "{name:?}");
+    }
+    drop(host);
+    store.close();
+    fs::remove_dir_all(root).unwrap();
+}
+
+/// Launch lists no folder beyond the store's open listing: the host's attach
+/// takes the displaced names that listing saw, so starting the host adds no
+/// directory listing, on a graph of 1 or of 40 nested page folders. The
+/// background load pass is held, so only the open and the attach count.
+#[test]
+fn the_host_launch_adds_no_directory_listing_to_the_open() {
+    let _integration_guard = crate::exclusive_integration_lock();
+    for folders in [1, 40] {
+        let root = graph(&format!("listings-{folders}"));
+        for n in 0..folders {
+            fs::create_dir_all(root.join(format!("pages/f{n}/g"))).unwrap();
+        }
+        let pause = root.join(".tine-test-pause-load");
+        fs::write(&pause, b"").unwrap();
+        tine_base::cost_counters::reset();
+        let store = Arc::new(Store::open(&root, OpenOptions::default()).unwrap().0);
+        let opened = tine_base::cost_counters::snapshot().readdir;
+        let host = HostWriter::start(&store);
+        let launched = tine_base::cost_counters::snapshot().readdir;
+        fs::remove_file(&pause).unwrap();
+        assert_eq!(
+            launched - opened,
+            0,
+            "{folders} folders: the open listed {opened}, the host's launch {}",
+            launched - opened
+        );
+        drop(host);
+        store.close();
+        fs::remove_dir_all(root).unwrap();
+    }
+}

@@ -1,5 +1,18 @@
 pub mod tine_files
 pub mod tine_files::atomic_file
+pub enum tine_files::atomic_file::EntryKind
+pub tine_files::atomic_file::EntryKind::Dir
+pub tine_files::atomic_file::EntryKind::File
+pub tine_files::atomic_file::EntryKind::Other
+impl core::clone::Clone for tine_files::atomic_file::EntryKind
+pub fn tine_files::atomic_file::EntryKind::clone(&self) -> tine_files::atomic_file::EntryKind
+impl core::cmp::Eq for tine_files::atomic_file::EntryKind
+impl core::cmp::PartialEq for tine_files::atomic_file::EntryKind
+pub fn tine_files::atomic_file::EntryKind::eq(&self, &tine_files::atomic_file::EntryKind) -> bool
+impl core::fmt::Debug for tine_files::atomic_file::EntryKind
+pub fn tine_files::atomic_file::EntryKind::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_files::atomic_file::EntryKind
+impl core::marker::StructuralPartialEq for tine_files::atomic_file::EntryKind
 pub enum tine_files::atomic_file::FixedTempKind
 pub tine_files::atomic_file::FixedTempKind::Restore
 pub tine_files::atomic_file::FixedTempKind::Tx
@@ -67,8 +80,9 @@ pub fn tine_files::atomic_file::atomic_write(&std::path::Path, &[u8]) -> std::io
 pub fn tine_files::atomic_file::atomic_write_new(&std::path::Path, &[u8]) -> std::io::error::Result<()>
 pub fn tine_files::atomic_file::atomic_write_private(&std::path::Path, &[u8]) -> std::io::error::Result<()>
 pub fn tine_files::atomic_file::fixed_temp_name(tine_files::atomic_file::FixedTempKind, &str) -> alloc::string::String
+pub fn tine_files::atomic_file::is_displaced_name(&str) -> bool
 pub fn tine_files::atomic_file::is_temp_name(&str) -> bool
-pub fn tine_files::atomic_file::keep_displaced(&std::path::Path, bool) -> std::io::error::Result<alloc::vec::Vec<std::path::PathBuf>>
+pub fn tine_files::atomic_file::keep_displaced(&std::path::Path, tine_files::atomic_file::EntryKind) -> core::option::Option<std::path::PathBuf>
 pub fn tine_files::atomic_file::marked_name(&str, &str, &str) -> alloc::string::String
 pub fn tine_files::atomic_file::names_nothing(&std::io::error::Error) -> bool
 pub fn tine_files::atomic_file::prefixed_name(&str, &str) -> alloc::string::String

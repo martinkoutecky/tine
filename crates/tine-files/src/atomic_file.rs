@@ -1005,61 +1005,51 @@ fn utc_stamp(time: std::time::SystemTime) -> String {
     )
 }
 
-/// Launch's rule for a save a crash interrupted after its tag move, for
-/// every displaced name in `dir` (with `below`, also in every folder under
-/// it that is neither hidden nor a symlink, where no page lives), by the
-/// kind its listing gives: a regular file is moved to a conflict copy
-/// beside the page its name carries, uncompared and never removed; a
-/// directory is moved back to that page's name when nothing stands there;
-/// anything else, and anything a move cannot place (every copy name taken,
-/// an I/O error), stays, with a fixed diagnostic line (no path: I-5).
-/// Launch never exchanges and never unlinks. Returns the copies made.
-/// Cost: one listing per folder, no reads, one rename per leftover; no
-/// lock: every move is no-replace. Errs only when `dir` itself cannot be
-/// listed.
-pub fn keep_displaced(dir: &Path, below: bool) -> io::Result<Vec<PathBuf>> {
-    let (mut copies, mut folders) = (vec![], vec![]);
-    let mut listing = Some(fs::read_dir(dir)?);
-    let mut folder = dir.to_path_buf();
-    while let Some(entries) = listing.take() {
-        for entry in entries.flatten() {
-            let name = entry.file_name();
-            let Some(name) = name.to_str() else { continue };
-            match parse_temp_name(name) {
-                Some((page, tag)) if tag == TempTag::Displaced.suffix() => {
-                    let (path, page) = (entry.path(), folder.join(page));
-                    let placed = match entry.file_type() {
-                        Ok(kind) if kind.is_file() => conflict_copy(&path, &page)
-                            .map(|copy| copies.push(copy))
-                            .is_ok(),
-                        Ok(kind) if kind.is_dir() => {
-                            super::no_replace::move_file_noreplace(&path, &page).is_ok()
-                        }
-                        _ => false,
-                    };
-                    if !placed {
-                        tine_base::diag_line::diagnostic_line(
-                            "A displaced entry stays under its hidden .displaced name",
-                        );
-                    }
-                }
-                None if below
-                    && !name.starts_with('.')
-                    && entry.file_type().is_ok_and(|kind| kind.is_dir()) =>
-                {
-                    folders.push(entry.path());
-                }
-                _ => {}
-            }
-        }
-        while let Some(next) = folders.pop() {
-            if let Ok(entries) = fs::read_dir(&next) {
-                (listing, folder) = (Some(entries), next);
-                break;
-            }
+/// What a directory listing says an entry is, without following a link.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum EntryKind {
+    File,
+    Dir,
+    Other,
+}
+
+/// Whether `name` is a displaced name ([`TempTag::Displaced`], read by the
+/// one parser, [`parse_temp_name`]): what a launch listing hands to
+/// [`keep_displaced`].
+pub fn is_displaced_name(name: &str) -> bool {
+    parse_temp_name(name).is_some_and(|(_, tag)| tag == TempTag::Displaced.suffix())
+}
+
+/// Launch's rule for one entry a listing found under a displaced name (a
+/// save a crash interrupted after its tag move), by the kind the listing
+/// gave: a regular file is moved to a conflict copy beside the page its name
+/// carries, uncompared and never removed; a directory is moved back to that
+/// page's name when nothing stands there; anything else, and anything a move
+/// cannot place (every copy name taken, an I/O error), stays, with a fixed
+/// diagnostic line (no path: I-5). An entry gone since the listing is left
+/// alone. Launch never exchanges and never unlinks. Returns the copy made.
+/// Cost: no listing, no read, one rename; no lock: every move is no-replace.
+pub fn keep_displaced(entry: &Path, kind: EntryKind) -> Option<PathBuf> {
+    let name = entry.file_name().and_then(|name| name.to_str());
+    let page = match name.and_then(parse_temp_name) {
+        Some((page, tag)) if tag == TempTag::Displaced.suffix() => entry.with_file_name(page),
+        _ => return None,
+    };
+    let placed = match kind {
+        EntryKind::File => conflict_copy(entry, &page).map(Some),
+        EntryKind::Dir => super::no_replace::move_file_noreplace(entry, &page).map(|()| None),
+        EntryKind::Other => Err(io::ErrorKind::Unsupported.into()),
+    };
+    match placed {
+        Ok(copy) => copy,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => None,
+        Err(_) => {
+            tine_base::diag_line::diagnostic_line(
+                "A displaced entry stays under its hidden .displaced name",
+            );
+            None
         }
     }
-    Ok(copies)
 }
 
 #[cfg(any(test, feature = "test-faults"))]

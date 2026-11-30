@@ -18,6 +18,27 @@ fn names(dir: &Path) -> Vec<String> {
     names
 }
 
+/// Launch over one folder, as the store's open listing hands it: each entry
+/// under a displaced name, with its listed kind, to [`keep_displaced`].
+/// Returns the copies made.
+fn launch(dir: &Path) -> Vec<PathBuf> {
+    let listed = fs::read_dir(dir).unwrap().map(|entry| entry.unwrap());
+    let displaced = listed.filter(|entry| is_displaced_name(entry.file_name().to_str().unwrap()));
+    let kinds = displaced.map(|entry| {
+        let kind = entry.file_type().unwrap();
+        let kind = match (kind.is_file(), kind.is_dir()) {
+            (true, _) => EntryKind::File,
+            (_, true) => EntryKind::Dir,
+            _ => EntryKind::Other,
+        };
+        (entry.path(), kind)
+    });
+    let kinds: Vec<_> = kinds.collect();
+    (kinds.into_iter())
+        .filter_map(|(entry, kind)| keep_displaced(&entry, kind))
+        .collect()
+}
+
 fn prepare(page: &Path) -> PreparedWrite {
     PreparedWrite::prepare(page, Source::Bytes(MINE), Mode::Default, TempTag::Replace).unwrap()
 }
@@ -376,7 +397,7 @@ fn displaced_entry_custody_table() {
             let held = temp_path(&page, 7, TempTag::Displaced);
             install_at(&held, kind).unwrap();
             let before = tree_of(&held);
-            let copies = keep_displaced(dir.path(), false).unwrap();
+            let copies = launch(dir.path());
             let cell = format!("launch {kind} present {present}");
             let page_now = fs::symlink_metadata(&page).ok().map(|m| m.is_dir());
             let ok = match kind {
@@ -461,46 +482,38 @@ fn a_failure_after_the_exchange_keeps_the_displaced_file_for_launch() {
         assert_eq!(fs::read(&page).unwrap(), MINE);
         let held = writer_bytes.unwrap_or(BASE);
         assert_eq!(fs::read(&displaced).unwrap(), held);
-        let copies = keep_displaced(dir.path(), false).unwrap();
+        let copies = launch(dir.path());
         assert_eq!(copies, [the_copy(dir.path())]);
         assert_eq!(fs::read(&copies[0]).unwrap(), held);
     }
 }
 
-/// Launch: every displaced-named file in the folder, and with `below` in
-/// every folder under it that is neither hidden nor a symlink, becomes a
-/// conflict copy beside the page its name carries; no other file moves.
-#[cfg(unix)]
+/// The launch rule takes only an entry under a displaced name: another
+/// temp, handed to it as a file, stays; a displaced entry gone since the
+/// listing moves nothing; a displaced file becomes a copy beside its page.
 #[test]
-fn keep_displaced_walks_the_tree_and_moves_only_displaced_names() {
-    let dir = tempfile::tempdir().unwrap();
-    let leftover = |folder: &Path| {
-        fs::create_dir_all(folder).unwrap();
-        let name = temp_path(&folder.join("p.md"), 3, TempTag::Displaced);
-        fs::write(&name, MINE).unwrap();
-        fs::write(temp_path(&folder.join("p.md"), 4, TempTag::Replace), BASE).unwrap();
-        name
-    };
-    let top = leftover(dir.path());
-    let nested = leftover(&dir.path().join("x/y"));
-    let hidden = leftover(&dir.path().join(".hidden"));
-    std::os::unix::fs::symlink(dir.path().join("x"), dir.path().join("link")).unwrap();
-    let mut copies = keep_displaced(dir.path(), false).unwrap();
-    assert_eq!(copies.len(), 1);
-    assert!(!top.exists() && nested.exists());
-    copies.extend(keep_displaced(dir.path(), true).unwrap());
-    assert_eq!(copies.len(), 2);
-    assert!(!nested.exists() && hidden.exists());
-    for copy in &copies {
-        let name = copy.file_name().unwrap().to_str().unwrap();
-        assert!(name.starts_with("p (Tine conflicted copy "), "{name}");
-        assert_eq!(fs::read(copy).unwrap(), MINE);
-    }
-    assert_eq!(copies[1].parent().unwrap(), dir.path().join("x/y"));
+fn keep_displaced_moves_only_a_displaced_name() {
+    let (dir, page) = fixture();
+    let other = temp_path(&page, 4, TempTag::Replace);
+    fs::write(&other, BASE).unwrap();
+    assert!(!is_displaced_name(
+        other.file_name().unwrap().to_str().unwrap()
+    ));
+    assert_eq!(keep_displaced(&other, EntryKind::File), None);
+    assert_eq!(fs::read(&other).unwrap(), BASE);
+    let gone = temp_path(&page, 5, TempTag::Displaced);
+    assert_eq!(keep_displaced(&gone, EntryKind::File), None);
+    let held = temp_path(&page, 3, TempTag::Displaced);
+    fs::write(&held, MINE).unwrap();
+    let copy = keep_displaced(&held, EntryKind::File).unwrap();
+    assert_eq!(copy.parent(), Some(dir.path()));
+    assert!(copy.to_str().unwrap().contains("a (Tine conflicted copy "));
+    assert_eq!(fs::read(&copy).unwrap(), MINE);
+    assert!(!held.exists());
     assert_eq!(
-        names(&dir.path().join("x/y")).len(),
-        2,
-        "the copy and the temp"
+        names(dir.path()).len(),
+        3,
+        "the page, the other temp, the copy"
     );
 }
 
@@ -542,10 +555,7 @@ fn a_leftover_no_copy_name_carries_whole_stays() {
         page.file_name().unwrap().to_str().unwrap()
     );
     fs::write(&leftover, EXT).unwrap();
-    assert_eq!(
-        keep_displaced(dir.path(), false).unwrap(),
-        Vec::<PathBuf>::new()
-    );
+    assert_eq!(launch(dir.path()), Vec::<PathBuf>::new());
     assert_eq!(fs::read(&leftover).unwrap(), EXT);
     let error = conflict_copy(&leftover, &page).unwrap_err();
     assert_eq!(error.kind(), io::ErrorKind::InvalidFilename);

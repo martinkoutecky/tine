@@ -657,6 +657,8 @@ pub(crate) struct Graph {
     /// Taken once by the load worker; `None` when the cache was built by
     /// another path (an on-demand build), which falls back to a baseline walk.
     launch_observations: std::sync::Mutex<Option<LaunchObservations>>,
+    /// What the graph walks listed under a displaced name, for the page host.
+    launch_displaced: page_identity::LaunchDisplaced,
     /// When this graph was opened. A file the launch pass finds written since
     /// then may already have been read by a client (`Store::page` works while
     /// loading), so the Ready publication announces it (`LaunchObservations`).
@@ -3006,6 +3008,7 @@ impl Graph {
             held: Default::default(),
             build_lock: std::sync::Mutex::new(()),
             launch_observations: std::sync::Mutex::new(None),
+            launch_displaced: Default::default(),
             opened_at: tine_base::clock::system_now(),
             recent_writes: std::sync::Mutex::new(std::collections::HashMap::new()),
             page_locks: std::sync::Mutex::new(std::collections::HashMap::new()),

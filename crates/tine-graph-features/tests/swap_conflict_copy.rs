@@ -159,7 +159,18 @@ fn a_displaced_file_pairs_only_with_its_own_page() {
                     drop(prepared);
                     let copies = match published {
                         Published::Kept { copy: Some(copy) } => vec![copy],
-                        Published::Kept { copy: None } => af::keep_displaced(&dir, false).unwrap(),
+                        // Launch's rule over the folder's displaced names.
+                        Published::Kept { copy: None } => fs::read_dir(&dir)
+                            .unwrap()
+                            .map(|entry| entry.unwrap().path())
+                            .filter(|path| {
+                                let name = path.file_name().unwrap().to_str().unwrap();
+                                af::is_displaced_name(name)
+                            })
+                            .collect::<Vec<_>>()
+                            .into_iter()
+                            .filter_map(|path| af::keep_displaced(&path, af::EntryKind::File))
+                            .collect(),
                         Published::Done => vec![],
                         other => panic!("{name}: {other:?}"),
                     };
