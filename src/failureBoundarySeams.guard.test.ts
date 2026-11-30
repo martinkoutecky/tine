@@ -103,6 +103,7 @@ const CONTAINERS = new Set(["WindowOverlays"]);
 /** Window roots that are not workspace surfaces, with the reason. */
 const ROOT_EXEMPT: Record<string, string> = {
   Capture: "The quick-capture window is a single-surface webview with its own realm; its root IS the surface.",
+  "ProofDraw.Provider": "Replace's proof draw (src/render/drawnHits.tsx) is detached, never shown, and disposed synchronously; a draw that throws propagates to Replace.",
 };
 
 type Source = { file: string; source: string };

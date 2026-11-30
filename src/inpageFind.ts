@@ -36,7 +36,7 @@ const RENDERED_TEXT_CACHE_LIMIT = 4096;
 const HIGHLIGHT_BLOCK_CHUNK_SIZE = 40;
 const FIND_BLOCK_SELECTOR = ".ls-block[data-block-id],.sheet-cell[data-block-id]:not(.sheet-field-cell)";
 
-function findBlockTextRoot(element: HTMLElement): HTMLElement | null {
+export function findBlockTextRoot(element: HTMLElement): HTMLElement | null {
   return element.querySelector<HTMLElement>(element.matches(".sheet-title-cell") ? ".sheet-cell-body" : ".block-content");
 }
 
@@ -91,18 +91,6 @@ function cachedRenderedBlockText(blockId: string, raw: string, format: Format): 
     renderedTextCache.delete(oldest);
   }
   return text;
-}
-
-/** The text find searches for one block: what the block shows, uncached. Replace
- *  re-renders a candidate raw with it to prove an edit lands on the occurrence
- *  find showed (src/inpageReplace.ts). O(block bytes), one parse. */
-export function inPageFindRenderedText(raw: string, format: Format): string {
-  return renderedBlockText(raw, format, renderedTextOptions);
-}
-
-/** The cached form of {@link inPageFindRenderedText} that the match walk reads. */
-export function inPageFindBlockText(blockId: string, raw: string, format: Format): string {
-  return cachedRenderedBlockText(blockId, raw, format);
 }
 
 export function clearInPageFindRenderedTextCacheForTests() {
@@ -709,7 +697,7 @@ interface TextPart {
   end: number;
 }
 
-function textPartsForRoot(root: HTMLElement): { parts: TextPart[]; text: string } {
+export function textPartsForRoot(root: HTMLElement): { parts: TextPart[]; text: string } {
   const parts: TextPart[] = [];
   let text = "";
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {

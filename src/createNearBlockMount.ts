@@ -1,7 +1,10 @@
 import { listenForOutlinePrint, printingOutline } from "./outlineViewport";
-import { createSignal, onCleanup, onMount } from "solid-js";
+import { createContext, createSignal, onCleanup, onMount, useContext } from "solid-js";
 import { observeNear, renderedBlocks, unobserveNear } from "./lazyObserve";
 import { preserveAboveViewport } from "./scrollContainer";
+
+/** True under a proof draw (src/render/drawnHits.tsx): every body is near at once, with no placeholder. */
+export const ProofDraw = createContext(false);
 
 /** One observer registration/cleanup per placeholder. Missing ids render eagerly;
  * supplied ids latch on first intersection and render eagerly on remount. Body
@@ -11,7 +14,7 @@ import { preserveAboveViewport } from "./scrollContainer";
 export function createNearBlockMount(props: { blockId?: string }, latch: "captured" | "current" = "captured") {
   onCleanup(listenForOutlinePrint());
   const blockId = props.blockId;
-  const [near, setNear] = createSignal(blockId == null || renderedBlocks.has(blockId));
+  const [near, setNear] = createSignal(useContext(ProofDraw) || blockId == null || renderedBlocks.has(blockId));
   let element: Element | undefined;
   let mounted = false;
   function observe(el: Element) {

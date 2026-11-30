@@ -1,14 +1,15 @@
-// @vitest-environment jsdom
-// GH #208 / #338: in-page find & replace. The plan is pure (what one block becomes);
-// the entry points write through setRaw inside one withUndoUnit and the page
-// host's ordinary save. UI-INPAGE-FIND-REPLACE-208.
+// GH #208 / #338: in-page find & replace through the find panel's state, on a page
+// that is not drawn (each block is proved on its proof draw). The entry points write
+// through setRaw inside one withUndoUnit and the page host's ordinary save.
+// UI-INPAGE-FIND-REPLACE-208.
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { initParser } from "./render/parse";
+import { facetsOf } from "./render/facets";
 import { backend, type GraphChange } from "./backend";
+import { activateInPageFindIndex, closeInPageFind, inPageFindActiveIndex, inPageFindMatches, openInPageFind, setInPageFindQuery, clearInPageFindRenderedTextCacheForTests } from "./inpageFind";
 import { applyGraphChange, ensurePageLoaded, flushPage, isConflicted, pageByName, resetStore, undo } from "./document";
 import { doc } from "./document/model";
-import { closeInPageFind, inPageFindActiveIndex, inPageFindMatches, openInPageFind, setInPageFindQuery, clearInPageFindRenderedTextCacheForTests } from "./inpageFind";
-import { planBlockReplacement, replaceActiveInPageFindMatch, replaceAllInPageFindMatches } from "./inpageReplace";
+import { replaceActiveInPageFindMatch, replaceAllInPageFindMatches } from "./inpageReplace";
 import { resetPaneLayoutToSingle } from "./panes";
 import { closeAllRightSidebarItems, openPageInSidebar } from "./ui";
 import { setToasts, toasts } from "./toasts";
@@ -18,57 +19,17 @@ import { answerOpensFromDocument } from "./document/host/documentHost.test.suppo
 import { bindTestHost, submittedPages, type TestHost } from "./document/host/wiring.test.support";
 
 const ID = "6501f00a-0000-4000-8000-000000000000";
-const plan = (raw: string, query: string, replacement: string, ordinals: readonly number[] | "all" = "all") =>
-  planBlockReplacement(raw, "md", query, replacement, ordinals, true);
 
 beforeAll(async () => { await initParser(); });
 
-describe("planBlockReplacement: only what find shows, only where the editor edits", () => {
-  it("replaces an OG-layout block without skipping or reordering its hidden rows", () => {
-    for (const raw of ["foo\ncard-repeats:: 2\nowner:: Ada\nbody", "foo\ncard-repeats:: 2\nowner:: Ada\nbody foo"]) {
-      expect(plan(raw, "foo", "bar")).toEqual({ raw: raw.replaceAll("foo", "bar"), replaced: raw.endsWith("foo") ? 2 : 1, skipped: 0 });
-    }
-  });
-
-  it("replaces visible text and a link label but never the link target", () => {
-    // A raw-text replace would rewrite https://foo.com as well.
-    expect(plan("foo [label foo](https://foo.com) foo", "foo", "bar"))
-      .toEqual({ raw: "bar [label bar](https://foo.com) bar", replaced: 3, skipped: 0 });
-  });
-
-  it("never rewrites a hidden property line", () => {
-    const raw = `true story\ncollapsed:: true\nid:: ${ID}`;
-    expect(plan(raw, "true", "false")).toEqual({ raw: `false story\ncollapsed:: true\nid:: ${ID}`, replaced: 1, skipped: 0 });
-    expect(plan(raw, "6501f00a", "x").replaced).toBe(0);
-  });
-
-  it("replaces task text without moving or replacing its hidden LOGBOOK", () => {
-    const raw = "DOING foo\ncollapsed:: true\n:LOGBOOK:\nCLOCK: [2026-10-21 Wed 08:00:00]\n:END:\nDEADLINE: <2026-10-22 Thu>";
-    expect(plan(raw, "foo", "bar")).toEqual({raw: raw.replace("foo", "bar"), replaced: 1, skipped: 0});
-    expect(plan(raw, "CLOCK", "lost").replaced).toBe(0);
-  });
-
-  it("replaces only the requested occurrence", () => {
-    expect(plan("foo foo foo", "foo", "bar", [1]).raw).toBe("foo bar foo");
-  });
-
-  it("matches as find does (case and accents folded) and keeps the markup around a match", () => {
-    expect(plan("**Foo** foo café", "foo", "bar").raw).toBe("**bar** bar café");
-    expect(plan("café", "cafe", "tea").raw).toBe("tea");
-  });
-
-  it("proves the occurrence instead of trusting the first equal letters", () => {
-    // Rendered "xfoo": an order-only alignment lands on the link target "foo".
-    expect(plan("[x](foo)foo", "foo", "bar")).toEqual({ raw: "[x](foo)bar", replaced: 1, skipped: 0 });
-  });
-
-  it("an empty replacement deletes the match", () => {
-    expect(plan("a-drop-b", "drop", "").raw).toBe("a--b");
-  });
-});
-
 let serial = 0;
-const block = (raw: string, children: BlockDto[] = []): BlockDto => ({ id: `rp-${++serial}`, raw, collapsed: false, children });
+/** A block as the backend ships it, its header facets read from its text. */
+const block = (raw: string, children: BlockDto[] = []): BlockDto => {
+  const f = facetsOf(raw, "md");
+  return { id: `rp-${++serial}`, raw, collapsed: false, children, marker: f.marker ?? undefined, priority: f.priority ?? undefined,
+    heading_level: f.headingLevel ?? undefined, scheduled: f.scheduled ?? undefined, deadline: f.deadline ?? undefined,
+    tags: f.tags, properties: f.properties } as BlockDto;
+};
 const pageDto = (name: string, blocks: BlockDto[], extra: Pick<PageDto, "read_only"> = {}): PageDto & { id: string; rev: string } => ({
   id: `pages/${name}.md`, name, title: name, kind: "page", pre_block: null, rev: `rev-${++serial}`, blocks, ...extra,
 });
@@ -104,6 +65,53 @@ function findOn(name: string, query: string) {
   openInPageFind();
   setInPageFindQuery(query);
 }
+
+describe("only what find shows, only where it is drawn from", () => {
+  const replaced = (raw: string, query: string, replacement: string, k?: number) => {
+    ensurePageLoaded(pageDto("Notes", [block(raw)]));
+    findOn("Notes", query);
+    if (k !== undefined) activateInPageFindIndex(k);
+    const outcome = k === undefined ? replaceAllInPageFindMatches(replacement) : replaceActiveInPageFindMatch(replacement);
+    return { raw: raws("Notes")[0], replaced: outcome.replaced };
+  };
+
+  it("replaces an OG-layout block without skipping or reordering its hidden rows", () => {
+    for (const raw of ["foo\ncard-repeats:: 2\nowner:: Ada\nbody", "foo\ncard-repeats:: 2\nowner:: Ada\nbody foo"]) {
+      expect(replaced(raw, "foo", "bar")).toEqual({ raw: raw.replaceAll("foo", "bar"), replaced: raw.endsWith("foo") ? 2 : 1 });
+      resetStore();
+    }
+  });
+
+  it("replaces visible text and a link label but never the link target", () => {
+    expect(replaced("foo [label foo](https://foo.com) foo", "foo", "bar")).toEqual({ raw: "bar [label bar](https://foo.com) bar", replaced: 3 });
+  });
+
+  it("never rewrites a hidden property line", () => {
+    const raw = `true story\ncollapsed:: true\nid:: ${ID}`;
+    expect(replaced(raw, "true", "false")).toEqual({ raw: `false story\ncollapsed:: true\nid:: ${ID}`, replaced: 1 });
+    resetStore();
+    expect(replaced(raw, "6501f00a", "x")).toEqual({ raw, replaced: 0 });
+  });
+
+  it("replaces task text without moving or replacing its hidden LOGBOOK", () => {
+    const raw = "DOING foo\ncollapsed:: true\n:LOGBOOK:\nCLOCK: [2026-10-21 Wed 08:00:00]\n:END:\nDEADLINE: <2026-10-22 Thu>";
+    expect(replaced(raw, "foo", "bar")).toEqual({ raw: raw.replace("foo", "bar"), replaced: 1 });
+    resetStore();
+    expect(replaced(raw, "CLOCK", "lost")).toEqual({ raw, replaced: 0 });
+  });
+
+  it("replaces only the requested occurrence, matching as find does, keeping the markup around it", () => {
+    expect(replaced("foo foo foo", "foo", "bar", 1).raw).toBe("foo bar foo");
+    resetStore();
+    expect(replaced("**Foo** foo café", "foo", "bar").raw).toBe("**bar** bar café");
+    resetStore();
+    expect(replaced("café", "cafe", "tea").raw).toBe("tea");
+    resetStore();
+    expect(replaced("[x](foo)foo", "foo", "bar")).toEqual({ raw: "[x](foo)bar", replaced: 1 });
+    resetStore();
+    expect(replaced("a-drop-b", "drop", "").raw).toBe("a--b");
+  });
+});
 
 describe("replace through the find panel's state", () => {
   it("replace all edits only the find pane's page, as one undo step", () => {
