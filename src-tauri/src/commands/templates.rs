@@ -1,7 +1,6 @@
 //! Early answers for an empty today's daily template (BqbeQ): the configured
 //! template and the absent day's file id, without waiting for the graph-wide
-//! parse when the graph's files settle them. The template's graph lookup
-//! answers after the launch diff, never from the launch checkpoint.
+//! parse when the graph's files settle them.
 use super::{GraphSlot, PageKind, ResolvedWire, StoreError, WholeGraph};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -57,11 +56,11 @@ pub(super) fn early_absent_journal(
 
 /// The template graph-wide discovery picks for `name` (at most one). The file
 /// lookup and the graph wait run side by side on the blocking pool and the
-/// first usable answer wins: the graph view, taken after the launch diff and
-/// never from the launch checkpoint, stops the file lookup between files; a
+/// first usable answer wins: a graph view (already loaded, or a served launch
+/// checkpoint) answers at once and stops the file lookup between files; a
 /// settled file answer returns without the graph, whose wait then ends with
-/// the load. With a view already at hand only the graph answers, still after
-/// the launch diff. Cost: see `named_template_from_files`.
+/// the load. With a view already at hand only the graph answers. Cost: see
+/// `named_template_from_files`.
 pub(super) async fn named_template(
     slot: Arc<GraphSlot>,
     name: String,
@@ -76,7 +75,7 @@ pub(super) async fn named_template(
     {
         let (slot, arrived, send) = (Arc::clone(&slot), Arc::clone(&arrived), send.clone());
         tauri::async_runtime::spawn_blocking(move || {
-            let view = slot.store.whole_graph_reconciled();
+            let view = slot.store.whole_graph();
             arrived.store(true, Ordering::Release);
             let _ = send.send(First::Graph(view));
         });
@@ -141,82 +140,5 @@ mod tests {
         );
         std::fs::remove_file(root.join(".tine-test-pause-load")).unwrap();
         slot.store.close();
-    }
-
-    /// The daily template's lookup, asked right after a warm launch whose
-    /// warm already holds the served checkpoint, answers with the templates
-    /// as their files are now: a body edited while Tine was closed, and a
-    /// template created then.
-    #[test]
-    fn a_template_lookup_right_after_launch_sees_templates_changed_while_closed() {
-        use tine_store::{CheckpointWrite, OpenOptions, Store, WatchMode};
-        let dir = tempfile::tempdir().unwrap();
-        let root = dir.path().join("graph");
-        for area in ["pages", "journals", "logseq"] {
-            std::fs::create_dir_all(root.join(area)).unwrap();
-        }
-        std::fs::write(root.join("logseq/config.edn"), "{}\n").unwrap();
-        let template = root.join("pages/zqx-tpl.md");
-        std::fs::write(&template, "- zqxtpl\n  template:: zqxtpl\n\t- OLD body\n").unwrap();
-        let checkpoint = dir.path().join("launch.bin");
-        let options = || OpenOptions {
-            watch: WatchMode::Poll,
-            launch_checkpoint: Some(checkpoint.clone()),
-            ..Default::default()
-        };
-        let store = Store::open(&root, options()).unwrap().0;
-        store.whole_graph_reconciled().unwrap();
-        assert!(matches!(
-            store.write_checkpoint_now(),
-            Some(CheckpointWrite::Written { .. })
-        ));
-        store.close();
-        drop(store);
-        let saved = std::fs::read(&checkpoint).unwrap();
-        std::fs::write(
-            &template,
-            "- zqxtpl\n  template:: zqxtpl\n\t- NEW body text\n",
-        )
-        .unwrap();
-        std::fs::write(
-            root.join("pages/zqx-tpl2.md"),
-            "- zqxtpl2\n  template:: zqxtpl2\n\t- second template\n",
-        )
-        .unwrap();
-        let hold = root.join(".tine-test-pause-launch-diff");
-        let lookup = |name: &str| -> String {
-            std::fs::write(&checkpoint, &saved).unwrap();
-            std::fs::write(&hold, "").unwrap();
-            let store = Store::open(&root, options()).unwrap().0;
-            let view = store.whole_graph().unwrap();
-            assert!(matches!(store.is_graph_ready(), Ok(false)), "served");
-            let served = serde_json::to_string(&view_templates(&view, None)).unwrap();
-            assert!(served.contains("OLD body"), "{served}");
-            drop(view);
-            let slot = Arc::new(GraphSlot::new(store, root.clone()));
-            // As the launch warm does once its view returned: the file
-            // lookup stands down and only the graph answers.
-            slot.warm_done.store(true, Ordering::Release);
-            let release = {
-                let hold = hold.clone();
-                std::thread::spawn(move || {
-                    std::thread::sleep(std::time::Duration::from_millis(300));
-                    std::fs::remove_file(hold).unwrap();
-                })
-            };
-            let found =
-                tauri::async_runtime::block_on(named_template(Arc::clone(&slot), name.to_owned()))
-                    .unwrap();
-            release.join().unwrap();
-            slot.store.close();
-            serde_json::to_string(&found).unwrap()
-        };
-        let edited = lookup("zqxtpl");
-        assert!(
-            edited.contains("NEW body text") && !edited.contains("OLD body"),
-            "{edited}"
-        );
-        let created = lookup("zqxtpl2");
-        assert!(created.contains("second template"), "{created}");
     }
 }
