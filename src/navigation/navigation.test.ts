@@ -6,7 +6,7 @@ import { backend } from "../backend";
 import { installPageIndex, navigationName } from "../pageIndex";
 import { resetStore } from "../document";
 import { setDoc } from "../document/model";
-import { tabRoute, type Route } from "../router";
+import { resolvePageTarget, tabRoute, type Route } from "../router";
 import * as P from "../panes";
 import { rightSidebar, setRightSidebar } from "../ui";
 import { setNavReuseTabs } from "../navSettings";
@@ -20,6 +20,9 @@ const inventory = { rev: "1", entries: [
   entry("Real", { kind: "existing", id: "pages/Real.md", others: [] }),
   entry("Short", { kind: "alias", owners: ["pages/Real.md"] }),
   entry("Tine-guide/X", { kind: "alias", owners: ["pages/Real.md"] }),
+  // Two files titled Twin/twin; the alias's declarer is the losing spelling, the lookup's winner is "Twin".
+  entry("Twin", { kind: "existing", id: "pages/Twin.md", others: ["pages/twin2.md"] }),
+  { ...entry("Nick", { kind: "alias", owners: ["pages/twin2.md"] }), link: { name: "twin", kind: "page" } },
 ] } as PageInventory;
 
 // The table: the name a logical page name opens under (rule 1); every other name opens as given.
@@ -128,6 +131,23 @@ describe("open(target, where, opts)", () => {
     setRefClickZoom(false);
     expect(count).toBe(TARGETS.length * CASES.length);
     expect(failures).toEqual([]);
+  });
+
+  it("opens an alias under one name, whoever resolved it first", () => {
+    const once = resolvePageTarget({ name: "Nick", pageKind: "page" });
+    expect(once.name).toBe("Twin");
+    expect(resolvePageTarget(once)).toEqual(once);
+    reset(false);
+    open({ name: "Nick", pageKind: "page" }, "tab");
+    expect(short(tabRoute(P.paneRouter("main").tabs()[1]))).toBe("page:Twin");
+  });
+
+  it("passes a block target's explicit absent path to the sidebar, unpinning the old file", () => {
+    reset(false);
+    setRightSidebar([{ kind: "block", uuid: "b9", page: "Notes", pageKind: "page", path: "pages/old.md", collapsed: true }]);
+    open({ name: "Notes", pageKind: "page", block: "b9", path: undefined }, "sidebar");
+    const item = rightSidebar()[0];
+    expect(item.kind === "block" && item.path).toBeUndefined();
   });
 
   it("maps a click's modifiers to a destination (GH #283, #438)", () => {

@@ -77,15 +77,16 @@ function linkAuxClick(e: Pick<MouseEvent, "button" | "preventDefault">, openBack
 }
 
 /** Open a page or a block at `where`. A string is a loaded block's id. The target passes through with the
- *  fields the caller gives; a page target (no block) opens under the name `resolvePageTarget` gives, applied
- *  once by the verb that opens it; a block target is never renamed. A background tab always opens in the
+ *  fields the caller gives; a page target (no block) opens under the name `resolvePageTarget` gives (a
+ *  fixed point, so a caller that resolved first gets the same name); a block target is never renamed. A background tab always opens in the
  *  focused pane, not necessarily the one holding the link (GH #87; the pane tracker in ui.ts keeps the active
  *  pane across a middle-button press). Synchronous. Opening a block in the sidebar, a tab or the other pane
  *  writes nothing: OG stamps an `id::` only when a reference is created, and an ID-less block travels by
  *  position (`blockPos`, GH #623). An in-page block open may later save the ancestors it expands. */
 function open(target: OpenTarget | string, where: Where = "here", opts: OpenOptions = {}): void {
   const t = typeof target === "string" ? loadedBlock(target) : target;
-  const at = t.path ? { path: t.path } : {};
+  // An explicit `path: undefined` passes through: the sidebar merge reads it as "unpin the old file".
+  const at = "path" in t ? { path: t.path } : {};
   // "here" and "tab" use the site's pane; a background tab always the focused one (GH #87).
   const router = () => (where === "here" || where === "tab") && opts.router || focusedRouter();
   if (!t.block) {
