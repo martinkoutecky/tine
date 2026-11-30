@@ -616,16 +616,23 @@ mod tests {
                 .collect();
             files.push(("pages/Source.md".into(), "- s\n".into()));
             let (_root, store) = store(&files);
-            crate::pages::PAGE_STAMP_WALKS.with(|n| n.set(0));
+            // Count from Ready: the launch's own listing is not the dialog's.
+            store.plan_view().unwrap();
+            tine_base::cost_counters::reset();
             let RenameOffer::Alias(dialog) = rename_offer(&store, "Source", "ML", None).unwrap()
             else {
                 panic!("the alias dialog");
             };
             assert_eq!(dialog.merges.len(), c, "{:?}", dialog.merges_refused);
-            walks.push(crate::pages::PAGE_STAMP_WALKS.with(|n| n.get()));
+            // One walk stamps each text file once: the choices and Source.
+            walks.push(tine_base::cost_counters::snapshot().listing_stamps);
             store.close();
         }
-        assert_eq!(walks, [1, 1, 1], "walks for 1/4/16 merge choices");
+        assert_eq!(
+            walks,
+            [2, 5, 17],
+            "one walk of 2/5/17 files for 1/4/16 merge choices"
+        );
     }
 
     /// PC-1: the union and its line checks are linear in the tags. At

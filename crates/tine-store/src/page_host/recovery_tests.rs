@@ -39,18 +39,19 @@ impl Drop for Pause {
 
 #[test]
 fn refresh_then_rename_sees_recovered_pages_before_owner_delivery() {
+    // `None`: the walk of `Store::plan_view`.
     for depth in [
-        crate::Depth::PageStamps,
-        crate::Depth::Stamps,
-        crate::Depth::Bytes,
-        crate::Depth::Rebuild,
+        None,
+        Some(crate::Depth::Stamps),
+        Some(crate::Depth::Bytes),
+        Some(crate::Depth::Rebuild),
     ] {
         recovered_page_at_depth(depth, false);
         recovered_page_at_depth(depth, true);
     }
 }
 
-fn recovered_page_at_depth(depth: crate::Depth, cold: bool) {
+fn recovered_page_at_depth(depth: Option<crate::Depth>, cold: bool) {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path().join("graph");
     let app = dir.path().join("app");
@@ -104,7 +105,10 @@ fn recovered_page_at_depth(depth: crate::Depth, cold: bool) {
     });
     let reading = store.clone();
     let read = std::thread::spawn(move || {
-        reading.refresh(depth).unwrap();
+        match depth {
+            Some(depth) => drop(reading.refresh(depth).unwrap()),
+            None => drop(reading.plan_view().unwrap()),
+        }
         sent.send(Event::Refreshed(reading.whole_graph().unwrap()))
             .unwrap();
     });
@@ -148,7 +152,7 @@ fn recovered_page_at_depth(depth: crate::Depth, cold: bool) {
         before["fullDiffs"]["total"].as_u64().unwrap() + 1,
         "one existing refresh walk, no second scan for the wait"
     );
-    if !matches!(depth, crate::Depth::Rebuild) {
+    if !matches!(depth, Some(crate::Depth::Rebuild)) {
         assert_eq!(
             after["launch"]["loadPassesTotal"], before["launch"]["loadPassesTotal"],
             "no extra parse pass"
@@ -361,17 +365,20 @@ fn refresh_publishes_an_external_edit_to_a_held_page_before_returning() {
         .is_some_and(|answer| answer.id == 1)
     {}
     for (index, depth) in [
-        crate::Depth::PageStamps,
-        crate::Depth::Stamps,
-        crate::Depth::Bytes,
-        crate::Depth::Rebuild,
+        None,
+        Some(crate::Depth::Stamps),
+        Some(crate::Depth::Bytes),
+        Some(crate::Depth::Rebuild),
     ]
     .into_iter()
     .enumerate()
     {
         let title = format!("External {index}");
         fs::write(&path, format!("title:: {title}\n- external text\n")).unwrap();
-        store.refresh(depth).unwrap();
+        match depth {
+            Some(depth) => drop(store.refresh(depth).unwrap()),
+            None => drop(store.plan_view().unwrap()),
+        }
         assert!(
             matches!(
                 store.whole_graph().unwrap().resolve(&title, false),

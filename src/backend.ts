@@ -714,6 +714,11 @@ class TauriBackend implements Backend {
     dropDisplayedFor({ name: dst });
     return this.call<void>("merge_pages", { src, dst, saveFirst });
   }
+  mergeDuplicateJournalDay(canonical: string, stray: string, _kinds?: EditKinds, saveFirst?: string) {
+    dropDisplayedFor({ name: stray });
+    dropDisplayedFor({ name: canonical });
+    return this.call<void>("merge_duplicate_journal_day", { canonical, stray, saveFirst });
+  }
   renameFileToPage(path: string, newName: string) {
     dropDisplayedFor({ path });
     return this.call<void>("rename_file_to_page", { path, newName });

@@ -942,9 +942,10 @@ export async function deletePageOnDisk(name: string, kind: PageKind, path?: stri
     uncertain: msg("delete-reason-uncertain", { name }),
     superseded: msg("delete-reason-superseded", { name }),
     refused: msg("delete-reason-refused"),
+    stale: msg("delete-reason-target"),
   }[operation];
   if (reportFailure) reportFailure(why);
-  else if (operation !== "refused") pushToast(why, "info");
+  else if (operation !== "refused" && operation !== "stale") pushToast(why, "info");
   return false;
 }
 

@@ -358,10 +358,8 @@ impl PageHost {
                 }) {
                     return Wait::Ready(Err(ApplyRefusal::Changed));
                 }
-                if let Some((rev, config)) = &view {
-                    if store.changes.rev() != *rev || !Arc::ptr_eq(&store.config().config, config) {
-                        return Wait::Ready(Err(ApplyRefusal::Changed));
-                    }
+                if !store.view_current(&view) {
+                    return Wait::Ready(Err(ApplyRefusal::Changed));
                 }
                 let unsaved = retained::unsaved(host, &keys);
                 if !unsaved.is_empty() {
@@ -421,8 +419,9 @@ impl PageHost {
                         Wait::Until(Some(pause.min(deadline)))
                     }
                     // Every key is registered and unsaved input was ruled out
-                    // under this state: the host refuses a page whose content
-                    // is not the expected one, or that it could not read.
+                    // under this state: the host answers Stale for a page whose
+                    // content is not the expected one, Refused for one it could
+                    // not read.
                     _ => Wait::Ready(Err(ApplyRefusal::Changed)),
                 }
             };

@@ -103,6 +103,9 @@ impl<F: ConformanceIo> Driver<F> {
                 }
             }
         }
+        if self.publishes(name) {
+            return self.publish();
+        }
         let successor = self.oracle.next(name, args);
         if successor.is_none() {
             let continuation = self.continuation();
@@ -583,37 +586,15 @@ impl<F: ConformanceIo> Driver<F> {
                     self.host.advance_save();
                 }
             }
+            // A check the model passes stutters until the host's Publish.
+            "check"
+                if self.host.job.as_ref().unwrap().phase == SavePhase::Publish
+                    && successor.as_ref().unwrap().state()["s"]["job"]["phase"] == 2 =>
+            {
+                return self.accept_stutter("publish", name);
+            }
             "check" => {
-                let owner = self.creating_owner_predicate();
-                let before = owner.as_ref().map(|_| self.untouched());
-                let twin = self.host.job.as_ref().is_some_and(|job| {
-                    job.base == Base::Known(None)
-                        && job.bytes.is_some()
-                        && !self
-                            .host
-                            .fs
-                            .physical()
-                            .files
-                            .contains_key(&format!("graph/{}", job.page))
-                        && self.claims().contains(&index(&job.page))
-                });
                 self.host.advance_save();
-                if (twin || owner.is_some()) && self.host.job.is_none() {
-                    assert!(
-                        self.oracle.next("saveFail", &[]).is_some(),
-                        "twin failure must be an enabled model step"
-                    );
-                    self.register_versions("saveFail", &[], old_inc);
-                    self.finish("saveFail", &[]);
-                    if let Some(before) = before {
-                        self.assert_creating_refusal(&before);
-                        self.owner_failures += 1;
-                    } else {
-                        self.twin_failures += 1;
-                    }
-                    self.twin_suffix = true;
-                    return true;
-                }
             }
             "rename" => {
                 let page = self.host.job.as_ref().unwrap().page.clone();
@@ -650,10 +631,12 @@ impl<F: ConformanceIo> Driver<F> {
                     SavePhase::Custody => Phase::TrashSync,
                     SavePhase::Marker => Phase::CustodyWrite,
                     SavePhase::Temp => Phase::PageTemp,
-                    SavePhase::Check => Phase::Read,
-                    SavePhase::Rename if self.host.job.as_ref().unwrap().bytes.is_some() => {
+                    SavePhase::Publish
+                        if matches!(self.host.job.as_ref().unwrap().base, Base::Known(Some(_))) =>
+                    {
                         Phase::PageRename
                     }
+                    SavePhase::Check | SavePhase::Publish => Phase::Read,
                     SavePhase::Rename => Phase::TrashMove,
                     _ => panic!("late saveFail"),
                 };
@@ -823,6 +806,74 @@ impl<F: ConformanceIo> Driver<F> {
         }
         self.register_versions(name, args, old_inc);
         self.finish(name, args);
+        true
+    }
+
+    /// An edit save compares and renames in one host step (Publish), at the
+    /// model's rename.
+    pub(super) fn publishes(&self, name: &str) -> bool {
+        name == "rename"
+            && self
+                .host
+                .job
+                .as_ref()
+                .is_some_and(|j| j.phase == SavePhase::Publish)
+    }
+
+    /// The host's Publish refines the model's check, then its rename (or a
+    /// twin or owner refusal's saveFail). A comparison that found another
+    /// program's write is the check's mismatch; the save's rest stutters.
+    fn publish(&mut self) -> bool {
+        let old_inc = self.host.incarnation;
+        let owner = self.creating_owner_predicate();
+        let before = owner.as_ref().map(|_| self.untouched());
+        let twin = self.host.job.as_ref().is_some_and(|job| {
+            job.base == Base::Known(None)
+                && job.bytes.is_some()
+                && !self
+                    .host
+                    .fs
+                    .physical()
+                    .files
+                    .contains_key(&format!("graph/{}", job.page))
+                && self.claims().contains(&index(&job.page))
+        });
+        let mut checked = self.abstract_state();
+        let page = &self.host.job.as_ref().unwrap().page;
+        let ep = self.host.fs.physical().epochs.get(page).copied();
+        self.host.advance_save_at(ep.unwrap_or(0));
+        if (twin || owner.is_some()) && self.host.job.is_none() {
+            assert!(
+                self.oracle.next("saveFail", &[]).is_some(),
+                "twin failure must be an enabled model step"
+            );
+            self.register_versions("saveFail", &[], old_inc);
+            self.finish("saveFail", &[]);
+            if let Some(before) = before {
+                self.assert_creating_refusal(&before);
+                self.owner_failures += 1;
+            } else {
+                self.twin_failures += 1;
+            }
+            self.twin_suffix = true;
+            return true;
+        }
+        let Some(job) = self.host.job.as_ref() else {
+            self.register_versions("check", &[], old_inc);
+            self.finish("check", &[]);
+            // The script's rest assumes the overwrite; a replay ends here.
+            self.twin_suffix = true;
+            self.truncated = Some("publish".into());
+            return true;
+        };
+        checked["job"]["phase"] = json!(2);
+        checked["job"]["base"] = json!(base(&job.base));
+        let events = std::mem::take(&mut self.host.events);
+        self.register_versions("check", &[], old_inc);
+        self.finish_projection("check", &[], checked);
+        self.host.events = events;
+        self.register_versions("rename", &[], old_inc);
+        self.finish("rename", &[]);
         true
     }
 

@@ -153,7 +153,8 @@ fn uuid_query_resolution_visits_only_candidate_blocks_at_graph_scale() {
         store.close();
     }
     assert_eq!(visits, [(1, 1), (1, 1)]);
-    assert_eq!(io_work, [(0, 0, 0, 0, 0, 0, 0); 2]);
+    // The lookup's walk lists one stamp per page file and, with nothing moved, reads none.
+    assert_eq!(io_work, [(0, 0, 0, 0, 0, 201, 0), (0, 0, 0, 0, 0, 2001, 0)]);
 }
 
 #[test]

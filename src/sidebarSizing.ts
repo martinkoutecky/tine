@@ -1,37 +1,13 @@
-import { msg } from "./i18n";
 /** Device-local sidebar widths. Reads and changes are O(1), independent of the graph.
- * Keyboard and pointer resizing share resizeSidebar's bounds; commitSidebarWidth
- * persists the current width using the existing localStorage keys. Load/save
- * failures show a toast and keep the in-memory width usable. Callers need no
- * knowledge of storage keys or bounds; live drag updates commit on release.
+ * boundedWidth is the one answer to how wide dragging and the keyboard may make a sidebar;
+ * commitSidebarWidth persists the current width.
+ * Callers need no knowledge of storage keys or bounds; live drag updates commit on release.
  */
 import { createSignal } from "solid-js";
-import { pushToast } from "./toasts";
+import { pref, setPref } from "./prefs";
 import { mainWindow, viewportOf } from "./windowRealm";
 
-const SIDEBAR_W_KEY = "logseq-claude.sidebarWidth";
-function loadSidebarWidth(): number {
-  try {
-    const v = Number(localStorage.getItem(SIDEBAR_W_KEY));
-    if (v >= 180 && v <= 600) return v;
-  } catch {
-    if (typeof localStorage !== "undefined") pushToast(msg("sidebar-sizing-could-not-load-sidebar-width"), "error");
-  }
-  return 246;
-}
-export const [sidebarWidth, setSidebarWidth] = createSignal(loadSidebarWidth());
-export function persistSidebarWidth() {
-  try {
-    localStorage.setItem(SIDEBAR_W_KEY, String(sidebarWidth()));
-  } catch {
-    pushToast(msg("sidebar-sizing-could-not-save-sidebar-width"), "error");
-  }
-}
-
-const RS_W_KEY = "logseq-claude.rightSidebarWidth";
 export const RIGHT_MIN = 220;
-/** Sanity bound on a stored width (devices differ; the live bound is rightSidebarMaxWidth). */
-const RIGHT_STORED_CAP = 4096;
 /** GH #521. OG caps its right sidebar at 70% of the window (og-1.0.0
  * components/right_sidebar.cljs `sidebar-resizer`, max-ratio 0.7); Tine takes the
  * same fraction and also keeps the main pane at least this wide. */
@@ -53,24 +29,6 @@ export function rightSidebarMaxWidth(windowWidth: number, reserved = leftReserve
   const byMainPane = windowWidth - reserved - MAIN_PANE_MIN;
   return Math.max(RIGHT_MIN, Math.floor(Math.min(byFraction, byMainPane)));
 }
-function loadRsWidth(): number {
-  try {
-    const v = Number(localStorage.getItem(RS_W_KEY));
-    if (v >= RIGHT_MIN && v <= RIGHT_STORED_CAP) return v;
-  } catch {
-    if (typeof localStorage !== "undefined") pushToast(msg("sidebar-sizing-could-not-load-right-sidebar-width"), "error");
-  }
-  return 360;
-}
-export const [rightSidebarWidth, setRightSidebarWidth] = createSignal(loadRsWidth());
-export function persistRightSidebarWidth() {
-  try {
-    localStorage.setItem(RS_W_KEY, String(rightSidebarWidth()));
-  } catch {
-    pushToast(msg("sidebar-sizing-could-not-save-right-sidebar-width"), "error");
-  }
-}
-
 type Side = "left" | "right";
 
 function currentWindowWidth(): number {
@@ -78,18 +36,23 @@ function currentWindowWidth(): number {
   return width > 0 ? width : 1280; // no layout (node-pool tests): a typical laptop window
 }
 
-/** Set the side's width in pixels, clamped exactly as dragging (left 180–500,
- * right RIGHT_MIN..rightSidebarMaxWidth of the window). O(1); does not persist
+/** The side's width clamped to its bounds: left 180–500, right RIGHT_MIN..rightSidebarMaxWidth of the window. O(1). */
+function boundedWidth(side: Side, width: number, windowWidth = currentWindowWidth()): number {
+  return side === "left" ? Math.min(500, Math.max(180, width)) : Math.min(rightSidebarMaxWidth(windowWidth), Math.max(RIGHT_MIN, width));
+}
+export const [sidebarWidth, setSidebarWidth] = createSignal(pref("sidebarWidth"));
+export const [rightSidebarWidth, setRightSidebarWidth] = createSignal(pref("rightSidebarWidth"));
+
+/** Set the side's width in pixels, clamped by boundedWidth. O(1); does not persist
  * until commitSidebarWidth is called. */
 export function resizeSidebar(side: Side, width: number, windowWidth: number = currentWindowWidth()): void {
-  if (side === "left") setSidebarWidth(Math.min(500, Math.max(180, width)));
-  else setRightSidebarWidth(Math.min(rightSidebarMaxWidth(windowWidth), Math.max(RIGHT_MIN, width)));
+  (side === "left" ? setSidebarWidth : setRightSidebarWidth)(boundedWidth(side, width, windowWidth));
 }
 
 /** Persist the side's current width on this device. O(1); failure shows a toast. */
 export function commitSidebarWidth(side: Side): void {
-  if (side === "left") persistSidebarWidth();
-  else persistRightSidebarWidth();
+  if (side === "left") setPref("sidebarWidth", sidebarWidth());
+  else setPref("rightSidebarWidth", rightSidebarWidth());
 }
 
 /** Grow/shrink by 48 pixels, sharing pointer bounds and device persistence.

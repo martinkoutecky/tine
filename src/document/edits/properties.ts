@@ -200,8 +200,9 @@ export function readPageProperty(pageName: string, key: string): string | null {
   return readPageProperties(pageName).find(([k]) => k.toLowerCase() === lower)?.[1] ?? null;
 }
 
-/** Set/clear a page property on the line {@link readPageProperties} lists it
- *  from (first match replaced in place, case-insensitive duplicates removed); a
+/** Set/clear a page property on the lines {@link readPageProperties} lists it
+ *  from: a set writes the value into every case-insensitive match and changes
+ *  no other byte of their lines; a clear removes every match's line; a
  *  new key is prepended to the first property source (pre-block, or the
  *  header root when that is the whole source). Missing/read-only pages and
  *  no-op writes are ignored. Records undo and schedules a guarded page save.
@@ -440,13 +441,6 @@ export function isOrdered(id: string | null | undefined): boolean {
 function orderedFromProperties(properties: readonly (readonly [string, string])[]): boolean {
   // Same key fold as Rust `DocBlock::property` (the static export's `own_ordered`): I-12.
   return properties.find(([key]) => propertyKeyNorm(key) === ORDER_KEY)?.[1].trim() === "number";
-}
-
-export function orderListTypeFromRaw(raw: string, format: Format): string | null {
-  for (const [key, value] of facetsOf(raw, format).properties) {
-    if (propertyKeyNorm(key) === ORDER_KEY) return value.trim();
-  }
-  return null;
 }
 
 /** The one format-aware raw transform for the block-level list property.

@@ -5,7 +5,7 @@
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from "vitest";
 import { initParser } from "./render/parse";
 import { clearSeededFacets } from "./render/facets";
-import { resetStore, loadFeed, restoreTodayJournalInFeed, markDirty, flushPage, flushAll, captureToPage, appendQueryBlock, isDirty, deletePage, splitBlock, insertOutlineAfter, indentBlock, outdentBlock, mergeWithPrev, mergeWithNext, deleteBlock, ensureEmptyBlock, toggleCollapse, collapsibleDescendantIds, setCollapsedDescendants, visibleOrder, setRaw, undo, redo, selectBlock, selectedIds, moveSelection, deleteSelection, cycleSelectionTasks, moveSelectionItems, moveBlockFeed, moveBlock, indentSelection, pageByName, carryUnfinished, ensurePageLoaded, loadGuidePages, exportNodesFor, prevVisible, nextVisible, orderedListMarker, blockProperty, setBlockProperty, setSchedule, blockSubtreeMarkdown, selectionMarkdown, toggleListItemAtIndex, withUndoUnit, readSchedule, readPageProperty, setPageProperty, beginPageHeaderEdit, finishPageHeaderEdit, ensureBlockId, blockRef, blockPositionRef, settleBlockRef, persistBlockRefTarget, resolveBlockRef } from "./document";
+import { resetStore, loadFeed, restoreTodayJournalInFeed, markDirty, flushPage, flushAll, captureToPage, appendQueryBlock, isDirty, deletePage, splitBlock, insertOutlineAfter, indentBlock, outdentBlock, mergeWithPrev, mergeWithNext, deleteBlock, ensureEmptyBlock, toggleCollapse, collapsibleDescendantIds, setCollapsedDescendants, visibleOrder, setRaw, undo, redo, selectBlock, selectedIds, moveSelection, deleteSelection, cycleSelectionTasks, moveSelectionItems, moveBlockFeed, moveBlocksRelative, indentSelection, pageByName, carryUnfinished, ensurePageLoaded, loadGuidePages, exportNodesFor, prevVisible, nextVisible, orderedListMarker, blockProperty, setBlockProperty, setSchedule, blockSubtreeMarkdown, selectionMarkdown, toggleListItemAtIndex, withUndoUnit, readSchedule, readPageProperty, setPageProperty, beginPageHeaderEdit, finishPageHeaderEdit, ensureBlockId, blockRef, blockPositionRef, settleBlockRef, persistBlockRefTarget, resolveBlockRef } from "./document";
 import { publishOwnPage } from "./document/ownPublication.test.support";
 import { pasteOutlineInto } from "./tests/pasteOutline";
 import { reloadPage, forgetPage } from "./document/workingSet";
@@ -349,7 +349,7 @@ describe("ordered list (logseq.order-list-type)", () => {
     const [source, untouched, target] = dto.blocks.map((block) => block.id);
     const untouchedBefore = pageToDto("Test")!.blocks.find((block) => block.id === untouched)!.raw;
 
-    await (moveBlock as (...args: unknown[]) => Promise<void>)(source, null, 3, "Test", target);
+    await moveBlocksRelative([source], target, "after");
 
     expect(blockProperty(source, "logseq.order-list-type")).toBe("number");
     expect(doc.byId[source].raw).toBe(`source\n${ORD}`);
@@ -362,7 +362,7 @@ describe("ordered list (logseq.order-list-type)", () => {
     const [source, target, untouched] = dto.blocks.map((block) => block.id);
     const untouchedBefore = doc.byId[untouched].raw;
 
-    await (moveBlock as (...args: unknown[]) => Promise<void>)(source, null, 2, "Test", target);
+    await moveBlocksRelative([source], target, "after");
 
     expect(blockProperty(source, "logseq.order-list-type")).toBe("number");
     expect(doc.byId[source].raw).toBe(`source\n${ORD}`);
@@ -402,7 +402,7 @@ describe("ordered list (logseq.order-list-type)", () => {
     const [source, target, untouched] = dto.blocks.map((block) => block.id);
     const untouchedBefore = pageToDto("Test")!.blocks.find((block) => block.id === untouched)!.raw;
 
-    await (moveBlock as (...args: unknown[]) => Promise<void>)(source, null, 2, "Test", target);
+    await moveBlocksRelative([source], target, "after");
     const pasted = insertOutlineAfter(target, [{ raw: "pasted", children: [] }])!;
 
     expect(doc.byId[source].raw).toBe(`move me\n${ORG_ORD}`);
@@ -1815,8 +1815,8 @@ describe("root-to-root drop across pages targets the drop page (#38)", () => {
     loadFeed([today, older]);
     await bindTestHost();
     const t1 = today.blocks[0].id;
-    // Drop t1 (a root) after o1 (a root on Older): newParent=null, targetPage=Older.
-    await moveBlock(t1, null, 1, "Older");
+    // Drop t1 (a root) after o1 (a root on Older).
+    await moveBlocksRelative([t1], older.blocks[0].id, "after");
     expect(raws("Today")).toEqual([]); // left the source page
     expect(raws("Older")).toEqual(["o1", "t1"]); // landed on the drop page
     expect(doc.byId[t1].page).toBe("Older");
@@ -2750,11 +2750,12 @@ describe("setBlockProperty placement & fence safety", () => {
     );
   });
 
-  it("removes a legacy trailing property without disturbing the body", () => {
+  it("refills a legacy trailing property in place and removes it without disturbing the body", () => {
     const b = blk("Title\nbody\nold:: legacy");
     load([b]);
     setBlockProperty(b.id, "old", "new");
-    expect(doc.byId[b.id].raw).toBe("Title\nold:: new\nbody");
+    // The head gets the row; the trailer row is refilled, not deleted.
+    expect(doc.byId[b.id].raw).toBe("Title\nold:: new\nbody\nold:: new");
     setBlockProperty(b.id, "old", null);
     expect(doc.byId[b.id].raw).toBe("Title\nbody");
   });

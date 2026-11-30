@@ -1,9 +1,6 @@
 ui-sync-conflicts = { NUMBER($count, useGrouping: 0) } تعارض همگام‌سازی جدید نیاز به بررسی دارد
 ui-review = بررسی
-ui-save-preference-failed = { $preference ->
-        [keyboard] میان‌برهای صفحه‌کلید
-       *[other] ترجیح نمایش
-    } ذخیره نشد.
+ui-save-preference-failed = ترجیح نمایش ذخیره نشد.
 ui-ui-could-not-load-display-preference = ترجیح نمایش بارگذاری نشد.
 ui-ui-could-not-save-journal-title-format = قالب عنوان روزنوشت ذخیره نشد: { $value1 }
 ui-ui-could-not-check-for-duplicate-journal-days = بررسی روزهای تکراری روزنوشت ممکن نشد: { $value1 }

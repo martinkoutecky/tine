@@ -1004,7 +1004,7 @@ fn ro3a_power_cut_loses_only_unflushed_external_trash_data() {
             fs.external("a.md", text("A"), false);
         } else {
             fs.page_temp("a.md", &text("A")).unwrap();
-            fs.page_rename("a.md").unwrap();
+            fs.page_publish("a.md", None).unwrap();
             assert_eq!(fs.page_sync("a.md").unwrap(), Witness::Durable);
         }
         assert!(fs.trash_move("a.md", "p-1").result.is_ok());

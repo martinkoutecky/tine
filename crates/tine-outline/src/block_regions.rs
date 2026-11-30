@@ -283,6 +283,25 @@ pub struct Property {
     pub directive: bool,
     pub applicable: bool,
 }
+impl Property {
+    /// The edit that writes `value` into this row of `raw` and removes nothing
+    /// but the old value; both writers' one answer to a set (W1). The value
+    /// replaces the old value's span; an empty span sits where the parser's
+    /// value part starts, after the run mldoc skips after the delimiter. A
+    /// space goes right after the delimiter when the gap before the value does
+    /// not start with one (G1: `old::` → `old:: z`, `:old:\tx` → `:old: \tz`).
+    /// O(row).
+    pub(crate) fn refill(&self, raw: &str, value: &str) -> (Range, String) {
+        let Range(start, end) = self.value_range;
+        // The gap: the bytes between the delimiter's last `:` and the value.
+        let gap = raw.get(self.key_range.1..start).unwrap_or("");
+        let gap = gap.rsplit(':').next().unwrap_or("");
+        if value.is_empty() || gap.starts_with(' ') {
+            return (self.value_range, value.to_string());
+        }
+        (Range(start - gap.len(), end), format!(" {gap}{value}"))
+    }
+}
 impl Serialize for Property {
     fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
         use serde::ser::SerializeStruct;
@@ -681,7 +700,7 @@ pub(super) fn at_head(raw: &str, head: usize, start: usize) -> bool {
     let lead = |c: char| c != '\n' && (c.is_whitespace() || c == '\u{feff}');
     start == 0 || raw.get(start..head).is_some_and(|s| s.chars().all(lead))
 }
-fn splice(raw: &str, mut edits: Vec<(Range, String)>) -> String {
+pub(crate) fn splice(raw: &str, mut edits: Vec<(Range, String)>) -> String {
     edits.sort_by_key(|(r, _)| r.0);
     let mut merged: Vec<(Range, String)> = Vec::new();
     for (r, text) in edits {
@@ -947,14 +966,15 @@ impl BlockRegions {
             if key.is_empty() || key.contains(['\n', '\r', ':']) || value.contains(['\n', '\r']) {
                 return Err("Invalid property edit".into());
             }
+            let value = crate::block_text::storable(&value);
             let matching: Vec<_> = self
                 .properties
                 .iter()
                 .filter(|p| p.key.eq_ignore_ascii_case(&key) && (!org || Some(p.region) == own))
                 .collect();
             // Rows the final quote swallowed are not accepted properties: OG loads
-            // them as quote text, so a write must move them before the quote or
-            // the collapse is lost on restart (GH #721 F1).
+            // them as quote text, so a write moves them before the quote, or the
+            // old value stays beside the new one (GH #721 F1).
             let swallowed = if org {
                 Vec::new()
             } else {
@@ -964,33 +984,14 @@ impl BlockRegions {
                 .into_iter()
                 .partition(|p| swallowed.contains(&p.line));
             edits.extend(stuck.iter().map(|p| (p.line, String::new())));
-            if matching.is_empty() && !stuck.is_empty() {
-                add.push((key, value));
-                continue;
-            }
-            if let Some(first) = matching.first() {
-                let trailer = matches!(key.as_str(), "id" | "collapsed" | "logseq.order-list-type");
-                if !org && !trailer && !self.in_head_chain(raw, org, first.region) {
-                    // Move legacy trailing user properties to the existing head,
-                    // using accepted property spans rather than a second scanner.
-                    edits.extend(matching.iter().map(|p| (p.line, String::new())));
-                    add.push((key, value));
-                } else {
-                    // An accepted empty Markdown property can end immediately
-                    // after `::`. Refilling it must supply the grammar's space;
-                    // the accepted key/value ranges establish the delimiter slot.
-                    let value = if !org
-                        && !value.is_empty()
-                        && first.value_range.0 == first.key_range.1 + 2
-                    {
-                        format!(" {value}")
-                    } else {
-                        value
-                    };
-                    edits.push((first.value_range, value));
-                    edits.extend(matching.iter().skip(1).map(|p| (p.line, String::new())));
-                }
-            } else {
+            // Every accepted row of the key gets the value.
+            edits.extend(matching.iter().map(|p| p.refill(raw, &value)));
+            // A legacy trailing user property also gets a row at the head.
+            let trailer = matches!(key.as_str(), "id" | "collapsed" | "logseq.order-list-type");
+            let legacy = matching.first().is_some_and(|first| {
+                !org && !trailer && !self.in_head_chain(raw, org, first.region)
+            });
+            if matching.is_empty() || legacy {
                 add.push((key, value));
             }
         }

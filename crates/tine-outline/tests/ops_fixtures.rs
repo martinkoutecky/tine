@@ -7,9 +7,8 @@
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::collections::HashMap;
-use tine_outline::block_regions;
-use tine_outline::editor_text::{self, HidePolicy};
-use tine_outline::outline::{self, Block, Format, KeySource, OutlinePage, Verb};
+use tine_outline::editor_text::HidePolicy;
+use tine_outline::outline::{self, Block, KeySource, OutlinePage, Verb};
 
 #[derive(Deserialize)]
 struct Fixture {
@@ -32,10 +31,7 @@ fn page_of(v: &Value) -> OutlinePage {
             .map_or(vec![], |c| c.iter().map(|c| add(c, blocks)).collect());
         blocks.insert(
             key.clone(),
-            Block {
-                raw: node["raw"].as_str().unwrap().to_string(),
-                children,
-            },
+            Block::new(node["raw"].as_str().unwrap().to_string(), children),
         );
         key
     }
@@ -61,10 +57,10 @@ fn page_of(v: &Value) -> OutlinePage {
 fn tree(page: &OutlinePage, collapsed: &HashMap<String, bool>) -> Value {
     fn node(page: &OutlinePage, collapsed: &HashMap<String, bool>, key: &str) -> Value {
         let b = &page.blocks[key];
-        let mut out = json!({ "key": key, "raw": b.raw });
-        if !b.children.is_empty() {
+        let mut out = json!({ "key": key, "raw": crate::support::raw(b) });
+        if !b.children().is_empty() {
             out["children"] = b
-                .children
+                .children()
                 .iter()
                 .map(|c| node(page, collapsed, c))
                 .collect();
@@ -83,15 +79,6 @@ fn tree(page: &OutlinePage, collapsed: &HashMap<String, bool>) -> Value {
     json!({ "name": page.name, "format": format, "roots": roots })
 }
 
-/// The editor offset (UTF-16, built-in properties hidden) of a raw offset.
-fn editor_offset(raw: &str, format: Format, raw_offset: usize) -> usize {
-    let regions = block_regions::parse(raw, format.is_org());
-    let p = HidePolicy::Builtin;
-    let visible = editor_text::split_with(raw, format.is_org(), &regions, &p).visible;
-    let at = editor_text::raw_to_visible_with(raw, format.is_org(), &regions, &p, raw_offset);
-    editor_text::byte_to_utf16(&visible, at)
-}
-
 #[test]
 fn m1_verbs_match_the_fixtures() {
     let fixture: Fixture = serde_json::from_str(include_str!("fixtures/ops/m1.json")).unwrap();
@@ -108,7 +95,7 @@ fn m1_verbs_match_the_fixtures() {
             ..
         } = &verb
         {
-            if !page.blocks[key].children.is_empty() {
+            if !page.blocks[key].children().is_empty() {
                 collapsed.insert(key.clone(), true);
             }
         }
@@ -129,25 +116,28 @@ fn m1_verbs_match_the_fixtures() {
                 v
             }
             Ok(change) => {
+                // The caret the window gets (UTF-16, built-in properties hidden).
+                let offset = outline::editor_offset(
+                    &change,
+                    std::slice::from_ref(&page),
+                    &HidePolicy::Builtin,
+                );
+                let answer = crate::support::answer(&change);
+                change.apply_to(&mut page);
                 let mut kinds = Value::Null;
-                for patch in &change.pages {
-                    patch.apply_to(&mut page);
-                    for key in &patch.deleted {
-                        collapsed.remove(key);
+                for patch in answer["pages"].as_array().unwrap() {
+                    for key in patch["deleted"].as_array().unwrap() {
+                        collapsed.remove(key.as_str().unwrap());
                     }
-                    for u in &patch.upserts {
-                        if let Some(c) = u.collapsed {
-                            collapsed.insert(u.key.clone(), c);
+                    for u in patch["upserts"].as_array().unwrap() {
+                        if let Some(c) = u["collapsed"].as_bool() {
+                            collapsed.insert(u["key"].as_str().unwrap().to_string(), c);
                         }
                     }
-                    kinds = serde_json::to_value(&patch.kinds).unwrap();
+                    kinds = patch["kinds"].clone();
                 }
-                let focus = change.focus.map(|f| {
-                    let offset = f
-                        .raw_offset
-                        .map(|o| editor_offset(&page.blocks[&f.key].raw, page.format, o));
-                    json!({ "key": f.key, "editor_offset": offset })
-                });
+                let focus = (!answer["focus"].is_null())
+                    .then(|| json!({ "key": answer["focus"]["key"], "editor_offset": offset }));
                 json!({ "page": tree(&page, &collapsed), "kinds": kinds, "focus": focus })
             }
         };

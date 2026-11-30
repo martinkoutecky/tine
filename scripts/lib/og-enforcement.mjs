@@ -197,6 +197,13 @@ export function readWriterSiteCounts(root) {
   // A build output, not a persisted format.
   baseline["src-tauri/build.rs"] -= 1;
   baseline["crates/tine-core/build.rs"] = 1;
+  // The window's twelve localStorage writes moved into the preference door, which writes through one site.
+  for (const [file, sites] of [["src/ui.ts", 2], ["src/sidebarSizing.ts", 2], ["src/zoom.ts", 1], ["src/graph.ts", 1],
+    ["src/components/ExportModal.tsx", 1], ["src/components/LinkedReferences.tsx", 1], ["src/components/Macro.tsx", 1],
+    ["src/components/PdfExportDialog.tsx", 1], ["src/components/PdfViewer.tsx", 1], ["src/components/Settings.tsx", 1]]) {
+    baseline[file] -= sites;
+  }
+  baseline["src/prefs/index.ts"] = 1;
   // The shared leaf utilities and the file-write recipe moved into their own
   // crates, tine-base and tine-files. Transfer each moved file's allowance.
   for (const [from, to] of [

@@ -36,6 +36,9 @@ pub fn tine_base::bench_events::mail_parse<T>(&str, impl core::ops::function::Fn
 pub fn tine_base::bench_events::mark(&'static str, u64)
 pub fn tine_base::bench_events::save_begin(u64, impl core::ops::function::FnOnce() -> alloc::string::String) -> u64
 pub fn tine_base::bench_events::unfreeze(f64)
+pub mod tine_base::civil
+pub fn tine_base::civil::civil_from_days(i64) -> (i32, u32, u32)
+pub fn tine_base::civil::days_from_civil(i32, u32, u32) -> i64
 pub mod tine_base::clock
 pub use tine_base::clock::Instant -> std::time::Instant
 pub fn tine_base::clock::system_now() -> std::time::SystemTime

@@ -13,7 +13,6 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::asset_watch::{in_restore_recovery, ASSET_RECOVERY};
 static RECOVERY_SEQ: AtomicU64 = AtomicU64::new(0);
-static COPY_SEQ: AtomicU64 = AtomicU64::new(0);
 #[cfg(feature = "test-faults")]
 static RESTORE_BOUNDARY: AtomicU64 = AtomicU64::new(0);
 
@@ -1061,79 +1060,20 @@ fn move_if_present(recovery: &Recovery, live: &Path, recover: &Path) -> io::Resu
 }
 
 fn copy_new(recovery: &Recovery, live: &Path, bytes: &[u8]) -> io::Result<()> {
+    let target = recovery.root_path.join(live);
     #[cfg(test)]
-    crate::model::assert_checked_target(&recovery.root_path.join(live));
+    crate::model::assert_checked_target(&target);
     recovery.binding.check()?;
-    let name = live
-        .file_name()
-        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "missing live file name"))?;
-    let parent = real_parent(
+    real_parent(
         &recovery.root,
         live.parent().unwrap_or(Path::new("")),
         Some(&recovery.root_path),
     )?;
-    // Its own copy of the recipe, on the capability handles (`real_parent`
-    // rejected every symlinked or non-directory component; the create, the
-    // rename and the cleanup are all relative to `parent`, never a path
-    // reopened from the root). The shared `PreparedWrite` is path-based, so
-    // folding this in would reopen by path. The fsync and the directory sync
-    // are the shared, counted ones.
-    let temp = tine_files::atomic_file::fixed_temp_name(
-        tine_files::atomic_file::FixedTempKind::Restore,
-        &format!(
-            "{}-{}",
-            std::process::id(),
-            COPY_SEQ.fetch_add(1, Ordering::Relaxed)
-        ),
-    );
-    let result = (|| {
-        let mut options = OpenOptions::new();
-        options.write(true).create_new(true);
-        #[cfg(test)]
-        crate::model::assert_checked_target(
-            &recovery
-                .root_path
-                .join(live.parent().unwrap_or(Path::new("")))
-                .join(&temp),
-        );
-        let mut output = parent.open_with(&temp, &options)?.into_std();
-        io::Write::write_all(&mut output, bytes)?;
-        tine_files::atomic_file::sync_file_handle(&output)?;
-        drop(output);
-        publish_temp(
-            &parent,
-            Path::new(&temp),
-            name,
-            #[cfg(test)]
-            &recovery.root_path.join(live),
-        )?;
-        #[cfg(feature = "test-faults")]
-        restore_abort_boundary();
-        tine_files::atomic_file::sync_target_directory(
-            &recovery
-                .root_path
-                .join(live.parent().unwrap_or(Path::new(""))),
-        )?;
-        Ok(())
-    })();
-    if result.is_err() {
-        let _ = remove_restore_temp(
-            &parent,
-            &temp,
-            #[cfg(test)]
-            &recovery
-                .root_path
-                .join(live.parent().unwrap_or(Path::new("")))
-                .join(&temp),
-        );
-    }
-    result
-}
-
-fn remove_restore_temp(parent: &Dir, name: &str, #[cfg(test)] target: &Path) -> io::Result<()> {
-    #[cfg(test)]
-    crate::model::assert_checked_target(target);
-    parent.remove_file(name)
+    // The shared no-replace create: an occupied target is `AlreadyExists`.
+    crate::model::atomic_write_new(&target, bytes)?;
+    #[cfg(feature = "test-faults")]
+    restore_abort_boundary();
+    Ok(())
 }
 
 /// Retire every live text file (or asset sidecar) under `live_dir` that the
@@ -1218,37 +1158,6 @@ fn retire_extras(
     Ok(())
 }
 
-fn publish_temp(
-    parent: &Dir,
-    temp: &Path,
-    name: &std::ffi::OsStr,
-    #[cfg(test)] target: &Path,
-) -> io::Result<()> {
-    #[cfg(test)]
-    crate::model::assert_checked_target(target);
-    #[cfg(any(
-        target_os = "linux",
-        target_os = "android",
-        target_os = "macos",
-        target_os = "ios",
-        target_os = "windows"
-    ))]
-    {
-        tine_files::no_replace::rename_noreplace_dir(parent, temp, parent, name)
-    }
-    #[cfg(not(any(
-        target_os = "linux",
-        target_os = "android",
-        target_os = "macos",
-        target_os = "ios",
-        target_os = "windows"
-    )))]
-    {
-        parent.hard_link(temp, parent, Path::new(name))?;
-        parent.remove_file(temp)
-    }
-}
-
 #[cfg(test)]
 mod rg7_tests {
     use super::*;
@@ -1305,27 +1214,6 @@ mod rg7_tests {
             .is_err()
         );
         assert!(!dir.path().join("unchecked").exists());
-        fs::write(dir.path().join("temp"), b"staged").unwrap();
-        assert!(
-            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| publish_temp(
-                &parent,
-                Path::new("temp"),
-                std::ffi::OsStr::new("published.md"),
-                &dir.path().join("published.md")
-            )))
-            .is_err()
-        );
-        assert_eq!(fs::read(dir.path().join("temp")).unwrap(), b"staged");
-        assert!(!dir.path().join("published.md").exists());
-        assert!(
-            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| remove_restore_temp(
-                &parent,
-                "temp",
-                &dir.path().join("temp")
-            )))
-            .is_err()
-        );
-        assert_eq!(fs::read(dir.path().join("temp")).unwrap(), b"staged");
     }
 }
 

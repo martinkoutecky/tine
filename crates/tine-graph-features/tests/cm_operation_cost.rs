@@ -364,9 +364,11 @@ fn pin(op: &str, counts: [(&str, u64); 10], pinned: [u64; 10], bound: [u64; 10])
 /// certificate check; no in-transaction rewrite and no directory listing.
 /// Actual: five reads (planner, PagePlan staging, host admission load, final
 /// pre-rename guard, publication; R5/D4R, `rename_io.rs`) with an input
-/// check on each of the three page-byte reads, and two certificate checks
-/// (the proposal's own at construction, the store's at preflight reuse).
-const REFERRER_PINNED: [u64; 10] = [5, 1, 2, 1, 1, 3, 1, 2, 0, 0];
+/// check on each of the three page-byte reads, two certificate checks
+/// (the proposal's own at construction, the store's at preflight reuse), and
+/// two renames where the replace exchanges (the temp's move to its displaced
+/// name, then the exchange; one on Windows).
+const REFERRER_PINNED: [u64; 10] = [5, 1, 2, 2, 1, 3, 1, 2, 0, 0];
 const REFERRER_BOUND: [u64; 10] = [2, 1, 2, 1, 1, 1, 1, 1, 0, 0];
 
 /// Per namespace child moved. Lower bounds: two reads as a referrer plus the
@@ -600,7 +602,8 @@ fn a_plain_merge_costs_a_constant() {
         ("certificate checks", bill.certificates, 4, 1),
         ("parses", c.parses - c.model_check_parses, 3, 2),
         ("files written", c.files_written, 3, 1),
-        ("file renames", c.file_renames, 4, 2),
+        // Five where the survivor's replace exchanges (four on Windows).
+        ("file renames", c.file_renames, 5, 2),
         ("fsyncs", c.fsyncs, 16, 3),
     ] {
         assert!(

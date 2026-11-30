@@ -278,13 +278,15 @@ pub fn orphan_assets(store: &Store) -> io::Result<Vec<AssetInfo>> {
 }
 
 /// Move one top-level asset into recoverable trash. Reads its current revision
-/// and retries a concurrent external write at most four times. The transaction
-/// rechecks the latest published asset references under its writer lock: an
-/// asset the graph still references stays put and reports
-/// [`TrashOutcome::Referenced`]. Set-aside duplicate-day files also count.
-/// Unreadable graph entries refuse trash; an external arrival not yet published
-/// can still race. Cost O(P + B + set-aside bytes + file bytes)
-/// per attempt; a missing asset reports the v0.6.5 `no such asset` error.
+/// and retries a concurrent external write at most four times. Each attempt
+/// walks the graph's text first ([`Store::plan_view`]), and the transaction
+/// rechecks the asset references of the newest publication under its writer
+/// lock: an asset a page uses, on disk before the walk or published since,
+/// stays put and reports [`TrashOutcome::Referenced`]. Set-aside duplicate-day
+/// files also count. Unreadable graph entries refuse trash; an external
+/// arrival after the walk and not yet published can still race. Cost O(P
+/// stamps + P + B + set-aside bytes + file bytes) per attempt; a missing asset
+/// reports the v0.6.5 `no such asset` error.
 pub fn trash_asset(store: &Store, name: &str) -> io::Result<TrashOutcome> {
     validate_name(name)?;
     let id = store.file_id(Area::Assets, name).map_err(store_error)?;
@@ -296,8 +298,9 @@ pub fn trash_asset(store: &Store, name: &str) -> io::Result<TrashOutcome> {
             }
             Err(error) => return Err(store_error(error)),
         };
+        let plan = store.plan_view().map_err(crate::pages::load_error)?;
         let mut tx = store.transaction(None);
-        tx.trash(&id, rev, tine_store::TrashIf::UnreferencedAsset);
+        tx.trash(&id, rev, tine_store::TrashIf::UnreferencedAsset(&plan));
         Ok(crate::commit_retry(tx.commit())?.then_some(()))
     });
     match moved {

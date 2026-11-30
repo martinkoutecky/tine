@@ -5,7 +5,7 @@ import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { installQuickCaptureReceiver } from "./App";
 import { backend } from "./backend";
 import { installDiskHost } from "./diskHost.test.support";
-import { deleteBlock, isConflicted, moveBlock, pageByName, pinPageWhileDrafting, resetStore, resolveConflict, setRaw } from "./document";
+import { deleteBlock, isConflicted, moveBlocksRelative, pageByName, pinPageWhileDrafting, resetStore, resolveConflict, setRaw } from "./document";
 import { HostClient } from "./document/host/client";
 import { bindHost, transferInProgress } from "./document/host/wiring";
 import { bindTestHost } from "./document/host/wiring.test.support";
@@ -135,7 +135,7 @@ it("a capture moved to another page before its page saved is not acknowledged fr
     await h.receive!({ payload });
     acked(payload.id, UNSAVED); // still failing: develop's answer, no `unproved`
     g.state.writable = () => true;
-    expect(await moveBlock(rootOf("Inbox", "only in scratch"), null, 1, "Receiver")).toBe(true);
+    expect(await moveBlocksRelative([rootOf("Inbox", "only in scratch")], "receiver-anchor", "after")).toBe(true);
     await vi.waitFor(() => expect(transferInProgress()).toBe(false));
     await h.receive!({ payload });
     acked(payload.id, UNPROVED);
@@ -152,12 +152,12 @@ it("a capture moved away and back is judged by the text that was sent, not by wh
     acked(payload.id, UNSAVED);
     const id = rootOf("Inbox", "only in scratch");
     g.state.writable = (path) => path === "pages/Inbox.md";
-    expect(await moveBlock(id, null, 1, "Receiver")).toBe(true);
+    expect(await moveBlocksRelative([id], "Receiver-anchor", "after")).toBe(true);
     await vi.waitFor(() => expect(transferInProgress()).toBe(false));
     expect(doc.byId[id].page).toBe("Receiver");
     g.disk.move.mockResolvedValueOnce({ reason: "failed", message: "draft unavailable" });
     setRaw("Inbox-anchor", "changed anchor");
-    expect(await moveBlock(id, null, 1, "Inbox")).toBe(true);
+    expect(await moveBlocksRelative([id], "Inbox-anchor", "after")).toBe(true);
     await vi.waitFor(() => expect(transferInProgress()).toBe(false));
     await h.receive!({ payload });
     acked(payload.id, UNPROVED);

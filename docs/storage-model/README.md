@@ -113,8 +113,8 @@ every profile, allowing only the two explicitly named newly refused creating
 flushes. Detailed ITF, comparison and mutant logs live in `artifacts/sb1-model/`.
 
 **Accepted, not losses** (SPEC-s2 §5, SPEC-s3 §3):
-- R1: another program writing a file between Tine's guard check and its rename. Its text is overwritten. No
-  portable OS mechanism closes this window.
+- R1: another program writing a file between Tine's guard check and its rename. Where a page replace is an
+  ordinary rename (see the storage contract), its text is overwritten. No portable OS mechanism closes this window.
 - R3: a weak filesystem that reverts a save it acknowledged, on a power cut.
 - An external write after Tine's published save (it wins).
 - Text Tine never acknowledged: unsent input lost by a window reload, a renderer crash or an OS kill of a
@@ -153,7 +153,7 @@ answers Applied after staging and checking recovery, without `delete_checked`
 | s3.2 | 2026-10-10 | `storage-s32.qnt` (`1e6ec36c`) | `scenarios-s32.inc` (`92a75904`), 159 | A rename's write order while Tine runs (gates; `orderHolds`, `renameResolves`). |
 | s3.3 | 2026-10-11 | `storage-s33.qnt` (`353162e9`) | `scenarios-s33.inc` (`033fc5b7`), 177 | `opApply`: one general host operation that later features reuse. |
 | s3.4 | 2026-10-13 | `storage-s34.qnt` (`ddcc4332`) | `scenarios-s34.inc` (`b322d41b`), 191 | Name-slot admission: a new page cannot take a name another file already claims. |
-| s3.5 | 2026-10-14 | `storage-s35.qnt` (`7ebed877`) | `scenarios-s35.inc` (`9200a284`), 194 | A cancelling Discard of a rename's destination restores the source's text only when the source is still held (s3.4 also rewrote a retired, unheld source's buffer; no disk, draft or trash effect, all targets held). Three lines changed, one mutant (`MRH`) and three scenarios added. |
+| s3.5 | 2026-10-14 | `storage-s35.qnt` (`7ebed877`) | `scenarios-s35.inc` (`9200a284`), 194 | A cancelling Discard of a rename's destination restores the source's text only when the source is still held (s3.4 also rewrote a retired, unheld source's buffer; no disk, draft or trash effect, all targets held). Three lines changed, one mutant (`MRH`) and three scenarios added. 2026-11-29 (`aae06e7e`): an edit save's check and rename are one host step, so between them only the rename, its failure, other programs' writes and claims, crashes, power cuts and the window process move (`PUBLISH_STEPS` in `commit`). The condition only removes behaviours, so every state it reaches is reachable without it and the s3.5 Lean theorems still hold; the scenarios and the 57 mutants are unchanged. |
 
 The current s3.5, s3.6 and s3.7-gitpull Quint models include durable paired
 recovery. The models keep the source preimage and the certified receiver image

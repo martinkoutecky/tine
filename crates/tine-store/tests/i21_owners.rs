@@ -153,7 +153,8 @@ const OWNERS: &[(&str, &str, usize, &str, &str)] = &[
         // -1 D-20261122-WEX: query_facets reuses off_ui_graph_read.
         // -1 tine#985: open_graph_file uses state::off_ui (the same awaited
         // blocking job, behind the shared helper).
-        33,
+        // -1: export_query_subtrees reuses off_ui_graph_read.
+        32,
         "command future",
         "caller awaits blocking result",
     ),
@@ -176,8 +177,10 @@ const OWNERS: &[(&str, &str, usize, &str, &str)] = &[
     (
         "src-tauri/src/commands/file_merge.rs",
         "spawn_blocking(",
-        1,
-        "merge_pages command future (moved from commands.rs)",
+        // merge_pages and merge_duplicate_journal_day, each awaited by its
+        // command future.
+        2,
+        "merge_pages / merge_duplicate_journal_day command future",
         "caller awaits blocking result",
     ),
     (

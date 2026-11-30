@@ -256,11 +256,135 @@ fn a_conflicted_delete_of_an_externally_deleted_file_keeps_the_input_recoverable
     let copies: Vec<_> = fs::read_dir(&trash).unwrap().flatten().collect();
     assert_eq!(copies.len(), 1);
     assert_eq!(fs::read(copies[0].path()).unwrap(), local.as_bytes());
-    // A reappeared file is not this case: refuse, keep the input.
+    // A reappeared file is not this case: the page changed, keep the input.
     fs::write(live.root.join(&key), "- back\n").unwrap();
     assert_eq!(
         live.host.delete(live.host.session(), &page_id, None),
+        PageOperation::Stale
+    );
+    assert_eq!(live.disk(&key), "- back\n");
+    live.host.stop();
+}
+
+/// A deletion bound to bytes the page no longer has (another program
+/// changed the file after the caller read it) answers `Stale` and deletes
+/// nothing, whether the host held the page or loads it for the deletion.
+#[test]
+fn a_checked_delete_over_changed_bytes_answers_stale() {
+    let live = Live::new(&[("pages/a.md", "- base\n"), ("pages/b.md", "- other\n")]);
+    let (key, _) = live.open("pages/a.md");
+    assert_eq!(
+        live.host
+            .delete(None, &PageId::from(key.clone()), Some(b"- older\n")),
+        PageOperation::Stale
+    );
+    assert_eq!(live.disk(&key), "- base\n");
+    assert_eq!(
+        live.host
+            .delete(None, &PageId::from("pages/b.md"), Some(b"- older\n")),
+        PageOperation::Stale
+    );
+    assert_eq!(live.disk("pages/b.md"), "- other\n");
+    live.host.stop();
+}
+
+/// A conflicted page's deletion rereads the file: bytes other than the
+/// checked ones answer `Stale`; a read that fails stays `Refused`. Either
+/// way the file and the conflicted input stay.
+#[test]
+fn a_conflicted_delete_over_changed_disk_answers_stale_and_a_read_error_refuses() {
+    let live = Live::new(&[("pages/a.md", "- base\n")]);
+    let (key, page) = live.open("pages/a.md");
+    fs::write(live.root.join(&key), "- external\n").unwrap();
+    let id = live.submit(&key, "- draft\n", page.version, None).unwrap();
+    live.answer(&key, id);
+    live.wait(&key, "conflict", |mail| {
+        mail.page.as_ref().is_some_and(|p| p.conflict)
+    });
+    let page_id = PageId::from(key.clone());
+    let session = live.host.session();
+    assert_eq!(
+        live.host.delete(session, &page_id, Some(b"- base\n")),
+        PageOperation::Stale
+    );
+    let reads = key.clone();
+    live.host.driver.shared.with_state_for_tests(move |state| {
+        (state.progress.host.fs.read_faults).insert(reads, [std::io::ErrorKind::Other].into());
+    });
+    assert_eq!(
+        live.host.delete(session, &page_id, Some(b"- external\n")),
         PageOperation::Refused
     );
+    assert_eq!(live.disk(&key), "- external\n");
+    let held = key.clone();
+    live.host.driver.shared.with_state_for_tests(move |state| {
+        let page = &state.progress.host.pages[&held];
+        assert_eq!(page.buf.as_deref(), Some(b"- draft\n".as_slice()));
+        assert!(page.conflict);
+    });
+    live.host.stop();
+}
+
+/// `deleting` runs while the host applies no window request, which is
+/// released after a moment: the request stays queued while the deletion is
+/// admitted or refused.
+fn while_queued<T: Send>(live: &Live, deleting: impl FnOnce() -> T + Send) -> T {
+    std::thread::scope(|scope| {
+        let deleting = scope.spawn(deleting);
+        std::thread::sleep(Duration::from_millis(300));
+        live.pause(false);
+        deleting.join().unwrap()
+    })
+}
+
+/// A deletion bound to the file's bytes while a typed edit of the page is
+/// still queued refuses: the file stays and the edit saves, not into a
+/// conflict over a trashed file.
+#[test]
+fn a_checked_delete_with_a_queued_submit_refuses_and_keeps_both() {
+    let live = Live::new(&[("pages/a.md", "- base\n")]);
+    let (key, page) = live.open("pages/a.md");
+    let page_id = PageId::from(key.clone());
+    live.pause(true);
+    let id = live.submit(&key, "- queued\n", page.version, None).unwrap();
+    let deleted = while_queued(&live, || {
+        live.host.delete(None, &page_id, Some(b"- base\n"))
+    });
+    assert_eq!(deleted, PageOperation::Refused);
+    let mail = live.answer(&key, id);
+    assert!(!mail.page.unwrap().conflict);
+    live.host
+        .flush_input(std::slice::from_ref(&page_id))
+        .unwrap();
+    assert_eq!(live.disk(&key), "- queued\n");
+    live.host.stop();
+}
+
+/// The same for a queued block move naming the page as its receiver.
+#[test]
+fn a_checked_delete_of_a_queued_moves_receiver_refuses_and_keeps_both() {
+    let live = Live::new(&[("pages/a.md", "- a\n"), ("pages/b.md", "- b\n- moved\n")]);
+    let (a, pa) = live.open("pages/a.md");
+    let (b, pb) = live.open("pages/b.md");
+    live.pause(true);
+    let id = live.id();
+    live.host
+        .move_blocks(
+            live.host.session(),
+            id,
+            (&b, &live.dto(&b, "- b\n"), pb.version),
+            (&a, &live.dto(&a, "- a\n- moved\n"), pa.version),
+            &[EditKind::MoveBlocks],
+        )
+        .unwrap();
+    let receiver = PageId::from(a.clone());
+    let deleted = while_queued(&live, || live.host.delete(None, &receiver, Some(b"- a\n")));
+    assert_eq!(deleted, PageOperation::Refused);
+    live.answer(&b, id);
+    live.host
+        .flush_input(&[receiver.clone(), PageId::from(b.clone())])
+        .unwrap();
+    assert_eq!(live.disk(&a), "- a\n- moved\n");
+    assert_eq!(live.disk(&b), "- b\n");
     live.host.stop();
 }

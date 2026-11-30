@@ -148,7 +148,7 @@ pub(super) fn add_block(slot: &GraphSlot, args: &Value) -> Result<Value, ErrorBo
                 live_ids: &mut Vec<String>,
                 page: &tine_store::PageId,
                 header: bool,
-            ) -> Result<Vec<OutlineNode>, ErrorBody> {
+            ) -> Result<Vec<BlockDto>, ErrorBody> {
                 blocks
                     .iter()
                     .enumerate()
@@ -191,7 +191,7 @@ pub(super) fn add_block(slot: &GraphSlot, args: &Value) -> Result<Value, ErrorBo
                             .map_err(|e| refused("kernel", Some(page), e))?,
                             _ => block.raw.clone(),
                         };
-                        Ok(OutlineNode {
+                        Ok(BlockDto {
                             raw,
                             children: prepare(
                                 &block.children,
@@ -202,6 +202,7 @@ pub(super) fn add_block(slot: &GraphSlot, args: &Value) -> Result<Value, ErrorBo
                                 page,
                                 false,
                             )?,
+                            ..BlockDto::default()
                         })
                     })
                     .collect()
@@ -294,11 +295,15 @@ pub(super) fn add_block(slot: &GraphSlot, args: &Value) -> Result<Value, ErrorBo
                     index: doc.blocks.len(),
                 }
             };
+            fn nodes(blocks: &[BlockDto]) -> Vec<OutlineNode> {
+                let node = |b: &BlockDto| OutlineNode::new(b.raw.clone(), nodes(&b.children));
+                blocks.iter().map(node).collect()
+            }
             let change = apply(
                 std::slice::from_ref(&arena.page),
                 &Verb::InsertOutline {
                     place,
-                    blocks,
+                    blocks: nodes(&blocks),
                     live_ids,
                     reuse: None,
                 },
@@ -308,7 +313,9 @@ pub(super) fn add_block(slot: &GraphSlot, args: &Value) -> Result<Value, ErrorBo
                 },
             )
             .map_err(|r| outline_refused(r, page, "add"))?;
-            let keys: Vec<_> = (0..change.keys_used).map(|n| format!("added{n}")).collect();
+            let keys: Vec<_> = (0..change.keys_used())
+                .map(|n| format!("added{n}"))
+                .collect();
             let (next, mut changed) = arena.apply(&next, &change, &keys);
             changed.sort();
             Ok(Planned { doc: next, changed })

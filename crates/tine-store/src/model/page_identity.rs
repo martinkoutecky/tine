@@ -3,6 +3,7 @@
 
 use super::file_source::{DirItem, EntryKind};
 use super::*;
+use std::collections::BTreeMap;
 use std::io::{BufRead, BufReader, Read};
 use tine_core::model::PreambleRead;
 use tine_names::claims::{claim_lookup, page_file_claim, set_page_file_claim};
@@ -554,7 +555,7 @@ impl Graph {
         let journals = self.journals_path();
         let mut possible = false;
         let mut failure = None;
-        let errors = walk_graph_page_files(&self.source, &self.root, &self.root, &config, |path| {
+        let errors = walk_graph_page_files(self, &self.root, &self.root, &config, |path| {
             if possible || failure.is_some() {
                 return;
             }
@@ -753,7 +754,7 @@ fn list_pages(
         return (entries, Vec::new());
     }
     let mut failures = Vec::new();
-    let walk_errors = walk_graph_page_files(&graph.source, root, root, &config, |path| {
+    let walk_errors = walk_graph_page_files(graph, root, root, &config, |path| {
         let in_journals = path.starts_with(&journals);
         match kind {
             Some(PageKind::Page) if in_journals => return,
@@ -851,7 +852,7 @@ pub(crate) fn launch_listing_walk(graph: &Graph) -> LaunchListing {
         return (entries, tracked_only, Vec::new(), stamps);
     }
     let source = &graph.source;
-    let errors = walk_graph_text_files(source, root, root, &config, |path, eligible, entry| {
+    let errors = walk_graph_text_files(graph, root, root, &config, |path, eligible, entry| {
         // A file whose entry cannot be statted (disk error, or a file removed
         // mid-listing by a sync delivery) gets no stamp: the baseline then
         // lacks it, so the watcher's next diff re-reads it. Unknown is never
@@ -921,10 +922,41 @@ pub(crate) fn effective_page_name_from_text(
     })
 }
 
+/// The entries under a displaced name the graph walks listed since open, by
+/// kind (`Store::open`'s own listing comes before any page host attaches),
+/// until the page host's launch takes them; closed after, when walks report
+/// nothing.
+pub(super) struct LaunchDisplaced(std::sync::Mutex<Option<BTreeMap<PathBuf, EntryKind>>>);
+
+impl Default for LaunchDisplaced {
+    fn default() -> Self {
+        Self(std::sync::Mutex::new(Some(BTreeMap::new())))
+    }
+}
+
+impl Graph {
+    /// A graph walk listed `entry` under a displaced name, as `kind`.
+    fn listed_displaced(&self, entry: PathBuf, kind: EntryKind) {
+        if let Some(listed) = self.launch_displaced.0.lock().unwrap().as_mut() {
+            listed.insert(entry, kind);
+        }
+    }
+
+    /// The entries listed under a displaced name since open, once: the page
+    /// host's launch recovery (`keep_displaced` per entry). Empty for a
+    /// later host on the same store.
+    pub(crate) fn take_launch_displaced(&self) -> BTreeMap<PathBuf, EntryKind> {
+        let mut listed = self.launch_displaced.0.lock().unwrap();
+        listed.take().unwrap_or_default()
+    }
+}
+
 /// [`walk_graph_page_files`] over every watch-relevant file, saying whether
 /// each is graph text (`graph_text_eligible`) or tracked only (a conflict copy).
+/// Each entry under a displaced name, whatever its kind, goes to
+/// [`LaunchDisplaced`] for the page host's launch.
 fn walk_graph_text_files(
-    source: &FileSource,
+    graph: &Graph,
     root: &Path,
     start: &Path,
     config: &Config,
@@ -935,7 +967,7 @@ fn walk_graph_text_files(
     while let Some(dir) = pending.pop() {
         #[cfg(feature = "test-faults")]
         tine_base::cost_counters::readdir();
-        let entries = match source.read_dir(&dir) {
+        let entries = match graph.source.read_dir(&dir) {
             Ok(entries) => entries,
             Err(error) if error.kind() == io::ErrorKind::NotFound => continue,
             Err(error) => {
@@ -952,6 +984,11 @@ fn walk_graph_text_files(
                 }
             };
             let path = entry.path.clone();
+            let name = path.file_name().and_then(|name| name.to_str());
+            if name.is_some_and(tine_files::atomic_file::is_displaced_name) {
+                graph.listed_displaced(path, entry.kind);
+                continue;
+            }
             match entry.kind {
                 EntryKind::File if graph_text_watch_relevant(root, &path, config) => {
                     let eligible = graph_text_eligible(root, &path, config);
@@ -968,13 +1005,13 @@ fn walk_graph_text_files(
 }
 
 fn walk_graph_page_files(
-    source: &FileSource,
+    graph: &Graph,
     root: &Path,
     start: &Path,
     config: &Config,
     mut visit: impl FnMut(PathBuf),
 ) -> Vec<(PathBuf, io::Error)> {
-    walk_graph_text_files(source, root, start, config, |path, eligible, _| {
+    walk_graph_text_files(graph, root, start, config, |path, eligible, _| {
         if eligible {
             visit(path);
         }

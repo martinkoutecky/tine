@@ -5,8 +5,7 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 use tine_files::atomic_file::{
-    atomic_write_new, atomic_write_private, atomic_write_with_check, FAIL_FILE_SYNC, FILE_SYNCS,
-    TEMP_WRITES,
+    atomic_write, atomic_write_new, atomic_write_private, FAIL_FILE_SYNC, FILE_SYNCS, TEMP_WRITES,
 };
 
 type Helper<'a> = (&'static str, Box<dyn Fn(&Path) -> io::Result<()> + 'a>);
@@ -23,10 +22,7 @@ fn helpers(source: &Path) -> Vec<Helper<'_>> {
             "atomic_write_private",
             Box::new(|p| atomic_write_private(p, b"payload")),
         ),
-        (
-            "atomic_write_with_check",
-            Box::new(|p| atomic_write_with_check(p, b"payload", || Ok(()))),
-        ),
+        ("atomic_write", Box::new(|p| atomic_write(p, b"payload"))),
         (
             "atomic_copy_new",
             Box::new(move |p| crate::model::atomic_copy_new(source, p)),
@@ -98,7 +94,7 @@ fn a_failed_file_sync_leaves_no_temp_and_an_unchanged_target() {
     crate::model::checked_write_target(root.path(), root.path(), "fixture", None).unwrap();
     for (name, write) in helpers(&source) {
         let target = root.path().join(format!("{name}.bin"));
-        let replaces = matches!(name, "atomic_write_private" | "atomic_write_with_check");
+        let replaces = matches!(name, "atomic_write_private" | "atomic_write");
         if replaces {
             fs::write(&target, b"old").unwrap();
         }

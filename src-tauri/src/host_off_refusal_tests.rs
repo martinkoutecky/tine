@@ -207,6 +207,15 @@ fn an_off_host_refuses_the_concord_resolves() {
         )
         .map_err(|error| error.to_string())
     });
+    refuses("duplicate-day merge", |slot| {
+        conflicts::merge_duplicate_journal_day(
+            &slot.store,
+            slot.host_slot()?.running()?,
+            KEEPER,
+            STRAY,
+        )
+        .map_err(|error| error.to_string())
+    });
     refuses("markers", |slot| {
         let review = conflicts::vcs_marker_conflict_diff(&slot.store, MARKED)
             .unwrap()

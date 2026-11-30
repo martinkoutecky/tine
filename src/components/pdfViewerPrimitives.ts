@@ -2,10 +2,7 @@ import * as pdfjs from "pdfjs-dist";
 import type { PdfOwnership } from "../pdfOwnership";
 import type { Rect } from "../types";
 import { isMobilePlatform } from "../nativeChrome";
-import { PDF_THEMES, type PdfTheme } from "./pdfViewerPalette";
 import { viewportOf } from "../windowRealm";
-
-export const PDF_THEME_KEY = "ls-pdf-viewer-theme";
 
 /** Destroying a viewer document only releases transient pdf.js resources.
  * A rejection cannot affect graph content; browser teardown reclaims them. */
@@ -14,16 +11,6 @@ function ignorePdfDestroyFailure(_error: unknown): void {}
 export function discardPdfDocument(doc: pdfjs.PDFDocumentProxy | Pick<pdfjs.PDFDocumentLoadingTask, "destroy">): void {
   const task = "loadingTask" in doc ? doc.loadingTask : doc;
   void task.destroy().then(undefined, ignorePdfDestroyFailure);
-}
-
-/** Read the local reader theme, falling back to light if storage is unavailable. */
-export function storedPdfTheme(): PdfTheme {
-  try {
-    const stored = window.localStorage.getItem(PDF_THEME_KEY);
-    return PDF_THEMES.includes(stored as PdfTheme) ? stored as PdfTheme : "light";
-  } catch {
-    return "light";
-  }
 }
 
 /** Accept only nonnegative integer pdf.js object references. */

@@ -4,7 +4,7 @@
 // R-5, group R-6) left with save groups; the ledger names their carriers.
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { backend } from "../../backend";
-import { flushAll, isConflicted, isDirty, loadFeed, moveBlock, pageByName, resetStore, resolveConflict, setRaw } from "../index";
+import { flushAll, isConflicted, isDirty, loadFeed, moveBlocksRelative, pageByName, resetStore, resolveConflict, setRaw } from "../index";
 import { doc } from "../model";
 import { setToasts, toasts } from "../../toasts";
 import { initParser } from "../../render/parse";
@@ -33,7 +33,7 @@ describe("save review regressions on the page host", () => {
     startEditing(stay.id); // the user is on B: the window holds it
     const move = acceptPageMoves();
     const submit = vi.spyOn(backend(), "pageSubmit");
-    await moveBlock(moved.id, null, 0, "B");
+    await moveBlocksRelative([moved.id], stay.id, "before");
     await vi.waitFor(() => expect(move).toHaveBeenCalledOnce());
     // The host found B's file changed under the move's text: a conflict.
     host.notice("pages/B.md", { conflictReported: true }, { version: 9, conflict: true, risk: true, disk: { kind: "file", rev: "ext" } });

@@ -169,7 +169,7 @@ fn a_twin_before_the_rename_fails_the_creating_save() {
     assert!(h.pages["c.md"].risk);
 }
 
-/// Q9: a twin delivered after the Check phase is found right after the
+/// Q9: a twin delivered after the creation guard is found right after the
 /// rename. It is a notice beside the save's own Published outcome; the
 /// host undoes nothing, so both files stay for the user to settle.
 #[test]
@@ -177,11 +177,11 @@ fn a_twin_after_the_rename_is_a_notice_and_the_save_still_publishes() {
     let mut h = host();
     open(&mut h, "c.md");
     edit(&mut h, "c.md", "created");
+    // Delivered inside the publication, after its creation guard and
+    // comparison and before its rename.
+    h.fs.in_publish
+        .push(("c.org".into(), Some(Arc::from(&b"twin"[..])), true));
     assert_eq!(h.start_save("c.md"), Disposition::Pending);
-    while h.job.as_ref().unwrap().phase != SavePhase::Rename {
-        h.advance_save();
-    }
-    h.fs.external("c.org", Some(Arc::from(&b"twin"[..])), true);
     while h.job.is_some() {
         h.advance_save();
     }
@@ -249,11 +249,11 @@ fn a_twin_after_the_rename_keeps_a_failed_sync_uncertain() {
     let mut h = host();
     open(&mut h, "c.md");
     edit(&mut h, "c.md", "created");
+    // Delivered inside the publication, after its creation guard and
+    // comparison and before its rename.
+    h.fs.in_publish
+        .push(("c.org".into(), Some(Arc::from(&b"twin"[..])), true));
     assert_eq!(h.start_save("c.md"), Disposition::Pending);
-    while h.job.as_ref().unwrap().phase != SavePhase::Rename {
-        h.advance_save();
-    }
-    h.fs.external("c.org", Some(Arc::from(&b"twin"[..])), true);
     h.fs.inject(Phase::PageSync, [Fault::Before]);
     while h.job.is_some() {
         h.advance_save();

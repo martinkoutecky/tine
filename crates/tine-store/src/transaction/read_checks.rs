@@ -1,5 +1,6 @@
 //! Read-dependent safety checks at the Store writer boundary.
 use super::*;
+use crate::PlanView;
 
 /// The refusal of every page write while `config`'s read has a problem
 /// (`ConfigUnreadable`): the graph's settings are unknown, so no write may
@@ -16,7 +17,7 @@ impl PagePlan<'_> {
             matches!(
                 step,
                 Step::Trash {
-                    orphan_only: true,
+                    orphan_of: Some(_),
                     ..
                 }
             )
@@ -40,11 +41,10 @@ impl PagePlan<'_> {
     /// (in-scope scenario: an external editor or sync service changes a
     /// referrer or `config.edn` between plan and commit; the caller replans).
     pub(super) fn stale_view(&self) -> Option<TxOutcome> {
-        let (rev, config) = self.view.as_ref()?;
-        let current = self.store.changes.rev();
-        if *rev == current && std::sync::Arc::ptr_eq(config, &self.store.config().config) {
+        if self.store.view_current(&self.view) {
             return None;
         }
+        let current = self.store.changes.rev();
         let file = FileId::from("logseq/config.edn".to_owned());
         let disk = FileRev::from_file(&self.store.graph.root.join(file.as_str())).ok();
         Some(TxOutcome::NotCommitted {
@@ -55,10 +55,11 @@ impl PagePlan<'_> {
             graph_rev: current,
         })
     }
-    // Disk/permission failures or a published external reference invalidate an
-    // orphan claim. The caller holds the writer, so publication cannot race
-    // this check and trash; unobserved external edits remain outside this lock.
-    pub(super) fn check_orphan_asset(&self, file: &FileId) -> Result<(), Why> {
+    // Disk/permission failures or an external reference in `plan`'s latest
+    // publication invalidate an orphan claim. The caller holds the writer, so
+    // publication cannot race this check and trash; an external edit after
+    // the plan's walk and not yet published remains outside this lock.
+    pub(super) fn check_orphan_asset(&self, file: &FileId, plan: &PlanView) -> Result<(), Why> {
         let Some(name) = file.as_str().strip_prefix("assets/") else {
             return Err(Why::Refused(Refusal::InvalidTarget(file.as_str().into())));
         };
@@ -67,7 +68,7 @@ impl PagePlan<'_> {
         // writer a served-but-unreconciled state cannot be observed, since
         // `checkpoint::launch_from` holds the writer from serving until
         // Ready, so the plain view here is the reconciled one.
-        let view = self.store.whole_graph().map_err(|error| {
+        let view = plan.latest(self.store).map_err(|error| {
             Why::Failed(
                 io::Error::other(format!("asset reference inventory unavailable: {error:?}"))
                     .into(),
