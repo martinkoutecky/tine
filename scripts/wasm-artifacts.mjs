@@ -22,11 +22,11 @@ export const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
 // 0.5% above the vendored 1,562,761) for lsdoc v0.5.13's drawer spans and the
 // writers' guards that use them (about 2.9k); dropping a sort, a collect and a
 // trim saved 4.6k of the first build's overshoot.
-// 2026-11-30, text branch: the parser ceiling moved down to 1,568,400 (about 1k
-// above the measured 1,567,391, lsdoc v0.5.16 with tine-text's reader); the core
-// module measures 4,799,768, and its ceiling stays.
+// 2026-11-30, text branch: the parser ceiling moved down to 1,568,250 (about 1k
+// above the measured 1,567,241, lsdoc v0.5.16 with tine-text's reader); the core
+// module measures 4,799,618, and its ceiling stays.
 export const wasmArtifacts = [
-  { dir: "src/render/wasm", feature: null, maxBytes: 1_568_400 },
+  { dir: "src/render/wasm", feature: null, maxBytes: 1_568_250 },
   { dir: "src/render/wasm-core", feature: "core", maxBytes: 4_799_968 },
 ];
 

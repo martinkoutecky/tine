@@ -11,8 +11,7 @@ import { ownedWhen, readOwned } from "../../owned";
 import { unwrap, produce } from "solid-js/store";
 import { blockWritable } from "./properties";
 import { outlineFits } from "./blocks";
-import { UUID_RE } from "./identity";
-import { pastedBlockId, rowTextsAfterDelimiter } from "../../blockIdentity";
+import { existingBlockId, UUID_RE } from "./identity";
 import { pushUndo } from "../history";
 import { backend } from "../../backend";
 import { pushToast } from "../../toasts";
@@ -41,9 +40,13 @@ type ClipboardProperty = { key: string; value: string };
 function clipboardProperties(raw: string, format: Format): ClipboardProperty[] {
   const regions = blockRegions(raw, format);
   if (regions.quarantined) throw new Error("Clipboard paste refused: block parsing is quarantined");
-  const rows = regions.properties.filter((property) => property.primary);
-  const texts = rowTextsAfterDelimiter(raw, rows, true);
-  return rows.map((property, i) => ({ key: property.key, value: texts[i].trimStart() }));
+  const bytes = new TextEncoder().encode(raw);
+  const decoder = new TextDecoder();
+  return regions.properties.filter((property) => property.primary)
+    .map((property) => ({ key: property.key,
+      value: decoder.decode(bytes.subarray(property.value_range[0], property.line[1]))
+        .replace(/\r?\n$/, "").trimStart(),
+    }));
 }
 
 function clipboardIdsForBlock(block: ClipboardBlock): string[] {
@@ -209,7 +212,7 @@ function insertClipboardBlocksSync(
   });
   const replaceHost = target.children.length === 0
     && isEditorEmpty(target.raw, BUILTIN_HIDE, targetFormat)
-    && pastedBlockId(target.raw, targetFormat) === null
+    && existingBlockId(target.raw, targetFormat) === null
     && !liveDocReferences(targetId);
   const parent = target.parent;
   const pageName = target.page;

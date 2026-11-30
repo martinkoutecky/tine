@@ -1,5 +1,5 @@
 import type { BlockDto, Format } from "./types";
-import { blockRegions, type BlockIdentityFacts, type RegionProperty } from "./render/parse";
+import { blockRegions, type BlockIdentityFacts } from "./render/parse";
 import { knownIdentityAbsent } from "./render/facets";
 
 /**
@@ -33,31 +33,6 @@ export function existingBlockId(raw: string, format: Format, facts?: BlockIdenti
   return blockRegions(raw, format).id?.value.trim() || null;
 }
 
-// Paste's reads of a row's value (its ids, its fold, a translated row) take the text after the row's delimiter,
-// not the parser's value, which skips characters (U+001A, a byte-order mark, edge spaces) that text keeps.
-const RUST_LEAD = /^(?:[^\S\uFEFF]|\u0085)+/;
-const RUST_TAIL = /(?:[^\S\uFEFF]|\u0085)+$/;
-/** Rust's `trim` (Unicode White_Space: JavaScript's `\s` but U+FEFF, and U+0085). */
-export const rustTrim = (text: string) => text.replace(RUST_LEAD, "").replace(RUST_TAIL, "");
-/** Each row's text after its delimiter (`::`, or the `:` after a drawer entry's or a `#+` directive's key) to its
- *  line end, the terminator dropped; `lead`: with the leading space Rust's `trim_start` drops, unless that is all
- *  of it, also dropped. O(block bytes). */
-export function rowTextsAfterDelimiter(raw: string, rows: readonly RegionProperty[], lead = false): string[] {
-  const bytes = new TextEncoder().encode(raw);
-  const decoder = new TextDecoder();
-  return rows.map((row) => {
-    const before = bytes[row.key_range[0] - 1];
-    const delimiter = before === 0x3a || before === 0x2b ? 1 : 2;
-    const text = decoder.decode(bytes.subarray(row.key_range[1] + delimiter, row.line[1])).replace(/\r?\n$/, "");
-    return lead ? text.replace(RUST_LEAD, "") || text : text;
-  });
-}
-/** The id paste reads for `raw`: its first primary id row's text after the delimiter, trimmed, or null. */
-export function pastedBlockId(raw: string, format: Format): string | null {
-  const id = blockRegions(raw, format).id;
-  return id ? rustTrim(rowTextsAfterDelimiter(raw, [id])[0]).trim() || null : null;
-}
-
 const reservedIds = new WeakMap<ReturnType<typeof blockRegions>, readonly string[]>();
 /** Conservative collision policy: reserve every parser-accepted id property,
  * including a recognized drawer of the other format or a non-primary drawer.
@@ -68,8 +43,8 @@ export function acceptedBlockIdentityClaims(raw: string, format: Format): readon
   const regions = blockRegions(raw, format);
   let ids = reservedIds.get(regions);
   if (!ids) {
-    const rows = regions.properties.filter((property) => property.key.toLowerCase() === "id");
-    ids = rowTextsAfterDelimiter(raw, rows).map((text) => rustTrim(text).trim()).filter(Boolean);
+    ids = regions.properties.filter((property) => property.key.toLowerCase() === "id")
+      .map((property) => property.value.trim()).filter(Boolean);
     reservedIds.set(regions, ids);
   }
   return ids;

@@ -3,8 +3,11 @@
 // develop's own code. The family: ordinary, copy and cut paste, both formats and across them, a parent with a child,
 // held and unheld ids (held through the lookup or by a loaded block), the reuse path into a host with and without
 // hidden metadata and a later sibling, after a numbered anchor. It drives only paste's public entries, so the file
-// runs unchanged on develop: `clipboard.pasteDevelop.generate.mjs` runs it there to record the fixture. Nothing in
-// it reads an id, a fold or a property: the inputs are spelled out, and holders are named, not derived.
+// runs unchanged on develop: `clipboard.pasteDevelop.generate.mjs` runs it there to record the fixture. The runs read
+// no id, fold or property: the inputs are spelled out, and holders are named, not derived. Where paste reads a row
+// with a control or invisible character through the parser (Logseq's reading) and develop's line reader did not, the
+// run is pinned in `fixtures/paste-develop-exceptions.json` by its class (`differenceClass`, which asks the parser
+// for property regions) and its outcome; every other run equals develop's.
 import { readFileSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
@@ -18,7 +21,7 @@ import { BUILTIN_HIDE } from "./editor/properties";
 import { setGraphEpoch, setGraphMeta } from "./graphSession";
 import { setGraphTransitioning } from "./ui";
 import { setToasts, toasts } from "./toasts";
-import { initParser } from "./render/parse";
+import { blockRegions, initParser } from "./render/parse";
 import type { BlockDto, Format, PageDto } from "./types";
 
 const U = "aaaaaaaa-0000-4000-8000-000000000001";
@@ -219,28 +222,34 @@ async function afterNumbered(format: Format, nodes: { raw: string; children: any
   return outcome({ [HOST]: "host" });
 }
 
-type Run = { label: string; holders: Holders; texts: string[]; go: () => Promise<Outcome> };
+/** `inputs`: the texts pasted and pasted into, in format `source`; `texts`: those and the holders' ids; `target`:
+ *  the target page's format. */
+type Run = { label: string; holders: Holders; inputs: string[]; texts: string[]; source: Format; target: Format; go: () => Promise<Outcome> };
 /** Every run of the family, labelled; the labels are the fixture's keys. */
 function runs(): Run[] {
   const out: Run[] = [];
   let texts: string[] = [];
-  const push = (label: string, ids: string[], loaded: boolean, go: () => Promise<Outcome>) =>
-    out.push({ label: `${label} | holders ${JSON.stringify(ids)}${loaded ? " loaded" : ""}`, holders: { ids, loaded }, texts: [...texts, ...ids], go });
+  let source: Format = "md";
+  const push = (label: string, ids: string[], loaded: boolean, go: () => Promise<Outcome>, target = source) =>
+    out.push({ label: `${label} | holders ${JSON.stringify(ids)}${loaded ? " loaded" : ""}`, holders: { ids, loaded },
+      inputs: texts, texts: [...texts, ...ids], source, target, go });
   for (const c of family()) {
     texts = [c.raw, c.child ?? ""];
     const own: Format = c.org ? "org" : "md";
     const other: Format = c.org ? "md" : "org";
+    source = own;
     const sets = [[], [U], [U, V], ...c.own.map((s) => [s])];
     for (const ids of sets) push(`${c.name} | ordinary`, ids, false, () => ordinary(c));
     for (const ids of [[U], ...c.own.map((s) => [s])]) push(`${c.name} | ordinary`, ids, true, () => ordinary(c));
     push(`${c.name} | copy`, [], false, () => viaSlot(c, "copy", own, own));
     for (const ids of [[], [U], ...c.own.map((s) => [s])]) push(`${c.name} | cut`, ids, false, () => viaSlot(c, "cut", own, own));
     push(`${c.name} | cut`, [U], true, () => viaSlot(c, "cut", own, own));
-    push(`${c.name} | copy ${own}->${other}`, [], false, () => viaSlot(c, "copy", own, other));
-    for (const ids of [[], [U]]) push(`${c.name} | cut ${own}->${other}`, ids, false, () => viaSlot(c, "cut", own, other));
+    push(`${c.name} | copy ${own}->${other}`, [], false, () => viaSlot(c, "copy", own, other), other);
+    for (const ids of [[], [U]]) push(`${c.name} | cut ${own}->${other}`, ids, false, () => viaSlot(c, "cut", own, other), other);
   }
   for (const format of ["md", "org"] as Format[]) {
     const isOrg = format === "org";
+    source = format;
     const rows = (...r: string[]) => isOrg ? `:PROPERTIES:\n${r.map((x) => `:${x.replace(":: ", ": ")}`).join("\n")}\n:END:` : r.join("\n");
     const hosts = [idRow(isOrg, Z), rows("collapsed:: true"), rows("collapsed:: false"), rows(`id:: ${Z}`, "collapsed:: true")];
     const parents = [`P\n${idRow(isOrg, X)}`, `P\nbody\n${idRow(isOrg, X)}`, `P\n#+id: ${X}`, "P", `P\n${idRow(isOrg, Z)}`,
@@ -282,6 +291,59 @@ const EDGE = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\ufeff\u00a0\u1680\u2000-\
  *  character. */
 function edgeLabels(): Set<string> {
   return new Set(runs().filter((run) => run.texts.some((text) => EDGE.test(text))).map((run) => run.label));
+}
+
+// ---- Where paste differs from develop's: the two classes accepted ----
+const utf8 = new TextEncoder();
+/** Each row of each block, and whether the parser puts it in the block's property region (a property row, or a
+ *  drawer line around one), in `format`. */
+function blockRows(raws: string[], format: Format): { text: string; property: boolean }[] {
+  return raws.flatMap((raw) => {
+    const regions = blockRegions(raw, format).property_regions;
+    let at = 0;
+    return raw.split("\n").map((text) => {
+      const start = at;
+      at += utf8.encode(text).length + 1;
+      return { text, property: regions.some(([from, to]) => from <= start && at - 1 <= to) };
+    });
+  });
+}
+const outcomeRows = (o: Outcome, format: Format) => blockRows(o.blocks.map(([, , raw]) => raw), format);
+/** The rows of `a` that `b` lacks, with multiplicity. */
+function rowsMissing<T extends { text: string }>(a: T[], b: { text: string }[]): T[] {
+  const left = b.map((row) => row.text);
+  return a.filter((row) => {
+    const k = left.indexOf(row.text);
+    if (k >= 0) left.splice(k, 1);
+    return k < 0;
+  });
+}
+/** Whether some input row the parser puts in a property region holds a control or invisible character (leading the
+ *  row, at an edge of its value, or a bare CR inside it). */
+function parserReadsAnEdgeRow(run: Run): boolean {
+  return blockRows(run.inputs, run.source).some((row) => row.property && EDGE.test(row.text));
+}
+/** The class of a run whose outcome differs from develop's, or null (neither: the test fails).
+ *  "a": paste keeps every input row develop's kept, adds only input rows, verbatim, and lacks develop's row only where
+ *  develop's rewrote an input row (then it adds one), with no toast, refusal or clipboard state develop's did not
+ *  have: the run differs in a fold, a key, a toast, or a row kept, or kept unrewritten, that develop's removed or
+ *  rewrote. Paste drops or rewrites no text.
+ *  "b": an input row the parser puts in a property region holds a control or invisible character, and every row removed
+ *  or rewritten against develop's lies in a property region (of its block on the target page, or of the input it
+ *  came from, in the source's format): develop's own rule (a held, duplicate or copied id row removed, the pasted id
+ *  or fold taken over the host's, a property translated across formats or not) applied to the parser's reading of
+ *  that row. */
+function differenceClass(run: Run, develop: Outcome, here: Outcome): "a" | "b" | null {
+  if (here.error !== develop.error) return null;
+  const want = outcomeRows(develop, run.target), got = outcomeRows(here, run.target);
+  const dropped = rowsMissing(want, got), added = rowsMissing(got, want);
+  const inputRows = blockRows(run.inputs, run.source);
+  const isInput = (row: { text: string }) => inputRows.some((input) => input.text === row.text);
+  if (!dropped.some(isInput) && (!dropped.length || added.length) && added.every(isInput)
+    && here.slotKept === develop.slotKept && here.toasts.every((toast) => develop.toasts.includes(toast))) return "a";
+  const inputProperty = new Set(inputRows.filter((row) => row.property).map((row) => row.text));
+  if (parserReadsAnEdgeRow(run) && [...dropped, ...added].every((row) => row.property || inputProperty.has(row.text))) return "b";
+  return null;
 }
 
 /** Install the backend's lookup over the current holders (call in `beforeEach`). */
@@ -337,8 +399,6 @@ async function pasteOutcomes(): Promise<Record<string, Outcome>> {
 // `clipboard.pasteDevelop.generate.mjs`, which runs this same file in a develop checkout with $PASTE_OUTCOMES_OUT
 // set: there it records instead of comparing.
 const RECORD = process.env.PASTE_OUTCOMES_OUT;
-// The labels of the 178 differing runs (see below).
-const EDGE_DIFFERENCES = "2b858fb453effc647847e438336f36d6cd130fd09afbf769cc8cc7d3c059e45e";
 
 beforeAll(async () => {
   await initParser();
@@ -360,21 +420,41 @@ it.skipIf(RECORD)("paste's outcome is develop's on the generated family", async 
   expect(labels.length).toBe(fixture.outcomes.length);
   expect(labels.length).toBeGreaterThan(2000);
   const edge = edgeLabels();
-  const differing: string[] = [];
+  const byLabel = new Map(runs().map((run) => [run.label, run]));
+  const differing: { label: string; develop: Outcome; here: Outcome }[] = [];
   const differences = labels.flatMap((label, i) => {
-    const got = JSON.stringify(decodeOutcome(encodeOutcome(outcomes[label])));
-    const want = JSON.stringify(decodeOutcome(JSON.stringify(fixture.outcomes[i])));
+    const here = decodeOutcome(encodeOutcome(outcomes[label]));
+    const develop = decodeOutcome(JSON.stringify(fixture.outcomes[i]));
+    const got = JSON.stringify(here), want = JSON.stringify(develop);
     if (got === want) return [];
-    differing.push(label);
+    differing.push({ label, develop, here });
     return [`${label}\n  develop ${want}\n  here    ${got}`];
   });
   // The whole list, for a diagnosis (the message shows the first 40).
   if (process.env.PASTE_DIFFERENCES_OUT) writeFileSync(process.env.PASTE_DIFFERENCES_OUT, differences.join("\n"));
-  const plain = differences.filter((_, i) => !edge.has(differing[i]));
+  const plain = differences.filter((_, i) => !edge.has(differing[i].label));
   expect(plain.length, `${plain.length} of ${labels.length - edge.size} runs without a control or invisible character differ from develop ${fixture.develop}:\n${plain.slice(0, 40).join("\n")}`).toBe(0);
-  // Runs whose input holds a control or invisible character (U+001A, U+0085, a no-break or ideographic space, a
-  // byte-order mark, a bare CR) differ where this branch's property reader admits or refuses a row develop's does
-  // not; some of them (a reused host's id under a U+001A-led parent id row) lose text, an open question. Pinned so a
-  // change to them shows.
-  expect([differing.length, labelDigest(differing)]).toEqual([178, EDGE_DIFFERENCES]);
+  // Runs whose input holds a control or invisible character differ where the parser (Logseq's reading) reads a row
+  // or a value develop's line reader did not. Each such run is pinned by its class (`differenceClass`) and by its
+  // outcome here; a run of neither class, a changed outcome or a pinned run that no longer differs fails.
+  const classes = differing.map((d) => ({ ...d, class: differenceClass(byLabel.get(d.label)!, d.develop, d.here) }));
+  // $PASTE_EXCEPTIONS_OUT writes the runs that differ, their class and outcome here, for review before they replace
+  // the pinned file (after a change of the family or of develop's fixture).
+  if (process.env.PASTE_EXCEPTIONS_OUT) {
+    const lines = classes.map((d) => `${JSON.stringify(d.label)}: {"class": ${JSON.stringify(d.class)}, "outcome": ${encodeOutcome(d.here)}}`);
+    writeFileSync(process.env.PASTE_EXCEPTIONS_OUT, `{"develop": ${JSON.stringify(fixture.develop)}, "exceptions": {\n${lines.join(",\n")}\n}}\n`);
+  }
+  const pinned = JSON.parse(readFileSync("src/fixtures/paste-develop-exceptions.json", "utf8")) as
+    { exceptions: Record<string, { class: "a" | "b"; outcome: unknown }> };
+  const problems = classes.flatMap((d) => {
+    const pin = pinned.exceptions[d.label];
+    if (d.class === null) return [`neither class: ${d.label}\n  develop ${JSON.stringify(d.develop)}\n  here    ${JSON.stringify(d.here)}`];
+    if (!pin) return [`not pinned: ${d.label} (class ${d.class})`];
+    if (pin.class !== d.class) return [`class ${d.class}, pinned ${pin.class}: ${d.label}`];
+    const outcome = JSON.stringify(decodeOutcome(JSON.stringify(pin.outcome)));
+    return outcome === JSON.stringify(d.here) ? [] : [`outcome changed: ${d.label}\n  pinned ${outcome}\n  here   ${JSON.stringify(d.here)}`];
+  });
+  const still = new Set(differing.map((d) => d.label));
+  problems.push(...Object.keys(pinned.exceptions).filter((label) => !still.has(label)).map((label) => `pinned, now develop's: ${label}`));
+  expect(problems.slice(0, 40)).toEqual([]);
 }, 600_000);

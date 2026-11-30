@@ -87,17 +87,6 @@ mod tests {
     }
 }
 
-/// What an import reads as primary row `p`'s value: the text after its
-/// delimiter (`::`, or a drawer entry's `:`) to the line end, trimmed, not
-/// the parser's value, which skips characters (U+001A, a byte-order mark)
-/// the text keeps. O(row).
-fn pasted_value<'a>(raw: &'a str, p: &block_regions::Property, org: bool) -> &'a str {
-    let delimiter = if org { 1 } else { 2 };
-    raw.get(p.key_range.1 + delimiter..p.line.1)
-        .unwrap_or("")
-        .trim()
-}
-
 /// The window's createOutline / insertOutlineBeside / insertOutlineChildren.
 /// Keys are allocated in pre-order; identity collision checks follow the old
 /// child-first import order. Every descendant inherits from the same anchor.
@@ -171,7 +160,7 @@ pub(super) fn insert_outline(
     for page in cx.pages {
         for block in page.blocks.values() {
             if let Some(id) = block_regions::parse(&block.raw, page.format.is_org()).id {
-                ids.insert(pasted_value(&block.raw, &id, page.format.is_org()).to_lowercase());
+                ids.insert(id.value.trim().to_lowercase());
             }
         }
     }
@@ -194,7 +183,7 @@ pub(super) fn insert_outline(
         let format = cx.txs[t].base.format;
         let mut raw = node.raw.clone();
         if let Some(id) = block_regions::parse(&raw, format.is_org()).id {
-            if !ids.insert(pasted_value(&raw, &id, format.is_org()).to_lowercase()) {
+            if !ids.insert(id.value.trim().to_lowercase()) {
                 raw = editor_text::split(
                     &raw,
                     format.is_org(),
@@ -217,11 +206,7 @@ pub(super) fn insert_outline(
         let collapsed = block_regions::parse(&raw, format.is_org())
             .properties
             .iter()
-            .any(|p| {
-                p.primary
-                    && p.key.eq_ignore_ascii_case("collapsed")
-                    && pasted_value(&raw, p, format.is_org()) == "true"
-            });
+            .any(|p| p.primary && p.key.eq_ignore_ascii_case("collapsed") && p.value == "true");
         cx.txs[t].insert(key.clone(), Block { raw, children });
         cx.txs[t].collapsed.insert(key.clone(), collapsed);
         Ok(key)

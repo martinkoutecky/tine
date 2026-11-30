@@ -20,7 +20,6 @@ import { batch } from "solid-js";
 import { isBlockMoving, setBlockMoving } from "./moves";
 import { depthOf, existingSubtreeFits, OutlineScope } from "../tree";
 import { existingBlockId } from "./identity";
-import { pastedBlockId } from "../../blockIdentity";
 import { captureReferenceChangeCount, pushReferenceChangeNotice, pushToast } from "../../toasts";
 import { graphEpoch } from "../../graphSession";
 import { parserReady, removalRefs, soleBlockMacro } from "../../render/parse";
@@ -68,7 +67,7 @@ function importedOutlineChange(anchor: string, nodes: OutlineNode[], place: Outl
   const liveIds: string[] = [];
   const format = formatForBlock(anchor);
   const visit = (node: OutlineNode) => {
-    const id = pastedBlockId(node.raw, format)?.toLowerCase();
+    const id = existingBlockId(node.raw, format)?.toLowerCase();
     if (id && docHasBlockIdentity(id)) liveIds.push(id);
     node.children.forEach(visit);
   };
