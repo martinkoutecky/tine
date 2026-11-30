@@ -58,7 +58,9 @@ pub fn page_print_html_with_sheets(
 /// editor or sync changed it since the last publication); every other page
 /// the render reaches (embeds, block references, queries) comes from the
 /// last published view, the one every other read uses, which the watcher
-/// keeps current (docs/storage-contract.md). No graph-wide refresh scan and no
+/// keeps current (docs/storage-contract.md). The view is taken after the
+/// launch diff, never from the launch checkpoint, so a print started while the
+/// checkpoint is served waits for the diff. No graph-wide refresh scan and no
 /// whole-graph corpus: the pages are found through the view's name table.
 /// Cost O(named pages' bytes + claimants x log P).
 pub(crate) fn fresh_named_pages(
@@ -67,7 +69,7 @@ pub(crate) fn fresh_named_pages(
 ) -> io::Result<Option<(WholeGraph, Corpus)>> {
     let load = |store: &Store| {
         store
-            .whole_graph()
+            .whole_graph_reconciled()
             .map_err(|error| io::Error::other(format!("graph load failed: {error:?}")))
     };
     let mut names: Vec<&String> = names.iter().collect();
