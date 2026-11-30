@@ -24,7 +24,9 @@ fn graph(label: &str) -> PathBuf {
         fs::create_dir_all(root.join(dir)).unwrap();
     }
     fs::write(root.join(PAGE), BASE).unwrap();
-    root
+    // The step hooks match the exact path the write uses, which is the
+    // store's canonical root (`/private/var/...` on macOS for `/var/...`).
+    fs::canonicalize(root).unwrap()
 }
 
 fn open(root: &Path) -> Arc<Store> {
