@@ -153,7 +153,8 @@ const OWNERS: &[(&str, &str, usize, &str, &str)] = &[
         // -1 D-20261122-WEX: query_facets reuses off_ui_graph_read.
         // -1 tine#985: open_graph_file uses state::off_ui (the same awaited
         // blocking job, behind the shared helper).
-        33,
+        // -1: export_query_subtrees reuses off_ui_graph_read.
+        32,
         "command future",
         "caller awaits blocking result",
     ),
