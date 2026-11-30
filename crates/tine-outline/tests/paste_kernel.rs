@@ -182,18 +182,28 @@ fn the_reuse_path_reads_the_joined_raw_in_document_order() {
         let format = if org { Format::Org } else { Format::Md };
         let host = id_row(org, Z);
         let parent = format!("P\n{}", id_row(org, X));
-        // The parent claims X (the join keeps its id, as develop); the child and
-        // the later sibling then lose theirs.
+        let kept = format!("P\n{}", id_row(org, "Z"));
+        // The host's id is the block's: the join keeps Z and drops the
+        // parent's X, so the child keeps X and the later sibling loses it.
         assert_eq!(
             texts(into_host(format, &host, &parent, &[])),
-            [ids(&parent), "C".into(), "S".into()]
+            [kept.clone(), format!("C\n{}", id_row(org, "X")), "S".into()]
         );
-        // N1: X held: X's row goes, and the join keeps the host's Z.
-        let kept = format!("P\n{}", id_row(org, "Z"));
+        // N1: X held: the parent keeps Z, the child and sibling lose X.
         assert_eq!(
             texts(into_host(format, &host, &parent, &[X])),
-            [kept, "C".into(), "S".into()]
+            [kept.clone(), "C".into(), "S".into()]
         );
+        // N1 with no child: unheld X goes too (develop kept X, dropped Z).
+        let p = page(format, &[("h", &host)]);
+        let alone = paste(
+            &p,
+            Place::Before { key: "h".into() },
+            Some("h"),
+            vec![node(&parent, vec![])],
+            &[],
+        );
+        assert_eq!(texts(outcome(alone, &p)), [kept]);
         // A parent with no id claims the host's Z; the child keeps X.
         let joined = format!("P\n{}", id_row(org, "Z"));
         assert_eq!(
@@ -421,4 +431,23 @@ fn a_paste_asks_for_its_ids_twice_at_most() {
         asked,
         [vec![X.to_string(), Z.to_string()], vec![U.to_string()]]
     );
+}
+
+#[test]
+fn a_host_id_stays_the_first_blocks_whatever_id_rows_the_parent_has() {
+    let u = "bbbbbbbb-0000-4000-8000-00000000000b";
+    for (raw, kept) in [
+        (format!("id:: {X}"), "id:: Z"),
+        (format!("P\nid:: {X}\nid:: {u}"), "P\nid:: Z"),
+        (format!("P\n\u{1a}id:: {X}"), "P\nid:: Z"),
+        (
+            format!("P\ncollapsed:: false\nid:: {X}"),
+            "P\ncollapsed:: false\nid:: Z",
+        ),
+    ] {
+        for held in [&[][..], &[X][..]] {
+            let got = texts(into_host(Format::Md, &id_row(false, Z), &raw, held));
+            assert_eq!(got[0], kept, "{raw:?} {held:?}");
+        }
+    }
 }

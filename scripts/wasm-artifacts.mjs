@@ -30,9 +30,15 @@ export const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
 // 5.2k). A derived struct is 0.3k smaller than a tuple or `json!`; dropping the
 // line-ending normalization (0.4k) or the no-key prefilter (0.1k) would change
 // the read or its cost, and no smaller trim reaches the old ceilings.
+// 2026-11-30, paste asks the owner: the parser ceiling moved to 1,609,900 and the
+// core ceiling to 4,839,400 (about 1 KB above the measured 1,608,816 and
+// 4,838,314) for the paste exports the window now asks instead of reading ids
+// itself (paste_plan_json, outline_paste_ids_json; about 23k unoptimized) and the
+// planner behind them. Dropping both exports still leaves the modules over the
+// old ceilings.
 export const wasmArtifacts = [
-  { dir: "src/render/wasm", feature: null, maxBytes: 1_580_800 },
-  { dir: "src/render/wasm-core", feature: "core", maxBytes: 4_826_600 },
+  { dir: "src/render/wasm", feature: null, maxBytes: 1_609_900 },
+  { dir: "src/render/wasm-core", feature: "core", maxBytes: 4_839_400 },
 ];
 
 /** The one size check for a vendored module, used before regeneration writes

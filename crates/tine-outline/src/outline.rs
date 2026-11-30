@@ -20,7 +20,8 @@ use std::collections::{BTreeMap, HashMap};
 
 mod apply;
 mod header;
-pub use apply::{apply_with_policy, paste_ids};
+pub use apply::apply_with_policy;
+pub use insert::paste_ids;
 mod insert;
 mod merge_many;
 mod outdent;

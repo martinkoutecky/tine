@@ -418,6 +418,7 @@ pub fn tine_outline::editor_text::set_text(&str, bool, &str) -> core::result::Re
 pub fn tine_outline::editor_text::set_text_with_policy(&str, bool, &str, &tine_outline::editor_text::HidePolicy) -> core::result::Result<alloc::string::String, alloc::string::String>
 pub fn tine_outline::editor_text::split(&str, bool, &tine_outline::editor_text::HidePolicy) -> tine_outline::editor_text::EditorText
 pub fn tine_outline::editor_text::split_with(&str, bool, &tine_outline::block_regions::BlockRegions, &tine_outline::editor_text::HidePolicy) -> tine_outline::editor_text::EditorText
+pub fn tine_outline::editor_text::under_host_id(&str, bool) -> alloc::string::String
 pub fn tine_outline::editor_text::utf16_to_byte(&str, usize) -> usize
 pub fn tine_outline::editor_text::visible_to_raw_with(&str, bool, &tine_outline::block_regions::BlockRegions, &tine_outline::editor_text::HidePolicy, usize) -> usize
 pub mod tine_outline::logbook

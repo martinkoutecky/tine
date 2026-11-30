@@ -303,6 +303,17 @@ pub fn join(visible: &str, hidden: &str, is_org: bool) -> Result<String, String>
     join_with(visible, hidden, is_org, &regions)
 }
 
+/// The raw a reused host's hidden metadata is joined into ([`join`]) when that
+/// host has an id: without the raw's own id rows, so the host's id is kept
+/// where the join would otherwise drop it for the pasted one. O(bytes).
+pub fn under_host_id(raw: &str, is_org: bool) -> String {
+    let hide = HidePolicy::Keys {
+        keys: vec!["id".into()],
+        norm: false,
+    };
+    split(raw, is_org, &hide).visible
+}
+
 /// Extract only real LOGBOOK drawers, leaving property lines for their existing
 /// join. Keys-only policies (notably block copy's HIDE_ID) keep drawers visible.
 pub fn logbook_hidden(raw: &str, is_org: bool) -> String {

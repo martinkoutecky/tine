@@ -93,13 +93,13 @@ mod tests {
 
 /// Where an imported forest goes, and what the kernel's steps add to its
 /// blocks: the anchor's inherited list type, and the reused host's hidden
-/// metadata.
+/// metadata, with whether the host has an id (as reopen reads it).
 struct Target {
     t: usize,
     parent: Option<Key>,
     at: usize,
     inherited: Option<String>,
-    hidden: Option<String>,
+    hidden: Option<(String, bool)>,
 }
 
 fn target(
@@ -162,7 +162,10 @@ fn target(
         {
             return Err(Reason::Incomplete);
         }
-        Some(text.hidden)
+        Some((
+            text.hidden,
+            block_identity::claim(&b.raw, format.is_org()).id.is_some(),
+        ))
     } else {
         None
     };
@@ -178,7 +181,9 @@ fn target(
 /// Paste's rule ([`block_identity::plan`]) over the forest in document order
 /// (a block before its children). Block `i`'s final raw is the kernel's: the
 /// first block joined with the reused host's hidden metadata, then the
-/// inherited list type on every block without its own. An id is held when
+/// inherited list type on every block without its own; when the host has an
+/// id, the first block is pasted as [`editor_text::under_host_id`] gives it.
+/// An id is held when
 /// `live_ids` names it (the window's loaded blocks and graph lookup), a block
 /// of the given pages other than the reused host claims it, `lookups` holds
 /// it, or an earlier pasted block claims it. Without `lookups` every id is
@@ -202,10 +207,17 @@ fn planned(
     preorder(nodes, &mut raws);
     let format = cx.txs[target.t].base.format;
     let org = format.is_org();
+    let first = match (&target.hidden, raws.first()) {
+        (Some((_, true)), Some(raw)) => Some(editor_text::under_host_id(raw, org)),
+        _ => None,
+    };
+    if let Some(first) = &first {
+        raws[0] = first;
+    }
     // A step that fails is a quarantined parse.
     let mut build = |i: usize, raw: &str| -> Option<Built> {
         let mut out = raw.to_string();
-        if let Some(hidden) = target.hidden.as_deref().filter(|_| i == 0) {
+        if let Some((hidden, _)) = target.hidden.as_ref().filter(|_| i == 0) {
             out = join(&out, hidden, format).ok()?;
         }
         if let Some(value) = target.inherited.as_deref() {
@@ -246,7 +258,7 @@ fn planned(
 
 /// The window's createOutline / insertOutlineBeside / insertOutlineChildren.
 /// Keys are allocated in pre-order; each block's raw and fold are
-/// [`planned`]'s. `lookups` are a paste's ([`paste_lookups`]): an id they
+/// [`planned`]'s. `lookups` are a paste's ([`paste_ids`]): an id they
 /// leave unknown refuses as incomplete, a block still holding a held id
 /// after its one removal as [`Reason::IdHeld`]. Every descendant inherits
 /// from the same anchor.
@@ -332,20 +344,39 @@ pub(super) fn insert_outline(
     Ok(())
 }
 
-/// What an [`Verb::InsertOutline`] paste must still ask, given what it was
-/// told (`lookups`): the ids to ask about next, or lookups with which it
-/// applies. A block still holding a held id after its one removal refuses
-/// with [`Reason::IdHeld`]. Cost: [`block_identity::plan`]'s.
-pub(super) fn paste_lookups(
-    cx: &mut Cx,
-    place: &Place,
-    nodes: &[OutlineNode],
-    live_ids: &[String],
-    reuse: Option<&str>,
-    mut lookups: Lookups,
+/// What the paste `verb` ([`Verb::InsertOutline`]) must still ask, given what
+/// it was told (`lookups`), over the snapshot [`apply_with_policy`] reads: the
+/// ids to ask about next, or lookups with which it applies. A block still
+/// holding a held id after its one removal refuses with [`Reason::IdHeld`];
+/// any other verb is incomplete. Cost: [`block_identity::plan`]'s.
+pub fn paste_ids(
+    pages: &[OutlinePage],
+    verb: &Verb,
+    hide: &HidePolicy,
 ) -> Result<PasteIds, Reason> {
-    let target = target(cx, place, nodes, reuse)?;
-    match planned(cx, &target, nodes, live_ids, reuse, &mut lookups, true)? {
+    let Verb::InsertOutline {
+        place,
+        blocks: nodes,
+        live_ids,
+        reuse,
+        lookups,
+    } = verb
+    else {
+        return Err(Reason::Incomplete);
+    };
+    let mut cx = Cx {
+        pages,
+        hide,
+        txs: Vec::new(),
+        keys: KeySource::default(),
+        used: 0,
+        focus: None,
+        notices: Vec::new(),
+        transfers: Vec::new(),
+    };
+    let (reuse, mut lookups) = (reuse.as_deref(), lookups.clone().unwrap_or_default());
+    let target = target(&mut cx, place, nodes, reuse)?;
+    match planned(&cx, &target, nodes, live_ids, reuse, &mut lookups, true)? {
         Plan::Lookup(ids) => Ok(PasteIds::Lookup { ids, lookups }),
         Plan::Pasted(_) => Ok(PasteIds::Ready { lookups }),
         Plan::Refused => Err(Reason::IdHeld),

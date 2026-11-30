@@ -14,7 +14,7 @@ import { buildClipboardPayload, deleteBlock, flushPage, insertEditorOutline, loa
 import { doc } from "./document/model";
 import { bindTestHost } from "./document/host/wiring.test.support";
 import { installDiskHost } from "./diskHost.test.support";
-import { BUILTIN_HIDE, HIDE_ALL, splitProps } from "./editor/properties";
+import { BUILTIN_HIDE, HIDE_ALL, HIDE_ID, splitProps } from "./editor/properties";
 import { blockRegions, initParser } from "./render/parse";
 import * as wasm from "./render/wasm/lsdoc_wasm.js";
 import { loadBrowserCore } from "./browserCore";
@@ -126,6 +126,13 @@ function translated(raw: string, from: Format, to: Format): string {
 }
 /** The kernel's join of a reused host's hidden metadata (its step, as given). */
 const joined = (hidden: string, format: Format): Step => (p) => join(p, hidden, format);
+/** The reuse path's step: a host with an id keeps it, so the first block's own id rows (the strip, as given)
+ *  are dropped before the join. */
+const reused = (hostRaw: string, format: Format): Step => {
+  const hidden = splitProps(hostRaw, BUILTIN_HIDE, format).hidden;
+  return readId(hostRaw, format === "org") === null ? joined(hidden, format)
+    : (p) => join(splitProps(p, HIDE_ID, format).visible, hidden, format);
+};
 const LIST_ORG = ":logseq.order-list-type: number";
 const LIST_MD = "logseq.order-list-type:: number";
 /** The kernel's inherited list type (its step, as given). */
@@ -468,25 +475,35 @@ const idRow = (isOrg: boolean, v: string) => isOrg ? `:PROPERTIES:\n:id: ${v}\n:
 async function intoHost(format: Format, hostRaw: string, parent: string, child: string, sibling: string): Promise<string[]> {
   await seed([page("Target", [dto(HOST, hostRaw)], format)]);
   const isOrg = format === "org";
-  const hidden = splitProps(hostRaw, BUILTIN_HIDE, format).hidden;
   const refused = await editorPaste(HOST, hostRaw, [{ raw: parent, children: [{ raw: child, children: [] }] }, { raw: sibling, children: [] }]);
   const pasted = targetRoots().map(live);
-  const expected = oracleForest([parent, child, sibling], isOrg, holders, [joined(hidden, format)]);
+  const expected = oracleForest([parent, child, sibling], isOrg, holders, [reused(hostRaw, format)]);
   const problems = compare(expected, pasted, refused, "reuse");
   if (!refused && pasted[0]?.key !== HOST) problems.push(`the host was not reused (roots ${show(targetRoots())})`);
+  // The model's own guard, beside the oracle: a host's id is the first block's id.
+  const hostId = readId(hostRaw, isOrg);
+  if (!refused && hostId !== null && readId(pasted[0]?.raw ?? "", isOrg) !== hostId) problems.push(`the host's id ${show(hostId)} is not the first block's`);
   return problems.length || refused ? problems : readBack(format, pasted);
 }
+/** Every input class where the join or M1 could drop or replace a host line: hosts with an id, a fold, or both;
+ *  parents titled, untitled, with body text, a directive, two id rows, a row led by U+001A, their own fold, or the
+ *  host's id; a child and a later sibling carrying the parent's X, nothing, or the host's Z. */
 function reuseInputs(): { name: string; format: Format; host: string; parent: string; child: string; sibling: string; holders: string[][] }[] {
   const out: ReturnType<typeof reuseInputs> = [];
   for (const format of ["md", "org"] as Format[]) {
     const isOrg = format === "org";
-    const hosts = [idRow(isOrg, Z), isOrg ? ":PROPERTIES:\n:collapsed: true\n:END:" : "collapsed:: true",
-      isOrg ? ":PROPERTIES:\n:collapsed: false\n:END:" : "collapsed:: false"];
-    const parents = [`P\n${idRow(isOrg, X)}`, `P\nbody\n${idRow(isOrg, X)}`, `P\n#+id: ${X}`, "P", `P\n${idRow(isOrg, Z)}`];
+    const rows = (...r: string[]) => isOrg ? `:PROPERTIES:\n${r.map((x) => `:${x.replace(":: ", ": ")}`).join("\n")}\n:END:` : r.join("\n");
+    const hosts = [idRow(isOrg, Z), rows("collapsed:: true"), rows("collapsed:: false"), rows(`id:: ${Z}`, "collapsed:: true")];
+    const parents = [`P\n${idRow(isOrg, X)}`, `P\nbody\n${idRow(isOrg, X)}`, `P\n#+id: ${X}`, "P", `P\n${idRow(isOrg, Z)}`,
+      idRow(isOrg, X), `\n${idRow(isOrg, X)}`, `P\n${rows(`id:: ${X}`, `id:: ${V}`)}`,
+      isOrg ? `P\n:PROPERTIES:\n\u001a:id: ${X}\n:END:` : `P\n\u001aid:: ${X}`, `P\n${rows("collapsed:: false", `id:: ${X}`)}`];
+    const kin: [string, string][] = [[`C\n${idRow(isOrg, X)}`, `S\n${idRow(isOrg, X)}`], ["C", "S"], [`C\n${idRow(isOrg, Z)}`, `S\n${idRow(isOrg, Z)}`]];
     for (const host of hosts) {
       for (const parent of parents) {
-        out.push({ name: `${format} host ${show(host)} parent ${show(parent)}`, format, host, parent,
-          child: `C\n${idRow(isOrg, X)}`, sibling: `S\n${idRow(isOrg, X)}`, holders: [[], [X]] });
+        for (const [child, sibling] of kin) {
+          out.push({ name: `${format} host ${show(host)} parent ${show(parent)} child ${show(child)} sibling ${show(sibling)}`,
+            format, host, parent, child, sibling, holders: [[], [X]] });
+        }
       }
     }
   }
@@ -510,17 +527,21 @@ it("the reuse path reads each block's joined raw in document order, and the host
       }
     }
   }
-  expect(runs).toBe(60);
+  expect(runs).toBe(480);
   expect(failures.length, `${failures.length} of ${runs} runs:\n${failures.slice(0, 60).join("\n")}`).toBe(0);
 });
 
-it("N1: a host id the join dropped is kept once the pasted held id's row goes (both formats)", async () => {
+it("N1: a host's id stays the first block's, X held or not, with or without a child carrying X (both formats)", async () => {
   for (const format of ["md", "org"] as Format[]) {
     const isOrg = format === "org";
-    holders = [X];
-    expect(await intoHost(format, idRow(isOrg, Z), `P\n${idRow(isOrg, X)}`, "C", "S")).toEqual([]);
-    expect(doc.byId[HOST].raw).toBe(`P\n${idRow(isOrg, Z)}`);
-    resetStore();
+    for (const hs of [[], [X]]) {
+      for (const child of ["C", `C\n${idRow(isOrg, X)}`]) {
+        holders = hs;
+        expect(await intoHost(format, idRow(isOrg, Z), `P\n${idRow(isOrg, X)}`, child, "S")).toEqual([]);
+        expect(doc.byId[HOST].raw).toBe(`P\n${idRow(isOrg, Z)}`);
+        resetStore();
+      }
+    }
   }
 });
 
