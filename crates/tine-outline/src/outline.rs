@@ -21,11 +21,10 @@ pub use apply::apply_with_policy;
 mod insert;
 mod merge_many;
 mod outdent;
-mod text;
+use crate::block_text::own_list_type;
+use crate::editor_text::{self, HidePolicy, Refusal};
 use header::header_root_kept;
 use insert::insert_outline;
-pub use text::editor_offset;
-use text::HidePolicy;
 
 /// The deepest outline the kernel builds (the window's `OUTLINE_MAX_DEPTH`,
 /// the store's `PARSE_INPUT_MAX_DEPTH`): a root is depth 0, so the deepest
@@ -130,6 +129,15 @@ pub enum Reason {
     Incomplete,
     /// A block's parse is quarantined, so its metadata cannot be edited.
     Unparseable,
+}
+
+impl From<Refusal> for Reason {
+    fn from(r: Refusal) -> Self {
+        match r {
+            Refusal::Unparseable => Reason::Unparseable,
+            Refusal::ReferencedIdentity => Reason::ReferencedIdentity,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -413,6 +421,34 @@ impl Verb {
 /// Run one verb over the pages that hold every block it names.
 pub fn apply(pages: &[OutlinePage], verb: &Verb, keys: &KeySource) -> Result<Change, Reason> {
     apply_with_policy(pages, verb, keys, &HidePolicy::Builtin)
+}
+
+/// The focus caret of `change` in the editor's UTF-16 units, under `hide`:
+/// `None` unless the focus has a raw offset and its block's text is known,
+/// read from the change's upserts first, then from `pages` (the pages the
+/// change was computed from). One block parse.
+pub fn editor_offset(change: &Change, pages: &[OutlinePage], hide: &HidePolicy) -> Option<usize> {
+    let f = change.focus.as_ref()?;
+    let offset = f.raw_offset?;
+    let (raw, format) = change
+        .pages
+        .iter()
+        .find_map(|patch| {
+            let u = patch.upserts.iter().find(|u| u.key == f.key)?;
+            let page = pages.iter().find(|p| p.name == patch.name)?;
+            Some((u.raw.as_str(), page.format))
+        })
+        .or_else(|| {
+            pages
+                .iter()
+                .find_map(|p| p.blocks.get(&f.key).map(|b| (b.raw.as_str(), p.format)))
+        })?;
+    Some(editor_text::editor_caret(
+        raw,
+        format.is_org(),
+        hide,
+        offset,
+    ))
 }
 
 // ---------------------------------------------------------------------------
@@ -743,7 +779,7 @@ fn split(
     cx.writable(t)?;
     let format = cx.txs[t].base.format;
     let node = cx.txs[t].block(key).ok_or(Reason::Incomplete)?.clone();
-    let cut = text::Cut::at(&node.raw, format, cx.hide, raw_offset);
+    let cut = editor_text::Cut::at(&node.raw, format.is_org(), cx.hide, raw_offset);
     let head = cut.head;
     // The page header is one text field (GH #210 F1; `header::newline_in_header`).
     let is_header = header::is_first_root_header(&cx.txs[t], key);
@@ -858,10 +894,10 @@ fn merge(
     if !all_fit(&gone.children, |c| tx.subtree_fits(c, Some(survivor)))? {
         return Err(Reason::DepthCap);
     }
-    let joined = text::absorb(
+    let joined = editor_text::absorb(
         &keep_raw,
         &gone.raw,
-        format,
+        format.is_org(),
         cx.hide,
         absorbed_referenced,
         false,
@@ -872,7 +908,7 @@ fn merge(
             to: survivor.to_string(),
         }));
     }
-    let focus = text::raw_offset(&joined.raw, format, joined.join, cx.hide);
+    let focus = editor_text::visible_to_raw(&joined.raw, format.is_org(), cx.hide, joined.join);
     let parent = tx.parent_of(absorbed);
     let b = tx.block_mut(survivor)?;
     b.raw = joined.raw;
@@ -921,9 +957,9 @@ fn indent(cx: &mut Cx, keys: &[Key]) -> Result<(), Reason> {
     if !all_fit(keys, |k| tx.subtree_fits(k, Some(&new_parent)))? {
         return Err(Reason::DepthCap);
     }
-    let expanded = text::raw_expanded(
+    let expanded = editor_text::raw_expanded(
         &tx.block(&new_parent).ok_or(Reason::Incomplete)?.raw,
-        format,
+        format.is_org(),
     )?;
     for k in keys {
         tx.detach(k)?;
@@ -1034,7 +1070,7 @@ fn move_to(
         Some(k) => {
             let i = cx.tx_of(k)?;
             let raw = &cx.txs[i].block(k).ok_or(Reason::Incomplete)?.raw;
-            text::own_list_type(raw, cx.txs[i].base.format)
+            own_list_type(raw, cx.txs[i].base.format.is_org())
         }
         None => None,
     };
@@ -1043,8 +1079,8 @@ fn move_to(
         let tx = &cx.txs[*t];
         let raw = &tx.block(k).ok_or(Reason::Incomplete)?.raw;
         raws.push(match &inherited {
-            Some(v) if text::own_list_type(raw, tx.base.format).is_none() => {
-                Some(text::raw_with_order_list_type(raw, Some(v), format)?)
+            Some(v) if own_list_type(raw, tx.base.format.is_org()).is_none() => {
+                Some(editor_text::with_list_type(raw, format.is_org(), v)?)
             }
             _ => None,
         });
@@ -1184,16 +1220,16 @@ fn move_up_down(cx: &mut Cx, keys: &[Key], up: bool, within_siblings: bool) -> R
     let raw = tx.block(key).ok_or(Reason::Incomplete)?.raw.clone();
     let inherited = new_parent
         .as_deref()
-        .filter(|_| reparented && text::own_list_type(&raw, format).is_none())
+        .filter(|_| reparented && own_list_type(&raw, format.is_org()).is_none())
         .and_then(|p| tx.block(p))
-        .and_then(|b| text::own_list_type(&b.raw, format));
+        .and_then(|b| own_list_type(&b.raw, format.is_org()));
     tx.detach(key)?;
     let list = tx.siblings_mut(new_parent.as_deref())?;
     let at = index.min(list.len());
     list.insert(at, key.clone());
     let rewritten = match inherited {
         Some(v) => {
-            Some(text::raw_with_order_list_type(&raw, Some(&v), format)?).filter(|r| *r != raw)
+            Some(editor_text::with_list_type(&raw, format.is_org(), &v)?).filter(|r| *r != raw)
         }
         None => None,
     };
@@ -1264,7 +1300,7 @@ fn insert_empty_child(cx: &mut Cx, parent: &str, at: usize) -> Result<(), Reason
     tx.insert(
         key.clone(),
         Block {
-            raw: text::empty(),
+            raw: String::new(),
             children: Vec::new(),
         },
     );

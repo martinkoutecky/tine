@@ -77,10 +77,10 @@ pub(super) fn merge_many(
     let mut transfers: Vec<Key> = Vec::new();
     for key in &order {
         let lost_raw = &tx.block(key).ok_or(Reason::Incomplete)?.raw;
-        let joined = text::absorb(
+        let joined = editor_text::absorb(
             &raw,
             lost_raw,
-            format,
+            format.is_org(),
             cx.hide,
             referenced.contains(key),
             true,
@@ -97,7 +97,7 @@ pub(super) fn merge_many(
             to: survivor.to_string(),
         }));
     }
-    let focus = text::raw_offset(&raw, format, visible_len, cx.hide);
+    let focus = editor_text::visible_to_raw(&raw, format.is_org(), cx.hide, visible_len);
 
     // Detach every absorbed block from a parent that stays, then rebuild the
     // survivor's children.

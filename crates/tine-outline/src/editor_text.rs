@@ -878,6 +878,284 @@ pub fn js_trim(s: &str) -> &str {
     s.trim_matches(is_js_whitespace)
 }
 
+/// Why an outline verb's text edit cannot be made.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Refusal {
+    /// A text's parse is quarantined or opaque, so its rows cannot be moved.
+    Unparseable,
+    /// A merge would drop a referenced `id::`: both blocks have one.
+    ReferencedIdentity,
+}
+
+/// [`join`], refusing where the joined text cannot be read back.
+fn join_or_refuse(visible: &str, hidden: &str, is_org: bool) -> Result<String, Refusal> {
+    join(visible, hidden, is_org).map_err(|_| Refusal::Unparseable)
+}
+
+/// The raw offset in `raw` of the editor offset `visible`, under `hide`.
+pub(crate) fn visible_to_raw(raw: &str, is_org: bool, hide: &HidePolicy, visible: usize) -> usize {
+    let regions = block_regions::parse(raw, is_org);
+    visible_to_raw_with(raw, is_org, &regions, hide, visible)
+}
+
+/// The editor caret, in UTF-16 units, of raw offset `raw_offset` under `hide`.
+/// One block parse.
+pub(crate) fn editor_caret(raw: &str, is_org: bool, hide: &HidePolicy, raw_offset: usize) -> usize {
+    let r = block_regions::parse(raw, is_org);
+    let at = raw_to_visible_with(raw, is_org, &r, hide, raw_offset);
+    byte_to_utf16(&split_with(raw, is_org, &r, hide).visible, at)
+}
+
+/// Where Enter at a raw offset cuts a block's editor text, and the texts the
+/// two sides get. A caret on either side of a line break cuts at that break.
+pub(crate) struct Cut<'a> {
+    raw: &'a str,
+    is_org: bool,
+    hide: &'a HidePolicy,
+    et: EditorText,
+    /// The caret in the editor text.
+    offset: usize,
+    split_before: usize,
+    split_after: usize,
+    /// Only blank text before the cut, and some text after it.
+    pub(crate) head: bool,
+    /// Enter at the start of a planning line under an empty first line keeps
+    /// that line: a block's first line is its title, and Logseq reads no date
+    /// there (planning is written below an empty title for that reason).
+    keeps_title_line: bool,
+}
+
+impl<'a> Cut<'a> {
+    pub(crate) fn at(raw: &'a str, is_org: bool, hide: &'a HidePolicy, raw_offset: usize) -> Self {
+        let regions = block_regions::parse(raw, is_org);
+        let et = split_with(raw, is_org, &regions, hide);
+        let offset = raw_to_visible_with(raw, is_org, &regions, hide, raw_offset);
+        let visible = et.visible.as_bytes();
+        let boundary_before = offset < visible.len() && visible[offset] == b'\n';
+        let boundary_after = offset > 0 && visible[offset - 1] == b'\n';
+        let split_before = if boundary_after { offset - 1 } else { offset };
+        let split_after = if !boundary_after && boundary_before {
+            offset + 1
+        } else {
+            offset
+        };
+        let head = js_blank(&et.visible[..split_before]) && !js_blank(&et.visible[split_after..]);
+        let keeps_title_line = head && regions.planning.iter().any(|p| p.line.0 == raw_offset);
+        Cut {
+            raw,
+            is_org,
+            hide,
+            et,
+            offset,
+            split_before,
+            split_after,
+            head,
+            keeps_title_line,
+        }
+    }
+
+    fn after(&self) -> &str {
+        &self.et.visible[self.split_after..]
+    }
+
+    /// Enter in the page header inserts a newline there, unless it is at the
+    /// end of a non-blank header.
+    pub(crate) fn stays_in_header(&self) -> bool {
+        self.head || !js_blank(self.after())
+    }
+
+    /// The text with a newline at the caret, and the raw caret after it.
+    pub(crate) fn newline(&self) -> Result<(String, usize), Refusal> {
+        let (et, offset) = (&self.et, self.offset);
+        let text = format!("{}\n{}", &et.visible[..offset], &et.visible[offset..]);
+        let raw = join_or_refuse(&text, &et.hidden, self.is_org)?;
+        let caret = visible_to_raw(&raw, self.is_org, &HidePolicy::Builtin, offset + 1);
+        Ok((raw, caret))
+    }
+
+    /// The original block's text after the cut, with every hidden row: the
+    /// text before the cut; on a blank head, the text after the boundary, or
+    /// `None` where the original stays as it is (a cut at its start, or one
+    /// that keeps its title line).
+    pub(crate) fn kept(&self) -> Result<Option<String>, Refusal> {
+        let visible = if !self.head {
+            &self.et.visible[..self.split_before]
+        } else if self.offset > 0 && !self.keeps_title_line {
+            self.after()
+        } else {
+            return Ok(None);
+        };
+        join_preserving(visible, &self.et.hidden, self.is_org, self.raw, self.hide)
+            .map(Some)
+            .map_err(|_| Refusal::Unparseable)
+    }
+
+    /// The new block's text: the text after the cut (nothing on a blank head),
+    /// with the list type of a numbered item (OG inherits
+    /// `:logseq.order-list-type`).
+    pub(crate) fn split_off(&self) -> Result<String, Refusal> {
+        let text = if self.head { "" } else { self.after() };
+        if crate::block_text::own_list_type(self.raw, self.is_org).as_deref() == Some("number") {
+            with_list_type(text, self.is_org, "number")
+        } else {
+            Ok(text.to_string())
+        }
+    }
+}
+
+/// The survivor's text after absorbing one block.
+pub(crate) struct Absorbed {
+    pub(crate) raw: String,
+    /// The editor offset where the two texts meet.
+    pub(crate) join: usize,
+    /// The editor offset at the end of the joined text.
+    pub(crate) end: usize,
+    /// The absorbed block's `id::` row moved to the survivor.
+    pub(crate) id_moved: bool,
+}
+
+/// The survivor's editor text followed by the absorbed block's (with a line
+/// break between two non-empty texts when `line_break`), over the survivor's
+/// hidden rows, plus the absorbed `id::` row when it is `referenced`; the
+/// absorbed block's other hidden rows and clocks are dropped. Refuses when
+/// either text has an opaque region, or the absorbed `id::` is referenced and
+/// the survivor has one too.
+pub(crate) fn absorb(
+    survivor: &str,
+    absorbed: &str,
+    is_org: bool,
+    hide: &HidePolicy,
+    referenced: bool,
+    line_break: bool,
+) -> Result<Absorbed, Refusal> {
+    let keep_regions = block_regions::parse(survivor, is_org);
+    let gone_regions = block_regions::parse(absorbed, is_org);
+    // An opaque drawer shows as text, so the joined text would read it as the
+    // survivor's own drawer and drop the survivor's hidden rows (its id).
+    if [&keep_regions, &gone_regions]
+        .iter()
+        .any(|r| !r.opaque_regions.is_empty())
+    {
+        return Err(Refusal::Unparseable);
+    }
+    let keep = split_with(survivor, is_org, &keep_regions, hide);
+    let lost = split_with(absorbed, is_org, &gone_regions, hide);
+    let survivor_has_id = keep_regions.id.is_some_and(|p| !p.value.trim().is_empty());
+    let absorbed_id = gone_regions
+        .id
+        .filter(|p| !p.value.trim().is_empty())
+        .map(|p| js_trim(p.line.slice(absorbed)).to_string());
+    if referenced && absorbed_id.is_some() && survivor_has_id {
+        return Err(Refusal::ReferencedIdentity);
+    }
+    let mut hidden = keep.hidden;
+    // OG move-to-prev-block strips properties and the absorbed logbook. Keep
+    // the same rule for Delete, whose OG unreferenced path differs (F2).
+    let id_moved = match (referenced, &absorbed_id) {
+        (true, Some(id)) => {
+            hidden = if hidden.is_empty() {
+                id.clone()
+            } else {
+                format!("{hidden}\n{id}")
+            };
+            true
+        }
+        _ => false,
+    };
+    let between = if line_break && !keep.visible.is_empty() && !lost.visible.is_empty() {
+        "\n"
+    } else {
+        ""
+    };
+    let visible = format!("{}{between}{}", keep.visible, lost.visible);
+    Ok(Absorbed {
+        raw: join_or_refuse(&visible, &hidden, is_org)?,
+        join: keep.visible.len(),
+        end: visible.len(),
+        id_moved,
+    })
+}
+
+/// The text without its `id::` row.
+pub(crate) fn without_id(raw: &str, is_org: bool) -> String {
+    let hide = HidePolicy::Keys {
+        keys: vec!["id".into()],
+        norm: false,
+    };
+    split(raw, is_org, &hide).visible
+}
+
+/// The text with its list type set to `value`: the window's
+/// `rawWithOrderListType` (`edits/properties.ts`). OG writes the property at
+/// `outliner/core.cljs:420-433` (6e7afa8eb).
+pub(crate) fn with_list_type(raw: &str, is_org: bool, value: &str) -> Result<String, Refusal> {
+    use crate::block_text::ORDER_LIST_KEY;
+    let hide = HidePolicy::Keys {
+        keys: vec![ORDER_LIST_KEY.to_string()],
+        norm: true,
+    };
+    let visible = split(raw, is_org, &hide).visible;
+    let property = if is_org {
+        format!(":{ORDER_LIST_KEY}: {value}")
+    } else {
+        format!("{ORDER_LIST_KEY}:: {value}")
+    };
+    join_or_refuse(&visible, &property, is_org)
+}
+
+/// The window's `rawWithCollapsed(raw, false)` (`edits/properties.ts`):
+/// drop the persisted `collapsed` property.
+pub(crate) fn raw_expanded(raw: &str, is_org: bool) -> Result<String, Refusal> {
+    if is_org {
+        let edit = block_regions::Edit::Property {
+            key: "collapsed".into(),
+            value: None,
+            exact: false,
+        };
+        return block_regions::edit(raw, true, edit).map_err(|_| Refusal::Unparseable);
+    }
+    let t = split(raw, false, &HidePolicy::Builtin);
+    let hidden = remove_property_lines(&t.hidden, "collapsed")?;
+    join_or_refuse(&t.visible, &hidden, false)
+}
+
+/// The property rows `block` without `key`:
+/// every accepted line for `key` removed, the rest byte for byte; all blank
+/// leaves nothing.
+fn remove_property_lines(block: &str, key: &str) -> Result<String, Refusal> {
+    if block.is_empty() {
+        return Ok(String::new());
+    }
+    let regions = block_regions::parse(block, false);
+    if regions.quarantined {
+        return Err(Refusal::Unparseable);
+    }
+    let mut out = Vec::new();
+    let mut start = 0;
+    for line in block.split('\n') {
+        let dropped = regions
+            .properties
+            .iter()
+            .any(|p| p.primary && p.line.0 == start && p.key.to_lowercase() == key.to_lowercase());
+        if !dropped {
+            out.push(line);
+        }
+        start += line.len() + 1;
+    }
+    Ok(if out.iter().all(|l| js_blank(l)) {
+        String::new()
+    } else {
+        out.join("\n")
+    })
+}
+
+/// The hidden text of an empty block a pasted forest may replace: its editor
+/// text is blank and it has no LOGBOOK; `None` otherwise.
+pub(crate) fn reusable_host(raw: &str, is_org: bool) -> Option<String> {
+    let text = split(raw, is_org, &HidePolicy::Structural);
+    (js_blank(&text.visible) && logbook_hidden(raw, is_org).is_empty()).then_some(text.hidden)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1107,12 +1385,18 @@ mod tests {
                 "```\n:LOGBOOK:\nCLOCK: literal\n:END:\n```"
             };
             let edited = set_text(raw, org, text).unwrap();
-            assert!(crate::logbook::has_logbook_drawer(&edited, org));
+            assert!(block_regions::parse(&edited, org)
+                .drawers
+                .iter()
+                .any(|d| d.name.eq_ignore_ascii_case("LOGBOOK")));
             assert_eq!(split(&edited, org, &HidePolicy::Builtin).visible, text);
         }
         let raw = "DOING x\n:LOGBOOK:\nCLOCK: [2026-10-21 Wed 08:54:45]\n:END:";
         let edited = set_text(raw, false, "> quoted\n> continuation").unwrap();
-        assert!(crate::logbook::has_logbook_drawer(&edited, false));
+        assert!(block_regions::parse(&edited, false)
+            .drawers
+            .iter()
+            .any(|d| d.name.eq_ignore_ascii_case("LOGBOOK")));
         assert_eq!(
             split(&edited, false, &HidePolicy::Builtin).visible,
             "> quoted\n> continuation"

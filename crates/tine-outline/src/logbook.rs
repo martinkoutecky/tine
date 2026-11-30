@@ -51,34 +51,6 @@ impl TimestampParts {
     }
 }
 
-pub fn clock_in_at(
-    raw: &str,
-    format: LogbookFormat,
-    with_seconds: bool,
-    now: TimestampParts,
-) -> String {
-    insert_logbook_line(
-        raw,
-        format,
-        &format!("CLOCK: [{}]", now.format(with_seconds)),
-    )
-}
-
-pub fn clock_out_at(
-    raw: &str,
-    format: LogbookFormat,
-    with_seconds: bool,
-    now: TimestampParts,
-) -> String {
-    let regions = crate::block_regions::parse(raw, format == LogbookFormat::Org);
-    clock_out_with_regions(
-        raw,
-        format == LogbookFormat::Org,
-        with_seconds,
-        now,
-        &regions,
-    )
-}
 fn clock_out_with_regions(
     raw: &str,
     is_org: bool,
@@ -226,13 +198,6 @@ pub fn apply_marker_transition_at(
     raw.to_string()
 }
 
-pub fn has_logbook_drawer(raw: &str, is_org: bool) -> bool {
-    crate::block_regions::parse(raw, is_org)
-        .drawers
-        .iter()
-        .any(|d| d.name.eq_ignore_ascii_case("LOGBOOK"))
-}
-
 pub fn clock_summary_seconds(raw: &str, is_org: bool) -> u64 {
     clock_lines(raw, is_org)
         .into_iter()
@@ -290,18 +255,6 @@ pub fn format_compact_duration(seconds: u64) -> String {
         out.push_str(&format!("{secs}s"));
     }
     out
-}
-
-fn insert_logbook_line(raw: &str, format: LogbookFormat, value: &str) -> String {
-    crate::block_regions::edit(
-        raw,
-        format == LogbookFormat::Org,
-        crate::block_regions::Edit::DrawerRow {
-            name: "LOGBOOK".into(),
-            value: value.into(),
-        },
-    )
-    .expect("LOGBOOK edit on parsed block")
 }
 
 #[cfg(test)]
@@ -431,6 +384,16 @@ fn parse_span_seconds(span: &str) -> Option<u64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The marker transition's clock-in (TODO to DOING).
+    fn clock_in_at(raw: &str, f: LogbookFormat, secs: bool, now: TimestampParts) -> String {
+        apply_marker_transition_at(raw, f, Some("todo"), Some("doing"), true, secs, now)
+    }
+
+    /// The marker transition's clock-out (DOING to TODO).
+    fn clock_out_at(raw: &str, f: LogbookFormat, secs: bool, now: TimestampParts) -> String {
+        apply_marker_transition_at(raw, f, Some("doing"), Some("todo"), true, secs, now)
+    }
 
     /// og 14 Q5 follow-up: the TypeScript properties panel writes only keys in
     /// this shared fixture's accepted list (`src/editor/editablePropertyKeys.test.ts`

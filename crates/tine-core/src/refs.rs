@@ -194,12 +194,7 @@ impl ReferenceSourceExclusions {
 // `normalize`, `rename_*` (whose sites come from the same evidence, `refs_rename.rs`),
 // `block_id` and the bracket-link/block-ref helpers.
 
-/// A block's `id::` property value (its uuid), if any.
-pub fn block_id(raw: &str, is_org: bool) -> Option<String> {
-    crate::block_regions::parse(raw, is_org)
-        .id
-        .map(|p| p.value.trim().to_string())
-}
+pub use crate::block_regions::block_id;
 
 /// Read a `[label](target)` starting at the leading `[`. The target is read with
 /// BALANCED parens, so a URL that contains parens — `((uuid))`, `…/Foo_(bar)` — is

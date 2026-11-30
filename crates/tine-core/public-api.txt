@@ -2120,6 +2120,7 @@ pub fn tine_core::reference_evidence::project_with_config(&str, bool, &tine_text
 pub fn tine_core::reference_evidence::rename_targets(&str, bool) -> alloc::vec::Vec<tine_core::reference_evidence::RewriteTarget>
 pub fn tine_core::reference_evidence::visit_reference_targets(&tine_core::reference_evidence::ProjectedPageRef, &tine_config::Config, impl core::ops::function::FnMut(tine_core::reference_evidence::ReferenceTarget<'_>) -> bool) -> bool
 pub mod tine_core::refs
+pub use tine_core::refs::block_id -> tine_outline::block_regions::block_id
 pub use tine_core::refs::is_linkable_property_separator -> tine_outline::block_regions::is_linkable_property_separator
 pub enum tine_core::refs::SiteKind
 pub tine_core::refs::SiteKind::Embed
@@ -2218,7 +2219,6 @@ pub fn tine_core::refs::Site::eq(&self, &tine_core::refs::Site) -> bool
 impl core::fmt::Debug for tine_core::refs::Site
 pub fn tine_core::refs::Site::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for tine_core::refs::Site
-pub fn tine_core::refs::block_id(&str, bool) -> core::option::Option<alloc::string::String>
 pub fn tine_core::refs::fold_file_name(&str) -> alloc::string::String
 pub fn tine_core::refs::is_namespace_name(&str) -> bool
 pub fn tine_core::refs::markdown_page_link(&str) -> core::option::Option<alloc::string::String>

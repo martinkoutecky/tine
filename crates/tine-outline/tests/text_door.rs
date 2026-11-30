@@ -1,15 +1,29 @@
-//! The outline kernel asks every question about a block's text through one
-//! file, `src/outline/text.rs`, and a block's text leaves the kernel only
-//! through serde and one transport accessor.
+//! The outline kernel asks the text modules (`editor_text`, `block_regions`,
+//! `block_text`) every question about a block's text by name and spells no text
+//! primitive itself; a block's text leaves the kernel only through serde and
+//! one transport accessor. A spelling check, not a proof.
 use std::fs;
 use std::path::{Path, PathBuf};
 
-/// The only text a verb builds outside the door: a fresh key.
+/// The only text a verb builds itself: a fresh key.
 const KEY_LINE: &str =
     r#"let key = format!("{}{}", self.keys.prefix, self.keys.next + self.used);"#;
 
+/// What the kernel never spells: text assembly, the parsers, and the text
+/// modules' low-level primitives.
+const PRIMITIVES: [&str; 8] = [
+    "format!",
+    "tine_text",
+    "lsdoc",
+    "editor_text::split",
+    "split_with",
+    "raw_to_visible_with",
+    "visible_to_raw_with",
+    "block_regions::parse",
+];
+
 /// The production lines of `source` (top-level `#[cfg(test)]` items removed)
-/// that name a text module or build text with `format!`.
+/// that spell a text primitive.
 fn breaches(source: &str) -> Vec<String> {
     let mut out = Vec::new();
     let mut in_test = false;
@@ -18,11 +32,7 @@ fn breaches(source: &str) -> Vec<String> {
             in_test = true;
         } else if in_test {
             in_test = line.trim_end() != "}";
-        } else if ["editor_text", "block_regions", "tine_text", "format!"]
-            .iter()
-            .any(|t| line.contains(t))
-            && line.trim() != KEY_LINE
-        {
+        } else if PRIMITIVES.iter().any(|t| line.contains(t)) && line.trim() != KEY_LINE {
             out.push(line.trim().to_string());
         }
     }
@@ -30,14 +40,11 @@ fn breaches(source: &str) -> Vec<String> {
 }
 
 #[test]
-fn only_the_text_door_reads_or_builds_block_text() {
+fn the_kernel_asks_the_text_modules_for_block_text() {
     let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
     let mut files = vec![src.join("outline.rs")];
     for entry in fs::read_dir(src.join("outline")).unwrap() {
-        let path = entry.unwrap().path();
-        if path.file_name().is_some_and(|n| n != "text.rs") {
-            files.push(path);
-        }
+        files.push(entry.unwrap().path());
     }
     let found: Vec<String> = files
         .iter()
@@ -50,10 +57,10 @@ fn only_the_text_door_reads_or_builds_block_text() {
         .collect();
     assert!(
         found.is_empty(),
-        "ask the text door (src/outline/text.rs) instead:\n{}",
+        "ask a text module (editor_text, block_regions, block_text) instead:\n{}",
         found.join("\n")
     );
-    // The scan sees a text call, and skips test code.
+    // The scan sees a text primitive, and skips test code.
     let planted = "fn f() {\n    let t = editor_text::split(raw);\n}\n#[cfg(test)]\nmod tests {\n    format!(\"x\");\n}\n";
     assert_eq!(breaches(planted), ["let t = editor_text::split(raw);"]);
 }

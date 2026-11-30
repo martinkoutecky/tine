@@ -1413,3 +1413,17 @@ pub mod json_value {
         }
     }
 }
+
+/// A block's `id::` property value (its uuid), trimmed, if any.
+pub fn block_id(raw: &str, is_org: bool) -> Option<String> {
+    parse(raw, is_org).id.map(|p| p.value.trim().to_string())
+}
+
+/// Whether a block's text is collapsed: a primary `collapsed` property (key
+/// compared ASCII case-insensitively) with the value `true`.
+pub(crate) fn is_collapsed(raw: &str, is_org: bool) -> bool {
+    parse(raw, is_org)
+        .properties
+        .iter()
+        .any(|p| p.primary && p.key.eq_ignore_ascii_case("collapsed") && p.value == "true")
+}

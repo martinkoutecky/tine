@@ -238,6 +238,7 @@ pub fn tine_outline::block_regions::RenderPlanning::fmt(&self, &mut core::fmt::F
 impl serde_core::ser::Serialize for tine_outline::block_regions::RenderPlanning
 pub fn tine_outline::block_regions::RenderPlanning::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 pub const tine_outline::block_regions::OTHER_SPELLING_ERROR: &str
+pub fn tine_outline::block_regions::block_id(&str, bool) -> core::option::Option<alloc::string::String>
 pub fn tine_outline::block_regions::edit(&str, bool, tine_outline::block_regions::Edit) -> core::result::Result<alloc::string::String, alloc::string::String>
 pub fn tine_outline::block_regions::extend_author_facet(&mut alloc::vec::Vec<(alloc::string::String, alloc::string::String)>, &tine_outline::block_regions::BlockRegions)
 pub fn tine_outline::block_regions::from_blocks(&str, bool, &tine_text::block::BlockText) -> tine_outline::block_regions::BlockRegions
@@ -402,13 +403,10 @@ impl core::marker::Copy for tine_outline::logbook::TimestampParts
 impl core::marker::StructuralPartialEq for tine_outline::logbook::TimestampParts
 pub fn tine_outline::logbook::apply_edit_transition_at(&str, &str, tine_outline::logbook::LogbookFormat, bool, bool, tine_outline::logbook::TimestampParts) -> alloc::string::String
 pub fn tine_outline::logbook::apply_marker_transition_at(&str, tine_outline::logbook::LogbookFormat, core::option::Option<&str>, core::option::Option<&str>, bool, bool, tine_outline::logbook::TimestampParts) -> alloc::string::String
-pub fn tine_outline::logbook::clock_in_at(&str, tine_outline::logbook::LogbookFormat, bool, tine_outline::logbook::TimestampParts) -> alloc::string::String
 pub fn tine_outline::logbook::clock_info(&str, bool) -> (alloc::vec::Vec<tine_outline::logbook::ClockRow>, u64)
-pub fn tine_outline::logbook::clock_out_at(&str, tine_outline::logbook::LogbookFormat, bool, tine_outline::logbook::TimestampParts) -> alloc::string::String
 pub fn tine_outline::logbook::clock_rows(&str, bool) -> alloc::vec::Vec<tine_outline::logbook::ClockRow>
 pub fn tine_outline::logbook::clock_summary_seconds(&str, bool) -> u64
 pub fn tine_outline::logbook::format_compact_duration(u64) -> alloc::string::String
-pub fn tine_outline::logbook::has_logbook_drawer(&str, bool) -> bool
 pub mod tine_outline::outline
 pub enum tine_outline::outline::Format
 pub tine_outline::outline::Format::Md

@@ -21,11 +21,27 @@ fn clock_out_keeps_literal_drawer() {
         second: 0,
     };
     assert_eq!(
-        logbook::clock_out_at(raw, LogbookFormat::Markdown, false, now),
+        logbook::apply_marker_transition_at(
+            raw,
+            LogbookFormat::Markdown,
+            Some("doing"),
+            Some("todo"),
+            true,
+            false,
+            now
+        ),
         raw
     );
     let raw = "Task\n```\nSCHEDULED: <2026-09-29 Tue>\n```";
-    let next = logbook::clock_in_at(raw, LogbookFormat::Markdown, false, now);
+    let next = logbook::apply_marker_transition_at(
+        raw,
+        LogbookFormat::Markdown,
+        Some("todo"),
+        Some("doing"),
+        true,
+        false,
+        now,
+    );
     assert!(next.contains("```\nSCHEDULED: <2026-09-29 Tue>\n```"));
 }
 
@@ -61,16 +77,26 @@ fn clock_out_splices_only_the_accepted_row_with_its_line_endings() {
                 "CLOCK: [2026-09-30 Wed 09:00]",
                 "CLOCK: [2026-09-30 Wed 09:00]--[2026-09-30 Wed 09:05] =>  00:05",
             );
-            let out = logbook::clock_out_at(&raw, format, false, now);
+            let out = logbook::apply_marker_transition_at(
+                &raw,
+                format,
+                Some("doing"),
+                Some("todo"),
+                true,
+                false,
+                now,
+            );
             assert_eq!(out, expected);
             assert_eq!(
                 logbook::clock_summary_seconds(&out, format == LogbookFormat::Org),
                 300
             );
-            assert!(logbook::has_logbook_drawer(
-                &out,
-                format == LogbookFormat::Org
-            ));
+            assert!(
+                tine_core::block_regions::parse(&out, format == LogbookFormat::Org)
+                    .drawers
+                    .iter()
+                    .any(|d| d.name.eq_ignore_ascii_case("LOGBOOK"))
+            );
         }
     }
 }

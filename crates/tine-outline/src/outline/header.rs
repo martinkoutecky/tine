@@ -21,7 +21,7 @@ pub(super) fn newline_in_header(
     cx: &mut Cx,
     t: usize,
     key: &str,
-    cut: &text::Cut,
+    cut: &editor_text::Cut,
 ) -> Result<(), Reason> {
     let (raw, caret) = cut.newline()?;
     let tx = &mut cx.txs[t];

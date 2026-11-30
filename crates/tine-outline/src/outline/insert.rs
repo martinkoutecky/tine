@@ -1,5 +1,6 @@
 //! Imported-forest insertion, shared by the window and command line.
 use super::*;
+use crate::block_regions;
 
 #[cfg(test)]
 mod tests {
@@ -136,7 +137,7 @@ pub(super) fn insert_outline(
     let inherited = anchor
         .map(|k| {
             let b = cx.txs[t].block(k).ok_or(Reason::Incomplete)?;
-            Ok(text::own_list_type(&b.raw, format))
+            Ok::<_, Reason>(own_list_type(&b.raw, format.is_org()))
         })
         .transpose()?
         .flatten();
@@ -148,7 +149,7 @@ pub(super) fn insert_outline(
         {
             return Err(Reason::Incomplete);
         }
-        Some(text::reusable_host(&b.raw, format).ok_or(Reason::Incomplete)?)
+        Some(editor_text::reusable_host(&b.raw, format.is_org()).ok_or(Reason::Incomplete)?)
     } else {
         None
     };
@@ -156,7 +157,7 @@ pub(super) fn insert_outline(
         live_ids.iter().map(|id| id.to_lowercase()).collect();
     for page in cx.pages {
         for block in page.blocks.values() {
-            if let Some(id) = text::id(&block.raw, page.format) {
+            if let Some(id) = block_regions::block_id(&block.raw, page.format.is_org()) {
                 ids.insert(id.to_lowercase());
             }
         }
@@ -179,20 +180,21 @@ pub(super) fn insert_outline(
         }
         let format = cx.txs[t].base.format;
         let mut raw = node.raw.clone();
-        if let Some(id) = text::id(&raw, format) {
+        if let Some(id) = block_regions::block_id(&raw, format.is_org()) {
             if !ids.insert(id.to_lowercase()) {
-                raw = text::without_id(&raw, format);
+                raw = editor_text::without_id(&raw, format.is_org());
             }
         }
         if let Some((_, hidden)) = host {
-            raw = text::join(&raw, hidden, format)?;
+            raw = editor_text::join(&raw, hidden, format.is_org())
+                .map_err(|_| Reason::Unparseable)?;
         }
         if let Some(value) = inherited {
-            if text::own_list_type(&raw, format).is_none() {
-                raw = text::raw_with_order_list_type(&raw, Some(value), format)?;
+            if own_list_type(&raw, format.is_org()).is_none() {
+                raw = editor_text::with_list_type(&raw, format.is_org(), value)?;
             }
         }
-        let collapsed = text::is_collapsed(&raw, format);
+        let collapsed = block_regions::is_collapsed(&raw, format.is_org());
         cx.txs[t].insert(key.clone(), Block { raw, children });
         cx.txs[t].collapsed.insert(key.clone(), collapsed);
         Ok(key)
