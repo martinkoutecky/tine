@@ -325,13 +325,13 @@ fn l8_02_first_save_after(arrival: (&str, &[u8]), refuses: bool) -> (bool, Vec<u
             .whole_graph()
             .ok()
             .map(|view| match view.resolve("A", false) {
-                crate::Resolved::Existing { id, others } => format!(
+                tine_names::Resolved::Existing { id, others, .. } => format!(
                     "existing {} others {:?}",
                     id.as_str(),
                     others.iter().map(PageId::as_str).collect::<Vec<_>>()
                 ),
-                crate::Resolved::Alias { .. } => "alias".to_owned(),
-                crate::Resolved::Absent { id } => format!("absent {}", id.as_str()),
+                tine_names::Resolved::Alias { .. } => "alias".to_owned(),
+                tine_names::Resolved::Absent { id, .. } => format!("absent {}", id.as_str()),
             })
     );
     live.host.stop();

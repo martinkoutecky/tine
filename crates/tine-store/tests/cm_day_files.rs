@@ -10,7 +10,8 @@ use std::fs;
 use std::path::Path;
 
 use tine_core::model::PageKind;
-use tine_store::{Day, InventoryScope, PageId, Resolved, Store};
+use tine_names::Resolved;
+use tine_store::{Day, InventoryScope, PageId, Store};
 
 const NOV_2: Day = Day(20261102);
 
@@ -36,7 +37,7 @@ fn bytes(root: &Path, files: &[(&str, &str)]) -> Vec<(String, Vec<u8>)> {
 
 fn existing(target: &Resolved) -> Vec<String> {
     match target {
-        Resolved::Existing { id, others } => std::iter::once(id)
+        Resolved::Existing { id, others, .. } => std::iter::once(id)
             .chain(others)
             .map(|id| id.as_str().to_owned())
             .collect(),
@@ -419,7 +420,7 @@ fn deleting_a_year_less_day_winner_promotes_its_twin() {
     fs::remove_file(dir.path().join(rels[1])).unwrap();
     settle(&store, "outside delete", |store| {
         let view = store.whole_graph().unwrap();
-        matches!(view.resolve("2026-11-02", true), Resolved::Existing { id, others }
+        matches!(view.resolve("2026-11-02", true), Resolved::Existing { id, others, .. }
             if id.as_str() == "pages/B.md" && others.is_empty())
     });
     let (days, names) = ([NOV_2], ["2026-11-02"]);
@@ -440,7 +441,9 @@ fn a_day_with_no_file_is_created_in_the_journals_directory() {
     let view = store.whole_graph().unwrap();
     for (name, is_journal) in [("2026-11-02", false), ("Nov 2nd, 2026", true)] {
         match view.resolve(name, is_journal) {
-            Resolved::Absent { id } => assert_eq!(id.as_str(), "journals/2026_11_02.md", "{name}"),
+            Resolved::Absent { id, .. } => {
+                assert_eq!(id.as_str(), "journals/2026_11_02.md", "{name}")
+            }
             other => panic!("{name}: {other:?}"),
         }
     }

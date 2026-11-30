@@ -50,11 +50,11 @@ fn y4_merge_unites_full_width_separated_aliases_without_duplicates() {
     let graph = store.whole_graph().unwrap();
     for name in ["New", "Former", "Kept", "Shared"] {
         match graph.resolve(name, false) {
-            tine_store::Resolved::Existing { id, .. } => assert_eq!(id.as_str(), "pages/New.md"),
-            tine_store::Resolved::Alias { owners } => {
+            tine_names::Resolved::Existing { id, .. } => assert_eq!(id.as_str(), "pages/New.md"),
+            tine_names::Resolved::Alias { owners, .. } => {
                 assert_eq!(owners[0].as_str(), "pages/New.md", "{name}")
             }
-            tine_store::Resolved::Absent { .. } => panic!("{name} lost its page"),
+            tine_names::Resolved::Absent { .. } => panic!("{name} lost its page"),
         }
     }
     let _ = fs::remove_dir_all(&root);

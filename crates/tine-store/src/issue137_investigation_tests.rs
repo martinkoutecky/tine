@@ -5,7 +5,8 @@ use std::path::{Path, PathBuf};
 use tine_core::model::ReferenceKind;
 use tine_core::{PageKind, RefGroup};
 use tine_graph_features::pages;
-use tine_store::{PageId, Resolved, SaveBase, Store};
+use tine_names::Resolved;
+use tine_store::{PageId, SaveBase, Store};
 
 struct Fixture {
     root: PathBuf,

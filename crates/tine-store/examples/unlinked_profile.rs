@@ -5,7 +5,8 @@
 //! and the unlinked-references time.
 use std::path::Path;
 use std::time::Instant;
-use tine_store::{OpenOptions, Resolved, Store};
+use tine_names::Resolved;
+use tine_store::{OpenOptions, Store};
 
 fn main() {
     let mut args = std::env::args().skip(1);

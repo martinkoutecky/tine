@@ -9,7 +9,8 @@ use tine_graph_features::publish_query::{
     plan_query, publish_live, publish_query, publish_static, QueryExportRequest,
 };
 use tine_graph_features::quick_share;
-use tine_store::{Resolved, Store};
+use tine_names::Resolved;
+use tine_store::Store;
 
 use crate::quick_share::snapshot_graph;
 
@@ -248,7 +249,7 @@ fn files(private: &[(&'static str, &'static str)]) -> Vec<(&'static str, &'stati
 fn assert_private_pages_matter(store: &Store) {
     let view = store.whole_graph().unwrap();
     match view.resolve("Topic", false) {
-        tine_store::Resolved::Existing { others, .. } => assert!(!others.is_empty()),
+        tine_names::Resolved::Existing { others, .. } => assert!(!others.is_empty()),
         other => panic!("Topic resolves to {other:?}"),
     }
     let group = tine_graph_features::inventory_wire::alias_group_wire(&view, "Alpha");

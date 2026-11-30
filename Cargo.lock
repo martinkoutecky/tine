@@ -5145,6 +5145,7 @@ dependencies = [
  "tine-guide",
  "tine-ios-folder-picker-native",
  "tine-ios-native-integrations",
+ "tine-names",
  "tine-query",
  "tine-store",
  "tokio",
@@ -5240,6 +5241,7 @@ dependencies = [
  "tine-files",
  "tine-graph-features",
  "tine-guide",
+ "tine-names",
  "tine-query",
  "tine-store",
  "tine-text",
@@ -5270,6 +5272,14 @@ version = "0.10.0-beta.3"
 dependencies = [
  "tauri",
  "tauri-plugin",
+]
+
+[[package]]
+name = "tine-names"
+version = "0.10.0-beta.3"
+dependencies = [
+ "tine-config",
+ "tine-core",
 ]
 
 [[package]]
@@ -5341,6 +5351,7 @@ dependencies = [
  "tine-core",
  "tine-files",
  "tine-graph-features",
+ "tine-names",
  "tine-outline",
  "tine-query",
  "tine-store",

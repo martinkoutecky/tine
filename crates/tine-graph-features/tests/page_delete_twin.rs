@@ -7,7 +7,8 @@ use std::sync::Arc;
 use tine_core::concord_queue::ConflictSource;
 use tine_core::model::PageKind;
 use tine_graph_features::{conflicts, pages};
-use tine_store::{FileRev, PageHost, PageOperation, Resolved, Store};
+use tine_names::Resolved;
+use tine_store::{FileRev, PageHost, PageOperation, Store};
 
 const WINNER: &str = "pages/XX1.md";
 const SUBFOLDER: &str = "pages/笔记集/XX1.md";
@@ -42,7 +43,7 @@ fn rev_of(root: &tempfile::TempDir, path: &str) -> String {
 
 fn claimants(store: &Store) -> Vec<String> {
     match store.whole_graph().unwrap().resolve("XX1", false) {
-        Resolved::Existing { id, others } => std::iter::once(id)
+        Resolved::Existing { id, others, .. } => std::iter::once(id)
             .chain(others)
             .map(|id| id.as_str().to_owned())
             .collect(),

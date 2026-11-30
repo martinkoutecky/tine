@@ -71,7 +71,7 @@ fn main() {
             .0
             .iter()
             .find_map(|entry| match &entry.target {
-                tine_store::Resolved::Existing { id, .. } => Some(id.clone()),
+                tine_names::Resolved::Existing { id, .. } => Some(id.clone()),
                 _ => None,
             })
             .expect("a physical fixture page");

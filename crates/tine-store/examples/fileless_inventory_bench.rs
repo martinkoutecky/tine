@@ -43,7 +43,7 @@ fn main() {
             if serde_json::to_value(&change).unwrap()["inventoryChanged"] == true {
                 if let Some((keys, rows)) = change.inventory_delta().1 {
                     held.retain(|entry| {
-                        matches!(entry.target, tine_store::Resolved::Existing { .. })
+                        matches!(entry.target, tine_names::Resolved::Existing { .. })
                             || !keys.contains(&tine_core::refs::page_key(&entry.name))
                     });
                     held.extend(rows.0.iter().cloned());

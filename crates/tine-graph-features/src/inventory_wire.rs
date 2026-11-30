@@ -5,7 +5,8 @@
 use serde::Serialize;
 use tine_core::model::PageEntry;
 use tine_core::query_plan::ObjectiveMatchClass;
-use tine_store::{InventoryEntry, InventoryScope, PageId, Resolved, WholeGraph};
+use tine_names::Resolved;
+use tine_store::{InventoryEntry, InventoryScope, PageId, WholeGraph};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
@@ -23,16 +24,16 @@ impl From<Resolved> for ResolvedWire {
 
 impl From<&Resolved> for ResolvedWire {
     fn from(value: &Resolved) -> Self {
-        let id = |id: &PageId| id.as_str().to_owned();
+        let wire = |id: &PageId| id.as_str().to_owned();
         match value {
-            Resolved::Existing { id: first, others } => Self::Existing {
-                id: id(first),
-                others: others.iter().map(id).collect(),
+            Resolved::Existing { id, others, .. } => Self::Existing {
+                id: wire(id),
+                others: others.iter().map(wire).collect(),
             },
-            Resolved::Alias { owners } => Self::Alias {
-                owners: owners.iter().map(id).collect(),
+            Resolved::Alias { owners, .. } => Self::Alias {
+                owners: owners.iter().map(wire).collect(),
             },
-            Resolved::Absent { id: absent } => Self::Absent { id: id(absent) },
+            Resolved::Absent { id, .. } => Self::Absent { id: wire(id) },
         }
     }
 }

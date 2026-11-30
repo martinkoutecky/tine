@@ -270,24 +270,6 @@ impl tine_store::store::QueryError
 pub fn tine_store::store::QueryError::bridge_search_hits(usize, usize) -> core::option::Option<Self>
 impl core::fmt::Debug for tine_store::store::QueryError
 pub fn tine_store::store::QueryError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-pub enum tine_store::store::Resolved
-pub tine_store::store::Resolved::Absent
-pub tine_store::store::Resolved::Absent::id: tine_core::model::PageId
-pub tine_store::store::Resolved::Alias
-pub tine_store::store::Resolved::Alias::owners: alloc::vec::Vec<tine_core::model::PageId>
-pub tine_store::store::Resolved::Existing
-pub tine_store::store::Resolved::Existing::id: tine_core::model::PageId
-pub tine_store::store::Resolved::Existing::others: alloc::vec::Vec<tine_core::model::PageId>
-impl tine_store::store::Resolved
-pub fn tine_store::store::Resolved::page_owner(&self) -> core::option::Option<&tine_core::model::PageId>
-impl core::clone::Clone for tine_store::store::Resolved
-pub fn tine_store::store::Resolved::clone(&self) -> tine_store::store::Resolved
-impl core::cmp::Eq for tine_store::store::Resolved
-impl core::cmp::PartialEq for tine_store::store::Resolved
-pub fn tine_store::store::Resolved::eq(&self, &tine_store::store::Resolved) -> bool
-impl core::fmt::Debug for tine_store::store::Resolved
-pub fn tine_store::store::Resolved::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::StructuralPartialEq for tine_store::store::Resolved
 pub enum tine_store::store::SaveBase
 pub tine_store::store::SaveBase::CreateNew
 pub tine_store::store::SaveBase::Existing(tine_store::store::FileRev)
@@ -483,7 +465,7 @@ pub tine_store::store::InventoryEntry::name: alloc::string::String
 pub tine_store::store::InventoryEntry::namespace_day: bool
 pub tine_store::store::InventoryEntry::namespace_parent: bool
 pub tine_store::store::InventoryEntry::parent: core::option::Option<tine_store::LinkTarget>
-pub tine_store::store::InventoryEntry::target: tine_store::store::Resolved
+pub tine_store::store::InventoryEntry::target: tine_names::Resolved
 impl core::clone::Clone for tine_store::InventoryEntry
 pub fn tine_store::InventoryEntry::clone(&self) -> tine_store::InventoryEntry
 impl core::cmp::Eq for tine_store::InventoryEntry
@@ -508,16 +490,6 @@ pub tine_store::store::Listing::files: alloc::vec::Vec<tine_store::store::FileEn
 pub tine_store::store::Listing::unreadable: alloc::vec::Vec<(alloc::string::String, tine_store::transaction::IoError)>
 impl core::default::Default for tine_store::store::Listing
 pub fn tine_store::store::Listing::default() -> tine_store::store::Listing
-pub struct tine_store::store::NameOwners
-pub tine_store::store::NameOwners::claimants: alloc::vec::Vec<tine_core::model::PageEntry>
-pub tine_store::store::NameOwners::declarers: alloc::vec::Vec<tine_core::model::PageId>
-pub tine_store::store::NameOwners::spellings: alloc::vec::Vec<alloc::string::String>
-impl tine_store::store::NameOwners
-pub fn tine_store::store::NameOwners::opens(&self) -> core::option::Option<&tine_core::model::PageId>
-impl core::clone::Clone for tine_store::store::NameOwners
-pub fn tine_store::store::NameOwners::clone(&self) -> tine_store::store::NameOwners
-impl core::fmt::Debug for tine_store::store::NameOwners
-pub fn tine_store::store::NameOwners::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct tine_store::store::OpenOptions
 pub tine_store::store::OpenOptions::approved_external_assets: core::option::Option<std::path::PathBuf>
 pub tine_store::store::OpenOptions::launch_checkpoint: core::option::Option<std::path::PathBuf>
@@ -667,11 +639,11 @@ pub fn tine_store::store::WholeGraph::inventory(&self, tine_store::InventoryScop
 pub fn tine_store::store::WholeGraph::journal_file_id(&self, tine_store::store::Day) -> core::option::Option<&tine_core::model::PageId>
 pub fn tine_store::store::WholeGraph::publication_home_name_taken(&self, &str) -> bool
 impl tine_store::store::WholeGraph
-pub fn tine_store::store::WholeGraph::name_owners(&self, &str) -> tine_store::store::NameOwners
+pub fn tine_store::store::WholeGraph::name_owners(&self, &str) -> tine_names::NameOwners
 pub fn tine_store::store::WholeGraph::page_owner(&self, &str, tine_core::model::PageKind) -> core::option::Option<tine_core::model::PageId>
 pub fn tine_store::store::WholeGraph::proposed_file(&self, &str, bool) -> tine_core::model::PageId
 pub fn tine_store::store::WholeGraph::proposed_journal_file(&self, tine_store::store::Day) -> tine_core::model::PageId
-pub fn tine_store::store::WholeGraph::resolve(&self, &str, bool) -> tine_store::store::Resolved
+pub fn tine_store::store::WholeGraph::resolve(&self, &str, bool) -> tine_names::Resolved
 impl tine_store::store::WholeGraph
 pub fn tine_store::store::WholeGraph::page_backlink_counts(&self) -> (alloc::vec::Vec<(alloc::string::String, usize)>, alloc::vec::Vec<(alloc::string::String, usize)>)
 impl tine_store::store::WholeGraph
@@ -1287,24 +1259,6 @@ pub tine_store::Refusal::UnreadableOwner
 pub tine_store::Refusal::UnreadableOwner::file: tine_core::model::FileId
 impl core::fmt::Debug for tine_store::Refusal
 pub fn tine_store::Refusal::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-pub enum tine_store::Resolved
-pub tine_store::Resolved::Absent
-pub tine_store::Resolved::Absent::id: tine_core::model::PageId
-pub tine_store::Resolved::Alias
-pub tine_store::Resolved::Alias::owners: alloc::vec::Vec<tine_core::model::PageId>
-pub tine_store::Resolved::Existing
-pub tine_store::Resolved::Existing::id: tine_core::model::PageId
-pub tine_store::Resolved::Existing::others: alloc::vec::Vec<tine_core::model::PageId>
-impl tine_store::store::Resolved
-pub fn tine_store::store::Resolved::page_owner(&self) -> core::option::Option<&tine_core::model::PageId>
-impl core::clone::Clone for tine_store::store::Resolved
-pub fn tine_store::store::Resolved::clone(&self) -> tine_store::store::Resolved
-impl core::cmp::Eq for tine_store::store::Resolved
-impl core::cmp::PartialEq for tine_store::store::Resolved
-pub fn tine_store::store::Resolved::eq(&self, &tine_store::store::Resolved) -> bool
-impl core::fmt::Debug for tine_store::store::Resolved
-pub fn tine_store::store::Resolved::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::StructuralPartialEq for tine_store::store::Resolved
 pub enum tine_store::RewriteEffect
 pub tine_store::RewriteEffect::Changes
 pub tine_store::RewriteEffect::Unchanged
@@ -1665,7 +1619,7 @@ pub tine_store::InventoryEntry::name: alloc::string::String
 pub tine_store::InventoryEntry::namespace_day: bool
 pub tine_store::InventoryEntry::namespace_parent: bool
 pub tine_store::InventoryEntry::parent: core::option::Option<tine_store::LinkTarget>
-pub tine_store::InventoryEntry::target: tine_store::store::Resolved
+pub tine_store::InventoryEntry::target: tine_names::Resolved
 impl core::clone::Clone for tine_store::InventoryEntry
 pub fn tine_store::InventoryEntry::clone(&self) -> tine_store::InventoryEntry
 impl core::cmp::Eq for tine_store::InventoryEntry
@@ -1710,16 +1664,6 @@ pub tine_store::Listing::files: alloc::vec::Vec<tine_store::store::FileEntry>
 pub tine_store::Listing::unreadable: alloc::vec::Vec<(alloc::string::String, tine_store::transaction::IoError)>
 impl core::default::Default for tine_store::store::Listing
 pub fn tine_store::store::Listing::default() -> tine_store::store::Listing
-pub struct tine_store::NameOwners
-pub tine_store::NameOwners::claimants: alloc::vec::Vec<tine_core::model::PageEntry>
-pub tine_store::NameOwners::declarers: alloc::vec::Vec<tine_core::model::PageId>
-pub tine_store::NameOwners::spellings: alloc::vec::Vec<alloc::string::String>
-impl tine_store::store::NameOwners
-pub fn tine_store::store::NameOwners::opens(&self) -> core::option::Option<&tine_core::model::PageId>
-impl core::clone::Clone for tine_store::store::NameOwners
-pub fn tine_store::store::NameOwners::clone(&self) -> tine_store::store::NameOwners
-impl core::fmt::Debug for tine_store::store::NameOwners
-pub fn tine_store::store::NameOwners::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct tine_store::OpenOptions
 pub tine_store::OpenOptions::approved_external_assets: core::option::Option<std::path::PathBuf>
 pub tine_store::OpenOptions::launch_checkpoint: core::option::Option<std::path::PathBuf>
@@ -2027,11 +1971,11 @@ pub fn tine_store::store::WholeGraph::inventory(&self, tine_store::InventoryScop
 pub fn tine_store::store::WholeGraph::journal_file_id(&self, tine_store::store::Day) -> core::option::Option<&tine_core::model::PageId>
 pub fn tine_store::store::WholeGraph::publication_home_name_taken(&self, &str) -> bool
 impl tine_store::store::WholeGraph
-pub fn tine_store::store::WholeGraph::name_owners(&self, &str) -> tine_store::store::NameOwners
+pub fn tine_store::store::WholeGraph::name_owners(&self, &str) -> tine_names::NameOwners
 pub fn tine_store::store::WholeGraph::page_owner(&self, &str, tine_core::model::PageKind) -> core::option::Option<tine_core::model::PageId>
 pub fn tine_store::store::WholeGraph::proposed_file(&self, &str, bool) -> tine_core::model::PageId
 pub fn tine_store::store::WholeGraph::proposed_journal_file(&self, tine_store::store::Day) -> tine_core::model::PageId
-pub fn tine_store::store::WholeGraph::resolve(&self, &str, bool) -> tine_store::store::Resolved
+pub fn tine_store::store::WholeGraph::resolve(&self, &str, bool) -> tine_names::Resolved
 impl tine_store::store::WholeGraph
 pub fn tine_store::store::WholeGraph::page_backlink_counts(&self) -> (alloc::vec::Vec<(alloc::string::String, usize)>, alloc::vec::Vec<(alloc::string::String, usize)>)
 impl tine_store::store::WholeGraph

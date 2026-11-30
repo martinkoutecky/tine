@@ -11,7 +11,8 @@ use tine_guide::{
     guide_copy_page_name, guide_link_renames, rewrite_bundled_guide_links, GUIDE_ASSETS,
     GUIDE_TEMPLATES, QUICK_CAPTURE_PNG,
 };
-use tine_store::{Area, Content, Input, OpenError, PageHost, Resolved, Store, TxOutcome, Why};
+use tine_names::Resolved;
+use tine_store::{Area, Content, Input, OpenError, PageHost, Store, TxOutcome, Why};
 
 use crate::{store_error, tx_error};
 

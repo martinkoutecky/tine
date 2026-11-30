@@ -35,7 +35,7 @@ fn query_simple(store: &Store, source: &str) -> Arc<Vec<tine_core::model::RefGro
 fn toggle_and_save(store: &std::sync::Arc<Store>, name: &str, journal: bool) {
     let host_writer = crate::test_host_writer_ext::HostWriter::start(store);
     let id = match store.whole_graph().unwrap().resolve(name, journal) {
-        tine_store::Resolved::Existing { id, .. } => id,
+        tine_names::Resolved::Existing { id, .. } => id,
         _ => panic!("missing page {name}"),
     };
     let mut read = store.page(&id).unwrap();
@@ -58,7 +58,7 @@ fn save_named(
 ) {
     let host_writer = crate::test_host_writer_ext::HostWriter::start(store);
     let id = match store.whole_graph().unwrap().resolve(name, false) {
-        tine_store::Resolved::Existing { id, .. } => id,
+        tine_names::Resolved::Existing { id, .. } => id,
         _ => panic!("missing page {name}"),
     };
     let mut read = store.page(&id).unwrap();
@@ -532,7 +532,7 @@ fn frontend_added_id_survives_reload_and_resolves() {
     // Simulate the frontend save: load the page, append `id:: <uuid>` to the
     // query block's raw (what ensureStableBlockId does), save back.
     let id = match store.whole_graph().unwrap().resolve("TODOs", false) {
-        tine_store::Resolved::Existing { id, .. } => id,
+        tine_names::Resolved::Existing { id, .. } => id,
         _ => panic!("TODOs missing"),
     };
     let mut read = store.page(&id).unwrap();
@@ -845,7 +845,7 @@ fn list_pages_memo_reflects_new_and_deleted_pages() {
             .0
             .iter()
             .filter(|entry| !entry.is_journal)
-            .filter(|entry| matches!(entry.target, tine_store::Resolved::Existing { .. }))
+            .filter(|entry| matches!(entry.target, tine_names::Resolved::Existing { .. }))
             .map(|entry| entry.name.clone())
             .collect();
         v.sort();
@@ -929,7 +929,7 @@ fn delete_page_moves_to_trash_recoverable() {
     assert!(!root.join("pages").join("Doomed.md").exists());
     assert!(matches!(
         store.whole_graph().unwrap().resolve("Doomed", false),
-        tine_store::Resolved::Absent { .. }
+        tine_names::Resolved::Absent { .. }
     ));
     assert!(store
         .whole_graph()

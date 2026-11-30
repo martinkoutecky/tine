@@ -558,7 +558,7 @@ fn an_own_create_a_capture_missed_is_named_after_refresh() {
         assert!(
             matches!(
                 store.whole_graph().unwrap().resolve("Fresh", false),
-                crate::Resolved::Existing { .. }
+                tine_names::Resolved::Existing { .. }
             ),
             "{tag}"
         );

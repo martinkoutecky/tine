@@ -310,7 +310,7 @@ fn pre_reference_only_checkpoints_are_rebuilt() {
         .inventory(crate::InventoryScope::All)
         .0
         .iter()
-        .filter(|entry| matches!(entry.target, crate::Resolved::Absent { .. }))
+        .filter(|entry| matches!(entry.target, tine_names::Resolved::Absent { .. }))
         .map(|entry| entry.name.to_lowercase())
         .collect();
     for key in ["todo", "later", "rating"] {
@@ -422,7 +422,7 @@ fn old_file_name_decoder_checkpoints_are_rebuilt() {
     assert!(parse_passes(&store) > 0, "old derived state must rebuild");
     for (name, path) in [("lead", "pages/___lead.md"), ("%E9", "pages/%E9.md")] {
         match graph.resolve(name, false) {
-            crate::Resolved::Existing { id, .. } => assert_eq!(id.as_str(), path),
+            tine_names::Resolved::Existing { id, .. } => assert_eq!(id.as_str(), path),
             _ => panic!("{name} does not name {path}"),
         }
     }

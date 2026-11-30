@@ -38,7 +38,8 @@ use tine_core::refs::page_key;
 use tine_query::ir::ExecutionContext;
 use tine_query::{parse_query_text, QueryDialect};
 
-use super::store_crate::{Cancel, InventoryScope, IrAnswer, IrRequest, Resolved, WholeGraph};
+use super::store_crate::{Cancel, InventoryScope, IrAnswer, IrRequest, WholeGraph};
+use tine_names::Resolved;
 
 /// The fixture directory (tine-store's).
 pub fn fixture_dir(manifest_dir: &str) -> std::path::PathBuf {
@@ -1098,16 +1099,16 @@ fn tine_block_ids(view: &WholeGraph) -> BTreeMap<String, BlockId> {
 /// frontend's `ResolvedPage`).
 fn resolved_wire(r: &Resolved) -> Value {
     match r {
-        Resolved::Existing { id, others } => json!({
+        Resolved::Existing { id, others, .. } => json!({
             "kind": "existing",
             "id": id.as_str(),
             "others": others.iter().map(|o| o.as_str()).collect::<Vec<_>>(),
         }),
-        Resolved::Alias { owners } => json!({
+        Resolved::Alias { owners, .. } => json!({
             "kind": "alias",
             "owners": owners.iter().map(|o| o.as_str()).collect::<Vec<_>>(),
         }),
-        Resolved::Absent { id } => json!({"kind": "absent", "id": id.as_str()}),
+        Resolved::Absent { id, .. } => json!({"kind": "absent", "id": id.as_str()}),
     }
 }
 

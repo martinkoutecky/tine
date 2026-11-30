@@ -233,14 +233,14 @@ fn tql(view: &crate::WholeGraph, source: &str) -> String {
     }
 }
 
-fn resolved(resolved: crate::Resolved) -> String {
+fn resolved(resolved: tine_names::Resolved) -> String {
     let ids = |ids: &[PageId]| ids.iter().map(PageId::as_str).collect::<Vec<_>>().join(",");
     match resolved {
-        crate::Resolved::Existing { id, others } => {
+        tine_names::Resolved::Existing { id, others, .. } => {
             format!("existing {} others [{}]", id.as_str(), ids(&others))
         }
-        crate::Resolved::Alias { owners } => format!("alias [{}]", ids(&owners)),
-        crate::Resolved::Absent { id } => format!("absent {}", id.as_str()),
+        tine_names::Resolved::Alias { owners, .. } => format!("alias [{}]", ids(&owners)),
+        tine_names::Resolved::Absent { id, .. } => format!("absent {}", id.as_str()),
     }
 }
 
@@ -1217,7 +1217,7 @@ fn a_duplicate_day_stray_is_indexed_as_a_cold_build_does() {
             );
             assert!(
                 matches!(live.store.whole_graph().unwrap().resolve(&title, true),
-                crate::Resolved::Existing { others, .. } if others.len() == 1),
+                tine_names::Resolved::Existing { others, .. } if others.len() == 1),
                 "the duplicate must remain detectable through the store API"
             );
             live.host.stop();
@@ -1356,7 +1356,7 @@ fn a_twin_icon_uses_path_precedence_and_preserves_an_absent_icon() {
         let store = Store::open(temp.path(), Default::default()).unwrap().0;
         let view = store.whole_graph().unwrap();
         assert!(
-            matches!(view.resolve("Delta", false), crate::Resolved::Existing { id, others }
+            matches!(view.resolve("Delta", false), tine_names::Resolved::Existing { id, others, .. }
             if id.as_str() == "pages/AAA.md" && others.len() == 1)
         );
         let icons = view.page_icons(&["Delta".to_owned()]);

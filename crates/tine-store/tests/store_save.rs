@@ -535,8 +535,11 @@ fn run(case: Case) -> (Result<String, String>, BTreeMap<String, Vec<u8>>) {
                 .unwrap()
                 .resolve(&doc.name, doc.kind == PageKind::Journal)
             {
-                crate::Resolved::Existing { id, .. } | crate::Resolved::Absent { id } => id,
-                crate::Resolved::Alias { .. } => return (Err("conflict".into()), fixture.files()),
+                tine_names::Resolved::Existing { id, .. }
+                | tine_names::Resolved::Absent { id, .. } => id,
+                tine_names::Resolved::Alias { .. } => {
+                    return (Err("conflict".into()), fixture.files())
+                }
             },
         };
         let base = if force {
@@ -739,7 +742,7 @@ fn absent_resolve_names_the_file_by_name_format_and_preferred_format() {
     .unwrap();
     let (store, writer) = open(&fixture);
     let id = match store.whole_graph().unwrap().resolve("Proj/Child", false) {
-        crate::Resolved::Absent { id } => id,
+        tine_names::Resolved::Absent { id, .. } => id,
         _ => panic!("a brand-new name must resolve Absent"),
     };
     assert_eq!(id.as_str(), "pages/Proj___Child.org");
@@ -760,7 +763,7 @@ fn create_new_onto_a_name_that_now_exists_conflicts_and_writes_nothing() {
     let fixture = Fixture::new();
     let (store, writer) = open(&fixture);
     let id = match store.whole_graph().unwrap().resolve("New", false) {
-        crate::Resolved::Absent { id } => id,
+        tine_names::Resolved::Absent { id, .. } => id,
         _ => panic!("a brand-new name must resolve Absent"),
     };
     fixture.write("pages/New.md", "- external creation\n");
@@ -845,7 +848,7 @@ fn own_journal_creation_updates_day_and_published_answers() {
     let view = store.whole_graph().unwrap();
     assert!(matches!(
         view.resolve("Sep 25th, 2026", true),
-        crate::Resolved::Existing { id: found, .. } if found == id
+        tine_names::Resolved::Existing { id: found, .. } if found == id
     ));
     assert!(view
         .inventory(crate::InventoryScope::All)
@@ -879,7 +882,7 @@ fn a_loaded_stray_journal_saves_to_its_own_file() {
     let stray = PageId::from("journals/Friday, 26-06-2026.md");
     let mut doc = store.page(&stray).unwrap().doc;
     let resolved = match store.whole_graph().unwrap().resolve(&doc.name, true) {
-        crate::Resolved::Existing { id, .. } => id,
+        tine_names::Resolved::Existing { id, .. } => id,
         _ => panic!("the day must resolve to an existing journal"),
     };
     assert_ne!(resolved, stray, "the day's name must not answer the stray");

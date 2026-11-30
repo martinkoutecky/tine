@@ -9,8 +9,9 @@
 use std::fs;
 use std::path::PathBuf;
 
-use crate::{OpenOptions, PageId, Resolved, SaveBase, Store, WatchMode};
+use crate::{OpenOptions, PageId, SaveBase, Store, WatchMode};
 use tine_core::model::{BlockDto, Format, PageDto, PageKind};
+use tine_names::Resolved;
 
 fn graph(files: &[(&str, &[u8])]) -> (PathBuf, std::sync::Arc<Store>) {
     let root = crate::test_support::fresh_dir("tine-og-create-unreadable-");
@@ -62,7 +63,7 @@ fn create_by_name(
     Result<crate::FileRev, crate::test_host_writer::SaveRefused>,
 ) {
     let id = match store.whole_graph().unwrap().resolve(name, false) {
-        Resolved::Absent { id } => id,
+        Resolved::Absent { id, .. } => id,
         _ => panic!("{name} should resolve as absent"),
     };
     let outcome = crate::test_host_writer::HostWriter::start(store).save(

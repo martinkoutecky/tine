@@ -557,7 +557,7 @@ fn restore_journal_updates_day_and_view() {
     );
     let view = store.whole_graph().unwrap();
     assert!(
-        matches!(view.resolve("Sep 25th, 2026", true), tine_store::Resolved::Existing { id, .. } if id.as_str() == "journals/2026_09_25.org")
+        matches!(view.resolve("Sep 25th, 2026", true), tine_names::Resolved::Existing { id, .. } if id.as_str() == "journals/2026_09_25.org")
     );
     assert!(view
         .inventory(tine_store::InventoryScope::All)

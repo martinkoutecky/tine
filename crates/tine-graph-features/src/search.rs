@@ -9,11 +9,12 @@ use std::sync::{Arc, Mutex};
 
 use tine_core::model::{PageKind, RefGroup};
 use tine_core::query_plan::{QueryExecution, QueryExplanation, QueryHasMore, QueryHit};
+use tine_names::Resolved;
 use tine_query::ir::FriendlyPageMatchScope;
 use tine_query::ir::ViewSettings;
 #[cfg(test)]
 use tine_store::Store;
-use tine_store::{Cancel, PageId, QueryError, Resolved, SearchRequest, WholeGraph};
+use tine_store::{Cancel, PageId, QueryError, SearchRequest, WholeGraph};
 
 /// Per-transport-lane cancellation flags, hidden behind search operations.
 /// A lane entry also keeps the issue order of its request, when the caller
@@ -193,7 +194,7 @@ fn run_graph_search_after_scope(
     let within = scope.map(|scope| match scope.path {
         Some(path) => PageId::from(path),
         None => match view.resolve(&scope.name, scope.kind == PageKind::Journal) {
-            Resolved::Absent { id } => id,
+            Resolved::Absent { id, .. } => id,
             opened => opened
                 .page_owner()
                 .expect("resolved page has an owner")

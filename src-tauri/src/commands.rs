@@ -20,7 +20,7 @@ use tine_graph_features::inventory_wire::{
 };
 use tine_graph_features::journals::{self, JournalFilenameMigration};
 use tine_graph_features::{config, search as graph_search, IncompleteTransaction as IncompleteTx};
-use tine_store::{PageId, Resolved, StoreError, WholeGraph};
+use tine_store::{PageId, StoreError, WholeGraph};
 #[cfg(test)]
 mod browser_core_fixture_tests;
 mod device_reads;

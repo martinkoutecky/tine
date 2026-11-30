@@ -107,17 +107,20 @@ mod tests {
             crate::store::Store::open(&dir, crate::store::OpenOptions::default()).unwrap();
         let graph = store.whole_graph().unwrap();
         assert!(
-            !matches!(graph.resolve("Ghost", false), crate::Resolved::Alias { .. }),
+            !matches!(
+                graph.resolve("Ghost", false),
+                tine_names::Resolved::Alias { .. }
+            ),
             "I-12: plain alias:: is not an Org page alias"
         );
         assert!(matches!(
             graph.resolve("Novel", false),
-            crate::Resolved::Alias { .. }
+            tine_names::Resolved::Alias { .. }
         ));
         assert!(
             matches!(
                 graph.resolve("Vacant", false),
-                crate::Resolved::Alias { .. }
+                tine_names::Resolved::Alias { .. }
             ),
             "I-12: a drawer-only .org file still contributes a page alias"
         );

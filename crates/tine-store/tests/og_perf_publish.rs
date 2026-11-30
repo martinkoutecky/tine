@@ -12,7 +12,8 @@ use crate::test_host_writer::HostWriter;
 use tine_base::cost_counters;
 use tine_config::date::JournalDate;
 use tine_core::model::{BlockDto, Format, PageDto, PageKind};
-use tine_store::{EditKind, PageId, Resolved, SaveBase, Store};
+use tine_names::Resolved;
+use tine_store::{EditKind, PageId, SaveBase, Store};
 
 const PAGES: usize = 40;
 
@@ -69,7 +70,7 @@ fn doc(name: &str, kind: PageKind, title: &str) -> PageDto {
 /// The user's path: resolve the name, then save the proposed id as CreateNew.
 fn create_page(store: &Store, writer: &HostWriter, name: &str) {
     let id = match store.whole_graph().unwrap().resolve(name, false) {
-        Resolved::Absent { id } => id,
+        Resolved::Absent { id, .. } => id,
         _ => panic!("{name} should resolve as absent"),
     };
     writer
@@ -148,7 +149,7 @@ fn creates_and_a_favourite_toggle_list_and_open_no_other_page() {
     // the duplicate day keeps its date-stem winner, every title still names.
     let view = store.whole_graph().unwrap();
     let existing = |name: &str, journal: bool| match view.resolve(name, journal) {
-        Resolved::Existing { id, others } => (id.as_str().to_owned(), others.len()),
+        Resolved::Existing { id, others, .. } => (id.as_str().to_owned(), others.len()),
         _ => panic!("{name} should resolve to its page"),
     };
     assert_eq!(existing("Fresh", false), ("pages/Fresh.md".into(), 0));

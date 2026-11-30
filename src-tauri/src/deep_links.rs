@@ -9,8 +9,9 @@ use std::collections::HashMap;
 use std::sync::Mutex;
 use tauri::{Emitter, Manager};
 use tine_core::model::PageKind;
+use tine_names::Resolved;
 use tine_store::link_identity::LinkProbe;
-use tine_store::{Resolved, Store};
+use tine_store::Store;
 
 #[derive(Clone, serde::Deserialize, serde::Serialize)]
 pub(crate) struct LinkRequest {
@@ -226,7 +227,8 @@ fn target_in_view(
     } else {
         return Ok(Some(target));
     };
-    let Resolved::Existing { id, others } = view.resolve(&name, kind == PageKind::Journal) else {
+    let Resolved::Existing { id, others, .. } = view.resolve(&name, kind == PageKind::Journal)
+    else {
         return Ok(None);
     };
     // The physical block index names only the logical page. Same-name pages (and duplicate

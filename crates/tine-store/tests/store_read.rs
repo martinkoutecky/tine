@@ -1,10 +1,9 @@
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 
-use crate::{
-    Area, ChangeKind, Content, OpenOptions, PageId, Refusal, Resolved, Store, StoreError, Why,
-};
+use crate::{Area, ChangeKind, Content, OpenOptions, PageId, Refusal, Store, StoreError, Why};
 use tine_core::model::{PageDto, PageKind};
+use tine_names::Resolved;
 
 struct Fixture(std::path::PathBuf);
 
@@ -703,7 +702,7 @@ fn resolve_then_page_covers_titles_aliases_namespaces_and_journals() {
     ] {
         let id = match view.resolve(name, journal) {
             Resolved::Existing { id, .. } => id,
-            Resolved::Alias { owners } => owners.into_iter().next().unwrap(),
+            Resolved::Alias { owners, .. } => owners.into_iter().next().unwrap(),
             Resolved::Absent { .. } => panic!("{name} did not resolve"),
         };
         assert_eq!(id.as_str(), expected);

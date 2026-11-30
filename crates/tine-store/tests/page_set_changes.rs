@@ -48,9 +48,9 @@ fn names(store: &Store) -> Vec<(String, &'static str)> {
         .iter()
         .map(|entry| {
             let kind = match entry.target {
-                tine_store::Resolved::Existing { .. } => "existing",
-                tine_store::Resolved::Alias { .. } => "alias",
-                tine_store::Resolved::Absent { .. } => "absent",
+                tine_names::Resolved::Existing { .. } => "existing",
+                tine_names::Resolved::Alias { .. } => "alias",
+                tine_names::Resolved::Absent { .. } => "absent",
             };
             (entry.name.clone(), kind)
         })

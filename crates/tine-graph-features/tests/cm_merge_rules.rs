@@ -25,7 +25,8 @@ use std::sync::Arc;
 use tine_graph_features::pages::{
     rename_offer, rename_page_as, RenameBlocked, RenameChoice, RenameOffer, RenameOutcome,
 };
-use tine_store::{Resolved, Store};
+use tine_names::Resolved;
+use tine_store::Store;
 
 fn fixture(label: &str, files: &[(&str, &str)]) -> (PathBuf, Arc<Store>) {
     let root = crate::test_support::fresh_dir(&format!("tine-cm-merge-rules-{label}-"));
@@ -249,7 +250,9 @@ fn alias_source_rewrites_all_declarers_and_survives_reload() {
     assert!(!snapshot(&root).contains_key("pages/AI.md"));
     store.close();
     let reloaded = Store::open(&root, Default::default()).unwrap().0;
-    assert!(matches!(resolve(&reloaded, "AI"), Resolved::Alias { owners } if owners.len() == 2));
+    assert!(
+        matches!(resolve(&reloaded, "AI"), Resolved::Alias { owners, .. } if owners.len() == 2)
+    );
     assert!(!matches!(resolve(&reloaded, "ML"), Resolved::Alias { .. }));
     assert!(backlink_pages(&reloaded, "owner").contains(&"q".to_owned()));
 }
@@ -798,7 +801,7 @@ fn own_namespace_child_refuses_when_used() {
         );
         let survivor = match resolve(&store, new) {
             Resolved::Existing { id, .. } => id.as_str().to_owned(),
-            Resolved::Alias { owners } => owners[0].as_str().to_owned(),
+            Resolved::Alias { owners, .. } => owners[0].as_str().to_owned(),
             other => panic!("{label}: {other:?}"),
         };
         let error = rename(&store, old, new, RenameChoice::MergeInto(&survivor)).unwrap_err();

@@ -4,11 +4,12 @@
 //! are the only calls whose API differs at the pre-A-H2 baseline.
 
 use crate::model::{content_rev, PageKind};
-use crate::{Depth, PageId, Resolved, Store};
+use crate::{Depth, PageId, Store};
 use std::fs;
 use std::path::Path;
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
+use tine_names::Resolved;
 
 fn graph(files: &[(&str, &[u8])]) -> (tempfile::TempDir, Arc<Store>) {
     let temp = tempfile::tempdir().unwrap();
@@ -90,7 +91,7 @@ fn publish(store: &Store, key: &str, bytes: Option<&str>) {
 /// The canonical claimant the published snapshot resolves `name` to.
 fn resolves(store: &Store, name: &str, journal: bool) -> Option<(String, Vec<String>)> {
     match store.whole_graph().unwrap().resolve(name, journal) {
-        Resolved::Existing { id, others } => Some((
+        Resolved::Existing { id, others, .. } => Some((
             id.as_str().to_owned(),
             others.iter().map(|id| id.as_str().to_owned()).collect(),
         )),

@@ -809,7 +809,7 @@ fn transaction_journal_create_updates_day_and_view() {
     );
     let view = f.store.whole_graph().unwrap();
     assert!(
-        matches!(view.resolve("Sep 25th, 2026", true), crate::Resolved::Existing { id: found, .. } if found.as_str() == id.as_str())
+        matches!(view.resolve("Sep 25th, 2026", true), tine_names::Resolved::Existing { id: found, .. } if found.as_str() == id.as_str())
     );
     assert!(view
         .inventory(crate::InventoryScope::All)

@@ -1,0 +1,21 @@
+# Which file a page name or a journal day opens: the answer type and the
+# rules that build it. Depends on tine-config (the journal format) and
+# tine-core (the page identity types) only.
+[package]
+autotests = false
+name = "tine-names"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+doctest = false
+
+[dependencies]
+tine-config = { path = "../tine-config" }
+tine-core = { path = "../tine-core" }
+
+[[test]]
+name = "constructors"
+path = "tests/constructors.rs"
