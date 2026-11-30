@@ -1,7 +1,7 @@
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { initParser } from "../render/parse";
 import { setGraphMeta } from "../graphSession";
-import { beginPageHeaderEdit, moveBlock, resetStore, setRaw } from "./index";
+import { beginPageHeaderEdit, moveBlocksRelative, resetStore, setRaw } from "./index";
 import { loadSingle } from "./workingSet";
 import { pageToDto } from "./convert";
 import { doc } from "./model";
@@ -79,7 +79,7 @@ describe("property mutation across page formats", () => {
     const header = beginPageHeaderEdit("Test")!;
     // GH #638: Tab cannot target a transient header. A direct child move can
     // still produce an invalid draft whose content must survive property edits.
-    await moveBlock("body", header, 0);
+    await moveBlocksRelative(["body"], header, "child");
     expect(doc.byId[header].children).toEqual(["body"]);
     setPageProperty("Test", "klíč", null);
     expect(doc.byId[header]?.children).toEqual(["body"]);

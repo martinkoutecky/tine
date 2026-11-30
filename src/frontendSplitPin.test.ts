@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { backend } from "./backend";
 import { carryDay, carryDaysBack, carryPrevDay } from "./carry";
 import { journalTitle } from "./journal";
-import { resetStore, loadFeed, pageByName, setRaw, moveBlock, moveBlockFeed, moveSelectionItems, moveItem, selectBlock, extendSelectionTo, selectedIds, outdentSelection, promotePagePreamble, persistBlockRefTarget, ensureBlockId, markDirty, flushPage, flushAll, isDirty, deletePage, undo } from "./document";
+import { resetStore, loadFeed, pageByName, setRaw, moveBlocksRelative, moveBlockFeed, moveSelectionItems, moveItem, selectBlock, extendSelectionTo, selectedIds, outdentSelection, promotePagePreamble, persistBlockRefTarget, ensureBlockId, markDirty, flushPage, flushAll, isDirty, deletePage, undo } from "./document";
 import { forgetPage } from "./document/workingSet";
 import { loadSingle } from "./document/workingSet";
 import { pageToDto } from "./document/convert";
@@ -80,9 +80,12 @@ beforeEach(() => {
 });
 afterEach(() => vi.restoreAllMocks());
 
+/** Drag `id` onto the top of Newer, before its first block. */
+const dragToNewer = (id: string) => moveBlocksRelative([id], pageByName("Newer")!.roots[0], "before");
+
 describe("cross-page moves save as ordered host moves", () => {
   const moves = [
-    ["drag", async (id: string) => { await moveBlock(id, null, 0, "Newer"); }],
+    ["drag", async (id: string) => { await dragToNewer(id); }],
     ["cross-day root shortcut", async (id: string) => { expect(await moveBlockFeed(id, -1)).toBe("crossed"); }],
     ["feed boundary downward", async (id: string) => { expect(await moveBlockFeed(id, 1)).toBe("crossed"); }],
     ["selection boundary", async (id: string) => { selectBlock(id); await moveSelectionItems(-1); }],
@@ -135,7 +138,7 @@ describe("cross-page moves save as ordered host moves", () => {
     loadFeed(pages);
     const disk = await bindDisk(pages);
     const gate = disk.holdNextMove();
-    await moveBlock(moved.id, null, 0, "Newer");
+    await dragToNewer(moved.id);
     const all = flushAll();
     await vi.waitFor(() => expect(disk.spies.move).toHaveBeenCalledTimes(1));
     const [, , sourceHalf, receiverHalf] = disk.spies.move.mock.calls[0];
@@ -158,7 +161,7 @@ describe("cross-page moves save as ordered host moves", () => {
     loadFeed(pages);
     const disk = await bindDisk(pages);
     const gate = disk.holdNextMove();
-    const acting = moveBlock(moved.id, null, 0, "Newer");
+    const acting = dragToNewer(moved.id);
     await vi.waitFor(() => expect(disk.spies.move).toHaveBeenCalledTimes(1));
     setRaw(keeper.id, "source keeper edited");
     const accepted = raws("Older").includes("source keeper edited");
@@ -173,7 +176,7 @@ describe("cross-page moves save as ordered host moves", () => {
 
   it("a conflicted source aborts before any memory move and tells the user", async () => {
     const moved = block("portable task");
-    const pages = [page("Newer", []), page("Older", [moved])];
+    const pages = [page("Newer", [block("destination keeper")]), page("Older", [moved])];
     loadFeed(pages);
     const disk = await bindDisk(pages);
     disk.changeOnDisk("Older");
@@ -181,9 +184,9 @@ describe("cross-page moves save as ordered host moves", () => {
     expect(await flushPage("Older")).toBe(false);
     expect(isConflicted("Older")).toBe(true);
     expect(await moveBlockFeed(moved.id, -1)).toBe("none");
-    await moveBlock(moved.id, null, 0, "Newer");
+    await dragToNewer(moved.id);
     expect(raws("Older")).toEqual(["portable task"]);
-    expect(raws("Newer")).toEqual([]);
+    expect(raws("Newer")).toEqual(["destination keeper"]);
     expect(disk.spies.move).not.toHaveBeenCalled();
     expect(toasts().some((toast) => toast.message.includes("Resolve the conflict"))).toBe(true);
   });

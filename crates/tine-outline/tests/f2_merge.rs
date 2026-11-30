@@ -1,7 +1,9 @@
+use crate::support::{answer, upsert, upsert_raw};
+use serde_json::json;
 use tine_outline::{
     block_regions,
     editor_text::HidePolicy,
-    outline::{self, Format, KeySource, Notice, OutlinePage, Verb},
+    outline::{self, Format, KeySource, OutlinePage, Verb},
 };
 
 const ID: &str = "aaaaaaaa-0000-4000-8000-000000000001";
@@ -55,13 +57,8 @@ fn merge(
     )
 }
 
-fn survivor(change: &outline::Change) -> &str {
-    &change.pages[0]
-        .upserts
-        .iter()
-        .find(|u| u.key == "a")
-        .unwrap()
-        .raw
+fn survivor(change: &outline::Change) -> String {
+    upsert_raw(change, "a")
 }
 
 #[test]
@@ -81,16 +78,8 @@ fn f2_merge_drops_absorbed_heading_card_and_configured_hidden_rows() {
             );
             let change = merge(format, &keep, &gone, false).unwrap();
             assert_eq!(survivor(&change), raw(format, "onetwo", &keep_rows));
-            assert_eq!(
-                change.pages[0]
-                    .upserts
-                    .iter()
-                    .find(|u| u.key == "a")
-                    .unwrap()
-                    .children,
-                ["c"]
-            );
-            assert_eq!(change.pages[0].deleted, ["b"]);
+            assert_eq!(upsert(&change, "a")["children"], json!(["c"]));
+            assert_eq!(answer(&change)["pages"][0]["deleted"], json!(["b"]));
         }
     }
 }
@@ -101,7 +90,7 @@ fn f2_merge_transfers_referenced_identity_and_drops_unreferenced_identity() {
         for referenced in [false, true] {
             let gone = raw(format, "two", &[("id", ID)]);
             let change = merge(format, "one", &gone, referenced).unwrap();
-            let id = block_regions::parse(survivor(&change), format.is_org())
+            let id = block_regions::parse(&survivor(&change), format.is_org())
                 .id
                 .map(|p| p.value);
             assert_eq!(id.as_deref(), referenced.then_some(ID));
@@ -122,14 +111,11 @@ fn f2_merge_transfers_referenced_identity_and_drops_unreferenced_identity() {
                 }
             }
             assert_eq!(
-                change.notices,
+                answer(&change)["notices"],
                 if referenced {
-                    vec![Notice::IdTransferred {
-                        from: "b".into(),
-                        to: "a".into(),
-                    }]
+                    json!([{ "kind": "id_transferred", "from": "b", "to": "a" }])
                 } else {
-                    vec![]
+                    json!([])
                 }
             );
         }
@@ -154,7 +140,7 @@ fn f2_merge_keeps_both_identities_resolvable_when_ids_collide() {
         );
         let change = merge(format, &keep, &gone, false).unwrap();
         assert_eq!(
-            block_regions::parse(survivor(&change), format.is_org())
+            block_regions::parse(&survivor(&change), format.is_org())
                 .id
                 .unwrap()
                 .value,

@@ -34,7 +34,7 @@
  * in O(1). It lets gesture dispatch retire it without changing ordinary ranges.
  *
  * Editing. Change a page only through an intent exported here (`setRaw`,
- * `splitBlock`, `moveBlock`, `setBlockProperty`, ...). An intent updates the
+ * `splitBlock`, `moveBlocksRelative`, `setBlockProperty`, ...). An intent updates the
  * model and marks the page dirty; user edits also record undo (`ensureBlockId`
  * stamps an id without undo). `withUndoUnit` groups the synchronous mutations
  * of its callback into one undo step; it does not span awaits. A new intent
@@ -137,7 +137,7 @@ export { ensurePagePropertyOnKeyPage } from "./edits/propertyDeclaration";
 export { authoredBlockId, blockExternalId, blockPositionRef, blockRef, ensureBlockId, existingBlockId, isBlockRefUuid, liveDtoBlock, persistBlockRefTarget, resolveBlockRef, settleBlockRef } from "./edits/identity";
 export { blockSubtreeMarkdown, buildClipboardPayload, dtoSubtreeMarkdown, exportNodesFor } from "./edits/serialize";
 export { clearSelection, cycleSelectionTasks, deleteSelection, expandBlockSelection, extendSelectionTo, blankOutlineSelection, hasSelection, indentSelection, isSelected, mergeSelection, moveSelection, outdentSelection, ownSelectionSurface, selectBlock, selectBlockSubtree, selectedIds, selectionClaim, selectionMarkdown, selectionScope, setSelectionHeading, singleSelectedId, topSelected } from "./edits/selection";
-export { extendFeedForScroll, isBlockMoving, moveBlock, moveBlocksRelative, moveBlockFeed, moveItem, moveSelectionItems, nextVisibleOrExtend, setFeedExtender, withBlockMoving } from "./edits/moves";
+export { extendFeedForScroll, isBlockMoving, moveBlocksRelative, moveBlockFeed, moveItem, moveSelectionItems, nextVisibleOrExtend, setFeedExtender, withBlockMoving } from "./edits/moves";
 export { installPageIdentityNavigation, rekeyPageIdentityByPath } from "./workingSet";
 export { pageInstanceGeneration } from "./instance";
 export { retireFeedPages } from "./workingSet";

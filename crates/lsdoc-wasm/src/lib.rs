@@ -746,29 +746,7 @@ pub fn outline_apply_json(request: &str) -> Result<String, JsValue> {
         match outline::apply_with_policy(&req.pages, &req.verb, &req.keys, &hide) {
             Err(reason) => serde_json::json!({ "refused": reason }).to_string(),
             Ok(change) => {
-                let editor_offset = change.focus.as_ref().and_then(|f| {
-                    let offset = f.raw_offset?;
-                    let (raw, format) = change
-                        .pages
-                        .iter()
-                        .find_map(|patch| {
-                            let u = patch.upserts.iter().find(|u| u.key == f.key)?;
-                            let page = req.pages.iter().find(|p| p.name == patch.name)?;
-                            Some((u.raw.as_str(), page.format))
-                        })
-                        .or_else(|| {
-                            req.pages.iter().find_map(|p| {
-                                p.blocks.get(&f.key).map(|b| (b.raw.as_str(), p.format))
-                            })
-                        })?;
-                    let org = format.is_org();
-                    let r = block_regions::parse(raw, org);
-                    let at = editor_text::raw_to_visible_with(raw, org, &r, &hide, offset);
-                    Some(editor_text::byte_to_utf16(
-                        &editor_text::split_with(raw, org, &r, &hide).visible,
-                        at,
-                    ))
-                });
+                let editor_offset = outline::editor_offset(&change, &req.pages, &hide);
                 serde_json::json!({ "ok": change, "editor_offset": editor_offset }).to_string()
             }
         },
