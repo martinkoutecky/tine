@@ -1,35 +1,21 @@
-import { msg } from "../../i18n";
-import { revealOutlineBlock } from "../../outlineViewport";
-import { prepareReferenceChangeNotice } from "./blocks";
-import { existingBlockId } from "./identity";
-import { captureReferenceChangeCount } from "../../toasts";
-import { OutlineScope, depthsOf, scopedVisibleOrder, visibleData, visibleOrder, pageVisibleOrder } from "../tree";
-import { commentsFirst } from "../commentOrder";
-import { doc, setDoc, bumpCollapseEpochs, writeRaw } from "../model";
-import { applyOutlineChange, markOutlineDirty, noteOutlineRefusal, outlineChange, outlineChangePages, type OutlineChange } from "../kernel";
+import { msg } from "../i18n";
+import { revealOutlineBlock } from "../outlineViewport";
+import { blockSubtreeMarkdown, commentsFirst, cycleTasks, deleteRoots, depthsOf, indentRoots, mergeBlocks, moveRoots, node, outdentRoots, registerSelectedRootsProvider, selectionOrder, setHeadings, type HeadingState, type OutlineScope } from "../document";
 import { batch, createSignal, createRoot, createMemo, createComputed, getOwner, onCleanup, runWithOwner, untrack, type Accessor } from "solid-js";
-import { ChangeKeyRegistry } from "../../changeKeyRegistry";
-import { threadRootOf, threadRootsOf } from "../commentThreads";
-import { previousBodySibling } from "../bodyStructure";
-import { activeSurface, endEdit, editingId } from "../../editorController";
-import { installClearOutlineSelection, notifyOutlineSelectionStarted } from "../../modeHooks";
-import { clearOnBindingInvalidated } from "../../binding";
-import { blockWritable, rawWithHeading, type HeadingState } from "./properties";
-import { formatForBlock } from "../model";
-import { pushUndo } from "../history";
-import { produce } from "solid-js/store";
-import { cycleMarkerSmart } from "../../editor/repeat";
-import { workflow, timetrackingEnabled, logbookWithSecondSupport } from "../../ui";
-import { markDirty } from "../host/wiring";
-import { copyStripCollapsed } from "../../copySettings";
-import { blockSubtreeMarkdown } from "./serialize";
-import { pushToast } from "../../toasts";
-import { activeDocument, queryAllWindows, requestFrame } from "../../windowRealm";
+import { ChangeKeyRegistry } from "../changeKeyRegistry";
+import { activeSurface, endEdit } from "../editorController";
+import { installClearOutlineSelection, notifyOutlineSelectionStarted } from "../modeHooks";
+import { captureBinding, clearOnBindingInvalidated } from "../binding";
+import { copyStripCollapsed } from "../copySettings";
+import { pushToast } from "../toasts";
+import { activeDocument, queryAllWindows, requestFrame } from "../windowRealm";
 
 installClearOutlineSelection(() => clearSelection());
 // I-20: selected ids name blocks of the bound graph; a same-id block in the next
 // graph must not inherit the selection (Delete would remove it).
 clearOnBindingInvalidated(() => clearSelection());
+// Eviction keeps the pages of selected blocks loaded.
+registerSelectedRootsProvider(topSelected);
 
 let activeSelectionScope: OutlineScope | null = null;
 type SelectionSurface = { parent?: SelectionSurface };
@@ -61,22 +47,6 @@ export function ownSelectionSurface(surface: string, route: () => unknown = () =
 }
 
 export function selectionScope(): OutlineScope | null { return activeSelectionScope; }
-
-/** Visible order to resolve a block SELECTION against. The journals feed lives in
- *  visibleData(); a routed single page is loaded via ensurePageLoaded and is NOT in
- *  doc.feed, so its blocks aren't in visibleOrder() — fall back to that block's own
- *  page order, mirroring prevVisible/nextVisible. Without this, block-select (Esc,
- *  Arrow, Shift+Arrow) is dead on any routed page / reference / embed. */
-function selectionOrder(id: string | null, scope: OutlineScope | null = activeSelectionScope): string[] {
-  if (!id) return [];
-  const page = doc.byId[id]?.page;
-  const order = scope ? scopedVisibleOrder(scope) : visibleData().index.has(id) ? visibleOrder() : page ? pageVisibleOrder(page) : [];
-  return untrack(() => {
-    if (threadRootOf(id) !== null) return order;
-    const threads = threadRootsOf(order);
-    return order.filter(at => threads.get(at) === null);
-  });
-}
 
 // ---------------------------------------------------------------------------
 // Multi-block selection (Escape from editing; Shift+Arrows extend) + ops
@@ -110,7 +80,7 @@ const selectionTopology = createRoot(() => createMemo((last?: { tops: readonly s
   const depths = depthsOf(order);
   for (let at = 0; at < order.length; at++) {
     let ancestor: number | undefined;
-    for (let parent = doc.byId[order[at]]?.parent; parent; parent = doc.byId[parent]?.parent) {
+    for (let parent = node(order[at])?.parent; parent; parent = node(parent)?.parent) {
       ancestor = stacked.get(parent);
       if (ancestor !== undefined) break;
     }
@@ -124,7 +94,7 @@ const selectionTopology = createRoot(() => createMemo((last?: { tops: readonly s
     stack.push(at);
     let prev = at - 1;
     while (prev >= 0 && depths[prev] > depths[at]) {
-      const parent = doc.byId[order[prev]]?.parent;
+      const parent = node(order[prev])?.parent;
       const parentAt = parent ? index.get(parent) : undefined;
       if (parentAt === undefined) break;
       prev = parentAt;
@@ -157,7 +127,7 @@ const selectionState = createRoot(() => createMemo(() => {
     let last = order[Math.max(i, j)];
     // An endpoint can be inside a parent the range already selected. Complete
     // that outermost selected parent too, in either direction (GH #262/#941).
-    for (let parent = doc.byId[last]?.parent; parent; parent = doc.byId[parent]?.parent) {
+    for (let parent = node(last)?.parent; parent; parent = node(parent)?.parent) {
       const at = index.get(parent);
       if (at === undefined || at < Math.min(i, j) || at > Math.max(i, j)) break;
       last = parent;
@@ -171,12 +141,12 @@ const selectionState = createRoot(() => createMemo(() => {
   const roots: string[] = [];
   const rootSet = new Set<string>();
   for (let at = lo; at <= hi; at = end[at] + 1) {
-    if (doc.byId[order[at]] && !rootSet.has(order[at])) { rootSet.add(order[at]); roots.push(order[at]); }
+    if (node(order[at]) && !rootSet.has(order[at])) { rootSet.add(order[at]); roots.push(order[at]); }
   }
   // Query rows may list a child before its (folded) parent: keep only roots no
   // selected ancestor already carries, so each block is emitted once.
   const covered = (id: string) => {
-    for (let p = doc.byId[id]?.parent; p; p = doc.byId[p]?.parent) if (rootSet.has(p)) return true;
+    for (let p = node(id)?.parent; p; p = node(p)?.parent) if (rootSet.has(p)) return true;
     return false;
   };
   if (roots.some(covered)) {
@@ -195,10 +165,10 @@ function subtreeIds(roots: readonly string[], limit = Infinity): string[] | null
   const stack = [...roots].reverse();
   while (stack.length) {
     const id = stack.pop()!;
-    if (!doc.byId[id]) continue;
+    if (!node(id)) continue;
     // Check the bound before touching the children: O(limit), never O(width).
-    if (ids.push(id) + stack.length + doc.byId[id].children.length > limit) return null;
-    const children = commentsFirst(doc.byId[id].children);
+    if (ids.push(id) + stack.length + node(id).children.length > limit) return null;
+    const children = commentsFirst(node(id).children);
     for (let at = children.length - 1; at >= 0; at--) stack.push(children[at]);
   }
   return ids;
@@ -223,7 +193,7 @@ function selectionRoots(state: ReturnType<typeof selectionState>, limit = Infini
     let covered = false;
     // A query can put a selected ancestor after its child. The ancestor
     // carries that child once, regardless of their display positions.
-    for (let parent = doc.byId[id]?.parent; parent; parent = doc.byId[parent]?.parent) {
+    for (let parent = node(id)?.parent; parent; parent = node(parent)?.parent) {
       const parentAt = state.topology.index.get(parent);
       if (parentAt !== undefined && parentAt >= lo && parentAt <= hi) { covered = true; break; }
     }
@@ -253,10 +223,10 @@ function membership(state: ReturnType<typeof selectionState> | null, id: string)
   // neither walks nor subscribes to every row's parents.
   if (!state || (state.exact ? state.exact.rootSet.size === 0 : state.hi < state.lo)) return false;
   if (state.exact) {
-    for (let p: string | null | undefined = id; p; p = doc.byId[p]?.parent) if (state.exact.rootSet.has(p)) return true;
+    for (let p: string | null | undefined = id; p; p = node(p)?.parent) if (state.exact.rootSet.has(p)) return true;
     return false;
   }
-  for (let p: string | null | undefined = id; p; p = doc.byId[p]?.parent) {
+  for (let p: string | null | undefined = id; p; p = node(p)?.parent) {
     const at = state.topology.index.get(p);
     if (at !== undefined && at >= state.lo && at <= state.hi) return true;
   }
@@ -381,7 +351,7 @@ export function moveSelection(dir: 1 | -1, extend: boolean) {
   const { order, index, end, previous } = topology;
   const i = index.get(f);
   if (i === undefined) return;
-  // D-20261112-SU10 makes both directions sibling-subtree steps. Logseq's
+  // Both directions are sibling-subtree steps. Logseq's
   // select-block-up-down/get-next-block-non-collapsed-skip supplies the downward
   // skip; upward promotion also avoids stopping inside the preceding subtree.
   if (keyboardTopology !== topology.generation || keyboardPath.at(-1) !== i) keyboardPath = [i];
@@ -398,7 +368,7 @@ export function moveSelection(dir: 1 | -1, extend: boolean) {
     const lo = Math.min(i, ai), hi = Math.max(i, ai);
     // Only an ancestor inside the selected range counts: query rows may list a
     // folded parent after its child, and that parent is not selected.
-    for (let p = doc.byId[f]?.parent; p; p = doc.byId[p]?.parent) {
+    for (let p = node(f)?.parent; p; p = node(p)?.parent) {
       const at = index.get(p);
       if (at === undefined || at < lo || at > hi) break;
       skip = at;
@@ -437,7 +407,7 @@ export function expandBlockSelection(target?: OutlineSelectionTarget): boolean |
   if (target) {
     // Read the live roots once: a later result refresh must not change what Delete removes.
     const scope: OutlineScope = Object.create(target.scope, { roots: { value: [...target.scope.roots] } });
-    const id = scope.roots.find(id => !!doc.byId[id]);
+    const id = scope.roots.find(id => !!node(id));
     if (!id) return false;
     selectBlock(id, scope, target.surface);
     selectWhole({});
@@ -471,7 +441,7 @@ export function expandBlockSelection(target?: OutlineSelectionTarget): boolean |
   if (a === head && end[index.get(f)!] >= end[idx]) {
     // This subtree is already fully selected: climb to its parent, or to the
     // whole outline when the head is already a root (within the active scope).
-    const parent = doc.byId[head]?.parent ?? null;
+    const parent = node(head)?.parent ?? null;
     if (parent !== null && index.has(parent)) {
       head = parent;
     } else {
@@ -498,28 +468,7 @@ function selectWhole(marker: Whole | false) {
  * operation is all-or-nothing across read-only pages and preserves the visual
  * selection for repeated cycling. */
 export function cycleSelectionTasks(): boolean {
-  const ids = selectedIds().filter((id) => !!doc.byId[id]?.raw.trim());
-  if (!ids.length || ids.some((id) => !blockWritable(id))) return false;
-
-  const pages = [...new Set(ids.map((id) => doc.byId[id].page))];
-  pushUndo("cycle-task-sel", pages);
-  setDoc(
-    produce((state) => {
-      for (const id of ids) {
-        const node = state.byId[id];
-        if (!node) continue;
-        // OG cycle-todos! saves through with-timetracking. Reuse the shared
-        // old/new-raw transition without adding per-block undo or save work.
-        const format = formatForBlock(id);
-        writeRaw(state, id, cycleMarkerSmart(node.raw, workflow(), format, {
-          format, enabled: timetrackingEnabled(), withSeconds: logbookWithSecondSupport(),
-        }).raw);
-      }
-    })
-  );
-  // No block changes page: one independent edit per page (STEP3 §8).
-  for (const page of pages) markDirty(page, "save-block");
-  return true;
+  return cycleTasks(selectedIds());
 }
 
 /** Keep the active end of a keyboard selection on screen: as the user holds
@@ -553,64 +502,22 @@ function selectionRemovalSurvivor(): string | null {
   const last = roots.at(-1);
   if (!first || !last) return null;
   const { order, index, end } = selectionTopology();
-  return order[end[index.get(last)!] + 1] ?? order[index.get(first)! - 1] ?? doc.byId[first]?.parent ?? null;
+  return order[end[index.get(last)!] + 1] ?? order[index.get(first)! - 1] ?? node(first)?.parent ?? null;
 }
 
 function reselectSurvivingBlock(id: string | null, surface: string | undefined) {
   // An unowned selection (no registered surface) reselects as before: `undefined`
   // takes selectBlock's default surface.
-  if (id && doc.byId[id]) selectBlock(id, null, surface);
+  if (id && node(id)) selectBlock(id, null, surface);
   else clearSelection();
 }
 
-/** Run a selection's outline change: one undo entry, one store mutation, one
- *  save. A refusal stops before the undo entry. */
-function commitSelectionChange(change: OutlineChange, undoKind: string): void {
-  pushUndo(undoKind, outlineChangePages(change));
-  applyOutlineChange(change);
-  markOutlineDirty(change);
-}
-
 export function indentSelection() {
-  const ids = topSelected();
-  if (!ids.length || ids.some((id) => !blockWritable(id))) return;
-  const first = ids[0];
-  const newParent = previousBodySibling(first);
-  if (!newParent) return;
-  // A view rule: inside a scope, the new parent must be visible there.
-  if (activeSelectionScope && !scopedVisibleOrder(activeSelectionScope).includes(newParent)) return;
-  // Structural indent is single-page ONLY. The target (newParent) is on first's
-  // page; moving a block from another feed day under it would be a cross-page
-  // structural move (removal-before-add hazard) — and indenting under a different
-  // day's block is nonsensical anyway. So move only the selected blocks that are
-  // already on the target page.
-  const destPage = doc.byId[newParent].page;
-  const same = ids.filter((id) => doc.byId[id]?.page === destPage);
-  // The kernel refuses a page-header parent (GH #638), a cycle and the cap.
-  const change = outlineChange({ verb: "indent", keys: same }, [destPage]);
-  if ("refused" in change) {
-    if (change.refused === "depth_cap") pushToast(msg("selection-outline-is-too-deep-to-indent"), "error");
-    else noteOutlineRefusal(change.refused, "indent");
-    return;
-  }
-  commitSelectionChange(change, "indent-sel");
-  bumpCollapseEpochs([newParent]);
+  indentRoots(topSelected(), activeSelectionScope);
 }
 
 export function outdentSelection() {
-  const ids = topSelected();
-  if (!ids.length || ids.some((id) => !blockWritable(id))) return;
-  const parentId = doc.byId[ids[0]].parent;
-  if (parentId === null) return;
-  if (activeSelectionScope?.forceExpandedRoot === parentId) return;
-  // Single-page only (see indentSelection): outdent moves blocks to the
-  // grandparent, on ids[0]'s page — so restrict to the blocks already on that
-  // page. A selection outdents its blocks alone (`logical`).
-  const destPage = doc.byId[parentId].page;
-  const same = ids.filter((id) => doc.byId[id]?.page === destPage);
-  const change = outlineChange({ verb: "outdent", keys: same, logical: true }, [destPage]);
-  if ("refused" in change) return;
-  commitSelectionChange(change, "outdent-sel");
+  outdentRoots(topSelected(), activeSelectionScope);
 }
 
 export function deleteSelection() {
@@ -618,21 +525,11 @@ export function deleteSelection() {
   const blank = blankOutlineSelection();
   const survivor = blank ? null : selectionRemovalSurvivor();
   const surface = selectedSurfaceKey;
-  const ids = topSelected().filter((id) => doc.byId[id]);
+  const ids = topSelected().filter((id) => node(id));
   if (blank) clearSelection();
   if (!ids.length) return;
-  const pages = [...new Set(ids.map((id) => doc.byId[id].page))];
-  // One change for the whole selection — deleting each block separately fires a
-  // reactive update per block (15 reflows for 15 bullets); one mutation
-  // collapses it to a single update so the cut feels instant.
-  const change = outlineChange({ verb: "delete", keys: ids }, pages);
-  if ("refused" in change) return;
-  const notice = prepareReferenceChangeNotice(ids, true);
-  pushUndo(notice.tag, pages);
-  applyOutlineChange(change);
-  const ed = editingId();
-  if (ed && !doc.byId[ed]) endEdit("delete-selection");
-  markOutlineDirty(change);
+  const notice = deleteRoots(ids);
+  if (!notice) return;
   reselectSurvivingBlock(survivor, surface);
   notice.show();
 }
@@ -647,7 +544,7 @@ export function deleteSelection() {
  *  vets what a merge must not swallow (queries, embeds, sheets, highlights).
  *  Returns whether anything merged; the merged block stays selected. */
 export function mergeSelection(): boolean {
-  const ids = selectedIds().filter((id) => doc.byId[id]);
+  const ids = selectedIds().filter((id) => node(id));
   if (ids.length < 2) {
     pushToast(msg("selection-merge-needs-two-blocks"), "warn");
     return false;
@@ -659,38 +556,10 @@ export function mergeSelection(): boolean {
     pushToast(msg("selection-merge-not-in-results"), "warn");
     return false;
   }
-  const page = doc.byId[ids[0]].page;
-  if (ids.some((id) => doc.byId[id].page !== page)) {
-    pushToast(msg("selection-merge-one-page-only"), "warn");
-    return false;
-  }
-  if (ids.some((id) => !blockWritable(id))) {
-    pushToast(msg("selection-merge-read-only"), "warn");
-    return false;
-  }
-  const [survivor, ...absorbed] = ids;
-  // The same reference test as Backspace: an unknown count counts as referenced.
-  const referenced = absorbed.filter((id) => {
-    const durable = existingBlockId(doc.byId[id].raw, formatForBlock(id));
-    if (!durable) return false;
-    const count = captureReferenceChangeCount([durable]);
-    return typeof count !== "number" || count > 0;
-  });
-  const change = outlineChange({ verb: "merge_many", survivor, absorbed, referenced }, [page]);
-  if ("refused" in change) {
-    if (change.refused === "depth_cap") pushToast(msg("blocks-outline-is-too-deep-to-merge"), "error");
-    else if (change.refused === "referenced_identity") pushToast(msg("selection-merge-would-break-a-reference"), "error");
-    else if (change.refused === "cross_page_merge") pushToast(msg("selection-merge-one-page-only"), "warn");
-    else pushToast(msg("selection-merge-refused"), "error");
-    return false;
-  }
-  const transferred = change.notices.some((n) => n.kind === "id_transferred");
-  const notice = prepareReferenceChangeNotice(absorbed, false, transferred);
-  pushUndo(notice.tag, outlineChangePages(change));
-  applyOutlineChange(change);
-  markOutlineDirty(change);
-  selectBlock(survivor, scope, surface);
-  notice.show();
+  const merged = mergeBlocks(ids);
+  if (!merged) return false;
+  selectBlock(merged.survivor, scope, surface);
+  merged.show();
   return true;
 }
 
@@ -703,23 +572,27 @@ export function selectionMarkdown(): string {
     .join("\n");
 }
 
-/** Apply a context heading command to the active selection, falling back to the
- * pointer block only when no selection is active (master 6eea5b70c, GH #240).
+/** The blocks a heading command acts on: the active selection, falling back to
+ * the pointer block only when no selection is active (master 6eea5b70c, GH #240). */
+export function headingTargets(pointerId: string): string[] {
+  const selected = selectedIds();
+  return selected.length ? selected : [pointerId];
+}
+
+/** Apply a context heading command to `headingTargets(pointerId)`.
  * The preflight makes a mixed writable/read-only selection an exact no-op. */
 export function setSelectionHeading(pointerId: string, state: HeadingState): boolean {
-  const selected = selectedIds();
-  const ids = selected.length ? selected : [pointerId];
-  if (!ids.length || ids.some((id) => !blockWritable(id))) return false;
-  const changes = ids
-    .map((id) => ({ id, page: doc.byId[id].page, raw: rawWithHeading(doc.byId[id].raw, formatForBlock(id), state) }))
-    .filter((change) => change.raw !== doc.byId[change.id].raw);
-  if (!changes.length) return true;
-  const pages = [...new Set(changes.map((change) => change.page))];
-  pushUndo("heading-selection", pages);
-  setDoc(produce((stateDoc) => {
-    for (const change of changes) writeRaw(stateDoc, change.id, change.raw);
-  }));
-  // No block changes page: one independent edit per page (STEP3 §8).
-  for (const page of pages) markDirty(page, "save-block");
-  return true;
+  return setHeadings(headingTargets(pointerId), state);
+}
+
+/** Move every top-level selected block up/down by one slot, preserving the
+ *  selection; at a day boundary the whole group crosses into the adjacent day. */
+export async function moveSelectionItems(dir: 1 | -1) {
+  const binding = captureBinding();
+  return moveRoots(binding, topSelected(), dir); // document order: ids[0] topmost, last bottommost
+}
+
+/** The selection surface key of a pane's outline. */
+export function paneSurface(paneId: string): string {
+  return paneId === "main" ? "main" : `pane:${paneId}`;
 }

@@ -1,0 +1,38 @@
+# Graph operations over the core. Today it holds the PDF sidecar format: what
+# a sidecar holds, which key a PDF's files use and what its annotation page
+# holds after a save. Depends on the core crates only.
+[package]
+autotests = false
+name = "tine-ops"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+doctest = false
+
+[dependencies]
+tine-base = { path = "../tine-base" }
+tine-core = { path = "../tine-core" }
+tine-outline = { path = "../tine-outline" }
+tine-text = { path = "../tine-text" }
+lsdoc = { git = "https://github.com/martinkoutecky/lsdoc", tag = "v0.5.16" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+uuid = { workspace = true }
+
+[features]
+# Test-support helpers for downstream crates' tests; a shipped build never
+# enables it.
+test-faults = []
+
+[dev-dependencies]
+libc = "0.2"
+# The sidecar tests check written EDN with the query reader.
+tine-query = { path = "../tine-query" }
+
+# Keep all integration cases in one linked executable.
+[[test]]
+name = "integration"
+path = "tests/integration.rs"

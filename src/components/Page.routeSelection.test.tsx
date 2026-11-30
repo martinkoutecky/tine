@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../backend";
-import { resetStore, selectBlock, selectedIds, undo, extendFeedForScroll, mergeSelection, moveSelection } from "../document";
+import { resetStore, undo, extendFeedForScroll } from "../document";
+import { selectBlock, selectedIds, mergeSelection, moveSelection } from "../actions";
 import { pageToDto } from "../document/convert";
 import { mainPaneRouter, resetTabsToJournals, type PaneRouter } from "../router";
 import { PaneContext, resetPaneLayoutToSingle, setFocusedPaneId, splitPane, paneRouter } from "../panes";

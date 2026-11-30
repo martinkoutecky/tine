@@ -7,7 +7,7 @@
 use std::collections::{HashMap, HashSet};
 use std::io;
 use tine_core::model::{Format, PageDto, PageKind};
-use tine_core::pdf::{self, Highlight, PdfState};
+use tine_ops::pdf::{self, Highlight, PdfState};
 use tine_store::{
     Area, Content, FileId, FileRev, Input, PageHost, PageId, SaveBase, Store, StoreError,
 };

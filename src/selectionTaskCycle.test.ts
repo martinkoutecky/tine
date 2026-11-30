@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { backend } from "./backend";
-import { cycleSelectionTasks, flushAll, moveSelection, redo, resetStore, selectBlock, selectedIds, undo } from "./document";
+import { flushAll, redo, resetStore, undo } from "./document";
+import { cycleSelectionTasks, moveSelection, selectBlock, selectedIds } from "./actions";
 import { doc } from "./document/model";
 import { loadSingle } from "./document/workingSet";
 import { bindTestHost, submittedPages } from "./document/host/wiring.test.support";

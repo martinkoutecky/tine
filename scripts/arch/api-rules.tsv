@@ -3,3 +3,4 @@ tine-text	lsdoc::(ast|projection)::Projection\b	the parsed lsdoc tree is raw mat
 tine-text	 -> lsdoc(::(ast|projection))?$	re-exporting the lsdoc crate, or the module that holds its tree, hands the raw tree on
 tine-base	\btine_base::edn::(Form|Kind)\b	the EDN forms are the reader's raw material: the config owner answers with typed settings and Edn values, never the forms or their spans
 tine-names	^pub use .* -> tine_names\b	another crate re-exporting the names owner's items gives its answer a second path
+tine-ops	^pub use .* -> tine_ops\b	another crate re-exporting the operations owner's items gives its answer a second path

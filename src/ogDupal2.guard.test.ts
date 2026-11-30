@@ -21,10 +21,10 @@ it("I-12: imported outline construction and deletion use the outline kernel; pag
   // Block and selection deletion are the kernel's verb (outline-kernel M1).
   expect(blocks).toContain('outlineChange({ verb: "delete", keys: [id] }');
   expect(blocks).not.toMatch(/removeSubtree|delete s\.byId/);
-  const selection = read("src/document/edits/selection.ts");
+  const selection = read("src/document/edits/manyBlocks.ts");
   expect(selection).toContain('outlineChange({ verb: "delete", keys: ids }');
   expect(selection).not.toMatch(/removeSubtree|delete s\.byId/);
-  for (const name of ["blocks", "selection"]) expect(read(`src/document/edits/${name}.ts`)).not.toContain("const rm =");
+  for (const name of ["blocks", "manyBlocks"]) expect(read(`src/document/edits/${name}.ts`)).not.toContain("const rm =");
   const moves = read("src/document/edits/moves.ts");
   expect(moves).not.toContain("const reassign =");
   expect(moves.match(/\.page\s*=(?!=)/g)).toHaveLength(1);

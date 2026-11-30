@@ -21,6 +21,8 @@ tine-query = { path = "../tine-query" }
 tine-guide = { path = "../tine-guide" }
 tine-store = { path = "../tine-store" }
 tine-names = { path = "../tine-names" }
+# The PDF sidecar format the PDF operations read and write.
+tine-ops = { path = "../tine-ops" }
 # A block's read and its positions (`tine_text::block`); lsdoc only.
 tine-text = { path = "../tine-text" }
 serde = { workspace = true }
@@ -43,6 +45,7 @@ ring = "0.17"
 lsdoc = { git = "https://github.com/martinkoutecky/lsdoc", tag = "v0.5.16" }
 tine-core = { path = "../tine-core", features = ["test-counters", "test-faults"] }
 tine-store = { path = "../tine-store", features = ["test-faults"] }
+tine-ops = { path = "../tine-ops", features = ["test-faults"] }
 # The save step hooks (`atomic_file::on_step`) of the swap tests.
 tine-files = { path = "../tine-files", features = ["test-faults"] }
 tine-graph-features = { path = ".", features = ["test-faults"] }

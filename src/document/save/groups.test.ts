@@ -8,8 +8,9 @@
 // released/repeated reasons) left with engine.ts; the ledger names carriers.
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { backend } from "../../backend";
-import { cycleSelectionTasks, deleteSelection, ensurePageLoaded, extendSelectionTo, flushAll, flushPage, insertEmptyChildBlock,
-  isConflicted, loadFeed, moveBlocksRelative, pageByName, resetStore, selectBlock, setRaw, undo } from "../index";
+import { ensurePageLoaded, flushAll, flushPage, insertEmptyChildBlock,
+  isConflicted, loadFeed, moveBlocksRelative, pageByName, resetStore, setRaw, undo } from "../index";
+import { cycleSelectionTasks, deleteSelection, extendSelectionTo, selectBlock } from "../../actions";
 import { doc } from "../model";
 import { carryUnfinished } from "../edits/carry";
 import { journalTitle } from "../../journal";

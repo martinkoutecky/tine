@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { node, selectBlock, undo } from "../document";
+import { node, undo } from "../document";
+import { selectBlock } from "../actions";
 import { loadSingle } from "../document/workingSet";
 import { endEdit } from "../editorController";
 import { installKeybindings } from "../keybindings";

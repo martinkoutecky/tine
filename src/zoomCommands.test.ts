@@ -1,7 +1,8 @@
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { commandDefaults, paletteCommands, runGlobalCommand } from "./keybindings";
 import { loadSingle } from "./document/workingSet";
-import { clearSelection, resetStore, selectBlock } from "./document";
+import { resetStore } from "./document";
+import { clearSelection, selectBlock } from "./actions";
 import { openPage, resolveRouteBlock, route } from "./router";
 import { editingId, endEdit, startEditing } from "./editorController";
 import { focusPane, layoutPaneIds, paneRouter, resetPaneLayoutToSingle, splitRootAtEdge } from "./panes";

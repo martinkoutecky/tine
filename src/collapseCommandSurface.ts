@@ -1,6 +1,6 @@
 import { onCleanup } from "solid-js";
 import { clearOnBindingInvalidated } from "./binding";
-import { hasSelection, selectionScope } from "./document";
+import { hasSelection, selectionScope } from "./actions";
 
 /** Mounted secondary block occurrences expose the same fold contract to global
  * one-level commands as to their bullet arrows. Registrations die with the row. */

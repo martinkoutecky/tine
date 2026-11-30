@@ -1,5 +1,5 @@
 import { createContext, onCleanup, onMount, useContext } from "solid-js";
-import type { OutlineSelectionTarget } from "./document";
+import type { OutlineSelectionTarget } from "./actions";
 
 interface OutlineBoundary extends OutlineSelectionTarget {
   page?: string;

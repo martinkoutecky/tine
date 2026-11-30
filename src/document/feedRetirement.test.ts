@@ -3,7 +3,7 @@ import * as workingSet from "./workingSet";
 import { doc, pageByName } from "./model";
 import { initParser } from "../render/parse";
 import { endEdit, startEditing } from "../editorController";
-import { selectBlock, clearSelection } from "./edits/selection";
+import { selectBlock, clearSelection } from "../actions";
 import { tryFreezeGraphRewrite } from "./graphRewriteState";
 import { setRaw } from "./edits/blocks";
 import { withBlockMoving } from "./edits/moves";
