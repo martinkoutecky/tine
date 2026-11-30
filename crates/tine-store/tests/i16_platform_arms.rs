@@ -261,9 +261,12 @@ fn host_publication_witnesses_cover_exactly_the_five_shipped_targets() {
         // rename_replace's rename (D-20261031-MTIME).
         // The page replace's exchange (`PreparedWrite::swap`) adds three: its
         // per-target block (Unix, Windows refused, the stub), and the
-        // standalone refusal memory; the `exchange` it and the put-back share
-        // adds two: its per-target block and its call per Unix family.
-        ("../tine-files/src/atomic_file.rs", 14),
+        // standalone refusal memory; the `exchange` it and the directory's
+        // put-back share adds two: its per-target block and its call per Unix
+        // family. The custody of what the exchange displaced adds two Unix /
+        // not-Unix pairs: `is_node` (FIFO, socket and device kinds) and
+        // `unchanged` (the temp's identity).
+        ("../tine-files/src/atomic_file.rs", 16),
         // The Windows-only best-effort flush module adds a standalone arm, and
         // its process-wide flush counts (read by tine-store's storage report)
         // another.

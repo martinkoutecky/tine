@@ -31,11 +31,13 @@ whatever the page held at the exchange, which is read the same bounded way and
 compared with the base: equal, it is removed; a different regular file is
 moved without replacing to a visible conflict copy beside the page,
 `{stem} (Tine conflicted copy YYYY-MM-DD HH-MM-SS){ext}` (UTC; ` 2` to ` 9`
-appended when taken), which for a page in the pages or journals folder the
-conflict list pairs with the page as a sync copy. Anything that is not a
-regular file (a directory, a symlink, a FIFO, a socket) is exchanged straight
-back to the page path and the temporary renamed over it, so the answer is the
-ordinary rename's (a directory refuses it). So another program's write landing between the start of the comparison
+appended when taken), whose name carries the page's whole file name, so the
+conflict list's sync-copy rule names that page as its winner. A symlink, FIFO,
+socket or device node there is removed, as the ordinary rename would have
+replaced it. A directory there is put back: exchanged back to the page path,
+then Tine's own temporary is removed from the displaced name; the answer is
+the ordinary rename's error over a directory, and a failed exchange back is an
+error too. So another program's write landing between the start of the comparison
 and the exchange is kept in that copy and the save still counts as done. Where
 the file system refuses the exchange (remembered per device for the process),
 when a `.displaced` or copy name holding the page's whole file name cannot be
@@ -43,11 +45,12 @@ made (a cut name would pair the copy with another page), and on Windows, the rep
 window is still overwritten (the R1 window). A failure after the exchange
 leaves the displaced name in place and the save done; a crash between the move
 and the exchange, or after it, leaves it too. When the page host starts for a graph,
-every `.displaced` name in the pages and journals folders (with their
-subfolders) and the top of `logseq/` becomes such a conflict copy; nothing is
-deleted. One temporary file, two fsyncs and one rename per create (two per
-replace where the exchange is honoured, four when it displaced something that
-is not a regular file), whether the source is bytes or a
+each `.displaced` name in the pages and journals folders (with their
+subfolders) and the top of `logseq/` is taken by its kind: a regular file
+becomes such a conflict copy, a directory moves back to its page's name when
+nothing stands there, anything else stays; nothing is deleted. One temporary
+file, two fsyncs and one rename per create (two per replace where the exchange
+is honoured, three when it displaced a directory), whether the source is bytes or a
 byte-capped open file (on Windows a graph folder's rename is write-through and
 its directory is not flushed). Restore's directory-handle copy and a streamed
 create's stage use the fixed form `.tine-{kind}-{unique}.tmp` instead (matched

@@ -35,8 +35,8 @@ pub enum TempTag {
     /// A streamed capture into a new name.
     Capture,
     /// A replacing save's temp from its move before the exchange, then the
-    /// file the exchange displaced ([`PreparedWrite::publish_if`]); a leftover
-    /// is a conflict copy at launch ([`keep_displaced`]).
+    /// entry the exchange displaced ([`PreparedWrite::publish_if`]); launch
+    /// takes a leftover by its kind ([`keep_displaced`]).
     Displaced,
 }
 
@@ -493,7 +493,8 @@ pub enum Mode {
 /// file fsync, 1 rename, plus 1 directory fsync in
 /// [`PreparedWrite::publish_and_sync`] (the page host syncs the directory
 /// itself, for its witness). A guarded replace where the exchange is honoured
-/// adds 1 rename, 1 `symlink_metadata`, 1 bounded read and 1 unlink.
+/// adds 1 rename, 1 `symlink_metadata`, 1 bounded read and 1 unlink; every
+/// prepare adds 1 `fstat` of the temp.
 pub struct PreparedWrite {
     temporary: PathBuf,
     /// The temp's name from its move before the exchange, which then
@@ -503,6 +504,8 @@ pub struct PreparedWrite {
     /// name whole ([`carries_target`]); if not, no swap.
     swaps: bool,
     target: PathBuf,
+    /// The temp file as synced: what [`Self::restore_directory`] tells it by.
+    mine: Option<fs::Metadata>,
     /// The temp name no longer holds this write: published, or moved to
     /// `displaced`. `Drop` then removes nothing.
     published: bool,
@@ -525,11 +528,12 @@ impl PreparedWrite {
             .open(&temporary)
             .map_err(at("create temporary file"))?;
         let displaced = temp_path(target, seq, TempTag::Displaced);
-        let prepared = Self {
+        let mut prepared = Self {
             temporary,
             swaps: carries_target(&displaced, target),
             displaced,
             target: target.to_path_buf(),
+            mine: None,
             published: false,
         };
         let written = match source {
@@ -552,6 +556,7 @@ impl PreparedWrite {
         };
         count_write(written);
         sync_file_handle(&file).map_err(at("fsync temporary file"))?;
+        prepared.mine = file.metadata().ok();
         Ok(prepared)
     }
 
@@ -570,8 +575,8 @@ impl PreparedWrite {
     /// displaced name and exchanges it with the target, where the filesystem
     /// honours an exchange ([`Self::swap`]); the displaced file is then
     /// compared with `expected` again: equal, it is removed (`Done`);
-    /// different, it becomes a conflict copy beside the target (`Kept`); not
-    /// a regular file, it is exchanged back and the temp renamed over it.
+    /// different, it becomes a conflict copy beside the target (`Kept`); any
+    /// other kind as [`Self::keep`] says (a directory is put back).
     /// Where the exchange is refused, the temp is renamed over the target.
     /// On `Changed` the temporary file stays prepared, so the caller may
     /// publish again or drop it. The caller owns the directory sync.
@@ -692,27 +697,38 @@ impl PreparedWrite {
     }
 
     /// After the exchange: the displaced name holds what the target held at
-    /// that instant. A regular file equal to `expected` is removed (`Done`);
-    /// a different one is moved to a conflict copy beside the target
-    /// (`Kept`). The name already gone: `Done`. Every failure here is
-    /// `Kept { copy: None }`, the file left under its displaced name for
-    /// launch ([`keep_displaced`]): the target holds this write either way.
-    /// Anything that is not a regular file is put back ([`Self::put_back`]).
+    /// that instant, classified once. A regular file equal to `expected` is
+    /// removed (`Done`); a different one is moved to a conflict copy beside
+    /// the target (`Kept`), or stays under its name (`Kept { copy: None }`)
+    /// when that move or its read fails. A symlink, FIFO, socket or device
+    /// node, which the plain rename would have replaced, is unlinked
+    /// (`Done`; the unlink failing: `Kept { copy: None }`). A directory is put
+    /// back ([`Self::restore_directory`]). A failed inspection or an unknown
+    /// kind leaves the name alone: `Kept { copy: None }`. Nothing here
+    /// touches the target but a directory's one exchange back.
     fn keep(&self, expected: &[u8]) -> io::Result<Published> {
         let displaced = &self.displaced;
-        let equal =
+        let kind =
             match step(&self.target, "inspect").and_then(|()| fs::symlink_metadata(displaced)) {
-                Ok(metadata) if !metadata.is_file() => return self.put_back(),
-                kind => kind.and_then(|_| holds(displaced, expected)),
+                Ok(metadata) => metadata.file_type(),
+                Err(_) => return Ok(Published::Kept { copy: None }),
             };
-        let removed = match equal {
-            Ok(true) => fs::remove_file(displaced),
-            Ok(false) => {
-                return Ok(Published::Kept {
-                    copy: conflict_copy(displaced, &self.target).ok(),
-                })
+        let removed = if kind.is_dir() {
+            return self.restore_directory();
+        } else if kind.is_file() {
+            match holds(displaced, expected) {
+                Ok(true) => fs::remove_file(displaced),
+                Ok(false) => {
+                    return Ok(Published::Kept {
+                        copy: conflict_copy(displaced, &self.target).ok(),
+                    })
+                }
+                Err(error) => Err(error),
             }
-            Err(error) => Err(error),
+        } else if is_node(kind) {
+            fs::remove_file(displaced)
+        } else {
+            return Ok(Published::Kept { copy: None });
         };
         Ok(match removed {
             Err(error) if error.kind() != io::ErrorKind::NotFound => Published::Kept { copy: None },
@@ -720,20 +736,29 @@ impl PreparedWrite {
         })
     }
 
-    /// A displaced entry that is not a regular file (a directory, a symlink,
-    /// a FIFO, a socket) never leaves the page path: a second exchange puts
-    /// it back and the temp back under the displaced name, and the temp is
-    /// renamed over it as on a refused exchange, so the answer is the
-    /// rename's (a directory refuses it). Neither exchange unlinks anything;
-    /// a temp the rename leaves stays for launch. The exchange back failing
-    /// is `Kept { copy: None }`.
-    fn put_back(&self) -> io::Result<Published> {
-        if exchange(&self.displaced, &self.target).is_err() {
-            return Ok(Published::Kept { copy: None });
+    /// A directory displaced by the exchange is exchanged back to the target;
+    /// what that takes from the target then stands at the displaced name: the
+    /// temp as synced is removed, another regular file is moved to a conflict
+    /// copy (left where that fails), anything else is left. The answer is
+    /// the plain rename's over a directory, an error (the save is not done);
+    /// the exchange back failing is its own error.
+    fn restore_directory(&self) -> io::Result<Published> {
+        exchange(&self.displaced, &self.target)
+            .map_err(at("exchange the displaced directory back"))?;
+        match fs::symlink_metadata(&self.displaced) {
+            Ok(entry)
+                if entry.is_file() && self.mine.as_ref().is_some_and(|m| unchanged(m, &entry)) =>
+            {
+                let _ = fs::remove_file(&self.displaced);
+            }
+            Ok(entry) if entry.is_file() => {
+                let _ = conflict_copy(&self.displaced, &self.target);
+            }
+            _ => {}
         }
-        rename_replace(&self.displaced, &self.target)
-            .map_err(at("rename temporary file over target"))?;
-        Ok(Published::Done)
+        Err(at("rename temporary file over target")(
+            io::Error::from_raw_os_error(libc::EISDIR),
+        ))
     }
 
     fn rename(&mut self, create: bool) -> io::Result<()> {
@@ -771,8 +796,7 @@ pub enum Published {
     /// The target holds the new bytes, and the version the exchange displaced
     /// differed from the expected one: it is at `copy`, a conflict copy
     /// beside the target, or (`None`: a step after the exchange failed)
-    /// still under its displaced name, which [`keep_displaced`] takes at the
-    /// next launch.
+    /// still under its displaced name, for launch's rule ([`keep_displaced`]).
     Kept {
         copy: Option<PathBuf>,
     },
@@ -878,6 +902,40 @@ fn holds(path: &Path, expected: &[u8]) -> io::Result<bool> {
     Ok(current == expected)
 }
 
+/// Whether `kind` is a symlink, FIFO, socket or device node: an entry the
+/// plain rename replaces without touching what it names or holds.
+fn is_node(kind: fs::FileType) -> bool {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::FileTypeExt;
+        kind.is_symlink()
+            || kind.is_fifo()
+            || kind.is_socket()
+            || kind.is_block_device()
+            || kind.is_char_device()
+    }
+    #[cfg(not(unix))]
+    {
+        kind.is_symlink()
+    }
+}
+
+/// Whether `entry` is still the file `mine` describes, unwritten since: the
+/// same device and inode, length and modification time.
+fn unchanged(mine: &fs::Metadata, entry: &fs::Metadata) -> bool {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        let id = |m: &fs::Metadata| (m.dev(), m.ino(), m.len(), m.mtime(), m.mtime_nsec());
+        id(mine) == id(entry)
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = (mine, entry);
+        false
+    }
+}
+
 /// Move `displaced` with no-replace to a visible conflict copy beside `page`:
 /// `{stem} (Tine conflicted copy YYYY-MM-DD HH-MM-SS){ext}` in UTC, then the
 /// same with ` 2` to ` 9` inside the parentheses. The sync-copy
@@ -932,14 +990,18 @@ fn utc_stamp(time: std::time::SystemTime) -> String {
     )
 }
 
-/// Launch's rule for a save a crash interrupted after its tag move:
-/// every displaced-named file in `dir` (with `below`, also in every
-/// folder under it that is neither hidden nor a symlink, where no page
-/// lives) is moved to a conflict copy beside the page its name carries,
-/// uncompared and never removed; one the move cannot place (every copy name
-/// taken, an I/O error) stays. Returns the copies made. Cost: one listing
-/// per folder, no reads, one rename per leftover; no lock: every move is
-/// no-replace. Errs only when `dir` itself cannot be listed.
+/// Launch's rule for a save a crash interrupted after its tag move, for
+/// every displaced name in `dir` (with `below`, also in every folder under
+/// it that is neither hidden nor a symlink, where no page lives), by the
+/// kind its listing gives: a regular file is moved to a conflict copy
+/// beside the page its name carries, uncompared and never removed; a
+/// directory is moved back to that page's name when nothing stands there;
+/// anything else, and anything a move cannot place (every copy name taken,
+/// an I/O error), stays, with a fixed diagnostic line (no path: I-5).
+/// Launch never exchanges and never unlinks. Returns the copies made.
+/// Cost: one listing per folder, no reads, one rename per leftover; no
+/// lock: every move is no-replace. Errs only when `dir` itself cannot be
+/// listed.
 pub fn keep_displaced(dir: &Path, below: bool) -> io::Result<Vec<PathBuf>> {
     let (mut copies, mut folders) = (vec![], vec![]);
     let mut listing = Some(fs::read_dir(dir)?);
@@ -950,7 +1012,21 @@ pub fn keep_displaced(dir: &Path, below: bool) -> io::Result<Vec<PathBuf>> {
             let Some(name) = name.to_str() else { continue };
             match parse_temp_name(name) {
                 Some((page, tag)) if tag == TempTag::Displaced.suffix() => {
-                    copies.extend(conflict_copy(&entry.path(), &folder.join(page)).ok());
+                    let (path, page) = (entry.path(), folder.join(page));
+                    let placed = match entry.file_type() {
+                        Ok(kind) if kind.is_file() => conflict_copy(&path, &page)
+                            .map(|copy| copies.push(copy))
+                            .is_ok(),
+                        Ok(kind) if kind.is_dir() => {
+                            super::no_replace::move_file_noreplace(&path, &page).is_ok()
+                        }
+                        _ => false,
+                    };
+                    if !placed {
+                        tine_base::diag_line::diagnostic_line(
+                            "A displaced entry stays under its hidden .displaced name",
+                        );
+                    }
                 }
                 None if below
                     && !name.starts_with('.')

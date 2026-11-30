@@ -161,12 +161,19 @@ const KINDS: [&str; 8] = [
 /// its link targets beside it.
 #[cfg(unix)]
 fn install(page: &Path, kind: &str) -> io::Result<()> {
+    fs::remove_file(page)?;
+    install_at(page, kind)
+}
+
+/// Make an entry of `kind` at the free name `path`, with its link targets
+/// beside it.
+#[cfg(unix)]
+fn install_at(page: &Path, kind: &str) -> io::Result<()> {
     use std::os::unix::{ffi::OsStrExt, fs::symlink};
     let dir = page.parent().unwrap();
     fs::write(dir.join("linked.md"), b"LINKED")?;
     fs::create_dir_all(dir.join("folder"))?;
     fs::write(dir.join("folder/inside.md"), b"INSIDE")?;
-    fs::remove_file(page)?;
     match kind {
         "file" => fs::write(page, EXT),
         "empty dir" => fs::create_dir(page),
@@ -219,47 +226,195 @@ fn tree(dir: &Path) -> Vec<(String, String)> {
     out
 }
 
-/// For every kind of entry that can stand at the page path when the
-/// exchange runs, against develop's answer (its rename of the temp over
-/// whatever stands there): a regular file is kept as one conflict copy;
-/// anything else never leaves the page path: the answer (published or the
-/// rename's error) and the visible tree, a directory's notes included, are
-/// develop's.
+/// The hidden names left in `dir`.
+#[cfg(unix)]
+fn hidden(dir: &Path) -> Vec<String> {
+    names(dir)
+        .into_iter()
+        .filter(|n| n.starts_with('.'))
+        .collect()
+}
+
+/// Another program's change at the page path between the exchange and the
+/// inspection of what it displaced: P then held Tine's temp.
+#[cfg(unix)]
+#[derive(Clone, Copy, Debug)]
+enum Later {
+    None,
+    /// A directory with a note replaces P.
+    Folder,
+    /// A regular file replaces P: `EXT`, or Tine's own bytes in a new file.
+    File(&'static [u8]),
+    /// P is renamed away.
+    Gone,
+}
+
+#[cfg(unix)]
+fn later(page: &Path, change: Later) -> io::Result<()> {
+    let aside = page.with_file_name("aside");
+    match change {
+        Later::None => Ok(()),
+        Later::Folder => {
+            fs::rename(page, &aside)?;
+            fs::create_dir(page)?;
+            fs::write(page.join("late.md"), b"LATE")
+        }
+        Later::File(bytes) => {
+            fs::write(&aside, bytes)?;
+            fs::rename(&aside, page)
+        }
+        Later::Gone => fs::rename(page, aside),
+    }
+}
+
+/// The displaced-entry custody table, live and at launch, for every kind of
+/// entry the exchange can displace. Live (`publish_if`, the entry installed
+/// at P before the exchange, then `later` at P): a regular file is one
+/// conflict copy; a symlink, FIFO or socket is gone as develop's rename
+/// replaced it, and nothing touches P after the exchange; a directory is
+/// put back with its notes and the answer is develop's rename error, Tine's
+/// temp is removed, a later regular file at P becomes a conflict copy, and
+/// a failed exchange back is an error. In each the visible tree and the
+/// answer are develop's (its rename, then the later change), and no hidden
+/// name is left but a directory that could not go back. Not in the table:
+/// a later folder at P while a directory was displaced (it is left at H). Launch
+/// (`keep_displaced`, the entry under the displaced name, P absent or
+/// present): a regular file is a copy; a directory goes back to an absent
+/// P, else stays; anything else stays.
 #[cfg(unix)]
 #[test]
-fn every_kind_of_displaced_entry_matches_develop_or_is_kept() {
+fn displaced_entry_custody_table() {
     let mut differ = vec![];
-    for kind in KINDS {
+    let dirs = ["empty dir", "dir with a note"];
+    let mut cells: Vec<(&str, Later)> = KINDS.iter().map(|&kind| (kind, Later::None)).collect();
+    // A later folder at P when a directory was displaced is outside the
+    // table: the exchange back leaves it at H.
+    for kind in KINDS
+        .iter()
+        .filter(|kind| **kind != "file" && !dirs.contains(kind))
+    {
+        cells.push((kind, Later::Folder));
+    }
+    for kind in dirs {
+        cells.extend([
+            (kind, Later::File(EXT)),
+            (kind, Later::File(MINE)),
+            (kind, Later::Gone),
+        ]);
+    }
+    for (kind, change) in cells {
         let (dir, page) = fixture();
         let mut prepared = prepare(&page);
         let installed = page.clone();
         on_step(&page, "exchange", move || install(&installed, kind));
+        let changed = page.clone();
+        on_step(&page, "inspect", move || later(&changed, change));
         let published = prepared.publish_if(Some(BASE), || Ok(()));
+        let displaced = prepared.displaced.clone();
         drop(prepared);
+        let cell = format!("live {kind} {change:?}");
         if kind == "file" {
             let copy = the_copy_among(dir.path(), &["a.md", "folder", "linked.md"]);
-            assert_eq!(
-                published.unwrap(),
-                Published::Kept {
-                    copy: Some(copy.clone())
-                }
-            );
-            assert_eq!(fs::read(&copy).unwrap(), EXT);
-            assert_eq!(fs::read(&page).unwrap(), MINE);
+            let kept = Published::Kept {
+                copy: Some(copy.clone()),
+            };
+            if (published.ok(), fs::read(&copy).ok()) != (Some(kept), Some(EXT.to_vec())) {
+                differ.push(cell.clone());
+            }
             continue;
         }
+        let is_dir = dirs.contains(&kind);
+        // Develop: the rename of the temp over the entry, then the change.
         let (develop, base_page) = fixture();
         install(&base_page, kind).unwrap();
         let side = develop.path().join(".temp");
         fs::write(&side, MINE).unwrap();
         let renamed = rename_replace(&side, &base_page).map(|()| Published::Done);
+        if !is_dir {
+            later(&base_page, change).unwrap();
+        }
+        let mut theirs = (renamed.map_err(|e| e.kind()), tree(develop.path()));
         let ours = (published.map_err(|e| e.kind()), tree(dir.path()));
-        let theirs = (renamed.map_err(|e| e.kind()), tree(develop.path()));
-        if ours != theirs {
-            differ.push(format!("{kind}: {ours:?}\n  develop: {theirs:?}"));
+        let mut left = hidden(dir.path());
+        match change {
+            // The directory stays at P; the later file is one copy beside it.
+            Later::File(bytes) if is_dir => {
+                let mut copies = names(dir.path());
+                copies.retain(|name| name.starts_with("a (Tine conflicted copy "));
+                let name = match copies.as_slice() {
+                    [one] => one.clone(),
+                    _ => format!("one copy, not {copies:?}"),
+                };
+                theirs
+                    .1
+                    .push((name, String::from_utf8(bytes.to_vec()).unwrap()));
+                theirs.1.sort();
+            }
+            // The exchange back fails: an error, the directory still at H.
+            Later::Gone if is_dir => {
+                theirs.0 = Err(io::ErrorKind::NotFound);
+                theirs.1.retain(|(name, _)| !name.starts_with("a.md"));
+                theirs.1.push(("aside".into(), "MINE".into()));
+                theirs.1.sort();
+                left.retain(|name| *name != displaced.file_name().unwrap().to_str().unwrap());
+            }
+            _ => {}
+        }
+        if ours != theirs || !left.is_empty() {
+            differ.push(format!(
+                "{cell}: {ours:?} hidden {left:?}\n  develop: {theirs:?}"
+            ));
+        }
+    }
+    for kind in KINDS {
+        for present in [false, true] {
+            let dir = tempfile::tempdir().unwrap();
+            let page = dir.path().join("a.md");
+            if present {
+                fs::write(&page, BASE).unwrap();
+            }
+            let held = temp_path(&page, 7, TempTag::Displaced);
+            install_at(&held, kind).unwrap();
+            let before = tree_of(&held);
+            let copies = keep_displaced(dir.path(), false).unwrap();
+            let cell = format!("launch {kind} present {present}");
+            let page_now = fs::symlink_metadata(&page).ok().map(|m| m.is_dir());
+            let ok = match kind {
+                "file" => {
+                    copies.len() == 1
+                        && fs::read(&copies[0]).unwrap() == EXT
+                        && !held.exists()
+                        && page_now == present.then_some(false)
+                }
+                _ if dirs.contains(&kind) && !present => {
+                    copies.is_empty()
+                        && fs::symlink_metadata(&held).is_err()
+                        && page_now == Some(true)
+                        && tree_of(&page) == before
+                }
+                _ => {
+                    copies.is_empty()
+                        && tree_of(&held) == before
+                        && page_now == present.then_some(false)
+                        && (!present || fs::read(&page).unwrap() == BASE)
+                }
+            };
+            if !ok {
+                differ.push(format!("{cell}: copies {copies:?}, page {page_now:?}"));
+            }
         }
     }
     assert!(differ.is_empty(), "{}", differ.join("\n"));
+}
+
+/// The kind of the entry at `path`, unfollowed, and for a directory its tree.
+#[cfg(unix)]
+fn tree_of(path: &Path) -> Option<(String, Vec<(String, String)>)> {
+    let kind = fs::symlink_metadata(path).ok()?.file_type();
+    Some(match kind.is_dir() {
+        true => ("dir".into(), tree(path)),
+        false => (format!("{kind:?}"), vec![]),
+    })
 }
 
 /// The one file beside the `fixed` names, which must be a conflict copy of

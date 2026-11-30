@@ -395,13 +395,13 @@ mutations = "libc::renameatx_np=1, libc::syscall=1"
 
 [[site]]
 file = "crates/tine-files/src/atomic_file.rs"
-fn = "PreparedWrite::put_back"
+fn = "PreparedWrite::restore_directory"
 domain = "primitive"
 guard = ""
 test = ""
 oracle = false
-note = "Shared I/O primitive; target policy belongs to the caller. Own body is censused separately; no independent oracle claim. A displaced entry that is not a regular file is exchanged back to the page path and the temp renamed over it as develop's rename; tested by every_kind_of_displaced_entry_matches_develop_or_is_kept."
-mutations = "rename_replace=1"
+note = "Shared I/O primitive; target policy belongs to the caller. Own body is censused separately; no independent oracle claim. A displaced directory is exchanged back to the page path; then only the temp as synced is removed from the displaced name, never anything at the page path; tested by displaced_entry_custody_table."
+mutations = "fs::remove_file=1"
 
 [[site]]
 file = "crates/tine-files/src/atomic_file.rs"
@@ -410,8 +410,18 @@ domain = "primitive"
 guard = ""
 test = ""
 oracle = false
-note = "Shared I/O primitive; target policy belongs to the caller. Own body is censused separately; no independent oracle claim. Removes only the displaced file that equals the expected base."
-mutations = "fs::remove_file=1"
+note = "Shared I/O primitive; target policy belongs to the caller. Own body is censused separately; no independent oracle claim. Removes only the displaced file that equals the expected base, or a displaced symlink, FIFO, socket or device node the plain rename would have replaced; tested by displaced_entry_custody_table."
+mutations = "fs::remove_file=2"
+
+[[site]]
+file = "crates/tine-files/src/atomic_file.rs"
+fn = "keep_displaced"
+domain = "primitive"
+guard = ""
+test = ""
+oracle = false
+note = "Shared I/O primitive; target policy belongs to the caller. Own body is censused separately; no independent oracle claim. Launch moves a leftover displaced directory back to its page name with no-replace (never over an entry), and never exchanges or unlinks; tested by displaced_entry_custody_table."
+mutations = "no_replace::move_file_noreplace=1"
 
 [[site]]
 file = "crates/tine-files/src/atomic_file.rs"

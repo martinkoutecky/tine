@@ -828,9 +828,9 @@ impl HostIo for ProductionIo {
         // the directories of those sources' chains keep evidence (identity and
         // result): with no decided source the pass is the plain one above.
         // First, a save a crash interrupted after its temp took its displaced
-        // name left that file: each in the pages and journals trees and the
-        // top of `logseq/` becomes a conflict copy. One that cannot be listed
-        // or moved stays for the next launch.
+        // name left that entry: each in the pages and journals trees and the
+        // top of `logseq/` is taken by `keep_displaced`'s rule. One that
+        // cannot be listed or moved stays for the next launch.
         if let Some(store) = self.store.upgrade() {
             let config = store.graph.current_config();
             let areas = [&config.pages_dir, &config.journals_dir];
