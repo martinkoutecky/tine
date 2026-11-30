@@ -149,7 +149,7 @@ describe("S4 installation gate and the took-answer rule", () => {
     const { doc, client } = ctx;
     await opened(ctx, "P", 3);
     doc.pushHeld.add("P");
-    client.receive(mail(7, KEY, mailPage(5, { kind: "page", dto: page("P", "external", "r5") })));
+    client.receive(mail(7, KEY, mailPage(5, { kind: "page", dto: page("P", "external", "r5") }, { disk: { kind: "file", rev: "r5" } })));
     client.receive(mail(7, KEY, mailPage(5, { kind: "unchanged" })));
     client.release("P");
     expect([versionOf(client, "P"), doc.text("P"), heldVersion(client, "P")]).toEqual([3, "a", 5]);
@@ -283,7 +283,7 @@ describe("S5 edit-intent acquisition and baseline provenance", () => {
     const ctx = await setup();
     await closed(ctx, () => {
       ctx.doc.pushHeld.add("P");
-      ctx.client.receive(mail(7, KEY, mailPage(5, { kind: "page", dto: page("P", "external", "r5") })));
+      ctx.client.receive(mail(7, KEY, mailPage(5, { kind: "page", dto: page("P", "external", "r5") }, { disk: { kind: "file", rev: "r5" } })));
     });
     expect(await reopenWithInput(ctx, [5, { kind: "page", dto: page("P", "external", "r5") }, { disk: { kind: "file", rev: "r5" } }])).toBe(0);
     expect(ctx.doc.text("P")).toBe("typed early");

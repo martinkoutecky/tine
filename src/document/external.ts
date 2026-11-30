@@ -5,7 +5,7 @@ import { changeSummary } from "../changeSummary";
 import { changeKeyPending } from "../changeKeys";
 import { backend, type GraphChange, type GraphAnswersChange } from "../backend";
 import { captureBinding, bindingCurrent } from "../binding";
-import { conflictPolicyAlwaysAsk, holdExternalChange, installHeldExternalChangeApplier } from "../conflictPolicy";
+import { installHeldExternalChangeApplier } from "../conflictPolicy";
 import { pushToast } from "../toasts";
 import { bindingOwner, latestOwner, readOwned } from "../owned";
 import { reportUiFailure } from "../uiFailure";
@@ -16,7 +16,7 @@ import { admitRead, invalidatePageRead, invalidatePageReadKey } from "./readAdmi
 import { graphRewriteFrozen } from "./graphRewriteState";
 import { acceptHeldPush, hostHolds, isConflicted } from "./host/wiring";
 import { deferExternalReload, installDeferredReloadReplay } from "./deferredReload";
-import { forgetPage, rekeyPageIdentityByPath, reloadDisposition, reloadPageIfStillSafe, reportPageLoadRefusal, restoreTodayJournalInFeed } from "./workingSet";
+import { alwaysAskHolds, forgetPage, rekeyPageIdentityByPath, reloadDisposition, reloadPageIfStillSafe, reportPageLoadRefusal, restoreTodayJournalInFeed } from "./workingSet";
 
 /** Route and feed actions belong to the app; the document module owns the
  * decision to call them. The snapshot keeps one watcher event on one UI view. */
@@ -176,10 +176,7 @@ async function applyObservedChange(c: GraphChange, ui: ExternalChangeUi | undefi
   // "Always ask": reached only after the conflict/skip branches, so it turns
   // the one SILENT case (a loaded, clean page) into an asked one and changes
   // nothing that already asked or deferred.
-  if (!bypassPolicy && conflictPolicyAlwaysAsk() && pageByName(currentName)) {
-    holdExternalChange(currentName, c);
-    return;
-  }
+  if (!bypassPolicy && alwaysAskHolds(currentName, null, c)) return;
   if (pageByName(currentName) || ui?.pageOpen(c.name)) {
     const exact = c.path && loadedName && (own || loadedName !== c.name) ? c.path : null;
     let disappeared = false;

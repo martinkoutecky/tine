@@ -1,7 +1,7 @@
 import { type PageDto, type BlockDto, type PageKind } from "../types";
 import { activatePageInstance, pageInstanceGenerations, retirePageInstance } from "./instance";
 import { baseRevFor, deletePageOnDisk, forgetSaveState, hostBlocksReload, hostHolds, isConflicted, pageFrozen, rekeyPage, releaseHolds, setBaseRev, unsettledPages, untombstone } from "./host/wiring";
-import { clearCollapseEpochs, doc, hydrateWorkingSet, setDoc, setPageKind, writeWholePages, FeedPage, pageByName, pageReadOnly } from "./model";
+import { clearCollapseEpochs, doc, hydrateWorkingSet, setDoc, setPageKind, writeWholePages, pageByName, pageReadOnly, type ReadonlyFeedPage } from "./model";
 import { batch } from "solid-js";
 import { produce } from "solid-js/store";
 import { purgePageNodes, toFeedPage, reconcileLoadedPage, emptyPage, foldMarkedPageHeader, formatOfFile } from "./convert";
@@ -30,6 +30,9 @@ import { dbg } from "../debug";
 import { msg, type UiText } from "../i18n";
 import { topSelected } from "./edits/selection";
 import { admitRead, invalidatePageRead } from "./readAdmission";
+import { conflictPolicyAlwaysAsk, holdExternalChange } from "../conflictPolicy";
+import type { GraphChange } from "../backend";
+import type { Content } from "./host/client";
 
 let publishIdentityNavigation: ((from: PageTarget, to: PageTarget) => void) | null = null;
 /** The UI installs the exact-path route, tab, Recent and sidebar rewrite. */
@@ -159,14 +162,18 @@ function dtoHasSameEditor(dto: PageDto, id: string): boolean {
  * file when the page had none and the host supplies file content. A no-file
  * reply's path is only a creation proposal. Only `host/wiring.ts` calls this. */
 export function installPageContent(name: string, dto: PageDto | null, path?: string | null): void {
+  upsertPage(hostPageText(name, dto, path));
+}
+
+function hostPageText(name: string, dto: PageDto | null, path?: string | null): PageDto & { id?: string } {
   const page = pageByName(name);
   // "No file" is held in the format of the file it will be written to, as a
   // created page is (ORG-CREATED-FORMAT): on an Org graph the host resolves a
   // new page to `.org`, so its first edits must be spelled as Org.
   const file = page?.id ?? path ?? null;
   const text = dto ?? emptyPage(name, page?.kind ?? "page", file ? formatOfFile(file) : page?.format);
-  upsertPage({ ...text, name, kind: dto?.kind ?? page?.kind ?? text.kind, title: page?.title ?? text.title,
-    id: page?.id ?? (dto ? path ?? undefined : undefined), rev: dto ? dto.rev : null });
+  return { ...text, name, kind: dto?.kind ?? page?.kind ?? text.kind, title: page?.title ?? text.title,
+    id: page?.id ?? (dto ? path ?? undefined : undefined), rev: dto ? dto.rev : null };
 }
 
 type CarriedEditor = { context: ReturnType<typeof captureHistoryEditorContext>; ownId: string | null; path: number[] };
@@ -221,7 +228,7 @@ function reopenEditor(pageName: string, carried: CarriedEditor): void {
  *  i.e. a self-write echo, not a real external change. Lets `upsertPage` skip a
  *  needless reload that would otherwise reset block identities and invalidate the
  *  undo history for content we already hold. */
-function pageContentMatches(dto: PageDto & { id?: string }, page: FeedPage): boolean {
+function pageContentMatches(dto: PageDto & { id?: string }, page: ReadonlyFeedPage): boolean {
   if ((dto.id ?? "") !== (page.id ?? "")) return false;
   if ((dto.format ?? "md") !== page.format) return false;
   // An open page-header editor is the pre-block shown as a root (J5): compare
@@ -620,14 +627,30 @@ export function resetStore() {
 function upsertUnlessDirty(dto: PageDto & { id?: string }): PageLoadRefusal | null {
   const refusal = slotRefusal(dto);
   if (refusal) return refusal;
-  const disp = pageByName(dto.name) ? reloadDisposition(dto.name, dto.id ?? null) : "reload";
+  const loaded = pageByName(dto.name);
+  const disp = loaded ? reloadDisposition(dto.name, dto.id ?? null) : "reload";
   // A held page ("skip") keeps its loaded copy, and the declined read replays
   // through the watcher's deferred reload once the hold releases, so a feed or
   // navigation read landing mid-hold is never silently dropped (master
   // ba80a151e). A "conflict" page's own save settles it.
   if (disp === "skip" && (dto.rev == null || dto.rev !== baseRevFor(dto.name))) deferExternalReload(dto.name, { name: dto.name, kind: dto.kind, path: dto.id, created: false, removed: false });
-  if (disp === "reload") upsertPage(dto);
+  // "Always ask" keeps a loaded copy of the same file; the bar offers the read.
+  if (disp === "reload" && !((loaded?.id ?? "") === (dto.id ?? "") && alwaysAskHolds(dto.name, { kind: "page", dto }))) upsertPage(dto);
   return null;
+}
+
+/** "Always ask" (conflictPolicy.ts), decided only here: whether loaded page
+ * `name` keeps its shown text instead of `incoming`, the text a path would
+ * install as this page's file (null: a watcher event, not read yet). Text
+ * equal to the shown text holds nothing; that `incoming` is the same file is
+ * the caller's to know. A hold records `change` for the bar (default: a
+ * change to the page's file). O(page blocks). */
+export function alwaysAskHolds(name: string, incoming: Content | null, change?: GraphChange): boolean {
+  const page = pageByName(name);
+  if (!page || !conflictPolicyAlwaysAsk()) return false;
+  if (incoming && pageContentMatches(hostPageText(name, incoming.kind === "page" ? incoming.dto : null), page)) return false;
+  holdExternalChange(name, change ?? { name, kind: page.kind, path: page.id, created: false, removed: false });
+  return true;
 }
 
 export type ReloadDisposition = "reload" | "conflict" | "skip";
