@@ -3,7 +3,8 @@ import { render } from "solid-js/web";
 import { backend } from "../backend";
 import { bumpDataRev, bumpGraphEpoch } from "../graphSession";
 import { patchPageIndex, resetPageIndex } from "../pageIndex";
-import { resetTabsToJournals, route } from "../router";
+import { resetTabsToJournals, route, tabRoute } from "../router";
+import { focusedRouter } from "../panes";
 import type { PaneRouter } from "../router";
 import { resetLeftSidebarSections, setLeftSidebarOpen } from "../ui";
 import type { PageInventoryEntry } from "../types";
@@ -39,8 +40,8 @@ const column = (host: HTMLElement, label: string) =>
   [...host.querySelectorAll<HTMLElement>(".all-pages-col")].find((el) => el.textContent?.startsWith(label))!;
 
 function stubRouter() {
-  return { openPageTarget: vi.fn(), openPageTargetInNewTab: vi.fn() } as unknown as PaneRouter & {
-    openPageTarget: ReturnType<typeof vi.fn>; openPageTargetInNewTab: ReturnType<typeof vi.fn>;
+  return { openPageTarget: vi.fn(), openInNewTab: vi.fn() } as unknown as PaneRouter & {
+    openPageTarget: ReturnType<typeof vi.fn>; openInNewTab: ReturnType<typeof vi.fn>;
   };
 }
 
@@ -459,8 +460,12 @@ describe("the All Pages view", () => {
     const first = host.querySelector<HTMLElement>(".all-pages-open")!;
     first.click();
     expect(router.openPageTarget).toHaveBeenCalledWith({ name: "Alpha", pageKind: "page", path: "pages/Alpha.md" });
+    // A background tab opens in the focused pane, whichever pane the view is in (GH #87).
+    const before = focusedRouter().tabs().length;
     first.dispatchEvent(new MouseEvent("click", { bubbles: true, ctrlKey: true }));
-    expect(router.openPageTargetInNewTab).toHaveBeenCalledWith({ name: "Alpha", pageKind: "page", path: "pages/Alpha.md" });
+    expect(router.openInNewTab).not.toHaveBeenCalled();
+    expect(focusedRouter().tabs().length).toBe(before + 1);
+    expect(tabRoute(focusedRouter().tabs().at(-1)!)).toEqual({ kind: "page", name: "Alpha", pageKind: "page", path: "pages/Alpha.md" });
     dispose();
   });
 });

@@ -1,0 +1,114 @@
+// The one door that opens a page or a block somewhere: here, in a new tab (foreground or background), in the
+// other pane, or in the right sidebar. Every link, menu item and command that opens a page or block at a
+// destination calls `open`; the router, pane and sidebar verbs behind it are its backends.
+//
+// GH #283: ONE modified-click decision for internal page/block links (`whereOf`), used by every surface (main
+// content, references, query results, search results, Favorites, Recent, namespaces), so destinations can only
+// be chosen here, not drifted per surface:
+//
+//   plain click                      → here (the surface's ordinary navigation);
+//   Shift+click                      → right sidebar (Tine's convention);
+//   Ctrl(Win/Linux)/Cmd(macOS)+click → background tab;
+//   middle-click (per-surface aux)   → background tab;
+//   Alt+click                        → the other pane (GH #438).
+//
+// The Alt destination is the fourth step of GH #288's switcher ladder: Search and Quick Switcher rows long
+// opened the other pane on Alt+click/Alt+Enter, and ordinary links had no mouse+modifier route to it after #283
+// gave Ctrl/Cmd+click to background tabs. Interfaces stay modifier-free: there is no setting for this contract.
+//
+// Modifier precedence mirrors the switcher's guard chain (GH #288): a PURE Shift keeps the sidebar and a PURE
+// Ctrl/Cmd keeps the background tab; Alt claims every chord it participates in (Shift+Alt and Ctrl+Alt
+// included), and combined modifiers without Alt (shift+ctrl) keep plain-click meaning, so no novel chord shadows
+// the established ones.
+//
+// GH #207 made the two halves around the click decision equally shared: `linkMouseDown` (the
+// default-suppression a gesture needs BEFORE the click finishes) and `linkAuxClick` (the completed middle-click).
+// Surfaces that skipped either half showed browser autoscroll / PRIMARY-paste or plain-click-only behavior
+// instead of the contract.
+import { blockRef } from "../document";
+import { resolvePageTarget, type PageTarget, type PaneRouter } from "../router";
+import { focusedRouter, openRouteInOtherPane } from "../panes";
+import { openBlockInSidebar, openPageInSidebar } from "../ui";
+import { refClickZoom } from "../copySettings";
+
+/** Where an open lands: in place, a new foreground tab, a new background tab, the other pane, the right sidebar. */
+type Where = "here" | "tab" | "background" | "pane" | "sidebar";
+/** A page, or a block on it when `block` is set (`blockPos` names an ID-less block by position). */
+type OpenTarget = PageTarget & { block?: string; blockPos?: number[] };
+interface OpenOptions {
+  /** The pane router a site's "here" and "tab" use; the focused pane when absent. */
+  router?: PaneRouter;
+  /** The pane an other-pane open is taken from; the focused pane when absent. */
+  source?: string;
+  /** How a block opens here: zoomed in (default), in place in its page, or as the ref-click-zoom setting says. */
+  show?: "zoom" | "in-page" | "ref";
+}
+
+/** The destination a click's modifiers mean ("tab" is never a gesture). */
+function whereOf(e: Pick<MouseEvent, "shiftKey" | "ctrlKey" | "metaKey" | "altKey">): Exclude<Where, "tab"> {
+  if (e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) return "sidebar";
+  if (!e.shiftKey && (e.ctrlKey || e.metaKey) && !e.altKey) return "background";
+  if (e.altKey) return "pane";
+  return "here";
+}
+
+/** The mousedown half of the contract: suppress the browser defaults that the destinations replace —
+ *  shift-range text selection when Shift+click opens the sidebar (GH #42), and middle-button autoscroll
+ *  (Windows) / PRIMARY-paste (Linux) when middle-click opens a background tab. Every internal-link surface runs
+ *  its onMouseDown through this so the suppression cannot drift per surface (GH #207). */
+function linkMouseDown(e: Pick<MouseEvent, "shiftKey" | "button" | "preventDefault">): void {
+  if (e.shiftKey || e.button === 1) e.preventDefault();
+}
+
+/** The mousedown half for a control that takes a page link's middle-click but keeps its own Shift-click (the
+ *  Journals toolbar button and overflow row, GH #1050): suppresses only middle-button autoscroll / PRIMARY-paste. */
+function middleClickMouseDown(e: Pick<MouseEvent, "button" | "preventDefault">): void {
+  if (e.button === 1) e.preventDefault();
+}
+
+/** The auxclick half: a completed middle-click resolves to the background-tab destination on EVERY
+ *  internal-link surface (GH #207). `openBackground` is the surface's own tab-opening action. Returns true when
+ *  the event was consumed, so surfaces that also stopPropagation can do so conditionally. */
+function linkAuxClick(e: Pick<MouseEvent, "button" | "preventDefault">, openBackground: () => void): boolean {
+  if (e.button !== 1) return false;
+  e.preventDefault();
+  openBackground();
+  return true;
+}
+
+/** Open a page or a block at `where`. A string is a loaded block's id. The target passes through with the
+ *  fields the caller gives; a page target (no block) opens under the name `resolvePageTarget` gives, applied
+ *  once by the verb that opens it; a block target is never renamed. A background tab always opens in the
+ *  focused pane, not necessarily the one holding the link (GH #87; the pane tracker in ui.ts keeps the active
+ *  pane across a middle-button press). Synchronous. Opening a block in the sidebar, a tab or the other pane
+ *  writes nothing: OG stamps an `id::` only when a reference is created, and an ID-less block travels by
+ *  position (`blockPos`, GH #623). An in-page block open may later save the ancestors it expands. */
+function open(target: OpenTarget | string, where: Where = "here", opts: OpenOptions = {}): void {
+  const t = typeof target === "string" ? loadedBlock(target) : target;
+  const at = t.path ? { path: t.path } : {};
+  // "here" and "tab" use the site's pane; a background tab always the focused one (GH #87).
+  const router = () => (where === "here" || where === "tab") && opts.router || focusedRouter();
+  if (!t.block) {
+    const page = { name: t.name, pageKind: t.pageKind, ...at };
+    if (where === "here") router().openPageTarget(page);
+    else if (where === "sidebar") openPageInSidebar(page);
+    else if (where === "pane") openRouteInOtherPane({ kind: "page", ...page }, opts.source);
+    else router().openInNewTab({ kind: "page", ...resolvePageTarget(page) }, where === "tab");
+    return;
+  }
+  const pos = t.blockPos ? { blockPos: t.blockPos } : {};
+  const block = { name: t.name, pageKind: t.pageKind, block: t.block, ...at };
+  const inPage = () => (opts.show === "ref" ? !refClickZoom() : opts.show === "in-page");
+  if (where === "sidebar") openBlockInSidebar({ uuid: t.block, page: t.name, pageKind: t.pageKind, ...at, ...pos });
+  else if (where === "here" && inPage()) router().openPageAtBlock(block);
+  else if (where === "here") router().zoomToBlock(block);
+  else if (where === "pane") openRouteInOtherPane({ kind: "page", ...block, ...pos }, opts.source);
+  else router().openInNewTab({ kind: "page", ...block, ...pos }, where === "tab");
+}
+
+function loadedBlock(id: string): OpenTarget {
+  const ref = blockRef(id);
+  return { name: ref.page, pageKind: ref.pageKind, block: ref.uuid, ...(ref.path ? { path: ref.path } : {}) };
+}
+
+export { linkAuxClick, linkMouseDown, middleClickMouseDown, open, whereOf, type OpenTarget, type Where };

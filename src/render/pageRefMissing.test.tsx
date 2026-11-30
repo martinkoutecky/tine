@@ -6,8 +6,8 @@ import { bumpPageInventoryRev } from "../graphSession";
 import type { PageInventory, ResolvedPage } from "../types";
 import { PageRef } from "./inline";
 import { initParser } from "./parse";
-import { openPage } from "../router";
-vi.mock("../router", async (original) => ({ ...await original<typeof import("../router")>(), openPage: vi.fn() }));
+import { open } from "../navigation";
+vi.mock("../navigation", async (original) => ({ ...await original<typeof import("../navigation")>(), open: vi.fn() }));
 beforeAll(() => initParser());
 afterEach(() => { resetPageIndex(); vi.restoreAllMocks(); document.body.replaceChildren(); });
 
@@ -35,9 +35,9 @@ it("missing refs (never tags) restyle on alias/create/delete inventory changes w
     expect(links[3].hasAttribute("data-missing-page")).toBe(false);
     expect(read).toHaveBeenCalledTimes(calls);
     links[0].dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
-    expect(openPage).toHaveBeenCalledWith("New", "page");
+    expect(open).toHaveBeenCalledWith({ name: "New", pageKind: "page" }, "here", expect.anything());
     links[1].dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
-    expect(openPage).toHaveBeenCalledTimes(2);
+    expect(open).toHaveBeenCalledTimes(2);
     for (const [rev, target, missing] of [
       [2, { kind: "alias", owners: ["pages/filename.md"] }, false],
       [3, absent, true], [4, existing, false], [5, absent, true],

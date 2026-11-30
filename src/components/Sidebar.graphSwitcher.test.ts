@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { openKnownGraph, openSidebarPageTarget, type KnownGraphOpenDeps, type SidebarPageOpenDeps } from "./Sidebar";
+import { openKnownGraph, type KnownGraphOpenDeps } from "./Sidebar";
+import { resolvePageTarget } from "../router";
 import { favorites, isFavorite, setFavorites, toggleFavorite } from "../ui";
 import { pageIdentityKey } from "../pageIdentity";
 import { backend } from "../backend";
@@ -41,26 +42,13 @@ describe("known graph open gesture", () => {
 });
 
 describe("favorite alias navigation", () => {
-  it("resolves the canonical page for normal, sidebar, new-tab, and context gestures", async () => {
-    await seedIndex(["Canonical", file("pages/Canonical.md")], ["shortcut", { kind: "alias", owners: ["pages/Canonical.md"] }]);
-    const deps: SidebarPageOpenDeps = {
-      normal: vi.fn(),
-      sidebar: vi.fn(),
-      newTab: vi.fn(),
-      pane: vi.fn(),
-      context: vi.fn(),
-    };
+  // Favourites open through the door (navigation/index.ts), whose page opens apply resolvePageTarget once;
+  // the highlight and the context menu read the same function.
+  const resolved = (name: string) => resolvePageTarget({ name, pageKind: "page" });
 
-    openSidebarPageTarget("Shortcut", "page", "normal", undefined, deps);
-    expect(deps.normal).toHaveBeenCalledWith("Canonical", "page");
-    openSidebarPageTarget("Shortcut", "page", "sidebar", undefined, deps);
-    expect(deps.sidebar).toHaveBeenCalledWith("Canonical", "page");
-    openSidebarPageTarget("Shortcut", "page", "new-tab", undefined, deps);
-    expect(deps.newTab).toHaveBeenCalledWith("Canonical", "page");
-    openSidebarPageTarget("Shortcut", "page", "pane", undefined, deps);
-    expect(deps.pane).toHaveBeenCalledWith("Canonical", "page");
-    openSidebarPageTarget("Shortcut", "page", "context", { x: 12, y: 34 }, deps);
-    expect(deps.context).toHaveBeenCalledWith(12, 34, "Canonical", "page");
+  it("resolves an alias to its canonical page", async () => {
+    await seedIndex(["Canonical", file("pages/Canonical.md")], ["shortcut", { kind: "alias", owners: ["pages/Canonical.md"] }]);
+    expect(resolved("Shortcut")).toEqual({ name: "Canonical", pageKind: "page" });
 
     setFavorites([{ name: "Shortcut", kind: "page" }]);
     expect(isFavorite("Canonical", "page")).toBe(true);
@@ -71,25 +59,9 @@ describe("favorite alias navigation", () => {
     vi.restoreAllMocks();
   });
 
-  it("resolves mixed-case real-page identities across every sidebar gesture", async () => {
+  it("resolves mixed-case real-page identities", async () => {
     await seedIndex(["page1", file("pages/page1.md")]);
-    const deps: SidebarPageOpenDeps = {
-      normal: vi.fn(),
-      sidebar: vi.fn(),
-      newTab: vi.fn(),
-      pane: vi.fn(),
-      context: vi.fn(),
-    };
-
-    openSidebarPageTarget("Page1", "page", "normal", undefined, deps);
-    openSidebarPageTarget("PAGE1", "page", "sidebar", undefined, deps);
-    openSidebarPageTarget("pAgE1", "page", "new-tab", undefined, deps);
-    openSidebarPageTarget("PaGe1", "page", "context", { x: 4, y: 8 }, deps);
-
-    expect(deps.normal).toHaveBeenCalledWith("page1", "page");
-    expect(deps.sidebar).toHaveBeenCalledWith("page1", "page");
-    expect(deps.newTab).toHaveBeenCalledWith("page1", "page");
-    expect(deps.context).toHaveBeenCalledWith(4, 8, "page1", "page");
+    for (const name of ["Page1", "PAGE1", "pAgE1", "PaGe1"]) expect(resolved(name)).toEqual({ name: "page1", pageKind: "page" });
     resetPageIndex();
     vi.restoreAllMocks();
   });
@@ -98,15 +70,7 @@ describe("favorite alias navigation", () => {
     expect(pageIdentityKey(" ΟΣ ")).toBe("ος");
     expect(pageIdentityKey("/Cafe\u{301}/")).toBe("café");
     await seedIndex(["ΟΣ", file("pages/ΟΣ.md")]);
-    const normal = vi.fn();
-    openSidebarPageTarget("ΟΣ", "page", "normal", undefined, {
-      normal,
-      sidebar: vi.fn(),
-      newTab: vi.fn(),
-      pane: vi.fn(),
-      context: vi.fn(),
-    });
-    expect(normal).toHaveBeenCalledWith("ΟΣ", "page");
+    expect(resolved("ΟΣ")).toEqual({ name: "ΟΣ", pageKind: "page" });
     resetPageIndex();
     vi.restoreAllMocks();
   });

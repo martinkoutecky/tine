@@ -25,7 +25,7 @@ import {
   friendlySearchToSavedDsl,
   parseSearchQuery,
 } from "../editor/searchQuery";
-import type { PaneRouter, QueryPresentation, QueryRoute, Route } from "../router";
+import type { PaneRouter, QueryPresentation, QueryRoute } from "../router";
 import type {
   MatchSpan,
   PageDto,
@@ -60,11 +60,10 @@ import { registerTransientLayer } from "../transientLayers";
 import { bumpPageInventoryRev } from "../graphSession";
 import { blockDtoExternalId } from "../blockIdentity";
 import { createPage, CreatePageRefusal, formatOfFile, queryWorkspacePage } from "../document";
-import { internalLinkDest, internalLinkMouseDown, internalLinkAuxClick } from "../linkGesture";
+import { linkAuxClick, linkMouseDown, open, whereOf, type OpenTarget } from "../navigation";
 import { searchResultsOpenInThisTab } from "../navSettings";
 import { steppedResultIndex } from "../resultNavigation";
-import { openRouteInOtherPane } from "../panes";
-import { openPageInSidebar, openBlockInSidebar, openPageContextMenu } from "../ui";
+import { openPageContextMenu } from "../ui";
 import { shouldOpenTextContextMenu } from "../contextMenuPolicy";
 import { readLatestOr, readOr } from "../resourceRead";
 import { documentOf } from "../windowRealm";
@@ -991,23 +990,15 @@ export function QueryWorkspace(props: QueryWorkspaceProps): JSX.Element {
     setAdvancedOpen(false);
     queueMicrotask(() => advancedButton?.focus());
   };
-  const hitRoute = (hit: QueryHit): Extract<Route, { kind: "page" }> => hit.entity === "page"
-    ? { kind: "page", name: hit.page.name, pageKind: hit.page.kind, path: hit.page.path || undefined }
-    : { kind: "page", name: hit.page, pageKind: hit.kind, path: hit.path || undefined, block: blockDtoExternalId(hit.block) };
+  const hitTarget = (hit: QueryHit): OpenTarget => hit.entity === "page"
+    ? { name: hit.page.name, pageKind: hit.page.kind, path: hit.page.path || undefined }
+    : { name: hit.page, pageKind: hit.kind, path: hit.path || undefined, block: blockDtoExternalId(hit.block) };
   const openHit = (hit: QueryHit, event?: Pick<MouseEvent, "shiftKey" | "ctrlKey" | "metaKey" | "altKey">) => {
-    const target = hitRoute(hit);
-    const dest = event ? internalLinkDest(event) : "default";
-    if (dest === "sidebar") {
-      if (target.block) openBlockInSidebar({ uuid: target.block, page: target.name, pageKind: target.pageKind, path: target.path });
-      else openPageInSidebar(target.name, target.pageKind, target.path);
-    } else if (dest === "pane") openRouteInOtherPane(target);
-    else if (dest === "default" && searchResultsOpenInThisTab()) {
-      // GH #796 (Settings > Search results open in > This tab): the plain gesture
-      // is ordinary navigation of this tab, as the Quick Switcher's plain Enter
-      // is (GH #288). The modified destinations above and below are unchanged.
-      if (target.block) props.router.openPageAtBlock({ name: target.name, pageKind: target.pageKind, block: target.block, ...(target.path ? { path: target.path } : {}) });
-      else props.router.openPageTarget({ name: target.name, pageKind: target.pageKind, ...(target.path ? { path: target.path } : {}) });
-    } else props.router.openInNewTab(target, dest !== "background");
+    const where = event ? whereOf(event) : "here";
+    // GH #796 (Settings > Search results open in > This tab): the plain gesture
+    // is ordinary navigation of this tab, as the Quick Switcher's plain Enter
+    // is (GH #288); otherwise it opens a foreground tab. The modified destinations are unchanged.
+    open(hitTarget(hit), where === "here" && !searchResultsOpenInThisTab() ? "tab" : where, { router: props.router, show: "in-page" });
   };
   const [activeResult, setActiveResult] = createSignal<string | null>(null);
   // Navigation identity includes the physical owner: same-named page results
@@ -1069,14 +1060,13 @@ export function QueryWorkspace(props: QueryWorkspaceProps): JSX.Element {
       classList: { active: activeResult() === keyboardHitKey(hit) },
       onFocus: () => setActiveResult(keyboardHitKey(hit)),
     } : {}),
-    onMouseDown: internalLinkMouseDown,
+    onMouseDown: linkMouseDown,
     onClick: (event) => openHit(hit, event),
-    onAuxClick: (event) => internalLinkAuxClick(event, () => props.router.openInNewTab(hitRoute(hit))),
+    onAuxClick: (event) => linkAuxClick(event, () => open(hitTarget(hit), "background")),
     onContextMenu: (event) => {
       if (hit.entity !== "page" || !shouldOpenTextContextMenu(event)) return;
       event.preventDefault(); event.stopPropagation();
-      const { kind: _kind, ...target } = hitRoute(hit);
-      openPageContextMenu(event.clientX, event.clientY, target);
+      openPageContextMenu(event.clientX, event.clientY, hitTarget(hit));
     },
   });
   const hitSurfaceId = (hit: QueryHit) =>

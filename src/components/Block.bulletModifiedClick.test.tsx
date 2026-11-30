@@ -2,7 +2,7 @@
 // on it fell through to the plain zoom and the modifier did nothing — while the
 // very same modifiers on a [[page ref]] already opened a background tab or the
 // other pane. The bullet now goes through the one shared decision in
-// linkGesture.ts, so all four destinations agree across the app.
+// navigation/index.ts, so all four destinations agree across the app.
 
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { For } from "solid-js";

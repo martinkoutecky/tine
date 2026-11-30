@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import * as resultActions from "./QueryResultTask";
-import * as router from "../router";
+import * as navigation from "../navigation";
 import { render } from "solid-js/web";
 import { SheetTable } from "./SheetTable";
 import { initParser } from "../render/parse";
@@ -68,7 +68,7 @@ describe("Table view of query results draws a block as the page does", () => {
 
   it("a click on a ref inside a result title opens the ref only; a click elsewhere, and Enter/Space on the row, open the result", () => {
     const open = vi.spyOn(resultActions, "openQueryResult").mockImplementation(() => {});
-    const openPage = vi.spyOn(router, "openPage").mockImplementation(() => {});
+    const openPage = vi.spyOn(navigation, "open").mockImplementation(() => {});
     const m = mountQueryTable();
     try {
       const title = m.root.querySelectorAll<HTMLElement>(".sheet-title-cell")[3];

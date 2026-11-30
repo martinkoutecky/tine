@@ -14,7 +14,7 @@ import { threadRootOf } from "../document";
 import { registerReplyDraft } from "../commentMargin";
 import { commentFromReplyDraft, deleteComment, submitReply, setThreadResolved } from "../commentActions";
 import { runWithCommentName } from "../commentNamePrompt";
-import { internalLinkMouseDown } from "../linkGesture";
+import { linkMouseDown } from "../navigation";
 import { shouldOpenBlockContextMenu } from "../contextMenuPolicy";
 import { commentMarginHidden } from "../commentMarginPref";
 import { openContextMenu } from "../ui";
@@ -89,7 +89,7 @@ export function AuthorChip(props: { author: string | null; handleOf?: string; me
     if (id === undefined) { if (props.menuOf) { e.stopPropagation(); if (e.button === 0) e.preventDefault(); } return; }
     // Not an edit gesture: keep the row's caret placement out of it.
     e.stopPropagation();
-    internalLinkMouseDown(e);
+    linkMouseDown(e);
   };
   return (
     <span

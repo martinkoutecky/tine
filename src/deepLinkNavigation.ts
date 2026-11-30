@@ -16,6 +16,7 @@ import { parseTineLink, parseAppRoute, type AppRoute } from "./deepLinks";
 import { admitPageFile, captureEmptyPage, pageByName, reportPageLoadRefusal } from "./document";
 import { journalTitle, appNow } from "./journal";
 import { openSwitcher } from "./ui";
+import { open } from "./navigation";
 import { platformKind } from "./nativeChrome";
 import { activeElement, isElementTag, isHTMLElementNode, nextFrame } from "./windowRealm";
 import { focusPageTrailing } from "./components/pageTrailing";
@@ -97,8 +98,7 @@ export async function openTineLink(delivery: LinkDelivery, alive: () => boolean 
       const found = blocks.value[0];
       if (!found || found.page !== page.name) throw new Error("The Tine link block moved or no longer exists; open the link again");
     }
-    focusedRouter().openInNewTab({ kind: "page", name: page.name,
-      pageKind: page.kind, path: page.id, ...(target.block ? { block: target.block } : {}) }, true);
+    open({ name: page.name, pageKind: page.kind, path: page.id, block: target.block ?? undefined }, "tab");
   } catch (error) {
     if (alive()) pushToast(msg("deep-link-navigation-couldn-t-open-tine-link", { error: String(error) }), "error");
   }
@@ -128,7 +128,7 @@ async function openAppRoute(app: AppRoute, current: () => boolean): Promise<void
     const read = id ? await readOwned(owner, backend().getPageByPath(id)) : null;
     if (read?.kind === "stale") return;
     if (!read?.value) throw new Error(`the page "${app.page}" doesn't exist in the open graph`);
-    router.openInNewTab({ kind: "page", name: read.value.name, pageKind: read.value.kind, path: read.value.id }, true);
+    open({ name: read.value.name, pageKind: read.value.kind, path: read.value.id }, "tab", { router });
     return;
   }
   router.openPage(today, "journal");

@@ -4,19 +4,18 @@ import { msg, t } from "../i18n";
 import { HomeIcon, JournalsIcon } from "./JournalsIcon";
 import { goHome, isHomeRouteName, journalsReplacementHome } from "../homePage";
 import { ReferenceDisclosure } from "./ReferenceDisclosure";
-import { openAllGraphs, openAllPages, openNamespaces, openConflicts, openPage, openPageInNewTab, openPageTarget, openPageTargetInNewTab, route, type PageTarget } from "../router";
+import { openAllGraphs, openAllPages, openNamespaces, openConflicts, resolvePageTarget, route, type PageTarget } from "../router";
 import { openJournalsFromClick } from "../journalsNavigation";
-import { openSwitcher, recentPages, openPageContextMenu, openActionContextMenu, openPageInSidebar, favoritesSectionExpanded, recentSectionExpanded, toggleFavoritesSection, toggleRecentSection } from "../ui";
+import { openSwitcher, recentPages, openPageContextMenu, openActionContextMenu, favoritesSectionExpanded, recentSectionExpanded, toggleFavoritesSection, toggleRecentSection } from "../ui";
 import { pendingConflictCount } from "../liveConflicts";
 import { graphMeta } from "../graphSession";
-import { openRouteInOtherPane } from "../panes";
-import { internalLinkAuxClick, internalLinkDest, internalLinkMouseDown } from "../linkGesture";
+import { linkAuxClick, linkMouseDown, open, whereOf } from "../navigation";
 import { pushToast } from "../toasts";
 import { switchGraph, createNewGraph, loadGraphPath, authorizeGraphAccess, type LoadGraphPathOutcome } from "../graph";
 import { reportGraphOpenFailure } from "../graphOpenFailure";
 import { backend } from "../backend";
 import { graphOwner, ownedWhen, readOwned, writeOwned } from "../owned";
-import { allPageNames, linkTarget, navigationTarget } from "../pageIndex";
+import { allPageNames, linkTarget } from "../pageIndex";
 import { SidebarTitle } from "./SidebarTitle";
 import { NamespaceTree } from "./Namespace";
 import { SidebarFavorites } from "./SidebarFavorites";
@@ -32,41 +31,6 @@ import { CloneGraphDialog } from "./CloneGraphDialog";
 import { ResourceFailure } from "./ResourceFailure";
 import { queryAllWindows } from "../windowRealm";
 
-export function sidebarPageTarget(name: string, kind: PageKind): { name: string; kind: PageKind } {
-  return kind === "page" ? navigationTarget(name) : { name, kind };
-}
-
-export interface SidebarPageOpenDeps {
-  normal: (name: string, kind: PageKind) => void;
-  sidebar: (name: string, kind: PageKind) => void;
-  newTab: (name: string, kind: PageKind) => void;
-  pane: (name: string, kind: PageKind) => void;
-  context: (x: number, y: number, name: string, kind: PageKind) => void;
-}
-
-const sidebarPageOpenDeps: SidebarPageOpenDeps = {
-  normal: openPage,
-  sidebar: openPageInSidebar,
-  newTab: openPageInNewTab,
-  pane: (name, kind) => void openRouteInOtherPane({ kind: "page", name, pageKind: kind }),
-  context: openPageContextMenu,
-};
-
-export function openSidebarPageTarget(
-  name: string,
-  kind: PageKind,
-  gesture: "normal" | "sidebar" | "new-tab" | "pane" | "context",
-  point: { x: number; y: number } = { x: 0, y: 0 },
-  deps: SidebarPageOpenDeps = sidebarPageOpenDeps,
-  onActiveNavigationComplete?: () => void,
-) {
-  const target = sidebarPageTarget(name, kind);
-  if (gesture === "normal") { deps.normal(target.name, target.kind); onActiveNavigationComplete?.(); }
-  else if (gesture === "sidebar") deps.sidebar(target.name, target.kind);
-  else if (gesture === "new-tab") deps.newTab(target.name, target.kind);
-  else if (gesture === "pane") deps.pane(target.name, target.kind);
-  else deps.context(point.x, point.y, target.name, target.kind);
-}
 
 export interface GraphNavigationActions {
   openKnown(path: string, newWindow: boolean): Promise<LoadGraphPathOutcome>;
@@ -98,10 +62,10 @@ export function Sidebar(props: {
       (path === undefined || !r.path || r.path === path)
     );
   };
-  // Sidebar page rows follow the shared modified-click contract (linkGesture.ts):
+  // Sidebar page rows follow the shared modified-click contract (navigation/index.ts):
   // Shift → right sidebar (GH #63), Ctrl/Cmd or middle → background tab, Alt →
   // other pane. The mousedown half suppresses shift-range selection (GH #42).
-  const shiftGuard = internalLinkMouseDown;
+  const shiftGuard = linkMouseDown;
   const openRowMenu = (e: MouseEvent, name: string, kind: PageKind) => {
     e.preventDefault();
     openPageContextMenu(e.clientX, e.clientY, name, kind);
@@ -134,8 +98,8 @@ export function Sidebar(props: {
               onClick={(event) => {
                 if (openJournalsFromClick(event)) props.onActiveNavigationComplete?.();
               }}
-              onMouseDown={internalLinkMouseDown}
-              onAuxClick={(e) => internalLinkAuxClick(e, () => {
+              onMouseDown={linkMouseDown}
+              onAuxClick={(e) => linkAuxClick(e, () => {
                 if (openJournalsFromClick(e)) props.onActiveNavigationComplete?.();
               })}
             >
@@ -149,8 +113,8 @@ export function Sidebar(props: {
               class="nav-item nav-first-level home-nav"
               classList={{ active: (() => { const r = route(); return r.kind === "page" && isHomeRouteName(r.name, home()); })() }}
               onClick={() => { goHome(); props.onActiveNavigationComplete?.(); }}
-              onMouseDown={internalLinkMouseDown}
-              onAuxClick={(e) => internalLinkAuxClick(e, () => openPageInNewTab(linkTarget(home()).name, linkTarget(home()).kind))}
+              onMouseDown={linkMouseDown}
+              onAuxClick={(e) => linkAuxClick(e, () => open({ name: linkTarget(home()).name, pageKind: linkTarget(home()).kind }, "background"))}
             >
               <HomeIcon />
               <span>{home()}</span>
@@ -176,9 +140,16 @@ export function Sidebar(props: {
               <SidebarFavorites
                 onActiveNavigationComplete={props.onActiveNavigationComplete}
                 isActive={(name) => isActive(name)}
-                targetName={(name, kind) => sidebarPageTarget(name, kind).name}
-                open={(name, kind, gesture, point) =>
-                  openSidebarPageTarget(name, kind, gesture, point, sidebarPageOpenDeps, props.onActiveNavigationComplete)}
+                targetName={(name, kind) => resolvePageTarget({ name, pageKind: kind }).name}
+                open={(name, kind, where, point) => {
+                  if (where === "context") {
+                    const target = resolvePageTarget({ name, pageKind: kind });
+                    openPageContextMenu(point?.x ?? 0, point?.y ?? 0, target.name, target.pageKind);
+                    return;
+                  }
+                  open({ name, pageKind: kind }, where);
+                  if (where === "here") props.onActiveNavigationComplete?.();
+                }}
               />
             </Show>
           </div>
@@ -207,13 +178,11 @@ export function Sidebar(props: {
                         classList={{ active: isActive(target().name, target().path) }}
                         onMouseDown={shiftGuard}
                         onClick={(e) => {
-                          const dest = internalLinkDest(e);
-                          if (dest === "sidebar") openPageInSidebar(target());
-                          else if (dest === "background") openPageTargetInNewTab(target());
-                          else if (dest === "pane") openRouteInOtherPane({ kind: "page", ...target() });
-                          else { openPageTarget(target()); props.onActiveNavigationComplete?.(); }
+                          const where = whereOf(e);
+                          open(target(), where);
+                          if (where === "here") props.onActiveNavigationComplete?.();
                         }}
-                        onAuxClick={(e) => internalLinkAuxClick(e, () => openPageTargetInNewTab(target()))}
+                        onAuxClick={(e) => linkAuxClick(e, () => open(target(), "background"))}
                         onContextMenu={(e) => {
                           e.preventDefault();
                           openPageContextMenu(e.clientX, e.clientY, target());

@@ -24,7 +24,8 @@ import { browserPlatform } from "./browserPlatform";
 // (Block.tsx) resolve keys through the same merged binding table, so every
 // listed command is remappable from config.edn.
 
-import { openSwitcher, closeSwitcher, openCommandPalette, openDevtools, toggleTheme, toggleSidebar, openSettings, toggleHelpPopup, toggleRightSidebar, toggleWideMode, toggleDocumentMode, toggleFocusMode, toggleDimInactiveBlocks, focusMode, exitFocusMode, carryDays, showBrackets, changeShowBrackets, openPdfExport, dismissMobileDrawer, openPageInSidebar } from "./ui";
+import { openSwitcher, closeSwitcher, openCommandPalette, openDevtools, toggleTheme, toggleSidebar, openSettings, toggleHelpPopup, toggleRightSidebar, toggleWideMode, toggleDocumentMode, toggleFocusMode, toggleDimInactiveBlocks, focusMode, exitFocusMode, carryDays, showBrackets, changeShowBrackets, openPdfExport, dismissMobileDrawer } from "./ui";
+import { open } from "./navigation";
 import { pushToast } from "./toasts";
 import { msg, render, renderEnglish, type UiText, type Msg } from "./i18n";
 import { customCssDisabled, setCustomCssDisabled } from "./customCss";
@@ -231,10 +232,9 @@ function seenRoutedPage(): string | null {
   return route.kind === "page" ? route.name : null;
 }
 
-/** The page menu's "Open in sidebar" (`openPageInSidebar(target)`) for the focused pane's page. */
+/** The page menu's "Open in sidebar" for the focused pane's page. */
 function openCurrentPageInSidebar(): void {
-  const target = pageTargetFromRoute(route());
-  if (target) openPageInSidebar(target);
+  const target = pageTargetFromRoute(route()); if (target) open(target, "sidebar");
 }
 
 function firstVisibleBlockInFocusedPane(): string | null {

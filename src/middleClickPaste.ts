@@ -10,7 +10,7 @@ import { isElementNode, listen, onEachWindow } from "./windowRealm";
 //
 // A middle press arms a one-shot swallow when its target is outside the focused
 // editable, or when a surface consumed it (link surfaces preventDefault middle
-// presses, linkGesture.ts). The paste that release triggers is cancelled; the
+// presses, navigation/index.ts). The paste that release triggers is cancelled; the
 // guard disarms right after the release. Middle-clicking into the editor's own
 // text still pastes there, as everywhere on Linux.
 

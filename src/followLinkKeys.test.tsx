@@ -1,8 +1,7 @@
 import { editorIn, type EditorDriver } from "./tests/editorDriver";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { installKeybindings } from "./keybindings";
-import * as router from "./router";
-import * as ui from "./ui";
+import * as navigation from "./navigation";
 
 // GH #274 at the real entry: a Ctrl+O / Ctrl+Shift+O keydown reaches the
 // installed global keybinding layer while a block textarea has focus.
@@ -28,22 +27,20 @@ function press(target: EditorDriver, init: KeyboardEventInit & { key: string }):
 
 describe("Ctrl+O follows the link at the caret (GH #274)", () => {
   it("mod+o navigates to the page ref nearest the caret", () => {
-    const openPage = vi.spyOn(router, "openPage").mockImplementation(() => {});
+    const open = vi.spyOn(navigation, "open").mockImplementation(() => {});
     const dispose = installKeybindings();
     const ta = editorWith("see [[Some Page]] here", 8);
     press(ta, { key: "o", code: "KeyO", ctrlKey: true });
-    expect(openPage).toHaveBeenCalledWith("Some Page");
+    expect(open.mock.calls).toEqual([[{ name: "Some Page", pageKind: "page" }, "here"]]);
     dispose();
   });
 
   it("mod+shift+o opens it in the right sidebar instead", () => {
-    const sidebar = vi.spyOn(ui, "openPageInSidebar").mockImplementation(() => {});
-    const openPage = vi.spyOn(router, "openPage").mockImplementation(() => {});
+    const open = vi.spyOn(navigation, "open").mockImplementation(() => {});
     const dispose = installKeybindings();
     const ta = editorWith("see [[Some Page]]", 8);
     press(ta, { key: "O", code: "KeyO", ctrlKey: true, shiftKey: true });
-    expect(sidebar).toHaveBeenCalledWith("Some Page");
-    expect(openPage).not.toHaveBeenCalled();
+    expect(open.mock.calls).toEqual([[{ name: "Some Page", pageKind: "page" }, "sidebar"]]);
     dispose();
   });
 });

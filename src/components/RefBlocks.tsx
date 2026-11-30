@@ -16,10 +16,7 @@ import { BlockRenderBoundary } from "./BlockRenderBoundary";
 import { blockWritable, formatForPage, node as docNode, resolveBlockRef, setCollapsed } from "../document";
 import { loadSourcePage } from "../sourcePage";
 import { graphOwner } from "../owned";
-import { openBlockInSidebar, openPageInSidebar } from "../ui";
-import { openInNewTab, openPageTarget, type Route } from "../router";
-import { openRouteInOtherPane } from "../panes";
-import { internalLinkAuxClick, internalLinkDest, internalLinkMouseDown } from "../linkGesture";
+import { linkAuxClick, linkMouseDown, open, whereOf, type OpenTarget } from "../navigation";
 import { PagePropertyValue } from "./PagePropertyValue";
 import { PropertyKey, visiblePageProperties } from "../render/PropertyKey";
 import { PropertyRows } from "../render/PropertyRows";
@@ -209,16 +206,15 @@ function RefBlock(props: {
   };
   // A preamble row (CM step 2 batch 8) is the source page's prose before its
   // first block: no outline identity until the page promotes it (GH #85), so
-  // every gesture that would open the block opens its page.
-  const openRefRoute = (open: (route: Route) => unknown): void => {
+  // every gesture that would open the block opens its page. A tab or the other
+  // pane opens it by name (no path); here and the sidebar keep the path.
+  const openRefRoute = (where: "background" | "pane"): void => {
     const t = refTarget();
-    open(props.block.page_preamble
-      ? { kind: "page", name: t.page, pageKind: t.pageKind }
-      : { kind: "page", name: t.page, pageKind: t.pageKind, block: t.uuid });
+    open({ name: t.page, pageKind: t.pageKind, ...(props.block.page_preamble ? {} : { block: t.uuid }) }, where);
   };
-  const openPreamblePage = (): void => {
+  const pageTarget = (): OpenTarget => {
     const t = refTarget();
-    openPageTarget({ name: t.page, pageKind: t.pageKind, ...(t.path ? { path: t.path } : {}) });
+    return { name: t.page, pageKind: t.pageKind, path: t.path };
   };
   return (
     <div
@@ -250,7 +246,7 @@ function RefBlock(props: {
               // GH #207's other half: suppress shift-range selection and
               // middle-button autoscroll / PRIMARY-paste for the gestures this
               // bullet answers.
-              if (!props.block.page_property) internalLinkMouseDown(e);
+              if (!props.block.page_property) linkMouseDown(e);
             }}
             onClick={(e) => {
               if (props.block.page_property) return;
@@ -258,25 +254,23 @@ function RefBlock(props: {
               // decision, same destinations, minus the in-place zoom, which a
               // read-only reference has no equivalent of, so a plain click keeps
               // doing nothing.
-              const dest = internalLinkDest(e);
-              if (props.block.page_preamble && (dest === "sidebar" || (dest === "default" && props.onOpenBlock))) {
+              const where = whereOf(e);
+              if (props.block.page_preamble && (where === "sidebar" || (where === "here" && props.onOpenBlock))) {
                 e.stopPropagation();
-                const t = refTarget();
-                if (dest === "sidebar") openPageInSidebar({ name: t.page, pageKind: t.pageKind, ...(t.path ? { path: t.path } : {}) });
-                else openPreamblePage();
+                open(pageTarget(), where);
                 return;
               }
-              if (dest === "default") {
+              if (where === "here") {
                 if (props.onOpenBlock) { e.stopPropagation(); props.onOpenBlock(blockDtoExternalId(props.block)); }
                 return;
               }
               e.stopPropagation();
-              if (dest === "sidebar") openBlockInSidebar(refTarget());
-              else openRefRoute(dest === "pane" ? openRouteInOtherPane : openInNewTab);
+              if (where === "sidebar") open({ ...pageTarget(), block: refTarget().uuid }, "sidebar");
+              else openRefRoute(where);
             }}
             onAuxClick={(e) => {
               if (props.block.page_property) return;
-              if (internalLinkAuxClick(e, () => openRefRoute(openInNewTab))) e.stopPropagation();
+              if (linkAuxClick(e, () => openRefRoute("background"))) e.stopPropagation();
             }}
           >
             <span class="bullet" />
@@ -285,9 +279,9 @@ function RefBlock(props: {
         </div>
         <div class="block-content-wrapper">
           <BlockRenderBoundary raw={props.block.raw} onOpen={() => {
-              if (props.block.page_preamble) openPreamblePage();
+              if (props.block.page_preamble) open(pageTarget());
               else if (props.onOpenBlock) props.onOpenBlock(blockDtoExternalId(props.block));
-              else openRefRoute(openInNewTab);
+              else openRefRoute("background");
             }}>
           <div
             class="block-content"

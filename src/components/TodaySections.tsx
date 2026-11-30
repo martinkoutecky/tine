@@ -12,7 +12,8 @@ import { bindingOwner, graphOwner, readOwned } from "../owned";
 import { errorFamily } from "../errorFamily";
 import { macroNameForDialect } from "../editor/queryMacroName";
 import { readOr } from "../resourceRead";
-import { agendaQuery, agendaTql, openPageInSidebar } from "../ui";
+import { agendaQuery, agendaTql } from "../ui";
+import { open } from "../navigation";
 import { ensureGuidePagesLoaded, guidePageName } from "../guide";
 import { openPage } from "../router";
 import { createPage } from "../document";
@@ -61,7 +62,7 @@ export function JournalSectionsHeader(): JSX.Element {
     const owner = graphOwner();
     try {
       await ensureGuidePagesLoaded();
-      if (owner()) openPageInSidebar(guidePageName("Reference/Journals, tasks, and scheduling"));
+      if (owner()) open({ name: guidePageName("Reference/Journals, tasks, and scheduling"), pageKind: "page" }, "sidebar");
     } catch (error) {
       if (owner()) pushToast(t("guide-couldn-t-open-the-guide", { error: String(error) }), "error");
     }

@@ -12,7 +12,7 @@ import { blockPositionRef, blockRef, ensureBlockId, flushAll, isDirty, resetStor
 import { bindTestHost, submittedPages } from "./document/host/wiring.test.support";
 import { expectNoPageWrites, spyPageWrites } from "./pageWrites.test.support";
 import { doc, setDoc } from "./document/model";
-import { openDurableBlock } from "./blockRefActions";
+import { open } from "./navigation";
 import { activeTab, focusBlock, openInNewTab, openPage, resetTabsToJournals, resolveRouteBlock, route, settleActiveBlock } from "./router";
 import { applyParsedSession, buildPersistedSession, parsePersistedSession } from "./session";
 import { applySidebarSession, rightSidebar } from "./ui";
@@ -60,9 +60,9 @@ describe("navigation writes no byte", () => {
 
     openPage("Notes", "page");
     focusBlock(c);
-    openDurableBlock(c, "tab");
-    openDurableBlock(c, "sidebar");
-    openDurableBlock(c, "pane");
+    open(c, "background");
+    open(c, "sidebar");
+    open(c, "pane");
     openInNewTab({ kind: "page", name: "Notes", pageKind: "page", block: c });
 
     expect(rawOf()).toEqual(before);
@@ -143,7 +143,7 @@ describe("a zoom survives a restart without an id::", () => {
 
   it("a block opened in the sidebar is saved by position and restored", () => {
     const { c } = loadNotes("old");
-    openDurableBlock(c, "sidebar");
+    open(c, "sidebar");
     const saved = buildPersistedSession();
     expect(saved.rightSidebarItems?.[0]).toMatchObject({ kind: "block", page: "Notes", blockPos: [1, 0] });
     const json = JSON.stringify(saved);
@@ -194,7 +194,7 @@ describe("only reference creation may stamp an id:: (guard, I-2, I-21)", () => {
       users,
       "RULE (I-2/I-21): browsing never writes an id:: (OG writes it only when a reference is made: editor.cljs set-blocks-id! callers). "
       + "Only copy-ref/embed, `((` autocomplete, Alt-drop references and Favourite block (a Favorites-page reference creator) may stamp. Navigation must open by runtime key / blockPos "
-      + "like src/blockRefActions.ts openDurableBlock; do not add a stamping call to a navigation path.",
+      + "like src/navigation/index.ts open; do not add a stamping call to a navigation path.",
     ).toEqual([
       "components/blockGestures.ts",
       "components/blockLinkCopy.ts",

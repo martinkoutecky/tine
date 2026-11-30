@@ -4,7 +4,7 @@ import { backend } from "../backend";
 import { pageIdentityKey } from "../pageIdentity";
 import { blocksContainEdit, createMembershipResource } from "../resultMembership";
 import { graphOwner, readOwned } from "../owned";
-import { blockHasPageEmbed, blockRef, formatForBlock, pageByName, resolveBlockRef, resolveGuidePageDto, node as docNode } from "../document";
+import { blockHasPageEmbed, formatForBlock, pageByName, resolveBlockRef, resolveGuidePageDto, node as docNode } from "../document";
 import { blockDtoExternalId } from "../blockIdentity";
 import { nearestAncestors } from "../render/blockTrail";
 import { visibleBody } from "../render/block";
@@ -26,9 +26,8 @@ import { readOr } from "../resourceRead";
 import { t } from "../i18n";
 import type { Span } from "../render/ast";
 import { blockRefTarget } from "../resolveBatch";
-import { PaneContext, focusedPaneId } from "../panes";
-import { internalLinkDest } from "../linkGesture";
-import { openRefTarget } from "../blockRefActions";
+import { PaneContext } from "../panes";
+import { open, whereOf, type OpenTarget } from "../navigation";
 import { editOccurrence, occurrenceEditable, removeOccurrence, createShownOccurrence, useOccurrenceOwner } from "../refOccurrence";
 
 /** `span` is the macro's UTF-8 position in its host block's raw text (`blockId`); with
@@ -97,11 +96,12 @@ export function EmbedMacro(props: { body: string; blockId?: string; span?: Span 
   const occurrence = createShownOccurrence(() =>
     insidePeek ? undefined : { host: props.blockId, span: props.span, kind: "embed", target: target() });
   const editable = () => (occurrenceEditable(occurrence()) ? occurrence() : undefined);
-  const source = () => {
+  const source = (): OpenTarget | null => {
     const e = embedded();
     if (!e) return null;
     const uuid = blockTarget();
-    return uuid ? blockRefTarget(uuid, e) : { page: e.page, pageKind: e.kind };
+    const ref = uuid ? blockRefTarget(uuid, e) : null;
+    return ref ? { name: ref.page, pageKind: ref.pageKind, block: ref.uuid, path: ref.path } : { name: e.page, pageKind: e.kind };
   };
   const sourceTrail = () => {
     const e = embedded();
@@ -132,7 +132,7 @@ export function EmbedMacro(props: { body: string; blockId?: string; span?: Span 
           </Show>
           <Show when={source()}>
             <button type="button" class="embed-action-source" title={t("preview-open-source")} aria-label={t("preview-open-source")}
-              onClick={(e) => openRefTarget(source()!, internalLinkDest(e), pane?.paneId ?? focusedPaneId())}>
+              onClick={(e) => open(source()!, whereOf(e), { source: pane?.paneId, show: "ref" })}>
               <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M14 3h7v7M21 3l-9 9M10 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-5" />
               </svg>
@@ -180,7 +180,7 @@ export function EmbedMacro(props: { body: string; blockId?: string; span?: Span 
                   }} onClick={(event) => {
                     event.stopPropagation();
                     if (!docNode(id)) return;
-                    openRefTarget(blockRef(id), internalLinkDest(event), pane?.paneId ?? focusedPaneId());
+                    open(id, whereOf(event), { source: pane?.paneId, show: "ref" });
                   }}><InlineText text={visibleBody(docNode(id)?.raw ?? "", formatForBlock(id))[0] || "…"} format={formatForBlock(id)} /></span></>}</For>
               </Show>
             </div>

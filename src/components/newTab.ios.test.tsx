@@ -10,7 +10,7 @@ import { resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { initParser } from "../render/parse";
 import { resetPaneLayoutToSingle } from "../panes";
-import { internalLinkAuxClick, internalLinkDest } from "../linkGesture";
+import { linkAuxClick, whereOf } from "../navigation";
 import { isMobilePlatform } from "../nativeChrome";
 import type { BlockDto, PageDto } from "../types";
 
@@ -44,9 +44,9 @@ describe("iOS identity, fine pointer", () => {
   });
 
   it("Ctrl/Cmd-click and middle-click resolve to a background tab", () => {
-    expect(internalLinkDest({ shiftKey: false, ctrlKey: true, metaKey: false, altKey: false })).toBe("background");
+    expect(whereOf({ shiftKey: false, ctrlKey: true, metaKey: false, altKey: false })).toBe("background");
     const open = vi.fn();
-    expect(internalLinkAuxClick({ button: 1, preventDefault: vi.fn() }, open)).toBe(true);
+    expect(linkAuxClick({ button: 1, preventDefault: vi.fn() }, open)).toBe(true);
     expect(open).toHaveBeenCalledOnce();
   });
 });

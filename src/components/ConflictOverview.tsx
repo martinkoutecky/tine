@@ -6,7 +6,8 @@ import type { PaneRouter } from "../router";
 import { pushToast } from "../toasts";
 import { errorFamily } from "../errorFamily";
 import type { ConflictObject, ConflictSource, SyncConflict } from "../types";
-import { conflictQueue, openPageInSidebar, refreshSyncConflicts, syncConflicts } from "../ui";
+import { conflictQueue, refreshSyncConflicts, syncConflicts } from "../ui";
+import { open as openAt } from "../navigation";
 import { liveConflictObjects, pendingConflictCount } from "../liveConflicts";
 
 // Concord overview (og 8c): every page that needs a decision, in one place,
@@ -74,8 +75,7 @@ export function ConflictOverview(props: { router: PaneRouter }): JSX.Element {
   const open = (conflict: ConflictObject, event: MouseEvent) => {
     const target = { name: conflict.page_name, pageKind: conflict.kind, path: conflict.page_path };
     // Shift- or middle-click keeps the overview in view beside the page.
-    if (event.shiftKey || event.button === 1) openPageInSidebar(target);
-    else props.router.openPageTarget(target);
+    openAt(target, event.shiftKey || event.button === 1 ? "sidebar" : "here", { router: props.router });
   };
   const total = pendingConflictCount;
   return (
@@ -114,8 +114,7 @@ export function ConflictOverview(props: { router: PaneRouter }): JSX.Element {
                           <For each={conflict.sides}>{(side, index) => <Show when={side.path}>
                             <button class="settings-btn" onClick={(event) => {
                               const target = { name: conflict.page_name, pageKind: side.kind ?? conflict.kind, path: side.path! };
-                              if (event.shiftKey) openPageInSidebar(target);
-                              else props.router.openPageTarget(target);
+                              openAt(target, event.shiftKey ? "sidebar" : "here", { router: props.router });
                             }}>{side.label}{index() === 0 ? ` · ${t("conflict-overview-opening-file")}` : ""}</button>
                           </Show>}</For>
                           </div>

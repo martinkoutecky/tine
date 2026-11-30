@@ -4,10 +4,7 @@ import { t, msg, render } from "../i18n";
 import { Rich } from "../i18n/Rich";
 import { For, Match, Show, Switch, createMemo, type JSX } from "solid-js";
 import { pageRowFieldValue, type OgQueryHint, type PageRow, type Query, type QueryStatistics, type ViewKind } from "../editor/queryIr";
-import { openPageTarget, openPageTargetInNewTab } from "../router";
-import { openRouteInOtherPane } from "../panes";
-import { internalLinkDest } from "../linkGesture";
-import { openPageInSidebar } from "../ui";
+import { open, whereOf } from "../navigation";
 import { fieldLabel, isFieldId } from "../sheet/fields";
 import { querySummary } from "../editor/queryAggregate";
 import { openPagePropertiesFromRow } from "../queryPageProps";
@@ -34,13 +31,9 @@ export function QueryPageRows(props: { rows: PageRow[]; view: QueryView; groupBy
   // A reference-only page row has no file (path `""`, D-20261102-CM4 A15):
   // it opens by name.
   const target = (row: PageRow) => ({ name: row.name, pageKind: row.kind, path: row.path || undefined });
-  const open = (row: PageRow, event: MouseEvent) => {
+  const openRow = (row: PageRow, event: MouseEvent) => {
     event.stopPropagation();
-    const dest = internalLinkDest(event);
-    if (dest === "sidebar") openPageInSidebar(target(row));
-    else if (dest === "background") openPageTargetInNewTab(target(row));
-    else if (dest === "pane") openRouteInOtherPane({ kind: "page", ...target(row) });
-    else openPageTarget(target(row));
+    open(target(row), whereOf(event));
   };
   const fieldName = (field: string) => field.replace(/^prop:/, "");
   const value = (row: PageRow, field: string): string => pageRowFieldValue(row, row, field);
@@ -63,7 +56,7 @@ export function QueryPageRows(props: { rows: PageRow[]; view: QueryView; groupBy
       class="query-page-link"
       data-page-path={row.path}
       data-page-kind={row.kind}
-      onClick={(event) => open(row, event)}
+      onClick={(event) => openRow(row, event)}
     >
       {row.name}
     </button>
