@@ -9,4 +9,6 @@ mod ops_fixtures;
 mod property_hiding;
 mod property_rows;
 mod property_values;
+mod support;
+mod text_door;
 mod untitled_planning;

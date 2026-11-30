@@ -9,7 +9,7 @@ import { backend } from "../backend";
 import { PUBLISHED_META_NAME } from "../publishedBackend";
 import { invalidateBinding } from "../binding";
 import { initParser } from "../render/parse";
-import { installExternalChangeUiHandler, pageByName, readPageProperty, resetStore, resolveBlockRef, setRaw, extendFeedForScroll, flushPage, isDirty, undo, redo, moveBlockFeed, moveBlock, selectedIds, deleteSelection, finishPageHeaderEdit, indentBlock, indentSelection, selectBlock } from "../document";
+import { installExternalChangeUiHandler, pageByName, readPageProperty, resetStore, resolveBlockRef, setRaw, extendFeedForScroll, flushPage, isDirty, undo, redo, moveBlockFeed, moveBlocksRelative, selectedIds, deleteSelection, finishPageHeaderEdit, indentBlock, indentSelection, selectBlock } from "../document";
 import { installKeybindings } from "../keybindings";
 import { setBlockMoving } from "../document/edits/moves";
 import { pageToDto } from "../document/convert";
@@ -2399,7 +2399,7 @@ describe("Markdown preamble content", () => {
         editor.keydown(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
         expect(selectedIds()).toEqual([child]);
         if (repair === "delete") deleteSelection();
-        else expect(await moveBlock(child, null, 1)).toBe(true);
+        else expect(await moveBlocksRelative([child], header, "after")).toBe(true);
       } else {
         editor.keydown(new KeyboardEvent("keydown", { key: "Tab", shiftKey: true, bubbles: true, cancelable: true }));
         expect(doc.byId[child].parent).toBeNull();

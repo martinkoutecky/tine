@@ -77,51 +77,27 @@ pub(super) fn merge_many(
     let mut transfers: Vec<Key> = Vec::new();
     for key in &order {
         let lost_raw = &tx.block(key).ok_or(Reason::Incomplete)?.raw;
-        let keep_regions = block_regions::parse(&raw, format.is_org());
-        let lost_regions = block_regions::parse(lost_raw, format.is_org());
-        // As in `merge`: an opaque drawer would join as the survivor's own.
-        if [&keep_regions, &lost_regions]
-            .iter()
-            .any(|r| !r.opaque_regions.is_empty())
-        {
-            return Err(Reason::Unparseable);
-        }
-        let keep = editor_text::split_with(&raw, format.is_org(), &keep_regions, cx.hide);
-        let lost = editor_text::split_with(lost_raw, format.is_org(), &lost_regions, cx.hide);
-        let survivor_has_id = keep_regions.id.is_some_and(|p| !p.value.trim().is_empty());
-        let absorbed_id = lost_regions
-            .id
-            .filter(|p| !p.value.trim().is_empty())
-            .map(|p| js_trim(p.line.slice(lost_raw)).to_string());
-        let is_referenced = referenced.contains(key);
-        if is_referenced && absorbed_id.is_some() && survivor_has_id {
-            return Err(Reason::ReferencedIdentity);
-        }
-        let mut hidden = keep.hidden.clone();
-        if let (true, Some(id)) = (is_referenced, &absorbed_id) {
-            hidden = if hidden.is_empty() {
-                id.clone()
-            } else {
-                format!("{hidden}\n{id}")
-            };
+        let joined = text::absorb(
+            &raw,
+            lost_raw,
+            format,
+            cx.hide,
+            referenced.contains(key),
+            true,
+        )?;
+        if joined.id_moved {
             transfers.push(key.clone());
         }
-        let line_break = if keep.visible.is_empty() || lost.visible.is_empty() {
-            ""
-        } else {
-            "\n"
-        };
-        let visible = format!("{}{line_break}{}", keep.visible, lost.visible);
-        visible_len = visible.len();
-        raw = join(&visible, &hidden, format)?;
+        visible_len = joined.end;
+        raw = joined.raw;
     }
     for key in transfers {
-        cx.notices.push(Notice::IdTransferred {
+        cx.notices.push(Notice::IdTransferred(IdTransfer {
             from: key,
             to: survivor.to_string(),
-        });
+        }));
     }
-    let focus = raw_offset_of_visible(&raw, format, visible_len, cx.hide);
+    let focus = text::raw_offset(&raw, format, visible_len, cx.hide);
 
     // Detach every absorbed block from a parent that stays, then rebuild the
     // survivor's children.

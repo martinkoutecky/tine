@@ -31,30 +31,6 @@ function commitMove(change: OutlineChange | { refused: OutlineRefusal }, undoKin
   return true;
 }
 
-/** Move a block under `newParent` (or, when `newParent` is null, to the roots of
- *  `targetPage` — pass the drop target's page so a root-to-root drop across pages
- *  lands on the RIGHT page instead of defaulting back to the source) at `index`
- *  of that list as it stands before the move. A depth refusal returns false and
- *  shows a toast. */
-export async function moveBlock(
-  id: string,
-  newParent: string | null,
-  index: number,
-  targetPage?: string,
-  dropTargetId?: string,
-) {
-  const node = doc.byId[id];
-  if (!node) return;
-  // A root drop has no parent to read the page from — use the explicit target
-  // page (the day/page the drop landed on); fall back to the source page only if
-  // the caller didn't supply one (a same-page reorder).
-  const newPage = newParent ? doc.byId[newParent]?.page : (targetPage ?? node.page);
-  if (!newPage) return;
-  const to: OutlinePlace = { at: "slot", parent: newParent, page: newPage, index };
-  const change = outlineChange({ verb: "move_to", keys: [id], to, inherit_from: dropTargetId ?? newParent }, [node.page, newPage]);
-  return commitMove(change, "move");
-}
-
 /** Move captured selection roots together before/after a live target ID, or
  * after its last child, as one transaction (one undo unit, one publication;
  * master 6eea5b70c, GH #240). The kernel's `move_to` dedupes the captured IDs,

@@ -7,7 +7,7 @@ Each question has one owner in the code; details are in each file's header.
 - **The live edit tree** is the frontend's document module, `src/document/`.
   `src/document/index.ts` is its only door: production code outside the module
   imports from there. An edit is an intent exported there (`setRaw`,
-  `splitBlock`, `moveBlock`, ...) that changes the model and marks the page dirty.
+  `splitBlock`, `moveBlocksRelative`, ...) that changes the model and marks the page dirty.
 - **What an outline edit does to a page** is the outline kernel's answer
   (`crates/tine-outline/src/outline.rs`), applied by `src/document/kernel.ts`.
 
