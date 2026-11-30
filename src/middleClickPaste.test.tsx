@@ -27,7 +27,7 @@ function link(): HTMLAnchorElement {
   const a = document.createElement("a");
   a.href = "https://example.com/";
   a.textContent = "link";
-  // Link surfaces consume middle presses (linkGesture.ts internalLinkMouseDown).
+  // Link surfaces consume middle presses (navigation/index.ts linkMouseDown).
   a.addEventListener("mousedown", (event) => { if (event.button === 1) event.preventDefault(); });
   document.body.append(a);
   return a;

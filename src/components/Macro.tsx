@@ -11,8 +11,7 @@ import { preserveAboveViewport } from "../scrollContainer";
 import { SurfaceContext } from "./Block";
 import { backend } from "../backend";
 import { isPublishedExport, isQuickShareViewer } from "../publishedBackend";
-import { openPageTarget, openPageTargetInNewTab, openInNewTab } from "../router";
-import { openPageInSidebar, openQueryExport, switcherOpen } from "../ui";
+import { openQueryExport, switcherOpen } from "../ui";
 import { openShareDialog } from "../shareState";
 import { graphEpoch, graphMeta } from "../graphSession";
 import { createQuerySubscription } from "../querySubscription";
@@ -71,8 +70,8 @@ import { blockDtoExternalId } from "../blockIdentity";
 import { QueryPrintRefusedError } from "../backend";
 import { readLatestOr, readOr } from "../resourceRead";
 import { createAnswerDay } from "../journal";
-import { focusedRouter, openRouteInOtherPane } from "../panes";
-import { internalLinkAuxClick, internalLinkDest, internalLinkMouseDown } from "../linkGesture";
+import { focusedRouter } from "../panes";
+import { linkAuxClick, linkMouseDown, open, whereOf } from "../navigation";
 import { pushToast, pushToastUnique } from "../toasts";
 import {
   boundedFeature, cellText, withoutHostBlock, PAGES_AND_BLOCKS, RESULT_KINDS_PROPERTY,
@@ -1323,24 +1322,10 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
                               <button
                                 type="button"
                                 class="query-search-page"
-                                onMouseDown={internalLinkMouseDown}
-                                onClick={(e) => {
-                                  const target = {
-                                    name: hit.page.name,
-                                    pageKind: hit.page.kind,
-                                    ...(hit.page.path ? { path: hit.page.path } : {}),
-                                  };
-                                  const dest = internalLinkDest(e);
-                                  if (dest === "sidebar") openPageInSidebar(target);
-                                  else if (dest === "background") openPageTargetInNewTab(target);
-                                  else if (dest === "pane") openRouteInOtherPane({ kind: "page", ...target });
-                                  else openPageTarget(target);
-                                }}
-                                onAuxClick={(e) => internalLinkAuxClick(e, () => openPageTargetInNewTab({
-                                  name: hit.page.name,
-                                  pageKind: hit.page.kind,
-                                  ...(hit.page.path ? { path: hit.page.path } : {}),
-                                }))}
+                                onMouseDown={linkMouseDown}
+                                onClick={(e) => open({ name: hit.page.name, pageKind: hit.page.kind, path: hit.page.path }, whereOf(e))}
+                                onAuxClick={(e) => linkAuxClick(e, () =>
+                                  open({ name: hit.page.name, pageKind: hit.page.kind, path: hit.page.path }, "background"))}
                               >
                                 <span class="switcher-kind">{hit.page.kind}</span>
                                 <span>{hit.display_text}</span>
@@ -1352,14 +1337,14 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
                               <button
                                 type="button"
                                 class="query-search-hit switcher-row block-result"
-                                onMouseDown={internalLinkMouseDown}
+                                onMouseDown={linkMouseDown}
                                 onClick={(e) => {
                                   const bh = blockHit();
                                   openQueryResult({ id: bh.block.id, page: bh.page, kind: bh.kind, path: bh.path, dto: bh.block }, e);
                                 }}
-                                onAuxClick={(e) => internalLinkAuxClick(e, () => {
+                                onAuxClick={(e) => linkAuxClick(e, () => {
                                   const bh = blockHit();
-                                  openInNewTab({ kind: "page", name: bh.page, pageKind: bh.kind, ...(bh.block.page_preamble ? {} : { block: blockDtoExternalId(bh.block) }), ...(bh.path ? { path: bh.path } : {}) });
+                                  open({ name: bh.page, pageKind: bh.kind, path: bh.path, ...(bh.block.page_preamble ? {} : { block: blockDtoExternalId(bh.block) }) }, "background");
                                 })}
                               >
                                 <QueryResultTask row={{ id: blockHit().block.id, page: blockHit().page, kind: blockHit().kind,

@@ -1,9 +1,8 @@
 import { t } from "../i18n";
 import { For, Show, createMemo, createSignal, type JSX, type Signal } from "solid-js";
-import { openInNewTab, openPageAtBlock } from "../router";
-import { openRouteInOtherPane } from "../panes";
-import { internalLinkAuxClick, internalLinkDest, internalLinkMouseDown } from "../linkGesture";
-import { openBlockInSidebar, openContextMenu } from "../ui";
+import { openPageAtBlock } from "../router";
+import { linkAuxClick, linkMouseDown, open, whereOf } from "../navigation";
+import { openContextMenu } from "../ui";
 import { shouldOpenBlockContextMenu } from "../contextMenuPolicy";
 import { focusedSurfaceOwner } from "../focusedSurface";
 import { formatForPage, resolveBlockRef, node as docNode } from "../document";
@@ -152,10 +151,7 @@ export function ReferenceExcerptBlocks(props: {
           const index = spans().findIndex((candidate) => candidate.start === span.start && candidate.end === span.end);
           return index < 0 ? 1 : index + 1;
         };
-        const sourceRoute = () => ({
-          kind: "page" as const, name: props.page, pageKind: props.kind, block: blockDtoExternalId(block),
-          ...(props.path ? { path: props.path } : {}),
-        });
+        const source = () => ({ name: props.page, pageKind: props.kind, block: blockDtoExternalId(block), path: props.path });
         const jumpTo = (span: MatchSpan) => focusMainOccurrence(props.page, props.kind, blockDtoExternalId(block), span, props.path);
         return (
           <div
@@ -173,24 +169,15 @@ export function ReferenceExcerptBlocks(props: {
             {/* GH #556 item 7: the bullet is the block-level way into the source
                 block, as in Linked References and the outline; the highlighted
                 text locates a mention. Same modified-click contract as every
-                internal link (linkGesture.ts). */}
+                internal link (navigation/index.ts). */}
             <button
               type="button"
               class="reference-excerpt-bullet"
               title={t("reference-evidence-open-this-block-in", { page: String(props.page) })}
               aria-label={t("reference-evidence-open-this-block-in", { page: String(props.page) })}
-              onMouseDown={internalLinkMouseDown}
-              onClick={(event) => {
-                switch (internalLinkDest(event)) {
-                  case "sidebar":
-                    openBlockInSidebar({ page: props.page, pageKind: props.kind, uuid: blockDtoExternalId(block), ...(props.path ? { path: props.path } : {}) });
-                    break;
-                  case "background": openInNewTab(sourceRoute()); break;
-                  case "pane": openRouteInOtherPane(sourceRoute()); break;
-                  default: openPageAtBlock(props.page, props.kind, blockDtoExternalId(block), props.path);
-                }
-              }}
-              onAuxClick={(event) => internalLinkAuxClick(event, () => openInNewTab(sourceRoute()))}
+              onMouseDown={linkMouseDown}
+              onClick={(event) => open(source(), whereOf(event), { show: "in-page" })}
+              onAuxClick={(event) => linkAuxClick(event, () => open(source(), "background"))}
             >•</button>
             <div class="reference-excerpt-content">
               <div class="reference-excerpt-text" aria-label={block.raw}>

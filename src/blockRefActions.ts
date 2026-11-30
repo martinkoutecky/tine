@@ -1,12 +1,6 @@
 import { msg } from "./i18n";
 import { collapseCommandRow, queryResultFolds, queryResultLists, type CommandCollapseSurface } from "./collapseCommandSurface";
-/** Block navigation for sidebar, tab and pane actions. Opening a block never
- * writes the graph: OG stamps an `id::` only when a reference is created (copy
- * ref/embed, `((` autocomplete), so these actions hand the live ref straight to
- * the destination and a saved session names an ID-less block by position
- * (blockPositionRef, GH #623, I-2). */
 import {
-  blockRef,
   blockHasFoldableBody,
   buildClipboardPayload,
   hasSelection,
@@ -30,11 +24,8 @@ import {
   setBlockProperty,
   node as docNode,
 } from "./document";
-import { openInNewTab, openPage, openPageAtBlock, zoomToBlock } from "./router";
-import { openBlockInSidebar, openPageInSidebar, openSwitcher } from "./ui";
-import { focusedPaneId, openRouteInOtherPane, paneRouter } from "./panes";
-import { refClickZoom } from "./copySettings";
-import type { InternalLinkDest } from "./linkGesture";
+import { openSwitcher } from "./ui";
+import { focusedPaneId, paneRouter } from "./panes";
 import { editingId, editingSurface, endEdit, startEditing } from "./editorController";
 import { graphMeta } from "./graphSession";
 import { pushToast } from "./toasts";
@@ -45,41 +36,6 @@ import { activeElement, isElementTag, selectionOf } from "./windowRealm";
 import { soleBlockMacro } from "./render/parse";
 import { isAnnotationBlock } from "./editor/annotation";
 import { embedHostSource, embedRootFold, setEmbedRootFold } from "./components/macroFold";
-
-/** Open a block in the sidebar, a new tab, or the other pane. Synchronous: no save. */
-export function openDurableBlock(id: string, destination: "sidebar" | "tab" | "pane"): void {
-  const ref = blockRef(id);
-  if (destination === "sidebar") openBlockInSidebar(ref);
-  else {
-    const route = { kind: "page" as const, name: ref.page, pageKind: ref.pageKind, block: ref.uuid, ...(ref.path ? { path: ref.path } : {}) };
-    if (destination === "pane") openRouteInOtherPane(route);
-    else openInNewTab(route);
-  }
-}
-
-/** Open what a reference or embed points at (a block, or a whole page when
- *  `uuid` is absent) at the shared link destination (linkGesture.ts): sidebar,
- *  background tab, the other pane, or here. Here, a block opens in place in its
- *  page, or zoomed in with Settings → ref-click-zoom (OG). Synchronous: no save. */
-export function openRefTarget(
-  target: { page: string; pageKind: "journal" | "page"; uuid?: string; path?: string },
-  dest: InternalLinkDest,
-  fromPane: string,
-): void {
-  const at = target.path ? { path: target.path } : {};
-  const route = { kind: "page" as const, name: target.page, pageKind: target.pageKind, ...(target.uuid ? { block: target.uuid } : {}), ...at };
-  if (dest === "background") openInNewTab(route);
-  else if (dest === "pane") openRouteInOtherPane(route, fromPane);
-  else if (!target.uuid) {
-    if (dest === "sidebar") openPageInSidebar(target.page, target.pageKind, target.path);
-    else openPage(target.page, target.pageKind);
-  } else {
-    const block = { name: target.page, pageKind: target.pageKind, block: target.uuid, ...at };
-    if (dest === "sidebar") openBlockInSidebar({ uuid: target.uuid, page: target.page, pageKind: target.pageKind, ...at });
-    else if (refClickZoom()) zoomToBlock(block);
-    else openPageAtBlock(block);
-  }
-}
 
 // ---------------------------------------------------------------------------
 // Keyboard block commands (R2 B1). Each acts on the block selection when there

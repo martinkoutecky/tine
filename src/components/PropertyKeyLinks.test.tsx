@@ -10,8 +10,7 @@ import { resetStore } from "../document";
 import { mainPaneRouter } from "../router";
 import { setGraphMeta } from "../graphSession";
 import type { GraphMeta, PageRead } from "../types";
-import * as ui from "../ui";
-import * as navigation from "../router";
+import * as navigation from "../navigation";
 import { editingId } from "../editorController";
 import { Block } from "./Block";
 import { QueryPageRows } from "./QueryResultParts";
@@ -33,8 +32,8 @@ it.each(["block", "live-block", "reference-block", "reference", "query-list", "q
     loadSingle(page);
     mainPaneRouter.openPage("Source", "page", { inPlace: true });
   }
-  const open = vi.spyOn(navigation, "openPage").mockImplementation(() => {});
-  const sidebar = vi.spyOn(ui, "openPageInSidebar").mockImplementation(() => {});
+  const open = vi.spyOn(navigation, "open").mockImplementation(() => {});
+  const opened = () => open.mock.calls.map((call) => call.slice(0, 2));
   const edit = vi.fn();
   const root = document.createElement("div"); document.body.append(root);
   const dispose = render(() => surface === "block" ? <PropertyRows entries={[["owner", "Ada"]]} format="md" />
@@ -52,9 +51,9 @@ it.each(["block", "live-block", "reference-block", "reference", "query-list", "q
       expect(link?.textContent).toBe("owner"); return link!;
     });
     key.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
-    expect(open).toHaveBeenCalledWith("owner", "page");
+    expect(opened()).toEqual([[{ name: "owner", pageKind: "page" }, "here"]]);
     key.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, shiftKey: true }));
-    expect(sidebar).toHaveBeenCalledWith("owner", "page");
+    expect(opened()).toEqual([[{ name: "owner", pageKind: "page" }, "here"], [{ name: "owner", pageKind: "page" }, "sidebar"]]);
     expect(edit).not.toHaveBeenCalled();
     expect(editingId()).toBeNull();
     setGraphMeta({ property_pages_enabled: false } as unknown as GraphMeta);
@@ -87,12 +86,12 @@ it("page projections hide built-ins and configured keys, keeping aliases without
 
 it("uses the same normalized key and destination for page and block spellings", () => {
   const root = document.createElement("div"); document.body.append(root);
-  const open = vi.spyOn(navigation, "openPage").mockImplementation(() => {});
+  const open = vi.spyOn(navigation, "open").mockImplementation(() => {});
   const dispose = render(() => <PropertyKey name="Owner_Name" />, root);
   try {
     const key = root.querySelector<HTMLAnchorElement>("a.page-ref")!;
     expect(key.textContent).toBe("owner-name");
     key.click();
-    expect(open).toHaveBeenCalledWith("owner-name", "page");
+    expect(open.mock.calls.map((call) => call.slice(0, 2))).toEqual([[{ name: "owner-name", pageKind: "page" }, "here"]]);
   } finally { dispose(); }
 });

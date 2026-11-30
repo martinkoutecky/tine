@@ -13,8 +13,7 @@ import { initParser } from "../render/parse";
 import { logbookInfo } from "../logbook";
 import { installKeybindings } from "../keybindings";
 import { setToasts, toasts } from "../toasts";
-import * as router from "../router";
-import * as ui from "../ui";
+import * as navigation from "../navigation";
 import { registerWindow } from "../windowRealm";
 
 beforeAll(async () => { await initParser(); await preloadCm6Editor(); });
@@ -175,31 +174,29 @@ describe.each(["textarea", "cm6"] as const)("%s commit and exit parity", kind =>
   });
 
   it.each([false, true])("D16 follows the link at the caret (sidebar: %s)", sidebar => {
-    const openPage = vi.spyOn(router, "openPage").mockImplementation(() => {});
-    const openSidebar = vi.spyOn(ui, "openPageInSidebar").mockImplementation(() => {});
+    const open = vi.spyOn(navigation, "open").mockImplementation(() => {});
     const { editor } = mount("[[First]] then [[Destination]]");
     editor.select(21, 21);
     editor.keydown({ key: "o", code: "KeyO", ctrlKey: true, shiftKey: sidebar });
-    expect(sidebar ? openSidebar : openPage).toHaveBeenCalledWith("Destination");
-    expect(sidebar ? openPage : openSidebar).not.toHaveBeenCalled();
+    expect(open.mock.calls).toEqual([[{ name: "Destination", pageKind: "page" }, sidebar ? "sidebar" : "here"]]);
   });
 
   it("D16 follows the focused occurrence after another occurrence mounts", async () => {
-    const openPage = vi.spyOn(router, "openPage").mockImplementation(() => {});
+    const open = vi.spyOn(navigation, "open").mockImplementation(() => {});
     const { editor, id } = mount("[[First]] then [[Destination]]");
     editor.select(21, 21);
     addMirror(id);
     await flush();
     expect(document.activeElement).toBe(editor.element);
     editor.keydown({ key: "o", code: "KeyO", ctrlKey: true });
-    expect(openPage).toHaveBeenCalledWith("Destination");
+    expect(open).toHaveBeenCalledWith({ name: "Destination", pageKind: "page" }, "here");
   });
 
   it("D16 reads the Org source format when choosing a link", () => {
-    const openPage = vi.spyOn(router, "openPage").mockImplementation(() => {});
+    const open = vi.spyOn(navigation, "open").mockImplementation(() => {});
     const { editor } = mount("~[[Literal]]~ then [[Destination]]", "org");
     editor.select(4, 4);
     editor.keydown({ key: "o", code: "KeyO", ctrlKey: true });
-    expect(openPage).toHaveBeenCalledWith("Destination");
+    expect(open).toHaveBeenCalledWith({ name: "Destination", pageKind: "page" }, "here");
   });
 });

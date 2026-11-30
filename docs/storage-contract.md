@@ -755,8 +755,10 @@ complete baseline reconciles normally. This adds no persisted field or
 per-edit work, and never deletes or overwrites a graph file to repair a cache.
 
 `whole_graph_reconciled()` never serves the checkpoint: it waits for the launch
-diff, for graph-wide destructive operations and for a one-shot lookup that
-missed in the checkpoint (a cold-start `tine://` link, GH #181). The public operation
+diff, for graph-wide destructive operations, for a one-shot lookup that
+missed in the checkpoint (a cold-start `tine://` link, GH #181) and for every
+command-line answer taken through the CLI's view door (`owner::verbs::whole_graph`;
+`tine journal` does not use it). The public operation
 surface is 63 operations: the methods of `Store`, `Transaction` and `PagePlan` plus every
 public function taking either. `crates/tine-store/SURFACE.txt` budgets it per
 concept and `crates/tine-store/tests/shallow_ratchet.rs` keeps this count true.

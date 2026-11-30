@@ -56,7 +56,7 @@ import { WelcomeLayer } from "./components/Welcome";
 import { FailureBoundary } from "./components/FailureBoundary";
 import { goBack, goForward, canGoBack, canGoForward, flushSession, openPage, route, sameRoute, type PaneRouter, type PdfRoute, type QueryRoute } from "./router";
 import { openJournalsFromClick } from "./journalsNavigation";
-import { internalLinkAuxClick, middleClickMouseDown } from "./linkGesture";
+import { linkAuxClick, middleClickMouseDown } from "./navigation";
 import { theme, toggleTheme, sidebarOpen, toggleSidebar, rightSidebarOpen, toggleRightSidebar, openSwitcher, sidebarWidth, openSettings, settingsOpen, welcomeOpen, closeWelcome, shortcutOverrides, wideMode, documentMode, focusMode, dimInactiveBlocks, exitFocusMode, installPaneTracker, refreshSyncConflicts, graphTransitioning, setGraphTransitioning, activeDrawer, completeActiveLeftNavigation, dismissMobileDrawer, setLeftSidebarOpen } from "./ui";
 import { openShareDialog } from "./shareState";
 import { graphMeta, firstLoadDone, setFirstLoadDone, graphEpoch, setStartupOpenFailure } from "./graphSession";
@@ -1196,7 +1196,7 @@ export function App(): JSX.Element {
     ),
     "journals": () => (
       <button class="icon-btn topbar-optional-action" data-toolbar-action="journals" style={toolbar.style("journals")} title={t("app-journals")} data-pane-focus-neutral onClick={topbarActions.journals}
-        onMouseDown={middleClickMouseDown} onAuxClick={(e) => internalLinkAuxClick(e, () => topbarActions.journals(e))}>
+        onMouseDown={middleClickMouseDown} onAuxClick={(e) => linkAuxClick(e, () => topbarActions.journals(e))}>
         <JournalsIcon />
       </button>
     ),

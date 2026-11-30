@@ -9,7 +9,7 @@ import { boardGroupField as groupFieldForToken, formulaReferenceName } from "../
 import { openRouteInNewWindow, workspaceWindowsSupported } from "../workspaceWindows";
 import { reportUiFailure } from "../uiFailure";
 import { For, Show, Switch, Match, createEffect, createSignal, onCleanup, type JSX } from "solid-js";
-import { contextMenu, closeContextMenu, zoomInto, openBlockInSidebar, openPageInSidebar, isFavorite, toggleFavorite, openPageProps, openBlockProps, openExportModal, openPdfExport, openFormulaEditor, type ContextMenuAction, type SheetCellRemoveCtx } from "../ui";
+import { contextMenu, closeContextMenu, zoomInto, isFavorite, toggleFavorite, openPageProps, openBlockProps, openExportModal, openPdfExport, openFormulaEditor, type ContextMenuAction, type SheetCellRemoveCtx } from "../ui";
 import { openShareDialog } from "../shareState";
 import { isMobilePlatform } from "../nativeChrome";
 import { touchPrimary } from "../inputCapability";
@@ -18,7 +18,8 @@ import { bindingOwner, graphOwner, ownedWhen, readOwned, writeOwned } from "../o
 import { isConflicted, pageInstanceGeneration, pageReadOnly } from "../document";
 import { graphMeta, setJournalTemplate } from "../graphSession";
 import { isGuidePageName } from "../guide";
-import { openPage, openPageTarget, openPageTargetInNewTab, openPageAtBlock, pageTargetMatchesLoaded, type PageTarget } from "../router";
+import { openPage, pageTargetMatchesLoaded, type PageTarget } from "../router";
+import { open } from "../navigation";
 import { focusedRouter, removePageTargetAcrossPanes } from "../panes";
 import "../graph"; // installs the document rename's navigation refresh handler
 import { backend } from "../backend";
@@ -29,7 +30,7 @@ import { journalTitle, appNow } from "../journal";
 import { BLOCK_COLOR_NAMES, BLOCK_COLOR_SWATCH } from "../blockColors";
 import { blockSubtreeMarkdown, deleteBlock, deleteSelection, selectionClaim, selectionMarkdown, withUndoUnit, setBlockProperty, toggleBlockProperty, toggleOwnNumberedList, blockProperty, setSelectionHeading, blockWritable, setCollapsedTrees, flushPage, deletePage, restoreTodayJournalInFeed, reportPageLoadRefusal, selectedIds, blockPageReadOnly, pageByName, buildClipboardPayload, insertOutlineBefore, blockExternalId, node as docNode } from "../document";
 import { renameOrMergePage, renameOutcomeMessage } from "../graph";
-import { openDurableBlock, removeAuthor, removeAuthorTarget } from "../blockRefActions";
+import { removeAuthor, removeAuthorTarget } from "../blockRefActions";
 import { editOccurrence, removeOccurrence, replaceOccurrenceWithEmbed, replaceOccurrenceWithTargetText, type OwnedOccurrence } from "../refOccurrence";
 import { collapseComments, commentOnRenderedSelection, renderedSelectionIn } from "../commentActions";
 import { threadRootOf } from "../document";
@@ -679,12 +680,10 @@ function BlockRefMenu(props: {
   close: () => void;
 }): JSX.Element {
   const o = props.occurrence;
+  const block = () => ({ name: props.page, pageKind: props.pageKind, block: props.uuid, path: props.path });
   const items = [
-    {
-      label: msg("context-menu-ui-open-in-sidebar"),
-      run: () => openBlockInSidebar({ uuid: props.uuid, page: props.page, pageKind: props.pageKind, path: props.path }),
-    },
-    { label: msg("context-menu-ui-go-to-block"), run: () => openPageAtBlock({ name: props.page, pageKind: props.pageKind, block: props.uuid, path: props.path }) },
+    { label: msg("context-menu-ui-open-in-sidebar"), run: () => open(block(), "sidebar") },
+    { label: msg("context-menu-ui-go-to-block"), run: () => open(block(), "here", { show: "in-page" }) },
     { label: msg("context-menu-ui-copy-link"), run: () => void copyTineLink({ blockUuid: props.uuid }) },
     {
       label: msg("context-menu-ui-copy-block-ref"),
@@ -905,9 +904,9 @@ function PageMenu(props: {
       .catch(error => { if (owner()) pushToast(msg("delete-failed", { reason: String(error) }), "error"); });
   };
   const items: MenuAction[] = [
-    { id: "open", label: msg("context-menu-ui-open"), run: () => openPageTarget(target()) },
-    { id: "open-sidebar", label: msg("context-menu-ui-open-in-sidebar"), run: () => openPageInSidebar(target()) },
-    { id: "open-new-tab", label: msg("context-menu-ui-open-in-new-tab"), run: () => { openPageTargetInNewTab(target()); pushToast(msg("links-opened-in-new-tab")); } },
+    { id: "open", label: msg("context-menu-ui-open"), run: () => open(target()) },
+    { id: "open-sidebar", label: msg("context-menu-ui-open-in-sidebar"), run: () => open(target(), "sidebar") },
+    { id: "open-new-tab", label: msg("context-menu-ui-open-in-new-tab"), run: () => { open(target(), "background"); pushToast(msg("links-opened-in-new-tab")); } },
     ...(workspaceWindowsSupported() ? [{ id: "open-new-window", label: msg("context-menu-ui-open-in-new-window"), run: () => void openRouteInNewWindow({ ...target(), kind: "page" }) }] : []),
     { id: "favorite-toggle", label: fav() ? msg("context-menu-ui-remove-from-favorites") : msg("context-menu-ui-add-to-favorites"), run: () => toggleFavorite(props.name, props.pageKind) },
     ...(props.fileActions ? [{ id: "comment-visibility", label: msg(commentMarginHidden() ? "comment-show" : "comment-hide"), run: toggleCommentMargin }] : []),
@@ -1187,9 +1186,9 @@ function blockActions(id: string, x: number, y: number, commentSelection: Return
   if (!writable) {
     return [
       ...authorActions,
-      { label: msg("context-menu-ui-open-in-sidebar"), run: () => { openDurableBlock(id, "sidebar"); } },
+      { label: msg("context-menu-ui-open-in-sidebar"), run: () => open(id, "sidebar") },
       { label: msg("context-menu-ui-zoom-into-block"), run: () => zoomInto(id) },
-      { label: msg("context-menu-ui-open-in-new-tab"), run: () => { openDurableBlock(id, "tab"); pushToast(msg("links-opened-in-new-tab")); } },
+      { label: msg("context-menu-ui-open-in-new-tab"), run: () => { open(id, "background"); pushToast(msg("links-opened-in-new-tab")); } },
       { label: msg("context-menu-ui-copy", { count: ids.length }), run: copy },
       {
         label: msg("context-menu-ui-copy-export-as"),
@@ -1200,9 +1199,9 @@ function blockActions(id: string, x: number, y: number, commentSelection: Return
     ];
   }
   return [
-    { label: msg("context-menu-ui-open-in-sidebar"), run: () => { openDurableBlock(id, "sidebar"); } },
+    { label: msg("context-menu-ui-open-in-sidebar"), run: () => open(id, "sidebar") },
     { label: msg("context-menu-ui-zoom-into-block"), run: () => zoomInto(id) },
-    { label: msg("context-menu-ui-open-in-new-tab"), run: () => { openDurableBlock(id, "tab"); pushToast(msg("links-opened-in-new-tab")); } },
+    { label: msg("context-menu-ui-open-in-new-tab"), run: () => { open(id, "background"); pushToast(msg("links-opened-in-new-tab")); } },
     // Margin dialogue (vision §3.7): comment on the words selected in this block.
     ...(!multi && docNode(commentParent)?.children.some(child => threadRootOf(child) === child) ? [{ label: msg("comment-collapse-all"), run: () => collapseComments(commentParent) }] : []),
     ...(commentSelection && !multi

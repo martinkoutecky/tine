@@ -151,7 +151,7 @@ it.each([true, false])("share navigation respects tab reuse = %s", async (reuse)
   setNavReuseTabs(reuse);
   mainPaneRouter.openPage(day(), "journal");
   const journalTab = mainPaneRouter.activeId();
-  mainPaneRouter.openPageInNewTab("Other", "page", undefined, true);
+  mainPaneRouter.openInNewTab({ kind: "page", name: "Other", pageKind: "page" }, true);
   const sourceTab = mainPaneRouter.activeId();
   share("a", "navigate normally");
   await ingestShares();

@@ -6,11 +6,10 @@ import type { PageEntry } from "../types";
 import { allPages, pageListLabels } from "../pages";
 import { entityOpening, installPageIndex, referenceOnlyPages } from "../pageIndex";
 import { hidden_from_all_pages } from "../render/wasm/lsdoc_wasm";
-import { openPageContextMenu, openPageInSidebar } from "../ui";
-import { openRouteInOtherPane } from "../panes";
+import { openPageContextMenu } from "../ui";
 import { pageIcon } from "../pageIconBatch";
 import { PageIcon } from "./PageIcon";
-import { internalLinkAuxClick, internalLinkDest, internalLinkMouseDown } from "../linkGesture";
+import { linkAuxClick, linkMouseDown, open, whereOf } from "../navigation";
 import { newResizeObserver } from "../windowRealm";
 import {
   DEFAULT_SORT,
@@ -99,14 +98,6 @@ export function AllPages(props: { router: PaneRouter }): JSX.Element {
     const opening = entry.path ? { name: entry.name, kind: entry.kind } : entityOpening(entry.name, entry.kind);
     return { name: opening.name, pageKind: opening.kind, path: entry.path || undefined };
   };
-  const open = (row: AllPagesRow, event: MouseEvent) => {
-    const target = targetFor(row.entry);
-    const dest = internalLinkDest(event);
-    if (dest === "sidebar") openPageInSidebar(target);
-    else if (dest === "background") props.router.openPageTargetInNewTab(target);
-    else if (dest === "pane") void openRouteInOtherPane({ kind: "page", ...target });
-    else props.router.openPageTarget(target);
-  };
 
   return (
     <div class="all-pages">
@@ -172,7 +163,7 @@ export function AllPages(props: { router: PaneRouter }): JSX.Element {
                     class="all-pages-row"
                     role="row"
                     style={{ height: `${ALL_PAGES_ROW_HEIGHT}px` }}
-                    onMouseDown={internalLinkMouseDown}
+                    onMouseDown={linkMouseDown}
                     onContextMenu={(event) => {
                       event.preventDefault();
                       openPageContextMenu(event.clientX, event.clientY, targetFor(row.entry));
@@ -183,9 +174,8 @@ export function AllPages(props: { router: PaneRouter }): JSX.Element {
                       class="all-pages-open"
                       role="cell"
                       title={row.entry.path}
-                      onClick={(event) => open(row, event)}
-                      onAuxClick={(event) =>
-                        internalLinkAuxClick(event, () => props.router.openPageTargetInNewTab(targetFor(row.entry)))}
+                      onClick={(event) => open(targetFor(row.entry), whereOf(event), { router: props.router })}
+                      onAuxClick={(event) => linkAuxClick(event, () => open(targetFor(row.entry), "background"))}
                     >
                       {/* OG all-pages table: `icon::` before the name (page.cljs :td.name). */}
                       <Show when={pageIcon(row.entry.name)}>{(icon) => <span class="all-pages-icon"><PageIcon value={icon()} name={row.entry.name} /> </span>}</Show>

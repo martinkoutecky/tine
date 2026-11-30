@@ -3,10 +3,8 @@ import { SurfaceContext } from "./Block";
 import { reservedGroupHeight } from "../reservedGroupHeight";
 import { preserveAboveViewport } from "../scrollContainer";
 import type { RefGroup, PageKind } from "../types";
-import { openPageTarget, openPageTargetInNewTab } from "../router";
-import { openPageInSidebar, openPageContextMenu } from "../ui";
-import { openRouteInOtherPane } from "../panes";
-import { internalLinkAuxClick, internalLinkDest, internalLinkMouseDown } from "../linkGesture";
+import { openPageContextMenu } from "../ui";
+import { linkAuxClick, linkMouseDown, open, whereOf } from "../navigation";
 import { shouldOpenTextContextMenu } from "../contextMenuPolicy";
 import { observeNear, unobserveNear } from "../lazyObserve";
 import { LiveRefGroup } from "./LiveRefGroup";
@@ -133,16 +131,12 @@ function MountedQueryGroup(props: QueryGroupProps & { selectionOwner: ReturnType
             class={props.flat ? "query-crumb" : "query-page"}
             onClick={(e) => {
               e.stopPropagation();
-              const dest = internalLinkDest(e);
-              if (dest === "sidebar") openPageInSidebar(target());
-              else if (dest === "background") openPageTargetInNewTab(target());
-              else if (dest === "pane") openRouteInOtherPane({ kind: "page", ...target() });
-              else openPageTarget(target());
+              open(target(), whereOf(e));
             }}
-            onMouseDown={internalLinkMouseDown}
+            onMouseDown={linkMouseDown}
             onAuxClick={(e) => {
               e.stopPropagation();
-              internalLinkAuxClick(e, () => openPageTargetInNewTab(target()));
+              linkAuxClick(e, () => open(target(), "background"));
             }}
             onContextMenu={(e) => {
               if (!shouldOpenTextContextMenu(e.target)) return;

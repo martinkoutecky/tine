@@ -7,10 +7,10 @@ import { t, msg } from "../i18n";
 import { reportUiFailure } from "../uiFailure";
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount, untrack, useContext, type JSX } from "solid-js";
 import { admitRead, mainPages, pageByName, loadFeed, appendFeed, emptyPage, withToday, toLoadablePage, loadRoutedPage, setFeedExtender, formatForBlock, pageAliasNames, readPageProperties, readPageProperty, setPageProperty, appendToTodayJournal, ensureEmptyBlock, insertEmptyChildBlock, promotePagePreamble, beginPageHeaderEdit, pageHeaderProperties, isBlockMoving, isDirty, isSaving, installPageIdentityNavigation, rekeyPageIdentityByPath, followPageIdentity, type FeedPage, node as docNode, feedNames, isLoaded, loadedPage, pinPageWhileDrafting } from "../document";
-import { resolveRouteBlock, sameRoute, pageTargetFromFeedPage, pageTargetFromRoute, pageTargetMatchesLoaded, openPageTargetInNewTab, openInNewTab, type PageTarget, type PaneRouter } from "../router";
-import { PaneContext, focusedRouter, openRouteInOtherPane, rewritePageTargetAcrossPanes } from "../panes";
-import { internalLinkAuxClick, internalLinkDest, internalLinkMouseDown } from "../linkGesture";
-import { isFavorite, toggleFavorite, openPageInSidebar, openBlockInSidebar, openPageContextMenu, carryDays, showCarryButtons, contextMenu, renamePageInNavigation, followPagesInNavigation, adoptResolvedPageName } from "../ui";
+import { resolveRouteBlock, sameRoute, pageTargetFromFeedPage, pageTargetFromRoute, pageTargetMatchesLoaded, type PageTarget, type PaneRouter } from "../router";
+import { PaneContext, focusedRouter, rewritePageTargetAcrossPanes } from "../panes";
+import { linkAuxClick, linkMouseDown, open, whereOf } from "../navigation";
+import { isFavorite, toggleFavorite, openPageContextMenu, carryDays, showCarryButtons, contextMenu, renamePageInNavigation, followPagesInNavigation, adoptResolvedPageName } from "../ui";
 import { openShareDialog } from "../shareState";
 import { ShareIcon } from "./ShareIcon";
 import { QuickShareAll } from "./QuickShareAll";
@@ -22,7 +22,7 @@ import { EXPORTS_MARKER, JOURNAL_SECTIONS_MARKER, hasMarker } from "../tineKeys"
 import { captureBinding, clearOnBindingInvalidated, graphScopedSignal } from "../binding";
 import { createTagTableAvailabilityResource, createTagTableResource } from "../tagTable";
 import { graphOwner, latestOwner, readOwned, type Owner } from "../owned";
-import { blockRef, isConflicted, ownSelectionSurface, pageReadOnly, pageLoadRefusalMessage, reportPageLoadRefusal, whenPageReplaceable, type PageLoadRefusal } from "../document";
+import { isConflicted, ownSelectionSurface, pageReadOnly, pageLoadRefusalMessage, reportPageLoadRefusal, whenPageReplaceable, type PageLoadRefusal } from "../document";
 import { carryDay, carryPrevDay, carryDaysBack } from "../carry";
 import { backend } from "../backend";
 import { recordFeedReason } from "../journalFeedDiagnostic";
@@ -946,15 +946,9 @@ function ZoomedView(props: { id: string }): JSX.Element {
       <div class="zoom-breadcrumb">
         <a
           class="crumb crumb-page"
-          onMouseDown={internalLinkMouseDown}
-          onClick={(e) => {
-            const dest = internalLinkDest(e);
-            if (dest === "sidebar") openPageInSidebar(pageTarget());
-            else if (dest === "background") openPageTargetInNewTab(pageTarget());
-            else if (dest === "pane") openRouteInOtherPane({ kind: "page", ...pageTarget() });
-            else router.openPageTarget(pageTarget());
-          }}
-          onAuxClick={(e) => internalLinkAuxClick(e, () => openPageTargetInNewTab(pageTarget()))}
+          onMouseDown={linkMouseDown}
+          onClick={(e) => open(pageTarget(), whereOf(e), { router })}
+          onAuxClick={(e) => linkAuxClick(e, () => open(pageTarget(), "background"))}
         >
           {pageName()}
         </a>
@@ -964,23 +958,13 @@ function ZoomedView(props: { id: string }): JSX.Element {
               <span class="crumb-sep">›</span>
               <a
                 class="crumb"
-                onMouseDown={internalLinkMouseDown}
+                onMouseDown={linkMouseDown}
                 onClick={(e) => {
-                  const dest = internalLinkDest(e);
-                  if (dest === "default") {
-                    router.focusBlock(aid);
-                    return;
-                  }
-                  const ref = blockRef(aid);
-                  const route = { kind: "page" as const, name: ref.page, pageKind: ref.pageKind, block: ref.uuid, ...(ref.path ? { path: ref.path } : {}) };
-                  if (dest === "sidebar") openBlockInSidebar(ref);
-                  else if (dest === "pane") openRouteInOtherPane(route);
-                  else openInNewTab(route);
+                  const where = whereOf(e);
+                  if (where === "here") router.focusBlock(aid);
+                  else open(aid, where);
                 }}
-                onAuxClick={(e) => internalLinkAuxClick(e, () => {
-                  const ref = blockRef(aid);
-                  openInNewTab({ kind: "page", name: ref.page, pageKind: ref.pageKind, block: ref.uuid, ...(ref.path ? { path: ref.path } : {}) });
-                })}
+                onAuxClick={(e) => linkAuxClick(e, () => open(aid, "background"))}
               >
                 <InlineText text={crumb(aid)} format={formatForBlock(aid)} />
               </a>
@@ -1172,15 +1156,10 @@ function PageSection(props: { page: FeedPage; routed: boolean; children?: JSX.El
             class="page-title"
             classList={{ "journal-title": props.page.kind === "journal" }}
             title={props.page.guide ? t("page-ui-bundled-guide-page") : t("page-ui-double-click-to-rename-shift-click-sidebar-ctrl-middle")}
-            onMouseDown={internalLinkMouseDown}
-            onClick={(e) => {
-              const dest = internalLinkDest(e);
-              if (dest === "sidebar" && !props.page.guide) openPageInSidebar(pageTarget());
-              else if (dest === "background" && !props.page.guide) openPageTargetInNewTab(pageTarget());
-              else if (dest === "pane" && !props.page.guide) openRouteInOtherPane({ kind: "page", ...pageTarget() });
-              else router.openPageTarget(pageTarget());
-            }}
-            onAuxClick={(e) => internalLinkAuxClick(e, () => openPageTargetInNewTab(pageTarget()))}
+            onMouseDown={linkMouseDown}
+            // A guide page's own title ignores modified clicks.
+            onClick={(e) => open(pageTarget(), props.page.guide ? "here" : whereOf(e), { router })}
+            onAuxClick={(e) => linkAuxClick(e, () => open(pageTarget(), "background"))}
             onDblClick={startRename}
             onContextMenu={(e) => {
               if (props.page.guide) return;

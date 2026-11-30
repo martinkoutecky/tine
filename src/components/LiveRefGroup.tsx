@@ -5,7 +5,7 @@ import { bindLiveOutlineSelection, bindOutlineSelection, createOutlineOwner, Out
 import { createGraphResource } from "../graphResource";
 import { backend } from "../backend";
 import { graphOwner, latestOwner } from "../owned";
-import { admitRead, beginPageHeaderEdit, blockPageReadOnly, blockRef, collapseEpochOf, ensurePageLoaded, formatForBlock, liveDtoBlock, pageByName, pinPageNearViewport, setCollapsed, setCollapsedBlocks, sourceFormatForPage, node as docNode } from "../document";
+import { admitRead, beginPageHeaderEdit, blockPageReadOnly, collapseEpochOf, ensurePageLoaded, formatForBlock, liveDtoBlock, pageByName, pinPageNearViewport, setCollapsed, setCollapsedBlocks, sourceFormatForPage, node as docNode } from "../document";
 import { loadSourcePage } from "../sourcePage";
 import { Block, BulletOpenContext, CollapseSurfaceContext, EmbedNavExitContext, OutlineScopeContext, SurfaceContext, type CollapseSurfaceApi } from "./Block";
 import { RefBlocks } from "./RefBlocks";
@@ -23,7 +23,8 @@ import { InlineText } from "../render/inline";
 import { LinkDepthContext } from "./linkDepth";
 import { foldsByDefaultInResults } from "../refOpenLevel";
 import { readOr } from "../resourceRead";
-import { openBlockInSidebar, openPageProps } from "../ui";
+import { openPageProps } from "../ui";
+import { open } from "../navigation";
 import "./LiveRefGroup.css";
 import { ResultWriteTargetContext, liveWriteTarget, noticeChangedResults, resolveResultRow, resultWriteTarget, syntheticResultRowLive } from "./queryResultIdentity";
 import { resultTicket, resultsTicketActionable } from "../queryResultsEpoch";
@@ -825,7 +826,7 @@ function MountedRefGroup(props: LiveRefGroupProps & { occurrence: RefOccurrence;
                             }} onClick={(event) => {
                               event.stopPropagation();
                               if (!c.id || !docNode(c.id)) return;
-                              if (event.shiftKey) openBlockInSidebar(blockRef(c.id));
+                              if (event.shiftKey) open(c.id, "sidebar");
                               else {
                                 const key = displayed().starts.get(id);
                                 if (key !== undefined) setContextRoots((roots) => ({ ...roots, [key]: c.id! }));

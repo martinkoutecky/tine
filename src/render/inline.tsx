@@ -14,11 +14,9 @@ import { leadingMarker, matchLeadingMarker } from "../markers";
 import { For, Show, createEffect, createRenderEffect, createMemo, createResource, createSignal, onCleanup, useContext, type JSX } from "solid-js";
 import { Dynamic } from "solid-js/web";
 import { assetRelPath, extOf, mediaKind } from "../media";
-import { openPage, openPageInNewTab, openPageTarget, openPageTargetInNewTab, openInNewTab } from "../router";
-import { internalLinkAuxClick, internalLinkDest, internalLinkMouseDown } from "../linkGesture";
-import { openRefTarget } from "../blockRefActions";
+import { linkAuxClick, linkMouseDown, open, whereOf } from "../navigation";
 import { editOccurrence, occurrenceEditable, removeOccurrence, createShownOccurrence, useOccurrenceOwner } from "../refOccurrence";
-import { openPageInSidebar, openPageContextMenu, openBlockRefContextMenu, openLightbox, setAudioPlayer } from "../ui";
+import { openPageContextMenu, openBlockRefContextMenu, openLightbox, setAudioPlayer } from "../ui";
 import { PageReferenceLabel } from "./PageReferenceLabel";
 import { graphEpoch, graphMeta } from "../graphSession";
 import { changed, changedAny, pageChangeKey } from "../changeKeys";
@@ -63,7 +61,7 @@ import { touchPrimary } from "../inputCapability";
 import { blockRefTarget, resolveBlockBatched } from "../resolveBatch";
 import { SourceTaskCheckbox } from "../components/SourceTaskCheckbox";
 import { blockRef, setRaw, flushPage, formatForPage, formatForBlock, isBlockRefUuid, node as docNode, pageHeaderProperties } from "../document";
-import { PaneContext, focusedPaneId, openRouteInOtherPane } from "../panes";
+import { PaneContext } from "../panes";
 import { isQueryMacroName, queryMacroExtentAtSpan, type MacroExtent } from "../editor/queryMacro";
 import { builtin_macro } from "./wasm/lsdoc_wasm.js";
 import { QueryMacro, EmbedMacro, VideoMacro, TweetMacro, YoutubeTimestamp, ClozeMacro, ZoteroMacro } from "../components/Macro";
@@ -321,26 +319,17 @@ export function PageRef(props: { name: string; alias?: JSX.Element; tag?: boolea
   // file is ordinary Logseq usage, and dimming them would mark most tags in a
   // normal graph. I-12/I-25: existence comes from the page index only.
   const missing = () => !props.tag && !isGuidePageName(targetName()) && resolvedTarget(link().name, kind())?.kind === "absent";
-  const open = (e: MouseEvent) => {
+  const follow = (e: MouseEvent) => {
     if (longPress.consumeClick(e)) {
       e.preventDefault();
       e.stopPropagation();
       return;
     }
     e.stopPropagation();
-    // Shared modified-click contract (linkGesture.ts, GH #283/#438).
-    const dest = internalLinkDest(e);
-    if (dest === "sidebar" && !isGuidePageName(targetName())) props.file ? openPageInSidebar(target()) : openPageInSidebar(link().name, kind());
-    else if (dest === "background") openBackgroundTab();
-    else if (dest === "pane")
-      openRouteInOtherPane({ kind: "page", ...target() }, pane?.paneId ?? focusedPaneId());
-    else if (props.file) openPageTarget(target());
-    else openPage(link().name, kind());
+    // Shared modified-click contract (navigation/index.ts, GH #283/#438); a guide link's Shift opens here.
+    const where = whereOf(e);
+    open(target(), where === "sidebar" && isGuidePageName(targetName()) ? "here" : where, { source: pane?.paneId });
   };
-  // A background tab belongs to the pane that was already active, not
-  // necessarily the pane containing this link (GH #87): the pane tracker keeps
-  // the active pane across a middle-button press (ui.ts installPaneTracker).
-  const openBackgroundTab = () => (props.file ? openPageTargetInNewTab(target()) : openPageInNewTab(link().name, kind()));
 
   // Hover peek (GH #40): after a short dwell, fetch the target page and show its
   // read-only RefBlocks tree in a portaled popup. The fetch is lazy and guarded:
@@ -383,8 +372,8 @@ export function PageRef(props: { name: string; alias?: JSX.Element; tag?: boolea
         {...(props.spanAttrs ?? {})}
         // Suppress the browser defaults the destinations replace: shift-range
         // selection (GH #42) and middle-button autoscroll / PRIMARY paste (GH #207).
-        onMouseDown={internalLinkMouseDown}
-        onClick={open}
+        onMouseDown={linkMouseDown}
+        onClick={follow}
         onPointerEnter={peek.anchorEnter}
         onPointerLeave={peek.anchorLeave}
         onPointerDown={longPress.onPointerDown}
@@ -393,7 +382,7 @@ export function PageRef(props: { name: string; alias?: JSX.Element; tag?: boolea
         onPointerCancel={longPress.onPointerCancel}
         onAuxClick={(e) => {
           if (e.button === 1) e.stopPropagation();
-          internalLinkAuxClick(e, openBackgroundTab);
+          linkAuxClick(e, () => open(target(), "background"));
         }}
         onContextMenu={(e) => {
           if (!shouldOpenTextContextMenu(e)) return;
@@ -1343,15 +1332,14 @@ function BlockRefView(props: { id: string; label?: string; spanAttrs?: SpanDomAt
         classList={{ "block-ref-missing": !grp() }}
         {...(props.spanAttrs ?? {})}
         title={annotation() ? t("render-click-to-open-the-highlight-in-its-pdf-shift-click-sidebar-right-click-for-more") : t("render-click-to-go-to-the-block-shift-click-sidebar-right-click-for-more")}
-        onMouseDown={internalLinkMouseDown}
+        onMouseDown={linkMouseDown}
         onAuxClick={(e) => {
           if (e.button !== 1) return;
           e.stopPropagation();
           const g = grp();
           if (!g) return;
           const ref = blockRefTarget(props.id, g);
-          internalLinkAuxClick(e, () =>
-            openInNewTab({ kind: "page", name: ref.page, pageKind: ref.pageKind, block: ref.uuid, ...(ref.path ? { path: ref.path } : {}) }));
+          linkAuxClick(e, () => open({ name: ref.page, pageKind: ref.pageKind, block: ref.uuid, path: ref.path }, "background"));
         }}
         onPointerEnter={peek.anchorEnter}
         onPointerLeave={peek.anchorLeave}
@@ -1377,10 +1365,10 @@ function BlockRefView(props: { id: string; label?: string; spanAttrs?: SpanDomAt
           if (!g) return;
           const ref = blockRefTarget(props.id, g);
           const ann = annotation();
-          const dest = internalLinkDest(e);
+          const where = whereOf(e);
           // OG opens a referenced PDF annotation at its source page. Modifier
           // clicks keep the shared destinations (sidebar / tab / other pane).
-          if (ann && dest === "default") {
+          if (ann && where === "here") {
             openAnnotationPdf(g.page, ann.hlPage, props.id, g.kind);
             return;
           }
@@ -1389,7 +1377,7 @@ function BlockRefView(props: { id: string; label?: string; spanAttrs?: SpanDomAt
           // Plain click: Tine scrolls + flashes the block in context (default); the
           // OG behavior — zoom into the block as its own page — is opt-in
           // (Settings → ref-click-zoom).
-          openRefTarget(ref, dest, pane?.paneId ?? focusedPaneId());
+          open({ name: ref.page, pageKind: ref.pageKind, block: ref.uuid, path: ref.path }, where, { source: pane?.paneId, show: "ref" });
         }}
       >
         <Show when={lines() !== undefined} fallback={<>(({props.id}))</>}>

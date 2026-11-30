@@ -5,10 +5,7 @@ import { ReferenceDisclosure } from "./ReferenceDisclosure";
 import { sectionOverride, setSectionOverride } from "../referenceSectionState";
 import { pageIdentityKey } from "../pageIdentity";
 import { pageIcon } from "../pageIconBatch";
-import { openPage, openPageInNewTab } from "../router";
-import { openRouteInOtherPane } from "../panes";
-import { internalLinkAuxClick, internalLinkDest, internalLinkMouseDown } from "../linkGesture";
-import { openPageInSidebar } from "../ui";
+import { linkAuxClick, linkMouseDown, open, whereOf } from "../navigation";
 import { allPageNames } from "../pages";
 import { allPageNameKeys, entityOpening, isNamespaceName, isNamespacePage, linkTarget, namespaceRow, namespaceTarget } from "../pageIndex";
 import { isPublishedExport } from "../publishedBackend";
@@ -23,25 +20,22 @@ import { shouldOpenTextContextMenu } from "../contextMenuPolicy";
 // (shown below the page). Mirrors OG's hierarchy component.
 
 /** Breadcrumb of ancestor namespaces, e.g. for "a/b/c" → a › b (clickable). */
-/** The shared modified-click contract (linkGesture.ts) for a namespace segment:
+/** The shared modified-click contract (navigation/index.ts) for a namespace segment:
  *  Shift → right sidebar (GH #63), Ctrl/Cmd or middle → background tab
  *  (GH #283), Alt → other pane (GH #438). `stop` keeps a row's own click
  *  handler from also firing. */
 export function nsLink(name: string, after?: () => void, stop = false, kind: PageKind = "page") {
-  const opening = () => entityOpening(name, kind);
+  const opening = () => { const target = entityOpening(name, kind); return { name: target.name, pageKind: target.kind }; };
   return {
     "data-ref": pageIdentityKey(name),
-    onMouseDown: internalLinkMouseDown,
+    onMouseDown: linkMouseDown,
     onClick: (e: MouseEvent) => {
       if (stop) e.stopPropagation();
-      const dest = internalLinkDest(e);
-      const target = opening();
-      if (dest === "sidebar") openPageInSidebar(target.name, target.kind);
-      else if (dest === "background") openPageInNewTab(target.name, target.kind);
-      else if (dest === "pane") openRouteInOtherPane({ kind: "page", name: target.name, pageKind: target.kind });
-      else { openPage(target.name, target.kind); after?.(); }
+      const where = whereOf(e);
+      open(opening(), where);
+      if (where === "here") after?.();
     },
-    onAuxClick: (e: MouseEvent) => internalLinkAuxClick(e, () => { const target = opening(); openPageInNewTab(target.name, target.kind); }),
+    onAuxClick: (e: MouseEvent) => linkAuxClick(e, () => open(opening(), "background")),
   };
 }
 

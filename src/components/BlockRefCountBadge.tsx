@@ -3,7 +3,7 @@
 // block in the sidebar (matching OG and the bullet's shift-click).
 
 import { Show, type JSX } from "solid-js";
-import { openDurableBlock } from "../blockRefActions";
+import { open } from "../navigation";
 import { blockRefCount } from "../blockRefCounts";
 import { t } from "../i18n";
 import { parserReady } from "../render/parse";
@@ -17,7 +17,7 @@ export function BlockRefCountBadge(props: { id: string; hidden?: boolean; open: 
         title={t("editor-block-open-block-references-shift-click-sidebar")}
         onClick={(e) => {
           e.stopPropagation();
-          if (e.shiftKey) openDurableBlock(props.id, "sidebar");
+          if (e.shiftKey) open(props.id, "sidebar");
           else props.toggle();
         }}
       >

@@ -21,7 +21,7 @@ import { pageByName, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { initParser } from "../render/parse";
 import { layoutPaneIds, paneRouter, resetPaneLayoutToSingle } from "../panes";
-import { internalLinkAuxClick, internalLinkDest } from "../linkGesture";
+import { linkAuxClick, whereOf } from "../navigation";
 import type { BlockDto, PageDto } from "../types";
 
 beforeAll(initParser);
@@ -88,14 +88,14 @@ describe("GH #705 + D-20261018-W1: a touch-first screen offers Open in new tab",
 
 describe("GH #705 + D-20261018-W1: modified-click and chord paths open a background tab on any device", () => {
   it("the shared link gesture resolves Ctrl/Cmd+click to a background tab and middle-click opens one", () => {
-    expect(internalLinkDest({ shiftKey: false, ctrlKey: true, metaKey: false, altKey: false })).toBe("background");
-    expect(internalLinkDest({ shiftKey: false, ctrlKey: false, metaKey: true, altKey: false })).toBe("background");
+    expect(whereOf({ shiftKey: false, ctrlKey: true, metaKey: false, altKey: false })).toBe("background");
+    expect(whereOf({ shiftKey: false, ctrlKey: false, metaKey: true, altKey: false })).toBe("background");
     // The other destinations are untouched.
-    expect(internalLinkDest({ shiftKey: true, ctrlKey: false, metaKey: false, altKey: false })).toBe("sidebar");
-    expect(internalLinkDest({ shiftKey: false, ctrlKey: false, metaKey: false, altKey: true })).toBe("pane");
+    expect(whereOf({ shiftKey: true, ctrlKey: false, metaKey: false, altKey: false })).toBe("sidebar");
+    expect(whereOf({ shiftKey: false, ctrlKey: false, metaKey: false, altKey: true })).toBe("pane");
     const open = vi.fn();
     const preventDefault = vi.fn();
-    expect(internalLinkAuxClick({ button: 1, preventDefault }, open)).toBe(true);
+    expect(linkAuxClick({ button: 1, preventDefault }, open)).toBe(true);
     expect(open).toHaveBeenCalledOnce();
   });
 

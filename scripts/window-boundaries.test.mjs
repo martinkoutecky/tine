@@ -84,6 +84,25 @@ test("src/prefs is entered through its index only, and imports only the toasts a
   ]);
 });
 
+test("src/navigation is entered through its index only", () => {
+  const navigation = {
+    "src/navigation/index.ts": 'export { open } from "./open";\n',
+    "src/navigation/open.ts": "export const open = 1;\n",
+    "src/navigation/inside.ts": 'import { open } from "./open";\nexport const y = open;\n',
+    "src/navigation/navigation.test.ts": 'import { open } from "./open";\nexport const t = open;\n',
+    "src/site.ts": 'import { open } from "./navigation";\nexport const z = open;\n',
+    "src/deep.test.ts": 'export { open } from "./navigation/open";\n',
+  };
+  assert.deepEqual(violations(navigation), []);
+  assert.deepEqual(violations({
+    ...navigation,
+    "src/deep.ts": 'import type { open } from "./navigation/open";\nexport const lazy = () => import("./navigation/inside");\nexport type O = typeof open;\n',
+  }), [
+    "navigation-index-only: src/deep.ts -> src/navigation/inside.ts",
+    "navigation-index-only: src/deep.ts -> src/navigation/open.ts",
+  ]);
+});
+
 test("a deep import is caught whatever its paths are called; only the real node_modules is skipped", () => {
   assert.deepEqual(violations({
     ...documentFolder,

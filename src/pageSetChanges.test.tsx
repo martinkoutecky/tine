@@ -147,7 +147,7 @@ describe("the page set changes under a bound graph", () => {
   // The base page is "Home", not "A": a page named like an OG built-in page
   // (the priority A) has no All pages row (OG get-all-pages, CM step 2 batch 5).
   it("the All pages view shows the right set after each kind of change", async () => {
-    const router = { openPageTarget: vi.fn(), openPageTargetInNewTab: vi.fn() } as unknown as PaneRouter;
+    const router = { openPageTarget: vi.fn(), openInNewTab: vi.fn() } as unknown as PaneRouter;
     const host = document.createElement("div");
     document.body.append(host);
     const dispose = render(() => <AllPages router={router} />, host);

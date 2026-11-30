@@ -4,7 +4,7 @@ import { backend } from "../backend";
 import { graphMeta, setGraphMeta } from "../graphSession";
 import { initLocalFileSettings } from "../localFileSettings";
 import * as panes from "../panes";
-import * as router from "../router";
+import * as navigation from "../navigation";
 import { AstBody } from "./body";
 import { InlineText } from "./inline";
 import { initParser } from "./parse";
@@ -68,7 +68,7 @@ it.each([
   const graph = vi.spyOn(backend(), "openGraphFile").mockResolvedValue(undefined);
   const external = vi.spyOn(backend(), "openExternal").mockResolvedValue(undefined);
   const pdf = vi.spyOn(panes, "openPdf").mockReturnValue(null);
-  const page = vi.spyOn(router, "openPage").mockImplementation(() => {});
+  const page = vi.spyOn(navigation, "open").mockImplementation(() => {});
   const host = document.createElement("div");
   document.body.append(host);
   const dispose = render(() => <InlineText text={source} format={format} />, host);
@@ -79,7 +79,7 @@ it.each([
       ...graph.mock.calls.map(([path]) => ["graph", path]),
       ...external.mock.calls.map(([path]) => ["external", path]),
       ...pdf.mock.calls.map(([path, , , , options]) => [options?.externalRead ? "external-pdf" : "pdf", path]),
-      ...page.mock.calls.map(([name]) => ["page", name]),
+      ...page.mock.calls.map(([target]) => ["page", typeof target === "string" ? target : target.name]),
     ];
     expect(opens).toEqual([[route, target]]);
   } finally { dispose(); }

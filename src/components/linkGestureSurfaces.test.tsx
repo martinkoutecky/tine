@@ -33,7 +33,7 @@ import { LONG_PRESS_DELAY } from "../render/longPress";
 import { backendReadsQueries } from "../tests/queryReadingsTestkit";
 import { blockRunResult } from "../tests/queryReadingsTestkit";
 
-// GH #207: the internal-link gesture contract (linkGesture.ts, GH #283) is ONE
+// GH #207: the internal-link gesture contract (navigation/index.ts, GH #283) is ONE
 // decision — plain click opens, Shift+click → right sidebar, Ctrl/Cmd+click or
 // middle-click → background tab, and the middle/shift mousedown defaults
 // (autoscroll, range-selection) are suppressed up front. These tests pin the

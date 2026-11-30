@@ -93,7 +93,7 @@ async function allPagesRows(c: Case): Promise<{ rows: Map<string, string>; hidde
   vi.spyOn(backend(), "pageModified").mockResolvedValue({ rev: "1", modified: [] });
   vi.spyOn(backend(), "pageBacklinkCounts").mockResolvedValue([...c.counts, "1"]);
   vi.spyOn(backend(), "pageIcons").mockResolvedValue({});
-  const router = { openPageTarget: vi.fn(), openPageTargetInNewTab: vi.fn() } as unknown as PaneRouter;
+  const router = { openPageTarget: vi.fn(), openInNewTab: vi.fn() } as unknown as PaneRouter;
   const host = document.createElement("div");
   document.body.append(host);
   const dispose = render(() => <AllPages router={router} />, host);

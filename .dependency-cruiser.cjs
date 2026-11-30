@@ -20,6 +20,13 @@ module.exports = {
       to: { path: "^src/prefs/", pathNot: "^src/prefs/index\\.ts$" },
     },
     {
+      name: "navigation-index-only",
+      comment: "src/navigation is entered through src/navigation/index.ts only (tests and mocks excepted)",
+      severity: "error",
+      from: { path: "^src/", pathNot: ["^src/navigation/", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$"] },
+      to: { path: "^src/navigation/", pathNot: "^src/navigation/index\\.ts$" },
+    },
+    {
       name: "prefs-leaf",
       comment: "src/prefs imports only src/toasts.ts and src/i18n/ (its tests excepted)",
       severity: "error",
