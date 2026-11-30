@@ -28,7 +28,8 @@ import { carryDay } from "../carry";
 import { sharesPageName } from "../conflictQueue";
 import { journalTitle, appNow } from "../journal";
 import { BLOCK_COLOR_NAMES, BLOCK_COLOR_SWATCH } from "../blockColors";
-import { blockSubtreeMarkdown, deleteBlock, deleteSelection, selectionClaim, selectionMarkdown, withUndoUnit, setBlockProperty, toggleBlockProperty, toggleOwnNumberedList, blockProperty, setSelectionHeading, blockWritable, setCollapsedTrees, flushPage, deletePage, restoreTodayJournalInFeed, reportPageLoadRefusal, selectedIds, blockPageReadOnly, pageByName, buildClipboardPayload, insertOutlineBefore, blockExternalId, node as docNode } from "../document";
+import { blockSubtreeMarkdown, deleteBlock, withUndoUnit, setBlockProperty, toggleBlockProperty, toggleOwnNumberedList, blockProperty, blockWritable, setCollapsedTrees, flushPage, deletePage, restoreTodayJournalInFeed, reportPageLoadRefusal, blockPageReadOnly, pageByName, buildClipboardPayload, insertOutlineBefore, blockExternalId, node as docNode } from "../document";
+import { deleteSelection, headingTargets, selectionClaim, selectionMarkdown, setSelectionHeading, selectedIds } from "../actions";
 import { renameOrMergePage, renameOutcomeMessage } from "../graph";
 import { removeAuthor, removeAuthorTarget } from "../blockRefActions";
 import { editOccurrence, removeOccurrence, replaceOccurrenceWithEmbed, replaceOccurrenceWithTargetText, type OwnedOccurrence } from "../refOccurrence";
@@ -374,11 +375,7 @@ function BlockMenu(props: { id: string; x: number; y: number; close: () => void 
   const hasChildren = () => (docNode(props.id)?.children.length ?? 0) > 0;
   const readOnly = () => blockPageReadOnly(props.id);
   // A heading command applies to the active selection when there is one (GH #240).
-  const headingTargets = () => {
-    const selected = selectedIds();
-    return selected.length ? selected : [props.id];
-  };
-  const headingsWritable = () => headingTargets().length > 0 && headingTargets().every(blockWritable);
+  const headingsWritable = () => headingTargets(props.id).length > 0 && headingTargets(props.id).every(blockWritable);
   return (
     <>
       <Show when={!readOnly()}>

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { ensurePageLoaded, pageByName, resetStore, selectBlock, isSelected, moveSelection, selectedIds } from "./document";
+import { ensurePageLoaded, pageByName, resetStore } from "./document";
+import { selectBlock, isSelected, moveSelection, selectedIds } from "./actions";
 import type { PageDto } from "./types";
 
 afterEach(() => { resetStore(); });

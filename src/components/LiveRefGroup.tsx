@@ -1,6 +1,7 @@
 import { For, Show, batch, createEffect, createMemo, createSignal, createUniqueId, on, onCleanup, onMount, untrack, useContext, type JSX, type Signal } from "solid-js";
 import { nearestAncestors } from "../render/blockTrail";
-import { ownSelectionSurface, type OutlineScope } from "../document";
+import type { OutlineScope } from "../document";
+import { ownSelectionSurface, topSelected } from "../actions";
 import { bindLiveOutlineSelection, bindOutlineSelection, createOutlineOwner, OutlineBlankOwner, registerOutlineBlankZone } from "../outlineSelectionTarget";
 import { createGraphResource } from "../graphResource";
 import { backend } from "../backend";
@@ -38,7 +39,7 @@ import { queueReferenceCommit, queueReferenceRead } from "../referenceAdmission"
 import { trackRetirementPin } from "../retirementPins";
 import { BlockList } from "./BlockList";
 import { CommentSurface } from "./CommentSurface";
-import { pageOpening, promotePagePreamble, pageInstanceGeneration, topSelected } from "../document";
+import { pageOpening, promotePagePreamble, pageInstanceGeneration } from "../document";
 import { rendersAsPageHeader } from "../editor/properties";
 import { t } from "../i18n";
 import { retainResultDraft } from "../queryResultDrafts";

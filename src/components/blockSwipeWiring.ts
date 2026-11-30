@@ -3,7 +3,8 @@ import { attachBlockSwipe, swipeDisabledByTags, type BlockSwipeAction } from "..
 import { graphMeta } from "../graphSession";
 import { pageIdentityKey } from "../pageIdentity";
 import { block_reference_names } from "../render/wasm/lsdoc_wasm.js";
-import { canIndentBlock, childIds, pageRoots, nextVisible, clearSelection, indentSelection, node as docNode, outdentSelection, pageByName, selectBlock } from "../document";
+import { canIndentBlock, childIds, pageRoots, nextVisible, node as docNode, pageByName } from "../document";
+import { clearSelection, indentSelection, outdentSelection, selectBlock } from "../actions";
 import type { OutlineScope } from "../document";
 import { dispatchFocusedEditorCommand, focusedEditorCommandBridge } from "../editorCommandBridge";
 import { touchGestures } from "../inputCapability";

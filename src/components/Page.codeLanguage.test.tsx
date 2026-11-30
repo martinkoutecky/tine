@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { backend } from "../backend";
-import { node, flushPage, selectBlock } from "../document";
+import { node, flushPage } from "../document";
+import { selectBlock } from "../actions";
 import { installKeybindings } from "../keybindings";
 import { bindTestHost, mailPage, submittedPages } from "../document/host/wiring.test.support";
 import { mainPaneRouter, resetTabsToJournals } from "../router";

@@ -2,7 +2,8 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { For } from "solid-js";
 import { render } from "solid-js/web";
 import { initParser } from "../render/parse";
-import { resetStore, selectedIds } from "../document";
+import { resetStore } from "../document";
+import { selectedIds } from "../actions";
 import { loadSingle } from "../document/workingSet";
 import { pageByName } from "../document/model";
 import { installBlockSelectionDrag } from "../blockDrag";

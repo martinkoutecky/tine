@@ -17,7 +17,7 @@ vi.mock("./document/model", async original => {
     ownKeys() { return Reflect.ownKeys(model.doc.byId); },
     getOwnPropertyDescriptor(_target, key) { return Reflect.getOwnPropertyDescriptor(model.doc.byId, key); },
   });
-  return { ...model, doc: new Proxy(model.doc, {
+  return { ...model, node: (id: string) => Reflect.get(byId, id), doc: new Proxy(model.doc, {
     get(target, key) { return key === "byId" ? byId : Reflect.get(target, key); },
   }) };
 });
@@ -29,18 +29,16 @@ vi.mock("./document/commentOrder", async original => {
 });
 vi.mock("./document/tree", async original => {
   const tree = await original<typeof import("./document/tree")>();
-  return { ...tree, scopedVisibleOrder: (...args: Parameters<typeof tree.scopedVisibleOrder>) => {
-    const result = tree.scopedVisibleOrder(...args);
-    Object.defineProperty(result, "filter", { value: function(this: string[], ...filterArgs: unknown[]) {
-      const filtered = Reflect.apply(Array.prototype.filter, this, filterArgs);
-      cost.order = new WeakRef(filtered); return filtered;
-    } });
+  return { ...tree, selectionOrder: (...args: Parameters<typeof tree.selectionOrder>) => {
+    const result = tree.selectionOrder(...args);
+    if (args[1]) cost.order = new WeakRef(result);
     return result;
   } };
 });
 import { initParser } from "./render/parse";
 import { loadSingle } from "./document/workingSet";
-import { clearSelection, extendSelectionTo, isSelected, moveSelection, resetStore, selectBlock, selectedIds, topSelected } from "./document";
+import { resetStore } from "./document";
+import { clearSelection, extendSelectionTo, isSelected, moveSelection, selectBlock, selectedIds, topSelected } from "./actions";
 import { doc, setDoc } from "./document/model";
 import { ChangeKeyRegistry } from "./changeKeyRegistry";
 import type { BlockDto } from "./types";

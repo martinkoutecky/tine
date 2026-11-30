@@ -54,7 +54,8 @@ import {
   route,
 } from "./router";
 import { journalTitle, parseJournalTitle, appNow } from "./journal";
-import { undo, redo, blankOutlineSelection, selectionClaim, hasSelection, moveSelection, cycleSelectionTasks, expandBlockSelection, moveSelectionItems, indentSelection, outdentSelection, deleteSelection, selectionMarkdown, selectionScope, clearSelection, selectedIds, singleSelectedId, topSelected, blockIsGridView, pageVisibleOrder, selectBlock, visibleOrder, toggleUndoRedoMode, buildClipboardPayload, node as docNode, loadedPage } from "./document";
+import { undo, redo, blockIsGridView, pageVisibleOrder, visibleOrder, toggleUndoRedoMode, buildClipboardPayload, node as docNode, loadedPage } from "./document";
+import { blankOutlineSelection, selectionClaim, hasSelection, moveSelection, cycleSelectionTasks, expandBlockSelection, moveSelectionItems, indentSelection, outdentSelection, deleteSelection, selectionMarkdown, selectionScope, clearSelection, selectedIds, singleSelectedId, topSelected, selectBlock, paneSurface } from "./actions";
 import { editingId, startEditing } from "./editorController";
 import { copyBlockOutline } from "./clipboard";
 import { cutBlocks } from "./cut";
@@ -247,7 +248,7 @@ function firstVisibleBlockInFocusedPane(): string | null {
 function restoreBlockSelectionAfterPaneReturn(previous: string | null) {
   if (hasSelection()) return;
   const target = previous && docNode(previous) ? previous : firstVisibleBlockInFocusedPane();
-  if (target) selectBlock(target, null, focusedPaneId() === "main" ? "main" : `pane:${focusedPaneId()}`);
+  if (target) selectBlock(target, null, paneSurface(focusedPaneId()));
 }
 
 // Materialize a split at the selected seam/edge. Two flavors (Martin's Jul 8
@@ -1004,8 +1005,7 @@ function isOutlineBlockEditorTarget(t: EventTarget | null): boolean {
 }
 
 function focusedGridSurface(gridId: string): string | null {
-  const paneId = focusedPaneId();
-  const expected = paneId === "main" ? "main" : `pane:${paneId}`;
+  const paneId = focusedPaneId(), expected = paneSurface(paneId);
   if (typeof document === "undefined") return expected;
   const esc = (value: string) =>
     typeof CSS !== "undefined" && CSS.escape ? CSS.escape(value) : value.replace(/["\\]/g, "\\$&");

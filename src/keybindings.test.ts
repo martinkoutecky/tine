@@ -29,7 +29,8 @@ import { closePane, focusedPaneId, focusPane, layoutPaneIds, layoutRoot, paneRou
 import { appNow, journalTitle } from "./journal";
 import { clearTransientLayersForTest, registerTransientLayer } from "./transientLayers";
 import { exitPaneSelect, paneSel } from "./paneSelect";
-import { clearSelection, hasSelection, moveSelection, resetStore, selectBlock, selectedIds, setRaw, undo } from "./document";
+import { resetStore, setRaw, undo } from "./document";
+import { clearSelection, hasSelection, moveSelection, selectBlock, selectedIds } from "./actions";
 import { loadSingle } from "./document/workingSet";
 import { doc, setDoc } from "./document/model";
 import { editingId, endEdit, startEditing } from "./editorController";

@@ -1,0 +1,26 @@
+OutlineSelectionTarget
+blankOutlineSelection
+clearSelection
+cycleSelectionTasks
+deleteSelection
+expandBlockSelection
+extendSelectionTo
+hasSelection
+headingTargets  # why: the one answer to which blocks a heading command acts on, for the command and the context menu; batch-crate-wactions-1
+indentSelection
+isSelected
+mergeSelection
+moveSelection
+moveSelectionItems
+outdentSelection
+ownSelectionSurface
+paneSurface  # why: the one spelling of the selection surface key of a pane's outline; batch-crate-wactions-1
+selectBlock
+selectBlockSubtree
+selectedIds
+selectionClaim
+selectionMarkdown
+selectionScope
+setSelectionHeading
+singleSelectedId
+topSelected

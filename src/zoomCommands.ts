@@ -1,5 +1,6 @@
 import { msg } from "./i18n";
-import { hasSelection, topSelected, node as docNode } from "./document";
+import { node as docNode } from "./document";
+import { hasSelection, paneSurface, topSelected } from "./actions";
 import { captureHistoryEditorContext, editingId, restoreHistoryEditorContext, type HistoryEditorContext } from "./editorController";
 import { commandTargetIds } from "./blockRefActions";
 import { focusedRouter, mainRouter, paneRouter } from "./panes";
@@ -22,14 +23,9 @@ function zoomRouter(surface: string | null | undefined): PaneRouter {
   return pane ? paneRouter(pane) : focusedRouter();
 }
 
-/** The editing-surface key of a pane (Page.tsx uses the same static keys). */
-function paneSurface(router: PaneRouter): string {
-  return router.paneId === "main" ? "main" : `pane:${router.paneId}`;
-}
-
 function keepEditing(id: string, context: HistoryEditorContext, router: PaneRouter): void {
   // OG re-opens the editor on the block after the page navigation (setTimeout 0).
-  setTimeout(() => { const n = docNode(id); if (n) restoreHistoryEditorContext({ ...context, blockId: id, selectionEnd: context.selectionStart, owner: null, surface: paneSurface(router) }, n.raw.length); }, 0);
+  setTimeout(() => { const n = docNode(id); if (n) restoreHistoryEditorContext({ ...context, blockId: id, selectionEnd: context.selectionStart, owner: null, surface: paneSurface(router.paneId) }, n.raw.length); }, 0);
 }
 
 /** Zoom into the selected block, else the block being edited (the last one when
@@ -61,6 +57,6 @@ export function zoomOutOneLevel(): boolean {
   const parent = zoomed ? docNode(zoomed)?.parent ?? null : null;
   router.focusBlock(parent);
   // Only an edit inside this pane continues; a sidebar editor is left alone.
-  if (context && context.surface === paneSurface(router)) keepEditing(context.blockId, context, router);
+  if (context && context.surface === paneSurface(router.paneId)) keepEditing(context.blockId, context, router);
   return true;
 }

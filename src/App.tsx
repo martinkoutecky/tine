@@ -72,6 +72,7 @@ import { dragOpeningMobileDrawer, settleMobileDrawer } from "./mobileDrawerMotio
 import { dismissTopTransient, topTransientLayer } from "./transientLayers";
 import { applyZoom, installInterfaceZoomKeys, installInterfaceZoomWheel } from "./zoom";
 import { flushAll, subscribeOwnerFlush, unsavedDrafts, unsavedPageCount, pageByName } from "./document";
+import { paneSurface } from "./actions";
 import { subscribeCurrentPage } from "./currentPage";
 import { installQuickCaptureReceiver } from "./quickCaptureReceiver";
 export { installQuickCaptureReceiver } from "./quickCaptureReceiver";
@@ -461,7 +462,7 @@ function PaneLeaf(props: { paneId: string }): JSX.Element {
   // STATIC per pane: context provider values freeze at mount, so the surface
   // must not depend on the pane's current route. Page.tsx's endEditForSurface
   // key uses the same mapping.
-  const surface = () => (props.paneId === "main" ? "main" : `pane:${props.paneId}`);
+  const surface = () => paneSurface(props.paneId);
   return (
     <PaneContext.Provider value={{ paneId: props.paneId, router }}>
       <SurfaceContext.Provider value={surface()}>

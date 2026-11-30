@@ -6,16 +6,11 @@ import {
   clearSeededFacets,
 } from "./render/facets";
 import {
-  clearSelection,
-  expandBlockSelection,
-  moveSelection,
   pageByName,
   resetStore,
-  selectBlock,
-  selectBlockSubtree,
-  selectedIds,
   type OutlineScope,
 } from "./document";
+import { clearSelection, expandBlockSelection, moveSelection, selectBlock, selectBlockSubtree, selectedIds } from "./actions";
 import { doc } from "./document/model";
 import { loadSingle } from "./document/workingSet";
 import type { BlockDto, PageDto } from "./types";

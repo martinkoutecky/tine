@@ -22,7 +22,7 @@ import {
   visibleLayoutNode,
   type LayoutNode,
 } from "./panes";
-import { hasSelection, selectBlock } from "./document";
+import { hasSelection, selectBlock } from "./actions";
 import { setDoc } from "./document/model";
 import { cellSel, setCellSel } from "./sheet/selection";
 import type { PaneSnapshot } from "./router";

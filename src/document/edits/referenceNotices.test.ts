@@ -1,6 +1,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { initParser } from "../../render/parse";
-import { deleteBlock, deleteSelection, extendSelectionTo, loadFeed, mergeWithNext, mergeWithPrev, resetStore, selectBlock, setRaw, undo } from "..";
+import { deleteBlock, loadFeed, mergeWithNext, mergeWithPrev, resetStore, setRaw, undo } from "..";
+import { deleteSelection, extendSelectionTo, selectBlock } from "../../actions";
 import { doc } from "../model";
 import { installReferenceChangeCounter, setToasts, toasts, toUiText } from "../../toasts";
 import { renderEnglish } from "../../i18n";

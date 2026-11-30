@@ -27,6 +27,20 @@ module.exports = {
       to: { path: "^src/navigation/", pathNot: "^src/navigation/index\\.ts$" },
     },
     {
+      name: "actions-index-only",
+      comment: "src/actions is entered through src/actions/index.ts only (tests and mocks excepted)",
+      severity: "error",
+      from: { path: "^src/", pathNot: ["^src/actions/", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$"] },
+      to: { path: "^src/actions/", pathNot: "^src/actions/index\\.ts$" },
+    },
+    {
+      name: "document-below-actions",
+      comment: "src/document never imports src/actions (its tests excepted): the selection reads the document, not the reverse",
+      severity: "error",
+      from: { path: "^src/document/", pathNot: "\\.test\\." },
+      to: { path: "^src/actions/" },
+    },
+    {
       name: "prefs-leaf",
       comment: "src/prefs imports only src/toasts.ts and src/i18n/ (its tests excepted)",
       severity: "error",

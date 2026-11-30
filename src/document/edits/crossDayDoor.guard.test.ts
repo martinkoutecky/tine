@@ -26,7 +26,7 @@ describe("I-12 one door for a cross-day move", () => {
       .toContain("planted");
   });
   it("both boundary movers use it", () => {
-    for (const name of ["moveBlockFeed", "moveSelectionItems"]) {
+    for (const name of ["moveBlockFeed", "moveRoots"]) {
       const start = source.indexOf(`function ${name}(`);
       const end = source.indexOf("\nexport ", start + 1);
       expect(source.slice(start, end < 0 ? undefined : end), name).toMatch(/\bcrossDayMove\(/);

@@ -15,11 +15,14 @@ vi.mock("./document/tree", async original => {
     pageVisibleOrder: (...args: Parameters<typeof tree.pageVisibleOrder>) => { counts.orders++; return tree.pageVisibleOrder(...args); },
     scopedVisibleOrder: (...args: Parameters<typeof tree.scopedVisibleOrder>) => { counts.orders++; return tree.scopedVisibleOrder(...args); },
     visibleOrder: () => { counts.orders++; return tree.visibleOrder(); },
+    // The selection's order is resolved inside tree.ts, past the three wrappers above.
+    selectionOrder: (...args: Parameters<typeof tree.selectionOrder>) => { if (args[0]) counts.orders++; return tree.selectionOrder(...args); },
   };
 });
 import { initParser } from "./render/parse";
 import { loadSingle } from "./document/workingSet";
-import { clearSelection, deleteSelection, expandBlockSelection, extendSelectionTo, isSelected, moveSelection, resetStore, selectBlock, selectedIds, selectionMarkdown, singleSelectedId, topSelected, undo, type OutlineScope } from "./document";
+import { resetStore, undo, type OutlineScope } from "./document";
+import { clearSelection, deleteSelection, expandBlockSelection, extendSelectionTo, isSelected, moveSelection, selectBlock, selectedIds, selectionMarkdown, singleSelectedId, topSelected } from "./actions";
 import { doc, setDoc } from "./document/model";
 import type { BlockDto } from "./types";
 import { ChangeKeyRegistry } from "./changeKeyRegistry";

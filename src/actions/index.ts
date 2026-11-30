@@ -1,0 +1,34 @@
+/** The window's actions module: which shown rows are selected and the writes
+ * over that selection. This file is the only door; production code outside
+ * src/actions imports from here, and src/document never imports src/actions
+ * (`npm run check:window`). SURFACE.txt lists every export; a name not on
+ * SURFACE_BASE.txt needs a `# why:` justification.
+ *
+ * `selectedIds()` returns the complete subtree closure of the selection in
+ * display order, including folded descendants. O(1) cached read, O(selected
+ * blocks) to materialize after endpoint/tree changes. `singleSelectedId()`
+ * returns the sole selected subtree root, or null for several roots.
+ * `topSelected()` returns those selected roots, O(1) cached read; operations
+ * that move/delete subtrees or enter an editor use it to address each unit once.
+ * `selectionMarkdown()` returns public clipboard Markdown in selected-root
+ * order, always including descendants. O(selected subtree bytes);
+ * an empty selection returns an empty string; no save or undo side effects.
+ * `ownSelectionSurface(key, route?, parent?)` attaches selection to a rendered
+ * lifetime under a Solid owner. Route change/unmount retires only its selection
+ * and nested surfaces. O(1) registration/retirement plus selection notifications,
+ * no I/O. `selectBlock`/`selectBlockSubtree` carry O(nesting) ancestry once; their optional
+ * surface key defaults to the initiating editor's active surface; a pane's
+ * outline has the key `paneSurface(paneId)`.
+ * `blankOutlineSelection()` identifies the short-lived blank-space selection
+ * in O(1). It lets gesture dispatch retire it without changing ordinary ranges.
+ *
+ * The writes (`cycleSelectionTasks`, `indentSelection`, `outdentSelection`,
+ * `deleteSelection`, `mergeSelection`, `setSelectionHeading`,
+ * `moveSelectionItems`) read the selection here and hand the blocks to the
+ * document's verbs; `headingTargets(pointerId)` names the blocks a heading
+ * command acts on. */
+export { ownSelectionSurface, selectionScope, selectedIds, singleSelectedId, isSelected, selectBlock, clearSelection,
+  extendSelectionTo, hasSelection, blankOutlineSelection, selectionClaim, moveSelection, selectBlockSubtree,
+  expandBlockSelection, topSelected, selectionMarkdown, type OutlineSelectionTarget } from "./selection";
+export { cycleSelectionTasks, indentSelection, outdentSelection, deleteSelection, mergeSelection, moveSelectionItems,
+  setSelectionHeading, headingTargets, paneSurface } from "./selection";
