@@ -52,9 +52,10 @@ becomes such a conflict copy, a directory moves back to its page's name when
 nothing stands there, anything else stays; nothing is deleted. One temporary
 file, two fsyncs and one rename per create, whether the source is bytes or a
 byte-capped open file (on Windows a graph folder's rename is write-through and
-its directory is not flushed). Restore's directory-handle copy and a streamed
-create's stage use the fixed form `.tine-{kind}-{unique}.tmp` instead (matched
-by its `.tine-` prefix and `.tmp` suffix alone). The watchers read the first
+its directory is not flushed). Restore creates each file through this same
+create. A streamed create's stage uses the fixed form `.tine-{kind}-{unique}.tmp`
+instead, as do temp files left by an earlier restore (matched by its `.tine-`
+prefix and `.tmp` suffix alone). The watchers read the first
 form through one parser (`parse_temp_name`), the second through
 `is_fixed_temp_name`, and skip both: the rename onto the real name is the
 change.
@@ -512,8 +513,11 @@ window as well. Initial open-time binding capture can itself race with root
 replacement, and weak identities may not distinguish it. There is no fresh
 creation-time root capture that substitutes for the original graph binding.
 No full native no-escape or original-parent sync guarantee covers these windows.
-Restore's capability path checks the same binding before reserving recovery and
-before moving or publishing each file. ModelFs has Gone/Replaced epochs and
+Restore checks the same binding before reserving recovery and before moving or
+creating each file. It checks a file's folders on directory handles, then
+creates the file through the shared no-replace create by path, so a folder
+renamed or replaced after that check is followed by path; the create is still
+no-replace and overwrites nothing. ModelFs has Gone/Replaced epochs and
 syscall-boundary root faults; native tests replay phase-boundary root moves.
 Reopening also refuses to adopt a retiring Store whose binding is detached:
 it waits for that host's draft-preserving stop, then captures a fresh witness.
