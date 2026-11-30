@@ -1075,7 +1075,8 @@ fn query_edits(
                 continue;
             };
             let token = &raw[range.clone()];
-            let reading = crate::refs::renamed_site_reading(&name, &to);
+            let site = crate::refs::RenamedSite::QueryToken(family, token);
+            let reading = crate::refs::renamed_site_reading(site, &name, &to);
             let spelled = query_token_spelling(family, token, &reading);
             let (range, spelled) = if let Some(at) = token.find(&name).filter(|_| !name.is_empty())
             {

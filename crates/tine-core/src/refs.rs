@@ -104,11 +104,36 @@ pub fn renamed_site_name<'a>(
     pinned_site(name, days, || renamed_page_name(name, pages))
 }
 
-/// The name a rewritten site reads as: `observed` with its core (its
-/// [`name_run`](crate::block_regions::name_run)) replaced by `to`, its
-/// whitespace edges kept. The one answer: the model check expects it, and the
-/// writers that spell a whole token (a query argument, a file stem) spell it.
-pub(crate) fn renamed_site_reading(observed: &str, to: &str) -> String {
+/// How a rename writes a site, which decides what it reads back as.
+#[derive(Clone, Copy)]
+pub(crate) enum RenamedSite<'a> {
+    /// The slot is the name's core and every byte outside it stays (links,
+    /// tags, embeds, labels, property values, members).
+    Splice,
+    /// A query macro's page-name token, `token` its bytes.
+    QueryToken(tine_query::macro_text::FormFamily, &'a str),
+    /// An Org `file:` link's stem: the destination file's stem.
+    FileStem,
+}
+
+/// The name a rewritten site reads as, the one answer the writer spells and
+/// the model check expects. A splice site keeps the observed name's
+/// whitespace edges around `to` (its core, the
+/// [`name_run`](crate::block_regions::name_run), is replaced), and so does an
+/// OG token whose padding is literal bytes in it. A whole token reads as the
+/// bare `to`: a TQL literal (`sql_string(to)`), an OG token whose edge is an
+/// escape (`"Old\t"`, never respelled as its character), an Org file stem
+/// (the stem of the file the page moves to).
+pub(crate) fn renamed_site_reading(site: RenamedSite, observed: &str, to: &str) -> String {
+    use tine_query::macro_text::FormFamily;
+    let splice = match site {
+        RenamedSite::Splice => true,
+        RenamedSite::QueryToken(FormFamily::Edn, token) => token.contains(observed),
+        RenamedSite::QueryToken(FormFamily::Tql, _) | RenamedSite::FileStem => false,
+    };
+    if !splice {
+        return to.to_owned();
+    }
     let core = crate::block_regions::name_run(observed, 0..observed.len());
     format!("{}{to}{}", &observed[..core.start], &observed[core.end..])
 }

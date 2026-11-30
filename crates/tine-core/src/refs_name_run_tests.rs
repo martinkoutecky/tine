@@ -134,37 +134,98 @@ fn a_rename_keeps_a_namespace_childs_padding_and_leaves_asset_links() {
     }
 }
 
-/// Forms a whole token spells, `{n}` the padded name: TQL literals, OG
-/// strings whose edge is an escape, Org `file:` stems (plain and percent
-/// encoded). Rows without `{n}` are taken once.
-const TOKENS: &[(bool, &str)] = &[
-    (false, "{{tine-query @page and name = '{n}'}}"),
-    (true, "{{tine-query @page and name = '{n}'}}"),
-    (false, "{{query (page \"Old\\t\")}}"),
-    (false, "{{query (page \"\\tOld\")}}"),
-    (false, "{{query (page \"\\u0020Old\")}}"),
-    (false, "{{query (page \"Old\\u0020\")}}"),
-    (false, "{{query (and \"[[Old\\t]]\")}}"),
-    (true, "{{query (page \"Old\\n\")}}"),
-    (true, "[[file:./{n}.org]]"),
-    (true, "[[file:{n}.org][lbl]]"),
-    (true, "[[file:Old%20.org]]"),
-    (true, "[[file:%20Old.org]]"),
+/// Whole-token forms (names step 2 model), `(org, form, written)`: a TQL
+/// literal, an OG token whose edge is an escape (in a `\t`, `\u0020`, `\040`,
+/// `\r` or `\n` spelling), an Org `file:` stem, plain and percent encoded.
+/// `{n}` is the padded old name; in `written`, develop's bytes, `{t}` is the
+/// bare new name and `{s}` the moved file's stem. Rows without `{n}` are
+/// taken once.
+const WHOLE_TOKENS: &[(bool, &str, &str)] = &[
+    (
+        false,
+        "{{tine-query @page and name = '{n}'}}",
+        "{{tine-query @page and name = '{t}'}}",
+    ),
+    (
+        true,
+        "{{tine-query @page and name = '{n}'}}",
+        "{{tine-query @page and name = '{t}'}}",
+    ),
+    (
+        false,
+        "{{query (page \"Old\\t\")}}",
+        "{{query (page \"{t}\")}}",
+    ),
+    (
+        false,
+        "{{query (page \"\\tOld\")}}",
+        "{{query (page \"{t}\")}}",
+    ),
+    (
+        false,
+        "{{query (page \"\\u0020Old\")}}",
+        "{{query (page \"{t}\")}}",
+    ),
+    (
+        false,
+        "{{query (page \"Old\\u0020\")}}",
+        "{{query (page \"{t}\")}}",
+    ),
+    (
+        false,
+        "{{query (page \"\\040Old\")}}",
+        "{{query (page \"{t}\")}}",
+    ),
+    (
+        false,
+        "{{query (page \"Old\\r\")}}",
+        "{{query (page \"{t}\")}}",
+    ),
+    (
+        true,
+        "{{query (page \"Old\\n\")}}",
+        "{{query (page \"{t}\")}}",
+    ),
+    (
+        false,
+        "{{query (and \"[[Old\\t]]\")}}",
+        "{{query (and \"[[{t}]]\")}}",
+    ),
+    (
+        false,
+        "{{query (and \"[[Old\\r]]\" [[Old]])}}",
+        "{{query (and \"[[{t}]]\" [[{t}]])}}",
+    ),
+    (
+        true,
+        "{{query (and \"[[\\u0020Old]]\" [[Old]])}}",
+        "{{query (and \"[[{t}]]\" [[{t}]])}}",
+    ),
+    (true, "[[file:./{n}.org]]", "[[file:./{s}.org]]"),
+    (true, "[[file:{n}.org][lbl]]", "[[file:{s}.org][lbl]]"),
+    (true, "[[file:Old%20.org]]", "[[file:{s}.org]]"),
+    (true, "[[file:%20Old.org]]", "[[file:{s}.org]]"),
 ];
 
 /// The writer and the model check give one answer to what a rewritten site
-/// reads as: for every form of both tables, padding and context, the model
-/// check accepts the rename writer's text, and the writer renamed the site or
-/// reported it.
+/// reads as (`refs::renamed_site_reading`), for every form, padding, context
+/// and new name: the model check accepts the rename writer's text, a splice
+/// site is renamed with its padding (the equality table above checks those
+/// bytes), and a whole token is written as develop writes it: the bare new
+/// name, an Org stem the moved file's. `x]y` leaves a whole token reported
+/// (a file name or an OG bracket cannot hold it) with its bytes kept.
 #[test]
 fn the_model_check_accepts_what_the_writer_writes_at_every_padded_site() {
     use crate::cm_check::{expected, matches, observe, Expect, Rename};
     let names = FileNameFormat::TripleLowbar;
     let mut cases = 0;
     let mut wrong = Vec::new();
-    let forms =
-        (FORMS.iter().chain(TOKENS).map(|f| (f, false))).chain(VALUES.iter().map(|f| (f, true)));
-    for (&(org, form), value) in forms {
+    let splice = FORMS.iter().map(|&(org, form)| (org, form, None, false));
+    let values = VALUES.iter().map(|&(org, form)| (org, form, None, true));
+    let whole = WHOLE_TOKENS
+        .iter()
+        .map(|&(org, form, w)| (org, form, Some(w), false));
+    for (org, form, whole, value) in splice.chain(values).chain(whole) {
         let paddings = if form.contains("{n}") {
             PADDINGS
         } else {
@@ -175,7 +236,6 @@ fn the_model_check_accepts_what_the_writer_writes_at_every_padded_site() {
         } else {
             crate::model::Format::Md
         };
-        let (literal, stem) = (form.contains("tine-query"), form.contains("{n}.org"));
         for &(lead, trail) in paddings {
             let form = form
                 .replace("{n}", &format!("{lead}Old{trail}"))
@@ -194,20 +254,17 @@ fn the_model_check_accepts_what_the_writer_writes_at_every_padded_site() {
                     };
                     let want = expected(&rename, format, file);
                     let accepted = matches(&want, &observe(&written.text, format, names), false);
-                    // A padded literal or stem keeps its padding, as a link does.
-                    let padded = format!("{lead}{to}{trail}");
-                    let kept = if !written.unrealized.is_empty() {
-                        true
-                    } else if literal {
-                        written.text.contains(&format!("'{padded}'"))
-                    } else if stem {
-                        let stem = crate::model::encode_page_name(&padded, names);
-                        written.text.contains(&format!("{stem}.org"))
-                    } else {
-                        true
+                    let reported = !written.unrealized.is_empty();
+                    let bytes = match whole {
+                        Some(_) if reported => to == "x]y" && written.text == text,
+                        Some(w) => {
+                            let stem = crate::model::encode_page_name(to, names);
+                            let w = w.replace("{t}", to).replace("{s}", &stem);
+                            written.text == context.replace("{f}", &w)
+                        }
+                        None => reported || written.text != text,
                     };
-                    if !accepted || !kept || (written.text == text && written.unrealized.is_empty())
-                    {
+                    if !accepted || !bytes {
                         wrong.push((text, to, written.text, accepted));
                     }
                 }

@@ -1063,6 +1063,10 @@ mod cm_report;
 #[path = "cm_model_check.rs"]
 mod cm_model_check;
 
+/// Names step 2: a renamed site's bytes by its kind, through P2.
+#[path = "cm_rename_padding.rs"]
+mod cm_rename_padding;
+
 /// CM step 2 slice 2 (model r6 O8): the settings step.
 #[path = "cm_settings.rs"]
 mod cm_settings;

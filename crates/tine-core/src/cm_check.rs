@@ -251,7 +251,8 @@ impl<'a> Rename<'a> {
         for (at, native, name) in q.tokens.iter().rev() {
             let n = self.mapped_name(name);
             if n != *name {
-                let reading = crate::refs::renamed_site_reading(name, &n);
+                let site = crate::refs::RenamedSite::QueryToken(family, native);
+                let reading = crate::refs::renamed_site_reading(site, name, &n);
                 let token = crate::refs::rename::query_token_spelling(family, native, &reading);
                 argument.replace_range(*at..at + native.len(), &token);
             }
@@ -371,10 +372,24 @@ fn spell(rename: &Rename, site: &Site, name: &str) -> Option<String> {
 fn query_spelling(rename: &Rename, site: &Site, name: &str) -> Option<String> {
     let (q, _) = site.within.as_ref()?;
     let family = FormFamily::for_macro_name(&q.name);
-    let reading = crate::refs::renamed_site_reading(&site.name, name);
+    let reading = crate::refs::renamed_site_reading(renamed_site(site), &site.name, name);
     rename
         .macro_legal(q)
         .then(|| crate::refs::rename::query_token_spelling(family, &site.native, &reading))
+}
+
+/// How the writer writes `site` ([`crate::refs::RenamedSite`]): a query
+/// argument is its token, an Org file link its stem, every other site a
+/// splice.
+fn renamed_site(site: &Site) -> crate::refs::RenamedSite<'_> {
+    use crate::refs::RenamedSite;
+    match (site.kind, &site.within) {
+        (SiteKind::Query, Some((q, _))) => {
+            RenamedSite::QueryToken(FormFamily::for_macro_name(&q.name), &site.native)
+        }
+        (SiteKind::OrgFile, _) => RenamedSite::FileStem,
+        _ => RenamedSite::Splice,
+    }
 }
 
 /// Lean `siteResult` (the site only; dispositions are reports, not P2). The
@@ -395,7 +410,7 @@ fn site_result(rename: &Rename, skip: bool, s: &Site) -> Site {
         crate::refs::rename::property_key_spelling(&n).map(|k| (k.clone(), k))
     } else {
         Some((
-            crate::refs::renamed_site_reading(&s.name, &n),
+            crate::refs::renamed_site_reading(renamed_site(&s), &s.name, &n),
             n.into_owned(),
         ))
     };
