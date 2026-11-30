@@ -35,6 +35,10 @@ fn reaches_load_wait(body: &str) -> bool {
     // Store::whole_graph / refresh / the cold-cache publication wait.
     [
         ".whole_graph(",
+        // The window door and its two off-thread wrappers (commands.rs).
+        "graph_view(",
+        "off_ui_graph_read(",
+        "off_ui_slot_read(",
         ".refresh(",
         // Opens a Store, joins the startup-open worker, and tears the
         // displaced graph's Store down (~200 ms for a Ready graph, measured on
@@ -86,7 +90,7 @@ fn load_waiting_tauri_commands_are_async_and_leave_the_ui_thread() {
     for (name, asynchronous, body) in all.iter().cloned() {
         if reaches_load_wait(&body) {
             assert!(asynchronous, "I-13 / OG-RULES Rule 4: {name} reaches the initial graph-load wait; a synchronous Tauri command blocks the UI thread. Make it async and use the blocking pool; exemplar resolve_blocks");
-            assert!(body.contains("spawn_blocking(") || body.contains("off_ui_graph_read(") || body.contains("off_ui("),
+            assert!(body.contains("spawn_blocking(") || body.contains("off_ui_graph_read(") || body.contains("off_ui_slot_read(") || body.contains("off_ui("),
                 "I-13 / OG-RULES Rule 4: {name} must run load-waiting work on the blocking pool; exemplar resolve_blocks");
         }
     }
@@ -140,10 +144,14 @@ fn load_waiting_tauri_commands_are_async_and_leave_the_ui_thread() {
 
 #[test]
 fn guard_detects_a_new_synchronous_load_wait() {
-    let planted = "#[tauri::command]\npub(crate) fn new_read() -> () { slot.store.whole_graph(); }";
-    assert!(commands(planted)
-        .iter()
-        .any(|(_, asynchronous, body)| !asynchronous && reaches_load_wait(body)));
+    for planted in [
+        "#[tauri::command]\npub(crate) fn new_read() -> () { slot.store.whole_graph(); }",
+        "#[tauri::command]\npub(crate) fn new_read() -> () { graph_view(&slot, Publication::Served); }",
+    ] {
+        assert!(commands(planted)
+            .iter()
+            .any(|(_, asynchronous, body)| !asynchronous && reaches_load_wait(body)));
+    }
 }
 
 /// What starts a child process: a direct spawn, or a helper that spawns one.
@@ -282,7 +290,12 @@ fn takes_writer_or_fsyncs(body: &str) -> Option<&'static str> {
     })
 }
 
-const OFF_THREAD: &[&str] = &["off_ui(", "spawn_blocking(", "off_ui_graph_read("];
+const OFF_THREAD: &[&str] = &[
+    "off_ui(",
+    "spawn_blocking(",
+    "off_ui_graph_read(",
+    "off_ui_slot_read(",
+];
 
 /// Every `async fn` in the app sources whose own body hands its work to the
 /// blocking pool (for example `commands.rs::with_config_store`,

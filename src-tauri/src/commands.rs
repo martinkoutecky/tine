@@ -258,15 +258,7 @@ pub(crate) use asset_ranges::{read_asset_range, stat_asset};
 /// Graph-wide off-thread; unreadable files are listed, never fail the inventory.
 #[tauri::command]
 pub(crate) async fn page_inventory(state: GraphContext<'_>) -> Result<PageInventoryWire, String> {
-    let slot = slot_for_context(&state)?;
-    tauri::async_runtime::spawn_blocking(move || {
-        slot.store
-            .whole_graph()
-            .map_err(|e| format!("graph load failed: {e:?}"))
-            .map(|view| page_inventory_wire(&view))
-    })
-    .await
-    .map_err(|error| error.to_string())?
+    off_ui_graph_read(&state, |view| Ok(page_inventory_wire(&view))).await
 }
 
 /// Last-modified time of every page file, for the All pages view's Updated
@@ -274,15 +266,7 @@ pub(crate) async fn page_inventory(state: GraphContext<'_>) -> Result<PageInvent
 /// persisted record). Graph-wide off-thread.
 #[tauri::command]
 pub(crate) async fn page_modified(state: GraphContext<'_>) -> Result<PageModifiedWire, String> {
-    let slot = slot_for_context(&state)?;
-    tauri::async_runtime::spawn_blocking(move || {
-        slot.store
-            .whole_graph()
-            .map_err(|e| format!("graph load failed: {e:?}"))
-            .map(|view| page_modified_wire(&view))
-    })
-    .await
-    .map_err(|error| error.to_string())?
+    off_ui_graph_read(&state, |view| Ok(page_modified_wire(&view))).await
 }
 
 mod journals_feed;
@@ -312,15 +296,7 @@ pub(crate) async fn page_alias_group(
     name: String,
     state: GraphContext<'_>,
 ) -> Result<AliasGroupWire, String> {
-    let slot = slot_for_context(&state)?;
-    tauri::async_runtime::spawn_blocking(move || {
-        slot.store
-            .whole_graph()
-            .map_err(|e| format!("graph load failed: {e:?}"))
-            .map(|view| alias_group_wire(&view, &name))
-    })
-    .await
-    .map_err(|error| error.to_string())?
+    off_ui_graph_read(&state, move |view| Ok(alias_group_wire(&view, &name))).await
 }
 
 /// Waits for the initial load, so it runs on the blocking pool.
@@ -335,9 +311,7 @@ pub(crate) async fn resolve_page(
         if let Some(early) = templates::early_absent_journal(&slot, &name, kind) {
             return early;
         }
-        slot.store
-            .whole_graph()
-            .map_err(|e| format!("graph load failed: {e:?}"))
+        graph_view(&slot, Publication::Served)
             .map(|view| resolve_name(&view, &name, kind == PageKind::Journal))
     })
     .await
@@ -430,16 +404,10 @@ pub(crate) async fn get_backlinks(
     name: String,
     state: GraphContext<'_>,
 ) -> Result<Arc<Vec<RefGroup>>, String> {
-    let slot = slot_for_context(&state)?;
-    tauri::async_runtime::spawn_blocking(move || {
-        let view = slot
-            .store
-            .whole_graph()
-            .map_err(|e| format!("graph load failed: {e:?}"))?;
+    off_ui_graph_read(&state, move |view| {
         graph_read_wire::backlinks(&view, &name).map_err(reference_error)
     })
     .await
-    .map_err(|error| error.to_string())?
 }
 
 #[tauri::command]
@@ -448,16 +416,10 @@ pub(crate) async fn get_backlink_filter_context(
     targets: Vec<BacklinkFilterTarget>,
     state: GraphContext<'_>,
 ) -> Result<BacklinkFilterContext, String> {
-    let slot = slot_for_context(&state)?;
-    tauri::async_runtime::spawn_blocking(move || {
-        let view = slot
-            .store
-            .whole_graph()
-            .map_err(|e| format!("graph load failed: {e:?}"))?;
+    off_ui_graph_read(&state, move |view| {
         graph_read_wire::backlink_filter_context(&view, &name, &targets)
     })
     .await
-    .map_err(|error| error.to_string())?
 }
 
 #[tauri::command]
@@ -485,16 +447,10 @@ pub(crate) async fn get_unlinked_refs(
     name: String,
     state: GraphContext<'_>,
 ) -> Result<Arc<Vec<RefGroup>>, String> {
-    let slot = slot_for_context(&state)?;
-    tauri::async_runtime::spawn_blocking(move || {
-        let view = slot
-            .store
-            .whole_graph()
-            .map_err(|e| format!("graph load failed: {e:?}"))?;
+    off_ui_graph_read(&state, move |view| {
         graph_read_wire::unlinked_refs(&view, &name).map_err(reference_error)
     })
     .await
-    .map_err(|error| error.to_string())?
 }
 
 /// `block uuid → # of referrers` over the whole graph (drives the per-block
@@ -504,15 +460,7 @@ pub(crate) async fn get_unlinked_refs(
 pub(crate) async fn block_ref_counts(
     state: GraphContext<'_>,
 ) -> Result<Arc<std::collections::HashMap<String, usize>>, String> {
-    let slot = slot_for_context(&state)?;
-    tauri::async_runtime::spawn_blocking(move || {
-        slot.store
-            .whole_graph()
-            .map(|view| graph_read_wire::block_ref_counts(&view))
-            .map_err(|e| format!("graph load failed: {e:?}"))
-    })
-    .await
-    .map_err(|error| error.to_string())?
+    off_ui_graph_read(&state, |view| Ok(graph_read_wire::block_ref_counts(&view))).await
 }
 
 /// The blocks that reference block `uuid`, grouped by page (the badge's referrers
@@ -522,20 +470,70 @@ pub(crate) async fn block_referrers(
     uuid: String,
     state: GraphContext<'_>,
 ) -> Result<Arc<Vec<RefGroup>>, String> {
-    let slot = slot_for_context(&state)?;
-    tauri::async_runtime::spawn_blocking(move || {
-        let view = slot
-            .store
-            .whole_graph()
-            .map_err(|e| format!("graph load failed: {e:?}"))?;
+    off_ui_graph_read(&state, move |view| {
         graph_read_wire::block_referrers(&view, &uuid)
     })
     .await
-    .map_err(|error| error.to_string())?
 }
 
 #[cfg(test)]
 mod graph_wide_command_boundary_tests {
+    /// Production text: `#[cfg(test)]` items and modules removed.
+    fn production(source: &str) -> String {
+        let mut out = String::new();
+        let mut rest = source;
+        while let Some(at) = rest.find("#[cfg(test)]") {
+            out.push_str(&rest[..at]);
+            let item = &rest[at..];
+            let open = item.find(['\u{7b}', ';']).unwrap();
+            let end = if item.as_bytes()[open] == b';' {
+                open + 1
+            } else {
+                let mut depth = 0;
+                item[open..]
+                    .char_indices()
+                    .find_map(|(offset, c)| {
+                        depth += match c {
+                            '\u{7b}' => 1,
+                            '\u{7d}' => -1,
+                            _ => 0,
+                        };
+                        (depth == 0).then_some(open + offset + 1)
+                    })
+                    .unwrap()
+            };
+            rest = &item[end..];
+        }
+        out + rest
+    }
+
+    #[test]
+    fn window_commands_take_their_graph_view_only_in_graph_view() {
+        for source in [
+            include_str!("commands.rs"),
+            include_str!("commands/query_ir.rs"),
+        ] {
+            let source = production(source);
+            let door = source
+                .find("pub(crate) fn graph_view(")
+                .map(|start| start..start + source[start..].find("\n\u{7d}\n").unwrap());
+            for (at, _) in source.match_indices(".whole_graph") {
+                assert!(
+                    door.as_ref().is_some_and(|door| door.contains(&at)),
+                    "a window command takes its graph view through graph_view: {}",
+                    &source[at.saturating_sub(200)..at]
+                );
+            }
+        }
+        assert_eq!(
+            production(include_str!("commands.rs"))
+                .matches(".whole_graph")
+                .count(),
+            2,
+            "graph_view takes both publications"
+        );
+    }
+
     #[test]
     fn expensive_reference_and_rename_commands_cross_the_blocking_pool() {
         let source = [
@@ -558,7 +556,8 @@ mod graph_wide_command_boundary_tests {
             let tail = &source[start..];
             let end = tail.find("\n#[tauri::command]").unwrap_or(tail.len());
             assert!(
-                tail[..end].contains("tauri::async_runtime::spawn_blocking"),
+                tail[..end].contains("tauri::async_runtime::spawn_blocking")
+                    || tail[..end].contains("off_ui_graph_read("),
                 "{name} must not run graph-wide work on the command/UI thread"
             );
         }
@@ -637,12 +636,8 @@ pub(crate) async fn run_graph_search(
     state: GraphContext<'_>,
 ) -> Result<tine_core::query_plan::QueryExecution, String> {
     let slot = slot_for_context(&state)?;
-    tauri::async_runtime::spawn_blocking(move || {
-        // A final on-screen answer needs pages added while Tine was closed.
-        let view = slot
-            .store
-            .whole_graph_reconciled()
-            .map_err(|error| format!("graph load failed: {error:?}"))?;
+    // A final on-screen answer needs pages added while Tine was closed.
+    off_ui_slot_read(slot, Publication::Ready, move |slot, view| {
         graph_search::run_graph_search_sequenced(
             &view,
             &slot.block_search_lanes,
@@ -661,7 +656,6 @@ pub(crate) async fn run_graph_search(
         .map_err(query_error)
     })
     .await
-    .map_err(|error| error.to_string())?
 }
 
 #[tauri::command]
@@ -681,15 +675,10 @@ pub(crate) async fn page_icons(
     names: Vec<String>,
     state: GraphContext<'_>,
 ) -> Result<std::collections::HashMap<String, String>, String> {
-    let slot = slot_for_context(&state)?;
-    tauri::async_runtime::spawn_blocking(move || {
-        slot.store
-            .whole_graph()
-            .map(|view| graph_read_wire::page_icons(&view, &names))
-            .map_err(|e| format!("graph load failed: {e:?}"))
+    off_ui_graph_read(&state, move |view| {
+        Ok(graph_read_wire::page_icons(&view, &names))
     })
     .await
-    .map_err(|error| error.to_string())?
 }
 
 /// A config read or write on the bound graph's store, off the main thread: a
@@ -888,11 +877,7 @@ pub(crate) async fn search(
     state: GraphContext<'_>,
 ) -> Result<Vec<RefGroup>, String> {
     let slot = slot_for_context(&state)?;
-    tauri::async_runtime::spawn_blocking(move || {
-        let view = slot
-            .store
-            .whole_graph()
-            .map_err(|error| format!("graph load failed: {error:?}"))?;
+    off_ui_slot_read(slot, Publication::Served, move |slot, view| {
         graph_search::find_blocks_sequenced(
             &view,
             &slot.block_search_lanes,
@@ -904,7 +889,6 @@ pub(crate) async fn search(
         .map_err(query_error)
     })
     .await
-    .map_err(|error| error.to_string())?
 }
 
 #[tauri::command]
@@ -919,33 +903,27 @@ pub(crate) async fn quick_switch(
     state: GraphContext<'_>,
 ) -> Result<Vec<CompletionPageEntry>, String> {
     let slot = slot_for_context(&state)?;
-    tauri::async_runtime::spawn_blocking(move || {
-        // Completions are final on screen: not from the launch checkpoint.
-        slot.store
-            .whole_graph_reconciled()
-            .map(
-                |view| match (editor_page_name, editor_block_id, editor_original_raw) {
-                    (Some(page), Some(id), Some(original)) => view.complete_page_names(
-                        &query,
-                        limit,
-                        Some((&page, &id, &original)),
-                        transliteration.unwrap_or(false),
-                        editor_session.as_deref(),
-                    ),
-                    _ => view.complete_page_names(
-                        &query,
-                        limit,
-                        None,
-                        transliteration.unwrap_or(false),
-                        None,
-                    ),
-                },
-            )
-            .map(completion_entries)
-            .map_err(|e| format!("graph load failed: {e:?}"))
+    // Completions are final on screen: not from the launch checkpoint.
+    off_ui_slot_read(slot, Publication::Ready, move |_, view| {
+        let entries = match (editor_page_name, editor_block_id, editor_original_raw) {
+            (Some(page), Some(id), Some(original)) => view.complete_page_names(
+                &query,
+                limit,
+                Some((&page, &id, &original)),
+                transliteration.unwrap_or(false),
+                editor_session.as_deref(),
+            ),
+            _ => view.complete_page_names(
+                &query,
+                limit,
+                None,
+                transliteration.unwrap_or(false),
+                None,
+            ),
+        };
+        Ok(completion_entries(entries))
     })
     .await
-    .map_err(|error| error.to_string())?
 }
 
 #[cfg(test)]
@@ -957,10 +935,7 @@ fn capture_quick_switch_for(
     limit: usize,
 ) -> Result<Vec<CompletionPageEntry>, String> {
     let slot = capture_quick_switch_slot(state, caller, binding_generation)?;
-    let view = slot
-        .store
-        .whole_graph()
-        .map_err(|e| format!("graph load failed: {e:?}"))?;
+    let view = graph_view(&slot, Publication::Served)?;
     Ok(capture_completion(&view, query, limit, false))
 }
 
@@ -977,11 +952,7 @@ pub(crate) async fn capture_quick_switch(
     state: State<'_, AppState>,
 ) -> Result<Vec<CompletionPageEntry>, String> {
     let slot = capture_quick_switch_slot(&state, window.label(), binding_generation)?;
-    tauri::async_runtime::spawn_blocking(move || {
-        let view = slot
-            .store
-            .whole_graph()
-            .map_err(|e| format!("graph load failed: {e:?}"))?;
+    off_ui_slot_read(slot, Publication::Served, move |_, view| {
         Ok(capture_completion(
             &view,
             &query,
@@ -990,7 +961,6 @@ pub(crate) async fn capture_quick_switch(
         ))
     })
     .await
-    .map_err(|error| error.to_string())?
 }
 
 #[cfg(test)]
@@ -1159,24 +1129,49 @@ mod capture_quick_switch_tests {
     }
 }
 
-/// Run a whole-graph read on the blocking pool. `Store::whole_graph` waits for
-/// the initial parse (seconds on a 10k-page graph); a synchronous Tauri command
-/// runs on the main thread and would freeze the webview for that whole wait.
+/// Which publication a window read takes while a launch checkpoint is served (ADR 0070).
+#[derive(Clone, Copy)]
+pub(crate) enum Publication {
+    /// What the store serves now: the launch checkpoint once served, else the loaded graph.
+    Served,
+    /// After the launch diff (`Store::whole_graph_reconciled`).
+    Ready,
+}
+
+/// The one place a window command takes a graph view, and its load error's text.
+/// Blocks until that publication exists: call it off the UI thread.
+pub(crate) fn graph_view(slot: &GraphSlot, at: Publication) -> Result<WholeGraph, String> {
+    match at {
+        Publication::Served => slot.store.whole_graph(),
+        Publication::Ready => slot.store.whole_graph_reconciled(),
+    }
+    .map_err(|e| format!("graph load failed: {e:?}"))
+}
+
+/// A read of `slot`'s graph on the blocking pool, through `graph_view`. The view
+/// waits for the initial parse (seconds on a 10k-page graph); a synchronous Tauri
+/// command runs on the main thread and would freeze the webview for that wait.
+pub(crate) async fn off_ui_slot_read<T: Send + 'static>(
+    slot: Arc<GraphSlot>,
+    at: Publication,
+    read: impl FnOnce(&GraphSlot, WholeGraph) -> Result<T, String> + Send + 'static,
+) -> Result<T, String> {
+    crate::state::off_ui(move || read(&slot, graph_view(&slot, at)?)).await
+}
+
+/// A read of the window's graph as served, on the blocking pool.
 pub(crate) async fn off_ui_graph_read<T: Send + 'static>(
     state: &GraphContext<'_>,
     read: impl FnOnce(WholeGraph) -> Result<T, String> + Send + 'static,
 ) -> Result<T, String> {
-    let slot = slot_for_context(state)?;
-    tauri::async_runtime::spawn_blocking(move || {
-        let view = slot
-            .store
-            .whole_graph()
-            .map_err(|e| format!("graph load failed: {e:?}"))?;
+    off_ui_slot_read(slot_for_context(state)?, Publication::Served, |_, view| {
         read(view)
     })
     .await
-    .map_err(|error| error.to_string())?
 }
+
+#[cfg(test)]
+mod graph_view_tests;
 
 pub(crate) use templates::{list_template_names, list_templates};
 
