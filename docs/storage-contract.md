@@ -42,9 +42,8 @@ and the exchange is kept in that copy and the save still counts as done. Where
 the file system refuses the exchange (remembered per device for the process),
 when a `.displaced` or copy name holding the page's whole file name cannot be
 made (a cut name would pair the copy with another page), and on Windows, the replace is an ordinary rename and a write landing in that
-window is still overwritten (the R1 window). A failure after the exchange
-leaves the displaced name in place and the save done; a crash between the move
-and the exchange, or after it, leaves it too. When the page host starts for a graph,
+window is still overwritten (the R1 window). A crash between the move and
+the exchange, or after it, leaves the displaced name in place. When the page host starts for a graph,
 each `.displaced` name in the pages and journals folders (with their
 subfolders) and the top of `logseq/` is taken by its kind: a regular file
 becomes such a conflict copy, a directory moves back to its page's name when

@@ -793,10 +793,11 @@ pub enum Published {
     Changed {
         absent: bool,
     },
-    /// The target holds the new bytes, and the version the exchange displaced
-    /// differed from the expected one: it is at `copy`, a conflict copy
-    /// beside the target, or (`None`: a step after the exchange failed)
-    /// still under its displaced name, for launch's rule ([`keep_displaced`]).
+    /// The target holds the new bytes and the exchange displaced something
+    /// that is not removed: a regular file that differed from the expected
+    /// bytes, at `copy` (a conflict copy beside the target); or (`None`) an
+    /// entry left under its displaced name, for launch's rule
+    /// ([`keep_displaced`]).
     Kept {
         copy: Option<PathBuf>,
     },
