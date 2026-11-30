@@ -90,3 +90,96 @@ fn a_write_landing_in_the_replace_is_a_listed_sync_copy() {
     store.close();
     fs::remove_dir_all(root).unwrap();
 }
+
+/// Which page a displaced file belongs to, over every name class a cut name
+/// could confuse: ASCII stems across the byte lengths where the displaced and
+/// copy names would be cut, three- and four-byte characters cut mid-way, all
+/// three page extensions, pages, journals and a nested namespace folder, with
+/// pages beside it that a cut name could stand for (the stem one character
+/// shorter, and one differing only in its last character). Another program's
+/// save lands in the replace; the copy is made live or, after a crash right
+/// after the exchange, at launch. Either way every copy pairs, by the
+/// conflicts surface's own answer, with the page it was displaced from and
+/// holds that save; where no swap can carry the name, the save is the rename
+/// and nothing is attributed. No other file is touched.
+#[test]
+fn a_displaced_file_pairs_only_with_its_own_page() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use tine_files::atomic_file::{self as af, Mode, PreparedWrite, Published, Source, TempTag};
+    let _integration_guard = crate::integration_lock();
+    let root = crate::test_support::fresh_dir("tine-swap-names-");
+    let base: &[u8] = b"- base\n";
+    let mut stems: Vec<String> = [10, 50, 60, 65, 70, 90, 150, 200, 205, 207, 208, 209, 212, 240]
+        .map(|bytes| "a".repeat(bytes))
+        .into();
+    stems.extend([20, 22, 30, 69, 70, 80].map(|chars| "漢".repeat(chars)));
+    stems.extend([15, 50, 52, 60].map(|chars| "😀".repeat(chars)));
+    let mut case = 0;
+    for folder in ["pages", "journals", "pages/a/b"] {
+        for ext in [".md", ".org", ".markdown"] {
+            for stem in &stems {
+                let name = format!("{stem}{ext}");
+                if name.len() > 255 {
+                    continue;
+                }
+                let mut chars = stem.chars();
+                chars.next_back();
+                let shorter = chars.as_str().to_owned();
+                let others = [format!("{shorter}{ext}"), format!("{shorter}b{ext}")];
+                for crash in [false, true] {
+                    case += 1;
+                    let dir = root.join(case.to_string()).join(folder);
+                    fs::create_dir_all(&dir).unwrap();
+                    let page = dir.join(&name);
+                    fs::write(&page, base).unwrap();
+                    for other in &others {
+                        fs::write(dir.join(other), base).unwrap();
+                    }
+                    let landed = Arc::new(AtomicBool::new(false));
+                    af::on_step(&page, "exchange", {
+                        let (page, landed) = (page.clone(), landed.clone());
+                        move || {
+                            landed.store(true, Ordering::Relaxed);
+                            fs::write(&page, EXT)
+                        }
+                    });
+                    if crash {
+                        af::on_step(&page, "inspect", || Err(std::io::Error::other("crash")));
+                    }
+                    let mut prepared =
+                        PreparedWrite::prepare(&page, Source::Bytes(MINE), Mode::Default, TempTag::Replace)
+                            .unwrap();
+                    let published = prepared.publish_if(Some(base), || Ok(())).unwrap();
+                    drop(prepared);
+                    let copies = match published {
+                        Published::Kept { copy: Some(copy) } => vec![copy],
+                        Published::Kept { copy: None } => af::keep_displaced(&dir, false).unwrap(),
+                        Published::Done => vec![],
+                        other => panic!("{name}: {other:?}"),
+                    };
+                    let landed = landed.load(Ordering::Relaxed);
+                    // The swap runs for every name its widest copy name
+                    // carries whole (the mark ` (Tine conflicted copy
+                    // YYYY-MM-DD HH-MM-SS 9)` is 45 bytes).
+                    assert_eq!(landed, name.len() + 45 <= 255, "{name}");
+                    assert_eq!(fs::read(&page).unwrap(), MINE, "{folder}/{name}");
+                    assert_eq!(copies.len(), usize::from(landed), "{folder}/{name} {crash}");
+                    for copy in &copies {
+                        let copy_name = copy.file_name().unwrap().to_str().unwrap();
+                        assert_eq!(
+                            conflicts::sync_copy_winner(&format!("{folder}/{copy_name}")),
+                            Some(format!("{folder}/{name}")),
+                            "{copy_name} (crash {crash})"
+                        );
+                        assert_eq!(fs::read(copy).unwrap(), EXT, "{copy_name}");
+                    }
+                    for other in &others {
+                        assert_eq!(fs::read(dir.join(other)).unwrap(), base, "{other}");
+                    }
+                    assert_eq!(fs::read_dir(&dir).unwrap().count(), 3 + copies.len(), "{name}");
+                }
+            }
+        }
+    }
+    fs::remove_dir_all(root).unwrap();
+}

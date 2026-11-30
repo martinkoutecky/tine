@@ -71,14 +71,36 @@ impl TempTag {
 /// and a short extension is kept, so [`parse_temp_name`] still finds a page
 /// temp's extension; uniqueness comes from pid + seq alone. The only temp-name
 /// format in tine-store for a user-named target (C3Y Y1; guarded by
-/// `tests/c3y_derived_names_guard.rs`). The tags: [`TempTag`].
+/// `tests/c3y_derived_names_guard.rs`). The tags: [`TempTag`]. A
+/// [`TempTag::Displaced`] name may take all of NAME_MAX: a move to it that
+/// fails only refuses the swap ([`carries_target`]).
 pub fn temp_path(path: &Path, seq: u64, tag: TempTag) -> PathBuf {
     let dir = path.parent().unwrap_or_else(|| Path::new("."));
     let fname = path.file_name().and_then(|s| s.to_str()).unwrap_or("page");
     let suffix = format!(".{}.{seq}{}.tmp", std::process::id(), tag.suffix());
-    let limit = fname.len().max(TEMP_NAME_FLOOR).min(NAME_MAX_BYTES);
+    let limit = match tag {
+        TempTag::Displaced => NAME_MAX_BYTES,
+        _ => fname.len().max(TEMP_NAME_FLOOR).min(NAME_MAX_BYTES),
+    };
     let (stem, ext) = split_short_ext(fname);
     dir.join(fit_name(".", stem, &format!("{ext}{suffix}"), limit))
+}
+
+/// Whether the displaced name `displaced` and every conflict copy name
+/// [`conflict_copy`] can give carry `target`'s name whole, so launch's
+/// [`keep_displaced`] and the sync-copy pairing name the page it was
+/// displaced from. Not (a name past 210 bytes): no swap, 2a's rename.
+fn carries_target(displaced: &Path, target: &Path) -> bool {
+    fn name(path: &Path) -> Option<&str> {
+        path.file_name().and_then(|s| s.to_str())
+    }
+    let widest = copy_mark(&utc_stamp(std::time::UNIX_EPOCH), 9);
+    match (name(displaced).and_then(parse_temp_name), name(target)) {
+        (Some((carried, _)), Some(target)) => {
+            carried == target && whole_copy_name(target, &widest).is_some()
+        }
+        _ => false,
+    }
 }
 
 /// Tags a shipped release's temp writer put before `.tmp` that no current
@@ -477,6 +499,9 @@ pub struct PreparedWrite {
     /// The temp's name from its move before the exchange, which then
     /// holds the file the exchange displaced.
     displaced: PathBuf,
+    /// Whether `displaced` and every conflict copy name carry the target's
+    /// name whole ([`carries_target`]); if not, no swap.
+    swaps: bool,
     target: PathBuf,
     /// The temp name no longer holds this write: published, or moved to
     /// `displaced`. `Drop` then removes nothing.
@@ -499,9 +524,11 @@ impl PreparedWrite {
         let mut file = options
             .open(&temporary)
             .map_err(at("create temporary file"))?;
+        let displaced = temp_path(target, seq, TempTag::Displaced);
         let prepared = Self {
             temporary,
-            displaced: temp_path(target, seq, TempTag::Displaced),
+            swaps: carries_target(&displaced, target),
+            displaced,
             target: target.to_path_buf(),
             published: false,
         };
@@ -601,11 +628,15 @@ impl PreparedWrite {
     /// has one, the temp first moves with no-replace to its displaced name
     /// (that move failing: `Refused`, the temp unmoved); then the displaced
     /// name and the target are exchanged atomically. `Refused`: no exchange
-    /// on this target (Windows) or this filesystem refuses one, which
+    /// on this target (Windows, a displaced name that cannot carry it whole)
+    /// or this filesystem refuses one, which
     /// is remembered by device for the process so the next save skips both
     /// steps. `Absent`: ENOENT, `page` when the target is the missing
     /// name. Any other error is returned, the target untouched.
     fn swap(&mut self) -> io::Result<Swap> {
+        if !self.swaps {
+            return Ok(Swap::Refused);
+        }
         #[cfg(any(
             target_os = "linux",
             target_os = "android",
@@ -802,20 +833,17 @@ fn holds(path: &Path, expected: &[u8]) -> io::Result<bool> {
 /// Move `displaced` with no-replace to a visible conflict copy beside `page`:
 /// `{stem} (Tine conflicted copy YYYY-MM-DD HH-MM-SS){ext}` in UTC, then the
 /// same with ` 2` to ` 9` inside the parentheses. The sync-copy
-/// listing pairs it with `page` by that name. Every name taken: the last
-/// `AlreadyExists`.
+/// listing pairs it with `page` by that name, so a name that would cut
+/// `page`'s stem is never made: `InvalidFilename`, the file stays. Every
+/// name taken: the last `AlreadyExists`.
 fn conflict_copy(displaced: &Path, page: &Path) -> io::Result<PathBuf> {
     let dir = page.parent().unwrap_or_else(|| Path::new("."));
-    let name = page.file_name().and_then(|s| s.to_str()).unwrap_or("page");
-    let (stem, ext) = split_short_ext(name);
+    let name = page.file_name().and_then(|s| s.to_str());
     let stamp = utc_stamp(tine_base::clock::system_now());
     let mut taken = io::Error::from(io::ErrorKind::AlreadyExists);
     for n in 1..=9 {
-        let mark = match n {
-            1 => format!(" (Tine conflicted copy {stamp})"),
-            n => format!(" (Tine conflicted copy {stamp} {n})"),
-        };
-        let copy = dir.join(marked_name(stem, &mark, ext));
+        let copy = name.and_then(|name| whole_copy_name(name, &copy_mark(&stamp, n)));
+        let copy = dir.join(copy.ok_or(io::ErrorKind::InvalidFilename)?);
         match super::no_replace::move_file_noreplace(displaced, &copy) {
             Ok(()) => return Ok(copy),
             Err(error) if error.kind() == io::ErrorKind::AlreadyExists => taken = error,
@@ -823,6 +851,22 @@ fn conflict_copy(displaced: &Path, page: &Path) -> io::Result<PathBuf> {
         }
     }
     Err(taken)
+}
+
+/// The `n`th (1 to 9) conflict copy mark of `stamp`.
+fn copy_mark(stamp: &str, n: u32) -> String {
+    match n {
+        1 => format!(" (Tine conflicted copy {stamp})"),
+        n => format!(" (Tine conflicted copy {stamp} {n})"),
+    }
+}
+
+/// `{stem}{mark}{ext}` of the page name `name`, or `None` where NAME_MAX
+/// would cut its stem: a cut name pairs with a different page.
+fn whole_copy_name(name: &str, mark: &str) -> Option<String> {
+    let (stem, ext) = split_short_ext(name);
+    let copy = marked_name(stem, mark, ext);
+    (copy.len() == name.len() + mark.len()).then_some(copy)
 }
 
 /// `YYYY-MM-DD HH-MM-SS` of `time` in UTC (days to a civil date by Howard

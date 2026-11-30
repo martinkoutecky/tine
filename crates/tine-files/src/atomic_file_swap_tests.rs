@@ -274,6 +274,25 @@ fn a_taken_copy_name_takes_the_next_mark() {
     }
 }
 
+/// A displaced-named leftover whose page name no copy name carries whole
+/// stays where it is at launch: a cut copy name would pair it with another
+/// page.
+#[test]
+fn a_leftover_no_copy_name_carries_whole_stays() {
+    let dir = tempfile::tempdir().unwrap();
+    let page = dir.path().join(format!("{}.md", "a".repeat(220)));
+    let leftover = temp_path(&page, 3, TempTag::Displaced);
+    assert_eq!(
+        parse_temp_name(leftover.file_name().unwrap().to_str().unwrap()).unwrap().0,
+        page.file_name().unwrap().to_str().unwrap()
+    );
+    fs::write(&leftover, EXT).unwrap();
+    assert_eq!(keep_displaced(dir.path(), false).unwrap(), Vec::<PathBuf>::new());
+    assert_eq!(fs::read(&leftover).unwrap(), EXT);
+    let error = conflict_copy(&leftover, &page).unwrap_err();
+    assert_eq!(error.kind(), io::ErrorKind::InvalidFilename);
+}
+
 #[test]
 fn utc_stamp_is_the_civil_date_and_time() {
     for (secs, stamp) in [
