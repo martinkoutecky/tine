@@ -22,7 +22,8 @@ import { EXPORTS_MARKER, JOURNAL_SECTIONS_MARKER, hasMarker } from "../tineKeys"
 import { captureBinding, clearOnBindingInvalidated, graphScopedSignal } from "../binding";
 import { createTagTableAvailabilityResource, createTagTableResource } from "../tagTable";
 import { graphOwner, latestOwner, readOwned, type Owner } from "../owned";
-import { isConflicted, ownSelectionSurface, pageReadOnly, pageLoadRefusalMessage, reportPageLoadRefusal, whenPageReplaceable, type PageLoadRefusal } from "../document";
+import { isConflicted, pageReadOnly, pageLoadRefusalMessage, reportPageLoadRefusal, whenPageReplaceable, type PageLoadRefusal } from "../document";
+import { ownSelectionSurface, paneSurface } from "../actions";
 import { carryDay, carryPrevDay, carryDaysBack } from "../carry";
 import { backend } from "../backend";
 import { recordFeedReason } from "../journalFeedDiagnostic";
@@ -450,7 +451,7 @@ export function PageView(): JSX.Element {
   // route — without this, route() would re-fire this loader, remount the feed via
   // setReady(false), and reset scroll to the top.
   const currentRoute = createMemo(() => router.route(), undefined, { equals: sameRoute });
-  ownSelectionSurface(pane.paneId === "main" ? "main" : `pane:${pane.paneId}`, currentRoute);
+  ownSelectionSurface(paneSurface(pane.paneId), currentRoute);
   // A refused path-pinned route recovers when its exact file returns (GH #863).
   const pinnedPath = createPinnedPathRecovery(currentRoute, () => setLoadRetry(value => value + 1));
   // Leaving a routed page marks it seen (ADR 0079).
@@ -487,7 +488,7 @@ export function PageView(): JSX.Element {
     // startEditing re-ran the loader, which instantly ended the fresh edit
     // (killed sheet cell editing) and re-fetched the feed per keystroke.
     untrack(() =>
-      endEditForSurface("page-navigation", pane.paneId === "main" ? "main" : `pane:${pane.paneId}`)
+      endEditForSurface("page-navigation", paneSurface(pane.paneId))
     );
     void (async () => {
       try {
@@ -928,7 +929,7 @@ function ZoomedView(props: { id: string }): JSX.Element {
     return owner ? pageTargetFromFeedPage(owner) : { name: pageName(), pageKind: pageKind() };
   };
   const crumb = (id: string) => visibleBody(docNode(id).raw, formatForBlock(id))[0] || "…";
-  const editSurface = () => pane.paneId === "main" ? "main" : `pane:${pane.paneId}`;
+  const editSurface = () => paneSurface(pane.paneId);
   const scope = { get roots() { return [props.id]; }, get forceExpandedRoot() { return props.id; } };
   const owner = createOutlineOwner({ surface: editSurface(), scope });
   const focusTrailing = () => {
@@ -1041,7 +1042,7 @@ function PageSection(props: { page: FeedPage; routed: boolean; children?: JSX.El
   const rootRow = (id: string, neighbours: AuthorNeighbors) => untrack(() => id === props.page.roots[0] || !!docNode(id)?.originatedFromPageHeader)
     ? <><Block id={id} authorNeighbors={neighbours} /><Show when={id === leadingHeaderId()}>{openingRow()}</Show></>
     : <Block id={id} authorNeighbors={neighbours} />;
-  const editSurface = () => pane.paneId === "main" ? "main" : `pane:${pane.paneId}`;
+  const editSurface = () => paneSurface(pane.paneId);
   const owner = createOutlineOwner({ surface: editSurface(), get page() { return props.page.name; }, scope });
   // Every page section (including each journal day) owns its margin;
   // the available pane width chooses the tier, independent of route or split.

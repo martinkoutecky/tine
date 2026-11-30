@@ -15,7 +15,8 @@
  *   know the listeners. */
 import { createSignal } from "solid-js";
 import { captureBinding, bindingCurrent } from "../binding";
-import { blockExternalId, blockWritable, clearSelection, ensureBlockId, extendSelectionTo, hasSelection, selectionScope, insertOutlineAfter, insertOutlineBefore, insertOutlineChildren, moveBlocksRelative, selectBlock, topSelected, node as docNode, type OutlineScope } from "../document";
+import { blockExternalId, blockWritable, ensureBlockId, insertOutlineAfter, insertOutlineBefore, insertOutlineChildren, moveBlocksRelative, node as docNode, type OutlineScope } from "../document";
+import { clearSelection, extendSelectionTo, hasSelection, selectionScope, selectBlock, topSelected } from "../actions";
 import { msg } from "../i18n";
 import { pushToast } from "../toasts";
 import { editingId, endEdit, startEditing } from "../editorController";

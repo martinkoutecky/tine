@@ -1,7 +1,8 @@
 import { expect, it, vi } from "vitest";
 import { backend } from "./backend";
 import { CAPTURE_SCRATCH_NAME } from "./captureSeed";
-import { insertOutlineAfter, node, pageByName, selectedIds, setRaw, topSelected } from "./document";
+import { insertOutlineAfter, node, pageByName, setRaw } from "./document";
+import { selectedIds, topSelected } from "./actions";
 import { endEdit } from "./editorController";
 import { mountCapture } from "./tests/captureApp";
 

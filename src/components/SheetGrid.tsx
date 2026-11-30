@@ -1,10 +1,10 @@
 import { t } from "../i18n";
-import { ownSelectionSurface } from "../document";
+import { isSelected, ownSelectionSurface } from "../actions";
 import { registerFindSheet, sheetFindChild } from "../sheet/find";
 import { sheetClickOffset, sheetCellMenu } from "../sheet/interactions";
 import { cellIsSelected, cellIsInLegacyRange } from "../sheet/selection";
 import { For, Match, Show, Switch, createEffect, createMemo, createSignal, onCleanup, useContext, type JSX } from "solid-js";
-import { blockPageReadOnly, childIds, depthOf, formatForBlock, isSelected, node as docNode } from "../document";
+import { blockPageReadOnly, childIds, depthOf, formatForBlock, node as docNode } from "../document";
 import { visibleBody } from "../render/block";
 import { effectiveHeadingLevel, facetsOf } from "../render/facets";
 import { sheetConfig } from "../sheet/config";

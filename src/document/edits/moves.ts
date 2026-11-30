@@ -5,7 +5,6 @@ import { captureBinding, bindingCurrent } from "../../binding";
 import { pushMoveSelectionUndo, pushUndo } from "../history";
 import { createSignal } from "solid-js";
 import { bodyNeighbor } from "../bodyNavigation";
-import { topSelected } from "./selection";
 import { pushToast } from "../../toasts";
 import { applyOutlineChange, markOutlineDirty, noteOutlineRefusal, outlineChange, outlineChangePages, type OutlineChange, type OutlineRefusal, type OutlinePlace } from "../kernel";
 
@@ -226,11 +225,10 @@ export async function moveBlockFeed(id: string, dir: 1 | -1): Promise<"within" |
   return (await crossDayMove([id], node.page, dir, "move-cross", binding)) ? "crossed" : "none";
 }
 
-/** Move every top-level selected block up/down by one slot, preserving the
- *  selection; at a day boundary the whole group crosses into the adjacent day. */
-export async function moveSelectionItems(dir: 1 | -1) {
-  const binding = captureBinding();
-  const ids = topSelected(); // document order: ids[0] topmost, last bottommost
+/** Move the subtree roots `ids` (document order: ids[0] topmost, last bottommost)
+ *  up/down by one slot; at a day boundary the whole group crosses into the
+ *  adjacent day, unless the graph `binding` captured has changed meanwhile. */
+export async function moveRoots(binding: ReturnType<typeof captureBinding>, ids: string[], dir: 1 | -1) {
   if (!ids.length) return;
   const pages = [...new Set(ids.map((id) => doc.byId[id]?.page).filter(Boolean) as string[])];
   // One kernel change for the whole selection: ONE undo entry, ONE store

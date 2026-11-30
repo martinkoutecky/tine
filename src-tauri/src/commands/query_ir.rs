@@ -18,6 +18,7 @@ use tine_graph_features::query_wire::{
 use tine_query::print::PrintDialect;
 use tine_store::{Cancel, IrAnswer, IrRequest, WholeGraph};
 
+use crate::commands::{graph_view, Publication};
 use crate::state::{slot_for_context, GraphContext};
 
 #[tauri::command]
@@ -65,10 +66,7 @@ async fn on_graph<T: Send + 'static>(
     let slot = slot_for_context(state)?;
     tauri::async_runtime::spawn_blocking(move || {
         let run = slot.begin_query_run();
-        let graph = slot
-            .store
-            .whole_graph()
-            .map_err(|e| format!("graph load failed: {e:?}"))?;
+        let graph = graph_view(&slot, Publication::Served)?;
         read(&graph, run.cancel())
     })
     .await

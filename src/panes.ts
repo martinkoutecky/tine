@@ -22,7 +22,8 @@ import { publishPdfNavigationIntent } from "./pdfNavigation";
 import { authorizeExternalPdf, type ExternalPdfRead } from "./externalPdfSource";
 import { registerPaneFocusSetter } from "./ui";
 import { setCellSel } from "./sheet/selection";
-import { clearSelection, pageByName, registerPaneRouteProvider, installHistoryRouteContextAdapter, node as docNode, feedNames } from "./document";
+import { pageByName, registerPaneRouteProvider, installHistoryRouteContextAdapter, node as docNode, feedNames } from "./document";
+import { clearSelection } from "./actions";
 import { journalTitle, appNow } from "./journal";
 import { isSinglePaneShell, pdfTakesOverPane } from "./viewportClass";
 import {

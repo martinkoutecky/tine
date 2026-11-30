@@ -2,7 +2,8 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { initParser } from "../render/parse";
 import { createMemo, createRoot } from "solid-js";
-import { extendSelectionTo, installHistoryRouteContextAdapter, loadFeed, moveSelectionItems, pageByName, resetStore, selectBlock, setRaw, toggleUndoRedoMode, undo, undoTopTag } from "./index";
+import { installHistoryRouteContextAdapter, loadFeed, pageByName, resetStore, setRaw, toggleUndoRedoMode, undo, undoTopTag } from "./index";
+import { extendSelectionTo, moveSelectionItems, selectBlock } from "../actions";
 import { doc } from "./model";
 import type { BlockDto } from "../types";
 

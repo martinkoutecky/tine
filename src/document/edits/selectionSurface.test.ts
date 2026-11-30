@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createComputed, createRoot, createSignal } from "solid-js";
 import { backend } from "../../backend";
-import { loadFeed, resetStore, isDirty, isSelected, selectBlock, selectedIds } from "..";
-import { ownSelectionSurface } from "./selection";
+import { loadFeed, resetStore, isDirty } from "..";
+import { isSelected, ownSelectionSurface, selectBlock, selectedIds } from "../../actions";
 import { registerOutlineSelectionListener } from "../../modeHooks";
 
 const disposers: (() => void)[] = [];

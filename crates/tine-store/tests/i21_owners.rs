@@ -154,7 +154,9 @@ const OWNERS: &[(&str, &str, usize, &str, &str)] = &[
         // -1 tine#985: open_graph_file uses state::off_ui (the same awaited
         // blocking job, behind the shared helper).
         // -1: export_query_subtrees reuses off_ui_graph_read.
-        32,
+        // -14: the window's graph reads share one door, off_ui_slot_read
+        // (state::off_ui, the same awaited blocking job).
+        18,
         "command future",
         "caller awaits blocking result",
     ),

@@ -4,7 +4,7 @@ import { unwrap } from "solid-js/store";
 import { loadFeed, resetStore } from "./workingSet";
 import { depthOf, depthsOf } from "./tree";
 import { isCommentId, threadRootOf, threadRootsOf } from "./commentThreads";
-import { selectBlock, moveSelection, topSelected, clearSelection } from "./edits/selection";
+import { selectBlock, moveSelection, topSelected, clearSelection } from "../actions";
 import { exportNodesFor } from "./edits/serialize";
 import { referenceExportAtDepth, referenceExportCandidates } from "../editor/exportProjection";
 import { DEFAULT_EXPORT_OPTIONS, exportOutline } from "../editor/exportText";

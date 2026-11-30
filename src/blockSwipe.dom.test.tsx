@@ -12,7 +12,8 @@ import { initParser } from "./render/parse";
 import { clearSeededFacets } from "./render/facets";
 import { doc } from "./document/model";
 import { loadSingle } from "./document/workingSet";
-import { resetStore, undo, selectedIds } from "./document";
+import { resetStore, undo } from "./document";
+import { selectedIds } from "./actions";
 import { contextMenu, setContextMenu } from "./ui";
 import type { BlockDto } from "./types";
 

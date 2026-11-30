@@ -20,7 +20,7 @@ mod unix {
     #[test]
     fn current_logseq_sidecar_parses_with_bounded_memory() {
         if std::env::var_os(CHILD_ENV).is_some() {
-            let highlights = tine_core::pdf::parse_highlights(SIDE_CAR);
+            let highlights = tine_ops::pdf::parse_highlights(SIDE_CAR);
             assert_eq!(highlights.len(), 1);
             assert_eq!(highlights[0].id, "6a5604f8-a337-4336-a711-2ba6bc14fbfd");
             return;
@@ -96,17 +96,17 @@ fn og_sidecar_edit_preserves_untouched_shapes_and_reads_legacy_tine_shapes() {
         :position {:page 4 :bounding {:top 5 :left 6 :width 7 :height 8} :rects []}
         :content {:text "" :image 1234} :properties {:color "red"}}]}"#;
 
-    let legacy = tine_core::pdf::parse_highlights(LEGACY_TINE_SIDECAR);
+    let legacy = tine_ops::pdf::parse_highlights(LEGACY_TINE_SIDECAR);
     assert_eq!(legacy.len(), 2);
     assert_eq!(legacy[0].text.as_deref(), Some("legacy"));
     assert_eq!(legacy[0].image, None);
     assert_eq!(legacy[1].text, None);
     assert_eq!(legacy[1].image, Some(1234));
 
-    let mut highlights = tine_core::pdf::parse_highlights(OG_SIDECAR);
+    let mut highlights = tine_ops::pdf::parse_highlights(OG_SIDECAR);
     assert_eq!(highlights.len(), 2);
     highlights[0].color = "purple".to_string();
-    let out = tine_core::pdf::write_highlights(&highlights, OG_SIDECAR);
+    let out = tine_ops::pdf::write_highlights(&highlights, OG_SIDECAR);
     let root = tine_base::edn::parse_strict(&out).unwrap();
     let stored = root
         .get("highlights")

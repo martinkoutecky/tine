@@ -10,9 +10,9 @@ use std::path::{Path, PathBuf};
 use crate::test_host_writer::{save_on, SaveRefused};
 use tine_core::concord_queue::{vcs_conflict_markers, ConflictSource, SideRole};
 use tine_core::model::Format;
-use tine_core::pdf::{Highlight, Position, Rect};
 use tine_core::sync_diff::{DiffRow, MergedSource, RowKind};
 use tine_graph_features::{conflicts, pdf};
+use tine_ops::pdf::{Highlight, Position, Rect};
 use tine_store::{EditKind, PageId, Refusal, SaveBase, Store, Why};
 
 /// Markers exactly as `git merge` writes them in `diff3` style.

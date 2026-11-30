@@ -30,6 +30,8 @@ tine-search = { path = "../tine-search" }
 # which this crate once compiled in by path.
 tine-config = { path = "../tine-config" }
 tine-core = { path = "../tine-core" }
+# The PDF key (`pdf_asset_key`).
+tine-ops = { path = "../tine-ops" }
 tine-query = { path = "../tine-query" }
 # The EDN reader and writer, MIME types and the panic report policy.
 tine-base = { path = "../tine-base" }

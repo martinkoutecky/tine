@@ -10,8 +10,8 @@ use std::path::{Path, PathBuf};
 use std::sync::{mpsc, Arc};
 use std::time::{Duration, Instant};
 
-use tine_core::pdf::{self, Highlight};
 use tine_graph_features::pdf as features_pdf;
+use tine_ops::pdf::{self, Highlight};
 use tine_store::{PageHost, PageId, Store};
 
 const CONFIG: &str = "{:file/name-format :triple-lowbar}\n";

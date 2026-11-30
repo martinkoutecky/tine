@@ -2,7 +2,7 @@ import { doc, blockIsOpaqueSheetView, mainPages, formatForBlock } from "./model"
 import { createRoot, createMemo, createComputed, createSignal, mapArray, untrack } from "solid-js";
 import { isEditorEmpty, BUILTIN_HIDE } from "../editor/properties";
 import { visibleChildren } from "./commentOrder";
-import { threadRootOf } from "./commentThreads";
+import { threadRootOf, threadRootsOf } from "./commentThreads";
 
 // ---------------------------------------------------------------------------
 // Tree helpers
@@ -208,4 +208,20 @@ function readDepth(id: string, batch?: DepthBatch): number {
 export function depthsOf(ids: readonly string[]): number[] {
   const batch: DepthBatch = { depths: new Map(), path: [] };
   return ids.map(id => readDepth(id, batch));
+}
+
+/** Visible order to resolve a block SELECTION against. The journals feed lives in
+ *  visibleData(); a routed single page is loaded via ensurePageLoaded and is NOT in
+ *  doc.feed, so its blocks aren't in visibleOrder() — fall back to that block's own
+ *  page order, mirroring prevVisible/nextVisible. Without this, block-select (Esc,
+ *  Arrow, Shift+Arrow) is dead on any routed page / reference / embed. */
+export function selectionOrder(id: string | null, scope: OutlineScope | null): string[] {
+  if (!id) return [];
+  const page = doc.byId[id]?.page;
+  const order = scope ? scopedVisibleOrder(scope) : visibleData().index.has(id) ? visibleOrder() : page ? pageVisibleOrder(page) : [];
+  return untrack(() => {
+    if (threadRootOf(id) !== null) return order;
+    const threads = threadRootsOf(order);
+    return order.filter(at => threads.get(at) === null);
+  });
 }

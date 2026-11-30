@@ -4,7 +4,8 @@ import { batch, createComputed, createRoot, createSignal, untrack } from "solid-
 import { createStore } from "solid-js/store";
 import { ChangeKeyRegistry } from "../changeKeyRegistry";
 import { pushToast } from "../toasts";
-import { clearSelection, selectBlock, prevVisible, nextVisible, blockIsGridView, withUndoUnit, blockPageReadOnly, formatForBlock, node as docNode } from "../document";
+import { prevVisible, nextVisible, blockIsGridView, withUndoUnit, blockPageReadOnly, formatForBlock, node as docNode } from "../document";
+import { clearSelection, selectBlock } from "../actions";
 import { editingId, endEdit, prepareEditEntry, startEditing } from "../editorController";
 import { focusedEditorCommandBridge } from "../editorCommandBridge";
 import { graphOwner } from "../owned";

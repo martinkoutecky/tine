@@ -1,6 +1,6 @@
 import { t } from "../i18n";
 import { graphOwner } from "../owned";
-import { ownSelectionSurface } from "../document";
+import { ownSelectionSurface } from "../actions";
 import { rootIsRtl } from "../render/textDirection";
 import { BlockList } from "./BlockList";
 import { CommentSurface } from "./CommentSurface";

@@ -51,8 +51,8 @@ import { loadFeed, resetStore } from "../workingSet";
 import { deleteBlock, indentBlock, insertEmptyChildBlock, insertOutlineAfter, insertOutlineBefore, insertOutlineChildren, insertOutlineWithEdit, mergeWithNext, outdentBlock, replaceChildOrders, splitBlock } from "./blocks";
 import { outlineChange, applyOutlineChange, markOutlineDirty, type OutlineVerb } from "../kernel";
 import { installReferenceChangeCounter } from "../../toasts";
-import { moveBlocksRelative, moveItem, moveSelectionItems } from "./moves";
-import { clearSelection, deleteSelection, extendSelectionTo, indentSelection, outdentSelection, selectBlock, topSelected } from "./selection";
+import { moveBlocksRelative, moveItem } from "./moves";
+import { clearSelection, deleteSelection, extendSelectionTo, indentSelection, moveSelectionItems, outdentSelection, selectBlock, topSelected } from "../../actions";
 
 interface TreeNode { key: string; raw: string; children?: TreeNode[]; collapsed?: boolean }
 interface FixturePage { name: string; format: "md" | "org"; roots: TreeNode[]; header_root?: string; read_only?: boolean; frozen?: boolean }

@@ -1,8 +1,8 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use tine_core::pdf::{Highlight, Position, Rect};
 use tine_graph_features::pdf;
+use tine_ops::pdf::{Highlight, Position, Rect};
 use tine_store::Store;
 
 fn store(root: &Path) -> std::sync::Arc<Store> {
@@ -41,7 +41,7 @@ fn seed_sidecar(root: &Path, highlights: &[Highlight]) {
     fs::create_dir_all(root.join("assets")).unwrap();
     fs::write(
         root.join("assets").join("paper.edn"),
-        tine_core::pdf::write_highlights(highlights, ""),
+        tine_ops::pdf::write_highlights(highlights, ""),
     )
     .unwrap();
 }
