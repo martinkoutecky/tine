@@ -3,7 +3,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import {
   canIndentBlock, deleteBlock, extendSelectionTo, indentBlock, indentSelection, insertOutlineAfter, insertOutlineBefore,
-  insertOutlineChildren, mergeWithNext, mergeWithPrev, moveBlock, moveBlocksRelative, moveItem,
+  insertOutlineChildren, mergeWithNext, mergeWithPrev, moveBlocksRelative, moveItem,
   node, nextVisible, prevVisible, outdentBlock, outdentSelection, pageByName, pasteClipboardPayload,
   resetStore, selectBlock, selectedIds, moveSelection, setRaw, splitBlock, undo,
 } from ".";
@@ -171,8 +171,6 @@ describe.each(["md", "org"] as const)("body structure around %s threads", fmt =>
     for (const position of ["before", "after", "child"] as const) {
       expect(await moveBlocksRelative(["after"], id, position)).toBe(false);
     }
-    await moveBlock("after", id, 0);
-    await moveBlock("after", "parent", 0, PAGE, id);
     expect(node("after").parent).toBeNull();
     expect(originalThread()).toEqual(before);
   });

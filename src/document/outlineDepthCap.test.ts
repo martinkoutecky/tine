@@ -9,7 +9,7 @@ import { initParser } from "../render/parse";
 import { pasteOutlineInto } from "../tests/pasteOutline";
 import { doc } from "./model";
 import { pageToDto } from "./convert";
-import { loadFeed, pageByName, mergeWithPrev, mergeWithNext, insertOutlineAfter, insertOutlineChildren, insertEmptyChildBlock, replaceChildOrders, splitBlock, captureToPage, blockSubtreeMarkdown, buildClipboardPayload, exportNodesFor, indentBlock, moveBlock, resetStore } from ".";
+import { loadFeed, pageByName, mergeWithPrev, mergeWithNext, insertOutlineAfter, insertOutlineChildren, insertEmptyChildBlock, replaceChildOrders, splitBlock, captureToPage, blockSubtreeMarkdown, buildClipboardPayload, exportNodesFor, indentBlock, moveBlocksRelative, resetStore } from ".";
 
 // og 15b (I-22 / I-4): the frontend's one outline ceiling is the backend's
 // admission cap. A benign page AT the cap loads, serializes, exports and
@@ -109,7 +109,7 @@ describe("outline depth cap", () => {
     const [host, deep] = pageByName("Deep")!.roots;
     const before = pageToDto("Deep");
     expect(indentBlock(deep, 0)).toBe(false);
-    expect(await moveBlock(deep, host, 0)).toBe(false);
+    expect(await moveBlocksRelative([deep], host, "child")).toBe(false);
     expect(pageToDto("Deep")).toEqual(before);
   });
 

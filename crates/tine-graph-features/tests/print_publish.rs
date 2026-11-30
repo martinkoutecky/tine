@@ -213,3 +213,66 @@ fn corpus_print_and_publish_match_golden() {
         differences(&oracle, &new)
     );
 }
+
+/// A page rewritten while Tine was closed prints its new text when the print
+/// is asked for while the launch checkpoint still serves the old one.
+#[test]
+fn a_print_during_the_launch_diff_shows_the_text_changed_while_closed() {
+    let _integration_guard = crate::integration_lock();
+    let (_dir, root) = scratch("print-launch-diff");
+    fs::create_dir_all(root.join("pages")).unwrap();
+    let checkpoint_dir = tempfile::tempdir().unwrap();
+    let checkpoint = checkpoint_dir.path().join("graph.bin");
+    let open = || {
+        Store::open(
+            &root,
+            tine_store::OpenOptions {
+                watch: tine_store::WatchMode::Poll,
+                launch_checkpoint: Some(checkpoint.clone()),
+                ..Default::default()
+            },
+        )
+        .unwrap()
+        .0
+    };
+    fs::write(root.join("pages/Alpha.md"), "- stale checkpoint words\n").unwrap();
+    let store = open();
+    store.whole_graph_reconciled().unwrap();
+    assert!(matches!(
+        store.write_checkpoint_now(),
+        Some(tine_store::CheckpointWrite::Written { .. })
+    ));
+    store.close();
+    fs::write(
+        root.join("pages/Alpha.md"),
+        "- fresh words written while closed\n",
+    )
+    .unwrap();
+    let pause = root.join(".tine-test-pause-launch-diff");
+    fs::write(&pause, b"").unwrap();
+    let store = open();
+    assert!(
+        matches!(store.is_graph_ready(), Ok(false)),
+        "the store serves its checkpoint"
+    );
+    let served = store.whole_graph().unwrap().corpus(Some("alpha"), true);
+    assert!(
+        format!("{:?}", served.pages[0].document).contains("stale checkpoint words"),
+        "the checkpoint holds the old text"
+    );
+    let resume = std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(200));
+        fs::remove_file(&pause).unwrap();
+    });
+    let html = print::page_print_html(&store, "Alpha", print::PrintOpts::default())
+        .unwrap()
+        .unwrap();
+    let ready_at_return = store.is_graph_ready();
+    resume.join().unwrap();
+    assert!(html.contains("fresh words written while closed"), "{html}");
+    assert!(!html.contains("stale checkpoint words"), "{html}");
+    assert!(
+        matches!(ready_at_return, Ok(true)),
+        "the print returned after the launch diff"
+    );
+}

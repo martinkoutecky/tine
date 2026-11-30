@@ -49,13 +49,9 @@ impl<'a> Arena<'a> {
             let key = format!("b{}", self.paths.len());
             self.paths.insert(key.clone(), path.clone());
             let children = self.add(&block.children, path);
-            self.page.blocks.insert(
-                key.clone(),
-                Block {
-                    raw: block.raw.clone(),
-                    children,
-                },
-            );
+            self.page
+                .blocks
+                .insert(key.clone(), Block::new(block.raw.clone(), children));
             self.originals.insert(key.clone(), block);
             keys.push(key);
             path.pop();
@@ -79,10 +75,7 @@ impl<'a> Arena<'a> {
         change: &Change,
         keys: &[Key],
     ) -> (PageDto, Vec<Vec<usize>>) {
-        let name = self.page.name.clone();
-        for patch in change.pages.iter().filter(|p| p.name == name) {
-            patch.apply_to(&mut self.page);
-        }
+        change.apply_to(&mut self.page);
         let mut paths = HashMap::new();
         let mut path = Vec::new();
         let roots = self.page.roots.clone();
@@ -103,14 +96,14 @@ impl<'a> Arena<'a> {
                 let block = self.page.blocks.get(key)?;
                 path.push(index);
                 paths.insert(key.clone(), path.clone());
-                let children = self.build(&block.children, path, paths);
+                let children = self.build(block.children(), path, paths);
                 path.pop();
                 let mut dto = self
                     .originals
                     .get(key)
                     .map(|original| block_metadata(original))
                     .unwrap_or_default();
-                dto.raw = block.raw.clone();
+                dto.raw = block.transport_raw().to_string();
                 dto.children = children;
                 Some(dto)
             })
@@ -188,6 +181,19 @@ fn page_with_blocks(doc: &PageDto, blocks: Vec<BlockDto>) -> PageDto {
 mod tests {
     use super::*;
 
+    /// A change that leaves the arena's page as it is: it deletes a block of
+    /// another page.
+    fn no_change() -> Change {
+        let other: OutlinePage = serde_json::from_value(serde_json::json!({
+            "name": "other", "format": "md", "roots": ["x"], "blocks": { "x": { "raw": "x" } }
+        }))
+        .unwrap();
+        let verb = tine_core::outline_kernel::Verb::Delete {
+            keys: vec!["x".into()],
+        };
+        tine_core::outline_kernel::apply(&[other], &verb, &Default::default()).unwrap()
+    }
+
     fn block(raw: &str, children: Vec<BlockDto>) -> BlockDto {
         BlockDto {
             raw: raw.into(),
@@ -226,17 +232,7 @@ mod tests {
             *arena.originals.get("b0").unwrap(),
             &doc.blocks[0]
         ));
-        let (rebuilt, _) = arena.apply(
-            &doc,
-            &Change {
-                pages: vec![],
-                focus: None,
-                notices: vec![],
-                keys_used: 0,
-                transfers: vec![],
-            },
-            &[],
-        );
+        let (rebuilt, _) = arena.apply(&doc, &no_change(), &[]);
         assert_eq!(
             serde_json::to_value(rebuilt).unwrap(),
             serde_json::to_value(doc).unwrap()
@@ -259,17 +255,7 @@ mod tests {
         let arena = Arena::of(&doc);
         let b = arena.key_at(&[1]).unwrap();
         let a1 = arena.key_at(&[0, 0]).unwrap();
-        let unchanged = Arena::of(&doc).apply(
-            &doc,
-            &Change {
-                pages: vec![],
-                focus: None,
-                notices: vec![],
-                keys_used: 0,
-                transfers: vec![],
-            },
-            &[],
-        );
+        let unchanged = Arena::of(&doc).apply(&doc, &no_change(), &[]);
         assert_eq!(
             serde_json::to_value(&unchanged.0).unwrap(),
             serde_json::to_value(&doc).unwrap()

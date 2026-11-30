@@ -11,9 +11,7 @@
 //! numbers at `b217e8727`), and OG's where one exists. Cost: O(blocks of the
 //! touched pages) to derive parents, plus O(affected blocks) of edit work.
 
-use crate::block_regions;
 use crate::edit_kind::EditKind;
-use crate::editor_text::{self, js_blank, js_trim, HidePolicy};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap};
 
@@ -23,16 +21,16 @@ pub use apply::apply_with_policy;
 mod insert;
 mod merge_many;
 mod outdent;
+mod text;
 use header::header_root_kept;
 use insert::insert_outline;
+pub use text::editor_offset;
+use text::HidePolicy;
 
 /// The deepest outline the kernel builds (the window's `OUTLINE_MAX_DEPTH`,
 /// the store's `PARSE_INPUT_MAX_DEPTH`): a root is depth 0, so the deepest
 /// block sits at depth 127.
 pub const OUTLINE_MAX_DEPTH: usize = 128;
-
-/// The block-level list property (OG `:logseq.order-list-type`).
-pub const ORDER_LIST_KEY: &str = "logseq.order-list-type";
 
 /// A block key: the window's runtime id. Durable `id::` values are text.
 pub type Key = String;
@@ -50,11 +48,30 @@ impl Format {
     }
 }
 
+/// A block's text and its children's keys. The text is the kernel's: it
+/// enters through [`Block::new`] or serde and leaves through serde, or through
+/// [`Block::transport_raw`] where a page goes back to its file form.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Block {
-    pub raw: String,
+    raw: String,
     #[serde(default)]
-    pub children: Vec<Key>,
+    children: Vec<Key>,
+}
+
+impl Block {
+    pub fn new(raw: String, children: Vec<Key>) -> Self {
+        Block { raw, children }
+    }
+
+    pub fn children(&self) -> &[Key] {
+        &self.children
+    }
+
+    /// The text as it is, for the one place that turns a patched page back
+    /// into the host's page form (the command line's arena).
+    pub fn transport_raw(&self) -> &str {
+        &self.raw
+    }
 }
 
 /// One page as the window holds it: an arena keyed by block key. Parents are
@@ -115,74 +132,91 @@ pub enum Reason {
     Unparseable,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Focus {
-    pub key: Key,
+    key: Key,
     /// A raw byte offset in the block's new text; `None` keeps the caret.
-    pub raw_offset: Option<usize>,
+    raw_offset: Option<usize>,
 }
 
 /// What happened, beyond the patches. The window derives toasts from these.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Notice {
     /// Merge kept the absorbed block's `id::` on the survivor.
-    IdTransferred { from: Key, to: Key },
+    IdTransferred(IdTransfer),
+}
+
+/// [`Notice::IdTransferred`]: the absorbed block `from`, the survivor `to`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct IdTransfer {
+    from: Key,
+    to: Key,
 }
 
 /// A block's state after the change. `collapsed` is set only where the verb
 /// decides the view's collapse (a created block; indent's new parent).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Upsert {
-    pub key: Key,
-    pub raw: String,
-    pub children: Vec<Key>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub collapsed: Option<bool>,
+    key: Key,
+    raw: String,
+    children: Vec<Key>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    collapsed: Option<bool>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct PagePatch {
-    pub name: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub roots: Option<Vec<Key>>,
-    pub upserts: Vec<Upsert>,
-    pub deleted: Vec<Key>,
-    pub kinds: Vec<EditKind>,
+    name: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    roots: Option<Vec<Key>>,
+    upserts: Vec<Upsert>,
+    deleted: Vec<Key>,
+    kinds: Vec<EditKind>,
 }
 
-impl PagePatch {
-    /// Apply this patch to the page it was computed from.
-    pub fn apply_to(&self, page: &mut OutlinePage) {
-        for key in &self.deleted {
-            page.blocks.remove(key);
-        }
-        for u in &self.upserts {
-            page.blocks.insert(
-                u.key.clone(),
-                Block {
-                    raw: u.raw.clone(),
-                    children: u.children.clone(),
-                },
-            );
-        }
-        if let Some(roots) = &self.roots {
-            page.roots = roots.clone();
-        }
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+/// A verb's answer. Built only by the kernel; read through serde (the
+/// window's JSON) and the methods below.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Change {
-    pub pages: Vec<PagePatch>,
-    pub focus: Option<Focus>,
-    pub notices: Vec<Notice>,
+    pages: Vec<PagePatch>,
+    focus: Option<Focus>,
+    notices: Vec<Notice>,
     /// Keys taken from the [`KeySource`].
-    pub keys_used: u64,
+    keys_used: u64,
     /// `(source, destination)` pages between which blocks moved: the page
     /// host's move transfers (STEP3 §8).
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub transfers: Vec<(String, String)>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    transfers: Vec<(String, String)>,
+}
+
+impl Change {
+    /// Apply this change's patch for `page` (by name) to the page it was
+    /// computed from.
+    pub fn apply_to(&self, page: &mut OutlinePage) {
+        for patch in self.pages.iter().filter(|p| p.name == page.name) {
+            for key in &patch.deleted {
+                page.blocks.remove(key);
+            }
+            for u in &patch.upserts {
+                page.blocks.insert(
+                    u.key.clone(),
+                    Block {
+                        raw: u.raw.clone(),
+                        children: u.children.clone(),
+                    },
+                );
+            }
+            if let Some(roots) = &patch.roots {
+                page.roots = roots.clone();
+            }
+        }
+    }
+
+    /// Keys taken from the [`KeySource`].
+    pub fn keys_used(&self) -> u64 {
+        self.keys_used
+    }
 }
 
 /// Where [`Verb::MoveTo`] puts the moved blocks.
@@ -213,9 +247,15 @@ pub enum Place {
 /// have different grammars; both hand this forest to the same insertion rule.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct OutlineNode {
-    pub raw: String,
+    raw: String,
     #[serde(default)]
-    pub children: Vec<OutlineNode>,
+    children: Vec<OutlineNode>,
+}
+
+impl OutlineNode {
+    pub fn new(raw: String, children: Vec<OutlineNode>) -> Self {
+        OutlineNode { raw, children }
+    }
 }
 
 /// The verbs. Offsets are raw UTF-8 bytes in the block's current text.
@@ -299,10 +339,10 @@ pub enum Verb {
 }
 
 /// A block a verb reads (DESIGN §5.3), and whether it reads its subtree.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Read {
-    pub key: Key,
-    pub subtree: bool,
+    key: Key,
+    subtree: bool,
 }
 
 impl Verb {
@@ -682,131 +722,6 @@ impl<'a> Cx<'a> {
 }
 
 // ---------------------------------------------------------------------------
-// Block text helpers
-// ---------------------------------------------------------------------------
-
-fn join(visible: &str, hidden: &str, format: Format) -> Result<String, Reason> {
-    editor_text::join(visible, hidden, format.is_org()).map_err(|_| Reason::Unparseable)
-}
-
-/// The block's own properties as the window's facets read them: every
-/// top-level parser Properties node, in order (`render/facets.ts:172`).
-fn own_properties(raw: &str, format: Format) -> Vec<(String, String)> {
-    let mut read =
-        tine_text::BlockText::titled(raw, crate::block_text::text_format(format.is_org()));
-    std::mem::take(read.tree_mut())
-        .into_iter()
-        .filter_map(|b| match b {
-            lsdoc::ast::Block::Properties { props, .. } => Some(props),
-            _ => None,
-        })
-        .flatten()
-        .map(|p| (p.0, p.1))
-        .collect()
-}
-
-/// The value of the block's own property `key`, trimmed: the window's
-/// `orderListTypeFromRaw` (`edits/properties.ts:281`, `norm`: keys compared by
-/// `propertyKeyNorm`) and `blockProperty` (`:37`, keys compared lower-case).
-fn own_property(raw: &str, format: Format, key: &str, norm: bool) -> Option<String> {
-    let same = |k: &str| {
-        if norm {
-            editor_text::property_key_norm(k) == editor_text::property_key_norm(key)
-        } else {
-            k.to_lowercase() == key.to_lowercase()
-        }
-    };
-    own_properties(raw, format)
-        .into_iter()
-        .find(|(k, _)| same(k))
-        .map(|(_, v)| js_trim(&v).to_string())
-}
-
-/// The window's `isOrdered` (`edits/properties.ts:270`): the block's list type
-/// is `number`.
-pub fn is_ordered(raw: &str, format: Format) -> bool {
-    let key = editor_text::property_key_norm(ORDER_LIST_KEY);
-    own_properties(raw, format)
-        .iter()
-        .find(|(k, _)| editor_text::property_key_norm(k) == key)
-        .is_some_and(|(_, v)| v.trim() == "number")
-}
-
-/// The window's `rawWithOrderListType` (`edits/properties.ts:292`). OG writes
-/// the property at `outliner/core.cljs:420-433` (6e7afa8eb).
-pub fn raw_with_order_list_type(
-    raw: &str,
-    value: Option<&str>,
-    format: Format,
-) -> Result<String, Reason> {
-    let hide = HidePolicy::Keys {
-        keys: vec![ORDER_LIST_KEY.to_string()],
-        norm: true,
-    };
-    let visible = editor_text::split(raw, format.is_org(), &hide).visible;
-    let Some(value) = value else {
-        return Ok(visible);
-    };
-    let property = match format {
-        Format::Org => format!(":{ORDER_LIST_KEY}: {value}"),
-        Format::Md => format!("{ORDER_LIST_KEY}:: {value}"),
-    };
-    join(&visible, &property, format)
-}
-
-/// The window's `rawWithCollapsed(raw, false)` (`edits/properties.ts:492`):
-/// drop the persisted `collapsed` property.
-pub fn raw_expanded(raw: &str, format: Format) -> Result<String, Reason> {
-    if format.is_org() {
-        let edit = block_regions::Edit::Property {
-            key: "collapsed".into(),
-            value: None,
-            exact: false,
-        };
-        return block_regions::edit(raw, true, edit).map_err(|_| Reason::Unparseable);
-    }
-    let t = editor_text::split(raw, false, &HidePolicy::Builtin);
-    let hidden = remove_property_lines(&t.hidden, "collapsed")?;
-    join(&t.visible, &hidden, format)
-}
-
-/// `upsertPropertyLine(block, key, null) ?? ""` (`editor/properties.ts:295`):
-/// every accepted line for `key` removed, the rest byte for byte; all blank
-/// leaves nothing.
-fn remove_property_lines(block: &str, key: &str) -> Result<String, Reason> {
-    if block.is_empty() {
-        return Ok(String::new());
-    }
-    let regions = block_regions::parse(block, false);
-    if regions.quarantined {
-        return Err(Reason::Unparseable);
-    }
-    let mut out = Vec::new();
-    let mut start = 0;
-    for line in block.split('\n') {
-        let dropped = regions
-            .properties
-            .iter()
-            .any(|p| p.primary && p.line.0 == start && p.key.to_lowercase() == key.to_lowercase());
-        if !dropped {
-            out.push(line);
-        }
-        start += line.len() + 1;
-    }
-    Ok(if out.iter().all(|l| js_blank(l)) {
-        String::new()
-    } else {
-        out.join("\n")
-    })
-}
-
-/// The editor-visible join offset as a raw offset in `raw`.
-fn raw_offset_of_visible(raw: &str, format: Format, visible: usize, hide: &HidePolicy) -> usize {
-    let regions = block_regions::parse(raw, format.is_org());
-    editor_text::visible_to_raw_with(raw, format.is_org(), &regions, hide, visible)
-}
-
-// ---------------------------------------------------------------------------
 // Verbs
 // ---------------------------------------------------------------------------
 
@@ -828,31 +743,12 @@ fn split(
     cx.writable(t)?;
     let format = cx.txs[t].base.format;
     let node = cx.txs[t].block(key).ok_or(Reason::Incomplete)?.clone();
-    let regions = block_regions::parse(&node.raw, format.is_org());
-    let hide = cx.hide;
-    let et = editor_text::split_with(&node.raw, format.is_org(), &regions, hide);
-    let offset =
-        editor_text::raw_to_visible_with(&node.raw, format.is_org(), &regions, cx.hide, raw_offset);
-    let visible = et.visible.as_bytes();
-    let boundary_before = offset < visible.len() && visible[offset] == b'\n';
-    let boundary_after = offset > 0 && visible[offset - 1] == b'\n';
-    let split_before = if boundary_after { offset - 1 } else { offset };
-    let split_after = if !boundary_after && boundary_before {
-        offset + 1
-    } else {
-        offset
-    };
-    let before = &et.visible[..split_before];
-    let after = &et.visible[split_after..];
-    let head = js_blank(before) && !js_blank(after);
-    // Enter at the start of a planning line under an empty first line keeps
-    // that line: a block's first line is its title, and Logseq reads no date
-    // there (planning is written below an empty title for that reason).
-    let keeps_title_line = head && regions.planning.iter().any(|p| p.line.0 == raw_offset);
+    let cut = text::Cut::at(&node.raw, format, cx.hide, raw_offset);
+    let head = cut.head;
     // The page header is one text field (GH #210 F1; `header::newline_in_header`).
     let is_header = header::is_first_root_header(&cx.txs[t], key);
-    if is_header && (head || !js_blank(after)) {
-        return header::newline_in_header(cx, t, key, &et, offset, format);
+    if is_header && cut.stays_in_header() {
+        return header::newline_in_header(cx, t, key, &cut);
     }
     let force_child = force_child && !is_header;
     let has_visible_children = !node.children.is_empty() && children_visible;
@@ -864,15 +760,6 @@ fn split(
     if child_split && cx.txs[t].depth_of(key) + 2 > OUTLINE_MAX_DEPTH {
         return Err(Reason::DepthCap);
     }
-    // Ordered-list items propagate to the block split off them (OG inherits
-    // `:logseq.order-list-type`).
-    let ordered = |raw: &str| -> Result<String, Reason> {
-        if is_ordered(&node.raw, format) {
-            raw_with_order_list_type(raw, Some("number"), format)
-        } else {
-            Ok(raw.to_string())
-        }
-    };
     let new_key = cx.fresh_key();
     let tx = &mut cx.txs[t];
     let parent = tx.parent_of(key);
@@ -880,15 +767,15 @@ fn split(
         // The original keeps its key. At a later line boundary the blank prefix
         // and its separator become the new block, so the original keeps only
         // the text after the boundary.
-        if offset > 0 && !keeps_title_line {
-            tx.block_mut(key)?.raw =
-                editor_text::join_preserving(after, &et.hidden, format.is_org(), &node.raw, hide)
-                    .map_err(|_| Reason::Unparseable)?;
+        let kept = cut.kept()?;
+        let saved = kept.is_some();
+        if let Some(raw) = kept {
+            tx.block_mut(key)?.raw = raw;
         }
         tx.insert(
             new_key.clone(),
             Block {
-                raw: ordered("")?,
+                raw: cut.split_off()?,
                 children: Vec::new(),
             },
         );
@@ -903,19 +790,19 @@ fn split(
                 .ok_or(Reason::Incomplete)?;
             sibs.insert(at, new_key.clone());
         }
-        tx.kind(if offset > 0 && !keeps_title_line {
+        tx.kind(if saved {
             &[EditKind::InsertBlocks, EditKind::SaveBlock]
         } else {
             &[EditKind::InsertBlocks]
         });
     } else {
-        tx.block_mut(key)?.raw =
-            editor_text::join_preserving(before, &et.hidden, format.is_org(), &node.raw, hide)
-                .map_err(|_| Reason::Unparseable)?;
+        if let Some(raw) = cut.kept()? {
+            tx.block_mut(key)?.raw = raw;
+        }
         tx.insert(
             new_key.clone(),
             Block {
-                raw: ordered(after)?,
+                raw: cut.split_off()?,
                 children: Vec::new(),
             },
         );
@@ -971,49 +858,24 @@ fn merge(
     if !all_fit(&gone.children, |c| tx.subtree_fits(c, Some(survivor)))? {
         return Err(Reason::DepthCap);
     }
-    let keep_regions = block_regions::parse(&keep_raw, format.is_org());
-    let gone_regions = block_regions::parse(&gone.raw, format.is_org());
-    // An opaque drawer shows as text, so the joined text would read it as the
-    // survivor's own drawer and drop the survivor's hidden rows (its id).
-    if [&keep_regions, &gone_regions]
-        .iter()
-        .any(|r| !r.opaque_regions.is_empty())
-    {
-        return Err(Reason::Unparseable);
-    }
-    let keep = editor_text::split_with(&keep_raw, format.is_org(), &keep_regions, cx.hide);
-    let lost = editor_text::split_with(&gone.raw, format.is_org(), &gone_regions, cx.hide);
-    let survivor_has_id = keep_regions.id.is_some_and(|p| !p.value.trim().is_empty());
-    let absorbed_id = gone_regions
-        .id
-        .filter(|p| !p.value.trim().is_empty())
-        .map(|p| js_trim(p.line.slice(&gone.raw)).to_string());
-    if absorbed_referenced && absorbed_id.is_some() && survivor_has_id {
-        return Err(Reason::ReferencedIdentity);
-    }
-    let mut hidden = keep.hidden.clone();
-    // OG move-to-prev-block strips properties and the absorbed logbook. Keep
-    // the same rule for Delete, whose OG unreferenced path differs (F2).
-    if let (true, Some(id)) = (absorbed_referenced, &absorbed_id) {
-        hidden = if hidden.is_empty() {
-            id.clone()
-        } else {
-            format!("{hidden}\n{id}")
-        };
-        cx.notices.push(Notice::IdTransferred {
+    let joined = text::absorb(
+        &keep_raw,
+        &gone.raw,
+        format,
+        cx.hide,
+        absorbed_referenced,
+        false,
+    )?;
+    if joined.id_moved {
+        cx.notices.push(Notice::IdTransferred(IdTransfer {
             from: absorbed.to_string(),
             to: survivor.to_string(),
-        });
+        }));
     }
-    let raw = join(
-        &format!("{}{}", keep.visible, lost.visible),
-        &hidden,
-        format,
-    )?;
-    let focus = raw_offset_of_visible(&raw, format, keep.visible.len(), cx.hide);
+    let focus = text::raw_offset(&joined.raw, format, joined.join, cx.hide);
     let parent = tx.parent_of(absorbed);
     let b = tx.block_mut(survivor)?;
-    b.raw = raw;
+    b.raw = joined.raw;
     b.children.extend(gone.children.iter().cloned());
     let sibs = tx.siblings_mut(parent)?;
     sibs.retain(|k| k != absorbed);
@@ -1059,7 +921,7 @@ fn indent(cx: &mut Cx, keys: &[Key]) -> Result<(), Reason> {
     if !all_fit(keys, |k| tx.subtree_fits(k, Some(&new_parent)))? {
         return Err(Reason::DepthCap);
     }
-    let expanded = raw_expanded(
+    let expanded = text::raw_expanded(
         &tx.block(&new_parent).ok_or(Reason::Incomplete)?.raw,
         format,
     )?;
@@ -1172,7 +1034,7 @@ fn move_to(
         Some(k) => {
             let i = cx.tx_of(k)?;
             let raw = &cx.txs[i].block(k).ok_or(Reason::Incomplete)?.raw;
-            own_property(raw, cx.txs[i].base.format, ORDER_LIST_KEY, false)
+            text::own_list_type(raw, cx.txs[i].base.format)
         }
         None => None,
     };
@@ -1181,8 +1043,8 @@ fn move_to(
         let tx = &cx.txs[*t];
         let raw = &tx.block(k).ok_or(Reason::Incomplete)?.raw;
         raws.push(match &inherited {
-            Some(v) if own_property(raw, tx.base.format, ORDER_LIST_KEY, true).is_none() => {
-                Some(raw_with_order_list_type(raw, Some(v), format)?)
+            Some(v) if text::own_list_type(raw, tx.base.format).is_none() => {
+                Some(text::raw_with_order_list_type(raw, Some(v), format)?)
             }
             _ => None,
         });
@@ -1322,15 +1184,17 @@ fn move_up_down(cx: &mut Cx, keys: &[Key], up: bool, within_siblings: bool) -> R
     let raw = tx.block(key).ok_or(Reason::Incomplete)?.raw.clone();
     let inherited = new_parent
         .as_deref()
-        .filter(|_| reparented && own_property(&raw, format, ORDER_LIST_KEY, true).is_none())
+        .filter(|_| reparented && text::own_list_type(&raw, format).is_none())
         .and_then(|p| tx.block(p))
-        .and_then(|b| own_property(&b.raw, format, ORDER_LIST_KEY, false));
+        .and_then(|b| text::own_list_type(&b.raw, format));
     tx.detach(key)?;
     let list = tx.siblings_mut(new_parent.as_deref())?;
     let at = index.min(list.len());
     list.insert(at, key.clone());
     let rewritten = match inherited {
-        Some(v) => Some(raw_with_order_list_type(&raw, Some(&v), format)?).filter(|r| *r != raw),
+        Some(v) => {
+            Some(text::raw_with_order_list_type(&raw, Some(&v), format)?).filter(|r| *r != raw)
+        }
         None => None,
     };
     let saved = rewritten.is_some();
@@ -1400,7 +1264,7 @@ fn insert_empty_child(cx: &mut Cx, parent: &str, at: usize) -> Result<(), Reason
     tx.insert(
         key.clone(),
         Block {
-            raw: String::new(),
+            raw: text::empty(),
             children: Vec::new(),
         },
     );
@@ -1664,10 +1528,8 @@ mod tests {
         .unwrap();
         assert_eq!(change.transfers, vec![("A".to_string(), "B".to_string())]);
         let (mut a2, mut b2) = (a, b);
-        for patch in &change.pages {
-            let target = if patch.name == "A" { &mut a2 } else { &mut b2 };
-            patch.apply_to(target);
-        }
+        change.apply_to(&mut a2);
+        change.apply_to(&mut b2);
         assert_eq!(a2.roots, ["y"]);
         assert!(!a2.blocks.contains_key("x") && !a2.blocks.contains_key("x1"));
         assert_eq!(b2.roots, ["t", "x"]);

@@ -975,7 +975,7 @@ impl BlockRegions {
                 .into_iter()
                 .partition(|p| swallowed.contains(&p.line));
             edits.extend(stuck.iter().map(|p| (p.line, String::new())));
-            // Every row of the key gets the value; no line is deleted (W1).
+            // Every accepted row of the key gets the value.
             edits.extend(matching.iter().map(|p| p.refill(raw, &value)));
             // A legacy trailing user property also gets a row at the head.
             let trailer = matches!(key.as_str(), "id" | "collapsed" | "logseq.order-list-type");

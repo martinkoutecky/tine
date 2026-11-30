@@ -184,6 +184,7 @@ Printing a page (and its sheet inputs) reads the printed page through
 embeds, block references and queries from the last published view, which the
 watcher keeps current. It runs no graph-wide stamp refresh: an external edit to
 an embedded page that the watcher has not yet published prints as before it.
+A print waits for the launch diff and never prints from the launch checkpoint.
 
 `Store::read_is_current` compares a streaming descriptor with a fresh validated
 open using the existing cross-platform file-identity primitive, O(1). Verification

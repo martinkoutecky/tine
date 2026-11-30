@@ -3,7 +3,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { initParser } from "../render/parse";
 import { backend } from "../backend";
-import { flushAll, isDirty, loadFeed, moveBlock, moveBlocksRelative, pageByName, pasteClipboardPayload, resetStore, setRaw, undo } from "./index";
+import { flushAll, isDirty, loadFeed, moveBlocksRelative, pageByName, pasteClipboardPayload, resetStore, setRaw, undo } from "./index";
 import { doc } from "./model";
 import { depthOf } from "./tree";
 import { reloadPage } from "./workingSet";
@@ -59,7 +59,7 @@ describe("og c3w W6", () => {
     loadFeed([page("A", [block(moved, "original"), block(uuid(2), "stays")]), page("B", [block(uuid(3), "b")])]);
     setRaw(moved, "typed");
     acceptPageMoves();
-    await moveBlock(moved, null, 0, "B");
+    await moveBlocksRelative([moved], uuid(3), "before");
     expect(doc.byId[moved].page).toBe("B");
     expect(await flushAll()).toBe(true);
     // B changed on disk (another device) and the watcher reloads it; the moved
