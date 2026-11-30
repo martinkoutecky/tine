@@ -228,8 +228,9 @@ the checkpoint is rewritten only on the existing cadence, one file per write.
   `checkpoint_tests::a_launch_diff_that_leaves_a_path_racy_runs_one_follow_up_diff`.
 - **Stale window:** page opens read the disk and take their base revision from
   it, so no save is based on checkpoint state. Before Ready a page open takes
-  neither the writer nor the launch: it parses the file directly, and a name
-  that only the index can resolve (an alias, a `title::` page) waits for Ready
+  neither the writer nor the launch: a page a file claims (by file name or
+  `title::`) opens from the file listing, and another name, an alias included,
+  is looked up in the served view, the checkpoint before Ready
   (GH #623 BR3, `store/page_open_tests.rs`). A save made in that window is a
   changed stamp to the launch diff, so it survives the load
   (`an_edit_saved_while_a_checkpoint_is_served_is_reconciled`). Graph-wide destructive operations
@@ -309,8 +310,9 @@ the full build:
   and `a_same_size_same_mtime_rewrite_is_caught_by_ctime`.
 - **First page open does not wait for the launch diff.** A page open takes
   neither the writer nor the launch (see "Stale window" above): it parses the
-  file directly. Only a name that the index alone can resolve (an alias, a
-  `title::` page) waits for Ready.
+  file directly. A page a file claims (by file name or `title::`) opens from
+  the file listing; another name, an alias included, is looked up in the
+  served view, the checkpoint before Ready.
 - **Disk use.** About 20 MB of app data for a 13k-page graph. Removing a graph
   from Tine (`forget_known_graph`) deletes its checkpoint, best-effort: a
   failure is ignored and never fails the removal

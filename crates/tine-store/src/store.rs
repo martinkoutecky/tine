@@ -2112,9 +2112,11 @@ impl Store {
     /// reused until invalidation. Before ready, a file claiming the name opens without
     /// waiting for the graph index (the file-name listing below): claimant order ranks a
     /// file named for the page above any `title::` claimant, as the index would.
-    /// An alias or an unclaimed page waits
-    /// for the graph, never absent early; an unclaimed journal day does not (no aliases)
-    /// unless a launch checkpoint is served (`first_view_pending`).
+    /// A name no file claims by its file name or `title::` (an alias, a name only
+    /// referenced) is looked up in `whole_graph()`, which is the launch checkpoint while
+    /// one is served, so an alias added while Tine was closed is not found before Ready;
+    /// an unclaimed journal day does not wait for the graph (no aliases) unless a launch
+    /// checkpoint is served (`first_view_pending`).
     /// Once ready, the published index resolves the name; an alias reads its
     /// first owner. After a failed initial parse, the file-name listing
     /// answers. A closed store returns `StoreError::Closed`. A resolved file
