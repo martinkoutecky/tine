@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
-import { preloadCm6Editor } from "./EditorGate";
+import { preloadCm6Editor } from "../editor/EditorGate";
 beforeAll(preloadCm6Editor);
 import { render } from "solid-js/web";
 // Exercise the Beta identity even when the source identity changes later.

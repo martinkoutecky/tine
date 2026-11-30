@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { Cm6BlockEditor } from "./Cm6BlockEditor";
+import { Cm6BlockEditor } from "../editor/Cm6BlockEditor";
 import { DatePicker } from "./DatePicker";
 import { backend } from "../backend";
 import { blockRegions, initParser } from "../render/parse";

@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, expect, it } from "vitest";
 import { render } from "solid-js/web";
-import { Cm6BlockEditor } from "./Cm6BlockEditor";
+import { Cm6BlockEditor } from "../editor/Cm6BlockEditor";
 import { editingId, endEdit, startEditing } from "../editorController";
 import { node, resetStore } from "../document";
 import { selectedIds } from "../actions";

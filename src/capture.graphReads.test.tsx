@@ -36,7 +36,7 @@ it("UI-CAPTURE-NO-GRAPH-READ-TOASTS: references rendered in the capture editor a
   const icons = vi.spyOn(backend(), "pageIcons").mockRejectedValue(REFUSED);
   const blocks = vi.spyOn(backend(), "resolveBlocks").mockRejectedValue(REFUSED);
   const asset = vi.spyOn(backend(), "readAsset").mockRejectedValue(REFUSED);
-  await (await import("./components/EditorGate")).preloadCm6Editor();
+  await (await import("./editor/EditorGate")).preloadCm6Editor();
   const root = await mountCapture();
   await vi.waitFor(() => expect(maybeEditorIn(root)?.kind).toBe("cm6"));
   const { toasts } = await import("./toasts");

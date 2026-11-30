@@ -25,7 +25,7 @@ import { beforeAll } from "vitest";
 
 beforeAll(async () => {
   const { cm6EditorEnabled } = await import("../editor/cm6Setting");
-  if (cm6EditorEnabled()) await (await import("../components/EditorGate")).preloadCm6Editor();
+  if (cm6EditorEnabled()) await (await import("../editor/EditorGate")).preloadCm6Editor();
 });
 
 export type EditorKind = "textarea" | "cm6";

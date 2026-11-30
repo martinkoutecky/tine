@@ -292,9 +292,10 @@ describe("writeTagDelta", () => {
 
 describe("cell edits report refusal (I-9)", () => {
   it("no component calls the silent writeField: user-driven cell writes go through writeFieldVisibly", () => {
-    const offenders = readdirSync("src/components")
-      .filter((name) => /\.tsx?$/.test(name) && !/\.test\./.test(name))
-      .filter((name) => /\bwriteField\(/.test(readFileSync(`src/components/${name}`, "utf8")));
+    const offenders = ["src/components", "src/editor"]
+      .flatMap((dir) => readdirSync(dir).map((name) => `${dir}/${name}`))
+      .filter((path) => /\.tsx?$/.test(path) && !/\.test\./.test(path))
+      .filter((path) => /\bwriteField\(/.test(readFileSync(path, "utf8")));
     expect(offenders, "I-9: a refused cell write must be shown; use writeFieldVisibly (src/sheet/fields.ts), see SheetTable's FieldCell.commit").toEqual([]);
   });
 });

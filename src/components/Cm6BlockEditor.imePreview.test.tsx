@@ -2,7 +2,7 @@
 import { afterEach, expect, it } from "vitest";
 import { render } from "solid-js/web";
 import { EditorView } from "@codemirror/view";
-import { Cm6BlockEditor } from "./Cm6BlockEditor";
+import { Cm6BlockEditor } from "../editor/Cm6BlockEditor";
 import { endEdit, startEditing } from "../editorController";
 import { resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";

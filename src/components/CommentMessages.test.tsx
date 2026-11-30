@@ -12,7 +12,7 @@ import { editorIn } from "../tests/editorDriver";
 import { installKeybindings } from "../keybindings";
 import { setDoc } from "../document/model";
 import { setCm6EditorEnabled } from "../editor/cm6Setting";
-import { preloadCm6Editor } from "./EditorGate";
+import { preloadCm6Editor } from "../editor/EditorGate";
 import { focusCommentReply } from "../commentReplyFocus";
 
 let disposeKeys: (() => void) | undefined;

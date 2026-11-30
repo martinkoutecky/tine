@@ -16,7 +16,7 @@ async function mount(platform: "android" | "ios" | "desktop", narrow: boolean) {
   await initParser();
   const { App } = await import("./App");
   const { cm6EditorEnabled } = await import("./editor/cm6Setting");
-  if (cm6EditorEnabled()) await (await import("./components/EditorGate")).preloadCm6Editor();
+  if (cm6EditorEnabled()) await (await import("./editor/EditorGate")).preloadCm6Editor();
   const host = document.body.appendChild(document.createElement("div"));
   const dispose = render(() => <App />, host);
   return { host, dispose };

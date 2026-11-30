@@ -3,7 +3,7 @@ import { render } from "solid-js/web";
 import { For } from "solid-js";
 
 const chunk = vi.hoisted(() => ({ requested: vi.fn(), release: undefined as undefined | (() => void) }));
-vi.mock("./Cm6BlockEditor", async original => {
+vi.mock("../editor/Cm6BlockEditor", async original => {
   chunk.requested();
   await new Promise<void>(resolve => { chunk.release = resolve; });
   return original();
@@ -24,7 +24,7 @@ import { loadSingle } from "../document/workingSet";
 import { endEdit, noteSurfaceFocused, startEditing } from "../editorController";
 import { setCm6EditorEnabled } from "../editor/cm6Setting";
 import { editorIn } from "../tests/editorDriver";
-import { preloadCm6Editor } from "./EditorGate";
+import { preloadCm6Editor } from "../editor/EditorGate";
 
 let dispose: (() => void) | undefined;
 afterEach(() => {

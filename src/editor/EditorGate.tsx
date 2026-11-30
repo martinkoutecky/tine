@@ -1,7 +1,7 @@
 import { createEffect, createSignal, onCleanup, Show, untrack, type JSX } from "solid-js";
-import { cm6EditorEnabled, cm6EditorLoading } from "../editor/cm6Setting";
+import { cm6EditorEnabled, cm6EditorLoading } from "./cm6Setting";
 import type { Cm6BlockEditor } from "./Cm6BlockEditor";
-import type { propertyEditorSession } from "../editor/propertySession";
+import type { propertyEditorSession } from "./propertySession";
 import type { OutlineScope } from "../document";
 import { reportUiFailure } from "../uiFailure";
 
