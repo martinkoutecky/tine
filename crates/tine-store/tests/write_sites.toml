@@ -371,7 +371,37 @@ guard = ""
 test = ""
 oracle = false
 note = "Shared I/O primitive; target policy belongs to the caller. Own body is censused separately; no independent oracle claim."
-mutations = ".rename=1"
+mutations = ".rename=1, no_replace::move_file_noreplace=1, rename_replace=1"
+
+[[site]]
+file = "crates/tine-files/src/atomic_file.rs"
+fn = "PreparedWrite::swap"
+domain = "primitive"
+guard = ""
+test = ""
+oracle = false
+note = "Shared I/O primitive; target policy belongs to the caller. Own body is censused separately; no independent oracle claim. The replace's tag move (no-replace) and its exchange (renameat2 EXCHANGE / renameatx_np SWAP), tested by atomic_file_swap_tests.rs."
+mutations = "libc::renameatx_np=1, libc::syscall=1, no_replace::move_file_noreplace=1"
+
+[[site]]
+file = "crates/tine-files/src/atomic_file.rs"
+fn = "PreparedWrite::keep"
+domain = "primitive"
+guard = ""
+test = ""
+oracle = false
+note = "Shared I/O primitive; target policy belongs to the caller. Own body is censused separately; no independent oracle claim. Removes only the displaced file that equals the expected base."
+mutations = "fs::remove_file=1"
+
+[[site]]
+file = "crates/tine-files/src/atomic_file.rs"
+fn = "conflict_copy"
+domain = "primitive"
+guard = ""
+test = ""
+oracle = false
+note = "Shared I/O primitive; target policy belongs to the caller. Own body is censused separately; no independent oracle claim. The displaced file's no-replace move to a visible conflict copy."
+mutations = "no_replace::move_file_noreplace=1"
 
 [[site]]
 file = "crates/tine-files/src/atomic_file.rs"

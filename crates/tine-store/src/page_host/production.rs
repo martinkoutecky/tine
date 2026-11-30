@@ -827,6 +827,23 @@ impl HostIo for ProductionIo {
         // their final checks; the directory syncs stay the launch's own. Only
         // the directories of those sources' chains keep evidence (identity and
         // result): with no decided source the pass is the plain one above.
+        // First, a save a crash interrupted after its temp took its displaced
+        // name left that file: each in the pages and journals trees and the
+        // top of `logseq/` becomes a conflict copy. One that cannot be listed
+        // or moved stays for the next launch.
+        if let Some(store) = self.store.upgrade() {
+            let config = store.graph.current_config();
+            let areas = [&config.pages_dir, &config.journals_dir];
+            let trees = areas.map(|area| (self.graph.join(area), true));
+            for (dir, below) in trees
+                .into_iter()
+                .chain([(self.graph.join("logseq"), false)])
+            {
+                if self.check_path(&dir).is_ok() {
+                    let _ = tine_files::atomic_file::keep_displaced(&dir, below);
+                }
+            }
+        }
         let reads: Vec<_> = (sources.iter())
             .map(|(page, bytes)| {
                 let path = self.page_path(page);
@@ -944,7 +961,9 @@ impl HostIo for ProductionIo {
             Ok(())
         });
         match published.map_err(|error| refused.unwrap_or_else(|| failure(error)))? {
-            Published::Done => {}
+            // `Kept`: the page holds the save; the version it displaced is a
+            // conflict copy beside it, which the sync-copy surface lists.
+            Published::Done | Published::Kept { .. } => {}
             Published::Changed { .. } => {
                 self.page_temps.insert(page.into(), prepared);
                 return Ok(PagePublished::Changed);

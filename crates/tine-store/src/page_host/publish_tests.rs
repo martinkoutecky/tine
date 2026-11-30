@@ -1,8 +1,9 @@
 //! An edit save's final base comparison is part of its publication. Another
 //! program's write that lands after the save's last host step before the
-//! rename is a conflict and stays on disk; one that lands inside the
-//! publication, after its comparison and before its rename, is still
-//! overwritten (the residual window the contract names).
+//! rename is a conflict and stays on disk. One that lands inside the
+//! publication, after its comparison, is a filesystem question: kept as a
+//! conflict copy where the exchange is honoured (`production_tests.rs`
+//! `a_write_inside_the_publication_after_its_comparison_is_kept_as_a_copy`).
 use super::*;
 use io::Phase;
 use model_fs::ModelFs;
@@ -83,19 +84,6 @@ fn a_write_before_the_renaming_step_is_a_conflict_and_kept() {
     assert!(h.pages[PAGE].conflict);
     assert_eq!(h.pages[PAGE].buf, text(INPUT));
     assert!(!h.fs.files.contains_key(&format!("temp/page/{PAGE}")));
-}
-
-/// The write lands inside the publication, after its comparison and before
-/// its rename (the fake filesystem's hook): the save still wins and the
-/// other program's text is in no file. The window is narrowed, not closed.
-#[test]
-fn a_write_inside_the_publication_after_its_comparison_is_still_lost() {
-    let mut h = saving();
-    h.fs.in_publish.push((PAGE.into(), text(OTHER), true));
-    finish(&mut h);
-    assert!(h.fs.in_publish.is_empty(), "the hook ran");
-    assert_eq!(h.fs.alpha(PAGE, false), text(INPUT));
-    assert!(!h.pages[PAGE].conflict);
 }
 
 /// A new page: an occupant that appears inside the publication, after the

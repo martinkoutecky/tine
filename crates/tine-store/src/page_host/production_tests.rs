@@ -2953,3 +2953,50 @@ fn without_marker_files_a_deletion_leaves_no_custody_file() {
     assert!(f.host.fs.unwritten.is_empty(), "retired");
     assert!(trash_holds(&f, b"A"));
 }
+
+/// Another program's save landing inside the publication, after its
+/// comparison and before the exchange (develop overwrote it, and the page
+/// was clean): the save publishes, the page holds Tine's text and stays
+/// clean, and the other program's text is a conflict copy beside it.
+#[cfg(unix)]
+#[test]
+fn a_write_inside_the_publication_after_its_comparison_is_kept_as_a_copy() {
+    let mut f = Fixture::new();
+    f.edit("a.md", "typed in Tine");
+    let page = f.graph.join("a.md");
+    tine_files::atomic_file::on_step(&page, "exchange", {
+        let page = page.clone();
+        move || fs::write(&page, b"another program")
+    });
+    assert_eq!(f.save("a.md"), Outcome::Published);
+    assert_eq!(fs::read(&page).unwrap(), b"typed in Tine");
+    assert!(!f.host.pages["a.md"].conflict);
+    let copies: Vec<_> = fs::read_dir(&f.graph)
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .filter(|path| path.to_str().unwrap().contains("a (Tine conflicted copy "))
+        .collect();
+    assert_eq!(copies.len(), 1, "{copies:?}");
+    assert_eq!(fs::read(&copies[0]).unwrap(), b"another program");
+}
+
+/// A failure after the exchange is still a published save: the host records
+/// it, and the displaced file waits under its hidden name for launch.
+#[cfg(unix)]
+#[test]
+fn a_failure_after_the_exchange_is_a_published_save() {
+    let mut f = Fixture::new();
+    f.edit("a.md", "typed in Tine");
+    let page = f.graph.join("a.md");
+    tine_files::atomic_file::on_step(&page, "inspect", || Err(io::Error::other("injected")));
+    assert_eq!(f.save("a.md"), Outcome::Published);
+    assert!(f.host.pages["a.md"].clean());
+    assert_eq!(fs::read(&page).unwrap(), b"typed in Tine");
+    let hidden: Vec<_> = fs::read_dir(&f.graph)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+        .filter(|name| name.ends_with(".displaced.tmp"))
+        .collect();
+    assert_eq!(hidden.len(), 1, "{hidden:?}");
+    assert_eq!(fs::read(f.graph.join(&hidden[0])).unwrap(), b"A");
+}

@@ -3,8 +3,10 @@
 The graph files are the durable record. A save compares the caller's revision with
 the current file, then publishes whole bytes through a synced temporary file.
 A create uses a no-replace rename (where the file system refuses the flag, an
-absence check then a rename); replacing an existing page uses an ordinary
-rename after the final guard. Another local writer can
+absence check then a rename); replacing an existing page exchanges the
+temporary with the page after the final guard and keeps what it displaced (on
+Linux, Android, macOS and iOS where the file system honours the exchange; an
+ordinary rename elsewhere). Where the rename is used, another local writer can
 replace that file between the final comparison and rename; mandatory cross-process
 locks are outside this plain-file contract. The editor retains unsaved content
 on every refusal and offers conflict resolution or retry.
@@ -12,18 +14,34 @@ on every refusal and offers conflict resolution or retry.
 Every such write takes one recipe, `PreparedWrite` in
 `crates/tine-files/src/atomic_file.rs`: a same-directory temporary file
 `.{name}.{pid}.{seq}{tag}.tmp` (tag `""` for a replacing write, `.new`,
-`.private` (owner-only from creation), `.restore` or `.capture`; a long name's
+`.private` (owner-only from creation), `.restore`, `.capture` or `.displaced`; a long name's
 stem is cut so the temporary fits whenever the name does) is written and
 fsynced; a write over a base then makes its final comparison
 (`PreparedWrite::publish_if`: the target read up to one byte past the base,
 then compared) after the temporary is durable, immediately before the page
 host's containment check and the rename, with nothing else between; the file is
-renamed into place (a create is a no-replace rename where the file system
-honours the flag; where it refuses it, an absence check then a rename, see
-the rename table below) and its
-directory is fsynced. Another program's write landing between the start of
-that read and the rename call is still overwritten (the R1 window). One temporary file,
-two fsyncs and one rename per write, whether the source is bytes or a
+put into place and its directory is fsynced. A create is a no-replace rename
+where the file system honours the flag (where it refuses it, an absence check
+then a rename, see the rename table below). A replace moves the temporary,
+without replacing, to its `.displaced` name and atomically exchanges that name
+with the page (`renameat2` `RENAME_EXCHANGE` on Linux and Android,
+`renameatx_np` `RENAME_SWAP` on macOS and iOS); the displaced name then holds
+whatever the page held at the exchange, which is read the same bounded way and
+compared with the base: equal, it is removed; different or not a regular file,
+it is moved without replacing to a visible conflict copy beside the page,
+`{stem} (Tine conflicted copy YYYY-MM-DD HH-MM-SS){ext}` (UTC; ` 2` to ` 9`
+appended when taken), which the conflict list pairs with the page as a sync
+copy. So another program's write landing between the start of the comparison
+and the exchange is kept in that copy and the save still counts as done. Where
+the file system refuses the exchange (remembered per device for the process)
+and on Windows, the replace is an ordinary rename and a write landing in that
+window is still overwritten (the R1 window). A failure after the exchange
+leaves the displaced name in place and the save done; a crash between the move
+and the exchange, or after it, leaves it too. When the page host starts for a graph,
+every `.displaced` name in the pages and journals folders (with their
+subfolders) and the top of `logseq/` becomes such a conflict copy; nothing is
+deleted. One temporary file, two fsyncs and one rename per create (two per
+replace where the exchange is honoured), whether the source is bytes or a
 byte-capped open file (on Windows a graph folder's rename is write-through and
 its directory is not flushed). Restore's directory-handle copy and a streamed
 create's stage use the fixed form `.tine-{kind}-{unique}.tmp` instead (matched

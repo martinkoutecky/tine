@@ -189,6 +189,9 @@ mod host_moves;
 #[path = "host_op_conflicts.rs"]
 mod host_op_conflicts;
 
+#[path = "swap_conflict_copy.rs"]
+mod swap_conflict_copy;
+
 #[path = "i04_roundtrip.rs"]
 mod i04_roundtrip;
 

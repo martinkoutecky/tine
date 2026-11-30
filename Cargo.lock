@@ -5235,6 +5235,7 @@ dependencies = [
  "tine-base",
  "tine-config",
  "tine-core",
+ "tine-files",
  "tine-graph-features",
  "tine-guide",
  "tine-query",

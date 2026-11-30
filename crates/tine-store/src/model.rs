@@ -4852,7 +4852,8 @@ pub(crate) fn replace_if(
         PreparedWrite::prepare(path, Source::Bytes(bytes), Mode::Default, TempTag::Replace)?;
     after_temp_sync()?;
     match prepared.publish_if(Some(old), || Ok(()))? {
-        Published::Done => tine_files::atomic_file::sync_target_directory(
+        // `Kept`: the bytes are at `path`, the displaced version beside it.
+        Published::Done | Published::Kept { .. } => tine_files::atomic_file::sync_target_directory(
             path.parent().unwrap_or_else(|| Path::new(".")),
         ),
         Published::Changed { absent } => Err(changed(absent)),
