@@ -8,23 +8,22 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 /// Incompatible changes bump this; additive ones do not (§2.4).
-pub(crate) const PROTOCOL: u32 = 1;
+pub const PROTOCOL: u32 = 1;
 /// The `--json` / wire success schema (spec A3).
-pub(crate) const SCHEMA: &str = "tine.cli/1";
+pub const SCHEMA: &str = "tine.cli/1";
 /// A hello carries no page text (§2.1).
-pub(crate) const REQUEST_CAP: usize = 1 << 20;
+pub const REQUEST_CAP: usize = 1 << 20;
 /// A request line after the hello: slice 2's write verbs carry page text, up
 /// to the parse bound JSON-escaped (§2.1: `8 × MAX_PARSE_BYTES + 1 MiB`). Only
 /// what a peer sends is buffered.
-pub(crate) const TEXT_REQUEST_CAP: usize =
-    8 * tine_store::PARSE_INPUT_MAX_BYTES as usize + REQUEST_CAP;
+pub const TEXT_REQUEST_CAP: usize = 8 * tine_store::PARSE_INPUT_MAX_BYTES as usize + REQUEST_CAP;
 /// Eight times the parse bound (JSON escaping) plus outline metadata.
-pub(crate) const REPLY_CAP: usize = 8 * tine_store::PARSE_INPUT_MAX_BYTES as usize + (16 << 20);
+pub const REPLY_CAP: usize = 8 * tine_store::PARSE_INPUT_MAX_BYTES as usize + (16 << 20);
 
 #[derive(Debug, Serialize, Deserialize, PartialEq, Eq)]
-pub(crate) struct Hello {
+pub struct Hello {
     /// "cli" from a client, "owner" from an owner.
-    pub(crate) tine: String,
+    pub tine: String,
     pub(crate) protocol: u32,
     pub(crate) version: String,
     /// The canonical graph root.
@@ -38,40 +37,40 @@ pub(crate) struct Hello {
 /// places them by. Two hosts with equal ones recover each other's drafts,
 /// so a yield hands over only between them (PROTOCOL §3.5).
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
-pub(crate) struct Drafts {
-    pub(crate) app_data: String,
-    pub(crate) graph_id: String,
+pub struct Drafts {
+    pub app_data: String,
+    pub graph_id: String,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
-pub(crate) struct Request {
-    pub(crate) id: u64,
-    pub(crate) verb: String,
+pub struct Request {
+    pub id: u64,
+    pub verb: String,
     #[serde(default)]
-    pub(crate) args: Value,
+    pub args: Value,
 }
 
 #[derive(Debug, Serialize, Deserialize, Clone, PartialEq)]
-pub(crate) struct ErrorBody {
-    pub(crate) code: String,
-    pub(crate) message: String,
+pub struct ErrorBody {
+    pub code: String,
+    pub message: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub(crate) detail: Option<Value>,
+    pub detail: Option<Value>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
-pub(crate) struct Reply {
+pub struct Reply {
     #[serde(default)]
-    pub(crate) id: u64,
+    pub id: u64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub(crate) ok: Option<Value>,
+    pub ok: Option<Value>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub(crate) error: Option<ErrorBody>,
+    pub error: Option<ErrorBody>,
 }
 
 impl ErrorBody {
     /// An error with `detail.admitted` set, as owners always do (§2.4).
-    pub(crate) fn new(code: &str, message: impl Into<String>, admitted: bool) -> Self {
+    pub fn new(code: &str, message: impl Into<String>, admitted: bool) -> Self {
         Self {
             code: code.into(),
             message: message.into(),
@@ -82,7 +81,7 @@ impl ErrorBody {
 
 /// Why a frame could not be read.
 #[derive(Debug, PartialEq, Eq)]
-pub(crate) enum FrameError {
+pub enum FrameError {
     /// The line exceeded the cap; nothing past the cap was buffered.
     TooLarge,
     /// The peer closed mid-line; the partial frame is never executed.
@@ -93,10 +92,7 @@ pub(crate) enum FrameError {
 
 /// Read one line of at most `cap` bytes (without its `\n`). `Ok(None)` at a
 /// clean end of stream.
-pub(crate) fn read_frame(
-    reader: &mut impl BufRead,
-    cap: usize,
-) -> Result<Option<Vec<u8>>, FrameError> {
+pub fn read_frame(reader: &mut impl BufRead, cap: usize) -> Result<Option<Vec<u8>>, FrameError> {
     let mut line = Vec::new();
     loop {
         let buffer = match reader.fill_buf() {
@@ -130,13 +126,13 @@ pub(crate) fn read_frame(
 /// this side does not know are ignored (an additive change needs no protocol
 /// bump). An array or a scalar is not a message, even one serde could read
 /// positionally into a struct.
-pub(crate) fn read_line<T: serde::de::DeserializeOwned>(line: &[u8]) -> Result<T, String> {
+pub fn read_line<T: serde::de::DeserializeOwned>(line: &[u8]) -> Result<T, String> {
     let value: Value = serde_json::from_slice(line).map_err(|e| e.to_string())?;
     read_object(value)
 }
 
 /// [`read_line`] for a parsed value: `null` request args read as `{}`.
-pub(crate) fn read_object<T: serde::de::DeserializeOwned>(value: Value) -> Result<T, String> {
+pub fn read_object<T: serde::de::DeserializeOwned>(value: Value) -> Result<T, String> {
     let value = if value.is_null() {
         Value::Object(Default::default())
     } else {
@@ -149,10 +145,7 @@ pub(crate) fn read_object<T: serde::de::DeserializeOwned>(value: Value) -> Resul
 }
 
 /// Write one message as a line and flush it.
-pub(crate) fn write_frame(
-    writer: &mut impl Write,
-    message: &impl Serialize,
-) -> std::io::Result<()> {
+pub fn write_frame(writer: &mut impl Write, message: &impl Serialize) -> std::io::Result<()> {
     let mut line = serde_json::to_vec(message).map_err(std::io::Error::other)?;
     line.push(b'\n');
     writer.write_all(&line)?;
@@ -160,7 +153,7 @@ pub(crate) fn write_frame(
 }
 
 /// A success payload: `schema` and `kind` first, then the verb's fields.
-pub(crate) fn ok(kind: &str, fields: Value) -> Value {
+pub fn ok(kind: &str, fields: Value) -> Value {
     let mut payload = serde_json::json!({ "schema": SCHEMA, "kind": kind });
     if let (Some(payload), Value::Object(fields)) = (payload.as_object_mut(), fields) {
         payload.extend(fields);

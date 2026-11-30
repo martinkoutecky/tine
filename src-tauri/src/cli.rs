@@ -432,7 +432,7 @@ enum ExportFormat {
 #[command(
     override_usage = format!(
         "{} export query [OPTIONS] <GRAPH> <((UUID))|--query <TEXT>|--page <PAGE>>",
-        crate::owner::command_name()
+        tine_owner::command_name()
     )
 )]
 struct QueryExportArgs {
@@ -606,16 +606,16 @@ fn export_query(args: QueryExportArgs) -> Result<ExportReceipt, String> {
         .graph
         .canonicalize()
         .map_err(|e| format!("cannot open {}: {e}", args.graph.display()))?;
-    let mut conn = crate::owner::client::connect(&root).map_err(|e| e.to_string())?;
+    let mut conn = tine_owner::client::connect(&root).map_err(|e| e.to_string())?;
     let reply = conn
         .call(
             "query.export",
             serde_json::to_value(request).map_err(|e| e.to_string())?,
         )
         .map_err(|error| match error {
-            crate::owner::client::Failure::Owner(body) => body.message,
-            crate::owner::client::Failure::Reach(error) => error.to_string(),
-            crate::owner::client::Failure::Lost(message) => message,
+            tine_owner::client::Failure::Owner(body) => body.message,
+            tine_owner::client::Failure::Reach(error) => error.to_string(),
+            tine_owner::client::Failure::Lost(message) => message,
         })?;
     serde_json::from_value(reply).map_err(|e| e.to_string())
 }
@@ -735,9 +735,9 @@ where
 pub(crate) fn dispatch() -> Option<i32> {
     let argv = std::env::args_os().collect::<Vec<_>>();
     // Before the parse: clap's usage lines and every later hint print one name.
-    crate::owner::set_command_name(argv.first().map(std::ffi::OsString::as_os_str));
+    tine_owner::set_command_name(argv.first().map(std::ffi::OsString::as_os_str));
     prepare_console_if_needed(&argv);
-    let cli = match parse_as(crate::owner::command_name(), &argv) {
+    let cli = match parse_as(tine_owner::command_name(), &argv) {
         Ok(cli) => cli,
         Err(error) => {
             let code = if error.use_stderr() { 2 } else { 0 };

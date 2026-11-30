@@ -6,11 +6,11 @@ use tine_core::model::Format;
 use tine_store::EditKind;
 
 use super::verbs::{journal_day, journal_write_page, resolve_write_page, whole_graph};
-use super::wire::ErrorBody;
 use super::write::{
     block_at_mut, handle_page, parse_handle, refused, resolve_on, write_page, Planned,
 };
 use crate::state::GraphSlot;
+use tine_owner::wire::ErrorBody;
 
 #[derive(Deserialize)]
 struct Args {

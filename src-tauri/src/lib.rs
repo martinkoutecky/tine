@@ -33,7 +33,8 @@ mod edit_kind_guard_tests;
 #[cfg(desktop)]
 mod experiment_config_seed;
 mod external_pdf;
-mod file_lock;
+#[cfg(test)]
+mod file_lock_tests;
 mod flight;
 mod flight_store;
 mod git_settings;

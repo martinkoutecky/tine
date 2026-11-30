@@ -11,9 +11,9 @@ use tine_core::query::wire_parse::QueryTextDialect;
 use tine_names::Resolved;
 use tine_store::{Day, HostReadError, InventoryScope, PageId, StoreError, WholeGraph};
 
-use super::endpoint::busy;
-use super::wire::{ok, ErrorBody, Request};
 use crate::state::GraphSlot;
+use tine_owner::endpoint::busy;
+use tine_owner::wire::{ok, ErrorBody, Request};
 
 /// The most nodes a `block.show` preview carries; `max_nodes` clamps to it.
 /// The human output names it when it reports omitted nodes.
@@ -363,7 +363,7 @@ struct PagesArgs {
 }
 
 pub(super) fn parse<T: serde::de::DeserializeOwned>(args: &Value) -> Result<T, ErrorBody> {
-    super::wire::read_object(args.clone()).map_err(|e| ErrorBody::new("bad-args", e, false))
+    tine_owner::wire::read_object(args.clone()).map_err(|e| ErrorBody::new("bad-args", e, false))
 }
 
 fn to_value(value: &impl serde::Serialize) -> Result<Value, ErrorBody> {

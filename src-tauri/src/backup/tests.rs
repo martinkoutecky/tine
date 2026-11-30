@@ -1042,7 +1042,7 @@ fn an_unchanged_launch_applies_a_keep_count_a_busy_prune_left() {
         write(&g.graph.join("pages/A.md"), text);
         assert!(g.snap("", BACKUP_KEEP_DEFAULT).failure.is_none());
     }
-    let held = crate::file_lock::lock_exclusive_until(
+    let held = tine_files::file_lock::lock_exclusive_until(
         &g.zips().join(naming::LOCK_FILE),
         std::time::Instant::now(),
     )

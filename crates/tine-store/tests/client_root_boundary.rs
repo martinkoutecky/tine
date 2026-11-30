@@ -173,7 +173,11 @@ fn clients_never_operate_on_graph_root_paths() {
     let _integration_guard = crate::integration_lock();
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let mut files = Vec::new();
-    for dir in ["src-tauri/src", "crates/tine-graph-features/src"] {
+    for dir in [
+        "src-tauri/src",
+        "crates/tine-graph-features/src",
+        "crates/tine-owner/src",
+    ] {
         rust_files(&root.join(dir), &mut files);
     }
     let mut violations = Vec::new();

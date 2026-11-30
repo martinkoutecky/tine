@@ -190,7 +190,7 @@ impl CurrentPage {
 
     pub(crate) fn payload(self) -> Value {
         let mut value = serde_json::to_value(self).expect("current page contains only strings");
-        value["schema"] = json!(super::wire::SCHEMA);
+        value["schema"] = json!(tine_owner::wire::SCHEMA);
         value
     }
 }
@@ -206,7 +206,7 @@ impl CurrentPageRequests {
         &self,
         store: &tine_store::Store,
         send: impl FnOnce(u64, String) -> Result<(), tauri::Error>,
-    ) -> Result<Value, super::wire::ErrorBody> {
+    ) -> Result<Value, tine_owner::wire::ErrorBody> {
         let graph_id = store
             .ensure_link_identity()
             .map_err(|cause| super::verbs::internal(super::verbs::Diag::WriteFailed, cause))?;
@@ -218,7 +218,7 @@ impl CurrentPageRequests {
             .and_then(|()| answered.recv_timeout(FLUSH_WAIT).ok());
         self.0.lock().unwrap().remove(&id);
         result.map(CurrentPage::payload).ok_or_else(|| {
-            super::wire::ErrorBody::new(
+            tine_owner::wire::ErrorBody::new(
                 "busy",
                 "the focused Tine window did not answer the page request",
                 false,
@@ -318,7 +318,7 @@ impl WindowLink {
     /// The frontend owns workspace-window and pane focus. O(answer bytes), plus
     /// one bounded identity read, plus a guarded create on first use.
     /// Unresponsive or retired bindings answer busy within 5 s.
-    pub(crate) fn current_page(&self) -> Result<Value, super::wire::ErrorBody> {
+    pub(crate) fn current_page(&self) -> Result<Value, tine_owner::wire::ErrorBody> {
         let store = self.store.upgrade().ok_or_else(|| {
             super::verbs::internal(super::verbs::Diag::GraphLoad, "the Store closed")
         })?;
@@ -567,15 +567,15 @@ mod current_page_tests {
         #[cfg(unix)]
         let socket = temp.path().join("owner.sock");
         #[cfg(windows)]
-        let socket = super::super::windows_security::pipe_name(&format!(
+        let socket = tine_owner::windows_security::pipe_name(&format!(
             "{:016x}",
-            crate::settings::graph_hash(&root)
+            tine_owner::graph_hash(&root)
         ))
         .unwrap();
         #[cfg(unix)]
         let listener = std::os::unix::net::UnixListener::bind(&socket).unwrap();
         #[cfg(windows)]
-        let listener = super::super::windows::Listener::bind(&socket).unwrap();
+        let listener = tine_owner::windows::Listener::bind(&socket).unwrap();
         let requests = std::sync::Arc::new(CurrentPageRequests::default());
         let (to_frontend, from_owner) = mpsc::channel::<(u64, String)>();
         let answers = std::sync::Arc::new(AtomicU64::new(0));
@@ -603,7 +603,7 @@ mod current_page_tests {
         let owner = {
             let (requests, store, root) = (requests.clone(), store.clone(), root.clone());
             std::thread::spawn(move || {
-                use super::super::wire::{self, Hello, Reply, Request, REQUEST_CAP};
+                use tine_owner::wire::{self, Hello, Reply, Request, REQUEST_CAP};
                 let (mut frames, mut questions) = (0, 0);
                 for _ in 0..REQUESTS {
                     let (mut writer, _) = loop {
@@ -619,7 +619,7 @@ mod current_page_tests {
                     let line = wire::read_frame(&mut reader, REQUEST_CAP).unwrap().unwrap();
                     let hello: Hello = wire::read_line(&line).unwrap();
                     assert_eq!(hello.tine, "cli");
-                    wire::write_frame(&mut writer, &super::super::lease::hello(&root, "app"))
+                    wire::write_frame(&mut writer, &tine_owner::lease::hello(&root, "app"))
                         .unwrap();
                     frames += 1;
                     let line = wire::read_frame(&mut reader, REQUEST_CAP).unwrap().unwrap();
@@ -656,7 +656,7 @@ mod current_page_tests {
         let mut identity = None;
         for request in 0..REQUESTS {
             let started = std::time::Instant::now();
-            let mut connection = super::super::client::dial(&socket, &root).unwrap().unwrap();
+            let mut connection = tine_owner::client::dial(&socket, &root).unwrap().unwrap();
             let payload = connection.call("page.current", Value::Null).unwrap();
             drop(connection);
             slowest = slowest.max(started.elapsed());
@@ -756,7 +756,7 @@ mod current_page_tests {
             assert_eq!(questions.get(), 1);
             assert!(started.elapsed() < Duration::from_secs(1));
             assert!(requests.0.lock().unwrap().is_empty());
-            assert_eq!(payload["schema"], super::super::wire::SCHEMA);
+            assert_eq!(payload["schema"], tine_owner::wire::SCHEMA);
             for (key, value) in expected.as_object().unwrap() {
                 assert_eq!(&payload[key], value);
             }

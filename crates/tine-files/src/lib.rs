@@ -9,6 +9,10 @@ mod test_support;
 
 pub mod atomic_file;
 pub mod directory_durability;
+// The platform lock primitive refuses unnamed targets, and the wasm build of
+// the store reaches this crate.
+#[cfg(not(target_family = "wasm"))]
+pub mod file_lock;
 pub mod no_replace;
 pub mod path_identity;
 pub mod platform_step;

@@ -5146,6 +5146,7 @@ dependencies = [
  "tine-ios-folder-picker-native",
  "tine-ios-native-integrations",
  "tine-names",
+ "tine-owner",
  "tine-query",
  "tine-store",
  "tokio",
@@ -5291,6 +5292,23 @@ dependencies = [
  "serde_json",
  "tine-base",
  "tine-text",
+]
+
+[[package]]
+name = "tine-owner"
+version = "0.10.0-beta.3"
+dependencies = [
+ "libc",
+ "same-file",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tine-base",
+ "tine-files",
+ "tine-store",
+ "tokio",
+ "uuid",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

@@ -21,11 +21,11 @@ use tine_store::{
     StoreError, Why,
 };
 
-use super::endpoint::busy;
 use super::op_counts::{count, Op};
 use super::verbs::{internal, named_page, resolve_write_page, whole_graph, Diag, Named};
-use super::wire::{ok, ErrorBody};
 use crate::state::GraphSlot;
+use tine_owner::endpoint::busy;
+use tine_owner::wire::{ok, ErrorBody};
 
 /// The most handles a write reply lists; `more` counts the rest, so a reply
 /// is bounded before admission (PROTOCOL §2.1).
@@ -42,7 +42,7 @@ pub(crate) fn author_name(explicit: Option<&str>) -> Result<String, String> {
         if name.is_empty() {
             return Err(format!(
                 "--author needs a name; `{} prop remove BLOCK tine.author` removes one",
-                super::command_name()
+                tine_owner::command_name()
             ));
         }
         return Ok(name.into());
@@ -455,11 +455,15 @@ fn same_tree(meant: &[BlockDto], parsed: &[DocBlock]) -> bool {
 /// How long a write waits in line before it refuses, untouched. In-scope
 /// scenario: concurrent honest writers behind one wedged or very slow write (a
 /// window that does not answer, a stalled disk). Below the client's reply wait
-/// (`client::REPLY_WAIT`, pinned there), so a write that spends its wait only here
+/// (`client::REPLY_WAIT`, pinned below), so a write that spends its wait only here
 /// reaches its caller as this refusal. Time spent elsewhere is not bounded by it:
 /// a `--run` write first waits for `RUN_LOCK`, and a write that gets its turn late
 /// may still outlast the client, which then says `uncertain`.
 pub(crate) const TURN_WAIT: Duration = Duration::from_secs(45);
+
+// A write that spends its wait in line reaches its caller as `page-busy`.
+#[cfg(desktop)]
+const _: () = assert!(TURN_WAIT.as_secs() < tine_owner::client::REPLY_WAIT.as_secs());
 
 /// What a write verb reaches: one page, or (`page rename`, which rewrites every
 /// referrer) any page of the graph.
@@ -900,7 +904,7 @@ pub(super) fn write_page_in_turn(
                 return Err(refused(
                     "page-properties",
                     Some(&read.page),
-                    page_properties_refusal(super::command_name()),
+                    page_properties_refusal(tine_owner::command_name()),
                 ));
             }
             return Err(refused(
