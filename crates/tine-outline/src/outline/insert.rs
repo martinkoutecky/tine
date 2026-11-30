@@ -136,22 +136,19 @@ pub(super) fn insert_outline(
     let inherited = anchor
         .map(|k| {
             let b = cx.txs[t].block(k).ok_or(Reason::Incomplete)?;
-            Ok(own_property(&b.raw, format, ORDER_LIST_KEY, false))
+            Ok(text::own_list_type(&b.raw, format))
         })
         .transpose()?
         .flatten();
     let hidden = if let Some(key) = reuse {
         let b = cx.txs[t].block(key).ok_or(Reason::Incomplete)?;
-        let text = editor_text::split(&b.raw, format.is_org(), &HidePolicy::Structural);
         if nodes.is_empty()
             || !b.children.is_empty()
-            || !js_blank(&text.visible)
-            || !editor_text::logbook_hidden(&b.raw, format.is_org()).is_empty()
             || list.get(at).map(String::as_str) != Some(key)
         {
             return Err(Reason::Incomplete);
         }
-        Some(text.hidden)
+        Some(text::reusable_host(&b.raw, format).ok_or(Reason::Incomplete)?)
     } else {
         None
     };
@@ -159,8 +156,8 @@ pub(super) fn insert_outline(
         live_ids.iter().map(|id| id.to_lowercase()).collect();
     for page in cx.pages {
         for block in page.blocks.values() {
-            if let Some(id) = block_regions::parse(&block.raw, page.format.is_org()).id {
-                ids.insert(id.value.trim().to_lowercase());
+            if let Some(id) = text::id(&block.raw, page.format) {
+                ids.insert(id.to_lowercase());
             }
         }
     }
@@ -182,31 +179,20 @@ pub(super) fn insert_outline(
         }
         let format = cx.txs[t].base.format;
         let mut raw = node.raw.clone();
-        if let Some(id) = block_regions::parse(&raw, format.is_org()).id {
-            if !ids.insert(id.value.trim().to_lowercase()) {
-                raw = editor_text::split(
-                    &raw,
-                    format.is_org(),
-                    &HidePolicy::Keys {
-                        keys: vec!["id".into()],
-                        norm: false,
-                    },
-                )
-                .visible;
+        if let Some(id) = text::id(&raw, format) {
+            if !ids.insert(id.to_lowercase()) {
+                raw = text::without_id(&raw, format);
             }
         }
         if let Some((_, hidden)) = host {
-            raw = join(&raw, hidden, format)?;
+            raw = text::join(&raw, hidden, format)?;
         }
         if let Some(value) = inherited {
-            if own_property(&raw, format, ORDER_LIST_KEY, true).is_none() {
-                raw = raw_with_order_list_type(&raw, Some(value), format)?;
+            if text::own_list_type(&raw, format).is_none() {
+                raw = text::raw_with_order_list_type(&raw, Some(value), format)?;
             }
         }
-        let collapsed = block_regions::parse(&raw, format.is_org())
-            .properties
-            .iter()
-            .any(|p| p.primary && p.key.eq_ignore_ascii_case("collapsed") && p.value == "true");
+        let collapsed = text::is_collapsed(&raw, format);
         cx.txs[t].insert(key.clone(), Block { raw, children });
         cx.txs[t].collapsed.insert(key.clone(), collapsed);
         Ok(key)

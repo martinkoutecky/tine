@@ -242,12 +242,7 @@ fn merge_keeps_survivor_heading_and_drops_absorbed_heading_per_f2() {
         &HidePolicy::Builtin,
     )
     .unwrap();
-    let raw = &merged.pages[0]
-        .upserts
-        .iter()
-        .find(|u| u.key == "a")
-        .unwrap()
-        .raw;
+    let raw = &crate::support::upsert_raw(&merged, "a");
     assert!(raw.contains("heading:: 2"));
     assert!(!raw.contains("heading:: true"));
 }
@@ -365,16 +360,12 @@ fn configured_projection_keeps_metadata_on_enter_and_drops_it_on_merge_per_f2() 
             &hide,
         )
         .unwrap();
-        let survivor = merged.pages[0]
-            .upserts
-            .iter()
-            .find(|u| u.key == "a")
-            .unwrap();
+        let survivor = crate::support::upsert_raw(&merged, "a");
         assert_eq!(
-            editor_text::split(&survivor.raw, org, &hide).visible,
+            editor_text::split(&survivor, org, &hide).visible,
             "FirstBody"
         );
-        assert_eq!(editor_text::split(&survivor.raw, org, &hide).hidden, "");
+        assert_eq!(editor_text::split(&survivor, org, &hide).hidden, "");
         let split = outline::apply_with_policy(
             &[page],
             &Verb::Split {
@@ -388,13 +379,9 @@ fn configured_projection_keeps_metadata_on_enter_and_drops_it_on_merge_per_f2() 
             &hide,
         )
         .unwrap();
-        let original = split.pages[0]
-            .upserts
-            .iter()
-            .find(|u| u.key == "b")
-            .unwrap();
+        let original = crate::support::upsert_raw(&split, "b");
         assert_eq!(
-            editor_text::split(&original.raw, org, &hide).hidden,
+            editor_text::split(&original, org, &hide).hidden,
             editor_text::split(&raw, org, &hide).hidden
         );
     }

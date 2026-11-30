@@ -5,7 +5,7 @@ import { beginPageHeaderEdit, finishPageHeaderEdit, flushAll, pageByName, resetS
 import { doc } from "../model";
 import { loadSingle } from "../workingSet";
 import { pageToDto } from "../convert";
-import { moveBlock } from "../edits/moves";
+import { moveBlocksRelative } from "../edits/moves";
 import { bindTestHost, submittedPages } from "./wiring.test.support";
 import { capturePages, persistTransfer } from "./wiring";
 import { setDoc } from "../model";
@@ -26,7 +26,7 @@ it.each(["Src", "Dst"])("L9-07: refuses a transfer with an invalid %s header wit
   expect(pageToDto(invalid)).toBeNull();
   const submit = vi.spyOn(backend(), "pageSubmit");
   const move = vi.spyOn(backend(), "pageMove");
-  await moveBlock("Src", null, pageByName("Dst")!.roots.length, "Dst");
+  await moveBlocksRelative(["Src"], pageByName("Dst")!.roots.at(-1)!, "after");
   await flushAll();
   expect(doc.byId.Src.page).toBe("Src");
   expect(doc.byId[header].raw).toBe("tags:: x\nhalf typed");

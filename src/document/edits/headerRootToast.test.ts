@@ -7,7 +7,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { initParser } from "../../render/parse";
 import { clearSeededFacets } from "../../render/facets";
 import {
-  beginPageHeaderEdit, canIndentBlock, indentBlock, indentSelection, insertOutlineBefore, isDirty, moveBlock, moveBlockFeed,
+  beginPageHeaderEdit, canIndentBlock, indentBlock, indentSelection, insertOutlineBefore, isDirty, moveBlockFeed,
   moveBlocksRelative, moveItem, moveSelectionItems, resetStore, selectBlock, undo,
 } from "..";
 import { doc } from "../model";
@@ -83,12 +83,6 @@ describe("a refused move above the page properties says why (GH #210 F1, D-20261
     const { h, writes } = await headerPage();
     selectBlock("o1");
     await moveSelectionItems(-1);
-    toldWhyAndUntouched([h, "o1", "o2"], writes);
-  });
-
-  it("drag-and-drop of a block onto the slot above the properties (moveBlock)", async () => {
-    const { h, writes } = await headerPage();
-    await moveBlock("o2", null, 0, "Reading list");
     toldWhyAndUntouched([h, "o1", "o2"], writes);
   });
 
