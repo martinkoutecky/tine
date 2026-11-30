@@ -493,8 +493,8 @@ pub enum Mode {
 /// file fsync, 1 rename, plus 1 directory fsync in
 /// [`PreparedWrite::publish_and_sync`] (the page host syncs the directory
 /// itself, for its witness). A guarded replace where the exchange is honoured
-/// adds 1 rename, 1 `symlink_metadata`, 1 bounded read and 1 unlink; every
-/// prepare adds 1 `fstat` of the temp.
+/// adds at least 1 rename and 1 `symlink_metadata`, then what the displaced
+/// entry's kind needs; every prepare adds 1 `fstat` of the temp.
 pub struct PreparedWrite {
     temporary: PathBuf,
     /// The temp's name from its move before the exchange, which then
