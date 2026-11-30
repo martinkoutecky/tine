@@ -206,7 +206,7 @@ pub(super) fn under_namespace_lock<T>(
     let zips = zip_base(base);
     let lock_failed = |error: std::io::Error| format!("backup-failed:lock:{:?}", error.kind());
     std::fs::create_dir_all(&zips).map_err(lock_failed)?;
-    let _lock = match crate::file_lock::lock_exclusive_until(
+    let _lock = match tine_files::file_lock::lock_exclusive_until(
         &zips.join(naming::LOCK_FILE),
         std::time::Instant::now() + BACKUP_LOCK_WAIT,
     ) {

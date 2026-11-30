@@ -337,16 +337,16 @@ fn valid_graph_id(id: &str) -> bool {
 
 /// Unknown old roots still have their original FNV owner key in the existing
 /// graph id. Validation prevents a caller supplying a path or arbitrary lock.
-pub(crate) fn orphan_owner_lock(id: &str) -> Result<Option<crate::owner::lock::OwnerLock>, String> {
+pub(crate) fn orphan_owner_lock(id: &str) -> Result<Option<tine_owner::lock::OwnerLock>, String> {
     if !valid_graph_id(id) {
         return Err("invalid draft namespace".into());
     }
     #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
     {
-        let paths = crate::owner::namespace::Namespace::resolve()
+        let paths = tine_owner::namespace::Namespace::resolve()
             .and_then(|ns| ns.graph_id(id))
             .map_err(|e| e.to_string())?;
-        crate::owner::lock::OwnerLock::try_take(&paths.lock, "draft-adoption")
+        tine_owner::lock::OwnerLock::try_take(&paths.lock, "draft-adoption")
             .map_err(|e| e.to_string())?
             .map(Some)
             .ok_or_else(|| "draft-recovery-owner-held".into())
@@ -679,24 +679,24 @@ mod tests {
     #[test]
     fn old_graph_id_uses_the_same_owner_lock_as_the_host() {
         let data = tempfile::tempdir().unwrap();
-        let namespace = crate::owner::namespace::Namespace::at(data.path().join("owners")).unwrap();
+        let namespace = tine_owner::namespace::Namespace::at(data.path().join("owners")).unwrap();
         let old = Path::new("/old/notes");
         let host = namespace.graph(old).unwrap();
         let adoption = namespace
             .graph_id(&crate::settings::host_graph_id(old))
             .unwrap();
         assert_eq!(host.lock, adoption.lock);
-        let first = crate::owner::lock::OwnerLock::try_take(&host.lock, "app")
+        let first = tine_owner::lock::OwnerLock::try_take(&host.lock, "app")
             .unwrap()
             .unwrap();
         assert!(
-            crate::owner::lock::OwnerLock::try_take(&adoption.lock, "draft-adoption")
+            tine_owner::lock::OwnerLock::try_take(&adoption.lock, "draft-adoption")
                 .unwrap()
                 .is_none()
         );
         drop(first);
         assert!(
-            crate::owner::lock::OwnerLock::try_take(&adoption.lock, "draft-adoption")
+            tine_owner::lock::OwnerLock::try_take(&adoption.lock, "draft-adoption")
                 .unwrap()
                 .is_some()
         );

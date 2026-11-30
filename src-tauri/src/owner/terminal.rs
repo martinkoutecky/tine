@@ -13,9 +13,9 @@ use std::time::{Duration, Instant};
 
 use serde_json::Value;
 
-use super::client::{self, Failure};
 use super::verbs::PREVIEW_NODES;
-use super::wire::ErrorBody;
+use tine_owner::client::{self, Failure};
+use tine_owner::wire::ErrorBody;
 
 /// How long a read keeps asking through a handover or a restart.
 const RETRY_FOR: Duration = Duration::from_secs(30);
@@ -290,7 +290,7 @@ pub(super) fn error_text(body: &ErrorBody) -> String {
 /// The `--json` error: one line, the envelope
 /// `{"schema":"tine.cli/1","error":{code,message,detail?}}`.
 pub(super) fn error_json(body: &ErrorBody) -> String {
-    serde_json::to_string(&serde_json::json!({ "schema": super::wire::SCHEMA, "error": body }))
+    serde_json::to_string(&serde_json::json!({ "schema": tine_owner::wire::SCHEMA, "error": body }))
         .unwrap_or_default()
 }
 
@@ -513,7 +513,7 @@ pub(super) fn render(ok: &Value, out: &mut String) {
                 let _ = writeln!(
                     out,
                     "undo this revert: {} run revert {again}",
-                    super::command_name()
+                    tine_owner::command_name()
                 );
             }
         }

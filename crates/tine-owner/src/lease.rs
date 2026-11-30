@@ -1,25 +1,24 @@
 //! The owner lease (CLI PROTOCOL §3.1): the owner lock and the endpoint,
-//! created with a page host and kept with it. In the app it lives on the
-//! `GraphSlot` next to `host`: retirement keeps it while the host stops,
-//! `HostRetirement::adopt` moves it with the host (an adoption never
-//! reacquires, §3.2), and retirement releases it once the host has stopped.
+//! created with a page host and kept with it. In the app it lives with the
+//! binding that holds the host: retirement keeps it while the host stops, an
+//! adoption moves it with the host (and never reacquires, §3.2), and
+//! retirement releases it once the host has stopped.
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, RwLock, Weak};
 
 use serde_json::{json, Value};
 
-use super::endpoint::{busy, After, Endpoint, Gate, Handler, YieldRequest};
-use super::lock::OwnerLock;
-use super::namespace::{GraphPaths, Namespace};
-use super::wire::{ok, Drafts, ErrorBody, Hello, Request, PROTOCOL};
-use super::OwnerError;
-use crate::state::GraphSlot;
+use crate::endpoint::{busy, After, Endpoint, Gate, Handler, YieldRequest};
+use crate::lock::OwnerLock;
+use crate::namespace::{GraphPaths, Namespace};
+use crate::wire::{ok, Drafts, ErrorBody, Hello, Request, PROTOCOL};
+use crate::{Answer, OwnerError};
 
 /// A held lease. Field order is drop order (§3.2): the endpoint closes
 /// (admitted requests settle, connections close, the socket path goes)
 /// while the lock is still held; then the lock is released.
-pub(crate) struct Lease {
+pub struct Lease {
     endpoint: Option<Endpoint>,
     endpoint_error: Option<OwnerError>,
     gate: Arc<Gate>,
@@ -28,12 +27,12 @@ pub(crate) struct Lease {
 }
 
 /// The graph's lock, taken before its host starts.
-pub(crate) struct Claimed {
+pub struct Claimed {
     lock: OwnerLock,
     pub(crate) paths: GraphPaths,
 }
 
-pub(crate) enum Claim {
+pub enum Claim {
     Taken(Claimed),
     /// Another process owns the graph.
     Held(GraphPaths),
@@ -42,7 +41,7 @@ pub(crate) enum Claim {
 }
 
 /// Take `root`'s owner lock as `owner` ("app" or "serve").
-pub(crate) fn claim(root: &Path, owner: &str) -> Claim {
+pub fn claim(root: &Path, owner: &str) -> Claim {
     let paths = match Namespace::resolve().and_then(|ns| ns.graph(root)) {
         Ok(paths) => paths,
         Err(error) => return Claim::Failed(error),
@@ -55,7 +54,7 @@ pub(crate) fn claim(root: &Path, owner: &str) -> Claim {
 }
 
 /// The handshake an owner of `root` answers with.
-pub(crate) fn hello(root: &Path, owner: &str) -> Hello {
+pub fn hello(root: &Path, owner: &str) -> Hello {
     Hello {
         tine: "owner".into(),
         protocol: PROTOCOL,
@@ -69,16 +68,13 @@ impl Claimed {
     /// Open the endpoint, after the host started. A bind failure keeps the
     /// lock (still the owner, so no second host) and opens no endpoint:
     /// no endpoint, no serving (§3.5).
-    pub(crate) fn serve(self, hello: Hello, gate: Arc<Gate>, handler: Arc<dyn Handler>) -> Lease {
+    pub fn serve(self, hello: Hello, gate: Arc<Gate>, handler: Arc<dyn Handler>) -> Lease {
         let (endpoint, endpoint_error) =
-            match super::namespace::check_socket_path(&self.paths.socket)
+            match crate::namespace::check_socket_path(&self.paths.socket)
                 .and_then(|()| Endpoint::bind(&self.paths.socket, hello, gate.clone(), handler))
             {
                 Ok(endpoint) => (Some(endpoint), None),
-                Err(error) => {
-                    crate::debug::diag_private("owner-endpoint-unavailable", &error.to_string());
-                    (None, Some(error))
-                }
+                Err(error) => (None, Some(error)),
             };
         Lease {
             endpoint,
@@ -89,63 +85,65 @@ impl Claimed {
         }
     }
 
-    /// The app's lease for `slot`, whose host just started.
-    pub(crate) fn serve_app(self, slot: &Arc<GraphSlot>) -> Lease {
-        let route = Arc::new(Route(RwLock::new(Arc::downgrade(slot))));
+    /// The app's lease for `root`, answered by `binding`, whose host just started.
+    pub fn serve_app<B: Answer + 'static>(self, binding: &Arc<B>, root: &Path) -> Lease {
+        let binding: Weak<dyn Answer> = Arc::<B>::downgrade(binding);
+        let route = Arc::new(Route(RwLock::new(binding)));
         let handler = Arc::new(AppOwner {
             route: route.clone(),
-            root: slot.root_key.clone(),
+            root: root.to_owned(),
         });
-        let mut lease = self.serve(hello(&slot.root_key, "app"), Gate::new(), handler);
+        let mut lease = self.serve(hello(root, "app"), Gate::new(), handler);
         lease.route = Some(route);
         lease
     }
 }
 
 impl Lease {
-    #[cfg(all(test, any(unix, windows)))]
-    pub(crate) fn pause_yielder_close(
+    #[cfg(all(any(test, feature = "test-hooks"), any(unix, windows)))]
+    pub fn pause_yielder_close(
         &self,
     ) -> (std::sync::mpsc::Receiver<()>, std::sync::mpsc::Sender<()>) {
         self.endpoint.as_ref().unwrap().pause_yielder_close()
     }
-    #[cfg(all(test, any(unix, windows)))]
-    pub(crate) fn pause_next_accept(
+    #[cfg(all(any(test, feature = "test-hooks"), any(unix, windows)))]
+    pub fn pause_next_accept(
         &self,
     ) -> (std::sync::mpsc::Receiver<()>, std::sync::mpsc::Sender<()>) {
         self.endpoint.as_ref().unwrap().pause_next_accept()
     }
-    pub(crate) fn gate(&self) -> &Arc<Gate> {
+    pub fn gate(&self) -> &Arc<Gate> {
         &self.gate
     }
 
-    pub(crate) fn has_endpoint(&self) -> bool {
+    pub fn has_endpoint(&self) -> bool {
         self.endpoint.is_some()
     }
 
-    pub(crate) fn endpoint_error(&self) -> Option<&OwnerError> {
+    pub fn endpoint_error(&self) -> Option<&OwnerError> {
         self.endpoint_error.as_ref()
     }
 
-    pub(crate) fn seal(&self, except: Option<u64>) {
+    pub fn seal(&self, except: Option<u64>) {
         if let Some(endpoint) = &self.endpoint {
             endpoint.seal(except);
         }
     }
 
-    /// Requests now go to `slot` (an adoption moved the host there), and
+    /// Requests now go to `binding` (an adoption moved the host there), and
     /// are admitted again after the retirement paused them.
-    pub(crate) fn adopted_by(&self, slot: &Arc<GraphSlot>) {
+    pub fn adopted_by<B: Answer + 'static>(&self, binding: &Arc<B>) {
         if let Some(route) = &self.route {
-            *route.0.write().unwrap_or_else(|e| e.into_inner()) = Arc::downgrade(slot);
+            let binding: Weak<dyn Answer> = Arc::<B>::downgrade(binding);
+            *route.0.write().unwrap_or_else(|e| e.into_inner()) = binding;
         }
         self.gate.resume();
     }
 }
 
-/// Which slot an app lease's requests reach: the binding holding the host
-/// now. Weak, because the slot holds the lease.
-struct Route(RwLock<Weak<GraphSlot>>);
+/// Which binding an app lease's requests reach: the one holding the host
+/// now. Weak, because the binding holds the lease.
+struct Route(RwLock<Weak<dyn Answer>>);
 
 /// The app as owner. It never yields: a window is open on the graph.
 struct AppOwner {
@@ -168,16 +166,16 @@ impl Handler for AppOwner {
             body.detail = Some(json!({ "admitted": false, "reason": "app-owner" }));
             return (Err(body), After::Continue);
         }
-        let slot = self
+        let binding = self
             .route
             .0
             .read()
             .unwrap_or_else(|e| e.into_inner())
             .upgrade();
-        let Some(slot) = slot else {
+        let Some(binding) = binding else {
             return (Err(busy()), After::Continue);
         };
-        (super::verbs::answer_verb(&slot, request), After::Continue)
+        (binding.answer_verb(request), After::Continue)
     }
 
     fn status(&self, gate: &Gate) -> Value {
@@ -200,8 +198,8 @@ impl Handler for AppOwner {
 /// to `bound` for the lock, reporting serve's progress through `waiting`;
 /// past the bound the open fails, and serve stays the owner (a timeout
 /// never authorises a takeover).
-#[cfg(desktop)]
-pub(crate) fn claim_for_app(
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+pub fn claim_for_app(
     root: &Path,
     drafts: Drafts,
     bound: std::time::Duration,
@@ -220,7 +218,7 @@ pub(crate) fn claim_for_app(
 
 /// Keep the app's open policy separate from namespace discovery so refusals can
 /// be tested with disposable paths, without changing the account namespace.
-#[cfg(desktop)]
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 fn app_claim_result(
     claim: Claim,
     root: &Path,
@@ -233,19 +231,18 @@ fn app_claim_result(
         Claim::Taken(claimed) => Ok(Some(claimed)),
         Claim::Failed(OwnerError::Unsupported) => Ok(None),
         Claim::Failed(error) => {
-            crate::debug::diag_private("owner-lock-unavailable", &error.to_string());
             unavailable(&error);
             Ok(None)
         }
         Claim::Held(paths) => {
-            super::client::take_over(root, &paths, drafts, bound, waiting, unavailable)
+            crate::client::take_over(root, &paths, drafts, bound, waiting, unavailable)
         }
     }
 }
 
 /// Mobile has no command line, so no owner arbitration.
-#[cfg(not(desktop))]
-pub(crate) fn claim_for_app(
+#[cfg(any(target_os = "android", target_os = "ios"))]
+pub fn claim_for_app(
     _root: &Path,
     _drafts: Drafts,
     _bound: std::time::Duration,
@@ -261,8 +258,8 @@ pub(crate) fn claim_for_app(
 /// call failed or is unsupported) it starts with drafts unowned: no draft
 /// writes and no paired destructive step, page saves unchanged. Every start
 /// (the window binding, `tine serve`) passes this answer, none recomputes it.
-#[cfg(desktop)]
-pub(crate) fn draft_ownership(claimed: Option<&Claimed>) -> tine_store::DraftOwnership {
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+pub fn draft_ownership(claimed: Option<&Claimed>) -> tine_store::DraftOwnership {
     match claimed {
         Some(_) => tine_store::DraftOwnership::Owned,
         None => tine_store::DraftOwnership::Unowned,
@@ -271,20 +268,20 @@ pub(crate) fn draft_ownership(claimed: Option<&Claimed>) -> tine_store::DraftOwn
 
 /// Mobile runs one app process per graph container and has no command-line
 /// owner, so the app is the only driver of its drafts and owns them.
-#[cfg(not(desktop))]
-pub(crate) fn draft_ownership(_claimed: Option<&Claimed>) -> tine_store::DraftOwnership {
+#[cfg(any(target_os = "android", target_os = "ios"))]
+pub fn draft_ownership(_claimed: Option<&Claimed>) -> tine_store::DraftOwnership {
     tine_store::DraftOwnership::Owned
 }
 
 impl Claimed {
     /// Wrap a lock the handover took (`client::take_over`).
-    #[cfg(desktop)]
-    pub(crate) fn from_lock(lock: OwnerLock, paths: GraphPaths) -> Self {
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    pub fn from_lock(lock: OwnerLock, paths: GraphPaths) -> Self {
         Self { lock, paths }
     }
 }
 
-#[cfg(all(test, desktop))]
+#[cfg(all(test, not(any(target_os = "android", target_os = "ios"))))]
 mod tests {
     use super::*;
 

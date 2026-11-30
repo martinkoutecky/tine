@@ -6,45 +6,45 @@
 
 use std::path::{Path, PathBuf};
 
-use super::OwnerError;
+use crate::OwnerError;
 
 /// The account's owner directory, checked for use.
-pub(crate) struct Namespace {
+pub struct Namespace {
     dir: PathBuf,
 }
 
 /// The paths of one graph's owner artifacts.
 #[derive(Clone, Debug)]
-pub(crate) struct GraphPaths {
-    pub(crate) lock: PathBuf,
-    pub(crate) socket: PathBuf,
-    pub(crate) start_log: PathBuf,
+pub struct GraphPaths {
+    pub lock: PathBuf,
+    pub socket: PathBuf,
+    pub start_log: PathBuf,
 }
 
 impl Namespace {
     /// The account's directory, created `0700` when absent, then checked.
-    pub(crate) fn resolve() -> Result<Self, OwnerError> {
+    pub fn resolve() -> Result<Self, OwnerError> {
         let dir = account_dir()?;
         create_private(&dir)?;
         check_private(&dir)?;
         Ok(Self { dir })
     }
 
-    #[cfg(test)]
-    pub(crate) fn at(dir: PathBuf) -> Result<Self, OwnerError> {
+    #[cfg(any(test, feature = "test-hooks"))]
+    pub fn at(dir: PathBuf) -> Result<Self, OwnerError> {
         create_private(&dir)?;
         check_private(&dir)?;
         Ok(Self { dir })
     }
 
     /// `root`'s artifacts, named by the fixed-width graph hash only.
-    pub(crate) fn graph(&self, root: &Path) -> Result<GraphPaths, OwnerError> {
-        let key = format!("{:016x}", crate::settings::graph_hash(root));
+    pub fn graph(&self, root: &Path) -> Result<GraphPaths, OwnerError> {
+        let key = format!("{:016x}", crate::graph_hash(root));
         self.key(&key)
     }
 
     /// Caller has validated the existing host graph id (L9-01 adoption).
-    pub(crate) fn graph_id(&self, id: &str) -> Result<GraphPaths, OwnerError> {
+    pub fn graph_id(&self, id: &str) -> Result<GraphPaths, OwnerError> {
         let key = id.rsplit_once('-').map(|(_, key)| key).unwrap_or("");
         if key.len() != 16 || !key.bytes().all(|c| c.is_ascii_hexdigit()) {
             return Err(OwnerError::Unsafe("invalid draft owner key".into()));
@@ -60,7 +60,7 @@ impl Namespace {
             #[cfg(unix)]
             socket: self.dir.join(format!("{key}.sock")),
             #[cfg(windows)]
-            socket: super::windows_security::pipe_name(key)?,
+            socket: crate::windows_security::pipe_name(key)?,
             start_log: self.dir.join(format!("{key}.start.log")),
         };
         Ok(paths)
@@ -174,7 +174,7 @@ fn create_private(dir: &Path) -> Result<(), OwnerError> {
 fn create_private(dir: &Path) -> Result<(), OwnerError> {
     // The Known Folder is trusted. Create only our coordination directory,
     // outside stable's case-insensitive LocalAppData\Tine install directory.
-    super::windows_security::create_directory(dir)
+    crate::windows_security::create_directory(dir)
 }
 
 /// A directory, not a symlink, owned by this uid, with no group or other
@@ -199,13 +199,13 @@ fn check_private(dir: &Path) -> Result<(), OwnerError> {
 fn check_private(dir: &Path) -> Result<(), OwnerError> {
     // Never repair a pre-existing DACL: a loosened directory may already
     // contain a lock file controlled by another account.
-    super::windows_security::check_directory(dir)
+    crate::windows_security::check_directory(dir)
 }
 
 /// A Unix socket path must fit `sockaddr_un.sun_path` (108 bytes on Linux,
 /// 104 on macOS) with its terminating NUL.
 #[cfg(unix)]
-pub(crate) fn check_socket_path(socket: &Path) -> Result<(), OwnerError> {
+pub fn check_socket_path(socket: &Path) -> Result<(), OwnerError> {
     use std::os::unix::ffi::OsStrExt;
     let room = unsafe { std::mem::zeroed::<libc::sockaddr_un>() }
         .sun_path
@@ -221,7 +221,7 @@ pub(crate) fn check_socket_path(socket: &Path) -> Result<(), OwnerError> {
 }
 
 #[cfg(windows)]
-pub(crate) fn check_socket_path(_: &Path) -> Result<(), OwnerError> {
+pub fn check_socket_path(_: &Path) -> Result<(), OwnerError> {
     Ok(())
 }
 
@@ -251,7 +251,7 @@ pub(crate) fn repair_private(dir: &Path) -> Result<(), OwnerError> {
     check_private(dir)
 }
 
-pub(crate) fn repair_available() -> bool {
+pub fn repair_available() -> bool {
     #[cfg(unix)]
     {
         use std::os::unix::fs::MetadataExt;
@@ -268,7 +268,7 @@ pub(crate) fn repair_available() -> bool {
     }
 }
 
-pub(crate) fn repair() -> Result<(), OwnerError> {
+pub fn repair() -> Result<(), OwnerError> {
     #[cfg(unix)]
     {
         repair_private(&account_dir()?)
@@ -281,7 +281,7 @@ pub(crate) fn repair() -> Result<(), OwnerError> {
     }
 }
 
-pub(crate) fn directory() -> Result<PathBuf, OwnerError> {
+pub fn directory() -> Result<PathBuf, OwnerError> {
     account_dir()
 }
 
@@ -296,7 +296,7 @@ mod tests {
         let owners = data.path().join("owners");
         let ns = Namespace::at(owners.clone()).unwrap();
         let paths = ns.graph(Path::new("/graph")).unwrap();
-        let held = crate::owner::lock::OwnerLock::try_take(&paths.lock, "serve")
+        let held = crate::lock::OwnerLock::try_take(&paths.lock, "serve")
             .unwrap()
             .unwrap();
         let inode = std::fs::metadata(&paths.lock).unwrap().ino();
@@ -308,7 +308,7 @@ mod tests {
         repair_private(&owners).unwrap();
         assert_eq!(std::fs::metadata(&owners).unwrap().mode() & 0o777, 0o700);
         assert_eq!(std::fs::metadata(&paths.lock).unwrap().ino(), inode);
-        assert!(crate::owner::lock::OwnerLock::try_take(&paths.lock, "app")
+        assert!(crate::lock::OwnerLock::try_take(&paths.lock, "app")
             .unwrap()
             .is_none());
         let link = data.path().join("link");
@@ -344,15 +344,6 @@ mod tests {
             );
         }
     }
-    #[test]
-    fn windows_and_unix_enable_the_shared_owner_protocol() {
-        let source = include_str!("serve.rs");
-        let function = &source[source.find("fn serve_graph(").unwrap()..];
-        let before_claim = &function[..function.find("lease::claim(").unwrap()];
-        assert!(!before_claim.contains("OwnerError::Unsupported"));
-        assert!(include_str!("windows.rs").contains("first_pipe_instance(first)"));
-        assert!(!include_str!("client.rs").contains("Err(OwnerError::Unsupported)"));
-    }
     #[cfg(target_os = "windows")]
     #[test]
     fn windows_owner_directory_rejects_files_and_reparse_points() {
@@ -371,44 +362,5 @@ mod tests {
                 eprintln!("reparse runtime check unavailable without symlink privilege: {error}")
             }
         }
-    }
-    #[test]
-    fn desktop_exclusion_names_all_five_targets() {
-        let source = include_str!("namespace.rs");
-        let production = &source[..source.find("#[cfg(test)]\nmod tests").unwrap()];
-        for os in ["linux", "macos", "windows", "ios", "android"] {
-            assert!(production.contains(&format!("target_os = \"{os}\"")));
-        }
-        let recovery = include_str!("../owner_protection.rs");
-        let cfgs: Vec<_> = recovery
-            .match_indices("fn recovery_instructions(")
-            .map(|(at, _)| {
-                let head = &recovery[..at];
-                &head[head.rfind("#[cfg(").unwrap()..]
-            })
-            .collect();
-        for os in ["linux", "macos", "windows", "ios", "android"] {
-            assert_eq!(
-                cfgs.iter()
-                    .filter(|cfg| cfg.contains(&format!("target_os = \"{os}\"")))
-                    .count(),
-                1,
-                "one recovery policy per shipped target: {os}"
-            );
-        }
-        let start = production
-            .find("#[cfg(target_os = \"windows\")]\nfn account_dir")
-            .expect("Windows takes an account-wide owner lock, independently of single-instance");
-        let arm = &production[start..];
-        let arm = &arm[..arm.find("\n}\n").unwrap()];
-        assert!(arm.contains("SHGetKnownFolderPath"));
-        assert!(arm.contains("FOLDERID_LocalAppData"));
-        assert!(arm.contains("join(\"tine-owners\")"));
-        assert!(!arm.contains("std::env"));
-        assert!(!arm.contains("Unsupported"));
-        let mobile = production
-            .find("#[cfg(any(target_os = \"ios\", target_os = \"android\"))]\nfn account_dir")
-            .expect("mobile exclusion is one process per sandboxed app");
-        assert!(production[mobile..].contains("Err(OwnerError::Unsupported)"));
     }
 }

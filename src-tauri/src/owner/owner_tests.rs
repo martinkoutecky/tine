@@ -8,18 +8,18 @@ use std::time::Duration;
 use serde_json::{json, Value};
 use tine_store::{PageHost, PageId, Store};
 
-use super::client::{dial, Conn, Failure};
-use super::endpoint::{After, Endpoint, Gate, Handler, YieldRequest};
-use super::lease::{hello, Claimed};
-use super::lock::OwnerLock;
-use super::namespace::GraphPaths;
-#[cfg(windows)]
-use super::windows::Stream as RawStream;
-use super::wire::{ErrorBody, Request};
-use super::OwnerError;
 use crate::state::{GraphRegistry, GraphSlot, PageHostSlot};
 #[cfg(unix)]
 use std::os::unix::net::UnixStream as RawStream;
+use tine_owner::client::{dial, Conn, Failure};
+use tine_owner::endpoint::{After, Endpoint, Gate, Handler, YieldRequest};
+use tine_owner::lease::{hello, Claimed};
+use tine_owner::lock::OwnerLock;
+use tine_owner::namespace::GraphPaths;
+#[cfg(windows)]
+use tine_owner::windows::Stream as RawStream;
+use tine_owner::wire::{ErrorBody, Request};
+use tine_owner::OwnerError;
 
 const UUID: &str = "6512bd43-d9ca-4e3b-9f7a-1a2b3c4d5e6f";
 
@@ -156,9 +156,9 @@ impl Graph {
             #[cfg(unix)]
             socket: self.owners.join("g.sock"),
             #[cfg(windows)]
-            socket: super::windows_security::pipe_name(&format!(
+            socket: tine_owner::windows_security::pipe_name(&format!(
                 "{:016x}",
-                crate::settings::graph_hash(&self.root)
+                tine_owner::graph_hash(&self.root)
             ))
             .unwrap(),
             start_log: self.owners.join("g.start.log"),
@@ -307,7 +307,7 @@ fn an_accepted_connection_is_made_blocking() {
     use std::os::unix::net::UnixStream;
     let (stream, _peer) = UnixStream::pair().unwrap();
     stream.set_nonblocking(true).unwrap();
-    super::endpoint::blocking_connection(&stream).unwrap();
+    tine_owner::endpoint::blocking_connection(&stream).unwrap();
     let flags = unsafe { libc::fcntl(stream.as_raw_fd(), libc::F_GETFL) };
     assert_eq!(flags & libc::O_NONBLOCK, 0);
 }
@@ -369,7 +369,7 @@ fn a_handshake_for_another_graph_or_protocol_is_refused() {
 fn an_oversized_or_malformed_line_is_answered_and_closed() {
     let graph = Graph::new();
     let (_endpoint, _gate) = endpoint(&graph, Arc::new(graph.slot()));
-    let mut big = vec![b'x'; super::wire::REQUEST_CAP + 10];
+    let mut big = vec![b'x'; tine_owner::wire::REQUEST_CAP + 10];
     big.push(b'\n');
     assert!(raw(&graph.paths().socket, &big).contains("frame-too-large"));
     assert!(raw(&graph.paths().socket, b"[1,2]\n").contains("malformed"));
@@ -381,7 +381,7 @@ fn non_text_requests_keep_the_one_mebibyte_limit() {
     let (_endpoint, _gate) = endpoint(&graph, Arc::new(graph.slot()));
     for verb in ["owner.status", "pages", "page.show", "run.begin"] {
         let mut conn = graph.connect();
-        let args = json!({"name":"a", "unused": "x".repeat(super::wire::REQUEST_CAP)});
+        let args = json!({"name":"a", "unused": "x".repeat(tine_owner::wire::REQUEST_CAP)});
         match conn.call(verb, args) {
             Err(Failure::Owner(body)) => {
                 assert_eq!(body.code, "frame-too-large", "{verb}");
@@ -461,7 +461,10 @@ fn the_app_lease_follows_the_host_through_retirement_and_adoption() {
     let lock = OwnerLock::try_take(&paths.lock, "app").unwrap().unwrap();
     let mut registry = GraphRegistry::default();
     let old = Arc::new(graph.slot());
-    *old.owner.lock().unwrap() = Some(Claimed::from_lock(lock, paths.clone()).serve_app(&old));
+    *old.owner.lock().unwrap() = Some(super::serve_app(
+        Claimed::from_lock(lock, paths.clone()),
+        &old,
+    ));
     registry.bind("graph-1".into(), old.clone()).unwrap();
     let mut conn = graph.connect();
     assert!(conn.call("pages", Value::Null).is_ok());
@@ -531,7 +534,7 @@ fn the_app_lease_follows_the_host_through_retirement_and_adoption() {
 /// the host stopped, then the reply, then the owner exits.
 #[test]
 fn serve_yields_only_into_its_own_draft_namespace() {
-    use super::wire::Drafts;
+    use tine_owner::wire::Drafts;
     let graph = Graph::new();
     let drafts = Drafts {
         app_data: graph.app_data.display().to_string(),
@@ -574,10 +577,10 @@ fn app_handover_takes_the_lock_only_after_serve_stops_and_closes() {
     let serving = lifecycle::Serving::new(&graph);
     let slot = serving.slot.clone();
     let finished = serving.run();
-    let claimed = super::client::take_over(
+    let claimed = tine_owner::client::take_over(
         &graph.root,
         &graph.paths(),
-        super::wire::Drafts {
+        tine_owner::wire::Drafts {
             app_data: graph.app_data.display().to_string(),
             graph_id: "test-graph".into(),
         },
@@ -608,13 +611,16 @@ fn long_namespace_retains_the_owner_lock_without_a_command_endpoint() {
     let graph = Graph::new();
     let data = tempfile::tempdir().unwrap();
     let owners = data.path().join("d".repeat(120));
-    let paths = super::namespace::Namespace::at(owners)
+    let paths = tine_owner::namespace::Namespace::at(owners)
         .unwrap()
         .graph(Path::new("/g"))
         .unwrap();
     let lock = OwnerLock::try_take(&paths.lock, "app").unwrap().unwrap();
     let slot = Arc::new(graph.slot());
-    let lease = super::lease::Claimed::from_lock(lock, paths.clone()).serve_app(&slot);
+    let lease = super::serve_app(
+        tine_owner::lease::Claimed::from_lock(lock, paths.clone()),
+        &slot,
+    );
     assert!(!lease.has_endpoint());
     assert!(matches!(
         lease.endpoint_error(),
@@ -630,8 +636,8 @@ fn long_namespace_retains_the_owner_lock_without_a_command_endpoint() {
 #[test]
 #[cfg(unix)]
 fn the_namespace_is_private_and_fits_a_socket_path() {
-    use super::namespace::Namespace;
     use std::os::unix::fs::PermissionsExt;
+    use tine_owner::namespace::Namespace;
     let dir = tempfile::tempdir().unwrap();
     let owners = dir.path().join("state/owners");
     let namespace = Namespace::at(owners.clone()).unwrap();
@@ -655,7 +661,7 @@ fn the_namespace_is_private_and_fits_a_socket_path() {
     let deep = dir.path().join("d".repeat(120));
     let namespace = Namespace::at(deep).unwrap();
     let paths = namespace.graph(Path::new("/g")).unwrap();
-    assert!(super::namespace::check_socket_path(&paths.socket).is_err());
+    assert!(tine_owner::namespace::check_socket_path(&paths.socket).is_err());
 }
 
 /// AGENTS.md §2: a platform `cfg` family names every shipped target. The
@@ -663,7 +669,7 @@ fn the_namespace_is_private_and_fits_a_socket_path() {
 /// the catch-all means "not a Tine platform".
 #[test]
 fn the_namespace_names_every_shipped_target() {
-    let source = include_str!("namespace.rs");
+    let source = include_str!("../../../crates/tine-owner/src/namespace.rs");
     assert_eq!(
         source.matches("fn account_dir()").count(),
         5,
@@ -697,9 +703,18 @@ fn the_endpoint_has_no_webview_or_plugin_door() {
     for (name, source) in [
         ("add", include_str!("add.rs")),
         ("arena", include_str!("arena.rs")),
-        ("client", include_str!("client.rs")),
-        ("command_name", include_str!("command_name.rs")),
-        ("endpoint", include_str!("endpoint.rs")),
+        (
+            "client",
+            include_str!("../../../crates/tine-owner/src/client.rs"),
+        ),
+        (
+            "command_name",
+            include_str!("../../../crates/tine-owner/src/command_name.rs"),
+        ),
+        (
+            "endpoint",
+            include_str!("../../../crates/tine-owner/src/endpoint.rs"),
+        ),
         ("git_autocommit", include_str!("git_autocommit.rs")),
         (
             "git_autocommit_tests",
@@ -740,10 +755,20 @@ fn the_endpoint_has_no_webview_or_plugin_door() {
         ("git_stale_lock", include_str!("git_stale_lock.rs")),
         ("git_sync_cycle", include_str!("git_sync_cycle.rs")),
         ("git_sync_http", include_str!("git_sync/http.rs")),
-        ("lease", include_str!("lease.rs")),
-        ("lock", include_str!("lock.rs")),
+        (
+            "lease",
+            include_str!("../../../crates/tine-owner/src/lease.rs"),
+        ),
+        ("lib", include_str!("../../../crates/tine-owner/src/lib.rs")),
+        (
+            "lock",
+            include_str!("../../../crates/tine-owner/src/lock.rs"),
+        ),
         ("mod", include_str!("mod.rs")),
-        ("namespace", include_str!("namespace.rs")),
+        (
+            "namespace",
+            include_str!("../../../crates/tine-owner/src/namespace.rs"),
+        ),
         ("op_counts", include_str!("op_counts.rs")),
         ("pages", include_str!("pages.rs")),
         ("properties", include_str!("properties.rs")),
@@ -754,9 +779,18 @@ fn the_endpoint_has_no_webview_or_plugin_door() {
         ("terminal", include_str!("terminal.rs")),
         ("verbs", include_str!("verbs.rs")),
         ("window", include_str!("window.rs")),
-        ("wire", include_str!("wire.rs")),
-        ("windows", include_str!("windows.rs")),
-        ("windows_security", include_str!("windows_security.rs")),
+        (
+            "wire",
+            include_str!("../../../crates/tine-owner/src/wire.rs"),
+        ),
+        (
+            "windows",
+            include_str!("../../../crates/tine-owner/src/windows.rs"),
+        ),
+        (
+            "windows_security",
+            include_str!("../../../crates/tine-owner/src/windows_security.rs"),
+        ),
         ("write", include_str!("write.rs")),
     ] {
         assert!(
@@ -764,16 +798,18 @@ fn the_endpoint_has_no_webview_or_plugin_door() {
             "owner/{name}.rs: no Tauri command may reach the owner endpoint (PROTOCOL §6)"
         );
     }
-    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/owner");
-    let files = std::fs::read_dir(dir)
-        .unwrap()
-        .filter(|entry| {
-            let name = entry.as_ref().unwrap().file_name();
-            let name = name.to_string_lossy();
-            name.ends_with(".rs") && name != "owner_tests.rs"
-        })
-        .count();
-    assert_eq!(files, 39, "scan every owner/*.rs file");
+    let app = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    for (dir, count) in [("src/owner", 30), ("../crates/tine-owner/src", 10)] {
+        let files = std::fs::read_dir(app.join(dir))
+            .unwrap()
+            .filter(|entry| {
+                let name = entry.as_ref().unwrap().file_name();
+                let name = name.to_string_lossy();
+                name.ends_with(".rs") && name != "owner_tests.rs"
+            })
+            .count();
+        assert_eq!(files, count, "scan every {dir}/*.rs file");
+    }
     let lib = include_str!("../lib.rs");
     let start = lib.find("generate_handler![").expect("the invoke handler");
     let handlers = &lib[start..start + lib[start..].find("])").unwrap()];
@@ -883,7 +919,7 @@ fn fake_owner(socket: &Path, hello: Value, reply: Option<Value>) {
     #[cfg(unix)]
     let listener = std::os::unix::net::UnixListener::bind(socket).unwrap();
     #[cfg(windows)]
-    let listener = super::windows::Listener::bind(socket).unwrap();
+    let listener = tine_owner::windows::Listener::bind(socket).unwrap();
     std::thread::spawn(move || loop {
         let stream = match listener.accept() {
             Ok((stream, _)) => stream,
@@ -984,11 +1020,11 @@ fn a_wedged_owner_cannot_hold_the_handover_past_its_bound() {
     let (done, finished) = std::sync::mpsc::channel();
     let root = graph.root.clone();
     std::thread::spawn(move || {
-        let drafts = super::wire::Drafts {
+        let drafts = tine_owner::wire::Drafts {
             app_data: "a".into(),
             graph_id: "g".into(),
         };
-        let result = super::client::take_over(
+        let result = tine_owner::client::take_over(
             &root,
             &paths,
             drafts,
@@ -1014,7 +1050,7 @@ fn timed_out_owner_retries_wait_for_outstanding_io_workers() {
     #[cfg(unix)]
     let listener = std::os::unix::net::UnixListener::bind(&paths.socket).unwrap();
     #[cfg(windows)]
-    let listener = super::windows::Listener::bind(&paths.socket).unwrap();
+    let listener = tine_owner::windows::Listener::bind(&paths.socket).unwrap();
     let hello = owner_hello(&graph.root.display().to_string(), Some("serve"));
     let (requested, requests) = std::sync::mpsc::channel();
     let (release, released) = std::sync::mpsc::channel();
@@ -1039,10 +1075,10 @@ fn timed_out_owner_retries_wait_for_outstanding_io_workers() {
         released.recv_timeout(Duration::from_secs(5)).unwrap();
     });
     let attempt = || {
-        super::client::take_over(
+        tine_owner::client::take_over(
             &graph.root,
             &paths,
-            super::wire::Drafts {
+            tine_owner::wire::Drafts {
                 app_data: "a".into(),
                 graph_id: "g".into(),
             },
@@ -1091,7 +1127,7 @@ fn a_second_yield_is_refused_so_the_first_settles() {
         slot: slot.clone(),
         gate: Gate::new(),
         root: graph.root.clone(),
-        drafts: super::wire::Drafts {
+        drafts: tine_owner::wire::Drafts {
             app_data: graph.app_data.display().to_string(),
             graph_id: "test-graph".into(),
         },

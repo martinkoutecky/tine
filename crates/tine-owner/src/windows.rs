@@ -22,8 +22,8 @@ use windows_sys::Win32::System::Pipes::WaitNamedPipeW;
 use windows_sys::Win32::System::Threading::{GetCurrentThreadId, OpenThread, THREAD_TERMINATE};
 use windows_sys::Win32::System::IO::{CancelIoEx, CancelSynchronousIo};
 
-use super::windows_security::{self as security, Descriptor};
-use super::OwnerError;
+use crate::windows_security::{self as security, Descriptor};
+use crate::OwnerError;
 
 fn runtime() -> io::Result<&'static Runtime> {
     static RUNTIME: OnceLock<Result<Runtime, String>> = OnceLock::new();
@@ -68,13 +68,13 @@ fn create_with(path: &Path, first: bool, descriptor: &Descriptor) -> io::Result<
     }
 }
 
-pub(super) struct Listener {
+pub struct Listener {
     path: std::path::PathBuf,
     pending: Mutex<NamedPipeServer>,
 }
 
 impl Listener {
-    pub(super) fn bind(path: &Path) -> Result<Self, OwnerError> {
+    pub fn bind(path: &Path) -> Result<Self, OwnerError> {
         let descriptor = Descriptor::private(false)?;
         let deadline = Instant::now() + PREDECESSOR_WAIT;
         // The caller holds the owner lock. An occupied name can belong to a
@@ -104,7 +104,7 @@ impl Listener {
         })
     }
 
-    pub(super) fn accept(&self) -> io::Result<(Stream, ())> {
+    pub fn accept(&self) -> io::Result<(Stream, ())> {
         let mut pending = self.pending.lock().unwrap_or_else(|e| e.into_inner());
         let connected = runtime()?.block_on(async {
             tokio::time::timeout(Duration::from_millis(1), pending.connect()).await
@@ -167,7 +167,7 @@ impl Drop for State {
     }
 }
 
-pub(super) struct Stream(Arc<Mutex<State>>);
+pub struct Stream(Arc<Mutex<State>>);
 
 impl Stream {
     fn new(pipe: Pipe) -> Self {
@@ -242,19 +242,19 @@ impl Stream {
         Ok(Some(Self::new(Pipe::Client(pipe))))
     }
 
-    #[cfg(test)]
-    pub(super) fn connect(path: impl AsRef<Path>) -> io::Result<Self> {
-        Self::connect_checked(path.as_ref(), super::endpoint::IO_TIMEOUT)
+    #[cfg(any(test, feature = "test-hooks"))]
+    pub fn connect(path: impl AsRef<Path>) -> io::Result<Self> {
+        Self::connect_checked(path.as_ref(), crate::endpoint::IO_TIMEOUT)
             .map_err(|e| io::Error::other(e.to_string()))?
             .ok_or_else(|| io::ErrorKind::NotFound.into())
     }
 
-    pub(super) fn try_clone(&self) -> io::Result<Self> {
+    pub fn try_clone(&self) -> io::Result<Self> {
         Ok(Self(self.0.clone()))
     }
 
-    #[cfg(test)]
-    pub(super) fn set_nonblocking(&self, nonblocking: bool) -> io::Result<()> {
+    #[cfg(any(test, feature = "test-hooks"))]
+    pub fn set_nonblocking(&self, nonblocking: bool) -> io::Result<()> {
         self.set_read_timeout(if nonblocking {
             Some(Duration::ZERO)
         } else {
@@ -262,7 +262,7 @@ impl Stream {
         })
     }
 
-    pub(super) fn set_read_timeout(&self, timeout: Option<Duration>) -> io::Result<()> {
+    pub fn set_read_timeout(&self, timeout: Option<Duration>) -> io::Result<()> {
         self.0
             .lock()
             .unwrap_or_else(|e| e.into_inner())
@@ -270,7 +270,7 @@ impl Stream {
         Ok(())
     }
 
-    pub(super) fn set_write_timeout(&self, timeout: Option<Duration>) -> io::Result<()> {
+    pub fn set_write_timeout(&self, timeout: Option<Duration>) -> io::Result<()> {
         self.0
             .lock()
             .unwrap_or_else(|e| e.into_inner())
@@ -278,7 +278,7 @@ impl Stream {
         Ok(())
     }
 
-    pub(super) fn shutdown(&self, how: std::net::Shutdown) -> io::Result<()> {
+    pub fn shutdown(&self, how: std::net::Shutdown) -> io::Result<()> {
         // Pipes have no half-close. Tests using raw framed requests can leave
         // their write side idle while reading the owner's terminal reply.
         if how == std::net::Shutdown::Write {
@@ -410,7 +410,7 @@ impl Write for Stream {
         // whose zero-byte read at the peer can be mistaken for protocol EOF.
         let state = self.0.lock().unwrap_or_else(|e| e.into_inner());
         let pipe = state.pipe.clone().ok_or(io::ErrorKind::BrokenPipe)?;
-        let io_timeout = state.write_timeout.unwrap_or(super::endpoint::IO_TIMEOUT);
+        let io_timeout = state.write_timeout.unwrap_or(crate::endpoint::IO_TIMEOUT);
         drop(state);
         let Pipe::Server(server) = pipe.as_ref() else {
             return Ok(());
@@ -470,7 +470,7 @@ fn flush_server(server: &NamedPipeServer, io_timeout: Duration) -> io::Result<()
 /// Rust's append-only Windows handle lacks FILE_WRITE_DATA, which set_len
 /// needs. Reopen the same file object with truncate rights; never derive a
 /// path from stderr or reopen a possibly replaced startup-log pathname.
-pub(super) fn truncate_start_log(log: &std::fs::File) -> io::Result<()> {
+pub fn truncate_start_log(log: &std::fs::File) -> io::Result<()> {
     use windows_sys::Win32::Foundation::{GENERIC_WRITE, INVALID_HANDLE_VALUE};
     use windows_sys::Win32::Storage::FileSystem::{
         ReOpenFile, FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE,
@@ -538,7 +538,7 @@ mod tests {
     fn name() -> std::path::PathBuf {
         security::pipe_name(&format!(
             "{:016x}",
-            crate::settings::graph_hash(Path::new(&uuid::Uuid::new_v4().to_string()))
+            crate::graph_hash(Path::new(&uuid::Uuid::new_v4().to_string()))
         ))
         .unwrap()
     }

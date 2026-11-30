@@ -12,11 +12,11 @@ use std::time::Duration;
 use serde_json::{json, Value};
 use tine_store::{OpenOptions, Store};
 
-use super::endpoint::{After, Gate, Handler, Stop, YieldHandle, YieldRequest};
-use super::lease::{self, Claim};
-use super::wire::{ok, Drafts, ErrorBody, Request};
-use super::OwnerError;
 use crate::state::{GraphSlot, PageHostSlot};
+use tine_owner::endpoint::{After, Gate, Handler, Stop, YieldHandle, YieldRequest};
+use tine_owner::lease::{self, Claim};
+use tine_owner::wire::{ok, Drafts, ErrorBody, Request};
+use tine_owner::OwnerError;
 
 /// An owner with no request for this long exits (§4).
 const IDLE_EXIT: Duration = Duration::from_secs(30 * 60);
@@ -54,7 +54,7 @@ pub(super) fn bound_log(log: &std::fs::File, cap: u64) {
         #[cfg(unix)]
         let _ = log.set_len(0);
         #[cfg(windows)]
-        let _ = super::windows::truncate_start_log(log);
+        let _ = tine_owner::windows::truncate_start_log(log);
     }
 }
 
@@ -133,7 +133,8 @@ pub(crate) fn serve_graph(graph: &Path) -> Result<(), ServeFailure> {
         },
         stops,
     });
-    let lease = claimed.serve(lease::hello(&root, "serve"), gate.clone(), owner);
+    let lease =
+        super::endpoint_logged(claimed.serve(lease::hello(&root, "serve"), gate.clone(), owner));
     if !lease.has_endpoint() {
         stop_host(&slot, &gate);
         slot.store.close();
@@ -215,7 +216,7 @@ fn stop_sequence(slot: &GraphSlot, gate: &Gate, lease: lease::Lease, yielder: Op
     lease.seal(yielder.as_ref().map(|yielder| yielder.id));
     if let Some(yielder) = yielder {
         #[cfg(test)]
-        gate.lifecycle_boundary(super::endpoint::LifecycleBoundary::ReplyReady);
+        gate.lifecycle_boundary(tine_owner::endpoint::LifecycleBoundary::ReplyReady);
         let _ = yielder
             .verdict
             .send(Ok(ok("yield", json!({ "yielded": true }))));
@@ -226,7 +227,7 @@ fn stop_sequence(slot: &GraphSlot, gate: &Gate, lease: lease::Lease, yielder: Op
         let _ = yielder.closed.recv();
     }
     #[cfg(test)]
-    gate.lifecycle_boundary(super::endpoint::LifecycleBoundary::BeforeLeaseRelease);
+    gate.lifecycle_boundary(tine_owner::endpoint::LifecycleBoundary::BeforeLeaseRelease);
     slot.store.close();
     drop(lease);
 }
@@ -279,7 +280,7 @@ impl Handler for ServeOwner {
                 After::Continue,
             );
         }
-        let YieldArgs { drafts } = match super::wire::read_object(request.args.clone()) {
+        let YieldArgs { drafts } = match tine_owner::wire::read_object(request.args.clone()) {
             Ok(args) => args,
             Err(e) => return (Err(ErrorBody::new("bad-args", e, false)), After::Continue),
         };
@@ -298,7 +299,7 @@ impl Handler for ServeOwner {
         // answers busy and ends its own admission, so the stop it would
         // wait for can settle (review CODE-2 #1).
         if !self.gate.claim_stop() {
-            return (Err(super::endpoint::busy()), After::Continue);
+            return (Err(tine_owner::endpoint::busy()), After::Continue);
         }
         (yielder.stop(&self.stops), After::Close)
     }

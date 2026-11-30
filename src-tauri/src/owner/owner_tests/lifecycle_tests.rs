@@ -1,10 +1,10 @@
 //! Lifecycle transition boundaries; this is an out-of-line test module.
-use super::super::endpoint::LifecycleBoundary;
 use super::*;
 use std::io::{Read, Write};
 use std::sync::mpsc;
 use std::sync::Mutex;
 use std::time::Instant;
+use tine_owner::endpoint::LifecycleBoundary;
 
 pub(super) fn wait_for(mut condition: impl FnMut() -> bool) {
     let deadline = Instant::now() + Duration::from_secs(5);
@@ -58,8 +58,8 @@ fn i_e_idle_and_yield_claim_exactly_one_stop_owner() {
 pub(super) struct Serving {
     pub(super) slot: Arc<GraphSlot>,
     pub(super) gate: Arc<Gate>,
-    lease: super::super::lease::Lease,
-    stopped: mpsc::Receiver<super::super::endpoint::Stop>,
+    lease: tine_owner::lease::Lease,
+    stopped: mpsc::Receiver<tine_owner::endpoint::Stop>,
     app_data: PathBuf,
 }
 
@@ -72,7 +72,7 @@ impl Serving {
             slot: slot.clone(),
             gate: gate.clone(),
             root: graph.root.clone(),
-            drafts: super::super::wire::Drafts {
+            drafts: tine_owner::wire::Drafts {
                 app_data: graph.app_data.display().to_string(),
                 graph_id: "test-graph".into(),
             },
@@ -277,7 +277,8 @@ fn i_d_idle_endpoint_drop_never_allocates_a_wake_socket() {
     // with the real idle-drop deadline; a wake connect violates the rule
     // even if it succeeds on a developer's machine.
     assert!(
-        !include_str!("../endpoint.rs").contains("UnixStream::connect"),
+        !include_str!("../../../../crates/tine-owner/src/endpoint.rs")
+            .contains("UnixStream::connect"),
         "CODE-3 RN2: endpoint shutdown must not allocate a wake socket"
     );
     let graph = Graph::new();
@@ -296,7 +297,7 @@ fn i_d_idle_endpoint_drop_never_allocates_a_wake_socket() {
 
 #[test]
 fn disconnected_yielder_does_not_strand_coordinator() {
-    use super::super::endpoint::{Stop, YieldHandle};
+    use tine_owner::endpoint::{Stop, YieldHandle};
     let graph = Graph::new();
     let mut serving = Serving::new(&graph);
     let slot = serving.slot.clone();

@@ -2,26 +2,26 @@
 //! PROTOCOL.md`): the one process running a graph's page host, the app or a
 //! headless `tine serve`, holding the graph's owner lock and answering the
 //! command line on a per-user endpoint. The command line is a client of the
-//! owner; it never opens a page host of its own.
+//! owner; it never opens a page host of its own. The protocol itself (key,
+//! lock, frames, endpoint, lease, client) is `tine_owner`; here:
 //!
-//! - `namespace`: where the lock and endpoint live, derived from the account;
-//! - `lock`: the owner lock;
-//! - `wire`: framing and messages;
-//! - `endpoint`: the listener, its connections and its admission gate;
-//! - `lease`: lock plus endpoint, kept with the host (the app's `GraphSlot`);
-//! - `verbs`: the read verbs over a `GraphSlot`, shared by both owners;
-//! - `serve`, `client` and `terminal`: the command line's side (desktop
-//!   only): the headless owner, discovery and handover, the read commands.
+//! - `verbs`: the read verbs over a `GraphSlot`, shared by both owners, and
+//!   the app lease's answer through them;
+//! - `serve` and `terminal`: the command line's side (desktop only): the
+//!   headless owner and the read commands.
+
+use std::path::Path;
+use std::sync::Arc;
+
+use serde_json::Value;
+use tine_owner::lease::{Claimed, Lease};
+use tine_owner::wire::{Drafts, ErrorBody, Request};
+use tine_owner::OwnerError;
+
+use crate::state::GraphSlot;
 
 mod add;
 pub(crate) mod arena;
-#[cfg(desktop)]
-pub(crate) mod client;
-mod command_name;
-pub(crate) use command_name::command_name;
-#[cfg(desktop)]
-pub(crate) use command_name::set_command_name;
-pub(crate) mod endpoint;
 pub(crate) mod git_autocommit;
 pub(crate) mod git_identity;
 pub(crate) mod git_pull;
@@ -29,9 +29,6 @@ pub(crate) mod git_run;
 pub(crate) mod git_stale_lock;
 pub(crate) mod git_sync;
 pub(crate) mod git_sync_cycle;
-pub(crate) mod lease;
-pub(crate) mod lock;
-pub(crate) mod namespace;
 mod op_counts;
 mod pages;
 mod properties;
@@ -44,11 +41,6 @@ pub(crate) mod serve;
 pub(crate) mod terminal;
 pub(crate) mod verbs;
 pub(crate) mod window;
-#[cfg(windows)]
-mod windows;
-#[cfg(windows)]
-mod windows_security;
-pub(crate) mod wire;
 pub(crate) mod write;
 
 // Both exercise `serve`, `client` and `terminal`, which are desktop only.
@@ -57,52 +49,39 @@ mod output_tests;
 #[cfg(all(test, desktop))]
 mod owner_tests;
 
-/// A failure to reach or become the owner (PROTOCOL §2.3, client-side codes).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) enum OwnerError {
-    /// The namespace directory or endpoint path is not safe to use (§1).
-    Unsafe(String),
-    /// The lock call itself failed; not contention (§3.5).
-    Lock(String),
-    /// `tine serve` did not come up, or the owner's endpoint does not answer.
-    Start(String),
-    /// The owner speaks another protocol, or is not this graph's owner.
-    Protocol(String),
-    Mismatch(String),
-    /// No command line (iOS, Android), or an unshipped target.
-    #[cfg_attr(
-        any(target_os = "linux", target_os = "macos", target_os = "windows"),
-        allow(dead_code)
-    )]
-    Unsupported,
-}
-
-impl OwnerError {
-    pub(crate) fn code(&self) -> &'static str {
-        match self {
-            Self::Unsafe(_) => "owner-unsafe",
-            Self::Lock(_) => "owner-lock",
-            Self::Start(_) => "owner-start",
-            Self::Protocol(_) => "protocol",
-            Self::Mismatch(_) => "owner-mismatch",
-            Self::Unsupported => "unsupported",
-        }
+/// The app lease's requests reach the slot holding the host now.
+impl tine_owner::Answer for GraphSlot {
+    fn answer_verb(&self, request: &Request) -> Result<Value, ErrorBody> {
+        verbs::answer_verb(self, request)
     }
 }
 
-impl std::fmt::Display for OwnerError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::Unsafe(m)
-            | Self::Lock(m)
-            | Self::Start(m)
-            | Self::Protocol(m)
-            | Self::Mismatch(m) => f.write_str(m),
-            Self::Unsupported => {
-                f.write_str("the command line cannot reach a graph's owner on this platform")
-            }
-        }
+/// The app's claim at a fresh open (`tine_owner::lease::claim_for_app`); a
+/// lock call that failed is logged before the editable fallback.
+pub(crate) fn claim_for_app(
+    root: &Path,
+    drafts: Drafts,
+    bound: std::time::Duration,
+    waiting: impl FnMut(&str),
+    mut unavailable: impl FnMut(&OwnerError),
+) -> Result<Option<Claimed>, String> {
+    tine_owner::lease::claim_for_app(root, drafts, bound, waiting, |error| {
+        crate::debug::diag_private("owner-lock-unavailable", &error.to_string());
+        unavailable(error);
+    })
+}
+
+/// The app's lease for `slot`, whose host just started.
+pub(crate) fn serve_app(claimed: Claimed, slot: &Arc<GraphSlot>) -> Lease {
+    endpoint_logged(claimed.serve_app(slot, &slot.root_key))
+}
+
+/// A lease whose endpoint could not open still holds the lock; say why.
+fn endpoint_logged(lease: Lease) -> Lease {
+    if let Some(error) = lease.endpoint_error() {
+        crate::debug::diag_private("owner-endpoint-unavailable", &error.to_string());
     }
+    lease
 }
 
 #[cfg(test)]
@@ -114,31 +93,42 @@ mod platform_gate_tests {
     #[test]
     fn test_modules_that_use_desktop_only_modules_are_desktop_gated() {
         let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/owner");
-        let source = include_str!("mod.rs");
-        let mut cfg = "";
+        // The protocol crate spells the desktop alias out.
+        let sources = [
+            (include_str!("mod.rs"), "#[cfg(desktop)]"),
+            (
+                include_str!("../../../crates/tine-owner/src/lib.rs"),
+                "#[cfg(not(any(target_os = \"android\", target_os = \"ios\")))]",
+            ),
+        ];
         let mut desktop_only = Vec::new();
         let mut test_modules = Vec::new();
-        for line in source.lines().map(str::trim) {
-            if line.starts_with("#[cfg") {
-                cfg = line;
-                continue;
-            }
-            let Some(name) = line
-                .strip_prefix("pub(crate) mod ")
-                .or_else(|| line.strip_prefix("mod "))
-                .and_then(|rest| rest.strip_suffix(';'))
-            else {
+        for (source, desktop) in sources {
+            let mut cfg = "";
+            for line in source.lines().map(str::trim) {
+                if line.starts_with("#[cfg") {
+                    cfg = line;
+                    continue;
+                }
+                let Some(name) = line
+                    .strip_prefix("pub(crate) mod ")
+                    .or_else(|| line.strip_prefix("pub mod "))
+                    .or_else(|| line.strip_prefix("mod "))
+                    .and_then(|rest| rest.strip_suffix(';'))
+                else {
+                    cfg = "";
+                    continue;
+                };
+                if cfg == desktop {
+                    desktop_only.push(name);
+                } else if cfg.contains("test") {
+                    test_modules.push((name, cfg));
+                }
                 cfg = "";
-                continue;
-            };
-            if cfg == "#[cfg(desktop)]" {
-                desktop_only.push(name);
-            } else if cfg.contains("test") {
-                test_modules.push((name, cfg));
             }
-            cfg = "";
         }
         assert!(desktop_only.contains(&"serve"), "{desktop_only:?}");
+        assert!(desktop_only.contains(&"client"), "{desktop_only:?}");
         assert!(test_modules.iter().any(|(name, _)| *name == "owner_tests"));
         for (name, cfg) in test_modules {
             let mut text =
@@ -161,5 +151,56 @@ mod platform_gate_tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn windows_and_unix_enable_the_shared_owner_protocol() {
+        let source = include_str!("serve.rs");
+        let function = &source[source.find("fn serve_graph(").unwrap()..];
+        let before_claim = &function[..function.find("lease::claim(").unwrap()];
+        assert!(!before_claim.contains("OwnerError::Unsupported"));
+        assert!(include_str!("../../../crates/tine-owner/src/windows.rs")
+            .contains("first_pipe_instance(first)"));
+        assert!(!include_str!("../../../crates/tine-owner/src/client.rs")
+            .contains("Err(OwnerError::Unsupported)"));
+    }
+    #[test]
+    fn desktop_exclusion_names_all_five_targets() {
+        let source = include_str!("../../../crates/tine-owner/src/namespace.rs");
+        let production = &source[..source.find("#[cfg(test)]\nmod tests").unwrap()];
+        for os in ["linux", "macos", "windows", "ios", "android"] {
+            assert!(production.contains(&format!("target_os = \"{os}\"")));
+        }
+        let recovery = include_str!("../owner_protection.rs");
+        let cfgs: Vec<_> = recovery
+            .match_indices("fn recovery_instructions(")
+            .map(|(at, _)| {
+                let head = &recovery[..at];
+                &head[head.rfind("#[cfg(").unwrap()..]
+            })
+            .collect();
+        for os in ["linux", "macos", "windows", "ios", "android"] {
+            assert_eq!(
+                cfgs.iter()
+                    .filter(|cfg| cfg.contains(&format!("target_os = \"{os}\"")))
+                    .count(),
+                1,
+                "one recovery policy per shipped target: {os}"
+            );
+        }
+        let start = production
+            .find("#[cfg(target_os = \"windows\")]\nfn account_dir")
+            .expect("Windows takes an account-wide owner lock, independently of single-instance");
+        let arm = &production[start..];
+        let arm = &arm[..arm.find("\n}\n").unwrap()];
+        assert!(arm.contains("SHGetKnownFolderPath"));
+        assert!(arm.contains("FOLDERID_LocalAppData"));
+        assert!(arm.contains("join(\"tine-owners\")"));
+        assert!(!arm.contains("std::env"));
+        assert!(!arm.contains("Unsupported"));
+        let mobile = production
+            .find("#[cfg(any(target_os = \"ios\", target_os = \"android\"))]\nfn account_dir")
+            .expect("mobile exclusion is one process per sandboxed app");
+        assert!(production[mobile..].contains("Err(OwnerError::Unsupported)"));
     }
 }

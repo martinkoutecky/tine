@@ -1604,7 +1604,7 @@ note = "Disposable quick-share build output or experimental webview seed/stage; 
 mutations = "directory_durability::sync_directory_entry=1, fs::create_dir_all=1"
 
 [[site]]
-file = "src-tauri/src/file_lock.rs"
+file = "crates/tine-files/src/file_lock.rs"
 fn = "open_lock_file"
 domain = "app"
 guard = ""
@@ -1694,7 +1694,7 @@ note = "Migration of application identifier data directories; graph content is n
 mutations = "fs::create_dir_all=1, fs::remove_dir_all=2"
 
 [[site]]
-file = "src-tauri/src/owner/client.rs"
+file = "crates/tine-owner/src/client.rs"
 fn = "spawn_serve"
 domain = "app"
 guard = ""
@@ -1704,7 +1704,7 @@ note = "Owner subprocess logs under the private application owner namespace."
 mutations = "File::create=1, OpenOptions::new=1"
 
 [[site]]
-file = "src-tauri/src/owner/endpoint.rs"
+file = "crates/tine-owner/src/endpoint.rs"
 fn = "Endpoint::bind"
 domain = "app"
 guard = ""
@@ -1714,7 +1714,7 @@ note = "Private application owner socket path lifecycle, not graph data."
 mutations = "fs::remove_file=1"
 
 [[site]]
-file = "src-tauri/src/owner/endpoint.rs"
+file = "crates/tine-owner/src/endpoint.rs"
 fn = "Endpoint::drop"
 domain = "app"
 guard = ""
@@ -1724,7 +1724,7 @@ note = "Private application owner socket path lifecycle, not graph data."
 mutations = "fs::remove_file=1"
 
 [[site]]
-file = "src-tauri/src/owner/endpoint.rs"
+file = "crates/tine-owner/src/endpoint.rs"
 fn = "send"
 domain = "primitive"
 guard = ""
@@ -1814,7 +1814,7 @@ note = "SB1: graph and selected Git metadata directory witnesses plus the shared
 mutations = "fs::remove_file=1"
 
 [[site]]
-file = "src-tauri/src/owner/lock.rs"
+file = "crates/tine-owner/src/lock.rs"
 fn = "OwnerLock::describe"
 domain = "app"
 guard = ""
@@ -1824,7 +1824,7 @@ note = "Private owner namespace lock record; lock file opened/updated under owne
 mutations = ".set_len=1"
 
 [[site]]
-file = "src-tauri/src/owner/lock.rs"
+file = "crates/tine-owner/src/lock.rs"
 fn = "OwnerLock::try_take"
 domain = "app"
 guard = ""
@@ -1834,7 +1834,7 @@ note = "Private owner namespace lock record; lock file opened/updated under owne
 mutations = ".create=1, .write=1, OpenOptions::new=1"
 
 [[site]]
-file = "src-tauri/src/owner/namespace.rs"
+file = "crates/tine-owner/src/namespace.rs"
 fn = "create_private"
 domain = "app"
 guard = ""
@@ -1844,17 +1844,17 @@ note = "Private application owner namespace setup (Unix permissions 0700), inclu
 mutations = ".create=2"
 
 [[site]]
-file = "src-tauri/src/owner/namespace.rs"
+file = "crates/tine-owner/src/namespace.rs"
 fn = "repair_private"
 domain = "app"
 guard = ""
-test = "src-tauri/src/owner/namespace.rs#explicit_permission_repair_keeps_the_held_inode_and_refuses_symlinks"
+test = "crates/tine-owner/src/namespace.rs#explicit_permission_repair_keeps_the_held_inode_and_refuses_symlinks"
 oracle = false
 note = "Explicit Unix owner-directory permission repair opens O_DIRECTORY|O_NOFOLLOW, verifies the current uid, and tightens the same held directory inode to 0700. OpenOptions is read-only; no graph content or held lock inode is replaced."
 mutations = "OpenOptions::new=1"
 
 [[site]]
-file = "src-tauri/src/owner/windows_security.rs"
+file = "crates/tine-owner/src/windows_security.rs"
 fn = "create_directory"
 domain = "app"
 guard = ""
@@ -1864,7 +1864,7 @@ note = "Account-derived LocalAppData/tine/owners coordination directories only, 
 mutations = "CreateDirectoryW=1"
 
 [[site]]
-file = "src-tauri/src/owner/windows.rs"
+file = "crates/tine-owner/src/windows.rs"
 fn = "truncate_start_log"
 domain = "app"
 guard = ""
@@ -1894,7 +1894,7 @@ note = "Conservative Write match on clipboard subprocess stdin, terminal or IPC 
 mutations = ".write_all=1"
 
 [[site]]
-file = "src-tauri/src/owner/wire.rs"
+file = "crates/tine-owner/src/wire.rs"
 fn = "write_frame"
 domain = "primitive"
 guard = ""

@@ -8,12 +8,12 @@ use tine_core::outline_kernel::{apply, KeySource, OutlineNode, Place, Verb};
 use tine_store::EditKind;
 
 use super::verbs::{internal, journal_day, journal_write_page, whole_graph, Diag};
-use super::wire::ErrorBody;
 use super::write::{
     block_at_mut, creation_turn, handle_page, outline_refused, page_turn, parse_handle, refused,
     resolve_on, store_refused, write_page_in_turn, Planned,
 };
 use crate::state::GraphSlot;
+use tine_owner::wire::ErrorBody;
 
 #[derive(Deserialize)]
 struct Args {

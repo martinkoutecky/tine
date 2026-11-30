@@ -10,25 +10,22 @@ use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
 
-use super::lease::Claimed;
-use super::lock::OwnerLock;
-use super::namespace::{GraphPaths, Namespace};
-use super::wire::{Drafts, ErrorBody};
-use super::OwnerError;
+use crate::lease::Claimed;
+use crate::lock::OwnerLock;
+use crate::namespace::{GraphPaths, Namespace};
+use crate::wire::{Drafts, ErrorBody};
+use crate::OwnerError;
 
 /// How long discovery waits for a started `tine serve` to answer.
 const START_WAIT: Duration = Duration::from_secs(10);
 
 /// A wedged owner must not hold a CLI process forever. Expiring this wait
 /// never cancels admitted work, retries a write, or grants the owner lease.
-const REPLY_WAIT: Duration = Duration::from_secs(60);
-
-// A write that spends its wait in line reaches its caller as `page-busy`.
-const _: () = assert!(crate::owner::write::TURN_WAIT.as_secs() < REPLY_WAIT.as_secs());
+pub const REPLY_WAIT: Duration = Duration::from_secs(60);
 
 /// Why a call got no answer from the owner.
 #[derive(Debug)]
-pub(crate) enum Failure {
+pub enum Failure {
     /// The owner answered with an error.
     Owner(ErrorBody),
     /// No owner could be reached or became the owner.
@@ -39,22 +36,24 @@ pub(crate) enum Failure {
 }
 
 #[cfg(any(unix, windows))]
-pub(crate) use local::{dial, dial_with, Conn};
+use local::dial_with;
+#[cfg(any(unix, windows))]
+pub use local::{dial, Conn};
 
 #[cfg(any(unix, windows))]
 mod local {
     use super::*;
     #[cfg(windows)]
-    use crate::owner::windows::Stream;
+    use crate::windows::Stream;
     use std::io::{self, BufRead, BufReader, Read};
     #[cfg(unix)]
     use std::os::unix::net::UnixStream as Stream;
 
-    use crate::owner::endpoint::IO_TIMEOUT;
-    use crate::owner::wire::{self, Hello, Reply, Request, PROTOCOL, REPLY_CAP, REQUEST_CAP};
+    use crate::endpoint::IO_TIMEOUT;
+    use crate::wire::{self, Hello, Reply, Request, PROTOCOL, REPLY_CAP, REQUEST_CAP};
 
     /// A connection to a graph's owner, past the handshake.
-    pub(crate) struct Conn {
+    pub struct Conn {
         reader: BufReader<Stream>,
         writer: Stream,
         next: u64,
@@ -135,7 +134,7 @@ mod local {
     }
 
     /// `Ok(None)`: no endpoint listens there (none, or a dead one's path).
-    pub(crate) fn dial(socket: &Path, root: &Path) -> Result<Option<Conn>, OwnerError> {
+    pub fn dial(socket: &Path, root: &Path) -> Result<Option<Conn>, OwnerError> {
         dial_with(socket, root, IO_TIMEOUT, None)
     }
 
@@ -211,7 +210,7 @@ mod local {
 
     impl Conn {
         /// One request and its reply.
-        pub(crate) fn call(&mut self, verb: &str, args: Value) -> Result<Value, Failure> {
+        pub fn call(&mut self, verb: &str, args: Value) -> Result<Value, Failure> {
             let id = self.next;
             self.next += 1;
             let request = Request {
@@ -289,9 +288,9 @@ mod local {
 }
 
 /// Reach `root`'s owner, starting `tine serve` when nobody answers (§3.4).
-pub(crate) fn connect(root: &Path) -> Result<Conn, OwnerError> {
+pub fn connect(root: &Path) -> Result<Conn, OwnerError> {
     let paths = Namespace::resolve()?.graph(root)?;
-    super::namespace::check_socket_path(&paths.socket)?;
+    crate::namespace::check_socket_path(&paths.socket)?;
     if let Some(conn) = dial(&paths.socket, root)? {
         return Ok(conn);
     }
@@ -321,9 +320,9 @@ pub(crate) fn connect(root: &Path) -> Result<Conn, OwnerError> {
 }
 
 /// Reach `root`'s owner if one answers; never starts one.
-pub(crate) fn connect_existing(root: &Path) -> Result<Option<Conn>, OwnerError> {
+pub fn connect_existing(root: &Path) -> Result<Option<Conn>, OwnerError> {
     let paths = Namespace::resolve()?.graph(root)?;
-    super::namespace::check_socket_path(&paths.socket)?;
+    crate::namespace::check_socket_path(&paths.socket)?;
     dial(&paths.socket, root)
 }
 
@@ -363,7 +362,7 @@ fn spawn_serve(root: &Path, paths: &GraphPaths) -> Result<(), OwnerError> {
     {
         use std::os::windows::process::CommandExt;
         use windows_sys::Win32::System::Threading::{CREATE_NEW_PROCESS_GROUP, DETACHED_PROCESS};
-        super::windows::detach_stdio().map_err(start)?;
+        crate::windows::detach_stdio().map_err(start)?;
         command.creation_flags(DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP);
     }
     command.spawn().map_err(start)?;
@@ -401,7 +400,7 @@ impl Drop for HandoverFlight {
 /// The app's handover (§4): ask the `tine serve` owning `root` to yield,
 /// then take the lock itself once serve has exited (the reply is never
 /// permission). Waits up to `bound`, reporting serve's progress.
-pub(crate) fn take_over(
+pub fn take_over(
     root: &Path,
     paths: &GraphPaths,
     drafts: Drafts,
@@ -446,7 +445,6 @@ pub(crate) fn take_over(
             Ok(Some(lock)) => return Ok(Some(Claimed::from_lock(lock, paths.clone()))),
             Ok(None) => {}
             Err(error) => {
-                crate::debug::diag_private("owner-lock-unavailable", &error.to_string());
                 unavailable(&error);
                 return Ok(None);
             }
@@ -464,7 +462,7 @@ pub(crate) fn take_over(
             return Err(format!(
                 "Tine's command line is still finishing its work on this graph ({progress}). \
                  Try again in a moment, or stop it with `{} serve --stop {}`.",
-                super::command_name(),
+                crate::command_name(),
                 root.display()
             ));
         }
@@ -501,7 +499,7 @@ fn refusal_text(body: &ErrorBody) -> String {
             "Tine's command line owns this graph with a different \
             application-data directory, so its unsaved work could not be recovered here. \
             Stop it with `{} serve --stop`, then open the graph again.",
-            super::command_name()
+            crate::command_name()
         ),
         "app-owner" => app_owner_refusal(),
         _ => body.message.clone(),
