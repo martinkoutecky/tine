@@ -1,4 +1,22 @@
 pub mod tine_outline
+pub mod tine_outline::block_identity
+pub struct tine_outline::block_identity::Pasted
+pub tine_outline::block_identity::Pasted::claims: alloc::vec::Vec<alloc::string::String>
+pub tine_outline::block_identity::Pasted::collapsed: bool
+pub tine_outline::block_identity::Pasted::id: core::option::Option<alloc::string::String>
+pub tine_outline::block_identity::Pasted::raw: alloc::string::String
+pub tine_outline::block_identity::Pasted::removed: bool
+impl core::cmp::PartialEq for tine_outline::block_identity::Pasted
+pub fn tine_outline::block_identity::Pasted::eq(&self, &tine_outline::block_identity::Pasted) -> bool
+impl core::fmt::Debug for tine_outline::block_identity::Pasted
+pub fn tine_outline::block_identity::Pasted::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_outline::block_identity::Pasted
+impl serde_core::ser::Serialize for tine_outline::block_identity::Pasted
+pub fn tine_outline::block_identity::Pasted::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub fn tine_outline::block_identity::authored_id<'a>(impl core::iter::traits::collect::IntoIterator<Item = (&'a str, &'a str)>) -> core::option::Option<&'a str>
+pub fn tine_outline::block_identity::claim(&str, bool) -> tine_outline::block_identity::Pasted
+pub fn tine_outline::block_identity::folded<'a>(impl core::iter::traits::collect::IntoIterator<Item = (&'a str, &'a str)>) -> bool
+pub fn tine_outline::block_identity::paste(&str, bool, &mut dyn core::ops::function::FnMut(&str) -> bool) -> tine_outline::block_identity::Pasted
 pub mod tine_outline::block_regions
 pub mod tine_outline::block_regions::json_value
 pub fn tine_outline::block_regions::json_value::deserialize<'de, D: serde_core::de::Deserializer<'de>>(D) -> core::result::Result<serde_json::value::Value, <D as serde_core::de::Deserializer>::Error>

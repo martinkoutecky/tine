@@ -1018,6 +1018,31 @@ function __tine_raw_parse_journal_format_json(text, pattern) {
 }
 
 /**
+ * A pasted block's final raw, the id it claims and its fold
+ * (`tine_outline::block_identity::paste`): `held(id)` answers whether another
+ * block holds the id as read. JSON `{raw, id, claims, removed, collapsed}`.
+ * O(block bytes) per removed row, plus one.
+ * @param {string} raw
+ * @param {boolean} is_org
+ * @param {Function} held
+ * @returns {string}
+ */
+function __tine_raw_paste_block_identity(raw, is_org, held) {
+    let deferred2_0;
+    let deferred2_1;
+    try {
+        const ptr0 = passStringToWasm0(raw, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.paste_block_identity(ptr0, len0, is_org, held);
+        deferred2_0 = ret[0];
+        deferred2_1 = ret[1];
+        return getStringFromWasm0(ret[0], ret[1]);
+    } finally {
+        wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
+    }
+}
+
+/**
  * PDF reader/writer asset identity. O(path bytes), no parse or filesystem I/O.
  * @param {string} path
  * @returns {string}
@@ -1443,6 +1468,10 @@ function __wbg_get_imports() {
         __wbg___wbindgen_copy_to_typed_array_c5728021fabd0236: function(arg0, arg1, arg2) {
             new Uint8Array(arg2.buffer, arg2.byteOffset, arg2.byteLength).set(getArrayU8FromWasm0(arg0, arg1));
         },
+        __wbg___wbindgen_is_falsy_863e44ed68df4b26: function(arg0) {
+            const ret = !arg0;
+            return ret;
+        },
         __wbg___wbindgen_is_null_6d937fbfb6478470: function(arg0) {
             const ret = arg0 === null;
             return ret;
@@ -1468,6 +1497,10 @@ function __wbg_get_imports() {
         __wbg___wbindgen_throw_ea4887a5f8f9a9db: function(arg0, arg1) {
             throw new Error(getStringFromWasm0(arg0, arg1));
         },
+        __wbg_call_5575218572ead796: function() { return handleError(function (arg0, arg1, arg2) {
+            const ret = arg0.call(arg1, arg2);
+            return ret;
+        }, arguments); },
         __wbg_error_93e15b0debaf64cc: function(arg0, arg1) {
             console.error(getStringFromWasm0(arg0, arg1));
         },
@@ -1917,6 +1950,7 @@ export const parse_block_bundle_json = __tineGuard("parse_block_bundle_json", __
 export const parse_block_json = __tineGuard("parse_block_json", __tine_raw_parse_block_json);
 export const parse_inline_json = __tineGuard("parse_inline_json", __tine_raw_parse_inline_json);
 export const parse_journal_format_json = __tineGuard("parse_journal_format_json", __tine_raw_parse_journal_format_json);
+export const paste_block_identity = __tineGuard("paste_block_identity", __tine_raw_paste_block_identity);
 export const pdf_asset_file = __tineGuard("pdf_asset_file", __tine_raw_pdf_asset_file);
 export const pdf_asset_key = __tineGuard("pdf_asset_key", __tine_raw_pdf_asset_key);
 export const property_line_json = __tineGuard("property_line_json", __tine_raw_property_line_json);

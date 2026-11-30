@@ -8,6 +8,7 @@ import {
   type ClipboardPayloadData,
 } from "./clipboard";
 import { buildClipboardPayload, deleteBlock, ensurePageLoaded, flushPage, insertOutlineAfter, loadFeed, markDirty, pageByName, pasteClipboardPayload, sanitizeOutlineIdsForPaste, redo, resetStore, setRaw, toggleUndoRedoMode, undo } from "./document";
+import { insertOutlineWithEdit } from "./document/edits/blocks";
 import { forgetPage, reloadPage } from "./document/workingSet";
 import { historyPageOnlyMode } from "./document/history";
 import { loadSingle } from "./document/workingSet";
@@ -21,9 +22,6 @@ import { setToasts, toasts } from "./toasts";
 import { parseOutline } from "./editor/outline";
 import { bindTestHost } from "./document/host/wiring.test.support";
 import { installDiskHost } from "./diskHost.test.support";
-import { clipboardCollapsed, clipboardIdsForBlock } from "./document/edits/paste";
-import { HIDE_ID, splitProps } from "./editor/properties";
-import developReads from "./fixtures/paste-develop-reads.json";
 import { storable_property_value } from "./render/wasm/lsdoc_wasm.js";
 
 const HOST = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -231,24 +229,26 @@ describe("clipboard payload insertion and identity validation", () => {
       { page: "Offscreen", kind: "page", blocks: [] }, null,
     ]);
     const nodes = parseOutline(`- duplicate\n  id:: ${ID1}\n- new\n  id:: ${ID2}`);
-    const clean = await sanitizeOutlineIdsForPaste(HOST, nodes);
-    expect(clean?.map((node) => node.raw)).toEqual(["duplicate", `new\nid:: ${ID2}`]);
+    const clean = (await sanitizeOutlineIdsForPaste(HOST, nodes))!;
+    expect(clean.held).toEqual([ID1]);
     expect(backend().resolveBlocks).toHaveBeenCalledWith([ID1, ID2]);
+    insertOutlineWithEdit(HOST, clean.nodes, null, "paste", "after", clean.held);
+    expect(roots("Target").slice(1).map((id) => doc.byId[id].raw)).toEqual(["duplicate", `new\nid:: ${ID2}`]);
   });
   it("bounds ordinary paste ID lookup and preserves uncertain IDs only when lookup succeeds", async () => {
     await seed([page("Target", [block(HOST, "host")])]);
     const nodes = Array.from({ length: 129 }, (_, n) => ({ raw: `item\nid:: ${bulkId(n)}`, children: [] }));
     const clean = await sanitizeOutlineIdsForPaste(HOST, nodes);
-    expect(clean).toHaveLength(129);
+    expect(clean?.nodes).toHaveLength(129);
     expect(vi.mocked(backend().resolveBlocks).mock.calls.map(([ids]) => ids.length)).toEqual([128, 1]);
   });
-  it("strips all ordinary-paste IDs when a later lookup chunk fails", async () => {
+  // C175: a failed lookup removes no row on an uncertain answer; the paste inserts nothing and reports.
+  it("pastes nothing when a later ordinary-paste lookup chunk fails", async () => {
     await seed([page("Target", [block(HOST, "host")])]);
     const nodes = Array.from({ length: 129 }, (_, n) => ({ raw: `item\nid:: ${bulkId(n)}`, children: [] }));
     vi.mocked(backend().resolveBlocks).mockImplementationOnce(async (ids) => ids.map(() => null))
       .mockRejectedValueOnce(new Error("lookup failed"));
-    const clean = await sanitizeOutlineIdsForPaste(HOST, nodes);
-    expect(clean?.every((node) => node.raw === "item")).toBe(true);
+    await expect(sanitizeOutlineIdsForPaste(HOST, nodes)).rejects.toThrow("lookup failed");
     expect(vi.mocked(backend().resolveBlocks).mock.calls.map(([ids]) => ids.length)).toEqual([128, 1]);
   });
 
@@ -335,32 +335,42 @@ describe("clipboard payload insertion and identity validation", () => {
     expect(persistedOwners).toHaveLength(1);
   });
 
-  it.each([
-    ["duplicate in graph", [ID1], async () => {
-      vi.mocked(backend().resolveBlocks).mockResolvedValue([{ page: "Elsewhere", kind: "page", blocks: [] }]);
-    }],
-    ["resolveBlocks error", [ID1], async () => {
-      vi.mocked(backend().resolveBlocks).mockRejectedValue(new Error("offline"));
-    }],
-  ])("strips every id on %s", async (_label, expectedIds, arrange) => {
+  it("strips the id a duplicate in the graph holds", async () => {
     await seed([page("Source", [block(ID1, `source\nid:: ${ID1}`)]), page("Target", [block(HOST, "")])]);
     const payload = buildClipboardPayload([ID1])!;
     await record("cut", "- source", payload);
     deleteBlock(ID1);
-    await arrange();
+    vi.mocked(backend().resolveBlocks).mockResolvedValue([{ page: "Elsewhere", kind: "page", blocks: [] }]);
 
     await paste();
 
-    for (const id of expectedIds) expect(doc.byId[id]).toBeUndefined();
+    expect(doc.byId[ID1]).toBeUndefined();
     expect(doc.byId[roots("Target")[0]].raw).toBe("source");
   });
 
-  it("strips all ids for duplicate-within-payload, malformed, and cross-graph grants", async () => {
-    const cases: Array<{ raw: string; child?: ClipboardBlock; graph?: string }> = [
-      { raw: `root\nid:: ${ID1}`, child: { raw: `child\nid:: ${ID1}`, sourceFormat: "md", children: [] } },
-      { raw: `root\nid:: ${ID1}`, child: { raw: `child\nid:: ${ID1.toUpperCase()}`, sourceFormat: "md", children: [] } },
-      { raw: "root\nid:: definitely-not-a-uuid" },
-      { raw: `root\nid:: ${ID1}`, graph: "/another-graph" },
+  // C175: a cut whose lookup fails pastes nothing; the blocks stay in the clipboard and a retry pastes them.
+  it("pastes nothing on a resolveBlocks error, and a retry pastes the blocks", async () => {
+    await seed([page("Source", [block(ID1, `source\nid:: ${ID1}`)]), page("Target", [block(HOST, "")])]);
+    const payload = buildClipboardPayload([ID1])!;
+    await record("cut", "- source", payload);
+    deleteBlock(ID1);
+    vi.mocked(backend().resolveBlocks).mockRejectedValueOnce(new Error("offline"));
+
+    await expect(paste()).rejects.toThrow("offline");
+    expect(roots("Target")).toEqual([HOST]);
+
+    await paste();
+    expect(doc.byId[roots("Target")[0]].raw).toBe(`source\nid:: ${ID1}`);
+  });
+
+  // A duplicate within the payload is removed from the later block (document order) and makes the cut a copy;
+  // a malformed id no block holds moves with its row (C176); a cross-graph grant is a copy.
+  it("copies duplicate-within-payload and cross-graph grants, and moves a malformed id", async () => {
+    const cases: Array<{ raw: string; child?: ClipboardBlock; graph?: string; raws: string[] }> = [
+      { raw: `root\nid:: ${ID1}`, child: { raw: `child\nid:: ${ID1}`, sourceFormat: "md", children: [] }, raws: [`root\nid:: ${ID1}`, "child"] },
+      { raw: `root\nid:: ${ID1}`, child: { raw: `child\nid:: ${ID1.toUpperCase()}`, sourceFormat: "md", children: [] }, raws: [`root\nid:: ${ID1}`, "child"] },
+      { raw: "root\nid:: definitely-not-a-uuid", raws: ["root\nid:: definitely-not-a-uuid"] },
+      { raw: `root\nid:: ${ID1}`, graph: "/another-graph", raws: [`root\nid:: ${ID1}`] },
     ];
     for (const [index, sample] of cases.entries()) {
       resetStore();
@@ -376,6 +386,8 @@ describe("clipboard payload insertion and identity validation", () => {
 
       expect(doc.byId[ID1]).toBeUndefined();
       expect(roots("Target")).toHaveLength(1);
+      const root = doc.byId[roots("Target")[0]];
+      expect([root.raw, ...root.children.map((child) => doc.byId[child].raw)]).toEqual(sample.raws);
     }
   });
 
@@ -482,14 +494,17 @@ describe("clipboard payload insertion and identity validation", () => {
     deleteBlock(ID1);
     vi.mocked(backend().resolveBlocks).mockRejectedValueOnce(new Error("first validation fails"));
 
-    await paste();
+    await expect(paste()).rejects.toThrow("first validation fails");
     expect(peekClipboardPayload()?.op).toBe("copy");
-    const first = roots("Target")[0];
-    expect(first).not.toBe(ID1);
+    expect(roots("Target")).toEqual([HOST]);
 
+    const first = (await paste())!;
+    expect(first).not.toBe(ID1);
     await paste(first);
     expect(doc.byId[ID1]).toBeUndefined();
     expect(roots("Target")).toHaveLength(2);
+    // The second copy's id is held by the first: one block claims it.
+    expect(roots("Target").map((id) => doc.byId[id].raw)).toEqual([`source\nid:: ${ID1}`, "source"]);
   });
 
   it("strips identity when undo restores the cut originals before paste", async () => {
@@ -508,7 +523,8 @@ describe("clipboard payload insertion and identity validation", () => {
     expect(doc.byId[pasted].raw).toBe("source");
   });
 
-  it("copy-paste strips every id while preserving exact structure, raws, and collapse", async () => {
+  // C174: a copy keeps an id no block holds, with fresh live keys.
+  it("copy-paste keeps ids no block holds while preserving exact structure, raws, and collapse", async () => {
     await seed([page("Target", [block(HOST, "")])]);
     await record("copy", "- root", {
       blocks: [{
@@ -523,9 +539,9 @@ describe("clipboard payload insertion and identity validation", () => {
 
     const root = doc.byId[roots("Target")[0]];
     const child = doc.byId[root.children[0]];
-    expect(root.raw).toBe("root line\nsecond line\ncollapsed:: true");
+    expect(root.raw).toBe(`root line\nsecond line\ncollapsed:: true\nid:: ${ID1}`);
     expect(root.collapsed).toBe(true);
-    expect(child.raw).toBe("child\ncustom:: value");
+    expect(child.raw).toBe(`child\ncustom:: value\nid:: ${ID2}`);
     expect(doc.byId[ID1]).toBeUndefined();
     expect(doc.byId[ID2]).toBeUndefined();
   });
@@ -644,51 +660,18 @@ describe("clipboard payload insertion and identity validation", () => {
     expect(storable_property_value(typed(4096))).toBe("z".repeat(4096));
   });
 
-  // Acceptance 10: which ids a pasted block claims (the ordinary paste's lookup, the cut's id check) and whether
-  // it is folded are develop's reads (`620594a9d`), recorded from develop's wasm on the generated family: C114 P1's
-  // gaps, U+001A after the parser's padding or after NBSP, U+3000, BOM, U+2003, U+2028 or VT, NEL, NBSP and BOM
-  // edges, empty and padded-empty rows, upper case, duplicates, both formats.
-  it("reads a pasted block's ids and fold as develop does", () => {
-    expect(developReads.length).toBe(313);
-    const wrong = developReads.flatMap(({ format, raw, ids, collapsed }) => {
-      const pasted = { raw, sourceFormat: format as Format, children: [] };
-      const read = { ids: clipboardIdsForBlock(pasted), collapsed: clipboardCollapsed(pasted) };
-      return JSON.stringify(read) === JSON.stringify({ ids, collapsed }) ? [] : [JSON.stringify({ raw, ids, collapsed, read })];
-    });
-    expect(wrong).toEqual([]);
-  });
-
-  // ... so an ordinary paste drops an id row exactly when develop's lookup hits, against a holder of the bare
-  // UUID or of a padded spelling (`\u00a0\u001a<uuid>`, which develop looks up as `\u001a<uuid>`).
-  it.each(["md", "org"] as const)("an ordinary %s paste drops an id row exactly when develop's lookup hits", async (format) => {
-    const U = "aaaaaaaa-0000-4000-8000-000000000001";
-    const cases = developReads.filter((c) => c.format === format && c.ids.length);
-    for (const holder of [U, `\u00a0\u001a${U}`, `\u001a${U}`]) {
-      await seed([page("Target", [block(HOST, "host")], { format })]);
-      vi.mocked(backend().resolveBlocks).mockImplementation(async (ids) =>
-        ids.map((id) => id === holder.toLowerCase() ? { page: "Elsewhere", kind: "page", blocks: [] } : null));
-      const out = (await sanitizeOutlineIdsForPaste(HOST, cases.map(({ raw }) => ({ raw, children: [] }))))!;
-      const wrong = cases.flatMap(({ raw, ids }, n) => {
-        const hit = ids.some((id) => id.toLowerCase() === holder.toLowerCase());
-        return out[n].raw === (hit ? splitProps(raw, HIDE_ID, format).visible : raw) ? [] : [JSON.stringify({ holder, raw })];
-      });
-      expect(wrong).toEqual([]);
-    }
-  });
-
-  // C171: the cut's id check reads `id::\u001a` as develop does (`\u001a`) and `id::` as ``; neither is a UUID, so
-  // a cut of either reaches the grant and pastes as a copy, its id row left behind.
+  // An empty id row claims no id: a cut of it moves, keeping its key and its row (C176).
   it.each([
     ["md", "item\nid::"], ["md", "item\nid::\u001a"],
     ["org", "item\n:PROPERTIES:\n:id:\n:END:"], ["org", "item\n:PROPERTIES:\n:id:\u001a\n:END:"],
-  ] as const)("a %s cut of the empty id row %j pastes as a copy", async (format, raw) => {
+  ] as const)("a %s cut of the empty id row %j moves with its row", async (format, raw) => {
     await seed([page("Source", [block(ID1, raw)], { format }), page("Target", [block(HOST, "")], { format })]);
     await record("cut", "- item", buildClipboardPayload([ID1])!);
     deleteBlock(ID1);
     const inserted = (await paste())!;
-    expect(inserted).not.toBe(ID1);
-    expect(doc.byId[inserted].raw).toBe("item");
-    expect(toasts().some((toast) => /references.*will not follow/i.test(toast.message))).toBe(true);
+    expect(inserted).toBe(ID1);
+    expect(doc.byId[inserted].raw).toBe(raw);
+    expect(toasts().some((toast) => /references.*will not follow/i.test(toast.message))).toBe(false);
     expect(backend().resolveBlocks).not.toHaveBeenCalled();
   });
 

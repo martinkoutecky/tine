@@ -8,6 +8,7 @@
 //! `tine-core`, `tine-store` and `lsdoc-wasm` re-export these modules; nothing
 //! includes these files by `#[path]`.
 
+pub mod block_identity;
 pub mod block_regions;
 pub mod block_text;
 pub mod edit_kind;

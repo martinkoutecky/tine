@@ -1,5 +1,6 @@
 //! One integration executable; module names retain each source suite in test filters.
 
+mod block_identity;
 mod cell_property_spelling;
 mod drawer_delimiters;
 mod f2_merge;

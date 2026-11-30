@@ -46,13 +46,12 @@ impl SnapshotBlockIndex {
     // base updates those tree paths without copying all N base entries.
 
     pub(super) fn authored_id(block: &DocBlock) -> Option<&str> {
-        block
-            .projection()
-            .properties()
-            .iter()
-            .find(|(key, _)| key.trim().eq_ignore_ascii_case("id"))
-            .map(|(_, value)| value.as_str())
-            .filter(|id| !id.is_empty())
+        let properties = block.projection().properties();
+        tine_outline::block_identity::authored_id(
+            properties
+                .iter()
+                .map(|(key, value)| (key.as_str(), value.as_str())),
+        )
     }
 
     pub(super) fn for_each_block_id<'a>(doc: &'a Document, mut visit: impl FnMut(BlockKey<'a>)) {

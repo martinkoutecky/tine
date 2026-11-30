@@ -111,6 +111,19 @@ pub fn storable_property_value(value: &str) -> String {
     tine_outline::block_text::storable(value)
 }
 
+/// A pasted block's final raw, the id it claims and its fold
+/// (`tine_outline::block_identity::paste`): `held(id)` answers whether another
+/// block holds the id as read. JSON `{raw, id, claims, removed, collapsed}`.
+/// O(block bytes) per removed row, plus one.
+#[wasm_bindgen]
+pub fn paste_block_identity(raw: &str, is_org: bool, held: &js_sys::Function) -> String {
+    let pasted = tine_outline::block_identity::paste(raw, is_org, &mut |id| {
+        held.call1(&JsValue::NULL, &JsValue::from_str(id))
+            .is_ok_and(|answer| answer.is_truthy())
+    });
+    serde_json::to_string(&pasted).unwrap()
+}
+
 /// The same page-property edit used by the native owner and the page form.
 #[wasm_bindgen]
 pub fn page_parts_with_property(

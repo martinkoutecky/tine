@@ -22,9 +22,17 @@ export const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
 // 0.5% above the vendored 1,562,761) for lsdoc v0.5.13's drawer spans and the
 // writers' guards that use them (about 2.9k); dropping a sort, a collect and a
 // trim saved 4.6k of the first build's overshoot.
+// 2026-11-29, one reader of a block's id and fold: the parser ceiling moved to
+// 1,580,800 and the core ceiling to 4,826,600 (about 0.5% above the measured
+// 1,572,626 and 4,804,306) for crates/tine-outline/src/block_identity.rs, the
+// reopen read paste and the native reader share, and its window export (about
+// 5.3k in the parser module, 4.8k in core; stubbing the read alone gives back
+// 5.2k). A derived struct is 0.3k smaller than a tuple or `json!`; dropping the
+// line-ending normalization (0.4k) or the no-key prefilter (0.1k) would change
+// the read or its cost, and no smaller trim reaches the old ceilings.
 export const wasmArtifacts = [
-  { dir: "src/render/wasm", feature: null, maxBytes: 1_570_000 },
-  { dir: "src/render/wasm-core", feature: "core", maxBytes: 4_799_968 },
+  { dir: "src/render/wasm", feature: null, maxBytes: 1_580_800 },
+  { dir: "src/render/wasm-core", feature: "core", maxBytes: 4_826_600 },
 ];
 
 /** The one size check for a vendored module, used before regeneration writes

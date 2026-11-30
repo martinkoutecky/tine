@@ -14,7 +14,7 @@
 // initialization is pending, deferring structural identity reads until ready.
 
 import { createSignal } from "solid-js";
-import init, { parse_block_bundle_json, parse_inline_json, edit_block_regions_json, editor_text_json, editor_offset_of_raw, raw_byte_of_editor, editor_text_join, block_may_have_logbook, hide_policy_hides, outline_apply_json, outline_reads_json, outline_max_depth, removal_refs_json, lsdoc_tag, __tineReinstantiate } from "./wasm/lsdoc_wasm.js";
+import init, { parse_block_bundle_json, parse_inline_json, edit_block_regions_json, editor_text_json, editor_offset_of_raw, raw_byte_of_editor, editor_text_join, block_may_have_logbook, hide_policy_hides, outline_apply_json, outline_reads_json, outline_max_depth, removal_refs_json, paste_block_identity, lsdoc_tag, __tineReinstantiate } from "./wasm/lsdoc_wasm.js";
 import { WASM_B64, LSDOC_TAG } from "./wasm/lsdoc_wasm_bytes";
 import type { Block, MacroInline, Inline } from "./ast";
 import { ParseRetention } from "./parseRetention";
@@ -251,6 +251,15 @@ export function editorTextJoin(visible: string, hidden: string, format: "md" | "
 /** Whether kernel hide `policy` (JSON) hides property `key`. */
 export function hidePolicyHides(policy: string, key: string, properties: readonly (readonly [string, string])[]): boolean {
   return hide_policy_hides(policy, key, JSON.stringify(properties));
+}
+/** A pasted block's final raw and what it claims (`tine_outline::block_identity::paste`, the one reader of a block's
+ *  id and fold, which reopen uses): while the id it claims is `held` (asked with the id as read), that id's row is
+ *  removed and the block read again. `claims` lists the ids it claimed in turn; `id` is the one it ends with.
+ *  O(block bytes) per removed row, plus one. */
+export type PastedBlock = { raw: string; id: string | null; claims: string[]; removed: boolean; collapsed: boolean };
+export function pastedBlock(raw: string, format: "md" | "org", held: (id: string) => boolean): PastedBlock {
+  if (!parserReady()) throw new Error("Clipboard paste refused: parser is not ready");
+  return JSON.parse(paste_block_identity(raw, format === "org", held)) as PastedBlock;
 }
 /** One outline-kernel verb (`outline::apply`); see `document/kernel.ts`. */
 export function outlineApply(request: string): string {

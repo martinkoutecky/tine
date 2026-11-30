@@ -1,5 +1,6 @@
 //! Imported-forest insertion, shared by the window and command line.
 use super::*;
+use crate::block_identity;
 
 #[cfg(test)]
 mod tests {
@@ -88,8 +89,11 @@ mod tests {
 }
 
 /// The window's createOutline / insertOutlineBeside / insertOutlineChildren.
-/// Keys are allocated in pre-order; identity collision checks follow the old
-/// child-first import order. Every descendant inherits from the same anchor.
+/// Keys are allocated in pre-order. An id is held when `live_ids` names it
+/// (the window's loaded blocks and graph lookup), a block of the target page
+/// claims it, or an earlier block of the outline claims it, in document order
+/// (a block before its children); a held id's row is removed as paste removes
+/// it ([`block_identity::paste`]). Every descendant inherits from the same anchor.
 pub(super) fn insert_outline(
     cx: &mut Cx,
     place: &Place,
@@ -159,8 +163,8 @@ pub(super) fn insert_outline(
         live_ids.iter().map(|id| id.to_lowercase()).collect();
     for page in cx.pages {
         for block in page.blocks.values() {
-            if let Some(id) = block_regions::parse(&block.raw, page.format.is_org()).id {
-                ids.insert(id.value.trim().to_lowercase());
+            if let Some(id) = block_identity::claim(&block.raw, page.format.is_org()).id {
+                ids.insert(id.to_lowercase());
             }
         }
     }
@@ -176,24 +180,17 @@ pub(super) fn insert_outline(
         if host.is_none() && cx.pages.iter().any(|p| p.blocks.contains_key(&key)) {
             return Err(Reason::Incomplete);
         }
+        let format = cx.txs[t].base.format;
+        let pasted = block_identity::paste(&node.raw, format.is_org(), &mut |id| {
+            ids.contains(&id.to_lowercase())
+        });
+        if let Some(id) = &pasted.id {
+            ids.insert(id.to_lowercase());
+        }
+        let mut raw = pasted.raw;
         let mut children = Vec::new();
         for child in &node.children {
             children.push(create(cx, t, child, inherited, ids, None)?);
-        }
-        let format = cx.txs[t].base.format;
-        let mut raw = node.raw.clone();
-        if let Some(id) = block_regions::parse(&raw, format.is_org()).id {
-            if !ids.insert(id.value.trim().to_lowercase()) {
-                raw = editor_text::split(
-                    &raw,
-                    format.is_org(),
-                    &HidePolicy::Keys {
-                        keys: vec!["id".into()],
-                        norm: false,
-                    },
-                )
-                .visible;
-            }
         }
         if let Some((_, hidden)) = host {
             raw = join(&raw, hidden, format)?;
@@ -203,10 +200,7 @@ pub(super) fn insert_outline(
                 raw = raw_with_order_list_type(&raw, Some(value), format)?;
             }
         }
-        let collapsed = block_regions::parse(&raw, format.is_org())
-            .properties
-            .iter()
-            .any(|p| p.primary && p.key.eq_ignore_ascii_case("collapsed") && p.value == "true");
+        let collapsed = block_identity::claim(&raw, format.is_org()).collapsed;
         cx.txs[t].insert(key.clone(), Block { raw, children });
         cx.txs[t].collapsed.insert(key.clone(), collapsed);
         Ok(key)

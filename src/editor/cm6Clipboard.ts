@@ -68,12 +68,12 @@ export function cm6Clipboard(ctx: ClipboardContext) {
     const rawAtPaste = v.state.doc.toString(), pageAtPaste = host.page;
     const owner = graphOwner(() => available(v) && v.state.doc.toString() === rawAtPaste
       && node(ctx.id)?.page === pageAtPaste);
-    const insert = (prepared: OutlineNode[] | null) => {
-      if (!prepared?.length || !owner()) return;
+    const insert = (prepared: Awaited<ReturnType<typeof sanitizeOutlineIdsForPaste>>) => {
+      if (!prepared?.nodes.length || !owner()) return;
       // One gesture (og-enter-family-1109): the text as typed and the pasted outline are written together,
       // once the kernel has answered; a refusal or a parser failure writes neither.
-      const lastId = insertEditorOutline(ctx.id, prepared, ctx.stage(rawAtPaste), tag, { children: asChildren, hide: ctx.hiddenProperties,
-        tooDeep: msg("editor-block-pasted-outline-is-too-deep"), refused: msg("editor-block-pasted-outline-was-refused") });
+      const lastId = insertEditorOutline(ctx.id, prepared.nodes, ctx.stage(rawAtPaste), tag, { children: asChildren, hide: ctx.hiddenProperties,
+        tooDeep: msg("editor-block-pasted-outline-is-too-deep"), refused: msg("editor-block-pasted-outline-was-refused"), held: prepared.held });
       if (!asChildren && lastId && node(lastId)) runGridOutline(ctx.cell, () => startEditing(lastId, node(lastId).raw.length));
     };
     const prepared = sanitizeOutlineIdsForPaste(ctx.id, nodes);

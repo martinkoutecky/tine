@@ -285,6 +285,14 @@ export function parse_inline_json(raw: string, is_org: boolean): string;
 export function parse_journal_format_json(text: string, pattern: string): string;
 
 /**
+ * A pasted block's final raw, the id it claims and its fold
+ * (`tine_outline::block_identity::paste`): `held(id)` answers whether another
+ * block holds the id as read. JSON `{raw, id, claims, removed, collapsed}`.
+ * O(block bytes) per removed row, plus one.
+ */
+export function paste_block_identity(raw: string, is_org: boolean, held: Function): string;
+
+/**
  * PDF reader/writer asset identity. O(path bytes), no parse or filesystem I/O.
  */
 export function pdf_asset_file(path: string): string;
@@ -462,6 +470,7 @@ export interface InitOutput {
     readonly parse_block_json: (a: number, b: number, c: number) => [number, number];
     readonly parse_inline_json: (a: number, b: number, c: number) => [number, number];
     readonly parse_journal_format_json: (a: number, b: number, c: number, d: number) => [number, number];
+    readonly paste_block_identity: (a: number, b: number, c: number, d: any) => [number, number];
     readonly pdf_asset_file: (a: number, b: number) => [number, number];
     readonly pdf_asset_key: (a: number, b: number, c: number) => [number, number];
     readonly property_line_json: (a: number, b: number) => [number, number];
