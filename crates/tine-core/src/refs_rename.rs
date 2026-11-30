@@ -1075,21 +1075,14 @@ fn query_edits(
                 continue;
             };
             let token = &raw[range.clone()];
-            let spelled = match family {
-                FormFamily::Tql => crate::query::print::sql_string(&to),
-                FormFamily::Edn => og_token_spelling(token, &to),
-            };
+            let reading = crate::refs::renamed_site_reading(&name, &to);
+            let spelled = query_token_spelling(family, token, &reading);
             let (range, spelled) = if let Some(at) = token.find(&name).filter(|_| !name.is_empty())
             {
-                // Only the name's core is replaced; its padding stays.
-                let core = crate::block_regions::name_run(&name, 0..name.len());
-                let prefix = &token[..at + core.start];
-                let suffix = &token[at + core.end..];
-                if spelled == format!("{prefix}{to}{suffix}") {
-                    (
-                        range.start + at + core.start..range.start + at + core.end,
-                        to.to_string(),
-                    )
+                let prefix = &token[..at];
+                let suffix = &token[at + name.len()..];
+                if spelled == format!("{prefix}{reading}{suffix}") {
+                    (range.start + at..range.start + at + name.len(), reading)
                 } else {
                     (range, spelled)
                 }
@@ -1118,27 +1111,26 @@ fn query_edits(
     edits
 }
 
-/// An OG DSL page-name token respelled for `to`, keeping its form and the
-/// padding inside its brackets or quotes.
-pub(crate) fn og_token_spelling(token: &str, to: &str) -> String {
+/// A query's page-name token spelled to read as `reading` (the site's
+/// [`renamed_site_reading`](crate::refs::renamed_site_reading)), keeping its
+/// form. The writer and the model check share it.
+pub(crate) fn query_token_spelling(family: FormFamily, token: &str, reading: &str) -> String {
+    match family {
+        FormFamily::Tql => crate::query::print::sql_string(reading),
+        FormFamily::Edn => og_token_spelling(token, reading),
+    }
+}
+
+/// An OG DSL page-name token respelled for `to`, keeping its form.
+fn og_token_spelling(token: &str, to: &str) -> String {
     use crate::query::print::{quote_str, word};
-    let padded = |open: usize, close: &str| {
-        let inner = token
-            .get(open..)
-            .and_then(|t| t.strip_suffix(close))
-            .unwrap_or_default();
-        let core = crate::block_regions::name_run(inner, 0..inner.len());
-        format!("{}{to}{}", &inner[..core.start], &inner[core.end..])
-    };
     if token.starts_with("\"[[") {
-        quote_str(&format!("[[{}]]", padded(3, "]]\"")))
+        quote_str(&format!("[[{to}]]"))
     } else if token.starts_with("[[") {
-        format!("[[{}]]", padded(2, "]]"))
+        format!("[[{to}]]")
     } else if token.starts_with('#') {
         tag_for(to)
-    } else if token.starts_with('"') {
-        quote_str(&padded(1, "\""))
-    } else if to.starts_with(['#', ':', '[', '"']) || to.contains(',') {
+    } else if token.starts_with('"') || to.starts_with(['#', ':', '[', '"']) || to.contains(',') {
         quote_str(to)
     } else {
         word(to)

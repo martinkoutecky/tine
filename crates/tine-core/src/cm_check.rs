@@ -251,7 +251,9 @@ impl<'a> Rename<'a> {
         for (at, native, name) in q.tokens.iter().rev() {
             let n = self.mapped_name(name);
             if n != *name {
-                argument.replace_range(*at..at + native.len(), &query_token(family, native, &n));
+                let reading = crate::refs::renamed_site_reading(name, &n);
+                let token = crate::refs::rename::query_token_spelling(family, native, &reading);
+                argument.replace_range(*at..at + native.len(), &token);
             }
         }
         let legal =
@@ -369,17 +371,10 @@ fn spell(rename: &Rename, site: &Site, name: &str) -> Option<String> {
 fn query_spelling(rename: &Rename, site: &Site, name: &str) -> Option<String> {
     let (q, _) = site.within.as_ref()?;
     let family = FormFamily::for_macro_name(&q.name);
+    let reading = crate::refs::renamed_site_reading(&site.name, name);
     rename
         .macro_legal(q)
-        .then(|| query_token(family, &site.native, name))
-}
-
-/// A query token respelled for `name`, keeping its form.
-fn query_token(family: FormFamily, native: &str, name: &str) -> String {
-    match family {
-        FormFamily::Tql => tine_query::print::sql_string(name),
-        FormFamily::Edn => crate::refs::rename::og_token_spelling(native, name),
-    }
+        .then(|| crate::refs::rename::query_token_spelling(family, &site.native, &reading))
 }
 
 /// Lean `siteResult` (the site only; dispositions are reports, not P2). The
@@ -396,14 +391,13 @@ fn site_result(rename: &Rename, skip: bool, s: &Site) -> Site {
     if n == s.name {
         return s.into_owned();
     }
-    // The new name takes the old name's core; its padding stays (a padded
-    // `[[ Old ]]` reads as ` Old `).
-    let core = crate::block_regions::name_run(&s.name, 0..s.name.len());
     let k = if s.kind == SiteKind::PropertyKey {
         crate::refs::rename::property_key_spelling(&n).map(|k| (k.clone(), k))
     } else {
-        let padded = format!("{}{n}{}", &s.name[..core.start], &s.name[core.end..]);
-        Some((padded, n.into_owned()))
+        Some((
+            crate::refs::renamed_site_reading(&s.name, &n),
+            n.into_owned(),
+        ))
     };
     match k.and_then(|(k, n)| spell(rename, &s, &n).map(|raw| (k, raw))) {
         Some((k, raw)) => Site {

@@ -104,6 +104,15 @@ pub fn renamed_site_name<'a>(
     pinned_site(name, days, || renamed_page_name(name, pages))
 }
 
+/// The name a rewritten site reads as: `observed` with its core (its
+/// [`name_run`](crate::block_regions::name_run)) replaced by `to`, its
+/// whitespace edges kept. The one answer: the model check expects it, and the
+/// writers that spell a whole token (a query argument, a file stem) spell it.
+pub(crate) fn renamed_site_reading(observed: &str, to: &str) -> String {
+    let core = crate::block_regions::name_run(observed, 0..observed.len());
+    format!("{}{to}{}", &observed[..core.start], &observed[core.end..])
+}
+
 /// The day pin, the one answer for every site a rename writes (a page name, a
 /// property key, a query argument): `rename` answers a site's new spelling,
 /// and a site spelled as a day (the graph's one date answer,

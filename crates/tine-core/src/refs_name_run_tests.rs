@@ -133,3 +133,86 @@ fn a_rename_keeps_a_namespace_childs_padding_and_leaves_asset_links() {
         assert_eq!(rename(text, true), text, "{text:?}");
     }
 }
+
+/// Forms a whole token spells, `{n}` the padded name: TQL literals, OG
+/// strings whose edge is an escape, Org `file:` stems (plain and percent
+/// encoded). Rows without `{n}` are taken once.
+const TOKENS: &[(bool, &str)] = &[
+    (false, "{{tine-query @page and name = '{n}'}}"),
+    (true, "{{tine-query @page and name = '{n}'}}"),
+    (false, "{{query (page \"Old\\t\")}}"),
+    (false, "{{query (page \"\\tOld\")}}"),
+    (false, "{{query (page \"\\u0020Old\")}}"),
+    (false, "{{query (page \"Old\\u0020\")}}"),
+    (false, "{{query (and \"[[Old\\t]]\")}}"),
+    (true, "{{query (page \"Old\\n\")}}"),
+    (true, "[[file:./{n}.org]]"),
+    (true, "[[file:{n}.org][lbl]]"),
+    (true, "[[file:Old%20.org]]"),
+    (true, "[[file:%20Old.org]]"),
+];
+
+/// The writer and the model check give one answer to what a rewritten site
+/// reads as: for every form of both tables, padding and context, the model
+/// check accepts the rename writer's text, and the writer renamed the site or
+/// reported it.
+#[test]
+fn the_model_check_accepts_what_the_writer_writes_at_every_padded_site() {
+    use crate::cm_check::{expected, matches, observe, Expect, Rename};
+    let names = FileNameFormat::TripleLowbar;
+    let mut cases = 0;
+    let mut wrong = Vec::new();
+    let forms =
+        (FORMS.iter().chain(TOKENS).map(|f| (f, false))).chain(VALUES.iter().map(|f| (f, true)));
+    for (&(org, form), value) in forms {
+        let paddings = if form.contains("{n}") {
+            PADDINGS
+        } else {
+            &PADDINGS[..1]
+        };
+        let format = if org {
+            crate::model::Format::Org
+        } else {
+            crate::model::Format::Md
+        };
+        let (literal, stem) = (form.contains("tine-query"), form.contains("{n}.org"));
+        for &(lead, trail) in paddings {
+            let form = form
+                .replace("{n}", &format!("{lead}Old{trail}"))
+                .replace("{s}", "Old");
+            for &to in NEW_NAMES {
+                let pages = HashMap::from([("old".to_owned(), to.to_owned())]);
+                for context in contexts(org, value) {
+                    let text = context.replace("{f}", &form);
+                    cases += 1;
+                    let written = super::rename_proposal(&text, org, &pages, names).unwrap();
+                    let rename = Rename::new("Old", to, None, names);
+                    let content = observe(&text, format, names);
+                    let file = Expect::File {
+                        content: &content,
+                        skip: false,
+                    };
+                    let want = expected(&rename, format, file);
+                    let accepted = matches(&want, &observe(&written.text, format, names), false);
+                    // A padded literal or stem keeps its padding, as a link does.
+                    let padded = format!("{lead}{to}{trail}");
+                    let kept = if !written.unrealized.is_empty() {
+                        true
+                    } else if literal {
+                        written.text.contains(&format!("'{padded}'"))
+                    } else if stem {
+                        let stem = crate::model::encode_page_name(&padded, names);
+                        written.text.contains(&format!("{stem}.org"))
+                    } else {
+                        true
+                    };
+                    if !accepted || !kept || (written.text == text && written.unrealized.is_empty())
+                    {
+                        wrong.push((text, to, written.text, accepted));
+                    }
+                }
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{} of {cases}: {wrong:#?}", wrong.len());
+}

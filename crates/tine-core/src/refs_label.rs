@@ -93,15 +93,19 @@ pub(crate) fn retained_inner<T>(
 }
 
 /// An Org file stem must remain a parser-reported file link, and decode
-/// through the graph's codec to the new name. A delimiter in the encoded
-/// stem that destroys that link has no spelling here (O7).
+/// through the graph's codec to the stem's
+/// [`renamed_site_reading`](crate::refs::renamed_site_reading) for `to`. A
+/// delimiter in the encoded stem that destroys that link has no spelling here
+/// (O7).
 pub(crate) fn file_stem_spelling(
     node: &str,
     to: &str,
     names: tine_config::FileNameFormat,
 ) -> Option<String> {
     let run = crate::model::org_file_link_stem(node)?;
-    let spelling = crate::model::encode_page_name(to, names);
+    let old = crate::model::decode_page_name(&node[run.clone()], names);
+    let to = crate::refs::renamed_site_reading(&old, to);
+    let spelling = crate::model::encode_page_name(&to, names);
     let candidate = format!("{}{}{}", &node[..run.start], spelling, &node[run.end..]);
     let reading = |text: &str| {
         let mut block = crate::doc::DocBlock::new(text);
