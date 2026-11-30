@@ -1010,28 +1010,6 @@ function __tine_raw_asset_rel_path(url) {
 }
 
 /**
- * The id a block's raw claims and its fold, as reopen reads them
- * (`tine_outline::block_identity::claim`): JSON `{id, collapsed}`. One parse.
- * @param {string} raw
- * @param {boolean} is_org
- * @returns {string}
- */
-function __tine_raw_block_claim_json(raw, is_org) {
-    let deferred2_0;
-    let deferred2_1;
-    try {
-        const ptr0 = passStringToWasm0(raw, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-        const len0 = WASM_VECTOR_LEN;
-        const ret = wasm.block_claim_json(ptr0, len0, is_org);
-        deferred2_0 = ret[0];
-        deferred2_1 = ret[1];
-        return getStringFromWasm0(ret[0], ret[1]);
-    } finally {
-        wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
-    }
-}
-
-/**
  * Parser-boundary negative-only prefilter; true still needs drawer ownership.
  * @param {string} raw
  * @returns {boolean}
@@ -1709,34 +1687,6 @@ function __tine_raw_outline_max_depth() {
 }
 
 /**
- * What an `insert_outline` paste must still ask (`outline::paste_ids`), over
- * the request `outline_apply_json` takes: `{lookup: {ids, lookups}}`,
- * `{ready: {lookups}}` or `{refused: reason}`.
- * @param {string} request
- * @returns {string}
- */
-function __tine_raw_outline_paste_ids_json(request) {
-    let deferred3_0;
-    let deferred3_1;
-    try {
-        const ptr0 = passStringToWasm0(request, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-        const len0 = WASM_VECTOR_LEN;
-        const ret = wasm.outline_paste_ids_json(ptr0, len0);
-        var ptr2 = ret[0];
-        var len2 = ret[1];
-        if (ret[3]) {
-            ptr2 = 0; len2 = 0;
-            throw takeFromExternrefTable0(ret[2]);
-        }
-        deferred3_0 = ptr2;
-        deferred3_1 = len2;
-        return getStringFromWasm0(ptr2, len2);
-    } finally {
-        wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
-    }
-}
-
-/**
  * The blocks an outline verb reads (`Verb::reads`), as `[{key, subtree}]`, so
  * the window can send only those (DESIGN §5.3, §8).
  * @param {string} verb
@@ -2038,40 +1988,6 @@ function __tine_raw_parse_journal_format_json(text, pattern) {
         return getStringFromWasm0(ret[0], ret[1]);
     } finally {
         wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
-    }
-}
-
-/**
- * A private paste's blocks `raws_json` (`[raw]`, document order) against
- * `lookups_json` (`tine_outline::block_identity::Lookups`):
- * `{lookup: [id], lookups}` (ask, then call again), `{refused: "id_held"}` or
- * `{pasted: [{raw, built, id, collapsed, removed}], lookups}`. Cost:
- * `block_identity::plan`'s.
- * @param {string} raws_json
- * @param {boolean} is_org
- * @param {string} lookups_json
- * @returns {string}
- */
-function __tine_raw_paste_plan_json(raws_json, is_org, lookups_json) {
-    let deferred4_0;
-    let deferred4_1;
-    try {
-        const ptr0 = passStringToWasm0(raws_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-        const len0 = WASM_VECTOR_LEN;
-        const ptr1 = passStringToWasm0(lookups_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-        const len1 = WASM_VECTOR_LEN;
-        const ret = wasm.paste_plan_json(ptr0, len0, is_org, ptr1, len1);
-        var ptr3 = ret[0];
-        var len3 = ret[1];
-        if (ret[3]) {
-            ptr3 = 0; len3 = 0;
-            throw takeFromExternrefTable0(ret[2]);
-        }
-        deferred4_0 = ptr3;
-        deferred4_1 = len3;
-        return getStringFromWasm0(ptr3, len3);
-    } finally {
-        wasm.__wbindgen_free(deferred4_0, deferred4_1, 1);
     }
 }
 
@@ -2437,27 +2353,6 @@ function __tine_raw_split_linkable_property(value) {
     var v2 = getArrayJsValueFromWasm0(ret[0], ret[1]).slice();
     wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
     return v2;
-}
-
-/**
- * The value a row holding `value` reads back, what both property writers
- * write (`tine_outline::block_text::storable`). O(value bytes).
- * @param {string} value
- * @returns {string}
- */
-function __tine_raw_storable_property_value(value) {
-    let deferred2_0;
-    let deferred2_1;
-    try {
-        const ptr0 = passStringToWasm0(value, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-        const len0 = WASM_VECTOR_LEN;
-        const ret = wasm.storable_property_value(ptr0, len0);
-        deferred2_0 = ret[0];
-        deferred2_1 = ret[1];
-        return getStringFromWasm0(ret[0], ret[1]);
-    } finally {
-        wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
-    }
 }
 
 /**
@@ -2993,7 +2888,6 @@ function __tineHandleMethods(Handle, Raw, name) {
 }
 export const absent_link_is_journal = __tineGuard("absent_link_is_journal", __tine_raw_absent_link_is_journal);
 export const asset_rel_path = __tineGuard("asset_rel_path", __tine_raw_asset_rel_path);
-export const block_claim_json = __tineGuard("block_claim_json", __tine_raw_block_claim_json);
 export const block_may_have_logbook = __tineGuard("block_may_have_logbook", __tine_raw_block_may_have_logbook);
 export const block_reference_names = __tineGuard("block_reference_names", __tine_raw_block_reference_names);
 export const builtin_macro = __tineGuard("builtin_macro", __tine_raw_builtin_macro);
@@ -3029,7 +2923,6 @@ export const nested_reference_names = __tineGuard("nested_reference_names", __ti
 export const ordered_list_glyph = __tineGuard("ordered_list_glyph", __tine_raw_ordered_list_glyph);
 export const outline_apply_json = __tineGuard("outline_apply_json", __tine_raw_outline_apply_json);
 export const outline_max_depth = __tineGuard("outline_max_depth", __tine_raw_outline_max_depth);
-export const outline_paste_ids_json = __tineGuard("outline_paste_ids_json", __tine_raw_outline_paste_ids_json);
 export const outline_reads_json = __tineGuard("outline_reads_json", __tine_raw_outline_reads_json);
 export const page_alias_spellings = __tineGuard("page_alias_spellings", __tine_raw_page_alias_spellings);
 export const page_file_format = __tineGuard("page_file_format", __tine_raw_page_file_format);
@@ -3043,7 +2936,6 @@ export const parse_block_bundle_json = __tineGuard("parse_block_bundle_json", __
 export const parse_block_json = __tineGuard("parse_block_json", __tine_raw_parse_block_json);
 export const parse_inline_json = __tineGuard("parse_inline_json", __tine_raw_parse_inline_json);
 export const parse_journal_format_json = __tineGuard("parse_journal_format_json", __tine_raw_parse_journal_format_json);
-export const paste_plan_json = __tineGuard("paste_plan_json", __tine_raw_paste_plan_json);
 export const pdf_asset_file = __tineGuard("pdf_asset_file", __tine_raw_pdf_asset_file);
 export const pdf_asset_key = __tineGuard("pdf_asset_key", __tine_raw_pdf_asset_key);
 export const property_line_json = __tineGuard("property_line_json", __tine_raw_property_line_json);
@@ -3060,7 +2952,6 @@ export const search_query_json = __tineGuard("search_query_json", __tine_raw_sea
 export const search_spans_json = __tineGuard("search_spans_json", __tine_raw_search_spans_json);
 export const search_substring_spans_json = __tineGuard("search_substring_spans_json", __tine_raw_search_substring_spans_json);
 export const split_linkable_property = __tineGuard("split_linkable_property", __tine_raw_split_linkable_property);
-export const storable_property_value = __tineGuard("storable_property_value", __tine_raw_storable_property_value);
 export const task_checkbox_state = __tineGuard("task_checkbox_state", __tine_raw_task_checkbox_state);
 export const tine_key_aliases = __tineGuard("tine_key_aliases", __tine_raw_tine_key_aliases);
 export class BrowserGraph extends __tine_raw_BrowserGraph {

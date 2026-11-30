@@ -298,7 +298,7 @@
    }
   },
   {
-   "name": "insert outline: live and repeated ids drop in document order, a block before its children",
+   "name": "insert outline: live and repeated ids drop child first",
    "page": {
     "name": "P",
     "format": "md",
@@ -346,11 +346,11 @@
       },
       {
        "key": "n1",
-       "raw": "next\nid:: 00000000-0000-4000-8000-000000000001",
+       "raw": "next",
        "children": [
         {
          "key": "n2",
-         "raw": "child"
+         "raw": "child\nid:: 00000000-0000-4000-8000-000000000001"
         }
        ]
       }

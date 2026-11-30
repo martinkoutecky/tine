@@ -14,7 +14,7 @@
 // initialization is pending, deferring structural identity reads until ready.
 
 import { createSignal } from "solid-js";
-import init, { parse_block_bundle_json, parse_inline_json, edit_block_regions_json, editor_text_json, editor_offset_of_raw, raw_byte_of_editor, editor_text_join, block_may_have_logbook, hide_policy_hides, outline_apply_json, outline_reads_json, outline_max_depth, removal_refs_json, block_claim_json, paste_plan_json, outline_paste_ids_json, lsdoc_tag, __tineReinstantiate } from "./wasm/lsdoc_wasm.js";
+import init, { parse_block_bundle_json, parse_inline_json, edit_block_regions_json, editor_text_json, editor_offset_of_raw, raw_byte_of_editor, editor_text_join, block_may_have_logbook, hide_policy_hides, outline_apply_json, outline_reads_json, outline_max_depth, removal_refs_json, lsdoc_tag, __tineReinstantiate } from "./wasm/lsdoc_wasm.js";
 import { WASM_B64, LSDOC_TAG } from "./wasm/lsdoc_wasm_bytes";
 import type { Block, MacroInline, Inline } from "./ast";
 import { ParseRetention } from "./parseRetention";
@@ -251,36 +251,6 @@ export function editorTextJoin(visible: string, hidden: string, format: "md" | "
 /** Whether kernel hide `policy` (JSON) hides property `key`. */
 export function hidePolicyHides(policy: string, key: string, properties: readonly (readonly [string, string])[]): boolean {
   return hide_policy_hides(policy, key, JSON.stringify(properties));
-}
-/** The id a block's raw claims (none: null) and its fold, as reopen reads them (`tine_outline::block_identity::claim`,
- *  the one reader of a block's id and fold). One parse. */
-export function blockClaim(raw: string, format: "md" | "org"): { id: string | null; collapsed: boolean } {
-  if (!parserReady()) throw new Error("Clipboard paste refused: parser is not ready");
-  return JSON.parse(block_claim_json(raw, format === "org"));
-}
-/** One paste's ids between its asks (`block_identity::Lookups`): the caller adds what it learned to `held` and
- *  `asked` (lower case); the rest is the kernel's and passes back as it came. */
-export type PasteLookups = { held?: string[]; asked?: string[] };
-/** `lookups` once the ids `asked` (lower case) were answered: `held` those of them some block holds. */
-export function answeredLookups(lookups: PasteLookups, asked: readonly string[], held: Iterable<string>): PasteLookups {
-  return { ...lookups, held: [...(lookups.held ?? []), ...held], asked: [...(lookups.asked ?? []), ...asked] };
-}
-/** A pasted block as written: its raw with at most one row removed, what it claims and its fold. */
-export type PastedBlock = { raw: string; built: string; id: string | null; collapsed: boolean; removed: boolean };
-export type PastePlan =
-  | { lookup: string[]; lookups: PasteLookups }
-  | { refused: "id_held" }
-  | { pasted: PastedBlock[]; lookups: PasteLookups };
-/** Paste's rule for a private paste's blocks (`block_identity::plan`, document order): the ids still to ask, a
- *  refusal, or each block as pasted. At most two parses per block over all the asks. */
-export function pastePlan(raws: readonly string[], format: "md" | "org", lookups: PasteLookups): PastePlan {
-  if (!parserReady()) throw new Error("Clipboard paste refused: parser is not ready");
-  return JSON.parse(paste_plan_json(JSON.stringify(raws), format === "org", JSON.stringify(lookups))) as PastePlan;
-}
-/** What an `insert_outline` paste (request JSON as for `outlineApply`) must still ask (`outline::paste_ids`). */
-export function outlinePasteIds(request: string): string {
-  if (!parserReady()) throw new Error("Structural edit refused: parser is not ready");
-  return outline_paste_ids_json(request);
 }
 /** One outline-kernel verb (`outline::apply`); see `document/kernel.ts`. */
 export function outlineApply(request: string): string {

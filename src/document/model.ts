@@ -3,7 +3,6 @@ import { createStore, produce, reconcile, unwrap } from "solid-js/store";
 import { batch, createRoot, createMemo, createSignal, untrack } from "solid-js";
 import { ChangeKeyRegistry } from "../changeKeyRegistry";
 import { acceptedBlockIdentityClaims, existingBlockId } from "../blockIdentity";
-import { blockClaim } from "../render/parse";
 import { graphMeta } from "../graphSession";
 import { graphConfigUnreadable } from "../graphConfig";
 import { ownerPath, resolvedTarget } from "../pageIndex";
@@ -356,30 +355,9 @@ export function hasLoadedIdentityCollision(incomingIds: readonly string[]): bool
   return loadedIdentityCollisions(incomingIds).size > 0;
 }
 
-// The id each live node claims as a pasted block's holder, kept with the node (as `identityClaimsByNode`).
-const pasteClaimsByNode = new WeakMap<Node, { raw: string; format: Format; id: string | null }>();
-
-/** Which of `ids` (lower case) a loaded block other than `except` (the host a paste replaces) holds against a paste:
- *  its live key, or the id the block claims as reopen reads it (`blockClaim`). ONE pass over the loaded document
- *  however many ids are asked about; each block's read is kept with its node, so only a block whose raw changed is
- *  read again. */
-export function loadedPasteHolders(ids: readonly string[], except?: string): Set<string> {
-  const holders = new Set<string>();
-  if (!ids.length) return holders;
-  const loaded = new Set<string>();
-  for (const [key, node] of Object.entries(doc.byId)) {
-    if (!node || key === except) continue;
-    loaded.add(key.toLowerCase());
-    const format = formatForPage(node.page);
-    let claim = pasteClaimsByNode.get(node);
-    if (!claim || claim.raw !== node.raw || claim.format !== format) {
-      claim = { raw: node.raw, format, id: blockClaim(node.raw, format).id };
-      pasteClaimsByNode.set(node, claim);
-    }
-    if (claim.id) loaded.add(claim.id.toLowerCase());
-  }
-  for (const id of ids) if (loaded.has(id)) holders.add(id);
-  return holders;
+export function docHasBlockIdentity(id: string): boolean {
+  if (doc.byId[id]) return true;
+  return loadedIdentityCollisions([id]).size > 0;
 }
 
 

@@ -362,12 +362,7 @@ impl DocBlock {
     }
 
     pub fn collapsed(&self) -> bool {
-        let properties = self.projection().properties();
-        tine_outline::block_identity::folded(
-            properties
-                .iter()
-                .map(|(key, value)| (key.as_str(), value.as_str())),
-        )
+        self.property("collapsed").as_deref() == Some("true")
     }
 
     /// The leading task marker, if any (`TODO`, `DOING`, ...), off lsdoc's first node.

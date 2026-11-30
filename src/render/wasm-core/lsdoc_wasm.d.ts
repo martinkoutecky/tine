@@ -162,12 +162,6 @@ export function absent_link_is_journal(name: string, file_format: string, title_
 export function asset_rel_path(url: string): string | undefined;
 
 /**
- * The id a block's raw claims and its fold, as reopen reads them
- * (`tine_outline::block_identity::claim`): JSON `{id, collapsed}`. One parse.
- */
-export function block_claim_json(raw: string, is_org: boolean): string;
-
-/**
  * Parser-boundary negative-only prefilter; true still needs drawer ownership.
  */
 export function block_may_have_logbook(raw: string): boolean;
@@ -360,13 +354,6 @@ export function outline_apply_json(request: string): string;
 export function outline_max_depth(): number;
 
 /**
- * What an `insert_outline` paste must still ask (`outline::paste_ids`), over
- * the request `outline_apply_json` takes: `{lookup: {ids, lookups}}`,
- * `{ready: {lookups}}` or `{refused: reason}`.
- */
-export function outline_paste_ids_json(request: string): string;
-
-/**
  * The blocks an outline verb reads (`Verb::reads`), as `[{key, subtree}]`, so
  * the window can send only those (DESIGN §5.3, §8).
  */
@@ -446,15 +433,6 @@ export function parse_inline_json(raw: string, is_org: boolean): string;
  * cold compile, O(title) warm; null means invalid. No clock, graph or I/O.
  */
 export function parse_journal_format_json(text: string, pattern: string): string;
-
-/**
- * A private paste's blocks `raws_json` (`[raw]`, document order) against
- * `lookups_json` (`tine_outline::block_identity::Lookups`):
- * `{lookup: [id], lookups}` (ask, then call again), `{refused: "id_held"}` or
- * `{pasted: [{raw, built, id, collapsed, removed}], lookups}`. Cost:
- * `block_identity::plan`'s.
- */
-export function paste_plan_json(raws_json: string, is_org: boolean, lookups_json: string): string;
 
 /**
  * PDF reader/writer asset identity. O(path bytes), no parse or filesystem I/O.
@@ -563,12 +541,6 @@ export function search_substring_spans_json(text: string, needle: string, limit:
 export function split_linkable_property(value: string): string[];
 
 /**
- * The value a row holding `value` reads back, what both property writers
- * write (`tine_outline::block_text::storable`). O(value bytes).
- */
-export function storable_property_value(value: string): string;
-
-/**
  * The checkbox a task marker draws: true checked, false empty, undefined none.
  */
 export function task_checkbox_state(marker: string): boolean | undefined;
@@ -587,7 +559,6 @@ export interface InitOutput {
     readonly __wbg_browsergraph_free: (a: number, b: number) => void;
     readonly absent_link_is_journal: (a: number, b: number, c: number, d: number, e: number, f: number) => number;
     readonly asset_rel_path: (a: number, b: number) => [number, number];
-    readonly block_claim_json: (a: number, b: number, c: number) => [number, number];
     readonly block_may_have_logbook: (a: number, b: number) => number;
     readonly block_reference_names: (a: number, b: number, c: number) => [number, number];
     readonly browsergraph_capture_quick_switch_json: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];
@@ -660,7 +631,6 @@ export interface InitOutput {
     readonly ordered_list_glyph: (a: number, b: number) => [number, number];
     readonly outline_apply_json: (a: number, b: number) => [number, number, number, number];
     readonly outline_max_depth: () => number;
-    readonly outline_paste_ids_json: (a: number, b: number) => [number, number, number, number];
     readonly outline_reads_json: (a: number, b: number) => [number, number, number, number];
     readonly page_alias_spellings: (a: number, b: number, c: number, d: number, e: number) => [number, number];
     readonly page_file_format: (a: number, b: number) => [number, number];
@@ -674,7 +644,6 @@ export interface InitOutput {
     readonly parse_block_json: (a: number, b: number, c: number) => [number, number];
     readonly parse_inline_json: (a: number, b: number, c: number) => [number, number];
     readonly parse_journal_format_json: (a: number, b: number, c: number, d: number) => [number, number];
-    readonly paste_plan_json: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];
     readonly pdf_asset_file: (a: number, b: number) => [number, number];
     readonly pdf_asset_key: (a: number, b: number, c: number) => [number, number];
     readonly property_line_json: (a: number, b: number) => [number, number];
@@ -691,7 +660,6 @@ export interface InitOutput {
     readonly search_spans_json: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number];
     readonly search_substring_spans_json: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number];
     readonly split_linkable_property: (a: number, b: number) => [number, number];
-    readonly storable_property_value: (a: number, b: number) => [number, number];
     readonly task_checkbox_state: (a: number, b: number) => number;
     readonly tine_key_aliases: () => [number, number];
     readonly __wbindgen_malloc: (a: number, b: number) => number;

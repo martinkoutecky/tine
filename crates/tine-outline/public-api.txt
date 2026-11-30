@@ -1,69 +1,4 @@
 pub mod tine_outline
-pub mod tine_outline::block_identity
-pub enum tine_outline::block_identity::Plan
-pub tine_outline::block_identity::Plan::Lookup(alloc::vec::Vec<alloc::string::String>)
-pub tine_outline::block_identity::Plan::Pasted(alloc::vec::Vec<tine_outline::block_identity::Pasted>)
-pub tine_outline::block_identity::Plan::Refused
-impl core::cmp::PartialEq for tine_outline::block_identity::Plan
-pub fn tine_outline::block_identity::Plan::eq(&self, &tine_outline::block_identity::Plan) -> bool
-impl core::fmt::Debug for tine_outline::block_identity::Plan
-pub fn tine_outline::block_identity::Plan::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::StructuralPartialEq for tine_outline::block_identity::Plan
-pub struct tine_outline::block_identity::Built
-pub tine_outline::block_identity::Built::raw: alloc::string::String
-impl tine_outline::block_identity::Built
-pub fn tine_outline::block_identity::Built::from_steps(&str, alloc::string::String, bool) -> Self
-pub fn tine_outline::block_identity::Built::same(&str, bool) -> Self
-pub struct tine_outline::block_identity::Claim
-pub tine_outline::block_identity::Claim::collapsed: bool
-pub tine_outline::block_identity::Claim::id: core::option::Option<alloc::string::String>
-impl core::clone::Clone for tine_outline::block_identity::Claim
-pub fn tine_outline::block_identity::Claim::clone(&self) -> tine_outline::block_identity::Claim
-impl core::cmp::Eq for tine_outline::block_identity::Claim
-impl core::cmp::PartialEq for tine_outline::block_identity::Claim
-pub fn tine_outline::block_identity::Claim::eq(&self, &tine_outline::block_identity::Claim) -> bool
-impl core::fmt::Debug for tine_outline::block_identity::Claim
-pub fn tine_outline::block_identity::Claim::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::StructuralPartialEq for tine_outline::block_identity::Claim
-impl serde_core::ser::Serialize for tine_outline::block_identity::Claim
-pub fn tine_outline::block_identity::Claim::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
-impl<'de> serde_core::de::Deserialize<'de> for tine_outline::block_identity::Claim
-pub fn tine_outline::block_identity::Claim::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
-pub struct tine_outline::block_identity::Lookups
-pub tine_outline::block_identity::Lookups::asked: alloc::vec::Vec<alloc::string::String>
-pub tine_outline::block_identity::Lookups::held: alloc::vec::Vec<alloc::string::String>
-impl core::clone::Clone for tine_outline::block_identity::Lookups
-pub fn tine_outline::block_identity::Lookups::clone(&self) -> tine_outline::block_identity::Lookups
-impl core::cmp::Eq for tine_outline::block_identity::Lookups
-impl core::cmp::PartialEq for tine_outline::block_identity::Lookups
-pub fn tine_outline::block_identity::Lookups::eq(&self, &tine_outline::block_identity::Lookups) -> bool
-impl core::default::Default for tine_outline::block_identity::Lookups
-pub fn tine_outline::block_identity::Lookups::default() -> tine_outline::block_identity::Lookups
-impl core::fmt::Debug for tine_outline::block_identity::Lookups
-pub fn tine_outline::block_identity::Lookups::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::StructuralPartialEq for tine_outline::block_identity::Lookups
-impl serde_core::ser::Serialize for tine_outline::block_identity::Lookups
-pub fn tine_outline::block_identity::Lookups::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
-impl<'de> serde_core::de::Deserialize<'de> for tine_outline::block_identity::Lookups
-pub fn tine_outline::block_identity::Lookups::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
-pub struct tine_outline::block_identity::Pasted
-pub tine_outline::block_identity::Pasted::built: alloc::string::String
-pub tine_outline::block_identity::Pasted::collapsed: bool
-pub tine_outline::block_identity::Pasted::id: core::option::Option<alloc::string::String>
-pub tine_outline::block_identity::Pasted::raw: alloc::string::String
-pub tine_outline::block_identity::Pasted::removed: bool
-impl core::cmp::PartialEq for tine_outline::block_identity::Pasted
-pub fn tine_outline::block_identity::Pasted::eq(&self, &tine_outline::block_identity::Pasted) -> bool
-impl core::fmt::Debug for tine_outline::block_identity::Pasted
-pub fn tine_outline::block_identity::Pasted::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::StructuralPartialEq for tine_outline::block_identity::Pasted
-impl serde_core::ser::Serialize for tine_outline::block_identity::Pasted
-pub fn tine_outline::block_identity::Pasted::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
-pub fn tine_outline::block_identity::authored_id<'a>(impl core::iter::traits::collect::IntoIterator<Item = (&'a str, &'a str)>) -> core::option::Option<&'a str>
-pub fn tine_outline::block_identity::claim(&str, bool) -> tine_outline::block_identity::Claim
-pub fn tine_outline::block_identity::folded<'a>(impl core::iter::traits::collect::IntoIterator<Item = (&'a str, &'a str)>) -> bool
-pub fn tine_outline::block_identity::parses() -> usize
-pub fn tine_outline::block_identity::plan(&[&str], bool, &mut dyn core::ops::function::FnMut(usize, &str) -> core::option::Option<tine_outline::block_identity::Built>, &mut dyn core::ops::function::FnMut(&str) -> bool, &mut tine_outline::block_identity::Lookups, bool) -> core::option::Option<tine_outline::block_identity::Plan>
 pub mod tine_outline::block_regions
 pub mod tine_outline::block_regions::json_value
 pub fn tine_outline::block_regions::json_value::deserialize<'de, D: serde_core::de::Deserializer<'de>>(D) -> core::result::Result<serde_json::value::Value, <D as serde_core::de::Deserializer>::Error>
@@ -418,7 +353,6 @@ pub fn tine_outline::editor_text::set_text(&str, bool, &str) -> core::result::Re
 pub fn tine_outline::editor_text::set_text_with_policy(&str, bool, &str, &tine_outline::editor_text::HidePolicy) -> core::result::Result<alloc::string::String, alloc::string::String>
 pub fn tine_outline::editor_text::split(&str, bool, &tine_outline::editor_text::HidePolicy) -> tine_outline::editor_text::EditorText
 pub fn tine_outline::editor_text::split_with(&str, bool, &tine_outline::block_regions::BlockRegions, &tine_outline::editor_text::HidePolicy) -> tine_outline::editor_text::EditorText
-pub fn tine_outline::editor_text::under_host_id(&str, bool) -> alloc::string::String
 pub fn tine_outline::editor_text::utf16_to_byte(&str, usize) -> usize
 pub fn tine_outline::editor_text::visible_to_raw_with(&str, bool, &tine_outline::block_regions::BlockRegions, &tine_outline::editor_text::HidePolicy, usize) -> usize
 pub mod tine_outline::logbook
@@ -510,21 +444,6 @@ impl serde_core::ser::Serialize for tine_outline::outline::Notice
 pub fn tine_outline::outline::Notice::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for tine_outline::outline::Notice
 pub fn tine_outline::outline::Notice::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
-pub enum tine_outline::outline::PasteIds
-pub tine_outline::outline::PasteIds::Lookup
-pub tine_outline::outline::PasteIds::Lookup::ids: alloc::vec::Vec<alloc::string::String>
-pub tine_outline::outline::PasteIds::Lookup::lookups: tine_outline::block_identity::Lookups
-pub tine_outline::outline::PasteIds::Ready
-pub tine_outline::outline::PasteIds::Ready::lookups: tine_outline::block_identity::Lookups
-impl core::clone::Clone for tine_outline::outline::PasteIds
-pub fn tine_outline::outline::PasteIds::clone(&self) -> tine_outline::outline::PasteIds
-impl core::cmp::PartialEq for tine_outline::outline::PasteIds
-pub fn tine_outline::outline::PasteIds::eq(&self, &tine_outline::outline::PasteIds) -> bool
-impl core::fmt::Debug for tine_outline::outline::PasteIds
-pub fn tine_outline::outline::PasteIds::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::StructuralPartialEq for tine_outline::outline::PasteIds
-impl serde_core::ser::Serialize for tine_outline::outline::PasteIds
-pub fn tine_outline::outline::PasteIds::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 pub enum tine_outline::outline::Place
 pub tine_outline::outline::Place::After
 pub tine_outline::outline::Place::After::key: tine_outline::outline::Key
@@ -554,7 +473,6 @@ pub tine_outline::outline::Reason::Cycle
 pub tine_outline::outline::Reason::DepthCap
 pub tine_outline::outline::Reason::Frozen
 pub tine_outline::outline::Reason::HeaderRoot
-pub tine_outline::outline::Reason::IdHeld
 pub tine_outline::outline::Reason::Incomplete
 pub tine_outline::outline::Reason::NoOutlineStep
 pub tine_outline::outline::Reason::ReadOnly
@@ -584,7 +502,6 @@ pub tine_outline::outline::Verb::InsertEmptyChild::parent: tine_outline::outline
 pub tine_outline::outline::Verb::InsertOutline
 pub tine_outline::outline::Verb::InsertOutline::blocks: alloc::vec::Vec<tine_outline::outline::OutlineNode>
 pub tine_outline::outline::Verb::InsertOutline::live_ids: alloc::vec::Vec<alloc::string::String>
-pub tine_outline::outline::Verb::InsertOutline::lookups: core::option::Option<tine_outline::block_identity::Lookups>
 pub tine_outline::outline::Verb::InsertOutline::place: tine_outline::outline::Place
 pub tine_outline::outline::Verb::InsertOutline::reuse: core::option::Option<tine_outline::outline::Key>
 pub tine_outline::outline::Verb::Merge
@@ -785,7 +702,6 @@ pub const tine_outline::outline::OUTLINE_MAX_DEPTH: usize
 pub fn tine_outline::outline::apply(&[tine_outline::outline::OutlinePage], &tine_outline::outline::Verb, &tine_outline::outline::KeySource) -> core::result::Result<tine_outline::outline::Change, tine_outline::outline::Reason>
 pub fn tine_outline::outline::apply_with_policy(&[tine_outline::outline::OutlinePage], &tine_outline::outline::Verb, &tine_outline::outline::KeySource, &tine_outline::editor_text::HidePolicy) -> core::result::Result<tine_outline::outline::Change, tine_outline::outline::Reason>
 pub fn tine_outline::outline::is_ordered(&str, tine_outline::outline::Format) -> bool
-pub fn tine_outline::outline::paste_ids(&[tine_outline::outline::OutlinePage], &tine_outline::outline::Verb, &tine_outline::editor_text::HidePolicy) -> core::result::Result<tine_outline::outline::PasteIds, tine_outline::outline::Reason>
 pub fn tine_outline::outline::raw_expanded(&str, tine_outline::outline::Format) -> core::result::Result<alloc::string::String, tine_outline::outline::Reason>
 pub fn tine_outline::outline::raw_with_order_list_type(&str, core::option::Option<&str>, tine_outline::outline::Format) -> core::result::Result<alloc::string::String, tine_outline::outline::Reason>
 pub type tine_outline::outline::Key = alloc::string::String

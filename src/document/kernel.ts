@@ -8,7 +8,7 @@ import { produce, unwrap } from "solid-js/store";
 import type { EditKind, EditKinds } from "../editKind";
 import type { PageDto } from "../types";
 import type { OutlineNode } from "../editor/outline";
-import { outlineApply, outlinePasteIds, outlineReads, type PasteLookups } from "../render/parse";
+import { outlineApply, outlineReads } from "../render/parse";
 import { graphRewriteFrozen } from "./graphRewriteState";
 import { capturePages, markDirty, pageFrozen, persistTransfer } from "./host/wiring";
 import { doc, keySource, keysUsed, pageByName, pageReadOnly, setDoc, writeRaw } from "./model";
@@ -20,11 +20,11 @@ import { bodyStructureChangeAllowed, bodyStructureVerb } from "./bodyStructure";
 /** Why a verb did nothing (`outline::Reason`). */
 export type OutlineRefusal =
   | "depth_cap" | "cycle" | "read_only" | "frozen" | "cross_page_merge"
-  | "header_root" | "no_outline_step" | "incomplete" | "unparseable" | "referenced_identity" | "id_held";
+  | "header_root" | "no_outline_step" | "incomplete" | "unparseable" | "referenced_identity";
 
 /** One kernel verb (`outline::Verb`). Offsets are raw UTF-8 bytes. */
 export type OutlineVerb =
-  | { verb: "insert_outline"; place: OutlinePlace; blocks: readonly OutlineNode[]; live_ids?: string[]; reuse?: string; lookups?: PasteLookups }
+  | { verb: "insert_outline"; place: OutlinePlace; blocks: readonly OutlineNode[]; live_ids?: string[]; reuse?: string }
   | { verb: "split"; key: string; raw_offset: number; force_child: boolean; children_visible: boolean; keep_start_in_scope: boolean }
   | { verb: "merge"; survivor: string; absorbed: string; absorbed_referenced: boolean }
   | { verb: "merge_many"; survivor: string; absorbed: string[]; referenced: string[] }
@@ -143,15 +143,6 @@ function outlinePage(name: string, reads: readonly OutlineRead[] | null, edited?
 /** A parser call (outline_reads_json, outline_apply_json) that threw: the kernel answered nothing. */
 class OutlineParserFault extends Error {
   constructor(cause: unknown) { super("outline parser call failed", { cause }); }
-}
-
-/** What the `insert_outline` paste `verb` must still ask before it applies (`outline::paste_ids`), over whole named
- *  pages as `outlineChange` sends them: the ids to ask about next (lower case) with the lookups to send back, or the
- *  lookups it applies with. Pure. A parser failure throws. */
-export function outlinePasteNeeds(verb: Extract<OutlineVerb, { verb: "insert_outline" }>, pageNames: readonly string[], edited?: EditedBlock):
-  { lookup: { ids: string[]; lookups: PasteLookups } } | { ready: { lookups: PasteLookups } } | { refused: OutlineRefusal } {
-  const pages = [...new Set(pageNames)].map((name) => outlinePage(name, null, edited)).filter((p) => p !== null);
-  return JSON.parse(outlinePasteIds(JSON.stringify({ pages, verb, hide: editorHidePolicy() })));
 }
 
 /** Ask the kernel for `verb` over the named pages. Pure: nothing is applied.

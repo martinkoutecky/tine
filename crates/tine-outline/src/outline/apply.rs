@@ -24,15 +24,7 @@ pub fn apply_with_policy(
             blocks,
             live_ids,
             reuse,
-            lookups,
-        } => insert_outline(
-            &mut cx,
-            place,
-            blocks,
-            live_ids,
-            reuse.as_deref(),
-            lookups.as_ref(),
-        )?,
+        } => insert_outline(&mut cx, place, blocks, live_ids, reuse.as_deref())?,
         Verb::Split {
             key,
             raw_offset,

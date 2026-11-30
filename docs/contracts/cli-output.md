@@ -889,7 +889,7 @@ whose reply is lost reports `uncertain` (exit 8) and is never resent automatical
 | `quitting` | a `--run` write while Tine is exiting: nothing was saved; retry once it has restarted |
 | `merge` | `run.revert`: a page's Concord merge refused it (nothing changed); inside a page entry, the same for a page that changed between the check and its write |
 | `kernel` | the edit itself cannot apply to the block (message says why) |
-| `kernel:<reason>` | the outline refused the verb: `kernel:depth_cap`, `kernel:cycle`, `kernel:read_only`, `kernel:frozen`, `kernel:cross_page_merge`, `kernel:header_root`, `kernel:no_outline_step`, `kernel:incomplete`, `kernel:unparseable`, `kernel:id_held` (an added block still carries an id another block holds after its first held id row is removed; nothing is added) |
+| `kernel:<reason>` | the outline refused the verb: `kernel:depth_cap`, `kernel:cycle`, `kernel:read_only`, `kernel:frozen`, `kernel:cross_page_merge`, `kernel:header_root`, `kernel:no_outline_step`, `kernel:incomplete`, `kernel:unparseable` |
 
 Spec A3's "1 refused or failed" is superseded for refusals by PROTOCOL §2.3 (`refused` is 6);
 exit 1 is `internal`, an unlisted code, and a `tine serve` failure that has no code of its own.

@@ -2210,18 +2210,16 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
     if (!outlineFits(props.id, nodes, asChildren ? 1 : 0)) { pushToast(msg("editor-block-pasted-outline-is-too-deep"), "error"); return; }
     const rawAtPaste = ref.value;
     const pageAtPaste = current.page;
-    const insert = (prepared: Awaited<ReturnType<typeof sanitizeOutlineIdsForPaste>>) => {
-      if (!prepared?.nodes.length || !ref.isConnected || ref.value !== rawAtPaste || docNode(props.id)?.page !== pageAtPaste) return;
+    const insert = (prepared: OutlineNode[] | null) => {
+      if (!prepared?.length || !ref.isConnected || ref.value !== rawAtPaste || docNode(props.id)?.page !== pageAtPaste) return;
       // One gesture (og-enter-family-1109): the text as typed and the pasted outline are written together,
       // once the kernel has answered; a refusal or a parser failure writes neither.
-      const lastId = insertEditorOutline(props.id, prepared.nodes, stage(rawAtPaste), tag, { ...placement,
-        tooDeep: msg("editor-block-pasted-outline-is-too-deep"), refused: msg("editor-block-pasted-outline-was-refused"), lookups: prepared.lookups });
+      const lastId = insertEditorOutline(props.id, prepared, stage(rawAtPaste), tag, { children: asChildren, hide: hideFn(),
+        tooDeep: msg("editor-block-pasted-outline-is-too-deep"), refused: msg("editor-block-pasted-outline-was-refused") });
       if (!asChildren && lastId && docNode(lastId)) runGridOutline(sheetCell, () => startEditing(lastId, docNode(lastId).raw.length));
     };
-    const placement = { children: asChildren, hide: hideFn() };
-    let prepared: ReturnType<typeof sanitizeOutlineIdsForPaste>;
-    try { prepared = sanitizeOutlineIdsForPaste(props.id, nodes, stage(rawAtPaste), placement); } catch (error) { reportUiFailure("clipboard-association", error); return; }
-    if (prepared instanceof Promise) void prepared.then(insert).catch((error) => reportUiFailure("clipboard-association", error));
+    const prepared = sanitizeOutlineIdsForPaste(props.id, nodes);
+    if (prepared instanceof Promise) void prepared.then(insert);
     else insert(prepared);
   }
   const revealCodeLanguage = (caret: number) => {
