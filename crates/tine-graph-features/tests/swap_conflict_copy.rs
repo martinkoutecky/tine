@@ -109,9 +109,11 @@ fn a_displaced_file_pairs_only_with_its_own_page() {
     let _integration_guard = crate::integration_lock();
     let root = crate::test_support::fresh_dir("tine-swap-names-");
     let base: &[u8] = b"- base\n";
-    let mut stems: Vec<String> = [10, 50, 60, 65, 70, 90, 150, 200, 205, 207, 208, 209, 212, 240]
-        .map(|bytes| "a".repeat(bytes))
-        .into();
+    let mut stems: Vec<String> = [
+        10, 50, 60, 65, 70, 90, 150, 200, 205, 207, 208, 209, 212, 240,
+    ]
+    .map(|bytes| "a".repeat(bytes))
+    .into();
     stems.extend([20, 22, 30, 69, 70, 80].map(|chars| "漢".repeat(chars)));
     stems.extend([15, 50, 52, 60].map(|chars| "😀".repeat(chars)));
     let mut case = 0;
@@ -146,9 +148,13 @@ fn a_displaced_file_pairs_only_with_its_own_page() {
                     if crash {
                         af::on_step(&page, "inspect", || Err(std::io::Error::other("crash")));
                     }
-                    let mut prepared =
-                        PreparedWrite::prepare(&page, Source::Bytes(MINE), Mode::Default, TempTag::Replace)
-                            .unwrap();
+                    let mut prepared = PreparedWrite::prepare(
+                        &page,
+                        Source::Bytes(MINE),
+                        Mode::Default,
+                        TempTag::Replace,
+                    )
+                    .unwrap();
                     let published = prepared.publish_if(Some(base), || Ok(())).unwrap();
                     drop(prepared);
                     let copies = match published {
@@ -176,7 +182,11 @@ fn a_displaced_file_pairs_only_with_its_own_page() {
                     for other in &others {
                         assert_eq!(fs::read(dir.join(other)).unwrap(), base, "{other}");
                     }
-                    assert_eq!(fs::read_dir(&dir).unwrap().count(), 3 + copies.len(), "{name}");
+                    assert_eq!(
+                        fs::read_dir(&dir).unwrap().count(),
+                        3 + copies.len(),
+                        "{name}"
+                    );
                 }
             }
         }

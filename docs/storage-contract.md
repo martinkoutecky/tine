@@ -35,9 +35,8 @@ appended when taken), which the conflict list pairs with the page as a sync
 copy. So another program's write landing between the start of the comparison
 and the exchange is kept in that copy and the save still counts as done. Where
 the file system refuses the exchange (remembered per device for the process),
-for a page whose `.displaced` name or widest copy name would have to cut its
-stem (a name past 210 bytes: a cut name would pair the copy with another page),
-and on Windows, the replace is an ordinary rename and a write landing in that
+when a `.displaced` or copy name holding the page's whole file name cannot be
+made (a cut name would pair the copy with another page), and on Windows, the replace is an ordinary rename and a write landing in that
 window is still overwritten (the R1 window). A failure after the exchange
 leaves the displaced name in place and the save done; a crash between the move
 and the exchange, or after it, leaves it too. When the page host starts for a graph,

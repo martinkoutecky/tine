@@ -283,11 +283,16 @@ fn a_leftover_no_copy_name_carries_whole_stays() {
     let page = dir.path().join(format!("{}.md", "a".repeat(220)));
     let leftover = temp_path(&page, 3, TempTag::Displaced);
     assert_eq!(
-        parse_temp_name(leftover.file_name().unwrap().to_str().unwrap()).unwrap().0,
+        parse_temp_name(leftover.file_name().unwrap().to_str().unwrap())
+            .unwrap()
+            .0,
         page.file_name().unwrap().to_str().unwrap()
     );
     fs::write(&leftover, EXT).unwrap();
-    assert_eq!(keep_displaced(dir.path(), false).unwrap(), Vec::<PathBuf>::new());
+    assert_eq!(
+        keep_displaced(dir.path(), false).unwrap(),
+        Vec::<PathBuf>::new()
+    );
     assert_eq!(fs::read(&leftover).unwrap(), EXT);
     let error = conflict_copy(&leftover, &page).unwrap_err();
     assert_eq!(error.kind(), io::ErrorKind::InvalidFilename);
