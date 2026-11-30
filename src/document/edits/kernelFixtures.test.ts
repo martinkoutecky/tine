@@ -48,7 +48,7 @@ import { BUILTIN_HIDE, rawOffsetToVisibleOffset } from "../../editor/properties"
 import { doc, setDoc } from "../model";
 import { nextVisible } from "../tree";
 import { loadFeed, resetStore } from "../workingSet";
-import { deleteBlock, indentBlock, insertEmptyChildBlock, insertOutlineAfter, insertOutlineBefore, insertOutlineChildren, insertOutlineWithEdit, mergeWithNext, outdentBlock, splitBlock } from "./blocks";
+import { deleteBlock, indentBlock, insertEmptyChildBlock, insertOutlineAfter, insertOutlineBefore, insertOutlineChildren, insertOutlineWithEdit, mergeWithNext, outdentBlock, replaceChildOrders, splitBlock } from "./blocks";
 import { outlineChange, applyOutlineChange, markOutlineDirty, type OutlineVerb } from "../kernel";
 import { installReferenceChangeCounter } from "../../toasts";
 import { moveBlocksRelative, moveItem, moveSelectionItems } from "./moves";
@@ -190,6 +190,11 @@ async function run(c: Case): Promise<Expect> {
     case "insert_empty_child": {
       const made = insertEmptyChildBlock(v.parent, v.at);
       if (made) focus = { key: made, editor_offset: 0 };
+      break;
+    }
+    case "replace_child_orders": {
+      const applied = replaceChildOrders(Object.fromEntries(v.orders));
+      expect(applied).toBe(Object.keys(dirty).length > 0);
       break;
     }
     default:

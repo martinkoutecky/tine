@@ -5026,6 +5026,364 @@
     "refused": true,
     "reason": "header_root"
    }
+  },
+  {
+   "name": "replace_child_orders: swap children between parents",
+   "page": {
+    "name": "P",
+    "format": "md",
+    "roots": [
+     {
+      "key": "p",
+      "raw": "p",
+      "children": [
+       {
+        "key": "a",
+        "raw": "a"
+       }
+      ]
+     },
+     {
+      "key": "q",
+      "raw": "q",
+      "children": [
+       {
+        "key": "b",
+        "raw": "b"
+       }
+      ]
+     }
+    ]
+   },
+   "verb": {
+    "verb": "replace_child_orders",
+    "orders": [
+     [
+      "p",
+      [
+       "b"
+      ]
+     ],
+     [
+      "q",
+      [
+       "a"
+      ]
+     ]
+    ]
+   },
+   "expect": {
+    "page": {
+     "name": "P",
+     "format": "md",
+     "roots": [
+      {
+       "key": "p",
+       "raw": "p",
+       "children": [
+        {
+         "key": "b",
+         "raw": "b"
+        }
+       ]
+      },
+      {
+       "key": "q",
+       "raw": "q",
+       "children": [
+        {
+         "key": "a",
+         "raw": "a"
+        }
+       ]
+      }
+     ]
+    },
+    "kinds": [
+     "move-blocks"
+    ],
+    "focus": null
+   }
+  },
+  {
+   "name": "replace_child_orders: permute one parent's children",
+   "page": {
+    "name": "P",
+    "format": "md",
+    "roots": [
+     {
+      "key": "p",
+      "raw": "p",
+      "children": [
+       {
+        "key": "a",
+        "raw": "a"
+       },
+       {
+        "key": "b",
+        "raw": "b"
+       },
+       {
+        "key": "c",
+        "raw": "c"
+       }
+      ]
+     }
+    ]
+   },
+   "verb": {
+    "verb": "replace_child_orders",
+    "orders": [
+     [
+      "p",
+      [
+       "c",
+       "a",
+       "b"
+      ]
+     ]
+    ]
+   },
+   "expect": {
+    "page": {
+     "name": "P",
+     "format": "md",
+     "roots": [
+      {
+       "key": "p",
+       "raw": "p",
+       "children": [
+        {
+         "key": "c",
+         "raw": "c"
+        },
+        {
+         "key": "a",
+         "raw": "a"
+        },
+        {
+         "key": "b",
+         "raw": "b"
+        }
+       ]
+      }
+     ]
+    },
+    "kinds": [
+     "move-blocks"
+    ],
+    "focus": null
+   }
+  },
+  {
+   "name": "replace_child_orders: swap a parent and its child",
+   "page": {
+    "name": "P",
+    "format": "md",
+    "roots": [
+     {
+      "key": "p",
+      "raw": "p",
+      "children": [
+       {
+        "key": "a",
+        "raw": "a",
+        "children": [
+         {
+          "key": "b",
+          "raw": "b"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "verb": {
+    "verb": "replace_child_orders",
+    "orders": [
+     [
+      "p",
+      [
+       "b"
+      ]
+     ],
+     [
+      "a",
+      []
+     ],
+     [
+      "b",
+      [
+       "a"
+      ]
+     ]
+    ]
+   },
+   "expect": {
+    "page": {
+     "name": "P",
+     "format": "md",
+     "roots": [
+      {
+       "key": "p",
+       "raw": "p",
+       "children": [
+        {
+         "key": "b",
+         "raw": "b",
+         "children": [
+          {
+           "key": "a",
+           "raw": "a"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    "kinds": [
+     "move-blocks"
+    ],
+    "focus": null
+   }
+  },
+  {
+   "name": "replace_child_orders: refuse a cycle",
+   "page": {
+    "name": "P",
+    "format": "md",
+    "roots": [
+     {
+      "key": "p",
+      "raw": "p",
+      "children": [
+       {
+        "key": "a",
+        "raw": "a",
+        "children": [
+         {
+          "key": "b",
+          "raw": "b",
+          "children": [
+           {
+            "key": "c",
+            "raw": "c"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "verb": {
+    "verb": "replace_child_orders",
+    "orders": [
+     [
+      "p",
+      [
+       "c"
+      ]
+     ],
+     [
+      "a",
+      [
+       "b"
+      ]
+     ],
+     [
+      "b",
+      [
+       "a"
+      ]
+     ]
+    ]
+   },
+   "expect": {
+    "refused": true,
+    "reason": "cycle"
+   }
+  },
+  {
+   "name": "replace_child_orders: refuse a dropped child",
+   "page": {
+    "name": "P",
+    "format": "md",
+    "roots": [
+     {
+      "key": "p",
+      "raw": "p",
+      "children": [
+       {
+        "key": "a",
+        "raw": "a"
+       },
+       {
+        "key": "b",
+        "raw": "b"
+       }
+      ]
+     }
+    ]
+   },
+   "verb": {
+    "verb": "replace_child_orders",
+    "orders": [
+     [
+      "p",
+      [
+       "a"
+      ]
+     ]
+    ]
+   },
+   "expect": {
+    "refused": true,
+    "reason": "incomplete"
+   }
+  },
+  {
+   "name": "replace_child_orders: refuse a read-only page",
+   "page": {
+    "name": "P",
+    "format": "md",
+    "roots": [
+     {
+      "key": "p",
+      "raw": "p",
+      "children": [
+       {
+        "key": "a",
+        "raw": "a"
+       },
+       {
+        "key": "b",
+        "raw": "b"
+       }
+      ]
+     }
+    ],
+    "read_only": true
+   },
+   "verb": {
+    "verb": "replace_child_orders",
+    "orders": [
+     [
+      "p",
+      [
+       "b",
+       "a"
+      ]
+     ]
+    ]
+   },
+   "expect": {
+    "refused": true,
+    "reason": "read_only"
+   }
   }
  ]
 }

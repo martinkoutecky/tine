@@ -32,6 +32,7 @@ export type OutlineVerb =
   | { verb: "outdent"; keys: string[]; logical: boolean; retain?: readonly string[] }
   | { verb: "delete"; keys: string[] }
   | { verb: "insert_empty_child"; parent: string; at: number }
+  | { verb: "replace_child_orders"; orders: [string, readonly string[]][] }
   | { verb: "move_to"; keys: readonly string[]; to: OutlinePlace; inherit_from?: string | null }
   | { verb: "move_up_down"; keys: string[]; up: boolean; within_siblings?: boolean };
 

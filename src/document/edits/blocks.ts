@@ -12,13 +12,13 @@ import { timetrackingEnabled, logbookWithSecondSupport, logicalOutdenting, remov
 import { pushRawUndo, pushUndo, undo, undoTopTag, withUndoUnit } from "../history";
 import { markDirty, noteTitleIdentityIntent } from "../host/wiring";
 import { produce } from "solid-js/store";
-import { applyOutlineChange, markOutlineDirty, noteOutlineRefusal, outlineChange, type OutlineChange, type OutlinePlace } from "../kernel";
+import { applyOutlineChange, markOutlineDirty, noteOutlineRefusal, outlineChange, outlineChangePages, type OutlineChange, type OutlinePlace } from "../kernel";
 import { outlineMaxDepth, outlineDepth, type OutlineNode } from "../../editor/outline";
 import { isEditorEmpty, BUILTIN_HIDE, isPropertiesOnly, readPropertyValue, visibleOffsetToRawByte, type HidePolicy } from "../../editor/properties";
 import { startEditing, editingId, endEdit, type EditorSelection } from "../../editorController";
 import { batch } from "solid-js";
 import { isBlockMoving, setBlockMoving } from "./moves";
-import { depthOf, existingSubtreeFits, OutlineScope } from "../tree";
+import { depthOf, OutlineScope } from "../tree";
 import { existingBlockId } from "./identity";
 import { captureReferenceChangeCount, pushReferenceChangeNotice, pushToast } from "../../toasts";
 import { graphEpoch } from "../../graphSession";
@@ -149,37 +149,19 @@ export function insertSiblingAfterSubtree(id: string, flush: () => void, zoomRoo
   return typeof made === "string" ? made : null;
 }
 
-/** Replace child ordering for existing blocks under existing parents.
- *  Callers must pass permutations of existing child ids; this helper owns the
- *  produce-level tree write so higher-level sheet code stays out of store shape. */
+/** Reorder or redistribute the existing children of the listed parents. */
 export function replaceChildOrders(nextByParent: Record<string, readonly string[]>): boolean {
-  const parentIds = Object.keys(nextByParent);
-  if (!parentIds.length) return false;
-  const pages = new Set<string>();
-  for (const parentId of parentIds) {
-    const parent = doc.byId[parentId];
-    if (!parent || !blockWritable(parentId)) return false;
-    pages.add(parent.page);
-    for (const childId of nextByParent[parentId]) {
-      const child = doc.byId[childId];
-      if (!child || child.page !== parent.page) return false;
-      if (!existingSubtreeFits(childId, parentId)) {
-        pushToast(msg("blocks-outline-is-too-deep-to-move"), "error");
-        return false;
-      }
-    }
+  const orders = Object.entries(nextByParent);
+  if (!orders.length) return false;
+  const pages = orders.flatMap(([parentId]) => (doc.byId[parentId] ? [doc.byId[parentId].page] : []));
+  const change = outlineChange({ verb: "replace_child_orders", orders }, pages);
+  if ("refused" in change) {
+    if (change.refused === "depth_cap") pushToast(msg("blocks-outline-is-too-deep-to-move"), "error");
+    return false;
   }
-  pushUndo("replace-child-orders", [...pages]);
-  setDoc(
-    produce((s) => {
-      for (const parentId of parentIds) {
-        const next = [...nextByParent[parentId]];
-        s.byId[parentId].children = next;
-        for (const childId of next) s.byId[childId].parent = parentId;
-      }
-    })
-  );
-  for (const pageName of pages) markDirty(pageName, "move-blocks");
+  pushUndo("replace-child-orders", outlineChangePages(change));
+  applyOutlineChange(change);
+  markOutlineDirty(change);
   return true;
 }
 
