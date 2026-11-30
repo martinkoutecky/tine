@@ -5,7 +5,7 @@
 pub(super) async fn read(
     slot: std::sync::Arc<crate::state::GraphSlot>,
     pdf: String,
-) -> Result<Vec<tine_core::pdf::Highlight>, String> {
+) -> Result<Vec<tine_ops::pdf::Highlight>, String> {
     run(move || {
         tine_graph_features::pdf::read_highlights_checked(&slot.store, &pdf)
             .map_err(super::feature_pdf_error)
@@ -13,9 +13,9 @@ pub(super) async fn read(
     .await
 }
 
-pub(super) async fn run<F>(read: F) -> Result<Vec<tine_core::pdf::Highlight>, String>
+pub(super) async fn run<F>(read: F) -> Result<Vec<tine_ops::pdf::Highlight>, String>
 where
-    F: FnOnce() -> Result<Vec<tine_core::pdf::Highlight>, String> + Send + 'static,
+    F: FnOnce() -> Result<Vec<tine_ops::pdf::Highlight>, String> + Send + 'static,
 {
     tauri::async_runtime::spawn_blocking(read)
         .await

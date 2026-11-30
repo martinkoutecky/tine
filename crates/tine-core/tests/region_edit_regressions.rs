@@ -1,10 +1,8 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use tine_config::FileNameFormat;
 use tine_core::{
-    doc::{DocBlock, Document},
+    doc::DocBlock,
     logbook::{self, LogbookFormat, TimestampParts},
-    model::Format,
-    pdf::{self, Highlight},
     refs,
 };
 
@@ -99,23 +97,6 @@ fn clock_out_splices_only_the_accepted_row_with_its_line_endings() {
             );
         }
     }
-}
-
-#[test]
-fn annotation_refresh_keeps_literal_properties() {
-    let raw = "Highlight\nls-type:: annotation\nid:: highlight\nhl-color:: yellow\nhl-page:: 1\n```\nhl-color:: literal\nhl-page:: 99\n```";
-    let doc = Document {
-        pre_block: None,
-        roots: vec![DocBlock::new(raw)],
-        org: false,
-    };
-    let h: Highlight = serde_json::from_value(serde_json::json!({"id":"highlight", "page":2, "color":"blue", "position":{"page":2,"bounding":{"top":0,"left":0,"width":1,"height":1},"rects":[]},"text":"Highlight","image":null})).unwrap();
-    let out =
-        pdf::merge_hls_page_for_format(Some(&doc), "a.pdf", "a", &[h], &HashSet::new(), Format::Md);
-    assert!(out.roots[0]
-        .raw()
-        .contains("```\nhl-color:: literal\nhl-page:: 99\n```"));
-    assert!(out.roots[0].raw().contains("hl-color:: blue"));
 }
 
 #[test]

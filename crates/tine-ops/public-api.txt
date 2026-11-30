@@ -1,0 +1,87 @@
+pub mod tine_ops
+pub mod tine_ops::pdf
+pub struct tine_ops::pdf::Highlight
+pub tine_ops::pdf::Highlight::color: alloc::string::String
+pub tine_ops::pdf::Highlight::id: alloc::string::String
+pub tine_ops::pdf::Highlight::image: core::option::Option<i64>
+pub tine_ops::pdf::Highlight::page: i64
+pub tine_ops::pdf::Highlight::position: tine_ops::pdf::Position
+pub tine_ops::pdf::Highlight::text: core::option::Option<alloc::string::String>
+impl core::clone::Clone for tine_ops::pdf::Highlight
+pub fn tine_ops::pdf::Highlight::clone(&self) -> tine_ops::pdf::Highlight
+impl core::cmp::PartialEq for tine_ops::pdf::Highlight
+pub fn tine_ops::pdf::Highlight::eq(&self, &tine_ops::pdf::Highlight) -> bool
+impl core::fmt::Debug for tine_ops::pdf::Highlight
+pub fn tine_ops::pdf::Highlight::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_ops::pdf::Highlight
+impl serde_core::ser::Serialize for tine_ops::pdf::Highlight
+pub fn tine_ops::pdf::Highlight::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_ops::pdf::Highlight
+pub fn tine_ops::pdf::Highlight::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_ops::pdf::PdfState
+pub tine_ops::pdf::PdfState::highlights: alloc::vec::Vec<tine_ops::pdf::Highlight>
+pub tine_ops::pdf::PdfState::page: core::option::Option<i64>
+pub tine_ops::pdf::PdfState::scale: core::option::Option<f64>
+impl core::clone::Clone for tine_ops::pdf::PdfState
+pub fn tine_ops::pdf::PdfState::clone(&self) -> tine_ops::pdf::PdfState
+impl core::cmp::PartialEq for tine_ops::pdf::PdfState
+pub fn tine_ops::pdf::PdfState::eq(&self, &tine_ops::pdf::PdfState) -> bool
+impl core::default::Default for tine_ops::pdf::PdfState
+pub fn tine_ops::pdf::PdfState::default() -> tine_ops::pdf::PdfState
+impl core::fmt::Debug for tine_ops::pdf::PdfState
+pub fn tine_ops::pdf::PdfState::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_ops::pdf::PdfState
+impl serde_core::ser::Serialize for tine_ops::pdf::PdfState
+pub fn tine_ops::pdf::PdfState::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_ops::pdf::PdfState
+pub fn tine_ops::pdf::PdfState::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_ops::pdf::Position
+pub tine_ops::pdf::Position::bounding: tine_ops::pdf::Rect
+pub tine_ops::pdf::Position::page: i64
+pub tine_ops::pdf::Position::rects: alloc::vec::Vec<tine_ops::pdf::Rect>
+impl core::clone::Clone for tine_ops::pdf::Position
+pub fn tine_ops::pdf::Position::clone(&self) -> tine_ops::pdf::Position
+impl core::cmp::PartialEq for tine_ops::pdf::Position
+pub fn tine_ops::pdf::Position::eq(&self, &tine_ops::pdf::Position) -> bool
+impl core::fmt::Debug for tine_ops::pdf::Position
+pub fn tine_ops::pdf::Position::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_ops::pdf::Position
+impl serde_core::ser::Serialize for tine_ops::pdf::Position
+pub fn tine_ops::pdf::Position::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_ops::pdf::Position
+pub fn tine_ops::pdf::Position::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_ops::pdf::Rect
+pub tine_ops::pdf::Rect::height: f64
+pub tine_ops::pdf::Rect::left: f64
+pub tine_ops::pdf::Rect::source_height: core::option::Option<f64>
+pub tine_ops::pdf::Rect::source_width: core::option::Option<f64>
+pub tine_ops::pdf::Rect::top: f64
+pub tine_ops::pdf::Rect::width: f64
+impl core::clone::Clone for tine_ops::pdf::Rect
+pub fn tine_ops::pdf::Rect::clone(&self) -> tine_ops::pdf::Rect
+impl core::cmp::PartialEq for tine_ops::pdf::Rect
+pub fn tine_ops::pdf::Rect::eq(&self, &tine_ops::pdf::Rect) -> bool
+impl core::fmt::Debug for tine_ops::pdf::Rect
+pub fn tine_ops::pdf::Rect::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_ops::pdf::Rect
+impl serde_core::ser::Serialize for tine_ops::pdf::Rect
+pub fn tine_ops::pdf::Rect::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_ops::pdf::Rect
+pub fn tine_ops::pdf::Rect::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub fn tine_ops::pdf::asset_key(&str) -> alloc::string::String
+pub fn tine_ops::pdf::hls_page_name(&str) -> alloc::string::String
+pub fn tine_ops::pdf::legacy_asset_key(&str) -> alloc::string::String
+pub fn tine_ops::pdf::merge_hls_page_for_format(core::option::Option<&tine_core::doc::Document>, &str, &str, &[tine_ops::pdf::Highlight], &std::collections::hash::set::HashSet<alloc::string::String>, tine_base::format::Format) -> tine_core::doc::Document
+pub fn tine_ops::pdf::parse_highlights(&str) -> alloc::vec::Vec<tine_ops::pdf::Highlight>
+pub fn tine_ops::pdf::parse_pdf_state(&str) -> tine_ops::pdf::PdfState
+pub fn tine_ops::pdf::parse_sidecar(&str) -> core::option::Option<tine_base::edn::Edn>
+pub fn tine_ops::pdf::write_highlights(&[tine_ops::pdf::Highlight], &str) -> alloc::string::String
+pub mod tine_ops::pdf_key
+pub enum tine_ops::pdf_key::PdfSuffix
+pub tine_ops::pdf_key::PdfSuffix::Native
+pub tine_ops::pdf_key::PdfSuffix::Preview
+impl core::clone::Clone for tine_ops::pdf_key::PdfSuffix
+pub fn tine_ops::pdf_key::PdfSuffix::clone(&self) -> tine_ops::pdf_key::PdfSuffix
+impl core::marker::Copy for tine_ops::pdf_key::PdfSuffix
+pub fn tine_ops::pdf_key::asset_key(&str, tine_ops::pdf_key::PdfSuffix) -> alloc::string::String
+pub fn tine_ops::pdf_key::legacy_asset_key(&str) -> alloc::string::String

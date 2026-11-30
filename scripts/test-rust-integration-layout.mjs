@@ -66,7 +66,7 @@ function unlockedTests(source) {
   return tests.map(([, name]) => name).filter(name => !locks(name, 1));
 }
 
-const crates = ['crates/tine-core', 'crates/tine-store', 'crates/tine-graph-features', 'crates/tine-outline', 'src-tauri'];
+const crates = ['crates/tine-core', 'crates/tine-store', 'crates/tine-graph-features', 'crates/tine-outline', 'crates/tine-ops', 'src-tauri'];
 
 for (const crate of crates) {
   test(`${crate}: one integration target includes every test module`, () => {

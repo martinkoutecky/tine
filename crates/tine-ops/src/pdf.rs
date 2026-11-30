@@ -7,12 +7,12 @@
 //!     `ls-type:: annotation`, `id`, and area-image `hl-stamp`). The block `id`
 //!     equals the highlight id.
 
-use crate::doc::{DocBlock, Document};
 use tine_base::edn::{self, Edn};
+use tine_core::doc::{DocBlock, Document};
 mod sidecar;
-use crate::model::Format;
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
+use tine_core::model::Format;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Rect {
@@ -450,6 +450,11 @@ pub fn hls_page_name(key: &str) -> String {
     format!("hls__{key}")
 }
 
+/// Generate a PDF pointer that resolves back to the literal asset name. O(path bytes).
+fn pdf_asset_pointer(filename: &str) -> String {
+    format!("../assets/{}", filename.replace('%', "%25"))
+}
+
 /// Build the `hls__<key>` index page document for a set of highlights.
 #[cfg(test)]
 pub fn hls_page_document(pdf_filename: &str, label: &str, highlights: &[Highlight]) -> Document {
@@ -515,7 +520,7 @@ pub fn merge_hls_page_for_format(
     removed: &HashSet<String>,
     format: Format,
 ) -> Document {
-    let asset_path = crate::local_target::pdf_asset_pointer(pdf_filename);
+    let asset_path = pdf_asset_pointer(pdf_filename);
     let pointers = match format {
         Format::Md => vec![
             format!("file:: [{label}]({asset_path})"),
@@ -529,7 +534,7 @@ pub fn merge_hls_page_for_format(
     let pre = if let Some(prev) = existing.and_then(|doc| doc.pre_block.as_deref()) {
         // The parser owns which preamble lines are the page's `file`/`file-path`
         // properties: an example inside a code fence is text and survives.
-        let regions = crate::block_regions::parse_document(prev, format == Format::Org);
+        let regions = tine_outline::block_regions::parse_document(prev, format == Format::Org);
         if regions.quarantined {
             prev.to_string()
         } else {
@@ -542,7 +547,7 @@ pub fn merge_hls_page_for_format(
                     _ => continue,
                 };
                 let matches = if index == 1 {
-                    crate::local_target::pdf_asset_file(&property.value) == pdf_filename
+                    tine_core::local_target::pdf_asset_file(&property.value) == pdf_filename
                 } else {
                     use lsdoc::ast::{Inline, Url};
                     tine_text::bound::parse_inline_bounded(
@@ -552,7 +557,7 @@ pub fn merge_hls_page_for_format(
                     .is_some_and(|nodes| {
                         matches!(nodes.as_slice(),
                         [Inline::Link { url: Url::Search { v } | Url::File { v }, .. }]
-                            if crate::local_target::pdf_asset_file(v) == pdf_filename)
+                            if tine_core::local_target::pdf_asset_file(v) == pdf_filename)
                     })
                 };
                 if matches {
@@ -658,9 +663,9 @@ fn refresh_annotation(
     mut block: DocBlock,
     h: &Highlight,
     format: Format,
-    regions: &crate::block_regions::BlockRegions,
+    regions: &tine_outline::block_regions::BlockRegions,
 ) -> DocBlock {
-    use crate::block_regions::Edit;
+    use tine_outline::block_regions::Edit;
     // Keep Markdown annotation metadata in one trailing group. The ordinary
     // property editor hoists user properties after the headline; on multiline
     // highlights that splits the group containing the Logseq block identity.
@@ -693,7 +698,7 @@ fn refresh_annotation(
     };
     let metadata_regions = metadata
         .as_ref()
-        .map(|raw| crate::block_regions::parse(raw, false));
+        .map(|raw| tine_outline::block_regions::parse(raw, false));
     let raw = metadata_regions
         .as_ref()
         .unwrap_or(regions)
@@ -747,20 +752,14 @@ fn highlight_block(h: &Highlight, format: Format) -> DocBlock {
             lines.push(text.to_string());
         }
     }
-    DocBlock {
-        raw: if format == Format::Md {
-            lines[0].push('\n');
-            markdown_annotation(&lines[0], &lines[1..].join("\n"))
-        } else {
-            lines.join("\n")
-        }
-        .into_boxed_str(),
-        children: Vec::new(),
-        uuid: Default::default(),
-        is_org: format == Format::Org,
-        property_ref_config: None,
-        proj: std::sync::OnceLock::new(),
-    }
+    let mut block = DocBlock::new(if format == Format::Md {
+        lines[0].push('\n');
+        markdown_annotation(&lines[0], &lines[1..].join("\n"))
+    } else {
+        lines.join("\n")
+    });
+    block.set_org(format == Format::Org);
+    block
 }
 
 #[cfg(test)]
@@ -800,7 +799,7 @@ mod tests {
     fn r3_quote_annotations_keep_identity_after_creation_and_refresh() {
         let mut plain = sample();
         plain.text = Some("plain\n".into());
-        let md = crate::doc::serialize(&hls_page_document("x.pdf", "x", &[plain]));
+        let md = tine_core::doc::serialize(&hls_page_document("x.pdf", "x", &[plain]));
         assert!(md.contains("- plain\n\n  hl-page:: 42"), "{md}");
         let mut failures = Vec::new();
         for quote in [
@@ -815,7 +814,7 @@ mod tests {
                         let body = format!("{prefix}{quote}").replace('\n', newline);
                         let mut h = sample();
                         h.text = Some(body.clone());
-                        let existing = refresh.then(|| crate::doc::parse(&format!(
+                        let existing = refresh.then(|| tine_core::doc::parse(&format!(
                             "- hl-page:: 1{newline}  hl-color:: red{newline}  ls-type:: annotation{newline}  id:: {}{newline}  {newline}  {}{newline}",
                             h.id, body.replace('\n', "\n  ")
                         )));
@@ -836,10 +835,10 @@ mod tests {
                             );
                         }
                         for save in 0..2 {
-                            let serialized = crate::doc::serialize(&doc)
+                            let serialized = tine_core::doc::serialize(&doc)
                                 .replace("\r\n", "\n")
                                 .replace('\n', newline);
-                            let parsed = crate::doc::parse(&serialized);
+                            let parsed = tine_core::doc::parse(&serialized);
                             let block = &parsed.roots[0];
                             if parsed.roots.len() != 1
                                 || block.property("ls-type").as_deref() != Some("annotation")
@@ -886,21 +885,21 @@ mod tests {
                     format,
                 );
                 let serialized = match format {
-                    Format::Md => crate::doc::serialize(&doc),
-                    Format::Org => crate::org::serialize_org(&doc),
+                    Format::Md => tine_core::doc::serialize(&doc),
+                    Format::Org => tine_core::org::serialize_org(&doc),
                 };
                 let parsed = match format {
-                    Format::Md => crate::doc::parse(&serialized),
-                    Format::Org => crate::org::parse_org(&serialized),
+                    Format::Md => tine_core::doc::parse(&serialized),
+                    Format::Org => tine_core::org::parse_org(&serialized),
                 };
-                let regions = crate::block_regions::parse_document(
+                let regions = tine_outline::block_regions::parse_document(
                     parsed.pre_block.as_deref().unwrap(),
                     format == Format::Org,
                 );
                 assert_eq!(regions.page_properties().count(), 2);
                 for property in regions.page_properties() {
                     if property.key.eq_ignore_ascii_case("file-path") {
-                        if crate::local_target::pdf_asset_file(&property.value) != file {
+                        if tine_core::local_target::pdf_asset_file(&property.value) != file {
                             failures.push(format!("{format:?} file-path: {file}"));
                         }
                     } else if property.key.eq_ignore_ascii_case("file") {
@@ -917,7 +916,7 @@ mod tests {
                         else {
                             panic!("{serialized}")
                         };
-                        if crate::local_target::pdf_asset_file(v) != file {
+                        if tine_core::local_target::pdf_asset_file(v) != file {
                             failures.push(format!("{format:?} file: {file}"));
                         }
                     }
@@ -1136,14 +1135,14 @@ mod tests {
     #[test]
     fn hls_page_has_annotation_blocks() {
         let doc = hls_page_document("my-book.pdf", "My Book", &[sample()]);
-        let md = crate::doc::serialize(&doc);
+        let md = tine_core::doc::serialize(&doc);
         assert!(md.contains("file-path:: ../assets/my-book.pdf"));
         assert!(md.contains("ls-type:: annotation"));
         assert!(md.contains("hl-page:: 42"));
         assert!(md.contains("hl-color:: yellow"));
         assert!(md.contains("id:: 5e8f9c7b-1234-5678-abcd-ef1234567890"));
         // The block round-trips through the markdown parser.
-        let back = crate::doc::parse(&md);
+        let back = tine_core::doc::parse(&md);
         assert_eq!(back.roots.len(), 1);
         assert_eq!(back.roots[0].property("hl-page").as_deref(), Some("42"));
     }
@@ -1154,9 +1153,9 @@ mod tests {
             "my-book.pdf",
             "My Book",
             &[sample()],
-            crate::model::Format::Org,
+            tine_core::model::Format::Org,
         );
-        let org = crate::org::serialize_org(&doc);
+        let org = tine_core::org::serialize_org(&doc);
         assert!(
             org.contains("#+FILE: [[../assets/my-book.pdf][My Book]]"),
             "{org}"
@@ -1170,8 +1169,8 @@ mod tests {
             org.contains(":id: 5e8f9c7b-1234-5678-abcd-ef1234567890"),
             "{org}"
         );
-        assert!(crate::org::org_round_trips(&org));
-        let parsed = crate::org::parse_org(&org);
+        assert!(tine_core::org::org_round_trips(&org));
+        let parsed = tine_core::org::parse_org(&org);
         assert_eq!(parsed.roots[0].property("hl-page").as_deref(), Some("42"));
     }
 
@@ -1179,7 +1178,7 @@ mod tests {
     fn merge_preserves_user_top_level_notes() {
         let h = sample();
         // Existing page: a user's own top-level note + one annotation block.
-        let existing = crate::doc::parse(&format!(
+        let existing = tine_core::doc::parse(&format!(
             "- my summary note\n- highlighted text\n  ls-type:: annotation\n  id:: {}\n",
             h.id
         ));
@@ -1325,7 +1324,7 @@ mod tests {
     #[test]
     fn merge_hls_page_keeps_user_page_properties() {
         // Existing hls page with a user property (tags::) + stale file::/file-path::.
-        let existing = crate::doc::parse(
+        let existing = tine_core::doc::parse(
             "tags:: reading\nfile:: [old](../assets/old.pdf)\nfile-path:: ../assets/old.pdf\n",
         );
         let merged = merge_hls_page(Some(&existing), "paper.pdf", "Paper", &[]);
@@ -1347,7 +1346,7 @@ mod tests {
     fn merge_hls_page_keeps_fenced_lookalike_preamble_lines() {
         let fence =
             "```text\nfile:: keep this literal example\nfile-path:: keep this second example\n```";
-        let existing = crate::doc::parse(&format!(
+        let existing = tine_core::doc::parse(&format!(
             "tags:: reading\nfile:: [old](../assets/old.pdf)\nfile-path:: ../assets/old.pdf\n\n{fence}\n"
         ));
         let pre = merge_hls_page(Some(&existing), "paper.pdf", "Paper", &[])
@@ -1359,7 +1358,7 @@ mod tests {
         );
         // Idempotent: a second merge over the first result changes nothing.
         let again = merge_hls_page_for_format(
-            Some(&crate::doc::parse(&pre)),
+            Some(&tine_core::doc::parse(&pre)),
             "paper.pdf",
             "Paper",
             &[],
@@ -1371,7 +1370,7 @@ mod tests {
 
     #[test]
     fn merge_hls_page_regenerates_org_file_directives_only() {
-        let existing = crate::org::parse_org(
+        let existing = tine_core::org::parse_org(
             "#+TITLE: hls\n#+FILE: [[../assets/old.pdf][old]]\n#+FILE-PATH: ../assets/old.pdf\n#+BEGIN_SRC text\n#+FILE: keep\n#+END_SRC\n* h\n:PROPERTIES:\n:id: x\n:END:\n",
         );
         let pre = merge_hls_page_for_format(
@@ -1411,9 +1410,9 @@ mod tests {
         let h1 = sample();
         let page1 = hls_page_document("b.pdf", "b", &[h1.clone()]);
         // User adds a note child under the highlight, then edits on disk.
-        let mut md = crate::doc::serialize(&page1);
+        let mut md = tine_core::doc::serialize(&page1);
         md.push_str("\t- my note about this highlight\n");
-        let edited = crate::doc::parse(&md);
+        let edited = tine_core::doc::parse(&md);
         assert_eq!(edited.roots[0].children.len(), 1);
 
         // Second save: same highlight + a new one. Note must survive.
@@ -1427,7 +1426,7 @@ mod tests {
             merged.roots[0].children[0].raw(),
             "my note about this highlight"
         );
-        assert!(merged.roots[1].raw.contains("second highlight"));
+        assert!(merged.roots[1].raw().contains("second highlight"));
     }
 
     #[test]
@@ -1436,23 +1435,23 @@ mod tests {
         let mut h = sample();
         h.color = "yellow".into();
         let page = hls_page_document("b.pdf", "b", &[h.clone()]);
-        let mut md = crate::doc::serialize(&page);
+        let mut md = tine_core::doc::serialize(&page);
         md.push_str("\t- my note\n");
-        let edited = crate::doc::parse(&md);
+        let edited = tine_core::doc::parse(&md);
 
         // Recolor to green and re-merge.
         h.color = "green".into();
         let merged = merge_hls_page(Some(&edited), "b.pdf", "b", &[h]);
         assert_eq!(merged.roots.len(), 1);
         assert!(
-            merged.roots[0].raw.contains("hl-color:: green"),
+            merged.roots[0].raw().contains("hl-color:: green"),
             "color not updated: {}",
-            merged.roots[0].raw
+            merged.roots[0].raw()
         );
         assert!(
-            !merged.roots[0].raw.contains("hl-color:: yellow"),
+            !merged.roots[0].raw().contains("hl-color:: yellow"),
             "old color kept: {}",
-            merged.roots[0].raw
+            merged.roots[0].raw()
         );
         assert_eq!(
             merged.roots[0].children.len(),
@@ -1498,7 +1497,7 @@ mod tests {
 
     #[test]
     fn text_highlight_omits_area_metadata() {
-        let md = crate::doc::serialize(&hls_page_document("x.pdf", "x", &[sample()]));
+        let md = tine_core::doc::serialize(&hls_page_document("x.pdf", "x", &[sample()]));
         assert!(!md.contains("hl-type:: area"));
         assert!(!md.contains("hl-stamp::"));
     }
@@ -1508,7 +1507,7 @@ mod tests {
         let mut h = sample();
         h.text = None;
         h.image = Some(1659920114630);
-        let md = crate::doc::serialize(&hls_page_document("x.pdf", "x", &[h]));
+        let md = tine_core::doc::serialize(&hls_page_document("x.pdf", "x", &[h]));
         assert!(md.contains("hl-type:: area"));
         assert!(md.contains("hl-stamp:: 1659920114630"));
     }
@@ -1516,13 +1515,13 @@ mod tests {
     #[test]
     fn merge_preserves_existing_annotation_properties() {
         let h = sample();
-        let existing = crate::doc::parse(&format!(
+        let existing = tine_core::doc::parse(&format!(
             "- highlighted text\n  hl-page:: 1\n  hl-color:: red\n  ls-type:: annotation\n  id:: {}\n  hl-stamp:: foreign-value\n  plugin-data:: keep-me\n",
             h.id
         ));
 
         let merged = merge_hls_page(Some(&existing), "x.pdf", "x", &[h]);
-        let raw = &merged.roots[0].raw;
+        let raw = &merged.roots[0].raw();
         assert!(raw.contains("hl-stamp:: foreign-value"), "{raw}");
         assert!(raw.contains("plugin-data:: keep-me"), "{raw}");
     }
