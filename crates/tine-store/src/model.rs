@@ -10390,12 +10390,7 @@ mod tests {
         // Neither writes nor reads through that link may silently follow it.
         fs::remove_file(dir.join("assets")).unwrap();
         symlink(&other, dir.join("assets")).unwrap();
-        assert!(tine_ops::assets::save_asset(
-            &store,
-            "after-retarget.txt",
-            b"still safe"
-        )
-        .is_err());
+        assert!(tine_ops::assets::save_asset(&store, "after-retarget.txt", b"still safe").is_err());
         assert!(!outside.join("after-retarget.txt").exists());
         assert!(!other.join("after-retarget.txt").exists());
         assert!(store

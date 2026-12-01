@@ -130,7 +130,10 @@ fn source_scan_guard_clients_touch_no_path() {
         ("conflicts", include_str!("../src/conflicts.rs")),
         ("conflicts/queue", include_str!("../src/conflicts/queue.rs")),
         ("config", include_str!("../src/config.rs")),
-        ("custom_css", include_str!("../../tine-ops/src/custom_css.rs")),
+        (
+            "custom_css",
+            include_str!("../../tine-ops/src/custom_css.rs"),
+        ),
         ("journals", include_str!("../src/journals.rs")),
         ("pages", include_str!("../src/pages.rs")),
         (

@@ -76,9 +76,7 @@ pub(crate) fn sync_conflict_error(error: std::io::Error) -> String {
     }
 }
 
-pub(crate) fn feature_asset_access_error(
-    error: tine_ops::assets::AssetAccessError,
-) -> String {
+pub(crate) fn feature_asset_access_error(error: tine_ops::assets::AssetAccessError) -> String {
     match error {
         tine_ops::assets::AssetAccessError::BadName => "bad asset name".into(),
         tine_ops::assets::AssetAccessError::StreamSymlink => {
@@ -89,8 +87,7 @@ pub(crate) fn feature_asset_access_error(
 }
 
 fn asset_handoff_target(slot: &GraphSlot, name: &str) -> Result<std::path::PathBuf, String> {
-    tine_ops::assets::path_for_os_handoff(&slot.store, name)
-        .map_err(feature_asset_access_error)
+    tine_ops::assets::path_for_os_handoff(&slot.store, name).map_err(feature_asset_access_error)
 }
 
 fn feature_page_read_error(error: tine_graph_features::pages::PageReadError) -> String {
@@ -859,8 +856,7 @@ pub(crate) async fn edit_custom_css(
     #[cfg(desktop)]
     {
         let path = with_config_store(&state, move |store| {
-            tine_ops::custom_css::ensure_custom_css(store)
-                .map_err(|error| error.to_string())
+            tine_ops::custom_css::ensure_custom_css(store).map_err(|error| error.to_string())
         })
         .await?;
         crate::css_files::open_css_with_os(app, path).await
@@ -1246,9 +1242,7 @@ pub(crate) async fn read_asset(
 /// reported to the user.
 fn read_asset_error(error: tine_ops::assets::AssetAccessError) -> String {
     match error {
-        tine_ops::assets::AssetAccessError::Store(StoreError::NotFound(_)) => {
-            "not-found".into()
-        }
+        tine_ops::assets::AssetAccessError::Store(StoreError::NotFound(_)) => "not-found".into(),
         other => feature_asset_access_error(other),
     }
 }

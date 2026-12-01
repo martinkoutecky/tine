@@ -114,10 +114,7 @@ fn a_page_operation_walks_the_graph_text_once_and_no_asset() {
 
     let trashed = measured(&graph, || {
         let outcome = tine_ops::assets::trash_asset(&graph.store, "image0000.png");
-        assert_eq!(
-            outcome.unwrap(),
-            tine_ops::assets::TrashOutcome::Trashed
-        );
+        assert_eq!(outcome.unwrap(), tine_ops::assets::TrashOutcome::Trashed);
     });
     assert!(!graph.root.join("assets/image0000.png").exists());
     one_text_walk("orphan trash", &graph, trashed);
