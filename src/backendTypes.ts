@@ -353,6 +353,8 @@ export type TrashAssetOutcome = "trashed" | "referenced";
  * Values are final counts for only the changed targets; zero clears a badge. */
 export interface GraphAnswersChange {
   rev: string;
+  /** Session that submitted the published bytes, when a window wrote them. */
+  writerSession?: number;
   inventoryChanged: boolean;
   /** With `inventoryChanged`: the entries that moved, for the page index to
    *  patch instead of refetching. Absent: refetch (a claim changed, or an

@@ -620,6 +620,7 @@ impl ChangeFeed {
         let change = Change {
             graph_rev: snapshot.rev,
             origin: Origin::External,
+            writer_session: None,
             files: Vec::new(),
             pages: Vec::new(),
             answers: snapshot.answers.clone(),

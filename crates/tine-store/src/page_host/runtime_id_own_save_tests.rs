@@ -95,6 +95,8 @@ fn an_own_save_that_reparses_into_a_new_block_after_a_move_keeps_every_runtime_i
     let live = Live::new(&[(rel, "- A\n\t- a\n- B\n")]);
     let page = PageId::from(rel);
     let (key, opened) = live.open(rel);
+    let subscription = live.store.subscribe();
+    let writer_session = live.host.session();
     // What the window holds: the opened page's ids (positional ones).
     let loaded = live.store.page(&page).unwrap().doc;
     let (a_root, b_root) = (loaded.blocks[0].clone(), loaded.blocks[1].clone());
@@ -119,6 +121,15 @@ fn an_own_save_that_reparses_into_a_new_block_after_a_move_keeps_every_runtime_i
     let version = save(&typed, version, EditKind::SaveBlock);
     until_contains(&live, &key, "- c");
     live.until_published(&[(key.to_string(), version, None)]);
+    let mut own_publications = 0;
+    while let Some(change) = subscription.try_recv().unwrap() {
+        if change.origin == crate::Origin::Own {
+            let answers = serde_json::to_value(change).unwrap();
+            assert_eq!(answers["writerSession"], writer_session);
+            own_publications += 1;
+        }
+    }
+    assert!(own_publications > 0);
     let mut row = Vec::new();
     let pages = live.store.graph.peek_pages().expect("a built page cache");
     let (_, row_doc) = (pages.iter())

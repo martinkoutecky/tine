@@ -821,6 +821,7 @@ mod tests {
         assert_eq!(payload["changes"], serde_json::json!([]));
         assert_eq!(payload["binding_generation"], 7);
         assert_eq!(payload["answers"]["inventoryChanged"], false);
+        assert!(payload["answers"].get("writerSession").is_none());
         assert_eq!(payload["answers"]["blockRefCounts"], serde_json::json!({}));
         assert_eq!(
             payload["answers"]["summary"]["pages"],
