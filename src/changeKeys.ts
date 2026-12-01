@@ -1,6 +1,6 @@
 /** Transport-only invalidation. Staging never starts a read: own publications
  * from this window drain at the post-publication/refresh-hold bump. The
- * document's foreign revision handler releases staged keys on arrival. */
+ * foreign revision handler requests release of staged keys on arrival. */
 import { batch, createSignal, untrack } from "solid-js";
 import { ChangeKeyRegistry } from "./changeKeyRegistry";
 import { clearOnBindingInvalidated } from "./binding";
@@ -8,7 +8,7 @@ import type { ChangeSummary } from "./backendTypes";
 import { graphEpoch } from "./graphSession";
 import { pageIdentityKey } from "./pageIdentity";
 import { refreshReadsIdle } from "./refreshReads";
-import { installDataRevisionRefresh } from "./dataRevision";
+import { bumpDataRev, installDataRevisionRefresh } from "./dataRevision";
 
 export const [refreshEverything, setRefreshEverything] = createSignal(false);
 const [fullRevision, setFullRevision] = createSignal(0);
@@ -35,10 +35,66 @@ let pendingFull = false;
 let staged = false;
 let timer: ReturnType<typeof setTimeout> | undefined;
 let serial = 0;
-let publicationHeld = () => false;
+/** The trailing release waits at most this long for the previous refresh
+ * round, so a read that never settles cannot stop refreshes (GH #746). */
+export const REFRESH_HOLD_MAX_MS = 5000;
+let ownBarrier: () => { wait: Promise<unknown>; current: () => boolean } | null = () => null;
+let ownReleased = () => {};
+let ownTimer: ReturnType<typeof setTimeout> | undefined;
+let ownWaits = 0;
+let ownRound: (() => void) | null = null;
 
-/** Installed by the host, without coupling summary transport to host state. */
-export function installChangeKeyPublicationHold(held: () => boolean): void { publicationHeld = held; }
+/** Installed by the host: the wait for the own saves it took and whether the
+ * client that asked is still bound (null: no host), and what follows an own
+ * release. */
+export function installOwnPublication(barrier: () => { wait: Promise<unknown>; current: () => boolean } | null, released: () => void): void {
+  ownBarrier = barrier; ownReleased = released;
+}
+
+/** Runs `release` once no refresh read is in flight, or after
+ * REFRESH_HOLD_MAX_MS. Returns its cancel. */
+function afterRefreshRound(release: () => void): () => void {
+  let done = false;
+  const run = () => { if (done) return; done = true; clearTimeout(hold); release(); };
+  const hold = setTimeout(run, REFRESH_HOLD_MAX_MS);
+  void refreshReadsIdle().then(run);
+  return () => { done = true; clearTimeout(hold); };
+}
+
+/** The host took an own save: keys are released 700 ms after the last one,
+ * once its publication wait settles and the previous refresh round ends (one
+ * round at a time; saves meanwhile join the one trailing release). */
+export function noteOwnPublication(): void {
+  if (ownTimer) clearTimeout(ownTimer);
+  ownTimer = setTimeout(() => {
+    ownTimer = undefined;
+    ownWaits += 1;
+    const asked = ownBarrier();
+    if (!asked) { ownWaits -= 1; return; }
+    void asked.wait.finally(() => {
+      ownWaits -= 1;
+      if (!asked.current() || ownRound) return;
+      ownRound = afterRefreshRound(() => {
+        ownRound = null;
+        if (!asked.current()) return;
+        bumpDataRev(true);
+        ownReleased();
+      });
+    });
+  }, 700);
+}
+
+/** An outside change releases immediately when its summary is absent or its
+ * publication key is still staged. Repeated evidence can release still-staged
+ * keys without a full refresh. */
+export function releaseOutsideChange(hasSummary: boolean): void {
+  if (!hasSummary || changeKeyPending("publication")) bumpDataRev(hasSummary);
+}
+
+/** Read-only: derived membership waits for the coalesced own release. */
+export function pendingDataRevision(): boolean {
+  return ownTimer !== undefined || ownWaits > 0 || ownRound !== null;
+}
 export const pageChangeKey = (name: string) => `page:${pageIdentityKey(name)}`;
 export const iconChangeKey = (name: string) => `icon:${pageIdentityKey(name)}`;
 
@@ -50,6 +106,10 @@ function reset(): void {
 }
 clearOnBindingInvalidated(() => {
   epoch = -1; reset(); keys.clear(); pending.clear(); setFullRevision(n => n + 1);
+  if (ownTimer) clearTimeout(ownTimer);
+  ownTimer = undefined;
+  ownRound?.();
+  ownRound = null;
 });
 function ensureEpoch(): number {
   const next = graphEpoch();
@@ -108,17 +168,9 @@ export function stageChangeKeys(change: ChangeSummary): void {
   const ticket = ++serial;
   timer = setTimeout(() => {
     timer = undefined;
-    // The host owns the publication wait and its bounded refresh hold.
-    if (publicationHeld()) return;
-    let done = false;
-    const release = () => {
-      if (done) return;
-      done = true;
-      clearTimeout(hold);
-      if (ticket === serial && !publicationHeld()) flushChangeKeys(true);
-    };
-    const hold = setTimeout(release, 5000);
-    void refreshReadsIdle().then(release);
+    // An own release pending covers these keys.
+    if (pendingDataRevision()) return;
+    afterRefreshRound(() => { if (ticket === serial && !pendingDataRevision()) flushChangeKeys(true); });
   }, 700);
 }
 

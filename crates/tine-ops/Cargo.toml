@@ -17,6 +17,7 @@ doctest = false
 [dependencies]
 tine-base = { path = "../tine-base" }
 tine-core = { path = "../tine-core" }
+tine-names = { path = "../tine-names", optional = true }
 tine-outline = { path = "../tine-outline" }
 tine-store = { path = "../tine-store", optional = true }
 tine-text = { path = "../tine-text" }
@@ -28,7 +29,7 @@ uuid = { workspace = true }
 
 [features]
 default = ["store"]
-store = ["dep:tine-store", "dep:sha2"]
+store = ["dep:tine-store", "dep:sha2", "dep:tine-names"]
 # Test-support helpers for downstream crates' tests; a shipped build never
 # enables it.
 test-faults = []
@@ -36,6 +37,7 @@ test-faults = []
 [dev-dependencies]
 libc = "0.2"
 tempfile = "3"
+tine-store = { path = "../tine-store", features = ["test-faults"] }
 # The sidecar tests check written EDN with the query reader.
 tine-query = { path = "../tine-query" }
 

@@ -1,4 +1,15 @@
 pub mod tine_owner
+pub mod tine_owner::add
+pub fn tine_owner::add::add_block(&impl tine_owner::verbs::Binding, &serde_json::value::Value) -> core::result::Result<serde_json::value::Value, tine_owner::wire::ErrorBody>
+pub mod tine_owner::claimants
+pub enum tine_owner::claimants::Named
+pub tine_owner::claimants::Named::Claimed
+pub tine_owner::claimants::Named::Claimed::alias: bool
+pub tine_owner::claimants::Named::Claimed::candidates: alloc::vec::Vec<tine_core::model::PageId>
+pub tine_owner::claimants::Named::New(tine_core::model::PageId)
+pub fn tine_owner::claimants::plan_view(&impl tine_owner::verbs::Binding) -> core::result::Result<tine_store::store::plan_view::PlanView, tine_owner::wire::ErrorBody>
+pub fn tine_owner::claimants::rename_source(&impl tine_owner::verbs::Binding, &tine_store::store::WholeGraph, &str) -> core::result::Result<core::option::Option<tine_core::model::PageId>, tine_owner::wire::ErrorBody>
+pub fn tine_owner::claimants::resolve_write_page(&impl tine_owner::verbs::Binding, &tine_store::store::WholeGraph, &str) -> core::result::Result<tine_core::model::PageId, tine_owner::wire::ErrorBody>
 pub mod tine_owner::client
 pub enum tine_owner::client::Failure
 pub tine_owner::client::Failure::Lost(alloc::string::String)
@@ -134,6 +145,10 @@ pub fn tine_owner::namespace::check_socket_path(&std::path::Path) -> core::resul
 pub fn tine_owner::namespace::directory() -> core::result::Result<std::path::PathBuf, tine_owner::OwnerError>
 pub fn tine_owner::namespace::repair() -> core::result::Result<(), tine_owner::OwnerError>
 pub fn tine_owner::namespace::repair_available() -> bool
+pub mod tine_owner::op_counts
+pub mod tine_owner::properties
+pub fn tine_owner::properties::prop_block(&impl tine_owner::verbs::Binding, &serde_json::value::Value) -> core::result::Result<serde_json::value::Value, tine_owner::wire::ErrorBody>
+pub fn tine_owner::properties::prop_page(&impl tine_owner::verbs::Binding, &serde_json::value::Value) -> core::result::Result<serde_json::value::Value, tine_owner::wire::ErrorBody>
 pub mod tine_owner::query_export
 pub enum tine_owner::query_export::Source
 pub tine_owner::query_export::Source::Inline
@@ -178,13 +193,20 @@ impl core::marker::Copy for tine_owner::verbs::Diag
 impl core::marker::StructuralPartialEq for tine_owner::verbs::Diag
 pub const tine_owner::verbs::PREVIEW_NODES: usize
 pub trait tine_owner::verbs::Binding
+pub fn tine_owner::verbs::Binding::after_write(&self, &tine_core::model::PageId, core::option::Option<&[u8]>, core::option::Option<&[u8]>, &mut serde_json::value::Value)
+pub fn tine_owner::verbs::Binding::before_write(&self, &tine_core::model::PageId) -> core::result::Result<(), tine_owner::wire::ErrorBody>
 pub fn tine_owner::verbs::Binding::current_page(&self) -> core::result::Result<serde_json::value::Value, tine_owner::wire::ErrorBody>
+pub fn tine_owner::verbs::Binding::flush_window(&self, core::option::Option<&str>) -> core::option::Option<tine_owner::write::Flushed>
 pub fn tine_owner::verbs::Binding::host_read(&self, &tine_core::model::PageId) -> core::option::Option<core::result::Result<tine_store::page_host::binding::read::HostRead, tine_store::page_host::binding::read::HostReadError>>
 pub fn tine_owner::verbs::Binding::log(&self) -> tine_owner::verbs::Log
 pub fn tine_owner::verbs::Binding::query_run<T>(&self, impl core::ops::function::FnOnce(&tine_store::store::Cancel) -> T) -> T
+pub fn tine_owner::verbs::Binding::root_key(&self) -> &std::path::Path
 pub fn tine_owner::verbs::Binding::search_lanes(&self) -> &tine_graph_features::search::SearchLanes
+pub fn tine_owner::verbs::Binding::shell_text(&self, &'static str) -> &'static str
 pub fn tine_owner::verbs::Binding::store(&self) -> &tine_store::store::Store
+pub fn tine_owner::verbs::Binding::turn_wait(&self) -> core::time::Duration
 pub fn tine_owner::verbs::Binding::view(&self) -> core::result::Result<tine_store::store::WholeGraph, tine_store::store::LoadError>
+pub fn tine_owner::verbs::Binding::with_host<T>(&self, impl core::ops::function::FnOnce(&tine_store::page_host::binding::PageHost) -> T) -> core::result::Result<T, tine_owner::wire::ErrorBody>
 pub fn tine_owner::verbs::answer_read(&impl tine_owner::verbs::Binding, &tine_owner::wire::Request) -> core::option::Option<core::result::Result<serde_json::value::Value, tine_owner::wire::ErrorBody>>
 pub fn tine_owner::verbs::check_uuid(&str) -> core::result::Result<(), tine_owner::wire::ErrorBody>
 pub fn tine_owner::verbs::graph_load_failed(tine_owner::verbs::Log, tine_store::store::LoadError) -> tine_owner::wire::ErrorBody
@@ -280,6 +302,40 @@ pub fn tine_owner::wire::read_frame(&mut impl std::io::BufRead, usize) -> core::
 pub fn tine_owner::wire::read_line<T: serde_core::de::DeserializeOwned>(&[u8]) -> core::result::Result<T, alloc::string::String>
 pub fn tine_owner::wire::read_object<T: serde_core::de::DeserializeOwned>(serde_json::value::Value) -> core::result::Result<T, alloc::string::String>
 pub fn tine_owner::wire::write_frame(&mut impl std::io::Write, &impl serde_core::ser::Serialize) -> std::io::error::Result<()>
+pub mod tine_owner::write
+pub enum tine_owner::write::Flushed
+pub tine_owner::write::Flushed::NoAnswer
+pub tine_owner::write::Flushed::Saved
+pub tine_owner::write::Flushed::Unsaved
+impl core::cmp::Eq for tine_owner::write::Flushed
+impl core::cmp::PartialEq for tine_owner::write::Flushed
+pub fn tine_owner::write::Flushed::eq(&self, &tine_owner::write::Flushed) -> bool
+impl core::fmt::Debug for tine_owner::write::Flushed
+pub fn tine_owner::write::Flushed::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_owner::write::Flushed
+pub struct tine_owner::write::PageTurn<'a>
+impl core::ops::drop::Drop for tine_owner::write::PageTurn<'_>
+pub fn tine_owner::write::PageTurn<'_>::drop(&mut self)
+pub struct tine_owner::write::Planned
+pub tine_owner::write::Planned::changed: alloc::vec::Vec<alloc::vec::Vec<usize>>
+pub tine_owner::write::Planned::doc: tine_core::model::PageDto
+pub const tine_owner::write::REPLY_HANDLES: usize
+pub const tine_owner::write::TURN_WAIT: core::time::Duration
+pub fn tine_owner::write::apply_refused(tine_store::page_host::binding::apply::ApplyRefusal, &tine_core::model::PageId) -> tine_owner::wire::ErrorBody
+pub fn tine_owner::write::author_name(core::option::Option<&str>) -> core::result::Result<alloc::string::String, alloc::string::String>
+pub fn tine_owner::write::creation_turn(&impl tine_owner::verbs::Binding, &mut tine_store::store::WholeGraph, &str) -> core::result::Result<(tine_owner::claimants::Named, core::option::Option<tine_owner::write::PageTurn<'static>>), tine_owner::wire::ErrorBody>
+pub fn tine_owner::write::delete_block(&impl tine_owner::verbs::Binding, &serde_json::value::Value) -> core::result::Result<serde_json::value::Value, tine_owner::wire::ErrorBody>
+pub fn tine_owner::write::edit_block(&impl tine_owner::verbs::Binding, &serde_json::value::Value) -> core::result::Result<serde_json::value::Value, tine_owner::wire::ErrorBody>
+pub fn tine_owner::write::graph_turn(&impl tine_owner::verbs::Binding) -> core::result::Result<tine_owner::write::PageTurn<'static>, tine_owner::wire::ErrorBody>
+pub fn tine_owner::write::handle_page(&impl tine_owner::verbs::Binding, &tine_owner::handles::Handle) -> core::result::Result<tine_core::model::PageId, tine_owner::wire::ErrorBody>
+pub fn tine_owner::write::move_block(&impl tine_owner::verbs::Binding, &serde_json::value::Value) -> core::result::Result<serde_json::value::Value, tine_owner::wire::ErrorBody>
+pub fn tine_owner::write::page_properties_refusal(&impl tine_owner::verbs::Binding, &str) -> alloc::string::String
+pub fn tine_owner::write::page_turn(&impl tine_owner::verbs::Binding, &tine_core::model::PageId) -> core::result::Result<tine_owner::write::PageTurn<'static>, tine_owner::wire::ErrorBody>
+pub fn tine_owner::write::refused(&str, core::option::Option<&tine_core::model::PageId>, impl core::convert::Into<alloc::string::String>) -> tine_owner::wire::ErrorBody
+pub fn tine_owner::write::store_refused(tine_owner::verbs::Log, tine_store::store::StoreError, &tine_core::model::PageId) -> tine_owner::wire::ErrorBody
+pub fn tine_owner::write::write_page(&impl tine_owner::verbs::Binding, &tine_core::model::PageId, tine_outline::edit_kind::EditKind, core::option::Option<&str>, impl core::ops::function::FnMut(&tine_core::model::PageDto, &tine_core::model::PageId) -> core::result::Result<tine_owner::write::Planned, tine_owner::wire::ErrorBody>) -> core::result::Result<serde_json::value::Value, tine_owner::wire::ErrorBody>
+pub fn tine_owner::write::write_page_from_bytes(&impl tine_owner::verbs::Binding, &tine_core::model::PageId, tine_outline::edit_kind::EditKind, core::option::Option<&str>, bool, impl core::ops::function::FnMut(&tine_core::model::PageDto, &tine_core::model::PageId, &[u8]) -> core::result::Result<tine_owner::write::Planned, tine_owner::wire::ErrorBody>) -> core::result::Result<serde_json::value::Value, tine_owner::wire::ErrorBody>
+pub fn tine_owner::write::write_page_in_turn(&impl tine_owner::verbs::Binding, tine_owner::write::PageTurn<'static>, &tine_core::model::PageId, tine_outline::edit_kind::EditKind, core::option::Option<&str>, bool, impl core::ops::function::FnMut(&tine_core::model::PageDto, &tine_core::model::PageId, &[u8], bool) -> core::result::Result<tine_owner::write::Planned, tine_owner::wire::ErrorBody>) -> core::result::Result<serde_json::value::Value, tine_owner::wire::ErrorBody>
 pub enum tine_owner::OwnerError
 pub tine_owner::OwnerError::Lock(alloc::string::String)
 pub tine_owner::OwnerError::Mismatch(alloc::string::String)

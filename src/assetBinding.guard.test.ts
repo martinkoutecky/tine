@@ -27,7 +27,7 @@ it("all asset writes and OS handoffs require an intent-time binding generation",
       .matchAll(/#\[tauri::command\]\s*pub\(crate\) (?:async )?fn (\w+)\([\s\S]*?(?=#\[tauri::command\]|#\[cfg\(test\)\]|$)/g)]);
   const assetCommands = commandBodies.filter((match) =>
     /asset|pdf|highlight|^import_native_capture$/.test(match[1])
-    || /(?:tine_graph_features::pdf|tine_ops::assets)::|import_asset_from_path|asset_handoff_target/.test(match[0]))
+    || /tine_ops::(?:pdf_graph|assets)::|import_asset_from_path|asset_handoff_target/.test(match[0]))
     .map((match) => match[1]).filter((name) =>
       // approve_external_assets runs before a graph is bound: it names its root explicitly.
       !/^(?:read_|stream_|list_|asset_trash_stats|detect_|approve_external_assets$)/.test(name));

@@ -34,7 +34,7 @@ fn scenario_graph(scenario: &shared::Scenario) -> Graph {
 }
 
 /// A title:: change through the owner's one page-write function
-/// (`write::write_page_from_bytes`, which every owner page write and `git
+/// (`tine_owner::write::write_page_from_bytes`, which every owner page write and `git
 /// run revert` use). No verb edits the page-properties block today (probed:
 /// `block.edit`/`block.prop` address only body blocks), so this drives the
 /// function the way a revert of a title change reaches it.
@@ -45,14 +45,14 @@ fn retitle(
     let page = PageId::from(scenario.path.as_deref().expect("a retitle names its file"));
     let text = scenario.text.clone().unwrap();
     let store = Arc::clone(&slot.store);
-    super::super::write::write_page_from_bytes(
+    tine_owner::write::write_page_from_bytes(
         slot,
         &page,
         tine_store::EditKind::ReplacePage,
         None,
         false,
         |_, page, _| {
-            Ok(super::super::write::Planned {
+            Ok(tine_owner::write::Planned {
                 doc: store.page_of(page, text.as_bytes()).unwrap().doc,
                 changed: Vec::new(),
             })

@@ -5297,6 +5297,7 @@ dependencies = [
  "tempfile",
  "tine-base",
  "tine-core",
+ "tine-names",
  "tine-outline",
  "tine-query",
  "tine-store",
@@ -5319,6 +5320,7 @@ dependencies = [
 name = "tine-owner"
 version = "0.10.0-beta.3"
 dependencies = [
+ "chrono",
  "libc",
  "same-file",
  "serde",

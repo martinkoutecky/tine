@@ -742,13 +742,6 @@ pub fn tine_graph_features::pages::rename_page_as(&tine_store::store::Store, &ti
 pub fn tine_graph_features::pages::rename_would_change(&tine_store::store::Store, &str, &str, &[tine_graph_features::pages::RenameProbeText]) -> std::io::error::Result<alloc::vec::Vec<bool>>
 pub fn tine_graph_features::pages::save_page_unchanged(&tine_store::store::Store, &tine_store::page_host::binding::PageHost, &str) -> std::io::error::Result<()>
 pub fn tine_graph_features::pages::source_path_for_os_handoff(&tine_store::store::Store, &str, tine_core::model::PageKind, core::option::Option<&str>) -> core::result::Result<std::path::PathBuf, tine_graph_features::pages::PageReadError>
-pub mod tine_graph_features::pdf
-pub fn tine_graph_features::pdf::open_pdf(&tine_store::store::Store, &str, &str) -> std::io::error::Result<tine_ops::pdf::PdfState>
-pub fn tine_graph_features::pdf::read_highlights(&tine_store::store::Store, &str) -> alloc::vec::Vec<tine_ops::pdf::Highlight>
-pub fn tine_graph_features::pdf::read_highlights_checked(&tine_store::store::Store, &str) -> std::io::error::Result<alloc::vec::Vec<tine_ops::pdf::Highlight>>
-pub fn tine_graph_features::pdf::rollback_pdf_area_image(&tine_store::store::Store, &str, i64, &str, i64) -> std::io::error::Result<()>
-pub fn tine_graph_features::pdf::write_highlights(&tine_store::store::Store, &tine_store::page_host::binding::PageHost, &str, &str, &[tine_ops::pdf::Highlight], &[tine_ops::pdf::Highlight]) -> std::io::error::Result<alloc::vec::Vec<tine_ops::pdf::Highlight>>
-pub fn tine_graph_features::pdf::write_pdf_area_image(&tine_store::store::Store, &str, i64, &str, i64, &[u8]) -> std::io::error::Result<alloc::string::String>
 pub mod tine_graph_features::print
 pub struct tine_graph_features::print::PrintOpts
 pub tine_graph_features::print::PrintOpts::expand_collapsed: bool
