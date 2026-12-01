@@ -15,7 +15,7 @@ import { editingId, startEditing } from "../editorController";
 import { resetSharedQueryResultsForTests } from "../queryResultCache";
 import { clearTransientLayersForTest } from "../transientLayers";
 import { resetQueryTextOpenForTests } from "../navSettings";
-import type { ParsedQuery } from "../editor/queryIr";
+import type { ParsedQuery } from "../query/queryIr";
 import { blockRunResult } from "../tests/queryReadingsTestkit";
 
 // These component fixtures do not bind a page host. Their source edits update

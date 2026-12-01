@@ -869,7 +869,7 @@ fn the_props_reader_answers_only_for_a_direct_key_shape() {
 
 #[test]
 fn the_shared_props_reader_golden_reads_as_recorded() {
-    // `src/editor/queryBuilder.test.ts` reads the same file for `propsParts`.
+    // `src/query/queryBuilder.test.ts` reads the same file for `propsParts`.
     let golden: serde_json::Value = serde_json::from_str(include_str!(
         "../../../tests/fixtures/i12-props-reader-golden.json"
     ))

@@ -9,7 +9,7 @@ import { initParser } from "../render/parse";
 import { resetStore } from "../document";
 import { doc, setDoc, type FeedPage, type Node as StoreNode } from "../document/model";
 import type { RefGroup } from "../types";
-import type { ParsedQuery } from "../editor/queryIr";
+import type { ParsedQuery } from "../query/queryIr";
 import { blockRunResult } from "../tests/queryReadingsTestkit";
 import { resetSharedQueryResultsForTests } from "../queryResultCache";
 import { applySidebarSession, rightSidebar, setRightSidebar, type SidebarQuery } from "../ui";

@@ -1,4 +1,4 @@
-import { msg, render, type Msg } from "../i18n";
+import { msg, render, type Msg } from "../i18n/index";
 // Query presentation presets and edits. Each setter returns a new view.
 
 import type { AggFn, Field, SortDir, ViewSettings } from "./queryIr";

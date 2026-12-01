@@ -21,7 +21,7 @@ import { visibleBody } from "../render/block";
 import { sourceFormatForPage } from "../document";
 import { bothFamilies } from "../queryTwin";
 import { SearchResultRow } from "./SearchResultRow";
-import type { ExecutionContext, PageRow, Query, ViewSettings } from "../editor/queryIr";
+import type { ExecutionContext, PageRow, Query, ViewSettings } from "../query";
 import type { RefGroup } from "../types";
 import { captureResultsTicket, resultsEpoch, resultsSettled, resultsTicketCurrent } from "../queryResultsEpoch";
 import { createGraphResource } from "../graphResource";

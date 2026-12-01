@@ -2,7 +2,7 @@ import { Show, type JSX } from "solid-js";
 import { backend } from "../backend";
 import { graphOwner, readOwned } from "../owned";
 import { makeQueryRoute } from "../router";
-import { sourcePrintDialect, type ParsedQuery } from "../editor/queryIr";
+import { sourcePrintDialect, type ParsedQuery } from "../query";
 import type { PageEntry, RefGroup, QueryPublicationRequest } from "../types";
 import { openQueryExport } from "../ui";
 import { pushToastUnique } from "../toasts";

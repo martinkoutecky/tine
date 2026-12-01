@@ -6,7 +6,7 @@ import { TEMPLATE_VARS } from "./templateVars";
 import { tagRef } from "../tags";
 import { propertyKeyNorm } from "../propertyKey";
 import { QUERY_MACRO_SCAFFOLD, QUERY_MACRO_SCAFFOLD_CARET } from "./queryMacroName";
-import { searchFold } from "./searchFold";
+import { searchFold } from "../query";
 import { pageIdentityKey } from "../pageIdentity";
 import { isEditablePropertyKey, propertyValuePosition } from "./properties";
 import { codeFences, lineStartsInFence } from "./fences";

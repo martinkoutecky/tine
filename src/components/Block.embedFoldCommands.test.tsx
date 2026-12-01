@@ -20,7 +20,7 @@ import { bumpDataRev } from "../graphSession";
 import { resetTabsToJournals } from "../router";
 import { resolveBlockBatched } from "../resolveBatch";
 import { embedHostSource } from "./macroFold";
-import type { ParsedQuery, Source } from "../editor/queryIr";
+import type { ParsedQuery, Source } from "../query/queryIr";
 import { blockRunResult } from "../tests/queryReadingsTestkit";
 import { resetSharedQueryResultsForTests } from "../queryResultCache";
 import { resetNearObserverForTests } from "../lazyObserve";

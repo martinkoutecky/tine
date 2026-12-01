@@ -1,4 +1,4 @@
-import { msg, render } from "../i18n";
+import { msg, render } from "../i18n/index";
 // Frontend resolver for the `between` date tokens the Rust engine understands
 // (query.rs::resolve_date_token / parse_relative). Used by the query builder to
 // preview a typed bound as a concrete date and to offer one-click relative
