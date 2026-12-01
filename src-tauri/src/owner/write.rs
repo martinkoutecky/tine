@@ -674,11 +674,6 @@ pub(super) fn write_page_in_turn(
         count(&slot.root_key, Op::Write);
         match crate::page_commands::with_host(slot, |host| host.apply(op)).map_err(host_failed)? {
             Ok(()) => {
-                // A window that displays the page without holding it gets no
-                // page mail: tell it as of an outside edit (owner::window).
-                if let Some(link) = slot.window.get() {
-                    link.changed(read.page.as_str(), &saved.name, saved.kind, absent);
-                }
                 let rev = tine_store::FileRev::from_bytes(&new_bytes);
                 let mut reply = written(
                     &read.page,

@@ -7,7 +7,8 @@ import { closeExportModal, exportModal } from "../ui";
 import { QueryResultsSelection } from "./QueryResultsSelection";
 import type { QueryHit } from "../types";
 import { adoptResults, beginResultsChange, captureResultsTicket } from "../queryResultsEpoch";
-import { toasts } from "../toasts";
+import { setToasts, toasts } from "../toasts";
+import { applyGraphChangesBulk, resetStore } from "../document";
 
 afterEach(() => { document.body.replaceChildren(); closeExportModal(); vi.restoreAllMocks(); });
 it("GH #907: a frozen selection keeps its old positional source when retained display rows move", async () => {
@@ -33,6 +34,35 @@ it("GH #907: a frozen selection keeps its old positional source when retained di
     await vi.waitFor(() => expect(toasts().some(toast => toast.message.includes("1 results changed since the query ran"))).toBe(true));
     expect(exportModal()).toBeNull();
   } finally { dispose(); }
+});
+it.each([
+  ["insertion", "Inserted block"], ["deletion", "Successor"], ["move", "Moved predecessor"], ["replacement", "New text"],
+])("a host publication after %s refuses Copy results for the stale positional source", async (_mutation, replacement) => {
+  resetStore();
+  setToasts([]);
+  const raw = "Original result";
+  const block = { id: "old-position", raw, collapsed: false, children: [], has_id: false };
+  const hits: QueryHit[] = [{ entity: "block", page: "Planning", kind: "page", path: "pages/Planning.md",
+    block, display_text: raw, evidence: [] }];
+  adoptResults(hits, captureResultsTicket());
+  vi.spyOn(backend(), "getPageByPath").mockResolvedValue({
+    id: "pages/Planning.md", name: "Planning", title: "Planning", kind: "page", pre_block: null,
+    blocks: [{ ...block, raw: replacement }],
+  });
+  const root = document.createElement("div"); document.body.append(root);
+  const dispose = render(() => <QueryResultsSelection hits={hits} />, root);
+  const click = (text: string) => [...root.querySelectorAll<HTMLButtonElement>("button")].find(button => button.textContent === text)!.click();
+  try {
+    click("Select results");
+    const rev = "1";
+    await applyGraphChangesBulk({ changes: [], answers: { rev, inventoryChanged: false, blockRefCounts: {},
+      summary: { rev, pages: ["planning"], blocks: [block.id], linksTo: [], props: {}, inventoryChanged: false, full: false } } });
+    click("Copy results");
+    const refused = () => toasts().some(toast => toast.message.includes("1 results changed since the query ran"));
+    await vi.waitFor(() => expect(refused() || exportModal()).toBeTruthy());
+    expect(exportModal()).toBeNull();
+    expect(refused()).toBe(true);
+  } finally { dispose(); resetStore(); setToasts([]); }
 });
 it("toggles selection, keeps actions above rows and preserves page/block row content", () => {
   const hits: QueryHit[] = [

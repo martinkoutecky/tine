@@ -349,6 +349,7 @@ pub struct PublishedRevision {
 /// Derived data a request carries (R8): its serialized bytes, the Document
 /// they were serialized from (runtime block ids) and its edit kinds.
 struct Handoff {
+    session: u64,
     bytes: Text,
     document: Document,
     kinds: Vec<EditKind>,
@@ -389,6 +390,7 @@ pub(super) struct Publication {
     /// An own save's host version (the index watermark it reaches, §4.4)
     /// and the Document its bytes were serialized from (R8), if it matched.
     pub own: Option<(u64, Option<Document>)>,
+    pub writer_session: Option<u64>,
     /// The pre-read stamp of the read these bytes came from, if the host's
     /// I/O took one (`HostIo::take_stamp`, GH #623).
     pub stamp: Option<crate::watch::Stamp>,
@@ -586,14 +588,18 @@ impl Book {
                     }) {
                         self.twins.remove(page);
                     }
-                    let handoff = self.versions.get_mut(page).and_then(|v| v.remove(version));
-                    let document = handoff.filter(|h| h.bytes == *bytes).map(|h| h.document);
+                    let handoff = self
+                        .versions
+                        .get_mut(page)
+                        .and_then(|v| v.remove(version))
+                        .filter(|h| h.bytes == *bytes);
                     self.retry.remove(page);
                     delivery.publications.push(Publication {
                         key: page.clone(),
                         spelling: progress.host.fs.spelling(page),
                         bytes: bytes.clone(),
-                        own: Some((*version, document)),
+                        writer_session: handoff.as_ref().map(|h| h.session),
+                        own: Some((*version, handoff.map(|h| h.document))),
                         stamp: progress.host.fs.take_stamp(page),
                     });
                 }
@@ -604,6 +610,7 @@ impl Book {
                         spelling: progress.host.fs.spelling(page),
                         bytes: bytes.clone(),
                         own: None,
+                        writer_session: None,
                         stamp: progress.host.fs.take_stamp(page),
                     });
                 }
@@ -1070,6 +1077,7 @@ impl PageHost {
     /// The per-submit checks and serialization (§3.2), before admission.
     fn serialize(
         &self,
+        session: u64,
         spelling: &str,
         dto: &PageDto,
         source: Option<&Text>,
@@ -1081,6 +1089,7 @@ impl PageHost {
         let (bytes, document) = tx.serialize_host_input(&file, dto, old)?;
         let bytes: Text = Some(Arc::from(bytes));
         let handoff = Handoff {
+            session,
             bytes: bytes.clone(),
             document,
             kinds: kinds.to_vec(),
@@ -1102,7 +1111,7 @@ impl PageHost {
         kinds: &[EditKind],
     ) -> Result<(), PageRefusal> {
         let (spelling, source, base, version) = self.source(key, version, resolve);
-        let (bytes, handoff) = self.serialize(&spelling, dto, source.as_ref(), kinds)?;
+        let (bytes, handoff) = self.serialize(session, &spelling, dto, source.as_ref(), kinds)?;
         // L9-04: every live resolution, including whole-page Keep mine, keeps
         // the reviewed disk bytes before any submit can publish over them.
         if let Some(Some(old)) = &base {
@@ -1137,10 +1146,10 @@ impl PageHost {
         let (receiver_key, receiver_dto, receiver_version) = receiver;
         let (spelling, old, ..) = self.source(source_key, source_version, None);
         let (source_text, source_handoff) =
-            self.serialize(&spelling, source_dto, old.as_ref(), kinds)?;
+            self.serialize(session, &spelling, source_dto, old.as_ref(), kinds)?;
         let (spelling, old, ..) = self.source(receiver_key, receiver_version, None);
         let (receiver_text, receiver_handoff) =
-            self.serialize(&spelling, receiver_dto, old.as_ref(), kinds)?;
+            self.serialize(session, &spelling, receiver_dto, old.as_ref(), kinds)?;
         let request = Request {
             id,
             generation: 0,

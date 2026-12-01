@@ -739,6 +739,7 @@ impl Core {
                     files,
                     pages,
                     (HashSet::new(), journal_set_changed),
+                    None,
                 );
             }
         } else if !files.is_empty() || config_changed || unreadable_changed {

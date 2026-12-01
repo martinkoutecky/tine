@@ -3,8 +3,14 @@
 fn save_publication_reuses_only_verified_prepared_bytes() {
     let _integration_guard = crate::integration_lock();
     let host = include_str!("../src/page_host/binding.rs");
-    assert!(host.contains("handoff.filter(|h| h.bytes == *bytes).map(|h| h.document)"),
-        "I-4/I-15: publish a prepared parse only for its exact final bytes; exemplar page_host/binding.rs SavePublished");
+    let published = host.split_once("let handoff = self").unwrap().1;
+    let published = published.split_once("Event::Observed").unwrap().0;
+    let (version, verified) = published
+        .split_once(".filter(|h| h.bytes == *bytes);")
+        .expect("I-4/I-15: a prepared parse must match the published bytes");
+    assert!(version.contains(".and_then(|v| v.remove(version))"));
+    assert!(verified.contains("own: Some((*version, handoff.map(|h| h.document)))"));
+    assert!(verified.contains("writer_session: handoff.as_ref().map(|h| h.session)"));
     let model = include_str!("../src/model/transaction_publish.rs");
     let publish = model
         .split("if let Some(saved) = saved {")

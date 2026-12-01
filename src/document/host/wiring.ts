@@ -83,6 +83,11 @@ function host(): HostClient | null {
   return bound ? client : null;
 }
 
+/** Whether the graph publication belongs to a save submitted by this window. */
+export function windowWrotePublication(writerSession: number | undefined): boolean {
+  return writerSession !== undefined && writerSession === host()?.session;
+}
+
 // ------------------------------------------------------------------ ports
 
 const failed = (error: unknown): PageRefusal => ({ reason: "failed", message: String(error) });
