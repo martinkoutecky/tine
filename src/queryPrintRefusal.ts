@@ -1,4 +1,4 @@
-import type { Diagnostic } from "./editor/queryIr";
+import type { Diagnostic } from "./query";
 
 /** `query_print` refused this IR in the requested dialect. `isNotApplicable` is
  *  the expected "OG cannot say this" answer the save path turns into

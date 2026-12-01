@@ -1,7 +1,7 @@
 import { msg, t, renderEnglish } from "./i18n";
 import { reportUiFailure } from "./uiFailure";
 import { backend } from "./backend";
-import { normalizeFriendlyPageMatchScope, normalizeQueryDisplayDraft } from "./editor/queryDisplayDraft";
+import { normalizeFriendlyPageMatchScope, normalizeQueryDisplayDraft } from "./query";
 import { parseBlockPos, type QueryRoute } from "./routeTypes";
 import { blockPositionRef } from "./document";
 import { bindingOwner, readOwned, writeOwned, type WriteOwner } from "./owned";

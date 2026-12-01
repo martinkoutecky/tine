@@ -11,7 +11,7 @@
 //! **The wire format is fixed by SPEC §3.1 and is not a lane's choice.** Every
 //! enum is internally tagged on `kind` with `snake_case` names and every struct
 //! field is `snake_case`, because a hand-written frontend mirror
-//! (`src/editor/queryIr.ts`) is pinned
+//! (`src/query/queryIr.ts`) is pinned
 //! against it by the golden fixtures in
 //! `crates/tine-core/src/query/fixtures/query-ir/`.
 //!
@@ -1101,7 +1101,7 @@ pub struct Bounds {
 
 /// One query. Its JSON is pinned by the golden fixtures under
 /// `crates/tine-core/src/query/fixtures/query-ir/` (the TypeScript mirror,
-/// `src/editor/queryIr.ts`, validates the wire variants).
+/// `src/query/queryIr.ts`, validates the wire variants).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Query {
     pub anchor: Anchor,

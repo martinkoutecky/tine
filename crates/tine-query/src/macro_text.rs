@@ -45,7 +45,7 @@ use super::macro_extent::{page_ref_end, scan_braces, sql_quoted_end};
 /// Split a macro argument into its form and the trailing balanced `{…}` options
 /// map, INCLUDING the braces and verbatim (EDN comments and all).
 ///
-/// The transcription of `src/editor/edn.ts:89`, widened per §4.3.1: the family
+/// The transcription of `src/query/edn.ts:89`, widened per §4.3.1: the family
 /// chooses the literals that protect the opening brace, and the map is only
 /// split off **when a nonempty form precedes it**, so a whole advanced
 /// `{:query … :inputs …}` map is the FORM and never mistaken for options

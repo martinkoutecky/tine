@@ -67,7 +67,7 @@ export interface QueryExportBatch {
 export interface QueryPublicationRequest {
   includeComments?: boolean;
   argument: string;
-  dialect: import("./editor/queryIr").QueryTextDialect;
+  dialect: import("./query").QueryTextDialect;
   properties: [string, string][];
   currentPage?: string | null;
   textualCurrentPage?: string;
@@ -714,7 +714,7 @@ export type QueryHit =
       entity: "page";
       page: PageEntry;
       /** Native-hydrated authored page facts for display columns; absent for references. */
-      row?: import("./editor/queryIr").PageRow;
+      row?: import("./query").PageRow;
       /** The matched content excerpt belongs to a margin-comment thread. */
       is_comment?: boolean;
       display_text: string;

@@ -11,8 +11,8 @@ import { resetSharedQueryResultsForTests } from "../queryResultCache";
 import { resetQueryRegistryRevisionForTests, QueryBuilder, type BuilderSession } from "./QueryBuilder";
 import { clearTransientLayersForTest } from "../transientLayers";
 import { queryBuilderAutoOpen, setQueryBuilderAutoOpen } from "../ui";
-import { taskFilter } from "../editor/queryBuilder";
-import type { Filter } from "../editor/queryIr";
+import { taskFilter } from "../query/queryBuilder";
+import type { Filter } from "../query/queryIr";
 
 const BOX = { top: 100, bottom: 140, left: 60, right: 460, width: 400, height: 40, x: 60, y: 100 };
 

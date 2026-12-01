@@ -14,7 +14,7 @@ import { resolveBlockBatched, resolvedBlockRefSync } from "../resolveBatch";
 import { embedBlockTarget, embedPageTarget } from "../embedTarget";
 import { visibleBody, isRenderHiddenProp } from "../render/block";
 import { parseBlock, blockRegions, propertyValueInline } from "../render/parse";
-import { splitTrailingMap } from "../editor/edn";
+import { splitTrailingMap } from "../query";
 import { formFamilyForMacroName, isQueryMacroName } from "../editor/queryMacro";
 import {
   exportOutline,
