@@ -31,8 +31,8 @@ import {
   type GroupChoice,
   type PropertyLeafTest,
   type PropertyOperatorId,
-} from "../editor/queryBuilder";
-import type { Anchor, Filter } from "../editor/queryIr";
+} from "../query";
+import type { Anchor, Filter } from "../query";
 import { beginQuerySheetReorder, cancelQuerySheetReorder, parseLocKey, type QuerySheetDropTarget } from "./querySheetReorder";
 import {
   type RegistryAccess,

@@ -11,7 +11,7 @@
 //!
 //! What makes the Rust/TypeScript pair legitimate rather than a twin is THIS
 //! FILE: one fixture set, read by the test below and by
-//! `src/editor/queryViewProperties.test.ts`. If the two ever disagree about
+//! `src/query/queryViewProperties.test.ts`. If the two ever disagree about
 //! which field a note groups by, one of the two tests goes red — and a
 //! published board silently grouping differently from the app is exactly the
 //! failure the pinning exists to prevent.

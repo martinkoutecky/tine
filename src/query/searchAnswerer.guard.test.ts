@@ -1,16 +1,16 @@
 import { expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 
-it("I-12: search grammar, fold, regex and spans come from tine-search (exemplar src/editor/searchQuery.ts)", () => {
-  const query = readFileSync("src/editor/searchQuery.ts", "utf8");
-  const fold = readFileSync("src/editor/searchFold.ts", "utf8");
+it("I-12: search grammar, fold, regex and spans come from tine-search (exemplar src/query/searchQuery.ts)", () => {
+  const query = readFileSync("src/query/searchQuery.ts", "utf8");
+  const fold = readFileSync("src/query/searchFold.ts", "utf8");
   const workspace = readFileSync("src/components/QueryWorkspace.tsx", "utf8");
   const native = readFileSync("crates/tine-core/src/search_query.rs", "utf8");
   const evalSource = readFileSync("crates/tine-store/src/query/eval.rs", "utf8");
   const plan = readFileSync("crates/tine-store/src/query_plan.rs", "utf8");
   const wasm = readFileSync("crates/lsdoc-wasm/src/lib.rs", "utf8");
   const leaf = readFileSync("crates/tine-search/src/lib.rs", "utf8");
-  const rule = "I-12: use tine-search through wasm; do not rebuild JS/native twins. Exemplars crates/tine-search/src/lib.rs and src/editor/searchQuery.ts";
+  const rule = "I-12: use tine-search through wasm; do not rebuild JS/native twins. Exemplars crates/tine-search/src/lib.rs and src/query/searchQuery.ts";
   for (const source of [query, fold, workspace]) expect(source, rule).not.toMatch(/new RegExp\(|commonRegexPattern|foldedWithMap|keptMarkRanges/);
   expect(query, rule).toContain("search_query_json(query, removeAccents)");
   expect(query, rule).toContain("search_matches(m.query, m.removeAccents, lower, orig)");

@@ -1,6 +1,6 @@
 // I-4/I-12: the `filters::` value is EDN, so its structure comes from the
-// shared lsdoc reader (editor/edn.ts), never from a scanner in JavaScript.
-import { ednSlice, quoteEdnString, readEdn, unquoteEdnString } from "./editor/edn";
+// shared lsdoc reader (query/edn.ts), never from a scanner in JavaScript.
+import { ednSlice, quoteEdnString, readEdn, unquoteEdnString } from "./query";
 
 export type ReferenceFilters = Record<string, "in" | "out">;
 

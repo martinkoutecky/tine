@@ -7,7 +7,7 @@
 //! means something different (I-12: one canonical answer).
 //!
 //! The OG serialization was transcribed (D-9) from the frontend's own `toDsl`
-//! in `src/editor/queryBuilder.ts` — its `quoteStr`/`needsQuote` escaping, its
+//! in `src/query/queryBuilder.ts` — its `quoteStr`/`needsQuote` escaping, its
 //! `dateBound` bare-vs-`[[…]]` rule, and its single-child `and` simplification
 //! (which matches OG `simplify-query`). **That printer no longer exists**: it
 //! was deleted (last present at commit `52cb16fe`) when the builder moved to the

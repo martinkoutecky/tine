@@ -3,10 +3,9 @@ import { PropertyKey, visiblePageProperties } from "../render/PropertyKey";
 import { t, msg, render } from "../i18n";
 import { Rich } from "../i18n/Rich";
 import { For, Match, Show, Switch, createMemo, type JSX } from "solid-js";
-import { pageRowFieldValue, type OgQueryHint, type PageRow, type Query, type QueryStatistics, type ViewKind } from "../editor/queryIr";
+import { pageRowFieldValue, type OgQueryHint, type PageRow, type Query, type QueryStatistics, type ViewKind, querySummary } from "../query";
 import { open, whereOf } from "../navigation";
 import { fieldLabel, isFieldId } from "../sheet/fields";
-import { querySummary } from "../editor/queryAggregate";
 import { openPagePropertiesFromRow } from "../queryPageProps";
 
 // Presentation parts of a query block's answer: page rows, the engine's

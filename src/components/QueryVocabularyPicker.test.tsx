@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { render } from "solid-js/web";
 import { buildVocabulary, displayFieldEntries, QueryVocabularyPicker } from "./QueryVocabularyPicker";
-import type { RegistryRow } from "../editor/queryIr";
+import type { RegistryRow } from "../query/queryIr";
 
 const row: RegistryRow = {
   normalized_name: "cost", observed_type: "number", cardinality: "one",

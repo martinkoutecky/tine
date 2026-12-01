@@ -2,26 +2,8 @@ import { focusOnMount } from "../focusOnMount";
 import { t, msg, render, type Msg } from "../i18n";
 import { Rich } from "../i18n/Rich";
 import { DialogActions } from "./DialogActions";
-import { isLeafLike } from "../editor/queryIr";
-// The query sheet's parts: the resting sentence, the node model, the row
-// controls, value editors, the anchor line and the add-condition flow (SPEC
-// §7.2-§7.5). Split from `QuerySheet.tsx` along its seams (I-24).
 import {
-  For,
-  Show,
-  createEffect,
-  createMemo,
-  createResource,
-  createSignal,
-  createUniqueId,
-  onCleanup,
-  onMount,
-  type Accessor,
-  type JSX,
-} from "solid-js";
-import { backend } from "../backend";
-import { pinyinMatchingEnabled } from "../launcherRanking";
-import {
+  isLeafLike,
   MAX_QUERY_BUILDER_DEPTH,
   anyTaskFilter,
   betweenFilter,
@@ -50,14 +32,34 @@ import {
   type PhraseSegment,
   type PropertyLeafTest,
   type PropertyOperatorId,
-} from "../editor/queryBuilder";
-import type { Anchor, Cardinality, Diagnostic, Filter, ObservedType, Query, RegistryRow } from "../editor/queryIr";
+  registryRowFor,
+  effectiveTypeOf,
+  DATE_PRESETS,
+  previewDate,
+} from "../query";
+// The query sheet's parts: the resting sentence, the node model, the row
+// controls, value editors, the anchor line and the add-condition flow (SPEC
+// §7.2-§7.5). Split from `QuerySheet.tsx` along its seams (I-24).
+import {
+  For,
+  Show,
+  createEffect,
+  createMemo,
+  createResource,
+  createSignal,
+  createUniqueId,
+  onCleanup,
+  onMount,
+  type Accessor,
+  type JSX,
+} from "solid-js";
+import { backend } from "../backend";
+import { pinyinMatchingEnabled } from "../launcherRanking";
+import type { Anchor, Cardinality, Diagnostic, Filter, ObservedType, Query, RegistryRow } from "../query";
 import { fitPopoverToViewport } from "./popoverFit";
 import { Listbox, stop, type ListboxOption } from "./QueryListbox";
 import { QueryVocabularyPicker, type VocabularyChoice } from "./QueryVocabularyPicker";
 import { PropertyType } from "./PropertyType";
-import { registryRowFor, effectiveTypeOf } from "../editor/queryPropertyType";
-import { DATE_PRESETS, previewDate } from "../editor/dateExpr";
 import { PlanningDatePick } from "./QueryPlanningDatePick";
 import type { QuerySheetDropTarget } from "./querySheetReorder";
 import { dismissOnOutsidePointer, registerTransientLayer, type TransientLayer } from "../transientLayers";
@@ -68,7 +70,7 @@ export { stop, Listbox, type ListboxOption };
 /** `openMenu`'s key for the "Group selected ▾" chooser. */
 export const GROUP_SELECTED_MENU_KEY = "group-selected";
 
-export { registryRowFor, effectiveTypeOf } from "../editor/queryPropertyType";
+export { registryRowFor, effectiveTypeOf } from "../query";
 
 export type { VocabularyChoice } from "./QueryVocabularyPicker";
 
@@ -134,7 +136,7 @@ export function registerVisiblePopover(open: () => boolean, layer: TransientLaye
 
 // The resting sentence (§7.2)
 
-export { isLeafLike } from "../editor/queryIr";
+export { isLeafLike } from "../query";
 
 /** Where a retained leaf sits, and whether an `Off` encloses it. */
 export interface RawLeafSite {

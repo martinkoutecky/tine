@@ -9,7 +9,7 @@ import { backend } from "../backend";
 import { resetSharedQueryResultsForTests } from "../queryResultCache";
 import { bumpGraphEpoch, bumpDataRev } from "../graphSession";
 import { setRefreshEverything } from "../changeKeys";
-import type { RegistrySnapshot } from "../editor/queryIr";
+import type { RegistrySnapshot } from "../query/queryIr";
 import {
   clearTransientLayersForTest,
   dismissTopTransient,
@@ -26,8 +26,8 @@ import {
   MAX_QUERY_BUILDER_DEPTH,
   priorityFilter,
   taskFilter,
-} from "../editor/queryBuilder";
-import type { Filter } from "../editor/queryIr";
+} from "../query/queryBuilder";
+import type { Filter } from "../query/queryIr";
 
 // The builder edits the IR now, so the harness hands it a `Filter` rather than a
 // DSL string: there is no frontend parser left to turn text into a tree, and the

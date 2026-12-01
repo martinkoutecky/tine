@@ -17,7 +17,7 @@ import { closeDatePicker, datePicker } from '../ui';
 import { setToasts } from '../toasts';
 import type { PaneRouter, QueryRoute } from '../router';
 import type { BlockDto, QueryExecution } from '../types';
-import type { Query } from '../editor/queryIr';
+import type { Query } from '../query/queryIr';
 
 beforeAll(initParser);
 let dispose: (() => void) | undefined;

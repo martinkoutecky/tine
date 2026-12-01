@@ -17,7 +17,7 @@ import { initParser } from "../render/parse";
 import { setWorkflow } from "../ui";
 import type { BlockDto } from "../types";
 import type { CellView } from "./cellPresentation";
-import type { ViewSettings } from "../editor/queryIr";
+import type { ViewSettings } from "../query/queryIr";
 import { computeSheetExport, computeSheetExports, type QuerySource, type SheetExport, type SheetInput } from "./staticExport";
 
 const NOW = new Date(2026, 8, 29, 12, 0, 0);
@@ -224,7 +224,7 @@ function queryInputOf(fx: QueryFixture): SheetInput {
 }
 
 /** Mount the LIVE query face: the same component + props Macro.tsx gives its results. */
-function mountLiveQuery(fx: QueryFixture, face: "table" | "board", groupBy?: string, statistics?: import("../editor/queryIr").QueryStatistics): HTMLElement {
+function mountLiveQuery(fx: QueryFixture, face: "table" | "board", groupBy?: string, statistics?: import("../query/queryIr").QueryStatistics): HTMLElement {
   setDoc({
     byId: { tbl: { id: "tbl", raw: fx.owner, collapsed: false, parent: null, page: "Sheet", children: [] } },
     pages: [{ name: "Sheet", kind: "page", title: "Sheet", preBlock: null, roots: ["tbl"], format: "md", readOnly: false, guide: false }],

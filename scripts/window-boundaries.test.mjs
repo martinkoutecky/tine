@@ -185,3 +185,28 @@ test("src/editor's engine is entered through its index only, by every import for
     "editor-engine-index-only: src/deep-typeof.ts -> src/editor/EditorGate.tsx",
   ]);
 });
+
+test("src/query is entered through its index only, by every import form", () => {
+  const query = {
+    "src/query/index.ts": 'export { ir } from "./queryIr";\n',
+    "src/query/queryIr.ts": "export const ir = 1;\nexport type Ir = number;\n",
+    "src/query/edn.ts": "export const edn = 2;\n",
+    "src/query/inside.ts": 'import { edn } from "./edn";\nexport const y = edn;\n',
+    "src/site.ts": 'import { ir } from "./query";\nexport const z = ir;\n',
+    "src/mock.ts": 'export { edn } from "./query/edn";\n',
+    "src/deep.test.ts": 'export { edn } from "./query/edn";\n',
+    "src/tests/driver.ts": 'export { edn } from "../query/edn";\n',
+    "src/testSetup.render.ts": 'export type S = typeof import("./query/queryIr");\n',
+  };
+  assert.deepEqual(violations(query), []);
+  assert.deepEqual(violations({
+    ...query,
+    "src/deep-type.ts": 'import type { Ir } from "./query/queryIr";\nexport const c: Ir = 1;\n',
+    "src/deep-dynamic.ts": 'export const lazy = () => import("./query/edn");\n',
+    "src/deep-reexport.ts": 'export { edn } from "./query/edn";\n',
+  }), [
+    "query-index-only: src/deep-dynamic.ts -> src/query/edn.ts",
+    "query-index-only: src/deep-reexport.ts -> src/query/edn.ts",
+    "query-index-only: src/deep-type.ts -> src/query/queryIr.ts",
+  ]);
+});

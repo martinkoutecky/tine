@@ -2,10 +2,9 @@ import { t } from "../i18n";
 // One registry-backed vocabulary for condition and display pickers. QueryListbox
 // owns keyboard/ARIA behaviour; this file only builds and draws its options.
 import { For, Show, createEffect, createMemo, createSignal, type Accessor, type JSX } from "solid-js";
-import type { Anchor, RegistryRow } from "../editor/queryIr";
-import type { BuilderLeafKind } from "../editor/queryBuilder";
+import type { Anchor, RegistryRow, BuilderLeafKind } from "../query";
 import { Listbox, type ListboxBody, type ListboxOption } from "./QueryListbox";
-import { effectiveTypeOf, registryRowFor } from "../editor/queryPropertyType";
+import { effectiveTypeOf, registryRowFor } from "../query";
 import { QUERY_SORT_BUILTINS, queryColumnName, queryFieldEncodable, querySortFieldName } from "../sheet/tablePresentation";
 import { SHEET_BUILTIN_FIELDS } from "../sheet/config";
 

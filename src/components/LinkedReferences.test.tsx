@@ -6,7 +6,7 @@ import type { BacklinkFilterContext, BlockDto, Format, RefGroup } from "../types
 import { LinkedReferences } from "./LinkedReferences";
 import { resetReferenceSectionState } from "../referenceSectionState";
 import { setGraphMeta } from "../graphSession";
-import * as searchPolicy from "../editor/searchFold";
+import * as searchPolicy from "../query/searchFold";
 
 vi.mock("./LiveRefGroup", () => ({
   LiveRefGroup: (props: { blocks: BlockDto[]; format?: Format; showBreadcrumb?: boolean }) => (

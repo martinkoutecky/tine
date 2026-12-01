@@ -14,7 +14,7 @@ import { pageByName, resetStore } from "../document";
 import { editingId } from "../editorController";
 import { resetSharedQueryResultsForTests } from "../queryResultCache";
 import { clearTransientLayersForTest } from "../transientLayers";
-import type { ParsedQuery } from "../editor/queryIr";
+import type { ParsedQuery } from "../query/queryIr";
 import { blockRunResult } from "../tests/queryReadingsTestkit";
 import * as identity from "../document/edits/identity";
 import { invalidateBinding } from "../binding";

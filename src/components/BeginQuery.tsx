@@ -1,7 +1,7 @@
 import { t } from "../i18n";
 import { type JSX } from "solid-js";
 import { QueryMacro } from "./Macro";
-import type { QueryListOptions } from "../editor/queryListOptions";
+import type { QueryListOptions } from "../query";
 import type { BeginQueryMatch } from "../render/beginQuery";
 
 /** Forward authored presentation alongside the engine's child-row option.

@@ -13,7 +13,7 @@ import { openCalmQuery } from "../tests/calmQueryActions";
 import { BlockList } from "./BlockList";
 import { resetSharedQueryResultsForTests } from "../queryResultCache";
 import { baseRevFor } from "../document/host/wiring";
-import type { Filter } from "../editor/queryIr";
+import type { Filter } from "../query/queryIr";
 import { toasts, setToasts } from "../toasts";
 
 const todoFilter: Filter = { kind: "leaf", leaf: { kind: "attr", attr: "task", op: "in", value: { kind: "list", items: [{ kind: "text", text: "TODO" }] } } };

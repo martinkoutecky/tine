@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { createSignal } from "solid-js";
-import type { ParsedQuery } from "../editor/queryIr";
+import type { ParsedQuery } from "../query/queryIr";
 import { backend } from "../backend";
 import { current as currentRouter } from "../navigation";
 import { QueryMacroActions } from "./QueryMacroActions";

@@ -1,6 +1,6 @@
 // Logseq image braces use EDN delimiters and also accept bare CSS lengths
 // and repeated keys. The shared reader supplies the ordered entries.
-import { ednSlice, readImageMetaSpans, unquoteEdnString } from "../editor/edn";
+import { ednSlice, readImageMetaSpans, unquoteEdnString } from "../query";
 
 const SIZE = /^(?:\d+%?|\d+px)$/;
 

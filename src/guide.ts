@@ -2,7 +2,7 @@ import { msg } from "./i18n";
 import { backend } from "./backend";
 import { bindingOwner, graphOwner, readOwned, writeOwned, type Owner, type WriteOwner } from "./owned";
 import { focusedSurfaceOwner } from "./focusedSurface";
-import { current as currentRouter, open } from "./navigation";
+import { open } from "./navigation";
 import { loadGuidePages, pageByName } from "./document";
 import { bumpPageInventoryRev, graphMeta, setGraphMeta } from "./graphSession";
 import { pushToast, setToasts, toasts } from "./toasts";
@@ -114,7 +114,7 @@ export async function copyGuideIntoGraph(pageName: string): Promise<void> {
       msg("guide-copy-result", { created: result.created ? 1 : 0 }),
       "success"
     );
-    if (surface()) currentRouter().openPage(result.name, "page");
+    if (surface()) open({ name: result.name, pageKind: "page" });
   } catch (e) {
     pushToast(msg("guide-couldn-t-copy-the-guide-into-your-graph", { error: String(e) }), "error");
   }
