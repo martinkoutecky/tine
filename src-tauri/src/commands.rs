@@ -22,6 +22,7 @@ use tine_graph_features::journals::{self, JournalFilenameMigration};
 use tine_graph_features::{config, search as graph_search};
 use tine_store::io_error::IncompleteTransaction as IncompleteTx;
 use tine_store::{PageId, StoreError, WholeGraph};
+pub(crate) mod block_reference_counts;
 #[cfg(test)]
 mod browser_core_fixture_tests;
 mod device_reads;
@@ -449,16 +450,6 @@ pub(crate) async fn get_unlinked_refs(
     .await
 }
 
-/// `block uuid → # of referrers` over the whole graph (drives the per-block
-/// reference-count badge). Small map (only referenced uuids); fetched once per
-/// graph generation by the frontend.
-#[tauri::command]
-pub(crate) async fn block_ref_counts(
-    state: GraphContext<'_>,
-) -> Result<Arc<std::collections::HashMap<String, usize>>, String> {
-    off_ui_graph_read(&state, |view| Ok(graph_read_wire::block_ref_counts(&view))).await
-}
-
 /// The blocks that reference block `uuid`, grouped by page (the badge's referrers
 /// panel). Lazy: called only when a badge is clicked open.
 #[tauri::command]
@@ -507,6 +498,7 @@ mod graph_wide_command_boundary_tests {
     fn window_commands_take_their_graph_view_only_in_graph_view() {
         for source in [
             include_str!("commands.rs"),
+            include_str!("commands/block_reference_counts.rs"),
             include_str!("commands/query_ir.rs"),
         ] {
             let source = production(source);

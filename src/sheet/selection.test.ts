@@ -191,6 +191,17 @@ describe("cell selection state", () => {
     expect(cellSel()).toBeNull();
   });
 
+  it("an edit that starts clears the block selection, under any owner", () => {
+    loadGrid();
+    for (const owner of [null, "sheet:grid:0:0", "query:q1"]) {
+      selectBlock("grid");
+      expect(hasSelection()).toBe(true);
+      startEditing("c1", 0, owner);
+      expect(hasSelection()).toBe(false);
+      endEdit("blur");
+    }
+  });
+
   it("Shift+Arrow promotes a cell to a range and Escape collapses to the anchor", () => {
     loadGrid();
     setCellSel({ gridId: "grid", row: 0, col: 0 });

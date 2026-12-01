@@ -7,7 +7,6 @@ import { expectOrderedIn } from "./testOrder.test.support";
 const native = vi.hoisted(() => ({
   setSystemBarAppearance: vi.fn(async (_dark: boolean, _background?: string) => {}),
   appPlatform: vi.fn(async () => "desktop"),
-  warmDone: vi.fn(async () => true),
 }));
 
 vi.mock("./backend", () => ({

@@ -6,17 +6,18 @@ it.each(["MacIntel", "Linux x86_64", "Win32"])("uses OG defaults without another
   vi.resetModules();
   vi.stubGlobal("navigator", { platform, language: "en-US" });
   const keys = await import("./keybindings");
+  const { editorCommandFor } = await import("./actions");
   const defaults = keys.commandDefaults();
   for (const [id, binding] of [["go/all-graphs", "g shift+g"], ["editor/insert-youtube-timestamp", "mod+shift+y"]]) {
     expect(defaults.filter(command => command.binding === binding).map(command => command.id)).toEqual([id]);
   }
   let dispose = keys.installKeybindings();
   const event = (key: string, shiftKey = true) => ({ key, shiftKey, ctrlKey: platform !== "MacIntel", metaKey: platform === "MacIntel", altKey: false } as KeyboardEvent);
-  expect(keys.editorCommandFor(event("Y"))).toBe("editor/insert-youtube-timestamp");
+  expect(editorCommandFor(event("Y"))).toBe("editor/insert-youtube-timestamp");
   dispose();
   dispose = keys.installKeybindings({ "editor/insert-youtube-timestamp": "mod+shift+u", "go/all-graphs": "g a" });
-  expect(keys.editorCommandFor(event("Y"))).toBeNull();
-  expect(keys.editorCommandFor(event("U"))).toBe("editor/insert-youtube-timestamp");
+  expect(editorCommandFor(event("Y"))).toBeNull();
+  expect(editorCommandFor(event("U"))).toBe("editor/insert-youtube-timestamp");
   expect(keys.paletteCommands().find(command => command.id === "go/all-graphs")?.binding).toBe("g a");
   dispose();
 });

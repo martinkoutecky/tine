@@ -53,7 +53,6 @@ exports[`L7s4-03 native read dispatch > requires review for every new synchronou
   "take_tine_links",
   "tine_open_devtools",
   "verify_plugin_registry",
-  "warm_done",
   "watcher_latency_recent",
   "workspace_window_destroy",
   "workspace_window_prepare",

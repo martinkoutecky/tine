@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it } from "vitest";
-import { editorCommandFor, installKeybindings, matchesCommand, paletteCommands, shortcutBindingsConflict } from "./keybindings";
+import { installKeybindings, paletteCommands } from "./keybindings";
+import { editorCommandFor, matchesCommand, shortcutBindingsConflict } from "./actions";
 import { closeSwitcher, switcherOpen } from "./ui";
 import { bindingAlternatives, shortcutValue } from "./shortcutBindings";
 import { shortcutConflicts, type ShortcutSettingRow } from "./components/HelpShortcuts";
