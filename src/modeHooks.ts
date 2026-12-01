@@ -1,16 +1,6 @@
-type EditingStartListener = (id: string, owner: string | null) => void;
+/** The editor controller tells src/actions that an edit started, under which owner (null: unscoped). One slot,
+ * installed by src/actions/selection.ts; src/editorController.ts sits below src/actions and cannot import it. */
+let editingStarted: ((owner: string | null) => void) | null = null;
 
-const editingStartListeners = new Set<EditingStartListener>();
-let clearOutlineSelection: (() => void) | null = null;
-
-export function installClearOutlineSelection(fn: () => void): void { clearOutlineSelection = fn; }
-export function notifyClearOutlineSelection(): void { clearOutlineSelection?.(); }
-
-export function registerEditingStartListener(fn: EditingStartListener): () => void {
-  editingStartListeners.add(fn);
-  return () => editingStartListeners.delete(fn);
-}
-
-export function notifyEditingStarted(id: string, owner: string | null): void {
-  for (const fn of editingStartListeners) fn(id, owner);
-}
+export function installEditingStarted(fn: (owner: string | null) => void): void { editingStarted = fn; }
+export function notifyEditingStarted(owner: string | null): void { editingStarted?.(owner); }

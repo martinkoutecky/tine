@@ -21,7 +21,8 @@ vi.mock("./backend", async (importOriginal) => {
 });
 import { MAIN_WINDOW_ID, registerWindow } from "./windowRealm";
 import { closeInPageFind, inPageFindOpen } from "./inpageFind";
-import { commandDefaults, eventToBindingString, installKeybindings, isPermittedTabGesture, paletteCommands, goAdjacentJournal, runGlobalCommand } from "./keybindings";
+import { commandDefaults, installKeybindings, paletteCommands, goAdjacentJournal, runGlobalCommand } from "./keybindings";
+import { eventToBindingString, isPermittedTabGesture } from "./actions";
 import { applySidebarSession, openPageInSidebar, rightSidebar, rightSidebarOpen, closeSettings, settingsOpen, closeSwitcher, focusMode, openSwitcher, setFocusMode, setWorkflow, switcherEmbryo, switcherMode, switcherOpen, switcherPluginBlock } from "./ui";
 import { makePdfRoute } from "./router";
 import { bumpGraphEpoch, setGraphMeta } from "./graphSession";
@@ -663,7 +664,7 @@ describe("keyboard binding strings", () => {
     vi.resetModules();
     vi.stubGlobal("navigator", { platform: "MacIntel", language: "en-US" });
     try {
-      const macBindings = await import("./keybindings");
+      const macBindings = await import("./actions");
       expect(macBindings.eventToBindingString(keyEvent({ key: "k", code: "KeyK", ctrlKey: true }))).toBe("ctrl+k");
       expect(macBindings.eventToBindingString(keyEvent({ key: "k", code: "KeyK", metaKey: true }))).toBe("mod+k");
       expect(macBindings.eventToBindingString(keyEvent({ key: "л", code: "KeyK", ctrlKey: true }))).toBe("ctrl+k");

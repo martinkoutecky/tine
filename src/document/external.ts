@@ -14,7 +14,7 @@ import { toLoadablePage } from "./convert";
 import { readLoadedPublicationPages, loadedPageByPath, pageByName } from "./model";
 import { admitRead, invalidatePageRead, invalidatePageReadKey } from "./readAdmission";
 import { graphRewriteFrozen } from "./graphRewriteState";
-import { acceptHeldPush, hostHolds, isConflicted } from "./host/wiring";
+import { acceptHeldPush, hostHolds, isConflicted, windowWrotePublication } from "./host/wiring";
 import { deferExternalReload, installDeferredReloadReplay } from "./deferredReload";
 import { alwaysAskHolds, forgetPage, rekeyPageIdentityByPath, reloadDisposition, reloadPageIfStillSafe, reportPageLoadRefusal, restoreTodayJournalInFeed } from "./workingSet";
 
@@ -45,6 +45,22 @@ export function installExternalChangeUiHandler(capture: () => ExternalChangeUi):
   captureExternalChangeUi = capture;
 }
 
+function invalidateObservedRead(change: GraphChange): void {
+  invalidatePageRead(change.name);
+  const loadedName = change.path && loadedPageByPath(change.path)?.name;
+  if (loadedName && loadedName !== change.name) invalidatePageRead(loadedName);
+}
+
+async function applyForeignRevision(hasSummary: boolean, reload: () => Promise<void>, admit?: () => void): Promise<void> {
+  const finish = beginResultsChange();
+  try {
+    admit?.();
+    // Repeated evidence can release still-staged keys without a full refresh.
+    if (!hasSummary || changeKeyPending("publication")) bumpDataRev(hasSummary);
+    await reload();
+  } finally { finish(); }
+}
+
 /** Apply an already-observed watcher change to frontend graph revisions and
  * loaded pages. Reload a safe loaded page, leave a page the host holds to its
  * mail (the host detects conflicts), defer a held one, or
@@ -54,23 +70,11 @@ export function installExternalChangeUiHandler(capture: () => ExternalChangeUi):
 export async function applyGraphChange(c: GraphChange, bypassPolicy = false): Promise<void> {
   const binding = captureBinding();
   if (c.binding_generation !== undefined && c.binding_generation !== binding.backendGeneration) return;
-  invalidatePageRead(c.name);
-  const loadedName = c.path && loadedPageByPath(c.path)?.name;
-  if (loadedName && loadedName !== c.name) invalidatePageRead(loadedName);
-  // The watcher has already updated the backend graph cache. Invalidate even
-  // when this page is outside the bounded frontend working set.
-  const finish = beginResultsChange();
-  try {
-    const previous = changeSummary();
-    applyGraphAnswers(c.answers);
-    // A CLI reload and the publication feed can carry the same evidence in
-    // either order. Its second delivery must not turn an already released
-    // precise key into the missing-summary full-refresh fallback (GH #907).
-    if (!c.answers?.summary || previous !== changeSummary() || changeKeyPending("publication")) bumpDataRev(!!c.answers?.summary);
+  invalidateObservedRead(c);
+  return applyForeignRevision(!!c.answers?.summary, async () => {
     if (c.created || c.removed) bumpPageInventoryRev();
     await applyObservedChange(c, captureExternalChangeUi?.(), bypassPolicy);
-  }
-  finally { finish(); }
+  }, () => applyGraphAnswers(c.answers));
 }
 
 /** One checkout-sized watcher batch (`graph-changed-bulk`, over 32 pages;
@@ -91,42 +95,37 @@ export async function applyGraphChangesBulk(bulk: { changes: GraphChange[]; bind
     const summary = bulk.answers?.summary;
     if (!summary) return;
     for (const key of summary.pages) invalidatePageReadKey(key);
-    const ui = captureExternalChangeUi?.();
-    const loaded = await readOwned(bindingOwner(), readLoadedPublicationPages(summary.pages));
-    if (loaded.kind === "stale") return;
-    for (const page of loaded.value) {
-      if (!bindingCurrent(binding)) return;
-      if (pageByName(page.name) !== page || hostHolds(page.name)) continue;
-      await applyObservedChange({ name: page.name, kind: page.kind, path: page.id, created: false, removed: false }, ui, true, true);
-    }
-    return;
+    const reload = async () => {
+      const ui = captureExternalChangeUi?.();
+      const loaded = await readOwned(bindingOwner(), readLoadedPublicationPages(summary.pages));
+      if (loaded.kind === "stale") return;
+      for (const page of loaded.value) {
+        if (!bindingCurrent(binding)) return;
+        if (pageByName(page.name) !== page || hostHolds(page.name)) continue;
+        await applyObservedChange({ name: page.name, kind: page.kind, path: page.id, created: false, removed: false }, ui, true, true);
+      }
+    };
+    return windowWrotePublication(bulk.answers?.writerSession) ? reload() : applyForeignRevision(true, reload);
   }
-  for (const change of changes) {
-    invalidatePageRead(change.name);
-    const loadedName = change.path && loadedPageByPath(change.path)?.name;
-    if (loadedName && loadedName !== change.name) invalidatePageRead(loadedName);
-  }
-  const finish = beginResultsChange();
-  try {
-  for (const change of changes) applyGraphAnswers(change.answers);
+  for (const change of changes) invalidateObservedRead(change);
   const hasSummary = !!bulk.answers?.summary || changes.some(change => !!change.answers?.summary);
-  if (!hasSummary || previous !== changeSummary() || changeKeyPending("publication")) bumpDataRev(hasSummary);
-  if (changes.some((c) => c.created || c.removed)) bumpPageInventoryRev();
-  const ui = captureExternalChangeUi?.();
-  let restart = false, conflicts = 0;
-  const batchUi = ui && { ...ui, restartJournalFeed: () => { restart = true; } };
-  for (const c of changes) {
+  return applyForeignRevision(hasSummary, async () => {
+    if (changes.some((c) => c.created || c.removed)) bumpPageInventoryRev();
+    const ui = captureExternalChangeUi?.();
+    let restart = false, conflicts = 0;
+    const batchUi = ui && { ...ui, restartJournalFeed: () => { restart = true; } };
+    for (const c of changes) {
+      if (!bindingCurrent(binding)) return;
+      const name = (c.path && loadedPageByPath(c.path)?.name) || c.name;
+      // A page nothing loads or shows is refetched on navigation anyway.
+      if (!c.removed && !ui?.pageOpen(c.name) && !pageByName(name) && reloadDisposition(name) === "reload") continue;
+      await applyObservedChange(c, batchUi, false);
+      if (isConflicted(name)) conflicts++;
+    }
     if (!bindingCurrent(binding)) return;
-    const name = (c.path && loadedPageByPath(c.path)?.name) || c.name;
-    // A page nothing loads or shows is refetched on navigation anyway.
-    if (!c.removed && !ui?.pageOpen(c.name) && !pageByName(name) && reloadDisposition(name) === "reload") continue;
-    await applyObservedChange(c, batchUi, false);
-    if (isConflicted(name)) conflicts++;
-  }
-  if (!bindingCurrent(binding)) return;
-  if (restart || (ui?.journalsOpen && changes.some((c) => c.kind === "journal"))) ui?.restartJournalFeed();
-  pushToast(msg("document-external-updates", { pages: changes.length, conflicts }), "info");
-  } finally { finish(); }
+    if (restart || (ui?.journalsOpen && changes.some((c) => c.kind === "journal"))) ui?.restartJournalFeed();
+    pushToast(msg("document-external-updates", { pages: changes.length, conflicts }), "info");
+  }, () => { for (const change of changes) applyGraphAnswers(change.answers); });
 }
 
 async function applyObservedChange(c: GraphChange, ui: ExternalChangeUi | undefined, bypassPolicy: boolean, own = false): Promise<void> {

@@ -4,15 +4,16 @@ import { blockSubtreeMarkdown, commentsFirst, cycleTasks, deleteRoots, depthsOf,
 import { batch, createSignal, createRoot, createMemo, createComputed, getOwner, onCleanup, runWithOwner, untrack, type Accessor } from "solid-js";
 import { ChangeKeyRegistry } from "../changeKeyRegistry";
 import { activeSurface, endEdit } from "../editorController";
-import { installClearOutlineSelection } from "../modeHooks";
-import { blockSelectionStarted, replaceCellSelection, resetCellSelection } from "./cellSelection";
+import { installEditingStarted } from "../modeHooks";
+import { blockSelectionStarted, editingStarted, replaceCellSelection, resetCellSelection } from "./cellSelection";
 import type { SheetSel } from "../sheet/selection";
 import { captureBinding, clearOnBindingInvalidated } from "../binding";
 import { copyStripCollapsed } from "../copySettings";
 import { pushToast } from "../toasts";
 import { activeDocument, queryAllWindows, requestFrame } from "../windowRealm";
 
-installClearOutlineSelection(() => clearSelection());
+// An edit that starts: the cell selection yields (unless the owner starts with `sheet:`), then the block selection.
+installEditingStarted((owner) => { editingStarted(owner); clearSelection(); });
 // I-20: selected ids and cells name blocks of the bound graph; a same-id block in the next
 // graph must not inherit the selection (Delete would remove it).
 clearOnBindingInvalidated(() => { clearSelection(); resetCellSelection(); });

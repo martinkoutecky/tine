@@ -2,6 +2,7 @@
 // applied once, and "always ask" holds the one silent reload for the page's
 // bar. Driven through the real entry points App wires to the native events.
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { createEffect, createRoot } from "solid-js";
 import { initParser } from "../render/parse";
 import { backend, type GraphChange } from "../backend";
 import { applyGraphChange, applyGraphChangesBulk, ensurePageLoaded, flushPage, installExternalChangeUiHandler, isConflicted, loadFeed, pageByName, resetStore, setRaw } from "./index";
@@ -10,6 +11,7 @@ import { dataRev } from "../dataRevision";
 import { bumpDataRev } from "../graphSession";
 import { changed as changedKey } from "../changeKeys";
 import { applyGraphAnswers } from "../graphAnswers";
+import { resultsEpoch } from "../queryResultsEpoch";
 import type { GraphAnswersChange } from "../backend";
 import { setToasts, toasts } from "../toasts";
 import { applyHeldExternalChange, dismissHeldExternalChange, heldExternalChangeFor, setConflictPolicyAlwaysAsk } from "../conflictPolicy";
@@ -114,13 +116,15 @@ describe("a shown page no host holds", () => {
   });
 });
 
-it.each(["publication-first", "reload-first"])("GH #907: %s CLI notifications do not turn duplicate precise evidence into full search invalidation", async (order) => {
-  const answers = (rev: string): GraphAnswersChange => ({ rev, inventoryChanged: false, blockRefCounts: {},
-    summary: { rev, full: false, pages: ["elsewhere"], blocks: [], linksTo: [], queryTo: [], props: {}, inventoryChanged: false } });
-  applyGraphAnswers(answers("1")); bumpDataRev(true);
+const queryAnswers = (rev: string, queryTo: string[] = [], name = "elsewhere"): GraphAnswersChange => ({ rev, inventoryChanged: false, blockRefCounts: {},
+  summary: { rev, full: false, pages: [name], blocks: [], linksTo: [], textTo: [], tagsTo: [], tagTableTo: [],
+    tagTableMembershipTo: [], refsTo: [], queryTo, props: {}, inventoryChanged: false } });
+
+it.each(["publication-first", "reload-first"])("GH #907: %s deliveries do not turn duplicate precise evidence into full search invalidation", async (order) => {
+  applyGraphAnswers(queryAnswers("1")); bumpDataRev(true);
   const before = changedKey("query:search-tab");
-  const publication = { changes: [], answers: answers("2") };
-  const reload = { ...changed("Elsewhere"), answers: answers("2") };
+  const publication = { changes: [], answers: { ...queryAnswers("2"), writerSession: host.session } };
+  const reload = { ...changed("Elsewhere"), answers: queryAnswers("2") };
   if (order === "publication-first") {
     await applyGraphChangesBulk(publication); bumpDataRev(true);
     await applyGraphChange(reload);
@@ -134,18 +138,64 @@ it.each(["publication-first", "reload-first"])("GH #907: %s CLI notifications do
   expect(changedKey("query:search-tab")).not.toBe(before);
 });
 
-it("GH #907: the CLI reload releases still-staged relevant evidence so a continuous stream cannot postpone live answers", async () => {
-  const answers = (rev: string): GraphAnswersChange => ({ rev, inventoryChanged: false, blockRefCounts: {},
-    summary: { rev, full: false, pages: ["elsewhere"], blocks: [], linksTo: [], queryTo: ["search-tab"], props: {}, inventoryChanged: false } });
-  applyGraphAnswers(answers("1")); bumpDataRev(true);
+it("a watcher change releases still-staged relevant evidence only once", async () => {
+  applyGraphAnswers(queryAnswers("1")); bumpDataRev(true);
+  const answers = queryAnswers("2", ["search-tab"]);
+  const publication = { changes: [], answers: { ...answers, writerSession: host.session } };
   const before = changedKey("query:search-tab");
-  await applyGraphChangesBulk({ changes: [], answers: answers("2") });
+  await applyGraphChangesBulk(publication);
   expect(changedKey("query:search-tab")).toBe(before);
-  await applyGraphChange({ ...changed("Elsewhere"), answers: answers("2") });
+  await applyGraphChange({ ...changed("Elsewhere"), answers });
   expect(changedKey("query:search-tab")).not.toBe(before);
   const released = changedKey("query:search-tab");
-  await applyGraphChange({ ...changed("Elsewhere"), answers: answers("2") });
+  await applyGraphChange({ ...changed("Elsewhere"), answers });
   expect(changedKey("query:search-tab")).toBe(released);
+});
+
+it("GH #907: a continuous host publication stream releases a mounted reader on each relevant write", async () => {
+  vi.useFakeTimers();
+  applyGraphAnswers(queryAnswers("1")); bumpDataRev(true);
+  const reads = vi.fn();
+  const dispose = createRoot(dispose => {
+    createEffect(() => reads(changedKey("query:search-tab")));
+    return dispose;
+  });
+  try {
+    for (let rev = 2; rev <= 7; rev++) {
+      const answers = { ...queryAnswers(String(rev), ["search-tab"]), writerSession: rev % 2 ? host.session + 1 : undefined };
+      await applyGraphChangesBulk({ changes: [], answers });
+      expect(reads).toHaveBeenCalledTimes(rev);
+      await vi.advanceTimersByTimeAsync(150);
+    }
+    await applyGraphChangesBulk({ changes: [], answers: queryAnswers("8") });
+    expect(reads).toHaveBeenCalledTimes(7);
+  } finally { dispose(); vi.useRealTimers(); }
+});
+
+it("this window's save publication leaves its result ticket valid and its reader staged", async () => {
+  vi.useFakeTimers();
+  try {
+    applyGraphAnswers(queryAnswers("1")); bumpDataRev(true);
+    ensurePageLoaded(page("Edited", ["before"]));
+    const submit = vi.spyOn(backend(), "pageSubmit").mockResolvedValue(null);
+    vi.spyOn(backend(), "pageWait").mockImplementation(async (_session, needs) => needs.map(need => ({ ...need, rev: "saved" })));
+    setRaw(pageByName("Edited")!.roots[0], "after");
+    const saving = flushPage("Edited");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(submit).toHaveBeenCalledOnce();
+    const [writerSession, id, key, , version] = submit.mock.calls[0];
+    const before = changedKey("query:search-tab");
+    const answers = { ...queryAnswers("2", ["search-tab"], "edited"), writerSession };
+    const epoch = resultsEpoch();
+    await applyGraphChangesBulk({ changes: [], answers });
+    host.deliver({ key, page: null, answer: { id, version: version + 1, took: true, outcome: { kind: "applied" } } });
+    expect(await saving).toBe(true);
+    expect(changedKey("query:search-tab")).toBe(before);
+    expect(resultsEpoch()).toBe(epoch);
+    await vi.advanceTimersByTimeAsync(700);
+    expect(changedKey("query:search-tab")).not.toBe(before);
+    expect(resultsEpoch()).toBe(epoch);
+  } finally { vi.useRealTimers(); }
 });
 
 describe("always ask", () => {
