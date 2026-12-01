@@ -113,11 +113,8 @@ fn a_page_operation_walks_the_graph_text_once_and_no_asset() {
     one_text_walk("rename file to page", &graph, rescued);
 
     let trashed = measured(&graph, || {
-        let outcome = tine_graph_features::assets::trash_asset(&graph.store, "image0000.png");
-        assert_eq!(
-            outcome.unwrap(),
-            tine_graph_features::assets::TrashOutcome::Trashed
-        );
+        let outcome = tine_ops::assets::trash_asset(&graph.store, "image0000.png");
+        assert_eq!(outcome.unwrap(), tine_ops::assets::TrashOutcome::Trashed);
     });
     assert!(!graph.root.join("assets/image0000.png").exists());
     one_text_walk("orphan trash", &graph, trashed);

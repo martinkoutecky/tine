@@ -38,7 +38,7 @@ The link resolves relative to its page file. Only local static PNG, JPG and JPEG
 files no larger than 1 MiB (1,048,576 bytes) inside the graph's `assets/`
 directory qualify (extensions ignore case). Larger files show no icon.
 This uses the same transport containment as block images:
-`crates/tine-graph-features/src/assets.rs::named_asset` constructs `Area::Assets`
+`crates/tine-ops/src/assets.rs::named_asset` constructs `Area::Assets`
 identities and `validate_read_name` refuses traversal. Store containment still
 checks symlinks; this feature does not widen that boundary.
 

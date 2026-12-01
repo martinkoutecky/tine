@@ -46,7 +46,7 @@ impl CaptureTarget {
     }
 
     pub(crate) fn asset_error(&self, error: std::io::Error) -> String {
-        tine_graph_features::assets::error_for_user(self.store(), error)
+        tine_ops::assets::error_for_user(self.store(), error)
     }
 }
 
@@ -144,7 +144,7 @@ mod tests {
     }
 
     fn write(target: &CaptureTarget, name: &str) -> String {
-        tine_graph_features::assets::import_asset_file(
+        tine_ops::assets::import_asset_file(
             target.store(),
             name,
             tine_store::Content::Bytes(b"memo".to_vec()),

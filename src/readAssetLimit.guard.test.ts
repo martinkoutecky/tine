@@ -18,13 +18,13 @@ describe("read_asset size boundary (L-1)", () => {
     const commands = source("src-tauri/src/commands.rs");
   const command = commands.match(/pub\(crate\) (?:async )?fn read_asset\([\s\S]*?\n\}/)?.[0];
     expect(command, RULE).toMatch(/max_bytes:\s*u64\b/);
-    expect(command, RULE).toContain("tine_graph_features::assets::read_asset(&slot.store, &name, max_bytes)");
+    expect(command, RULE).toContain("tine_ops::assets::read_asset(&slot.store, &name, max_bytes)");
     expect(command, RULE).not.toMatch(/\.read\(/);
-    expect(commands.match(/tine_graph_features::assets::read_asset\(/g), RULE).toHaveLength(1);
+    expect(commands.match(/tine_ops::assets::read_asset\(/g), RULE).toHaveLength(1);
   });
 
   it("wraps the required feature cap in Some at the optional store door", () => {
-    const assets = source("crates/tine-graph-features/src/assets.rs");
+    const assets = source("crates/tine-ops/src/assets.rs");
     const read = assets.match(/pub fn read_asset\([\s\S]*?\n\}/)?.[0];
     expect(read, RULE).toMatch(/max_bytes:\s*u64\b/);
     expect(read, RULE).toContain(".read(&id, Some(max_bytes))");

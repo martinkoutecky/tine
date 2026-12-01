@@ -34,7 +34,8 @@ mod fs {
     }
 }
 
-use tine_graph_features::{assets, config, conflicts, guide, journals, pages, pdf};
+use tine_graph_features::{config, conflicts, guide, journals, pages, pdf};
+use tine_ops::assets;
 use tine_ops::pdf::{Highlight, Position, Rect};
 use tine_store::{Area, Content, Day, FaultPoint, Store};
 
@@ -125,11 +126,14 @@ fn source_scan_guard_clients_touch_no_path() {
     let _integration_guard = crate::integration_lock();
     for (name, source) in [
         ("lib", include_str!("../src/lib.rs")),
-        ("assets", include_str!("../src/assets.rs")),
+        ("assets", include_str!("../../tine-ops/src/assets.rs")),
         ("conflicts", include_str!("../src/conflicts.rs")),
         ("conflicts/queue", include_str!("../src/conflicts/queue.rs")),
         ("config", include_str!("../src/config.rs")),
-        ("custom_css", include_str!("../src/custom_css.rs")),
+        (
+            "custom_css",
+            include_str!("../../tine-ops/src/custom_css.rs"),
+        ),
         ("journals", include_str!("../src/journals.rs")),
         ("pages", include_str!("../src/pages.rs")),
         (
