@@ -26,8 +26,8 @@
 // default-suppression a gesture needs BEFORE the click finishes) and `linkAuxClick` (the completed middle-click).
 // Surfaces that skipped either half showed browser autoscroll / PRIMARY-paste or plain-click-only behavior
 // instead of the contract.
-import { blockRef } from "../document";
-import { resolvePageTarget, type PageTarget, type PaneRouter } from "../router";
+import { blockRef, node } from "../document";
+import { resolvePageTarget, type PageTarget, type PaneRouter, type Route } from "../router";
 import { focusedRouter, openRouteInOtherPane } from "../panes";
 import { openBlockInSidebar, openPageInSidebar } from "../ui";
 import { refClickZoom } from "../copySettings";
@@ -36,6 +36,8 @@ import { refClickZoom } from "../copySettings";
 type Where = "here" | "tab" | "background" | "pane" | "sidebar";
 /** A page, or a block on it when `block` is set (`blockPos` names an ID-less block by position). */
 type OpenTarget = PageTarget & { block?: string; blockPos?: number[] };
+/** A view that is not a page: the journals feed, the conflict queue, All pages, Namespaces, All graphs, a query. */
+type ViewRoute = Extract<Route, { kind: "journals" | "conflicts" | "all-pages" | "namespaces" | "all-graphs" | "query" }>;
 interface OpenOptions {
   /** The pane router a site's "here" and "tab" use; the focused pane when absent. */
   router?: PaneRouter;
@@ -43,6 +45,8 @@ interface OpenOptions {
   source?: string;
   /** How a block opens here: zoomed in (default), in place in its page, or as the ref-click-zoom setting says. */
   show?: "zoom" | "in-page" | "ref";
+  /** "here" only: skip the pin redirect and tab reuse, as the router's own `inPlace` (the journals feed may still move to the pane that shows it). */
+  inPlace?: boolean;
 }
 
 /** The destination a click's modifiers mean ("tab" is never a gesture). */
@@ -77,22 +81,32 @@ function linkAuxClick(e: Pick<MouseEvent, "button" | "preventDefault">, openBack
   return true;
 }
 
-/** Open a page or a block at `where`. A string is a loaded block's id. The target passes through with the
+/** Open a page, a block or a view at `where`. A string is a loaded block's id (one no longer loaded opens nothing). The target passes through with the
  *  fields the caller gives; a page target (no block) opens under the name `resolvePageTarget` gives (a
  *  fixed point, so a caller that resolved first gets the same name); a block target is never renamed. A background tab always opens in the
  *  focused pane, not necessarily the one holding the link (GH #87; the pane tracker in ui.ts keeps the active
  *  pane across a middle-button press). Synchronous. Opening a block in the sidebar, a tab or the other pane
  *  writes nothing: OG stamps an `id::` only when a reference is created, and an ID-less block travels by
  *  position (`blockPos`, GH #623). An in-page block open may later save the ancestors it expands. */
-function open(target: OpenTarget | string, where: Where = "here", opts: OpenOptions = {}): void {
-  const t = typeof target === "string" ? loadedBlock(target) : target;
-  // An explicit `path: undefined` passes through: the sidebar merge reads it as "unpin the old file".
-  const at = "path" in t ? { path: t.path } : {};
+function open(target: OpenTarget | string, where?: Where, opts?: OpenOptions): void;
+function open(target: ViewRoute, where?: Exclude<Where, "sidebar">, opts?: OpenOptions): void;
+function open(target: OpenTarget | ViewRoute | string, where: Where = "here", opts: OpenOptions = {}): void {
   // "here" and "tab" use the site's pane; a background tab always the focused one (GH #87).
   const router = () => (where === "here" || where === "tab") && opts.router || focusedRouter();
+  if (typeof target !== "string" && !("name" in target)) {
+    if (where === "here") router().openRoute(target, opts);
+    else if (where === "pane") openRouteInOtherPane(target, opts.source);
+    else router().openInNewTab(target, where === "tab");
+    return;
+  }
+  const t = typeof target === "string" ? loadedBlock(target) : target;
+  if (!t) return;
+  // An explicit `path: undefined` passes through: the sidebar merge reads it as "unpin the old file".
+  const at = "path" in t ? { path: t.path } : {};
   if (!t.block) {
     const page = { name: t.name, pageKind: t.pageKind, ...at };
-    if (where === "here") router().openPageTarget(page);
+    if (where === "here" && opts.inPlace) router().openPageTarget(page, { inPlace: true });
+    else if (where === "here") router().openPageTarget(page);
     else if (where === "sidebar") openPageInSidebar(page);
     else if (where === "pane") openRouteInOtherPane({ kind: "page", ...page }, opts.source);
     else router().openInNewTab({ kind: "page", ...resolvePageTarget(page) }, where === "tab");
@@ -108,7 +122,8 @@ function open(target: OpenTarget | string, where: Where = "here", opts: OpenOpti
   else router().openInNewTab({ kind: "page", ...block, ...pos }, where === "tab");
 }
 
-function loadedBlock(id: string): OpenTarget {
+function loadedBlock(id: string): OpenTarget | null {
+  if (!node(id)) return null;
   const ref = blockRef(id);
   return { name: ref.page, pageKind: ref.pageKind, block: ref.uuid, ...(ref.path ? { path: ref.path } : {}) };
 }

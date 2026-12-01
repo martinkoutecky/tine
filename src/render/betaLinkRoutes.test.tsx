@@ -79,7 +79,7 @@ it.each([
       ...graph.mock.calls.map(([path]) => ["graph", path]),
       ...external.mock.calls.map(([path]) => ["external", path]),
       ...pdf.mock.calls.map(([path, , , , options]) => [options?.externalRead ? "external-pdf" : "pdf", path]),
-      ...page.mock.calls.map(([target]) => ["page", typeof target === "string" ? target : target.name]),
+      ...page.mock.calls.map(([target]) => ["page", typeof target === "string" ? target : "name" in target ? target.name : target.kind]),
     ];
     expect(opens).toEqual([[route, target]]);
   } finally { dispose(); }

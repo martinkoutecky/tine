@@ -960,11 +960,7 @@ function ZoomedView(props: { id: string }): JSX.Element {
               <a
                 class="crumb"
                 onMouseDown={linkMouseDown}
-                onClick={(e) => {
-                  const where = whereOf(e);
-                  if (where === "here") router.focusBlock(aid);
-                  else open(aid, where);
-                }}
+                onClick={(e) => open(aid, whereOf(e), { router })}
                 onAuxClick={(e) => linkAuxClick(e, () => open(aid, "background"))}
               >
                 <InlineText text={crumb(aid)} format={formatForBlock(aid)} />
@@ -1103,11 +1099,11 @@ function PageSection(props: { page: FeedPage; routed: boolean; children?: JSX.El
     renameInFlight = true;
     try {
       const outcome = await renameOrMergePage(from, next, target, () => {
-        if (stillOnRenameTab()) router.openPage(next, "page");
+        if (stillOnRenameTab()) open({ name: next, pageKind: "page" }, "here", { router });
       });
       if (outcome === "cancelled") return;
       if (typeof outcome === "object" && "moved" in outcome) {
-        if (stillOnRenameTab()) router.openPage(outcome.moved, outcome.kind);
+        if (stillOnRenameTab()) open({ name: outcome.moved, pageKind: outcome.kind }, "here", { router });
         return;
       }
       const message = renameOutcomeMessage(outcome, from, next);

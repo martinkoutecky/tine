@@ -471,8 +471,7 @@ export function QuickSwitcher(): JSX.Element {
       const result = await createPageFile(name);
       if (result.kind === "stale") return;
       const target = result.value;
-      if (target) currentRouter().openPageTarget(target);
-      else currentRouter().openPage(name, "page");
+      open(target ?? { name, pageKind: "page" });
     } catch (error) {
       pushToast(msg("quick-switcher-could-not-create", { name: String(name), error: String(error) }), "error");
     }

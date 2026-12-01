@@ -34,7 +34,7 @@ import { installReferenceChangeCounter, setToasts, toasts } from "../toasts";
 import { captureBlockReferenceCount } from "../blockRefCounts";
 import { favorites, isFavorite, seedFavorites } from "../favorites";
 import type { GraphMeta } from "../types";
-import { current as currentRouter } from "../navigation";
+import { current as currentRouter, open } from "../navigation";
 
 beforeAll(async () => {
   await initParser();
@@ -1125,7 +1125,7 @@ describe("zoomed block view", () => {
       loaded: true,
     });
     vi.spyOn(backend(), "getPage").mockResolvedValue(unpinned(dto));
-    currentRouter().focusBlock(parent);
+    open(parent, "here", { router: currentRouter() });
 
     const { root, dispose } = mount(() => <PageView />);
     try {
@@ -1150,7 +1150,7 @@ describe("zoomed block view", () => {
     };
     loadSingle(dto);
     vi.spyOn(backend(), "getPage").mockResolvedValue(unpinned(dto));
-    currentRouter().focusBlock("passage");
+    open("passage", "here", { router: currentRouter() });
     // Highlights render with the block body; an earlier test's near-viewport
     // observer must not leave this body deferred.
     resetNearObserverForTests();
@@ -1199,7 +1199,7 @@ describe("zoomed block view", () => {
     });
     vi.spyOn(backend(), "getPage").mockResolvedValue(unpinned(dto));
     vi.spyOn(backend(), "getPageByPath").mockResolvedValue(dto);
-    currentRouter().focusBlock(parent);
+    open(parent, "here", { router: currentRouter() });
     const { root, dispose } = mount(() => <PageView />);
     try {
       await vi.waitFor(() => expect(root.querySelector(".zoomed-page")).not.toBeNull());
@@ -1343,7 +1343,7 @@ describe("trailing page block target", () => {
     });
     vi.spyOn(backend(), "getPage").mockResolvedValue(dto);
     vi.spyOn(backend(), "getPageByPath").mockResolvedValue(dto);
-    currentRouter().focusBlock("zoom");
+    open("zoom", "here", { router: currentRouter() });
     const mounted = mount(() => <PageView />);
     await vi.waitFor(() => expect(mounted.root.querySelector(".page-trailing-block-target")).not.toBeNull());
     (mounted.root.querySelector(".page-trailing-block-target") as HTMLButtonElement).click();
@@ -1417,7 +1417,7 @@ describe("page actions entry point", () => {
     vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue([]);
     let finish!: () => void;
     const rename = vi.spyOn(backend(), "renamePage").mockImplementationOnce(() => new Promise((resolve) => { finish = () => resolve({ outcome: "renamed", renamed: [{ from: "Rename away", to: "Renamed away", path: "pages/Rename away.md" }], touched: [] }); }));
-    mainPaneRouter.openFile(dto.id, dto.name, "page", { inPlace: true });
+    mainPaneRouter.openPageTarget({ name: dto.name, pageKind: "page", path: dto.id }, { inPlace: true });
     const { root, dispose } = mount(() => <PageView />);
     try {
       await tick(); await tick();
@@ -1428,7 +1428,7 @@ describe("page actions entry point", () => {
       input.dispatchEvent(new InputEvent("input", { bubbles: true }));
       input.dispatchEvent(new FocusEvent("blur"));
       await vi.waitFor(() => expect(rename).toHaveBeenCalledOnce());
-      if (destination === "journals") mainPaneRouter.openJournals({ inPlace: true });
+      if (destination === "journals") mainPaneRouter.openRoute({ kind: "journals" }, { inPlace: true });
       else mainPaneRouter.openPage(destination, "page", { inPlace: true });
       finish();
       await flushMicrotasks();
@@ -1453,7 +1453,7 @@ describe("page actions entry point", () => {
     const rename = vi.spyOn(backend(), "renamePage").mockResolvedValue({ outcome: "renamed", renamed: [{ from: "Reached rename", to: "Reached renamed", path: "pages/Reached rename.md" }], touched: [] });
     if (previous === "journals") resetTabsToJournals();
     else mainPaneRouter.openPage(previous, "page", { inPlace: true });
-    mainPaneRouter.openFile(dto.id, dto.name, "page");
+    mainPaneRouter.openPageTarget({ name: dto.name, pageKind: "page", path: dto.id });
     const { root, dispose } = mount(() => <PageView />);
     try {
       await tick(); await tick();
@@ -1482,7 +1482,7 @@ describe("page actions entry point", () => {
     vi.spyOn(backend(), "getPageByPath").mockResolvedValue(dto);
     const resolve = vi.spyOn(backend(), "resolvePage");
     const rename = vi.spyOn(backend(), "renamePage").mockResolvedValue({ outcome: "unchanged", renamed: [], touched: [] });
-    mainPaneRouter.openFile(dto.id, dto.name, "page", { inPlace: true });
+    mainPaneRouter.openPageTarget({ name: dto.name, pageKind: "page", path: dto.id }, { inPlace: true });
     setToasts([]);
     const { root, dispose } = mount(() => <PageView />);
     try {
@@ -1513,7 +1513,7 @@ describe("page actions entry point", () => {
     const message = "Multiple files share this page identity:\n\n“pages/Marketing Box.md”\n“pages/copy/Marketing Box.md”\n\nTo resolve this, merge one file into the other or remove one, then try again.";
     vi.spyOn(backend(), "renamePage").mockRejectedValue(message);
     const alert = vi.spyOn(window, "alert").mockImplementation(() => {});
-    mainPaneRouter.openFile(dto.id, dto.name, "page", { inPlace: true });
+    mainPaneRouter.openPageTarget({ name: dto.name, pageKind: "page", path: dto.id }, { inPlace: true });
     const { root, dispose } = mount(() => <PageView />);
     try {
       await vi.waitFor(() => expect(root.querySelector(".page-title")).not.toBeNull());
@@ -1551,7 +1551,7 @@ describe("page actions entry point", () => {
     const rename = vi.spyOn(backend(), "renamePage")
       .mockImplementationOnce((from, to) => new Promise((resolve) => { finishFirstRename = () => resolve({ outcome: "renamed", touched: [], renamed: [{ from, to, path: dto.id }] }); }))
       .mockImplementation(async (from, to) => ({ outcome: "renamed", touched: [], renamed: [{ from, to, path: dto.id }] }));
-    mainPaneRouter.openFile(dto.id, dto.name, "page", { inPlace: true });
+    mainPaneRouter.openPageTarget({ name: dto.name, pageKind: "page", path: dto.id }, { inPlace: true });
 
     const { root, dispose } = mount(() => <PageView />);
     const begin = async (next: string) => {
@@ -1609,7 +1609,7 @@ describe("page actions entry point", () => {
       pages: [{ ...page("Twin", "page", ["twin-b"]), id: path }], feed: [], loaded: true,
     });
     vi.spyOn(backend(), "getPageByPath").mockResolvedValue(dto);
-    mainPaneRouter.openFile(path, "Twin", "page", { inPlace: true });
+    mainPaneRouter.openPageTarget({ name: "Twin", pageKind: "page", path: path }, { inPlace: true });
     const { root, dispose } = mount(() => <PageView />);
     try {
       await tick(); await tick();
@@ -1888,8 +1888,8 @@ describe("page route loading", () => {
       loaded: true,
     });
     vi.spyOn(backend(), "getPageByPath").mockResolvedValue(dto);
-    mainPaneRouter.openFile(pathB, dto.name, dto.kind, { inPlace: true });
-    currentRouter().focusBlock(sharedId);
+    mainPaneRouter.openPageTarget({ name: dto.name, pageKind: dto.kind, path: pathB }, { inPlace: true });
+    open(sharedId, "here", { router: currentRouter() });
 
     const { root, dispose } = mount(() => <PageView />);
     try {
