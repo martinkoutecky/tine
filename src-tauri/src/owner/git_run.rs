@@ -31,8 +31,8 @@ use git2::{ErrorCode, Oid, Repository, RepositoryState, Signature};
 use serde_json::{json, Value};
 use tine_store::PageId;
 
-use super::wire::{ok, ErrorBody};
 use crate::state::GraphSlot;
+use tine_owner::wire::{ok, ErrorBody};
 
 pub(super) mod index_lock_identity;
 use index_lock_identity::IndexLockIdentity;
@@ -134,7 +134,7 @@ pub(crate) fn run_of(args: &Value) -> Result<Option<RunCtx>, ErrorBody> {
             "bad-args",
             format!(
                 "`{text}` is not a run id; `{} run begin` prints one",
-                super::command_name()
+                tine_owner::command_name()
             ),
             false,
         )

@@ -10,9 +10,9 @@ use serde_json::{json, Value};
 use tine_names::Resolved;
 use tine_store::PageId;
 
-use super::super::client::Failure;
 use super::parallel_writes::{all_landed, at_once, disk, failure_code, ROUNDS, WRITERS};
 use super::Graph;
+use tine_owner::client::Failure;
 
 /// The files in `dir` whose name, ignoring case, is `stem.md`.
 fn files_named(graph: &Graph, dir: &str, stem: &str) -> Vec<String> {

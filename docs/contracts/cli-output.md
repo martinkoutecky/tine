@@ -750,7 +750,7 @@ id pages/a.md rev d24f22bfce0d5568
 
 `COMMAND` in a hint is the program's name as it was started: the file name it was run under when that is one plain
 word (`tine`, `tine-beta` for the Beta's Linux packages, `tine.exe` on Windows), otherwise `tine`. Usage lines and
-`--help` print the same name (`src-tauri/src/owner/command_name.rs`). A hint answered by the graph's owner prints the
+`--help` print the same name (`crates/tine-owner/src/command_name.rs`). A hint answered by the graph's owner prints the
 owner's name. The version line names the product, `tine`, under every name.
 
 A failed command prints one line to stderr and exits non-zero.

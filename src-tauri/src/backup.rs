@@ -877,7 +877,7 @@ fn write_snapshot(
     }
     // Concurrent honest Tine processes (REVIEW-backup-zip B1, R2, R3): one
     // holder at a time allocates names, publishes, cleans and prunes.
-    let lock = match crate::file_lock::lock_exclusive_until(
+    let lock = match tine_files::file_lock::lock_exclusive_until(
         &zips.join(naming::LOCK_FILE),
         std::time::Instant::now() + lock_wait,
     ) {
@@ -1299,7 +1299,7 @@ fn prune_now(base: &std::path::Path, keep: usize, lock_wait: std::time::Duration
     if !zips.is_dir() {
         return; // no zip, so no keeper: nothing may be deleted
     }
-    match crate::file_lock::lock_exclusive_until(
+    match tine_files::file_lock::lock_exclusive_until(
         &zips.join(naming::LOCK_FILE),
         std::time::Instant::now() + lock_wait,
     ) {

@@ -607,23 +607,10 @@ fn legacy_session_path(app: &tauri::AppHandle) -> Option<PathBuf> {
         .map(|d| d.join("tine-session.json"))
 }
 
-/// The graph's fixed-width key: a stable FNV-1a over the canonical root.
-/// It names the graph's session and drafts (inside `session_id`) and its
-/// command-line owner lock and endpoint (CLI PROTOCOL §1).
-pub(crate) fn graph_hash(root: &std::path::Path) -> u64 {
-    let text = root.to_string_lossy();
-    let mut hash = 0xcbf29ce484222325u64;
-    for byte in text.as_bytes() {
-        hash ^= u64::from(*byte);
-        hash = hash.wrapping_mul(0x100000001b3);
-    }
-    hash
-}
-
 pub(crate) fn session_id(root: &std::path::Path) -> String {
     // The readable basename is cosmetic; the hash prevents two same-named
     // graphs in different folders colliding.
-    let hash = graph_hash(root);
+    let hash = tine_owner::graph_hash(root);
     let name = root
         .file_name()
         .and_then(|value| value.to_str())

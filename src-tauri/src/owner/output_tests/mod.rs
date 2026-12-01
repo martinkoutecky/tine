@@ -23,16 +23,16 @@ use std::sync::Arc;
 use serde_json::{json, Value};
 use tine_store::{PageHost, Store};
 
-use super::client::dial;
-use super::endpoint::Gate;
-use super::lease::{hello, Claimed};
-use super::lock::OwnerLock;
-use super::namespace::GraphPaths;
 use super::serve::ServeOwner;
 use super::terminal::{error_json, error_text, exit_code, render, serve_exit, EXIT_CODES};
 use super::verbs::{answer_verb, internal, Diag, PREVIEW_NODES};
-use super::wire::{Drafts, ErrorBody, Request};
 use crate::state::{GraphSlot, PageHostSlot};
+use tine_owner::client::dial;
+use tine_owner::endpoint::Gate;
+use tine_owner::lease::{hello, Claimed};
+use tine_owner::lock::OwnerLock;
+use tine_owner::namespace::GraphPaths;
+use tine_owner::wire::{Drafts, ErrorBody, Request};
 
 const UUID: &str = "6512bd43-d9ca-4e3b-9f7a-1a2b3c4d5e6f";
 const BIG_UUID: &str = "c20ad4d7-6fe9-4b9a-8c64-5a0a1b2c3d4e";
@@ -135,9 +135,9 @@ impl Fixture {
             #[cfg(unix)]
             socket: self.owners.join(format!("{name}.sock")),
             #[cfg(windows)]
-            socket: super::windows_security::pipe_name(&format!(
+            socket: tine_owner::windows_security::pipe_name(&format!(
                 "{:016x}",
-                crate::settings::graph_hash(&self.root.join(name))
+                tine_owner::graph_hash(&self.root.join(name))
             ))
             .unwrap(),
             start_log: self.owners.join(format!("{name}.start.log")),
@@ -160,7 +160,7 @@ impl Fixture {
                 .unwrap()
         };
         let app = paths("app");
-        let _app_lease = claim(&app, "app").serve_app(&self.slot);
+        let _app_lease = super::serve_app(claim(&app, "app"), &self.slot);
         let serve = paths("serve");
         let gate = Gate::new();
         let owner = Arc::new(ServeOwner {
@@ -548,12 +548,12 @@ fn the_exit_table_in_the_contract_is_the_codes_table() {
         );
     }
     for error in [
-        super::OwnerError::Unsafe(String::new()),
-        super::OwnerError::Lock(String::new()),
-        super::OwnerError::Start(String::new()),
-        super::OwnerError::Protocol(String::new()),
-        super::OwnerError::Mismatch(String::new()),
-        super::OwnerError::Unsupported,
+        tine_owner::OwnerError::Unsafe(String::new()),
+        tine_owner::OwnerError::Lock(String::new()),
+        tine_owner::OwnerError::Start(String::new()),
+        tine_owner::OwnerError::Protocol(String::new()),
+        tine_owner::OwnerError::Mismatch(String::new()),
+        tine_owner::OwnerError::Unsupported,
     ] {
         assert_eq!(exit_code(error.code()), 5, "{}", error.code());
     }
@@ -1065,9 +1065,9 @@ fn tine_serve_exits_5_for_its_typed_startup_errors_and_0_for_a_clean_stop() {
     use super::serve::ServeFailure;
     assert_eq!(serve_exit(Ok(())), 0);
     for error in [
-        super::OwnerError::Lock("the lock call failed".into()),
-        super::OwnerError::Unsafe("the directory is not yours".into()),
-        super::OwnerError::Unsupported,
+        tine_owner::OwnerError::Lock("the lock call failed".into()),
+        tine_owner::OwnerError::Unsafe("the directory is not yours".into()),
+        tine_owner::OwnerError::Unsupported,
     ] {
         let code = error.code();
         assert_eq!(serve_exit(Err(ServeFailure::Claim(error))), 5, "{code}");

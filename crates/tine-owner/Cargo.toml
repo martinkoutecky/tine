@@ -1,0 +1,36 @@
+# The graph owner's protocol: namespace, owner lock, frames, endpoint, lease
+# and the command line's client. Names no app type; the app's lease answers
+# through the `Answer` trait.
+[package]
+name = "tine-owner"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+doctest = false
+
+[features]
+# Test-only hooks (lifecycle boundaries, accept and close pauses, a private
+# namespace) for downstream crates' tests; a shipped build never enables it.
+test-hooks = []
+
+[dependencies]
+tine-base = { path = "../tine-base" }
+tine-files = { path = "../tine-files" }
+tine-store = { path = "../tine-store" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+same-file = "1.0.6"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_Security", "Win32_Security_Authorization", "Win32_Storage_FileSystem", "Win32_System_Com", "Win32_System_Console", "Win32_System_IO", "Win32_System_Pipes", "Win32_System_Threading", "Win32_UI_Shell"] }
+tokio = { version = "1", default-features = false, features = ["net", "rt-multi-thread", "time"] }
+
+[dev-dependencies]
+tempfile = "3"
+uuid = { workspace = true }
