@@ -283,6 +283,7 @@ impl WholeGraph {
         let change = Change {
             graph_rev: snapshot.rev,
             origin: Origin::External,
+            writer_session: None,
             files,
             pages,
             answers: snapshot.answers.clone(),

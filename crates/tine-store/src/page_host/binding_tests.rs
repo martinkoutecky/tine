@@ -61,6 +61,7 @@ impl Unit {
         let key = PageKey::from("a.md");
         let id = self.progress.host.last_admitted + 1;
         let handoff = Handoff {
+            session: self.book.session,
             bytes: text(bytes),
             document: Document {
                 pre_block: Some(mark.into()),
@@ -118,6 +119,7 @@ fn q8_a_conflict_loop_retains_only_live_handoffs_and_a_late_publication_gets_its
     // stays live for the save that finally publishes it.
     let obs = u.progress.host.pages["a.md"].obs.clone().unwrap();
     let version = u.version();
+    let writer_session = u.book.session;
     u.submit("final", version, Some(obs), "final");
     assert!(!u.progress.host.pages["a.md"].conflict);
     let version = u.version();
@@ -131,6 +133,7 @@ fn q8_a_conflict_loop_retains_only_live_handoffs_and_a_late_publication_gets_its
     assert_eq!(own.len(), 1);
     let (published, document) = own[0].own.as_ref().unwrap();
     assert_eq!((own[0].key.as_str(), *published), ("a.md", version));
+    assert_eq!(own[0].writer_session, Some(writer_session));
     assert_eq!(
         document.as_ref().unwrap().pre_block.as_deref(),
         Some("final"),
@@ -940,7 +943,10 @@ fn q1_trace(
     // The firewall's verdicts the trace depends on: against A it refuses,
     // against C it passes.
     let dto = live.dto(&key, corrupt);
-    let against = |bytes: &str| live.host.serialize(&key, &dto, Some(&text(bytes)), &[]);
+    let against = |bytes: &str| {
+        live.host
+            .serialize(live.host.session(), &key, &dto, Some(&text(bytes)), &[])
+    };
     assert!(against(a).is_err_and(|refusal| refused(&refusal)));
     assert!(against(c).is_ok());
     let current = live.external(&key, c);
@@ -1212,6 +1218,7 @@ fn gh964_publication_evidence_survives_observations_and_failed_indexing() {
         spelling: "a.md".into(),
         bytes: Some(Arc::from(bytes)),
         own: version.map(|v| (v, None)),
+        writer_session: None,
         stamp: None,
     };
     // Indexing's result carries the revision it hashed (`bridge::index`).
@@ -2002,6 +2009,7 @@ fn a_publication_of_bytes_no_parse_may_take_costs_that_file_only() {
             spelling: "pages/a.md".into(),
             bytes: Some(Arc::from(&bytes[..])),
             own: None,
+            writer_session: None,
             stamp: None,
         };
         assert!(
@@ -2041,6 +2049,7 @@ fn a_consumer_publication_names_the_bytes_it_publishes() {
         spelling: "pages/a.md".into(),
         bytes: Some(Arc::from(&b"title:: Owner\n- o\n"[..])),
         own: None,
+        writer_session: None,
         stamp: None,
     };
     assert!(matches!(index(&store, &publication), Indexing::Indexed(_)));
@@ -2089,6 +2098,7 @@ fn a_journal_file_delivered_on_a_held_path_during_load_names_its_day() {
         spelling: "journals/2026-10-02.md".into(),
         bytes: Some(Arc::from(&b"- delivered\n"[..])),
         own: None,
+        writer_session: None,
         stamp: None,
     };
     assert!(matches!(index(&store, &publication), Indexing::Indexed(_)));
@@ -2139,6 +2149,7 @@ fn a_filtered_echo_keeps_the_delivery_that_raced_it() {
         spelling: "pages/c.md".into(),
         bytes: Some(Arc::from(&b"- own\n"[..])),
         own,
+        writer_session: None,
         stamp: None,
     };
     {

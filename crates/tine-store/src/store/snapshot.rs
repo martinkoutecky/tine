@@ -633,6 +633,30 @@ impl Store {
 }
 
 impl ChangeFeed {
+    /// Publish transaction or host changes with the entries already read from
+    /// their bytes and the submitting session, when there is one.
+    pub(super) fn publish_observed(
+        &self,
+        origin: Origin,
+        files: Vec<(FileId, ChangeKind, Option<FileRev>)>,
+        config_changed: bool,
+        pages: Vec<(FileId, PageKind, String)>,
+        published: &HashMap<FileId, PageEntry>,
+        writer_session: Option<u64>,
+    ) -> GraphRev {
+        self.publish_inner(
+            origin,
+            files,
+            config_changed,
+            pages,
+            || {},
+            None,
+            false,
+            published,
+            writer_session,
+        )
+    }
+
     #[allow(clippy::too_many_arguments)]
     pub(super) fn publish_inner(
         &self,
@@ -644,6 +668,7 @@ impl ChangeFeed {
         watch: Option<WatchBatch>,
         rebuild: bool,
         published: &HashMap<FileId, PageEntry>,
+        writer_session: Option<u64>,
     ) -> GraphRev {
         let old = self.snapshot.read().unwrap().clone();
         // Only the settings the page build and indexes read
@@ -786,6 +811,7 @@ impl ChangeFeed {
             state.queue.push_back(Change {
                 graph_rev: rev,
                 origin,
+                writer_session,
                 files,
                 pages,
                 answers,
@@ -831,6 +857,7 @@ impl ChangeFeed {
 /// the own-write stamp and the name index need not reopen them (GH #623).
 #[derive(Default)]
 pub(crate) struct PublishedObservations {
+    pub(crate) writer_session: Option<u64>,
     /// Per file: metadata stamped before the publication read, with the
     /// revision of the bytes that read returned.
     pub(crate) stamps: HashMap<FileId, crate::watch::Stamp>,
@@ -904,8 +931,13 @@ impl Store {
         // Before the first complete view, the publication waits for it
         // (`first_view.rs`): the current revision, no change yet.
         if self.defers_publication(config_changed) {
-            self.changes
-                .defer_publication(origin, files, pages, (raced, journal_set_changed));
+            self.changes.defer_publication(
+                origin,
+                files,
+                pages,
+                (raced, journal_set_changed),
+                observations.writer_session,
+            );
             return (self.changes.rev(), None);
         }
         // A publication that does not wait while changes still do (a config
@@ -924,6 +956,7 @@ impl Store {
             config_changed,
             pages.clone(),
             &observations.entries,
+            observations.writer_session,
         );
         // No snapshot: a publication during the load whose capture panicked.
         // The write landed; only its answers are unknown.
@@ -938,6 +971,7 @@ impl Store {
         let change = Change {
             graph_rev: rev,
             origin,
+            writer_session: observations.writer_session,
             files,
             pages,
             answers,

@@ -8,6 +8,7 @@ use super::change_summary::{
 };
 use crate::{Area, EditKind, PageId, SaveBase, Store};
 use serde_json::Value;
+use std::collections::BTreeSet;
 use std::fs;
 use std::sync::Arc;
 use tine_core::model::PageDto;
@@ -144,6 +145,99 @@ fn trash(store: &Arc<Store>, path: &str) -> Value {
         crate::TrashIf::Any,
     );
     apply_published(store, tx)
+}
+
+#[test]
+fn own_publications_name_the_written_page() {
+    let _guard = crate::test_transactions::integration_lock();
+    let dir = tempfile::tempdir().unwrap();
+    fs::create_dir(dir.path().join("pages")).unwrap();
+    fs::create_dir(dir.path().join("journals")).unwrap();
+    for i in 0..40 {
+        fs::write(
+            dir.path().join(format!("pages/P{i}.md")),
+            format!("- body {i}\n"),
+        )
+        .unwrap();
+    }
+    let journal = "journals/2026_12_01.md";
+    fs::write(dir.path().join(journal), "- day\n").unwrap();
+    let store = Arc::new(Store::open(dir.path(), Default::default()).unwrap().0);
+    store.whole_graph().unwrap();
+    store.stop_watcher_for_tests();
+
+    let assert_keys = |label: &str, plan: crate::PagePlan<'_>, keys: &[&str]| {
+        let subscription = store.subscribe();
+        let operation = plan.plan().expect("planned");
+        crate::test_host_writer::HostWriter::for_store(&store)
+            .apply(operation)
+            .expect("applied");
+        let mut published = BTreeSet::new();
+        while let Some(change) = subscription.try_recv().unwrap() {
+            if change.origin == crate::Origin::Own {
+                let wire = serde_json::to_value(change).unwrap();
+                let summary = &wire["summary"];
+                assert_eq!(summary["full"], false, "{label}: {summary}");
+                published.extend(strings(&summary["pages"]));
+            }
+        }
+        for &key in keys {
+            assert!(
+                published.contains(key),
+                "{label}: missing {key} in {published:?}"
+            );
+        }
+    };
+
+    let edit_pages = |label: &str, edits: &[(&str, &str)]| {
+        let mut plan = store.page_plan(Some(EditKind::ReplacePage));
+        for &(path, _) in edits {
+            let id = PageId::from(path);
+            let mut read = store.page(&id).unwrap();
+            read.doc.blocks[0].raw.push_str(" edited");
+            plan.save_page(
+                &[EditKind::ReplacePage],
+                &id,
+                SaveBase::Existing(read.rev),
+                &read.doc,
+            );
+        }
+        let keys: Vec<_> = edits.iter().map(|&(_, key)| key).collect();
+        assert_keys(label, plan, &keys);
+    };
+    edit_pages("edit one page", &[("pages/P0.md", "p0")]);
+    edit_pages("edit a journal day", &[(journal, "dec 1st, 2026")]);
+
+    let mut doc = store.page(&PageId::from("pages/P1.md")).unwrap().doc;
+    doc.name = "Fresh".into();
+    doc.title = "Fresh".into();
+    let mut create = store.page_plan(Some(EditKind::CreatePage));
+    create.save_page(
+        &[EditKind::CreatePage],
+        &PageId::from("pages/Fresh.md"),
+        SaveBase::CreateNew,
+        &doc,
+    );
+    assert_keys("create a page", create, &["fresh"]);
+
+    let id = PageId::from("pages/P2.md");
+    let mut trash = store.page_plan(Some(EditKind::DeletePage));
+    trash.trash(
+        &id.file(),
+        store.page(&id).unwrap().rev,
+        crate::TrashIf::Any,
+    );
+    assert_keys("trash a page", trash, &["p2"]);
+
+    let batch: Vec<_> = (3..40)
+        .map(|i| (format!("pages/P{i}.md"), format!("p{i}")))
+        .collect();
+    let edits: Vec<_> = batch
+        .iter()
+        .map(|(path, key)| (path.as_str(), key.as_str()))
+        .collect();
+    edit_pages("edit 37 pages", &edits);
+    store.close();
 }
 
 /// An outside write the watcher path publishes (refresh, as the oracle does).
