@@ -1186,10 +1186,16 @@ impl Graph {
         true
     }
 
-    /// Move the generation for a publication of `paths` that moved none.
-    pub(crate) fn transaction_bump_generation(&self, paths: &[&Path]) {
+    /// A publication that changed files moves the generation: when nothing
+    /// moved it since `mark`, move it for `paths` (asked only then).
+    pub(crate) fn publication_moved(&self, mark: ModelMark, paths: impl FnOnce() -> Vec<PathBuf>) {
+        if self.moved_since(mark) {
+            return;
+        }
+        let paths = paths();
+        let paths: Vec<&Path> = paths.iter().map(PathBuf::as_path).collect();
         let cache = self.derived.cache.read().unwrap();
-        let before = self.move_generation(cache.pages.is_none(), paths);
+        let before = self.move_generation(cache.pages.is_none(), &paths);
         drop(cache);
         self.retag_name_memos(before, before + 1);
     }

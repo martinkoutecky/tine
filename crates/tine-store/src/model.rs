@@ -686,6 +686,10 @@ pub(crate) struct Graph {
 
 pub(crate) type CompletionSessions = Arc<completion_rank::Sessions>;
 
+/// A position of the model's generation, made and compared only by [`Graph`].
+#[derive(Clone, Copy)]
+pub(crate) struct ModelMark(u64);
+
 /// The immutable page and index input for one published generation. Evaluators
 /// borrow this value; write helpers and filesystem capabilities are absent.
 pub(crate) struct ReadSnapshot {
@@ -3064,6 +3068,17 @@ impl Graph {
     /// needlessly invalidate everything).
     pub(crate) fn cache_generation(&self) -> u64 {
         self.cache_gen.load(std::sync::atomic::Ordering::Acquire)
+    }
+
+    /// The model's position now, for a writer outside the model to ask
+    /// [`Self::moved_since`] or [`Self::publication_moved`] later.
+    pub(crate) fn model_mark(&self) -> ModelMark {
+        ModelMark(self.cache_generation())
+    }
+
+    /// Whether the model moved (any cache row, listing or memo key) since `mark`.
+    pub(crate) fn moved_since(&self, mark: ModelMark) -> bool {
+        self.cache_generation() != mark.0
     }
 
     pub(crate) fn journals_path(&self) -> PathBuf {
