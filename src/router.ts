@@ -10,7 +10,7 @@ import { revealCommentMarginFor } from "./commentMargin";
 import { createMemo, createRoot, createSignal, type Accessor } from "solid-js";
 import { pushRecent } from "./ui";
 import { navigationTarget, ownerPath, resolvedTarget } from "./pageIndex";
-import { blockRef, resolveBlockRef, settleBlockRef, expandAncestors, extendFeedForScroll, type HistoryRouteContext, node as docNode, loadedPage } from "./document";
+import { resolveBlockRef, settleBlockRef, expandAncestors, extendFeedForScroll, type HistoryRouteContext, loadedPage } from "./document";
 import { backend } from "./backend";
 import { captureBinding, stillBound } from "./binding";
 import { graphOwner, readOwned } from "./owned";
@@ -44,14 +44,6 @@ export function pageTargetFromRoute(route: Route): PageTarget | null {
 
 export function pageTargetFromFeedPage(page: { name: string; kind: PageKind; id?: string }): PageTarget {
   return { name: page.name, pageKind: page.kind, ...(page.id ? { path: page.id } : {}) };
-}
-
-export function pageTargetFromBlockRef(ref: {
-  page: string;
-  pageKind: PageKind;
-  path?: string;
-}): PageTarget {
-  return { name: ref.page, pageKind: ref.pageKind, ...(ref.path ? { path: ref.path } : {}) };
 }
 
 export function pageTargetMatchesLoaded(
@@ -124,13 +116,8 @@ export interface PaneRouter {
     opts?: { inPlace?: boolean }
   ): void;
   openPageTarget(target: PageTarget, opts?: { inPlace?: boolean }): void;
-  openJournals(opts?: { inPlace?: boolean }): void;
-  openConflicts(opts?: { inPlace?: boolean }): void;
-  openAllPages(opts?: { inPlace?: boolean }): void;
-  openNamespaces(opts?: { inPlace?: boolean }): void;
-  openAllGraphs(opts?: { inPlace?: boolean }): void;
-  /** Navigate this pane to a PDF tab. Cost O(tabs); no file read until mounted. */
-  openPdf(route: PdfRoute, opts?: { inPlace?: boolean }): void;
+  /** Navigate this pane to a route that is not a page (a PDF tab reads no file until mounted). Cost O(tabs). */
+  openRoute(route: Exclude<Route, { kind: "page" | "invalid" }>, opts?: { inPlace?: boolean }): void;
   /** Save the active reader's page/zoom in its route; invalid values are ignored. */
   updateActivePdfViewState(state: { page?: number; scale?: number }): void;
   /** Close the reader tab, returning through history or Journals if needed. */
@@ -140,16 +127,10 @@ export interface PaneRouter {
   settleActiveBlock(): void;
   replaceActiveRoute(route: Route): void;
   resetTabsToJournals(): void;
-  openFile(
-    path: string,
-    name: string,
-    pageKind?: "journal" | "page",
-    opts?: { inPlace?: boolean }
-  ): void;
-  focusBlock(id: string | null): void;
+  /** Zoom the active tab out to its whole page (a no-op off a page). */
+  zoomOut(): void;
   zoomToBlock(target: BlockTarget): void;
   openPageAtBlock(target: BlockTarget): void;
-  openPageAtBlock(name: string, pageKind: PageKind, blockId: string, path?: string): void;
   openInNewTab(r: Route, foreground?: boolean): void;
   rewritePageTarget(from: PageTarget, to: PageTarget): void;
   rewritePages(follow: PageFollower): void;
@@ -557,7 +538,7 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
   // User navigations (`opts.sticky`) first reuse an already-open exact route when
   // that preference is on. Sticky (pinned) tabs otherwise stay on their content:
   // a pinned active tab opens the destination in a NEW foreground tab instead of
-  // replacing the pinned view. Zoom (focusBlock) navigates in place, so it doesn't
+  // replacing the pinned view. Zoom (zoomToBlock) navigates in place, so it doesn't
   // pass `sticky`. Programmatic resets (graph switch, post-delete) pass `inPlace`
   // to force the active tab regardless of pin or reuse.
   function navigate(r: Route, opts: { sticky?: boolean } = {}) {
@@ -606,17 +587,8 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
     navigate({ kind: "page", name, pageKind, ...(path ? { path } : {}) }, { sticky: !opts.inPlace });
   }
 
-  function openOverview(kind: "journals" | "conflicts" | "all-pages" | "namespaces" | "all-graphs", opts: { inPlace?: boolean } = {}) {
-    navigate({ kind }, { sticky: !opts.inPlace });
-  }
-  const openJournals = (opts?: { inPlace?: boolean }) => openOverview("journals", opts);
-  const openConflicts = (opts?: { inPlace?: boolean }) => openOverview("conflicts", opts);
-  const openAllPages = (opts?: { inPlace?: boolean }) => openOverview("all-pages", opts);
-  const openNamespaces = (opts?: { inPlace?: boolean }) => openOverview("namespaces", opts);
-  const openAllGraphs = (opts?: { inPlace?: boolean }) => openOverview("all-graphs", opts);
-
-  function openPdf(pdfRoute: PdfRoute, opts: { inPlace?: boolean } = {}) {
-    navigate(pdfRoute, { sticky: !opts.inPlace });
+  function openRoute(r: Exclude<Route, { kind: "page" | "invalid" }>, opts: { inPlace?: boolean } = {}) {
+    navigate(r, { sticky: !opts.inPlace });
   }
 
   function updateActivePdfViewState(state: { page?: number; scale?: number }) {
@@ -725,65 +697,24 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
     persist();
   }
 
-  /** Open a SPECIFIC file by its graph-root-relative path - the way to reach a
-   *  duplicate-day stray (`journals/Friday, 26-06-2026.org`) that shares a
-   *  (kind,name) with the canonical day and so isn't reachable by name (#21).
-   *  `name`/`pageKind` drive the title + routing; `path` pins the file the loader
-   *  fetches and the editor saves back to. */
-  function openFile(
-    path: string,
-    name: string,
-    pageKind: "journal" | "page" = "journal",
-    opts: { inPlace?: boolean } = {}
-  ) {
-    openPageTarget({ name, pageKind, path }, opts);
+  /** Zoom out: stay on the current page, drop the block. (No-op off a page.) */
+  function zoomOut() {
+    const r = route();
+    if (r.kind === "page") navigate({ kind: "page", ...pageTargetFromRoute(r)! });
   }
 
-  /** Zoom the active tab into a block (or back out, when null). Zoom is part of the
-   *  route, so it joins the per-tab back/forward history and a block can be opened
-   *  pre-zoomed in its own tab.
-   *
-   *  Zooming navigates to the block's OWN page (not whichever route you're on), so
-   *  it works from the journals feed, a linked-reference, or the command palette -
-   *  not only when you're already on that page. Same destination as a middle-click,
-   *  just in the current tab. Zooming never writes: OG stamps an `id::` only when a
-   *  reference is created, so an ID-less block is named by its runtime key here and
-   *  by its position path in the saved session (blockPositionRef, GH #623). */
-  function focusBlock(id: string | null) {
-    if (id === null) {
-      // Zoom out: stay on the current page, drop the block. (No-op off a page.)
-      const r = route();
-      if (r.kind === "page") {
-        const target = pageTargetFromRoute(r)!;
-        navigate({ kind: "page", ...target });
-      }
-      return;
-    }
-    if (!docNode(id)) return; // block no longer loaded - nothing to zoom into
-    const ref = blockRef(id);
-    navigate({ kind: "page", ...pageTargetFromBlockRef(ref), block: ref.uuid });
-  }
-
-  /** Zoom into a block named by its page target, loaded or not (GH #708: a
-   *  block reference's target usually lives on another page, which
-   *  `focusBlock` cannot see). Navigates in place, like `focusBlock`. */
+  /** Zoom the active tab into a block named by its page target, loaded or not (GH #708). Zoom is part of the
+   *  route, so it joins the per-tab back/forward history and a block can be opened pre-zoomed in its own tab;
+   *  it navigates to the block's OWN page, in place (no pin or reuse redirect). Zooming never writes: OG stamps
+   *  an `id::` only when a reference is created, so an ID-less block is named by its runtime key here and by its
+   *  position path in the saved session (blockPositionRef, GH #623). */
   function zoomToBlock(target: BlockTarget) {
     navigate({ kind: "page", name: target.name, pageKind: target.pageKind, block: target.block, ...(target.path ? { path: target.path } : {}) });
   }
 
   /** Open a page and scroll the given block into view (block search results jump
    *  to the specific block, not just the page top). */
-  function openPageAtBlock(target: BlockTarget): void;
-  function openPageAtBlock(name: string, pageKind: PageKind, blockId: string, path?: string): void;
-  function openPageAtBlock(
-    targetOrName: BlockTarget | string,
-    pageKind?: PageKind,
-    blockId?: string,
-    path?: string,
-  ) {
-    const target: BlockTarget = typeof targetOrName === "string"
-      ? { name: targetOrName, pageKind: pageKind!, block: blockId!, ...(path ? { path } : {}) }
-      : targetOrName;
+  function openPageAtBlock(target: BlockTarget) {
     const liveId = () => resolveBlockRef({
       uuid: target.block,
       page: target.name,
@@ -1187,12 +1118,7 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
     activateCurrentRoute,
     openPage,
     openPageTarget,
-    openJournals,
-    openConflicts,
-    openAllPages,
-    openNamespaces,
-    openAllGraphs,
-    openPdf,
+    openRoute,
     updateActivePdfViewState,
     closePdf,
     openQueryInNewTab,
@@ -1200,8 +1126,7 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
     settleActiveBlock,
     replaceActiveRoute,
     resetTabsToJournals,
-    openFile,
-    focusBlock,
+    zoomOut,
     zoomToBlock,
     openPageAtBlock,
     openInNewTab,
@@ -1308,7 +1233,6 @@ export function restoreSession(): Promise<void> {
 
 installRouterBridge({
   route: () => focusedRouterInstance().route(),
-  focusBlock: (id) => focusedRouterInstance().focusBlock(id),
   scheduleSessionSave,
   openPageTarget: (target) => focusedRouterInstance().openPageTarget(target),
   resolvePageTarget,

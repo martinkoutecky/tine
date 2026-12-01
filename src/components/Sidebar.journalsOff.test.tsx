@@ -43,7 +43,7 @@ describe("journals switched off", () => {
     meta({ enable_journals: false, default_home: "Directory" });
     await loadPages("Directory");
     vi.spyOn(backend(), "getPage").mockResolvedValue({ id: "h", name: "Directory", kind: "page", title: "Directory", pre_block: null, blocks: [], rev: "r", format: "md" } as never);
-    current().openJournals();
+    current().openRoute({ kind: "journals" });
     const { root, dispose } = mount();
     try {
       expect(navTitles(root)[0]).toBe("Directory");

@@ -74,7 +74,7 @@ export function Namespaces(props: { router: PaneRouter }): JSX.Element {
     setExpanded(next);
   };
 
-  const openPage = ({ name, kind }: { name: string; kind: PageKind }, event: MouseEvent) =>
+  const openRow = ({ name, kind }: { name: string; kind: PageKind }, event: MouseEvent) =>
     openAt({ name, pageKind: kind }, whereOf(event), { router: props.router });
 
   return (
@@ -150,7 +150,7 @@ export function Namespaces(props: { router: PaneRouter }): JSX.Element {
                           type="button"
                           class="all-pages-open ns-view-open"
                           title={name()}
-                          onClick={(event) => openPage(target(), event)}
+                          onClick={(event) => openRow(target(), event)}
                           onAuxClick={(event) => linkAuxClick(event, () => openAt({ name: target().name, pageKind: target().kind }, "background"))}
                         >
                           <Show when={pageIcon(name())}>{(icon) => <span class="all-pages-icon"><PageIcon value={icon()} name={name()} /> </span>}</Show>

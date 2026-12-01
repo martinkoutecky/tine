@@ -13,7 +13,7 @@ import { errorFamily } from "../errorFamily";
 import { macroNameForDialect } from "../editor/queryMacroName";
 import { readOr } from "../resourceRead";
 import { agendaQuery, agendaTql } from "../ui";
-import { current as currentRouter, open } from "../navigation";
+import { open } from "../navigation";
 import { ensureGuidePagesLoaded, guidePageName } from "../guide";
 import { createPage } from "../document";
 import { pushToast } from "../toasts";
@@ -103,7 +103,7 @@ export async function customizeTodaySections(): Promise<void> {
       pushToast(t("journal-sections-create-failed", { page: name, error: String(error) }), "error");
       return;
     }
-    if (bindingCurrent(binding)) currentRouter().openPage(name);
+    if (bindingCurrent(binding)) open({ name, pageKind: "page" });
     return;
   }
 }

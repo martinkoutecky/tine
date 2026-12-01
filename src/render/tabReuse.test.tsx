@@ -54,7 +54,7 @@ it.each(["page", "journal"] as const)("plain %s names reuse the canonical physic
 it("physical search/history navigation reuses a name tab", () => {
   const { router, host, dispose } = setup({ kind: "page", name: "Target", pageKind: "page" });
   try {
-    router.openFile("pages/Target.md", "Target", "page");
+    router.openPageTarget({ name: "Target", pageKind: "page", path: "pages/Target.md" });
     expect(host.querySelector(".tab.active")?.textContent).toContain("Target");
     expect(router.tabRoute(router.tabs()[1])).toMatchObject({ name: "Source" });
   } finally { dispose(); }
@@ -98,7 +98,7 @@ it("reuses within the destination pane without activating a matching tab in anot
   const { router: main, dispose } = setup({ kind: "page", name: "Target", pageKind: "page", path: "pages/Target.md" });
   const other = createPaneRouter("reuse-other");
   try {
-    other.openFile("pages/Target.md", "Target", "page");
+    other.openPageTarget({ name: "Target", pageKind: "page", path: "pages/Target.md" });
     const targetId = other.activeId();
     other.openInNewTab({ kind: "page", name: "Other source", pageKind: "page" }, true);
     other.openPage("Target");
