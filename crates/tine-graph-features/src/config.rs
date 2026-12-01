@@ -22,7 +22,7 @@ fn config_id(store: &Store) -> io::Result<FileId> {
 }
 
 fn read_config(store: &Store, id: &FileId) -> io::Result<Option<(String, FileRev)>> {
-    match crate::parsed_text::read(store, id) {
+    match tine_store::parsed_text::read(store, id) {
         Ok(value) => Ok(Some(value)),
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
         Err(error) => Err(error),
@@ -59,7 +59,7 @@ pub fn custom_css(store: &Store) -> io::Result<String> {
     let id = store
         .file_id(Area::Meta, "custom.css")
         .map_err(store_error)?;
-    match crate::parsed_text::read(store, &id) {
+    match tine_store::parsed_text::read(store, &id) {
         Ok((text, _)) => Ok(text),
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(String::new()),
         Err(error) => Err(error),

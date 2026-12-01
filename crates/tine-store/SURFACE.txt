@@ -181,13 +181,17 @@ fn store::Store::path_for_os_handoff
 struct store::Day
 struct store::FileRev
 
-## Reads (ceiling: 26)
+## Reads (ceiling: 27)
 # Audit L8-03: the orphan-asset inventory moved from WholeGraph::referenced_assets
 # (parsed pages only, cannot read set-aside duplicate-day files or fail on an
 # unreadable one) to the store, which can; the WholeGraph question left the surface.
 fn store::Store::referenced_assets
 const model::PARSE_INPUT_MAX_BYTES
 fn model::parse_input_depth_within_limit
+# Ops step 4 (26 -> 27): `parsed_text::read`, a file's text admitted as parser input (size,
+# UTF-8, nesting), moved here from tine-graph-features unchanged; `Store::read` answers bytes
+# without the admission, and the two limits above are its parts.
+fn parsed_text::read
 # One error for bytes that are not UTF-8, so a feature reader and the store word
 # and classify the refusal the same (the depth check above is a predicate and
 # cannot build it).
@@ -625,7 +629,7 @@ fn store::WholeGraph::page_icons
 fn store::WholeGraph::property_facets
 fn store::WholeGraph::templates
 
-## Page host (ceiling: 65)
+## Page host (ceiling: 71)
 # GH #1041 (64 -> 65): `wait_departure`, the barrier a window waits at when it
 # leaves this graph for another (src-tauri page_commands.rs). `wait_published`
 # cannot answer it with a parameter and keep its own promise: its `Applied`
@@ -756,6 +760,17 @@ field page_host::HostRead.page
 field page_host::HostRead.bytes
 field page_host::HostRead.revision
 enum page_host::HostReadError
+# Ops step 4 (65 -> 71): the page writers' host adapter moved here from tine-graph-features
+# (`retained`), unchanged: one host operation with flush, plan, replan and refusal wording for
+# every feature writer. No page-host item answers it with a parameter: it is the writers' side
+# of `apply`, and both tine-graph-features and tine-ops call it.
+fn host_write::operation
+fn host_write::plan
+fn host_write::pages
+fn host_write::unsaved
+struct host_write::Busy
+# test-oracle: the rename's busy wording test builds a host's Busy refusal without a busy host
+fn host_write::busy_refusal
 # SB1-ACCEPT2 merge with SB2-DIAG: both branches added one re-export (13 -> 14).
 ## Re-exports (ceiling: 18)
 # SB1's existing app-facing directory identity/containment witness, above.
