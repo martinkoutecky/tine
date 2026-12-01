@@ -39,11 +39,14 @@ use index_lock_identity::IndexLockIdentity;
 mod open;
 pub(crate) use open::{configure_libgit2, discover, graph_prefix};
 mod attributes;
+mod scope;
 #[cfg(test)]
 pub(crate) use attributes::attr_counts;
 pub(super) use attributes::{
     attribute_files_apply, checkout_conversion, raw_content_conversion, shared_attribute_files,
 };
+use scope::refuse_while_quitting;
+pub(super) use scope::{before_write, commit_if_in_run, in_run};
 
 pub(crate) const TRAILER: &str = "Tine-Run";
 const SNAPSHOT_TRAILER: &str = "Tine-Snapshot";
@@ -78,6 +81,27 @@ pub(crate) struct RunCtx {
     pub(crate) author: String,
     /// For a revert's writes: the run they undo (`Tine-Run-Revert`).
     reverts: Option<RunId>,
+}
+
+/// A write verb, committed to git when its arguments name a run.
+pub(crate) fn write_in_run(
+    slot: &GraphSlot,
+    args: &Value,
+    subject: &str,
+    verb: impl FnOnce() -> Result<Value, ErrorBody>,
+) -> Result<Value, ErrorBody> {
+    let Some(run) = run_of(args)? else {
+        return verb();
+    };
+    // Before the lock too: the exit flush keeps it, so a later write would wait
+    // out the process instead of being told.
+    refuse_while_quitting(super::git_autocommit::exiting())?;
+    // The save and its commits as one step, in save order (CL1).
+    serialized(|| {
+        refuse_while_quitting(super::git_autocommit::exiting())?;
+        check_repository(slot)?;
+        in_run(Some(run), subject, verb)
+    })
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -120,8 +144,8 @@ impl RunId {
 /// `run` and `author` from a write verb's arguments. A malformed id is
 /// `bad-args`, never silently ignored.
 pub(crate) fn run_of(args: &Value) -> Result<Option<RunCtx>, ErrorBody> {
-    let author = super::write::author_name(args.get("author").and_then(Value::as_str))
-        .map_err(|e| super::write::refused("kernel", None, e))?;
+    let author = tine_owner::write::author_name(args.get("author").and_then(Value::as_str))
+        .map_err(|e| tine_owner::write::refused("kernel", None, e))?;
     let Some(text) = args
         .get("run")
         .and_then(Value::as_str)
@@ -148,11 +172,11 @@ pub(crate) fn run_of(args: &Value) -> Result<Option<RunCtx>, ErrorBody> {
 
 /// The graph's repository cannot take a run's commits: `refused:git`.
 fn not_usable(message: impl Into<String>) -> ErrorBody {
-    super::write::refused("git", None, message)
+    tine_owner::write::refused("git", None, message)
 }
 
 pub(super) fn git_failed(error: git2::Error) -> ErrorBody {
-    super::write::refused("git", None, format!("git: {}", error.message()))
+    tine_owner::write::refused("git", None, format!("git: {}", error.message()))
 }
 
 /// Refuse a run's write before it changes anything when its commits could
@@ -161,7 +185,7 @@ pub(crate) fn check_repository(slot: &GraphSlot) -> Result<(), ErrorBody> {
     let repo = open_repo(slot)?;
     // Another git process holds the index (git-sync DESIGN §3.1: retry later).
     if repo.repo.path().join("index.lock").exists() {
-        return Err(super::write::refused(
+        return Err(tine_owner::write::refused(
             "git-busy",
             None,
             "another git command holds the repository's index (index.lock); try again when it is done",
@@ -943,12 +967,12 @@ fn commit_pair(
         // No index lock, no branch move (ADR 0078 review R2).
         let mut lock = match repo.lock_index(true) {
             Ok(lock) => lock,
-            Err(LockRefusal::Held) => return Err(super::write::refused(
+            Err(LockRefusal::Held) => return Err(tine_owner::write::refused(
                 "git-busy",
                 None,
                 "another git command held the repository's index; the file is saved, its commit is missing",
             )),
-            Err(refusal) => return Err(super::write::refused(
+            Err(refusal) => return Err(tine_owner::write::refused(
                 "git",
                 None,
                 format!("{} The file is saved, its commit is missing.", refusal.message()),
@@ -957,7 +981,7 @@ fn commit_pair(
         // The index is durably at the commit before the branch moves to it;
         // without that, no branch move (s3.7 P1/P1b).
         let uncommitted = |e: &dyn std::fmt::Display| {
-            super::write::refused(
+            tine_owner::write::refused(
                 "git",
                 None,
                 format!(
@@ -989,7 +1013,7 @@ fn commit_pair(
             });
         }
     }
-    Err(super::write::refused(
+    Err(tine_owner::write::refused(
         "git-busy",
         None,
         "the branch kept moving while the run committed; the file is saved, its commit is missing",
@@ -1258,8 +1282,8 @@ pub(crate) fn run_revert(slot: &GraphSlot, args: &Value) -> Result<Value, ErrorB
     let plan = revert_plan(slot, &id)?;
     let ctx = RunCtx {
         id: RunId::mint(chrono::Utc::now().timestamp()),
-        author: super::write::author_name(args.get("author").and_then(Value::as_str))
-            .map_err(|e| super::write::refused("kernel", None, e))?,
+        author: tine_owner::write::author_name(args.get("author").and_then(Value::as_str))
+            .map_err(|e| tine_owner::write::refused("kernel", None, e))?,
         reverts: Some(id.clone()),
     };
     let texts: Vec<Vec<(String, String)>> = plan
@@ -1285,10 +1309,10 @@ pub(crate) fn run_revert(slot: &GraphSlot, args: &Value) -> Result<Value, ErrorB
             let mut merged = false;
             let compute = |_: &_, page: &PageId, bytes: &[u8]| {
                 let current = std::str::from_utf8(bytes).map_err(|_| {
-                    super::write::refused("store", Some(page), "the page is not UTF-8 text")
+                    tine_owner::write::refused("store", Some(page), "the page is not UTF-8 text")
                 })?;
                 let reverted = revert_page(&slot.store, page, current, &steps)
-                    .map_err(|e| super::write::refused("merge", Some(page), e.to_string()))?;
+                    .map_err(|e| tine_owner::write::refused("merge", Some(page), e.to_string()))?;
                 kept = reverted.kept;
                 merged = true;
                 if !reverted.changed {
@@ -1298,13 +1322,13 @@ pub(crate) fn run_revert(slot: &GraphSlot, args: &Value) -> Result<Value, ErrorB
                 if !write {
                     return Err(ErrorBody::new(DRY_RUN, "", false));
                 }
-                Ok(super::write::Planned {
+                Ok(tine_owner::write::Planned {
                     doc: reverted.doc,
                     changed: Vec::new(),
                 })
             };
-            let result = super::write::in_run(Some(ctx.clone()), "Revert agent run", || {
-                super::write::write_page_from_bytes(
+            let result = in_run(Some(ctx.clone()), "Revert agent run", || {
+                tine_owner::write::write_page_from_bytes(
                     slot,
                     &entry.page,
                     tine_store::EditKind::ReplacePage,
@@ -1350,7 +1374,7 @@ pub(crate) fn run_revert(slot: &GraphSlot, args: &Value) -> Result<Value, ErrorB
     };
     let refused = pass(false, &mut Vec::new());
     if let Some((page, error)) = refused.into_iter().next() {
-        return Err(super::write::refused(
+        return Err(tine_owner::write::refused(
             "merge",
             None,
             format!(

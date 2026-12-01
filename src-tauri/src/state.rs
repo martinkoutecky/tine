@@ -41,7 +41,7 @@ pub(crate) struct GraphSlot {
     /// (tine#985). Memory only: a graph switch, another window, a fresh bind
     /// and a restart each start a new slot that asks again.
     pub(crate) outside_files_granted: AtomicBool,
-    /// How long an owner write waits for its turn (`owner::write`); tests shorten it.
+    /// How long an owner write waits for its turn (`tine_owner::write`); tests shorten it.
     pub(crate) turn_wait: std::time::Duration,
     startup_idle: Mutex<Option<Instant>>,
     startup_changed: Condvar,
@@ -195,7 +195,7 @@ impl GraphSlot {
             root_key,
             binding_generation: NEXT_BINDING.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
             outside_files_granted: AtomicBool::new(false),
-            turn_wait: crate::owner::write::TURN_WAIT,
+            turn_wait: tine_owner::write::TURN_WAIT,
             startup_idle: Mutex::new(None),
             startup_changed: Condvar::new(),
             warm_done: AtomicBool::new(false),

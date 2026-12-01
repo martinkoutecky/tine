@@ -980,8 +980,10 @@ const CENSUS_CALL_SITES: &[&str] = &[
     "src-tauri/src/host_retirement.rs",
     "src-tauri/src/page_commands.rs",
     "src-tauri/src/graph.rs",
-    "src-tauri/src/owner/write.rs",
-    "src-tauri/src/owner/pages.rs",
+    "crates/tine-owner/src/verbs.rs",
+    "crates/tine-owner/src/write.rs",
+    "src-tauri/src/owner/mod.rs",
+    "crates/tine-owner/src/pages.rs",
     // ADR 0078: audited HostOps, already in write_sites.toml.
     "src-tauri/src/owner/git_pull.rs",
 ];

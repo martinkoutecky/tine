@@ -21,6 +21,7 @@ use tauri::Emitter;
 use tine_core::model::PageKind;
 
 use tine_owner::verbs::Diag;
+use tine_owner::write::Flushed;
 
 /// How long a write waits for the window to save the typed text. The barrier
 /// sends the input and waits for its publication (one guarded save); a
@@ -80,9 +81,9 @@ impl CurrentPageRequests {
         store: &tine_store::Store,
         send: impl FnOnce(u64, String) -> Result<(), tauri::Error>,
     ) -> Result<Value, tine_owner::wire::ErrorBody> {
-        let graph_id = store
-            .ensure_link_identity()
-            .map_err(|cause| super::verbs::internal(Diag::WriteFailed, cause))?;
+        let graph_id = store.ensure_link_identity().map_err(|cause| {
+            tine_owner::verbs::internal(super::debug_log, Diag::WriteFailed, cause)
+        })?;
         let id = NEXT_REQUEST.fetch_add(1, Ordering::Relaxed);
         let (answer, answered) = mpsc::sync_channel(1);
         self.0.lock().unwrap().insert(id, answer);
@@ -104,17 +105,6 @@ impl CurrentPageRequests {
             let _ = answer.try_send(page);
         }
     }
-}
-
-/// What the window answered to a flush request.
-#[derive(Debug, PartialEq, Eq)]
-pub(crate) enum Flushed {
-    /// The typed text on that page is saved (or there was none).
-    Saved,
-    /// The window could not save it (a conflict, a save error).
-    Unsaved,
-    /// No answer within [`FLUSH_WAIT`], or the window is gone.
-    NoAnswer,
 }
 
 pub(crate) struct WindowLink {
@@ -190,10 +180,9 @@ impl WindowLink {
     /// one bounded identity read, plus a guarded create on first use.
     /// Unresponsive or retired bindings answer busy within 5 s.
     pub(crate) fn current_page(&self) -> Result<Value, tine_owner::wire::ErrorBody> {
-        let store = self
-            .store
-            .upgrade()
-            .ok_or_else(|| super::verbs::internal(Diag::GraphLoad, "the Store closed"))?;
+        let store = self.store.upgrade().ok_or_else(|| {
+            tine_owner::verbs::internal(super::debug_log, Diag::GraphLoad, "the Store closed")
+        })?;
         self.current.ask_current_page(&store, |id, graph_id| {
             self.app.emit_to(
                 self.label.as_str(),

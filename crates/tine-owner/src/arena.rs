@@ -1,5 +1,5 @@
 //! A page as the outline kernel takes it (`tine_outline::outline`), and back:
-//! the converter the command line's structural verbs run through (design §3).
+//! the converter the command line's structural verbs run through.
 //! Keys are positional (`b0`, `b1`, … in document order), assigned per read;
 //! the page's pre-block stays the pre-block, so no header root is ever made
 //! (the window marks one only while you edit a page header). Saves derive

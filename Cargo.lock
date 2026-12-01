@@ -5320,6 +5320,7 @@ dependencies = [
 name = "tine-owner"
 version = "0.10.0-beta.3"
 dependencies = [
+ "chrono",
  "libc",
  "same-file",
  "serde",

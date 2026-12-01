@@ -181,7 +181,10 @@ impl Handler for Owner {
         request: &Request,
         _yielder: &mut YieldRequest,
     ) -> (Result<Value, ErrorBody>, After) {
-        (super::verbs::answer_verb(&self.0, request), After::Continue)
+        (
+            tine_owner::verbs::answer(self.0.as_ref(), request),
+            After::Continue,
+        )
     }
 
     fn status(&self, gate: &Gate) -> Value {
@@ -701,8 +704,15 @@ fn the_namespace_names_every_shipped_target() {
 #[test]
 fn the_endpoint_has_no_webview_or_plugin_door() {
     for (name, source) in [
-        ("add", include_str!("add.rs")),
-        ("arena", include_str!("arena.rs")),
+        ("add", include_str!("../../../crates/tine-owner/src/add.rs")),
+        (
+            "arena",
+            include_str!("../../../crates/tine-owner/src/arena.rs"),
+        ),
+        (
+            "claimants",
+            include_str!("../../../crates/tine-owner/src/claimants.rs"),
+        ),
         (
             "client",
             include_str!("../../../crates/tine-owner/src/client.rs"),
@@ -773,9 +783,18 @@ fn the_endpoint_has_no_webview_or_plugin_door() {
             "namespace",
             include_str!("../../../crates/tine-owner/src/namespace.rs"),
         ),
-        ("op_counts", include_str!("op_counts.rs")),
-        ("pages", include_str!("pages.rs")),
-        ("properties", include_str!("properties.rs")),
+        (
+            "op_counts",
+            include_str!("../../../crates/tine-owner/src/op_counts.rs"),
+        ),
+        (
+            "pages",
+            include_str!("../../../crates/tine-owner/src/pages.rs"),
+        ),
+        (
+            "properties",
+            include_str!("../../../crates/tine-owner/src/properties.rs"),
+        ),
         (
             "query_export",
             include_str!("../../../crates/tine-owner/src/query_export.rs"),
@@ -784,7 +803,6 @@ fn the_endpoint_has_no_webview_or_plugin_door() {
         ("seen_tests", include_str!("seen_tests.rs")),
         ("serve", include_str!("serve.rs")),
         ("terminal", include_str!("terminal.rs")),
-        ("verbs", include_str!("verbs.rs")),
         (
             "tine_owner::verbs",
             include_str!("../../../crates/tine-owner/src/verbs.rs"),
@@ -802,7 +820,10 @@ fn the_endpoint_has_no_webview_or_plugin_door() {
             "windows_security",
             include_str!("../../../crates/tine-owner/src/windows_security.rs"),
         ),
-        ("write", include_str!("write.rs")),
+        (
+            "write",
+            include_str!("../../../crates/tine-owner/src/write.rs"),
+        ),
     ] {
         assert!(
             !source.contains(concat!("tauri::", "command")),
@@ -810,7 +831,7 @@ fn the_endpoint_has_no_webview_or_plugin_door() {
         );
     }
     let app = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
-    for (dir, count) in [("src/owner", 29), ("../crates/tine-owner/src", 13)] {
+    for (dir, count) in [("src/owner", 22), ("../crates/tine-owner/src", 20)] {
         let files = std::fs::read_dir(app.join(dir))
             .unwrap()
             .filter(|entry| {
@@ -1224,7 +1245,7 @@ fn a_connection_accepted_after_a_yields_sweep_is_closed() {
 
 /// One verb against the slot, as the endpoint would answer it.
 fn verb(slot: &GraphSlot, name: &str, args: Value) -> Result<Value, ErrorBody> {
-    super::verbs::answer_verb(
+    tine_owner::verbs::answer(
         slot,
         &Request {
             id: 1,
@@ -1837,7 +1858,7 @@ fn add_creates_page_and_journal_through_create_new_and_bounds_handles() {
     .unwrap();
     assert_eq!(
         reply["blocks"].as_array().unwrap().len(),
-        super::write::REPLY_HANDLES
+        tine_owner::write::REPLY_HANDLES
     );
     assert_eq!(reply["more"], 5);
 }
