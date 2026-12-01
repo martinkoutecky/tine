@@ -13,6 +13,8 @@ src/App.tsx isMobilePlatform x1  # why: host-event; session-activity wiring (res
 src/App.tsx osDrawsWindowControls x3  # why: window-chrome; draw our own window controls only where the OS does not; GH #815 limits the new sidebar drag region to custom chrome
 src/App.tsx platform-literal x2  # why: host-event; native host kind selects the edge-swipe back model
 src/App.tsx touchGesturePlatform x1  # why: host-event; edge-swipe back model (iOS history swipe vs Android back event)
+src/actions/keys.ts browserPlatform x1  # why: os-convention; a key event's mod key is Cmd on macOS
+src/actions/keys.ts navigator.platform x1  # why: os-convention; a key event's mod key is Cmd on macOS
 src/androidBack.ts platform-literal x1  # why: host-event; Android back button is a host event
 src/components/AboutTab.tsx platform-literal x6  # why: native-api; update and store channel differ per host
 src/components/AboutTab.tsx platformKind x1  # why: native-api; update and store channel differ per host

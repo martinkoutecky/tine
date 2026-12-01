@@ -87,7 +87,7 @@ import { graphOwner, readOwned } from "../owned";
 import { EditorAutocomplete } from "./EditorAutocomplete";
 import { parserReady } from "../render/parse";
 import { BlockReferences } from "./BlockReferences";
-import { editorCommandFor, isPermittedTabGesture, isTabLikeEvent } from "../keybindings";
+import { editorCommandFor, isPermittedTabGesture, isTabLikeEvent } from "../actions";
 import { cycleMarkerSmart } from "../editor/repeat";
 import { registerTransientLayer } from "../transientLayers";
 import {

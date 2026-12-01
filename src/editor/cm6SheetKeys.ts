@@ -2,7 +2,7 @@ import { EditorSelection } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
 import { node, setRaw } from "../document";
 import { startEditing } from "../editorController";
-import { editorCommandFor, isPermittedTabGesture } from "../keybindings";
+import { editorCommandFor, isPermittedTabGesture } from "../actions";
 import type { SheetCellCtx } from "../sheet/context";
 import { appendSheetCellChild } from "../sheet/mutations";
 import { cellOwner } from "../actions";

@@ -3,7 +3,7 @@ import { captureEditorScrollAnchor } from "./editor/scrollAnchor";
 import { batch, createComputed, createRoot, createSignal, untrack } from "solid-js";
 import { ChangeKeyRegistry } from "./changeKeyRegistry";
 import { renderedBlocks } from "./lazyObserve";
-import { notifyClearOutlineSelection, notifyEditingStarted } from "./modeHooks";
+import { notifyEditingStarted } from "./modeHooks";
 import { activeWindow, isElementTag, requestFrame } from "./windowRealm";
 import { clearOnBindingInvalidated } from "./binding";
 import { recordDiagnostic } from "./debug";
@@ -349,14 +349,13 @@ export function startEditing(
   checkEditorFocus(id, entry, "none");
   revealOutlineBlock(id);
   if (!preserveHistoryRestore) setPendingHistoryEditorRestore(null);
-  notifyEditingStarted(id, owner);
   // Latch the block so that when editing ends its body renders eagerly (no
   // deferred raw-text placeholder frame on blur). A just-created block goes
   // straight to the editor and is never rendered through AstBody first, so without
   // this it would briefly show its raw text on blur while the IntersectionObserver
   // catches up. See AstBody / src/lazyObserve.ts (P1 lazy body).
   renderedBlocks.add(id);
-  notifyClearOutlineSelection();
+  notifyEditingStarted(owner);
 
   // Set the editing signals atomically. `editing()` (Block.tsx) depends on BOTH
   // editingId AND editingOwner; without batching, an unscoped nav (owner=null) from a
