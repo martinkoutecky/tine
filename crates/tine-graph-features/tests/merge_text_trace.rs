@@ -1,6 +1,7 @@
 //! Complete-text merge outcomes, through the production host and disk reader.
 use std::{fs, sync::Arc};
 use tine_graph_features::pages;
+use tine_store::io_error::{MergeRefused, RealizationError};
 use tine_store::Store;
 
 #[path = "cm_merge_body.rs"]
@@ -421,7 +422,7 @@ fn valid_merge(
     if let Err(error) = pages::merge_pages(&store, &host, &source, &target) {
         assert_eq!(fs::read_to_string(dir.path().join(&source)).unwrap(), src);
         assert_eq!(fs::read_to_string(dir.path().join(&target)).unwrap(), dst);
-        let reason = pages::MergeRefused::of(&error)
+        let reason = MergeRefused::of(&error)
             .map_or_else(|| error.to_string(), |refusal| refusal.reason.to_string());
         return Err(format!(
             "org={org}, source={src:?}, target={dst:?}: {reason}"
@@ -1208,13 +1209,10 @@ fn survivor_first_root_headers_keep_native_save_closure() {
         let host = crate::test_host(&store);
         let error = pages::merge_pages(&store, &host, "pages/src.md", "pages/dst.md").unwrap_err();
         assert_eq!(
-            pages::MergeRefused::of(&error).map(|refusal| &refusal.reason),
-            Some(&pages::merge_payload::RealizationError::SurvivorIdentity)
+            MergeRefused::of(&error).map(|refusal| &refusal.reason),
+            Some(&RealizationError::SurvivorIdentity)
         );
-        assert_eq!(
-            pages::MergeRefused::of(&error).unwrap().file,
-            "pages/dst.md"
-        );
+        assert_eq!(MergeRefused::of(&error).unwrap().file, "pages/dst.md");
         assert_eq!(
             fs::read_to_string(dir.path().join("pages/src.md")).unwrap(),
             "- source\n"
@@ -1500,7 +1498,7 @@ fn escaping_org_directives_refuse_without_partial_writes() {
         "#+END_QUOTE: s\n#+title: src\n* source\n",
         "#+END_QUOTE: t\n#+title: dst\n* target\n",
         true,
-        pages::merge_payload::RealizationError::DirectiveEscape,
+        RealizationError::DirectiveEscape,
     )] {
         let dir = tempfile::tempdir().unwrap();
         fs::create_dir(dir.path().join("pages")).unwrap();
@@ -1516,11 +1514,11 @@ fn escaping_org_directives_refuse_without_partial_writes() {
             error
                 .get_ref()
                 .unwrap()
-                .downcast_ref::<pages::MergeRefused>()
+                .downcast_ref::<MergeRefused>()
                 .map(|refusal| &refusal.reason),
             Some(&reason)
         );
-        let refusal = pages::MergeRefused::of(&error).unwrap();
+        let refusal = MergeRefused::of(&error).unwrap();
         assert_eq!(refusal.file, a);
         assert!(refusal.check_refused().is_none(), "{error}");
         assert!(error.to_string().contains("nothing was merged"), "{error}");
@@ -2301,10 +2299,10 @@ fn rename_with_titled_child(
     );
     if let Err(error) = result {
         assert_eq!(files(dir.path()), before, "a refused rename writes nothing");
-        let reason = pages::MergeRefused::of(&error).map_or_else(
+        let reason = MergeRefused::of(&error).map_or_else(
             || error.to_string(),
             |refusal| match &refusal.reason {
-                pages::merge_payload::RealizationError::Trace(reason) => reason.to_string(),
+                RealizationError::Trace(reason) => reason.to_string(),
                 reason => reason.to_string(),
             },
         );

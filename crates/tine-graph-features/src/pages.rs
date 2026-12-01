@@ -25,16 +25,14 @@ pub use rename_helpers::{AliasEdit, Effect, Retarget, TagUnion};
 mod refusal;
 #[path = "pages_rename_report.rs"]
 mod rename_report;
-use refusal::unsaved_error;
-pub use refusal::{save_page_unchanged, MergeRefused, RewriteBlocked};
+use refusal::{realization_refused, unsaved_error};
+pub use refusal::{save_page_unchanged, RewriteBlocked};
 #[path = "pages_delete.rs"]
 mod delete;
 pub use delete::{delete_page_expected, delete_page_file, delete_target};
 use rename_plan::{plan_rename, RenamePlan};
 use rename_report::{site_exceptions, survivor_check, IncompleteRename, StepChecks};
-pub use rename_report::{
-    CheckRefused, Disposition, RenameOutcome, RenameReport, SiteException, TouchedPage,
-};
+pub use rename_report::{Disposition, RenameOutcome, RenameReport, SiteException, TouchedPage};
 
 impl RenamePlan {
     /// Input policy of the host operation (STEP3 §7).
@@ -106,7 +104,9 @@ pub fn source_path_for_os_handoff(
         })
 }
 
-use crate::store_error;
+use tine_store::io_error::{
+    commit_retry, load_error, retry_on_conflict, store_error, tx_error, MergeRefused,
+};
 
 fn error(kind: io::ErrorKind, message: &str) -> io::Error {
     io::Error::new(kind, message)
@@ -125,13 +125,6 @@ pub(crate) fn rename_busy() -> io::Error {
 
 fn view(store: &Store) -> io::Result<tine_store::WholeGraph> {
     store.whole_graph().map_err(load_error)
-}
-
-pub(crate) fn load_error(failure: tine_store::LoadError) -> io::Error {
-    match failure {
-        tine_store::LoadError::Failed { reason } => error(io::ErrorKind::Other, &reason),
-        tine_store::LoadError::Closed => error(io::ErrorKind::BrokenPipe, "store closed"),
-    }
 }
 
 /// Whether a page FILENAME in the pages area that the view does not admit (a
@@ -536,7 +529,7 @@ fn rename_page_after_inventory(
             &after_inventory,
         )
     };
-    crate::retry_on_conflict("page changed repeatedly during rename", || {
+    retry_on_conflict("page changed repeatedly during rename", || {
         // Planned from the published view; the attempt's walk runs in
         // `multi_rename`, after the flush. A refusal (or nothing to do) is
         // never decided on an unwalked view: walk and plan again (`unchanged` needs none).
@@ -1072,7 +1065,7 @@ fn commit_config(
             .then(|| renamed(home))
             .flatten()
     };
-    crate::retry_on_conflict("config.edn changed repeatedly during rename", || {
+    retry_on_conflict("config.edn changed repeatedly during rename", || {
         let mut step =
             crate::config::config_after_rename(store, &home_renamed, renamed, merged_days);
         let Some((id, rev, bytes)) = step.write.take() else {
@@ -1080,7 +1073,7 @@ fn commit_config(
         };
         let mut tx = store.transaction(None);
         tx.replace(&id, rev, bytes);
-        Ok(crate::commit_retry(tx.commit())?.then_some(step))
+        Ok(commit_retry(tx.commit())?.then_some(step))
     })
 }
 
@@ -1216,7 +1209,7 @@ fn trash_rescue_source(store: &Store, src: &FileId, rev: FileRev) -> io::Result<
     debug_assert!(store.as_page(src).is_none());
     let mut tx = store.transaction(None);
     tx.trash(src, rev, tine_store::TrashIf::Any);
-    crate::tx_error(tx.commit()).map(drop)
+    tx_error(tx.commit()).map(drop)
 }
 
 /// Merge one source into a survivor, as [`rename_or_merge_page`] merges pages
@@ -1368,7 +1361,7 @@ fn merged_survivor(
         org,
         refs::RenameFormat::new(config.file_name_format, &days),
     )
-    .map_err(|e| MergeRefused::error(e, src, dst))?;
+    .map_err(|e| realization_refused(e, src, dst))?;
     if let Some(names) = renames {
         names
             .rewritten

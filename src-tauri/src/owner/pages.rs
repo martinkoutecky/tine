@@ -302,12 +302,13 @@ pub(super) fn rename_named_page(slot: &GraphSlot, args: &Value) -> Result<Value,
                 page.as_ref(),
                 format!("{blocked}; nothing was renamed or merged"),
             );
-        } else if let Some(check) = tine_graph_features::pages::CheckRefused::of(&e)
-            .cloned()
-            .or_else(|| {
-                tine_graph_features::pages::MergeRefused::of(&e)
-                    .and_then(|merge| merge.check_refused())
-            })
+        } else if let Some(check) =
+            tine_store::io_error::CheckRefused::of(&e)
+                .cloned()
+                .or_else(|| {
+                    tine_store::io_error::MergeRefused::of(&e)
+                        .and_then(|merge| merge.check_refused())
+                })
         {
             // The model's check of a file the rename would write (P2, P3),
             // before renaming: `rename-refused`, with its message. Pending
@@ -317,7 +318,7 @@ pub(super) fn rename_named_page(slot: &GraphSlot, args: &Value) -> Result<Value,
             detail["guarantee"] = json!(check.guarantee);
             detail["file"] = json!(check.file);
             return body;
-        } else if let Some(merge) = tine_graph_features::pages::MergeRefused::of(&e) {
+        } else if let Some(merge) = tine_store::io_error::MergeRefused::of(&e) {
             let mut body = refused("rename-refused", page.as_ref(), merge.to_string());
             body.detail.as_mut().expect("refused carries detail")["file"] = json!(merge.file);
             return body;

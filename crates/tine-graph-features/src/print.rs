@@ -2,6 +2,7 @@
 
 use std::io;
 use tine_core::{Corpus, CorpusPage};
+use tine_store::io_error::store_error;
 use tine_store::{Store, WholeGraph};
 
 use crate::render::{self, RenderGraph, SheetExport, SheetIndex};
@@ -92,7 +93,7 @@ pub(crate) fn fresh_named_pages(
         return Ok(None);
     }
     for page in &pages {
-        store.page(&page.id).map_err(crate::store_error)?;
+        store.page(&page.id).map_err(store_error)?;
     }
     let fresh = load(store)?;
     let pages = if fresh.rev() != whole.rev() {

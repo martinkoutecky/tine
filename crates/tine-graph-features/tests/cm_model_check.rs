@@ -9,7 +9,7 @@
 //! file, and writes nothing. Each test pins the file the refusal names, so a
 //! path that skipped its own check cannot pass on another step's.
 use super::*;
-use tine_graph_features::pages::CheckRefused;
+use tine_store::io_error::CheckRefused;
 use tine_store::Guarantee;
 
 const BUG: &str = tine_store::model::TEST_RENAME_WRITER_BUG_SENTINEL;

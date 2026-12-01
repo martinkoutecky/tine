@@ -21,6 +21,7 @@ pub use apply::apply_with_policy;
 mod insert;
 mod merge_many;
 mod outdent;
+mod reorder;
 use crate::block_text::own_list_type;
 use crate::editor_text::{self, HidePolicy, Refusal};
 use header::header_root_kept;
@@ -344,6 +345,9 @@ pub enum Verb {
     },
     /// A new empty block at child position `at` of `parent`.
     InsertEmptyChild { parent: Key, at: usize },
+    /// Set distinct parents' child lists together. The pooled children must
+    /// match the old lists, fit at their new depth, and form no cycles.
+    ReplaceChildOrders { orders: Vec<(Key, Vec<Key>)> },
 }
 
 /// A block a verb reads (DESIGN §5.3), and whether it reads its subtree.
@@ -414,6 +418,10 @@ impl Verb {
             }
             Verb::MoveUpDown { keys, .. } => keys.iter().map(|k| read(k, false)).collect(),
             Verb::InsertEmptyChild { parent, .. } => vec![read(parent, false)],
+            Verb::ReplaceChildOrders { orders } => orders
+                .iter()
+                .map(|(parent, _)| read(parent, true))
+                .collect(),
         }
     }
 }
@@ -580,8 +588,8 @@ impl<'a> PageTx<'a> {
         }
     }
 
-    /// The window's `existingSubtreeFits` (`tree.ts:146`): `key`'s subtree
-    /// fits once reparented under `new_parent`. O(subtree).
+    /// Whether `key`'s subtree fits under `new_parent`, using the parent's
+    /// base depth. Shared by move, indent, merge and child-list replacement.
     fn subtree_fits(&self, key: &str, new_parent: Option<&str>) -> Result<bool, Reason> {
         self.fits_from(key, new_parent.map_or(0, |p| self.depth_of(p) + 1))
     }

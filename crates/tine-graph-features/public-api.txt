@@ -415,30 +415,6 @@ pub fn tine_graph_features::pages::merge_payload::Origin::eq(&self, &tine_graph_
 impl core::fmt::Debug for tine_graph_features::pages::merge_payload::Origin
 pub fn tine_graph_features::pages::merge_payload::Origin::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for tine_graph_features::pages::merge_payload::Origin
-pub enum tine_graph_features::pages::merge_payload::RealizationError
-pub tine_graph_features::pages::merge_payload::RealizationError::BodyLaw
-pub tine_graph_features::pages::merge_payload::RealizationError::DirectiveEscape
-pub tine_graph_features::pages::merge_payload::RealizationError::FusedLineEnding
-pub tine_graph_features::pages::merge_payload::RealizationError::HeaderChildren
-pub tine_graph_features::pages::merge_payload::RealizationError::HiddenOccurrence
-pub tine_graph_features::pages::merge_payload::RealizationError::IndentedBody
-pub tine_graph_features::pages::merge_payload::RealizationError::MissingNativeNameRange
-pub tine_graph_features::pages::merge_payload::RealizationError::MissingNativeNameRange::declaration: alloc::string::String
-pub tine_graph_features::pages::merge_payload::RealizationError::SurvivorIdentity
-pub tine_graph_features::pages::merge_payload::RealizationError::Trace(tine_core::text_trace::TraceError)
-impl core::clone::Clone for tine_graph_features::pages::merge_payload::RealizationError
-pub fn tine_graph_features::pages::merge_payload::RealizationError::clone(&self) -> tine_graph_features::pages::merge_payload::RealizationError
-impl core::cmp::Eq for tine_graph_features::pages::merge_payload::RealizationError
-impl core::cmp::PartialEq for tine_graph_features::pages::merge_payload::RealizationError
-pub fn tine_graph_features::pages::merge_payload::RealizationError::eq(&self, &tine_graph_features::pages::merge_payload::RealizationError) -> bool
-impl core::convert::From<tine_core::text_trace::TraceError> for tine_graph_features::pages::merge_payload::RealizationError
-pub fn tine_graph_features::pages::merge_payload::RealizationError::from(tine_core::text_trace::TraceError) -> Self
-impl core::error::Error for tine_graph_features::pages::merge_payload::RealizationError
-impl core::fmt::Debug for tine_graph_features::pages::merge_payload::RealizationError
-pub fn tine_graph_features::pages::merge_payload::RealizationError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::fmt::Display for tine_graph_features::pages::merge_payload::RealizationError
-pub fn tine_graph_features::pages::merge_payload::RealizationError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::StructuralPartialEq for tine_graph_features::pages::merge_payload::RealizationError
 pub struct tine_graph_features::pages::merge_payload::MergeProposal
 pub tine_graph_features::pages::merge_payload::MergeProposal::origins: alloc::vec::Vec<alloc::vec::Vec<tine_graph_features::pages::merge_payload::Origin>>
 pub tine_graph_features::pages::merge_payload::MergeProposal::rewritten: std::collections::hash::set::HashSet<(alloc::string::String, alloc::string::String)>
@@ -451,7 +427,7 @@ impl core::fmt::Debug for tine_graph_features::pages::merge_payload::MergePropos
 pub fn tine_graph_features::pages::merge_payload::MergeProposal::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct tine_graph_features::pages::merge_payload::RealizationFailure
 pub tine_graph_features::pages::merge_payload::RealizationFailure::part: tine_graph_features::pages::merge_payload::MergePart
-pub tine_graph_features::pages::merge_payload::RealizationFailure::reason: tine_graph_features::pages::merge_payload::RealizationError
+pub tine_graph_features::pages::merge_payload::RealizationFailure::reason: tine_store::io_error::RealizationError
 impl core::clone::Clone for tine_graph_features::pages::merge_payload::RealizationFailure
 pub fn tine_graph_features::pages::merge_payload::RealizationFailure::clone(&self) -> tine_graph_features::pages::merge_payload::RealizationFailure
 impl core::cmp::Eq for tine_graph_features::pages::merge_payload::RealizationFailure
@@ -669,22 +645,6 @@ pub fn tine_graph_features::pages::AliasEdit::fmt(&self, &mut core::fmt::Formatt
 impl core::marker::StructuralPartialEq for tine_graph_features::pages::AliasEdit
 impl serde_core::ser::Serialize for tine_graph_features::pages::AliasEdit
 pub fn tine_graph_features::pages::AliasEdit::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
-pub struct tine_graph_features::pages::CheckRefused
-pub tine_graph_features::pages::CheckRefused::file: alloc::string::String
-pub tine_graph_features::pages::CheckRefused::guarantee: tine_store::transaction::model_check::Guarantee
-impl tine_graph_features::pages::CheckRefused
-pub fn tine_graph_features::pages::CheckRefused::of(&std::io::error::Error) -> core::option::Option<&tine_graph_features::pages::CheckRefused>
-impl core::clone::Clone for tine_graph_features::pages::CheckRefused
-pub fn tine_graph_features::pages::CheckRefused::clone(&self) -> tine_graph_features::pages::CheckRefused
-impl core::cmp::Eq for tine_graph_features::pages::CheckRefused
-impl core::cmp::PartialEq for tine_graph_features::pages::CheckRefused
-pub fn tine_graph_features::pages::CheckRefused::eq(&self, &tine_graph_features::pages::CheckRefused) -> bool
-impl core::error::Error for tine_graph_features::pages::CheckRefused
-impl core::fmt::Debug for tine_graph_features::pages::CheckRefused
-pub fn tine_graph_features::pages::CheckRefused::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::fmt::Display for tine_graph_features::pages::CheckRefused
-pub fn tine_graph_features::pages::CheckRefused::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::StructuralPartialEq for tine_graph_features::pages::CheckRefused
 pub struct tine_graph_features::pages::DayMove
 pub tine_graph_features::pages::DayMove::day: tine_graph_features::pages::rename_offer::DialogPage
 pub tine_graph_features::pages::DayMove::into: core::option::Option<tine_graph_features::pages::rename_offer::DialogPage>
@@ -738,17 +698,6 @@ pub fn tine_graph_features::pages::IdentityFollow::fmt(&self, &mut core::fmt::Fo
 impl core::marker::StructuralPartialEq for tine_graph_features::pages::IdentityFollow
 impl serde_core::ser::Serialize for tine_graph_features::pages::IdentityFollow
 pub fn tine_graph_features::pages::IdentityFollow::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
-pub struct tine_graph_features::pages::MergeRefused
-pub tine_graph_features::pages::MergeRefused::file: alloc::string::String
-pub tine_graph_features::pages::MergeRefused::reason: tine_graph_features::pages::merge_payload::RealizationError
-impl tine_graph_features::pages::MergeRefused
-pub fn tine_graph_features::pages::MergeRefused::check_refused(&self) -> core::option::Option<tine_graph_features::pages::CheckRefused>
-pub fn tine_graph_features::pages::MergeRefused::of(&std::io::error::Error) -> core::option::Option<&Self>
-impl core::error::Error for tine_graph_features::pages::MergeRefused
-impl core::fmt::Debug for tine_graph_features::pages::MergeRefused
-pub fn tine_graph_features::pages::MergeRefused::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::fmt::Display for tine_graph_features::pages::MergeRefused
-pub fn tine_graph_features::pages::MergeRefused::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct tine_graph_features::pages::RefusedMerge
 pub tine_graph_features::pages::RefusedMerge::name: alloc::string::String
 pub tine_graph_features::pages::RefusedMerge::path: alloc::string::String
@@ -1152,22 +1101,6 @@ impl core::fmt::Debug for tine_graph_features::templates::NamedTemplate
 pub fn tine_graph_features::templates::NamedTemplate::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn tine_graph_features::templates::named_template_from_files(&tine_store::store::Store, &str, impl core::ops::function::Fn() -> bool) -> std::io::error::Result<tine_graph_features::templates::NamedTemplate>
 pub fn tine_graph_features::templates::view_templates(&tine_store::store::WholeGraph, core::option::Option<&str>) -> alloc::vec::Vec<tine_core::model::TemplateDto>
-pub enum tine_graph_features::IncompleteTransaction
-pub tine_graph_features::IncompleteTransaction::Publication(alloc::string::String)
-pub tine_graph_features::IncompleteTransaction::Rollback(alloc::string::String)
-impl core::error::Error for tine_graph_features::IncompleteTransaction
-impl core::fmt::Debug for tine_graph_features::IncompleteTransaction
-pub fn tine_graph_features::IncompleteTransaction::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::fmt::Display for tine_graph_features::IncompleteTransaction
-pub fn tine_graph_features::IncompleteTransaction::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-pub struct tine_graph_features::ConfigUnreadable
-pub tine_graph_features::ConfigUnreadable::after: core::option::Option<alloc::string::String>
-pub tine_graph_features::ConfigUnreadable::detail: alloc::string::String
-impl core::error::Error for tine_graph_features::ConfigUnreadable
-impl core::fmt::Debug for tine_graph_features::ConfigUnreadable
-pub fn tine_graph_features::ConfigUnreadable::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::fmt::Display for tine_graph_features::ConfigUnreadable
-pub fn tine_graph_features::ConfigUnreadable::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct tine_graph_features::SheetExport
 impl core::clone::Clone for tine_graph_features::SheetExport
 pub fn tine_graph_features::SheetExport::clone(&self) -> tine_graph_features::SheetExport

@@ -1111,6 +1111,8 @@ fn consumer_reach() -> BTreeSet<String> {
     let store = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     let workspace = store.parent().unwrap().parent().unwrap();
     let mut roots = vec![
+        // The outcome mapper reads store results on behalf of its consumers.
+        store.join("src/io_error.rs"),
         workspace.join("crates/tine-graph-features/src/lib.rs"),
         workspace.join("src-tauri/src/lib.rs"),
         workspace.join("src-tauri/src/main.rs"),

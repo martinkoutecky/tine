@@ -8,6 +8,90 @@ pub fn tine_store::file_kind::case_only(&tine_core::model::FileId, &tine_core::m
 pub fn tine_store::file_kind::fold_entry_name(&str) -> alloc::string::String
 pub fn tine_store::file_kind::is_asset_sidecar(&tine_core::model::FileId) -> bool
 pub fn tine_store::file_kind::is_graph_text(&tine_core::model::FileId) -> bool
+pub mod tine_store::io_error
+pub enum tine_store::io_error::IncompleteTransaction
+pub tine_store::io_error::IncompleteTransaction::Publication(alloc::string::String)
+pub tine_store::io_error::IncompleteTransaction::Rollback(alloc::string::String)
+impl core::error::Error for tine_store::io_error::IncompleteTransaction
+impl core::fmt::Debug for tine_store::io_error::IncompleteTransaction
+pub fn tine_store::io_error::IncompleteTransaction::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for tine_store::io_error::IncompleteTransaction
+pub fn tine_store::io_error::IncompleteTransaction::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub enum tine_store::io_error::RealizationError
+pub tine_store::io_error::RealizationError::BodyLaw
+pub tine_store::io_error::RealizationError::DirectiveEscape
+pub tine_store::io_error::RealizationError::FusedLineEnding
+pub tine_store::io_error::RealizationError::HeaderChildren
+pub tine_store::io_error::RealizationError::HiddenOccurrence
+pub tine_store::io_error::RealizationError::IndentedBody
+pub tine_store::io_error::RealizationError::MissingNativeNameRange
+pub tine_store::io_error::RealizationError::MissingNativeNameRange::declaration: alloc::string::String
+pub tine_store::io_error::RealizationError::SurvivorIdentity
+pub tine_store::io_error::RealizationError::Trace(tine_core::text_trace::TraceError)
+impl core::clone::Clone for tine_store::io_error::RealizationError
+pub fn tine_store::io_error::RealizationError::clone(&self) -> tine_store::io_error::RealizationError
+impl core::cmp::Eq for tine_store::io_error::RealizationError
+impl core::cmp::PartialEq for tine_store::io_error::RealizationError
+pub fn tine_store::io_error::RealizationError::eq(&self, &tine_store::io_error::RealizationError) -> bool
+impl core::convert::From<tine_core::text_trace::TraceError> for tine_store::io_error::RealizationError
+pub fn tine_store::io_error::RealizationError::from(tine_core::text_trace::TraceError) -> Self
+impl core::error::Error for tine_store::io_error::RealizationError
+impl core::fmt::Debug for tine_store::io_error::RealizationError
+pub fn tine_store::io_error::RealizationError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for tine_store::io_error::RealizationError
+pub fn tine_store::io_error::RealizationError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_store::io_error::RealizationError
+pub struct tine_store::io_error::AssetReferenced
+impl core::error::Error for tine_store::io_error::AssetReferenced
+impl core::fmt::Debug for tine_store::io_error::AssetReferenced
+pub fn tine_store::io_error::AssetReferenced::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for tine_store::io_error::AssetReferenced
+pub fn tine_store::io_error::AssetReferenced::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct tine_store::io_error::CheckRefused
+pub tine_store::io_error::CheckRefused::file: alloc::string::String
+pub tine_store::io_error::CheckRefused::guarantee: tine_store::Guarantee
+impl tine_store::io_error::CheckRefused
+pub fn tine_store::io_error::CheckRefused::error(self) -> std::io::error::Error
+pub fn tine_store::io_error::CheckRefused::of(&std::io::error::Error) -> core::option::Option<&tine_store::io_error::CheckRefused>
+impl core::clone::Clone for tine_store::io_error::CheckRefused
+pub fn tine_store::io_error::CheckRefused::clone(&self) -> tine_store::io_error::CheckRefused
+impl core::cmp::Eq for tine_store::io_error::CheckRefused
+impl core::cmp::PartialEq for tine_store::io_error::CheckRefused
+pub fn tine_store::io_error::CheckRefused::eq(&self, &tine_store::io_error::CheckRefused) -> bool
+impl core::error::Error for tine_store::io_error::CheckRefused
+impl core::fmt::Debug for tine_store::io_error::CheckRefused
+pub fn tine_store::io_error::CheckRefused::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for tine_store::io_error::CheckRefused
+pub fn tine_store::io_error::CheckRefused::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_store::io_error::CheckRefused
+pub struct tine_store::io_error::ConfigUnreadable
+pub tine_store::io_error::ConfigUnreadable::after: core::option::Option<alloc::string::String>
+pub tine_store::io_error::ConfigUnreadable::detail: alloc::string::String
+impl core::error::Error for tine_store::io_error::ConfigUnreadable
+impl core::fmt::Debug for tine_store::io_error::ConfigUnreadable
+pub fn tine_store::io_error::ConfigUnreadable::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for tine_store::io_error::ConfigUnreadable
+pub fn tine_store::io_error::ConfigUnreadable::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct tine_store::io_error::MergeRefused
+pub tine_store::io_error::MergeRefused::file: alloc::string::String
+pub tine_store::io_error::MergeRefused::reason: tine_store::io_error::RealizationError
+impl tine_store::io_error::MergeRefused
+pub fn tine_store::io_error::MergeRefused::check_refused(&self) -> core::option::Option<tine_store::io_error::CheckRefused>
+pub fn tine_store::io_error::MergeRefused::of(&std::io::error::Error) -> core::option::Option<&Self>
+pub fn tine_store::io_error::MergeRefused::trace(tine_core::text_trace::TraceError, &str) -> std::io::error::Error
+impl core::error::Error for tine_store::io_error::MergeRefused
+impl core::fmt::Debug for tine_store::io_error::MergeRefused
+pub fn tine_store::io_error::MergeRefused::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for tine_store::io_error::MergeRefused
+pub fn tine_store::io_error::MergeRefused::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn tine_store::io_error::after_partial(&str, std::io::error::Error) -> std::io::error::Error
+pub fn tine_store::io_error::commit_retry(tine_store::transaction::TxOutcome) -> std::io::error::Result<bool>
+pub fn tine_store::io_error::config_unreadable(tine_store::transaction::IoError) -> std::io::error::Error
+pub fn tine_store::io_error::load_error(tine_store::store::LoadError) -> std::io::error::Error
+pub fn tine_store::io_error::retry_on_conflict<T>(&'static str, impl core::ops::function::FnMut() -> std::io::error::Result<core::option::Option<T>>) -> std::io::error::Result<T>
+pub fn tine_store::io_error::store_error(tine_store::store::StoreError) -> std::io::error::Error
+pub fn tine_store::io_error::tx_error(tine_store::transaction::TxOutcome) -> std::io::error::Result<alloc::vec::Vec<tine_store::transaction::StepResult>>
+pub fn tine_store::io_error::why_error(tine_store::transaction::Why) -> std::io::error::Error
 pub mod tine_store::link_identity
 pub enum tine_store::link_identity::LinkProbe<'a>
 pub tine_store::link_identity::LinkProbe::Block

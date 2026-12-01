@@ -1,7 +1,8 @@
 //! One comparison of allocation's intended description with the output reader.
-use super::{Header, MergePart, RealizationError, RealizationFailure, Writer};
+use super::{At, Header, MergePart, RealizationFailure, Writer};
 use std::collections::HashMap;
 use tine_core::{lsdoc::ast::Block, refs, DocBlock};
+use tine_store::io_error::RealizationError;
 
 #[cfg(test)]
 #[path = "../merge_acceptance_tests.rs"]

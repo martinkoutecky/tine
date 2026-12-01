@@ -19,7 +19,8 @@ use tine_graph_features::inventory_wire::{
     PageInventoryWire, PageModifiedWire, ResolvedWire,
 };
 use tine_graph_features::journals::{self, JournalFilenameMigration};
-use tine_graph_features::{config, search as graph_search, IncompleteTransaction as IncompleteTx};
+use tine_graph_features::{config, search as graph_search};
+use tine_store::io_error::IncompleteTransaction as IncompleteTx;
 use tine_store::{PageId, StoreError, WholeGraph};
 #[cfg(test)]
 mod browser_core_fixture_tests;
@@ -363,11 +364,9 @@ mod wire_family_tests {
     }
     #[test]
     fn fail_read_concord_adapter_keeps_recovery_evidence() {
-        let token = sync_conflict_error(std::io::Error::other(
-            tine_graph_features::IncompleteTransaction::Rollback(
-                "recovery: logseq/.tine-trash/a.md".into(),
-            ),
-        ));
+        let token = sync_conflict_error(std::io::Error::other(IncompleteTx::Rollback(
+            "recovery: logseq/.tine-trash/a.md".into(),
+        )));
         assert!(
             token.contains("rollback-incomplete"),
             "I-2/I-9: an adapter must retain incomplete transaction evidence"

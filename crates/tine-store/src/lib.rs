@@ -101,6 +101,7 @@ mod atomic_file_store_tests;
 mod launch_diag;
 mod storage_diag;
 pub use storage_diag::DraftAdoptionReason;
+pub mod io_error;
 pub mod link_identity;
 #[cfg(test)]
 mod no_replace_tests;

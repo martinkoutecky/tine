@@ -12,7 +12,9 @@ use tine_store::{
     WholeGraph, Why,
 };
 
-use crate::{store_error, tx_error};
+use tine_store::io_error::{
+    commit_retry, retry_on_conflict, store_error, tx_error, why_error, ConfigUnreadable,
+};
 
 /// A day-based page of the journal feed. The cursor records the last examined
 /// day, including a journal that disappeared between inventory and read.
@@ -962,7 +964,7 @@ fn migration_error(error: io::Error) -> io::Error {
     // window words it, so a prefix here would hide it.
     if error
         .get_ref()
-        .is_some_and(|cause| cause.is::<crate::ConfigUnreadable>())
+        .is_some_and(|cause| cause.is::<ConfigUnreadable>())
     {
         error
     } else if error.kind() == io::ErrorKind::AlreadyExists {
@@ -974,7 +976,7 @@ fn migration_error(error: io::Error) -> io::Error {
 
 fn migration_plan_error(why: Why) -> io::Error {
     let busy = matches!(&why, Why::Failed(error) if error.kind == io::ErrorKind::WouldBlock);
-    let error = crate::why_error(why);
+    let error = why_error(why);
     if busy {
         error
     } else {
@@ -1177,6 +1179,26 @@ pub fn read_view_journal_file(view: &WholeGraph, name: &str) -> io::Result<Strin
     String::from_utf8(bytes).map_err(|_| tine_store::not_utf8())
 }
 
+pub(crate) fn trash_current(
+    store: &Store,
+    id: &FileId,
+    max_bytes: Option<u64>,
+    missing: &'static str,
+) -> io::Result<Option<()>> {
+    let rev = match store.read(id, max_bytes) {
+        Ok((_, rev)) => rev,
+        Err(StoreError::NotFound(_)) => {
+            return Err(io::Error::new(io::ErrorKind::NotFound, missing))
+        }
+        Err(error) => return Err(store_error(error)),
+    };
+    // Only called for a file that is not a page (`Store::as_page`); a page
+    // is trashed through a host operation.
+    let mut tx = store.transaction(None);
+    tx.trash(id, rev, tine_store::TrashIf::Any);
+    Ok(commit_retry(tx.commit())?.then_some(()))
+}
+
 /// Trash one top-level journal with a revision guard, retrying an external
 /// conflict four times. Cost O(file bytes) per attempt.
 /// One host operation deletes the page (DESIGN §3.1); the host
@@ -1188,8 +1210,8 @@ pub fn trash_journal_file(store: &Store, host: &PageHost, name: &str) -> io::Res
     let max = Some(tine_store::PARSE_INPUT_MAX_BYTES);
     let Some(page) = store.as_page(&id) else {
         // Not a page (Store::as_page): the guarded trash, no host fence.
-        return crate::retry_on_conflict("journal changed repeatedly during trash", || {
-            crate::trash_current(store, &id, max, "no such journal file")
+        return retry_on_conflict("journal changed repeatedly during trash", || {
+            trash_current(store, &id, max, "no such journal file")
         });
     };
     let plan = || {

@@ -24,6 +24,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::io;
+use tine_store::io_error::store_error;
 
 use tine_core::model::TemplateDto;
 use tine_store::{Area, FileId, Store, StoreError, WholeGraph};
@@ -67,15 +68,11 @@ pub fn named_template_from_files(
     if stop() {
         return Ok(NamedTemplate::Unsettled);
     }
-    let listing = store
-        .scan_area(Area::Graph, None)
-        .map_err(crate::store_error)?;
+    let listing = store.scan_area(Area::Graph, None).map_err(store_error)?;
     if !listing.unreadable.is_empty() {
         return Ok(NamedTemplate::Unsettled);
     }
-    let journals = store
-        .scan_area(Area::Journals, None)
-        .map_err(crate::store_error)?;
+    let journals = store.scan_area(Area::Journals, None).map_err(store_error)?;
     if !journals.unreadable.is_empty() {
         return Ok(NamedTemplate::Unsettled);
     }
@@ -106,7 +103,7 @@ pub fn named_template_from_files(
             Ok((bytes, _)) => bytes,
             // Deleted since the listing: the graph will not have it either.
             Err(StoreError::NotFound(_)) => continue,
-            Err(StoreError::Closed) => return Err(crate::store_error(StoreError::Closed)),
+            Err(StoreError::Closed) => return Err(store_error(StoreError::Closed)),
             // Also a file over the parse cap (TooLarge, review F4): the graph answers.
             Err(_) => return Ok(NamedTemplate::Unsettled),
         };
@@ -141,7 +138,7 @@ pub fn named_template_from_files(
     // The page's display name and kind, as graph-wide discovery reports them.
     let read = match store.page(&page) {
         Ok(read) => read,
-        Err(StoreError::Closed) => return Err(crate::store_error(StoreError::Closed)),
+        Err(StoreError::Closed) => return Err(store_error(StoreError::Closed)),
         Err(_) => return Ok(NamedTemplate::Unsettled),
     };
     Ok(NamedTemplate::Settled(Some(TemplateDto {

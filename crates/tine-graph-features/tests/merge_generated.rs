@@ -5,6 +5,7 @@
 //! generator is `native_generated_merges_are_admitted`.
 use std::{collections::BTreeMap, fs, sync::Arc};
 use tine_graph_features::pages;
+use tine_store::io_error::MergeRefused;
 use tine_store::Store;
 
 /// xorshift64*: deterministic across platforms and runs.
@@ -794,7 +795,7 @@ pub fn run(case: &Case) -> Run {
     if let Err(error) = pages::merge_pages(&store, &host, &source, &target) {
         let unchanged = fs::read_to_string(dir.path().join(&source)).ok() == Some(src)
             && fs::read_to_string(dir.path().join(&target)).ok() == Some(dst);
-        let reason = pages::MergeRefused::of(&error)
+        let reason = MergeRefused::of(&error)
             .map_or_else(|| error.to_string(), |refusal| refusal.reason.to_string());
         return Run::Refused(format!(
             "{reason}{}",

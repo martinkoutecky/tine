@@ -8,6 +8,7 @@
 use std::{fs, sync::Arc};
 use tine_core::model::PageDto;
 use tine_graph_features::pages;
+use tine_store::io_error::MergeRefused;
 use tine_store::Store;
 
 /// Merge `src` into `dst` and return the survivor's bytes and page. A merge
@@ -27,7 +28,7 @@ fn merged(src: &str, dst: &str, org: bool) -> Result<(String, PageDto), String> 
     if let Err(error) = pages::merge_pages(&store, &host, &source, &target) {
         assert_eq!(fs::read_to_string(dir.path().join(&source)).unwrap(), src);
         assert_eq!(fs::read_to_string(dir.path().join(&target)).unwrap(), dst);
-        return Err(pages::MergeRefused::of(&error)
+        return Err(MergeRefused::of(&error)
             .map_or_else(|| error.to_string(), |refusal| refusal.reason.to_string()));
     }
     assert!(!dir.path().join(&source).exists());

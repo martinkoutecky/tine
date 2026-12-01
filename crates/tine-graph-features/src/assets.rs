@@ -11,7 +11,9 @@ use std::time::UNIX_EPOCH;
 use tine_core::model::{AssetInfo, TrashStats};
 use tine_store::{Area, Content, StepResult, Store, StoreError, TrashKind};
 
-use crate::{store_error, tx_error};
+use tine_store::io_error::{
+    commit_retry, load_error, retry_on_conflict, store_error, tx_error, AssetReferenced,
+};
 
 const COMPOUND_EXTS: &[&str] = &[".drawio.svg", ".excalidraw.svg", ".excalidraw.png"];
 
@@ -34,17 +36,6 @@ pub enum TrashOutcome {
     /// Another page still references the file; it was left in `assets/`.
     Referenced,
 }
-
-/// Typed source of the `io::Error` that the store refusal becomes inside the
-/// transaction mapping; `trash_asset` turns it into [`TrashOutcome::Referenced`].
-#[derive(Debug)]
-pub(crate) struct AssetReferenced;
-impl std::fmt::Display for AssetReferenced {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str("asset is still referenced")
-    }
-}
-impl std::error::Error for AssetReferenced {}
 
 fn split_name(name: &str) -> (&str, &str) {
     let lower = name.to_ascii_lowercase();
@@ -290,7 +281,7 @@ pub fn orphan_assets(store: &Store) -> io::Result<Vec<AssetInfo>> {
 pub fn trash_asset(store: &Store, name: &str) -> io::Result<TrashOutcome> {
     validate_name(name)?;
     let id = store.file_id(Area::Assets, name).map_err(store_error)?;
-    let moved = crate::retry_on_conflict("asset changed repeatedly during trash", || {
+    let moved = retry_on_conflict("asset changed repeatedly during trash", || {
         let rev = match store.read(&id, None) {
             Ok((_, rev)) => rev,
             Err(StoreError::NotFound(_)) => {
@@ -298,10 +289,10 @@ pub fn trash_asset(store: &Store, name: &str) -> io::Result<TrashOutcome> {
             }
             Err(error) => return Err(store_error(error)),
         };
-        let plan = store.plan_view().map_err(crate::pages::load_error)?;
+        let plan = store.plan_view().map_err(load_error)?;
         let mut tx = store.transaction(None);
         tx.trash(&id, rev, tine_store::TrashIf::UnreferencedAsset(&plan));
-        Ok(crate::commit_retry(tx.commit())?.then_some(()))
+        Ok(commit_retry(tx.commit())?.then_some(()))
     });
     match moved {
         Ok(()) => Ok(TrashOutcome::Trashed),

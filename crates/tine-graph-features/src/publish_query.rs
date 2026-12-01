@@ -28,6 +28,7 @@ use tine_core::query::wire_parse::{
 use tine_core::query::{QueryResult, QueryRows};
 use tine_core::refs::page_key;
 use tine_query::ir::ExecutionContext;
+use tine_store::io_error::store_error;
 use tine_store::{IrAnswer, IrRequest, PlanView, Store, WholeGraph};
 
 const MAX_PAGES: usize = 20_000;
@@ -435,7 +436,7 @@ fn collect_static(
                     len,
                 },
             ),
-            other => crate::store_error(other),
+            other => store_error(other),
         })?,
     );
     Ok(files)

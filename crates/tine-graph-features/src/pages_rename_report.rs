@@ -177,44 +177,6 @@ pub(super) fn site_exceptions<'a>(
     })
 }
 
-/// A rename or merge the conceptual model's check refused before any write
-/// (R-RENAME-CHECK): the file `file` (graph-relative, where it is before the
-/// rename) breaks `guarantee`. Carried inside the `io::Error` it returns.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CheckRefused {
-    pub guarantee: tine_store::Guarantee,
-    pub file: String,
-}
-
-impl std::fmt::Display for CheckRefused {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let file = &self.file;
-        match self.guarantee {
-            tine_store::Guarantee::P3 => write!(
-                f,
-                "cannot rename or merge: the next time Tine saves {file}, it would change that file's layout, so this request cannot write it as it is; nothing was renamed or merged; open {file} in the Tine app and save it once, then repeat the request"
-            ),
-            tine_store::Guarantee::P2 => write!(
-                f,
-                "cannot rename or merge: Tine's rewrite of {file} did not read back as intended, so nothing was renamed or merged; this is a bug in Tine, please report it with the page names at https://github.com/martinkoutecky/tine/issues"
-            ),
-        }
-    }
-}
-
-impl std::error::Error for CheckRefused {}
-
-impl CheckRefused {
-    pub(crate) fn error(self) -> io::Error {
-        io::Error::new(io::ErrorKind::InvalidData, self)
-    }
-
-    /// The check's refusal inside a rename's or merge's error, if it is one.
-    pub fn of(error: &io::Error) -> Option<&CheckRefused> {
-        error.get_ref().and_then(|cause| cause.downcast_ref())
-    }
-}
-
 /// The model's checks of one rename's steps: the one rename the request
 /// names (its destination is the source's planned identity), each step's
 /// page and whether it keeps its path read from the planning view.

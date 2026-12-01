@@ -12,6 +12,7 @@ use tine_core::{
     refs,
     text_trace::{self, Placement, Role, TextTrace, TraceError},
 };
+use tine_store::io_error::RealizationError;
 mod acceptance;
 
 /// Provenance of each output block; a combined header can have two origins.
@@ -34,36 +35,6 @@ pub struct MergeProposal {
     pub rewritten: HashSet<(String, String)>,
 }
 
-/// A merge refused before any write. `HeaderChildren`, `HiddenOccurrence`
-/// (`leftoverReference`) and `SurvivorIdentity` are the model's refusals; the
-/// others are the writer's checks that its bytes read as O6 says.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum RealizationError {
-    Trace(TraceError),
-    BodyLaw,
-    IndentedBody,
-    HeaderChildren,
-    HiddenOccurrence,
-    SurvivorIdentity,
-    DirectiveEscape,
-    FusedLineEnding,
-    MissingNativeNameRange { declaration: String },
-}
-impl std::fmt::Display for RealizationError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        if matches!(self, Self::MissingNativeNameRange { .. }) {
-            f.write_str("F-LINK")
-        } else {
-            write!(f, "merge realization: {self:?}")
-        }
-    }
-}
-impl std::error::Error for RealizationError {}
-impl From<TraceError> for RealizationError {
-    fn from(error: TraceError) -> Self {
-        Self::Trace(error)
-    }
-}
 /// Where realization failed: either native input or the assembled output.
 /// Output failures name the survivor, whose proposed bytes failed the check.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -89,7 +60,10 @@ pub struct RealizationFailure {
     pub part: MergePart,
     pub reason: RealizationError,
 }
-impl RealizationError {
+trait At {
+    fn at(self, part: MergePart) -> RealizationFailure;
+}
+impl At for RealizationError {
     fn at(self, part: MergePart) -> RealizationFailure {
         RealizationFailure { part, reason: self }
     }

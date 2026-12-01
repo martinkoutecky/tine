@@ -85,6 +85,7 @@ function rustFabricated(source: string): number {
   return [...production.matchAll(/\b(?:read|read_to_string|read_parse_input|read_bounded|read_line|open|metadata|scan_area)\s*\([^;]*?(?:\.ok\(\)|\.unwrap_or_default\(\))/g)].length;
 }
 const RUST_BASELINE: Record<string, number> = {
+  "crates/tine-store/src/io_error.rs": 0,
   "crates/tine-graph-features/src/lib.rs": 0,
   "crates/tine-graph-features/src/assets.rs": 0,
   "crates/tine-graph-features/src/journals.rs": 0,

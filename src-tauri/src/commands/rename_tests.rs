@@ -209,7 +209,8 @@ fn indented_sources_merge_through_both_command_entries_with_checks_enforced() {
 
 #[test]
 fn merge_input_trace_failures_keep_their_own_file() {
-    use tine_graph_features::pages::merge_payload::{self, MergePart, RealizationError};
+    use tine_graph_features::pages::merge_payload::{self, MergePart};
+    use tine_store::io_error::RealizationError;
     let root = tempfile::tempdir().unwrap();
     let store = tine_store::Store::open(root.path(), Default::default())
         .unwrap()
@@ -350,7 +351,7 @@ fn a_merge_refusal_after_flush_saves_pending_edits_but_merges_nothing() {
             source
         );
         assert_eq!(
-            pages::MergeRefused::of(&error).unwrap().file,
+            tine_store::io_error::MergeRefused::of(&error).unwrap().file,
             "pages/source.md"
         );
         assert!(message.contains("nothing was merged"), "{message}");
@@ -560,9 +561,7 @@ fn stopping_between_the_save_and_repeat_keeps_only_the_ordinary_save() {
 
 #[test]
 fn rewrite_boundary_preserves_both_check_failures_and_all_named_merge_refusals() {
-    use tine_graph_features::pages::{
-        merge_payload::RealizationError as M, CheckRefused, MergeRefused,
-    };
+    use tine_store::io_error::{CheckRefused, MergeRefused, RealizationError as M};
     for guarantee in [tine_store::Guarantee::P2, tine_store::Guarantee::P3] {
         let error = std::io::Error::new(
             std::io::ErrorKind::InvalidData,
@@ -612,7 +611,7 @@ fn rewrite_boundary_preserves_both_check_failures_and_all_named_merge_refusals()
 
 #[test]
 fn rewrite_boundary_reports_internal_merge_writer_faults_as_tines_failed_check() {
-    use tine_graph_features::pages::{merge_payload::RealizationError as M, MergeRefused};
+    use tine_store::io_error::{MergeRefused, RealizationError as M};
     for reason in [
         M::Trace(tine_core::text_trace::TraceError::Partition),
         M::Trace(tine_core::text_trace::TraceError::Substitution),
