@@ -142,12 +142,12 @@ export const APPROVED_WRITER_SITES = Object.freeze({
   // exit; no durable layout or graph state. Uses the existing audited writer.
   // CLI slice 1: none is a persisted format. Martin 2026-10-13 ("ok" to TM3.1).
   // A reply line on the owner's local socket (IPC, never stored).
-  "src-tauri/src/owner/wire.rs": { sites: 1, approval: "Martin 2026-10-13: CLI owner socket reply, not a persisted format" },
-  "src-tauri/src/owner/endpoint.rs": { sites: 1, approval: "Martin 2026-10-13: CLI owner socket reply, not a persisted format" },
+  "crates/tine-owner/src/wire.rs": { sites: 1, approval: "Martin 2026-10-13: CLI owner socket reply, not a persisted format" },
+  "crates/tine-owner/src/endpoint.rs": { sites: 1, approval: "Martin 2026-10-13: CLI owner socket reply, not a persisted format" },
   // The command's answer on stdout.
   "src-tauri/src/owner/terminal.rs": { sites: 1, approval: "Martin 2026-10-13: CLI stdout output, not a persisted format" },
   // The detached serve's stderr capture, emptied past 1 MiB (serve.rs bound_start_log); read only to report a failed start.
-  "src-tauri/src/owner/client.rs": { sites: 1, approval: "Martin 2026-10-13: tine serve start log, bounded diagnostic, not a persisted format" },
+  "crates/tine-owner/src/client.rs": { sites: 1, approval: "Martin 2026-10-13: tine serve start log, bounded diagnostic, not a persisted format" },
   // CLI slice 3 git runs: git's own index file, under git's index.lock protocol
   // (create_new lock + write_all + rename, with a scratch copy for libgit2 to
   // read). Git's format in .git, not a Tine format; never a graph file.

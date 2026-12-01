@@ -305,6 +305,8 @@ fn test_writers_use_store_or_a_production_graph_boundary() {
     for relative in [
         "crates/tine-store/src",
         "crates/tine-graph-features/src",
+        "crates/tine-files/src",
+        "crates/tine-owner/src",
         "src-tauri/src",
     ] {
         rust_files(&root.join(relative), &mut files);

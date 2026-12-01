@@ -17,8 +17,8 @@ use std::path::PathBuf;
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
-use crate::owner::lease::Lease;
 use crate::state::{GraphSlot, PageHostSlot};
+use tine_owner::lease::Lease;
 
 #[derive(Clone, Default)]
 pub(crate) struct HostRetirement(Arc<Inner>);
@@ -1176,18 +1176,21 @@ mod tests {
     /// PROTOCOL §3.1); the lock path a later claim of the graph takes.
     #[cfg(desktop)]
     fn lease(f: &Fixture, slot: &Arc<GraphSlot>) -> PathBuf {
-        use crate::owner::{lease::Claimed, lock::OwnerLock, namespace::Namespace};
+        use tine_owner::{lease::Claimed, lock::OwnerLock, namespace::Namespace};
         let owners = Namespace::at(f.dir.join("owners")).unwrap();
         let paths = owners.graph(&slot.root_key).unwrap();
         let lock = OwnerLock::try_take(&paths.lock, "app").unwrap().unwrap();
         let path = paths.lock.clone();
-        *slot.owner.lock().unwrap() = Some(Claimed::from_lock(lock, paths).serve_app(slot));
+        *slot.owner.lock().unwrap() = Some(crate::owner::serve_app(
+            Claimed::from_lock(lock, paths),
+            slot,
+        ));
         path
     }
 
     #[cfg(desktop)]
     fn lease_free(lock: &std::path::Path) -> bool {
-        crate::owner::lock::OwnerLock::try_take(lock, "serve")
+        tine_owner::lock::OwnerLock::try_take(lock, "serve")
             .unwrap()
             .is_some()
     }

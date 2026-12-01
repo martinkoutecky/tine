@@ -520,8 +520,8 @@ pub(crate) fn launch_host(
 
 /// How the binding came by its owner lease.
 enum Owner {
-    Adopted(crate::owner::lease::Lease),
-    Claimed(crate::owner::lease::Claimed),
+    Adopted(tine_owner::lease::Lease),
+    Claimed(tine_owner::lease::Claimed),
 }
 
 /// How long an open waits for `tine serve` to hand the graph over.
@@ -536,19 +536,19 @@ fn claim_owner(
     app: &tauri::AppHandle,
     window_label: &str,
     root_key: &Path,
-    failure: &mut Option<crate::owner::OwnerError>,
-) -> Result<Option<crate::owner::lease::Claimed>, String> {
+    failure: &mut Option<tine_owner::OwnerError>,
+) -> Result<Option<tine_owner::lease::Claimed>, String> {
     let Ok(app_data) = app.path().app_data_dir() else {
         // `start_host` refuses this open with the reason.
         return Ok(None);
     };
-    let drafts = crate::owner::wire::Drafts {
+    let drafts = tine_owner::wire::Drafts {
         app_data: app_data.display().to_string(),
         graph_id: crate::settings::host_graph_id(root_key),
     };
     // The window hears each change of serve's progress (§4.5), not only the start.
     let mut told: Option<String> = None;
-    crate::owner::lease::claim_for_app(
+    crate::owner::claim_for_app(
         root_key,
         drafts,
         OWNER_HANDOVER_WAIT,
@@ -710,7 +710,7 @@ fn load_graph_with_relocation(
             *slot.owner_failure.get_mut().unwrap() = failure;
             // On failure the dropped slot closes the Store, and the dropped
             // claim releases the lock.
-            let drafts = crate::owner::lease::draft_ownership(claimed.as_ref());
+            let drafts = tine_owner::lease::draft_ownership(claimed.as_ref());
             let host = start_host(app, window_label, &slot.store, &slot.root_key, drafts)?;
             *slot.host.get_mut().unwrap() = PageHostSlot::Running(host);
             (slot, meta, claimed.map(Owner::Claimed))
@@ -722,7 +722,7 @@ fn load_graph_with_relocation(
             lease.adopted_by(&slot);
             Some(lease)
         }
-        Some(Owner::Claimed(claimed)) => Some(claimed.serve_app(&slot)),
+        Some(Owner::Claimed(claimed)) => Some(crate::owner::serve_app(claimed, &slot)),
         None => None,
     };
     *slot.owner.lock().unwrap() = lease;

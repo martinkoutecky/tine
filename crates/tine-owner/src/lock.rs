@@ -10,10 +10,10 @@ use std::fs::OpenOptions;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
-use super::OwnerError;
+use crate::OwnerError;
 
 /// A held owner lock. Dropping it unlocks the file before closing the handle.
-pub(crate) struct OwnerLock {
+pub struct OwnerLock {
     file: File,
     path: PathBuf,
 }
@@ -29,10 +29,10 @@ impl std::fmt::Debug for OwnerLock {
 impl OwnerLock {
     /// Take the lock: `Ok(None)` when another owner holds it. Any other
     /// failure is not contention (`owner-lock`, §3.5).
-    pub(crate) fn try_take(path: &Path, owner: &str) -> Result<Option<Self>, OwnerError> {
+    pub fn try_take(path: &Path, owner: &str) -> Result<Option<Self>, OwnerError> {
         for _ in 0..2 {
             #[cfg(windows)]
-            let file = super::windows_security::open_lock_file(path)?;
+            let file = crate::windows_security::open_lock_file(path)?;
             #[cfg(not(windows))]
             let file = OpenOptions::new()
                 .read(true)
@@ -43,7 +43,7 @@ impl OwnerLock {
                 .map_err(|e| OwnerError::Lock(format!("cannot open {}: {e}", path.display())))?;
             // `file_lock`'s arm per target: std's `try_lock` answers
             // `Unsupported` on Android.
-            match crate::file_lock::try_lock_file(&file) {
+            match tine_files::file_lock::try_lock_file(&file) {
                 Ok(true) => {}
                 Ok(false) => return Ok(None),
                 Err(e) => {
@@ -91,7 +91,7 @@ impl OwnerLock {
 /// not keep the lock (as `file_lock::FileLock`).
 impl Drop for OwnerLock {
     fn drop(&mut self) {
-        crate::file_lock::unlock_file(&self.file);
+        tine_files::file_lock::unlock_file(&self.file);
     }
 }
 

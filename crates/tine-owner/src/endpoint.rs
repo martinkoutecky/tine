@@ -14,17 +14,17 @@ use std::time::{Duration, Instant};
 
 use serde_json::Value;
 
-use super::wire::{ErrorBody, Request};
+use crate::wire::{ErrorBody, Request};
 #[cfg(any(unix, windows))]
-use super::wire::{Hello, Reply};
-use super::OwnerError;
+use crate::wire::{Hello, Reply};
+use crate::OwnerError;
 
 /// Idle time allowed between frames, and to write a reply (§2.1).
-pub(crate) const IO_TIMEOUT: Duration = Duration::from_secs(30);
+pub const IO_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// What the connection does once the reply is written.
 #[derive(Debug, PartialEq, Eq)]
-pub(crate) enum After {
+pub enum After {
     Continue,
     /// The main thread supplied the verdict; close and acknowledge it.
     Close,
@@ -32,36 +32,33 @@ pub(crate) enum After {
 
 /// Main's side of a yielding connection. Admission stays with the worker
 /// until it has written the verdict and explicitly closed its transport.
-pub(crate) struct YieldHandle {
-    pub(crate) id: u64,
-    pub(crate) verdict: std::sync::mpsc::Sender<Result<Value, ErrorBody>>,
-    pub(crate) closed: std::sync::mpsc::Receiver<()>,
+pub struct YieldHandle {
+    pub id: u64,
+    pub verdict: std::sync::mpsc::Sender<Result<Value, ErrorBody>>,
+    pub closed: std::sync::mpsc::Receiver<()>,
 }
 
-pub(crate) struct Stop {
-    pub(crate) yielder: Option<YieldHandle>,
+pub struct Stop {
+    pub yielder: Option<YieldHandle>,
 }
 
-pub(crate) struct YieldRequest {
+pub struct YieldRequest {
     id: u64,
     closed: Option<std::sync::mpsc::Sender<()>>,
 }
 
 impl YieldRequest {
-    #[cfg(test)]
-    pub(crate) fn acknowledge_closed(&mut self) {
+    #[cfg(any(test, feature = "test-hooks"))]
+    pub fn acknowledge_closed(&mut self) {
         if let Some(closed) = self.closed.take() {
             closed.send(()).unwrap();
         }
     }
-    pub(crate) fn new(id: u64) -> Self {
+    pub fn new(id: u64) -> Self {
         Self { id, closed: None }
     }
 
-    pub(crate) fn stop(
-        &mut self,
-        stops: &std::sync::mpsc::Sender<Stop>,
-    ) -> Result<Value, ErrorBody> {
+    pub fn stop(&mut self, stops: &std::sync::mpsc::Sender<Stop>) -> Result<Value, ErrorBody> {
         let (verdict, reply) = std::sync::mpsc::channel();
         let (closed, ack) = std::sync::mpsc::channel();
         self.closed = Some(closed);
@@ -86,7 +83,7 @@ impl YieldRequest {
 
 /// The owner's answers. `answer` runs for an admitted request on its
 /// connection's thread; `status` for `owner.status`, unadmitted.
-pub(crate) trait Handler: Send + Sync + 'static {
+pub trait Handler: Send + Sync + 'static {
     fn answer_request(
         &self,
         request: &Request,
@@ -99,18 +96,18 @@ pub(crate) trait Handler: Send + Sync + 'static {
 /// whether a stop owns the owner. A stop is claimed once, by one caller
 /// (a yield, or the idle exit), and never resumes admission (review
 /// CODE-2 #1, #2); a pause without a stop (app retirement) can.
-pub(crate) struct Gate {
+pub struct Gate {
     state: Mutex<GateState>,
     changed: Condvar,
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-hooks"))]
     lifecycle_hook: Mutex<Option<Arc<dyn Fn(LifecycleBoundary) + Send + Sync>>>,
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-hooks"))]
     close_wait_hook: Mutex<Option<Arc<dyn Fn(&std::sync::mpsc::Receiver<()>) + Send + Sync>>>,
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-hooks"))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum LifecycleBoundary {
+pub enum LifecycleBoundary {
     SealWaiting,
     Sealed,
     ReplyReady,
@@ -120,7 +117,7 @@ pub(crate) enum LifecycleBoundary {
 }
 
 struct GateState {
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-hooks"))]
     settling: usize,
     admitting: bool,
     stopping: bool,
@@ -130,7 +127,7 @@ struct GateState {
 }
 
 /// One admitted request; dropping it ends it.
-pub(crate) struct Admitted(Arc<Gate>);
+pub struct Admitted(Arc<Gate>);
 
 impl Drop for Admitted {
     fn drop(&mut self) {
@@ -142,10 +139,10 @@ impl Drop for Admitted {
 }
 
 impl Gate {
-    pub(crate) fn new() -> Arc<Self> {
+    pub fn new() -> Arc<Self> {
         Arc::new(Self {
             state: Mutex::new(GateState {
-                #[cfg(test)]
+                #[cfg(any(test, feature = "test-hooks"))]
                 settling: 0,
                 admitting: true,
                 stopping: false,
@@ -154,39 +151,36 @@ impl Gate {
                 progress: None,
             }),
             changed: Condvar::new(),
-            #[cfg(test)]
+            #[cfg(any(test, feature = "test-hooks"))]
             lifecycle_hook: Mutex::new(None),
-            #[cfg(test)]
+            #[cfg(any(test, feature = "test-hooks"))]
             close_wait_hook: Mutex::new(None),
         })
     }
 
-    #[cfg(test)]
-    pub(crate) fn observe_lifecycle(
-        &self,
-        hook: impl Fn(LifecycleBoundary) + Send + Sync + 'static,
-    ) {
+    #[cfg(any(test, feature = "test-hooks"))]
+    pub fn observe_lifecycle(&self, hook: impl Fn(LifecycleBoundary) + Send + Sync + 'static) {
         *self.lifecycle_hook.lock().unwrap() = Some(Arc::new(hook));
     }
 
-    #[cfg(test)]
-    pub(crate) fn lifecycle_boundary(&self, boundary: LifecycleBoundary) {
+    #[cfg(any(test, feature = "test-hooks"))]
+    pub fn lifecycle_boundary(&self, boundary: LifecycleBoundary) {
         let hook = self.lifecycle_hook.lock().unwrap().clone();
         if let Some(hook) = hook {
             hook(boundary);
         }
     }
 
-    #[cfg(test)]
-    pub(crate) fn observe_close_wait(
+    #[cfg(any(test, feature = "test-hooks"))]
+    pub fn observe_close_wait(
         &self,
         hook: impl Fn(&std::sync::mpsc::Receiver<()>) + Send + Sync + 'static,
     ) {
         *self.close_wait_hook.lock().unwrap() = Some(Arc::new(hook));
     }
 
-    #[cfg(test)]
-    pub(crate) fn yielder_close_wait(&self, closed: &std::sync::mpsc::Receiver<()>) {
+    #[cfg(any(test, feature = "test-hooks"))]
+    pub fn yielder_close_wait(&self, closed: &std::sync::mpsc::Receiver<()>) {
         let hook = self.close_wait_hook.lock().unwrap().clone();
         if let Some(hook) = hook {
             hook(closed);
@@ -197,7 +191,7 @@ impl Gate {
         self.state.lock().unwrap_or_else(|e| e.into_inner())
     }
 
-    pub(crate) fn admit(self: &Arc<Self>) -> Option<Admitted> {
+    pub fn admit(self: &Arc<Self>) -> Option<Admitted> {
         let mut state = self.lock();
         if !state.admitting {
             return None;
@@ -208,12 +202,12 @@ impl Gate {
     }
 
     /// Stop admitting: new requests answer `busy`, not admitted.
-    pub(crate) fn pause(&self) {
+    pub fn pause(&self) {
         self.lock().admitting = false;
     }
 
     /// Admit again after a pause (an adoption). Never after a stop.
-    pub(crate) fn resume(&self) {
+    pub fn resume(&self) {
         let mut state = self.lock();
         if state.stopping {
             return;
@@ -227,7 +221,7 @@ impl Gate {
     /// Claim the stop for an admitted request (a yield): admission ends for
     /// good. False when another stop owns it; the caller must not wait on
     /// it, since that stop may be waiting on the caller's own admission.
-    pub(crate) fn claim_stop(&self) -> bool {
+    pub fn claim_stop(&self) -> bool {
         let mut state = self.lock();
         if state.stopping {
             return false;
@@ -240,7 +234,7 @@ impl Gate {
     /// Claim the stop for the idle exit: only when admitting with nothing in
     /// flight for at least `idle`, in one step, so no request is admitted
     /// in between and nothing needs draining.
-    pub(crate) fn claim_idle_stop(&self, idle: Duration) -> bool {
+    pub fn claim_idle_stop(&self, idle: Duration) -> bool {
         let mut state = self.lock();
         if state.stopping || !state.admitting || state.in_flight > 0 || state.last.elapsed() < idle
         {
@@ -255,39 +249,39 @@ impl Gate {
     /// flight, however long their work takes: admitted work settles before a
     /// stop, it is never cut off (§3.2, §4.2). Socket deadlines bound I/O,
     /// not work. Returns early if admission resumes (an adoption).
-    pub(crate) fn settle(&self, except: usize) {
+    pub fn settle(&self, except: usize) {
         let mut state = self.lock();
         while state.in_flight > except && !state.admitting {
-            #[cfg(test)]
+            #[cfg(any(test, feature = "test-hooks"))]
             {
                 state.settling += 1;
             }
             state = self.changed.wait(state).unwrap_or_else(|e| e.into_inner());
-            #[cfg(test)]
+            #[cfg(any(test, feature = "test-hooks"))]
             {
                 state.settling -= 1;
             }
         }
     }
 
-    #[cfg(test)]
-    pub(crate) fn is_settling(&self) -> bool {
+    #[cfg(any(test, feature = "test-hooks"))]
+    pub fn is_settling(&self) -> bool {
         self.lock().settling > 0
     }
 
-    #[cfg(test)]
-    pub(crate) fn in_flight(&self) -> usize {
+    #[cfg(any(test, feature = "test-hooks"))]
+    pub fn in_flight(&self) -> usize {
         self.lock().in_flight
     }
 
     /// What `owner.status` reports while stopping (`stopping`,
     /// `retrying: <diag>`).
-    pub(crate) fn set_progress(&self, progress: impl Into<String>) {
+    pub fn set_progress(&self, progress: impl Into<String>) {
         self.lock().progress = Some(progress.into());
     }
 
     /// `serving`, `busy`, or the stop's progress.
-    pub(crate) fn state(&self) -> String {
+    pub fn state(&self) -> String {
         let state = self.lock();
         match (&state.progress, state.admitting) {
             (Some(progress), _) => progress.clone(),
@@ -298,7 +292,7 @@ impl Gate {
 }
 
 /// The reply to a request that came while the owner was not admitting.
-pub(crate) fn busy() -> ErrorBody {
+pub fn busy() -> ErrorBody {
     ErrorBody::new(
         "busy",
         "the graph's owner is handing over or stopping; try again",
@@ -307,24 +301,22 @@ pub(crate) fn busy() -> ErrorBody {
 }
 
 #[cfg(unix)]
-pub(crate) use local::blocking_connection;
+pub use local::blocking_connection;
 #[cfg(any(unix, windows))]
-pub(crate) use local::Endpoint;
+pub use local::Endpoint;
 
 #[cfg(any(unix, windows))]
 mod local {
     use super::*;
     #[cfg(windows)]
-    use crate::owner::windows::{Listener, Stream};
+    use crate::windows::{Listener, Stream};
     use std::collections::HashMap;
     use std::io::{BufReader, Write};
     #[cfg(unix)]
     use std::os::unix::net::{UnixListener as Listener, UnixStream as Stream};
     use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 
-    use crate::owner::wire::{
-        self, FrameError, PROTOCOL, REPLY_CAP, REQUEST_CAP, TEXT_REQUEST_CAP,
-    };
+    use crate::wire::{self, FrameError, PROTOCOL, REPLY_CAP, REQUEST_CAP, TEXT_REQUEST_CAP};
 
     const CONNECTION_THREAD: &str = "tine-owner-connection";
 
@@ -332,11 +324,11 @@ mod local {
     /// admitted requests settle (`Gate::settle`), close the listener and
     /// every connection, remove the socket path. Its owner still holds the
     /// lock while it drops (`Lease` field order, §3.2).
-    pub(crate) struct Endpoint {
+    pub struct Endpoint {
         #[cfg(unix)]
         socket: PathBuf,
         gate: Arc<Gate>,
-        #[cfg(test)]
+        #[cfg(any(test, feature = "test-hooks"))]
         shared: Arc<Shared>,
         commands: Sender<Command>,
         accept: Option<std::thread::JoinHandle<()>>,
@@ -363,9 +355,9 @@ mod local {
     }
 
     struct Shared {
-        #[cfg(test)]
+        #[cfg(any(test, feature = "test-hooks"))]
         accept_pause: Mutex<Option<(Sender<()>, std::sync::mpsc::Receiver<()>)>>,
-        #[cfg(test)]
+        #[cfg(any(test, feature = "test-hooks"))]
         yield_close_pause: Mutex<Option<(Sender<()>, std::sync::mpsc::Receiver<()>)>>,
         connections: Mutex<Connections>,
         hello: Hello,
@@ -384,7 +376,7 @@ mod local {
     impl Endpoint {
         /// Listen on `socket`. Only the lock holder calls this, so a path
         /// already there is a dead owner's and is removed (§3.2).
-        pub(crate) fn bind(
+        pub fn bind(
             socket: &Path,
             hello: Hello,
             gate: Arc<Gate>,
@@ -413,9 +405,9 @@ mod local {
                 .map_err(|e| OwnerError::Start(format!("cannot poll the endpoint: {e}")))?;
             let (commands, commanded) = mpsc::channel();
             let shared = Arc::new(Shared {
-                #[cfg(test)]
+                #[cfg(any(test, feature = "test-hooks"))]
                 accept_pause: Mutex::new(None),
-                #[cfg(test)]
+                #[cfg(any(test, feature = "test-hooks"))]
                 yield_close_pause: Mutex::new(None),
                 connections: Mutex::new(Connections::default()),
                 hello,
@@ -431,7 +423,7 @@ mod local {
                 #[cfg(unix)]
                 socket: socket.to_owned(),
                 gate,
-                #[cfg(test)]
+                #[cfg(any(test, feature = "test-hooks"))]
                 shared,
                 commands,
                 accept: Some(accept),
@@ -444,13 +436,13 @@ mod local {
         pub(crate) fn seal(&self, except: Option<u64>) {
             let (ack, sealed) = mpsc::channel();
             if self.commands.send(Command::Seal { except, ack }).is_ok() {
-                #[cfg(test)]
+                #[cfg(any(test, feature = "test-hooks"))]
                 self.gate.lifecycle_boundary(LifecycleBoundary::SealWaiting);
                 let _ = sealed.recv();
             }
         }
 
-        #[cfg(test)]
+        #[cfg(any(test, feature = "test-hooks"))]
         pub(crate) fn pause_next_accept(&self) -> (std::sync::mpsc::Receiver<()>, Sender<()>) {
             let (accepted, seen) = std::sync::mpsc::channel();
             let (resume, resumed) = std::sync::mpsc::channel();
@@ -458,7 +450,7 @@ mod local {
             (seen, resume)
         }
 
-        #[cfg(test)]
+        #[cfg(any(test, feature = "test-hooks"))]
         pub(crate) fn pause_yielder_close(&self) -> (std::sync::mpsc::Receiver<()>, Sender<()>) {
             let (written, seen) = mpsc::channel();
             let (resume, resumed) = mpsc::channel();
@@ -499,7 +491,7 @@ mod local {
                             .unwrap_or_else(|e| e.into_inner())
                             .seal(except);
                         listener.take();
-                        #[cfg(test)]
+                        #[cfg(any(test, feature = "test-hooks"))]
                         shared.gate.lifecycle_boundary(LifecycleBoundary::Sealed);
                         let _ = ack.send(());
                     }
@@ -539,7 +531,7 @@ mod local {
             }
             let id = next;
             next += 1;
-            #[cfg(test)]
+            #[cfg(any(test, feature = "test-hooks"))]
             if let Some((accepted, resumed)) = shared.accept_pause.lock().unwrap().take() {
                 accepted.send(()).unwrap();
                 resumed.recv_timeout(Duration::from_secs(5)).unwrap();
@@ -572,7 +564,7 @@ mod local {
                 {
                     let _ = stream.shutdown(std::net::Shutdown::Both);
                 }
-                crate::debug::diag("owner-connection-spawn-failed");
+                tine_base::diag_line::diagnostic_line("[tine] owner-connection-spawn-failed");
             }
         }
     }
@@ -615,7 +607,7 @@ mod local {
     /// an inherited flag made the first request read fail at once and the CLI
     /// saw EINVAL on its next setsockopt (GH #771).
     #[cfg(unix)]
-    pub(crate) fn blocking_connection(stream: &Stream) -> std::io::Result<()> {
+    pub fn blocking_connection(stream: &Stream) -> std::io::Result<()> {
         stream.set_nonblocking(false)
     }
 
@@ -737,7 +729,7 @@ mod local {
                 },
                 Err(body) => error(request.id, body),
             };
-            #[cfg(test)]
+            #[cfg(any(test, feature = "test-hooks"))]
             if after == After::Close {
                 shared
                     .gate
@@ -745,7 +737,7 @@ mod local {
             }
             let sent = send(&mut writer, &reply);
             if after == After::Close {
-                #[cfg(test)]
+                #[cfg(any(test, feature = "test-hooks"))]
                 if let Some((written, resumed)) = shared.yield_close_pause.lock().unwrap().take() {
                     written.send(()).unwrap();
                     resumed.recv_timeout(Duration::from_secs(5)).unwrap();

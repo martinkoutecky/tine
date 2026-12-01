@@ -54,7 +54,7 @@ pub(crate) struct Opened {
 /// so a descriptor a spawned child inherited cannot keep the directory owned.
 impl Drop for FlightStore {
     fn drop(&mut self) {
-        crate::file_lock::unlock_file(&self.lock);
+        tine_files::file_lock::unlock_file(&self.lock);
     }
 }
 
@@ -72,7 +72,7 @@ impl FlightStore {
         // on Android). A filesystem without advisory locks still gets its
         // history: the single-instance plugin already forwards a second
         // desktop launch.
-        match crate::file_lock::try_lock_file(&lock) {
+        match tine_files::file_lock::try_lock_file(&lock) {
             Ok(true) | Err(_) => {}
             Ok(false) => return Err(io::ErrorKind::WouldBlock.into()),
         }

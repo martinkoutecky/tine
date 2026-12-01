@@ -5,8 +5,8 @@ use std::sync::Arc;
 use serde::Serialize;
 use tauri::Manager;
 
-use crate::owner::{namespace, OwnerError};
 use crate::state::GraphSlot;
+use tine_owner::{namespace, OwnerError};
 
 #[derive(Serialize)]
 pub(crate) struct ProtectionIssue {
@@ -113,7 +113,7 @@ pub(crate) async fn owner_protection_status(
 fn retry_with(
     slot: &Arc<GraphSlot>,
     attempt: impl FnOnce() -> (
-        Result<Option<crate::owner::lease::Claimed>, String>,
+        Result<Option<tine_owner::lease::Claimed>, String>,
         Option<OwnerError>,
     ),
 ) {
@@ -124,7 +124,7 @@ fn retry_with(
 fn retry_at_publication(
     slot: &Arc<GraphSlot>,
     attempt: impl FnOnce() -> (
-        Result<Option<crate::owner::lease::Claimed>, String>,
+        Result<Option<tine_owner::lease::Claimed>, String>,
         Option<OwnerError>,
     ),
     before_owner: impl FnOnce(),
@@ -153,7 +153,7 @@ fn retry_at_publication(
     }
     match result {
         Ok(Some(claimed)) => {
-            *owner = Some(claimed.serve_app(slot));
+            *owner = Some(crate::owner::serve_app(claimed, slot));
             *slot.owner_failure.lock().unwrap() = None;
         }
         Ok(None) => *slot.owner_failure.lock().unwrap() = failure,
@@ -174,9 +174,9 @@ fn retry(app: &tauri::AppHandle, slot: &Arc<GraphSlot>, repair: bool) {
             Err(error) => return (Err(error.to_string()), None),
         };
         let mut failure = None;
-        let result = crate::owner::lease::claim_for_app(
+        let result = crate::owner::claim_for_app(
             &slot.root_key,
-            crate::owner::wire::Drafts {
+            tine_owner::wire::Drafts {
                 app_data: data.display().to_string(),
                 graph_id: crate::settings::host_graph_id(&slot.root_key),
             },
@@ -246,8 +246,8 @@ pub(crate) fn start_retry(app: &tauri::AppHandle, slot: &Arc<GraphSlot>) {
 #[cfg(all(test, desktop))]
 mod tests {
     use super::*;
-    use crate::owner::{lease::Claimed, lock::OwnerLock, namespace::Namespace};
     use crate::state::PageHostSlot;
+    use tine_owner::{lease::Claimed, lock::OwnerLock, namespace::Namespace};
 
     #[test]
     fn retirement_between_cancellation_check_and_owner_lock_prevents_publication() {

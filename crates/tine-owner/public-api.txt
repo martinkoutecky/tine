@@ -1,0 +1,218 @@
+pub mod tine_owner
+pub mod tine_owner::client
+pub enum tine_owner::client::Failure
+pub tine_owner::client::Failure::Lost(alloc::string::String)
+pub tine_owner::client::Failure::Owner(tine_owner::wire::ErrorBody)
+pub tine_owner::client::Failure::Reach(tine_owner::OwnerError)
+impl core::fmt::Debug for tine_owner::client::Failure
+pub fn tine_owner::client::Failure::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct tine_owner::client::Conn
+impl tine_owner::client::Conn
+pub fn tine_owner::client::Conn::call(&mut self, &str, serde_json::value::Value) -> core::result::Result<serde_json::value::Value, tine_owner::client::Failure>
+pub const tine_owner::client::REPLY_WAIT: core::time::Duration
+pub fn tine_owner::client::connect(&std::path::Path) -> core::result::Result<tine_owner::client::Conn, tine_owner::OwnerError>
+pub fn tine_owner::client::connect_existing(&std::path::Path) -> core::result::Result<core::option::Option<tine_owner::client::Conn>, tine_owner::OwnerError>
+pub fn tine_owner::client::dial(&std::path::Path, &std::path::Path) -> core::result::Result<core::option::Option<tine_owner::client::Conn>, tine_owner::OwnerError>
+pub fn tine_owner::client::take_over(&std::path::Path, &tine_owner::namespace::GraphPaths, tine_owner::wire::Drafts, core::time::Duration, impl core::ops::function::FnMut(&str), impl core::ops::function::FnMut(&tine_owner::OwnerError)) -> core::result::Result<core::option::Option<tine_owner::lease::Claimed>, alloc::string::String>
+pub mod tine_owner::endpoint
+pub enum tine_owner::endpoint::After
+pub tine_owner::endpoint::After::Close
+pub tine_owner::endpoint::After::Continue
+impl core::cmp::Eq for tine_owner::endpoint::After
+impl core::cmp::PartialEq for tine_owner::endpoint::After
+pub fn tine_owner::endpoint::After::eq(&self, &tine_owner::endpoint::After) -> bool
+impl core::fmt::Debug for tine_owner::endpoint::After
+pub fn tine_owner::endpoint::After::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_owner::endpoint::After
+pub struct tine_owner::endpoint::Admitted(_)
+impl core::ops::drop::Drop for tine_owner::endpoint::Admitted
+pub fn tine_owner::endpoint::Admitted::drop(&mut self)
+pub struct tine_owner::endpoint::Endpoint
+impl tine_owner::endpoint::Endpoint
+pub fn tine_owner::endpoint::Endpoint::bind(&std::path::Path, tine_owner::wire::Hello, alloc::sync::Arc<tine_owner::endpoint::Gate>, alloc::sync::Arc<dyn tine_owner::endpoint::Handler>) -> core::result::Result<Self, tine_owner::OwnerError>
+impl core::ops::drop::Drop for tine_owner::endpoint::Endpoint
+pub fn tine_owner::endpoint::Endpoint::drop(&mut self)
+pub struct tine_owner::endpoint::Gate
+impl tine_owner::endpoint::Gate
+pub fn tine_owner::endpoint::Gate::admit(&alloc::sync::Arc<Self>) -> core::option::Option<tine_owner::endpoint::Admitted>
+pub fn tine_owner::endpoint::Gate::claim_idle_stop(&self, core::time::Duration) -> bool
+pub fn tine_owner::endpoint::Gate::claim_stop(&self) -> bool
+pub fn tine_owner::endpoint::Gate::new() -> alloc::sync::Arc<Self>
+pub fn tine_owner::endpoint::Gate::pause(&self)
+pub fn tine_owner::endpoint::Gate::resume(&self)
+pub fn tine_owner::endpoint::Gate::set_progress(&self, impl core::convert::Into<alloc::string::String>)
+pub fn tine_owner::endpoint::Gate::settle(&self, usize)
+pub fn tine_owner::endpoint::Gate::state(&self) -> alloc::string::String
+pub struct tine_owner::endpoint::Stop
+pub tine_owner::endpoint::Stop::yielder: core::option::Option<tine_owner::endpoint::YieldHandle>
+pub struct tine_owner::endpoint::YieldHandle
+pub tine_owner::endpoint::YieldHandle::closed: std::sync::mpsc::Receiver<()>
+pub tine_owner::endpoint::YieldHandle::id: u64
+pub tine_owner::endpoint::YieldHandle::verdict: std::sync::mpsc::Sender<core::result::Result<serde_json::value::Value, tine_owner::wire::ErrorBody>>
+pub struct tine_owner::endpoint::YieldRequest
+impl tine_owner::endpoint::YieldRequest
+pub fn tine_owner::endpoint::YieldRequest::new(u64) -> Self
+pub fn tine_owner::endpoint::YieldRequest::stop(&mut self, &std::sync::mpsc::Sender<tine_owner::endpoint::Stop>) -> core::result::Result<serde_json::value::Value, tine_owner::wire::ErrorBody>
+pub const tine_owner::endpoint::IO_TIMEOUT: core::time::Duration
+pub trait tine_owner::endpoint::Handler: core::marker::Send + core::marker::Sync + 'static
+pub fn tine_owner::endpoint::Handler::answer_request(&self, &tine_owner::wire::Request, &mut tine_owner::endpoint::YieldRequest) -> (core::result::Result<serde_json::value::Value, tine_owner::wire::ErrorBody>, tine_owner::endpoint::After)
+pub fn tine_owner::endpoint::Handler::status(&self, &tine_owner::endpoint::Gate) -> serde_json::value::Value
+pub fn tine_owner::endpoint::blocking_connection(&std::os::unix::net::stream::UnixStream) -> std::io::error::Result<()>
+pub fn tine_owner::endpoint::busy() -> tine_owner::wire::ErrorBody
+pub mod tine_owner::lease
+pub enum tine_owner::lease::Claim
+pub tine_owner::lease::Claim::Failed(tine_owner::OwnerError)
+pub tine_owner::lease::Claim::Held(tine_owner::namespace::GraphPaths)
+pub tine_owner::lease::Claim::Taken(tine_owner::lease::Claimed)
+pub struct tine_owner::lease::Claimed
+impl tine_owner::lease::Claimed
+pub fn tine_owner::lease::Claimed::from_lock(tine_owner::lock::OwnerLock, tine_owner::namespace::GraphPaths) -> Self
+impl tine_owner::lease::Claimed
+pub fn tine_owner::lease::Claimed::serve(self, tine_owner::wire::Hello, alloc::sync::Arc<tine_owner::endpoint::Gate>, alloc::sync::Arc<dyn tine_owner::endpoint::Handler>) -> tine_owner::lease::Lease
+pub fn tine_owner::lease::Claimed::serve_app<B: tine_owner::Answer + 'static>(self, &alloc::sync::Arc<B>, &std::path::Path) -> tine_owner::lease::Lease
+pub struct tine_owner::lease::Lease
+impl tine_owner::lease::Lease
+pub fn tine_owner::lease::Lease::adopted_by<B: tine_owner::Answer + 'static>(&self, &alloc::sync::Arc<B>)
+pub fn tine_owner::lease::Lease::endpoint_error(&self) -> core::option::Option<&tine_owner::OwnerError>
+pub fn tine_owner::lease::Lease::gate(&self) -> &alloc::sync::Arc<tine_owner::endpoint::Gate>
+pub fn tine_owner::lease::Lease::has_endpoint(&self) -> bool
+pub fn tine_owner::lease::Lease::seal(&self, core::option::Option<u64>)
+pub fn tine_owner::lease::claim(&std::path::Path, &str) -> tine_owner::lease::Claim
+pub fn tine_owner::lease::claim_for_app(&std::path::Path, tine_owner::wire::Drafts, core::time::Duration, impl core::ops::function::FnMut(&str), impl core::ops::function::FnMut(&tine_owner::OwnerError)) -> core::result::Result<core::option::Option<tine_owner::lease::Claimed>, alloc::string::String>
+pub fn tine_owner::lease::draft_ownership(core::option::Option<&tine_owner::lease::Claimed>) -> tine_store::page_host::binding::DraftOwnership
+pub fn tine_owner::lease::hello(&std::path::Path, &str) -> tine_owner::wire::Hello
+pub mod tine_owner::lock
+pub struct tine_owner::lock::OwnerLock
+impl tine_owner::lock::OwnerLock
+pub fn tine_owner::lock::OwnerLock::try_take(&std::path::Path, &str) -> core::result::Result<core::option::Option<Self>, tine_owner::OwnerError>
+impl core::fmt::Debug for tine_owner::lock::OwnerLock
+pub fn tine_owner::lock::OwnerLock::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::ops::drop::Drop for tine_owner::lock::OwnerLock
+pub fn tine_owner::lock::OwnerLock::drop(&mut self)
+pub mod tine_owner::namespace
+pub struct tine_owner::namespace::GraphPaths
+pub tine_owner::namespace::GraphPaths::lock: std::path::PathBuf
+pub tine_owner::namespace::GraphPaths::socket: std::path::PathBuf
+pub tine_owner::namespace::GraphPaths::start_log: std::path::PathBuf
+impl core::clone::Clone for tine_owner::namespace::GraphPaths
+pub fn tine_owner::namespace::GraphPaths::clone(&self) -> tine_owner::namespace::GraphPaths
+impl core::fmt::Debug for tine_owner::namespace::GraphPaths
+pub fn tine_owner::namespace::GraphPaths::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct tine_owner::namespace::Namespace
+impl tine_owner::namespace::Namespace
+pub fn tine_owner::namespace::Namespace::graph(&self, &std::path::Path) -> core::result::Result<tine_owner::namespace::GraphPaths, tine_owner::OwnerError>
+pub fn tine_owner::namespace::Namespace::graph_id(&self, &str) -> core::result::Result<tine_owner::namespace::GraphPaths, tine_owner::OwnerError>
+pub fn tine_owner::namespace::Namespace::resolve() -> core::result::Result<Self, tine_owner::OwnerError>
+pub fn tine_owner::namespace::check_socket_path(&std::path::Path) -> core::result::Result<(), tine_owner::OwnerError>
+pub fn tine_owner::namespace::directory() -> core::result::Result<std::path::PathBuf, tine_owner::OwnerError>
+pub fn tine_owner::namespace::repair() -> core::result::Result<(), tine_owner::OwnerError>
+pub fn tine_owner::namespace::repair_available() -> bool
+pub mod tine_owner::wire
+pub enum tine_owner::wire::FrameError
+pub tine_owner::wire::FrameError::Incomplete
+pub tine_owner::wire::FrameError::Io(alloc::string::String)
+pub tine_owner::wire::FrameError::TooLarge
+impl core::cmp::Eq for tine_owner::wire::FrameError
+impl core::cmp::PartialEq for tine_owner::wire::FrameError
+pub fn tine_owner::wire::FrameError::eq(&self, &tine_owner::wire::FrameError) -> bool
+impl core::fmt::Debug for tine_owner::wire::FrameError
+pub fn tine_owner::wire::FrameError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_owner::wire::FrameError
+pub struct tine_owner::wire::Drafts
+pub tine_owner::wire::Drafts::app_data: alloc::string::String
+pub tine_owner::wire::Drafts::graph_id: alloc::string::String
+impl core::clone::Clone for tine_owner::wire::Drafts
+pub fn tine_owner::wire::Drafts::clone(&self) -> tine_owner::wire::Drafts
+impl core::cmp::Eq for tine_owner::wire::Drafts
+impl core::cmp::PartialEq for tine_owner::wire::Drafts
+pub fn tine_owner::wire::Drafts::eq(&self, &tine_owner::wire::Drafts) -> bool
+impl core::fmt::Debug for tine_owner::wire::Drafts
+pub fn tine_owner::wire::Drafts::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_owner::wire::Drafts
+impl serde_core::ser::Serialize for tine_owner::wire::Drafts
+pub fn tine_owner::wire::Drafts::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_owner::wire::Drafts
+pub fn tine_owner::wire::Drafts::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_owner::wire::ErrorBody
+pub tine_owner::wire::ErrorBody::code: alloc::string::String
+pub tine_owner::wire::ErrorBody::detail: core::option::Option<serde_json::value::Value>
+pub tine_owner::wire::ErrorBody::message: alloc::string::String
+impl tine_owner::wire::ErrorBody
+pub fn tine_owner::wire::ErrorBody::new(&str, impl core::convert::Into<alloc::string::String>, bool) -> Self
+impl core::clone::Clone for tine_owner::wire::ErrorBody
+pub fn tine_owner::wire::ErrorBody::clone(&self) -> tine_owner::wire::ErrorBody
+impl core::cmp::PartialEq for tine_owner::wire::ErrorBody
+pub fn tine_owner::wire::ErrorBody::eq(&self, &tine_owner::wire::ErrorBody) -> bool
+impl core::fmt::Debug for tine_owner::wire::ErrorBody
+pub fn tine_owner::wire::ErrorBody::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_owner::wire::ErrorBody
+impl serde_core::ser::Serialize for tine_owner::wire::ErrorBody
+pub fn tine_owner::wire::ErrorBody::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_owner::wire::ErrorBody
+pub fn tine_owner::wire::ErrorBody::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_owner::wire::Hello
+pub tine_owner::wire::Hello::tine: alloc::string::String
+impl core::cmp::Eq for tine_owner::wire::Hello
+impl core::cmp::PartialEq for tine_owner::wire::Hello
+pub fn tine_owner::wire::Hello::eq(&self, &tine_owner::wire::Hello) -> bool
+impl core::fmt::Debug for tine_owner::wire::Hello
+pub fn tine_owner::wire::Hello::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_owner::wire::Hello
+impl serde_core::ser::Serialize for tine_owner::wire::Hello
+pub fn tine_owner::wire::Hello::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_owner::wire::Hello
+pub fn tine_owner::wire::Hello::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_owner::wire::Reply
+pub tine_owner::wire::Reply::error: core::option::Option<tine_owner::wire::ErrorBody>
+pub tine_owner::wire::Reply::id: u64
+pub tine_owner::wire::Reply::ok: core::option::Option<serde_json::value::Value>
+impl core::fmt::Debug for tine_owner::wire::Reply
+pub fn tine_owner::wire::Reply::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl serde_core::ser::Serialize for tine_owner::wire::Reply
+pub fn tine_owner::wire::Reply::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_owner::wire::Reply
+pub fn tine_owner::wire::Reply::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_owner::wire::Request
+pub tine_owner::wire::Request::args: serde_json::value::Value
+pub tine_owner::wire::Request::id: u64
+pub tine_owner::wire::Request::verb: alloc::string::String
+impl core::fmt::Debug for tine_owner::wire::Request
+pub fn tine_owner::wire::Request::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl serde_core::ser::Serialize for tine_owner::wire::Request
+pub fn tine_owner::wire::Request::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_owner::wire::Request
+pub fn tine_owner::wire::Request::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub const tine_owner::wire::PROTOCOL: u32
+pub const tine_owner::wire::REPLY_CAP: usize
+pub const tine_owner::wire::REQUEST_CAP: usize
+pub const tine_owner::wire::SCHEMA: &str
+pub const tine_owner::wire::TEXT_REQUEST_CAP: usize
+pub fn tine_owner::wire::ok(&str, serde_json::value::Value) -> serde_json::value::Value
+pub fn tine_owner::wire::read_frame(&mut impl std::io::BufRead, usize) -> core::result::Result<core::option::Option<alloc::vec::Vec<u8>>, tine_owner::wire::FrameError>
+pub fn tine_owner::wire::read_line<T: serde_core::de::DeserializeOwned>(&[u8]) -> core::result::Result<T, alloc::string::String>
+pub fn tine_owner::wire::read_object<T: serde_core::de::DeserializeOwned>(serde_json::value::Value) -> core::result::Result<T, alloc::string::String>
+pub fn tine_owner::wire::write_frame(&mut impl std::io::Write, &impl serde_core::ser::Serialize) -> std::io::error::Result<()>
+pub enum tine_owner::OwnerError
+pub tine_owner::OwnerError::Lock(alloc::string::String)
+pub tine_owner::OwnerError::Mismatch(alloc::string::String)
+pub tine_owner::OwnerError::Protocol(alloc::string::String)
+pub tine_owner::OwnerError::Start(alloc::string::String)
+pub tine_owner::OwnerError::Unsafe(alloc::string::String)
+pub tine_owner::OwnerError::Unsupported
+impl tine_owner::OwnerError
+pub fn tine_owner::OwnerError::code(&self) -> &'static str
+impl core::clone::Clone for tine_owner::OwnerError
+pub fn tine_owner::OwnerError::clone(&self) -> tine_owner::OwnerError
+impl core::cmp::Eq for tine_owner::OwnerError
+impl core::cmp::PartialEq for tine_owner::OwnerError
+pub fn tine_owner::OwnerError::eq(&self, &tine_owner::OwnerError) -> bool
+impl core::fmt::Debug for tine_owner::OwnerError
+pub fn tine_owner::OwnerError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for tine_owner::OwnerError
+pub fn tine_owner::OwnerError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_owner::OwnerError
+pub trait tine_owner::Answer: core::marker::Send + core::marker::Sync
+pub fn tine_owner::Answer::answer_verb(&self, &tine_owner::wire::Request) -> core::result::Result<serde_json::value::Value, tine_owner::wire::ErrorBody>
+pub fn tine_owner::command_name() -> &'static str
+pub fn tine_owner::graph_hash(&std::path::Path) -> u64
+pub fn tine_owner::set_command_name(core::option::Option<&std::ffi::os_str::OsStr>)

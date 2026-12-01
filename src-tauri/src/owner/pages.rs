@@ -9,9 +9,9 @@ use tine_store::{EditKind, HostReadError, PageId, PageOperation};
 use super::verbs::{
     graph_load_failed, parse, rename_source, resolve_write_page, whole_graph, Named,
 };
-use super::wire::{ok, ErrorBody};
 use super::write::{self, apply_refused, host_failed, refused, store_refused, Planned};
 use crate::state::GraphSlot;
+use tine_owner::wire::{ok, ErrorBody};
 
 #[derive(Deserialize)]
 struct PageArgs {
@@ -120,7 +120,7 @@ pub(super) fn delete_named_page(slot: &GraphSlot, args: &Value) -> Result<Value,
         host.flush_input(std::slice::from_ref(&page))
             .map_err(|r| apply_refused(r, &page))?;
         host.read(&page).map_err(|e| match e {
-            HostReadError::Ended => super::endpoint::busy(),
+            HostReadError::Ended => tine_owner::endpoint::busy(),
             HostReadError::Store(e) => store_refused(e, &page),
         })
     })

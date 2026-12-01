@@ -28,7 +28,7 @@ use windows_sys::Win32::Storage::FileSystem::{
 };
 use windows_sys::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
 
-use super::OwnerError;
+use crate::OwnerError;
 
 fn unsafe_io(context: &str) -> OwnerError {
     OwnerError::Unsafe(format!("{context}: {}", std::io::Error::last_os_error()))
@@ -128,7 +128,7 @@ pub(super) fn user_sid() -> Result<String, OwnerError> {
     result
 }
 
-pub(super) fn pipe_name(key: &str) -> Result<std::path::PathBuf, OwnerError> {
+pub fn pipe_name(key: &str) -> Result<std::path::PathBuf, OwnerError> {
     let name = format!(r"\\.\pipe\tine-{}-{key}", user_sid()?);
     // Windows' full pipe name limit is 256 characters, including its prefix.
     if name.encode_utf16().count() >= 256
@@ -387,16 +387,14 @@ mod tests {
         std::fs::create_dir_all(&owners).unwrap();
         assert_inherited_dacl(owners.parent().unwrap());
         assert_inherited_dacl(&owners);
-        let namespace = crate::owner::namespace::Namespace::at(owners.clone()).unwrap();
+        let namespace = crate::namespace::Namespace::at(owners.clone()).unwrap();
         let paths = namespace.graph(Path::new("graph")).unwrap();
-        let lock = crate::owner::lock::OwnerLock::try_take(&paths.lock, "app")
+        let lock = crate::lock::OwnerLock::try_take(&paths.lock, "app")
             .unwrap()
             .expect("an existing safe namespace must retain owner arbitration");
-        assert!(
-            crate::owner::lock::OwnerLock::try_take(&paths.lock, "serve")
-                .unwrap()
-                .is_none()
-        );
+        assert!(crate::lock::OwnerLock::try_take(&paths.lock, "serve")
+            .unwrap()
+            .is_none());
         drop(lock);
         // Checking a safe inherited directory does not rewrite its ACL.
         assert_inherited_dacl(&owners);
@@ -410,17 +408,17 @@ mod tests {
         create_with_dacl(&owners, &format!("D:P(A;OICI;FA;;;{sid})(A;OICI;FR;;;WD)"));
         check_directory(&owners).unwrap();
         let path = owners.join("graph.lock");
-        let lock = crate::owner::lock::OwnerLock::try_take(&path, "app")
+        let lock = crate::lock::OwnerLock::try_take(&path, "app")
             .unwrap()
             .unwrap();
         let file = std::fs::File::open(&path).unwrap();
         // The pipe-level check requires a protected DACL and no foreign grant.
         check_handle(file.as_raw_handle(), false).unwrap();
-        assert!(crate::owner::lock::OwnerLock::try_take(&path, "serve")
+        assert!(crate::lock::OwnerLock::try_take(&path, "serve")
             .unwrap()
             .is_none());
         drop(lock);
-        assert!(crate::owner::lock::OwnerLock::try_take(&path, "serve")
+        assert!(crate::lock::OwnerLock::try_take(&path, "serve")
             .unwrap()
             .is_some());
 
@@ -476,7 +474,7 @@ mod tests {
                 Err(OwnerError::Unsafe(_))
             ));
             assert!(matches!(
-                crate::owner::namespace::Namespace::at(owners),
+                crate::namespace::Namespace::at(owners),
                 Err(OwnerError::Unsafe(_))
             ));
         }
@@ -531,7 +529,7 @@ mod tests {
         };
         let data = tempfile::tempdir().unwrap();
         let owners = data.path().join("tine-owners");
-        let namespace = crate::owner::namespace::Namespace::at(owners.clone()).unwrap();
+        let namespace = crate::namespace::Namespace::at(owners.clone()).unwrap();
         let sid = user_sid().unwrap();
         let descriptor =
             Descriptor::from_sddl(&format!("O:{sid}D:P(A;OICI;FA;;;{sid})(A;;FW;;;WD)")).unwrap();
@@ -564,7 +562,7 @@ mod tests {
             Err(OwnerError::Unsafe(_))
         ));
         assert!(matches!(
-            crate::owner::namespace::Namespace::at(owners),
+            crate::namespace::Namespace::at(owners),
             Err(OwnerError::Unsafe(_))
         ));
     }

@@ -174,6 +174,7 @@ fn production_crates_write_stderr_only_through_diagnostic_line() {
         "crates/tine-guide/src",
         "crates/tine-store/src",
         "crates/tine-graph-features/src",
+        "crates/tine-owner/src",
     ] {
         production_print_sites(&root.join(krate), &root, &mut found);
     }

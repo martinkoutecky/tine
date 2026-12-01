@@ -81,12 +81,12 @@ fn no_test_spawns_current_exe_itself() {
     let allowed = [
         // Below the store, it spells the helper's rule inline.
         ("crates/tine-files/src/atomic_file_swap_tests.rs", 1),
+        ("crates/tine-owner/src/client.rs", 1),
         ("crates/tine-store/src/test_binary.rs", 1),
         // Hard-links the running binary above; it spawns the link.
         ("crates/tine-store/tests/own_test_binary.rs", 1),
         ("src-tauri/src/lib.rs", 1),
         ("src-tauri/src/linux_window_identity.rs", 1),
-        ("src-tauri/src/owner/client.rs", 1),
         ("src-tauri/src/portable.rs", 1),
     ];
     let mut roots = vec![
