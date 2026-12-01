@@ -19,7 +19,7 @@ it("does not scroll a block route after its pane navigates away", () => {
   document.body.append(scroller);
   router.setScrollerElement(scroller);
   try {
-    router.openPageAtBlock("Old", "page", "block-1");
+    router.openPageAtBlock({ name: "Old", pageKind: "page", block: "block-1" });
     router.openPage("New", "page");
     vi.advanceTimersByTime(100);
     expect(block.scrollIntoView).not.toHaveBeenCalled();

@@ -122,7 +122,7 @@ describe("PDF workspace routes", () => {
     const readerId = layoutPaneIds().find((id) => paneRouter(id).route().kind === "pdf")!;
     const notesId = openPdfNotes(readerId, "hls__paper.pdf")!;
     const tabsBefore = paneRouter(notesId).tabs().length;
-    paneRouter(notesId).openJournals();
+    paneRouter(notesId).openRoute({ kind: "journals" });
     openPdfNotes(readerId, "hls__paper.pdf");
     expect(paneRouter(notesId).tabs()).toHaveLength(tabsBefore);
     expect(paneRouter(notesId).route()).toMatchObject({ kind: "page", name: "hls__paper.pdf" });

@@ -17,7 +17,7 @@ import { type PageTarget } from "../router";
 import { paletteCommands } from "../keybindings";
 import { closePane, focusPane, layoutPaneIds, paneRouter } from "../panes";
 import { fuzzyScore } from "../editor/autocomplete";
-import { SEARCH_SYNTAX } from "../editor/searchQuery";
+import { SEARCH_SYNTAX } from "../query";
 import { EmojiText } from "../render/emoji";
 import { SearchResultRow } from "./SearchResultRow";
 import type { MatchSpan, ObjectiveMatchClass, PageKind, QueryExecution } from "../types";
@@ -471,8 +471,7 @@ export function QuickSwitcher(): JSX.Element {
       const result = await createPageFile(name);
       if (result.kind === "stale") return;
       const target = result.value;
-      if (target) currentRouter().openPageTarget(target);
-      else currentRouter().openPage(name, "page");
+      open(target ?? { name, pageKind: "page" });
     } catch (error) {
       pushToast(msg("quick-switcher-could-not-create", { name: String(name), error: String(error) }), "error");
     }

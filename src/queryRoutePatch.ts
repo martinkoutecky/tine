@@ -1,5 +1,4 @@
-import { VIEW_KINDS } from "./editor/queryIr";
-import { normalizeFriendlyPageMatchScope, normalizeQueryDisplayDraft } from "./editor/queryDisplayDraft";
+import { VIEW_KINDS, normalizeFriendlyPageMatchScope, normalizeQueryDisplayDraft } from "./query";
 import type { QueryPresentation, QueryRoute } from "./routeTypes";
 
 // The pure half of editing a query tab's route (split from router.ts along its seam: it

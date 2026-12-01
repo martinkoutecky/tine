@@ -2,7 +2,7 @@
 // (components/query_table.cljs:61-109, 163-179): `query-properties:: [:block :page :k]`
 // (column set and order), `query-sort-by:: k` and `query-sort-desc:: false`.
 // OG parity (Discussion #617 audit #9); the same keys a Logseq graph already carries.
-import { ednSlice, readEdn } from "../editor/edn";
+import { ednSlice, readEdn } from "../query";
 import { propertyKeyNorm } from "../propertyKey";
 import { is_og_built_in_property } from "../render/wasm/lsdoc_wasm";
 

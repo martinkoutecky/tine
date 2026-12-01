@@ -405,7 +405,7 @@ export function scanSource(rel, text) {
   // setters, including helpers exported from .ts files (GH #107). Keep syntax
   // fields such as source/dsl and backend diagnostics outside this text sink.
   const queryUi = /^src\/components\/(?:Query\w*|querySheetParts)\.tsx$/.test(rel)
-    || rel === "src/editor/searchQuery.ts";
+    || rel === "src/query/searchQuery.ts";
   const visit = (node) => {
     if (ts.isJsxText(node)) {
       site("jsx-text", node.text, node);

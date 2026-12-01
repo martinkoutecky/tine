@@ -1,6 +1,5 @@
 import type { PageKind } from "./types";
-import type { FriendlyPageMatchScope, ViewKind } from "./editor/queryIr";
-import type { QueryDisplayDraft } from "./editor/queryDisplayDraft";
+import type { FriendlyPageMatchScope, ViewKind, QueryDisplayDraft } from "./query";
 
 export interface PageTarget {
   name: string;

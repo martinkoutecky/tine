@@ -95,8 +95,8 @@ describe("foreground route activation RECENT semantics (GH #170)", () => {
 
   it("retains the latest exact owner for an indistinguishable same-name Recent row", () => {
     const router = createPaneRouter("recent-exact-owner");
-    router.openFile("pages/client-a/Twin.md", "Twin", "page");
-    router.openFile("pages/client-b/Twin.md", "Twin", "page");
+    router.openPageTarget({ name: "Twin", pageKind: "page", path: "pages/client-a/Twin.md" });
+    router.openPageTarget({ name: "Twin", pageKind: "page", path: "pages/client-b/Twin.md" });
 
     expect(recentPages()).toEqual([{
       name: "Twin",
