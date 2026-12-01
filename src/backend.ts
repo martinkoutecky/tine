@@ -434,9 +434,6 @@ class TauriBackend implements Backend {
   registerQuerySubscription(subscription: string, request: import("./querySubscription").QuerySubscription | null, bindingGeneration: number) {
     return this.call<import("./querySubscription").QueryRegistration>("register_query_subscription", { subscription, request }, bindingGeneration);
   }
-  warmDone() {
-    return this.call<boolean>("warm_done");
-  }
   getBlockRefCounts() {
     return this.call<Record<string, number>>("block_ref_counts", {});
   }

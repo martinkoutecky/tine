@@ -18,10 +18,6 @@ import type { PageDto } from "../../types";
 import type { PageMail, PageRefusal, PublishedRevision } from "./protocol";
 import { buildPeer, NativePeer, random, semantics, TARGET, type NativeImage, type NativeReply } from "./nativeConformance.test.support";
 
-// Only the warm-start signal is supplied by the harness. No host, document,
-// client, mirror, query evaluator, parser, serializer or filesystem is mocked.
-vi.mock("../../warmCache", () => ({ waitForWarmCache: async () => true }));
-
 // A cold native build belongs to collection, before the hook's deadline.
 // Awaiting it leaves the fork worker available for Vitest's task-update RPC.
 const nativePeerExecutable = await buildPeer();

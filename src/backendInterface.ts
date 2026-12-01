@@ -197,8 +197,6 @@ export interface Backend {
   registerUnlinkedReference?(subscription: string, target: string | null, bindingGeneration: number): Promise<void>;
   registerQuerySubscription?(subscription: string, request: import("./querySubscription").QuerySubscription | null,
     bindingGeneration: number): Promise<import("./querySubscription").QueryRegistration>;
-  /** True once the background whole-graph warm has built derived graph-open caches. */
-  warmDone(): Promise<boolean>;
   /** Map of block uuid → number of blocks that reference it (the count badge). */
   getBlockRefCounts(): Promise<Record<string, number>>;
   /** Blocks that reference block `uuid`, grouped by page (the referrers panel). */

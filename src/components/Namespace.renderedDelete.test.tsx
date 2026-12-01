@@ -8,7 +8,6 @@ import type { PageInventory } from "../types";
 // every construct that can hold the macro.
 const backendMock = vi.hoisted(() => ({
   graphBindingGeneration: () => 0,
-  warmDone: async () => true,
   pageInventory: vi.fn(async (): Promise<PageInventory> => ({
     rev: "1",
     entries: [

@@ -190,9 +190,6 @@ export function mockBackend(options: MockOptions = {}): Backend {
     async createGraph(dir: string, name: string): Promise<string> {
       return `${dir.replace(/[\\/]$/, "")}/${name.trim()}`; // no real scaffolding in the browser mock
     },
-    async warmDone(): Promise<boolean> {
-      return true;
-    },
     async readCustomCss(): Promise<string> {
       return (globalThis as unknown as { __tineMockCustomCss?: string }).__tineMockCustomCss ?? "";
     },

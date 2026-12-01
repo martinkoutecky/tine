@@ -5,7 +5,6 @@
 import { batch, createComputed, createRoot, createSignal, untrack } from "solid-js";
 import { ChangeKeyRegistry } from "../changeKeyRegistry";
 import { blockIsGridView } from "../document";
-import { registerEditingStartListener } from "../modeHooks";
 import type { SheetCellCtx } from "../sheet/context";
 import type { CellSel, RangeSel, SheetSel } from "../sheet/selection";
 
@@ -68,9 +67,11 @@ function isSheetCellOwner(owner: string | null): boolean {
   return owner?.startsWith("sheet:") ?? false;
 }
 
-registerEditingStartListener((_id, owner) => {
+/** An edit starts under `owner`: the cell selection yields unless the owner starts with `sheet:`. Called by
+ * ./selection only, before the block selection yields. */
+export function editingStarted(owner: string | null): void {
   if (!isSheetCellOwner(owner)) clearCellSelection();
-});
+}
 
 /** Focus highlight for legacy selections with no surface id. O(1). */
 export function cellIsSelected(gridId: string, row: number, col: number, surfaceId: string): boolean {

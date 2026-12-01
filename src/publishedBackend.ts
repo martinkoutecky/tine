@@ -259,9 +259,6 @@ export function publishedBackend(load: () => Promise<{ name: string; read: Graph
     async setSmoothScroll(value: boolean) {
       smoothScroll = value;
     },
-    async warmDone() {
-      return true;
-    },
     async indexingProgress() {
       return null;
     },

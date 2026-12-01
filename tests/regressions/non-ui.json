@@ -441,6 +441,20 @@
       }
     },
     {
+      "id": "REG-BLOCK-REF-COUNTS-LAUNCH",
+      "title": "Merging immediately after reopening preserves IDs referenced by edits made while Tine was closed",
+      "family": "references",
+      "sources": {"issues": [], "commits": ["4799032ca"]},
+      "platforms": ["all"],
+      "layer": "core-native",
+      "status": "covered",
+      "coverage": {
+        "tests": ["src-tauri/src/commands/block_reference_counts/tests.rs::first_block_ref_counts_include_offline_reference_changes"],
+        "scenario": "A count request issued while a launch checkpoint is served waits for the counts reconciled from disk",
+        "failBefore": "4799032ca served the removed reference and missed both added references"
+      }
+    },
+    {
       "id": "REG-BLOCK-REF-COUNTS-SCOPED-001",
       "title": "Ordinary non-reference edits reuse the block-reference count index",
       "family": "performance",

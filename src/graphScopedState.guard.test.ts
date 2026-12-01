@@ -252,7 +252,6 @@ const LEGACY_COLLECTIONS = new Set([
   "src/mediaEditorSettings.ts#commandKeys",
   "src/mediaEditorSettings.ts#commandReaders",
   "src/mock.ts#mockPluginEntries",
-  "src/modeHooks.ts#editingStartListeners",
   "src/panes.ts#routers",
   "src/pdfNavigation.ts#intents",
   "src/pdfOwnership.ts#participants",
@@ -274,7 +273,7 @@ const LEGACY_COLLECTIONS = new Set([
   "src/transientLayers.ts#layers",
   "src/themes/manager.ts#[revokedThemeVersions, setRevokedThemeVersions]",
 ]);
-const LEGACY_COLLECTION_COUNT = 37;
+const LEGACY_COLLECTION_COUNT = 36;
 function unownedCollections(sources: Sources): string[] {
   return moduleCollections(sources).filter((c) => !c.scoped && !c.fixed && !BOUNDED_COLLECTIONS[c.key]).map((c) => c.key);
 }
