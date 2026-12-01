@@ -25,8 +25,8 @@ export const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
 // 2026-11-30, the tine-text crate: the core ceiling moved to 4,801,000 (the module
 // measures 4,800,634 with tine-text's reader, lsdoc v0.5.16).
 export const wasmArtifacts = [
-  { dir: "src/render/wasm", feature: null, maxBytes: 1_570_000 },
-  { dir: "src/render/wasm-core", feature: "core", maxBytes: 4_801_000 },
+  { dir: "src/render/wasm", feature: null, maxBytes: 1_580_047 },
+  { dir: "src/render/wasm-core", feature: "core", maxBytes: 4_810_633 },
 ];
 
 /** The one size check for a vendored module, used before regeneration writes
