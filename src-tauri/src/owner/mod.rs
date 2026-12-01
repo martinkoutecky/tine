@@ -46,7 +46,7 @@ mod owner_tests;
 /// The app lease's requests reach the slot holding the host now.
 impl tine_owner::Answer for GraphSlot {
     fn answer_verb(&self, request: &Request) -> Result<Value, ErrorBody> {
-        tine_owner::verbs::answer(self, request)
+        tine_owner::verbs::answer_owner_verb(self, request)
     }
 }
 

@@ -128,7 +128,7 @@ impl Diag {
 }
 
 /// Answer a request against the binding's graph and page host.
-pub fn answer(b: &impl Binding, request: &Request) -> Result<Value, ErrorBody> {
+pub fn answer_owner_verb(b: &impl Binding, request: &Request) -> Result<Value, ErrorBody> {
     let args = &request.args;
     match request.verb.as_str() {
         "page.current" => b.current_page(),

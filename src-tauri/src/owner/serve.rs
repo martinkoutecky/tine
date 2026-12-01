@@ -276,7 +276,7 @@ impl Handler for ServeOwner {
     ) -> (Result<Value, ErrorBody>, After) {
         if request.verb != "owner.yield" {
             return (
-                tine_owner::verbs::answer(&*self.slot, request),
+                tine_owner::verbs::answer_owner_verb(&*self.slot, request),
                 After::Continue,
             );
         }
