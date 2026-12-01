@@ -174,7 +174,7 @@ impl RenamePlan {
             }
             self.reads.insert(id.clone(), (content, rev));
         }
-        pages.extend(crate::retained::pages(store, self.moves.values()));
+        pages.extend(tine_store::host_write::pages(store, self.moves.values()));
         pages.extend(
             self.merge
                 .iter()

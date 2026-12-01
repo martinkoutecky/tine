@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { applyChangeSummary } from "./changeSummary";
-import { changed, changedAny, flushChangeKeys, fullChangeKeyFlushCount, installChangeKeyPublicationHold, setRefreshEverything } from "./changeKeys";
+import { changed, changedAny, flushChangeKeys, fullChangeKeyFlushCount, installOwnPublication, noteOwnPublication, setRefreshEverything } from "./changeKeys";
 import { bumpDataRev, bumpGraphEpoch } from "./graphSession";
 import { dataRev } from "./dataRevision";
 import { invalidateBinding } from "./binding";
@@ -15,7 +15,7 @@ beforeEach(() => {
   bumpGraphEpoch(); rev = 0; stage(); bumpDataRev(true);
 });
 afterEach(() => {
-  setRefreshEverything(false); installChangeKeyPublicationHold(() => false);
+  setRefreshEverything(false); installOwnPublication(() => null, () => {});
   resetRefreshReads(); vi.useRealTimers();
 });
 
@@ -144,11 +144,14 @@ it("summary-only refreshes have a bounded hold and are retired with their graph"
 
 it("a local host publication retains its existing wait/hold ownership", async () => {
   vi.useFakeTimers();
-  installChangeKeyPublicationHold(() => true);
+  let answer!: () => void;
+  installOwnPublication(() => ({ wait: new Promise<void>((resolve) => { answer = resolve; }), current: () => false }), () => {});
+  noteOwnPublication();
   const before = changed("block:a");
   stage({ blocks: ["a"] });
   await vi.advanceTimersByTimeAsync(6000);
   expect(changed("block:a")).toBe(before);
   flushChangeKeys(true);
   expect(changed("block:a")).not.toBe(before);
+  answer();
 });

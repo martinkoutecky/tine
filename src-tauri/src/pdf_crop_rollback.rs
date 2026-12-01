@@ -18,7 +18,7 @@ pub(crate) async fn rollback_pdf_area_image(
     let slot = slot_for_context(&state)?;
     // A write through the store writer (R3): off the main thread.
     crate::state::off_ui(move || {
-        tine_graph_features::pdf::rollback_pdf_area_image(&slot.store, &pdf, page, &id, stamp)
+        tine_ops::pdf_graph::rollback_pdf_area_image(&slot.store, &pdf, page, &id, stamp)
             .map_err(|error| error.to_string())
     })
     .await

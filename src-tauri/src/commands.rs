@@ -2209,7 +2209,7 @@ pub(crate) async fn open_pdf(
 ) -> Result<tine_ops::pdf::PdfState, String> {
     let slot = slot_for_context(&state)?;
     tauri::async_runtime::spawn_blocking(move || {
-        tine_graph_features::pdf::open_pdf(&slot.store, &pdf, &label).map_err(feature_pdf_error)
+        tine_ops::pdf_graph::open_pdf(&slot.store, &pdf, &label).map_err(feature_pdf_error)
     })
     .await
     .map_err(|error| error.to_string())?
@@ -2228,7 +2228,7 @@ pub(crate) async fn write_highlights(
 ) -> Result<Vec<tine_ops::pdf::Highlight>, String> {
     let slot = slot_for_context(&state)?;
     tauri::async_runtime::spawn_blocking(move || {
-        tine_graph_features::pdf::write_highlights(
+        tine_ops::pdf_graph::write_highlights(
             &slot.store,
             slot.host_slot()?.running()?,
             &pdf,
@@ -2254,7 +2254,7 @@ pub(crate) async fn save_pdf_area_image(
     let slot = slot_for_context(&state)?;
     crate::state::off_ui(move || {
         let bytes = decode_asset_b64(&bytes_b64)?;
-        tine_graph_features::pdf::write_pdf_area_image(&slot.store, &pdf, page, &id, stamp, &bytes)
+        tine_ops::pdf_graph::write_pdf_area_image(&slot.store, &pdf, page, &id, stamp, &bytes)
             .map_err(feature_pdf_error)
     })
     .await

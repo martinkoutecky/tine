@@ -4,10 +4,10 @@
 //! Missing or invalid sidecars/crops, I/O failures, and repeated conflicts are
 //! returned to the caller.
 
+use crate::pdf::{self, Highlight, PdfState};
 use std::collections::{HashMap, HashSet};
 use std::io;
 use tine_core::model::{Format, PageDto, PageKind};
-use tine_ops::pdf::{self, Highlight, PdfState};
 use tine_store::{
     Area, Content, FileId, FileRev, Input, PageHost, PageId, SaveBase, Store, StoreError,
 };
@@ -21,7 +21,7 @@ fn asset(store: &Store, rel: &str) -> io::Result<FileId> {
 }
 
 fn optional(store: &Store, id: &FileId) -> io::Result<Option<(String, FileRev)>> {
-    match crate::parsed_text::read(store, id) {
+    match tine_store::parsed_text::read(store, id) {
         Ok(value) => Ok(Some(value)),
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
         Err(error) => Err(error),
@@ -64,7 +64,7 @@ fn merge_highlight(loaded: &Highlight, local: &Highlight, disk: &Highlight) -> H
 }
 
 #[cfg(test)]
-#[path = "pdf_tests.rs"]
+#[path = "pdf_graph_tests.rs"]
 mod tests;
 
 fn valid_edn(raw: &str) -> io::Result<()> {
@@ -717,7 +717,7 @@ pub fn write_highlights(
         .flat_map(|name| ["md", "org"].map(|ext| format!("{name}.{ext}")))
         .filter_map(|rel| store.file_id(Area::Pages, &rel).ok())
         .collect();
-    let pages = crate::retained::pages(store, &files);
+    let pages = tine_store::host_write::pages(store, &files);
     let migrate = legacy_id.is_some();
     let read = || {
         let (current, old) = sidecars(store, &primary, legacy_id.as_ref())?;
@@ -732,8 +732,8 @@ pub fn write_highlights(
     // The writer's Flush contract before anything is written: an operation
     // with nothing to write saves the pages' unsaved input.
     let flush = || Ok(None);
-    let unsaved = crate::retained::unsaved;
-    crate::retained::operation(
+    let unsaved = tine_store::host_write::unsaved;
+    tine_store::host_write::operation(
         host,
         Input::Flush,
         &pages,
@@ -779,7 +779,7 @@ pub fn write_highlights(
             let doc = annotation_dto(&annotation, &name, pdf_name, label, &merged);
             let mut tx = store.page_plan(Some(tine_store::EditKind::ReplacePage));
             annotation_steps(&mut tx, &annotation, &doc, true);
-            let mut op = crate::retained::plan(tx)?;
+            let mut op = tine_store::host_write::plan(tx)?;
             if let Some((source, ..)) = &annotation.legacy {
                 op.moves.push((annotation.page.clone(), source.clone()));
             }
@@ -789,7 +789,7 @@ pub fn write_highlights(
             });
             Ok((!unchanged).then_some(op))
         };
-        crate::retained::operation(
+        tine_store::host_write::operation(
             host,
             Input::Flush,
             &pages,

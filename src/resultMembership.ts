@@ -1,8 +1,8 @@
 import { createMemo, createResource, onCleanup, untrack, type Accessor, type Resource } from "solid-js";
 import { editingId } from "./editorController";
 import { graphEpoch } from "./graphSession";
-import { changed } from "./changeKeys";
-import { node as docNode, isConflicted, isDirty, isSaving, pendingDataRevision, pageInstanceGeneration } from "./document";
+import { changed, pendingDataRevision } from "./changeKeys";
+import { node as docNode, isConflicted, isDirty, isSaving, pageInstanceGeneration } from "./document";
 import { graphOwner, readOwned } from "./owned";
 import { readOr, readLatestOr } from "./resourceRead";
 import { bindingIdentity } from "./binding";

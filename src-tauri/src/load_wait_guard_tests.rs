@@ -54,8 +54,8 @@ fn reaches_load_wait(body: &str) -> bool {
         "tine_graph_features::print::page_print_html(",
         "tine_graph_features::print::page_print_html_with_sheets(",
         "tine_graph_features::publish::sheet_export_inputs(",
-        "tine_graph_features::pdf::open_pdf(",
-        "tine_graph_features::pdf::write_highlights(",
+        "tine_ops::pdf_graph::open_pdf(",
+        "tine_ops::pdf_graph::write_highlights(",
     ]
     .iter()
     .any(|marker| body.contains(marker))
@@ -251,8 +251,8 @@ const WRITER_OR_FSYNC: &[&str] = &[
     "import_asset_from_path(",
     "purge_asset_trash(",
     "tine_graph_features::journals::trash_journal_file(",
-    "tine_graph_features::pdf::write_pdf_area_image(",
-    "tine_graph_features::pdf::rollback_pdf_area_image(",
+    "tine_ops::pdf_graph::write_pdf_area_image(",
+    "tine_ops::pdf_graph::rollback_pdf_area_image(",
     "tine_graph_features::conflicts::resolve_sync_conflict(",
     "tine_graph_features::conflicts::trash_sync_conflict(",
     "create_demo_graph(",
