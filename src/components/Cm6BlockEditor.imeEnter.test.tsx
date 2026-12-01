@@ -5,7 +5,7 @@ import { EditorView } from "@codemirror/view";
 // Exercise CM6's actual desktop Safari/WebKit post-composition key suppression.
 vi.hoisted(() => Object.defineProperty(navigator, "vendor", { configurable: true, value: "Apple Computer, Inc." }));
 
-import { Cm6BlockEditor } from "./Cm6BlockEditor";
+import { Cm6BlockEditor } from "../editor/Cm6BlockEditor";
 import { endEdit, startEditing } from "../editorController";
 import { pageByName, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";

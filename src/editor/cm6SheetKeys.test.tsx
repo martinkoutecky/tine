@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, expect, it } from "vitest";
 import { render } from "solid-js/web";
-import { Cm6BlockEditor } from "../components/Cm6BlockEditor";
+import { Cm6BlockEditor } from "./Cm6BlockEditor";
 import { SheetCellContext } from "../sheet/context";
 import { cellOwner, resetCellSelectionForTests } from "../sheet/selection";
 import { editingId, endEdit, startEditing } from "../editorController";

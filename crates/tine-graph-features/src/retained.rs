@@ -4,6 +4,7 @@
 //! `tine-graph-features::retained`.
 
 use std::io;
+use tine_store::io_error::{retry_on_conflict, why_error};
 use tine_store::{ApplyRefusal, HostOp, Input, PageHost, PageId};
 
 /// The pages among `files`, for a writer whose key set is its arguments.
@@ -53,7 +54,7 @@ pub(crate) fn plan(tx: tine_store::PagePlan<'_>) -> io::Result<HostOp> {
         tine_store::Why::Failed(error) if error.kind == io::ErrorKind::WouldBlock => {
             io::Error::new(error.kind, Busy(error.message))
         }
-        why => crate::why_error(why),
+        why => why_error(why),
     })
 }
 
@@ -98,7 +99,7 @@ pub(crate) fn operation(
     if let Some(run) = AFTER_FLUSH.with(|hook| hook.borrow_mut().take()) {
         run();
     }
-    crate::retry_on_conflict(exhausted, || {
+    retry_on_conflict(exhausted, || {
         let planned = match plan() {
             Err(error) if error.get_ref().is_some_and(|cause| cause.is::<Replan>()) => {
                 return Ok(None)

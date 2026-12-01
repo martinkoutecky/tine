@@ -1,4 +1,5 @@
 use super::*;
+use tine_store::io_error::store_error;
 
 #[test]
 fn captured_feed_looks_up_only_the_missing_owners_diagnostic() {

@@ -25,6 +25,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::io::Read;
 use std::time::UNIX_EPOCH;
+use tine_store::io_error::store_error;
 use tine_store::{Area, Store};
 
 const TOOL: &str = "tine-graph-bytes";
@@ -130,7 +131,7 @@ fn list_paths(store: &Store, errors: &mut Vec<VerificationError>, label: &str) -
         Err(error) => {
             errors.push(VerificationError {
                 path: None,
-                detail: format!("{label} failed: {}", crate::store_error(error)),
+                detail: format!("{label} failed: {}", store_error(error)),
             });
             Vec::new()
         }
@@ -149,10 +150,10 @@ fn digest_file(
     let attempt = (|| -> Result<Option<SourceDigest>, String> {
         let id = store
             .file_id(Area::Graph, rel)
-            .map_err(|e| crate::store_error(e).to_string())?;
+            .map_err(|e| store_error(e).to_string())?;
         let (mut file, length) = store
             .open_read(&id)
-            .map_err(|e| crate::store_error(e).to_string())?;
+            .map_err(|e| store_error(e).to_string())?;
         let before = file
             .metadata()
             .and_then(|m| m.modified())
@@ -177,7 +178,7 @@ fn digest_file(
             || after.modified().map_err(|e| e.to_string())? != before
             || !store
                 .read_is_current(&id, &file)
-                .map_err(|e| crate::store_error(e).to_string())?
+                .map_err(|e| store_error(e).to_string())?
         {
             return Err("changed while it was being verified".into());
         }

@@ -378,7 +378,7 @@ mod resolution_error_tests {
             sync_conflict_error(Error::new(ErrorKind::AlreadyExists, "copy changed")),
             "conflict"
         );
-        let partial = Error::other(tine_graph_features::IncompleteTransaction::Rollback(
+        let partial = Error::other(tine_store::io_error::IncompleteTransaction::Rollback(
             "recovery: logseq/.tine-trash/a.md".into(),
         ));
         assert!(sync_conflict_error(partial).contains("rollback-incomplete"));

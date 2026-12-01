@@ -144,3 +144,44 @@ test("a deep import is caught whatever its paths are called; only the real node_
     "src/node_modules_dir/b.ts -> src/document/b.ts",
   ].map((edge) => `document-index-only: ${edge}`));
 });
+
+const editorFolder = {
+  "src/editor/index.ts": 'export { cm6On } from "./cm6Setting";\nexport { EditorGate } from "./EditorGate";\n',
+  "src/editor/cm6Setting.ts": "export const cm6On = true;\nexport type On = boolean;\n",
+  "src/editor/EditorGate.tsx": "export const EditorGate = 1;\n",
+  "src/editor/Cm6BlockEditor.tsx": "export const Cm6BlockEditor = 2;\n",
+  "src/editor/cm6Keys.ts": "export const keys = 3;\n",
+  "src/editor/cm6Clip.ts": "export const clip = 4;\n",
+  "src/editor/outline.ts": "export const outline = 5;\n",
+};
+
+test("src/editor's engine is entered through its index only, by every import form", () => {
+  assert.deepEqual(violations({
+    ...editorFolder,
+    "src/through-index.ts": 'import { cm6On, EditorGate } from "./editor";\nexport const x = [cm6On, EditorGate];\n',
+    "src/editor/inside.ts": 'import { keys } from "./cm6Keys";\nexport const y = keys;\n',
+    "src/other-editor-file.ts": 'import { outline } from "./editor/outline";\nexport const o = outline;\n',
+    "src/mock.ts": 'export { clip } from "./editor/cm6Clip";\n',
+    "src/deep.test.ts": 'export { clip } from "./editor/cm6Clip";\n',
+    "src/tests/driver.ts": 'export { EditorGate } from "../editor/EditorGate";\n',
+    "src/testSetup.render.ts": 'export type S = typeof import("./editor/cm6Setting");\n',
+  }), []);
+  assert.deepEqual(violations({
+    ...editorFolder,
+    "src/deep-named.ts": 'import { cm6On } from "./editor/cm6Setting";\nexport const a = cm6On;\n',
+    "src/deep-namespace.ts": 'import * as g from "./editor/EditorGate";\nexport const b = g;\n',
+    "src/deep-type.ts": 'import type { On } from "./editor/cm6Setting";\nexport const c: On = true;\n',
+    "src/deep-star.ts": 'export * from "./editor/cm6Keys";\n',
+    "src/deep-typeof.ts": 'export type G = typeof import("./editor/EditorGate");\n',
+    "src/deep-dynamic.ts": 'export const lazy = () => import("./editor/Cm6BlockEditor");\n',
+    "src/deep-reexport.ts": 'export { clip } from "./editor/cm6Clip";\n',
+  }), [
+    "editor-engine-index-only: src/deep-dynamic.ts -> src/editor/Cm6BlockEditor.tsx",
+    "editor-engine-index-only: src/deep-named.ts -> src/editor/cm6Setting.ts",
+    "editor-engine-index-only: src/deep-namespace.ts -> src/editor/EditorGate.tsx",
+    "editor-engine-index-only: src/deep-reexport.ts -> src/editor/cm6Clip.ts",
+    "editor-engine-index-only: src/deep-star.ts -> src/editor/cm6Keys.ts",
+    "editor-engine-index-only: src/deep-type.ts -> src/editor/cm6Setting.ts",
+    "editor-engine-index-only: src/deep-typeof.ts -> src/editor/EditorGate.tsx",
+  ]);
+});

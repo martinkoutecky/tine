@@ -1,7 +1,6 @@
 import { doc, blockIsOpaqueSheetView, mainPages, formatForBlock } from "./model";
 import { createRoot, createMemo, createComputed, createSignal, mapArray, untrack } from "solid-js";
 import { isEditorEmpty, BUILTIN_HIDE } from "../editor/properties";
-import { outlineMaxDepth } from "../editor/outline";
 import { visibleChildren } from "./commentOrder";
 import { threadRootOf, threadRootsOf } from "./commentThreads";
 
@@ -209,19 +208,6 @@ function readDepth(id: string, batch?: DepthBatch): number {
 export function depthsOf(ids: readonly string[]): number[] {
   const batch: DepthBatch = { depths: new Map(), path: [] };
   return ids.map(id => readDepth(id, batch));
-}
-
-/** Check the deepest descendant after reparenting an existing subtree. */
-export function existingSubtreeFits(id: string, newParent: string | null): boolean {
-  if (!doc.byId[id]) return false;
-  const firstDepth = newParent === null ? 0 : depthOf(newParent) + 1;
-  const pending: Array<[string, number]> = [[id, firstDepth]];
-  while (pending.length) {
-    const [current, depth] = pending.pop()!;
-    if (depth >= outlineMaxDepth()) return false;
-    for (const child of doc.byId[current].children) pending.push([child, depth + 1]);
-  }
-  return true;
 }
 
 /** Visible order to resolve a block SELECTION against. The journals feed lives in

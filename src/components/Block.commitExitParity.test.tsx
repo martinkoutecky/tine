@@ -7,7 +7,7 @@ import { doc } from "../document/model";
 import { loadSingle } from "../document/workingSet";
 import { editingId, endEdit, startEditing } from "../editorController";
 import { setCm6EditorEnabled } from "../editor/cm6Setting";
-import { preloadCm6Editor } from "./EditorGate";
+import { preloadCm6Editor } from "../editor/EditorGate";
 import { editorIn, maybeEditorIn } from "../tests/editorDriver";
 import { initParser } from "../render/parse";
 import { logbookInfo } from "../logbook";

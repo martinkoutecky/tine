@@ -4,7 +4,7 @@ use super::*;
 use serde_json::Value;
 use tine_config::FileNameFormat;
 use tine_core::{cm_check, model::Format};
-use tine_graph_features::pages::CheckRefused;
+use tine_store::io_error::{CheckRefused, MergeRefused, RealizationError};
 
 // The existing byte-for-byte model fixture is shared with the pure checker tests.
 const MATRIX: &str = include_str!("../../tine-core/src/cm_check/witness-fixtures-r6.json");
@@ -564,13 +564,19 @@ fn k_negative_rows_run_without_skips() {
                 .to_owned()
         });
         let wanted = match row[4].as_str().unwrap() {
-            r#".aliasHeld "pages/C.md""# => matches!(RenameBlocked::of(&error), Some(RenameBlocked::AliasHeld { path, .. }) if path == "pages/C.md"),
+            r#".aliasHeld "pages/C.md""# => {
+                matches!(RenameBlocked::of(&error), Some(RenameBlocked::AliasHeld { path, .. }) if path == "pages/C.md")
+            }
             ".contested" => kind.as_deref() == Some("contested"),
             ".capture" => kind.as_deref() == Some("capture"),
             ".ownChild" => kind.as_deref() == Some("ownChild"),
             ".pathTaken" => kind.as_deref() == Some("fileTaken"),
-            ".titleIdentity" => tine_graph_features::pages::MergeRefused::of(&error).is_some_and(|e| e.reason == tine_graph_features::pages::merge_payload::RealizationError::Trace(tine_core::text_trace::TraceError::TitleIdentity)),
-            ".headerChildren" => tine_graph_features::pages::MergeRefused::of(&error).is_some_and(|e| e.reason == tine_graph_features::pages::merge_payload::RealizationError::HeaderChildren),
+            ".titleIdentity" => MergeRefused::of(&error).is_some_and(|e| {
+                e.reason
+                    == RealizationError::Trace(tine_core::text_trace::TraceError::TitleIdentity)
+            }),
+            ".headerChildren" => MergeRefused::of(&error)
+                .is_some_and(|e| e.reason == RealizationError::HeaderChildren),
             ".conflictPair" => error.to_string().contains("conflict"),
             ".leftoverReference" => error.to_string().contains("reference"),
             other => panic!("unhandled K refusal {other}"),

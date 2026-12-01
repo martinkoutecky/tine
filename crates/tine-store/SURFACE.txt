@@ -273,7 +273,7 @@ fn store::ConfigState::source
 enum store::SaveBase
 enum store::StoreError
 
-## Transaction steps (ceiling: 53)
+## Transaction steps (ceiling: 78)
 # GS-FIX: commit cannot validate a mixed host/non-page pull without writing.
 # validate runs its read-only preflight before the first host publication;
 # commit still repeats the checks under its own locks at publication time.
@@ -367,6 +367,33 @@ field transaction::RenameCheck.fixed
 field transaction::RenameCheck.observed
 field transaction::RenameCheck.source
 enum transaction::Guarantee
+# io_error maps a store outcome to io::Error for every crate above the store, with the refusal
+# types it attaches; no existing item answers that with a parameter.
+fn io_error::store_error
+fn io_error::load_error
+fn io_error::config_unreadable
+fn io_error::tx_error
+fn io_error::why_error
+fn io_error::after_partial
+fn io_error::retry_on_conflict
+fn io_error::commit_retry
+enum io_error::IncompleteTransaction
+enum io_error::RealizationError
+struct io_error::ConfigUnreadable
+struct io_error::CheckRefused
+struct io_error::MergeRefused
+struct io_error::AssetReferenced
+fn io_error::CheckRefused::error
+fn io_error::CheckRefused::of
+fn io_error::MergeRefused::trace
+fn io_error::MergeRefused::of
+fn io_error::MergeRefused::check_refused
+field io_error::ConfigUnreadable.after
+field io_error::ConfigUnreadable.detail
+field io_error::CheckRefused.guarantee
+field io_error::CheckRefused.file
+field io_error::MergeRefused.file
+field io_error::MergeRefused.reason
 
 ## Trash admin (ceiling: 3)
 enum store::TrashKind

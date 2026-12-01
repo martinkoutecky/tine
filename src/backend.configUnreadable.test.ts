@@ -4,7 +4,7 @@ import { errorFamily } from "./errorFamily";
 
 // Card HVgII. A page write refused because config.edn could not be read leaves
 // the native side as the wire family `config-unreadable` followed by the read
-// error (graph-features `ConfigUnreadable`). The backend call funnel turns it
+// error (tine-store io_error `ConfigUnreadable`). The backend call funnel turns it
 // into the sentence the open-time notice gives (`ui-failure-config-read`), so
 // every write entry that prints its rejection shows the explanation, never
 // "invalid utf-8 sequence of 1 bytes from index 35".
@@ -70,7 +70,7 @@ it("an unrelated rejection passes through unchanged", async () => {
 });
 
 it("a refusal after part of the operation was saved says both, in both languages (review: PDF highlights)", async () => {
-  // graph-features `after_partial` keeps the family and names what was saved.
+  // tine-store io_error `after_partial` keeps the family and names what was saved.
   const after = "config-unreadable-after: The highlights were saved\ninvalid utf-8 sequence of 1 bytes from index 35";
   vi.stubGlobal("window", { __TAURI_INTERNALS__: {} });
   invoke.mockImplementation(() => Promise.reject(after));

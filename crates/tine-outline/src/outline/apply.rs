@@ -67,6 +67,7 @@ pub fn apply_with_policy(
             within_siblings,
         } => move_up_down(&mut cx, keys, *up, *within_siblings)?,
         Verb::InsertEmptyChild { parent, at } => insert_empty_child(&mut cx, parent, *at)?,
+        Verb::ReplaceChildOrders { orders } => reorder::replace_child_orders(&mut cx, orders)?,
     }
     header_root_kept(&cx, verb)?;
     Ok(cx.finish())

@@ -85,10 +85,9 @@ impl Store {
     /// parsed. Cost O(referenced names) plus those set-aside files' bytes,
     /// after a one-time O(P + B + text bytes) walk per session.
     pub fn referenced_assets(&self) -> io::Result<Arc<HashSet<String>>> {
-        let view = self.whole_graph_reconciled().map_err(|error| match error {
-            LoadError::Closed => io::Error::new(io::ErrorKind::BrokenPipe, "store closed"),
-            LoadError::Failed { reason } => io::Error::other(reason),
-        })?;
+        let view = self
+            .whole_graph_reconciled()
+            .map_err(crate::io_error::load_error)?;
         let mut names = self.set_aside_asset_refs(&view)?;
         names.extend(view.graph.asset_refs().names().cloned());
         Ok(Arc::new(names))

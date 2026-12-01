@@ -3,6 +3,7 @@
 //! graph and refreshed per published change. Split from `conflicts.rs`.
 
 use std::io;
+use tine_store::io_error::store_error;
 
 use tine_core::concord_queue::{
     decidable_row_count, vcs_conflict_markers, ConflictInventory, ConflictObject, ConflictSide,
@@ -120,7 +121,7 @@ fn marker_entry(store: &Store, file: &FileId) -> io::Result<Option<VcsMarkerConf
     let (bytes, _) = match store.read(file, Some(tine_store::PARSE_INPUT_MAX_BYTES)) {
         Ok(value) => value,
         Err(tine_store::StoreError::NotFound(_)) => return Ok(None),
-        Err(error) => return Err(crate::store_error(error)),
+        Err(error) => return Err(store_error(error)),
     };
     if !tine_core::concord_queue::has_vcs_anchor(&bytes) {
         return Ok(None);
@@ -504,7 +505,7 @@ impl ConflictQueue {
                 match store.open_read(&file) {
                     Ok(_) => Ok(true),
                     Err(tine_store::StoreError::NotFound(_)) => Ok(false),
-                    Err(error) => Err(crate::store_error(error)),
+                    Err(error) => Err(store_error(error)),
                 }
             };
             let mut copies: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();

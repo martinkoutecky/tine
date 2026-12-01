@@ -17,8 +17,7 @@ import { For, Show, createSignal, createEffect, onCleanup, onMount } from "solid
 import { initParser } from "./render/parse";
 import { initLinkDefault } from "./editor/linkDefault";
 import { Block, CaptureCtx, type CaptureApi } from "./components/Block";
-import { cm6EditorEnabled, cm6EditorLoading, initCm6EditorSetting } from "./editor/cm6Setting";
-import { preloadCm6Editor } from "./components/EditorGate";
+import { cm6EditorEnabled, cm6EditorLoading, initCm6EditorSetting, preloadCm6Editor } from "./editor";
 import { DatePicker } from "./components/DatePicker";
 import { applyTaskWorkflow, datePicker } from "./ui";
 import { ensurePageLoaded, pageByName, blockSubtreeMarkdown, deleteBlock, setRaw, node as docNode } from "./document";

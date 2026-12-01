@@ -5,7 +5,7 @@ use std::io;
 
 use tine_store::{Area, Content, Store, StoreError};
 
-use crate::store_error;
+use tine_store::io_error::{commit_retry, retry_on_conflict, store_error};
 
 /// What a newly created `logseq/custom.css` holds: comments only, so Logseq and
 /// Tine both read it as an empty stylesheet.
@@ -23,7 +23,7 @@ pub fn ensure_custom_css(store: &Store) -> io::Result<std::path::PathBuf> {
         .file_id(Area::Meta, "custom.css")
         .map_err(store_error)?;
     let path = store.path_for_os_handoff(&id, false).map_err(store_error)?;
-    crate::retry_on_conflict("custom.css changed repeatedly during creation", || {
+    retry_on_conflict("custom.css changed repeatedly during creation", || {
         // A zero-byte limit reads nothing: an empty file is `Ok`, a larger one
         // is `TooLarge` (still a regular file), a directory is `InvalidTarget`.
         match store.read(&id, Some(0)) {
@@ -40,7 +40,7 @@ pub fn ensure_custom_css(store: &Store) -> io::Result<std::path::PathBuf> {
         }
         let mut tx = store.transaction(None);
         tx.create(&id, Content::Bytes(CUSTOM_CSS_STARTER.as_bytes().to_vec()));
-        Ok(crate::commit_retry(tx.commit())?.then_some(()))
+        Ok(commit_retry(tx.commit())?.then_some(()))
     })?;
     Ok(path)
 }

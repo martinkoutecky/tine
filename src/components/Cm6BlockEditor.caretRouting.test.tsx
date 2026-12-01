@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
-import { preloadCm6Editor } from "./EditorGate";
+import { preloadCm6Editor } from "../editor/EditorGate";
 beforeAll(preloadCm6Editor);
 import { For } from "solid-js";
 import { render } from "solid-js/web";

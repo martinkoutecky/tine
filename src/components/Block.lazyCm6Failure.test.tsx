@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 
 const chunk = vi.hoisted(() => ({ reject: undefined as undefined | ((error: Error) => void), report: vi.fn() }));
-vi.mock("./Cm6BlockEditor", async () => {
+vi.mock("../editor/Cm6BlockEditor", async () => {
   await new Promise((_, reject) => { chunk.reject = reject; });
   throw new Error("unreachable");
 });
@@ -23,7 +23,7 @@ import { loadSingle } from "../document/workingSet";
 import { endEdit, startEditing } from "../editorController";
 import { setCm6EditorEnabled } from "../editor/cm6Setting";
 import { editorIn } from "../tests/editorDriver";
-import { preloadCm6Editor } from "./EditorGate";
+import { preloadCm6Editor } from "../editor/EditorGate";
 
 let dispose: (() => void) | undefined;
 afterEach(() => {

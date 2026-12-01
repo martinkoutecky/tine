@@ -334,7 +334,8 @@ fn source_indentation_work_is_one_visit_per_line_and_bounded_by_merge_work() {
 
 #[test]
 fn source_and_survivor_trace_context_survive_the_io_boundary() {
-    use super::super::MergeRefused;
+    use super::super::refusal::realization_refused;
+    use tine_store::io_error::MergeRefused;
     let root = tempfile::tempdir().unwrap();
     let store = tine_store::Store::open(root.path(), Default::default())
         .unwrap()
@@ -359,7 +360,7 @@ fn source_and_survivor_trace_context_survive_the_io_boundary() {
             store.config().file_name_format,
         )
         .unwrap_err();
-        let error = MergeRefused::error(failure, &src, &dst);
+        let error = realization_refused(failure, &src, &dst);
         let refused = MergeRefused::of(&error).unwrap();
         assert_eq!(
             refused.reason,

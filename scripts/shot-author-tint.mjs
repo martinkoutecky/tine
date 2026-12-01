@@ -181,7 +181,7 @@ try {
     for (const engine of ["textarea", "cm6"]) {
       await open("Author mark gap");
       await page.evaluate(async on => (await import("/src/editor/cm6Setting.ts")).setCm6EditorEnabled(on), engine === "cm6");
-      if (engine === "cm6") await page.evaluate(async () => { await import("/src/components/Cm6BlockEditor.tsx"); });
+      if (engine === "cm6") await page.evaluate(async () => { await import("/src/editor/Cm6BlockEditor.tsx"); });
       await page.waitForTimeout(300);
       const row = main.locator(".ls-block.authored").filter({ hasText: "An agent wrote this block" }).first();
       const beforeX = await row.locator(":scope > .block-main").evaluate(m => {

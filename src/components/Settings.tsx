@@ -38,7 +38,7 @@ import { autoEmbedVideoLinks, setAutoEmbedVideoLinks } from "../pasteSettings";
 import { hoverPreviewDelaySeconds, setHoverPreviewDelaySeconds, previewsEnabled, changePreviewsEnabled } from "../hoverPreviewSettings";
 import { allowLocalFileImages, setAllowLocalFileImages } from "../localFileSettings";
 import { linkAutocompletePolicy, setLinkAutocompletePolicy, type LinkAutocompletePolicy } from "../editor/linkDefault";
-import { cm6EditorEnabled, setCm6EditorEnabled } from "../editor/cm6Setting";
+import { cm6EditorEnabled, setCm6EditorEnabled } from "../editor";
 import {
   spellcheckEnabled,
   setSpellcheckEnabled,

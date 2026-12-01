@@ -1,5 +1,5 @@
 use super::*;
-use tine_store::{FileId, IoError, Rollback, Store};
+use crate::{FileId, IoError, Rollback, Store};
 
 #[test]
 fn planning_busy_keeps_its_message_and_retryable_kind() {
@@ -132,20 +132,6 @@ fn fail_read_conflict_retry_keeps_failed_undo_and_publication() {
         );
         assert!(error.to_string().contains("incomplete"));
     }
-    store.close();
-    std::fs::remove_dir_all(root).unwrap();
-}
-
-#[test]
-fn fail_read_asset_inventory_cannot_be_an_empty_success() {
-    let root = crate::test_support::fresh_dir("tine-fail-assets-");
-    std::fs::create_dir_all(&root).unwrap();
-    let store = Store::open(&root, Default::default()).unwrap().0;
-    std::fs::write(root.join("assets"), "not a directory").unwrap();
-    assert!(
-        format!("{:?}", assets::orphan_assets(&store)).contains("Err"),
-        "I-2: an unreadable assets inventory cannot mean no orphans"
-    );
     store.close();
     std::fs::remove_dir_all(root).unwrap();
 }

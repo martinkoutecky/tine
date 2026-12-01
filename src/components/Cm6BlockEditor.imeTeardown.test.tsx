@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { batch, For, Show } from "solid-js";
 import { render } from "solid-js/web";
 import { EditorView } from "@codemirror/view";
-import { Cm6BlockEditor } from "./Cm6BlockEditor";
+import { Cm6BlockEditor } from "../editor/Cm6BlockEditor";
 import { editingId, endEdit, startEditing } from "../editorController";
 import { redo, resetStore, setRaw, undo } from "../document";
 import { loadSingle } from "../document/workingSet";

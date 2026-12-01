@@ -5,7 +5,7 @@ import { mountCapture } from "./tests/captureApp";
 const h = vi.hoisted(() => ({ preload: vi.fn(async () => {}), listeners: new Set<string>() }));
 vi.mock("./appIdentity", () => ({ APP_UPDATE_CHANNEL: "beta", APP_PRODUCT_NAME: "Tine" }));
 vi.unmock("./editor/cm6Setting");
-vi.mock("./components/EditorGate", () => ({ preloadCm6Editor: h.preload }));
+vi.mock("./editor/EditorGate", () => ({ preloadCm6Editor: h.preload }));
 vi.mock("./components/Block", () => ({ Block: () => null,
   CaptureCtx: { Provider: (props: { children: unknown }) => props.children },
 }));

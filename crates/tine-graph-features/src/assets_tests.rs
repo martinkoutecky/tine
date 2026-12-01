@@ -321,3 +321,17 @@ fn the_second_reviews_in_use_files_are_never_offered_for_trash() {
     }
     store.close();
 }
+
+#[test]
+fn fail_read_asset_inventory_cannot_be_an_empty_success() {
+    let root = crate::test_support::fresh_dir("tine-fail-assets-");
+    std::fs::create_dir_all(&root).unwrap();
+    let store = Store::open(&root, Default::default()).unwrap().0;
+    std::fs::write(root.join("assets"), "not a directory").unwrap();
+    assert!(
+        format!("{:?}", orphan_assets(&store)).contains("Err"),
+        "I-2: an unreadable assets inventory cannot mean no orphans"
+    );
+    store.close();
+    std::fs::remove_dir_all(root).unwrap();
+}

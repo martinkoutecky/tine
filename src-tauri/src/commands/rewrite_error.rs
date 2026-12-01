@@ -1,6 +1,7 @@
 //! One typed window boundary for rename and file-merge refusals. Other I/O
 //! failures retain their existing wire strings, including rollback failures.
 use tine_graph_features::pages;
+use tine_store::io_error::{CheckRefused, MergeRefused, RealizationError as M};
 
 #[derive(Debug, serde::Serialize)]
 #[serde(untagged)]
@@ -30,8 +31,7 @@ impl std::fmt::Display for RewriteError {
 
 impl RewriteError {
     pub(crate) fn of(error: std::io::Error) -> Self {
-        use pages::merge_payload::RealizationError as M;
-        let refused = if let Some(check) = pages::CheckRefused::of(&error) {
+        let refused = if let Some(check) = CheckRefused::of(&error) {
             Some(
                 serde_json::json!({"kind":"checkRefused", "guarantee":check.guarantee, "file":check.file}),
             )
@@ -39,7 +39,7 @@ impl RewriteError {
             Some(serde_json::json!(blocked))
         } else if let Some(blocked) = pages::RewriteBlocked::of(&error) {
             Some(serde_json::json!(blocked))
-        } else if let Some(merge) = pages::MergeRefused::of(&error) {
+        } else if let Some(merge) = MergeRefused::of(&error) {
             if let Some(check) = merge.check_refused() {
                 return Self::Refused {
                     refused: serde_json::json!({

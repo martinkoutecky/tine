@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import hljs from "highlight.js/lib/common";
-import { Cm6BlockEditor } from "./Cm6BlockEditor";
+import { Cm6BlockEditor } from "../editor/Cm6BlockEditor";
 import { initParser } from "../render/parse";
 import { loadSingle } from "../document/workingSet";
 import { node, resetStore } from "../document";

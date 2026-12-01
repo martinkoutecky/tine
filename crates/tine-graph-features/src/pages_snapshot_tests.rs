@@ -3,6 +3,7 @@ use crate::test_host_writer::{save_on, HostWriter, SaveRefused};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::{fs as disk, sync::Arc};
 use tine_core::model::PageDto;
+use tine_store::io_error::{why_error, ATTEMPTS};
 use tine_store::{FileRev, Refusal, SaveBase, Why};
 
 /// The stale-plan regression probe. Preflight is read-only; a stale context
@@ -35,7 +36,7 @@ fn preflight_rename_after(
     match tx.plan() {
         Ok(_) => Ok(Some(())),
         Err(tine_store::Why::Conflict { .. }) => Ok(None),
-        Err(why) => Err(crate::why_error(why)),
+        Err(why) => Err(why_error(why)),
     }
 }
 
@@ -1156,7 +1157,7 @@ fn a_config_changing_during_every_plan_exhausts_the_retries() {
         };
         b2_deliver(&store, &root, config);
     };
-    crate::ATTEMPTS.with(|n| n.set(0));
+    ATTEMPTS.with(|n| n.set(0));
     let err = hosted(&store, |host| {
         rename_page_after_inventory(
             &store,
@@ -1173,7 +1174,7 @@ fn a_config_changing_during_every_plan_exhausts_the_retries() {
     assert_eq!(err.kind(), io::ErrorKind::WouldBlock);
     assert_eq!(err.to_string(), "page changed repeatedly during rename");
     assert_eq!(
-        crate::ATTEMPTS.with(|n| n.get()),
+        ATTEMPTS.with(|n| n.get()),
         1 + 4,
         "the existing bound: four attempts of the host operation"
     );

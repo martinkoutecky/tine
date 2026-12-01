@@ -9,7 +9,7 @@ import { mainPaneRouter } from "../../src/router";
 import { initParser } from "../../src/render/parse";
 import { startEditing, endEdit } from "../../src/editorController";
 import { setCm6EditorEnabled } from "../../src/editor/cm6Setting";
-import { preloadCm6Editor } from "../../src/components/EditorGate";
+import { preloadCm6Editor } from "../../src/editor/EditorGate";
 import { changeCodeWrapping } from "../../src/codeDisplay";
 import "../../src/styles/inter.css";
 import "../../src/styles/theme.css";

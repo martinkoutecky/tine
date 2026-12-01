@@ -49,7 +49,7 @@ vi.mock("../render/wasm/lsdoc_wasm.js", async (importOriginal) => {
   };
 });
 
-import { Cm6BlockEditor } from "./Cm6BlockEditor";
+import { Cm6BlockEditor } from "../editor/Cm6BlockEditor";
 import { editingId, endEdit, startEditing } from "../editorController";
 import { isDirty, pageByName, resetStore, undoTopTag } from "../document";
 import { loadSingle } from "../document/workingSet";
