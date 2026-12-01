@@ -6,7 +6,7 @@ import { closeInPageFind, inPageFindMatches, openInPageFind, setInPageFindQuery 
 import { resetNearObserverForTests } from "../lazyObserve";
 import { resetSharedQueryResultsForTests } from "../queryResultCache";
 import { initParser } from "../render/parse";
-import { mainPaneRouter, resetTabsToJournals } from "../router";
+import { mainPaneRouter, resetTabsToJournals } from "../navigation/router";
 import { backendReadsQueries, blockRunResult } from "../tests/queryReadingsTestkit";
 import type { BlockDto, PageRead } from "../types";
 import { InPageFind } from "./InPageFind";

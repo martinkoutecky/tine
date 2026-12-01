@@ -8,7 +8,7 @@ import { loadSingle } from "../document/workingSet";
 import { setGraphMeta } from "../graphSession";
 import { resetStore } from "../document";
 import { doc } from "../document/model";
-import { resetTabsToJournals } from "../router";
+import { resetTabsToJournals } from "../navigation/router";
 import { current } from "../navigation";
 beforeAll(initParser);
 afterEach(() => { resetStore(); setGraphMeta(null); resetTabsToJournals(); document.body.replaceChildren(); vi.restoreAllMocks(); });

@@ -9,7 +9,7 @@ import { resetStore } from "../document";
 import { doc, setDoc } from "../document/model";
 import { reloadPageIfStillSafe } from "../document/workingSet";
 import { endEdit } from "../editorController";
-import { mainPaneRouter, resetTabsToJournals } from "../router";
+import { mainPaneRouter, resetTabsToJournals } from "../navigation/router";
 import type { PageRead } from "../types";
 import { PageView } from "./Page";
 

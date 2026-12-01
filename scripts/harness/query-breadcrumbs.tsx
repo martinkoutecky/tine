@@ -27,7 +27,7 @@ setDoc({ byId: {
   format: "md", readOnly: false, guide: false },
 { name: "Bakery", title: "Bakery", kind: "page", roots: ["other"], preBlock: null,
   format: "md", readOnly: false, guide: false }], feed: ["Shopping"], loaded: true });
-current().openPage("Shopping");
+current().openPageTarget({ name: "Shopping", pageKind: "page" });
 const b = backend();
 b.parseQuery = async (_text, _name, properties = []): Promise<ParsedQuery> => ({
   query: { anchor: "block", filter: taskFilter(["TODO"]), source: { kind: "og", original: "(task TODO)", og_options: "" } },

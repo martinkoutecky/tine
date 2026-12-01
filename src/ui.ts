@@ -260,7 +260,7 @@ export async function refreshSyncConflicts(notify: "new" | false = false): Promi
 // interface, pdf → the PDF's own scale). Transient session state, not persisted. ---
 export const [activePane, setActivePane] = createSignal<"notes" | "pdf">("notes");
 /** `paneId` null = an interaction outside every pane of `win` (the window it
- * happened in decides the default pane, src/panes.ts). */
+ * happened in decides the default pane, src/navigation/panes.ts). */
 let paneFocusSetter: ((paneId: string | null, win: Window) => void) | undefined;
 export function registerPaneFocusSetter(setter: (paneId: string | null, win: Window) => void) {
   paneFocusSetter = setter;

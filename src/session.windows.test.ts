@@ -14,8 +14,8 @@ import {
   type WindowGeometry,
 } from "./session";
 import { applySidebarSession } from "./ui";
-import { createWindowLayout, dropWindowLayout, layoutPaneIds, layoutRoot, layoutWindowIds, paneRouter, resetPaneLayoutToSingle, splitPane } from "./panes";
-import type { PaneSnapshot } from "./router";
+import { createWindowLayout, dropWindowLayout, layoutPaneIds, layoutRoot, layoutWindowIds, paneRouter, resetPaneLayoutToSingle, splitPane } from "./navigation/panes";
+import type { PaneSnapshot } from "./navigation/router";
 import { MAX_WORKSPACE_WINDOWS } from "./windowRealm";
 
 const journals = (): PaneSnapshot => ({ tabs: [{ history: [{ kind: "journals" }], pos: 0, pinned: false }], activeIndex: 0 });

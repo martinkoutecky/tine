@@ -5,7 +5,7 @@ import { RefBlocks } from "./RefBlocks";
 import { initParser } from "../render/parse";
 import type { BlockDto } from "../types";
 import { rightSidebar, setRightSidebar, setRightSidebarOpen } from "../ui";
-import { layoutPaneIds, paneRouter, resetPaneLayoutToSingle } from "../panes";
+import { layoutPaneIds, paneRouter, resetPaneLayoutToSingle } from "../navigation/panes";
 
 // RefBlocks is the read-only renderer for query results / linked references / embeds
 // (the lazy fallback in LiveRefGroup, and the permanent renderer for id-less result

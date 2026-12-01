@@ -2,7 +2,7 @@ import { expect, it, vi } from "vitest";
 import {
   openPublishedPermalink, publishedPermalinkForWorkspace, publishedPermalinkHash, setQuickSharePrefix,
 } from "./publishedPermalink";
-import { createPaneRouter } from "./router";
+import { createPaneRouter } from "./navigation/router";
 import { open as openTarget } from "./navigation";
 
 const holder = vi.hoisted(() => ({ api: null as unknown }));

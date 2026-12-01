@@ -3,7 +3,7 @@ import { render } from "solid-js/web";
 import { initParser } from "../render/parse";
 import { closeInPageFind, inPageFindActiveIndex, openInPageFind, setInPageFindQuery } from "../inpageFind";
 import { InPageFind } from "./InPageFind";
-import { resetPaneLayoutToSingle } from "../panes";
+import { resetPaneLayoutToSingle } from "../navigation/panes";
 
 beforeAll(async () => {
   await initParser();

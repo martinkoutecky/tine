@@ -64,7 +64,7 @@ try {
   }
   writeFileSync(`${out}/observations.json`, JSON.stringify(observations, null, 2) + "\n");
   for (const row of observations) assert.deepEqual(row.allPages, row.sibling, `${row.locale}: sidebar entry typography`);
-  await page.evaluate(async () => (await import("/src/router.ts")).openQueryInNewTab("", "search", true));
+  await page.evaluate(async () => (await import("/src/navigation/router.ts")).openQueryInNewTab("", "search", true));
   await page.locator(".query-presentations").waitFor();
   for (const locale of ["en", "zh-CN"]) {
     await page.evaluate(async locale => (await import("/src/i18n/index.ts")).setActiveLocale(locale), locale);

@@ -7,7 +7,7 @@ import * as deepLinkNavigation from "./deepLinkNavigation";
 import { installMobileExternalLinkHandler } from "./App";
 import { App } from "./App";
 import { render } from "solid-js/web";
-import { paneRouter, resetPaneLayoutToSingle, restorePaneLayout, splitPane } from "./panes";
+import { paneRouter, resetPaneLayoutToSingle, restorePaneLayout, splitPane } from "./navigation/panes";
 import { markDirty, node as docNode, resetStore, setRaw } from "./document";
 import { clearSelection, selectedIds } from "./actions";
 import { setBlockMoving } from "./document/edits/moves";

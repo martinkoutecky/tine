@@ -1,39 +1,26 @@
 import { createSignal } from "solid-js";
-import { PaneContext, type PaneContextValue } from "./paneContext";
 import {
-  createPaneRouter,
-  installPaneRouterRegistry,
-  installLastTabCloseHandler,
-  installNavigationInterceptor,
-  historyRouteContextAdapter,
-  mainPaneRouter,
-  makePdfRoute,
-  resolvePageTarget,
-  tabRoute,
-  type AdoptedTab,
-  type PaneSnapshot,
-  type PaneRouter,
-  type Route,
-  type PageFollower,
-  type PageTarget,
-  type PdfRoute,
+  createPaneRouter, installLastTabCloseHandler, installNavigationInterceptor, mainPaneRouter, makePdfRoute,
+  resolvePageTarget, scheduleSessionSave, tabRoute, type AdoptedTab, type PaneSnapshot, type PaneRouter,
 } from "./router";
-import { publishPdfNavigationIntent } from "./pdfNavigation";
-import { authorizeExternalPdf, type ExternalPdfRead } from "./externalPdfSource";
-import { registerPaneFocusSetter } from "./ui";
-import { setCellSel } from "./sheet/selection";
-import { pageByName, registerPaneRouteProvider, installHistoryRouteContextAdapter, node as docNode, feedNames } from "./document";
-import { clearSelection } from "./actions";
-import { journalTitle, appNow } from "./journal";
-import { isSinglePaneShell, pdfTakesOverPane } from "./viewportClass";
+import type { Route, PageFollower, PageTarget, PdfRoute } from "../routeTypes";
+import { publishPdfNavigationIntent } from "../pdfNavigation";
+import { authorizeExternalPdf, type ExternalPdfRead } from "../externalPdfSource";
+import { registerPaneFocusSetter } from "../ui";
+import { setCellSel } from "../sheet/selection";
+import { pageByName, registerPaneRouteProvider, installHistoryRouteContextAdapter, loadedPage, node as docNode, feedNames, type HistoryRouteContext } from "../document";
+import { installRouterBridge } from "../routerBridge";
+import { clearSelection } from "../actions";
+import { journalTitle, appNow } from "../journal";
+import { isSinglePaneShell, pdfTakesOverPane } from "../viewportClass";
 import {
   nearestPane,
   nearestPaneInDirection,
   takeBlockSelectionForPaneReturn,
   type PaneDirection,
-} from "./paneSelect";
-import { graphScopedSignal } from "./binding";
-import { MAIN_WINDOW_ID, activeWindowId, setActiveWindowId, windowById, windowIdOf } from "./windowRealm";
+} from "../paneSelect";
+import { graphScopedSignal } from "../binding";
+import { MAIN_WINDOW_ID, activeWindowId, setActiveWindowId, windowById, windowIdOf } from "../windowRealm";
 
 export type LayoutNode =
   | {
@@ -192,8 +179,6 @@ export function focusedRouter(windowId = currentLayoutWindowId()): PaneRouter {
   if (paneId === "pdf") return mainRouter();
   return routers.has(paneId) ? paneRouter(paneId) : paneRouter(firstPaneId(layoutRoot(windowId)) ?? "main");
 }
-
-export { PaneContext, type PaneContextValue };
 
 export function layoutPaneIds(node: LayoutNode = layoutRoot()): string[] {
   if (node.kind === "pane") return [node.paneId];
@@ -732,7 +717,7 @@ export function openPdfNotes(sourcePaneId: string, notesPage: string, block?: st
   if (pdfTakesOverPane()) {
     const router = paneRouter(sourcePaneId);
     if (block) router.openPageAtBlock({ name: notesPage, pageKind: "page", block });
-    else router.openPage(notesPage, "page");
+    else router.openPageTarget({ name: notesPage, pageKind: "page" });
     return sourcePaneId;
   }
   const targetPaneId = nearestPane(layoutRoot(windowOfPane(sourcePaneId)), sourcePaneId);
@@ -816,17 +801,33 @@ export function dropWindowLayout(windowId: string) {
   for (const id of ids) if (id !== "main") dropRouter(id);
 }
 
-installPaneRouterRegistry({
-  focusedRouter,
-  mainRouter,
-  routerForPane: (paneId) => routers.get(paneId),
-  activatePane: (paneId) => {
-    if (!allPaneIds().includes(paneId) || !routers.has(paneId)) return false;
-    setFocusedPaneId(paneId);
-    return true;
-  },
+/** Undo history's route context: the focused pane and its route when a step is recorded; restored on undo or redo
+ * when that pane and (for a page) the loaded page are still there. */
+function restoreHistoryRouteContext(context: HistoryRouteContext): boolean {
+  const router = routers.get(context.paneId);
+  if (!router) return false;
+  const route = context.route;
+  if (route.kind === "page") {
+    const candidate = loadedPage(route.name);
+    const page = candidate?.kind === route.pageKind
+      && (route.path === undefined || candidate.id === route.path) ? candidate : undefined;
+    if (!page) return false;
+  }
+  if (!allPaneIds().includes(context.paneId)) return false;
+  setFocusedPaneId(context.paneId);
+  router.replaceActiveRoute({ ...route });
+  return true;
+}
+installHistoryRouteContextAdapter({
+  capture: () => ({ paneId: focusedRouter().paneId, route: { ...focusedRouter().route() } }),
+  restore: restoreHistoryRouteContext,
 });
-installHistoryRouteContextAdapter(historyRouteContextAdapter);
+installRouterBridge({
+  route: () => focusedRouter().route(),
+  scheduleSessionSave,
+  openPageTarget: (target) => focusedRouter().openPageTarget(target),
+  resolvePageTarget,
+});
 installLastTabCloseHandler((paneId) => closePane(paneId));
 installNavigationInterceptor((paneId, r) => {
   if (r.kind !== "journals") return false;

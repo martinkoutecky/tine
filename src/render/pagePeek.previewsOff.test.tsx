@@ -133,7 +133,7 @@ describe("GH #824: touch hold on a page link or tag", () => {
   it.each(["[[Tine]]", "#Tine"])("%s: off → the hold opens the page context menu, previews nothing and does not navigate", async (raw) => {
     touch.primary = true;
     meta(false);
-    current().openPage("Before", "page");
+    current().openPageTarget({ name: "Before", pageKind: "page" });
     const { root, dispose } = mount(raw);
     try {
       const link = root.querySelector("a")!;

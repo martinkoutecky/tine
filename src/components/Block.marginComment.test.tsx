@@ -20,8 +20,8 @@ import { invalidateBinding } from "../binding";
 import { setToasts, toasts } from "../toasts";
 import { Block } from "./Block";
 import { PageView } from "./Page";
-import { paneRouter } from "../panes";
-import { resetTabsToJournals } from "../router";
+import { paneRouter } from "../navigation/panes";
+import { resetTabsToJournals } from "../navigation/router";
 
 const PAGE = "MarginComments";
 

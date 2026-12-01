@@ -12,11 +12,11 @@ import {
 } from "./inpageFind";
 import { initParser } from "./render/parse";
 import { renderedBlockTextCallCountForTests, resetRenderedBlockTextCallCountForTests } from "./render/renderedText";
-import { focusPane, resetPaneLayoutToSingle, restorePaneLayout, togglePaneMaximize } from "./panes";
+import { focusPane, resetPaneLayoutToSingle, restorePaneLayout, togglePaneMaximize } from "./navigation/panes";
 import { resetStore } from "./document";
 import { setDoc } from "./document/model";
 import { openPageInSidebar, openBlockInSidebar, closeAllRightSidebarItems, sidebarItemKey, rightSidebar, setRightSidebarItemCollapsed, toggleRightSidebar } from "./ui";
-import type { PaneSnapshot } from "./router";
+import type { PaneSnapshot } from "./navigation/router";
 
 const pageSnapshot = (name: string): PaneSnapshot => ({
   tabs: [{ history: [{ kind: "page", name, pageKind: "page" }], pos: 0, pinned: false }],

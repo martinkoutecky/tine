@@ -9,10 +9,10 @@ import { applyGraphChange, ensurePageLoaded, flushPage, isConflicted, pageByName
 import { doc } from "./document/model";
 import { closeInPageFind, inPageFindActiveIndex, inPageFindMatches, openInPageFind, setInPageFindQuery, clearInPageFindRenderedTextCacheForTests } from "./inpageFind";
 import { planBlockReplacement, replaceActiveInPageFindMatch, replaceAllInPageFindMatches } from "./inpageReplace";
-import { resetPaneLayoutToSingle } from "./panes";
+import { resetPaneLayoutToSingle } from "./navigation/panes";
 import { closeAllRightSidebarItems, openPageInSidebar } from "./ui";
 import { setToasts, toasts } from "./toasts";
-import type { PaneSnapshot } from "./router";
+import type { PaneSnapshot } from "./navigation/router";
 import type { BlockDto, PageDto } from "./types";
 import { answerOpensFromDocument } from "./document/host/documentHost.test.support";
 import { bindTestHost, submittedPages, type TestHost } from "./document/host/wiring.test.support";

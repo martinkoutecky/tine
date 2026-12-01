@@ -5,7 +5,7 @@ import { appendFeed, loadFeed, pageByName, pinPageWhileDrafting, resetStore } fr
 import { installPageContent } from "../document/workingSet";
 import { initParser } from "../render/parse";
 import { currentDayKey, journalTitle } from "../journal";
-import { mainPaneRouter, resetTabsToJournals } from "../router";
+import { mainPaneRouter, resetTabsToJournals } from "../navigation/router";
 import { setGraphMeta } from "../graphSession";
 import { PageView, reloadJournalsFeedFromStart } from "./Page";
 import { graphEpoch } from "../graphSession";

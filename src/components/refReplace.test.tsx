@@ -15,7 +15,7 @@ import { ContextMenu } from "./ContextMenu";
 import { endEdit } from "../editorController";
 import { installKeybindings } from "../keybindings";
 import { closeContextMenu } from "../ui";
-import { resetPaneLayoutToSingle } from "../panes";
+import { resetPaneLayoutToSingle } from "../navigation/panes";
 import { toasts } from "../toasts";
 import { referenceReplacementText } from "../refOccurrence";
 

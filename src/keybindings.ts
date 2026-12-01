@@ -25,7 +25,11 @@ import { browserPlatform } from "./browserPlatform";
 // listed command is remappable from config.edn.
 
 import { openSwitcher, closeSwitcher, openCommandPalette, openDevtools, toggleTheme, toggleSidebar, openSettings, toggleHelpPopup, toggleRightSidebar, toggleWideMode, toggleDocumentMode, toggleFocusMode, toggleDimInactiveBlocks, focusMode, exitFocusMode, carryDays, showBrackets, changeShowBrackets, openPdfExport, dismissMobileDrawer } from "./ui";
-import { current as currentRouter, open } from "./navigation";
+import {
+  current as currentRouter, open, pageTargetFromRoute, closePane, adjustPaneSize, focusPane, focusedPaneId,
+  layoutHasMultiplePanes, layoutPaneIds, layoutRoot, moveActiveTabInDirection, splitPane, splitPaneAtSeam,
+  splitRootAtEdge, togglePaneMaximize,
+} from "./navigation";
 import { pushToast } from "./toasts";
 import { msg, render, renderEnglish, type UiText, type Msg } from "./i18n";
 import { customCssDisabled, setCustomCssDisabled } from "./customCss";
@@ -39,9 +43,6 @@ import { dismissTopTransient, topTransientLayer } from "./transientLayers";
 import { outlineSelectionAt, selectAllDialogs, selectAllFields } from "./outlineSelectionTarget";
 import { DRAG_THRESHOLD_PX } from "./components/blockGestures";
 import { carryDaysBack } from "./carry";
-import {
-  pageTargetFromRoute,
-} from "./router";
 import { journalTitle, parseJournalTitle, appNow } from "./journal";
 import { undo, redo, blockIsGridView, pageVisibleOrder, visibleOrder, toggleUndoRedoMode, buildClipboardPayload, node as docNode, loadedPage } from "./document";
 import { blankOutlineSelection, selectionClaim, hasSelection, moveSelection, cycleSelectionTasks, expandBlockSelection, moveSelectionItems, indentSelection, outdentSelection, deleteSelection, selectionMarkdown, selectionScope, clearSelection, selectedIds, singleSelectedId, topSelected, selectBlock, paneSurface, cellSel, outlinedGridSelectionId, chordEq, eventToChord, installBindings, isModifierKey, isPermittedTabGesture, isWebviewReloadChord, matchesCommand, releaseSuperKey, trackSuperKey, type Chord } from "./actions";
@@ -61,20 +62,6 @@ import { enterGridEdit, openGridTarget } from "./sheet/gridEditMove";
 import { containingGridCell } from "./sheet/gridNeighbour";
 import { decodeNavIntent } from "./navProtocol";
 import { ctrlArrowAlias } from "./ctrlArrowAlias";
-import {
-  closePane,
-  adjustPaneSize,
-  focusPane,
-  focusedPaneId,
-  layoutHasMultiplePanes,
-  layoutPaneIds,
-  layoutRoot,
-  moveActiveTabInDirection,
-  splitPane,
-  splitPaneAtSeam,
-  splitRootAtEdge,
-  togglePaneMaximize,
-} from "./panes";
 import {
   enterPaneSelect,
   exitPaneSelect,

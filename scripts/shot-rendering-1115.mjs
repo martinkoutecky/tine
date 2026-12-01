@@ -31,7 +31,7 @@ try {
       (await import("/src/editor/cm6Setting.ts")).setCm6EditorEnabled(cm6);
       document.documentElement.dataset.theme = "light";
       document.documentElement.style.zoom = String(zoom);
-      (await import("/src/router.ts")).openPage("Rendering regression");
+      (await import("/src/navigation/router.ts")).openPage("Rendering regression");
     }, { cm6, zoom, display });
     const numbered = page.locator(".page-blocks .bullet-container.ordered");
     await numbered.nth(11).waitFor();

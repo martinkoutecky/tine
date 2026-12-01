@@ -4,7 +4,7 @@ import { createSignal, Show } from "solid-js";
 import { backend } from "./backend";
 import { toolbarActions, saveToolbarChoice } from "./toolbarChoice";
 import { createToolbarLayout } from "./toolbarLayout";
-import { mainPaneRouter, resetTabsToJournals } from "./router";
+import { mainPaneRouter, resetTabsToJournals } from "./navigation/router";
 
 let dispose = () => {};
 afterEach(async () => { dispose(); resetTabsToJournals(); saveToolbarChoice(null); await Promise.resolve(); vi.unstubAllGlobals(); vi.restoreAllMocks(); document.documentElement.style.fontSize = ""; document.body.innerHTML = ""; });
@@ -31,7 +31,7 @@ it("measures once per resize, visits each button once, and disconnects; navigati
   expect(width).toHaveBeenCalledTimes(1);
   expect(reads).toHaveBeenCalledTimes(7);
   expect([...host.querySelectorAll<HTMLButtonElement>('[data-toolbar-action]')].filter(button => button.style.display !== "none").map(button => button.dataset.toolbarAction)).toContain("settings");
-  mainPaneRouter.openPage("Tine", "page", { inPlace: true });
+  mainPaneRouter.openPageTarget({ name: "Tine", pageKind: "page" }, { inPlace: true });
   expect(reads).toHaveBeenCalledTimes(7);
   dispose(); dispose = () => {};
   expect(disconnect).toHaveBeenCalledTimes(1);

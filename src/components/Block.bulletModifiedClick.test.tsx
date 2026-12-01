@@ -10,7 +10,7 @@ import { render } from "solid-js/web";
 import { initParser } from "../render/parse";
 import { pageByName, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
-import { layoutPaneIds, paneRouter, resetPaneLayoutToSingle } from "../panes";
+import { layoutPaneIds, paneRouter, resetPaneLayoutToSingle } from "../navigation/panes";
 import { rightSidebar, setRightSidebar } from "../ui";
 import type { BlockDto, PageDto } from "../types";
 import { Block } from "./Block";

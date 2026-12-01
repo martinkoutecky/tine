@@ -3,7 +3,8 @@ import { createSignal } from "solid-js";
 import { render } from "solid-js/web";
 import { backend } from "../backend";
 import { activatePdfOwnership, resetPdfOwnershipForTest, retirePdfOwnership, type PdfOwnership } from "../pdfOwnership";
-import { makePdfRoute, type PdfRoute } from "../router";
+import { makePdfRoute } from "../navigation/router";
+import type { PdfRoute } from "../routeTypes";
 import { setToasts, toasts } from "../toasts";
 import { KeyedPdfViewer } from "./KeyedPdfViewer";
 

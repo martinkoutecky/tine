@@ -3,7 +3,7 @@ import { render } from "solid-js/web";
 import { backend } from "../backend";
 import { graphMeta, setGraphMeta } from "../graphSession";
 import { initLocalFileSettings } from "../localFileSettings";
-import * as panes from "../panes";
+import * as panes from "../navigation/panes";
 import * as navigation from "../navigation";
 import { AstBody } from "./body";
 import { InlineText } from "./inline";

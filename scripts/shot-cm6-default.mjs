@@ -20,7 +20,7 @@ try {
     await page.goto(server.resolvedUrls.local[0], { waitUntil: "commit" });
     await page.locator("[data-search-trigger]").waitFor();
     for (const close of await page.locator(".toast-close").all()) await close.click();
-    await page.evaluate(async () => (await import("/src/router.ts")).openPage("Tine"));
+    await page.evaluate(async () => (await import("/src/navigation/router.ts")).openPage("Tine"));
     await page.locator(".page-title").filter({ hasText: "Tine" }).first().waitFor();
     await page.locator(".main-content .block-content-wrapper").first().click();
     await page.locator('[data-block-editor="cm6"]').waitFor();

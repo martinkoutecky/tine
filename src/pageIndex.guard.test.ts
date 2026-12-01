@@ -139,7 +139,7 @@ describe("page index guard (Rule 3: one answerer, frontend included)", () => {
       'const first = reply.owners.at(0);',
       'const sorted = [...owners].sort()[0];',
     ].join("\n");
-    expect(nameAnswererViolations("src/router.ts", planted)).toHaveLength(3);
+    expect(nameAnswererViolations("src/navigation/router.ts", planted)).toHaveLength(3);
     // The one reader moved with the pure row readers (CM Q13): only it may index.
     expect(nameAnswererViolations("src/inventoryRows.ts", 'return target.owners[0];')).toEqual([]);
     expect(nameAnswererViolations("src/pageIndex.ts", 'return target.owners[0];')).toHaveLength(1);

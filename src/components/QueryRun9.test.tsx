@@ -15,7 +15,8 @@ import { DatePicker } from './DatePicker';
 import { QueryWorkspace, type QueryWorkspaceDependencies } from './QueryWorkspace';
 import { closeDatePicker, datePicker } from '../ui';
 import { setToasts } from '../toasts';
-import type { PaneRouter, QueryRoute } from '../router';
+import type { PaneRouter } from "../navigation/router";
+import type { QueryRoute } from "../routeTypes";
 import type { BlockDto, QueryExecution } from '../types';
 import type { Query } from '../query/queryIr';
 

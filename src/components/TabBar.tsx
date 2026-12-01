@@ -2,13 +2,16 @@ import { t as translate } from "../i18n";
 import { For, Show, createEffect, createSignal, createUniqueId, onCleanup, onMount, type JSX } from "solid-js";
 import { FloatingPortal } from "./FloatingPortal";
 import { hoverIntent } from "./hoverIntent";
-import { resolveRouteBlock, routeTitle, type PaneRouter, type Route, type Tab } from "../router";
+import {
+  resolveRouteBlock, routeTitle, type PaneRouter, type Tab, moveTabToPane, moveTabToSeamSplit,
+  moveTabToSplitPane, layoutHasMultiplePanes, layoutRoot, windowOfPane,
+} from "../navigation";
+import type { Route } from "../routeTypes";
 import { formatForBlock, node as docNode } from "../document";
 import { splitProps, BUILTIN_HIDE, type PropFormat } from "../editor/properties";
 import { EmojiText } from "../render/emoji";
 import { parseBlock, parserReady } from "../render/parse";
 import { inlineText } from "../render/facets";
-import { moveTabToPane, moveTabToSeamSplit, moveTabToSplitPane, layoutHasMultiplePanes, layoutRoot, windowOfPane } from "../panes";
 import { dismissOnOutsidePointer, registerTransientLayer } from "../transientLayers";
 import { MAIN_WINDOW_ID, isHTMLElementNode, newResizeObserver, useOwnerWindow } from "../windowRealm";
 import { isRtlContext } from "../render/textDirection";
@@ -17,7 +20,7 @@ import { isRtlContext } from "../render/textDirection";
  *  effective when another tab remains, or when this lone non-feed tab can close
  *  its whole split pane (the router's closeTab hands it to the pane close). */
 export function closeOffered(router: PaneRouter, t: Tab): boolean {
-  // A workspace window's last pane closes the window itself (src/panes.ts closePane).
+  // A workspace window's last pane closes the window itself (src/navigation/panes.ts closePane).
   const windowId = windowOfPane(router.paneId);
   return router.tabs().length > 1 || (router.tabRoute(t).kind !== "journals"
     && (layoutHasMultiplePanes(layoutRoot(windowId)) || windowId !== MAIN_WINDOW_ID));

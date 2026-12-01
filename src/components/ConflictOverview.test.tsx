@@ -4,7 +4,7 @@ import type { JSX } from "solid-js";
 import { backend } from "../backend";
 import { resetStore } from "../document";
 import { setToasts, toasts } from "../toasts";
-import type { PaneRouter } from "../router";
+import type { PaneRouter } from "../navigation/router";
 import type { ConflictInventory, ConflictObject, SyncConflict } from "../types";
 import { ConflictOverview } from "./ConflictOverview";
 import { ConflictQueueBadge } from "./Sidebar";

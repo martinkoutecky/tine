@@ -9,7 +9,7 @@ import { closeContextMenu, openContextMenu, openPageContextMenu } from "../ui";
 import { resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { initParser } from "../render/parse";
-import { resetPaneLayoutToSingle } from "../panes";
+import { resetPaneLayoutToSingle } from "../navigation/panes";
 import { linkAuxClick, whereOf } from "../navigation";
 import { isMobilePlatform } from "../nativeChrome";
 import type { BlockDto, PageDto } from "../types";

@@ -9,7 +9,7 @@ import { initParser } from "../render/parse";
 import { ensurePageLoaded, pageByName, pinPageWhileDrafting, resetStore } from "../document";
 import { doc } from "../document/model";
 import { appNow, journalTitle, localDayKey } from "../journal";
-import { resetTabsToJournals } from "../router";
+import { resetTabsToJournals } from "../navigation/router";
 import { setGraphMeta } from "../graphSession";
 import { setToasts, toasts } from "../toasts";
 import type { JournalFeedPage, PageDto, PageRead } from "../types";

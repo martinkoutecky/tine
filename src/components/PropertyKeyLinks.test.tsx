@@ -7,7 +7,7 @@ import { PageView } from "./Page";
 import { backend } from "../backend";
 import { loadSingle } from "../document/workingSet";
 import { resetStore } from "../document";
-import { mainPaneRouter } from "../router";
+import { mainPaneRouter } from "../navigation/router";
 import { setGraphMeta } from "../graphSession";
 import type { GraphMeta, PageRead } from "../types";
 import * as navigation from "../navigation";
@@ -30,7 +30,7 @@ it.each(["block", "live-block", "reference-block", "reference", "query-list", "q
   if (surface === "page" || surface === "live-block") {
     const { id: _path, ...page } = dto;
     loadSingle(page);
-    mainPaneRouter.openPage("Source", "page", { inPlace: true });
+    mainPaneRouter.openPageTarget({ name: "Source", pageKind: "page" }, { inPlace: true });
   }
   const open = vi.spyOn(navigation, "open").mockImplementation(() => {});
   const opened = () => open.mock.calls.map((call) => call.slice(0, 2));

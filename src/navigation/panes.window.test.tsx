@@ -22,10 +22,10 @@ import {
   visibleLayoutNode,
   windowOfPane,
 } from "./panes";
-import { installPaneTracker } from "./ui";
-import { MAIN_WINDOW_ID, activeWindowId, mainWindow, registerWindow, setActiveWindowId } from "./windowRealm";
+import { installPaneTracker } from "../ui";
+import { MAIN_WINDOW_ID, activeWindowId, mainWindow, registerWindow, setActiveWindowId } from "../windowRealm";
 import type { PaneSnapshot } from "./router";
-import { current } from "./navigation";
+import { current } from ".";
 
 const page = (name: string): PaneSnapshot => ({
   tabs: [{ history: [{ kind: "page", name, pageKind: "page" }], pos: 0, pinned: false }],

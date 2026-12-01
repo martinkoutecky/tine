@@ -16,7 +16,7 @@ import { ContextMenu } from "./ContextMenu";
 import { endEdit, editingId } from "../editorController";
 import { installKeybindings } from "../keybindings";
 import { closeContextMenu } from "../ui";
-import { paneRouter, resetPaneLayoutToSingle } from "../panes";
+import { paneRouter, resetPaneLayoutToSingle } from "../navigation/panes";
 import { PeekContext } from "../render/PeekPopup";
 import { EmbedMacro } from "./Macro";
 import { removeOccurrence } from "../refOccurrence";

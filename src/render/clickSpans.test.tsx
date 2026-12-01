@@ -4,7 +4,8 @@ import { BUILTIN_HIDE } from "../editor/properties";
 import { AstBody } from "./body";
 import { initParser } from "./parse";
 import { clickBeyondRenderedEnd, codeCardOffsetFromRange, editorOffsetFromRenderedRange } from "./spans";
-import { PaneContext, focusPane, paneRouter, resetPaneLayoutToSingle, splitPane } from "../panes";
+import { focusPane, paneRouter, resetPaneLayoutToSingle, splitPane } from "../navigation/panes";
+import { PaneContext } from "../paneContext";
 
 beforeAll(async () => {
   await initParser();
