@@ -485,14 +485,6 @@ fn dispatch(app: &tauri::AppHandle, label: &str, slot: &Arc<GraphSlot>, change: 
     }
     let pages = events.len();
     let payloads = publication_event_payloads(events, binding_generation, &change);
-    if let Some(link) = slot.window.get() {
-        if let Some(answers) = payloads
-            .first()
-            .and_then(|(_, payload)| payload.get("answers"))
-        {
-            link.published(change.graph_rev, answers.clone());
-        }
-    }
     for (name, payload) in payloads {
         let _ = app.emit_to(label, name, payload);
     }

@@ -63,9 +63,8 @@ export async function applyGraphChange(c: GraphChange, bypassPolicy = false): Pr
   try {
     const previous = changeSummary();
     applyGraphAnswers(c.answers);
-    // A CLI reload and the publication feed can carry the same evidence in
-    // either order. Its second delivery must not turn an already released
-    // precise key into the missing-summary full-refresh fallback (GH #907).
+    // A repeated delivery of a summary already applied must not turn its
+    // released precise keys into the missing-summary full-refresh fallback.
     if (!c.answers?.summary || previous !== changeSummary() || changeKeyPending("publication")) bumpDataRev(!!c.answers?.summary);
     if (c.created || c.removed) bumpPageInventoryRev();
     await applyObservedChange(c, captureExternalChangeUi?.(), bypassPolicy);
