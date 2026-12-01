@@ -1,5 +1,5 @@
 import { isLeafLike } from "./queryIr";
-import { msg, render, t, type MessageId, type Msg } from "../i18n";
+import { msg, render, t, type MessageId, type Msg } from "../i18n/index";
 import type { MessageArgs } from "../i18n/messages.gen";
 // The visual builder's model — **over the IR, not over text** (SPEC §7.1, §7.4).
 
@@ -1111,24 +1111,3 @@ export function plainLikeSubstring(pattern: string): string | null {
   }
   return out;
 }
-
-export { SORT_PRESETS, sortLabel, currentSort, withSort, currentAgg, withAgg, currentGroup, withGroup } from "./queryViewSettings";
-export type { SortPreset, AggState } from "./queryViewSettings";
-// Immutable tree edits live in ./queryTree (re-exported here: one import site).
-export {
-  filterChildren,
-  builderRoot,
-  addChild,
-  removeAt,
-  replaceAt,
-  wrapAt,
-  groupSelected,
-  groupWithPrevious,
-  moveSibling,
-  moveAcross,
-  isDisabledAt,
-  toggleDisabledAt,
-  unwrapAt,
-  setOp,
-} from "./queryTree";
-export type { GroupChoice } from "./queryTree";

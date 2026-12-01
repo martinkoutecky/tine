@@ -4,11 +4,12 @@ import { callsImported, declaresArrayConstant, declaresFunction, importsFrom } f
 
 const source = (path: string) => readFileSync(path, "utf8");
 describe("OG-DUPAL1 shared computation owners", () => {
-  it("F04 I-12: leaf classification belongs to editor/queryIr.ts and native visitation to Filter::visit_leaves", () => {
-    for (const path of ["src/editor/queryBuilder.ts", "src/components/querySheetParts.tsx"]) {
-      expect(importsFrom(path, "isLeafLike", "src/editor/queryIr"), `I-12: ${path} must import isLeafLike from editor/queryIr.ts`).toBe(true);
+  it("F04 I-12: leaf classification belongs to query/queryIr.ts and native visitation to Filter::visit_leaves", () => {
+    for (const path of ["src/query/queryBuilder.ts", "src/components/querySheetParts.tsx"]) {
+      expect(importsFrom(path, "isLeafLike", path.startsWith("src/query/") ? "src/query/queryIr" : "src/query"), `I-12: ${path} must import isLeafLike from query/queryIr.ts`).toBe(true);
       expect(declaresFunction(path, "isLeafLike"), `I-12: ${path} must not declare its own isLeafLike`).toBe(false);
     }
+    expect(source("src/query/index.ts"), "I-12: the query door must re-export isLeafLike from query/queryIr.ts").toMatch(/^export \{[^}]*\bisLeafLike\b[^}]*\} from "\.\/queryIr";$/m);
     const native = source("crates/tine-query/src/ir.rs");
     for (const name of ["any_leaf", "for_each_leaf"]) {
       const start = native.indexOf(`pub fn ${name}`);

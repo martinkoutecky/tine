@@ -4,7 +4,7 @@ import { expect, it } from "vitest";
 it("I-12: page keys and canonical group tokens have one native owner, shared with WASM", () => {
   const read = (path: string) => readFileSync(path, "utf8");
   const page = read("src/pageIdentity.ts");
-  const group = read("src/editor/queryViewProperties.ts");
+  const group = read("src/query/queryViewProperties.ts");
   const wasm = read("crates/lsdoc-wasm/src/lib.rs");
   expect(page, "I-12: use refs::page_key via page_identity_key; exemplar src/pageIdentity.ts").toContain("page_identity_key");
   expect(page).not.toMatch(/\.trim\(|\.toLowerCase\(|\.normalize\(/);

@@ -22,7 +22,7 @@ import { resetSharedQueryResultsForTests } from "../queryResultCache";
 import { blockProperty, resetStore } from "../document";
 import { setDoc, type FeedPage, type Node as StoreNode } from "../document/model";
 import type { BlockDto, RefGroup } from "../types";
-import type { ParsedQuery, ViewSettings, QueryResult, QueryStatisticsCell } from "../editor/queryIr";
+import type { ParsedQuery, ViewSettings, QueryResult, QueryStatisticsCell } from "../query/queryIr";
 import { blockRunResult } from "../tests/queryReadingsTestkit";
 import { openCalmQuery } from "../tests/calmQueryActions";
 

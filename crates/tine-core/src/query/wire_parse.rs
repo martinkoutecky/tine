@@ -342,7 +342,7 @@ pub fn parse_query_pair(
 }
 
 /// The view the app runs a parsed query under: `queryParsedDisplaySettings`
-/// (`src/editor/queryDisplayDraft.ts`) transcribed. The result kind's scoped
+/// (`src/query/queryDisplayDraft.ts`) transcribed. The result kind's scoped
 /// presentation wins over the singular one (default list); a present scoped
 /// draft replaces the singular display wholesale — it does not inherit from
 /// the query text — while an absent one inherits the merged singular view.

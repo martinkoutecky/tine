@@ -15,7 +15,7 @@ import { blockPageReadOnly, blockProperty, blockWritable, formatForBlock, insert
 import { facetsOf } from "../render/facets";
 import { observeNear, unobserveNear } from "../lazyObserve";
 import { BUILTIN_HIDE } from "../editor/properties";
-import { isLegacyBareColumnList } from "../editor/queryViewProperties";
+import { isLegacyBareColumnList } from "../query";
 import { forbidsEditEntry } from "../editor/editTargets";
 import { editingId, editingOwner, prepareEditEntry, registerEditEntryGuard } from "../editorController";
 import { SheetCellContext, type SheetCellCtx } from "../sheet/context";

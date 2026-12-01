@@ -5,7 +5,7 @@
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { render } from "solid-js/web";
 import type { JSX } from "solid-js";
-import type { PageRow } from "../editor/queryIr";
+import type { PageRow } from "../query/queryIr";
 import { QueryPageRows, QueryStatisticsSummary } from "./QueryResultParts";
 import { LONG_CELL_CHARS, longCellClass } from "./TableWrap";
 import { renderBlocks } from "../render/body";

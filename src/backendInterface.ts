@@ -11,7 +11,7 @@ import type {
   QueryTextDialect,
   RegistrySnapshot,
   ViewSettings,
-} from "./editor/queryIr";
+} from "./query";
 import type {
   BacklinkFilterContext,
   BacklinkFilterTarget,
@@ -501,7 +501,7 @@ export interface Backend {
     lane?: string,
     explain?: boolean,
     scope?: QueryPageScope,
-    pageMatchScope?: import("./editor/queryIr").FriendlyPageMatchScope,
+    pageMatchScope?: import("./query").FriendlyPageMatchScope,
     views?: { page: ViewSettings; block: ViewSettings },
     transliteration?: boolean
   ): Promise<QueryExecution>;

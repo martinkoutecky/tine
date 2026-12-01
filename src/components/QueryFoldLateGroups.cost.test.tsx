@@ -10,7 +10,7 @@ import { backend } from "../backend";
 import { resetStore } from "../document";
 import { selectBlock } from "../actions";
 import { setDoc, type FeedPage, type Node as StoreNode } from "../document/model";
-import type { ParsedQuery, Source } from "../editor/queryIr";
+import type { ParsedQuery, Source } from "../query/queryIr";
 import { blockRunResult } from "../tests/queryReadingsTestkit";
 import { resetSharedQueryResultsForTests } from "../queryResultCache";
 import { resetNearObserverForTests } from "../lazyObserve";

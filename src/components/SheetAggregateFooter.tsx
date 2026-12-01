@@ -2,7 +2,7 @@ import { t } from "../i18n";
 import { Show, createEffect, createMemo, onCleanup, type Accessor, type JSX } from "solid-js";
 import { aggregate, AGGREGATE_FNS, AGGREGATE_LABELS, type AggregateFn } from "../sheet/aggregate";
 import type { FieldValue } from "../sheet/fields";
-import type { QueryAggFn } from "../editor/queryAggregate";
+import type { QueryAggFn } from "../query";
 import { setColumnAggregate } from "../sheet/mutations";
 import { aggregateFooterPinned, setAggregateFooterPinned, toggleAggregateFooterPinned } from "../sheet/selection";
 import type { SheetContainerOverlay } from "./SheetContainerOverlay";

@@ -29,7 +29,7 @@ import { resetSharedQueryResultsForTests } from "../queryResultCache";
 import { blockProperty, redo, resetStore, setRaw, undo } from "../document";
 import { doc, setDoc, type FeedPage, type Node as StoreNode } from "../document/model";
 import type { RefGroup } from "../types";
-import type { ExplainEmptyResult, ParsedQuery, Query, QueryResult, ViewSettings } from "../editor/queryIr";
+import type { ExplainEmptyResult, ParsedQuery, Query, QueryResult, ViewSettings } from "../query/queryIr";
 import { blockRunResult } from "../tests/queryReadingsTestkit";
 import { resetTabsToJournals } from "../router";
 import { tryFreezeGraphRewrite } from "../document/graphRewriteState";

@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 // @ts-expect-error: shared ESM catalog checker has no declaration file.
 import { checkCatalog } from "../../scripts/lib/i18n-catalog.mjs";
 import { msg, render, renderEnglish, setActiveLocale, t } from "./index";
-import { friendlySearchToDsl } from "../editor/searchQuery";
+import { friendlySearchToDsl } from "../query/searchQuery";
 import { initParser } from "../render/parse";
 
 it("explains unavailable storage and backup deletion risk in Chinese recovery text", async () => {
