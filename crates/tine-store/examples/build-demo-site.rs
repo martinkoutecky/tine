@@ -11,7 +11,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use tine_graph_features::guide::create_demo_graph;
+use tine_ops::guide::create_demo_graph;
 use tine_graph_features::publish::sheet_export_inputs;
 use tine_graph_features::publish_query::publish_live_with_sheets;
 use tine_graph_features::SheetExport;

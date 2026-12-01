@@ -34,7 +34,8 @@ mod fs {
     }
 }
 
-use tine_graph_features::{config, conflicts, guide, journals, pages};
+use tine_graph_features::{config, conflicts, journals, pages};
+use tine_ops::guide;
 use tine_ops::assets;
 use tine_ops::pdf::{Highlight, Position, Rect};
 use tine_ops::pdf_graph as pdf;
@@ -142,7 +143,7 @@ fn source_scan_guard_clients_touch_no_path() {
             include_str!("../src/pages/merge_payload.rs"),
         ),
         ("pdf", include_str!("../../tine-ops/src/pdf_graph.rs")),
-        ("guide", include_str!("../src/guide.rs")),
+        ("guide", include_str!("../../tine-ops/src/guide.rs")),
         ("print", include_str!("../src/print.rs")),
         ("publish", include_str!("../src/publish.rs")),
         ("render", include_str!("../src/render.rs")),

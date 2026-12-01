@@ -101,21 +101,6 @@ pub fn tine_graph_features::graph_read_wire::preview_block(&tine_store::store::W
 pub fn tine_graph_features::graph_read_wire::query_facets(&tine_store::store::WholeGraph, tine_store::store::FacetPolicy) -> alloc::vec::Vec<(alloc::string::String, alloc::vec::Vec<alloc::string::String>)>
 pub fn tine_graph_features::graph_read_wire::resolve_blocks(&tine_store::store::WholeGraph, &[alloc::string::String]) -> core::result::Result<alloc::vec::Vec<core::option::Option<tine_core::model::RefGroup>>, alloc::string::String>
 pub fn tine_graph_features::graph_read_wire::unlinked_refs(&tine_store::store::WholeGraph, &str) -> core::result::Result<alloc::sync::Arc<alloc::vec::Vec<tine_core::model::RefGroup>>, tine_store::store::QueryError>
-pub mod tine_graph_features::guide
-pub struct tine_graph_features::guide::GuideCopyResult
-pub tine_graph_features::guide::GuideCopyResult::copied_assets: alloc::vec::Vec<alloc::string::String>
-pub tine_graph_features::guide::GuideCopyResult::created: bool
-pub tine_graph_features::guide::GuideCopyResult::created_pages: alloc::vec::Vec<alloc::string::String>
-pub tine_graph_features::guide::GuideCopyResult::name: alloc::string::String
-pub tine_graph_features::guide::GuideCopyResult::skipped_pages: alloc::vec::Vec<alloc::string::String>
-impl core::clone::Clone for tine_graph_features::guide::GuideCopyResult
-pub fn tine_graph_features::guide::GuideCopyResult::clone(&self) -> tine_graph_features::guide::GuideCopyResult
-impl core::fmt::Debug for tine_graph_features::guide::GuideCopyResult
-pub fn tine_graph_features::guide::GuideCopyResult::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl serde_core::ser::Serialize for tine_graph_features::guide::GuideCopyResult
-pub fn tine_graph_features::guide::GuideCopyResult::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
-pub fn tine_graph_features::guide::copy_guide_into_graph(&tine_store::store::Store, &tine_store::page_host::binding::PageHost, &str) -> std::io::error::Result<tine_graph_features::guide::GuideCopyResult>
-pub fn tine_graph_features::guide::create_demo_graph(&std::path::Path, &str) -> core::result::Result<std::path::PathBuf, tine_store::store::OpenError>
 pub mod tine_graph_features::inventory_wire
 pub enum tine_graph_features::inventory_wire::ResolvedWire
 pub tine_graph_features::inventory_wire::ResolvedWire::Absent

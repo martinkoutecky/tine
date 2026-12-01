@@ -974,7 +974,7 @@ const CENSUS_CALL_SITES: &[&str] = &[
     "crates/tine-graph-features/src/conflicts.rs",
     "crates/tine-graph-features/src/journals.rs",
     "crates/tine-ops/src/pdf_graph.rs",
-    "crates/tine-graph-features/src/guide.rs",
+    "crates/tine-ops/src/guide.rs",
     "src-tauri/src/state.rs",
     "src-tauri/src/backup/restore.rs",
     "src-tauri/src/host_retirement.rs",

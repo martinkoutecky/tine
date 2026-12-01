@@ -400,7 +400,7 @@ pub(crate) async fn load_graph(
                 Some(binding_generation),
             )?;
             // A local, so the host guard drops before `slot` (E0597).
-            let copied = tine_graph_features::guide::copy_guide_into_graph(
+            let copied = tine_ops::guide::copy_guide_into_graph(
                 &slot.store,
                 slot.host_slot()?.running()?,
                 "Tine Guide",
@@ -976,7 +976,7 @@ fn create_graph_blocking(dir: String, name: String) -> Result<String, String> {
     if dir.is_empty() {
         return Err("no folder was chosen".into());
     }
-    let root = tine_graph_features::guide::create_demo_graph(Path::new(dir), &name)
+    let root = tine_ops::guide::create_demo_graph(Path::new(dir), &name)
         .map_err(graph_creation_error)?;
     Ok(root.display().to_string())
 }

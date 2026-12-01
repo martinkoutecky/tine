@@ -5,6 +5,7 @@
 //! It also holds the asset operations ([`assets`]), the graph stylesheet's
 //! creation ([`custom_css`]), graph verification ([`graph_verification`]) and
 //! the PDF operation ([`pdf_graph`]: reads, area images, highlight saves),
+//! the Guide's graph creation and copy ([`guide`]),
 //! which need the store (feature `store`, on by default).
 #[cfg(feature = "store")]
 pub mod assets;
@@ -12,6 +13,8 @@ pub mod assets;
 pub mod custom_css;
 #[cfg(feature = "store")]
 pub mod graph_verification;
+#[cfg(feature = "store")]
+pub mod guide;
 pub mod pdf;
 #[cfg(feature = "store")]
 pub mod pdf_graph;

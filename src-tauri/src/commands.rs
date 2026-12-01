@@ -382,10 +382,10 @@ pub(crate) fn guide_pages() -> Vec<tine_guide::GuidePage> {
 pub(crate) async fn copy_guide_into_graph(
     title: String,
     state: GraphContext<'_>,
-) -> Result<tine_graph_features::guide::GuideCopyResult, String> {
+) -> Result<tine_ops::guide::GuideCopyResult, String> {
     let slot = slot_for_context(&state)?;
     tauri::async_runtime::spawn_blocking(move || {
-        tine_graph_features::guide::copy_guide_into_graph(
+        tine_ops::guide::copy_guide_into_graph(
             &slot.store,
             slot.host_slot()?.running()?,
             &title,
