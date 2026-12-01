@@ -14,7 +14,7 @@ import { refreshReadsInFlight, trackRefreshRead } from "../../refreshReads";
 import type { PageDto } from "../../types";
 import { resetStore, setRaw } from "../index";
 import { loadRoutedPage } from "../workingSet";
-import { pendingDataRevision, REFRESH_HOLD_MAX_MS } from "./wiring";
+import { pendingDataRevision, REFRESH_HOLD_MAX_MS } from "../../changeKeys";
 import { bindTestHost, submittedPages } from "./wiring.test.support";
 
 function dto(name: string): PageDto & { id: string } {
