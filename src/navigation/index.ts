@@ -1,6 +1,7 @@
 // The one door that opens a page or a block somewhere: here, in a new tab (foreground or background), in the
 // other pane, or in the right sidebar. Every link, menu item and command that opens a page or block at a
-// destination calls `open`; the router, pane and sidebar verbs behind it are its backends.
+// destination calls `open`; the router, pane and sidebar verbs behind it are its backends. `current()` is the
+// focused pane's router, the one answer to which pane is current.
 //
 // GH #283: ONE modified-click decision for internal page/block links (`whereOf`), used by every surface (main
 // content, references, query results, search results, Favorites, Recent, namespaces), so destinations can only
@@ -113,3 +114,5 @@ function loadedBlock(id: string): OpenTarget {
 }
 
 export { linkAuxClick, linkMouseDown, middleClickMouseDown, open, whereOf, type OpenTarget, type Where };
+/** The focused pane's router: the current window's, or `windowId`'s. */
+export { focusedRouter as current } from "../panes";

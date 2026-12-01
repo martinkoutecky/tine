@@ -1,32 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  tabs,
-  activeId,
-  activeTab,
-  route,
   tabRoute,
-  openPage,
-  openFile,
-  openJournals,
-  openInNewTab,
-  focusBlock,
-  togglePin,
-  closeTab,
-  setActiveTab,
   sameRoute,
   resetTabsToJournals,
-  reopenClosedTab,
-  activateNextTab,
-  activatePrevTab,
-  openQueryInNewTab,
-  updateActiveQuery,
-  replaceActiveRoute,
 } from "./router";
 import { setNavReuseTabs } from "./navSettings";
 import { doc, setDoc } from "./document/model";
 import { flushPage, isDirty, resetStore } from "./document";
 import { bindTestHost } from "./document/host/wiring.test.support";
 import { backend } from "./backend";
+import { current as currentRouter } from "./navigation";
 
 // The router holds singleton tab state, so reset to a single unpinned journals
 // tab before each test. confirm() is stubbed true so closing pinned tabs (which
@@ -37,70 +20,70 @@ beforeEach(() => {
   setDoc({ byId: {}, pages: [], feed: [], loaded: false });
   // Unpin everything first so closeTab (which prompts for pinned tabs, via the
   // mock's window.confirm) takes the synchronous unpinned path during teardown.
-  for (const t of tabs()) if (t.pinned) togglePin(t.id);
-  while (tabs().length > 1) void closeTab(tabs()[tabs().length - 1].id);
-  setActiveTab(tabs()[0].id);
-  openJournals(); // reset its route in place
+  for (const t of currentRouter().tabs()) if (t.pinned) currentRouter().togglePin(t.id);
+  while (currentRouter().tabs().length > 1) void currentRouter().closeTab(currentRouter().tabs()[currentRouter().tabs().length - 1].id);
+  currentRouter().setActiveTab(currentRouter().tabs()[0].id);
+  currentRouter().openJournals(); // reset its route in place
 });
 
-const pinActive = () => togglePin(activeId());
+const pinActive = () => currentRouter().togglePin(currentRouter().activeId());
 
 it("does not close a tab after its confirmation outlives the graph binding", async () => {
-  openInNewTab({ kind: "page", name: "Pinned", pageKind: "page" }, true);
-  const id = activeId();
-  togglePin(id);
+  currentRouter().openInNewTab({ kind: "page", name: "Pinned", pageKind: "page" }, true);
+  const id = currentRouter().activeId();
+  currentRouter().togglePin(id);
   let finish!: (confirmed: boolean) => void;
   vi.spyOn(backend(), "confirm").mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
-  const pending = closeTab(id);
+  const pending = currentRouter().closeTab(id);
   resetStore();
   finish(true);
   await pending;
-  expect(tabs().some((tab) => tab.id === id)).toBe(true);
+  expect(currentRouter().tabs().some((tab) => tab.id === id)).toBe(true);
   vi.restoreAllMocks();
 });
 
 it("keeps a tab opened while pinned close confirmation is pending", async () => {
-  openInNewTab({ kind: "page", name: "Pinned", pageKind: "page" }, true);
-  const closingId = activeId();
-  togglePin(closingId);
+  currentRouter().openInNewTab({ kind: "page", name: "Pinned", pageKind: "page" }, true);
+  const closingId = currentRouter().activeId();
+  currentRouter().togglePin(closingId);
   let finish!: (confirmed: boolean) => void;
   vi.spyOn(backend(), "confirm").mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
-  const pending = closeTab(closingId);
-  openInNewTab({ kind: "page", name: "New", pageKind: "page" }, true);
-  const newId = activeId();
+  const pending = currentRouter().closeTab(closingId);
+  currentRouter().openInNewTab({ kind: "page", name: "New", pageKind: "page" }, true);
+  const newId = currentRouter().activeId();
   finish(true);
   await pending;
-  expect(tabs().some((tab) => tab.id === newId)).toBe(true);
-  expect(tabs().some((tab) => tab.id === closingId)).toBe(false);
+  expect(currentRouter().tabs().some((tab) => tab.id === newId)).toBe(true);
+  expect(currentRouter().tabs().some((tab) => tab.id === closingId)).toBe(false);
   vi.restoreAllMocks();
 });
 
 describe("independent empty query workspaces (GH #172)", () => {
   it("keeps same-timestamp empty query routes identity-distinct through edits, presentation, and tab history", () => {
     vi.spyOn(Date, "now").mockReturnValue(1_725_000_000_000);
-    const first = openQueryInNewTab("", "search", true);
-    const firstTab = activeId();
-    const second = openQueryInNewTab("", "search", true);
-    const secondTab = activeId();
+    const first = currentRouter().openQueryInNewTab("", "search", true);
+    const firstTab = currentRouter().activeId();
+    const second = currentRouter().openQueryInNewTab("", "search", true);
+    const secondTab = currentRouter().activeId();
     expect(first.id).not.toBe(second.id);
     expect(sameRoute(first, second)).toBe(false);
 
-    setActiveTab(firstTab);
-    updateActiveQuery({ source: "alpha", presentation: "table" });
-    expect(route()).toMatchObject({ id: first.id, source: "alpha", presentation: "table" });
-    expect(activeTab().history).toHaveLength(1);
-    setActiveTab(secondTab);
-    expect(route()).toMatchObject({ id: second.id, source: "", presentation: "search" });
-    expect(activeTab().history).toHaveLength(1);
+    currentRouter().setActiveTab(firstTab);
+    currentRouter().updateActiveQuery({ source: "alpha", presentation: "table" });
+    expect(currentRouter().route()).toMatchObject({ id: first.id, source: "alpha", presentation: "table" });
+    expect(currentRouter().activeTab().history).toHaveLength(1);
+    currentRouter().setActiveTab(secondTab);
+    expect(currentRouter().route()).toMatchObject({ id: second.id, source: "", presentation: "search" });
+    expect(currentRouter().activeTab().history).toHaveLength(1);
     vi.restoreAllMocks();
   });
 });
 
 describe("a query workspace edit is validated as one atomic patch (og E, master P5C)", () => {
   it("refuses an unreadable display, presentation or membership without touching the route", () => {
-    openQueryInNewTab("alpha", "search", true);
-    updateActiveQuery({ pageDisplay: { columns: ["prop:owner"] } });
-    const before = JSON.stringify(route());
+    currentRouter().openQueryInNewTab("alpha", "search", true);
+    currentRouter().updateActiveQuery({ pageDisplay: { columns: ["prop:owner"] } });
+    const before = JSON.stringify(currentRouter().route());
     for (const bad of [
       { pageDisplay: { columns: ["bad;name"] } },
       { blockDisplay: { sort: [["priority", "sideways"]] } },
@@ -111,22 +94,22 @@ describe("a query workspace edit is validated as one atomic patch (og E, master 
       { pageMatchScope: "both-and-more" },
       { sourceKind: "sql" },
     ]) {
-      updateActiveQuery(bad as never);
-      expect(JSON.stringify(route()), JSON.stringify(bad)).toBe(before);
+      currentRouter().updateActiveQuery(bad as never);
+      expect(JSON.stringify(currentRouter().route()), JSON.stringify(bad)).toBe(before);
     }
   });
 
   it("keeps an untouched draft, clears on explicit undefined, and stores fresh normalized copies", () => {
-    openQueryInNewTab("alpha", "search", true);
-    updateActiveQuery({ pageDisplay: {}, blockDisplay: { columns: ["state"] } });
-    updateActiveQuery({ source: "beta" });
-    expect(route()).toMatchObject({ source: "beta", pageDisplay: {}, blockDisplay: { columns: ["state"] } });
+    currentRouter().openQueryInNewTab("alpha", "search", true);
+    currentRouter().updateActiveQuery({ pageDisplay: {}, blockDisplay: { columns: ["state"] } });
+    currentRouter().updateActiveQuery({ source: "beta" });
+    expect(currentRouter().route()).toMatchObject({ source: "beta", pageDisplay: {}, blockDisplay: { columns: ["state"] } });
     const columns = ["prop:a"];
-    updateActiveQuery({ pageDisplay: { columns } });
+    currentRouter().updateActiveQuery({ pageDisplay: { columns } });
     columns.push("prop:b");
-    expect(route()).toMatchObject({ pageDisplay: { columns: ["prop:a"] } });
-    updateActiveQuery({ blockDisplay: undefined, pageMatchScope: "both" });
-    const now = route();
+    expect(currentRouter().route()).toMatchObject({ pageDisplay: { columns: ["prop:a"] } });
+    currentRouter().updateActiveQuery({ blockDisplay: undefined, pageMatchScope: "both" });
+    const now = currentRouter().route();
     expect(Object.hasOwn(now, "blockDisplay")).toBe(false);
     expect(now).toMatchObject({ pageMatchScope: "both" });
   });
@@ -134,83 +117,83 @@ describe("a query workspace edit is validated as one atomic patch (og E, master 
 
 describe("reuse already-open tabs on user navigation", () => {
   it("edits a virtual query in one stable history entry and can materialize it in place", () => {
-    openQueryInNewTab("alpha", "search", true);
-    const queryTab = activeTab();
-    const original = route();
+    currentRouter().openQueryInNewTab("alpha", "search", true);
+    const queryTab = currentRouter().activeTab();
+    const original = currentRouter().route();
     expect(original).toMatchObject({ kind: "query", source: "alpha", presentation: "search" });
 
-    updateActiveQuery({ source: "alpha -draft" });
-    updateActiveQuery({ presentation: "table" });
+    currentRouter().updateActiveQuery({ source: "alpha -draft" });
+    currentRouter().updateActiveQuery({ presentation: "table" });
 
-    expect(activeTab().history).toHaveLength(1);
-    expect(route()).toMatchObject({
+    expect(currentRouter().activeTab().history).toHaveLength(1);
+    expect(currentRouter().route()).toMatchObject({
       kind: "query",
       id: original.kind === "query" ? original.id : "",
       source: "alpha -draft",
       presentation: "table",
     });
 
-    replaceActiveRoute({ kind: "page", name: "Saved search", pageKind: "page" });
-    expect(activeId()).toBe(queryTab.id);
-    expect(activeTab().history).toEqual([{ kind: "page", name: "Saved search", pageKind: "page" }]);
+    currentRouter().replaceActiveRoute({ kind: "page", name: "Saved search", pageKind: "page" });
+    expect(currentRouter().activeId()).toBe(queryTab.id);
+    expect(currentRouter().activeTab().history).toEqual([{ kind: "page", name: "Saved search", pageKind: "page" }]);
   });
 
   it("sticky navigation to a route already open in another pinned tab focuses it without changing the active tab's content", () => {
     pinActive();
-    const journalsId = activeId();
-    openInNewTab({ kind: "page", name: "Draft", pageKind: "page" }, true);
-    const draftId = activeId();
+    const journalsId = currentRouter().activeId();
+    currentRouter().openInNewTab({ kind: "page", name: "Draft", pageKind: "page" }, true);
+    const draftId = currentRouter().activeId();
 
-    openJournals();
+    currentRouter().openJournals();
 
-    expect(activeId()).toBe(journalsId);
-    expect(tabs().length).toBe(2);
-    expect(tabRoute(tabs().find((t) => t.id === draftId)!)).toEqual({
+    expect(currentRouter().activeId()).toBe(journalsId);
+    expect(currentRouter().tabs().length).toBe(2);
+    expect(tabRoute(currentRouter().tabs().find((t) => t.id === draftId)!)).toEqual({
       kind: "page",
       name: "Draft",
       pageKind: "page",
     });
-    expect(tabRoute(tabs().find((t) => t.id === journalsId)!)).toEqual({ kind: "journals" });
+    expect(tabRoute(currentRouter().tabs().find((t) => t.id === journalsId)!)).toEqual({ kind: "journals" });
   });
 
   it("prefers the first matching tab in strip order", () => {
-    openInNewTab({ kind: "page", name: "Target", pageKind: "page" }, true);
-    const firstTargetId = activeId();
-    togglePin(firstTargetId);
-    openInNewTab({ kind: "page", name: "Target", pageKind: "page" }, true);
-    openInNewTab({ kind: "page", name: "Other", pageKind: "page" }, true);
+    currentRouter().openInNewTab({ kind: "page", name: "Target", pageKind: "page" }, true);
+    const firstTargetId = currentRouter().activeId();
+    currentRouter().togglePin(firstTargetId);
+    currentRouter().openInNewTab({ kind: "page", name: "Target", pageKind: "page" }, true);
+    currentRouter().openInNewTab({ kind: "page", name: "Other", pageKind: "page" }, true);
 
-    openPage("Target");
+    currentRouter().openPage("Target");
 
-    expect(activeId()).toBe(firstTargetId);
+    expect(currentRouter().activeId()).toBe(firstTargetId);
   });
 
   it("toggle OFF restores duplicate/replace behavior", () => {
     setNavReuseTabs(false);
     pinActive();
-    const journalsId = activeId();
-    openInNewTab({ kind: "page", name: "Draft", pageKind: "page" }, true);
-    const draftId = activeId();
+    const journalsId = currentRouter().activeId();
+    currentRouter().openInNewTab({ kind: "page", name: "Draft", pageKind: "page" }, true);
+    const draftId = currentRouter().activeId();
 
-    openJournals();
+    currentRouter().openJournals();
 
-    expect(activeId()).toBe(draftId);
-    expect(tabs().length).toBe(2);
-    expect(tabRoute(tabs().find((t) => t.id === draftId)!)).toEqual({ kind: "journals" });
-    expect(tabRoute(tabs().find((t) => t.id === journalsId)!)).toEqual({ kind: "journals" });
+    expect(currentRouter().activeId()).toBe(draftId);
+    expect(currentRouter().tabs().length).toBe(2);
+    expect(tabRoute(currentRouter().tabs().find((t) => t.id === draftId)!)).toEqual({ kind: "journals" });
+    expect(tabRoute(currentRouter().tabs().find((t) => t.id === journalsId)!)).toEqual({ kind: "journals" });
   });
 
   it("inPlace navigation never retargets to another tab", () => {
-    openInNewTab({ kind: "page", name: "Target", pageKind: "page" }, true);
-    const existingTargetId = activeId();
-    setActiveTab(tabs()[0].id);
-    const sourceId = activeId();
+    currentRouter().openInNewTab({ kind: "page", name: "Target", pageKind: "page" }, true);
+    const existingTargetId = currentRouter().activeId();
+    currentRouter().setActiveTab(currentRouter().tabs()[0].id);
+    const sourceId = currentRouter().activeId();
 
-    openPage("Target", "page", { inPlace: true });
+    currentRouter().openPage("Target", "page", { inPlace: true });
 
-    expect(activeId()).toBe(sourceId);
-    expect(activeId()).not.toBe(existingTargetId);
-    expect(tabRoute(activeTab())).toEqual({ kind: "page", name: "Target", pageKind: "page" });
+    expect(currentRouter().activeId()).toBe(sourceId);
+    expect(currentRouter().activeId()).not.toBe(existingTargetId);
+    expect(tabRoute(currentRouter().activeTab())).toEqual({ kind: "page", name: "Target", pageKind: "page" });
   });
 
   it("zoom navigation never retargets to another tab", async () => {
@@ -220,17 +203,17 @@ describe("reuse already-open tabs on user navigation", () => {
       feed: ["Target"], loaded: true,
     });
     const zoomed = { kind: "page" as const, name: "Target", pageKind: "page" as const, path: "pages/Target.md", block: "block-zoom" };
-    openInNewTab(zoomed, true);
-    const existingZoomId = activeId();
-    setActiveTab(tabs()[0].id);
-    openPage("Other");
-    const sourceId = activeId();
+    currentRouter().openInNewTab(zoomed, true);
+    const existingZoomId = currentRouter().activeId();
+    currentRouter().setActiveTab(currentRouter().tabs()[0].id);
+    currentRouter().openPage("Other");
+    const sourceId = currentRouter().activeId();
 
-    focusBlock("block-zoom");
+    currentRouter().focusBlock("block-zoom");
 
-    expect(activeId()).toBe(sourceId);
-    expect(activeId()).not.toBe(existingZoomId);
-    await vi.waitFor(() => expect(route()).toEqual(zoomed));
+    expect(currentRouter().activeId()).toBe(sourceId);
+    expect(currentRouter().activeId()).not.toBe(existingZoomId);
+    await vi.waitFor(() => expect(currentRouter().route()).toEqual(zoomed));
   });
 
   it("zooming into a fresh block writes nothing: the route names the live block, not a stamped id", async () => {
@@ -258,9 +241,9 @@ describe("reuse already-open tabs on user navigation", () => {
       loaded: true,
     });
 
-    focusBlock("bfresh-route");
+    currentRouter().focusBlock("bfresh-route");
 
-    expect(route()).toEqual({
+    expect(currentRouter().route()).toEqual({
       kind: "page",
       name: "Target",
       pageKind: "page",
@@ -278,83 +261,83 @@ describe("reuse already-open tabs on user navigation", () => {
 
   it("explicit new-tab navigation still duplicates", () => {
     const target = { kind: "page" as const, name: "Target", pageKind: "page" as const };
-    openInNewTab(target, true);
-    setActiveTab(tabs()[0].id);
-    const sourceId = activeId();
+    currentRouter().openInNewTab(target, true);
+    currentRouter().setActiveTab(currentRouter().tabs()[0].id);
+    const sourceId = currentRouter().activeId();
 
-    openInNewTab(target);
+    currentRouter().openInNewTab(target);
 
-    expect(activeId()).toBe(sourceId);
-    expect(tabs().filter((t) => sameRoute(tabRoute(t), target))).toHaveLength(2);
+    expect(currentRouter().activeId()).toBe(sourceId);
+    expect(currentRouter().tabs().filter((t) => sameRoute(tabRoute(t), target))).toHaveLength(2);
   });
 
   it("navigating to the current route is a no-op", () => {
-    openPage("Current");
-    const id = activeId();
-    const historyLength = activeTab().history.length;
+    currentRouter().openPage("Current");
+    const id = currentRouter().activeId();
+    const historyLength = currentRouter().activeTab().history.length;
 
-    openPage("Current");
+    currentRouter().openPage("Current");
 
-    expect(activeId()).toBe(id);
-    expect(activeTab().history).toHaveLength(historyLength);
-    expect(route()).toEqual({ kind: "page", name: "Current", pageKind: "page" });
+    expect(currentRouter().activeId()).toBe(id);
+    expect(currentRouter().activeTab().history).toHaveLength(historyLength);
+    expect(currentRouter().route()).toEqual({ kind: "page", name: "Current", pageKind: "page" });
   });
 });
 
 describe("sticky (pinned) tabs", () => {
   it("a user navigation from a pinned tab opens a new FOREGROUND tab, leaving the pinned view", () => {
     pinActive();
-    const pinnedId = activeId();
-    expect(activeTab().pinned).toBe(true);
+    const pinnedId = currentRouter().activeId();
+    expect(currentRouter().activeTab().pinned).toBe(true);
 
-    openPage("Some Page");
+    currentRouter().openPage("Some Page");
 
     // A new tab was created and focused; the pinned tab still shows journals.
-    expect(tabs().length).toBe(2);
-    expect(activeId()).not.toBe(pinnedId);
-    expect(activeTab().pinned).toBe(false);
-    expect(route()).toEqual({ kind: "page", name: "Some Page", pageKind: "page" });
-    const pinned = tabs().find((t) => t.id === pinnedId)!;
+    expect(currentRouter().tabs().length).toBe(2);
+    expect(currentRouter().activeId()).not.toBe(pinnedId);
+    expect(currentRouter().activeTab().pinned).toBe(false);
+    expect(currentRouter().route()).toEqual({ kind: "page", name: "Some Page", pageKind: "page" });
+    const pinned = currentRouter().tabs().find((t) => t.id === pinnedId)!;
     expect(tabRoute(pinned)).toEqual({ kind: "journals" });
   });
 
   it("an UNPINNED tab navigates in place (no new tab)", () => {
-    openPage("Page A");
-    expect(tabs().length).toBe(1);
-    expect(route()).toEqual({ kind: "page", name: "Page A", pageKind: "page" });
+    currentRouter().openPage("Page A");
+    expect(currentRouter().tabs().length).toBe(1);
+    expect(currentRouter().route()).toEqual({ kind: "page", name: "Page A", pageKind: "page" });
   });
 
   it("navigating to the route the pinned tab already shows is a no-op (no stray tab)", () => {
-    openPage("Repeat");
+    currentRouter().openPage("Repeat");
     pinActive();
-    openPage("Repeat"); // same route → no redirect, no new tab
-    expect(tabs().length).toBe(1);
+    currentRouter().openPage("Repeat"); // same route → no redirect, no new tab
+    expect(currentRouter().tabs().length).toBe(1);
   });
 
   it("inPlace navigation overrides stickiness (used by graph switch / post-delete)", () => {
     pinActive();
-    openJournals({ inPlace: true });
-    expect(tabs().length).toBe(1);
-    expect(activeTab().pinned).toBe(true);
+    currentRouter().openJournals({ inPlace: true });
+    expect(currentRouter().tabs().length).toBe(1);
+    expect(currentRouter().activeTab().pinned).toBe(true);
   });
 
   it("closing a pinned tab asks first and respects the answer", async () => {
-    openInNewTab({ kind: "page", name: "Keep", pageKind: "page" }, true);
-    const id = activeId();
-    togglePin(id);
+    currentRouter().openInNewTab({ kind: "page", name: "Keep", pageKind: "page" }, true);
+    const id = currentRouter().activeId();
+    currentRouter().togglePin(id);
     vi.stubGlobal("confirm", () => false); // backend.confirm → mock → window.confirm
-    await closeTab(id);
-    expect(tabs().some((t) => t.id === id)).toBe(true); // cancelled → still open
+    await currentRouter().closeTab(id);
+    expect(currentRouter().tabs().some((t) => t.id === id)).toBe(true); // cancelled → still open
     vi.stubGlobal("confirm", () => true);
-    await closeTab(id);
-    expect(tabs().some((t) => t.id === id)).toBe(false); // confirmed → closed
+    await currentRouter().closeTab(id);
+    expect(currentRouter().tabs().some((t) => t.id === id)).toBe(false); // confirmed → closed
   });
 });
 
 describe("path-pinned routes (#21 — reach a duplicate-day stray)", () => {
   it("openFile pins the route to a specific file path", () => {
-    openFile("journals/Friday, 26-06-2026.org", "Friday, 26-06-2026", "journal");
-    expect(route()).toEqual({
+    currentRouter().openFile("journals/Friday, 26-06-2026.org", "Friday, 26-06-2026", "journal");
+    expect(currentRouter().route()).toEqual({
       kind: "page",
       name: "Friday, 26-06-2026",
       pageKind: "journal",
@@ -376,11 +359,11 @@ describe("path-pinned routes (#21 — reach a duplicate-day stray)", () => {
   });
 
   it("navigating from a name route to the same name pinned to a file is NOT a no-op", () => {
-    openPage("Friday, 26-06-2026", "journal");
-    expect(route().kind).toBe("page");
-    openFile("journals/Friday, 26-06-2026.org", "Friday, 26-06-2026", "journal");
+    currentRouter().openPage("Friday, 26-06-2026", "journal");
+    expect(currentRouter().route().kind).toBe("page");
+    currentRouter().openFile("journals/Friday, 26-06-2026.org", "Friday, 26-06-2026", "journal");
     // The path-pinned route is distinct, so it actually navigates (new history entry).
-    expect((route() as { path?: string }).path).toBe("journals/Friday, 26-06-2026.org");
+    expect((currentRouter().route() as { path?: string }).path).toBe("journals/Friday, 26-06-2026.org");
   });
 
   it("retains the loaded physical owner while zooming into and back out of a block", async () => {
@@ -399,17 +382,17 @@ describe("path-pinned routes (#21 — reach a duplicate-day stray)", () => {
       feed: ["Twin"],
       loaded: true,
     });
-    openFile(path, "Twin", "page");
+    currentRouter().openFile(path, "Twin", "page");
 
-    focusBlock(id);
+    currentRouter().focusBlock(id);
     // GH #373 + browsing-never-writes: a UUID-shaped runtime key is a locator for
     // this session only; zooming neither stamps an id:: nor mints one.
-    expect(route()).toEqual({ kind: "page", name: "Twin", pageKind: "page", path, block: id });
+    expect(currentRouter().route()).toEqual({ kind: "page", name: "Twin", pageKind: "page", path, block: id });
     expect(doc.byId[id].raw).toBe("Client B");
     expect(random).not.toHaveBeenCalled();
 
-    focusBlock(null);
-    expect(route()).toEqual({ kind: "page", name: "Twin", pageKind: "page", path });
+    currentRouter().focusBlock(null);
+    expect(currentRouter().route()).toEqual({ kind: "page", name: "Twin", pageKind: "page", path });
     random.mockRestore();
   });
 });
@@ -417,93 +400,93 @@ describe("path-pinned routes (#21 — reach a duplicate-day stray)", () => {
 describe("pinned-left ordering", () => {
   it("pinning moves the tab to the right end of the pinned group; pinned stay left", () => {
     // Three tabs: [journals, A, B], A active.
-    openInNewTab({ kind: "page", name: "A", pageKind: "page" });
-    openInNewTab({ kind: "page", name: "B", pageKind: "page" });
-    const aId = tabs()[1].id;
-    setActiveTab(aId);
+    currentRouter().openInNewTab({ kind: "page", name: "A", pageKind: "page" });
+    currentRouter().openInNewTab({ kind: "page", name: "B", pageKind: "page" });
+    const aId = currentRouter().tabs()[1].id;
+    currentRouter().setActiveTab(aId);
 
-    togglePin(aId); // pin A → should slide to the front (boundary = index 0)
-    expect(tabs()[0].id).toBe(aId);
-    expect(tabs()[0].pinned).toBe(true);
+    currentRouter().togglePin(aId); // pin A → should slide to the front (boundary = index 0)
+    expect(currentRouter().tabs()[0].id).toBe(aId);
+    expect(currentRouter().tabs()[0].pinned).toBe(true);
 
     // Pin B too → it goes to the end of the pinned group (rightmost pinned).
-    const bId = tabs().find((t) => tabRoute(t).kind === "page" && (tabRoute(t) as any).name === "B")!.id;
-    togglePin(bId);
-    const pinnedIds = tabs().filter((t) => t.pinned).map((t) => t.id);
+    const bId = currentRouter().tabs().find((t) => tabRoute(t).kind === "page" && (tabRoute(t) as any).name === "B")!.id;
+    currentRouter().togglePin(bId);
+    const pinnedIds = currentRouter().tabs().filter((t) => t.pinned).map((t) => t.id);
     expect(pinnedIds).toEqual([aId, bId]); // A then B, all to the left
-    expect(tabs().every((t, i) => (t.pinned ? i < pinnedIds.length : true))).toBe(true);
+    expect(currentRouter().tabs().every((t, i) => (t.pinned ? i < pinnedIds.length : true))).toBe(true);
   });
 
   it("unpinning moves the tab to the left end of the unpinned group", () => {
-    openInNewTab({ kind: "page", name: "X", pageKind: "page" });
-    const xId = tabs().find((t) => tabRoute(t).kind === "page" && (tabRoute(t) as any).name === "X")!.id;
-    togglePin(xId); // X pinned, now leftmost
-    expect(tabs()[0].id).toBe(xId);
-    togglePin(xId); // unpin → boundary = first unpinned slot (index 0 here, journals follows)
-    expect(tabs()[0].id).toBe(xId);
-    expect(tabs()[0].pinned).toBe(false);
+    currentRouter().openInNewTab({ kind: "page", name: "X", pageKind: "page" });
+    const xId = currentRouter().tabs().find((t) => tabRoute(t).kind === "page" && (tabRoute(t) as any).name === "X")!.id;
+    currentRouter().togglePin(xId); // X pinned, now leftmost
+    expect(currentRouter().tabs()[0].id).toBe(xId);
+    currentRouter().togglePin(xId); // unpin → boundary = first unpinned slot (index 0 here, journals follows)
+    expect(currentRouter().tabs()[0].id).toBe(xId);
+    expect(currentRouter().tabs()[0].pinned).toBe(false);
   });
 });
 
 describe("graph switch tab reset", () => {
   it("collapses every tab to a single fresh journals tab", () => {
-    openPage("Page A");
-    openInNewTab({ kind: "page", name: "Page B", pageKind: "page" });
+    currentRouter().openPage("Page A");
+    currentRouter().openInNewTab({ kind: "page", name: "Page B", pageKind: "page" });
     pinActive(); // pin one for good measure
-    expect(tabs().length).toBeGreaterThan(1);
+    expect(currentRouter().tabs().length).toBeGreaterThan(1);
 
     resetTabsToJournals();
 
-    expect(tabs().length).toBe(1);
-    expect(tabs()[0].pinned).toBe(false);
-    expect(route()).toEqual({ kind: "journals" });
-    expect(activeId()).toBe(tabs()[0].id);
+    expect(currentRouter().tabs().length).toBe(1);
+    expect(currentRouter().tabs()[0].pinned).toBe(false);
+    expect(currentRouter().route()).toEqual({ kind: "journals" });
+    expect(currentRouter().activeId()).toBe(currentRouter().tabs()[0].id);
   });
 });
 
 describe("reopen closed tab (Ctrl+Shift+T)", () => {
   it("restores the most-recently-closed tab's route and focuses it", async () => {
-    openInNewTab({ kind: "page", name: "Gamma", pageKind: "page" }, true);
-    const gammaId = activeId();
-    expect(route()).toEqual({ kind: "page", name: "Gamma", pageKind: "page" });
+    currentRouter().openInNewTab({ kind: "page", name: "Gamma", pageKind: "page" }, true);
+    const gammaId = currentRouter().activeId();
+    expect(currentRouter().route()).toEqual({ kind: "page", name: "Gamma", pageKind: "page" });
 
-    await closeTab(gammaId);
-    expect(tabs().some((t) => t.id === gammaId)).toBe(false);
+    await currentRouter().closeTab(gammaId);
+    expect(currentRouter().tabs().some((t) => t.id === gammaId)).toBe(false);
 
-    reopenClosedTab();
-    expect(route()).toEqual({ kind: "page", name: "Gamma", pageKind: "page" });
-    expect(activeTab().pinned).toBe(false);
+    currentRouter().reopenClosedTab();
+    expect(currentRouter().route()).toEqual({ kind: "page", name: "Gamma", pageKind: "page" });
+    expect(currentRouter().activeTab().pinned).toBe(false);
   });
 
   it("reopens most-recent first (LIFO)", async () => {
-    openInNewTab({ kind: "page", name: "One", pageKind: "page" }, true);
-    const oneId = activeId();
-    openInNewTab({ kind: "page", name: "Two", pageKind: "page" }, true);
-    const twoId = activeId();
+    currentRouter().openInNewTab({ kind: "page", name: "One", pageKind: "page" }, true);
+    const oneId = currentRouter().activeId();
+    currentRouter().openInNewTab({ kind: "page", name: "Two", pageKind: "page" }, true);
+    const twoId = currentRouter().activeId();
 
-    await closeTab(oneId);
-    await closeTab(twoId);
+    await currentRouter().closeTab(oneId);
+    await currentRouter().closeTab(twoId);
 
-    reopenClosedTab(); // Two was closed last → comes back first
-    expect(route()).toEqual({ kind: "page", name: "Two", pageKind: "page" });
-    reopenClosedTab(); // then One
-    expect(route()).toEqual({ kind: "page", name: "One", pageKind: "page" });
+    currentRouter().reopenClosedTab(); // Two was closed last → comes back first
+    expect(currentRouter().route()).toEqual({ kind: "page", name: "Two", pageKind: "page" });
+    currentRouter().reopenClosedTab(); // then One
+    expect(currentRouter().route()).toEqual({ kind: "page", name: "One", pageKind: "page" });
   });
 });
 
 describe("browser-style tab cycling (Ctrl+PgDn / Ctrl+PgUp)", () => {
   it("moves to the next / previous tab and wraps around", () => {
     // journals (idx0) + A (idx1) + B (idx2); B is active (last opened, foreground).
-    openInNewTab({ kind: "page", name: "A", pageKind: "page" }, true);
-    openInNewTab({ kind: "page", name: "B", pageKind: "page" }, true);
-    const ids = tabs().map((t) => t.id);
-    expect(activeId()).toBe(ids[2]);
+    currentRouter().openInNewTab({ kind: "page", name: "A", pageKind: "page" }, true);
+    currentRouter().openInNewTab({ kind: "page", name: "B", pageKind: "page" }, true);
+    const ids = currentRouter().tabs().map((t) => t.id);
+    expect(currentRouter().activeId()).toBe(ids[2]);
 
-    activateNextTab(); // wraps to first
-    expect(activeId()).toBe(ids[0]);
-    activatePrevTab(); // wraps back to last
-    expect(activeId()).toBe(ids[2]);
-    activatePrevTab();
-    expect(activeId()).toBe(ids[1]);
+    currentRouter().activateNextTab(); // wraps to first
+    expect(currentRouter().activeId()).toBe(ids[0]);
+    currentRouter().activatePrevTab(); // wraps back to last
+    expect(currentRouter().activeId()).toBe(ids[2]);
+    currentRouter().activatePrevTab();
+    expect(currentRouter().activeId()).toBe(ids[1]);
   });
 });

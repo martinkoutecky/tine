@@ -3,12 +3,13 @@ import { commandDefaults, paletteCommands, runGlobalCommand } from "./keybinding
 import { loadSingle } from "./document/workingSet";
 import { resetStore } from "./document";
 import { clearSelection, selectBlock } from "./actions";
-import { openPage, resolveRouteBlock, route } from "./router";
+import { resolveRouteBlock } from "./router";
 import { editingId, endEdit, startEditing } from "./editorController";
 import { focusPane, layoutPaneIds, paneRouter, resetPaneLayoutToSingle, splitRootAtEdge } from "./panes";
 import { initParser } from "./render/parse";
 import { zoomInOnTarget, zoomOutOneLevel } from "./zoomCommands";
 import { zoomedBlock } from "./ui";
+import { current } from "./navigation";
 
 beforeAll(() => initParser());
 afterEach(() => { vi.useRealTimers(); endEdit("blur"); clearSelection(); resetPaneLayoutToSingle(); resetStore(); vi.restoreAllMocks(); });
@@ -20,7 +21,7 @@ function load(name = "Zoomy") {
     leaf("other"),
   ] } as never);
 }
-const zoomedKey = (r = route()) => resolveRouteBlock(r);
+const zoomedKey = (r = current().route()) => resolveRouteBlock(r);
 
 it("lists Zoom in on block and Zoom out one level as unbound commands in the palette (GH #799)", () => {
   const rows = Object.fromEntries(commandDefaults().map((c) => [c.id, c]));
@@ -33,7 +34,7 @@ it("lists Zoom in on block and Zoom out one level as unbound commands in the pal
 
 it("zooms into the selected block and out one level at a time, down to the page, then stops", () => {
   load();
-  openPage("Zoomy", "page");
+  current().openPage("Zoomy", "page");
   selectBlock("deep");
   expect(runGlobalCommand("editor/zoom-in")).toBe(true);
   expect(zoomedKey()).toBe("deep");
@@ -43,18 +44,18 @@ it("zooms into the selected block and out one level at a time, down to the page,
   runGlobalCommand("editor/zoom-out");
   expect(zoomedKey()).toBe("top");
   runGlobalCommand("editor/zoom-out");
-  expect(route()).toMatchObject({ kind: "page", name: "Zoomy" });
-  expect(route()).not.toHaveProperty("block");
+  expect(current().route()).toMatchObject({ kind: "page", name: "Zoomy" });
+  expect(current().route()).not.toHaveProperty("block");
   expect(zoomedKey()).toBeNull();
-  const before = route();
+  const before = current().route();
   expect(zoomOutOneLevel()).toBe(false); // at the page: nothing to do, nothing changes
-  expect(route()).toBe(before);
+  expect(current().route()).toBe(before);
 });
 
 it("zooms into the block being edited and keeps the caret in it", () => {
   vi.useFakeTimers();
   load();
-  openPage("Zoomy", "page");
+  current().openPage("Zoomy", "page");
   startEditing("mid", 2, null, "main");
   expect(zoomInOnTarget()).toBe(true);
   expect(zoomedKey()).toBe("mid");
@@ -69,14 +70,14 @@ it("zooms into the block being edited and keeps the caret in it", () => {
 
 it("without a target, Zoom in toasts and does not navigate", () => {
   load();
-  openPage("Zoomy", "page");
+  current().openPage("Zoomy", "page");
   expect(zoomInOnTarget()).toBe(false);
   expect(zoomedKey()).toBeNull();
 });
 
 it("acts on the pane that holds the block, not on a bystander pane (routed page, split view)", () => {
   load();
-  openPage("Zoomy", "page");
+  current().openPage("Zoomy", "page");
   const right = splitRootAtEdge("right")!;
   paneRouter(right).openPage("Zoomy", "page");
   focusPane(right);
@@ -91,7 +92,7 @@ it("acts on the pane that holds the block, not on a bystander pane (routed page,
 
 it("a block edited in the right sidebar zooms the focused pane, like its bullet", () => {
   load();
-  openPage("Zoomy", "page");
+  current().openPage("Zoomy", "page");
   startEditing("deeper", 0, null, "sidebar:test");
   runGlobalCommand("editor/zoom-in");
   expect(zoomedKey()).toBe("deeper");

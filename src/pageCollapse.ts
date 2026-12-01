@@ -1,10 +1,10 @@
 import { pageRoots, setCollapsedTrees } from "./document";
-import { focusedRouter } from "./panes";
+import { current as currentRouter } from "./navigation";
 import { resolveRouteBlock } from "./router";
 import { appNow, journalTitle } from "./journal";
 
 function currentRoots(): string[] {
-  const route = focusedRouter().route();
+  const route = currentRouter().route();
   // OG falls back to date/today in the journal feed, rather than folding every
   // loaded historical day merely because it is visible in the same feed.
   if (route.kind === "journals") return [...pageRoots(journalTitle(appNow()))];

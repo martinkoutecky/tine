@@ -18,7 +18,8 @@ import { bindTestHost } from "./document/host/wiring.test.support";
 import { setGraphMeta, bumpGraphEpoch } from "./graphSession";
 import { setToasts, toasts } from "./toasts";
 import { invalidateBinding } from "./binding";
-import { focusedRouter, resetPaneLayoutToSingle, splitPane, focusPane, paneRouter } from "./panes";
+import { resetPaneLayoutToSingle, splitPane, focusPane, paneRouter } from "./panes";
+import { current as currentRouter } from "./navigation";
 const id = "11111111-1111-4111-8111-111111111111";
 const root = "/fixture";
 const dto = { id: "pages/日本.md", name: "日本", kind: "page" as const, title: "日本", pre_block: null,
@@ -61,14 +62,14 @@ describe("GH #181 literal menu and navigation boundaries", () => {
   it("navigates an existing external page in the real focused router without saving", async () => {
     const api = await setup(); const save = vi.spyOn(api, "pageSubmit");
     await openTineLink({ kind: "url", url: pageLink(dto.name, id) });
-    expect(focusedRouter().route()).toMatchObject({ kind: "page", name: dto.name, path: dto.id });
+    expect(currentRouter().route()).toMatchObject({ kind: "page", name: dto.name, path: dto.id });
     expect(save).not.toHaveBeenCalled(); expect(isDirty(dto.name)).toBe(false);
   });
   it("opens a block by UUID with a zoom route, never changing collapsed content", async () => {
     const api = await setup(); const save = vi.spyOn(api, "pageSubmit");
     vi.mocked(api.tineLinks!.scanKnownGraphs).mockResolvedValue([{ root, name: dto.name, pageKind: dto.kind, path: dto.id, block: id }]);
     await openTineLink({ kind: "url", url: blockLink(id) });
-    expect(focusedRouter().route()).toMatchObject({ kind: "page", name: dto.name, block: id });
+    expect(currentRouter().route()).toMatchObject({ kind: "page", name: dto.name, block: id });
     expect(save).not.toHaveBeenCalled(); expect(isDirty(dto.name)).toBe(false);
   });
   it("opens in the focused split pane while keeping the other pane's route", async () => {
@@ -81,13 +82,13 @@ describe("GH #181 literal menu and navigation boundaries", () => {
     expect(paneRouter("main").route()).toEqual(before);
   });
   it("reports unknown graphs and deleted pages while keeping the current route", async () => {
-    const api = await setup(); const before = focusedRouter().route();
+    const api = await setup(); const before = currentRouter().route();
     vi.mocked(api.tineLinks!.scanKnownGraphs).mockRejectedValueOnce(new Error("Unknown graph"));
     await openTineLink({ kind: "url", url: pageLink("missing", id) });
-    expect(focusedRouter().route()).toEqual(before); expect(toasts().at(-1)?.message).toContain("Unknown graph");
+    expect(currentRouter().route()).toEqual(before); expect(toasts().at(-1)?.message).toContain("Unknown graph");
     vi.mocked(api.getPageByPath).mockResolvedValueOnce(null);
     await openTineLink({ kind: "url", url: pageLink(dto.name, id) });
-    expect(focusedRouter().route()).toEqual(before); expect(toasts().at(-1)?.message).toContain("no longer exists");
+    expect(currentRouter().route()).toEqual(before); expect(toasts().at(-1)?.message).toContain("no longer exists");
   });
   it("asks which graph copy to use once, then remembers the explicit selection", async () => {
     const api = await setup();
@@ -111,20 +112,20 @@ describe("GH #181 literal menu and navigation boundaries", () => {
   });
   it("hands a link to the window that already owns its graph", async () => {
     const api = await setup(); vi.mocked(api.tineLinks!.handoff).mockResolvedValue(true);
-    const before = focusedRouter().route();
+    const before = currentRouter().route();
     await openTineLink({ kind: "url", url: pageLink(dto.name, id) });
-    expect(focusedRouter().route()).toEqual(before); expect(api.getPageByPath).not.toHaveBeenCalled();
+    expect(currentRouter().route()).toEqual(before); expect(api.getPageByPath).not.toHaveBeenCalled();
   });
   it.each([null, "Graph read failed"])("refuses an unavailable target in the remembered graph copy (%s) instead of using another copy", async (error) => {
     const api = await setup();
-    const before = focusedRouter().route();
+    const before = currentRouter().route();
     vi.mocked(api.tineLinks!.scanKnownGraphs).mockResolvedValue([
       { root: "/another-copy", graphId: id, name: dto.name, path: dto.id },
       { root, graphId: id, name: dto.name, path: null, error },
     ]);
     vi.spyOn(api, "getAppString").mockResolvedValue(root);
     await openTineLink({ kind: "url", url: pageLink(dto.name, id) });
-    expect(focusedRouter().route()).toEqual(before);
+    expect(currentRouter().route()).toEqual(before);
     expect(api.tineLinks!.handoff).not.toHaveBeenCalled();
     expect(toasts().at(-1)?.message).toContain(error ?? "target not found in the chosen graph copy");
   });
@@ -135,9 +136,9 @@ describe("GH #181 literal menu and navigation boundaries", () => {
     const api = await setup(); const write = vi.spyOn(api, "writeText");
     vi.mocked(api.tineLinks!.identity).mockImplementation(async () => { switchGraph(); return id; });
     await copyTineLink({ page: dto.name }); expect(write).not.toHaveBeenCalled();
-    const before = focusedRouter().route();
+    const before = currentRouter().route();
     vi.mocked(api.tineLinks!.scanKnownGraphs).mockImplementation(async () => { switchGraph(); return [{ root }]; });
-    await openTineLink({ kind: "url", url: pageLink(dto.name, id) }); expect(focusedRouter().route()).toEqual(before);
+    await openTineLink({ kind: "url", url: pageLink(dto.name, id) }); expect(currentRouter().route()).toEqual(before);
   });
   it("finishes a link copy across a display-only repaint of the same graph (R4)", async () => {
     const api = await setup(); const write = vi.spyOn(api, "writeText");
@@ -152,7 +153,7 @@ describe("current-graph app routes (ADR 0073): quick actions, shortcuts, intents
   it("today opens today's journal without writing", async () => {
     const api = await setup(); const save = vi.spyOn(api, "pageSubmit");
     await openTineLink({ kind: "url", url: "tine://today" });
-    expect(focusedRouter().route()).toMatchObject({ kind: "page", name: today(), pageKind: "journal" });
+    expect(currentRouter().route()).toMatchObject({ kind: "page", name: today(), pageKind: "journal" });
     expect(save).not.toHaveBeenCalled();
     expect(api.tineLinks!.scanKnownGraphs).not.toHaveBeenCalled();
   });
@@ -167,13 +168,13 @@ describe("current-graph app routes (ADR 0073): quick actions, shortcuts, intents
     vi.spyOn(api, "pageInventory").mockResolvedValue({ rev: "1", entries: [
       { key: pageIdentityKey(dto.name), name: dto.name, is_journal: false, day: null, target: { kind: "existing", id: dto.id, others: [] } }] });
     await openTineLink({ kind: "url", url: `tine://page/${encodeURIComponent(dto.name.toLowerCase())}` });
-    expect(focusedRouter().route()).toMatchObject({ kind: "page", name: dto.name, path: dto.id });
+    expect(currentRouter().route()).toMatchObject({ kind: "page", name: dto.name, path: dto.id });
   });
   it("a missing page is an error and nothing is created", async () => {
-    const api = await setup(); const before = focusedRouter().route(); const save = vi.spyOn(api, "pageSubmit");
+    const api = await setup(); const before = currentRouter().route(); const save = vi.spyOn(api, "pageSubmit");
     vi.spyOn(api, "pageInventory").mockResolvedValue({ rev: "1", entries: [] });
     await openTineLink({ kind: "url", url: "tine://page/Gone" });
-    expect(focusedRouter().route()).toEqual(before);
+    expect(currentRouter().route()).toEqual(before);
     expect(save).not.toHaveBeenCalled();
     expect(toasts().at(-1)?.message).toContain("doesn't exist");
   });
@@ -182,7 +183,7 @@ describe("current-graph app routes (ADR 0073): quick actions, shortcuts, intents
     vi.spyOn(api, "getPage").mockResolvedValue({ name: today(), kind: "journal", title: today(), id: "journals/today.md", rev: "r", pre_block: null,
       blocks: [{ id: "j1", raw: "first", collapsed: false, children: [] }] } as any);
     await openTineLink({ kind: "url", url: "tine://capture" });
-    expect(focusedRouter().route()).toMatchObject({ kind: "page", name: today(), pageKind: "journal" });
+    expect(currentRouter().route()).toMatchObject({ kind: "page", name: today(), pageKind: "journal" });
     const roots = pageByName(today())!.roots;
     expect(roots).toHaveLength(2);
     expect(editingId()).toBe(roots[1]);

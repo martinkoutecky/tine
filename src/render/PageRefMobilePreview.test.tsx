@@ -5,7 +5,7 @@ import { initParser } from "./parse";
 import { LONG_PRESS_DELAY } from "./longPress";
 import { contextMenu, closeContextMenu, openPageContextMenu } from "../ui";
 import { ContextMenu } from "../components/ContextMenu";
-import { openPage, route } from "../router";
+import { current } from "../navigation";
 import { pageByName } from "../document";
 import { readFileSync } from "node:fs";
 import { backend } from "../backend";
@@ -23,7 +23,7 @@ function pointer(element: Element, type: string, x = 40) {
 }
 
 it.each(["[[Tine]]", "#Tine"])("GH #655: holding %s keeps preview and page actions reachable through the shared menu", async (raw) => {
-  vi.useFakeTimers(); openPage("Before", "page");
+  vi.useFakeTimers(); current().openPage("Before", "page");
   vi.spyOn(backend(), "getAppString").mockResolvedValue("1e30");
   initHoverPreviewSettings();
   await vi.advanceTimersByTimeAsync(0);
@@ -52,7 +52,7 @@ it.each(["[[Tine]]", "#Tine"])("GH #655: holding %s keeps preview and page actio
     actions!.click();
     expect(contextMenu()).toMatchObject({ kind: "page", name: "Tine", fileActions: false });
     expect(actionIds()).toEqual(expected);
-    expect(route()).toMatchObject({ name: "Before" });
+    expect(current().route()).toMatchObject({ name: "Before" });
     expect(document.querySelector(".peek-popup")).not.toBeNull();
     // GH #705 + D-20261018-W1: a phone offers Open in new tab like any screen;
     // the background tab is listed under Tabs in the left sidebar.
@@ -67,7 +67,7 @@ it.each(["[[Tine]]", "#Tine"])("GH #655: holding %s keeps preview and page actio
 });
 
 it.each(["[[Tine]]", "#Tine"])("mobile hold previews %s, release stays here, outside tap dismisses, next tap navigates", async (raw) => {
-  vi.useFakeTimers(); openPage("Before", "page");
+  vi.useFakeTimers(); current().openPage("Before", "page");
   const host = document.createElement("div"); document.body.append(host);
   const dispose = render(() => <AstBody raw={raw} />, host);
   try {
@@ -78,13 +78,13 @@ it.each(["[[Tine]]", "#Tine"])("mobile hold previews %s, release stays here, out
     expect(contextMenu()).toBeNull();
     pointer(link, "pointerup");
     link.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 }));
-    expect(route()).toMatchObject({ name: "Before" });
+    expect(current().route()).toMatchObject({ name: "Before" });
     expect(document.body.querySelector(".peek-popup")).toBeTruthy();
     pointer(document.body, "pointerdown");
     expect(document.body.querySelector(".peek-popup")).toBeNull();
     pointer(link, "pointerdown"); pointer(link, "pointerup");
     link.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 }));
-    expect(route()).toMatchObject({ name: "Tine" });
+    expect(current().route()).toMatchObject({ name: "Tine" });
   } finally { dispose(); }
 });
 

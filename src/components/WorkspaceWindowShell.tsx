@@ -7,7 +7,6 @@ import { FailureBoundary } from "./FailureBoundary";
 import { WindowOverlays } from "./WindowOverlays";
 import {
   firstPaneId,
-  focusedRouterOf,
   layoutHasMultiplePanes,
   layoutRoot,
   paneRouter,
@@ -16,6 +15,7 @@ import {
 import { routeTitle } from "../router";
 import { dimInactiveBlocks, documentMode, openSwitcher, wideMode } from "../ui";
 import { WindowContext, windowById } from "../windowRealm";
+import { current } from "../navigation";
 
 /**
  * A workspace window's whole UI (OG-MULTIWINDOW): its own pane tree with tabs,
@@ -24,7 +24,7 @@ import { WindowContext, windowById } from "../windowRealm";
  */
 export function WorkspaceWindowShell(props: { windowId: string }): JSX.Element {
   const id = props.windowId;
-  const router = () => focusedRouterOf(id);
+  const router = () => current(id);
   createEffect(() => {
     const title = routeTitle(router().route());
     const win = windowById(id);

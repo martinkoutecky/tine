@@ -10,7 +10,7 @@ import { For, Show, createMemo, createSignal, type JSX } from "solid-js";
 import { t } from "../i18n";
 import { ReferenceDisclosure } from "./ReferenceDisclosure";
 import { EmojiText } from "../render/emoji";
-import { focusedRouterOf } from "../panes";
+import { current as currentRouter } from "../navigation";
 import { MAIN_WINDOW_ID } from "../windowRealm";
 import type { Tab } from "../router";
 import { tabDepths } from "../tabTree";
@@ -77,7 +77,7 @@ const [dropDepth, setDropDepth] = createSignal(0);
 
 export function SidebarTabs(props: { onActiveNavigationComplete?: () => void }): JSX.Element {
   // The focused pane of the main window; the sidebar exists only there.
-  const router = () => focusedRouterOf(MAIN_WINDOW_ID);
+  const router = () => currentRouter(MAIN_WINDOW_ID);
   const rows = createMemo(() => visibleTabRows(router().tabs(), router().activeId()));
   // The disclosure column appears once anything is nested; a flat list looks as v1 did.
   const nesting = createMemo(() => router().tabs().some((tab) => tab.parent !== null));

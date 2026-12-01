@@ -38,7 +38,7 @@ import { NamespaceCrumb, NamespaceHierarchy, NamespaceMacro, buildNamespaceTree,
 import { createSignal } from "solid-js";
 import { resetReferenceSectionState } from "../referenceSectionState";
 import { allPageNames, namespaceRow, patchPageIndex, refreshPageIndex, resetPageIndex } from "../pageIndex";
-import { route } from "../router";
+import { current } from "../navigation";
 import { setJournalFormats } from "../journal";
 import { setGraphMeta } from "../graphSession";
 import type { GraphMeta } from "../types";
@@ -154,7 +154,7 @@ it("attaches a date-prefixed child to the typed journal parent in the macro and 
     expect(root.querySelectorAll(".ns-hier-row")).toHaveLength(1);
     expect(root.querySelector(".ns-hier-row")?.textContent).toContain("child");
     root.querySelector<HTMLAnchorElement>(".ns-macro-head .page-ref")!.click();
-    expect(route()).toMatchObject({ kind: "page", name: canonical, pageKind: "journal" });
+    expect(current().route()).toMatchObject({ kind: "page", name: canonical, pageKind: "journal" });
   } finally {
     dispose();
     resetPageIndex();
@@ -187,9 +187,9 @@ it("keeps same-title ordinary and virtual journal namespace parents distinct whe
   try {
     await vi.waitFor(() => expect(root.querySelector(".ns-macro-tree .page-ref")?.textContent).toBe("child"));
     root.querySelector<HTMLAnchorElement>(".ns-macro-head .page-ref")!.click();
-    expect(route()).toMatchObject({ kind: "page", name: "2026-10-23", pageKind: "journal" });
+    expect(current().route()).toMatchObject({ kind: "page", name: "2026-10-23", pageKind: "journal" });
     root.querySelector<HTMLAnchorElement>(".ns-hier-row .page-ref")!.click();
-    expect(route()).toMatchObject({ kind: "page", name: "2026-10-23", pageKind: "journal" });
+    expect(current().route()).toMatchObject({ kind: "page", name: "2026-10-23", pageKind: "journal" });
   } finally {
     dispose();
     resetPageIndex();
@@ -262,7 +262,7 @@ describe("slash days in the namespace tree", () => {
     const dispose = render(() => <NamespaceCrumb name="2026-11-02/notes" />, root);
     try {
       root.querySelector<HTMLElement>(".ns-crumb-item")!.click();
-      expect(route()).toMatchObject({ kind: "page", name: "2026-02-11/0", pageKind: "journal" });
+      expect(current().route()).toMatchObject({ kind: "page", name: "2026-02-11/0", pageKind: "journal" });
     } finally { dispose(); }
   });
 

@@ -8,7 +8,7 @@ import { installKeybindings } from "../keybindings";
 import { clearTransientLayersForTest, dismissTopTransient, registerTransientLayer } from "../transientLayers";
 import { ContextMenu } from "../components/ContextMenu";
 import { closeContextMenu, contextMenu } from "../ui";
-import { focusedRouter } from "../panes";
+import { current } from "../navigation";
 import { initHoverPreviewSettings } from "../hoverPreviewSettings";
 
 const PEEK_OPEN_MS = 1000; // OG 0.10.9 tippy :delay [1000 100]; GH #735
@@ -132,7 +132,7 @@ describe("page hover-peek (GH #40)", () => {
   });
   it.each(["[[Tine]]", "#Tine", "((58900000-0000-4000-8000-0000000000b1))"].flatMap(raw =>
     [".peek-source-title", ".peek-open-source", ".bullet-container"].map(selector => ({ raw, selector }))))("GH #363: $raw $selector activates the preview source tab", async ({ raw, selector }) => {
-    const router = focusedRouter();
+    const router = current();
     router.resetTabsToJournals();
     const before = router.activeTab();
     const { root, dispose } = mountAttached(raw);

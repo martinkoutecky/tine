@@ -46,20 +46,20 @@ describe("mobile History API bridge", () => {
     const { history } = installBrowserShim(DESKTOP_UA);
     const router = await loadRouter();
 
-    router.openPage("Desktop Page");
-    router.goBack();
+    router.mainPaneRouter.openPage("Desktop Page");
+    router.mainPaneRouter.goBack();
 
     expect(history.pushState).not.toHaveBeenCalled();
     expect(history.back).not.toHaveBeenCalled();
-    expect(router.route()).toEqual({ kind: "journals" });
+    expect(router.mainPaneRouter.route()).toEqual({ kind: "journals" });
   });
 
   it("pushes lightweight history entries for mobile router navigation", async () => {
     const { history, windowShim } = installBrowserShim(ANDROID_UA);
     const router = await loadRouter();
 
-    router.openPage("Page A");
-    router.openPage("Page B");
+    router.mainPaneRouter.openPage("Page A");
+    router.mainPaneRouter.openPage("Page B");
 
     expect(history.pushState).toHaveBeenCalledTimes(2);
     expect(history.pushState).toHaveBeenLastCalledWith(
@@ -114,8 +114,8 @@ describe("mobile History API bridge", () => {
     const { history } = installBrowserShim(ANDROID_UA);
     const router = await loadRouter();
 
-    router.openPage("Page A");
-    router.openPage("Page A");
+    router.mainPaneRouter.openPage("Page A");
+    router.mainPaneRouter.openPage("Page A");
 
     expect(history.pushState).toHaveBeenCalledTimes(1);
   });
@@ -123,13 +123,13 @@ describe("mobile History API bridge", () => {
   it("lets popstate drive router back without pushing or double-popping", async () => {
     const { history } = installBrowserShim(ANDROID_UA);
     const router = await loadRouter();
-    router.openPage("Page A");
-    router.openPage("Page B");
+    router.mainPaneRouter.openPage("Page A");
+    router.mainPaneRouter.openPage("Page B");
 
-    router.goBack();
+    router.mainPaneRouter.goBack();
 
     expect(history.back).toHaveBeenCalledTimes(1);
     expect(history.pushState).toHaveBeenCalledTimes(2);
-    expect(router.route()).toEqual({ kind: "page", name: "Page A", pageKind: "page" });
+    expect(router.mainPaneRouter.route()).toEqual({ kind: "page", name: "Page A", pageKind: "page" });
   });
 });

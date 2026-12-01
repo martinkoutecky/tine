@@ -5,7 +5,7 @@ import { initParser } from "../render/parse";
 import { renderInlines } from "../render/inline";
 import { resetStore } from "../document";
 import { backend } from "../backend";
-import { openPage } from "../router";
+import { current } from "../navigation";
 import { layoutPaneIds, paneRouter, resetPaneLayoutToSingle } from "../panes";
 import { rightSidebar, setRightSidebar, setRightSidebarOpen, setFavorites } from "../ui";
 import { Sidebar } from "./Sidebar";
@@ -97,7 +97,7 @@ describe("modified-click contract on internal links (GH #283)", () => {
       expect(activeRouteName()).toBe("Target Page");
       expect(rightSidebar()).toHaveLength(0);
 
-      openPage("Elsewhere", "page");
+      current().openPage("Elsewhere", "page");
       click(anchor(), { shiftKey: true });
       expect(rightSidebar().length).toBeGreaterThan(0);
       const item = rightSidebar()[0];
@@ -112,7 +112,7 @@ describe("modified-click contract on internal links (GH #283)", () => {
     const { anchor, dispose } = mountPageRef();
     try {
       const before = tabsCount();
-      openPage("Elsewhere", "page");
+      current().openPage("Elsewhere", "page");
       click(anchor(), mod);
       expect(tabsCount()).toBe(before + 1);
       expect(activeRouteName()).toBe("Elsewhere");
@@ -138,7 +138,7 @@ describe("modified-click contract on internal links (GH #283)", () => {
   it("middle-click on a page ref opens a background tab (existing convention, asserted)", async () => {
     const { anchor, dispose } = mountPageRef();
     try {
-      openPage("Elsewhere", "page");
+      current().openPage("Elsewhere", "page");
       const before = tabsCount();
       auxMiddle(anchor());
       expect(tabsCount()).toBe(before + 1);
@@ -166,7 +166,7 @@ describe("modified-click contract on internal links (GH #283)", () => {
         return a!;
       });
       const before = tabsCount();
-      openPage("Elsewhere", "page");
+      current().openPage("Elsewhere", "page");
       anchor.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, ctrlKey: true }));
       expect(tabsCount()).toBe(before + 1);
       expect(activeRouteName()).toBe("Elsewhere");
@@ -190,7 +190,7 @@ describe("modified-click contract on internal links (GH #283)", () => {
     try {
       const crumb = m.root.querySelector<HTMLElement>(".ns-crumb-item");
       expect(crumb).not.toBeNull();
-      openPage("Elsewhere", "page");
+      current().openPage("Elsewhere", "page");
       const before = tabsCount();
       crumb!.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, ctrlKey: true }));
       expect(tabsCount()).toBe(before + 1);
@@ -233,7 +233,7 @@ describe("modified-click contract on internal links (GH #283)", () => {
         expect(el?.textContent).toContain("Backlink Owner");
         return el!;
       });
-      openPage("Elsewhere", "page");
+      current().openPage("Elsewhere", "page");
       const before = tabsCount();
       click(header, { ctrlKey: true });
       expect(tabsCount()).toBe(before + 1);
@@ -260,7 +260,7 @@ describe("modified-click contract on internal links (GH #283)", () => {
         expect(el?.textContent).toContain("Query Owner");
         return el!;
       });
-      openPage("Elsewhere", "page");
+      current().openPage("Elsewhere", "page");
       const before = tabsCount();
       click(cell, { ctrlKey: true });
       expect(tabsCount()).toBe(before + 1);
@@ -287,7 +287,7 @@ describe("Alt+click opens the link in the other pane (GH #438)", () => {
   it("Alt+click on a page ref opens the target in the other pane — origin pane and sidebars untouched", () => {
     const { anchor, dispose } = mountPageRef();
     try {
-      openPage("Elsewhere", "page");
+      current().openPage("Elsewhere", "page");
       const mainTabs = tabsCount();
       click(anchor(), { altKey: true });
       expect(layoutPaneIds().length).toBe(2);
@@ -319,7 +319,7 @@ describe("Alt+click opens the link in the other pane (GH #438)", () => {
         expect(a?.textContent).toContain("referenced content");
         return a!;
       });
-      openPage("Elsewhere", "page");
+      current().openPage("Elsewhere", "page");
       click(anchor, { altKey: true });
       expect(layoutPaneIds().length).toBe(2);
       const route = otherPaneRoute();
@@ -338,7 +338,7 @@ describe("Alt+click opens the link in the other pane (GH #438)", () => {
   it("modifier precedence matches the switcher ladder (GH #288): a pure Shift/Ctrl still wins, Alt claims the rest", () => {
     const { anchor, dispose } = mountPageRef();
     try {
-      openPage("Elsewhere", "page");
+      current().openPage("Elsewhere", "page");
       // Ctrl+Alt is still a pane, like the switcher's fall-through Alt branch —
       // never a background tab.
       const mainTabs = tabsCount();
@@ -361,7 +361,7 @@ describe("Alt+click opens the link in the other pane (GH #438)", () => {
     try {
       const crumb = m.root.querySelector<HTMLElement>(".ns-crumb-item");
       expect(crumb).not.toBeNull();
-      openPage("Elsewhere", "page");
+      current().openPage("Elsewhere", "page");
       click(crumb!, { altKey: true });
       expect(layoutPaneIds().length).toBe(2);
       expect(otherPaneRoute()?.name).toBe("a");
@@ -378,7 +378,7 @@ describe("Alt+click opens the link in the other pane (GH #438)", () => {
       // og: the whole favorite row is the link (master GH #464 makes only the title one).
       const row = [...m.root.querySelectorAll<HTMLElement>("#sidebar-favorites-list .nav-page")][0];
       expect(row).toBeTruthy();
-      openPage("Elsewhere", "page");
+      current().openPage("Elsewhere", "page");
       click(row, { altKey: true });
       expect(layoutPaneIds().length).toBe(2);
       expect(otherPaneRoute()?.name).toBe("Fav One");
@@ -402,7 +402,7 @@ describe("Alt+click opens the link in the other pane (GH #438)", () => {
         expect(el?.textContent).toContain("Backlink Owner");
         return el!;
       });
-      openPage("Elsewhere", "page");
+      current().openPage("Elsewhere", "page");
       click(header, { altKey: true });
       expect(layoutPaneIds().length).toBe(2);
       expect(otherPaneRoute()?.name).toBe("Backlink Owner");
@@ -428,7 +428,7 @@ describe("Alt+click opens the link in the other pane (GH #438)", () => {
         expect(el?.textContent).toContain("Query Owner");
         return el!;
       });
-      openPage("Elsewhere", "page");
+      current().openPage("Elsewhere", "page");
       click(cell, { altKey: true });
       expect(layoutPaneIds().length).toBe(2);
       expect(otherPaneRoute()?.name).toBe("Query Owner");

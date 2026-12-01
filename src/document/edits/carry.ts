@@ -1,19 +1,18 @@
 import { leadingMarker, OPEN_MARKERS } from "../../markers";
-import { doc, pageByName, setDoc, freshId } from "../model";
+import { doc, pageByName, setDoc } from "../model";
 import { journalTitle, appNow } from "../../journal";
 import { pageHeaderRoot, pagePropertyEdit, pageWritable, readPageProperty } from "./properties";
 import { pushUndo } from "../history";
 import { produce } from "solid-js/store";
-import { reassignPage } from "./moves";
-import { capturePages, persistTransfer, refuseConflictedMove } from "../host/wiring";
+import { refuseConflictedMove } from "../host/wiring";
+import { applyOutlineChange, markOutlineDirty, noteOutlineRefusal, outlineChange } from "../kernel";
 
 // ---------------------------------------------------------------------------
 // Carry unfinished tasks forward (B)
 // ---------------------------------------------------------------------------
 
 function isOpenTask(id: string): boolean {
-  // Leading task marker via the one markers.ts recognizer (vocabulary == lsdoc's, so
-  // no disagreement) — parser-free, so carry works without the wasm renderer up.
+  // Use the shared leading task marker recognizer.
   const m = leadingMarker(doc.byId[id]?.raw ?? "");
   return !!m && OPEN_MARKERS.has(m);
 }
@@ -47,67 +46,26 @@ export function carryUnfinished(
   const none = { moved: 0, persisted: Promise.resolve(true) };
   const today = journalTitle(appNow());
   if (!pageWritable(today) || fromPages.some((page) => pageByName(page) && !pageWritable(page))) return none;
-  type Item = { id: string; from: string; parent: string | null };
-  const plan: Item[] = [];
-  for (const fp of fromPages) {
-    if (fp === today) continue;
-    const page = pageByName(fp);
-    if (!page) continue;
-    if (keepContext) {
-      for (const rid of page.roots) {
-        if (subtreeHasOpenTask(rid)) plan.push({ id: rid, from: fp, parent: null });
-      }
-    } else {
-      const ids: string[] = [];
-      for (const rid of page.roots) collectTopOpenTasks(rid, ids);
-      for (const id of ids) plan.push({ id, from: fp, parent: doc.byId[id].parent });
+  const keys: string[] = [];
+  const sources: string[] = [];
+  for (const fp of new Set(fromPages)) {
+    if (fp === today || !pageByName(fp)) continue;
+    const before = keys.length;
+    for (const id of dayMovePlan(fp).blocks) {
+      if (!keepContext) collectTopOpenTasks(id, keys);
+      else if (subtreeHasOpenTask(id)) keys.push(id);
     }
+    if (keys.length > before) sources.push(fp);
   }
-  if (!plan.length) return none;
-  const sources = [...new Set(plan.map((item) => item.from))];
-  if (refuseConflictedMove([today, ...sources])) return none;
-  pushUndo("carry", [today, ...new Set(plan.map((i) => i.from))]);
-  const before = capturePages([today, ...sources]);
-  setDoc(
-    produce((s) => {
-      const todayPage = s.pages.find((p) => p.name === today);
-      if (!todayPage) return;
-      const carried: string[] = [];
-      for (const item of plan) {
-        if (item.parent === null) {
-          const pg = s.pages.find((p) => p.name === item.from);
-          if (pg) pg.roots = pg.roots.filter((x) => x !== item.id);
-        } else {
-          const par = s.byId[item.parent];
-          if (par) par.children = par.children.filter((x) => x !== item.id);
-        }
-        s.byId[item.id].parent = null;
-        reassignPage(s, item.id, today);
-        carried.push(item.id);
-      }
-      // NB: only the carried task blocks are removed from the source day. Anything
-      // the user left behind — finished tasks, notes, and blank spacer bullets — is
-      // never touched. (A blank bullet that only *held* a carried task is likewise
-      // left in place; it never had a task marker itself.)
-      // Drop today's lone empty placeholder bullet so carried tasks don't sit
-      // under a blank line.
-      if (todayPage.roots.length === 1) {
-        const only = s.byId[todayPage.roots[0]];
-        if (only && only.children.length === 0 && only.raw.trim() === "") {
-          delete s.byId[todayPage.roots[0]];
-          todayPage.roots = [];
-        }
-      }
-      if (header) {
-        const hid = freshId();
-        s.byId[hid] = { id: hid, raw: header, collapsed: false, parent: null, page: today, children: [] };
-        todayPage.roots.push(hid);
-      }
-      todayPage.roots.push(...carried);
-    })
-  );
-  const persisted = persistTransfer(before, ["move-blocks", "insert-blocks", "delete-blocks"], sources.map((source) => [source, today] as const));
-  return { moved: plan.length, persisted };
+  if (!keys.length || refuseConflictedMove([today, ...sources])) return none;
+  const change = outlineChange({ verb: "move_to_page_end", keys, page: today, lead: header || null, stub: null }, [today, ...sources]);
+  if ("refused" in change) {
+    noteOutlineRefusal(change.refused);
+    return none;
+  }
+  pushUndo("carry", [today, ...sources]);
+  applyOutlineChange(change);
+  return { moved: keys.length, persisted: markOutlineDirty(change) };
 }
 
 // ---------------------------------------------------------------------------
@@ -153,36 +111,15 @@ export function moveDayBlocks(day: string, page: string, stub: string, header?: 
   const ids = plan.blocks;
   if (day === page || !ids.length || !pageWritable(day) || !pageWritable(page)) return none;
   if (refuseConflictedMove([day, page])) return none;
+  const change = outlineChange({ verb: "move_to_page_end", keys: ids, page, lead: null, stub }, [day, page]);
+  if ("refused" in change) {
+    noteOutlineRefusal(change.refused);
+    return none;
+  }
   pushUndo("move-day", [day, page]);
-  const before = capturePages([day, page]);
   const holds = putBack && (readPageProperty(day, putBack.key) ?? "").trim() === (putBack.after ?? "").trim();
   const restore = holds ? pagePropertyEdit(day, putBack.key, putBack.before, plan.header ? doc.byId[plan.header] : null) : null;
-  setDoc(
-    produce((s) => {
-      const from = s.pages.find((p) => p.name === day);
-      const to = s.pages.find((p) => p.name === page);
-      if (!from || !to) return;
-      restore?.(s);
-      if (to.roots.length === 1) {
-        const only = s.byId[to.roots[0]];
-        if (only && only.children.length === 0 && only.raw.trim() === "") {
-          delete s.byId[to.roots[0]];
-          to.roots = [];
-        }
-      }
-      // Every current child of the header moves, and every other root.
-      if (plan.header) s.byId[plan.header].children = [];
-      for (const id of ids) {
-        s.byId[id].parent = null;
-        reassignPage(s, id, page);
-      }
-      to.roots.push(...ids);
-      const moving = new Set(ids);
-      const stubId = freshId();
-      s.byId[stubId] = { id: stubId, raw: stub, collapsed: false, parent: null, page: day, children: [] };
-      from.roots = [...from.roots.filter((id) => !moving.has(id)), stubId];
-    })
-  );
-  const persisted = persistTransfer(before, ["move-blocks", "insert-blocks", "delete-blocks"], [[day, page]]);
-  return { moved: ids.length, persisted };
+  applyOutlineChange(change);
+  if (restore) setDoc(produce(restore));
+  return { moved: ids.length, persisted: markOutlineDirty(change) };
 }

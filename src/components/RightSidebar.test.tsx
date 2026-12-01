@@ -11,7 +11,7 @@ import { doc } from "../document/model";
 import type { PageDto, PageRead } from "../types";
 import { applySidebarSession, openBlockInSidebar, rightSidebar, setRightSidebar, type SidebarItem } from "../ui";
 import { RightSidebar } from "./RightSidebar";
-import { route } from "../router";
+import { current } from "../navigation";
 
 const page: PageDto = {
   name: "Sidebar test",
@@ -67,7 +67,7 @@ describe("right sidebar collection disclosures", () => {
       await expect.poll(() => root.querySelector(".rs-item-title")?.textContent).toBe(page.name);
       expect(root.textContent).toContain("Second block");
       root.querySelector<HTMLElement>(".rs-item-title")!.click();
-      expect(route()).toMatchObject({ kind: "page", name: page.name });
+      expect(current().route()).toMatchObject({ kind: "page", name: page.name });
     } finally {
       dispose();
     }

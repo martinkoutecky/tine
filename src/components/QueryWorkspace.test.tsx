@@ -22,9 +22,10 @@ import { startEditing, endEdit } from "../editorController";
 import { backend } from "../backend";
 import { resetStore } from "../document";
 import { contextMenu, closeAllRightSidebarItems, rightSidebar } from "../ui";
-import { resetPaneLayoutToSingle, paneRouter, layoutPaneIds, openRouteInOtherPane, focusedRouter } from "../panes";
+import { resetPaneLayoutToSingle, paneRouter, layoutPaneIds, openRouteInOtherPane } from "../panes";
 import { resetQueryTextOpenForTests, resetSearchResultsOpenInThisTabForTests } from "../navSettings";
 import { setActiveLocale } from "../i18n";
+import { current as currentRouter } from "../navigation";
 
 beforeAll(initParser);
 
@@ -488,11 +489,11 @@ describe("QueryWorkspace", () => {
       key("ArrowDown");
       expect(document.activeElement?.textContent).toContain("alpha result");
       // A background tab opens in the focused pane, not the workspace's own router (GH #87).
-      const background = focusedRouter().tabs().length;
+      const background = currentRouter().tabs().length;
       key("Enter", { ctrlKey: true });
       expect(router.openInNewTab).not.toHaveBeenCalled();
-      expect(focusedRouter().tabs()).toHaveLength(background + 1);
-      expect(tabRoute(focusedRouter().tabs().at(-1)!)).toMatchObject({ kind: "page", name: "Research", block: "authored-block-1" });
+      expect(currentRouter().tabs()).toHaveLength(background + 1);
+      expect(tabRoute(currentRouter().tabs().at(-1)!)).toMatchObject({ kind: "page", name: "Research", block: "authored-block-1" });
       key("ArrowDown");
       expect(document.activeElement?.textContent).toContain("alpha result");
       key("Enter", { shiftKey: true });

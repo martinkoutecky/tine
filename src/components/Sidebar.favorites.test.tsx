@@ -10,7 +10,7 @@ import type { EditKinds } from "../editKind";
 import type { PageDto } from "../types";
 import { bindTestHost } from "../document/host/wiring.test.support";
 import { contextMenu, favorites, seedFavorites, setContextMenu, setRecentPages } from "../ui";
-import { openJournals, route } from "../router";
+import { current } from "../navigation";
 import { Sidebar } from "./Sidebar";
 import { ContextMenu } from "./ContextMenu";
 
@@ -55,7 +55,7 @@ afterEach(async () => {
   seedFavorites([]);
   setRecentPages([]);
   document.body.innerHTML = "";
-  openJournals();
+  current().openJournals();
   vi.restoreAllMocks();
 });
 
@@ -92,7 +92,7 @@ describe("favorites arrangement in the sidebar", () => {
     try {
       await vi.waitFor(() => expect(root.querySelector("#sidebar-favorites-list")?.textContent).toContain("Important block"));
       root.querySelector<HTMLElement>("#sidebar-favorites-list .nav-page")!.click();
-      expect(route()).toMatchObject({ kind: "page", name: "Source", block: uuid });
+      expect(current().route()).toMatchObject({ kind: "page", name: "Source", block: uuid });
       expect(complete).toHaveBeenCalledOnce();
       expect(configWrites.flatMap(([names]) => names)).not.toContain(`((${uuid}))`);
     } finally { dispose(); }
@@ -188,11 +188,11 @@ describe("favorites arrangement in the sidebar", () => {
     rows()[1].dispatchEvent(pointer("pointerdown", 10, 40));
     document.dispatchEvent(pointer("pointerup", 11, 41));
     rows()[1].click();
-    expect(route()).toMatchObject({ kind: "page", name: "Beta" });
-    openJournals();
+    expect(current().route()).toMatchObject({ kind: "page", name: "Beta" });
+    current().openJournals();
     drag(rows()[0], rows()[2], [10, 10], [10, 85]);
     rows()[2].click();
-    expect(route().kind).toBe("journals");
+    expect(current().route().kind).toBe("journals");
     dispose();
   });
 
@@ -302,11 +302,11 @@ describe("favorites arrangement in the sidebar", () => {
       document.dispatchEvent(touch("pointerup", 10, 40));
       vi.advanceTimersByTime(10);
       rows()[1].click();
-      expect(route()).toMatchObject({ kind: "page", name: "Beta" });
-      openJournals();
+      expect(current().route()).toMatchObject({ kind: "page", name: "Beta" });
+      current().openJournals();
       holdDrag(rows()[0], rows()[2], [10, 10], [10, 85], false);
       rows()[2].click(); // the click a browser fires on the pointer-up of the drag
-      expect(route().kind).toBe("journals");
+      expect(current().route().kind).toBe("journals");
       vi.advanceTimersByTime(10); // the drag's own cleanup timers must not outlive the case
       dispose();
     });
@@ -334,7 +334,7 @@ describe("favorites arrangement in the sidebar", () => {
       menuRoot.querySelector(".ctx-overlay")!.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 }));
       vi.advanceTimersByTime(10);
       expect(contextMenu()).toBe(opened);
-      expect(route().kind).toBe("journals");
+      expect(current().route().kind).toBe("journals");
       expect(favorites().map((f) => f.name)).toEqual(["Alpha", "Beta", "Gamma"]);
       // The next tap is the user's: it closes the menu as ever.
       menuRoot.querySelector(".ctx-overlay")!.dispatchEvent(touch("pointerdown", 150, 150));

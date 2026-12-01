@@ -22,7 +22,7 @@ import { journalTitle, localDayKey, resyncCurrentDayForTest, setBackendClock, se
 import type { JournalFeedPage, PageDto, PageRead, RefGroup } from "../types";
 import { TagPageTable, TagTableToggle } from "./Page";
 import { PageView, reloadJournalsFeedFromStart, withToday } from "./Page";
-import { focusBlock, mainPaneRouter, resetTabsToJournals, tabRoute } from "../router";
+import { mainPaneRouter, resetTabsToJournals, tabRoute } from "../router";
 import { bindTestHost, submittedPages } from "../document/host/wiring.test.support";
 import { isSaving, pendingDataRevision } from "../document/host/wiring";
 import { conflictedInHost, openAsLoaded } from "./hostConflict.test.support";
@@ -34,6 +34,7 @@ import { installReferenceChangeCounter, setToasts, toasts } from "../toasts";
 import { captureBlockReferenceCount } from "../blockRefCounts";
 import { favorites, isFavorite, seedFavorites } from "../favorites";
 import type { GraphMeta } from "../types";
+import { current as currentRouter } from "../navigation";
 
 beforeAll(async () => {
   await initParser();
@@ -1124,7 +1125,7 @@ describe("zoomed block view", () => {
       loaded: true,
     });
     vi.spyOn(backend(), "getPage").mockResolvedValue(unpinned(dto));
-    focusBlock(parent);
+    currentRouter().focusBlock(parent);
 
     const { root, dispose } = mount(() => <PageView />);
     try {
@@ -1149,7 +1150,7 @@ describe("zoomed block view", () => {
     };
     loadSingle(dto);
     vi.spyOn(backend(), "getPage").mockResolvedValue(unpinned(dto));
-    focusBlock("passage");
+    currentRouter().focusBlock("passage");
     // Highlights render with the block body; an earlier test's near-viewport
     // observer must not leave this body deferred.
     resetNearObserverForTests();
@@ -1198,7 +1199,7 @@ describe("zoomed block view", () => {
     });
     vi.spyOn(backend(), "getPage").mockResolvedValue(unpinned(dto));
     vi.spyOn(backend(), "getPageByPath").mockResolvedValue(dto);
-    focusBlock(parent);
+    currentRouter().focusBlock(parent);
     const { root, dispose } = mount(() => <PageView />);
     try {
       await vi.waitFor(() => expect(root.querySelector(".zoomed-page")).not.toBeNull());
@@ -1342,7 +1343,7 @@ describe("trailing page block target", () => {
     });
     vi.spyOn(backend(), "getPage").mockResolvedValue(dto);
     vi.spyOn(backend(), "getPageByPath").mockResolvedValue(dto);
-    focusBlock("zoom");
+    currentRouter().focusBlock("zoom");
     const mounted = mount(() => <PageView />);
     await vi.waitFor(() => expect(mounted.root.querySelector(".page-trailing-block-target")).not.toBeNull());
     (mounted.root.querySelector(".page-trailing-block-target") as HTMLButtonElement).click();
@@ -1888,7 +1889,7 @@ describe("page route loading", () => {
     });
     vi.spyOn(backend(), "getPageByPath").mockResolvedValue(dto);
     mainPaneRouter.openFile(pathB, dto.name, dto.kind, { inPlace: true });
-    focusBlock(sharedId);
+    currentRouter().focusBlock(sharedId);
 
     const { root, dispose } = mount(() => <PageView />);
     try {

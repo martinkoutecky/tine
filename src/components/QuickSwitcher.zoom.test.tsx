@@ -3,8 +3,9 @@ import { render } from "solid-js/web";
 import { QuickSwitcher } from "./QuickSwitcher";
 import { closeSwitcher, openCommandPalette, setActivePane, switcherOpen } from "../ui";
 import { focusedPaneId, resetPaneLayoutToSingle } from "../panes";
-import { route, type Route } from "../router";
+import { type Route } from "../router";
 import { interfaceZoom, installInterfaceZoomKeys, zoomIn, zoomOut, zoomReset } from "../zoom";
+import { current as currentRouter } from "../navigation";
 
 let dispose: (() => void) | undefined;
 
@@ -30,7 +31,7 @@ describe("Reset interface zoom command (GH #522)", () => {
     if (interfaceZoom() !== 1) {
       expect(localStorage.getItem("logseq-claude.zoom")).toBe(String(interfaceZoom()));
     }
-    const previousRoute = { ...route() };
+    const previousRoute = { ...currentRouter().route() };
     const previousPane = focusedPaneId();
     const root = document.createElement("div");
     document.body.append(root);
@@ -48,7 +49,7 @@ describe("Reset interface zoom command (GH #522)", () => {
     expect(interfaceZoom()).toBe(1);
     expect(localStorage.getItem("logseq-claude.zoom")).toBeNull();
     expect(switcherOpen()).toBe(false);
-    expect(route()).toEqual(previousRoute);
+    expect(currentRouter().route()).toEqual(previousRoute);
     expect(focusedPaneId()).toBe(previousPane);
     setActivePane("notes");
   });

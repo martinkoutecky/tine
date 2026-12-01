@@ -3,11 +3,12 @@ import { render } from "solid-js/web";
 import { backend } from "../backend";
 import { bumpGraphEpoch } from "../graphSession";
 import { resetPageIndex } from "../pageIndex";
-import { resetTabsToJournals, route } from "../router";
+import { resetTabsToJournals } from "../router";
 import type { PageInventoryEntry } from "../types";
 import { withOrdinaryParent } from "../namespaceInventory.test.support";
 import { resetLeftSidebarSections, setLeftSidebarOpen } from "../ui";
 import { Sidebar } from "./Sidebar";
+import { current } from "../navigation";
 
 // GH #335 (D-20261101-L5): the sidebar Namespaces section KEEPS its inline tree and
 // gains one entry that opens the full Namespaces view in the main pane; the phone
@@ -57,7 +58,7 @@ describe("the sidebar Namespaces section", () => {
       expect(entry.textContent).toBe("Open the full view…");
       expect(completion).not.toHaveBeenCalled();
       entry.click();
-      expect(route()).toEqual({ kind: "namespaces" });
+      expect(current().route()).toEqual({ kind: "namespaces" });
       expect(completion).toHaveBeenCalledTimes(1);
       await vi.waitFor(() => expect(root.querySelector(".nav-namespaces-open")!.classList.contains("active")).toBe(true));
     } finally { dispose(); }

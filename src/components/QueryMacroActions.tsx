@@ -1,7 +1,7 @@
 import { Show, type JSX } from "solid-js";
 import { backend } from "../backend";
 import { graphOwner, readOwned } from "../owned";
-import { openInNewTab, makeQueryRoute } from "../router";
+import { makeQueryRoute } from "../router";
 import { sourcePrintDialect, type ParsedQuery } from "../editor/queryIr";
 import type { PageEntry, RefGroup, QueryPublicationRequest } from "../types";
 import { openQueryExport } from "../ui";
@@ -12,6 +12,7 @@ import { ShareIcon } from "./ShareIcon";
 import { openQueryResultsCopy } from "./queryResultsCopy";
 import { queryResultsHaveCollapsed } from "./QueryCollapse";
 import { QuickShareExportActions } from "./QuickShareExportActions";
+import { current as currentRouter } from "../navigation";
 
 /** Graph-owned macro actions. Editing, export and folding enter the host's
  * existing guarded paths; this component introduces no writer. */
@@ -46,7 +47,7 @@ export function QueryMacroActions(props: {
         // GH #619 c6 (Q2): the query's own view travels. The block's default is the list, not Search; the
         // scoped Pages/Blocks views and displays and the "Pages and blocks" choice go with it.
         const view = presentation ?? (current.legacy_table ? "table" : "list");
-        openInNewTab({
+        currentRouter().openInNewTab({
           ...makeQueryRoute(`{{${macro} ${source.value}}}`, view, "dsl"),
           ...(current.page_presentation ? { pagePresentation: current.page_presentation } : {}),
           ...(current.block_presentation ? { blockPresentation: current.block_presentation } : {}),
