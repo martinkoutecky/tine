@@ -6,6 +6,28 @@ use tine_config::FileNameFormat;
 use tine_core::model::Format;
 
 impl<F: HostIo> Host<F> {
+    /// Install an operation over `pages`, their new buffers set: dense
+    /// versions in key order (A-R5), each page taken, one draft record each;
+    /// `moves`, each `(dst, src)`, order the writes (`Gates`).
+    fn install_taken(
+        &mut self,
+        mut pages: BTreeMap<PageKey, Page>,
+        moves: Vec<(PageKey, PageKey)>,
+    ) -> Disposition {
+        let mut last_version = self.version;
+        let mut records = vec![];
+        for (key, page) in &mut pages {
+            last_version = last_version.checked_add(1).expect("host version exhausted");
+            page.take(last_version);
+            records.push(self.record(key, page));
+        }
+        let versions = pages.iter().map(|(k, p)| (k.clone(), p.version)).collect();
+        let gates = (!moves.is_empty()).then(|| Gates::new(moves, versions));
+        let reply = Reply::Caller(self.order.allocate(self.incarnation));
+        self.install_operation(pages, records, reply, last_version, gates);
+        Disposition::Pending
+    }
+
     fn operation_page(&mut self, key: &str) -> Result<Page, ()> {
         if let Some(page) = self.pages.get(key) {
             Ok(page.clone())
@@ -92,20 +114,7 @@ impl<F: HostIo> Host<F> {
                 return refusal;
             }
             page.buf = None;
-            page.typed = true;
-            page.risk = true;
-            page.version = host.next_version();
-            let record = host.record(key, &page);
-            let version = page.version;
-            let reply = Reply::Caller(host.order.allocate(host.incarnation));
-            host.install_operation(
-                BTreeMap::from([(key.into(), page)]),
-                vec![record],
-                reply,
-                version,
-                None,
-            );
-            Disposition::Pending
+            host.install_taken(BTreeMap::from([(key.into(), page)]), vec![])
         })
     }
 
@@ -201,22 +210,10 @@ impl<F: HostIo> Host<F> {
             // offset. The host allocates densely over the operation's pages in
             // key order: the conformance map compares order, not numbering
             // (STEP3-REVIEW-1 F8), and a rename visits no untouched registered
-            // key (A-R5, D-10).
-            let mut last_version = host.version;
-            let mut records = vec![];
-            for (key, page) in &mut pages {
-                last_version = last_version.checked_add(1).expect("host version exhausted");
-                page.version = last_version;
-                page.typed = true;
-                page.risk = true;
-                records.push(host.record(key, page));
-            }
-            // While Tine runs: dst, then the referrers, then src's deletion.
-            let versions = pages.iter().map(|(k, p)| (k.clone(), p.version)).collect();
-            let gates = full.then(|| Gates::new(vec![(target.into(), source.into())], versions));
-            let reply = Reply::Caller(host.order.allocate(host.incarnation));
-            host.install_operation(pages, records, reply, last_version, gates);
-            Disposition::Pending
+            // key (A-R5, D-10). While Tine runs: dst, then the referrers, then
+            // src's deletion.
+            let moves = full.then(|| (target.into(), source.into()));
+            host.install_taken(pages, moves.into_iter().collect())
         })
     }
 }
@@ -278,21 +275,7 @@ impl<F: HostIo> Host<F> {
                 page.buf = new.clone();
                 pages.insert(key.clone(), page);
             }
-            // Dense versions in key order, as a rename's (A-R5).
-            let mut last_version = host.version;
-            let mut records = vec![];
-            for (key, page) in &mut pages {
-                last_version = last_version.checked_add(1).expect("host version exhausted");
-                page.version = last_version;
-                page.typed = true;
-                page.risk = true;
-                records.push(host.record(key, page));
-            }
-            let versions = pages.iter().map(|(k, p)| (k.clone(), p.version)).collect();
-            let gates = (!moves.is_empty()).then(|| Gates::new(moves.to_vec(), versions));
-            let reply = Reply::Caller(host.order.allocate(host.incarnation));
-            host.install_operation(pages, records, reply, last_version, gates);
-            Disposition::Pending
+            host.install_taken(pages, moves.to_vec())
         })
     }
 }
