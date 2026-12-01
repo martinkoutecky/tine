@@ -90,7 +90,6 @@
   "src/ui.ts#pruneSidebarBlocks",
   "src/ui.ts#refreshJournalConflicts",
   "src/ui.ts#refreshSyncConflicts",
-  "src/warmCache.ts#waitForWarmCache",
   "src/workspaces.ts#initializeWorkspaces",
   "src/workspaces.ts#persist"
 ]

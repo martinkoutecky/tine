@@ -78,7 +78,7 @@ fn paused_submit(live: &Live, arg: &Value) -> Value {
     let (spelling, source, _, _) = live.host.source(key, version, resolve.as_ref());
     let serialized = live
         .host
-        .serialize(&spelling, &dto, source.as_ref(), &kinds);
+        .serialize(session, &spelling, &dto, source.as_ref(), &kinds);
     let reply = live
         .host
         .submit(session, id, key, &dto, version, resolve.as_ref(), &kinds)

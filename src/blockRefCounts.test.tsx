@@ -26,10 +26,6 @@ it.each([8, 32])("GH #886: a count delta leaves K unrelated mounted badges aslee
   } finally { dispose(); host.remove(); }
 });
 
-vi.mock("./warmCache", () => ({
-  waitForWarmCache: vi.fn(async () => true),
-}));
-
 async function waitUntil(predicate: () => boolean): Promise<void> {
   for (let i = 0; i < 50; i++) {
     if (predicate()) return;
@@ -171,6 +167,6 @@ describe("block reference count refresh (GH #154)", () => {
     bumpGraphEpoch();
     await waitUntil(() => getCounts.mock.calls.length >= 1);
 
-    expect(blockRefCount(transient)).toBe(2);
+    await vi.waitFor(() => expect(blockRefCount(transient)).toBe(2));
   });
 });

@@ -13,7 +13,7 @@
 
 use crate::edit_kind::EditKind;
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 mod apply;
 mod header;
@@ -21,6 +21,7 @@ pub use apply::apply_with_policy;
 mod insert;
 mod merge_many;
 mod outdent;
+mod page_end;
 mod reorder;
 use crate::block_text::own_list_type;
 use crate::editor_text::{self, HidePolicy, Refusal};
@@ -334,6 +335,20 @@ pub enum Verb {
         #[serde(default)]
         inherit_from: Option<Key>,
     },
+    /// Carry and the day move: `keys` (with their subtrees) go to the end of
+    /// `page`'s roots. `page`'s only block, when it is a blank leaf and not the
+    /// page header, is dropped (the placeholder); `lead` is a new root at the
+    /// index `page`'s root count had before the move (before the moved blocks when
+    /// they come from other pages, as both callers' do), `stub` a new last root of
+    /// each page they left.
+    MoveToPageEnd {
+        keys: Vec<Key>,
+        page: String,
+        #[serde(default)]
+        lead: Option<String>,
+        #[serde(default)]
+        stub: Option<String>,
+    },
     /// Mod+Up/Down. One key takes one OG outline step, crossing a child-list
     /// edge into the adjacent parent sibling; `within_siblings` moves each key
     /// one slot in its own sibling list instead (a selection).
@@ -416,6 +431,7 @@ impl Verb {
                 reads.extend(inherit_from.iter().map(|k| read(k, false)));
                 reads
             }
+            Verb::MoveToPageEnd { keys, .. } => whole(keys),
             Verb::MoveUpDown { keys, .. } => keys.iter().map(|k| read(k, false)).collect(),
             Verb::InsertEmptyChild { parent, .. } => vec![read(parent, false)],
             Verb::ReplaceChildOrders { orders } => orders
@@ -1097,16 +1113,30 @@ fn move_to(
     let slot = match to {
         Place::Slot { index, .. } => {
             let list = cx.txs[d].siblings(parent.as_deref())?;
+            let on_destination = roots.iter().filter(|(_, t)| *t == d);
+            let moved: HashSet<_> = on_destination.map(|(k, _)| k).collect();
             let above = list[..(*index).min(list.len())]
                 .iter()
-                .filter(|k| roots.iter().any(|(r, t)| *t == d && r == *k))
+                .filter(|k| moved.contains(*k))
                 .count();
             Some(index - above)
         }
         _ => None,
     };
+    let mut groups = BTreeMap::<_, HashSet<_>>::new();
     for (k, t) in &roots {
-        cx.txs[*t].detach(k)?;
+        let parent = cx.txs[*t].parent_of(k);
+        groups.entry((*t, parent)).or_default().insert(k);
+    }
+    for ((t, parent), moved) in groups {
+        let list = cx.txs[t].siblings_mut(parent)?;
+        let before = list.len();
+        list.retain(|k| !moved.contains(k));
+        if before - list.len() < moved.len() {
+            return Err(Reason::Incomplete);
+        }
+    }
+    for (k, t) in &roots {
         cx.txs[*t].kind(&[EditKind::MoveBlocks]);
         if *t != d {
             for key in cx.txs[*t].subtree(k)? {
@@ -1326,7 +1356,11 @@ fn insert_empty_child(cx: &mut Cx, parent: &str, at: usize) -> Result<(), Reason
 mod tests {
     use super::*;
 
-    fn page(name: &str, blocks: &[(&str, &str, &[&str])], roots: &[&str]) -> OutlinePage {
+    pub(super) fn page(
+        name: &str,
+        blocks: &[(&str, &str, &[&str])],
+        roots: &[&str],
+    ) -> OutlinePage {
         OutlinePage {
             name: name.into(),
             format: Format::Md,
@@ -1367,7 +1401,7 @@ mod tests {
         p
     }
 
-    fn run(pages: &[OutlinePage], verb: Verb) -> Result<Change, Reason> {
+    pub(super) fn run(pages: &[OutlinePage], verb: Verb) -> Result<Change, Reason> {
         apply(
             pages,
             &verb,

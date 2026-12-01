@@ -12,7 +12,7 @@ it("I-12: visible preorder belongs to document/tree.ts visitVisible; find traver
   expect(find).toContain("appendOutlineMatches(blocks, dtoFindNode");
   expect(find).toContain("appendOutlineMatches(scope.roots, docNode");
 });
-it("I-12: imported outline construction and deletion use the outline kernel; page mutation is moves.ts reassignPage", () => {
+it("I-12: imported outline construction and deletion use the outline kernel. moves.ts and carry.ts write no block's page", () => {
   const blocks = read("src/document/edits/blocks.ts");
   expect(blocks).toContain('verb: "insert_outline"');
   expect(blocks).not.toMatch(/function createOutline|function outlineRaw|const create =/);
@@ -27,7 +27,8 @@ it("I-12: imported outline construction and deletion use the outline kernel; pag
   for (const name of ["blocks", "manyBlocks"]) expect(read(`src/document/edits/${name}.ts`)).not.toContain("const rm =");
   const moves = read("src/document/edits/moves.ts");
   expect(moves).not.toContain("const reassign =");
-  expect(moves.match(/\.page\s*=(?!=)/g)).toHaveLength(1);
+  expect(moves).not.toMatch(/\.page\s*=(?!=)/);
+  expect(read("src/document/edits/carry.ts")).not.toMatch(/\.page\s*=(?!=)/);
 });
 it("I-12: external opening, month stepping and option publication use components/primitives.ts; raw formula commits use FormulaEditor.tsx createAstCommit", () => {
   for (const name of ["AboutTab", "HelpShortcuts"]) {

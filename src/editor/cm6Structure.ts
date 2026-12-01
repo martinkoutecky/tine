@@ -11,7 +11,7 @@ import {
 import { selectBlock, selectBlockSubtree } from "../actions";
 import { captureEditIntent, editingId, endEdit, startEditing, type EditorSelection as CaretSelection } from "../editorController";
 import { navigateJournalDown } from "./journalNavigation";
-import { isPermittedTabGesture, isTabLikeEvent } from "../keybindings";
+import { isPermittedTabGesture, isTabLikeEvent } from "../actions";
 import { guardedCommands } from "./cm6Commands";
 import { noticeMoveOutOfView } from "../moveNotice";
 import { pushToast } from "../toasts";

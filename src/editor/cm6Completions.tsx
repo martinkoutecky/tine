@@ -14,7 +14,7 @@ import { CaptureCtx } from "../components/Block";
 import { registerTransientLayer } from "../transientLayers";
 import { EditorAutocomplete } from "../components/EditorAutocomplete";
 import { editorAssets } from "./editorAssets";
-import { isPermittedTabGesture } from "../keybindings";
+import { isPermittedTabGesture } from "../actions";
 import { guardedCommands } from "./cm6Commands";
 import { msg } from "../i18n";
 import { pushToast } from "../toasts";

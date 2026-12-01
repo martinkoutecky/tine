@@ -187,6 +187,7 @@ pub(super) fn index(store: &Store, publication: &Publication) -> Indexing {
     let files = vec![(id.clone(), kind, rev)];
     let mut observations = PublishedObservations {
         stamps,
+        writer_session: publication.writer_session,
         ..Default::default()
     };
     if publication.own.is_some() {

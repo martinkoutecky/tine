@@ -238,6 +238,8 @@ pub struct Change {
     /// Whether this store or an external actor supplied the final bytes in
     /// this publication. Rollback can emit separate Own and External changes.
     pub origin: Origin,
+    /// Session whose admitted text produced these bytes, when published from a window submit.
+    writer_session: Option<u64>,
     /// Affected graph files, including `logseq/config.edn` when observed, with
     /// resulting revisions when present. An external config edit enters this
     /// feed on the watcher cycle that observes it (an event naming the file, a
@@ -524,28 +526,6 @@ impl ChangeFeed {
         self.publish_with(origin, files, config_changed, pages, || {})
     }
 
-    /// [`Self::publish`] with page entries a transaction's publication named
-    /// from the bytes it read, which the name index reuses (GH #623).
-    pub(crate) fn publish_observed(
-        &self,
-        origin: Origin,
-        files: Vec<(FileId, ChangeKind, Option<FileRev>)>,
-        config_changed: bool,
-        pages: Vec<(FileId, PageKind, String)>,
-        published: &HashMap<FileId, PageEntry>,
-    ) -> GraphRev {
-        self.publish_inner(
-            origin,
-            files,
-            config_changed,
-            pages,
-            || {},
-            None,
-            false,
-            published,
-        )
-    }
-
     // `before_notify` runs after the new snapshot exists, but before the
     // subscriber can receive its Change. It must only make a short state update.
     pub(crate) fn publish_with(
@@ -577,6 +557,7 @@ impl ChangeFeed {
             watch,
             false,
             &HashMap::new(),
+            None,
         )
     }
 
@@ -598,6 +579,7 @@ impl ChangeFeed {
             None,
             true,
             &HashMap::new(),
+            None,
         )
     }
 

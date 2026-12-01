@@ -26,7 +26,6 @@ it("cold capture edits and completes pages without general graph readers or erro
   vi.spyOn(backend(), "getCaptureEnterFiles").mockResolvedValue(false);
   const counts = vi.spyOn(backend(), "getBlockRefCounts").mockRejectedValue("no graph loaded for window capture");
   const inventory = vi.spyOn(backend(), "pageInventory").mockRejectedValue("no graph loaded for window capture");
-  const warm = vi.spyOn(backend(), "warmDone").mockResolvedValue(true);
   const completion = vi.spyOn(backend(), "captureQuickSwitch").mockResolvedValue([
     { name: "Capture destination", kind: "page", path: "pages/Capture destination.md", date_key: null },
   ]);
@@ -39,7 +38,6 @@ it("cold capture edits and completes pages without general graph readers or erro
   // Prove startup itself is quiet, independently of later edit-triggered reads.
   expect.soft(errors()).toEqual([]);
   expect.soft(counts).not.toHaveBeenCalled();
-  expect.soft(warm).not.toHaveBeenCalled();
 
   editorIn(root).input("[[Capture");
   await vi.waitFor(() => expect(completion).toHaveBeenCalled());
@@ -53,8 +51,7 @@ it("cold capture edits and completes pages without general graph readers or erro
   setRaw(first, "[[Capture destination]]");
   endEdit("blur"); // Render a page link: missing-page decoration uses pageIndex.
   expect(root.textContent).toContain("Capture destination");
-  // Exercise the independent cold edit-notice path without a warm-cache load.
-  warm.mockResolvedValue(false);
+  // Exercise the independent cold edit-notice path.
   const { bumpGraphEpoch } = await import("./graphSession");
   bumpGraphEpoch();
   const scratch = insertOutlineAfter(first, [{ raw: "temporary thought\nid:: 12345678-1234-4234-8234-123456789abc", children: [] }]);
@@ -68,5 +65,4 @@ it("cold capture edits and completes pages without general graph readers or erro
   expect.soft(errors()).toEqual([]);
   expect.soft(counts).not.toHaveBeenCalled();
   expect.soft(inventory).not.toHaveBeenCalled();
-  expect.soft(warm).not.toHaveBeenCalled();
 });

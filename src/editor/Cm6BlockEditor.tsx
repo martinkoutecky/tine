@@ -37,7 +37,7 @@ import { editorAssets } from "./editorAssets";
 import { cm6Completions } from "./cm6Completions";
 import { cm6Typing } from "./cm6Typing";
 import { offsetThroughRewrite } from "./caretThroughRewrite";
-import { editorCommandFor, isPermittedTabGesture, isWebviewReloadChord } from "../keybindings";
+import { editorCommandFor, isPermittedTabGesture, isWebviewReloadChord } from "../actions";
 import { spellcheckEnabled } from "../spellcheckSettings";
 import { documentHasFocus, isNodeValue } from "../windowRealm";
 import { nearestScrollableY } from "../components/blockParts";

@@ -2,7 +2,6 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const api = vi.hoisted(() => ({ getBlockRefCounts: vi.fn(), resolveBlocks: vi.fn(), graphBindingGeneration: () => 1 }));
 vi.mock("./backend", () => ({ backend: () => api }));
-vi.mock("./warmCache", () => ({ waitForWarmCache: async () => true }));
 vi.mock("./document", () => ({ blockExternalId: (id: string) => id, blockRef: vi.fn(), node: () => null, resolveGuideBlockRef: () => null }));
 vi.mock("./debug", () => ({ dbg: vi.fn() }));
 

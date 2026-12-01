@@ -34,6 +34,7 @@ export type OutlineVerb =
   | { verb: "insert_empty_child"; parent: string; at: number }
   | { verb: "replace_child_orders"; orders: [string, readonly string[]][] }
   | { verb: "move_to"; keys: readonly string[]; to: OutlinePlace; inherit_from?: string | null }
+  | { verb: "move_to_page_end"; keys: readonly string[]; page: string; lead: string | null; stub: string | null }
   | { verb: "move_up_down"; keys: string[]; up: boolean; within_siblings?: boolean };
 
 /** Where `move_to` puts the moved blocks (`outline::Place`). A slot's `index`
@@ -170,7 +171,7 @@ export function outlineChange(verb: OutlineVerb, pageNames: readonly string[], e
   };
   let answer;
   try {
-    const reads = outlineMarshal.whole || verb.verb === "insert_outline" ? null : (JSON.parse(parser(() => outlineReads(JSON.stringify(verb)))) as OutlineRead[]);
+    const reads = outlineMarshal.whole || verb.verb === "insert_outline" || verb.verb === "move_to_page_end" ? null : (JSON.parse(parser(() => outlineReads(JSON.stringify(verb)))) as OutlineRead[]);
     answer = ask(reads);
     if (reads && answer.refused === "incomplete") {
       outlineMarshal.fallbacks++;
@@ -257,14 +258,14 @@ export function applyOutlineChange(change: OutlineChange): void {
 /** Save an applied change (DESIGN §6 step 6): each changed page is marked
  *  dirty with its kinds, and blocks that moved between pages go through one
  *  `persistTransfer` (I-3, STEP3 §8), which also marks the other pages. */
-export function markOutlineDirty(change: OutlineChange): void {
+export function markOutlineDirty(change: OutlineChange): Promise<boolean> {
   const changed = change.pages.filter((p) => p.kinds.length);
   if (!change.transfers.length) {
     for (const p of changed) markDirty(p.name, p.kinds as unknown as EditKinds);
-    return;
+    return Promise.resolve(true);
   }
   const before = transferBefore.get(change);
   if (!before) throw new Error("Outline transfer saved without its applied change");
   const kinds = [...new Set(changed.flatMap((p) => p.kinds))] as unknown as EditKinds;
-  void persistTransfer(before, kinds, change.transfers);
+  return persistTransfer(before, kinds, change.transfers);
 }
