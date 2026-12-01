@@ -646,7 +646,7 @@ fn cli_graph_discovery_needs_logseq_config_not_a_bare_logseq_folder() {
 /// other host refusal stays `refused` with reason `host`.
 #[test]
 fn a_stale_host_deletion_answers_stale_and_a_refusal_stays_host() {
-    use crate::owner::pages::host_deleted;
+    use tine_owner::pages::host_deleted;
     use tine_store::PageOperation;
     let page = PageId::from("pages/a.md".to_owned());
     let stale = host_deleted(PageOperation::Stale, &page).unwrap_err();

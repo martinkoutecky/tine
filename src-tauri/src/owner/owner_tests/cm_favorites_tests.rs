@@ -1,7 +1,7 @@
 //! Conceptual model step 2, batch 4 (census Q12, harness gap H1): favorites
 //! after a CLI rename through the headless owner (`tine serve`: no window, so
 //! no TypeScript runs after the verb). The verb is `page.rename`
-//! (`owner/pages.rs rename_named_page`), which has no merge: a merge scenario
+//! (`crates/tine-owner/src/pages.rs rename_named_page`), which has no merge: a merge scenario
 //! records its refusal. Scenarios, target and pinned differences are shared
 //! with the Rust-entry check (`cm_favorites_shared.rs`).
 

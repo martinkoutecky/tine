@@ -77,7 +77,10 @@ pub fn block_at<'a>(blocks: &'a [BlockDto], path: &[usize]) -> Option<&'a BlockD
     }
 }
 
-pub fn block_at_mut<'a>(blocks: &'a mut [BlockDto], path: &[usize]) -> Option<&'a mut BlockDto> {
+pub(crate) fn block_at_mut<'a>(
+    blocks: &'a mut [BlockDto],
+    path: &[usize],
+) -> Option<&'a mut BlockDto> {
     let (first, rest) = path.split_first()?;
     let block = blocks.get_mut(*first)?;
     if rest.is_empty() {
@@ -102,7 +105,7 @@ pub fn walk(
 
 /// A block address as a write names it.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Handle {
+pub(crate) enum Handle {
     /// A persisted `id::` UUID, graph-wide.
     Uuid(String),
     /// `page/pos~fp`, or `page/pos` (only with `--rev`).
@@ -123,7 +126,7 @@ fn bad_handle(text: &str) -> ErrorBody {
 
 /// Parse a handle. The page is everything before the last `/`, since page
 /// names hold `/` (namespaces).
-pub fn parse_handle(text: &str) -> Result<Handle, ErrorBody> {
+pub(crate) fn parse_handle(text: &str) -> Result<Handle, ErrorBody> {
     let text = text.trim();
     if crate::verbs::check_uuid(text).is_ok() {
         return Ok(Handle::Uuid(text.to_ascii_lowercase()));
@@ -170,7 +173,7 @@ pub fn stale(page: &PageId, message: impl Into<String>, extra: Value) -> ErrorBo
 /// A fingerprint resolves only when exactly one block on the page carries
 /// it: position-first over a shared
 /// fingerprint could pick the wrong block.
-pub fn resolve_on(
+pub(crate) fn resolve_on(
     doc: &PageDto,
     page: &PageId,
     handle: &Handle,
