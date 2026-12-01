@@ -12,8 +12,8 @@ import { LinkedReferences } from "./LinkedReferences";
 // their answer again. That refresh must not rebuild the filter index nobody
 // uses, flash "Loading", or remount rows whose content did not change.
 const folds = vi.hoisted(() => ({ count: 0 }));
-vi.mock("../editor/searchFold", async (original) => {
-  const real = await original<typeof import("../editor/searchFold")>();
+vi.mock("../query/searchFold", async (original) => {
+  const real = await original<typeof import("../query/searchFold")>();
   return { searchFold: (value: string, removeAccents?: boolean) => { folds.count += 1; return real.searchFold(value, removeAccents); } };
 });
 

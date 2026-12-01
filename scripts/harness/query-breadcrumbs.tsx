@@ -10,8 +10,8 @@ import { initParser } from "../../src/render/parse";
 import { doc, setDoc } from "../../src/document/model";
 import { current } from "../../src/navigation";
 import { Block } from "../../src/components/Block";
-import { taskFilter } from "../../src/editor/queryBuilder";
-import type { ParsedQuery, QueryResult } from "../../src/editor/queryIr";
+import { taskFilter } from "../../src/query/queryBuilder";
+import type { ParsedQuery, QueryResult } from "../../src/query/queryIr";
 
 await initParser();
 const task = { id: "task", raw: "TODO Buy apples", children: [], collapsed: false };

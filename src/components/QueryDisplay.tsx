@@ -1,5 +1,5 @@
 import { For, Show, createComputed, createEffect, createSignal, createUniqueId, on, onCleanup, type JSX } from "solid-js";
-import { VIEW_KINDS, type AggFn, type ViewSettings } from "../editor/queryIr";
+import { VIEW_KINDS, type AggFn, type ViewSettings } from "../query";
 import type { RegistryAccess } from "./querySheetParts";
 import { QueryVocabularyPicker, displayFieldEntries, type DisplaySlot } from "./QueryVocabularyPicker";
 import { registerTransientLayer } from "../transientLayers";

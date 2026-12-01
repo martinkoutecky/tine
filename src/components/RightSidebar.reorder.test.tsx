@@ -38,7 +38,7 @@ afterEach(async () => {
   await new Promise((r) => setTimeout(r, 5));
   setRightSidebar([]);
   applySidebarSession({ right: false, items: [] });
-  current().openJournals();
+  current().openRoute({ kind: "journals" });
   resetStore();
   document.body.innerHTML = "";
   localStorage.clear();

@@ -499,6 +499,9 @@ export function pinPageNearViewport(page: () => string | null | undefined): () =
   viewportPins.add(page);
   return () => { viewportPins.delete(page); };
 }
+/** The page's shown text is pinned against replacement: a block move is in flight (any page) or a component
+ * draft pinned it. The page host's client asks it (`DocumentPort.holds`); `reloadDisposition` skips on it. */
+export function textPinned(name: string): boolean { return isBlockMoving() || draftPinned(name); }
 export function draftPinned(name: string): boolean {
   for (const draft of draftPins) if (draft() === name) return true;
   return false;
@@ -674,11 +677,11 @@ export type ReloadDisposition = "reload" | "conflict" | "skip";
  *  asks this: the watcher, navigation/feed loads (`upsertUnlessDirty`),
  *  and `ensurePageLoaded`. */
 export function reloadDisposition(name: string, incomingFile?: string | null): ReloadDisposition {
-  // Input the host has not answered (unsent, or sent and not yet answered) or
-  // a conflict: a reload would clobber it (audit H1). A page the host holds
+  // Input the window keeps (`hostBlocksReload`): a reload would clobber it
+  // (audit H1). A page the host holds
   // open for this window takes its disk changes as host mail, never a reload.
   if (hostBlocksReload(name)) return "conflict";
-  if (isBlockMoving() || draftPinned(name) || hostHolds(name)) return "skip";
+  if (textPinned(name) || hostHolds(name)) return "skip";
   // An open editor holds the page against a different file taking its name or
   // the page leaving the working set. A new read of the SAME file (`incomingFile`
   // is its path) is no reason to wait: `upsertPage` carries the editor across.

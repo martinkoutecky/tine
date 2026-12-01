@@ -12,7 +12,7 @@ beforeAll(async () => { await initParser(); });
 afterEach(() => {
   resetCellSelectionForTests();
   resetStore();
-  current().openJournals({ inPlace: true });
+  current().openRoute({ kind: "journals" }, { inPlace: true });
   document.body.innerHTML = "";
 });
 

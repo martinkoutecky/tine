@@ -635,7 +635,7 @@ export function openRouteInOtherPane(route: Route, sourcePaneId = focusedPaneId(
     // place so the pane ends up with a single tab whose back-history is the
     // source context (matching the embryo-switcher flow) — openInNewTab here
     // would leave a stray duplicate tab beside the target.
-    if (route.kind === "journals") router.openJournals();
+    if (route.kind === "journals") router.openRoute(route);
     else if (route.kind === "query" || route.kind === "pdf" || route.kind === "invalid" || route.kind === "conflicts" || route.kind === "all-pages" || route.kind === "namespaces" || route.kind === "all-graphs") router.replaceActiveRoute(route);
     else if (route.block) {
       // A block route means zoom, whereas openPageAtBlock is a whole-page
@@ -643,8 +643,7 @@ export function openRouteInOtherPane(route: Route, sourcePaneId = focusedPaneId(
       router.openPageTarget(route, { inPlace: true });
       router.replaceActiveRoute(route);
     }
-    else if (route.path) router.openFile(route.path, route.name, route.pageKind);
-    else router.openPage(route.name, route.pageKind);
+    else router.openPageTarget(route);
   } else {
     // A page (no block) carries the name it resolves to, as a created pane's open does.
     router.openInNewTab(route.kind === "page" && !route.block ? { kind: "page", ...resolvePageTarget(route) } : route, true);
@@ -713,7 +712,7 @@ export function openPdf(filename: string, label: string, page?: number,
   if (options.externalRead) authorizeExternalPdf(route.viewId, filename, options.externalRead);
   publishPdfNavigationIntent(route.viewId, { page, highlightId });
   if (pdfTakesOverPane() || options.inPlace) {
-    paneRouter(sourcePaneId).openPdf(route);
+    paneRouter(sourcePaneId).openRoute(route);
     return route;
   }
   const companion = nearestPane(sourceRoot, sourcePaneId) ?? ids.find((id) => id !== sourcePaneId) ?? null;
@@ -732,7 +731,7 @@ export function openPdf(filename: string, label: string, page?: number,
 export function openPdfNotes(sourcePaneId: string, notesPage: string, block?: string): string | null {
   if (pdfTakesOverPane()) {
     const router = paneRouter(sourcePaneId);
-    if (block) router.openPageAtBlock(notesPage, "page", block);
+    if (block) router.openPageAtBlock({ name: notesPage, pageKind: "page", block });
     else router.openPage(notesPage, "page");
     return sourcePaneId;
   }
@@ -745,7 +744,7 @@ export function openPdfNotes(sourcePaneId: string, notesPage: string, block?: st
     });
     if (existing) {
       router.setActiveTab(existing.id);
-      if (block) router.openPageAtBlock(notesPage, "page", block);
+      if (block) router.openPageAtBlock({ name: notesPage, pageKind: "page", block });
       focusPane(sourcePaneId);
       return targetPaneId;
     }

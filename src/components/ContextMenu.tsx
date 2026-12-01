@@ -9,7 +9,7 @@ import { boardGroupField as groupFieldForToken, formulaReferenceName } from "../
 import { openRouteInNewWindow, workspaceWindowsSupported } from "../workspaceWindows";
 import { reportUiFailure } from "../uiFailure";
 import { For, Show, Switch, Match, createEffect, createSignal, onCleanup, type JSX } from "solid-js";
-import { contextMenu, closeContextMenu, zoomInto, isFavorite, toggleFavorite, openPageProps, openBlockProps, openExportModal, openPdfExport, openFormulaEditor, type ContextMenuAction, type SheetCellRemoveCtx } from "../ui";
+import { contextMenu, closeContextMenu, isFavorite, toggleFavorite, openPageProps, openBlockProps, openExportModal, openPdfExport, openFormulaEditor, type ContextMenuAction, type SheetCellRemoveCtx } from "../ui";
 import { openShareDialog } from "../shareState";
 import { isMobilePlatform } from "../nativeChrome";
 import { touchPrimary } from "../inputCapability";
@@ -493,7 +493,7 @@ function SheetCellMenu(props: { id: string; remove?: SheetCellRemoveCtx; close: 
       <div
         class="ctx-item"
         onClick={() => {
-          zoomInto(props.id);
+          open(props.id);
           props.close();
         }}
       >{t("context-menu-ui-zoom-into-cell")}</div>
@@ -553,7 +553,7 @@ function SheetMenu(props: {
       <div
         class="ctx-item"
         onClick={() => {
-          zoomInto(props.ownerId);
+          open(props.ownerId);
           props.close();
         }}
       >{t("context-menu-ui-open-as-full-page")}</div>
@@ -1090,7 +1090,7 @@ function RenamePage(props: {
     if (!next || next === from) return;
     const finished = (merged: boolean) => {
       if (!current()) return;
-      currentRouter().openPage(next, kind);
+      open({ name: next, pageKind: kind });
       pushToast(msg("context-menu-rename-success", { outcome: merged ? "merged" : "renamed", next }), "success");
     };
     try {
@@ -1098,7 +1098,7 @@ function RenamePage(props: {
       const renamed = await renameOrMergePage(from, next, target, (refreshed) => { current = ownedWhen(refreshed, live); }, (done) => finished(done === "merged"));
       if (renamed === "cancelled") return;
       if (typeof renamed === "object" && "moved" in renamed) {
-        if (current()) currentRouter().openPage(renamed.moved, renamed.kind);
+        if (current()) open({ name: renamed.moved, pageKind: renamed.kind });
         return;
       }
       const message = renameOutcomeMessage(renamed, from, next);
@@ -1184,7 +1184,7 @@ function blockActions(id: string, x: number, y: number, commentSelection: Return
     return [
       ...authorActions,
       { label: msg("context-menu-ui-open-in-sidebar"), run: () => open(id, "sidebar") },
-      { label: msg("context-menu-ui-zoom-into-block"), run: () => zoomInto(id) },
+      { label: msg("context-menu-ui-zoom-into-block"), run: () => open(id) },
       { label: msg("context-menu-ui-open-in-new-tab"), run: () => { open(id, "background"); pushToast(msg("links-opened-in-new-tab")); } },
       { label: msg("context-menu-ui-copy", { count: ids.length }), run: copy },
       {
@@ -1197,7 +1197,7 @@ function blockActions(id: string, x: number, y: number, commentSelection: Return
   }
   return [
     { label: msg("context-menu-ui-open-in-sidebar"), run: () => open(id, "sidebar") },
-    { label: msg("context-menu-ui-zoom-into-block"), run: () => zoomInto(id) },
+    { label: msg("context-menu-ui-zoom-into-block"), run: () => open(id) },
     { label: msg("context-menu-ui-open-in-new-tab"), run: () => { open(id, "background"); pushToast(msg("links-opened-in-new-tab")); } },
     // Margin dialogue (vision §3.7): comment on the words selected in this block.
     ...(!multi && docNode(commentParent)?.children.some(child => threadRootOf(child) === child) ? [{ label: msg("comment-collapse-all"), run: () => collapseComments(commentParent) }] : []),
