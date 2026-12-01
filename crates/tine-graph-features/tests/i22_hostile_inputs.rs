@@ -361,7 +361,7 @@ fn hostile_child() {
         &[],
     );
     if case == "deep_edn" {
-        let _ = tine_graph_features::pdf::read_highlights(&store, "sample.pdf");
+        let _ = tine_ops::pdf_graph::read_highlights(&store, "sample.pdf");
     }
     store.close();
 }

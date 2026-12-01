@@ -110,7 +110,7 @@ pub fn named_template_from_files(
         if !tine_core::template::may_define_template(&bytes) {
             continue;
         }
-        let text = match crate::parsed_text::read(store, &entry.id) {
+        let text = match tine_store::parsed_text::read(store, &entry.id) {
             Ok((text, _)) => text,
             Err(_) => return Ok(NamedTemplate::Unsettled),
         };

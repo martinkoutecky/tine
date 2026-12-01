@@ -3,7 +3,8 @@
 //! a PDF's files use ([`pdf_key`]), and what its `hls__<key>` page holds after
 //! a save.
 //! It also holds the asset operations ([`assets`]), the graph stylesheet's
-//! creation ([`custom_css`]) and graph verification ([`graph_verification`]),
+//! creation ([`custom_css`]), graph verification ([`graph_verification`]) and
+//! the PDF operation ([`pdf_graph`]: reads, area images, highlight saves),
 //! which need the store (feature `store`, on by default).
 #[cfg(feature = "store")]
 pub mod assets;
@@ -12,7 +13,13 @@ pub mod custom_css;
 #[cfg(feature = "store")]
 pub mod graph_verification;
 pub mod pdf;
+#[cfg(feature = "store")]
+pub mod pdf_graph;
 pub mod pdf_key;
+#[cfg(test)]
+mod test_host;
 #[cfg(test)]
 #[path = "../../test-support/temp_dir.rs"]
 mod test_support;
+#[cfg(test)]
+use test_host::test_host;
