@@ -264,7 +264,7 @@ note = "Store/host transaction API; no raw graph filesystem access. PagePlan::pa
 mutations = ".create=1"
 
 [[site]]
-file = "crates/tine-graph-features/src/custom_css.rs"
+file = "crates/tine-ops/src/custom_css.rs"
 fn = "ensure_custom_css"
 domain = "graph"
 guard = "crates/tine-store/src/transaction/preflight.rs#PagePlan::path"

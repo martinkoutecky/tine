@@ -1296,7 +1296,7 @@ mod tests {
             "x",
         );
         atomic_write(&root, "pages/P.md", "- page\n");
-        tine_graph_features::assets::save_asset(&slot.store, "own.png", b"mine").unwrap();
+        tine_ops::assets::save_asset(&slot.store, "own.png", b"mine").unwrap();
         slot.store.refresh(tine_store::Depth::Stamps).unwrap();
         let (mut payloads, mut page_events, mut conflicts) = (Vec::new(), 0, false);
         while let Some(change) = subscription.try_recv().unwrap() {
@@ -1364,7 +1364,7 @@ mod tests {
         std::fs::remove_file(root.join("logseq/custom.css")).unwrap();
         slot.store.refresh(tine_store::Depth::Stamps).unwrap();
         while subscription.try_recv().unwrap().is_some() {}
-        tine_graph_features::custom_css::ensure_custom_css(&slot.store).unwrap();
+        tine_ops::custom_css::ensure_custom_css(&slot.store).unwrap();
         slot.store.refresh(tine_store::Depth::Stamps).unwrap();
         while let Some(change) = subscription.try_recv().unwrap() {
             assert!(

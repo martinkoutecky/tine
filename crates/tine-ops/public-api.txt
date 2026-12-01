@@ -1,4 +1,91 @@
 pub mod tine_ops
+pub mod tine_ops::assets
+pub enum tine_ops::assets::AssetAccessError
+pub tine_ops::assets::AssetAccessError::BadName
+pub tine_ops::assets::AssetAccessError::Store(tine_store::store::StoreError)
+pub tine_ops::assets::AssetAccessError::StreamSymlink
+impl core::fmt::Debug for tine_ops::assets::AssetAccessError
+pub fn tine_ops::assets::AssetAccessError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub enum tine_ops::assets::TrashOutcome
+pub tine_ops::assets::TrashOutcome::Referenced
+pub tine_ops::assets::TrashOutcome::Trashed
+impl core::clone::Clone for tine_ops::assets::TrashOutcome
+pub fn tine_ops::assets::TrashOutcome::clone(&self) -> tine_ops::assets::TrashOutcome
+impl core::cmp::Eq for tine_ops::assets::TrashOutcome
+impl core::cmp::PartialEq for tine_ops::assets::TrashOutcome
+pub fn tine_ops::assets::TrashOutcome::eq(&self, &tine_ops::assets::TrashOutcome) -> bool
+impl core::fmt::Debug for tine_ops::assets::TrashOutcome
+pub fn tine_ops::assets::TrashOutcome::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_ops::assets::TrashOutcome
+impl core::marker::StructuralPartialEq for tine_ops::assets::TrashOutcome
+pub fn tine_ops::assets::asset_trash_stats(&tine_store::store::Store) -> core::result::Result<tine_core::model::TrashStats, tine_store::store::StoreError>
+pub fn tine_ops::assets::choose_import_name(core::option::Option<&str>, core::option::Option<&str>) -> core::result::Result<alloc::string::String, alloc::string::String>
+pub fn tine_ops::assets::error_for_user(&tine_store::store::Store, std::io::error::Error) -> alloc::string::String
+pub fn tine_ops::assets::import_asset(&tine_store::store::Store, &str, tine_store::transaction::Content) -> std::io::error::Result<alloc::string::String>
+pub fn tine_ops::assets::import_asset_file(&tine_store::store::Store, &str, tine_store::transaction::Content) -> std::io::error::Result<alloc::string::String>
+pub fn tine_ops::assets::orphan_assets(&tine_store::store::Store) -> std::io::error::Result<alloc::vec::Vec<tine_core::model::AssetInfo>>
+pub fn tine_ops::assets::path_for_os_handoff(&tine_store::store::Store, &str) -> core::result::Result<std::path::PathBuf, tine_ops::assets::AssetAccessError>
+pub fn tine_ops::assets::path_for_os_open(&tine_store::store::Store, &str) -> core::result::Result<std::path::PathBuf, tine_ops::assets::AssetAccessError>
+pub fn tine_ops::assets::read_asset(&tine_store::store::Store, &str, u64) -> core::result::Result<alloc::vec::Vec<u8>, tine_ops::assets::AssetAccessError>
+pub fn tine_ops::assets::save_asset(&tine_store::store::Store, &str, &[u8]) -> std::io::error::Result<alloc::string::String>
+pub fn tine_ops::assets::trash_asset(&tine_store::store::Store, &str) -> std::io::error::Result<tine_ops::assets::TrashOutcome>
+pub fn tine_ops::assets::validate_stream_asset(&tine_store::store::Store, &str) -> core::result::Result<(), tine_ops::assets::AssetAccessError>
+pub mod tine_ops::custom_css
+pub fn tine_ops::custom_css::ensure_custom_css(&tine_store::store::Store) -> std::io::error::Result<std::path::PathBuf>
+pub mod tine_ops::graph_verification
+pub struct tine_ops::graph_verification::Cancelled
+impl core::cmp::Eq for tine_ops::graph_verification::Cancelled
+impl core::cmp::PartialEq for tine_ops::graph_verification::Cancelled
+pub fn tine_ops::graph_verification::Cancelled::eq(&self, &tine_ops::graph_verification::Cancelled) -> bool
+impl core::fmt::Debug for tine_ops::graph_verification::Cancelled
+pub fn tine_ops::graph_verification::Cancelled::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_ops::graph_verification::Cancelled
+pub struct tine_ops::graph_verification::Manifest
+pub tine_ops::graph_verification::Manifest::aggregate_digest: core::option::Option<alloc::string::String>
+pub tine_ops::graph_verification::Manifest::complete: bool
+pub tine_ops::graph_verification::Manifest::errors: alloc::vec::Vec<tine_ops::graph_verification::VerificationError>
+pub tine_ops::graph_verification::Manifest::files: alloc::vec::Vec<tine_ops::graph_verification::SourceDigest>
+pub tine_ops::graph_verification::Manifest::generated_at_unix_ms: u128
+impl tine_ops::graph_verification::Manifest
+pub fn tine_ops::graph_verification::Manifest::from_report(&str) -> core::result::Result<Self, alloc::string::String>
+pub fn tine_ops::graph_verification::Manifest::to_report(&self) -> core::result::Result<alloc::string::String, serde_json::error::Error>
+pub fn tine_ops::graph_verification::Manifest::total_bytes(&self) -> u64
+impl core::clone::Clone for tine_ops::graph_verification::Manifest
+pub fn tine_ops::graph_verification::Manifest::clone(&self) -> tine_ops::graph_verification::Manifest
+impl core::fmt::Debug for tine_ops::graph_verification::Manifest
+pub fn tine_ops::graph_verification::Manifest::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl serde_core::ser::Serialize for tine_ops::graph_verification::Manifest
+pub fn tine_ops::graph_verification::Manifest::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_ops::graph_verification::Manifest
+pub fn tine_ops::graph_verification::Manifest::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_ops::graph_verification::SourceDigest
+pub tine_ops::graph_verification::SourceDigest::digest: alloc::string::String
+pub tine_ops::graph_verification::SourceDigest::length: u64
+pub tine_ops::graph_verification::SourceDigest::path: alloc::string::String
+impl core::clone::Clone for tine_ops::graph_verification::SourceDigest
+pub fn tine_ops::graph_verification::SourceDigest::clone(&self) -> tine_ops::graph_verification::SourceDigest
+impl core::cmp::Eq for tine_ops::graph_verification::SourceDigest
+impl core::cmp::PartialEq for tine_ops::graph_verification::SourceDigest
+pub fn tine_ops::graph_verification::SourceDigest::eq(&self, &tine_ops::graph_verification::SourceDigest) -> bool
+impl core::fmt::Debug for tine_ops::graph_verification::SourceDigest
+pub fn tine_ops::graph_verification::SourceDigest::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_ops::graph_verification::SourceDigest
+impl serde_core::ser::Serialize for tine_ops::graph_verification::SourceDigest
+pub fn tine_ops::graph_verification::SourceDigest::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_ops::graph_verification::SourceDigest
+pub fn tine_ops::graph_verification::SourceDigest::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_ops::graph_verification::VerificationError
+pub tine_ops::graph_verification::VerificationError::detail: alloc::string::String
+pub tine_ops::graph_verification::VerificationError::path: core::option::Option<alloc::string::String>
+impl core::clone::Clone for tine_ops::graph_verification::VerificationError
+pub fn tine_ops::graph_verification::VerificationError::clone(&self) -> tine_ops::graph_verification::VerificationError
+impl core::fmt::Debug for tine_ops::graph_verification::VerificationError
+pub fn tine_ops::graph_verification::VerificationError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl serde_core::ser::Serialize for tine_ops::graph_verification::VerificationError
+pub fn tine_ops::graph_verification::VerificationError::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_ops::graph_verification::VerificationError
+pub fn tine_ops::graph_verification::VerificationError::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub fn tine_ops::graph_verification::verify_graph_bytes(&tine_store::store::Store, &dyn core::ops::function::Fn() -> bool, &mut dyn core::ops::function::FnMut(usize, usize)) -> core::result::Result<tine_ops::graph_verification::Manifest, tine_ops::graph_verification::Cancelled>
 pub mod tine_ops::pdf
 pub struct tine_ops::pdf::Highlight
 pub tine_ops::pdf::Highlight::color: alloc::string::String

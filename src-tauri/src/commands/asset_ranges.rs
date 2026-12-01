@@ -41,7 +41,7 @@ fn info(meta: &Metadata, max_bytes: u64) -> Result<AssetReadInfo, String> {
 fn open(store: &Store, name: &str, max_bytes: u64) -> Result<(File, AssetReadInfo), String> {
     // Preserves nested names and in-area final symlinks accepted by read_asset.
     // No raw path from the caller reaches File::open.
-    let path = tine_graph_features::assets::path_for_os_handoff(store, name)
+    let path = tine_ops::assets::path_for_os_handoff(store, name)
         .map_err(feature_asset_access_error)?;
     let file = File::open(path).map_err(|error| error.to_string())?;
     let metadata = file.metadata().map_err(|error| error.to_string())?;

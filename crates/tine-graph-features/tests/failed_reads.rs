@@ -1,5 +1,5 @@
 use std::{fs, path::PathBuf};
-use tine_graph_features::assets;
+use tine_ops::assets;
 use tine_store::{Area, Content, EditKind, Store};
 fn graph(tag: &str) -> (PathBuf, Store) {
     let root = crate::test_support::fresh_dir(&format!("tine-fail2-{tag}-"));

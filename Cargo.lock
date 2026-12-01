@@ -5293,10 +5293,13 @@ dependencies = [
  "lsdoc",
  "serde",
  "serde_json",
+ "sha2",
+ "tempfile",
  "tine-base",
  "tine-core",
  "tine-outline",
  "tine-query",
+ "tine-store",
  "tine-text",
  "uuid",
 ]

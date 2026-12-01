@@ -12,7 +12,7 @@ pub(crate) async fn copy_asset_file_to_clipboard(
     {
         let path = {
             let slot = slot_for_context(&state)?;
-            tine_graph_features::assets::path_for_os_handoff(&slot.store, &name)
+            tine_ops::assets::path_for_os_handoff(&slot.store, &name)
                 .map_err(crate::commands::feature_asset_access_error)?
         };
         return tauri::async_runtime::spawn_blocking(move || copy_asset_file(&path))
