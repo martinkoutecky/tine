@@ -2,7 +2,7 @@
 // must say so. `resultTruncated` is the one place that decides it.
 import { describe, expect, it } from "vitest";
 import { resultTruncated } from "./queryMacroSupport";
-import type { QueryResult } from "../editor/queryIr";
+import type { QueryResult } from "../query/queryIr";
 
 const pages = (n: number, matched?: number): QueryResult => ({
   anchor: "page",

@@ -8,11 +8,11 @@ const F = "src/components/x.tsx";
 
 describe("source ownership helpers", () => {
   it("importsFrom resolves aliases, sibling names and relative paths; ignores comments", () => {
-    expect(importsFrom(F, "isLeafLike", "src/editor/queryIr", `import { isLeafLike } from "../editor/queryIr";`)).toBe(true);
-    expect(importsFrom(F, "isLeafLike", "src/editor/queryIr", `import { other, isLeafLike as leaf } from "../editor/queryIr.ts";`)).toBe(true);
+    expect(importsFrom(F, "isLeafLike", "src/query/queryIr", `import { isLeafLike } from "../query/queryIr";`)).toBe(true);
+    expect(importsFrom(F, "isLeafLike", "src/query/queryIr", `import { other, isLeafLike as leaf } from "../query/queryIr.ts";`)).toBe(true);
     expect(importsFrom(F, "default", "fixtures/p.json", `import policy from "../../fixtures/p.json";`)).toBe(true);
-    expect(importsFrom(F, "isLeafLike", "src/editor/queryIr", `import { isLeafLike } from "../editor/otherIr";`)).toBe(false);
-    expect(importsFrom(F, "isLeafLike", "src/editor/queryIr", `// import { isLeafLike } from "../editor/queryIr";`)).toBe(false);
+    expect(importsFrom(F, "isLeafLike", "src/query/queryIr", `import { isLeafLike } from "../editor/otherIr";`)).toBe(false);
+    expect(importsFrom(F, "isLeafLike", "src/query/queryIr", `// import { isLeafLike } from "../query/queryIr";`)).toBe(false);
   });
   it("declaresFunction sees declarations and function-valued constants only", () => {
     expect(declaresFunction(F, "urlDest", `function urlDest(x: string) { return x; }`)).toBe(true);

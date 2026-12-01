@@ -31,7 +31,7 @@ import { historyPageOnlyMode } from "../document/history";
 import { doc, setDoc, type FeedPage, type Node as StoreNode } from "../document/model";
 import { resetCrossingNoticeForTests as resetDismissedNoticesForTests } from "./Macro";
 import { bumpGraphEpoch } from "../graphSession";
-import type { ParsedQuery } from "../editor/queryIr";
+import type { ParsedQuery } from "../query/queryIr";
 import { blockRunResult } from "../tests/queryReadingsTestkit";
 import type { RefGroup } from "../types";
 import { resetQueryTextOpenForTests } from "../navSettings";

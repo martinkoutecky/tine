@@ -1,4 +1,4 @@
-import { t } from "../i18n";
+import { t } from "../i18n/index";
 // Query summaries format backend statistics from the same snapshot as the rows.
 
 /** The three functions a QUERY aggregate can name (contract §4). The sheet's

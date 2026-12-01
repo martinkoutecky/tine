@@ -17,7 +17,7 @@ import { type PageTarget } from "../router";
 import { paletteCommands } from "../keybindings";
 import { closePane, focusPane, layoutPaneIds, paneRouter } from "../panes";
 import { fuzzyScore } from "../editor/autocomplete";
-import { SEARCH_SYNTAX } from "../editor/searchQuery";
+import { SEARCH_SYNTAX } from "../query";
 import { EmojiText } from "../render/emoji";
 import { SearchResultRow } from "./SearchResultRow";
 import type { MatchSpan, ObjectiveMatchClass, PageKind, QueryExecution } from "../types";

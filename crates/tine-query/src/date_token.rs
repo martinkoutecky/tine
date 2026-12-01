@@ -258,7 +258,7 @@ mod date_token_tests {
     }
 
     /// The grammar golden shared with the frontend preview (`dateExpr.ts`,
-    /// I-12): this resolver is authoritative and `src/editor/dateExpr.test.ts`
+    /// I-12): this resolver is authoritative and `src/query/dateExpr.test.ts`
     /// reads the same file, so the TypeScript twin cannot drift from it.
     #[test]
     fn the_shared_date_token_golden_resolves_as_recorded() {

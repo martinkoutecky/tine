@@ -8,66 +8,13 @@
 // picker emits, the phrase each node reads as, and the tree edits.
 
 import { describe, it, expect } from "vitest";
-import { renderEnglish } from "../i18n";
+import { renderEnglish } from "../i18n/index";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import {
-  ADVANCED_PHRASE,
-  JOURNAL_ANY_RANGE,
-  MAX_QUERY_BUILDER_DEPTH,
-  anyTaskFilter,
-  isAnyTaskStatus,
-  OG_TASK_MARKERS,
-  addChild,
-  betweenFilter,
-  builderLeafKind,
-  builderRoot,
-  contentFilter,
-  currentAgg,
-  currentGroup,
-  currentSort,
-  encodePropertyLeaf,
-  escapeLike,
-  filterChildren,
-  filterLabel,
-  filterValueLabel,
-  filterPhrase,
-  groupSelected,
-  groupWithPrevious,
-  isDisabledAt,
-  isEmptyFilter,
-  journalFilter,
-  moveAcross,
-  moveSibling,
-  namespaceFilter,
-  onPageFilter,
-  pageRefFilter,
-  pageTagsFilter,
-  planningFilter,
-  plainLikeSubstring,
-  priorityFilter,
-  propertyFilter,
-  propertyLeafTest,
-  propertyOperatorArity,
-  propertyOperatorLabel,
-  propertyOperators,
-  querySentence,
-  readLikePattern,
-  removeAt,
-  replaceAt,
-  searchFilter,
-  setOp,
-  sortLabel,
-  taskFilter,
-  toggleDisabledAt,
-  unwrapAt,
-  withAgg,
-  withGroup,
-  withSort,
-  wrapAt,
-  type PropertyOperatorId,
-} from "./queryBuilder";
+import { ADVANCED_PHRASE, JOURNAL_ANY_RANGE, MAX_QUERY_BUILDER_DEPTH, anyTaskFilter, isAnyTaskStatus, OG_TASK_MARKERS, betweenFilter, builderLeafKind, contentFilter, encodePropertyLeaf, escapeLike, filterLabel, filterValueLabel, filterPhrase, isEmptyFilter, journalFilter, namespaceFilter, onPageFilter, pageRefFilter, pageTagsFilter, planningFilter, plainLikeSubstring, priorityFilter, propertyFilter, propertyLeafTest, propertyOperatorArity, propertyOperatorLabel, propertyOperators, querySentence, readLikePattern, searchFilter, taskFilter, type PropertyOperatorId } from "./queryBuilder";
+import { addChild, builderRoot, filterChildren, groupSelected, groupWithPrevious, isDisabledAt, moveAcross, moveSibling, removeAt, replaceAt, setOp, toggleDisabledAt, unwrapAt, wrapAt } from "./queryTree";
+import { currentAgg, currentGroup, currentSort, sortLabel, withAgg, withGroup, withSort } from "./queryViewSettings";
 
 it("treats an empty or as false, matching the engine", () => {
   expect(isEmptyFilter({ kind: "or", items: [] })).toBe(false);

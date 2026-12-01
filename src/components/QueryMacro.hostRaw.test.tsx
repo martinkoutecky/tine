@@ -13,7 +13,7 @@ import { resetStore } from "../document";
 import { SurfaceContext } from "./Block";
 import { AstBody } from "../render/body";
 import { blockRunResult } from "../tests/queryReadingsTestkit";
-import type { ParsedQuery, ViewSettings } from "../editor/queryIr";
+import type { ParsedQuery, ViewSettings } from "../query/queryIr";
 import type { RefGroup } from "../types";
 
 beforeAll(initParser);

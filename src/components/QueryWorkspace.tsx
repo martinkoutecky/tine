@@ -24,7 +24,19 @@ import {
   friendlySearchToDsl,
   friendlySearchToSavedDsl,
   parseSearchQuery,
-} from "../editor/searchQuery";
+  VIEW_KINDS,
+  type PageRow,
+  type ParsedQuery,
+  type Query,
+  type QueryResult,
+  type ViewSettings,
+  type ExplainEmptyResult,
+  type FriendlyPageMatchScope,
+  queryDisplaySettings,
+  type QueryDisplayDraft,
+  displayPropertyPatch,
+  queryScopedDisplayPropertyPatch,
+} from "../query";
 import type { PaneRouter, QueryPresentation, QueryRoute } from "../router";
 import type {
   MatchSpan,
@@ -37,9 +49,6 @@ import type {
   QueryPageScope,
   RefGroup,
 } from "../types";
-import { VIEW_KINDS, type PageRow, type ParsedQuery, type Query, type QueryResult, type ViewSettings, type ExplainEmptyResult, type FriendlyPageMatchScope } from "../editor/queryIr";
-import { queryDisplaySettings, type QueryDisplayDraft } from "../editor/queryDisplayDraft";
-import { displayPropertyPatch, queryScopedDisplayPropertyPatch } from "../editor/queryViewProperties";
 import { QueryBuilder, type BuilderSession } from "./QueryBuilder";
 import { createQueryRegistryAccess } from "./QueryBuilder";
 import { QueryDisplay } from "./QueryDisplay";
@@ -68,7 +77,7 @@ import { shouldOpenTextContextMenu } from "../contextMenuPolicy";
 import { readLatestOr, readOr } from "../resourceRead";
 import { documentOf } from "../windowRealm";
 import { focusableElements } from "./focusableElements";
-import type { QueryTextDialect } from "../editor/queryIr";
+import type { QueryTextDialect } from "../query";
 import { QueryOgHint } from "./QueryResultParts";
 import { t, msg, render } from "../i18n";
 import { DialogActions } from "./DialogActions";

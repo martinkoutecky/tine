@@ -1,6 +1,6 @@
 // **The type-mirror consistency test** (SPEC §3.1, §7.1; P0-ts T1).
 //
-// `src/editor/queryIr.ts` is a HAND-WRITTEN mirror of the Rust query IR. The
+// `src/query/queryIr.ts` is a HAND-WRITTEN mirror of the Rust query IR. The
 // danger with a hand-written mirror is not that it disagrees loudly but that it
 // agrees silently: a variant Rust added and TypeScript never learned about is,
 // to `JSON.parse`, just an object, and it flows through the app untyped until
@@ -88,7 +88,7 @@ describe("the TypeScript mirror of the Rust query IR", () => {
     const unclaimed = present.filter((name) => !CLAIMED.has(name));
     expect(
       unclaimed,
-      `New golden IR fixture(s) ${unclaimed.join(", ")} that src/editor/queryIr.ts does not mirror.\n`
+      `New golden IR fixture(s) ${unclaimed.join(", ")} that src/query/queryIr.ts does not mirror.\n`
       + `Add the matching TypeScript shape and bind the fixture in this test — a wire\n`
       + `variant the frontend cannot name is a variant it will silently mis-handle (§3.1).`,
     ).toEqual([]);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { displayPropertyPatch, isLegacyBareColumnList, mergeQueryAggregateValue,
-  normalizeQueryDisplayDraft, queryScopedDisplayPropertyPatch } from "./queryViewProperties";
+import { displayPropertyPatch, isLegacyBareColumnList, mergeQueryAggregateValue, queryScopedDisplayPropertyPatch } from "./queryViewProperties";
+import { normalizeQueryDisplayDraft } from "./queryDisplayDraft";
 
 describe("query display persistence", () => {
   it("keeps an explicit empty column override distinct from absent defaults", () => {

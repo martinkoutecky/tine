@@ -518,7 +518,7 @@ fn the_og_printer_leaves_aggregates_and_group_by_out_of_the_text() {
 /// **The builder's typed operators are IR the engine already reads back
 /// (SPEC §7.4, §9 P2 "typed operators"; T2).**
 ///
-/// `operatorsFor` in `src/editor/queryBuilder.ts` maps a registry type to a
+/// `operatorsFor` in `src/query/queryBuilder.ts` maps a registry type to a
 /// comparison family and constructs the matching `Value`. It chooses among
 /// `CmpOp`s that already exist — but "already exists in the enum" is not the
 /// same as "prints and parses back". This pins the second: every

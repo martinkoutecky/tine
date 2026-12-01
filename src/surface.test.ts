@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 // Window modules entered through one index (.dependency-cruiser.cjs): each index exports exactly its SURFACE.txt.
 // A name on SURFACE_BASE.txt needs no reason; any other needs '# why: <reason; batch>'.
-const MODULES = ["src/actions", "src/document", "src/editor", "src/navigation", "src/prefs"];
+const MODULES = ["src/actions", "src/document", "src/editor", "src/navigation", "src/prefs", "src/query"];
 
 function checkSurface(rule: string, source: string, lines: string[], legacy: string[]): void {
   const file = ts.createSourceFile("index.ts", source, ts.ScriptTarget.Latest, true);

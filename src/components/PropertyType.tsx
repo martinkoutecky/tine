@@ -2,8 +2,8 @@ import { msg, t } from "../i18n";
 import { For, Show, createSignal, type Accessor, type JSX } from "solid-js";
 import { ensurePagePropertyOnKeyPage } from "../document";
 import { pushToast } from "../toasts";
-import type { Cardinality, ObservedType, RegistryRow } from "../editor/queryIr";
-import { registryRowFor } from "../editor/queryPropertyType";
+import type { Cardinality, ObservedType, RegistryRow } from "../query";
+import { registryRowFor } from "../query";
 
 export const DECLARED_TYPE_KEY = "tine.type";
 export const DECLARABLE_TYPES: readonly ObservedType[] = ["text", "number", "date", "checkbox", "ref"];

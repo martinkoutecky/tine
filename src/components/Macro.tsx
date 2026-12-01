@@ -29,12 +29,10 @@ import { collapseQueryResults } from "./QueryCollapse";
 import { QueryBuilder, createQueryRegistryAccess, type BuilderSession } from "./QueryBuilder";
 import { CrossingNotice } from "./CrossingNotice";
 import { SearchResultRow } from "./SearchResultRow";
-import { editEdnTitle, readEdnOptions } from "../editor/edn";
-import { queryListOptions } from "../editor/queryListOptions";
-import { columnKey, compareCells, defaultHostColumns, hostColumns, hostSort, type TableSort } from "./legacyQueryTable";
-import { queryMacroExtent, queryMacroExtents, type MacroExtent } from "../editor/queryMacro";
-import { QUERY_MACRO_NAMES } from "../editor/queryMacroName";
 import {
+  editEdnTitle,
+  readEdnOptions,
+  queryListOptions,
   macroPrintDialect,
   macroTextDialect,
   sourceOptions,
@@ -47,7 +45,14 @@ import {
   type QueryPrintDialect,
   type Source,
   type ViewSettings,
-} from "../editor/queryIr";
+  savedDslToFriendlySearch,
+  displayPropertyPatch,
+  isLegacyBareColumnList,
+  mergeQueryAggregateValue,
+} from "../query";
+import { columnKey, compareCells, defaultHostColumns, hostColumns, hostSort, type TableSort } from "./legacyQueryTable";
+import { queryMacroExtent, queryMacroExtents, type MacroExtent } from "../editor/queryMacro";
+import { QUERY_MACRO_NAMES } from "../editor/queryMacroName";
 import { visibleBody } from "../render/block";
 import { facetsOf } from "../render/facets";
 import { sheetConfig } from "../sheet/config";
@@ -62,8 +67,6 @@ import { bothFamilies } from "../queryTwin";
 import { queryCurrentPage } from "../queryCurrentPage";
 import { QueryLocationContext, queryBlockLocation } from "../render/queryLocation";
 import { PublishedQueryLimitError } from "../publishedGraphRpc";
-import { savedDslToFriendlySearch } from "../editor/searchQuery";
-import { displayPropertyPatch, isLegacyBareColumnList, mergeQueryAggregateValue } from "../editor/queryViewProperties";
 import { formulasOf } from "../sheet/formulaFields";
 import { LinkDepthContext, LinkDepthWarning, MAX_DEPTH_OF_LINKS } from "./linkDepth";
 import { blockDtoExternalId } from "../blockIdentity";

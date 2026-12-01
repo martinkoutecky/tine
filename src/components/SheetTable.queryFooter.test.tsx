@@ -10,7 +10,7 @@ import { ContextMenu } from "./ContextMenu";
 import { initParser } from "../render/parse";
 import { blockProperty, resetStore } from "../document";
 import { setDoc } from "../document/model";
-import type { ViewSettings, QueryStatistics } from "../editor/queryIr";
+import type { ViewSettings, QueryStatistics } from "../query/queryIr";
 import type { RefGroup } from "../types";
 import { setContextMenu } from "../ui";
 
