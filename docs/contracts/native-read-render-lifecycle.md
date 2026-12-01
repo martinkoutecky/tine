@@ -27,7 +27,8 @@ ratchets synchronous command additions; the Rust `off_ui_slow_read` test proves
 the shared dispatcher yields while a read waits (L7s4-03).
 
 A graph window requests block-reference counts as soon as it binds. The
-native count command answers after the store has applied launch reconciliation.
+native count command answers after the store's launch reconciliation pass; a
+source file that pass defers for retry is counted only once the retry reads it.
 While a count is unknown, merges protect the durable block ID.
 
 Quick Capture has no general graph slot. Shared editor imports, scratch edits
