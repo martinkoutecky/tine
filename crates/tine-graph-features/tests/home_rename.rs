@@ -10,6 +10,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use tine_graph_features::pages;
+use tine_store::io_error::ConfigUnreadable;
 use tine_store::{FaultPoint, Store};
 
 /// Renames are the page host's (STEP3 §7): each runs through a host started
@@ -180,7 +181,7 @@ fn a_non_utf8_config_refuses_the_rename_before_anything_changes() {
     assert!(
         error
             .get_ref()
-            .is_some_and(|cause| cause.is::<tine_graph_features::ConfigUnreadable>()),
+            .is_some_and(|cause| cause.is::<ConfigUnreadable>()),
         "the refusal's type survives: {error}"
     );
     assert!(

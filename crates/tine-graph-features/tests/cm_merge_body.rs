@@ -1,6 +1,7 @@
 //! Deterministic native-body placements through both checked merge entries.
 use super::*;
 use tine_core::{cm_check, model::Format};
+use tine_store::io_error::MergeRefused;
 
 struct Case {
     source: String,
@@ -65,7 +66,7 @@ fn run_batch(cases: &[Case], survivor: &dyn Fn(&Case) -> Option<String>) -> usiz
         if let Err(error) = result {
             assert_eq!(fs::read_to_string(root.path().join(a)).unwrap(), *src);
             assert_eq!(fs::read_to_string(root.path().join(b)).unwrap(), *dst);
-            match pages::MergeRefused::of(&error) {
+            match MergeRefused::of(&error) {
                 Some(reason) if reason.check_refused().is_none() && case.refusal.is_some() => {
                     let (kind, source) = case.refusal.unwrap();
                     assert_eq!(format!("{:?}", reason.reason), kind, "{}", label());

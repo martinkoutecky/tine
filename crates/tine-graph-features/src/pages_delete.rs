@@ -8,8 +8,8 @@ use std::io;
 use tine_core::model::PageKind;
 use tine_store::{Area, FileRev, PageHost, PageId, PageOperation, Store, StoreError, WholeGraph};
 
-use super::{error, existing, load_error, text_file, validate_target, RewriteBlocked};
-use crate::store_error;
+use super::{error, existing, text_file, validate_target, RewriteBlocked};
+use tine_store::io_error::{load_error, store_error};
 use RewriteBlocked::StaleSource;
 
 /// Delete one named page or journal through the page host (GH #620, STEP3

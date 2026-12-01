@@ -12,7 +12,9 @@ use tine_store::{
     Area, Content, FileId, FileRev, Input, PageHost, PageId, SaveBase, Store, StoreError,
 };
 
-use crate::store_error;
+use tine_store::io_error::{
+    after_partial, commit_retry, retry_on_conflict, store_error, why_error,
+};
 
 fn asset(store: &Store, rel: &str) -> io::Result<FileId> {
     store.file_id(Area::Assets, rel).map_err(store_error)
@@ -265,7 +267,7 @@ pub fn write_pdf_area_image(
     bytes: &[u8],
 ) -> io::Result<String> {
     let (file, rel) = area_image_target(store, pdf_name, page, id, stamp)?;
-    crate::retry_on_conflict("PDF area image changed repeatedly during save", || {
+    retry_on_conflict("PDF area image changed repeatedly during save", || {
         let baseline = match store.read(&file, Some(tine_store::PARSE_INPUT_MAX_BYTES)) {
             Ok((_, rev)) => Some(rev),
             Err(StoreError::NotFound(_)) => None,
@@ -280,7 +282,7 @@ pub fn write_pdf_area_image(
                 tx.create(&file, Content::Bytes(bytes.to_vec()));
             }
         }
-        Ok(crate::commit_retry(tx.commit())?.then_some(rel.clone()))
+        Ok(commit_retry(tx.commit())?.then_some(rel.clone()))
     })
 }
 
@@ -293,7 +295,7 @@ const DELETED_CROP_LEFT: &str =
 /// failed cleanup does not fail it. It does not vanish either (I-9): the fixed
 /// line (I-5: no names) reaches stderr and the host's `--debug` log.
 fn report_cleanup(outcome: tine_store::TxOutcome, line: &'static str) {
-    if !matches!(crate::commit_retry(outcome), Ok(true)) {
+    if !matches!(commit_retry(outcome), Ok(true)) {
         tine_base::diag_line::diagnostic_line(line);
     }
 }
@@ -321,7 +323,7 @@ fn rollback_pdf_area_file(
     id: &str,
     stamp: i64,
 ) -> io::Result<()> {
-    crate::retry_on_conflict("PDF area image changed repeatedly during rollback", || {
+    retry_on_conflict("PDF area image changed repeatedly during rollback", || {
         let sidecar_id = asset(store, &format!("{}.edn", pdf::asset_key(pdf_name)))?;
         let (raw, sidecar_rev) = optional(store, &sidecar_id)?.ok_or_else(|| {
             io::Error::new(
@@ -362,7 +364,7 @@ fn rollback_pdf_area_file(
         let mut tx = store.transaction(None);
         tx.expect(&sidecar_id, sidecar_rev);
         tx.trash(file, crop_rev, tine_store::TrashIf::Any);
-        Ok(crate::commit_retry(tx.commit())?.then_some(()))
+        Ok(commit_retry(tx.commit())?.then_some(()))
     })
 }
 
@@ -567,7 +569,7 @@ fn save_sidecar(
 ) -> io::Result<bool> {
     let mut tx = store.transaction(None);
     sidecar_steps(&mut tx, primary, current, next, legacy);
-    crate::commit_retry(tx.commit())
+    commit_retry(tx.commit())
 }
 
 /// After a save, best effort (`report_cleanup`): the legacy sidecar `old`
@@ -740,7 +742,7 @@ pub fn write_highlights(
         unsaved,
         flush,
     )?;
-    let (merged, old) = crate::retry_on_conflict(SIDECAR_CHANGED, || {
+    let (merged, old) = retry_on_conflict(SIDECAR_CHANGED, || {
         let (current, old, merged, next) = read()?;
         // Validate the page before writing the highlight data.
         let initial = annotation(store, &name, &old_name, migrate)?;
@@ -750,7 +752,7 @@ pub fn write_highlights(
         match tx.plan() {
             Err(tine_store::Why::Conflict { .. }) => return Ok(None),
             result => {
-                result.map_err(crate::why_error)?;
+                result.map_err(why_error)?;
             }
         }
         let guard = legacy_id.as_ref().zip(old.as_ref());
@@ -801,7 +803,7 @@ pub fn write_highlights(
                 tine_base::diag_line::diagnostic_line(LEGACY_SIDECAR_LEFT);
             }
         })
-        .map_err(|error| crate::after_partial("The highlights were saved", error))?;
+        .map_err(|error| after_partial("The highlights were saved", error))?;
         Ok((!remerge).then_some((merged, old)))
     })?;
     let source_key = if old.is_some() { &legacy } else { &key };

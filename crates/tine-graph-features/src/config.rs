@@ -13,18 +13,12 @@ use std::io;
 
 use tine_config::edit::{self, check_root};
 
-use tine_store::{Area, Content, FileId, FileRev, Store, StoreError};
+use tine_store::{Area, Content, FileId, FileRev, Store};
 
-use crate::store_error;
-
-fn config_error(error: StoreError) -> io::Error {
-    store_error(error)
-}
+use tine_store::io_error::{commit_retry, config_unreadable, retry_on_conflict, store_error};
 
 fn config_id(store: &Store) -> io::Result<FileId> {
-    store
-        .file_id(Area::Meta, "config.edn")
-        .map_err(config_error)
+    store.file_id(Area::Meta, "config.edn").map_err(store_error)
 }
 
 fn read_config(store: &Store, id: &FileId) -> io::Result<Option<(String, FileRev)>> {
@@ -37,12 +31,11 @@ fn read_config(store: &Store, id: &FileId) -> io::Result<Option<(String, FileRev
 
 fn update(store: &Store, edit: impl Fn(&str) -> io::Result<String>) -> io::Result<()> {
     if let Some(problem) = store.config().problem {
-        return Err(crate::config_unreadable(problem));
+        return Err(config_unreadable(problem));
     }
     let id = config_id(store)?;
-    crate::retry_on_conflict("config changed repeatedly during update", || {
-        let current =
-            read_config(store, &id).map_err(|error| crate::config_unreadable(error.into()))?;
+    retry_on_conflict("config changed repeatedly during update", || {
+        let current = read_config(store, &id).map_err(|error| config_unreadable(error.into()))?;
         let text = current.as_ref().map_or("{}\n", |(text, _)| text);
         let next = edit(text)?;
         if next == text {
@@ -55,7 +48,7 @@ fn update(store: &Store, edit: impl Fn(&str) -> io::Result<String>) -> io::Resul
         } else {
             tx.create(&id, Content::Bytes(next.into_bytes()));
         }
-        Ok(crate::commit_retry(tx.commit())?.then_some(()))
+        Ok(commit_retry(tx.commit())?.then_some(()))
     })
 }
 

@@ -1,5 +1,6 @@
 //! Read-only rename planning, shared by the single-page and namespace paths.
 use super::*;
+use tine_store::io_error::{store_error, CheckRefused, MergeRefused};
 
 #[cfg(test)]
 mod planning_probe {

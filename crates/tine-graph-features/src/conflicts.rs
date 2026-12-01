@@ -10,6 +10,9 @@
 
 use std::collections::{BTreeMap, HashMap};
 use std::io;
+use tine_store::io_error::{
+    after_partial, commit_retry, load_error, retry_on_conflict, store_error, why_error,
+};
 
 use tine_core::concord_queue::{parse_vcs_marker_sides, MarkerConflictDiff};
 use tine_core::doc::{self, Document};
@@ -112,7 +115,7 @@ pub(crate) fn area_listing(
     store: &Store,
     area: Area,
 ) -> io::Result<(Vec<tine_store::FileEntry>, Vec<String>)> {
-    let listing = store.scan_area(area, None).map_err(crate::store_error)?;
+    let listing = store.scan_area(area, None).map_err(store_error)?;
     let config = store.config();
     let dir = match area {
         Area::Journals => &config.journals_dir,
@@ -133,7 +136,7 @@ pub(crate) fn area_listing(
 }
 
 /// Whether `error` is a failure of the whole store rather than of one file: a
-/// closed store, which [`crate::store_error`] maps to `BrokenPipe`. Such an
+/// closed store, which [`tine_store::io_error::store_error`] maps to `BrokenPipe`. Such an
 /// error fails the request; every other per-file read, decode, size or parse
 /// failure skips that file and is reported (one bad file must not refuse the
 /// graph, I-22).
@@ -868,7 +871,7 @@ fn fold_pair(
     };
     trash_copy(store, conf, rev)
         .and_then(|trashed| trashed.ok_or_else(kept))
-        .map_err(|error| crate::after_partial("The merge was saved", error))
+        .map_err(|error| after_partial("The merge was saved", error))
 }
 
 /// The pair's fold as the review decided it, from the texts read now.
@@ -980,7 +983,7 @@ fn folded(
 fn trash_copy(store: &Store, copy: &FileId, rev: FileRev) -> io::Result<Option<()>> {
     let mut tx = store.transaction(None);
     tx.trash(copy, rev, tine_store::TrashIf::Any);
-    Ok(crate::commit_retry(tx.commit())?.then_some(()))
+    Ok(commit_retry(tx.commit())?.then_some(()))
 }
 
 /// Recoverably trash only a sync copy, with four revision-guard retries. The
@@ -1001,12 +1004,12 @@ pub fn trash_sync_conflict(
     if !stem.is_some_and(|stem| sync_conflict_base(stem).is_some()) {
         return Err(invalid_path());
     }
-    crate::retry_on_conflict("conflict copy changed repeatedly during trash", || {
+    retry_on_conflict("conflict copy changed repeatedly during trash", || {
         let max = Some(tine_store::PARSE_INPUT_MAX_BYTES);
         let rev = match store.read(&conf, max) {
             Ok((_, rev)) => rev,
             Err(tine_store::StoreError::NotFound(_)) => return Err(copy_gone()),
-            Err(error) => return Err(crate::store_error(error)),
+            Err(error) => return Err(store_error(error)),
         };
         trash_copy(store, &conf, rev)
     })
@@ -1038,7 +1041,7 @@ pub fn trash_identical_sync_copies(
         let read = |file: &FileId| match store.read(file, max) {
             Ok(read) => Ok(Some(read)),
             Err(tine_store::StoreError::NotFound(_)) => Ok(None),
-            Err(error) => Err(crate::store_error(error)),
+            Err(error) => Err(store_error(error)),
         };
         let (Some((theirs, rev)), Some((mine, _))) = (read(&conf)?, read(&win)?) else {
             continue;
@@ -1096,7 +1099,7 @@ fn duplicate_day_keeper(store: &Store, canonical: &str, stray: &str) -> io::Resu
     if canonical == stray {
         return Err(same_file());
     }
-    store.plan_view().map_err(crate::pages::load_error)?;
+    store.plan_view().map_err(load_error)?;
     let Some(day) = crate::journals::journal_conflicts(store)?
         .into_iter()
         .find(|day| day.files.iter().any(|file| file.path == canonical))
@@ -1274,10 +1277,10 @@ pub fn resolve_vcs_marker_conflict(
     };
     // C4: the durable non-page marker copy precedes the read-only planner.
     let (content, rev, merged) = reviewed()?;
-    transaction(rev, &merged).plan().map_err(crate::why_error)?;
+    transaction(rev, &merged).plan().map_err(why_error)?;
     store
         .stage_marker_copy(&file, content.as_bytes())
-        .map_err(crate::why_error)?;
+        .map_err(why_error)?;
     let plan = || {
         let (_, rev, merged) = reviewed()?;
         crate::retained::plan(transaction(rev, &merged)).map(Some)

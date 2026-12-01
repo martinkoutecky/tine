@@ -4,12 +4,13 @@
 //! (`rename_page_as`). Split from `pages.rs` along this seam
 //! (CM step 2 batch 12, PARITY-CAMPAIGN §3).
 use std::io;
+use tine_store::io_error::load_error;
 
 use tine_store::{PageHost, PageId, Store};
 
 use super::rename_helpers::{self, AliasEdit, Effect, TagUnion};
 use super::rename_plan::{name_of, plan_released_rename, plan_rename, RenameBlocked, RenameChoice};
-use super::{error, existing, load_error, rename_page_after_inventory, RenameReport};
+use super::{error, existing, rename_page_after_inventory, RenameReport};
 
 /// What renaming `old` to `new` asks of the user, decided by the rename's own
 /// planner (one guard: the dialog never re-derives it). See [`RenameOffer`].

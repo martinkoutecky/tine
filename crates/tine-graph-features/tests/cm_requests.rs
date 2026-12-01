@@ -4,6 +4,7 @@
 //! and the rename with its answer (`pages::rename_page_as`), asserting what
 //! the user gets: the outcome, the refusal and its reason, the file bytes.
 use super::*;
+use tine_store::io_error::{CheckRefused, MergeRefused, RealizationError};
 
 #[test]
 fn a_stationary_title_refusal_names_its_file_as_data() {
@@ -17,14 +18,11 @@ fn a_stationary_title_refusal_names_its_file_as_data() {
     );
     let before = snapshot(&root);
     let error = rename(&store, "Old", "New", RenameChoice::Rename).unwrap_err();
-    let refusal =
-        tine_graph_features::pages::MergeRefused::of(&error).expect("typed title refusal");
+    let refusal = MergeRefused::of(&error).expect("typed title refusal");
     assert_eq!(refusal.file, "pages/child.md");
     assert_eq!(
         refusal.reason,
-        tine_graph_features::pages::merge_payload::RealizationError::Trace(
-            tine_core::text_trace::TraceError::TitleIdentity
-        )
+        RealizationError::Trace(tine_core::text_trace::TraceError::TitleIdentity)
     );
     assert_eq!(snapshot(&root), before);
 }
@@ -451,8 +449,8 @@ fn journal_files_follow_the_rename_like_any_other_file() {
     );
     let error = rename(&store, "old", "new", RenameChoice::Rename).unwrap_err();
     assert_eq!(
-        tine_graph_features::pages::CheckRefused::of(&error),
-        Some(&tine_graph_features::pages::CheckRefused {
+        CheckRefused::of(&error),
+        Some(&CheckRefused {
             guarantee: tine_store::Guarantee::P3,
             file: "journals/2026_10_26.md".into(),
         }),

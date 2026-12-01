@@ -6,6 +6,7 @@
 //! (`rename_plan`), never re-derived. Split from `pages_rename_offer.rs`.
 use std::collections::{HashMap, HashSet};
 use std::io;
+use tine_store::io_error::store_error;
 
 use tine_core::cm_check;
 use tine_core::doc::native::{NativeAlias, NativeDocument};
@@ -82,7 +83,7 @@ fn read_text(store: &Store, id: &PageId) -> io::Result<Option<String>> {
     match store.read(&id.file(), Some(tine_store::PARSE_INPUT_MAX_BYTES)) {
         Ok((bytes, _)) => Ok(String::from_utf8(bytes).ok()),
         Err(tine_store::StoreError::NotFound(_)) => Ok(None),
-        Err(e) => Err(crate::store_error(e)),
+        Err(e) => Err(store_error(e)),
     }
 }
 

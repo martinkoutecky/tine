@@ -14,7 +14,7 @@ use tine_guide::{
 use tine_names::Resolved;
 use tine_store::{Area, Content, Input, OpenError, PageHost, Store, TxOutcome, Why};
 
-use crate::{store_error, tx_error};
+use tine_store::io_error::{store_error, tx_error, why_error};
 
 #[derive(Debug, Clone, serde::Serialize)]
 pub struct GuideCopyResult {
@@ -109,7 +109,7 @@ fn create_if_absent(
             created = false;
             Ok(None)
         }
-        Err(why) => Err(crate::why_error(why)),
+        Err(why) => Err(why_error(why)),
     };
     crate::retained::operation(
         host,
