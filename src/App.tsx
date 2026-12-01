@@ -54,15 +54,15 @@ import { scheduleAutomaticUpdateCheck, setUpdateExitGuard } from "./update";
 import { flushCssEditor } from "./cssEditor";
 import { WelcomeLayer } from "./components/Welcome";
 import { FailureBoundary } from "./components/FailureBoundary";
-import { goBack, goForward, canGoBack, canGoForward, flushSession, openPage, route, sameRoute, type PaneRouter, type PdfRoute, type QueryRoute } from "./router";
+import { flushSession, sameRoute, type PaneRouter, type PdfRoute, type QueryRoute } from "./router";
 import { openJournalsFromClick } from "./journalsNavigation";
-import { linkAuxClick, middleClickMouseDown } from "./navigation";
+import { current as currentRouter, linkAuxClick, middleClickMouseDown } from "./navigation";
 import { theme, toggleTheme, sidebarOpen, toggleSidebar, rightSidebarOpen, toggleRightSidebar, openSwitcher, sidebarWidth, openSettings, settingsOpen, welcomeOpen, closeWelcome, shortcutOverrides, wideMode, documentMode, focusMode, dimInactiveBlocks, exitFocusMode, installPaneTracker, refreshSyncConflicts, graphTransitioning, setGraphTransitioning, activeDrawer, completeActiveLeftNavigation, dismissMobileDrawer, setLeftSidebarOpen } from "./ui";
 import { openShareDialog } from "./shareState";
 import { graphMeta, firstLoadDone, setFirstLoadDone, graphEpoch, setStartupOpenFailure } from "./graphSession";
 import { applyGraphChange, installAliasDraftRouteHandler, installExternalChangeUiHandler } from "./document";
 
-installAliasDraftRouteHandler((name, kind) => openPage(name, kind));
+installAliasDraftRouteHandler((name, kind) => currentRouter().openPage(name, kind));
 import { pushToast } from "./toasts";
 import { RootRecoveryNotice } from "./components/RootRecoveryNotice";
 import { OwnerProtectionNotice } from "./components/OwnerProtectionNotice";
@@ -636,7 +636,7 @@ export function App(): JSX.Element {
   }));
   // The page the focused pane shows, when it is one the user can share (not the bundled Guide).
   const sharePage = (): string | null => {
-    const current = route();
+    const current = currentRouter().route();
     return current.kind === "page" && !pageByName(current.name)?.guide ? current.name : null;
   };
   const topbarActions = {
@@ -645,8 +645,8 @@ export function App(): JSX.Element {
     share: () => { const page = sharePage(); if (page) openShareDialog({ page }); },
     theme: () => toggleTheme(),
     rightSidebar: (trigger?: HTMLElement | null) => toggleRightSidebar(trigger),
-    back: () => goBack(),
-    forward: () => goForward(),
+    back: () => currentRouter().goBack(),
+    forward: () => currentRouter().goForward(),
   };
   // Startup debug trace (TINE_DEBUG=1 / --debug): forward UI milestones + errors
   // into the backend log so a remote "bad startup" is diagnosable in one file.
@@ -661,8 +661,8 @@ export function App(): JSX.Element {
     dismissDrawer: () => dismissMobileDrawer("back"),
     restoreDrawerFocus: () => restoreDrawerFocus("back"),
     historyBack: () => {
-      if (!canGoBack()) return false;
-      goBack();
+      if (!currentRouter().canGoBack()) return false;
+      currentRouter().goBack();
       return true;
     },
     closeRoot: () => { void closeAndroidRootSafely(); },
@@ -711,7 +711,7 @@ export function App(): JSX.Element {
         backAvailable: () => appBackAvailable({
           hasTransient: () => topTransientLayer() !== undefined,
           hasDrawer: () => activeDrawer() !== null,
-          canGoBack,
+          canGoBack: () => currentRouter().canGoBack(),
         }),
         drawerOpenable: () => !settingsOpen() && mobileDrawerMode() && activeDrawer() === null,
         // The edge swipe never closes the app: iOS has no root rung.
@@ -758,7 +758,7 @@ export function App(): JSX.Element {
         if (!hash) break;
         try {
           const current = focusedSurfaceOwner(() => alive && hash === window.location.hash);
-          await openPublishedPermalink(hash, paneRouter(focusedPaneId()), backend(), linkTarget, current);
+          await openPublishedPermalink(hash, currentRouter(), backend(), linkTarget, current);
         } catch { console.error("published permalink unavailable"); }
         if (hash === window.location.hash) break;
       }
@@ -790,7 +790,7 @@ export function App(): JSX.Element {
       const id = ++request;
       const hash = window.location.hash;
       const current = focusedSurfaceOwner(() => id === request && hash === window.location.hash);
-      void openPublishedPermalink(hash, paneRouter(focusedPaneId()), backend(), linkTarget, current)
+      void openPublishedPermalink(hash, currentRouter(), backend(), linkTarget, current)
         .catch(() => console.error("published permalink unavailable"));
     };
     window.addEventListener("hashchange", onHash);
@@ -1155,7 +1155,7 @@ export function App(): JSX.Element {
         class="icon-btn topbar-navigation-action"
         title={t("command-go-backward")}
         data-pane-focus-neutral
-        disabled={!canGoBack()}
+        disabled={!currentRouter().canGoBack()}
         onClick={topbarActions.back}
       >
         <svg viewBox="0 0 24 24" class="nav-icon">
@@ -1166,7 +1166,7 @@ export function App(): JSX.Element {
         class="icon-btn topbar-navigation-action"
         title={t("command-go-forward")}
         data-pane-focus-neutral
-        disabled={!canGoForward()}
+        disabled={!currentRouter().canGoForward()}
         onClick={topbarActions.forward}
       >
         <svg viewBox="0 0 24 24" class="nav-icon">
@@ -1352,8 +1352,8 @@ export function App(): JSX.Element {
               onToggleRightSidebar={topbarActions.rightSidebar}
               onBack={topbarActions.back}
               onForward={topbarActions.forward}
-              canGoBack={canGoBack}
-              canGoForward={canGoForward}
+              canGoBack={() => currentRouter().canGoBack()}
+              canGoForward={() => currentRouter().canGoForward()}
               onSettings={isPublishedExport() ? undefined : () => openSettings()}
             /></FailureBoundary>
             {/* The default keeps Settings at the trailing edge beside a divider. */}

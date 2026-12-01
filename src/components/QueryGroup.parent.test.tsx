@@ -9,8 +9,9 @@ import { adoptResults, captureResultsTicket } from "../queryResultsEpoch";
 import type { BlockDto, PageDto, RefGroup } from "../types";
 import { QueryGroups } from "./QueryGroup";
 import { LiveRefGroup } from "./LiveRefGroup";
-import { mainPaneRouter, route } from "../router";
+import { mainPaneRouter } from "../router";
 import { expectOrderedIn } from "../testOrder.test.support";
+import { current } from "../navigation";
 
 // GH #619 item 1 (OG parity): block.cljs `custom-query-results` groups a page's
 // matches by :block/parent, so `A -> TODO One, TODO Two` shows A once.
@@ -124,7 +125,7 @@ describe("query results group matches by parent (GH #619 item 1)", () => {
       expect(crumb.querySelector(".page-ref")?.textContent).toContain("Work");
       mainPaneRouter.openPage("Tasks", "page");
       (crumb.querySelector(".page-ref") as HTMLElement).click();
-      expect(route()).toMatchObject({ name: "Work", kind: "page" });
+      expect(current().route()).toMatchObject({ name: "Work", kind: "page" });
       expect(after.root.querySelector('[data-block-id="queue"]')).toBeNull();
       const ancestor = crumb.querySelector<HTMLElement>('[role="button"].ref-crumb')!;
       ancestor.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));

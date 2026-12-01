@@ -1,7 +1,5 @@
-//! PDF, asset, journal, page, and conflict graph features. Each operation uses the public `tine-store`
-//! boundary; callers supply device source streams, while the asset client
-//! validates a selected import name without opening its path. Store-backed
-//! writes use guarded transactions or the Store's graph creation/publish paths.
+//! PDF, journal, page, and conflict graph features. Each operation uses the public `tine-store`
+//! boundary. Store-backed writes use guarded transactions or the Store's graph creation/publish paths.
 //! Callers need no graph path, lock, cache state, or write protocol.
 
 #[cfg(test)]
@@ -10,16 +8,13 @@ mod test_support;
 
 // The export and share writers (build graph, static and live export, quick
 // share) are native only: the browser build (wasm32) reads what they wrote.
-pub mod assets;
 #[cfg(not(target_arch = "wasm32"))]
 mod build_graph;
 pub mod config;
 pub mod config_problem;
 pub mod conflicts;
-pub mod custom_css;
 pub mod graph_change_wire;
 pub mod graph_read_wire;
-pub mod graph_verification;
 pub mod guide;
 pub mod inventory_wire;
 pub mod journals;

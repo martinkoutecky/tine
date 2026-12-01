@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { backend } from "./backend";
 import { copyGuideIntoGraph, ensureGuidePagesLoaded, maybeShowGuideAnnouncement, openGuide } from "./guide";
-import * as router from "./router";
+import { current as currentRouter } from "./navigation";
 import * as navigation from "./navigation";
 import { dismissToast, setToasts, toasts } from "./toasts";
 import { graphMeta, pageInventoryRev, setGraphMeta } from "./graphSession";
@@ -159,7 +159,7 @@ describe("I-20: Guide navigation belongs to the surface that asked", () => {
     const open = vi.spyOn(navigation, "open").mockImplementation(() => {});
     await seedMeta("/mock/guide-open-moved");
     const pending = openGuide();
-    router.openPage("Elsewhere (open test)");
+    currentRouter().openPage("Elsewhere (open test)");
     finish([]);
     await pending;
     expect(open).not.toHaveBeenCalled();
@@ -167,10 +167,10 @@ describe("I-20: Guide navigation belongs to the surface that asked", () => {
   it("keeps the copy's bookkeeping and toast but does not navigate after the route moved", async () => {
     let finish!: (value: { name: string; created: boolean; created_pages: string[] }) => void;
     vi.spyOn(backend(), "copyGuideIntoGraph").mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
-    const nav = vi.spyOn(router, "openPage");
+    const nav = vi.spyOn(currentRouter(), "openPage");
     await seedMeta("/mock/guide-copy-moved");
     const pending = copyGuideIntoGraph("Tine-guide/Tine Guide");
-    router.openPage("Elsewhere (copy test)");
+    currentRouter().openPage("Elsewhere (copy test)");
     nav.mockClear();
     nav.mockImplementation(() => {});
     const before = pageInventoryRev();

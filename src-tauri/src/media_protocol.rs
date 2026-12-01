@@ -53,7 +53,7 @@ fn response(status: StatusCode, body: Vec<u8>) -> Response<Vec<u8>> {
 }
 
 fn open_media_asset(store: &tine_store::Store, name: &str) -> Option<(std::fs::File, u64)> {
-    tine_graph_features::assets::validate_stream_asset(store, name).ok()?;
+    tine_ops::assets::validate_stream_asset(store, name).ok()?;
     let id = store.file_id(tine_store::Area::Assets, name).ok()?;
     store.open_read(&id).ok()
 }

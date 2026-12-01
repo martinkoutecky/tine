@@ -8,7 +8,7 @@ import { For } from "solid-js";
 import { backend } from "../../src/backend";
 import { initParser } from "../../src/render/parse";
 import { setDoc } from "../../src/document/model";
-import { openPage } from "../../src/router";
+import { current } from "../../src/navigation";
 import { Block } from "../../src/components/Block";
 import type { Filter, ParsedQuery, QueryResult } from "../../src/editor/queryIr";
 import { propertyFilter, taskFilter } from "../../src/editor/queryBuilder";
@@ -29,7 +29,7 @@ setDoc({ byId: Object.fromEntries([
   ...queryIds.map(id => [id, { id, raw: '{{query (task TODO) {:title "Travel tasks"}}}', page: "Travel", parent: null, children: [], collapsed: false }]),
   ...blocks.map(block => [block.id, { ...block, page: "Travel", parent: null }]),
 ]), pages: [{ name: "Travel", kind: "page", title: "Travel", preBlock: null, roots: [...queryIds, ...blocks.map(block => block.id)], format: "md", readOnly: false, guide: false }], feed: ["Travel"], loaded: true });
-openPage("Travel");
+current().openPage("Travel");
 const b = backend();
 b.parseQuery = async (_text, _dialect, properties = []): Promise<ParsedQuery> => ({
   query: { anchor: "block", filter: params.get("filter") === "nested" ? nested : taskFilter(["TODO"]), diagnostics: [], source: { kind: "og", original: "(task TODO)", og_options: '{:title "Travel tasks"}' } },

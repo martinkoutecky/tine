@@ -6,7 +6,7 @@
 //! delivery or an external editor writing the other journal file-name format.
 use std::fs;
 use std::time::{Duration, Instant};
-use tine_graph_features::assets::{self, TrashOutcome};
+use tine_ops::assets::{self, TrashOutcome};
 use tine_store::{ChangeKind, OpenOptions, Store, Subscription, WatchMode};
 
 const KEEPER: &str = "journals/2026-10-02.md";

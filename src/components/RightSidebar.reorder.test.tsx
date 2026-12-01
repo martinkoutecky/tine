@@ -11,7 +11,7 @@ import { bindTestHost } from "../document/host/wiring.test.support";
 import { answerOpensFromDocument } from "../document/host/documentHost.test.support";
 import { Block } from "./Block";
 import { loadSingle } from "../document/workingSet";
-import { route, openJournals } from "../router";
+import { current } from "../navigation";
 import { applySidebarSession, openPageInSidebar, openBlockInSidebar, rightSidebar, setRightSidebar } from "../ui";
 import { rowReorderClickSuppressed } from "./rowReorder";
 import { RightSidebar } from "./RightSidebar";
@@ -38,7 +38,7 @@ afterEach(async () => {
   await new Promise((r) => setTimeout(r, 5));
   setRightSidebar([]);
   applySidebarSession({ right: false, items: [] });
-  openJournals();
+  current().openJournals();
   resetStore();
   document.body.innerHTML = "";
   localStorage.clear();
@@ -138,7 +138,7 @@ describe("right-sidebar drag reorder (GH #211)", () => {
     const { dispose, rows } = mountThreePages();
     const first = rows()[0]!;
     (first.querySelector(".rs-item-title") as HTMLElement).click();
-    expect(route()).toMatchObject({ kind: "page", name: "Alpha" });
+    expect(current().route()).toMatchObject({ kind: "page", name: "Alpha" });
     dispose();
   });
 
@@ -185,7 +185,7 @@ describe("right-sidebar drag reorder (GH #211)", () => {
     expect(rowReorderClickSuppressed()).toBe(false);
     // The title click still navigates.
     (first.querySelector(".rs-item-title") as HTMLElement).click();
-    expect(route()).toMatchObject({ kind: "page", name: "Alpha" });
+    expect(current().route()).toMatchObject({ kind: "page", name: "Alpha" });
     dispose();
   });
 
@@ -209,12 +209,12 @@ describe("right-sidebar drag reorder (GH #211)", () => {
 
     // The click synthesized by the drop is suppressed — no navigation.
     (root.querySelector(".rs-item-title") as HTMLElement).click();
-    expect(route()).toMatchObject({ kind: "journals" });
+    expect(current().route()).toMatchObject({ kind: "journals" });
 
     // After the suppression window, an ordinary click navigates again.
     await new Promise((r) => setTimeout(r, 5));
     (root.querySelector(".rs-item-title") as HTMLElement).click();
-    expect(route()).toMatchObject({ kind: "page" });
+    expect(current().route()).toMatchObject({ kind: "page" });
     dispose();
   });
 });

@@ -4,12 +4,12 @@ import { msg, t } from "../i18n";
 import { HomeIcon, JournalsIcon } from "./JournalsIcon";
 import { goHome, isHomeRouteName, journalsReplacementHome } from "../homePage";
 import { ReferenceDisclosure } from "./ReferenceDisclosure";
-import { openAllGraphs, openAllPages, openNamespaces, openConflicts, resolvePageTarget, route, type PageTarget } from "../router";
+import { resolvePageTarget, type PageTarget } from "../router";
 import { openJournalsFromClick } from "../journalsNavigation";
 import { openSwitcher, recentPages, openPageContextMenu, openActionContextMenu, favoritesSectionExpanded, recentSectionExpanded, toggleFavoritesSection, toggleRecentSection } from "../ui";
 import { pendingConflictCount } from "../liveConflicts";
 import { graphMeta } from "../graphSession";
-import { linkAuxClick, linkMouseDown, open, whereOf } from "../navigation";
+import { current as currentRouter, linkAuxClick, linkMouseDown, open, whereOf } from "../navigation";
 import { pushToast } from "../toasts";
 import { switchGraph, createNewGraph, loadGraphPath, authorizeGraphAccess, type LoadGraphPathOutcome } from "../graph";
 import { reportGraphOpenFailure } from "../graphOpenFailure";
@@ -55,7 +55,7 @@ export function Sidebar(props: {
   // optional: favorites / recent are keyed by name only, so they match on name
   // regardless of which file-path variant is currently routed.
   const isActive = (name: string, path?: string) => {
-    const r = route();
+    const r = currentRouter().route();
     return (
       r.kind === "page" &&
       r.name === name &&
@@ -94,7 +94,7 @@ export function Sidebar(props: {
           fallback={
             <div
               class="nav-item nav-first-level"
-              classList={{ active: route().kind === "journals" }}
+              classList={{ active: currentRouter().route().kind === "journals" }}
               onClick={(event) => {
                 if (openJournalsFromClick(event)) props.onActiveNavigationComplete?.();
               }}
@@ -111,7 +111,7 @@ export function Sidebar(props: {
           {(home) => (
             <div
               class="nav-item nav-first-level home-nav"
-              classList={{ active: (() => { const r = route(); return r.kind === "page" && isHomeRouteName(r.name, home()); })() }}
+              classList={{ active: (() => { const r = currentRouter().route(); return r.kind === "page" && isHomeRouteName(r.name, home()); })() }}
               onClick={() => { goHome(); props.onActiveNavigationComplete?.(); }}
               onMouseDown={linkMouseDown}
               onAuxClick={(e) => linkAuxClick(e, () => open({ name: linkTarget(home()).name, pageKind: linkTarget(home()).kind }, "background"))}
@@ -202,8 +202,8 @@ export function Sidebar(props: {
           <button
             type="button"
             class="nav-section-header nav-first-level nav-all-pages-open"
-            classList={{ active: route().kind === "all-pages" }}
-            onClick={() => { openAllPages(); props.onActiveNavigationComplete?.(); }}
+            classList={{ active: currentRouter().route().kind === "all-pages" }}
+            onClick={() => { currentRouter().openAllPages(); props.onActiveNavigationComplete?.(); }}
           >
             {t("pages-all-title")}
           </button>
@@ -219,8 +219,8 @@ export function Sidebar(props: {
             <button
               type="button"
               class="nav-item nav-namespaces-open"
-              classList={{ active: route().kind === "namespaces" }}
-              onClick={() => { openNamespaces(); props.onActiveNavigationComplete?.(); }}
+              classList={{ active: currentRouter().route().kind === "namespaces" }}
+              onClick={() => { currentRouter().openNamespaces(); props.onActiveNavigationComplete?.(); }}
             >
               {t("pages-namespaces-open-full-view")}
             </button>
@@ -329,7 +329,7 @@ export function GraphSwitcher(props: {
         />
         <div class="ctx-menu graph-switch-menu">
           <ResourceFailure of={knownGraphsResource} what="your other graphs" onRetry={() => void refetch()} />
-          <button class="ctx-item" onClick={() => { close(); openAllGraphs(); props.onActiveNavigationComplete?.(); }}>{t("command-go-all-graphs")}</button>
+          <button class="ctx-item" onClick={() => { close(); currentRouter().openAllGraphs(); props.onActiveNavigationComplete?.(); }}>{t("command-go-all-graphs")}</button>
           <For each={knownGraphs() ?? []}>
             {(graph) => (
               <div
@@ -414,7 +414,7 @@ export function ConflictQueueBadge(props: { onActiveNavigationComplete?: () => v
   const count = pendingConflictCount;
   return (
     <Show when={count()}>
-      <button class="conflict-queue-badge" title={t("sidebar-review-the-pages-that-need-a-decision")} onClick={() => { openConflicts(); props.onActiveNavigationComplete?.(); }}>
+      <button class="conflict-queue-badge" title={t("sidebar-review-the-pages-that-need-a-decision")} onClick={() => { currentRouter().openConflicts(); props.onActiveNavigationComplete?.(); }}>
         <span class="conflict-queue-dot" aria-hidden="true" />
         {t("sidebar-conflict-count", { count: count() })}
       </button>

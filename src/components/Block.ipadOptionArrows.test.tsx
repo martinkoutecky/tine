@@ -7,7 +7,7 @@ vi.hoisted(() => Object.defineProperty(navigator, "platform", { configurable: tr
 
 import { resetStore } from "../document";
 import { installKeybindings } from "../keybindings";
-import * as router from "../router";
+import { current } from "../navigation";
 
 let dispose: (() => void) | null = null;
 afterEach(() => {
@@ -19,8 +19,8 @@ afterEach(() => {
 // GH #1040 changes the Mac keyboard convention only.
 it("on an iPad reporting iPad, Option+Left in a text field goes Back, as before", () => {
   dispose = installKeybindings();
-  router.openPage("Earlier page", "page");
-  router.openPage("iPad keys", "page");
+  current().openPage("Earlier page", "page");
+  current().openPage("iPad keys", "page");
   const input = document.createElement("input");
   document.body.appendChild(input);
   input.focus();
@@ -28,5 +28,5 @@ it("on an iPad reporting iPad, Option+Left in a text field goes Back, as before"
   const event = new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key: "ArrowLeft", code: "ArrowLeft", altKey: true });
   input.dispatchEvent(event);
   expect(event.defaultPrevented).toBe(true);
-  expect((router.route() as { name?: string }).name).toBe("Earlier page");
+  expect((current().route() as { name?: string }).name).toBe("Earlier page");
 });

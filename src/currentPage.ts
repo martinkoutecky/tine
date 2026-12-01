@@ -5,7 +5,7 @@ import { authoredBlockId } from "./document";
 import { editingId } from "./editorController";
 import type { CurrentPage } from "./nativeTineLinks";
 import { ownedWhen, readOwned, readOwnedResource } from "./owned";
-import { focusedRouterOf } from "./panes";
+import { current as currentRouter } from "./navigation";
 import { activeElement, activeWindowId } from "./windowRealm";
 
 /** Snapshot the most recently focused graph window's active pane, whether or not
@@ -14,7 +14,7 @@ import { activeElement, activeWindowId } from "./windowRealm";
  * authored `id::` only: a runtime key changes at the next load and would be a
  * link that silently stops resolving. Another pane's retained edit is not focus. */
 export function currentPage(graphId: string): CurrentPage {
-  const router = focusedRouterOf(activeWindowId());
+  const router = currentRouter(activeWindowId());
   const route = router.route();
   if (route.kind !== "page" && route.kind !== "journals") return { kind: "no-current-page", reason: "not-page" };
   const element = activeElement();

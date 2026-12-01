@@ -7,13 +7,13 @@
 // focused pane's page the same way).
 import { configuredHomePage } from "./homePage";
 import { journalTitle, currentDayKey, localDateFromDayKey } from "./journal";
-import { focusedRouter } from "./panes";
+import { current as currentRouter } from "./navigation";
 
 /** OG's `current-page-fn`: focused pane's routed page → default home → today.
  *  "Today" is the reactive day, so a query bound to it moves to the new
  *  journal when the date changes (card hB3Lv8). */
 export function queryCurrentPage(): string {
-  const route = focusedRouter().route();
+  const route = currentRouter().route();
   if (route.kind === "page" && route.name.trim()) return route.name;
   return configuredHomePage() ?? journalTitle(localDateFromDayKey(currentDayKey()));
 }

@@ -4,7 +4,7 @@ import { QuickSwitcher } from "./QuickSwitcher";
 import { closeSwitcher, installPaneTracker, openCommandPalette, openSwitcher, rightSidebar, setRecentPages, setRightSidebar, setRightSidebarOpen } from "../ui";
 import { pageInventoryRev } from "../graphSession";
 import { toasts } from "../toasts";
-import { activeId, closeTab, route, tabRoute, tabs } from "../router";
+import { tabRoute } from "../router";
 import { backend } from "../backend";
 import { pinyinMatchingEnabled, setPinyinMatchingEnabled } from "../launcherRanking";
 import { closePane, focusPane, focusedPaneId, layoutPaneIds, paneRouter, resetPaneLayoutToSingle, setFocusedPaneId, splitPane } from "../panes";
@@ -15,6 +15,7 @@ import { bindTestHost, submittedPages } from "../document/host/wiring.test.suppo
 import { setActiveLocale } from "../i18n";
 import * as keybindings from "../keybindings";
 import { changeCodeWrapping, codeWrapping } from "../codeDisplay";
+import { current as currentRouter } from "../navigation";
 
 afterEach(() => {
   closeSwitcher();
@@ -183,9 +184,9 @@ describe("QuickSwitcher search syntax help", () => {
       if (destination === "sidebar") {
         await vi.waitFor(() => expect(rightSidebar()).toEqual([{ kind: "page", name: "Property Host", pageKind: "page", path: "pages/Property Host.md" }]));
       } else if (destination === "main") {
-        expect(route()).toEqual({ kind: "page", name: "Property Host", pageKind: "page", path: "pages/Property Host.md" });
+        expect(currentRouter().route()).toEqual({ kind: "page", name: "Property Host", pageKind: "page", path: "pages/Property Host.md" });
       } else {
-        expect(tabs().some(tab => {
+        expect(currentRouter().tabs().some(tab => {
           const target = tabRoute(tab);
           return target?.kind === "page" && target.name === "Property Host" && !target.block;
         })).toBe(true);
@@ -275,7 +276,7 @@ describe("QuickSwitcher search syntax help", () => {
     root.querySelector<HTMLElement>(".switcher-row")!.dispatchEvent(new MouseEvent("mousedown", {
       button: 0, ctrlKey: true, bubbles: true, cancelable: true,
     }));
-    expect(tabs()).toHaveLength(2);
+    expect(currentRouter().tabs()).toHaveLength(2);
     expect(root.querySelector(".switcher-overlay")).not.toBeNull();
     dispose();
   });
@@ -295,8 +296,8 @@ describe("QuickSwitcher search syntax help", () => {
     root.querySelector<HTMLInputElement>(".switcher-input")!.dispatchEvent(new KeyboardEvent("keydown", {
       key: "Enter", ...modifier, bubbles: true, cancelable: true,
     }));
-    await vi.waitFor(() => expect(tabs()).toHaveLength(2));
-    expect(route()).toMatchObject({ kind: "journals" });
+    await vi.waitFor(() => expect(currentRouter().tabs()).toHaveLength(2));
+    expect(currentRouter().route()).toMatchObject({ kind: "journals" });
     expect(root.querySelector(".switcher-overlay")).not.toBeNull();
     dispose();
   });
@@ -311,8 +312,8 @@ describe("QuickSwitcher search syntax help", () => {
       key: "Enter", bubbles: true, cancelable: true,
     }));
     await vi.waitFor(() => expect(root.querySelector(".switcher-overlay")).toBeNull());
-    expect(tabs()).toHaveLength(1);
-    expect(route()).toMatchObject({ kind: "page", name: "Keyed" });
+    expect(currentRouter().tabs()).toHaveLength(1);
+    expect(currentRouter().route()).toMatchObject({ kind: "page", name: "Keyed" });
     dispose();
   });
   it("does not create or navigate to a page after its resolve finishes in another graph (I-20)", async () => {
@@ -344,7 +345,7 @@ describe("QuickSwitcher search syntax help", () => {
     await Promise.resolve();
     expect(save).not.toHaveBeenCalled();
     expect(open).not.toHaveBeenCalled();
-    expect(route()).toEqual({ kind: "journals" });
+    expect(currentRouter().route()).toEqual({ kind: "journals" });
     dispose();
     resolve.mockRestore();
     save.mockRestore();
@@ -413,7 +414,7 @@ describe("QuickSwitcher search syntax help", () => {
         key: "Enter", bubbles: true, cancelable: true,
       }));
 
-      expect(route()).toEqual({ kind: "page", name: sharedName, pageKind: "page", path: exactPath });
+      expect(currentRouter().route()).toEqual({ kind: "page", name: sharedName, pageKind: "page", path: exactPath });
       expect(canonical.blocks[0].raw).toBe("Canonical sibling unchanged");
     } finally {
       dispose();
@@ -480,7 +481,7 @@ describe("QuickSwitcher search syntax help", () => {
       input.dispatchEvent(new KeyboardEvent("keydown", {
         key: "Enter", bubbles: true, cancelable: true,
       }));
-      expect(route()).toEqual({ kind: "page", name: "Research Hub", pageKind: "page", path: "pages/research-hub.md" });
+      expect(currentRouter().route()).toEqual({ kind: "page", name: "Research Hub", pageKind: "page", path: "pages/research-hub.md" });
     } finally {
       dispose();
     }
@@ -517,7 +518,7 @@ describe("QuickSwitcher search syntax help", () => {
       key: "Enter", shiftKey: true, bubbles: true, cancelable: true,
     }));
 
-    expect({ sidebar: rightSidebar(), currentRoute: route(), text: root.textContent }).toMatchObject({
+    expect({ sidebar: rightSidebar(), currentRoute: currentRouter().route(), text: root.textContent }).toMatchObject({
       sidebar: [{ kind: "page", name: "Sidebar target", pageKind: "page", path: "pages/sidebar-target.md" }],
       currentRoute: { kind: "journals" },
     });
@@ -559,7 +560,7 @@ describe("QuickSwitcher search syntax help", () => {
     }));
 
     expect(rightSidebar()).toEqual([]);
-    expect(route()).toMatchObject({ kind: "page", name: "Ordinary target", pageKind: "page" });
+    expect(currentRouter().route()).toMatchObject({ kind: "page", name: "Ordinary target", pageKind: "page" });
     dispose();
   });
 
@@ -594,7 +595,7 @@ describe("QuickSwitcher search syntax help", () => {
 
     const targetPane = layoutPaneIds().find((id) => id !== "main");
     expect(rightSidebar()).toEqual([]);
-    expect(route()).toMatchObject({ kind: "journals" });
+    expect(currentRouter().route()).toMatchObject({ kind: "journals" });
     expect(targetPane).toBeDefined();
     expect(paneRouter(targetPane!).route()).toMatchObject({
       kind: "page", name: "Other-pane target", pageKind: "page",
@@ -748,11 +749,11 @@ describe("QuickSwitcher search syntax help", () => {
     try {
       const first = await openResults();
       first.pageRow.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 1 }));
-      expect(tabs().map(tabRoute)).toContainEqual({ kind: "page", name: "Twin", pageKind: "page", path });
+      expect(currentRouter().tabs().map(tabRoute)).toContainEqual({ kind: "page", name: "Twin", pageKind: "page", path });
 
       first.blockRow.dispatchEvent(new MouseEvent("mousemove", { bubbles: true }));
       first.input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
-      await vi.waitFor(() => expect(route()).toMatchObject({ kind: "page", name: "Twin", pageKind: "page", path }));
+      await vi.waitFor(() => expect(currentRouter().route()).toMatchObject({ kind: "page", name: "Twin", pageKind: "page", path }));
 
       const alternate = await openResults();
       alternate.blockRow.dispatchEvent(new MouseEvent("mousemove", { bubbles: true }));
@@ -771,7 +772,7 @@ describe("QuickSwitcher search syntax help", () => {
 
       const background = await openResults();
       background.blockRow.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 1 }));
-      await vi.waitFor(() => expect(tabs().map(tabRoute)).toContainEqual({
+      await vi.waitFor(() => expect(currentRouter().tabs().map(tabRoute)).toContainEqual({
         kind: "page", name: "Twin", pageKind: "page", block: "exact-authored-block", path,
       }));
     } finally {
@@ -915,7 +916,7 @@ describe("QuickSwitcher search syntax help", () => {
       create.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
       await vi.waitFor(() => expect(toasts().some((toast) => toast.kind === "error"
         && toast.message.includes("Could not create “Failed create”"))).toBe(true));
-      expect(route()).toMatchObject({ kind: "page", name: "Failed create" });
+      expect(currentRouter().route()).toMatchObject({ kind: "page", name: "Failed create" });
     } finally {
       save.mockRestore();
       dispose();
@@ -950,7 +951,7 @@ describe("QuickSwitcher search syntax help", () => {
       const create = [...root.querySelectorAll<HTMLElement>('.switcher-row[role="option"]')]
         .find((row) => row.textContent?.includes("Create page: bench hub"))!;
       create.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
-      await vi.waitFor(() => expect(route()).toMatchObject({
+      await vi.waitFor(() => expect(currentRouter().route()).toMatchObject({
         kind: "page", name: "Bench Hub", pageKind: "page", path: "pages/Bench Hub.md",
       }));
       expect(save).not.toHaveBeenCalled();
@@ -990,7 +991,7 @@ describe("QuickSwitcher search syntax help", () => {
       const create = [...root.querySelectorAll<HTMLElement>('.switcher-row[role="option"]')]
         .find((row) => row.textContent?.includes("Create page: Nickname"))!;
       create.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
-      await vi.waitFor(() => expect(route()).toMatchObject({
+      await vi.waitFor(() => expect(currentRouter().route()).toMatchObject({
         kind: "page", name: "Owner", pageKind: "page", path: "pages/Owner.md",
       }));
       expect(resolve).toHaveBeenCalledWith("Nickname", "page");
@@ -1015,10 +1016,10 @@ describe("QuickSwitcher search syntax help", () => {
     expect(openTab.disabled).toBe(false);
     expect(openTab.textContent).toContain("Open search tab");
     openTab.click();
-    expect(route()).toMatchObject({ kind: "query", sourceKind: "search", source: "", presentation: "search" });
+    expect(currentRouter().route()).toMatchObject({ kind: "query", sourceKind: "search", source: "", presentation: "search" });
     expect(graphSearch).not.toHaveBeenCalled();
     graphSearch.mockRestore();
-    await closeTab(activeId());
+    await currentRouter().closeTab(currentRouter().activeId());
     dispose();
   });
 
@@ -1061,7 +1062,7 @@ describe("QuickSwitcher search syntax help", () => {
     focusPane(other); openSwitcher(); await Promise.resolve();
     closePane(other);
     (root.querySelector("[data-open-search-tab]") as HTMLButtonElement).click();
-    expect(route().kind).not.toBe("query");
+    expect(currentRouter().route().kind).not.toBe("query");
     expect(toasts().at(-1)?.message).toContain("no longer available");
     expect(root.querySelector(".switcher")).not.toBeNull();
     dispose();
@@ -1116,8 +1117,8 @@ describe("QuickSwitcher search syntax help", () => {
     const openTab = root.querySelector("[data-open-search-tab]") as HTMLButtonElement;
     expect(openTab.disabled).toBe(false);
     openTab.click();
-    expect(route()).toMatchObject({ kind: "query", source: "Tine", presentation: "search" });
-    await closeTab(activeId());
+    expect(currentRouter().route()).toMatchObject({ kind: "query", source: "Tine", presentation: "search" });
+    await currentRouter().closeTab(currentRouter().activeId());
 
     dispose();
   });

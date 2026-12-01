@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { startEditing } from "../editorController";
-import { openPage, route } from "../router";
+import { current } from "../navigation";
 import { resetPaneLayoutToSingle } from "../panes";
 
 vi.mock("../editorController", async (original) => ({ ...(await original<object>()), startEditing: vi.fn() }));
@@ -135,7 +135,7 @@ describe("Unlinked reference occurrences (GH #200 option A: the highlight is the
     const host = renderExcerpt(6, 400);
     circle(host, 6).click();
     vi.advanceTimersByTime(200);
-    expect(route()).toMatchObject({ kind: "page", name: "Journal", pageKind: "journal" });
+    expect(current().route()).toMatchObject({ kind: "page", name: "Journal", pageKind: "journal" });
     expect(startEditing).toHaveBeenCalledOnce();
     expect(circle(host, 6).getAttribute("aria-pressed")).toBeNull();
   });
@@ -162,7 +162,7 @@ describe("Unlinked reference rows: the bullet opens the source block (GH #556)",
     const host = renderExcerpt(2, 4);
     host.querySelector<HTMLButtonElement>(".reference-excerpt-bullet")!.click();
     vi.advanceTimersByTime(500);
-    expect(route()).toMatchObject({ kind: "page", name: "Journal", pageKind: "journal" });
+    expect(current().route()).toMatchObject({ kind: "page", name: "Journal", pageKind: "journal" });
     expect(startEditing).not.toHaveBeenCalled();
   });
 });
@@ -242,7 +242,7 @@ describe("I-20: a mention jump belongs to the surface the click opened", () => {
     vi.useFakeTimers();
     click();
     vi.advanceTimersByTime(20);
-    openPage("Somewhere else");
+    current().openPage("Somewhere else");
     vi.advanceTimersByTime(500);
     expect(startEditing).not.toHaveBeenCalled();
   });

@@ -7,7 +7,7 @@ import { LONG_PRESS_DELAY } from "./longPress";
 import { ContextMenu } from "../components/ContextMenu";
 import { closeContextMenu, contextMenu } from "../ui";
 import { setGraphMeta } from "../graphSession";
-import { openPage, route } from "../router";
+import { current } from "../navigation";
 import { clearTransientLayersForTest } from "../transientLayers";
 import { initHoverPreviewSettings, previewsEnabled } from "../hoverPreviewSettings";
 import type { GraphMeta } from "../types";
@@ -133,7 +133,7 @@ describe("GH #824: touch hold on a page link or tag", () => {
   it.each(["[[Tine]]", "#Tine"])("%s: off → the hold opens the page context menu, previews nothing and does not navigate", async (raw) => {
     touch.primary = true;
     meta(false);
-    openPage("Before", "page");
+    current().openPage("Before", "page");
     const { root, dispose } = mount(raw);
     try {
       const link = root.querySelector("a")!;
@@ -143,7 +143,7 @@ describe("GH #824: touch hold on a page link or tag", () => {
       expect(popup()).toBeNull();
       pointer(link, "pointerup", 41);
       link.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 }));
-      expect(route()).toMatchObject({ name: "Before" });
+      expect(current().route()).toMatchObject({ name: "Before" });
     } finally { dispose(); }
   });
 

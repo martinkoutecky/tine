@@ -10,9 +10,8 @@ import { changed } from "../changeKeys";
 import { readOr } from "../resourceRead";
 import { visibleBody } from "../render/block";
 import { formatForPage } from "../document";
-import { openPageTarget, replaceActiveRoute } from "../router";
 import { openBlockRefContextMenu } from "../ui";
-import { linkAuxClick, linkMouseDown, open as openAt, whereOf, type Where } from "../navigation";
+import { current, linkAuxClick, linkMouseDown, open as openAt, whereOf, type Where } from "../navigation";
 import {
   addFavoriteGroup, deleteFavoriteGroup, favoritesLayout, moveFavoriteRow,
   renameFavoriteGroup, setFavoriteRowCollapsed,
@@ -112,7 +111,7 @@ export function SidebarFavorites(props: {
             const target = blockRefTarget(row.node.blockId, group);
             const route = { kind: "page" as const, name: target.page, pageKind: target.pageKind, block: target.uuid, ...(target.path ? { path: target.path } : {}) };
             if (where === "context" && point) openBlockRefContextMenu(point.x, point.y, target.uuid, target.page, target.pageKind, target.path);
-            else if (where === "here" || where === "context") { openPageTarget(route); replaceActiveRoute(route); props.onActiveNavigationComplete?.(); }
+            else if (where === "here" || where === "context") { current().openPageTarget(route); current().replaceActiveRoute(route); props.onActiveNavigationComplete?.(); }
             else openAt(route, where);
           };
           return (

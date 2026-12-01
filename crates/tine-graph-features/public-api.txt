@@ -1,35 +1,4 @@
 pub mod tine_graph_features
-pub mod tine_graph_features::assets
-pub enum tine_graph_features::assets::AssetAccessError
-pub tine_graph_features::assets::AssetAccessError::BadName
-pub tine_graph_features::assets::AssetAccessError::Store(tine_store::store::StoreError)
-pub tine_graph_features::assets::AssetAccessError::StreamSymlink
-impl core::fmt::Debug for tine_graph_features::assets::AssetAccessError
-pub fn tine_graph_features::assets::AssetAccessError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-pub enum tine_graph_features::assets::TrashOutcome
-pub tine_graph_features::assets::TrashOutcome::Referenced
-pub tine_graph_features::assets::TrashOutcome::Trashed
-impl core::clone::Clone for tine_graph_features::assets::TrashOutcome
-pub fn tine_graph_features::assets::TrashOutcome::clone(&self) -> tine_graph_features::assets::TrashOutcome
-impl core::cmp::Eq for tine_graph_features::assets::TrashOutcome
-impl core::cmp::PartialEq for tine_graph_features::assets::TrashOutcome
-pub fn tine_graph_features::assets::TrashOutcome::eq(&self, &tine_graph_features::assets::TrashOutcome) -> bool
-impl core::fmt::Debug for tine_graph_features::assets::TrashOutcome
-pub fn tine_graph_features::assets::TrashOutcome::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::Copy for tine_graph_features::assets::TrashOutcome
-impl core::marker::StructuralPartialEq for tine_graph_features::assets::TrashOutcome
-pub fn tine_graph_features::assets::asset_trash_stats(&tine_store::store::Store) -> core::result::Result<tine_core::model::TrashStats, tine_store::store::StoreError>
-pub fn tine_graph_features::assets::choose_import_name(core::option::Option<&str>, core::option::Option<&str>) -> core::result::Result<alloc::string::String, alloc::string::String>
-pub fn tine_graph_features::assets::error_for_user(&tine_store::store::Store, std::io::error::Error) -> alloc::string::String
-pub fn tine_graph_features::assets::import_asset(&tine_store::store::Store, &str, tine_store::transaction::Content) -> std::io::error::Result<alloc::string::String>
-pub fn tine_graph_features::assets::import_asset_file(&tine_store::store::Store, &str, tine_store::transaction::Content) -> std::io::error::Result<alloc::string::String>
-pub fn tine_graph_features::assets::orphan_assets(&tine_store::store::Store) -> std::io::error::Result<alloc::vec::Vec<tine_core::model::AssetInfo>>
-pub fn tine_graph_features::assets::path_for_os_handoff(&tine_store::store::Store, &str) -> core::result::Result<std::path::PathBuf, tine_graph_features::assets::AssetAccessError>
-pub fn tine_graph_features::assets::path_for_os_open(&tine_store::store::Store, &str) -> core::result::Result<std::path::PathBuf, tine_graph_features::assets::AssetAccessError>
-pub fn tine_graph_features::assets::read_asset(&tine_store::store::Store, &str, u64) -> core::result::Result<alloc::vec::Vec<u8>, tine_graph_features::assets::AssetAccessError>
-pub fn tine_graph_features::assets::save_asset(&tine_store::store::Store, &str, &[u8]) -> std::io::error::Result<alloc::string::String>
-pub fn tine_graph_features::assets::trash_asset(&tine_store::store::Store, &str) -> std::io::error::Result<tine_graph_features::assets::TrashOutcome>
-pub fn tine_graph_features::assets::validate_stream_asset(&tine_store::store::Store, &str) -> core::result::Result<(), tine_graph_features::assets::AssetAccessError>
 pub mod tine_graph_features::config
 pub struct tine_graph_features::config::FavoritesAfter
 pub tine_graph_features::config::FavoritesAfter::names: alloc::vec::Vec<alloc::string::String>
@@ -94,8 +63,6 @@ pub fn tine_graph_features::conflicts::sync_copy_winner(&str) -> core::option::O
 pub fn tine_graph_features::conflicts::trash_identical_sync_copies(&tine_store::store::Store, &tine_graph_features::conflicts::ConflictQueue) -> std::io::error::Result<alloc::vec::Vec<alloc::string::String>>
 pub fn tine_graph_features::conflicts::trash_sync_conflict(&tine_store::store::Store, core::option::Option<&tine_store::page_host::binding::PageHost>, &str) -> std::io::error::Result<()>
 pub fn tine_graph_features::conflicts::vcs_marker_conflict_diff(&tine_store::store::Store, &str) -> std::io::error::Result<core::option::Option<tine_core::concord_queue::MarkerConflictDiff>>
-pub mod tine_graph_features::custom_css
-pub fn tine_graph_features::custom_css::ensure_custom_css(&tine_store::store::Store) -> std::io::error::Result<std::path::PathBuf>
 pub mod tine_graph_features::graph_change_wire
 pub struct tine_graph_features::graph_change_wire::GraphChange
 pub tine_graph_features::graph_change_wire::GraphChange::created: bool
@@ -134,60 +101,6 @@ pub fn tine_graph_features::graph_read_wire::preview_block(&tine_store::store::W
 pub fn tine_graph_features::graph_read_wire::query_facets(&tine_store::store::WholeGraph, tine_store::store::FacetPolicy) -> alloc::vec::Vec<(alloc::string::String, alloc::vec::Vec<alloc::string::String>)>
 pub fn tine_graph_features::graph_read_wire::resolve_blocks(&tine_store::store::WholeGraph, &[alloc::string::String]) -> core::result::Result<alloc::vec::Vec<core::option::Option<tine_core::model::RefGroup>>, alloc::string::String>
 pub fn tine_graph_features::graph_read_wire::unlinked_refs(&tine_store::store::WholeGraph, &str) -> core::result::Result<alloc::sync::Arc<alloc::vec::Vec<tine_core::model::RefGroup>>, tine_store::store::QueryError>
-pub mod tine_graph_features::graph_verification
-pub struct tine_graph_features::graph_verification::Cancelled
-impl core::cmp::Eq for tine_graph_features::graph_verification::Cancelled
-impl core::cmp::PartialEq for tine_graph_features::graph_verification::Cancelled
-pub fn tine_graph_features::graph_verification::Cancelled::eq(&self, &tine_graph_features::graph_verification::Cancelled) -> bool
-impl core::fmt::Debug for tine_graph_features::graph_verification::Cancelled
-pub fn tine_graph_features::graph_verification::Cancelled::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::StructuralPartialEq for tine_graph_features::graph_verification::Cancelled
-pub struct tine_graph_features::graph_verification::Manifest
-pub tine_graph_features::graph_verification::Manifest::aggregate_digest: core::option::Option<alloc::string::String>
-pub tine_graph_features::graph_verification::Manifest::complete: bool
-pub tine_graph_features::graph_verification::Manifest::errors: alloc::vec::Vec<tine_graph_features::graph_verification::VerificationError>
-pub tine_graph_features::graph_verification::Manifest::files: alloc::vec::Vec<tine_graph_features::graph_verification::SourceDigest>
-pub tine_graph_features::graph_verification::Manifest::generated_at_unix_ms: u128
-impl tine_graph_features::graph_verification::Manifest
-pub fn tine_graph_features::graph_verification::Manifest::from_report(&str) -> core::result::Result<Self, alloc::string::String>
-pub fn tine_graph_features::graph_verification::Manifest::to_report(&self) -> core::result::Result<alloc::string::String, serde_json::error::Error>
-pub fn tine_graph_features::graph_verification::Manifest::total_bytes(&self) -> u64
-impl core::clone::Clone for tine_graph_features::graph_verification::Manifest
-pub fn tine_graph_features::graph_verification::Manifest::clone(&self) -> tine_graph_features::graph_verification::Manifest
-impl core::fmt::Debug for tine_graph_features::graph_verification::Manifest
-pub fn tine_graph_features::graph_verification::Manifest::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl serde_core::ser::Serialize for tine_graph_features::graph_verification::Manifest
-pub fn tine_graph_features::graph_verification::Manifest::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
-impl<'de> serde_core::de::Deserialize<'de> for tine_graph_features::graph_verification::Manifest
-pub fn tine_graph_features::graph_verification::Manifest::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
-pub struct tine_graph_features::graph_verification::SourceDigest
-pub tine_graph_features::graph_verification::SourceDigest::digest: alloc::string::String
-pub tine_graph_features::graph_verification::SourceDigest::length: u64
-pub tine_graph_features::graph_verification::SourceDigest::path: alloc::string::String
-impl core::clone::Clone for tine_graph_features::graph_verification::SourceDigest
-pub fn tine_graph_features::graph_verification::SourceDigest::clone(&self) -> tine_graph_features::graph_verification::SourceDigest
-impl core::cmp::Eq for tine_graph_features::graph_verification::SourceDigest
-impl core::cmp::PartialEq for tine_graph_features::graph_verification::SourceDigest
-pub fn tine_graph_features::graph_verification::SourceDigest::eq(&self, &tine_graph_features::graph_verification::SourceDigest) -> bool
-impl core::fmt::Debug for tine_graph_features::graph_verification::SourceDigest
-pub fn tine_graph_features::graph_verification::SourceDigest::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::StructuralPartialEq for tine_graph_features::graph_verification::SourceDigest
-impl serde_core::ser::Serialize for tine_graph_features::graph_verification::SourceDigest
-pub fn tine_graph_features::graph_verification::SourceDigest::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
-impl<'de> serde_core::de::Deserialize<'de> for tine_graph_features::graph_verification::SourceDigest
-pub fn tine_graph_features::graph_verification::SourceDigest::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
-pub struct tine_graph_features::graph_verification::VerificationError
-pub tine_graph_features::graph_verification::VerificationError::detail: alloc::string::String
-pub tine_graph_features::graph_verification::VerificationError::path: core::option::Option<alloc::string::String>
-impl core::clone::Clone for tine_graph_features::graph_verification::VerificationError
-pub fn tine_graph_features::graph_verification::VerificationError::clone(&self) -> tine_graph_features::graph_verification::VerificationError
-impl core::fmt::Debug for tine_graph_features::graph_verification::VerificationError
-pub fn tine_graph_features::graph_verification::VerificationError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl serde_core::ser::Serialize for tine_graph_features::graph_verification::VerificationError
-pub fn tine_graph_features::graph_verification::VerificationError::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
-impl<'de> serde_core::de::Deserialize<'de> for tine_graph_features::graph_verification::VerificationError
-pub fn tine_graph_features::graph_verification::VerificationError::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
-pub fn tine_graph_features::graph_verification::verify_graph_bytes(&tine_store::store::Store, &dyn core::ops::function::Fn() -> bool, &mut dyn core::ops::function::FnMut(usize, usize)) -> core::result::Result<tine_graph_features::graph_verification::Manifest, tine_graph_features::graph_verification::Cancelled>
 pub mod tine_graph_features::guide
 pub struct tine_graph_features::guide::GuideCopyResult
 pub tine_graph_features::guide::GuideCopyResult::copied_assets: alloc::vec::Vec<alloc::string::String>

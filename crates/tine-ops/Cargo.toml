@@ -1,6 +1,8 @@
 # Graph operations over the core. Today it holds the PDF sidecar format: what
 # a sidecar holds, which key a PDF's files use and what its annotation page
-# holds after a save. Depends on the core crates only.
+# holds after a save. The PDF format depends on the core crates only; the
+# asset, stylesheet and verification operations also on the store (feature
+# `store`).
 [package]
 autotests = false
 name = "tine-ops"
@@ -16,19 +18,24 @@ doctest = false
 tine-base = { path = "../tine-base" }
 tine-core = { path = "../tine-core" }
 tine-outline = { path = "../tine-outline" }
+tine-store = { path = "../tine-store", optional = true }
 tine-text = { path = "../tine-text" }
 lsdoc = { git = "https://github.com/martinkoutecky/lsdoc", tag = "v0.5.16" }
 serde = { workspace = true }
 serde_json = { workspace = true }
+sha2 = { version = "0.10", optional = true }
 uuid = { workspace = true }
 
 [features]
+default = ["store"]
+store = ["dep:tine-store", "dep:sha2"]
 # Test-support helpers for downstream crates' tests; a shipped build never
 # enables it.
 test-faults = []
 
 [dev-dependencies]
 libc = "0.2"
+tempfile = "3"
 # The sidecar tests check written EDN with the query reader.
 tine-query = { path = "../tine-query" }
 

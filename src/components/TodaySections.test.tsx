@@ -52,6 +52,7 @@ vi.mock("./Rendered", () => ({
 }));
 vi.mock("../navigation", () => ({
   open: (target: { name: string }, where: string) => (where === "sidebar" ? h.sidebar : h.opened).push(target.name),
+  current: () => ({ openPage: (name: string) => { h.opened.push(name); } }),
 }));
 vi.mock("../ui", () => ({
   agendaQuery: () => "query (agenda)",
@@ -65,7 +66,6 @@ vi.mock("../document", () => ({
   createPage: async (name: string, dto: PageDto) => { h.created.push(dto); await h.createWait; h.pages.set(name, dto); return null; },
   journalSectionsPage: (name: string, marker: string, blocks: BlockDto[]): PageDto => ({ name, kind: "page", title: name, pre_block: marker, blocks }),
 }));
-vi.mock("../router", () => ({ openPage: (name: string) => { h.opened.push(name); } }));
 vi.mock("../toasts", () => ({ pushToast: (text: string) => h.toasts.push(text) }));
 
 import { bumpDataRev, bumpGraphEpoch, setGraphMeta } from "../graphSession";

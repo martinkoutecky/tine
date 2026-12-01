@@ -10,7 +10,7 @@ import { loadSingle } from "../document/workingSet";
 import type { PageDto } from "../types";
 import { applySidebarSession, rightSidebar, setRightSidebar } from "../ui";
 import { RightSidebar } from "./RightSidebar";
-import { route } from "../router";
+import { current } from "../navigation";
 
 const page: PageDto = {
   name: "Item menu test",
@@ -120,7 +120,7 @@ describe("right sidebar per-item menu (GH #462)", () => {
       const entries = [...document.querySelectorAll("[data-right-sidebar-item-action]")].map((el) => el.getAttribute("data-right-sidebar-item-action"));
       expect(entries).toEqual(["open-as-page"]);
       choose("open-as-page");
-      expect(route()).toMatchObject({ kind: "page", name: page.name });
+      expect(current().route()).toMatchObject({ kind: "page", name: page.name });
       setRightSidebar([{ kind: "block", uuid: "im-one", page: page.name, pageKind: "page" }]);
       expect(root.querySelector("[data-right-sidebar-item-actions]")).toBeNull();
     } finally { dispose(); }

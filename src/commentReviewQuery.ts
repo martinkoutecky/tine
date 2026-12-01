@@ -7,8 +7,9 @@
 // no graph write, no persisted record beyond the sidebar item.
 
 import { rightSidebar, setRightSidebar, setRightSidebarOpen, sidebarItemKey, setRightSidebarFocusRequest, type SidebarQuery } from "./ui";
-import { pageTargetFromRoute, route } from "./router";
+import { pageTargetFromRoute } from "./router";
 import type { PageKind } from "./types";
+import { current as currentRouter } from "./navigation";
 
 const quote = (text: string): string => `"${text.replace(/\\/g, "\\\\").replace(/"/g, "\\\"")}"`;
 
@@ -48,7 +49,7 @@ export function openCommentReviewInSidebar(
 
 /** The focused pane's page, if it shows one. */
 export function openCommentReviewForFocusedPage(): void {
-  const target = pageTargetFromRoute(route());
+  const target = pageTargetFromRoute(currentRouter().route());
   openCommentReviewInSidebar(target ? "page" : "graph", target ?? undefined);
 }
 

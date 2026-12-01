@@ -2,7 +2,8 @@
 //! comes from the store; a missing stylesheet is created through one guarded
 //! no-replace transaction, and an existing one is never read or rewritten.
 
-use tine_graph_features::{config, custom_css};
+use tine_graph_features::config;
+use tine_ops::custom_css;
 use tine_store::{OpenOptions, Store};
 
 fn graph(tag: &str) -> std::path::PathBuf {

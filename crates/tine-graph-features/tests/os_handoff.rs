@@ -1,5 +1,6 @@
 use tine_core::model::PageKind;
-use tine_graph_features::{assets, pages};
+use tine_graph_features::pages;
+use tine_ops::assets;
 use tine_store::{OpenOptions, Store, StoreError};
 
 fn page_target(store: &Store, path: &str) -> Result<std::path::PathBuf, String> {

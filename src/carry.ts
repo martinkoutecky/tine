@@ -10,7 +10,7 @@ import { admitRead, pageByName, admitPageFile, ensurePageLoaded, carryUnfinished
 import { journalTitle, appNow } from "./journal";
 import { carryKeepsContext, carryHeaderText } from "./ui";
 import { pushToast } from "./toasts";
-import { openJournals } from "./router";
+import { current } from "./navigation";
 
 async function ensureLoaded(name: string, kind: "journal" | "page", owner: Owner): Promise<boolean> {
   if (pageByName(name)) return true;
@@ -51,7 +51,7 @@ async function report({ moved: n, persisted }: { moved: number; persisted: Promi
     return;
   }
   // TODO(S2): explicit pane handle for the journals feed pane.
-  openJournals({ inPlace: true }); // a carry reloads the feed in place, not a new tab
+  current().openJournals({ inPlace: true }); // a carry reloads the feed in place, not a new tab
   pushToast(msg("carry-result", { count: n }));
 }
 

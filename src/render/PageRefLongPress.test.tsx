@@ -4,7 +4,7 @@ import type { JSX } from "solid-js";
 import { initParser } from "./parse";
 import { renderInlines } from "./inline";
 import { contextMenu, closeContextMenu } from "../ui";
-import { route, openPage } from "../router";
+import { current } from "../navigation";
 import { resetStore } from "../document";
 import { LONG_PRESS_DELAY } from "./longPress";
 
@@ -18,7 +18,7 @@ afterEach(() => {
   closeContextMenu();
   vi.useRealTimers();
   resetStore();
-  openPage("journals-marker-target", "page");
+  current().openPage("journals-marker-target", "page");
   document.body.innerHTML = "";
 });
 
@@ -69,7 +69,7 @@ describe("page-ref long-press gesture (GH #231)", () => {
       expect(menu?.x).toBe(41);
       expect(menu?.y).toBe(62);
       {
-        const r = route();
+        const r = current().route();
         expect(r.kind === "page" ? r.name : null).not.toBe("Some Page"); // the gesture alone never navigates
       }
       // Releasing a completed hold must also consume the browser's
@@ -79,7 +79,7 @@ describe("page-ref long-press gesture (GH #231)", () => {
       vi.advanceTimersByTime(2 * LONG_PRESS_DELAY);
       expect(contextMenu()?.kind).toBe("page");
       {
-        const r = route();
+        const r = current().route();
         expect(r.kind === "page" ? r.name : null).not.toBe("Some Page");
       }
     } finally {
@@ -91,14 +91,14 @@ describe("page-ref long-press gesture (GH #231)", () => {
     vi.useFakeTimers();
     const { anchor, dispose } = mountRef();
     try {
-      openPage("Before", "page");
+      current().openPage("Before", "page");
       anchor().dispatchEvent(touch("pointerdown", 41, 62));
       anchor().dispatchEvent(touch("pointerup", 41, 62));
       vi.advanceTimersByTime(2 * LONG_PRESS_DELAY);
       expect(contextMenu()).toBeNull();
       anchor().dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 }));
       {
-        const r = route();
+        const r = current().route();
         expect(r.kind === "page" ? r.name : null).toBe("Some Page");
       }
     } finally {
@@ -110,7 +110,7 @@ describe("page-ref long-press gesture (GH #231)", () => {
     vi.useFakeTimers();
     const { anchor, dispose } = mountRef();
     try {
-      openPage("Before", "page");
+      current().openPage("Before", "page");
       anchor().dispatchEvent(touch("pointerdown", 41, 62));
       anchor().dispatchEvent(touch("pointermove", 71, 62)); // 30px right: scroll intent
       vi.advanceTimersByTime(2 * LONG_PRESS_DELAY);
@@ -118,7 +118,7 @@ describe("page-ref long-press gesture (GH #231)", () => {
       anchor().dispatchEvent(touch("pointerup", 71, 62));
       anchor().dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 }));
       {
-        const r = route();
+        const r = current().route();
         expect(r.kind === "page" ? r.name : null).toBe("Some Page");
       }
     } finally {

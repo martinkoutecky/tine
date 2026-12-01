@@ -8,8 +8,8 @@ import { reportUiFailure } from "../uiFailure";
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount, untrack, useContext, type JSX } from "solid-js";
 import { admitRead, mainPages, pageByName, loadFeed, appendFeed, emptyPage, withToday, toLoadablePage, loadRoutedPage, setFeedExtender, formatForBlock, pageAliasNames, readPageProperties, readPageProperty, setPageProperty, appendToTodayJournal, ensureEmptyBlock, insertEmptyChildBlock, promotePagePreamble, beginPageHeaderEdit, pageHeaderProperties, isBlockMoving, isDirty, isSaving, installPageIdentityNavigation, rekeyPageIdentityByPath, followPageIdentity, type FeedPage, node as docNode, feedNames, isLoaded, loadedPage, pinPageWhileDrafting } from "../document";
 import { resolveRouteBlock, sameRoute, pageTargetFromFeedPage, pageTargetFromRoute, pageTargetMatchesLoaded, type PageTarget, type PaneRouter } from "../router";
-import { PaneContext, focusedRouter, rewritePageTargetAcrossPanes } from "../panes";
-import { linkAuxClick, linkMouseDown, open, whereOf } from "../navigation";
+import { PaneContext, rewritePageTargetAcrossPanes } from "../panes";
+import { current as currentRouter, linkAuxClick, linkMouseDown, open, whereOf } from "../navigation";
 import { isFavorite, toggleFavorite, openPageContextMenu, carryDays, showCarryButtons, contextMenu, renamePageInNavigation, followPagesInNavigation, adoptResolvedPageName } from "../ui";
 import { openShareDialog } from "../shareState";
 import { ShareIcon } from "./ShareIcon";
@@ -378,7 +378,7 @@ const TAG_TABLE_PROP = "tine.tag-table";
 
 function paneContextFromContext() {
   const ctx = useContext(PaneContext);
-  return ctx ?? { paneId: "main", router: focusedRouter() };
+  return ctx ?? { paneId: "main", router: currentRouter() };
 }
 
 // OG always shows today's journal at the top of the feed, even with no file yet

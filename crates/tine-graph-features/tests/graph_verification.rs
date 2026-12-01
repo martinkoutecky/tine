@@ -5,7 +5,7 @@ use sha2::{Digest, Sha256};
 use std::cell::Cell;
 use std::fs;
 use std::path::PathBuf;
-use tine_graph_features::graph_verification::{verify_graph_bytes, Cancelled, Manifest};
+use tine_ops::graph_verification::{verify_graph_bytes, Cancelled, Manifest};
 use tine_store::{OpenOptions, Store};
 
 fn graph(name: &str) -> (PathBuf, Store) {

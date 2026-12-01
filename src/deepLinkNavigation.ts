@@ -10,14 +10,14 @@ import { backend, isTauri } from "./backend";
 import { captureBinding, stillBound } from "./binding";
 import { loadGraphPath } from "./graph";
 import { graphMeta } from "./graphSession";
-import { focusedRouter, focusedPaneId } from "./panes";
+import { focusedPaneId } from "./panes";
 import { pushToast } from "./toasts";
 import { parseTineLink, parseAppRoute, type AppRoute } from "./deepLinks";
 import { admitPageFile, captureEmptyPage, pageByName, reportPageLoadRefusal } from "./document";
 import { paneSurface } from "./actions";
 import { journalTitle, appNow } from "./journal";
 import { openSwitcher } from "./ui";
-import { open } from "./navigation";
+import { current as currentRouter, open } from "./navigation";
 import { platformKind } from "./nativeChrome";
 import { activeElement, isElementTag, isHTMLElementNode, nextFrame } from "./windowRealm";
 import { focusPageTrailing } from "./components/pageTrailing";
@@ -111,7 +111,7 @@ export async function openTineLink(delivery: LinkDelivery, alive: () => boolean 
 async function openAppRoute(app: AppRoute, current: () => boolean): Promise<void> {
   if (!graphMeta()) throw new Error("open a graph first");
   const owner = ownedWhen(current);
-  const router = focusedRouter();
+  const router = currentRouter();
   if (app.route === "search") {
     openSwitcher(app.query ? { prefill: app.query } : undefined);
     await showKeyboardForFocusedInput(current);
