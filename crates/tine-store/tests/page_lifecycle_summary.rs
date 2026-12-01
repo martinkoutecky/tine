@@ -182,7 +182,10 @@ fn own_publications_name_the_written_page() {
             }
         }
         for &key in keys {
-            assert!(published.contains(key), "{label}: missing {key} in {published:?}");
+            assert!(
+                published.contains(key),
+                "{label}: missing {key} in {published:?}"
+            );
         }
     };
 
@@ -192,7 +195,12 @@ fn own_publications_name_the_written_page() {
             let id = PageId::from(path);
             let mut read = store.page(&id).unwrap();
             read.doc.blocks[0].raw.push_str(" edited");
-            plan.save_page(&[EditKind::ReplacePage], &id, SaveBase::Existing(read.rev), &read.doc);
+            plan.save_page(
+                &[EditKind::ReplacePage],
+                &id,
+                SaveBase::Existing(read.rev),
+                &read.doc,
+            );
         }
         let keys: Vec<_> = edits.iter().map(|&(_, key)| key).collect();
         assert_keys(label, plan, &keys);
@@ -214,13 +222,20 @@ fn own_publications_name_the_written_page() {
 
     let id = PageId::from("pages/P2.md");
     let mut trash = store.page_plan(Some(EditKind::DeletePage));
-    trash.trash(&id.file(), store.page(&id).unwrap().rev, crate::TrashIf::Any);
+    trash.trash(
+        &id.file(),
+        store.page(&id).unwrap().rev,
+        crate::TrashIf::Any,
+    );
     assert_keys("trash a page", trash, &["p2"]);
 
     let batch: Vec<_> = (3..40)
         .map(|i| (format!("pages/P{i}.md"), format!("p{i}")))
         .collect();
-    let edits: Vec<_> = batch.iter().map(|(path, key)| (path.as_str(), key.as_str())).collect();
+    let edits: Vec<_> = batch
+        .iter()
+        .map(|(path, key)| (path.as_str(), key.as_str()))
+        .collect();
     edit_pages("edit 37 pages", &edits);
     store.close();
 }
