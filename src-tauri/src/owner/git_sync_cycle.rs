@@ -124,8 +124,7 @@ pub(crate) fn cycle(slot: &GraphSlot, credentials: &Arc<dyn Credentials>) -> Cyc
     };
     if behind > 0 {
         match git_pull::pull(slot) {
-            PullOutcome::Landed { from, to, .. } => tell_window(slot, from, to),
-            PullOutcome::UpToDate => {}
+            PullOutcome::Landed { .. } | PullOutcome::UpToDate => {}
             other => return pull_outcome(other),
         }
         // A fetch that saw both sides move answers `Diverged`, so a branch
@@ -160,59 +159,6 @@ fn push_branch(root: &std::path::Path, credentials: &Arc<dyn Credentials>) -> Cy
 pub(crate) fn push_pending(slot: &GraphSlot, credentials: &Arc<dyn Credentials>) -> Option<Cycle> {
     let root = &slot.root_key;
     (!stopped() && super::git_sync::push_pending(root)).then(|| push_branch(root, credentials))
-}
-
-/// A landed pull's pages, told to the window as the watcher tells it of
-/// outside edits. The host publishes the pull as its own write, which mails
-/// only the pages it holds; a page the window just displays reloads on this
-/// event, as for a command-line write (`owner::window`). Sync runs only with
-/// the graph root as the work tree root, so git's paths are page ids. A
-/// path that is no page (an asset, `config.edn`) reaches the window through
-/// the watcher, as the pull wrote it as an outside change.
-fn tell_window(slot: &GraphSlot, from: git2::Oid, to: git2::Oid) {
-    let Some(link) = slot.window.get() else {
-        return;
-    };
-    let Ok(repo) = super::git_run::discover(&slot.root_key) else {
-        return;
-    };
-    let tree = |oid| repo.find_commit(oid).and_then(|c| c.tree());
-    let (Ok(old), Ok(new)) = (tree(from), tree(to)) else {
-        return;
-    };
-    let Ok(diff) = repo.diff_tree_to_tree(Some(&old), Some(&new), None) else {
-        return;
-    };
-    let mut pages = Vec::new();
-    for delta in diff.deltas() {
-        let removed = delta.status() == git2::Delta::Deleted;
-        let file = if removed {
-            delta.old_file()
-        } else {
-            delta.new_file()
-        };
-        let Some(path) = file.path().and_then(|p| p.to_str()) else {
-            continue;
-        };
-        let id = tine_store::PageId::from(path.to_string());
-        let read = if removed {
-            repo.find_blob(file.id())
-                .ok()
-                .and_then(|blob| slot.store.page_of(&id, blob.content()).ok())
-        } else {
-            slot.store.page(&id).ok()
-        };
-        if let Some(read) = read {
-            pages.push(crate::watcher::GraphChange {
-                path: path.to_string(),
-                name: read.doc.name,
-                kind: read.doc.kind,
-                created: delta.status() == git2::Delta::Added,
-                removed,
-            });
-        }
-    }
-    link.pages_changed(pages);
 }
 
 pub(super) fn network_outcome(outcome: Net) -> Cycle {

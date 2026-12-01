@@ -6,6 +6,7 @@ import { dataRev } from "./dataRevision";
 import type { ChangeSummary } from "./backendTypes";
 import { invalidateBinding } from "./binding";
 import { applyGraphChangesBulk } from "./document";
+import { bindTestHost } from "./document/host/wiring.test.support";
 
 const summary = (rev: string, full = false): ChangeSummary => ({
   rev, full, pages: ["a"], blocks: ["block"], linksTo: ["b"],
@@ -115,11 +116,14 @@ it("the existing answer ingress receives summaries without changing dataRev", ()
 });
 
 it("an own summary-only notification follows the existing binding gate and leaves refresh behavior unchanged", async () => {
+  const { session: writerSession } = await bindTestHost();
   const before = dataRev();
-  const answers = { rev: "4", inventoryChanged: false, blockRefCounts: {}, summary: summary("4") };
-  await applyGraphChangesBulk({ changes: [], answers, binding_generation: -1 });
-  expect(changeSummary()).toBeUndefined();
-  await applyGraphChangesBulk({ changes: [], answers });
-  expect(changeSummary()).toEqual(summary("4", true));
-  expect(dataRev()).toBe(before);
+  const answers = { rev: "4", inventoryChanged: false, blockRefCounts: {}, summary: summary("4"), writerSession };
+  try {
+    await applyGraphChangesBulk({ changes: [], answers, binding_generation: -1 });
+    expect(changeSummary()).toBeUndefined();
+    await applyGraphChangesBulk({ changes: [], answers });
+    expect(changeSummary()).toEqual(summary("4", true));
+    expect(dataRev()).toBe(before);
+  } finally { invalidateBinding(); }
 });

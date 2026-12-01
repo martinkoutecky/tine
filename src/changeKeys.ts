@@ -1,6 +1,6 @@
 /** Transport-only invalidation. Staging never starts a read: own publications
- * drain at the existing post-publication/refresh-hold bump. Summary-only events
- * in a window without local publication debt use the same trailing/idle gates. */
+ * from this window drain at the post-publication/refresh-hold bump. The
+ * document's foreign revision handler releases staged keys on arrival. */
 import { batch, createSignal, untrack } from "solid-js";
 import { ChangeKeyRegistry } from "./changeKeyRegistry";
 import { clearOnBindingInvalidated } from "./binding";

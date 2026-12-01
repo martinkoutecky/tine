@@ -26,6 +26,7 @@ use std::collections::HashSet;
 /// A publication held back until the first complete view.
 struct DeferredChange {
     origin: Origin,
+    writer_session: Option<u64>,
     files: Vec<(FileId, ChangeKind, Option<FileRev>)>,
     pages: Vec<(FileId, PageKind, String)>,
     /// Paths an external writer raced the own write on: reconciled after
@@ -124,6 +125,7 @@ impl ChangeFeed {
         mut files: Vec<(FileId, ChangeKind, Option<FileRev>)>,
         mut pages: Vec<(FileId, PageKind, String)>,
         (raced, journal_set_changed): (HashSet<PathBuf>, bool),
+        writer_session: Option<u64>,
     ) {
         if journal_set_changed {
             self.refresh_journal_names();
@@ -148,6 +150,7 @@ impl ChangeFeed {
         }
         deferred.changes.push(DeferredChange {
             origin,
+            writer_session,
             files,
             pages,
             raced,
@@ -225,6 +228,7 @@ impl ChangeFeed {
                 false,
                 change.pages,
                 &HashMap::new(),
+                change.writer_session,
             );
             watch.reconcile_raced(&change.raced);
         }
