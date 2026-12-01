@@ -489,7 +489,7 @@ fn write_transcript_corpus() {
             ),
             ("uncertain", tine_store::ApplyRefusal::Uncertain),
         ] {
-            let body = crate::owner::write::apply_refused(outcome, &page);
+            let body = tine_owner::write::apply_refused(outcome, &page);
             corpus.push(json!({"case": format!("{}-host-{name}", if org {"org"} else {"md"}), "command": cli_command("block.edit", &json!({"handle": UUID, "text": "x"})), "request": {"verb": "block.edit", "args": {"handle": UUID, "text": "x"}}, "injected_host_outcome": name, "input": input, "after": input, "text": error_text(&body), "json": serde_json::from_str::<Value>(&error_json(&body)).unwrap(), "exit": exit_code(&body.code)}));
         }
     }

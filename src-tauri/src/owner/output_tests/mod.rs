@@ -245,13 +245,13 @@ impl Fixture {
 #[test]
 fn page_current_without_a_window_is_a_typed_answer() {
     let fixture = Fixture::new();
-    super::op_counts::take_counts(&fixture.root);
+    tine_owner::op_counts::take_counts(&fixture.root);
     let reply = fixture.ok("page.current", Value::Null);
     assert_eq!(reply["kind"], "no-current-page");
     assert_eq!(reply["reason"], "no-focused-window");
     assert_eq!(
-        super::op_counts::take_counts(&fixture.root),
-        super::op_counts::OpCounts::default()
+        tine_owner::op_counts::take_counts(&fixture.root),
+        tine_owner::op_counts::OpCounts::default()
     );
 }
 

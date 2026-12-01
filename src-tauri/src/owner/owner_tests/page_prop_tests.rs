@@ -183,7 +183,7 @@ fn gh839_existing_page_header_shape_refusal_gives_recovery() {
     assert!(error.message.contains("page propert"), "{}", error.message);
     assert!(error.message.contains("tine prop set --page"));
     // GH #1011: the hint names the command this install has, not a literal.
-    let named = super::super::write::page_properties_refusal("tine-beta");
+    let named = tine_owner::write::page_properties_refusal(&graph.slot(), "tine-beta");
     assert!(named.contains("use tine-beta prop set --page PAGE KEY VALUE"));
     assert!(!named.contains("use tine prop"));
     assert_eq!(

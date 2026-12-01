@@ -21,6 +21,7 @@ use tauri::Emitter;
 use tine_core::model::PageKind;
 
 use tine_owner::verbs::Diag;
+use tine_owner::write::Flushed;
 
 /// How long a write waits for the window to save the typed text. The barrier
 /// sends the input and waits for its publication (one guarded save); a
@@ -104,17 +105,6 @@ impl CurrentPageRequests {
             let _ = answer.try_send(page);
         }
     }
-}
-
-/// What the window answered to a flush request.
-#[derive(Debug, PartialEq, Eq)]
-pub(crate) enum Flushed {
-    /// The typed text on that page is saved (or there was none).
-    Saved,
-    /// The window could not save it (a conflict, a save error).
-    Unsaved,
-    /// No answer within [`FLUSH_WAIT`], or the window is gone.
-    NoAnswer,
 }
 
 pub(crate) struct WindowLink {
