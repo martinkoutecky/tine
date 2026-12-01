@@ -34,7 +34,14 @@
  * (also forgets the outlined grid) clear it. A block selection clears it; `outlinedGridSelectionId()` is the grid
  * block the block selection last started on. `cellOwner(cell)` is a cell's edit owner key: an edit that starts under
  * an owner without its `sheet:` prefix clears the cell selection. `cellIsSelected`, `cellIsInRange` and `cellIsInLegacyRange` say which
- * cells a grid draws as selected; each wakes only that grid's readers. */
+ * cells a grid draws as selected; each wakes only that grid's readers.
+ *
+ * Which command a key names: `installBindings(commands, overrides)` replaces the binding table and returns the global
+ * dispatch list; `matchesCommand(e, id)` and `editorCommandFor(e)` match a key event against it (single chords),
+ * `eventToBindingString` names an event as a binding, `shortcutBindingsConflict` compares two bindings, and
+ * `isTabLikeEvent`, `isPermittedTabGesture` and `isWebviewReloadChord` classify an event. `eventToChord`, `chordEq`,
+ * `isModifierKey`, `trackSuperKey` and `releaseSuperKey` serve the dispatcher's ladder in src/keybindings.ts until
+ * that ladder joins this module. */
 export { ownSelectionSurface, selectionScope, selectedIds, singleSelectedId, isSelected, selectBlock, clearSelection,
   extendSelectionTo, hasSelection, blankOutlineSelection, selectionClaim, moveSelection, selectBlockSubtree,
   expandBlockSelection, topSelected, selectionMarkdown, type OutlineSelectionTarget } from "./selection";
@@ -42,3 +49,6 @@ export { cycleSelectionTasks, indentSelection, outdentSelection, deleteSelection
   setSelectionHeading, headingTargets, paneSurface, selectCells } from "./selection";
 export { cellSel, outlinedGridSelectionId, replaceCellSelection, clearCellSelection, resetCellSelection } from "./cellSelection";
 export { cellOwner, cellIsSelected, cellIsInLegacyRange, cellIsInRange } from "./cellSelection";
+export { installBindings, matchesCommand, editorCommandFor, eventToBindingString, shortcutBindingsConflict, isTabLikeEvent,
+  isPermittedTabGesture, isWebviewReloadChord, eventToChord, chordEq, isModifierKey, trackSuperKey, releaseSuperKey,
+  type Chord } from "./keys";

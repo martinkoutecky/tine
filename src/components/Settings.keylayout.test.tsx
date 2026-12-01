@@ -1,6 +1,7 @@
 import { afterEach, expect, it } from "vitest";
 import { render } from "solid-js/web";
-import { editorCommandFor, eventToBindingString, installKeybindings, matchesCommand } from "../keybindings";
+import { installKeybindings } from "../keybindings";
+import { editorCommandFor, eventToBindingString, matchesCommand } from "../actions";
 import { closeSettings, closeSwitcher, openSettings, setShortcutOverrides, shortcutOverrides, switcherOpen } from "../ui";
 import { clearTransientLayersForTest } from "../transientLayers";
 import { Settings } from "./Settings";
