@@ -9,7 +9,7 @@ import type { Format } from "./types";
 import { focusedPaneId, layoutPaneIds, visibleLayoutNode, paneRouter } from "./panes";
 import { sameRoute } from "./router";
 import { captureBinding, stillBound } from "./binding";
-import { searchSubstringSpans } from "./editor/searchQuery";
+import { searchSubstringSpans } from "./query";
 import { rightSidebar, rightSidebarOpen, sidebarItemKey, searchRemoveAccents, typographyMode } from "./ui";
 import { activeDocument, activeElement, activeWindow, bodyOf, createRangeIn, isElementNode, isElementTag, selectionOf, queryAllWindows, queryAllWindowsAll, registeredWindows, requestFrame, viewportOf, windowOf } from "./windowRealm";
 

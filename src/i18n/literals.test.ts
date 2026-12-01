@@ -74,7 +74,7 @@ describe("the localization ratchet", () => {
   it("GH #107: traces query validation returns and alert setters without treating query syntax as prose", () => {
     const sites = sitesOf(`
       export function friendlySearchToDsl() { return { dsl: "(task TODO)", error: "Include a search term." }; }
-    `, "src/editor/searchQuery.ts");
+    `, "src/query/searchQuery.ts");
     expect(sites.map(site => site.text)).toEqual(["Include a search term."]);
     const alerts = sitesOf(`
       export function QueryBuilder() { setError("Edit options with Display."); setSaveNotice(\`Saved \${name}.\`); }

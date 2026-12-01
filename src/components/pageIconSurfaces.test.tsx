@@ -43,7 +43,7 @@ afterEach(async () => {
   resetStore();
   clearAssetBlobCache();
   document.body.innerHTML = "";
-  current().openJournals();
+  current().openRoute({ kind: "journals" });
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });

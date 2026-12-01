@@ -55,7 +55,7 @@ afterEach(async () => {
   seedFavorites([]);
   setRecentPages([]);
   document.body.innerHTML = "";
-  current().openJournals();
+  current().openRoute({ kind: "journals" });
   vi.restoreAllMocks();
 });
 
@@ -189,7 +189,7 @@ describe("favorites arrangement in the sidebar", () => {
     document.dispatchEvent(pointer("pointerup", 11, 41));
     rows()[1].click();
     expect(current().route()).toMatchObject({ kind: "page", name: "Beta" });
-    current().openJournals();
+    current().openRoute({ kind: "journals" });
     drag(rows()[0], rows()[2], [10, 10], [10, 85]);
     rows()[2].click();
     expect(current().route().kind).toBe("journals");
@@ -303,7 +303,7 @@ describe("favorites arrangement in the sidebar", () => {
       vi.advanceTimersByTime(10);
       rows()[1].click();
       expect(current().route()).toMatchObject({ kind: "page", name: "Beta" });
-      current().openJournals();
+      current().openRoute({ kind: "journals" });
       holdDrag(rows()[0], rows()[2], [10, 10], [10, 85], false);
       rows()[2].click(); // the click a browser fires on the pointer-up of the drag
       expect(current().route().kind).toBe("journals");

@@ -8,8 +8,8 @@ import { resetSharedQueryResultsForTests } from "../queryResultCache";
 import { bumpGraphEpoch, bumpDataRev } from "../graphSession";
 import { setDataRev } from "../dataRevision";
 import { setRefreshEverything } from "../changeKeys";
-import type { Filter, RegistrySnapshot } from "../editor/queryIr";
-import { propertyFilter } from "../editor/queryBuilder";
+import type { Filter, RegistrySnapshot } from "../query/queryIr";
+import { propertyFilter } from "../query/queryBuilder";
 import { clearTransientLayersForTest } from "../transientLayers";
 import {
   QueryBuilder,

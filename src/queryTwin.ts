@@ -14,7 +14,7 @@ import { backend } from "./backend";
 import { readOwned, type Owner } from "./owned";
 import { sharedQueryResult } from "./queryResultCache";
 import { withoutHostBlock, resultTruncated, type BothFamilies } from "./components/queryMacroSupport";
-import type { Anchor, Diagnostic, ExecutionContext, Query, QueryResult, ViewSettings } from "./editor/queryIr";
+import type { Anchor, Diagnostic, ExecutionContext, Query, QueryResult, ViewSettings } from "./query";
 import type { RefGroup } from "./types";
 
 const note = (diagnostics: Diagnostic[] | undefined): string | null => {

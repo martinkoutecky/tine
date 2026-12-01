@@ -96,7 +96,7 @@ it.each(["route", "feed"] as const)("Settings Merge replaces the visible stray's
   });
   if (surface === "route") {
     loadSingle(stray);
-    mainPaneRouter.openFile(stray.id, name, "journal", { inPlace: true });
+    mainPaneRouter.openPageTarget({ name: name, pageKind: "journal", path: stray.id }, { inPlace: true });
   }
   const root = document.createElement("div"); document.body.append(root);
   const dispose = render(() => <><PageView /><Settings /></>, root);

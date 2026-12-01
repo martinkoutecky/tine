@@ -10,7 +10,7 @@ import { loadSingle } from "../document/workingSet";
 import { resetStore } from "../document";
 import { mainPaneRouter, resetTabsToJournals } from "../router";
 import { bumpDataRev } from "../graphSession";
-import type { QueryResult } from "../editor/queryIr";
+import type { QueryResult } from "../query/queryIr";
 import { resetReferenceSectionState } from "../referenceSectionState";
 import { createSignal } from "solid-js";
 import { current } from "../navigation";

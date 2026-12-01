@@ -10,8 +10,8 @@ import {
   resetQueryRegistryRevisionForTests,
   type BuilderSession,
 } from "./QueryBuilder";
-import { contentFilter, taskFilter } from "../editor/queryBuilder";
-import type { Filter, ParsedQuery, Query, RegistrySnapshot } from "../editor/queryIr";
+import { contentFilter, taskFilter } from "../query/queryBuilder";
+import type { Filter, ParsedQuery, Query, RegistrySnapshot } from "../query/queryIr";
 import { setActiveLocale } from "../i18n";
 
 // **The live query-text pane** (SPEC §7.5, §4.3.1–§4.3.2, I-20, I-4/I-9).
