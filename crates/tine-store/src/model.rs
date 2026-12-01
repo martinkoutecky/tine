@@ -8737,15 +8737,9 @@ mod tests {
         fs::write(&edn_path, unknown).unwrap();
         let h = mkhl("11111111-1111-1111-1111-111111111111", 1, Some("text"));
 
-        let err = tine_graph_features::pdf::write_highlights(
-            &store,
-            &host,
-            "paper.pdf",
-            "Paper",
-            &[h],
-            &[],
-        )
-        .unwrap_err();
+        let err =
+            tine_ops::pdf_graph::write_highlights(&store, &host, "paper.pdf", "Paper", &[h], &[])
+                .unwrap_err();
 
         assert_eq!(err.kind(), io::ErrorKind::InvalidData);
         assert_eq!(fs::read(&edn_path).unwrap(), unknown);
@@ -8767,7 +8761,7 @@ mod tests {
         let store =
             std::sync::Arc::new(tine_store::Store::open(&dir, Default::default()).unwrap().0);
         let host = crate::test_fixture_io::test_host(&store);
-        let state = tine_graph_features::pdf::open_pdf(&store, "paper.pdf", "Paper").unwrap();
+        let state = tine_ops::pdf_graph::open_pdf(&store, "paper.pdf", "Paper").unwrap();
         assert!(state.highlights.is_empty());
         assert_eq!(state.page, None);
         assert_eq!(state.scale, None);
@@ -8776,7 +8770,7 @@ mod tests {
         assert!(!dir.join("assets").join("paper.edn").exists());
         assert!(!dir.join("pages").join("hls__paper.org").exists());
         let h = mkhl("11111111-1111-1111-1111-111111111111", 1, Some("text"));
-        tine_graph_features::pdf::write_highlights(&store, &host, "paper.pdf", "Paper", &[h], &[])
+        tine_ops::pdf_graph::write_highlights(&store, &host, "paper.pdf", "Paper", &[h], &[])
             .unwrap();
 
         let sidecar = fs::read_to_string(dir.join("assets").join("paper.edn")).unwrap();
@@ -8812,7 +8806,7 @@ mod tests {
         fs::write(&sidecar_path, original).unwrap();
         let h2 = mkhl("22222222-2222-2222-2222-222222222222", 4, Some("more"));
 
-        tine_graph_features::pdf::write_highlights(
+        tine_ops::pdf_graph::write_highlights(
             &store,
             &host,
             "paper.pdf",
@@ -8853,7 +8847,7 @@ mod tests {
             std::sync::Arc::new(tine_store::Store::open(&dir, Default::default()).unwrap().0);
         let host = crate::test_fixture_io::test_host(&store);
         let h = mkhl("11111111-1111-1111-1111-111111111111", 3, Some("text"));
-        tine_graph_features::pdf::write_highlights(&store, &host, "paper.pdf", "Paper", &[h], &[])
+        tine_ops::pdf_graph::write_highlights(&store, &host, "paper.pdf", "Paper", &[h], &[])
             .unwrap();
         let org_path = dir.join("pages").join("hls__paper.org");
         let org = fs::read_to_string(&org_path).unwrap();
@@ -8875,15 +8869,8 @@ mod tests {
             std::sync::Arc::new(tine_store::Store::open(&dir, Default::default()).unwrap().0);
         let host = crate::test_fixture_io::test_host(&reopened);
         let h2 = mkhl("22222222-2222-2222-2222-222222222222", 4, Some("more"));
-        tine_graph_features::pdf::write_highlights(
-            &reopened,
-            &host,
-            "paper.pdf",
-            "Paper",
-            &[h2],
-            &[],
-        )
-        .unwrap();
+        tine_ops::pdf_graph::write_highlights(&reopened, &host, "paper.pdf", "Paper", &[h2], &[])
+            .unwrap();
         assert!(org_path.exists());
         assert!(!dir.join("pages").join("hls__paper.md").exists());
         drop(host);
@@ -8903,15 +8890,9 @@ mod tests {
         fs::write(&page_path, unknown).unwrap();
         let h = mkhl("11111111-1111-1111-1111-111111111111", 1, Some("text"));
 
-        let err = tine_graph_features::pdf::write_highlights(
-            &store,
-            &host,
-            "paper.pdf",
-            "Paper",
-            &[h],
-            &[],
-        )
-        .unwrap_err();
+        let err =
+            tine_ops::pdf_graph::write_highlights(&store, &host, "paper.pdf", "Paper", &[h], &[])
+                .unwrap_err();
 
         assert_eq!(err.kind(), io::ErrorKind::InvalidData);
         assert_eq!(fs::read(&page_path).unwrap(), unknown);
@@ -8942,15 +8923,9 @@ mod tests {
         let store =
             std::sync::Arc::new(tine_store::Store::open(&dir, Default::default()).unwrap().0);
         let host = crate::test_fixture_io::test_host(&store);
-        let err = tine_graph_features::pdf::write_highlights(
-            &store,
-            &host,
-            "paper.pdf",
-            "Paper",
-            &[h],
-            &[],
-        )
-        .unwrap_err();
+        let err =
+            tine_ops::pdf_graph::write_highlights(&store, &host, "paper.pdf", "Paper", &[h], &[])
+                .unwrap_err();
 
         assert_eq!(err.kind(), io::ErrorKind::PermissionDenied);
         assert_eq!(fs::read_to_string(&sidecar_path).unwrap(), original);
@@ -8989,14 +8964,8 @@ mod tests {
         let mut read_only = original_permissions.clone();
         read_only.set_mode(0o555);
         fs::set_permissions(&pages, read_only).unwrap();
-        let result = tine_graph_features::pdf::write_highlights(
-            &store,
-            &host,
-            "paper.pdf",
-            "Paper",
-            &[h],
-            &[],
-        );
+        let result =
+            tine_ops::pdf_graph::write_highlights(&store, &host, "paper.pdf", "Paper", &[h], &[]);
         assert_eq!(fs::read_to_string(&page_path).unwrap(), page_before);
         fs::set_permissions(&pages, original_permissions).unwrap();
 
@@ -9061,14 +9030,8 @@ mod tests {
         let mut read_only = original_permissions.clone();
         read_only.set_mode(0o555);
         fs::set_permissions(&pages, read_only).unwrap();
-        let result = tine_graph_features::pdf::write_highlights(
-            &store,
-            &host,
-            "paper.pdf",
-            "Paper",
-            &[h],
-            &[],
-        );
+        let result =
+            tine_ops::pdf_graph::write_highlights(&store, &host, "paper.pdf", "Paper", &[h], &[]);
         assert_eq!(fs::read_to_string(&page_path).unwrap(), page_before);
         fs::set_permissions(&pages, original_permissions).unwrap();
 
@@ -9099,15 +9062,9 @@ mod tests {
         fs::write(&edn_path, malformed).unwrap();
         let h = mkhl("11111111-1111-1111-1111-111111111111", 1, Some("text"));
 
-        let err = tine_graph_features::pdf::write_highlights(
-            &store,
-            &host,
-            "paper.pdf",
-            "Paper",
-            &[h],
-            &[],
-        )
-        .unwrap_err();
+        let err =
+            tine_ops::pdf_graph::write_highlights(&store, &host, "paper.pdf", "Paper", &[h], &[])
+                .unwrap_err();
 
         assert_eq!(err.kind(), io::ErrorKind::InvalidData);
         assert_eq!(fs::read_to_string(&edn_path).unwrap(), malformed);
@@ -9129,15 +9086,9 @@ mod tests {
         fs::write(&edn_path, malformed).unwrap();
         let h = mkhl("11111111-1111-1111-1111-111111111111", 1, Some("text"));
 
-        let err = tine_graph_features::pdf::write_highlights(
-            &store,
-            &host,
-            "paper.pdf",
-            "Paper",
-            &[h],
-            &[],
-        )
-        .unwrap_err();
+        let err =
+            tine_ops::pdf_graph::write_highlights(&store, &host, "paper.pdf", "Paper", &[h], &[])
+                .unwrap_err();
 
         assert_eq!(err.kind(), io::ErrorKind::InvalidData);
         assert_eq!(fs::read_to_string(&edn_path).unwrap(), malformed);
@@ -9180,13 +9131,13 @@ mod tests {
             std::sync::Arc::new(tine_store::Store::open(&dir, Default::default()).unwrap().0);
         let host = crate::test_fixture_io::test_host(&store);
         // Read-fallback: the legacy file is found under the new-key lookup.
-        let read = tine_graph_features::pdf::read_highlights(&store, pdf);
+        let read = tine_ops::pdf_graph::read_highlights(&store, pdf);
         assert_eq!(read.len(), 1);
         assert_eq!(read[0].id, h1.id);
 
         // Write H1 + a newly-added H2 (editor baseline = [H1]).
         let h2 = mkhl("22222222-2222-2222-2222-222222222222", 4, Some("new text"));
-        tine_graph_features::pdf::write_highlights(
+        tine_ops::pdf_graph::write_highlights(
             &store,
             &host,
             pdf,
@@ -9254,7 +9205,7 @@ mod tests {
         let store =
             std::sync::Arc::new(tine_store::Store::open(&dir, Default::default()).unwrap().0);
         let host = crate::test_fixture_io::test_host(&store);
-        tine_graph_features::pdf::write_highlights(
+        tine_ops::pdf_graph::write_highlights(
             &store,
             &host,
             pdf,
@@ -9326,7 +9277,7 @@ mod tests {
             4,
             Some("spaced pdf highlight"),
         );
-        tine_graph_features::pdf::write_highlights(
+        tine_ops::pdf_graph::write_highlights(
             &store,
             &host,
             spaced_pdf,
@@ -9394,7 +9345,7 @@ mod tests {
         let h1 = mkhl("aaaaaaaa-0000-0000-0000-000000000001", 1, Some("one"));
         let h2 = mkhl("bbbbbbbb-0000-0000-0000-000000000002", 2, Some("two"));
         let page_path = dir.join("pages").join("hls__paper.md");
-        tine_graph_features::pdf::write_highlights(
+        tine_ops::pdf_graph::write_highlights(
             &store,
             &host,
             "paper.pdf",
@@ -9416,7 +9367,7 @@ mod tests {
             );
         }
         // Delete h2 (write just h1; baseline = both) — the rewrite must also be ours.
-        tine_graph_features::pdf::write_highlights(
+        tine_ops::pdf_graph::write_highlights(
             &store,
             &host,
             "paper.pdf",
@@ -9444,7 +9395,7 @@ mod tests {
     fn write_pdf_area_image_uses_og_layout() {
         let dir = scratch("areaimg");
         let store = tine_store::Store::open(&dir, Default::default()).unwrap().0;
-        let rel = tine_graph_features::pdf::write_pdf_area_image(
+        let rel = tine_ops::pdf_graph::write_pdf_area_image(
             &store,
             "My Paper.pdf",
             7,
@@ -9473,7 +9424,7 @@ mod tests {
         fs::create_dir_all(dir.join("assets")).unwrap();
         symlink(&outside, dir.join("assets").join("My Paper")).unwrap();
         let store = tine_store::Store::open(&dir, Default::default()).unwrap().0;
-        assert!(tine_graph_features::pdf::write_pdf_area_image(
+        assert!(tine_ops::pdf_graph::write_pdf_area_image(
             &store,
             "My Paper.pdf",
             7,
@@ -10422,7 +10373,7 @@ mod tests {
             .is_err());
         let area_key = tine_ops::pdf::asset_key("Escaping area.pdf");
         symlink(&other, outside.join(&area_key)).unwrap();
-        assert!(tine_graph_features::pdf::write_pdf_area_image(
+        assert!(tine_ops::pdf_graph::write_pdf_area_image(
             &store,
             "Escaping area.pdf",
             1,

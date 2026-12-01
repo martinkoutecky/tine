@@ -63,7 +63,7 @@ fn store_entries_take_a_kind(source: &str) -> Result<(), String> {
 
 #[test]
 fn pdf_open_reads_state_without_a_graph_write() {
-    let source = include_str!("../../crates/tine-graph-features/src/pdf.rs");
+    let source = include_str!("../../crates/tine-ops/src/pdf_graph.rs");
     let open = body(source, "open_pdf");
     assert!(calls(open, "sidecar(store, pdf_name, true)"));
     assert!(
@@ -94,7 +94,7 @@ fn every_tauri_page_writer_reaches_a_kind_taking_store_entry() {
     const RENAME_ANSWER: &str =
         include_str!("../../crates/tine-graph-features/src/pages_rename_offer.rs");
     const CONFLICTS: &str = include_str!("../../crates/tine-graph-features/src/conflicts.rs");
-    const PDF: &str = include_str!("../../crates/tine-graph-features/src/pdf.rs");
+    const PDF: &str = include_str!("../../crates/tine-ops/src/pdf_graph.rs");
     const GUIDE: &str = include_str!("../../crates/tine-graph-features/src/guide.rs");
     const JOURNALS: &str = include_str!("../../crates/tine-graph-features/src/journals.rs");
     // The rename commands live in their own module (CM step 2 batch 12).
@@ -121,10 +121,7 @@ fn every_tauri_page_writer_reaches_a_kind_taking_store_entry() {
             "rename_file_to_page",
             "tine_graph_features::pages::rename_file_to_page",
         ),
-        (
-            "write_highlights",
-            "tine_graph_features::pdf::write_highlights",
-        ),
+        ("write_highlights", "tine_ops::pdf_graph::write_highlights"),
     ];
     // Concord's writers live in their own command module (og family 8).
     let concord_routes = [
@@ -243,17 +240,29 @@ fn every_tauri_page_writer_reaches_a_kind_taking_store_entry() {
     for (source, name, marker) in [
         (GUIDE, "create_if_absent", "transaction().plan()"),
         (JOURNALS, "migrate_hosted", ".plan()"),
-        (JOURNALS, "trash_journal_file", "crate::retained::plan("),
-        (PAGES, "rename_file_to_page", "crate::retained::plan("),
-        (PAGES, "merge_pages_checked", "crate::retained::plan("),
-        (PAGES, "multi_rename", "crate::retained::plan("),
-        (CONFLICTS, "fold_pair", "crate::retained::plan("),
+        (
+            JOURNALS,
+            "trash_journal_file",
+            "tine_store::host_write::plan(",
+        ),
+        (
+            PAGES,
+            "rename_file_to_page",
+            "tine_store::host_write::plan(",
+        ),
+        (
+            PAGES,
+            "merge_pages_checked",
+            "tine_store::host_write::plan(",
+        ),
+        (PAGES, "multi_rename", "tine_store::host_write::plan("),
+        (CONFLICTS, "fold_pair", "tine_store::host_write::plan("),
         (
             CONFLICTS,
             "resolve_vcs_marker_conflict",
-            "crate::retained::plan(",
+            "tine_store::host_write::plan(",
         ),
-        (PDF, "write_highlights", "crate::retained::plan("),
+        (PDF, "write_highlights", "tine_store::host_write::plan("),
     ] {
         assert!(
             calls(body(source, name), marker),

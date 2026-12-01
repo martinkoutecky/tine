@@ -8,6 +8,17 @@ pub fn tine_store::file_kind::case_only(&tine_core::model::FileId, &tine_core::m
 pub fn tine_store::file_kind::fold_entry_name(&str) -> alloc::string::String
 pub fn tine_store::file_kind::is_asset_sidecar(&tine_core::model::FileId) -> bool
 pub fn tine_store::file_kind::is_graph_text(&tine_core::model::FileId) -> bool
+pub mod tine_store::host_write
+pub struct tine_store::host_write::Busy(_)
+impl core::error::Error for tine_store::host_write::Busy
+impl core::fmt::Debug for tine_store::host_write::Busy
+pub fn tine_store::host_write::Busy::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for tine_store::host_write::Busy
+pub fn tine_store::host_write::Busy::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn tine_store::host_write::operation(&tine_store::PageHost, tine_store::Input, &[tine_core::model::PageId], &str, &'static str, impl core::ops::function::Fn(&str) -> std::io::error::Error, impl core::ops::function::FnMut() -> std::io::error::Result<core::option::Option<tine_store::HostOp>>) -> std::io::error::Result<()>
+pub fn tine_store::host_write::pages<'a>(&tine_store::store::Store, impl core::iter::traits::collect::IntoIterator<Item = &'a tine_core::model::FileId>) -> alloc::vec::Vec<tine_core::model::PageId>
+pub fn tine_store::host_write::plan(tine_store::transaction::PagePlan<'_>) -> std::io::error::Result<tine_store::HostOp>
+pub fn tine_store::host_write::unsaved(&str) -> std::io::error::Error
 pub mod tine_store::io_error
 pub enum tine_store::io_error::IncompleteTransaction
 pub tine_store::io_error::IncompleteTransaction::Publication(alloc::string::String)
@@ -108,6 +119,8 @@ pub mod tine_store::model
 pub const tine_store::model::PARSE_INPUT_MAX_BYTES: u64
 pub fn tine_store::model::not_utf8() -> std::io::error::Error
 pub fn tine_store::model::parse_input_depth_within_limit(&str) -> bool
+pub mod tine_store::parsed_text
+pub fn tine_store::parsed_text::read(&tine_store::store::Store, &tine_core::model::FileId) -> std::io::error::Result<(alloc::string::String, tine_store::store::FileRev)>
 pub mod tine_store::publish
 pub enum tine_store::publish::PublishDest<'a>
 pub tine_store::publish::PublishDest::External

@@ -72,7 +72,7 @@ pub(crate) fn id(store: &Store, rel: &str) -> io::Result<FileId> {
 }
 
 pub(crate) fn read_text(store: &Store, id: &FileId) -> io::Result<(String, FileRev)> {
-    crate::parsed_text::read(store, id)
+    tine_store::parsed_text::read(store, id)
 }
 
 pub(crate) fn format(id: &FileId) -> Format {
@@ -834,14 +834,14 @@ fn fold_pair(
         if copy.is_none() {
             copy_rev = Some(fold.conf_rev.clone());
         }
-        let mut op = crate::retained::plan(transaction(&fold, copy.is_some()))?;
+        let mut op = tine_store::host_write::plan(transaction(&fold, copy.is_some()))?;
         if let Some(source) = &copy {
             op.moves.push((page.clone(), source.clone()));
         }
         Ok(Some(op))
     };
-    let touched = crate::retained::pages(store, [win, conf]);
-    let applied = crate::retained::operation(
+    let touched = tine_store::host_write::pages(store, [win, conf]);
+    let applied = tine_store::host_write::operation(
         host,
         Input::Refuse,
         &touched,
@@ -1283,9 +1283,9 @@ pub fn resolve_vcs_marker_conflict(
         .map_err(why_error)?;
     let plan = || {
         let (_, rev, merged) = reviewed()?;
-        crate::retained::plan(transaction(rev, &merged)).map(Some)
+        tine_store::host_write::plan(transaction(rev, &merged)).map(Some)
     };
-    crate::retained::operation(
+    tine_store::host_write::operation(
         host,
         Input::Refuse,
         std::slice::from_ref(&page),
