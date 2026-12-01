@@ -284,7 +284,7 @@ note = "Store/host transaction API; no raw graph filesystem access. PagePlan::pa
 mutations = ".create=2"
 
 [[site]]
-file = "crates/tine-graph-features/src/pdf.rs"
+file = "crates/tine-ops/src/pdf_graph.rs"
 fn = "sidecar_steps"
 domain = "graph"
 guard = "crates/tine-store/src/transaction/preflight.rs#PagePlan::path"
@@ -294,7 +294,7 @@ note = "Store/host transaction API; no raw graph filesystem access. PagePlan::pa
 mutations = ".create=1"
 
 [[site]]
-file = "crates/tine-graph-features/src/pdf.rs"
+file = "crates/tine-ops/src/pdf_graph.rs"
 fn = "write_pdf_area_image"
 domain = "graph"
 guard = "crates/tine-store/src/transaction/preflight.rs#PagePlan::path"

@@ -9,7 +9,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { createSignal, type JSX } from "solid-js";
-import type { PageRow } from "../editor/queryIr";
+import type { PageRow } from "../query/queryIr";
 import { QueryPageRows, QueryStatisticsSummary, type QueryView } from "./QueryResultParts";
 import * as navigation from "../navigation";
 import * as ui from "../ui";

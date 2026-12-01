@@ -8,9 +8,9 @@ import { backend } from "../backend";
 import { resetSharedQueryResultsForTests } from "../queryResultCache";
 import { clearTransientLayersForTest } from "../transientLayers";
 import { QueryBuilder, type BuilderSession } from "./QueryBuilder";
-import { pageRefFilter, taskFilter } from "../editor/queryBuilder";
+import { pageRefFilter, taskFilter } from "../query/queryBuilder";
 import { blockRunResult } from "../tests/queryReadingsTestkit";
-import type { Filter, QueryResult } from "../editor/queryIr";
+import type { Filter, QueryResult } from "../query/queryIr";
 import { PREVIEW_DEBOUNCE_MS } from "./QueryLivePreview";
 import { currentDayKey, localDayKey, setCurrentDayKeyForTest } from "../journal";
 

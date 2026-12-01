@@ -3,7 +3,6 @@ import { canonical_group_field } from "../render/wasm/lsdoc_wasm.js";
 // through src/document. This module only encodes the same property grammar.
 import type { ViewSettings } from "./queryIr";
 import { decodeAggregateSegment, encodeQueryAggregate } from "../sheet/aggregate";
-export { normalizeQueryDisplayDraft, queryDisplaySettings } from "./queryDisplayDraft";
 export type DisplayNamespace = "legacy" | "page" | "block";
 
 /** Native canonical grouping grammar via synchronous WASM (O(value bytes)).

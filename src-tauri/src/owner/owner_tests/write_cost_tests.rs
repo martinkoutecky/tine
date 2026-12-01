@@ -1,7 +1,7 @@
 //! What a CLI write that names its page costs (PC-3, cards FUceo, FUchU): a
 //! write to an existing page, a write that creates its page, and the losing
 //! one of two commands that create one new page under two spellings. The
-//! counts are the owner's own per-graph counts (`owner::op_counts`); the
+//! counts are the owner's own per-graph counts (`tine_owner::op_counts`); the
 //! timing budget follows `seen::last_changed_tests::block_dates_walk_timing_budget`.
 
 use std::sync::Arc;
@@ -9,10 +9,10 @@ use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
 
-use super::super::op_counts::{take_counts, OpCounts};
-use super::super::write::{graph_turn, tests_line_len};
 use super::parallel_writes::disk;
 use super::Graph;
+use tine_owner::op_counts::{take_counts, OpCounts};
+use tine_owner::write::{graph_turn, tests_line_len};
 
 const FILLER_PAGES: usize = 200;
 

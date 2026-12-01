@@ -14,7 +14,7 @@ import { resetSharedQueryResultsForTests } from "../queryResultCache";
 import { blockProperty, resetStore, setBlockProperty } from "../document";
 import { setDoc, type FeedPage, type Node as StoreNode } from "../document/model";
 import type { BlockDto, RefGroup } from "../types";
-import type { ViewSettings } from "../editor/queryIr";
+import type { ViewSettings } from "../query/queryIr";
 import { blockRunResult } from "../tests/queryReadingsTestkit";
 import { openCalmQuery } from "../tests/calmQueryActions";
 

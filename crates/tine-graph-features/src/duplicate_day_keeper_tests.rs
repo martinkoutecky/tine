@@ -2,10 +2,11 @@
 //! keeper file another program delivers after the page host's flush, and the
 //! watcher publishes before the plan, refuses the Settings Merge and the
 //! review's Apply alike, writing nothing.
-use crate::{conflicts, journals, retained::AFTER_FLUSH};
+use crate::{conflicts, journals};
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::{fs, path::Path};
+use tine_store::host_write::AFTER_FLUSH;
 use tine_store::{EditKind, PageHost, PageId, Store, WatchMode};
 
 const CONFIG: &str = "{:journal/page-title-format \"EEEE, dd-MM-yyyy\"}\n";

@@ -1,7 +1,7 @@
-//! The primitives an owner write spends, counted per graph (PC-3): turns
+//! The primitives an owner write spends, counted per graph: turns
 //! taken in the graph's line, graph views, name lookups, host flushes, page
-//! reads and durable writes. Counted in test builds only; elsewhere [`count`]
-//! is empty. Keyed by graph root, as the turn line is, so tests on different
+//! reads and durable writes. Active in tests and with `test-hooks`.
+//! Elsewhere `count` is empty. Keyed by graph root, as the turn line is, so tests on different
 //! graphs never see each other's counts. The store's `cost_counters` are one
 //! process-wide set and `seen::last_changed`'s are per thread (a write runs on
 //! its request thread, which a test cannot read), so neither fits here.
@@ -10,11 +10,11 @@ use std::path::Path;
 
 /// One counted primitive.
 #[derive(Clone, Copy)]
-pub(super) enum Op {
+pub(crate) enum Op {
     /// A place taken in the graph's line (`write::PageTurns::wait_turn`), the
     /// page's own turn or the whole graph's.
     Turn,
-    /// A view of the whole graph (`tine_owner::verbs::whole_graph`).
+    /// A view of the whole graph (`crate::verbs::whole_graph`).
     View,
     /// One name lookup in a view (`WholeGraph::resolve`) made to find the page
     /// a write lands in.
@@ -27,21 +27,19 @@ pub(super) enum Op {
     Write,
 }
 
-/// Count one `op` against the graph at `root` (a slot's `root_key`).
+/// Count one `op` against the graph at `root` (the binding's `root_key`).
 #[inline]
-pub(super) fn count(root: &Path, op: Op) {
-    #[cfg(test)]
+pub(crate) fn count(root: &Path, op: Op) {
+    #[cfg(any(test, feature = "test-hooks"))]
     tally::bump(root, op);
-    #[cfg(not(test))]
+    #[cfg(not(any(test, feature = "test-hooks")))]
     let _ = (root, op);
 }
 
-#[cfg(test)]
-pub(crate) use tally::{take_counts, OpCounts};
+#[cfg(any(test, feature = "test-hooks"))]
+pub use tally::{take_counts, OpCounts};
 
-// A test module, so the source scans of production call paths
-// (`host_slot_guard_tests`) leave it out.
-#[cfg(test)]
+#[cfg(any(test, feature = "test-hooks"))]
 mod tally {
     use super::Op;
     use std::collections::HashMap;
@@ -49,13 +47,13 @@ mod tally {
     use std::sync::{LazyLock, Mutex};
 
     #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-    pub(crate) struct OpCounts {
-        pub(crate) turns: u64,
-        pub(crate) views: u64,
-        pub(crate) lookups: u64,
-        pub(crate) flushes: u64,
-        pub(crate) reads: u64,
-        pub(crate) writes: u64,
+    pub struct OpCounts {
+        pub turns: u64,
+        pub views: u64,
+        pub lookups: u64,
+        pub flushes: u64,
+        pub reads: u64,
+        pub writes: u64,
     }
 
     static COUNTS: LazyLock<Mutex<HashMap<PathBuf, OpCounts>>> = LazyLock::new(Default::default);
@@ -74,7 +72,7 @@ mod tally {
     }
 
     /// The counts for the graph at `root` since the last call, which zeroes them.
-    pub(crate) fn take_counts(root: &Path) -> OpCounts {
+    pub fn take_counts(root: &Path) -> OpCounts {
         COUNTS
             .lock()
             .unwrap_or_else(|e| e.into_inner())

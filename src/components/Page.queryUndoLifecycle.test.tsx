@@ -7,7 +7,7 @@ import { render } from "solid-js/web";
 import { backend } from "../backend";
 import { clearTransientLayersForTest } from "../transientLayers";
 import { endEdit } from "../editorController";
-import type { Filter, Query } from "../editor/queryIr";
+import type { Filter, Query } from "../query/queryIr";
 import { initParser } from "../render/parse";
 import { backendReadsQueries, blockRunResult } from "../tests/queryReadingsTestkit";
 import { resetSharedQueryResultsForTests } from "../queryResultCache";

@@ -1,5 +1,5 @@
 // Pure support for the query macro (`Macro.tsx` re-exports what other modules import from there).
-import type { Anchor, Diagnostic, PageRow, QueryReport, QueryResult, QueryStatistics } from "../editor/queryIr";
+import type { Anchor, Diagnostic, PageRow, QueryReport, QueryResult, QueryStatistics } from "../query";
 import type { Format, PageKind, QueryExecution, RefGroup } from "../types";
 import { columnKey } from "./legacyQueryTable";
 

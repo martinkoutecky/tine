@@ -9,11 +9,11 @@ import { changeSummary } from "./changeSummary";
 import { changed, changedAny, changeKeyPending, refreshEverything } from "./changeKeys";
 import { resultsSettled } from "./queryResultsEpoch";
 import { onEachWindow } from "./windowRealm";
-import type { Query, ExecutionContext } from "./editor/queryIr";
+import type { Query, ExecutionContext } from "./query";
 
 export type QuerySubscription = { kind: "query"; query: Query; context: ExecutionContext }
-  | { kind: "source"; source: string; dialect: import("./editor/queryIr").QueryTextDialect }
-  | { kind: "search"; source: string; page_match_scope: import("./editor/queryIr").FriendlyPageMatchScope; transliteration: boolean }
+  | { kind: "source"; source: string; dialect: import("./query").QueryTextDialect }
+  | { kind: "search"; source: string; page_match_scope: import("./query").FriendlyPageMatchScope; transliteration: boolean }
   | { kind: "registry" } | { kind: "full" };
 export interface QueryRegistration { mode: "narrow" | "quiet" | "full"; rev: string }
 export const QUERY_QUIET_MS = 1500;

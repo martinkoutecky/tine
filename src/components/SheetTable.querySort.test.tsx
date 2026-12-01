@@ -6,7 +6,7 @@ import { ContextMenu } from "./ContextMenu";
 import { initParser } from "../render/parse";
 import { resetStore } from "../document";
 import { setDoc } from "../document/model";
-import type { ViewSettings } from "../editor/queryIr";
+import type { ViewSettings } from "../query/queryIr";
 import type { RefGroup } from "../types";
 import { setContextMenu } from "../ui";
 

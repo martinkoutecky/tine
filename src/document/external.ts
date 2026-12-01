@@ -2,14 +2,14 @@ import { msg } from "../i18n";
 import { applyGraphAnswers } from "../graphAnswers";
 import { beginResultsChange } from "../queryResultsEpoch";
 import { changeSummary } from "../changeSummary";
-import { changeKeyPending } from "../changeKeys";
+import { releaseOutsideChange } from "../changeKeys";
 import { backend, type GraphChange, type GraphAnswersChange } from "../backend";
 import { captureBinding, bindingCurrent } from "../binding";
 import { installHeldExternalChangeApplier } from "../conflictPolicy";
 import { pushToast } from "../toasts";
 import { bindingOwner, latestOwner, readOwned } from "../owned";
 import { reportUiFailure } from "../uiFailure";
-import { bumpDataRev, bumpPageInventoryRev } from "../graphSession";
+import { bumpPageInventoryRev } from "../graphSession";
 import { toLoadablePage } from "./convert";
 import { readLoadedPublicationPages, loadedPageByPath, pageByName } from "./model";
 import { admitRead, invalidatePageRead, invalidatePageReadKey } from "./readAdmission";
@@ -55,8 +55,7 @@ async function applyForeignRevision(hasSummary: boolean, reload: () => Promise<v
   const finish = beginResultsChange();
   try {
     admit?.();
-    // Repeated evidence can release still-staged keys without a full refresh.
-    if (!hasSummary || changeKeyPending("publication")) bumpDataRev(hasSummary);
+    releaseOutsideChange(hasSummary);
     await reload();
   } finally { finish(); }
 }
