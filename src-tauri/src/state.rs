@@ -73,9 +73,9 @@ pub(crate) struct GraphSlot {
     /// at retirement, moved by `HostRetirement::adopt`, released by
     /// retirement once the host has stopped. `None` when the platform or
     /// filesystem gives no arbitration (the graph opens without endpoint).
-    pub(crate) owner: Mutex<Option<crate::owner::lease::Lease>>,
+    pub(crate) owner: Mutex<Option<tine_owner::lease::Lease>>,
     /// Last failed arbitration claim, retained for the persistent notice.
-    pub(crate) owner_failure: Mutex<Option<crate::owner::OwnerError>>,
+    pub(crate) owner_failure: Mutex<Option<tine_owner::OwnerError>>,
     /// Serialize background/manual retries without holding the host gate during
     /// a potentially slow handover. Lock order at attachment: host, owner.
     pub(crate) owner_retry: Mutex<()>,

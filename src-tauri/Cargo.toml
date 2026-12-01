@@ -65,6 +65,7 @@ chrono = { version = "0.4", default-features = false, features = ["clock"] }
 tine-store = { path = "../crates/tine-store" }
 tine-names = { path = "../crates/tine-names" }
 tine-ops = { path = "../crates/tine-ops" }
+tine-owner = { path = "../crates/tine-owner" }
 tine-graph-features = { path = "../crates/tine-graph-features" }
 # data_home: probe the app-data home with an unnamed temporary file (og I1a).
 tempfile = "3"
@@ -94,6 +95,7 @@ tine-files = { path = "../crates/tine-files", features = ["test-faults"] }
 tine-store = { path = "../crates/tine-store", features = ["test-faults"] }
 # host_retirement.rs and the quick-share tests call GF test-support helpers.
 tine-graph-features = { path = "../crates/tine-graph-features", features = ["test-faults"] }
+tine-owner = { path = "../crates/tine-owner", features = ["test-hooks"] }
 
 # Mobile + Windows: open http/mailto URLs via the OS — an ACTION_VIEW Intent on
 # Android (GH #49), ShellExecute on Windows (GH #215; `explorer <url>` opens a

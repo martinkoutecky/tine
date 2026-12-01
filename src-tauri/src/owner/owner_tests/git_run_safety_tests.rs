@@ -324,7 +324,7 @@ fn gh842_parallel_run_and_plain_writes_commit_in_save_order() {
     let repo = repo(&graph);
     let run = begin(&slot);
     let start = std::sync::Barrier::new(12);
-    let results: Vec<(usize, Result<Value, crate::owner::wire::ErrorBody>)> =
+    let results: Vec<(usize, Result<Value, tine_owner::wire::ErrorBody>)> =
         std::thread::scope(|scope| {
             let threads: Vec<_> = (0..12)
                 .map(|i| {

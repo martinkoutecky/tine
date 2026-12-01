@@ -119,7 +119,7 @@ jobs:
           npm test
 
       - name: Rust core tests
-        run: cargo test --no-fail-fast -p tine-base -p tine-files -p tine-config -p tine-query -p tine-core -p tine-store -p tine-guide -p tine-graph-features -p tine-ops
+        run: cargo test --no-fail-fast -p tine-base -p tine-files -p tine-config -p tine-query -p tine-core -p tine-store -p tine-guide -p tine-graph-features -p tine-ops -p tine-owner
 
       # Real TS HostClient against a real native PageHost (builds the tine-store
       # lib-test peer, reusing this job's target). Mandatory: it must not skip.
@@ -222,7 +222,7 @@ jobs:
       # Independent of the frontend and contract steps: their failure still reports these.
       - name: Rust core tests
         if: ${{ !cancelled() }}
-        run: cargo test --no-fail-fast -p tine-base -p tine-files -p tine-config -p tine-query -p tine-core -p tine-store -p tine-guide -p tine-graph-features -p tine-ops
+        run: cargo test --no-fail-fast -p tine-base -p tine-files -p tine-config -p tine-query -p tine-core -p tine-store -p tine-guide -p tine-graph-features -p tine-ops -p tine-owner
 
       # The storage ledger records each tested volume's filesystem from this output.
       - name: Linux tested volumes (filesystem types for the storage ledger)
@@ -302,7 +302,7 @@ jobs:
       - name: UNC prefix normalization controls (vendored cap-primitives, GH #533)
         run: cargo test --locked --manifest-path vendor/cap-primitives-4.0.2/Cargo.toml --lib removing_extended_prefix_keeps_unc_paths_absolute -- --nocapture
       - name: Windows core and graph-feature tests (including junction filesystem behavior)
-        run: cargo test --no-fail-fast -p tine-base -p tine-files -p tine-config -p tine-query -p tine-core -p tine-store -p tine-guide -p tine-graph-features -p tine-ops
+        run: cargo test --no-fail-fast -p tine-base -p tine-files -p tine-config -p tine-query -p tine-core -p tine-store -p tine-guide -p tine-graph-features -p tine-ops -p tine-owner
       # The storage ledger records each tested volume's filesystem from this output.
       - name: Windows tested volumes (filesystem types for the storage ledger)
         if: ${{ !cancelled() }}
@@ -435,10 +435,10 @@ jobs:
       # embeds Info.plist on macOS and the lib test fails to link
       # (`_EMBED_INFO_PLIST` already defined).
       - name: macOS backup, file-lock and owner tests (A-ONE-HOST, A-DRAFT-DURABLE)
-        run: "cargo test --no-fail-fast -p tine --lib --features custom-protocol -- backup:: file_lock:: owner:: owner_protection:: data_home:: root_identity:: host_retirement:: flight::tests::storage_report_is_copyable_and_private --nocapture"
-      - name: macOS tine-files tests (page replace exchange)
+        run: "cargo test --no-fail-fast -p tine --lib --features custom-protocol -- backup:: file_lock_tests:: owner:: owner_protection:: data_home:: root_identity:: host_retirement:: flight::tests::storage_report_is_copyable_and_private --nocapture"
+      - name: macOS tine-files and tine-owner tests (page replace exchange, file lock, owner protocol)
         if: ${{ !cancelled() }}
-        run: cargo test --no-fail-fast -p tine-files
+        run: cargo test --no-fail-fast -p tine-files -p tine-owner
       - name: macOS resolved app-data storage acceptance
         if: ${{ !cancelled() }}
         run: |
@@ -583,6 +583,8 @@ jobs:
             target/android-store-lib-build.json | tail -n 1)
           test -x "$store_lib"
           echo "TINE_ANDROID_STORE_LIB_TEST_BIN=$store_lib" >> "$GITHUB_ENV"
+          # The file lock's and the owner protocol's own tests compile for Android.
+          cargo test -p tine-files -p tine-owner --lib --no-run --target x86_64-linux-android
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \

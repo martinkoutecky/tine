@@ -4,3 +4,4 @@ tine-text	 -> lsdoc(::(ast|projection))?$	re-exporting the lsdoc crate, or the m
 tine-base	\btine_base::edn::(Form|Kind)\b	the EDN forms are the reader's raw material: the config owner answers with typed settings and Edn values, never the forms or their spans
 tine-names	^pub use .* -> tine_names\b	another crate re-exporting the names owner's items gives its answer a second path
 tine-ops	^pub use .* -> tine_ops\b	another crate re-exporting the operations owner's items gives its answer a second path
+tine-owner	^pub use .* -> tine_owner\b	another crate re-exporting the owner protocol gives the command line's lock, frames and endpoint a second path

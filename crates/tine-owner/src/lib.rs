@@ -1,0 +1,92 @@
+//! The graph's owner protocol (CLI PROTOCOL): how a process becomes or
+//! reaches the one owner of a graph's page host, the app or a headless
+//! `tine serve`, holding the graph's owner lock and answering the command
+//! line on a per-user endpoint. The host itself, and every verb it answers,
+//! stay with the caller: the app's lease reaches them through [`Answer`].
+//!
+//! - `namespace`: where the lock and endpoint live, derived from the account;
+//! - `lock`: the owner lock;
+//! - `wire`: framing and messages;
+//! - `endpoint`: the listener, its connections and its admission gate;
+//! - `lease`: lock plus endpoint, kept with the host;
+//! - `client`: the command line's side (desktop only): discovery and handover.
+
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+pub mod client;
+mod command_name;
+pub use command_name::command_name;
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+pub use command_name::set_command_name;
+pub mod endpoint;
+pub mod lease;
+pub mod lock;
+pub mod namespace;
+#[cfg(windows)]
+pub mod windows;
+#[cfg(windows)]
+pub mod windows_security;
+pub mod wire;
+
+use serde_json::Value;
+
+/// What the app's lease asks of the binding that holds the graph's host now.
+pub trait Answer: Send + Sync {
+    fn answer_verb(&self, request: &wire::Request) -> Result<Value, wire::ErrorBody>;
+}
+
+/// The graph's fixed-width key: a stable FNV-1a over the canonical root.
+/// It names the graph's session and drafts and its command-line owner lock
+/// and endpoint (CLI PROTOCOL §1).
+pub fn graph_hash(root: &std::path::Path) -> u64 {
+    let text = root.to_string_lossy();
+    let mut hash = 0xcbf29ce484222325u64;
+    for byte in text.as_bytes() {
+        hash ^= u64::from(*byte);
+        hash = hash.wrapping_mul(0x100000001b3);
+    }
+    hash
+}
+
+/// A failure to reach or become the owner (PROTOCOL §2.3, client-side codes).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum OwnerError {
+    /// The namespace directory or endpoint path is not safe to use (§1).
+    Unsafe(String),
+    /// The lock call itself failed; not contention (§3.5).
+    Lock(String),
+    /// `tine serve` did not come up, or the owner's endpoint does not answer.
+    Start(String),
+    /// The owner speaks another protocol, or is not this graph's owner.
+    Protocol(String),
+    Mismatch(String),
+    /// No command line (iOS, Android), or an unshipped target.
+    Unsupported,
+}
+
+impl OwnerError {
+    pub fn code(&self) -> &'static str {
+        match self {
+            Self::Unsafe(_) => "owner-unsafe",
+            Self::Lock(_) => "owner-lock",
+            Self::Start(_) => "owner-start",
+            Self::Protocol(_) => "protocol",
+            Self::Mismatch(_) => "owner-mismatch",
+            Self::Unsupported => "unsupported",
+        }
+    }
+}
+
+impl std::fmt::Display for OwnerError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Unsafe(m)
+            | Self::Lock(m)
+            | Self::Start(m)
+            | Self::Protocol(m)
+            | Self::Mismatch(m) => f.write_str(m),
+            Self::Unsupported => {
+                f.write_str("the command line cannot reach a graph's owner on this platform")
+            }
+        }
+    }
+}

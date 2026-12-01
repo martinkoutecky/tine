@@ -6,8 +6,8 @@ use std::sync::Barrier;
 
 use serde_json::{json, Value};
 
-use super::super::client::Failure;
 use super::{block_handle, verb, Graph};
+use tine_owner::client::Failure;
 
 pub(super) const WRITERS: usize = 6;
 pub(super) const ROUNDS: usize = 12;

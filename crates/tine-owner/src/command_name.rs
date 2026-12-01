@@ -13,14 +13,14 @@ static COMMAND_NAME: OnceLock<String> = OnceLock::new();
 
 /// The name this process was started under, or `tine` when it never passed
 /// through the command-line entry (mobile, unit tests). O(1).
-pub(crate) fn command_name() -> &'static str {
+pub fn command_name() -> &'static str {
     COMMAND_NAME.get().map(String::as_str).unwrap_or("tine")
 }
 
 /// Record the name from the arguments the command line is about to parse.
 /// Called once per process, before clap or a hint can print it.
-#[cfg(desktop)]
-pub(crate) fn set_command_name(argv0: Option<&std::ffi::OsStr>) {
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+pub fn set_command_name(argv0: Option<&std::ffi::OsStr>) {
     if let Some(name) = command_name_from(argv0) {
         let _ = COMMAND_NAME.set(name);
     }
@@ -29,7 +29,7 @@ pub(crate) fn set_command_name(argv0: Option<&std::ffi::OsStr>) {
 /// The file name of `argv[0]` if it is one word that needs no quoting: ASCII
 /// letters, digits, `.`, `_` and `-`, not starting with `-`. `None` (the caller keeps
 /// `tine`) for anything else: a space, a quote, a name that is not UTF-8.
-#[cfg(desktop)]
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 fn command_name_from(argv0: Option<&std::ffi::OsStr>) -> Option<String> {
     let name = std::path::Path::new(argv0?).file_name()?.to_str()?;
     let plain = !name.is_empty()
@@ -40,7 +40,7 @@ fn command_name_from(argv0: Option<&std::ffi::OsStr>) -> Option<String> {
     plain.then(|| name.to_owned())
 }
 
-#[cfg(all(test, desktop))]
+#[cfg(all(test, not(any(target_os = "android", target_os = "ios"))))]
 mod tests {
     use super::*;
     use std::ffi::OsStr;

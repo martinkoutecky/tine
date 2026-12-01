@@ -118,6 +118,13 @@ pub fn tine_files::directory_durability::is_directory_sync_failure(&std::io::err
 pub fn tine_files::directory_durability::sync_directory_entry(&std::path::Path) -> std::io::error::Result<()>
 pub fn tine_files::directory_durability::sync_directory_witness(&std::path::Path) -> std::io::error::Result<tine_files::directory_durability::DirectoryWitness>
 pub fn tine_files::directory_durability::sync_private_directory(&std::path::Path) -> std::io::error::Result<()>
+pub mod tine_files::file_lock
+pub struct tine_files::file_lock::FileLock(_)
+impl core::ops::drop::Drop for tine_files::file_lock::FileLock
+pub fn tine_files::file_lock::FileLock::drop(&mut self)
+pub fn tine_files::file_lock::lock_exclusive_until(&std::path::Path, std::time::Instant) -> std::io::error::Result<core::option::Option<tine_files::file_lock::FileLock>>
+pub fn tine_files::file_lock::try_lock_file(&std::fs::File) -> std::io::error::Result<bool>
+pub fn tine_files::file_lock::unlock_file(&std::fs::File)
 pub mod tine_files::no_replace
 pub fn tine_files::no_replace::move_file_noreplace(&std::path::Path, &std::path::Path) -> std::io::error::Result<()>
 pub fn tine_files::no_replace::rename_noreplace_dir(&cap_std::fs::dir::Dir, &std::path::Path, &cap_std::fs::dir::Dir, &std::ffi::os_str::OsStr) -> std::io::error::Result<()>
