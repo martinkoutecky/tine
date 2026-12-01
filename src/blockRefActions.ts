@@ -22,7 +22,7 @@ import {
 } from "./document";
 import { hasSelection, mergeSelection, selectedIds, topSelected } from "./actions";
 import { openSwitcher } from "./ui";
-import { focusedPaneId, paneRouter } from "./panes";
+import { current } from "./navigation";
 import { editingId, editingSurface, endEdit, startEditing } from "./editorController";
 import { graphMeta } from "./graphSession";
 import { pushToast } from "./toasts";
@@ -190,7 +190,7 @@ function foldWalk(pageFallback: boolean): FoldWalk | null {
   let pageRoots: string[] | null = null;
   if (!parents.length) {
     if (!pageFallback) return null;
-    const route = paneRouter(focusedPaneId()).route();
+    const route = current().route();
     pageRoots = route.kind === "page" ? [...(pageByName(route.name)?.roots ?? [])] : null;
     if (!pageRoots) return null;
     parents = [];

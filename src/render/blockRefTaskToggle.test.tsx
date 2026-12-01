@@ -6,7 +6,7 @@ import { loadSingle } from "../document/workingSet";
 import { AstBody } from "./body";
 import { initParser } from "./parse";
 import { RefBlocks } from "../components/RefBlocks";
-import * as router from "../router";
+import { current } from "../navigation";
 import type { BlockDto, PageRead } from "../types";
 import { taskCheckboxState } from "../markers";
 
@@ -54,7 +54,7 @@ describe("ticking a task inside a block reference (GH #518)", () => {
   it("toggles the loaded source block through its own edit path, without navigating", async () => {
     loadSingle(sourcePage("TODO buy milk"));
     vi.spyOn(backend(), "resolveBlocks").mockResolvedValue([{ page: "Task source", kind: "page", blocks: [sourceBlock("TODO buy milk")] }]);
-    const open = vi.spyOn(router, "openPageAtBlock").mockImplementation(() => {});
+    const open = vi.spyOn(current(), "openPageAtBlock").mockImplementation(() => {});
     const { host, dispose } = mount(() => <AstBody raw={`Get ((${ID}))`} />);
     try {
       const box = await vi.waitFor(() => {

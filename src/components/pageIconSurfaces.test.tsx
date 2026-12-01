@@ -8,7 +8,7 @@ import { loadSingle, reloadPage } from "../document/workingSet";
 import { resetStore, setPageProperty, setRaw } from "../document";
 import { bumpDataRev } from "../graphSession";
 import { applySidebarSession, seedFavorites, setRecentPages, setRightSidebar } from "../ui";
-import { openJournals } from "../router";
+import { current } from "../navigation";
 import { installPageIndex, refreshPageIndex, resetPageIndex } from "../pageIndex";
 import type { PageDto } from "../types";
 import { Sidebar } from "./Sidebar";
@@ -43,7 +43,7 @@ afterEach(async () => {
   resetStore();
   clearAssetBlobCache();
   document.body.innerHTML = "";
-  openJournals();
+  current().openJournals();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });

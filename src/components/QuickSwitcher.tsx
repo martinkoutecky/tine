@@ -8,14 +8,14 @@ import { bindingIdentity, captureBinding } from "../binding";
 import { bindingOwner, graphOwner, latestOwner, readOwned, writeOwned, type Owned } from "../owned";
 import { coalescedRead } from "../coalescedRead";
 import { switcherOpen, closeSwitcher, switcherMode, switcherEmbryo, switcherPrefill, switcherPluginBlock, recentPages, isFavorite, openPageContextMenu } from "../ui";
-import { open, type OpenTarget } from "../navigation";
+import { current as currentRouter, open, type OpenTarget } from "../navigation";
 import { createLongPress } from "../render/longPress";
 import { shouldOpenTextContextMenu } from "../contextMenuPolicy";
 import { graphMeta } from "../graphSession";
 import { pushToast } from "../toasts";
-import { openPage, openPageTarget, route, type PageTarget } from "../router";
+import { type PageTarget } from "../router";
 import { paletteCommands } from "../keybindings";
-import { closePane, focusPane, focusedRouter, layoutPaneIds, paneRouter } from "../panes";
+import { closePane, focusPane, layoutPaneIds, paneRouter } from "../panes";
 import { fuzzyScore } from "../editor/autocomplete";
 import { SEARCH_SYNTAX } from "../editor/searchQuery";
 import { EmojiText } from "../render/emoji";
@@ -162,7 +162,7 @@ export function QuickSwitcher(): JSX.Element {
   const currentPageName = () => {
     const scope = currentPageScope();
     if (scope) return scope.name;
-    const r = route();
+    const r = currentRouter().route();
     return r.kind === "page" ? r.name : null;
   };
 
@@ -314,7 +314,7 @@ export function QuickSwitcher(): JSX.Element {
   createEffect(() => {
     const open = switcherOpen();
     if (open && !wasOpen) {
-      const origin = focusedRouter();
+      const origin = currentRouter();
       originPaneId = switcherEmbryo()?.paneId ?? origin.paneId;
       const originRoute = origin.route();
       originPageScope = originRoute.kind === "page"
@@ -471,8 +471,8 @@ export function QuickSwitcher(): JSX.Element {
       const result = await createPageFile(name);
       if (result.kind === "stale") return;
       const target = result.value;
-      if (target) openPageTarget(target);
-      else openPage(name, "page");
+      if (target) currentRouter().openPageTarget(target);
+      else currentRouter().openPage(name, "page");
     } catch (error) {
       pushToast(msg("quick-switcher-could-not-create", { name: String(name), error: String(error) }), "error");
     }

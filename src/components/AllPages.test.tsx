@@ -3,8 +3,8 @@ import { render } from "solid-js/web";
 import { backend } from "../backend";
 import { bumpDataRev, bumpGraphEpoch } from "../graphSession";
 import { patchPageIndex, resetPageIndex } from "../pageIndex";
-import { resetTabsToJournals, route, tabRoute } from "../router";
-import { focusedRouter } from "../panes";
+import { resetTabsToJournals, tabRoute } from "../router";
+import { current as currentRouter } from "../navigation";
 import type { PaneRouter } from "../router";
 import { resetLeftSidebarSections, setLeftSidebarOpen } from "../ui";
 import type { PageInventoryEntry } from "../types";
@@ -461,11 +461,11 @@ describe("the All Pages view", () => {
     first.click();
     expect(router.openPageTarget).toHaveBeenCalledWith({ name: "Alpha", pageKind: "page", path: "pages/Alpha.md" });
     // A background tab opens in the focused pane, whichever pane the view is in (GH #87).
-    const before = focusedRouter().tabs().length;
+    const before = currentRouter().tabs().length;
     first.dispatchEvent(new MouseEvent("click", { bubbles: true, ctrlKey: true }));
     expect(router.openInNewTab).not.toHaveBeenCalled();
-    expect(focusedRouter().tabs().length).toBe(before + 1);
-    expect(tabRoute(focusedRouter().tabs().at(-1)!)).toEqual({ kind: "page", name: "Alpha", pageKind: "page", path: "pages/Alpha.md" });
+    expect(currentRouter().tabs().length).toBe(before + 1);
+    expect(tabRoute(currentRouter().tabs().at(-1)!)).toEqual({ kind: "page", name: "Alpha", pageKind: "page", path: "pages/Alpha.md" });
     dispose();
   });
 });
@@ -487,7 +487,7 @@ describe("the sidebar entry", () => {
     expect(times).not.toHaveBeenCalled();
     expect(counts).not.toHaveBeenCalled();
     entry.click();
-    expect(route()).toEqual({ kind: "all-pages" });
+    expect(currentRouter().route()).toEqual({ kind: "all-pages" });
     dispose();
   });
 });

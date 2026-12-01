@@ -8,11 +8,12 @@ import { backend } from "../backend";
 import { initParser } from "../render/parse";
 import { loadSingle } from "../document/workingSet";
 import { resetStore } from "../document";
-import { mainPaneRouter, resetTabsToJournals, route } from "../router";
+import { mainPaneRouter, resetTabsToJournals } from "../router";
 import { bumpDataRev } from "../graphSession";
 import type { QueryResult } from "../editor/queryIr";
 import { resetReferenceSectionState } from "../referenceSectionState";
 import { createSignal } from "solid-js";
+import { current } from "../navigation";
 vi.mock("./LinkedReferences", () => ({ LinkedReferences: () => <div class="linked-references">Linked References</div> }));
 vi.mock("./UnlinkedReferences", () => ({ UnlinkedReferences: () => <div>Unlinked References</div> }));
 beforeAll(initParser);
@@ -60,7 +61,7 @@ it("routed tag page lists tagged pages before references, navigates, and refresh
     await vi.waitFor(() => expect(section.textContent).toContain("Updated"));
     expect(section.textContent).not.toContain("Alpha");
     (section.querySelector("a.page-ref") as HTMLElement).click();
-    expect(route()).toMatchObject({ kind: "page", name: "Updated" });
+    expect(current().route()).toMatchObject({ kind: "page", name: "Updated" });
     expect(run).toHaveBeenCalledWith("Research");
   } finally { dispose(); }
 });

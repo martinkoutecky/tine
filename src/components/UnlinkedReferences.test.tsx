@@ -6,7 +6,7 @@ import type { RefGroup } from "../types";
 import { resetStore } from "../document";
 import { setDoc } from "../document/model";
 import { editingId, endEdit } from "../editorController";
-import { route } from "../router";
+import { current } from "../navigation";
 import { UnlinkedReferences } from "./UnlinkedReferences";
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -99,7 +99,7 @@ describe("Unlinked References evidence and disclosure (GH #144/#145)", () => {
       await tick();
       await tick();
       root.querySelector<HTMLButtonElement>(".reference-occurrence-jump")!.click();
-      expect(route()).toMatchObject({ kind: "page", name: "Source", pageKind: "page", path });
+      expect(current().route()).toMatchObject({ kind: "page", name: "Source", pageKind: "page", path });
       await vi.waitFor(() => expect(editingId()).toBe(runtimeId));
     } finally {
       dispose();

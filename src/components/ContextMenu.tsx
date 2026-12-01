@@ -18,9 +18,9 @@ import { bindingOwner, graphOwner, ownedWhen, readOwned, writeOwned } from "../o
 import { isConflicted, pageInstanceGeneration, pageReadOnly } from "../document";
 import { graphMeta, setJournalTemplate } from "../graphSession";
 import { isGuidePageName } from "../guide";
-import { openPage, pageTargetMatchesLoaded, type PageTarget } from "../router";
-import { open } from "../navigation";
-import { focusedRouter, removePageTargetAcrossPanes } from "../panes";
+import { pageTargetMatchesLoaded, type PageTarget } from "../router";
+import { current as currentRouter, open } from "../navigation";
+import { removePageTargetAcrossPanes } from "../panes";
 import "../graph"; // installs the document rename's navigation refresh handler
 import { backend } from "../backend";
 import { setPageProperty } from "../document";
@@ -1079,7 +1079,7 @@ function RenamePage(props: {
     const path = props.path;
     const next = value().trim();
     const root = graphMeta()?.root;
-    const router = focusedRouter();
+    const router = currentRouter();
     const tabId = router.activeId();
     const intentRevision = router.routeIntentRevision();
     const live = () => graphMeta()?.root === root && router.activeId() === tabId
@@ -1090,7 +1090,7 @@ function RenamePage(props: {
     if (!next || next === from) return;
     const finished = (merged: boolean) => {
       if (!current()) return;
-      openPage(next, kind);
+      currentRouter().openPage(next, kind);
       pushToast(msg("context-menu-rename-success", { outcome: merged ? "merged" : "renamed", next }), "success");
     };
     try {
@@ -1098,7 +1098,7 @@ function RenamePage(props: {
       const renamed = await renameOrMergePage(from, next, target, (refreshed) => { current = ownedWhen(refreshed, live); }, (done) => finished(done === "merged"));
       if (renamed === "cancelled") return;
       if (typeof renamed === "object" && "moved" in renamed) {
-        if (current()) openPage(renamed.moved, renamed.kind);
+        if (current()) currentRouter().openPage(renamed.moved, renamed.kind);
         return;
       }
       const message = renameOutcomeMessage(renamed, from, next);

@@ -6,7 +6,7 @@ import { backend } from "../backend";
 import { resetSharedQueryResultsForTests } from "../queryResultCache";
 import { resetStore } from "../document";
 import { setDoc, type FeedPage, type Node as StoreNode } from "../document/model";
-import { openPage } from "../router";
+import { current } from "../navigation";
 import { paneRouter, resetPaneLayoutToSingle } from "../panes";
 import {
   applySidebarSession,
@@ -169,7 +169,7 @@ describe("reference page headers follow the gesture contract (GH #207)", () => {
       });
       expect(middleDefaultPrevented(header)).toBe(true);
 
-      openPage("Elsewhere", "page");
+      current().openPage("Elsewhere", "page");
       let before = tabsCount();
       auxMiddle(header);
       expect(tabsCount()).toBe(before + 1);
@@ -209,7 +209,7 @@ describe("reference page headers follow the gesture contract (GH #207)", () => {
       expect(middleDefaultPrevented(header)).toBe(true);
 
       vi.useFakeTimers();
-      openPage("Elsewhere", "page");
+      current().openPage("Elsewhere", "page");
       header.dispatchEvent(touch("pointerdown"));
       vi.advanceTimersByTime(LONG_PRESS_DELAY);
       expect(contextMenu()).toMatchObject({ kind: "page", name: "Backlink Owner" });
@@ -272,7 +272,7 @@ describe("namespace links follow the gesture contract (GH #207)", () => {
         return el!;
       });
       expect(head.getAttribute("data-ref")).toBe("ns");
-      openPage("Elsewhere", "page");
+      current().openPage("Elsewhere", "page");
       let before = tabsCount();
       auxMiddle(head);
       expect(tabsCount()).toBe(before + 1);
@@ -305,7 +305,7 @@ describe("namespace links follow the gesture contract (GH #207)", () => {
         expect(found.length).toBe(3);
         return found;
       });
-      openPage("Elsewhere", "page");
+      current().openPage("Elsewhere", "page");
       let before = tabsCount();
       auxMiddle(links[0]);
       expect(tabsCount()).toBe(before + 1);
@@ -415,7 +415,7 @@ describe("right-sidebar item title follows the gesture contract (GH #207)", () =
         expect(el?.textContent).toContain("Twin");
         return el!;
       });
-      openPage("Elsewhere", "page");
+      current().openPage("Elsewhere", "page");
       let before = tabsCount();
       auxMiddle(title);
       expect(tabsCount()).toBe(before + 1);
@@ -459,7 +459,7 @@ describe("query search-presentation rows follow the gesture contract (GH #207)",
         expect(el?.textContent).toContain("Body hit");
         return el!;
       });
-      openPage("Elsewhere", "page");
+      current().openPage("Elsewhere", "page");
       let before = tabsCount();
       auxMiddle(row);
       expect(tabsCount()).toBe(before + 1);
@@ -498,7 +498,7 @@ describe("query search-presentation rows follow the gesture contract (GH #207)",
         expect(el?.textContent).toContain("Twin");
         return el!;
       });
-      openPage("Elsewhere", "page");
+      current().openPage("Elsewhere", "page");
       let before = tabsCount();
       auxMiddle(row);
       expect(tabsCount()).toBe(before + 1);

@@ -9,7 +9,7 @@ import { backend } from "../backend";
 import { blockProperty, pageByName, resetStore, setRaw, undo } from "../document";
 import { type FeedPage, type Node as StoreNode } from "../document/model";
 import { doc, setDoc } from "../document/model";
-import { openJournals, openPage, route } from "../router";
+import { current as currentRouter } from "../navigation";
 import { journalTitle } from "../journal";
 import type { QueryExecution, QueryHit, RefGroup } from "../types";
 import { editingId, startEditing, endEdit } from "../editorController";
@@ -1120,7 +1120,7 @@ describe("QueryMacro sheet integration", () => {
     expect([...root.querySelectorAll("mark")].map((mark) => mark.textContent)).toEqual(["alpha", "beta"]);
     expect(graphSearch).toHaveBeenCalledWith("alpha beta", 500, 5_000, "inline-query:query", false);
     root.querySelector<HTMLButtonElement>(".query-search-hit")!.click();
-    expect(route()).toMatchObject({ kind: "page", name: "Sheet", pageKind: "page" });
+    expect(currentRouter().route()).toMatchObject({ kind: "page", name: "Sheet", pageKind: "page" });
 
     dispose();
   });
@@ -1628,13 +1628,13 @@ describe("QueryMacro through query_parse + query_run", () => {
       current_page_input: true,
     }));
     const run = vi.spyOn(backend(), "queryRun").mockResolvedValue(emptyRun());
-    openJournals();
+    currentRouter().openJournals();
     const { dispose } = mount(() => <Block id="query" />);
     try {
       // No routed page and no configured home: OG falls back to today.
       await vi.waitFor(() => expect(run).toHaveBeenCalled());
       expect(run.mock.calls.at(-1)![2]?.current_page).toBe(journalTitle(new Date()));
-      openPage("Elsewhere");
+      currentRouter().openPage("Elsewhere");
       await vi.waitFor(() => expect(run.mock.calls.at(-1)![2]?.current_page).toBe("Elsewhere"));
       expect(run.mock.calls.map((call) => call[2]?.current_page)).not.toContain("Sheet");
     } finally {

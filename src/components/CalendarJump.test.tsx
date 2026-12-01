@@ -10,8 +10,9 @@ import { CalendarJump } from "./CalendarJump";
 import { bumpGraphEpoch, bumpDataRev } from "../graphSession";
 import { applyChangeSummary } from "../changeSummary";
 import { applySidebarSession, rightSidebar } from "../ui";
-import { mainPaneRouter, route } from "../router";
+import { mainPaneRouter } from "../router";
 import { appNow, journalTitle } from "../journal";
+import { current } from "../navigation";
 
 afterEach(() => {
   applySidebarSession({ right: false, items: [] });
@@ -42,7 +43,7 @@ function lowerSentinel(id: string) {
 describe("CalendarJump transient ownership", () => {
   it.each(["day", "today", "trigger"])("GH #740: Shift-click %s opens the journal in the sidebar and leaves the route alone", async (target) => {
     mainPaneRouter.openPage("Calendar host", "page");
-    const before = route();
+    const before = current().route();
     const { root, dispose } = mountCalendar();
     try {
       const trigger = root.querySelector<HTMLButtonElement>('button[title="Go to date"]')!;
@@ -50,7 +51,7 @@ describe("CalendarJump transient ownership", () => {
       const button = target === "trigger" ? trigger : root.querySelector<HTMLButtonElement>(target === "today" ? ".dp-today" : ".dp-cell.today")!;
       button.dispatchEvent(new MouseEvent("click", { bubbles: true, shiftKey: true }));
       expect(rightSidebar()).toContainEqual(expect.objectContaining({ kind: "page", name: journalTitle(appNow()), pageKind: "journal" }));
-      expect(route()).toEqual(before);
+      expect(current().route()).toEqual(before);
       expect(root.querySelector(".calendar-jump-pop")).toBeNull();
     } finally { dispose(); }
   });

@@ -10,7 +10,7 @@ import { doc, setDoc } from "../document/model";
 import type { BlockDto, PageDto, PageRead } from "../types";
 import { LiveRefGroup } from "./LiveRefGroup";
 import { applySidebarSession, rightSidebar, setRightSidebar } from "../ui";
-import { route } from "../router";
+import { current } from "../navigation";
 import { UnlinkedReferences } from "./UnlinkedReferences";
 import { adoptResults, captureResultsTicket } from "../queryResultsEpoch";
 import { expectOrderedIn } from "../testOrder.test.support";
@@ -124,7 +124,7 @@ describe("LiveRefGroup reference context", () => {
     };
     try {
       await expect.poll(() => view.root.textContent).toContain("First hit");
-      const currentRoute = route();
+      const currentRoute = current().route();
       clickCrumb("Parent A", true);
       expect(rightSidebar()[0]).toMatchObject({ kind: "block", uuid: "parent-a", page: page.name });
       expect(view.root.textContent).not.toContain("Nonmatching sibling");
@@ -139,7 +139,7 @@ describe("LiveRefGroup reference context", () => {
       expect(view.root.textContent).not.toContain("Nonmatching sibling");
       expect(view.root.querySelector('[data-block-id="parent-a"]')).not.toBeNull();
       expect(doc.byId["outer"].collapsed).toBe(true);
-      expect(route()).toEqual(currentRoute);
+      expect(current().route()).toEqual(currentRoute);
       // Context expansion is view state: no page write and no pending input.
       expect(save).not.toHaveBeenCalled();
       expect(move).not.toHaveBeenCalled();
@@ -162,11 +162,11 @@ describe("LiveRefGroup reference context", () => {
     ));
     try {
       await expect.poll(() => root.textContent).toContain("Root");
-      const before = route();
+      const before = current().route();
       [...root.querySelectorAll<HTMLElement>(".ref-crumb")].find((c) => c.textContent === "Five")!.click();
       await expect.poll(() => root.querySelector(".ls-block")?.getAttribute("data-block-id")).toBe("ancestor-5");
       expect(root.textContent).toContain("Root");
-      expect(route()).toEqual(before);
+      expect(current().route()).toEqual(before);
       expect(rightSidebar()).toEqual([]);
     } finally {
       dispose();

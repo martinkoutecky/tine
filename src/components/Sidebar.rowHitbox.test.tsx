@@ -19,7 +19,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../backend";
-import { openJournals, resetTabsToJournals, route, tabs } from "../router";
+import { resetTabsToJournals } from "../router";
 import {
   closeContextMenu,
   contextMenu,
@@ -31,6 +31,7 @@ import {
 } from "../ui";
 import { refreshPageIndex } from "../pageIndex";
 import { Sidebar } from "./Sidebar";
+import { current } from "../navigation";
 
 function rect(left: number, top: number, width: number, height: number): DOMRect {
   return {
@@ -77,7 +78,7 @@ afterEach(async () => {
   setRecentPages([]);
   resetLeftSidebarSections();
   resetTabsToJournals();
-  openJournals();
+  current().openJournals();
   document.body.innerHTML = "";
   localStorage.clear();
   vi.restoreAllMocks();
@@ -107,10 +108,10 @@ describe("left-sidebar row hitbox (GH #468)", () => {
     const { dispose, rows } = mountFavorites();
     try {
       clickRow(rows()[1]!);
-      expect(route()).toMatchObject({ kind: "page", name: "Beta" });
-      openJournals();
+      expect(current().route()).toMatchObject({ kind: "page", name: "Beta" });
+      current().openJournals();
       clickTitle(rows()[1]!);
-      expect(route()).toMatchObject({ kind: "page", name: "Beta" });
+      expect(current().route()).toMatchObject({ kind: "page", name: "Beta" });
     } finally {
       dispose();
     }
@@ -122,10 +123,10 @@ describe("left-sidebar row hitbox (GH #468)", () => {
     try {
       const row = root.querySelector<HTMLElement>("#sidebar-recent-list .nav-page")!;
       clickRow(row);
-      expect(route()).toMatchObject({ kind: "page", name: "Recent destination" });
-      openJournals();
+      expect(current().route()).toMatchObject({ kind: "page", name: "Recent destination" });
+      current().openJournals();
       clickTitle(row);
-      expect(route()).toMatchObject({ kind: "page", name: "Recent destination" });
+      expect(current().route()).toMatchObject({ kind: "page", name: "Recent destination" });
     } finally {
       dispose();
     }
@@ -144,10 +145,10 @@ describe("left-sidebar row hitbox (GH #468)", () => {
     try {
       const row = root.querySelector<HTMLElement>(".nav-all-pages-open")!;
       clickRow(row);
-      expect(route()).toMatchObject({ kind: "all-pages" });
-      openJournals();
+      expect(current().route()).toMatchObject({ kind: "all-pages" });
+      current().openJournals();
       clickTitle(row);
-      expect(route()).toMatchObject({ kind: "all-pages" });
+      expect(current().route()).toMatchObject({ kind: "all-pages" });
     } finally {
       dispose();
     }
@@ -157,12 +158,12 @@ describe("left-sidebar row hitbox (GH #468)", () => {
     const { dispose, rows } = mountFavorites();
     try {
       const beta = rows()[1]!;
-      const before = tabs().length;
+      const before = current().tabs().length;
       beta.dispatchEvent(new MouseEvent("auxclick", { bubbles: true, cancelable: true, button: 1 }));
-      expect(tabs()).toHaveLength(before + 1);
+      expect(current().tabs()).toHaveLength(before + 1);
       titleOf(beta)
         .dispatchEvent(new MouseEvent("auxclick", { bubbles: true, cancelable: true, button: 1 }));
-      expect(tabs()).toHaveLength(before + 2);
+      expect(current().tabs()).toHaveLength(before + 2);
     } finally {
       dispose();
     }
@@ -204,7 +205,7 @@ describe("left-sidebar row hitbox (GH #468)", () => {
       // The click the browser synthesizes on the grabbed row after the drop must
       // not navigate. This is the assertion the full-row link depends on.
       clickRow(rows()[0]!);
-      expect(route()).toMatchObject({ kind: "journals" });
+      expect(current().route()).toMatchObject({ kind: "journals" });
     } finally {
       dispose();
     }

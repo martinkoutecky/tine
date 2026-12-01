@@ -91,7 +91,7 @@ describe("GH #161 Android SafeBack owner", () => {
     expect(app).not.toContain("plugin:app|exit");
     expect(app).toContain("exitAndroidActivity");
     expect(app).not.toContain("historyBack: () => window.history.back()");
-    expect(app).toMatch(/historyBack: \(\) => \{\s*if \(!canGoBack\(\)\) return false;\s*goBack\(\);\s*return true;/);
+    expect(app).toMatch(/historyBack: \(\) => \{\s*if \(!currentRouter\(\)\.canGoBack\(\)\) return false;\s*currentRouter\(\)\.goBack\(\);\s*return true;/);
     expect(capability.permissions).toContain("process:allow-exit");
   });
 

@@ -7,7 +7,7 @@ import { initParser } from "./parse";
 import { clearTransientLayersForTest, dismissTopTransient } from "../transientLayers";
 import { ensurePageLoaded, isDirty, node, pageByName, resetStore } from "../document";
 import { deleteSelection, isSelected, selectedIds } from "../actions";
-import { route, tabs } from "../router";
+import { current } from "../navigation";
 import { installKeybindings } from "../keybindings";
 import { editingId, endEdit, startEditing } from "../editorController";
 import type { BlockDto } from "../types";
@@ -154,13 +154,13 @@ describe("D-20261023-VQ: editable hover preview", () => {
   it("a plain bullet click opens the block from the preview instead of zooming the pane behind it", async () => {
     const { card, dispose } = await openPeek();
     try {
-      const before = tabs().length;
+      const before = current().tabs().length;
       card.querySelector<HTMLElement>('.ls-block:not(.ref-block)[data-block-id="e1"] .bullet-container')!.click();
       await advance(0);
       expect(popup()).toBeNull(); // the preview's open-source action dismissed it
-      expect(tabs().length).toBe(before + 1);
+      expect(current().tabs().length).toBe(before + 1);
       // Opened in the foreground, on the source block.
-      expect(route()).toMatchObject({ kind: "page", name: "Probe", block: "e1" });
+      expect(current().route()).toMatchObject({ kind: "page", name: "Probe", block: "e1" });
     } finally {
       dispose();
     }

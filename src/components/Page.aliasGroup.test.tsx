@@ -10,10 +10,11 @@ import { backend } from "../backend";
 import { initParser } from "../render/parse";
 import { loadSingle } from "../document/workingSet";
 import { resetStore } from "../document";
-import { mainPaneRouter, resetTabsToJournals, route } from "../router";
+import { mainPaneRouter, resetTabsToJournals } from "../router";
 import { bumpPageInventoryRev } from "../graphSession";
 import { refreshPageIndex, resetPageIndex } from "../pageIndex";
 import type { AliasGroup, PageInventoryEntry } from "../types";
+import { current } from "../navigation";
 
 vi.mock("./LinkedReferences", () => ({ LinkedReferences: () => <div class="linked-references">Linked References</div> }));
 vi.mock("./UnlinkedReferences", () => ({ UnlinkedReferences: () => <div>Unlinked References</div> }));
@@ -88,11 +89,11 @@ it("a real page in the group opens its own file; a fileless name opens the page 
       [...host.querySelectorAll<HTMLElement>(`${selector} a.page-ref`)].find((el) => el.textContent === text)!;
     await vi.waitFor(() => expect(link("[data-alias-group-pages]", "Beta")).toBeTruthy());
     link("[data-alias-group-pages]", "Beta").click();
-    expect(route()).toMatchObject({ kind: "page", name: "Beta" });
+    expect(current().route()).toMatchObject({ kind: "page", name: "Beta" });
     mainPaneRouter.openPage("Gamma", "page");
     await vi.waitFor(() => expect(link("[data-alias-names]", "al")).toBeTruthy());
     link("[data-alias-names]", "al").click();
-    expect(route()).toMatchObject({ kind: "page", name: "Alpha" });
+    expect(current().route()).toMatchObject({ kind: "page", name: "Alpha" });
   } finally { dispose(); }
 });
 

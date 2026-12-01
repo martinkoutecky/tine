@@ -16,7 +16,7 @@ import { closeSwitcher, switcherOpen, switcherPrefill } from "./ui";
 import { editingId, endEdit, startEditing } from "./editorController";
 import { pasteAsLinkEdit, removeAuthorTarget } from "./blockRefActions";
 import { setGraphMeta } from "./graphSession";
-import { openPage, resetTabsToJournals } from "./router";
+import { resetTabsToJournals } from "./router";
 import { setToasts, toasts } from "./toasts";
 import { bindTestHost } from "./document/host/wiring.test.support";
 import type { BlockDto } from "./types";
@@ -25,6 +25,7 @@ import { render } from "solid-js/web";
 import { Block } from "./components/Block";
 import * as wiring from "./document/host/wiring";
 import * as model from "./document/model";
+import { current } from "./navigation";
 
 const A = "11111111-1111-4111-8111-111111111111";
 const B = "22222222-2222-4222-8222-222222222222";
@@ -321,7 +322,7 @@ describe("collapse / expand one level (GH #525)", () => {
   it("GH #696: page scope advances past open roots and stops when everything is expanded", () => {
     loadSingle({ name: "P", kind: "page", title: "P", format: "md", pre_block: null,
       blocks: [block(A, "Parent", [block(C1, "Child", [block(G1, "Leaf")], true)]), block(B, "Leaf")] });
-    openPage("P", "page");
+    current().openPage("P", "page");
     run("editor/expand-children");
     expect(doc.byId[C1].collapsed).toBe(false);
     run("editor/expand-children");
@@ -366,7 +367,7 @@ describe("collapse / expand one level (GH #525)", () => {
 
   it("with nothing selected, works on the page's top-level blocks", () => {
     loadTree();
-    openPage("P", "page");
+    current().openPage("P", "page");
     run("editor/collapse-children");
     expect(doc.byId[A].collapsed).toBe(true);
     expect(doc.byId[B].collapsed).toBe(false); // B has no children: nothing to fold
@@ -608,7 +609,7 @@ describe("Remove author (GH #918)", () => {
     loadSingle({ name: "P", kind: "page", title: "P", format: "md", pre_block: null,
       blocks: [authorBlock(A, raw(A), [authorBlock(C1, raw(C1), [authorBlock(G1, raw(G1))]), block(C2, "Unauthored\nkeep:: child")], true),
         { ...block(B, "Outside\ntine.author:: Other"), properties: [["tine.author", "Other"]] }] });
-    openPage("P", "page");
+    current().openPage("P", "page");
     selectBlock(A);
     const dispose = installKeybindings({ "editor/remove-author": "alt+shift+u" });
     try {

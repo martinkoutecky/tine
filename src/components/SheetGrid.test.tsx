@@ -7,7 +7,7 @@ import { initParser } from "../render/parse";
 import { blockProperty, resetStore } from "../document";
 import { type Node, type FeedPage } from "../document/model";
 import { setDoc } from "../document/model";
-import { openJournals, route } from "../router";
+import { current } from "../navigation";
 import { resetCellSelectionForTests } from "../sheet/selection";
 import { SheetContainer } from "./SheetContainer";
 
@@ -18,7 +18,7 @@ beforeAll(async () => {
 afterEach(() => {
   resetCellSelectionForTests();
   resetStore();
-  openJournals({ inPlace: true });
+  current().openJournals({ inPlace: true });
   document.body.innerHTML = "";
 });
 
@@ -363,8 +363,8 @@ describe("SheetGrid", () => {
 
     contextMenu(cell!);
     ([...document.querySelectorAll(".ctx-item")].find((el) => el.textContent?.includes("Zoom into cell")) as HTMLElement).click();
-    await vi.waitFor(() => expect(route()).toMatchObject({ kind: "page", name: "Sheet", pageKind: "page" }));
-    expect((route() as { block?: string }).block).toBeTruthy();
+    await vi.waitFor(() => expect(current().route()).toMatchObject({ kind: "page", name: "Sheet", pageKind: "page" }));
+    expect((current().route() as { block?: string }).block).toBeTruthy();
 
     dispose();
   });
@@ -525,8 +525,8 @@ describe("SheetGrid", () => {
     contextMenu(grid!);
     ([...document.querySelectorAll(".ctx-item")].find((el) => el.textContent?.trim() === "Open as full page") as HTMLElement).click();
 
-    await vi.waitFor(() => expect(route()).toMatchObject({ kind: "page", name: "Sheet", pageKind: "page" }));
-    expect((route() as { block?: string }).block).toBeTruthy();
+    await vi.waitFor(() => expect(current().route()).toMatchObject({ kind: "page", name: "Sheet", pageKind: "page" }));
+    expect((current().route() as { block?: string }).block).toBeTruthy();
     dispose();
   });
 });

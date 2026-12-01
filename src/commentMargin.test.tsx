@@ -15,7 +15,8 @@ import { commentAndEdit, createComment } from "./commentActions";
 import { setToasts, toasts } from "./toasts";
 import { PageView } from "./components/Page";
 import { paneRouter } from "./panes";
-import { openPageAtBlock, resetTabsToJournals } from "./router";
+import { resetTabsToJournals } from "./router";
+import { current } from "./navigation";
 
 const PAGE = "MarginToggle";
 const KEY = "logseq-claude.comment-margin-hidden";
@@ -104,10 +105,10 @@ describe("a comment is never written into something invisible", () => {
 
   it("opening a search result or block link that lands on a comment shows it", async () => {
     setCommentMarginVisible(false);
-    openPageAtBlock({ name: PAGE, pageKind: "page", block: "kid" });
+    current().openPageAtBlock({ name: PAGE, pageKind: "page", block: "kid" });
     await new Promise((resolve) => setTimeout(resolve, 300));
     expect(commentMarginHidden()).toBe(true);
-    openPageAtBlock({ name: PAGE, pageKind: "page", block: "r" });
+    current().openPageAtBlock({ name: PAGE, pageKind: "page", block: "r" });
     await vi.waitFor(() => expect(commentMarginHidden()).toBe(false), { timeout: 2000 });
   });
 

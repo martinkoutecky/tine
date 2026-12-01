@@ -5,7 +5,7 @@ import { initParser } from "./render/parse";
 import { pageByName, resetStore, undo } from "./document";
 import { doc } from "./document/model";
 import { loadSingle } from "./document/workingSet";
-import { openPageAtBlock } from "./router";
+import { current } from "./navigation";
 import type { BlockDto, PageDto } from "./types";
 import { Block } from "./components/Block";
 
@@ -51,7 +51,7 @@ describe("openPageAtBlock reveals a block inside collapsed ancestors", () => {
       // Necessity: while collapsed, the target is genuinely absent from the DOM.
       expect(document.querySelector('.ls-block[data-block-id="gc"]')).toBeNull();
 
-      openPageAtBlock("Nested", "page", "gc");
+      current().openPageAtBlock("Nested", "page", "gc");
       await vi.waitFor(() => {
         expect(doc.byId["root"].collapsed).toBe(false);
         expect(doc.byId["kid"].collapsed).toBe(false);
@@ -70,7 +70,7 @@ describe("openPageAtBlock reveals a block inside collapsed ancestors", () => {
     loadSingle(nestedPage());
     const dispose = mount("Nested");
     try {
-      openPageAtBlock("Nested", "page", "gc");
+      current().openPageAtBlock("Nested", "page", "gc");
       await vi.waitFor(() => expect(doc.byId["kid"].collapsed).toBe(false));
       expect(doc.byId["root"].raw).not.toContain("collapsed:: true");
       expect(doc.byId["kid"].raw).not.toContain("collapsed:: true");
@@ -93,7 +93,7 @@ describe("openPageAtBlock reveals a block inside collapsed ancestors", () => {
     loadSingle({ name: "Flat", kind: "page", title: "Flat", pre_block: null, blocks: [sibling, visible] });
     const dispose = mount("Flat");
     try {
-      openPageAtBlock("Flat", "page", "vis");
+      current().openPageAtBlock("Flat", "page", "vis");
       await vi.waitFor(() => {
         expect(document.querySelector('.ls-block[data-block-id="vis"]')).not.toBeNull();
       });

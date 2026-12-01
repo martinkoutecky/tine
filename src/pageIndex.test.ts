@@ -206,9 +206,9 @@ describe("page index: the one frontend name answerer", () => {
     expect(navigationTarget("ml")).toEqual({ name: "ML", kind: "page" });
     expect(navigationName("ML")).toBe("ML");
     expect(ownerPath(resolvedTarget("ML"))).toBe("pages/ML.md");
-    const router = await import("./router");
-    router.openPage("ML", "page");
-    expect(router.route()).toMatchObject({ kind: "page", name: "ML", pageKind: "page" });
+    const { current } = await import("./navigation");
+    current().openPage("ML", "page");
+    expect(current().route()).toMatchObject({ kind: "page", name: "ML", pageKind: "page" });
     const ui = await import("./ui");
     ui.openPageInSidebar("ML", "page");
     expect(ui.rightSidebar()[0]).toMatchObject({ kind: "page", name: "ML", pageKind: "page" });

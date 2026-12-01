@@ -6,7 +6,7 @@ import { render } from "solid-js/web";
 import { QuickSwitcher } from "./QuickSwitcher";
 import { closeSwitcher, openSwitcher, openSettings, closeSettings } from "../ui";
 import { setToasts, toasts } from "../toasts";
-import { route } from "../router";
+import { current } from "../navigation";
 import { backend } from "../backend";
 import { layoutPaneIds, paneRouter, resetPaneLayoutToSingle, splitPane } from "../panes";
 import { resetStore, pageByName } from "../document";
@@ -83,7 +83,7 @@ describe("O1 QuickSwitcher create after a graph switch (master QuickSwitcher.tes
       switchGraph(gen);
       finish();
       await settle();
-      expect(route()).toEqual({ kind: "journals" });
+      expect(current().route()).toEqual({ kind: "journals" });
       expect(toasts().some((t) => t.message.includes("graph changed"))).toBe(true);
     } finally { dispose(); }
   });

@@ -35,7 +35,7 @@ import { loadSingle } from "./document/workingSet";
 import { doc, setDoc } from "./document/model";
 import { editingId, endEdit, startEditing } from "./editorController";
 import { pluginManager } from "./plugins/manager";
-import * as router from "./router";
+import { current as currentRouter } from "./navigation";
 import type { PaneSnapshot } from "./router";
 import type { GraphMeta } from "./types";
 import { backend } from "./backend";
@@ -54,11 +54,11 @@ it("offers the journal navigation hotstrings and steps from the current journal 
   expect(defaults["go/home"]).toBe("g h");
   expect(defaults["go/journal-next"]).toBe("g n");
   expect(defaults["go/journal-prev"]).toBe("g p");
-  router.openPage("Jul 31st, 2026", "journal");
+  currentRouter().openPage("Jul 31st, 2026", "journal");
   goAdjacentJournal(1);
-  expect(router.route()).toMatchObject({ kind: "page", name: "Aug 1st, 2026", pageKind: "journal" });
+  expect(currentRouter().route()).toMatchObject({ kind: "page", name: "Aug 1st, 2026", pageKind: "journal" });
   goAdjacentJournal(-1);
-  expect(router.route()).toMatchObject({ kind: "page", name: "Jul 31st, 2026", pageKind: "journal" });
+  expect(currentRouter().route()).toMatchObject({ kind: "page", name: "Jul 31st, 2026", pageKind: "journal" });
 });
 
 it("keeps unbound commands in the palette and offers reset zoom and pane controls", () => {
@@ -334,8 +334,8 @@ describe("mouse side-button navigation (#156)", () => {
     const unregister = registerWindow("workspace-history", popup as unknown as Window);
     try {
       await vi.waitFor(() => expect(nativeHistory.listener).toBeDefined());
-      for (let i = 0; i <= 7; i++) router.openPage(`Popup history ${i}`, "page");
-      router.goBack();
+      for (let i = 0; i <= 7; i++) currentRouter().openPage(`Popup history ${i}`, "page");
+      currentRouter().goBack();
       for (const direction of ["back", "forward"] as const) {
         for (let i = 0; i < 6; i++) {
           const button = direction === "back" ? 3 : 4;
@@ -346,7 +346,7 @@ describe("mouse side-button navigation (#156)", () => {
             Object.defineProperty(event, "timeStamp", { value: type === "mousedown" ? 2 * i : 2 * i + 1 });
             popup.dispatchEvent(event);
           }
-          expect(router.route()).toMatchObject({ kind: "page", name: `Popup history ${direction === "back" ? 5 - i : i + 1}` });
+          expect(currentRouter().route()).toMatchObject({ kind: "page", name: `Popup history ${direction === "back" ? 5 - i : i + 1}` });
         }
       }
     } finally {
@@ -371,8 +371,8 @@ describe("mouse side-button navigation (#156)", () => {
     const dispose = installKeybindings();
     try {
       await vi.waitFor(() => expect(nativeHistory.listener).toBeDefined());
-      for (let i = 0; i <= 7; i++) router.openPage(`History ${i}`, "page");
-      router.goBack();
+      for (let i = 0; i <= 7; i++) currentRouter().openPage(`History ${i}`, "page");
+      currentRouter().goBack();
       const step = (direction: "back" | "forward", keyboard: boolean) => {
         if (keyboard) {
           fake.dispatchCaptureKeydown(trackedKeyEvent({ key: direction === "back" ? "ArrowLeft" : "ArrowRight", altKey: true }).event);
@@ -390,7 +390,7 @@ describe("mouse side-button navigation (#156)", () => {
           if (delivery !== "native-only") fake.dispatchAuxClick(button);
           if (native && delivery !== "native-first" && !delivery.startsWith("browser-")) nativeRelease();
         }
-        return router.route();
+        return currentRouter().route();
       };
       for (const direction of ["back", "forward"] as const) {
         const mouse = Array.from({ length: 6 }, (_, i) => {
@@ -415,8 +415,8 @@ describe("mouse side-button navigation (#156)", () => {
     const dispose = installKeybindings();
     try {
       await vi.waitFor(() => expect(nativeHistory.listener).toBeDefined());
-      for (let i = 0; i <= 3; i++) router.openPage(`Gesture ${i}`, "page");
-      const back = () => { nativeHistory.listener?.({ payload: { direction: "back", target: "main" } }); return router.route(); };
+      for (let i = 0; i <= 3; i++) currentRouter().openPage(`Gesture ${i}`, "page");
+      const back = () => { nativeHistory.listener?.({ payload: { direction: "back", target: "main" } }); return currentRouter().route(); };
       const at = (i: number) => ({ kind: "page", name: `Gesture ${i}` });
       fake.dispatchMouse("mousedown", 0, 1);
       expect(back()).toMatchObject(at(3));
@@ -430,7 +430,7 @@ describe("mouse side-button navigation (#156)", () => {
       fake.dispatchMouse("mousedown", 0, 1);
       fake.dispatchMouse("mousemove", 0, 0);
       expect(back()).toMatchObject(at(0));
-      router.goForward(); router.goForward();
+      currentRouter().goForward(); currentRouter().goForward();
       // A side-button press that moved is a drag, whichever of DOM release and native release arrives first.
       fake.dispatchMouse("mousedown", 3, 8);
       fake.dispatchMouse("mousemove", 0, 8, 60);
@@ -447,7 +447,7 @@ describe("mouse side-button navigation (#156)", () => {
       fake.dispatchMouse("mousedown", 3, 8);
       expect(back()).toMatchObject(at(0));
       fake.dispatchMouse("mouseup", 3);
-      router.goForward(); router.goForward();
+      currentRouter().goForward(); currentRouter().goForward();
       // A cancelled press whose DOM release never arrives vetoes only its own native release.
       fake.dispatchMouse("mousedown", 3, 8);
       fake.dispatchMouse("mousemove", 0, 8, 60);
@@ -466,11 +466,11 @@ describe("mouse side-button navigation (#156)", () => {
     const dispose = installKeybindings();
     try {
       await vi.waitFor(() => expect(nativeHistory.listener).toBeDefined());
-      for (let i = 0; i <= 2; i++) router.openPage(`Custom UA ${i}`, "page");
+      for (let i = 0; i <= 2; i++) currentRouter().openPage(`Custom UA ${i}`, "page");
       fake.dispatchMouse("mousedown", 3, 8);
       fake.dispatchMouse("mouseup", 3);
       fake.dispatchAuxClick(3);
-      expect(router.route()).toMatchObject({ name: "Custom UA 1" });
+      expect(currentRouter().route()).toMatchObject({ name: "Custom UA 1" });
     } finally {
       dispose();
     }
@@ -483,7 +483,7 @@ describe("mouse side-button navigation (#156)", () => {
     const dispose = installKeybindings();
     try {
       await vi.waitFor(() => expect(nativeHistory.listener).toBeDefined());
-      for (let i = 0; i <= 3; i++) router.openPage(`Gesture ${i}`, "page");
+      for (let i = 0; i <= 3; i++) currentRouter().openPage(`Gesture ${i}`, "page");
       const nativeBack = () => nativeHistory.listener?.({ payload: { direction: "back", target: "main" } });
       const release = () => {
         fake.dispatchMouse("mouseup", 3);
@@ -493,31 +493,31 @@ describe("mouse side-button navigation (#156)", () => {
       fake.dispatchMouse("mousedown", 3, 9);
       nativeBack();
       release();
-      expect(router.route()).toMatchObject({ name: "Gesture 3" });
+      expect(currentRouter().route()).toMatchObject({ name: "Gesture 3" });
       fake.dispatchMouse("mouseup", 0);
       fake.dispatchMouse("dragstart", 0, 1);
       nativeBack();
-      expect(router.route()).toMatchObject({ name: "Gesture 3" });
+      expect(currentRouter().route()).toMatchObject({ name: "Gesture 3" });
       fake.dispatchMouse("dragend", 0);
       fake.dispatchMouse("mousedown", 3, 8);
       fake.dispatchMouse("mousemove", 3, 8, 60);
       release();
-      expect(router.route()).toMatchObject({ name: "Gesture 3" });
+      expect(currentRouter().route()).toMatchObject({ name: "Gesture 3" });
       // A stray release is insufficient by itself. The next real click still steps.
       fake.dispatchMouse("mouseup", 3);
-      expect(router.route()).toMatchObject({ name: "Gesture 3" });
+      expect(currentRouter().route()).toMatchObject({ name: "Gesture 3" });
       fake.dispatchMouse("mousedown", 3, 8);
       nativeBack();
-      expect(router.route()).toMatchObject({ name: "Gesture 2" });
+      expect(currentRouter().route()).toMatchObject({ name: "Gesture 2" });
       release();
-      expect(router.route()).toMatchObject({ name: "Gesture 1" });
+      expect(currentRouter().route()).toMatchObject({ name: "Gesture 1" });
     } finally {
       dispose();
     }
   });
 
   it("routes the macOS Wry down/up events into page history (GH #780)", () => {
-    const back = vi.spyOn(router, "goBack").mockImplementation(() => {});
+    const back = vi.spyOn(currentRouter(), "goBack").mockImplementation(() => {});
     const fake = installFakeWindow();
     const dispose = installKeybindings();
     fake.dispatchMouse("mousedown", 3, 8);
@@ -526,8 +526,8 @@ describe("mouse side-button navigation (#156)", () => {
     dispose();
   });
   it("aux button 3 (X1) goes back and button 4 (X2) goes forward, once each", () => {
-    const back = vi.spyOn(router, "goBack").mockImplementation(() => {});
-    const fwd = vi.spyOn(router, "goForward").mockImplementation(() => {});
+    const back = vi.spyOn(currentRouter(), "goBack").mockImplementation(() => {});
+    const fwd = vi.spyOn(currentRouter(), "goForward").mockImplementation(() => {});
     const fake = installFakeWindow();
     const dispose = installKeybindings();
 
@@ -1317,15 +1317,15 @@ describe("g h opens the graph home page (config.edn :default-home)", () => {
     const dispose = installKeybindings();
     resetPaneLayoutToSingle(pageSnapshot("Source"));
     pressGH(fake);
-    router.openPage("User Chose This", "page", { inPlace: true });
+    currentRouter().openPage("User Chose This", "page", { inPlace: true });
     finish(homePage);
     await settle();
     expect(paneRouter("main").route()).toMatchObject({ kind: "page", name: "User Chose This" });
 
     resetPaneLayoutToSingle(pageSnapshot("Source"));
     pressGH(fake);
-    router.openPage("Elsewhere", "page", { inPlace: true });
-    router.openPage("Source", "page", { inPlace: true }); // A→B→A: an equal route, a newer intent
+    currentRouter().openPage("Elsewhere", "page", { inPlace: true });
+    currentRouter().openPage("Source", "page", { inPlace: true }); // A→B→A: an equal route, a newer intent
     finish(homePage);
     await settle();
     expect(paneRouter("main").route()).toMatchObject({ kind: "page", name: "Source" });

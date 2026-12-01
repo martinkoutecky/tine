@@ -3,12 +3,12 @@ import { render } from "solid-js/web";
 import { createSignal } from "solid-js";
 import type { ParsedQuery } from "../editor/queryIr";
 import { backend } from "../backend";
-import * as router from "../router";
+import { current as currentRouter } from "../navigation";
 import { QueryMacroActions } from "./QueryMacroActions";
 
 afterEach(() => { document.body.replaceChildren(); vi.restoreAllMocks(); });
 it("opens a real Search workspace in the foreground with the printed dialect", async () => {
-  const open = vi.spyOn(router, "openInNewTab").mockImplementation(() => {});
+  const open = vi.spyOn(currentRouter(), "openInNewTab").mockImplementation(() => {});
   const print = vi.spyOn(backend(), "printQuery").mockResolvedValue("@block and scheduled > today");
   const root = document.createElement("div"); document.body.append(root);
   const dispose = render(() => <QueryMacroActions editable results current={() => ({ query: { anchor: "block", filter: { kind: "true" }, diagnostics: [], source: { kind: "tql", original: "@block and scheduled > today" } }, view: { view: "table" } })}
@@ -44,7 +44,7 @@ it("offers an always-present Edit button beside the menu that opens the filter e
 });
 
 it("Open in Search carries the block's own view: the list default, scoped views and displays, and Pages and blocks", async () => {
-  const open = vi.spyOn(router, "openInNewTab").mockImplementation(() => {});
+  const open = vi.spyOn(currentRouter(), "openInNewTab").mockImplementation(() => {});
   vi.spyOn(backend(), "printQuery").mockResolvedValue("@block and task = 'TODO'");
   const root = document.createElement("div"); document.body.append(root);
   const [both, setBoth] = createSignal(true);

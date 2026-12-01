@@ -8,7 +8,7 @@ import { initParser } from "../render/parse";
 import { pageByName, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { setToasts, toasts } from "../toasts";
-import * as router from "../router";
+import { current } from "../navigation";
 import type { BlockDto, PageDto, RefGroup } from "../types";
 import { Block } from "./Block";
 import { installKeybindings } from "../keybindings";
@@ -121,7 +121,7 @@ describe.each<EditorKind>(["textarea", "cm6"])("move notice for moves the view c
 
   it("Move Up on a page embed's top block names the page it moved in and opens the block there", async () => {
     loadFixture();
-    const open = vi.spyOn(router, "openPageAtBlock").mockImplementation(() => {});
+    const open = vi.spyOn(current(), "openPageAtBlock").mockImplementation(() => {});
     const { root, dispose } = mount("PageHost");
     try {
       await editAndMoveUp(root, `[data-block-id="phost"] [data-block-id="target"]`, "target");

@@ -8,11 +8,12 @@ import { doc } from "./document/model";
 import { answerOpensFromDocument } from "./document/host/documentHost.test.support";
 import { journalTitle, appNow } from "./journal";
 import { bindTestHost, submittedPages } from "./document/host/wiring.test.support";
-import { mainPaneRouter, route } from "./router";
+import { mainPaneRouter } from "./router";
 import { setGraphMeta } from "./graphSession";
 import type { GraphMeta, PageDto } from "./types";
 
 import { initParser } from "./render/parse";
+import { current as currentRouter } from "./navigation";
 beforeAll(() => initParser());
 
 const h = vi.hoisted(() => ({ receive: null as null | ((event: { payload: unknown }) => Promise<void>), ack: vi.fn() }));
@@ -92,14 +93,14 @@ it("saves one bound capture and acknowledges its retry without writing again", a
   // Graph A's binding: its page-host session is the write's binding.
   const host = await bindTestHost();
   mainPaneRouter.openPage("A");
-  const editingRoute = route();
+  const editingRoute = currentRouter().route();
   const dispose = await installQuickCaptureReceiver();
   const payload = { id: "current", target: "main", bindingGeneration: 11, title: "Destination", text: "- belongs to A" };
   await h.receive!({ payload });
   expect(save).toHaveBeenCalledOnce();
   expect(submittedPages(save)[0].blocks[0].raw).toBe("belongs to A");
   expect(save.mock.calls[0][0]).toBe(host.session);
-  expect(route()).toEqual(editingRoute);
+  expect(currentRouter().route()).toEqual(editingRoute);
   resetStore(); generation = 12;
   await h.receive!({ payload });
   expect(save).toHaveBeenCalledOnce();
@@ -227,10 +228,10 @@ it("GH #833: the configured text template stamps the captured entry", async () =
 it("with no options a capture lands in today's journal, untemplated, and does not navigate", async () => {
   const today = journalTitle(appNow());
   mainPaneRouter.openPage("Elsewhere");
-  const before = route();
+  const before = currentRouter().route();
   await receiveConfigured({}, { text: "- plain" }, []);
   expect(rootsOf(today)).toEqual(["plain"]);
-  expect(route()).toEqual(before);
+  expect(currentRouter().route()).toEqual(before);
 });
 
 it("a capture saves when the system language is not a language tag (Linux LANG=C)", async () => {
@@ -245,7 +246,7 @@ it("a capture saves when the system language is not a language tag (Linux LANG=C
 it("GH #832: redirect-page? opens the page the capture landed on", async () => {
   mainPaneRouter.openPage("Elsewhere");
   await receiveConfigured({ quick_capture_default_page: "Inbox", quick_capture_redirect_page: true }, { text: "- go" }, ["Inbox"]);
-  expect(route()).toMatchObject({ kind: "page", name: "Inbox" });
+  expect(currentRouter().route()).toMatchObject({ kind: "page", name: "Inbox" });
 });
 
 /** Quick Capture into `pages/Inbox.md` (typed as `title`, which names that page) whose first delivery's saves fail;

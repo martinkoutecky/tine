@@ -7,7 +7,7 @@ import { render } from "solid-js/web";
 import { backend } from "../../src/backend";
 import { initParser } from "../../src/render/parse";
 import { setDoc, doc } from "../../src/document/model";
-import { openPage } from "../../src/router";
+import { current } from "../../src/navigation";
 import { Block } from "../../src/components/Block";
 import type { ParsedQuery, QueryResult } from "../../src/editor/queryIr";
 
@@ -20,7 +20,7 @@ setDoc({ byId: Object.fromEntries(ids.map((id) => [id, {
   page: "Index", parent: null, children: [], collapsed: false,
 }])), pages: [{ name: "Index", kind: "page", title: "Index", preBlock: null, roots: ids,
   format: "md", readOnly: false, guide: false }], feed: ["Index"], loaded: true });
-openPage("Index");
+current().openPage("Index");
 const b = backend();
 b.parseQuery = async (text, _dialect, properties = []): Promise<ParsedQuery> => ({
   query: { anchor: "page", filter: { kind: "raw", text, diagnostic_kind: "not_applicable" },

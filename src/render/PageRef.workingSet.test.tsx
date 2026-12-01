@@ -6,7 +6,7 @@ import { ensurePageLoaded, pageByName, resetStore, setPageProperty } from "../do
 import * as icons from "../pageIconBatch";
 import { PageRef } from "./inline";
 import { installPageIndex, linkTarget, patchPageIndex, resetPageIndex } from "../pageIndex";
-import { openPage, route } from "../router";
+import { current } from "../navigation";
 import type { PageInventoryEntry } from "../types";
 
 afterEach(() => { resetStore(); vi.restoreAllMocks(); document.body.replaceChildren(); });
@@ -32,9 +32,9 @@ it("updates a mounted alternate-date link after the canonical day's alias owner 
     expect(anchor.hasAttribute("data-missing-page")).toBe(true);
     expect(patchPageIndex(2n, { keys: ["oct 23rd, 2026"], entries: [day("Beta")] })).toEqual({ aliases: true });
     expect(anchor.hasAttribute("data-missing-page")).toBe(false);
-    openPage("Before");
+    current().openPage("Before");
     anchor.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
-    expect(route()).toMatchObject({ kind: "page", name: "Beta" });
+    expect(current().route()).toMatchObject({ kind: "page", name: "Beta" });
   } finally {
     dispose();
     resetPageIndex();

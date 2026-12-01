@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { renderEnglish } from "./i18n";
 import { readFileSync } from "node:fs";
-import { mainPaneRouter, route } from "./router";
+import { mainPaneRouter } from "./router";
 import { setNavReuseTabs } from "./navSettings";
 import { refreshPageIndex, resetPageIndex } from "./pageIndex";
 import { pageIdentityKey } from "./pageIdentity";
@@ -24,6 +24,7 @@ import { initParser } from "./render/parse";
 import { ingestShares, CAPTURED_TOAST, resetShareIngestForTests } from "./shareIngest";
 import type { NativeShareInbox, ShareInboxItem } from "./nativeTineLinks";
 import type { PageDto } from "./types";
+import { current as currentRouter } from "./navigation";
 
 beforeAll(initParser);
 
@@ -130,7 +131,7 @@ it("after an Android share, opens its journal and reveals the last captured bloc
   share("a", "first capture");
   share("b", "last capture");
   await ingestShares();
-  expect(route()).toMatchObject({ kind: "page", name: day(), pageKind: "journal" });
+  expect(currentRouter().route()).toMatchObject({ kind: "page", name: day(), pageKind: "journal" });
   const id = pageByName(day())!.roots.at(-1)!;
   expect(node(id).raw).toContain("last capture");
   const scroller = document.createElement("div");
@@ -155,7 +156,7 @@ it.each([true, false])("share navigation respects tab reuse = %s", async (reuse)
   const sourceTab = mainPaneRouter.activeId();
   share("a", "navigate normally");
   await ingestShares();
-  expect(route()).toMatchObject({ kind: "page", name: day(), pageKind: "journal" });
+  expect(currentRouter().route()).toMatchObject({ kind: "page", name: day(), pageKind: "journal" });
   expect(mainPaneRouter.activeId()).toBe(reuse ? journalTab : sourceTab);
   setNavReuseTabs(true);
 });
@@ -164,25 +165,25 @@ it("kept items and their later retry do not interrupt the current page", async (
   share("a", "retry later");
   saveFails = true;
   await ingestShares();
-  expect(route()).toMatchObject({ kind: "page", name: "Other" });
+  expect(currentRouter().route()).toMatchObject({ kind: "page", name: "Other" });
   saveFails = false;
   await ingestShares();
   expect(shared("retry later")).toHaveLength(1);
-  expect(route()).toMatchObject({ kind: "page", name: "Other" });
+  expect(currentRouter().route()).toMatchObject({ kind: "page", name: "Other" });
 });
 
 it("iOS shares saved without bringing Tine forward preserve the current page", async () => {
   share("a", "background capture", { source: "ios" });
   await ingestShares();
   expect(journal().join()).toContain("background capture");
-  expect(route()).toMatchObject({ kind: "page", name: "Other" });
+  expect(currentRouter().route()).toMatchObject({ kind: "page", name: "Other" });
 });
 
 it("does not navigate if the graph changes during the final acknowledgement", async () => {
   share("a", "old graph");
   backend().tineLinks!.inbox!.commit = async (id) => { inbox.delete(id); resetStore(); bindGraph("/B"); };
   await ingestShares();
-  expect(route()).toMatchObject({ kind: "page", name: "Other" });
+  expect(currentRouter().route()).toMatchObject({ kind: "page", name: "Other" });
 });
 
 it("the mobile Guide explains the share landing and preserves in-app capture context", () => {
@@ -381,7 +382,7 @@ it("review: a committed share awaiting deletion must not replay into a switched 
   expect(journal()).toHaveLength(0);
   expect(inbox.size).toBe(0);
   expect(toasts().filter((toast) => toast.kind === "error")).toHaveLength(0);
-  expect(route()).toMatchObject({ kind: "page", name: "Other" });
+  expect(currentRouter().route()).toMatchObject({ kind: "page", name: "Other" });
   await restart("/g");
   expect(shared("belongs in A")).toHaveLength(1);
 });
@@ -398,7 +399,7 @@ it("review: an unwritten share bound to A waits silently in B and is appended on
   expect(journal()).toHaveLength(0);
   expect(inbox.has("a")).toBe(true);
   expect(toasts()).toHaveLength(0);
-  expect(route()).toMatchObject({ kind: "page", name: "Other" });
+  expect(currentRouter().route()).toMatchObject({ kind: "page", name: "Other" });
   await restart("/g");
   await ingestShares();
   expect(shared("belongs in A")).toHaveLength(1);
