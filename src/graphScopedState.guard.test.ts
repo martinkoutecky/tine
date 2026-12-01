@@ -253,7 +253,6 @@ const LEGACY_COLLECTIONS = new Set([
   "src/mediaEditorSettings.ts#commandReaders",
   "src/mock.ts#mockPluginEntries",
   "src/modeHooks.ts#editingStartListeners",
-  "src/modeHooks.ts#modeResetListeners",
   "src/panes.ts#routers",
   "src/pdfNavigation.ts#intents",
   "src/pdfOwnership.ts#participants",
@@ -269,14 +268,13 @@ const LEGACY_COLLECTIONS = new Set([
   "src/sheet/queryHydration.ts#runningHydrationItems",
   "src/sheet/queryHydration.ts#pageHydrations",
   "src/sheet/queryHydration.ts#hydrationClaims",
-  "src/sheet/selection.ts#lastByGrid",
   "src/sheet/selection.ts#adapters",
   "src/sheet/selection.ts#visibilityHooks",
   "src/slowBackend.ts#inFlight",
   "src/transientLayers.ts#layers",
   "src/themes/manager.ts#[revokedThemeVersions, setRevokedThemeVersions]",
 ]);
-const LEGACY_COLLECTION_COUNT = 39;
+const LEGACY_COLLECTION_COUNT = 37;
 function unownedCollections(sources: Sources): string[] {
   return moduleCollections(sources).filter((c) => !c.scoped && !c.fixed && !BOUNDED_COLLECTIONS[c.key]).map((c) => c.key);
 }

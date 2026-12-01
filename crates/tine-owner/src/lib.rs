@@ -1,8 +1,7 @@
-//! The graph's owner protocol (CLI PROTOCOL): how a process becomes or
+//! The graph's owner protocol, read verbs and block handles. A process becomes or
 //! reaches the one owner of a graph's page host, the app or a headless
 //! `tine serve`, holding the graph's owner lock and answering the command
-//! line on a per-user endpoint. The host itself, and every verb it answers,
-//! stay with the caller: the app's lease reaches them through [`Answer`].
+//! line on a per-user endpoint. The app's lease dispatches through [`Answer`].
 //!
 //! - `namespace`: where the lock and endpoint live, derived from the account;
 //! - `lock`: the owner lock;
@@ -18,9 +17,13 @@ pub use command_name::command_name;
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 pub use command_name::set_command_name;
 pub mod endpoint;
+pub mod handles;
 pub mod lease;
 pub mod lock;
 pub mod namespace;
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+pub mod query_export;
+pub mod verbs;
 #[cfg(windows)]
 pub mod windows;
 #[cfg(windows)]

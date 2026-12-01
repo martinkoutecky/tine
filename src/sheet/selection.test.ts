@@ -1,15 +1,12 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { editingId, startEditing, endEdit } from "../editorController";
 import { resetStore } from "../document";
-import { cellSel, hasSelection, isSelected, outlinedGridSelectionId, selectBlock } from "../actions";
+import { cellSel, cellIsSelected, cellIsInRange, cellIsInLegacyRange, hasSelection, isSelected, outlinedGridSelectionId, selectBlock } from "../actions";
 import { type FeedPage, type Node as StoreNode } from "../document/model";
 import { doc, setDoc } from "../document/model";
 import { initParser } from "../render/parse";
 import { createRoot, createComputed } from "solid-js";
 import {
-  cellIsSelected,
-  cellIsInRange,
-  cellIsInLegacyRange,
   colSeamSel,
   extendCellSelectionTo,
   handleCellSelectionKey,
@@ -95,6 +92,21 @@ function press(key: string, init: Partial<KeyboardEvent> = {}) {
 }
 
 describe("cell selection state", () => {
+  it("a graph switch clears the cell selection, the outlined grid and the grid memory", () => {
+    loadGrid();
+    selectBlock("grid");
+    setCellSel({ gridId: "grid", row: 0, col: 1, surfaceId: "S" });
+    setAggregateFooterPinned("grid", true);
+    addEmptyTagColumn("grid", "t");
+    expect([outlinedGridSelectionId(), lastCellFor("grid", "S")]).toEqual(["grid", { row: 0, col: 1 }]);
+    resetStore();
+    expect(cellSel()).toBeNull();
+    expect(outlinedGridSelectionId()).toBeNull();
+    expect(lastCellFor("grid", "S")).toBeNull();
+    expect(aggregateFooterPinned("grid")).toBe(false);
+    expect(emptyTagColumnsForBoard("grid")).toEqual([]);
+  });
+
   it.each([8, 32])("sheet operations leave %i unrelated owners asleep", size => {
     let selections = 0, footers = 0, columns = 0;
     const selected: (string | undefined)[] = [], pinned: boolean[] = [], tags: string[][] = [];

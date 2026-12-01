@@ -1,11 +1,10 @@
 import { focusOnMount } from "../focusOnMount";
-import { ownSelectionSurface, cellSel } from "../actions";
+import { ownSelectionSurface, cellSel, cellOwner, cellIsSelected } from "../actions";
 import { dropSelection, setDragSelectionSuppressed } from "../dragSelectionGuard";
 import { t, msg } from "../i18n";
 import { sheetSourceRows } from "../sheet/sheetRows";
 import { QueryResultTask, openQueryResult } from "./QueryResultTask";
 import { displayLimitThrough, sheetCellMenu } from "../sheet/interactions";
-import { cellIsSelected } from "../sheet/selection";
 import { clearOnBindingInvalidated } from "../binding";
 import { resultWriteTarget } from "./queryResultIdentity";
 import { For, Show, createEffect, createMemo, createSignal, mapArray, onCleanup, onMount, untrack, useContext, type JSX } from "solid-js";
@@ -17,7 +16,6 @@ import { BlockRenderBoundary } from "./BlockRenderBoundary";
 import { editingId, editingOwner } from "../editorController";
 import { SheetCellContext, type SheetCellCtx } from "../sheet/context";
 import {
-  cellOwner,
   cellSurfaceKey,
   addEmptyTagColumn,
   clearSelectedSheetInstance,

@@ -1,10 +1,13 @@
 /** The cell selection: which grid cells are selected, and which grid the block selection last landed on.
  * The value's shape (`SheetSel`) and the grid geometry stay in src/sheet; installing a cell selection, with the
- * block selection and the edit yielding, is `selectCells` in ./selection. */
+ * block selection and the edit yielding, is `selectCells` in ./selection. An edit that starts under an owner without
+ * the `sheet:` prefix of `cellOwner` clears it; a graph switch resets it with the block selection (./selection). */
 import { batch, createComputed, createRoot, createSignal, untrack } from "solid-js";
 import { ChangeKeyRegistry } from "../changeKeyRegistry";
 import { blockIsGridView } from "../document";
-import type { SheetSel } from "../sheet/selection";
+import { registerEditingStartListener } from "../modeHooks";
+import type { SheetCellCtx } from "../sheet/context";
+import type { CellSel, RangeSel, SheetSel } from "../sheet/selection";
 
 const [activeCellSel, writeCellSel] = createRoot(() => createSignal<SheetSel | null>(null));
 const selectionOwners = new ChangeKeyRegistry();
@@ -52,4 +55,48 @@ export function resetCellSelection(): void {
 export function blockSelectionStarted(id: string): void {
   outlinedGridId = blockIsGridView(id) ? id : null;
   writeCellSel(null);
+}
+
+/** The edit owner key of one cell. */
+export function cellOwner(sel: SheetCellCtx): string {
+  return sel.surfaceId
+    ? `sheet:${sel.surfaceId}:${sel.gridId}:${sel.rowId ?? sel.row}:${sel.columnId ?? sel.col}`
+    : `sheet:${sel.gridId}:${sel.rowId ?? sel.row}:${sel.columnId ?? sel.col}`;
+}
+
+function isSheetCellOwner(owner: string | null): boolean {
+  return owner?.startsWith("sheet:") ?? false;
+}
+
+registerEditingStartListener((_id, owner) => {
+  if (!isSheetCellOwner(owner)) clearCellSelection();
+});
+
+/** Focus highlight for legacy selections with no surface id. O(1). */
+export function cellIsSelected(gridId: string, row: number, col: number, surfaceId: string): boolean {
+  const sel = cellSel(gridId);
+  if (!sel || sel.gridId !== gridId || (sel.surfaceId && sel.surfaceId !== surfaceId)) return false;
+  const point = sel.kind === "cell" ? sel : sel.kind === "range" ? sel.focus : null;
+  return !!point && point.row === row && point.col === col;
+}
+
+/** Grid highlights ranges only and accepts legacy unscoped selections. O(1). */
+export function cellIsInLegacyRange(gridId: string, row: number, col: number, surfaceId: string): boolean {
+  const sel = cellSel(gridId);
+  if (!sel || sel.kind !== "range" || sel.gridId !== gridId || (sel.surfaceId && sel.surfaceId !== surfaceId)) return false;
+  return pointInSelection(row, col, sel);
+}
+
+// Containment asks for a boolean, so it must not allocate a rectangle per cell.
+function pointInSelection(row: number, col: number, sel: CellSel | RangeSel): boolean {
+  const anchor = sel.kind === "cell" ? sel : sel.anchor;
+  const focus = sel.kind === "cell" ? sel : sel.focus;
+  return row >= Math.min(anchor.row, focus.row) && row <= Math.max(anchor.row, focus.row)
+    && col >= Math.min(anchor.col, focus.col) && col <= Math.max(anchor.col, focus.col);
+}
+
+export function cellIsInRange(gridId: string, row: number, col: number, surfaceId?: string): boolean {
+  const sel = cellSel(gridId);
+  if (!sel || sel.gridId !== gridId || sel.surfaceId !== surfaceId || sel.kind === "row-seam" || sel.kind === "col-seam") return false;
+  return pointInSelection(row, col, sel);
 }

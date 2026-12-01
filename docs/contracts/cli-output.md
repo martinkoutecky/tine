@@ -2,7 +2,7 @@
 
 What `tine status`, `tine page show`, `tine journal`, `tine block show`, `tine refs`,
 `tine search`, `tine query` and `tine pages` print, and what each JSON field means.
-Source of truth for the payloads is `src-tauri/src/owner/verbs.rs` (and the two
+Source of truth for the payloads is `crates/tine-owner/src/verbs.rs` (and the two
 `status` producers in `lease.rs` and `serve.rs`); the text rendering is
 `src-tauri/src/owner/terminal.rs`. `src-tauri/src/owner/output_tests/mod.rs` reads this
 file and compares it with both, so a field added to a payload without a row here, or a
@@ -903,7 +903,7 @@ exits 1; a clean stop, or losing the lock race to another owner, exits 0.
 
 An `internal` error message starts with one of these ids (`<id>: <detail>`), `detail.diag` repeats
 it, and the owner logs the id on its stderr (`[tine] <id>`) with the detail in the debug log only.
-The set is closed (`verbs.rs::Diag`) and this table is pinned to it.
+The set is closed (`tine_owner::verbs::Diag`) and this table is pinned to it.
 
 | id | when |
 |---|---|
