@@ -8,9 +8,9 @@ import { backend } from "../backend";
 import { resetSharedQueryResultsForTests } from "../queryResultCache";
 import { clearTransientLayersForTest, dismissTopTransient } from "../transientLayers";
 import { QueryBuilder, type BuilderSession } from "./QueryBuilder";
-import { anyTaskFilter, encodePropertyLeaf, betweenFilter, journalFilter, namespaceFilter, onPageFilter, pageRefFilter, propertyFilter, taskFilter } from "../editor/queryBuilder";
+import { anyTaskFilter, encodePropertyLeaf, betweenFilter, journalFilter, namespaceFilter, onPageFilter, pageRefFilter, propertyFilter, taskFilter } from "../query/queryBuilder";
 import { diagnosticFor, PropertyValueCell } from "./querySheetParts";
-import type { Filter, ParsedQuery, RegistrySnapshot } from "../editor/queryIr";
+import type { Filter, ParsedQuery, RegistrySnapshot } from "../query/queryIr";
 
 // **The sheet itself** (SPEC §7.2–§7.4): what the resting sentence expands into.
 //

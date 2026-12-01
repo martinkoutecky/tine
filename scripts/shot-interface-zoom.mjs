@@ -15,7 +15,7 @@ mkdirSync(out, { recursive: true });
 writeFileSync(`${out}/query-fixture.tsx`, `
 import { render } from "solid-js/web";
 import { QueryBuilder } from "/src/components/QueryBuilder";
-import { taskFilter } from "/src/editor/queryBuilder";
+import { taskFilter } from "/src/query/queryBuilder";
 export function mountQuery() {
   const host = document.createElement("div");
   document.body.append(host);

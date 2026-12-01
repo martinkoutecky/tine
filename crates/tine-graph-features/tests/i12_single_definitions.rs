@@ -54,14 +54,14 @@ fn violations(file: &str, source: &str) -> Vec<String> {
     {
         found.push("model duplicates raw revision".to_owned());
     }
-    if ["pages.rs", "conflicts.rs", "pdf.rs"]
+    if ["pages.rs", "conflicts.rs", "pdf_graph.rs"]
         .iter()
         .any(|name| file.ends_with(name))
-        && !source.contains("crate::parsed_text::read(store,")
+        && !source.contains("tine_store::parsed_text::read(store,")
     {
         found.push("feature client bypasses shared parsed-text admission".to_owned());
     }
-    if ["pages.rs", "conflicts.rs", "pdf.rs"]
+    if ["pages.rs", "conflicts.rs", "pdf_graph.rs"]
         .iter()
         .any(|name| file.ends_with(name))
         && (source.contains("parse_input_depth_within_limit")
@@ -92,7 +92,7 @@ fn shared_answers_have_one_definition() {
         "crates/tine-store/src/query_plan.rs",
         "crates/tine-graph-features/src/journals.rs",
         "crates/tine-graph-features/src/conflicts.rs",
-        "crates/tine-graph-features/src/pdf.rs",
+        "crates/tine-ops/src/pdf_graph.rs",
     ] {
         let mut source = fs::read_to_string(root.join(file)).unwrap();
         if file.ends_with("query_plan.rs") {
@@ -150,11 +150,8 @@ fn shared_answers_have_one_definition() {
     assert!(query.contains("pub(crate) fn crumb_line("));
     let store = fs::read_to_string(root.join("crates/tine-store/src/store.rs")).unwrap();
     assert!(store.contains("fn fnv_update("));
-    let parsed =
-        fs::read_to_string(root.join("crates/tine-graph-features/src/parsed_text.rs")).unwrap();
-    assert!(
-        parsed.contains("pub(crate) fn read(") && parsed.contains("headline_levels_within_limit")
-    );
+    let parsed = fs::read_to_string(root.join("crates/tine-store/src/parsed_text.rs")).unwrap();
+    assert!(parsed.contains("pub fn read(") && parsed.contains("headline_levels_within_limit"));
 }
 
 #[test]

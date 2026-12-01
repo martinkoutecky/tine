@@ -27,7 +27,7 @@ it("keeps names in order and resolves only the chosen definition when Edit is cl
   vi.spyOn(backend(), "listTemplateNames").mockResolvedValue(["Daily", "Weekly", "Daily"]);
   const bodies = vi.spyOn(backend(), "listTemplates").mockResolvedValue([{ name: "Weekly", page: "Plans", kind: "page", blocks: [] }]);
   const write = vi.spyOn(backend(), "setDefaultJournalTemplate").mockResolvedValue(undefined);
-  const open = vi.spyOn(current(), "openPage").mockImplementation(() => {});
+  const open = vi.spyOn(current(), "openPageTarget").mockImplementation(() => {});
   const host = document.createElement("div"); document.body.append(host);
   const dispose = render(() => <Settings />, host);
   try {
@@ -39,7 +39,7 @@ it("keeps names in order and resolves only the chosen definition when Edit is cl
     await vi.waitFor(() => expect(write).toHaveBeenCalledWith("Weekly"));
     expect(bodies).not.toHaveBeenCalled();
     host.querySelector<HTMLButtonElement>(".settings-jtmpl .settings-link")!.click();
-    await vi.waitFor(() => expect(open).toHaveBeenCalledWith("Plans", "page"));
+    await vi.waitFor(() => expect(open).toHaveBeenCalledWith({ name: "Plans", pageKind: "page" }));
     expect(bodies.mock.calls).toEqual([["Weekly"]]);
   } finally { dispose(); }
 });
@@ -48,7 +48,7 @@ it("refreshes the names when Edit finds the chosen definition gone", async () =>
   setGraphMeta({ root: "/tmp/template-names-gone", default_journal_template: "Daily" } as GraphMeta);
   const names = vi.spyOn(backend(), "listTemplateNames").mockResolvedValueOnce(["Daily"]).mockResolvedValue([]);
   vi.spyOn(backend(), "listTemplates").mockResolvedValue([]);
-  const open = vi.spyOn(current(), "openPage").mockImplementation(() => {});
+  const open = vi.spyOn(current(), "openPageTarget").mockImplementation(() => {});
   const host = document.createElement("div"); document.body.append(host);
   const dispose = render(() => <Settings />, host);
   try {
@@ -65,7 +65,7 @@ it("reports Edit read failures and ignores an Edit result after the selection ch
   setGraphMeta({ root: "/tmp/template-names-late", default_journal_template: "Daily" } as GraphMeta);
   vi.spyOn(backend(), "listTemplateNames").mockResolvedValue(["Daily", "Weekly"]);
   const bodies = vi.spyOn(backend(), "listTemplates").mockRejectedValueOnce(new Error("io:PermissionDenied"));
-  const open = vi.spyOn(current(), "openPage").mockImplementation(() => {});
+  const open = vi.spyOn(current(), "openPageTarget").mockImplementation(() => {});
   const host = document.createElement("div"); document.body.append(host);
   const dispose = render(() => <Settings />, host);
   try {

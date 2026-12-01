@@ -3,7 +3,7 @@ import { createSignal } from "solid-js";
 import { render } from "solid-js/web";
 import { QueryDisplay } from "./QueryDisplay";
 import { ValueEditor } from "./querySheetParts";
-import type { RegistryRow, ViewSettings } from "../editor/queryIr";
+import type { RegistryRow, ViewSettings } from "../query/queryIr";
 
 afterEach(() => { document.body.replaceChildren(); vi.restoreAllMocks(); });
 

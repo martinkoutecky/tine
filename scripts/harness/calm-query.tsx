@@ -10,8 +10,8 @@ import { initParser } from "../../src/render/parse";
 import { setDoc } from "../../src/document/model";
 import { current } from "../../src/navigation";
 import { Block } from "../../src/components/Block";
-import type { Filter, ParsedQuery, QueryResult } from "../../src/editor/queryIr";
-import { propertyFilter, taskFilter } from "../../src/editor/queryBuilder";
+import type { Filter, ParsedQuery, QueryResult } from "../../src/query/queryIr";
+import { propertyFilter, taskFilter } from "../../src/query/queryBuilder";
 
 await initParser();
 const params = new URLSearchParams(location.search);

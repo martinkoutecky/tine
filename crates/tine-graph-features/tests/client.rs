@@ -34,9 +34,10 @@ mod fs {
     }
 }
 
-use tine_graph_features::{config, conflicts, guide, journals, pages, pdf};
+use tine_graph_features::{config, conflicts, guide, journals, pages};
 use tine_ops::assets;
 use tine_ops::pdf::{Highlight, Position, Rect};
+use tine_ops::pdf_graph as pdf;
 use tine_store::{Area, Content, Day, FaultPoint, Store};
 
 fn assert_disk_tree(root: &std::path::Path, test: &str, case: &str) {
@@ -140,7 +141,7 @@ fn source_scan_guard_clients_touch_no_path() {
             "pages/merge_payload",
             include_str!("../src/pages/merge_payload.rs"),
         ),
-        ("pdf", include_str!("../src/pdf.rs")),
+        ("pdf", include_str!("../../tine-ops/src/pdf_graph.rs")),
         ("guide", include_str!("../src/guide.rs")),
         ("print", include_str!("../src/print.rs")),
         ("publish", include_str!("../src/publish.rs")),

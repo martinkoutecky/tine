@@ -45,7 +45,7 @@ import { APP_IOS_DISPLAY_NAME } from "./appIdentity";
 import { primeQuickShareGate } from "./quickShareGate";
 import { setGraphConfigProblem } from "./graphConfig";
 import { pref, setPref } from "./prefs";
-import { current as currentRouter } from "./navigation";
+import { open } from "./navigation";
 
 
 /** Apply the store's fresh config snapshot without reopening the graph. A
@@ -979,7 +979,7 @@ export async function createNewGraph(): Promise<LoadGraphPathOutcome> {
   const loadedOwner = bindingOwner();
   await seedTodayJournal();
   if (!loadedOwner()) return { kind: "aborted" };
-  currentRouter().openPage("Welcome to Tine", "page"); // land on the tour, not the empty journal feed
+  open({ name: "Welcome to Tine", pageKind: "page" }); // land on the tour, not the empty journal feed
   return loaded;
 }
 

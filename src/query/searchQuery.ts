@@ -1,4 +1,4 @@
-import { msg, render, t } from "../i18n";
+import { msg, render, t } from "../i18n/index";
 // Friendly search metadata, membership and evidence come from tine-search via wasm.
 // Initialize the app parser before calling this synchronous door. Parsing costs
 // O(query bytes + bounded compilation); membership O(text × terms); evidence

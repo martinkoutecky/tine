@@ -7,7 +7,7 @@
 // OG Logseq's own publishing skips it, plus one overview block listing every definition. Definitions are
 // appended through the document layer's single capture writer; nothing here writes a file.
 import type { Format } from "./types";
-import type { Query } from "./editor/queryIr";
+import type { Query } from "./query";
 import { backend } from "./backend";
 import { bindingCurrent, captureBinding } from "./binding";
 import { createPage, exportsPage } from "./document";

@@ -56,13 +56,13 @@ import { WelcomeLayer } from "./components/Welcome";
 import { FailureBoundary } from "./components/FailureBoundary";
 import { flushSession, sameRoute, type PaneRouter, type PdfRoute, type QueryRoute } from "./router";
 import { openJournalsFromClick } from "./journalsNavigation";
-import { current as currentRouter, linkAuxClick, middleClickMouseDown } from "./navigation";
+import { current as currentRouter, linkAuxClick, middleClickMouseDown, open } from "./navigation";
 import { theme, toggleTheme, sidebarOpen, toggleSidebar, rightSidebarOpen, toggleRightSidebar, openSwitcher, sidebarWidth, openSettings, settingsOpen, welcomeOpen, closeWelcome, shortcutOverrides, wideMode, documentMode, focusMode, dimInactiveBlocks, exitFocusMode, installPaneTracker, refreshSyncConflicts, graphTransitioning, setGraphTransitioning, activeDrawer, completeActiveLeftNavigation, dismissMobileDrawer, setLeftSidebarOpen } from "./ui";
 import { openShareDialog } from "./shareState";
 import { graphMeta, firstLoadDone, setFirstLoadDone, graphEpoch, setStartupOpenFailure } from "./graphSession";
 import { applyGraphChange, installAliasDraftRouteHandler, installExternalChangeUiHandler } from "./document";
 
-installAliasDraftRouteHandler((name, kind) => currentRouter().openPage(name, kind));
+installAliasDraftRouteHandler((name, kind) => open({ name, pageKind: kind }));
 import { pushToast } from "./toasts";
 import { RootRecoveryNotice } from "./components/RootRecoveryNotice";
 import { OwnerProtectionNotice } from "./components/OwnerProtectionNotice";
@@ -247,7 +247,7 @@ installExternalChangeUiHandler(() => {
         if (p.route.kind === "page" && p.route.name === name && allPaneIds().includes(p.paneId)
           && sameRoute(p.router.route(), p.route)) {
           if (p.router.canGoBack()) p.router.goBack();
-          else if (!closePane(p.paneId)) p.router.openJournals({ inPlace: true });
+          else if (!closePane(p.paneId)) open({ kind: "journals" }, "here", { router: p.router, inPlace: true });
         }
       }
     },
@@ -758,7 +758,7 @@ export function App(): JSX.Element {
         if (!hash) break;
         try {
           const current = focusedSurfaceOwner(() => alive && hash === window.location.hash);
-          await openPublishedPermalink(hash, currentRouter(), backend(), linkTarget, current);
+          await openPublishedPermalink(hash, currentRouter(), backend(), linkTarget, open, current);
         } catch { console.error("published permalink unavailable"); }
         if (hash === window.location.hash) break;
       }
@@ -790,7 +790,7 @@ export function App(): JSX.Element {
       const id = ++request;
       const hash = window.location.hash;
       const current = focusedSurfaceOwner(() => id === request && hash === window.location.hash);
-      void openPublishedPermalink(hash, currentRouter(), backend(), linkTarget, current)
+      void openPublishedPermalink(hash, currentRouter(), backend(), linkTarget, open, current)
         .catch(() => console.error("published permalink unavailable"));
     };
     window.addEventListener("hashchange", onHash);

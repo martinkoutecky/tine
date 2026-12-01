@@ -1,7 +1,7 @@
 import type { FieldValue } from "./fields";
 import { t } from "../i18n";
 import { isoDatePrefix, sheetNumber } from "./typed";
-import type { QueryAggFn } from "../editor/queryAggregate";
+import type { QueryAggFn } from "../query";
 
 export type AggregateFn =
   | "sum"

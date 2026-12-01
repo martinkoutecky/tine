@@ -13,10 +13,10 @@ import { current as currentRouter } from "../navigation";
 import { journalTitle } from "../journal";
 import type { QueryExecution, QueryHit, RefGroup } from "../types";
 import { editingId, startEditing, endEdit } from "../editorController";
-import type { ParsedQuery, QueryResult, QueryTextDialect, Source } from "../editor/queryIr";
+import type { ParsedQuery, QueryResult, QueryTextDialect, Source } from "../query/queryIr";
 import { blockRunResult } from "../tests/queryReadingsTestkit";
-import { searchFilter, taskFilter } from "../editor/queryBuilder";
-import { readEdnOptions } from "../editor/edn";
+import { searchFilter, taskFilter } from "../query/queryBuilder";
+import { readEdnOptions } from "../query/edn";
 import { resetSharedQueryResultsForTests } from "../queryResultCache";
 import { bumpDataRev, bumpGraphEpoch } from "../graphSession";
 import { QueryMacro } from "./Macro";
@@ -1628,7 +1628,7 @@ describe("QueryMacro through query_parse + query_run", () => {
       current_page_input: true,
     }));
     const run = vi.spyOn(backend(), "queryRun").mockResolvedValue(emptyRun());
-    currentRouter().openJournals();
+    currentRouter().openRoute({ kind: "journals" });
     const { dispose } = mount(() => <Block id="query" />);
     try {
       // No routed page and no configured home: OG falls back to today.

@@ -15,7 +15,7 @@ import { pageByName, resetStore, undo } from "../document";
 import { editingId, endEdit, startEditing } from "../editorController";
 import { installKeybindings } from "../keybindings";
 import { resetSharedQueryResultsForTests } from "../queryResultCache";
-import type { ParsedQuery } from "../editor/queryIr";
+import type { ParsedQuery } from "../query/queryIr";
 import type { RefGroup } from "../types";
 import { blockRunResult } from "../tests/queryReadingsTestkit";
 import { editorIn } from "../tests/editorDriver";

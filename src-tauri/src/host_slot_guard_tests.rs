@@ -3,7 +3,7 @@
 //! waits for the write lock, a nested read waits for the restore, which waits
 //! for the outer read. Every guard is therefore one statement's temporary,
 //! `slot.host_slot()?.running()`, passed straight to a `tine_graph_features`
-//! writer (a crate that cannot name the slot), and nothing else that
+//! or `tine_ops` writer (crates that cannot name the slot), and nothing else that
 //! statement runs (closures, callbacks, chained calls) reaches a function
 //! that takes the slot's host lock. Exemplar: `commands.rs` `merge_pages`.
 //!
@@ -216,7 +216,8 @@ fn violations(files: &[(String, String)], feature_module: &dyn Fn(&str) -> bool)
             let segments: Vec<&str> = callee.split("::").collect();
             let module = segments.len().checked_sub(2).map(|i| segments[i]);
             if !module.is_some_and(feature_module)
-                || !(segments[0] == "tine_graph_features" || Some(segments[0]) == module)
+                || !(matches!(segments[0], "tine_graph_features" | "tine_ops")
+                    || Some(segments[0]) == module)
             {
                 found.push(format!(
                     "{site}: the guard is passed to {callee:?}, not a tine_graph_features writer"
@@ -282,8 +283,16 @@ fn under_the_gate(acquirers: &BTreeSet<String>, site: &str, rest: &str, found: &
 }
 
 fn feature_modules() -> impl Fn(&str) -> bool {
-    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../crates/tine-graph-features/src");
-    move |module| dir.join(format!("{module}.rs")).is_file()
+    let app = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let dirs = [
+        "../crates/tine-graph-features/src",
+        "../crates/tine-ops/src",
+    ]
+    .map(|dir| app.join(dir));
+    move |module| {
+        dirs.iter()
+            .any(|dir| dir.join(format!("{module}.rs")).is_file())
+    }
 }
 
 #[test]
@@ -310,6 +319,7 @@ fn no_call_path_reacquires_the_host_slot_while_holding_it() {
     let features = app.join("../crates/tine-graph-features/src");
     let mut feature_files = Vec::new();
     production_files(&features, &mut feature_files);
+    production_files(&app.join("../crates/tine-ops/src"), &mut feature_files);
     for (file, source) in files[owner_start..].iter().chain(&feature_files) {
         assert!(
             !source.contains("host_slot") && !source.contains("GraphSlot"),

@@ -35,7 +35,8 @@ import { setColumnWidth } from "../sheet/mutations";
 import { SHEET_CELL_HIDE, splitProps } from "../editor/properties";
 import { forbidsEditEntry } from "../editor/editTargets";
 import { editingId, editingOwner, startEditing } from "../editorController";
-import { openSheetContextMenu, zoomInto } from "../ui";
+import { openSheetContextMenu } from "../ui";
+import { open } from "../navigation";
 import { blockBackgroundColor } from "../blockColors";
 import { Editor, SurfaceContext } from "./Block";
 import { Rendered, detectMacro } from "./Rendered";
@@ -844,7 +845,7 @@ function SheetBlock(props: {
                 class="bullet-container sheet-nested-bullet"
                 onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); }}
                 onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); }}
-                onClick={(e) => { e.stopPropagation(); zoomInto(props.id); }}
+                onClick={(e) => { e.stopPropagation(); open(props.id); }}
               >
                 <span class="bullet" />
               </span>

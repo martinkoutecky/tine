@@ -11,8 +11,9 @@ vi.mock("./document", () => ({
   node: () => ({ page: save.page }),
   pageInstanceGeneration: () => save.instance,
   isDirty: () => save.dirty, isSaving: () => save.saving,
-  isConflicted: () => save.conflict, pendingDataRevision: () => save.pending,
+  isConflicted: () => save.conflict,
 }));
+vi.mock("./changeKeys", async (original) => ({ ...await original<typeof import("./changeKeys")>(), pendingDataRevision: () => save.pending }));
 const disposals: (() => void)[] = [];
 afterEach(() => {
   disposals.splice(0).forEach((dispose) => dispose());

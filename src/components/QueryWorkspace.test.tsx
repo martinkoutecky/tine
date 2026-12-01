@@ -4,7 +4,7 @@ import { createSignal } from "solid-js";
 import { render } from "solid-js/web";
 import { tabRoute, type PaneRouter, type QueryRoute } from "../router";
 import type { QueryExecution, ResolvedPage } from "../types";
-import type { Query } from "../editor/queryIr";
+import type { Query } from "../query/queryIr";
 import {
   clearTransientLayersForTest,
   dismissTopTransient,

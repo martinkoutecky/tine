@@ -78,7 +78,7 @@ afterEach(async () => {
   setRecentPages([]);
   resetLeftSidebarSections();
   resetTabsToJournals();
-  current().openJournals();
+  current().openRoute({ kind: "journals" });
   document.body.innerHTML = "";
   localStorage.clear();
   vi.restoreAllMocks();
@@ -109,7 +109,7 @@ describe("left-sidebar row hitbox (GH #468)", () => {
     try {
       clickRow(rows()[1]!);
       expect(current().route()).toMatchObject({ kind: "page", name: "Beta" });
-      current().openJournals();
+      current().openRoute({ kind: "journals" });
       clickTitle(rows()[1]!);
       expect(current().route()).toMatchObject({ kind: "page", name: "Beta" });
     } finally {
@@ -124,7 +124,7 @@ describe("left-sidebar row hitbox (GH #468)", () => {
       const row = root.querySelector<HTMLElement>("#sidebar-recent-list .nav-page")!;
       clickRow(row);
       expect(current().route()).toMatchObject({ kind: "page", name: "Recent destination" });
-      current().openJournals();
+      current().openRoute({ kind: "journals" });
       clickTitle(row);
       expect(current().route()).toMatchObject({ kind: "page", name: "Recent destination" });
     } finally {
@@ -146,7 +146,7 @@ describe("left-sidebar row hitbox (GH #468)", () => {
       const row = root.querySelector<HTMLElement>(".nav-all-pages-open")!;
       clickRow(row);
       expect(current().route()).toMatchObject({ kind: "all-pages" });
-      current().openJournals();
+      current().openRoute({ kind: "journals" });
       clickTitle(row);
       expect(current().route()).toMatchObject({ kind: "all-pages" });
     } finally {

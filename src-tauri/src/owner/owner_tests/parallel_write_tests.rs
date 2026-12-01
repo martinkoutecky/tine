@@ -308,7 +308,7 @@ fn write_with_outside_changes(graph: &Graph, changes: usize) -> Result<Value, St
     let page = tine_store::PageId::from("pages/a.md");
     let mut left = changes;
     let mut count = 0;
-    let result = super::super::write::write_page(
+    let result = tine_owner::write::write_page(
         &slot,
         &page,
         tine_store::EditKind::SaveBlock,
@@ -323,7 +323,7 @@ fn write_with_outside_changes(graph: &Graph, changes: usize) -> Result<Value, St
             }
             let mut next = doc.clone();
             next.blocks[0].raw = format!("{} cli", next.blocks[0].raw);
-            Ok(super::super::write::Planned {
+            Ok(tine_owner::write::Planned {
                 doc: next,
                 changed: vec![vec![0]],
             })
@@ -364,8 +364,9 @@ fn gh842_a_write_past_its_wait_in_line_is_page_busy_and_writes_nothing() {
     let before = disk(&graph, "pages/a.md");
     let read = verb(&slot, "page.show", json!({ "name": "a" })).unwrap();
     let second = format!("a/{}", block_handle(&read, 1));
-    let wedged = super::super::write::page_turn(&slot, &tine_store::PageId::from("pages/a.md"))
-        .unwrap_or_else(|_| panic!("the line is empty"));
+    let wedged =
+        tine_owner::write::page_turn(slot.as_ref(), &tine_store::PageId::from("pages/a.md"))
+            .unwrap_or_else(|_| panic!("the line is empty"));
     let mut conn = graph.connect();
     for (name, args) in [
         ("block.add", json!({ "page": "a", "content": "- late" })),
@@ -401,15 +402,15 @@ fn gh842_rename_and_delete_resolve_their_name_in_their_turn() {
         .iter()
         .enumerate()
     {
-        let wedged =
-            super::super::write::graph_turn(&slot).unwrap_or_else(|_| panic!("the line is empty"));
+        let wedged = tine_owner::write::graph_turn(slot.as_ref())
+            .unwrap_or_else(|_| panic!("the line is empty"));
         let (added, moved) = std::thread::scope(|scope| {
             let add = scope.spawn(|| {
                 graph
                     .connect()
                     .call("block.add", json!({ "page": name, "content": "- first" }))
             });
-            while super::super::write::tests_line_len(&slot) < 2 {
+            while tine_owner::write::tests_line_len(slot.as_ref()) < 2 {
                 std::thread::yield_now();
             }
             let moved = scope.spawn(|| {
@@ -424,7 +425,7 @@ fn gh842_rename_and_delete_resolve_their_name_in_their_turn() {
                         .call("page.delete", json!({ "name": name, "yes": true }))
                 }
             });
-            while super::super::write::tests_line_len(&slot) < 3 {
+            while tine_owner::write::tests_line_len(slot.as_ref()) < 3 {
                 std::thread::yield_now();
             }
             drop(wedged);

@@ -9,7 +9,7 @@ import { initParser } from "../../src/render/parse";
 import { setDoc, doc } from "../../src/document/model";
 import { current } from "../../src/navigation";
 import { Block } from "../../src/components/Block";
-import type { ParsedQuery, QueryResult } from "../../src/editor/queryIr";
+import type { ParsedQuery, QueryResult } from "../../src/query/queryIr";
 
 await initParser();
 const ids = ["default", "missing", "grouped"];

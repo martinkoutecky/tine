@@ -1,7 +1,7 @@
 import type { Block as AstBlock, Format } from "./ast";
 import { parseBody } from "./facets";
 import { query_edn_json } from "./wasm/lsdoc_wasm.js";
-import { queryListOptions, type QueryListOptions } from "../editor/queryListOptions";
+import { queryListOptions, type QueryListOptions } from "../query";
 
 // The BEGIN_QUERY recognizer, free of components so non-rendering callers (the find-in-page host
 // inventory) can ask it without loading the renderer; components/BeginQuery.tsx renders its answer.

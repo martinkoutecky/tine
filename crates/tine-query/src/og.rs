@@ -8,7 +8,7 @@
 //! `build-all-page-tags` (`:322-325`), and the `blocks?` anchor rule
 //! (`:388-393`). The serializer lives in [`super::print`]; its escaping and
 //! single-child `and` simplification were transcribed from `toDsl` in
-//! `src/editor/queryBuilder.ts` (up to `52cb16fe`). String operands use the
+//! `src/query/queryBuilder.ts` (up to `52cb16fe`). String operands use the
 //! shared EDN decoder, as OG's `parse` uses `reader/read-string` (L7s1-03).
 //!
 //! **The unknown head no longer truncates.** OG's `build-query` returns `nil`

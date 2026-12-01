@@ -1,8 +1,8 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use tine_graph_features::pdf;
 use tine_ops::pdf::{Highlight, Position, Rect};
+use tine_ops::pdf_graph as pdf;
 use tine_store::Store;
 
 fn store(root: &Path) -> std::sync::Arc<Store> {

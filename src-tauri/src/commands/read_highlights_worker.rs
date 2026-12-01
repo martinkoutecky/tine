@@ -7,7 +7,7 @@ pub(super) async fn read(
     pdf: String,
 ) -> Result<Vec<tine_ops::pdf::Highlight>, String> {
     run(move || {
-        tine_graph_features::pdf::read_highlights_checked(&slot.store, &pdf)
+        tine_ops::pdf_graph::read_highlights_checked(&slot.store, &pdf)
             .map_err(super::feature_pdf_error)
     })
     .await

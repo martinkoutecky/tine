@@ -18,7 +18,7 @@ import {
   builderRoot,
   filterLabel,
   removeAt,
-} from "../editor/queryBuilder";
+} from "../query";
 import type {
   Anchor,
   Diagnostic,
@@ -30,7 +30,7 @@ import type {
   RegistryRow,
   Span,
   ViewSettings,
-} from "../editor/queryIr";
+} from "../query";
 import {
   QuerySentence,
   QuerySheet,
@@ -529,7 +529,7 @@ export function QueryBuilder(props: {
   onStale?: (stale: boolean) => void;
   blockId?: string;
   /** The bindings a live preview runs under (the block's own run uses the same). */
-  previewContext?: () => import("../editor/queryIr").ExecutionContext | undefined;
+  previewContext?: () => import("../query").ExecutionContext | undefined;
   /** The macro's "pages and blocks" choice (GH #619 item 9); absent on the workspace. */
   both?: import("./querySheetParts").BothKindsControl;
   parentTransientId?: string;

@@ -1,16 +1,16 @@
 //! Feature page writes run as operations on the binding's page host.
 //! Every writer needs a running host and uses `operation`.
 //! Each refusal's in-scope scenario: `docs/storage-contract.md` I-8, row
-//! `tine-graph-features::retained`.
+//! `tine-store::host_write`.
 
+use crate::io_error::{retry_on_conflict, why_error};
+use crate::{ApplyRefusal, HostOp, Input, PageHost, PageId};
 use std::io;
-use tine_store::io_error::{retry_on_conflict, why_error};
-use tine_store::{ApplyRefusal, HostOp, Input, PageHost, PageId};
 
 /// The pages among `files`, for a writer whose key set is its arguments.
-pub(crate) fn pages<'a>(
-    store: &tine_store::Store,
-    files: impl IntoIterator<Item = &'a tine_store::FileId>,
+pub fn pages<'a>(
+    store: &crate::Store,
+    files: impl IntoIterator<Item = &'a crate::FileId>,
 ) -> Vec<PageId> {
     files
         .into_iter()
@@ -19,7 +19,7 @@ pub(crate) fn pages<'a>(
 }
 
 /// The refusal of a flush-first writer whose page cannot be saved.
-pub(crate) fn unsaved(page: &str) -> io::Error {
+pub fn unsaved(page: &str) -> io::Error {
     io::Error::new(
         io::ErrorKind::WouldBlock,
         format!("“{page}” has changes Tine could not save. Save or discard them, then try again."),
@@ -38,7 +38,7 @@ impl std::error::Error for Replan {}
 /// Preserve the admission refusal's type through io::Error so a rename
 /// can retain its own busy wording without recognizing message text.
 #[derive(Debug)]
-pub(crate) struct Busy(String);
+pub struct Busy(String);
 impl std::fmt::Display for Busy {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str(&self.0)
@@ -48,20 +48,20 @@ impl std::error::Error for Busy {}
 
 /// Preflight conflicts consume the same bounded retry as admission's Changed.
 /// Other Why values keep the refusal mapping of a non-page transaction.
-pub(crate) fn plan(tx: tine_store::PagePlan<'_>) -> io::Result<HostOp> {
+pub fn plan(tx: crate::PagePlan<'_>) -> io::Result<HostOp> {
     tx.plan().map_err(|why| match why {
-        tine_store::Why::Conflict { .. } => io::Error::new(io::ErrorKind::WouldBlock, Replan),
-        tine_store::Why::Failed(error) if error.kind == io::ErrorKind::WouldBlock => {
+        crate::Why::Conflict { .. } => io::Error::new(io::ErrorKind::WouldBlock, Replan),
+        crate::Why::Failed(error) if error.kind == io::ErrorKind::WouldBlock => {
             io::Error::new(error.kind, Busy(error.message))
         }
         why => why_error(why),
     })
 }
 
-// Run once on this thread between `operation`'s flush and its first plan.
-#[cfg(test)]
+#[cfg(any(test, feature = "test-faults"))]
 thread_local! {
-    pub(crate) static AFTER_FLUSH: std::cell::RefCell<Option<Box<dyn FnOnce()>>> =
+    /// Run once on this thread between `operation`'s flush and its first plan (tests only).
+    pub static AFTER_FLUSH: std::cell::RefCell<Option<Box<dyn FnOnce()>>> =
         std::cell::RefCell::new(None);
 }
 
@@ -80,7 +80,7 @@ thread_local! {
 /// plans again. `Refuse` saves nothing: unsaved input on a planned page
 /// refuses the operation (`apply`). Finding B: no message claims more than
 /// its evidence.
-pub(crate) fn operation(
+pub fn operation(
     host: &PageHost,
     input: Input,
     pages: &[PageId],
@@ -95,7 +95,7 @@ pub(crate) fn operation(
         host.flush_input(pages).map_err(fail)?;
         saved.extend_from_slice(pages);
     }
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-faults"))]
     if let Some(run) = AFTER_FLUSH.with(|hook| hook.borrow_mut().take()) {
         run();
     }
@@ -129,6 +129,12 @@ pub(crate) fn operation(
     })
 }
 
+/// The error a writer of `what` meets when the host is busy with its pages (a test oracle).
+#[cfg(any(test, feature = "test-faults"))]
+pub fn busy_refusal(what: &str) -> io::Error {
+    refusal_error(ApplyRefusal::Busy, what, &|_| unreachable!())
+}
+
 fn refusal_error(
     refusal: ApplyRefusal,
     what: &str,
@@ -147,7 +153,7 @@ fn refusal_error(
         ApplyRefusal::Unsaved(page) => refused(page.as_str()),
         // Another operation, a rename or a path lock held the
         // pages past OPERATION_WAIT, or a rename held them past a flush's
-        // deadline: not only a rename (REVIEW P2 round 2, finding 3).
+        // deadline: not only a rename.
         ApplyRefusal::Busy => io::Error::new(
             io::ErrorKind::WouldBlock,
             Busy(format!("Tine is still finishing another change to these pages, so {what} did not start. Try again in a moment.")),
@@ -218,19 +224,5 @@ mod tests {
         assert!(ordinary
             .to_string()
             .contains("Tine keeps trying to finish it"));
-    }
-
-    #[test]
-    fn busy_host_rename_keeps_its_existing_refusal_wording() {
-        let refusal = || refusal_error(ApplyRefusal::Busy, "the rename", &|_| unreachable!());
-        let err = crate::pages::rename_operation_error(refusal());
-        assert_eq!(err.kind(), io::ErrorKind::WouldBlock);
-        assert_eq!(
-            err.to_string(),
-            "Another rename of these pages is still finishing; try again in a moment."
-        );
-        // Other operation writers keep their existing refusal wording.
-        assert_eq!(refusal_error(ApplyRefusal::Busy, "the merge", &|_| unreachable!()).to_string(),
-            "Tine is still finishing another change to these pages, so the merge did not start. Try again in a moment.");
     }
 }

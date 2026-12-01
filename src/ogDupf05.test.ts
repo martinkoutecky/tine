@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { pageIdentityKey } from "./pageIdentity";
-import { canonicalGroupField, normalizeQueryDisplayDraft } from "./editor/queryViewProperties";
+import { canonicalGroupField } from "./query/queryViewProperties";
+import { normalizeQueryDisplayDraft } from "./query/queryDisplayDraft";
 
 describe("OG-DUPF05 native Unicode name and group policy", () => {
   it("resolves frontend page identity with Rust whitespace, case, slashes and NFC", () => {

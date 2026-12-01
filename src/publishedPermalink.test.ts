@@ -3,6 +3,7 @@ import {
   openPublishedPermalink, publishedPermalinkForWorkspace, publishedPermalinkHash, setQuickSharePrefix,
 } from "./publishedPermalink";
 import { createPaneRouter } from "./router";
+import { open as openTarget } from "./navigation";
 
 const holder = vi.hoisted(() => ({ api: null as unknown }));
 vi.mock("./backend", () => ({ backend: () => holder.api }));
@@ -18,7 +19,7 @@ async function fixture(files: Record<string, string>) {
   await vi.waitFor(() => expect(allPages()).toBeDefined());
   const router = createPaneRouter();
   const openHash = (hash: string, paneRouter = router, current = () => true) =>
-    openPublishedPermalink(hash, paneRouter, api, linkTarget, current);
+    openPublishedPermalink(hash, paneRouter, api, linkTarget, openTarget, current);
   const open = (target: Parameters<typeof publishedPermalinkHash>[0], current = () => true) =>
     openHash(publishedPermalinkHash(target), router, current);
   return { router, open, openHash };
