@@ -1,4 +1,4 @@
-//! The graph's owner protocol, read verbs and block handles. A process becomes or
+//! The graph's owner protocol, verbs and block handles. A process becomes or
 //! reaches the one owner of a graph's page host, the app or a headless
 //! `tine serve`, holding the graph's owner lock and answering the command
 //! line on a per-user endpoint. The app's lease dispatches through [`Answer`].
@@ -10,6 +10,9 @@
 //! - `lease`: lock plus endpoint, kept with the host;
 //! - `client`: the command line's side (desktop only): discovery and handover.
 
+pub mod add;
+mod arena;
+pub mod claimants;
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 pub mod client;
 mod command_name;
@@ -21,6 +24,8 @@ pub mod handles;
 pub mod lease;
 pub mod lock;
 pub mod namespace;
+pub mod op_counts;
+pub mod properties;
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 pub mod query_export;
 pub mod verbs;
@@ -29,6 +34,7 @@ pub mod windows;
 #[cfg(windows)]
 pub mod windows_security;
 pub mod wire;
+pub mod write;
 
 use serde_json::Value;
 

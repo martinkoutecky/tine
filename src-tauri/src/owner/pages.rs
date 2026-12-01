@@ -6,12 +6,13 @@ use tine_core::block_regions::{self, Edit};
 use tine_core::model::{Format, PageDto};
 use tine_store::{EditKind, HostReadError, PageId, PageOperation};
 
-use super::verbs::{graph_load_failed, rename_source, resolve_write_page, Named};
-use super::write::{self, apply_refused, host_failed, refused, store_refused, Planned};
+use super::verbs::graph_load_failed;
 use crate::state::GraphSlot;
+use tine_owner::claimants::{plan_view, rename_source, resolve_write_page, Named};
 use tine_owner::handles::{block_at_mut, parse_handle, resolve_on};
-use tine_owner::verbs::{check_uuid, parse, whole_graph};
+use tine_owner::verbs::{check_uuid, parse, whole_graph, Binding};
 use tine_owner::wire::{ok, ErrorBody};
+use tine_owner::write::{self, apply_refused, refused, store_refused, Flushed, Planned};
 
 #[derive(Deserialize)]
 struct PageArgs {
@@ -61,27 +62,24 @@ pub(super) fn create_named_page(slot: &GraphSlot, args: &Value) -> Result<Value,
 }
 
 fn flush_window(slot: &GraphSlot, page: Option<&str>) -> Result<(), ErrorBody> {
-    if let Some(window) = slot.window.get() {
-        let result = match page {
-            Some(name) => window.flush_page(name),
-            None => window.flush_all(),
-        };
-        match result {
-            super::window::Flushed::Saved => {}
-            super::window::Flushed::Unsaved => {
-                return Err(refused(
-                    "unsaved",
-                    None,
-                    "the window has text it could not save; save or discard the remaining edits and try again",
-                ))
-            }
-            super::window::Flushed::NoAnswer => {
-                return Err(refused(
-                    "page-busy",
-                    None,
-                    "the window did not save its typed text in time; check the pending edits and try again",
-                ))
-            }
+    let Some(result) = slot.flush_window(page) else {
+        return Ok(());
+    };
+    match result {
+        Flushed::Saved => {}
+        Flushed::Unsaved => {
+            return Err(refused(
+                "unsaved",
+                None,
+                "the window has text it could not save; save or discard the remaining edits and try again",
+            ))
+        }
+        Flushed::NoAnswer => {
+            return Err(refused(
+                "page-busy",
+                None,
+                "the window did not save its typed text in time; check the pending edits and try again",
+            ))
         }
     }
     Ok(())
@@ -102,9 +100,9 @@ pub(super) fn delete_named_page(slot: &GraphSlot, args: &Value) -> Result<Value,
     // after the commands ahead of it have landed (GH #842).
     let _turn = write::graph_turn(slot)?;
     // Unlike a read's preferred claimant, a mutation must not choose among
-    // twins (`verbs::write_claimant`, CLI-DUPNAME), including one on disk the
+    // twins (`claimants::write_claimant`, CLI-DUPNAME), including one on disk the
     // watcher has not published.
-    let planned = super::verbs::plan_view(slot)?;
+    let planned = plan_view(slot)?;
     let page = resolve_write_page(slot, &planned, &args.name)?;
     if run.is_some() {
         super::git_run::check_page(slot, &page)?;
@@ -112,21 +110,21 @@ pub(super) fn delete_named_page(slot: &GraphSlot, args: &Value) -> Result<Value,
     let canonical = slot
         .store
         .page(&page)
-        .map_err(|e| store_refused(e, &page))?
+        .map_err(|e| store_refused(slot.log(), e, &page))?
         .doc
         .name;
     flush_window(slot, Some(&canonical))?;
-    let read = crate::page_commands::with_host(slot, |host| {
+    let read = slot.with_host(|host| {
         host.flush_input(std::slice::from_ref(&page))
             .map_err(|r| apply_refused(r, &page))?;
         host.read(&page).map_err(|e| match e {
             HostReadError::Ended => tine_owner::endpoint::busy(),
-            HostReadError::Store(e) => store_refused(e, &page),
+            HostReadError::Store(e) => store_refused(slot.log(), e, &page),
         })
-    })
-    .map_err(host_failed)??;
+    })??;
     let bytes = read.bytes.ok_or_else(|| {
         store_refused(
+            slot.log(),
             tine_store::StoreError::NotFound(tine_store::PageReadSource::Disk),
             &page,
         )
@@ -134,7 +132,7 @@ pub(super) fn delete_named_page(slot: &GraphSlot, args: &Value) -> Result<Value,
     let parsed = slot
         .store
         .page_of(&page, &bytes)
-        .map_err(|e| store_refused(e, &page))?;
+        .map_err(|e| store_refused(slot.log(), e, &page))?;
     if parsed.read_only.is_some() || parsed.doc.read_only || parsed.doc.guide {
         return Err(refused(
             "read-only",
@@ -176,15 +174,13 @@ pub(super) fn delete_named_page(slot: &GraphSlot, args: &Value) -> Result<Value,
     );
     let broken = page_refs
         + tine_core::page_properties::refs_broken_by_removing(&graph.block_ref_counts(), &removed);
-    let result =
-        crate::page_commands::with_host(slot, |host| host.delete(None, &page, Some(&bytes)))
-            .map_err(host_failed)?;
+    let result = slot.with_host(|host| host.delete(None, &page, Some(&bytes)))?;
     host_deleted(result, &page)?;
     let mut reply = ok(
         "page-deleted",
         json!({"page":page.as_str(),"name":parsed.doc.name,"broken_refs":broken}),
     );
-    write::commit_if_in_run(slot, &page, Some(&bytes), None, &mut reply);
+    super::git_run::commit_if_in_run(slot, &page, Some(&bytes), None, &mut reply);
     Ok(reply)
 }
 
@@ -248,11 +244,15 @@ pub(super) fn rename_named_page(slot: &GraphSlot, args: &Value) -> Result<Value,
     // It rewrites referrers too, so no command writes the graph meanwhile, and
     // its name resolves after the commands ahead of it have landed (GH #842).
     let _turn = write::graph_turn(slot)?;
-    let page = rename_source(slot, &*super::verbs::plan_view(slot)?, &args.old)?;
+    let page = rename_source(slot, &*plan_view(slot)?, &args.old)?;
     flush_window(slot, None)?;
     let parsed = page
         .as_ref()
-        .map(|page| slot.store.page(page).map_err(|e| store_refused(e, page)))
+        .map(|page| {
+            slot.store
+                .page(page)
+                .map_err(|e| store_refused(slot.log(), e, page))
+        })
         .transpose()?;
     // The planner is asked about the name the user typed, as every request
     // check (O0, O2) is: a journal's display title can be yearless (`10-26`)
@@ -272,59 +272,60 @@ pub(super) fn rename_named_page(slot: &GraphSlot, args: &Value) -> Result<Value,
             window.renamed(&old, new, path, kind, report);
         }
     };
-    let report = crate::page_commands::with_host(slot, |host| {
-        tine_graph_features::pages::rename_or_merge_page(
-            &slot.store,
-            host,
-            typed,
-            new,
-            path,
-            None,
-            &[],
-        )
-    })
-    .map_err(host_failed)?
-    .map_err(|e| {
-        let mut body = ErrorBody::new("uncertain", e.to_string(), false);
-        if let Some(report) = tine_graph_features::pages::RenameReport::applied_before_error(&e) {
-            notify(report);
-            body.detail = Some(json!({"admitted":true,"page":path,"report":report}));
-        } else if let Some(blocked) = tine_graph_features::pages::RenameBlocked::of(&e) {
-            // The planner's refusal, before any write (O4, O5): no dialog
-            // here, so a held destination is refused, never merged.
-            return rename_refused(blocked, page.as_ref());
-        } else if let Some(blocked) = tine_graph_features::pages::RewriteBlocked::of(&e) {
-            return refused(
-                "rename-refused",
-                page.as_ref(),
-                format!("{blocked}; nothing was renamed or merged"),
-            );
-        } else if let Some(check) =
-            tine_store::io_error::CheckRefused::of(&e)
-                .cloned()
-                .or_else(|| {
-                    tine_store::io_error::MergeRefused::of(&e)
-                        .and_then(|merge| merge.check_refused())
-                })
-        {
-            // The model's check of a file the rename would write (P2, P3),
-            // before renaming: `rename-refused`, with its message. Pending
-            // edits may already have been saved by the preparation flush.
-            let mut body = refused("rename-refused", page.as_ref(), check.to_string());
-            let detail = body.detail.as_mut().expect("refused carries detail");
-            detail["guarantee"] = json!(check.guarantee);
-            detail["file"] = json!(check.file);
-            return body;
-        } else if let Some(merge) = tine_store::io_error::MergeRefused::of(&e) {
-            let mut body = refused("rename-refused", page.as_ref(), merge.to_string());
-            body.detail.as_mut().expect("refused carries detail")["file"] = json!(merge.file);
-            return body;
-        } else {
-            // Any I/O kind can also follow admission or incomplete rollback.
-            body.detail = Some(json!({"admitted":null,"page":path}));
-        }
-        body
-    })?;
+    let report = slot
+        .with_host(|host| {
+            tine_graph_features::pages::rename_or_merge_page(
+                &slot.store,
+                host,
+                typed,
+                new,
+                path,
+                None,
+                &[],
+            )
+        })?
+        .map_err(|e| {
+            let mut body = ErrorBody::new("uncertain", e.to_string(), false);
+            if let Some(report) = tine_graph_features::pages::RenameReport::applied_before_error(&e)
+            {
+                notify(report);
+                body.detail = Some(json!({"admitted":true,"page":path,"report":report}));
+            } else if let Some(blocked) = tine_graph_features::pages::RenameBlocked::of(&e) {
+                // The planner's refusal, before any write (O4, O5): no dialog
+                // here, so a held destination is refused, never merged.
+                return rename_refused(blocked, page.as_ref());
+            } else if let Some(blocked) = tine_graph_features::pages::RewriteBlocked::of(&e) {
+                return refused(
+                    "rename-refused",
+                    page.as_ref(),
+                    format!("{blocked}; nothing was renamed or merged"),
+                );
+            } else if let Some(check) =
+                tine_store::io_error::CheckRefused::of(&e)
+                    .cloned()
+                    .or_else(|| {
+                        tine_store::io_error::MergeRefused::of(&e)
+                            .and_then(|merge| merge.check_refused())
+                    })
+            {
+                // The model's check of a file the rename would write (P2, P3),
+                // before renaming: `rename-refused`, with its message. Pending
+                // edits may already have been saved by the preparation flush.
+                let mut body = refused("rename-refused", page.as_ref(), check.to_string());
+                let detail = body.detail.as_mut().expect("refused carries detail");
+                detail["guarantee"] = json!(check.guarantee);
+                detail["file"] = json!(check.file);
+                return body;
+            } else if let Some(merge) = tine_store::io_error::MergeRefused::of(&e) {
+                let mut body = refused("rename-refused", page.as_ref(), merge.to_string());
+                body.detail.as_mut().expect("refused carries detail")["file"] = json!(merge.file);
+                return body;
+            } else {
+                // Any I/O kind can also follow admission or incomplete rollback.
+                body.detail = Some(json!({"admitted":null,"page":path}));
+            }
+            body
+        })?;
     notify(&report);
     Ok(ok(
         "page-renamed",
