@@ -1,10 +1,9 @@
 import { focusOnMount } from "../focusOnMount";
-import { ownSelectionSurface, cellSel } from "../actions";
+import { ownSelectionSurface, cellSel, cellOwner, cellIsSelected, cellIsInRange } from "../actions";
 import { t, msg, render } from "../i18n";
 import { sheetSourceRows } from "../sheet/sheetRows";
 import { QueryResultTask, openQueryResult } from "./QueryResultTask";
 import { sheetClickOffset, sheetCellMenu, displayLimitThrough } from "../sheet/interactions";
-import { cellIsSelected } from "../sheet/selection";
 import { formulaReferenceName } from "../sheet/boardColumns";
 import { registerFindSheet, sheetFindChild } from "../sheet/find";
 import { renderedSheetRows, TitleBody } from "./SheetTableBody";
@@ -21,8 +20,6 @@ import { forbidsEditEntry } from "../editor/editTargets";
 import { editingId, editingOwner, prepareEditEntry, registerEditEntryGuard } from "../editorController";
 import { SheetCellContext, type SheetCellCtx } from "../sheet/context";
 import {
-  cellOwner,
-  cellIsInRange,
   cellSurfaceKey,
   handleCellSelectionKey,
   clearSelectedSheetInstance,

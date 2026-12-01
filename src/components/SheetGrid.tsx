@@ -1,8 +1,7 @@
 import { t } from "../i18n";
-import { isSelected, ownSelectionSurface, cellSel } from "../actions";
+import { isSelected, ownSelectionSurface, cellSel, cellOwner, cellIsSelected, cellIsInLegacyRange } from "../actions";
 import { registerFindSheet, sheetFindChild } from "../sheet/find";
 import { sheetClickOffset, sheetCellMenu } from "../sheet/interactions";
-import { cellIsSelected, cellIsInLegacyRange } from "../sheet/selection";
 import { For, Match, Show, Switch, createEffect, createMemo, createSignal, onCleanup, useContext, type JSX } from "solid-js";
 import { blockPageReadOnly, childIds, depthOf, formatForBlock, node as docNode } from "../document";
 import { visibleBody } from "../render/block";
@@ -17,7 +16,6 @@ import {
 import { collectAggregateColumns } from "../sheet/aggregate";
 import { SheetCellContext, type SheetCellCtx } from "../sheet/context";
 import {
-  cellOwner,
   cellSurfaceKey,
   colSeamSel,
   growSheetEdge,

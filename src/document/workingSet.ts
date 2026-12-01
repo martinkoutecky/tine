@@ -18,7 +18,6 @@ import { captureHistoryEditorContext, editingId, endEdit, restoreHistoryEditorCo
 import { existingBlockId } from "../blockIdentity";
 import { clearSeededFacets } from "../render/facets";
 import { clearParseCache } from "../render/parse";
-import { notifyModeReset } from "../modeHooks";
 import { deferExternalReload, replayDeferredExternalReloads } from "./deferredReload";
 import { isBlockMoving } from "./edits/moves";
 import { journalTitle, appNow, parseJournalTitle } from "../journal";
@@ -618,7 +617,6 @@ export function resetStore() {
   setDoc({ byId: {}, pages: [], feed: [], loaded: false });
   clearCollapseEpochs();
   endEdit("graph-switch");
-  notifyModeReset();
 }
 
 // A navigation/feed load must NOT replace a page that holds unsaved input with a
