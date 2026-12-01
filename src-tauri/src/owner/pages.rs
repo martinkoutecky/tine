@@ -6,11 +6,11 @@ use tine_core::block_regions::{self, Edit};
 use tine_core::model::{Format, PageDto};
 use tine_store::{EditKind, HostReadError, PageId, PageOperation};
 
-use super::verbs::{
-    graph_load_failed, parse, rename_source, resolve_write_page, whole_graph, Named,
-};
+use super::verbs::{graph_load_failed, rename_source, resolve_write_page, Named};
 use super::write::{self, apply_refused, host_failed, refused, store_refused, Planned};
 use crate::state::GraphSlot;
+use tine_owner::handles::{block_at_mut, parse_handle, resolve_on};
+use tine_owner::verbs::{check_uuid, parse, whole_graph};
 use tine_owner::wire::{ok, ErrorBody};
 
 #[derive(Deserialize)]
@@ -370,7 +370,7 @@ pub(super) fn block_reference(
     embed: bool,
 ) -> Result<Value, ErrorBody> {
     let args: RefArgs = parse(args)?;
-    let handle = write::parse_handle(&args.handle)?;
+    let handle = parse_handle(&args.handle)?;
     let page = write::handle_page(slot, &handle)?;
     let mut uuid = String::new();
     let mut reply = write::write_page(
@@ -379,9 +379,9 @@ pub(super) fn block_reference(
         EditKind::SaveBlock,
         args.rev.as_deref(),
         |doc, page| {
-            let path = write::resolve_on(doc, page, &handle, &args.handle, args.rev.is_some())?;
+            let path = resolve_on(doc, page, &handle, &args.handle, args.rev.is_some())?;
             let mut next: PageDto = doc.clone();
-            let block = write::block_at_mut(&mut next.blocks, &path).expect("resolved block");
+            let block = block_at_mut(&mut next.blocks, &path).expect("resolved block");
             let org = doc.format == Format::Org;
             let existing = block_regions::parse(&block.raw, org)
                 .id
@@ -389,7 +389,7 @@ pub(super) fn block_reference(
             uuid = existing
                 .clone()
                 .unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
-            super::verbs::check_uuid(&uuid)?;
+            check_uuid(&uuid)?;
             let owners = whole_graph(slot)?.block_pages(&uuid);
             if owners.len() > 1 {
                 return Err(ErrorBody::new(
@@ -410,7 +410,7 @@ pub(super) fn block_reference(
                 )
                 .map_err(|e| refused("kernel", Some(page), e))?;
             } else {
-                write::resolve_on(doc, page, &write::parse_handle(&uuid)?, &uuid, true)?;
+                resolve_on(doc, page, &parse_handle(&uuid)?, &uuid, true)?;
             }
             Ok(Planned {
                 doc: next,

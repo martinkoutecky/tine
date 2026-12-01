@@ -7,12 +7,14 @@ use tine_core::model::{BlockDto, Format};
 use tine_core::outline_kernel::{apply, KeySource, OutlineNode, Place, Verb};
 use tine_store::EditKind;
 
-use super::verbs::{internal, journal_day, journal_write_page, whole_graph, Diag};
+use super::verbs::{internal, journal_write_page};
 use super::write::{
-    block_at_mut, creation_turn, handle_page, outline_refused, page_turn, parse_handle, refused,
-    resolve_on, store_refused, write_page_in_turn, Planned,
+    creation_turn, handle_page, outline_refused, page_turn, refused, store_refused,
+    write_page_in_turn, Planned,
 };
 use crate::state::GraphSlot;
+use tine_owner::handles::{block_at, block_at_mut, parse_handle, resolve_on};
+use tine_owner::verbs::{journal_day, parse, whole_graph, Diag};
 use tine_owner::wire::ErrorBody;
 
 #[derive(Deserialize)]
@@ -38,7 +40,7 @@ struct Args {
 }
 
 pub(super) fn add_block(slot: &GraphSlot, args: &Value) -> Result<Value, ErrorBody> {
-    let args: Args = super::verbs::parse(args)?;
+    let args: Args = parse(args)?;
     if [
         &args.under,
         &args.after,
@@ -235,7 +237,7 @@ pub(super) fn add_block(slot: &GraphSlot, args: &Value) -> Result<Value, ErrorBo
             let in_thread = args.under.is_some()
                 && path.as_ref().is_some_and(|path| {
                     (2..=path.len()).any(|depth| {
-                        super::write::block_at(&doc.blocks, &path[..depth]).is_some_and(|block| {
+                        block_at(&doc.blocks, &path[..depth]).is_some_and(|block| {
                             let regions = block_regions::parse(&block.raw, org);
                             tine_core::editor_text::comment_quote(
                                 regions

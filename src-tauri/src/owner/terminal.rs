@@ -13,8 +13,8 @@ use std::time::{Duration, Instant};
 
 use serde_json::Value;
 
-use super::verbs::PREVIEW_NODES;
 use tine_owner::client::{self, Failure};
+use tine_owner::verbs::PREVIEW_NODES;
 use tine_owner::wire::ErrorBody;
 
 /// How long a read keeps asking through a handover or a restart.

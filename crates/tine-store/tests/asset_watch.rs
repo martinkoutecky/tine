@@ -175,7 +175,7 @@ fn an_own_asset_write_is_never_echoed_as_external() {
     let root = scratch("own");
     graph_at(&root);
     let (store, subscription) = open(&root, WatchMode::Notify, None);
-    let name = tine_graph_features::assets::save_asset(&store, "own.png", b"mine").unwrap();
+    let name = tine_ops::assets::save_asset(&store, "own.png", b"mine").unwrap();
     assert_eq!(name, "own.png");
     // Let the watcher see (and reconcile) the events of that write, and a
     // forced full pass on top, then read the whole feed.

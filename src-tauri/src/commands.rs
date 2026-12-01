@@ -30,7 +30,7 @@ pub(crate) mod discovery;
 mod templates;
 
 pub(crate) fn feature_asset_error(error: std::io::Error, slot: &GraphSlot) -> String {
-    tine_graph_features::assets::error_for_user(&slot.store, error)
+    tine_ops::assets::error_for_user(&slot.store, error)
 }
 fn feature_pdf_error(error: std::io::Error) -> String {
     if error.kind() == std::io::ErrorKind::WouldBlock {
@@ -77,21 +77,18 @@ pub(crate) fn sync_conflict_error(error: std::io::Error) -> String {
     }
 }
 
-pub(crate) fn feature_asset_access_error(
-    error: tine_graph_features::assets::AssetAccessError,
-) -> String {
+pub(crate) fn feature_asset_access_error(error: tine_ops::assets::AssetAccessError) -> String {
     match error {
-        tine_graph_features::assets::AssetAccessError::BadName => "bad asset name".into(),
-        tine_graph_features::assets::AssetAccessError::StreamSymlink => {
+        tine_ops::assets::AssetAccessError::BadName => "bad asset name".into(),
+        tine_ops::assets::AssetAccessError::StreamSymlink => {
             "asset symlinks cannot be streamed".into()
         }
-        tine_graph_features::assets::AssetAccessError::Store(error) => asset_error(error),
+        tine_ops::assets::AssetAccessError::Store(error) => asset_error(error),
     }
 }
 
 fn asset_handoff_target(slot: &GraphSlot, name: &str) -> Result<std::path::PathBuf, String> {
-    tine_graph_features::assets::path_for_os_handoff(&slot.store, name)
-        .map_err(feature_asset_access_error)
+    tine_ops::assets::path_for_os_handoff(&slot.store, name).map_err(feature_asset_access_error)
 }
 
 fn feature_page_read_error(error: tine_graph_features::pages::PageReadError) -> String {
@@ -333,14 +330,14 @@ mod wire_family_tests {
             "{RULE}"
         );
         assert_eq!(
-            read_asset_error(tine_graph_features::assets::AssetAccessError::Store(
+            read_asset_error(tine_ops::assets::AssetAccessError::Store(
                 StoreError::NotFound(tine_store::PageReadSource::Disk)
             )),
             "not-found",
             "{RULE}"
         );
         assert_eq!(
-            read_asset_error(tine_graph_features::assets::AssetAccessError::Store(
+            read_asset_error(tine_ops::assets::AssetAccessError::Store(
                 StoreError::TooLarge { limit: 12, len: 13 }
             )),
             "asset-too-large",
@@ -851,8 +848,7 @@ pub(crate) async fn edit_custom_css(
     #[cfg(desktop)]
     {
         let path = with_config_store(&state, move |store| {
-            tine_graph_features::custom_css::ensure_custom_css(store)
-                .map_err(|error| error.to_string())
+            tine_ops::custom_css::ensure_custom_css(store).map_err(|error| error.to_string())
         })
         .await?;
         crate::css_files::open_css_with_os(app, path).await
@@ -1225,7 +1221,7 @@ pub(crate) async fn read_asset(
     // receives an ArrayBuffer directly.
     let slot = slot_for_context(&state)?;
     crate::state::off_ui(move || {
-        tine_graph_features::assets::read_asset(&slot.store, &name, max_bytes)
+        tine_ops::assets::read_asset(&slot.store, &name, max_bytes)
             .map(tauri::ipc::Response::new)
             .map_err(read_asset_error)
     })
@@ -1236,11 +1232,9 @@ pub(crate) async fn read_asset(
 /// `not-found` (the frontend treats it as a normal state and shows the
 /// broken-image placeholder); every other failure keeps its wire text and is
 /// reported to the user.
-fn read_asset_error(error: tine_graph_features::assets::AssetAccessError) -> String {
+fn read_asset_error(error: tine_ops::assets::AssetAccessError) -> String {
     match error {
-        tine_graph_features::assets::AssetAccessError::Store(StoreError::NotFound(_)) => {
-            "not-found".into()
-        }
+        tine_ops::assets::AssetAccessError::Store(StoreError::NotFound(_)) => "not-found".into(),
         other => feature_asset_access_error(other),
     }
 }
@@ -1251,7 +1245,7 @@ fn read_asset_error(error: tine_graph_features::assets::AssetAccessError) -> Str
 #[tauri::command]
 pub(crate) fn stream_asset_path(name: String, state: GraphContext<'_>) -> Result<String, String> {
     let slot = slot_for_context(&state)?;
-    tine_graph_features::assets::validate_stream_asset(&slot.store, &name)
+    tine_ops::assets::validate_stream_asset(&slot.store, &name)
         .map_err(feature_asset_access_error)?;
     Ok(format!("{}/{}", slot.binding_generation, name))
 }
@@ -1432,7 +1426,7 @@ pub(crate) async fn import_native_capture(
                 max_bytes / (1024 * 1024)
             ));
         }
-        let stored = tine_graph_features::assets::import_asset_file(
+        let stored = tine_ops::assets::import_asset_file(
             target.store(),
             &name,
             tine_store::Content::Stream {
@@ -1527,7 +1521,7 @@ pub(crate) async fn open_graph_file(
 pub(crate) async fn open_asset(name: String, state: GraphContext<'_>) -> Result<(), String> {
     let slot = slot_for_context(&state)?;
     tauri::async_runtime::spawn_blocking(move || {
-        let target = tine_graph_features::assets::path_for_os_open(&slot.store, &name)
+        let target = tine_ops::assets::path_for_os_open(&slot.store, &name)
             .map_err(feature_asset_access_error)?;
         open_asset_with_os(&name, &target, false)
     })
@@ -1955,7 +1949,7 @@ mod editor_argv_tests {
 pub(crate) async fn list_orphan_assets(state: GraphContext<'_>) -> Result<Vec<AssetInfo>, String> {
     let slot = slot_for_context(&state)?;
     tauri::async_runtime::spawn_blocking(move || {
-        tine_graph_features::assets::orphan_assets(&slot.store).map_err(sync_conflict_error)
+        tine_ops::assets::orphan_assets(&slot.store).map_err(sync_conflict_error)
     })
     .await
     .map_err(|error| error.to_string())?
@@ -1970,11 +1964,11 @@ pub(crate) enum TrashAssetWire {
     Referenced,
 }
 
-impl From<tine_graph_features::assets::TrashOutcome> for TrashAssetWire {
-    fn from(outcome: tine_graph_features::assets::TrashOutcome) -> Self {
+impl From<tine_ops::assets::TrashOutcome> for TrashAssetWire {
+    fn from(outcome: tine_ops::assets::TrashOutcome) -> Self {
         match outcome {
-            tine_graph_features::assets::TrashOutcome::Trashed => Self::Trashed,
-            tine_graph_features::assets::TrashOutcome::Referenced => Self::Referenced,
+            tine_ops::assets::TrashOutcome::Trashed => Self::Trashed,
+            tine_ops::assets::TrashOutcome::Referenced => Self::Referenced,
         }
     }
 }
@@ -1988,7 +1982,7 @@ pub(crate) async fn trash_asset(
 ) -> Result<TrashAssetWire, String> {
     let slot = slot_for_context(&state)?;
     tauri::async_runtime::spawn_blocking(move || {
-        tine_graph_features::assets::trash_asset(&slot.store, &name)
+        tine_ops::assets::trash_asset(&slot.store, &name)
             .map(TrashAssetWire::from)
             .map_err(|error| feature_asset_error(error, &slot))
     })
@@ -2003,7 +1997,7 @@ pub(crate) async fn asset_trash_stats(
 ) -> Result<tine_core::model::TrashStats, String> {
     let slot = slot_for_context(&state)?;
     tauri::async_runtime::spawn_blocking(move || {
-        tine_graph_features::assets::asset_trash_stats(&slot.store).map_err(store_error)
+        tine_ops::assets::asset_trash_stats(&slot.store).map_err(store_error)
     })
     .await
     .map_err(|error| error.to_string())?

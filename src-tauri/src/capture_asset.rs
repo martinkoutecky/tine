@@ -33,7 +33,7 @@ pub(crate) fn save_asset_blocking(
     bytes_b64: &str,
 ) -> Result<String, String> {
     let bytes = decode_asset_b64(bytes_b64)?;
-    tine_graph_features::assets::save_asset(&slot.store, name, &bytes)
+    tine_ops::assets::save_asset(&slot.store, name, &bytes)
         .map_err(|error| feature_asset_error(error, slot))
 }
 

@@ -3,7 +3,7 @@ import path from "node:path";
 import ts from "typescript";
 import { expect, it } from "vitest";
 
-const RULE = "I-2/I-9: a failed read is not empty/absent; preserve the last good value and reportUiFailure, or propagate the typed error. Exemplar src/pageIndex.ts and crates/tine-graph-features/src/assets.rs orphan_assets";
+const RULE = "I-2/I-9: a failed read is not empty/absent; preserve the last good value and reportUiFailure, or propagate the typed error. Exemplar src/pageIndex.ts and crates/tine-ops/src/assets.rs orphan_assets";
 
 function sources(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -87,12 +87,12 @@ function rustFabricated(source: string): number {
 const RUST_BASELINE: Record<string, number> = {
   "crates/tine-store/src/io_error.rs": 0,
   "crates/tine-graph-features/src/lib.rs": 0,
-  "crates/tine-graph-features/src/assets.rs": 0,
+  "crates/tine-ops/src/assets.rs": 0,
   "crates/tine-graph-features/src/journals.rs": 0,
   "crates/tine-graph-features/src/config.rs": 0,
   "crates/tine-graph-features/src/conflicts.rs": 0,
   "crates/tine-graph-features/src/conflicts/queue.rs": 0,
-  "crates/tine-graph-features/src/graph_verification.rs": 0,
+  "crates/tine-ops/src/graph_verification.rs": 0,
   "crates/tine-store/src/transaction/read_checks.rs": 0,
   "crates/tine-store/src/model.rs": 6,
   "crates/tine-store/src/model/page_identity.rs": 1,

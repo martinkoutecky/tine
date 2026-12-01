@@ -288,11 +288,11 @@ fn feature_modules() -> impl Fn(&str) -> bool {
 
 #[test]
 fn no_call_path_reacquires_the_host_slot_while_holding_it() {
+    let app = Path::new(env!("CARGO_MANIFEST_DIR"));
     let mut files = Vec::new();
-    production_files(
-        &Path::new(env!("CARGO_MANIFEST_DIR")).join("src"),
-        &mut files,
-    );
+    production_files(&app.join("src"), &mut files);
+    let owner_start = files.len();
+    production_files(&app.join("../crates/tine-owner/src"), &mut files);
     let sites: usize = files
         .iter()
         .map(|(_, s)| s.matches("slot.host_slot()").count())
@@ -306,11 +306,11 @@ fn no_call_path_reacquires_the_host_slot_while_holding_it() {
          src-tauri/src/commands.rs merge_pages: one statement-temporary \
          `slot.host_slot()?.running()` passed to a tine_graph_features writer"
     );
-    // The writers' crate cannot name the slot, so cannot reacquire it.
-    let features = Path::new(env!("CARGO_MANIFEST_DIR")).join("../crates/tine-graph-features/src");
+    // Both crates access the host through the app and cannot name the slot.
+    let features = app.join("../crates/tine-graph-features/src");
     let mut feature_files = Vec::new();
     production_files(&features, &mut feature_files);
-    for (file, source) in feature_files {
+    for (file, source) in files[owner_start..].iter().chain(&feature_files) {
         assert!(
             !source.contains("host_slot") && !source.contains("GraphSlot"),
             "{file}"

@@ -392,7 +392,7 @@ fn run_query_export(graph: &Path, uuid: &str, extra: &[&str]) -> Result<ExportRe
     // artifact while exercising the real parser, selector and publisher.
     let request = query_export_args(&args)?;
     let store = open_store(&args.graph)?;
-    crate::owner::query_export::publish(
+    tine_owner::query_export::publish(
         &store,
         request,
         &[(

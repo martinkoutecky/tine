@@ -7,7 +7,7 @@ use crate::test_host_writer::HostWriter;
 use std::fs;
 use std::sync::Arc;
 use tine_core::model::PageKind;
-use tine_graph_features::assets::{self, TrashOutcome};
+use tine_ops::assets::{self, TrashOutcome};
 use tine_store::{EditKind, SaveBase, Store};
 
 fn fixture(files: &[(&str, &str)]) -> (tempfile::TempDir, Arc<Store>) {

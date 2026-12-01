@@ -5282,7 +5282,7 @@ mod tests {
 
         fs::create_dir_all(dir.join("assets")).unwrap();
         fs::write(dir.join("assets/voice.m4a"), b"existing memo").unwrap();
-        let stored = tine_graph_features::assets::import_asset_file(
+        let stored = tine_ops::assets::import_asset_file(
             &store,
             "voice.m4a",
             tine_store::Content::Stream {
@@ -5303,7 +5303,7 @@ mod tests {
         );
 
         source = fs::File::open(&source_path).unwrap();
-        assert!(tine_graph_features::assets::import_asset_file(
+        assert!(tine_ops::assets::import_asset_file(
             &store,
             "too-large.m4a",
             tine_store::Content::Stream {
@@ -7656,7 +7656,7 @@ mod tests {
         )
         .unwrap();
         let store = tine_store::Store::open(&dir, Default::default()).unwrap().0;
-        let orphans: Vec<String> = tine_graph_features::assets::orphan_assets(&store)
+        let orphans: Vec<String> = tine_ops::assets::orphan_assets(&store)
             .unwrap()
             .into_iter()
             .map(|a| a.name)
@@ -7666,11 +7666,11 @@ mod tests {
             vec!["old_video.webm".to_string(), "stray.png".to_string()]
         );
         // Trash one → it moves out of assets/ into the recoverable trash.
-        tine_graph_features::assets::trash_asset(&store, "stray.png").unwrap();
+        tine_ops::assets::trash_asset(&store, "stray.png").unwrap();
         assert!(!assets.join("stray.png").exists());
         assert!(dir.join("logseq").join(".tine-trash").exists());
         // A name with a separator is refused (can't escape assets/).
-        assert!(tine_graph_features::assets::trash_asset(&store, "../pages/P.md").is_err());
+        assert!(tine_ops::assets::trash_asset(&store, "../pages/P.md").is_err());
         let _ = fs::remove_dir_all(&dir);
     }
 
@@ -7684,14 +7684,14 @@ mod tests {
         fs::write(dir.join("pages/P.md"),
             "- [f](../assets/foo(bar).pdf)\n- [clip](../assets/my%20(clip).mp4)\n- ![](../assets/paper/area.png)\n").unwrap();
         let store = tine_store::Store::open(&dir, Default::default()).unwrap().0;
-        let orphans = tine_graph_features::assets::orphan_assets(&store).unwrap();
+        let orphans = tine_ops::assets::orphan_assets(&store).unwrap();
         assert_eq!(
             orphans.iter().map(|a| a.name.as_str()).collect::<Vec<_>>(),
             vec!["stray.png"]
         );
         assert_eq!(
-            tine_graph_features::assets::trash_asset(&store, "foo(bar).pdf").unwrap(),
-            tine_graph_features::assets::TrashOutcome::Referenced
+            tine_ops::assets::trash_asset(&store, "foo(bar).pdf").unwrap(),
+            tine_ops::assets::TrashOutcome::Referenced
         );
         assert!(dir.join("assets/foo(bar).pdf").exists());
         let _ = fs::remove_dir_all(dir);
@@ -7705,7 +7705,7 @@ mod tests {
             .unwrap()
             .0;
         let start = tine_base::clock::Instant::now();
-        let orphans = tine_graph_features::assets::orphan_assets(&store).unwrap();
+        let orphans = tine_ops::assets::orphan_assets(&store).unwrap();
         eprintln!(
             "P11 cold orphan scan: {:?}; {} orphans",
             start.elapsed(),
@@ -7747,8 +7747,8 @@ mod tests {
         fs::write(assets.join("junk1.png"), b"xx").unwrap(); // 2 bytes
         fs::write(assets.join("junk2.png"), b"yyy").unwrap(); // 3 bytes
         let store = tine_store::Store::open(&dir, Default::default()).unwrap().0;
-        tine_graph_features::assets::trash_asset(&store, "junk1.png").unwrap();
-        tine_graph_features::assets::trash_asset(&store, "junk2.png").unwrap();
+        tine_ops::assets::trash_asset(&store, "junk1.png").unwrap();
+        tine_ops::assets::trash_asset(&store, "junk2.png").unwrap();
         let local_store = model_store(&dir);
         let stats = local_store.trash_stats().unwrap();
         assert_eq!(stats[0], (crate::store::TrashKind::Asset, 2, 5));
@@ -7898,7 +7898,7 @@ mod tests {
         let src = dir.join("source.png");
         fs::write(&src, b"img").unwrap();
         let store = tine_store::Store::open(&dir, Default::default()).unwrap().0;
-        let saved = tine_graph_features::assets::import_asset(
+        let saved = tine_ops::assets::import_asset(
             &store,
             "source_20260626_120000.png",
             tine_store::Content::Stream {
@@ -10381,7 +10381,7 @@ mod tests {
         .unwrap()
         .0;
         assert_eq!(
-            tine_graph_features::assets::save_asset(&store, "approved.txt", b"safe").unwrap(),
+            tine_ops::assets::save_asset(&store, "approved.txt", b"safe").unwrap(),
             "approved.txt"
         );
         assert_eq!(fs::read(outside.join("approved.txt")).unwrap(), b"safe");
@@ -10390,12 +10390,7 @@ mod tests {
         // Neither writes nor reads through that link may silently follow it.
         fs::remove_file(dir.join("assets")).unwrap();
         symlink(&other, dir.join("assets")).unwrap();
-        assert!(tine_graph_features::assets::save_asset(
-            &store,
-            "after-retarget.txt",
-            b"still safe"
-        )
-        .is_err());
+        assert!(tine_ops::assets::save_asset(&store, "after-retarget.txt", b"still safe").is_err());
         assert!(!outside.join("after-retarget.txt").exists());
         assert!(!other.join("after-retarget.txt").exists());
         assert!(store
@@ -10472,7 +10467,7 @@ mod tests {
         .unwrap()
         .0;
         assert_eq!(
-            tine_graph_features::assets::save_asset(&store, "approved.txt", b"safe").unwrap(),
+            tine_ops::assets::save_asset(&store, "approved.txt", b"safe").unwrap(),
             "approved.txt"
         );
         assert_eq!(fs::read(outside.join("approved.txt")).unwrap(), b"safe");

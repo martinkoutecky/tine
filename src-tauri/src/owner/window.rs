@@ -23,6 +23,7 @@ use tauri::Emitter;
 use tine_core::model::PageKind;
 
 use crate::watcher::GraphChange;
+use tine_owner::verbs::Diag;
 use tine_store::GraphRev;
 
 type PageDelivery = (Vec<GraphChange>, Option<serde_json::Value>);
@@ -209,7 +210,7 @@ impl CurrentPageRequests {
     ) -> Result<Value, tine_owner::wire::ErrorBody> {
         let graph_id = store
             .ensure_link_identity()
-            .map_err(|cause| super::verbs::internal(super::verbs::Diag::WriteFailed, cause))?;
+            .map_err(|cause| super::verbs::internal(Diag::WriteFailed, cause))?;
         let id = NEXT_REQUEST.fetch_add(1, Ordering::Relaxed);
         let (answer, answered) = mpsc::sync_channel(1);
         self.0.lock().unwrap().insert(id, answer);
@@ -319,9 +320,10 @@ impl WindowLink {
     /// one bounded identity read, plus a guarded create on first use.
     /// Unresponsive or retired bindings answer busy within 5 s.
     pub(crate) fn current_page(&self) -> Result<Value, tine_owner::wire::ErrorBody> {
-        let store = self.store.upgrade().ok_or_else(|| {
-            super::verbs::internal(super::verbs::Diag::GraphLoad, "the Store closed")
-        })?;
+        let store = self
+            .store
+            .upgrade()
+            .ok_or_else(|| super::verbs::internal(Diag::GraphLoad, "the Store closed"))?;
         self.current.ask_current_page(&store, |id, graph_id| {
             self.app.emit_to(
                 self.label.as_str(),

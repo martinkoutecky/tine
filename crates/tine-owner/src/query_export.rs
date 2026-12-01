@@ -9,22 +9,22 @@ use tine_store::Store;
 
 /// Same-binary owner request; CLI syntax and output remain in `cli`.
 #[derive(Deserialize, Serialize)]
-pub(crate) struct Args {
+pub struct Args {
     #[serde(flatten)]
-    pub(crate) source: Source,
-    pub(crate) name: Option<String>,
-    pub(crate) force: bool,
+    pub source: Source,
+    pub name: Option<String>,
+    pub force: bool,
     #[serde(default)]
-    pub(crate) no_comments: bool,
+    pub no_comments: bool,
     /// The invoking CLI's export clock (its `SOURCE_DATE_EPOCH` or now), so
     /// the owner's own environment never stamps the output.
-    pub(crate) epoch: i64,
+    pub epoch: i64,
 }
 
 /// One source, selected by the CLI's mutually exclusive argument group.
 #[derive(Deserialize, Serialize)]
 #[serde(untagged)]
-pub(crate) enum Source {
+pub enum Source {
     Uuid { uuid: String },
     Inline { query: String },
     Page { page: String },
@@ -33,7 +33,7 @@ pub(crate) enum Source {
 /// Run publication in the owning Store, preserving review and confirmation. The uuid and page
 /// lookups, review and confirm each read after one stat walk (`selection_view`, one stamp per
 /// graph file); query evaluation and selected-page output keep the publisher's costs and refusals.
-pub(crate) fn publish(
+pub fn publish(
     store: &Store,
     args: Args,
     bundle: &[(String, Vec<u8>)],
@@ -48,7 +48,7 @@ pub(crate) fn publish(
         )),
         Source::Page { page } => {
             let graph = selection_view(store).map_err(|e| e.to_string())?;
-            let id = super::verbs::resolve_read_page(&graph, &page).map_err(|e| e.message)?;
+            let id = crate::verbs::resolve_read_page(&graph, &page).map_err(|e| e.message)?;
             query_request_on_page(&graph, &id, name, args.force)
         }
     }

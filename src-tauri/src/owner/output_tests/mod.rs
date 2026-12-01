@@ -25,13 +25,14 @@ use tine_store::{PageHost, Store};
 
 use super::serve::ServeOwner;
 use super::terminal::{error_json, error_text, exit_code, render, serve_exit, EXIT_CODES};
-use super::verbs::{answer_verb, internal, Diag, PREVIEW_NODES};
+use super::verbs::{answer_verb, internal};
 use crate::state::{GraphSlot, PageHostSlot};
 use tine_owner::client::dial;
 use tine_owner::endpoint::Gate;
 use tine_owner::lease::{hello, Claimed};
 use tine_owner::lock::OwnerLock;
 use tine_owner::namespace::GraphPaths;
+use tine_owner::verbs::{Diag, PREVIEW_NODES};
 use tine_owner::wire::{Drafts, ErrorBody, Request};
 
 const UUID: &str = "6512bd43-d9ca-4e3b-9f7a-1a2b3c4d5e6f";
@@ -725,7 +726,7 @@ fn a_page_read_prints_each_blocks_handle() {
         page["page"]["blocks"][0]["handle"].as_str().unwrap(),
         format!(
             "1~{}",
-            crate::owner::write::fingerprint("one\ntine.author:: claude", false)
+            tine_owner::handles::fingerprint("one\ntine.author:: claude", false)
         ),
         "the fingerprint is the editor text's (hidden id:: left out)"
     );

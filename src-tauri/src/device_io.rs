@@ -62,14 +62,14 @@ pub(crate) fn import_asset_from_path(
     name: Option<&str>,
 ) -> Result<String, DeviceAssetImportError> {
     let source_filename = Path::new(path).file_name().and_then(|value| value.to_str());
-    let chosen = tine_graph_features::assets::choose_import_name(source_filename, name)
+    let chosen = tine_ops::assets::choose_import_name(source_filename, name)
         .map_err(DeviceAssetImportError::Name)?;
     let (source, _) = tine_files::regular_file::open_regular_file(
         Path::new(path),
         tine_files::regular_file::FinalSymlink::Follow,
     )
     .map_err(|error| DeviceAssetImportError::Io(error.into()))?;
-    tine_graph_features::assets::import_asset(
+    tine_ops::assets::import_asset(
         store,
         &chosen,
         tine_store::Content::Stream {
@@ -134,7 +134,7 @@ mod tests {
         drop(file);
         let (store, ..) = tine_store::Store::open(graph.path(), Default::default()).unwrap();
         let name = import_asset_from_path(&store, source.to_str().unwrap(), None).unwrap();
-        let stored = tine_graph_features::assets::path_for_os_handoff(&store, &name).unwrap();
+        let stored = tine_ops::assets::path_for_os_handoff(&store, &name).unwrap();
         assert_eq!(std::fs::metadata(&stored).unwrap().len(), 65 * 1024 * 1024);
         let mut original = std::fs::File::open(&source).unwrap();
         let mut imported = std::fs::File::open(stored).unwrap();

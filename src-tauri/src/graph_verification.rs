@@ -1,5 +1,5 @@
 //! Settings → Help & diagnostics → "Verify synchronized graph" commands: build
-//! an exact-byte manifest of the open graph (`tine_graph_features::graph_verification`),
+//! an exact-byte manifest of the open graph (`tine_ops::graph_verification`),
 //! cancel it, and save the report the user chose to keep.
 //!
 //! Read-only over the graph; the hashing runs off the UI thread and stops when
@@ -14,7 +14,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 use tauri::Emitter;
-use tine_graph_features::graph_verification::{verify_graph_bytes, Manifest};
+use tine_ops::graph_verification::{verify_graph_bytes, Manifest};
 
 static ACTIVE: OnceLock<Mutex<HashMap<String, Arc<AtomicBool>>>> = OnceLock::new();
 

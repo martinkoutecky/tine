@@ -620,8 +620,8 @@ fn export_query(args: QueryExportArgs) -> Result<ExportReceipt, String> {
     serde_json::from_value(reply).map_err(|e| e.to_string())
 }
 
-fn query_export_args(args: &QueryExportArgs) -> Result<crate::owner::query_export::Args, String> {
-    use crate::owner::query_export::Source;
+fn query_export_args(args: &QueryExportArgs) -> Result<tine_owner::query_export::Args, String> {
+    use tine_owner::query_export::Source;
     let source = if let Some(raw) = &args.uuid {
         let raw = raw.trim();
         let uuid = raw
@@ -641,7 +641,7 @@ fn query_export_args(args: &QueryExportArgs) -> Result<crate::owner::query_expor
             page: args.page.clone().expect("clap requires a source"),
         }
     };
-    Ok(crate::owner::query_export::Args {
+    Ok(tine_owner::query_export::Args {
         source,
         name: args.name.clone(),
         force: args.force,

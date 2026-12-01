@@ -5,11 +5,11 @@ use serde_json::Value;
 use tine_core::model::Format;
 use tine_store::EditKind;
 
-use super::verbs::{journal_day, journal_write_page, resolve_write_page, whole_graph};
-use super::write::{
-    block_at_mut, handle_page, parse_handle, refused, resolve_on, write_page, Planned,
-};
+use super::verbs::{journal_write_page, resolve_write_page};
+use super::write::{handle_page, refused, write_page, Planned};
 use crate::state::GraphSlot;
+use tine_owner::handles::{block_at_mut, parse_handle, resolve_on};
+use tine_owner::verbs::{journal_day, parse, whole_graph};
 use tine_owner::wire::ErrorBody;
 
 #[derive(Deserialize)]
@@ -28,7 +28,7 @@ struct Args {
 }
 
 pub(super) fn prop_block(slot: &GraphSlot, args: &Value) -> Result<Value, ErrorBody> {
-    let args: Args = super::verbs::parse(args)?;
+    let args: Args = parse(args)?;
     let text = args
         .handle
         .as_deref()
@@ -72,7 +72,7 @@ pub(super) fn prop_block(slot: &GraphSlot, args: &Value) -> Result<Value, ErrorB
 }
 
 pub(super) fn prop_page(slot: &GraphSlot, args: &Value) -> Result<Value, ErrorBody> {
-    let args: Args = super::verbs::parse(args)?;
+    let args: Args = parse(args)?;
     if args.handle.is_some() || args.page.is_some() == args.journal.is_some() {
         return Err(ErrorBody::new(
             "bad-args",

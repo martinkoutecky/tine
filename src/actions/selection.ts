@@ -5,7 +5,7 @@ import { batch, createSignal, createRoot, createMemo, createComputed, getOwner, 
 import { ChangeKeyRegistry } from "../changeKeyRegistry";
 import { activeSurface, endEdit } from "../editorController";
 import { installClearOutlineSelection } from "../modeHooks";
-import { blockSelectionStarted, replaceCellSelection } from "./cellSelection";
+import { blockSelectionStarted, replaceCellSelection, resetCellSelection } from "./cellSelection";
 import type { SheetSel } from "../sheet/selection";
 import { captureBinding, clearOnBindingInvalidated } from "../binding";
 import { copyStripCollapsed } from "../copySettings";
@@ -13,9 +13,9 @@ import { pushToast } from "../toasts";
 import { activeDocument, queryAllWindows, requestFrame } from "../windowRealm";
 
 installClearOutlineSelection(() => clearSelection());
-// I-20: selected ids name blocks of the bound graph; a same-id block in the next
+// I-20: selected ids and cells name blocks of the bound graph; a same-id block in the next
 // graph must not inherit the selection (Delete would remove it).
-clearOnBindingInvalidated(() => clearSelection());
+clearOnBindingInvalidated(() => { clearSelection(); resetCellSelection(); });
 // Eviction keeps the pages of selected blocks loaded.
 registerSelectedRootsProvider(topSelected);
 
