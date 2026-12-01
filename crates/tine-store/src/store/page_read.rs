@@ -2,6 +2,7 @@
 //! read's revision and read-only state, and the publication of a change the
 //! read observed (GH #623 BR3 split these out of `Store::page`).
 use super::*;
+use crate::model::ModelMark;
 
 /// The journal files `Store::reconcile_unindexed_day` found for a day the
 /// index resolved absent: the first held one's read, and the unheld ones it
@@ -97,7 +98,7 @@ impl Store {
     pub(super) fn ready_page_writer(
         &self,
         id: &PageId,
-    ) -> Result<(std::sync::MutexGuard<'_, ()>, u64, PageId, PathBuf), StoreError> {
+    ) -> Result<(std::sync::MutexGuard<'_, ()>, ModelMark, PageId, PathBuf), StoreError> {
         debug_assert!(
             !crate::watch::on_observer_thread(),
             "Store::page on the page host driver thread would wait for itself"
@@ -107,7 +108,7 @@ impl Store {
             let waiting = Instant::now();
             let writer = self.writer.lock().unwrap();
             self.graph.diag.page_writer_wait(waiting.elapsed());
-            let before_generation = self.graph.cache_generation();
+            let before = self.graph.model_mark();
             if self.is_closed() {
                 return Err(StoreError::Closed);
             }
@@ -129,7 +130,7 @@ impl Store {
                     (id, path)
                 }
             };
-            return Ok((writer, before_generation, id, path));
+            return Ok((writer, before, id, path));
         }
     }
 

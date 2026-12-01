@@ -1785,7 +1785,7 @@ impl<'a> PagePlan<'a> {
                 }
             }
         };
-        let starting_rev = self.store.graph.cache_generation();
+        let starting = self.store.graph.model_mark();
         let locks: Vec<_> = names
             .iter()
             .map(|id| {
@@ -1955,13 +1955,13 @@ impl<'a> PagePlan<'a> {
             &mut rollback,
             &kept_old,
         );
-        if changed_any && self.store.graph.cache_generation() == starting_rev {
+        if changed_any {
             let root = &self.store.graph.root;
-            let moved: Vec<PathBuf> = (published_own.iter().chain(&published_external))
-                .map(|(id, _, _)| root.join(id.as_str()))
-                .collect();
-            let moved: Vec<&Path> = moved.iter().map(PathBuf::as_path).collect();
-            self.store.graph.transaction_bump_generation(&moved);
+            self.store.graph.publication_moved(starting, || {
+                (published_own.iter().chain(&published_external))
+                    .map(|(id, _, _)| root.join(id.as_str()))
+                    .collect()
+            });
         }
         let mut published_rev = self.store.changes.rev();
         let mut change = None;
