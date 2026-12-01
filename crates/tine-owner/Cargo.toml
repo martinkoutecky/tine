@@ -1,6 +1,4 @@
-# The graph owner's protocol: namespace, owner lock, frames, endpoint, lease
-# and the command line's client. Names no app type; the app's lease answers
-# through the `Answer` trait.
+# The graph owner's protocol, read verbs and block handles.
 [package]
 name = "tine-owner"
 version.workspace = true
@@ -18,7 +16,12 @@ test-hooks = []
 
 [dependencies]
 tine-base = { path = "../tine-base" }
+tine-config = { path = "../tine-config" }
+tine-core = { path = "../tine-core" }
 tine-files = { path = "../tine-files" }
+tine-graph-features = { path = "../tine-graph-features" }
+tine-names = { path = "../tine-names" }
+tine-query = { path = "../tine-query" }
 tine-store = { path = "../tine-store" }
 serde = { workspace = true }
 serde_json = { workspace = true }

@@ -1,5 +1,9 @@
 OutlineSelectionTarget
 blankOutlineSelection
+cellIsInLegacyRange  # why: which grid cells draw as a range, accepting unscoped selections; moved from src/sheet/selection.ts beside the cell selection; batch-crate-wactions-2b
+cellIsInRange  # why: which grid cells draw as inside the selected range; moved from src/sheet/selection.ts; batch-crate-wactions-2b
+cellIsSelected  # why: which grid cell draws as the focused cell; moved from src/sheet/selection.ts; batch-crate-wactions-2b
+cellOwner  # why: the edit owner key of a cell, whose edits keep the cell selection; moved from src/sheet/selection.ts; batch-crate-wactions-2b
 cellSel  # why: which grid cells are selected, moved from src/sheet/selection.ts beside the block selection; batch-crate-wactions-2
 clearCellSelection  # why: clears the cell selection; the sheet's clears call it; batch-crate-wactions-2
 clearSelection

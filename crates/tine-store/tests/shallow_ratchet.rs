@@ -1114,6 +1114,7 @@ fn consumer_reach() -> BTreeSet<String> {
         // The outcome mapper reads store results on behalf of its consumers.
         store.join("src/io_error.rs"),
         workspace.join("crates/tine-graph-features/src/lib.rs"),
+        workspace.join("crates/tine-owner/src/lib.rs"),
         workspace.join("src-tauri/src/lib.rs"),
         workspace.join("src-tauri/src/main.rs"),
         workspace.join("crates/lsdoc-wasm/src/lib.rs"),

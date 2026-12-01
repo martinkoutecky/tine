@@ -5,8 +5,7 @@
 //! owner; it never opens a page host of its own. The protocol itself (key,
 //! lock, frames, endpoint, lease, client) is `tine_owner`; here:
 //!
-//! - `verbs`: the read verbs over a `GraphSlot`, shared by both owners, and
-//!   the app lease's answer through them;
+//! - `verbs` dispatches to the crate's read verbs or the app's write and run verbs.
 //! - `serve` and `terminal`: the command line's side (desktop only): the
 //!   headless owner and the read commands.
 
@@ -17,6 +16,7 @@ use serde_json::Value;
 use tine_owner::lease::{Claimed, Lease};
 use tine_owner::wire::{Drafts, ErrorBody, Request};
 use tine_owner::OwnerError;
+use tine_store::{HostRead, HostReadError, PageId};
 
 use crate::state::GraphSlot;
 
@@ -32,8 +32,6 @@ pub(crate) mod git_sync_cycle;
 mod op_counts;
 mod pages;
 mod properties;
-#[cfg(desktop)]
-pub(crate) mod query_export;
 pub(crate) mod seen;
 #[cfg(desktop)]
 pub(crate) mod serve;
@@ -54,6 +52,44 @@ impl tine_owner::Answer for GraphSlot {
     fn answer_verb(&self, request: &Request) -> Result<Value, ErrorBody> {
         verbs::answer_verb(self, request)
     }
+}
+
+impl tine_owner::verbs::Binding for GraphSlot {
+    fn store(&self) -> &tine_store::Store {
+        &self.store
+    }
+
+    fn view(&self) -> Result<tine_store::WholeGraph, tine_store::LoadError> {
+        op_counts::count(&self.root_key, op_counts::Op::View);
+        self.store.whole_graph_reconciled()
+    }
+
+    fn host_read(&self, page: &PageId) -> Option<Result<HostRead, HostReadError>> {
+        crate::page_commands::with_host(self, |host| host.read(page)).ok()
+    }
+
+    fn search_lanes(&self) -> &tine_graph_features::search::SearchLanes {
+        &self.block_search_lanes
+    }
+
+    fn query_run<T>(&self, work: impl FnOnce(&tine_store::Cancel) -> T) -> T {
+        work(self.begin_query_run().cancel())
+    }
+
+    fn current_page(&self) -> Result<Value, ErrorBody> {
+        self.window.get().map_or_else(
+            || Ok(window::CurrentPage::absent().payload()),
+            |window| window.current_page(),
+        )
+    }
+
+    fn log(&self) -> tine_owner::verbs::Log {
+        debug_log
+    }
+}
+
+fn debug_log(event: &'static str, detail: &str) {
+    crate::debug::diag_private(event, detail);
 }
 
 /// The app's claim at a fresh open (`tine_owner::lease::claim_for_app`); a

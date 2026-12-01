@@ -756,6 +756,10 @@ fn the_endpoint_has_no_webview_or_plugin_door() {
         ("git_sync_cycle", include_str!("git_sync_cycle.rs")),
         ("git_sync_http", include_str!("git_sync/http.rs")),
         (
+            "handles",
+            include_str!("../../../crates/tine-owner/src/handles.rs"),
+        ),
+        (
             "lease",
             include_str!("../../../crates/tine-owner/src/lease.rs"),
         ),
@@ -772,12 +776,19 @@ fn the_endpoint_has_no_webview_or_plugin_door() {
         ("op_counts", include_str!("op_counts.rs")),
         ("pages", include_str!("pages.rs")),
         ("properties", include_str!("properties.rs")),
-        ("query_export", include_str!("query_export.rs")),
+        (
+            "query_export",
+            include_str!("../../../crates/tine-owner/src/query_export.rs"),
+        ),
         ("seen", include_str!("seen.rs")),
         ("seen_tests", include_str!("seen_tests.rs")),
         ("serve", include_str!("serve.rs")),
         ("terminal", include_str!("terminal.rs")),
         ("verbs", include_str!("verbs.rs")),
+        (
+            "tine_owner::verbs",
+            include_str!("../../../crates/tine-owner/src/verbs.rs"),
+        ),
         ("window", include_str!("window.rs")),
         (
             "wire",
@@ -799,7 +810,7 @@ fn the_endpoint_has_no_webview_or_plugin_door() {
         );
     }
     let app = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
-    for (dir, count) in [("src/owner", 30), ("../crates/tine-owner/src", 10)] {
+    for (dir, count) in [("src/owner", 29), ("../crates/tine-owner/src", 13)] {
         let files = std::fs::read_dir(app.join(dir))
             .unwrap()
             .filter(|entry| {

@@ -40,8 +40,8 @@ fn warm_owner_query_export_matches_shared_publisher_without_source_reopen() {
     let _guard = EXPORT_TEST.lock().unwrap();
     let graph = query_graph();
     graph.store.stop_watcher_for_tests();
-    let args = || super::super::query_export::Args {
-        source: super::super::query_export::Source::Uuid {
+    let args = || tine_owner::query_export::Args {
+        source: tine_owner::query_export::Source::Uuid {
             uuid: QUERY_ID.into(),
         },
         name: Some("Review".into()),
@@ -51,7 +51,7 @@ fn warm_owner_query_export_matches_shared_publisher_without_source_reopen() {
     };
     // Freeze the old path's shared publisher output before using the socket.
     let expected =
-        super::super::query_export::publish(&graph.store, args(), &crate::cli::bundle()).unwrap();
+        tine_owner::query_export::publish(&graph.store, args(), &crate::cli::bundle()).unwrap();
     let expected_files = output_files(Path::new(&expected.path));
     let slot = Arc::new(graph.slot());
     let gate = Gate::new();
@@ -217,8 +217,8 @@ fn page_source_exports_a_page_saved_on_disk_and_not_yet_published() {
         "- {{query (task TODO)}}\n",
     )
     .unwrap();
-    let args = super::super::query_export::Args {
-        source: super::super::query_export::Source::Page {
+    let args = tine_owner::query_export::Args {
+        source: tine_owner::query_export::Source::Page {
             page: "Late".into(),
         },
         name: Some("Late review".into()),
@@ -227,6 +227,6 @@ fn page_source_exports_a_page_saved_on_disk_and_not_yet_published() {
         epoch: 0,
     };
     let receipt =
-        super::super::query_export::publish(&graph.store, args, &crate::cli::bundle()).unwrap();
+        tine_owner::query_export::publish(&graph.store, args, &crate::cli::bundle()).unwrap();
     assert_eq!(receipt.pages, 1);
 }
