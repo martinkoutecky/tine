@@ -7,7 +7,8 @@ import { editingId, editingOwner, startEditing, takeCaretFor, type CaretPos } fr
 import { editorCommandFor, isPermittedTabGesture } from "../keybindings";
 import type { SheetCellCtx } from "./context";
 import { gridEntry, gridNeighbour, type GridMove, type GridTarget } from "./gridNeighbour";
-import { cellBlockId, cellOwner, selectCellAfterEdit, setCellSel } from "./selection";
+import { cellOwner } from "../actions";
+import { cellBlockId, selectCellAfterEdit, setCellSel } from "./selection";
 import { wrapCompactGridCell } from "./mutations";
 
 /** True for a cell of a grid view, the only sheet surface that edits like an outline. */

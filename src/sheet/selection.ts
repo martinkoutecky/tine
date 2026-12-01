@@ -4,12 +4,12 @@ import { batch, createRoot } from "solid-js";
 import { createStore } from "solid-js/store";
 import { pushToast } from "../toasts";
 import { prevVisible, nextVisible, blockIsGridView, withUndoUnit, blockPageReadOnly, formatForBlock, node as docNode } from "../document";
-import { cellSel, clearCellSelection, replaceCellSelection, resetCellSelection, selectBlock, selectCells } from "../actions";
+import { cellOwner, cellSel, clearCellSelection, replaceCellSelection, resetCellSelection, selectBlock, selectCells } from "../actions";
 import { editingId, endEdit, prepareEditEntry, startEditing } from "../editorController";
 import { focusedEditorCommandBridge } from "../editorCommandBridge";
 import { graphOwner } from "../owned";
 import { SHEET_CELL_HIDE, splitProps } from "../editor/properties";
-import { registerEditingStartListener, registerModeResetListener } from "../modeHooks";
+import { clearOnBindingInvalidated } from "../binding";
 import { decodeNavIntent, navDirectionForKey, type NavDirection } from "../navProtocol";
 import { buildMatrix, type MatrixCell, type SheetMatrix } from "./matrix";
 import type { SheetCellCtx } from "./context";
@@ -162,13 +162,19 @@ function adapterFor(gridId: string, surfaceId?: string): SheetViewAdapter | null
   return null;
 }
 
-export function resetCellSelectionForTests(): void {
-  resetCellSelection();
+/** The remembered cells, footer pins and empty tag columns end with the graph. */
+function forgetGridMemory(): void {
   lastByGrid.clear();
   batch(() => {
     for (const key of Object.keys(aggregateFooterPins)) writeAggregateFooterPins(key, undefined);
     clearEmptyTagColumns();
   });
+}
+clearOnBindingInvalidated(forgetGridMemory);
+
+export function resetCellSelectionForTests(): void {
+  resetCellSelection();
+  forgetGridMemory();
 }
 
 export function aggregateFooterPinned(ownerId: string): boolean {
@@ -209,16 +215,6 @@ export function clearEmptyTagColumns(ownerId?: string): void {
     return;
   }
   writeEmptyTagColumns(ownerId, undefined);
-}
-
-export function isSheetCellOwner(owner: string | null): boolean {
-  return owner?.startsWith("sheet:") ?? false;
-}
-
-export function cellOwner(sel: SheetCellCtx): string {
-  return sel.surfaceId
-    ? `sheet:${sel.surfaceId}:${sel.gridId}:${sel.rowId ?? sel.row}:${sel.columnId ?? sel.col}`
-    : `sheet:${sel.gridId}:${sel.rowId ?? sel.row}:${sel.columnId ?? sel.col}`;
 }
 
 export function cellSurfaceKey(gridId: string, surfaceId?: string): string {
@@ -411,35 +407,6 @@ export function focusCell(sel: CellSel | RangeSel): CellSel {
     sel.focusRowId,
     sel.focusColumnId
   );
-}
-
-/** Focus highlight for legacy selections with no surface id. O(1). */
-export function cellIsSelected(gridId: string, row: number, col: number, surfaceId: string): boolean {
-  const sel = cellSel(gridId);
-  if (!sel || sel.gridId !== gridId || (sel.surfaceId && sel.surfaceId !== surfaceId)) return false;
-  const point = sel.kind === "cell" ? sel : sel.kind === "range" ? sel.focus : null;
-  return !!point && point.row === row && point.col === col;
-}
-
-/** Grid highlights ranges only and accepts legacy unscoped selections. O(1). */
-export function cellIsInLegacyRange(gridId: string, row: number, col: number, surfaceId: string): boolean {
-  const sel = cellSel(gridId);
-  if (!sel || sel.kind !== "range" || sel.gridId !== gridId || (sel.surfaceId && sel.surfaceId !== surfaceId)) return false;
-  return pointInSelection(row, col, sel);
-}
-
-// Containment asks for a boolean, so it must not allocate a rectangle per cell.
-function pointInSelection(row: number, col: number, sel: CellSel | RangeSel): boolean {
-  const anchor = sel.kind === "cell" ? sel : sel.anchor;
-  const focus = sel.kind === "cell" ? sel : sel.focus;
-  return row >= Math.min(anchor.row, focus.row) && row <= Math.max(anchor.row, focus.row)
-    && col >= Math.min(anchor.col, focus.col) && col <= Math.max(anchor.col, focus.col);
-}
-
-export function cellIsInRange(gridId: string, row: number, col: number, surfaceId?: string): boolean {
-  const sel = cellSel(gridId);
-  if (!sel || sel.gridId !== gridId || sel.surfaceId !== surfaceId || isSeamSel(sel)) return false;
-  return pointInSelection(row, col, sel);
 }
 
 function clampCell(gridId: string, wanted: { row: number; col: number }, surfaceId?: string): CellSel | null {
@@ -1048,8 +1015,3 @@ export function handleCellSelectionKey(e: KeyboardEvent): boolean {
       return isSeamSel(sel) ? editInsertedFromSeam(sel, intent.char) : overtypeCellSelection(sel, intent.char);
   }
 }
-
-registerEditingStartListener((_id, owner) => {
-  if (!isSheetCellOwner(owner)) clearCellSelection();
-});
-registerModeResetListener(resetCellSelectionForTests);

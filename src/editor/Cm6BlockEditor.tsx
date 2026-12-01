@@ -29,7 +29,7 @@ import { captureKeyIntent } from "./captureKeys";
 import { cm6CommandHandlers } from "./cm6Commands";
 import { commentEditorHide, marginNavigation } from "../components/blockComments";
 import { SheetCellContext } from "../sheet/context";
-import { cellOwner } from "../sheet/selection";
+import { cellOwner } from "../actions";
 import { cm6SheetKeys } from "./cm6SheetKeys";
 import { editsLikeOutline, gridNestedBlock, gridOutlineScope, runGridOutline, structuralWriters } from "../sheet/gridEditMove";
 import { cm6Clipboard } from "./cm6Clipboard";
