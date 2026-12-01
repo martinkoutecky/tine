@@ -133,7 +133,7 @@ pub(crate) fn write_verb(target: Target, verb: &str, mut args: Value) -> i32 {
     // values intact so the owner reports a refusal through its normal path.
     if args.get("author").is_some_and(Value::is_null) {
         args["author"] =
-            serde_json::json!(super::write::author_name(None).expect("default author"));
+            serde_json::json!(tine_owner::write::author_name(None).expect("default author"));
     }
     let root = match graph_root(target.graph) {
         Ok(root) => root,
