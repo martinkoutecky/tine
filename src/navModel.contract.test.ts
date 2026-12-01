@@ -7,12 +7,13 @@
 // asserts the same invariants — if either surface drifts from the model, a
 // test here fails naming the divergent surface.
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { cellSel } from "./actions";
 import { initParser } from "./render/parse";
 import { resetStore } from "./document";
 import { type FeedPage, type Node as StoreNode } from "./document/model";
 import { setDoc } from "./document/model";
 import { endEdit } from "./editorController";
-import { cellSel, handleCellSelectionKey, matrixForGrid, resetCellSelectionForTests, setCellSel } from "./sheet/selection";
+import { handleCellSelectionKey, matrixForGrid, resetCellSelectionForTests, setCellSel } from "./sheet/selection";
 import { handlePaneSelectKey } from "./keybindings";
 import { enterPaneSelect, exitPaneSelect, paneSel } from "./paneSelect";
 import { focusPane, layoutPaneIds, layoutRoot, resetPaneLayoutToSingle, splitRootAtEdge } from "./panes";

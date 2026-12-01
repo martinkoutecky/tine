@@ -4,7 +4,9 @@ import { blockSubtreeMarkdown, commentsFirst, cycleTasks, deleteRoots, depthsOf,
 import { batch, createSignal, createRoot, createMemo, createComputed, getOwner, onCleanup, runWithOwner, untrack, type Accessor } from "solid-js";
 import { ChangeKeyRegistry } from "../changeKeyRegistry";
 import { activeSurface, endEdit } from "../editorController";
-import { installClearOutlineSelection, notifyOutlineSelectionStarted } from "../modeHooks";
+import { installClearOutlineSelection } from "../modeHooks";
+import { blockSelectionStarted, replaceCellSelection } from "./cellSelection";
+import type { SheetSel } from "../sheet/selection";
 import { captureBinding, clearOnBindingInvalidated } from "../binding";
 import { copyStripCollapsed } from "../copySettings";
 import { pushToast } from "../toasts";
@@ -292,7 +294,7 @@ let keyboardTopology: number | null = null;
 export function selectBlock(id: string, scope: OutlineScope | null = null, surface = activeSurface() ?? "main") {
   const owner = selectionSurfaces.get(surface);
   endEdit("select-block");
-  notifyOutlineSelectionStarted(id);
+  blockSelectionStarted(id);
   if (owner && selectionSurfaces.get(surface) !== owner) return;
   selectedSurfaces = owner ? new Set() : undefined;
   selectedSurfaceKey = owner ? surface : undefined;
@@ -318,10 +320,16 @@ export function clearSelection() {
   keyboardPath = [];
   keyboardTopology = null;
 }
+/** Installs a cell selection; the block selection and the edit yield first. */
+export function selectCells(sel: SheetSel): void {
+  clearSelection();
+  endEdit("select-block");
+  replaceCellSelection(sel);
+}
 /** Extend the current block selection's focus to `id` (mouse-drag / shift-click).
  *  Starts a fresh selection anchored at `id` if none is active. */
 export function extendSelectionTo(id: string, scope: OutlineScope | null = activeSelectionScope) {
-  notifyOutlineSelectionStarted(id);
+  blockSelectionStarted(id);
   if (selAnchor() === null) {
     activeSelectionScope = scope;
     setSelectionView({ id, scope });

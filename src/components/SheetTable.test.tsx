@@ -1,4 +1,5 @@
 import { maybeEditorIn, editorsIn, type EditorDriver } from "../tests/editorDriver";
+import { cellSel } from "../actions";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { createMemo, createSignal, untrack, type ComponentProps, type JSX } from "solid-js";
@@ -12,7 +13,6 @@ import { type FeedPage, type Node as StoreNode } from "../document/model";
 import { doc, setDoc } from "../document/model";
 import { setWorkflow } from "../ui";
 import {
-  cellSel,
   cellForBlockId,
   handleCellSelectionKey,
   resetCellSelectionForTests,

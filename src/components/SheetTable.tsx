@@ -1,5 +1,5 @@
 import { focusOnMount } from "../focusOnMount";
-import { ownSelectionSurface } from "../actions";
+import { ownSelectionSurface, cellSel } from "../actions";
 import { t, msg, render } from "../i18n";
 import { sheetSourceRows } from "../sheet/sheetRows";
 import { QueryResultTask, openQueryResult } from "./QueryResultTask";
@@ -23,7 +23,6 @@ import { SheetCellContext, type SheetCellCtx } from "../sheet/context";
 import {
   cellOwner,
   cellIsInRange,
-  cellSel,
   cellSurfaceKey,
   handleCellSelectionKey,
   clearSelectedSheetInstance,

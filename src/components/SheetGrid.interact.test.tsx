@@ -8,7 +8,7 @@ import { SheetGrid } from "./SheetGrid";
 import { ContextMenu } from "./ContextMenu";
 import { initParser } from "../render/parse";
 import { blockProperty, blockIsGridView, resetStore, undo } from "../document";
-import { hasSelection, isSelected, selectBlock } from "../actions";
+import { hasSelection, isSelected, selectBlock, cellSel } from "../actions";
 import { type FeedPage, type Node as StoreNode } from "../document/model";
 import { doc, setDoc } from "../document/model";
 import { editingId, endEdit } from "../editorController";
@@ -17,7 +17,6 @@ import { setFocusedPaneId } from "../panes";
 import { resetCommentAuthorNameForTests } from "../commentIdentity";
 import { commentNameRequest, resetCommentNamePromptForTests } from "../commentNamePrompt";
 import {
-  cellSel,
   colSeamSel,
   handleCellSelectionKey,
   resetCellSelectionForTests,

@@ -1,5 +1,7 @@
 OutlineSelectionTarget
 blankOutlineSelection
+cellSel  # why: which grid cells are selected, moved from src/sheet/selection.ts beside the block selection; batch-crate-wactions-2
+clearCellSelection  # why: clears the cell selection; the sheet's clears call it; batch-crate-wactions-2
 clearSelection
 cycleSelectionTasks
 deleteSelection
@@ -13,10 +15,14 @@ mergeSelection
 moveSelection
 moveSelectionItems
 outdentSelection
+outlinedGridSelectionId  # why: the grid block the block selection last started on, moved from src/sheet/selection.ts; batch-crate-wactions-2
 ownSelectionSurface
 paneSurface  # why: the one spelling of the selection surface key of a pane's outline; batch-crate-wactions-1
+replaceCellSelection  # why: re-anchors the cell selection after a sort without a transition (sheet rebase); batch-crate-wactions-2
+resetCellSelection  # why: graph-switch reset of the cell selection and the outlined grid; batch-crate-wactions-2
 selectBlock
 selectBlockSubtree
+selectCells  # why: installs a cell selection; the block selection and the edit yield in the same module; batch-crate-wactions-2
 selectedIds
 selectionClaim
 selectionMarkdown

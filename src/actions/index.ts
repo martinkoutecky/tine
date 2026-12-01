@@ -26,9 +26,16 @@
  * `deleteSelection`, `mergeSelection`, `setSelectionHeading`,
  * `moveSelectionItems`) read the selection here and hand the blocks to the
  * document's verbs; `headingTargets(pointerId)` names the blocks a heading
- * command acts on. */
+ * command acts on.
+ *
+ * The cell selection: `cellSel(gridId?)` is the selected cells (a cell, range or seam) or null; with a grid id it
+ * wakes only that grid's readers. `selectCells(sel)` installs one: the block selection is cleared and the edit ends
+ * first. `replaceCellSelection` re-anchors it with no transition, `clearCellSelection` and `resetCellSelection`
+ * (also forgets the outlined grid) clear it. A block selection clears it; `outlinedGridSelectionId()` is the grid
+ * block the block selection last started on. */
 export { ownSelectionSurface, selectionScope, selectedIds, singleSelectedId, isSelected, selectBlock, clearSelection,
   extendSelectionTo, hasSelection, blankOutlineSelection, selectionClaim, moveSelection, selectBlockSubtree,
   expandBlockSelection, topSelected, selectionMarkdown, type OutlineSelectionTarget } from "./selection";
 export { cycleSelectionTasks, indentSelection, outdentSelection, deleteSelection, mergeSelection, moveSelectionItems,
-  setSelectionHeading, headingTargets, paneSurface } from "./selection";
+  setSelectionHeading, headingTargets, paneSurface, selectCells } from "./selection";
+export { cellSel, outlinedGridSelectionId, replaceCellSelection, clearCellSelection, resetCellSelection } from "./cellSelection";

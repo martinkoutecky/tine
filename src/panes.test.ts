@@ -22,9 +22,9 @@ import {
   visibleLayoutNode,
   type LayoutNode,
 } from "./panes";
-import { hasSelection, selectBlock } from "./actions";
+import { hasSelection, selectBlock, cellSel } from "./actions";
 import { setDoc } from "./document/model";
-import { cellSel, setCellSel } from "./sheet/selection";
+import { setCellSel } from "./sheet/selection";
 import type { PaneSnapshot } from "./router";
 import { clearRecent, recentPages } from "./ui";
 import { journalTitle } from "./journal";

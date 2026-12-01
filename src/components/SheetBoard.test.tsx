@@ -8,12 +8,12 @@ import { __sheetBoardTestHooks, SheetBoard as ActualSheetBoard } from "./SheetBo
 import * as resultActions from "./QueryResultTask";
 import { initParser } from "../render/parse";
 import { blockProperty, resetStore, setRaw, undo } from "../document";
-import { hasSelection } from "../actions";
+import { hasSelection, cellSel } from "../actions";
 import { type FeedPage, type Node as StoreNode } from "../document/model";
 import { doc, setDoc } from "../document/model";
 import { closeContextMenu, openSheetContextMenu, setWorkflow } from "../ui";
 import { setToasts, toasts } from "../toasts";
-import { cellForBlockId, cellOwner, cellSel, handleCellSelectionKey, resetCellSelectionForTests, setCellSel, startCellEditing } from "../sheet/selection";
+import { cellForBlockId, cellOwner, handleCellSelectionKey, resetCellSelectionForTests, setCellSel, startCellEditing } from "../sheet/selection";
 import { installBlockSelectionDrag } from "../blockDrag";
 import type { RefGroup } from "../types";
 import { backend } from "../backend";

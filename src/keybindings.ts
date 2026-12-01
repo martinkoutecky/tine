@@ -55,7 +55,7 @@ import {
 } from "./router";
 import { journalTitle, parseJournalTitle, appNow } from "./journal";
 import { undo, redo, blockIsGridView, pageVisibleOrder, visibleOrder, toggleUndoRedoMode, buildClipboardPayload, node as docNode, loadedPage } from "./document";
-import { blankOutlineSelection, selectionClaim, hasSelection, moveSelection, cycleSelectionTasks, expandBlockSelection, moveSelectionItems, indentSelection, outdentSelection, deleteSelection, selectionMarkdown, selectionScope, clearSelection, selectedIds, singleSelectedId, topSelected, selectBlock, paneSurface } from "./actions";
+import { blankOutlineSelection, selectionClaim, hasSelection, moveSelection, cycleSelectionTasks, expandBlockSelection, moveSelectionItems, indentSelection, outdentSelection, deleteSelection, selectionMarkdown, selectionScope, clearSelection, selectedIds, singleSelectedId, topSelected, selectBlock, paneSurface, cellSel, outlinedGridSelectionId } from "./actions";
 import { editingId, startEditing } from "./editorController";
 import { copyBlockOutline } from "./clipboard";
 import { cutBlocks } from "./cut";
@@ -67,7 +67,7 @@ import { stepPageComment } from "./commentReview";
 import { openCommentReviewForFocusedPage, openCommentReviewInSidebar } from "./commentReviewQuery";
 import { toggleAuthorMarks } from "./authorMarksPref";
 import { commentOnPaletteSelection, rememberEditorSelectionForPalette } from "./commentActions";
-import { cellBlockId, cellSel, handleCellSelectionKey, handleSheetPasteEvent, outlinedGridSelectionId } from "./sheet/selection";
+import { cellBlockId, handleCellSelectionKey, handleSheetPasteEvent } from "./sheet/selection";
 import { enterGridEdit, openGridTarget } from "./sheet/gridEditMove";
 import { containingGridCell } from "./sheet/gridNeighbour";
 import { decodeNavIntent } from "./navProtocol";

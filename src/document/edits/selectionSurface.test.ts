@@ -2,8 +2,8 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createComputed, createRoot, createSignal } from "solid-js";
 import { backend } from "../../backend";
 import { loadFeed, resetStore, isDirty } from "..";
-import { isSelected, ownSelectionSurface, selectBlock, selectedIds } from "../../actions";
-import { registerOutlineSelectionListener } from "../../modeHooks";
+import { cellSel, isSelected, ownSelectionSurface, selectBlock, selectedIds } from "../../actions";
+import { setCellSel } from "../../sheet/selection";
 
 const disposers: (() => void)[] = [];
 beforeEach(() => loadFeed([{ name: "Surface", title: "Surface", kind: "page", pre_block: null,
@@ -62,7 +62,9 @@ it("a parent route retires its nested reference/cell selection but another surfa
 
 it("a surface retired while ending an edit cannot start a hidden selection", () => {
   const dispose = createRoot(dispose => { ownSelectionSurface("departing"); return dispose; });
-  disposers.push(dispose, registerOutlineSelectionListener(dispose));
+  // The surface goes at the first step of selectBlock after the edit ends: the cell selection yielding.
+  setCellSel({ gridId: "departing-grid", row: 0, col: 0 });
+  disposers.push(dispose, createRoot(stop => { createComputed(() => { if (!cellSel()) dispose(); }); return stop; }));
   selectBlock("b0", null, "departing");
   expect(selectedIds()).toEqual([]);
 });

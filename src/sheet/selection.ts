@@ -1,20 +1,15 @@
 import { shortcutKey } from "../shortcutKey";
 import { msg } from "../i18n";
-import { batch, createComputed, createRoot, createSignal, untrack } from "solid-js";
+import { batch, createRoot } from "solid-js";
 import { createStore } from "solid-js/store";
-import { ChangeKeyRegistry } from "../changeKeyRegistry";
 import { pushToast } from "../toasts";
 import { prevVisible, nextVisible, blockIsGridView, withUndoUnit, blockPageReadOnly, formatForBlock, node as docNode } from "../document";
-import { clearSelection, selectBlock } from "../actions";
+import { cellSel, clearCellSelection, replaceCellSelection, resetCellSelection, selectBlock, selectCells } from "../actions";
 import { editingId, endEdit, prepareEditEntry, startEditing } from "../editorController";
 import { focusedEditorCommandBridge } from "../editorCommandBridge";
 import { graphOwner } from "../owned";
 import { SHEET_CELL_HIDE, splitProps } from "../editor/properties";
-import {
-  registerEditingStartListener,
-  registerModeResetListener,
-  registerOutlineSelectionListener,
-} from "../modeHooks";
+import { registerEditingStartListener, registerModeResetListener } from "../modeHooks";
 import { decodeNavIntent, navDirectionForKey, type NavDirection } from "../navProtocol";
 import { buildMatrix, type MatrixCell, type SheetMatrix } from "./matrix";
 import type { SheetCellCtx } from "./context";
@@ -122,11 +117,6 @@ function inferUniqueMountedSurface(gridId: string): string | undefined {
 
 export type { SheetPoint, SheetRect };
 
-interface CellSelectionHooks {
-  clearOutlineSelection: () => void;
-  endActiveEdit: () => void;
-}
-
 export interface SheetViewAdapter {
   bounds: () => { rows: number; cols: number };
   blockIdAt?: (row: number, col: number, rowId?: string, columnId?: string) => string | null;
@@ -139,43 +129,12 @@ export interface SheetViewAdapter {
   moveWithMod?: (sel: CellSel, dir: CellDirection) => boolean;
 }
 
-const [activeCellSel, writeCellSel] = createRoot(() => createSignal<SheetSel | null>(null));
 const [aggregateFooterPins, writeAggregateFooterPins] = createRoot(() => createStore<Record<string, boolean | undefined>>(Object.create(null)));
 const [emptyTagColumns, writeEmptyTagColumns] = createRoot(() => createStore<Record<string, readonly string[] | undefined>>(Object.create(null)));
-const selectionOwners = new ChangeKeyRegistry();
-createRoot(() => {
-  let previous: string | undefined;
-  createComputed(() => {
-    const next = activeCellSel()?.gridId;
-    batch(() => {
-      if (previous !== undefined && previous !== next) selectionOwners.advance(previous);
-      if (next !== undefined) selectionOwners.advance(next);
-    });
-    previous = next;
-  });
-});
 const lastByGrid = new Map<string, { row: number; col: number }>();
 const adapters = new Map<string, SheetViewAdapter>();
 const visibilityHooks = new Map<string, (sel: SheetSel) => void>();
 const instanceKey = (gridId: string, surfaceId?: string) => `${surfaceId ?? ""}\0${gridId}`;
-
-let hooks: CellSelectionHooks = {
-  clearOutlineSelection: clearSelection,
-  endActiveEdit: () => endEdit("select-block"),
-};
-let outlinedGridId: string | null = null;
-
-export function outlinedGridSelectionId(): string | null {
-  return outlinedGridId;
-}
-
-export function installCellSelectionHooks(next: Partial<CellSelectionHooks>): () => void {
-  const prev = hooks;
-  hooks = { ...hooks, ...next };
-  return () => {
-    hooks = prev;
-  };
-}
 
 export function registerSheetViewAdapter(gridId: string, adapter: SheetViewAdapter, surfaceId?: string): () => void {
   const key = instanceKey(gridId, surfaceId);
@@ -203,13 +162,8 @@ function adapterFor(gridId: string, surfaceId?: string): SheetViewAdapter | null
   return null;
 }
 
-function clearCellSelectionOnly(): void {
-  writeCellSel(null);
-}
-
 export function resetCellSelectionForTests(): void {
-  clearCellSelectionOnly();
-  outlinedGridId = null;
+  resetCellSelection();
   lastByGrid.clear();
   batch(() => {
     for (const key of Object.keys(aggregateFooterPins)) writeAggregateFooterPins(key, undefined);
@@ -321,24 +275,15 @@ function rememberSelection(sel: SheetSel): void {
   else if (sel.kind === "range") lastByGrid.set(key, { ...sel.focus });
 }
 
-export function cellSel(gridId?: string): SheetSel | null {
-  if (gridId === undefined) return activeCellSel();
-  selectionOwners.read(gridId);
-  const current = untrack(activeCellSel);
-  return current?.gridId === gridId ? current : null;
-}
-
 export function setCellSel(sel: SheetSelInput | null): void {
   if (sel) {
     const normalized = normalizeSel(sel);
     visibilityHooks.get(instanceKey(normalized.gridId, normalized.surfaceId))?.(normalized);
     rememberSelection(normalized);
-    hooks.clearOutlineSelection();
-    hooks.endActiveEdit();
-    writeCellSel(normalized);
+    selectCells(normalized);
     return;
   }
-  writeCellSel(null);
+  clearCellSelection();
 }
 
 /** Re-anchor one selected table cell after reactive sorting without ending its edit. */
@@ -349,10 +294,10 @@ export function rebaseSelectedCell(
   point: SheetPoint,
   columnId?: string,
 ): void {
-  const sel = activeCellSel();
+  const sel = cellSel();
   if (sel?.kind !== "cell" || sel.gridId !== gridId || sel.surfaceId !== surfaceId || sel.rowId !== rowId ||
       (sel.row === point.row && sel.col === point.col)) return;
-  writeCellSel(withCellMeta(
+  replaceCellSelection(withCellMeta(
     { ...sel, surfaceId: undefined, rowId: undefined, columnId: undefined, ...point },
     surfaceId,
     rowId,
@@ -370,12 +315,12 @@ export function rebaseSelectedRange(
   anchorColumnId?: string,
   focusColumnId?: string,
 ): void {
-  const sel = activeCellSel();
+  const sel = cellSel();
   if (sel?.kind !== "range" || sel.gridId !== gridId || sel.surfaceId !== surfaceId ||
       sel.anchorRowId !== anchorRowId || sel.focusRowId !== focusRowId ||
       (sel.anchor.row === anchor.row && sel.anchor.col === anchor.col &&
        sel.focus.row === focus.row && sel.focus.col === focus.col)) return;
-  writeCellSel(withCellMeta(withRangeRows({
+  replaceCellSelection(withCellMeta(withRangeRows({
     ...sel,
     anchor,
     focus,
@@ -383,8 +328,8 @@ export function rebaseSelectedRange(
 }
 
 export function clearSelectedSheetInstance(gridId: string, surfaceId?: string): void {
-  const sel = activeCellSel();
-  if (sel?.gridId === gridId && sel.surfaceId === surfaceId) writeCellSel(null);
+  const sel = cellSel();
+  if (sel?.gridId === gridId && sel.surfaceId === surfaceId) clearCellSelection();
 }
 
 export function lastCellFor(gridId: string, surfaceId?: string): { row: number; col: number } | null {
@@ -612,14 +557,14 @@ export function selectCellAfterEdit(sel: SheetCellCtx): void {
 type CellDirection = NavDirection;
 
 function flowOutVertical(sel: { gridId: string; surfaceId?: string }, dir: "up" | "down"): boolean {
-  clearCellSelectionOnly();
+  clearCellSelection();
   const target = dir === "up" ? prevVisible(sel.gridId) : nextVisible(sel.gridId);
   selectBlock(target ?? sel.gridId, null, sel.surfaceId);
   return true;
 }
 
 function exitLeft(sel: { gridId: string; surfaceId?: string }): boolean {
-  clearCellSelectionOnly();
+  clearCellSelection();
   selectBlock(sel.gridId, null, sel.surfaceId);
   return true;
 }
@@ -950,7 +895,7 @@ function reselectAfterRemoval(gridId: string, row: number, col: number, surfaceI
   const next = clampCell(gridId, { row, col }, surfaceId);
   if (next) setCellSel(next);
   else {
-    clearCellSelectionOnly();
+    clearCellSelection();
     selectBlock(gridId, null, surfaceId);
   }
 }
@@ -989,7 +934,7 @@ function deleteFromSeam(sel: RowSeamSel | ColSeamSel, side: "before" | "after"):
     const next = nearestAfterRowDelete(sel.gridId, row, sel.anchor.col, sel.surfaceId);
     if (next) setCellSel(next);
     else {
-      clearCellSelectionOnly();
+      clearCellSelection();
       selectBlock(sel.gridId, null, sel.surfaceId);
     }
     return true;
@@ -1002,7 +947,7 @@ function deleteFromSeam(sel: RowSeamSel | ColSeamSel, side: "before" | "after"):
   const next = nearestAfterColumnDelete(sel.gridId, sel.anchor.row, col, sel.surfaceId);
   if (next) setCellSel(next);
   else {
-    clearCellSelectionOnly();
+    clearCellSelection();
     selectBlock(sel.gridId, null, sel.surfaceId);
   }
   return true;
@@ -1082,7 +1027,7 @@ export function handleCellSelectionKey(e: KeyboardEvent): boolean {
         setCellSel(outer);
         return true;
       }
-      clearCellSelectionOnly();
+      clearCellSelection();
       selectBlock(sel.gridId, null, sel.surfaceId);
       return true;
     }
@@ -1104,14 +1049,7 @@ export function handleCellSelectionKey(e: KeyboardEvent): boolean {
   }
 }
 
-registerOutlineSelectionListener((id) => {
-  outlinedGridId = blockIsGridView(id) ? id : null;
-  clearCellSelectionOnly();
-});
 registerEditingStartListener((_id, owner) => {
-  if (!isSheetCellOwner(owner)) clearCellSelectionOnly();
+  if (!isSheetCellOwner(owner)) clearCellSelection();
 });
-registerModeResetListener(() => {
-  outlinedGridId = null;
-  resetCellSelectionForTests();
-});
+registerModeResetListener(resetCellSelectionForTests);

@@ -1,5 +1,5 @@
 import { focusOnMount } from "../focusOnMount";
-import { ownSelectionSurface } from "../actions";
+import { ownSelectionSurface, cellSel } from "../actions";
 import { dropSelection, setDragSelectionSuppressed } from "../dragSelectionGuard";
 import { t, msg } from "../i18n";
 import { sheetSourceRows } from "../sheet/sheetRows";
@@ -18,7 +18,6 @@ import { editingId, editingOwner } from "../editorController";
 import { SheetCellContext, type SheetCellCtx } from "../sheet/context";
 import {
   cellOwner,
-  cellSel,
   cellSurfaceKey,
   addEmptyTagColumn,
   clearSelectedSheetInstance,

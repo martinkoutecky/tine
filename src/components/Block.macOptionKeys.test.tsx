@@ -9,14 +9,13 @@ import { maybeEditorIn, type EditorDriver, type EditorKind } from "../tests/edit
 import { useEditorKind } from "../tests/editorKind";
 import { initParser } from "../render/parse";
 import { blockIsGridView, emptyPage, pageByName, resetStore } from "../document";
-import { selectBlock, topSelected } from "../actions";
+import { selectBlock, topSelected, cellSel } from "../actions";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
 import { editingId, endEdit, startEditing } from "../editorController";
 import { installKeybindings } from "../keybindings";
 import type { ShortcutBinding } from "../shortcutBindings";
 import * as router from "../router";
-import { cellSel } from "../sheet/selection";
 import { Block } from "./Block";
 import { ContentWidthFields } from "./ContentWidthFields";
 

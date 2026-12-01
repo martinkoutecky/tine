@@ -1,28 +1,24 @@
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { startEditing, endEdit } from "../editorController";
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { editingId, startEditing, endEdit } from "../editorController";
 import { resetStore } from "../document";
-import { isSelected, selectBlock } from "../actions";
+import { cellSel, hasSelection, isSelected, outlinedGridSelectionId, selectBlock } from "../actions";
 import { type FeedPage, type Node as StoreNode } from "../document/model";
 import { doc, setDoc } from "../document/model";
 import { initParser } from "../render/parse";
 import { createRoot, createComputed } from "solid-js";
 import {
-  cellSel,
   cellIsSelected,
   cellIsInRange,
   cellIsInLegacyRange,
   colSeamSel,
   extendCellSelectionTo,
   handleCellSelectionKey,
-  installCellSelectionHooks,
   lastCellFor,
   resetCellSelectionForTests,
   rowSeamSel,
   setCellSel,
   aggregateFooterPinned, setAggregateFooterPinned, emptyTagColumnsForBoard, addEmptyTagColumn,
 } from "./selection";
-
-let disposeHooks: (() => void) | null = null;
 
 beforeAll(() => initParser());
 
@@ -31,8 +27,6 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  disposeHooks?.();
-  disposeHooks = null;
   resetCellSelectionForTests();
   resetStore();
   endEdit("blur");
@@ -135,18 +129,21 @@ describe("cell selection state", () => {
     } finally { dispose(); }
   });
   it("sets and clears the active cell while remembering the last cell per grid", () => {
-    const clearOutlineSelection = vi.fn();
-    const endActiveEdit = vi.fn();
-    disposeHooks = installCellSelectionHooks({ clearOutlineSelection, endActiveEdit });
+    setDoc({ byId: { "outline-block": node("outline-block", "Plain", null), grid: node("grid", "Grid\ntine.view:: grid", null) }, pages: [page(["outline-block", "grid"])], feed: ["Sheet"], loaded: true });
+    selectBlock("outline-block");
+    expect(isSelected("outline-block")).toBe(true);
 
     setCellSel({ gridId: "grid-a", row: 1, col: 2 });
 
     expect(cellSel()).toEqual({ kind: "cell", gridId: "grid-a", row: 1, col: 2 });
     expect(lastCellFor("grid-a")).toEqual({ row: 1, col: 2 });
-    expect(clearOutlineSelection).toHaveBeenCalledTimes(1);
-    expect(endActiveEdit).toHaveBeenCalledTimes(1);
+    expect(isSelected("outline-block")).toBe(false);
+    expect(hasSelection()).toBe(false);
 
+    startEditing("outline-block", 0, null);
+    expect(editingId()).toBe("outline-block");
     setCellSel({ gridId: "grid-b", row: 0, col: 0 });
+    expect(editingId()).toBeNull();
     setCellSel(null);
 
     expect(cellSel()).toBeNull();
@@ -154,24 +151,26 @@ describe("cell selection state", () => {
     expect(lastCellFor("grid-b")).toEqual({ row: 0, col: 0 });
   });
 
-  it("outline selection clears cell selection through the transition hook", () => {
-    disposeHooks = installCellSelectionHooks({
-      clearOutlineSelection: () => {},
-      endActiveEdit: () => {},
-    });
+  it("outline selection clears cell selection and names an outlined grid", () => {
+    setDoc({ byId: { "outline-block": node("outline-block", "Plain", null), grid: node("grid", "Grid\ntine.view:: grid", null) }, pages: [page(["outline-block", "grid"])], feed: ["Sheet"], loaded: true });
     setCellSel({ gridId: "grid-a", row: 0, col: 1 });
 
     selectBlock("outline-block");
 
     expect(cellSel()).toBeNull();
+    expect(outlinedGridSelectionId()).toBeNull();
+    setCellSel({ gridId: "grid", row: 0, col: 1 });
+    selectBlock("grid");
+    expect(cellSel()).toBeNull();
+    expect(outlinedGridSelectionId()).toBe("grid");
+    setCellSel({ gridId: "grid-a", row: 0, col: 1 });
+    selectBlock("outline-block");
+    expect(isSelected("outline-block")).toBe(true);
+    expect(cellSel()).toBeNull();
+    expect(outlinedGridSelectionId()).toBeNull();
   });
 
   it("non-cell editing clears cell selection, while sheet-cell editing keeps it", () => {
-    disposeHooks = installCellSelectionHooks({
-      clearOutlineSelection: () => {},
-      endActiveEdit: () => {},
-    });
-
     setCellSel({ gridId: "grid-a", row: 0, col: 1 });
     startEditing("cell-block", 0, "sheet:grid-a:0:1");
     expect(cellSel()).toEqual({ kind: "cell", gridId: "grid-a", row: 0, col: 1 });

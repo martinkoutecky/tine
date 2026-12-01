@@ -1,5 +1,5 @@
 import { t } from "../i18n";
-import { isSelected, ownSelectionSurface } from "../actions";
+import { isSelected, ownSelectionSurface, cellSel } from "../actions";
 import { registerFindSheet, sheetFindChild } from "../sheet/find";
 import { sheetClickOffset, sheetCellMenu } from "../sheet/interactions";
 import { cellIsSelected, cellIsInLegacyRange } from "../sheet/selection";
@@ -18,7 +18,6 @@ import { collectAggregateColumns } from "../sheet/aggregate";
 import { SheetCellContext, type SheetCellCtx } from "../sheet/context";
 import {
   cellOwner,
-  cellSel,
   cellSurfaceKey,
   colSeamSel,
   growSheetEdge,
