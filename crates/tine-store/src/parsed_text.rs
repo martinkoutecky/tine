@@ -34,17 +34,24 @@ pub fn parse(raw: &str, fmt: Format) -> Document {
     }
 }
 
-/// One area's listing: every listed file, plus `dir/name: reason` for each
-/// entry the scan could not read (reported by the caller, never a reason to
-/// drop the rest). A failed scan of the whole area is an error. The one
+/// The pages or journals listing: every listed file, plus `dir/name: reason`
+/// for each entry the scan could not read (reported by the caller, never a
+/// reason to drop the rest); an area that cannot be enumerated at all is one
+/// `dir: listing incomplete (reason)` entry. Other areas are refused. The one
 /// answerer for both conflict listings and the journal listings.
 pub fn area_listing(store: &Store, area: Area) -> io::Result<(Vec<FileEntry>, Vec<String>)> {
-    let listing = store.scan_area(area, None).map_err(store_error)?;
     let config = store.config();
     let dir = match area {
         Area::Journals => &config.journals_dir,
-        _ => &config.pages_dir,
+        Area::Pages => &config.pages_dir,
+        _ => {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "area_listing serves the pages and journals areas only",
+            ))
+        }
     };
+    let listing = store.scan_area(area, None).map_err(store_error)?;
     let unreadable = listing
         .unreadable
         .into_iter()
