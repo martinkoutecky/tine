@@ -1,5 +1,5 @@
 import { msg } from "../../i18n";
-import { doc, pageByName, DocState } from "../model";
+import { doc, pageByName } from "../model";
 import { refuseConflictedMove } from "../host/wiring";
 import { captureBinding, bindingCurrent } from "../../binding";
 import { pushMoveSelectionUndo, pushUndo } from "../history";
@@ -115,12 +115,6 @@ function applyStep(id: string, dir: 1 | -1): true | OutlineRefusal {
 let feedExtender: (() => Promise<boolean>) | null = null;
 export function setFeedExtender(fn: (() => Promise<boolean>) | null): void {
   feedExtender = fn;
-}
-
-/** Reassign a block subtree's `page` (used when it crosses to another day). */
-export function reassignPage(s: DocState, id: string, page: string) {
-  s.byId[id].page = page;
-  for (const c of s.byId[id].children) reassignPage(s, c, page);
 }
 
 /** True while every id is still a root of `fromPage`. A cross-day move plans
