@@ -1,5 +1,4 @@
 import { beforeEach, expect, it, vi } from "vitest";
-vi.mock("./warmCache", () => ({ waitForWarmCache: async () => true }));
 import { backend, type GraphAnswersChange, type GraphChange } from "./backend";
 import { blockRefCount } from "./blockRefCounts";
 import { installPageIndex } from "./pageIndex";

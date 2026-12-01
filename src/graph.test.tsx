@@ -78,7 +78,6 @@ async function loadHarness(
   // Records how many events preceded each reset (order without adding events).
   const resetPageIndex = vi.fn(() => { resetAt.push(events.length); });
   const resetAt: number[] = [];
-  const waitForWarmCache = vi.fn(async () => warm);
   const applyTemplateVars = vi.fn((raw: string, _currentPage?: string) => raw);
   const prepareTemplateVars = vi.fn(async () => {});
   const openPage = vi.fn();
@@ -180,7 +179,6 @@ async function loadHarness(
     setJournalFormats: journal ? (title: string | null | undefined) => journal.setJournalTitleFormat(title) : vi.fn(),
   }));
   vi.doMock("./editor/templateVars", () => ({ applyTemplateVars, prepareTemplateVars }));
-  vi.doMock("./warmCache", () => ({ waitForWarmCache }));
   vi.doMock("./pageIndex", () => ({ resetPageIndex, linkTarget: (name: string) => ({ name, kind: "page" }) }));
   vi.doMock("./lsShim", () => ({ CUSTOM_CSS_STYLE_ID: "test-css", ensureLsShimStyle: vi.fn() }));
   vi.doMock("./themeGallery", () => ({ ensureThemeStyle: vi.fn() }));
@@ -194,7 +192,7 @@ async function loadHarness(
 
   const { loadGraphPath, switchGraph, createNewGraph, chooseNewGraphParent, refreshAfterRename, ensureJournalTemplateForDay, applyGraphConfigChange } = await import("./graph");
   return {
-    loadGraphPath, switchGraph, createNewGraph, chooseNewGraphParent, refreshAfterRename, ensureJournalTemplateForDay, applyGraphConfigChange, api, createPage, events, resetPageIndex, resetAt, waitForWarmCache,
+    loadGraphPath, switchGraph, createNewGraph, chooseNewGraphParent, refreshAfterRename, ensureJournalTemplateForDay, applyGraphConfigChange, api, createPage, events, resetPageIndex, resetAt,
     drainPdfWork, retirePdfOwnership, activatePdfOwnership, resetTabsToJournals, flushAll, resetStore, resetFrozen, isFrozen, tryFreezeGraphRewrite,
     applyTemplateVars, prepareTemplateVars, openPage, closeAllWorkspaceWindows,
   };
@@ -752,12 +750,11 @@ describe("default journal template graph bind", () => {
   // reset on bind, before the epoch bump that refetches, and waits for no warm
   // cache (page_inventory waits for the load itself).
   it("resets the page index on bind before the epoch bump, with no warm-cache gate", async () => {
-    const { loadGraphPath, events, resetPageIndex, resetAt, waitForWarmCache } = await loadHarness(null, undefined, true, true);
+    const { loadGraphPath, events, resetPageIndex, resetAt } = await loadHarness(null, undefined, true, true);
 
     await loadGraphPath(META.root);
     expect(resetPageIndex).toHaveBeenCalledTimes(1);
     expect(resetAt[0]).toBe(events.indexOf("bump-epoch"));
-    expect(waitForWarmCache).not.toHaveBeenCalled();
   });
 
   it("resets the page index after a rename, before the inventory bump", async () => {

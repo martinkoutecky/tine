@@ -1019,13 +1019,9 @@ pub(crate) fn default_graph_parent(app: tauri::AppHandle) -> Result<String, Stri
     Ok(dir.display().to_string())
 }
 
-/// Wait for Store::open's background parse off the hot path. Let the frontend's
-/// first journal load a head start before this warm task waits for the
-/// whole-graph cache. When the
-/// warm completes (and this graph is still the current one — generation check),
-/// flip `warm_done` and tell the frontend, which has been HOLDING its
-/// whole-graph fetches (aliases, ref-count badges) so graph open never does
-/// graph-sized work in the foreground.
+/// Give the first journal paint a head start, then wait for a whole-graph view
+/// off the hot path. When the current graph's warm ends, mark it settled for
+/// the launch backup and start the Spotlight reindex.
 pub(crate) fn warm_cache_async(
     app: tauri::AppHandle,
     window_label: String,
@@ -1064,10 +1060,8 @@ pub(crate) fn warm_cache_async(
                     current.binding_generation == slot.binding_generation
                         && current.root_key == slot.root_key
                 });
-                if still_current && current.unwrap().finish_startup_warm(warm_generation) {
-                    let _ = app.emit_to(&window_label, "warm-cache-done", ());
-                }
                 if still_current {
+                    current.unwrap().finish_startup_warm(warm_generation);
                     // The graph is warm: (re)build its Spotlight index (iOS).
                     crate::spotlight::reindex(&app, &window_label, &slot);
                 }
@@ -1076,13 +1070,9 @@ pub(crate) fn warm_cache_async(
     });
 }
 
-/// Run a launch warm's `work` and then send its completion signal (`finish`)
-/// exactly once, however the work ended: normally, with a failed read, or by
-/// panicking. The frontend's alias and block-ref-count fetches wait for
-/// `warm-cache-done` and nothing else ends that wait, so a silent end left them
-/// empty for the session (master 39b88bd69, GH #543). Only a cancelled warm
-/// (`cancelled()` true: graph switched or closed, a newer warm owns the window)
-/// stays silent. O(1) beyond `work`.
+/// Run a launch warm's `work` and call `finish` exactly once unless cancelled,
+/// including after a failed read or panic. The launch backup can then wait for
+/// startup idle and the Spotlight reindex can start. O(1) beyond `work`.
 fn settle_launch_warm(work: impl FnOnce(), cancelled: impl Fn() -> bool, finish: impl FnOnce()) {
     struct Settle<C: Fn() -> bool, F: FnOnce()> {
         cancelled: C,
@@ -1102,19 +1092,6 @@ fn settle_launch_warm(work: impl FnOnce(), cancelled: impl Fn() -> bool, finish:
         finish: Some(finish),
     };
     work();
-}
-
-/// "Have the whole-graph derived caches finished warming for the current graph?"
-/// Polled once by the frontend after it subscribes to `warm-cache-done`, closing
-/// the boot race where the event fired before the listener mounted.
-#[tauri::command]
-pub(crate) fn warm_done(
-    window: tauri::WebviewWindow,
-    state: State<'_, AppState>,
-) -> Result<bool, String> {
-    Ok(slot_for_window(&state, window.label())?
-        .warm_done
-        .load(Ordering::Acquire))
 }
 
 #[cfg(test)]
