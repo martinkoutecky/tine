@@ -5,7 +5,7 @@
 //! owner; it never opens a page host of its own. The protocol itself (key,
 //! lock, frames, endpoint, lease, client) is `tine_owner`; here:
 //!
-//! - `verbs` dispatches to the crate's read verbs or the app's write and run verbs.
+//! - `verbs` dispatches requests to the crate and the app's page and run verbs.
 //! - `serve` and `terminal`: the command line's side (desktop only): the
 //!   headless owner and the read commands.
 
@@ -16,12 +16,10 @@ use serde_json::Value;
 use tine_owner::lease::{Claimed, Lease};
 use tine_owner::wire::{Drafts, ErrorBody, Request};
 use tine_owner::OwnerError;
-use tine_store::{HostRead, HostReadError, PageId};
+use tine_store::{PageHost, PageId};
 
 use crate::state::GraphSlot;
 
-mod add;
-pub(crate) mod arena;
 pub(crate) mod git_autocommit;
 pub(crate) mod git_identity;
 pub(crate) mod git_pull;
@@ -29,9 +27,7 @@ pub(crate) mod git_run;
 pub(crate) mod git_stale_lock;
 pub(crate) mod git_sync;
 pub(crate) mod git_sync_cycle;
-mod op_counts;
 mod pages;
-mod properties;
 pub(crate) mod seen;
 #[cfg(desktop)]
 pub(crate) mod serve;
@@ -39,7 +35,6 @@ pub(crate) mod serve;
 pub(crate) mod terminal;
 pub(crate) mod verbs;
 pub(crate) mod window;
-pub(crate) mod write;
 
 // Both exercise `serve`, `client` and `terminal`, which are desktop only.
 #[cfg(all(test, desktop))]
@@ -60,12 +55,35 @@ impl tine_owner::verbs::Binding for GraphSlot {
     }
 
     fn view(&self) -> Result<tine_store::WholeGraph, tine_store::LoadError> {
-        op_counts::count(&self.root_key, op_counts::Op::View);
         self.store.whole_graph_reconciled()
     }
 
-    fn host_read(&self, page: &PageId) -> Option<Result<HostRead, HostReadError>> {
-        crate::page_commands::with_host(self, |host| host.read(page)).ok()
+    fn root_key(&self) -> &Path {
+        &self.root_key
+    }
+
+    fn turn_wait(&self) -> std::time::Duration {
+        self.turn_wait
+    }
+
+    fn with_host<T>(&self, work: impl FnOnce(&PageHost) -> T) -> Result<T, ErrorBody> {
+        crate::page_commands::with_host(self, work).map_err(host_failed)
+    }
+
+    fn flush_window(&self, page: Option<&str>) -> Option<tine_owner::write::Flushed> {
+        self.window.get().map(|w| page.map_or_else(|| w.flush_all(), |name| w.flush_page(name)))
+    }
+
+    fn shell_text(&self, id: &'static str) -> &'static str {
+        crate::i18n_shell::shell_text("en", id)
+    }
+
+    fn before_write(&self, page: &PageId) -> Result<(), ErrorBody> {
+        git_run::before_write(self, page)
+    }
+
+    fn after_write(&self, page: &PageId, old: Option<&[u8]>, new: Option<&[u8]>, reply: &mut Value) {
+        git_run::commit_if_in_run(self, page, old, new, reply)
     }
 
     fn search_lanes(&self) -> &tine_graph_features::search::SearchLanes {
@@ -85,6 +103,14 @@ impl tine_owner::verbs::Binding for GraphSlot {
 
     fn log(&self) -> tine_owner::verbs::Log {
         debug_log
+    }
+}
+
+fn host_failed(message: String) -> ErrorBody {
+    if message == crate::state::STALE_BINDING {
+        tine_owner::endpoint::busy()
+    } else {
+        tine_owner::write::refused("no-host", None, message)
     }
 }
 

@@ -45,14 +45,14 @@ fn retitle(
     let page = PageId::from(scenario.path.as_deref().expect("a retitle names its file"));
     let text = scenario.text.clone().unwrap();
     let store = Arc::clone(&slot.store);
-    super::super::write::write_page_from_bytes(
+    tine_owner::write::write_page_from_bytes(
         slot,
         &page,
         tine_store::EditKind::ReplacePage,
         None,
         false,
         |_, page, _| {
-            Ok(super::super::write::Planned {
+            Ok(tine_owner::write::Planned {
                 doc: store.page_of(page, text.as_bytes()).unwrap().doc,
                 changed: Vec::new(),
             })

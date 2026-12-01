@@ -7,15 +7,14 @@ use tine_core::model::{BlockDto, Format};
 use tine_core::outline_kernel::{apply, KeySource, OutlineNode, Place, Verb};
 use tine_store::EditKind;
 
-use super::verbs::{internal, journal_write_page};
-use super::write::{
+use crate::claimants::journal_write_page;
+use crate::write::{
     creation_turn, handle_page, outline_refused, page_turn, refused, store_refused,
     write_page_in_turn, Planned,
 };
-use crate::state::GraphSlot;
-use tine_owner::handles::{block_at, block_at_mut, parse_handle, resolve_on};
-use tine_owner::verbs::{journal_day, parse, whole_graph, Diag};
-use tine_owner::wire::ErrorBody;
+use crate::handles::{block_at, block_at_mut, parse_handle, resolve_on};
+use crate::verbs::{journal_day, parse, whole_graph, Binding, Diag, Log, internal};
+use crate::wire::ErrorBody;
 
 #[derive(Deserialize)]
 struct Args {
@@ -39,7 +38,7 @@ struct Args {
     rev: Option<String>,
 }
 
-pub(super) fn add_block(slot: &GraphSlot, args: &Value) -> Result<Value, ErrorBody> {
+pub fn add_block(slot: &impl Binding, args: &Value) -> Result<Value, ErrorBody> {
     let args: Args = parse(args)?;
     if [
         &args.under,
@@ -88,7 +87,7 @@ pub(super) fn add_block(slot: &GraphSlot, args: &Value) -> Result<Value, ErrorBo
         None
     } else {
         Some(
-            super::write::author_name(args.author.as_deref())
+            crate::write::author_name(args.author.as_deref())
                 .map_err(|e| refused("kernel", Some(&page), e))?,
         )
     };
@@ -104,9 +103,9 @@ pub(super) fn add_block(slot: &GraphSlot, args: &Value) -> Result<Value, ErrorBo
             // Use the very same bounded page parser as a file read. A fragment's
             // pre-block is its first imported block, like the app's visible header.
             let fragment = slot
-                .store
+                .store()
                 .page_of(page, args.content.as_bytes())
-                .map_err(|e| store_refused(e, page))?;
+                .map_err(|e| store_refused(slot.log(), e, page))?;
             if fragment.doc.read_only || fragment.read_only.is_some() {
                 return Err(refused(
                     "read-only",
@@ -143,6 +142,7 @@ pub(super) fn add_block(slot: &GraphSlot, args: &Value) -> Result<Value, ErrorBo
             let graph = whole_graph(slot)?;
             let mut live_ids = Vec::new();
             fn prepare(
+                log: Log,
                 blocks: &[BlockDto],
                 org: bool,
                 author: Option<&str>,
@@ -158,7 +158,7 @@ pub(super) fn add_block(slot: &GraphSlot, args: &Value) -> Result<Value, ErrorBo
                         for uuid in tine_core::render::block_refs(&block.raw, org).block {
                             if graph
                                 .preview_block(&uuid, 1)
-                                .map_err(|e| internal(Diag::ReadFailed, format!("{e:?}")))?
+                                .map_err(|e| internal(log, Diag::ReadFailed, format!("{e:?}")))?
                                 .is_none()
                             {
                                 let mut error = refused(
@@ -174,7 +174,7 @@ pub(super) fn add_block(slot: &GraphSlot, args: &Value) -> Result<Value, ErrorBo
                             let id = id.value.trim().to_lowercase();
                             if graph
                                 .preview_block(&id, 1)
-                                .map_err(|e| internal(Diag::ReadFailed, format!("{e:?}")))?
+                                .map_err(|e| internal(log, Diag::ReadFailed, format!("{e:?}")))?
                                 .is_some()
                             {
                                 live_ids.push(id);
@@ -196,6 +196,7 @@ pub(super) fn add_block(slot: &GraphSlot, args: &Value) -> Result<Value, ErrorBo
                         Ok(BlockDto {
                             raw,
                             children: prepare(
+                                log,
                                 &block.children,
                                 org,
                                 author,
@@ -210,6 +211,7 @@ pub(super) fn add_block(slot: &GraphSlot, args: &Value) -> Result<Value, ErrorBo
                     .collect()
             }
             let mut blocks = prepare(
+                slot.log(),
                 &blocks,
                 org,
                 author.as_deref(),
@@ -280,7 +282,7 @@ pub(super) fn add_block(slot: &GraphSlot, args: &Value) -> Result<Value, ErrorBo
                     .map_err(|e| refused("kernel", Some(page), e))?;
                 }
             }
-            let arena = super::arena::Arena::of(&next);
+            let arena = crate::arena::Arena::of(&next);
             let place = if let Some(path) = path {
                 let key = arena.key_at(&path).expect("resolved path");
                 if args.under.is_some() {

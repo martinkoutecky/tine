@@ -9,8 +9,8 @@ use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
 
-use super::super::op_counts::{take_counts, OpCounts};
-use super::super::write::{graph_turn, tests_line_len};
+use tine_owner::op_counts::{take_counts, OpCounts};
+use tine_owner::write::{graph_turn, tests_line_len};
 use super::parallel_writes::disk;
 use super::Graph;
 

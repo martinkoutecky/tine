@@ -5,12 +5,11 @@ use serde_json::Value;
 use tine_core::model::Format;
 use tine_store::EditKind;
 
-use super::verbs::{journal_write_page, resolve_write_page};
-use super::write::{handle_page, refused, write_page, Planned};
-use crate::state::GraphSlot;
-use tine_owner::handles::{block_at_mut, parse_handle, resolve_on};
-use tine_owner::verbs::{journal_day, parse, whole_graph};
-use tine_owner::wire::ErrorBody;
+use crate::claimants::{journal_write_page, resolve_write_page};
+use crate::write::{handle_page, refused, write_page, Planned};
+use crate::handles::{block_at_mut, parse_handle, resolve_on};
+use crate::verbs::{journal_day, parse, whole_graph, Binding};
+use crate::wire::ErrorBody;
 
 #[derive(Deserialize)]
 struct Args {
@@ -27,7 +26,7 @@ struct Args {
     rev: Option<String>,
 }
 
-pub(super) fn prop_block(slot: &GraphSlot, args: &Value) -> Result<Value, ErrorBody> {
+pub fn prop_block(slot: &impl Binding, args: &Value) -> Result<Value, ErrorBody> {
     let args: Args = parse(args)?;
     let text = args
         .handle
@@ -38,7 +37,7 @@ pub(super) fn prop_block(slot: &GraphSlot, args: &Value) -> Result<Value, ErrorB
     let value = if args.key.eq_ignore_ascii_case(tine_core::tine_keys::AUTHOR) {
         args.value
             .as_deref()
-            .map(|name| super::write::author_name(Some(name)))
+            .map(|name| crate::write::author_name(Some(name)))
             .transpose()
             .map_err(|e| refused("kernel", Some(&page), e))?
     } else {
@@ -71,7 +70,7 @@ pub(super) fn prop_block(slot: &GraphSlot, args: &Value) -> Result<Value, ErrorB
     )
 }
 
-pub(super) fn prop_page(slot: &GraphSlot, args: &Value) -> Result<Value, ErrorBody> {
+pub fn prop_page(slot: &impl Binding, args: &Value) -> Result<Value, ErrorBody> {
     let args: Args = parse(args)?;
     if args.handle.is_some() || args.page.is_some() == args.journal.is_some() {
         return Err(ErrorBody::new(

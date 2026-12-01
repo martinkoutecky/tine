@@ -16,13 +16,29 @@ use crate::wire::{ok, ErrorBody, Request};
 /// Sends the event to stderr and its private detail to the opt-in debug log.
 pub type Log = fn(&'static str, &str);
 
-/// What the read verbs ask of the binding that holds the graph now.
+/// What the command-line verbs ask of the binding that holds the graph now.
 pub trait Binding {
     fn store(&self) -> &tine_store::Store;
     /// The view a read takes: after the launch diff, never the launch checkpoint.
     fn view(&self) -> Result<tine_store::WholeGraph, tine_store::LoadError>;
     /// The page host's read of `page`. Returns `None` when no host runs.
-    fn host_read(&self, page: &PageId) -> Option<Result<HostRead, HostReadError>>;
+    fn host_read(&self, page: &PageId) -> Option<Result<HostRead, HostReadError>> {
+        self.with_host(|host| host.read(page)).ok()
+    }
+    /// The graph's canonical root, shared by writers in the same graph.
+    fn root_key(&self) -> &std::path::Path;
+    /// How long a write may wait for its turn.
+    fn turn_wait(&self) -> std::time::Duration;
+    /// Run `work` on the current host, returning the CLI refusal when it is unavailable.
+    fn with_host<T>(&self, work: impl FnOnce(&tine_store::PageHost) -> T) -> Result<T, ErrorBody>;
+    /// Ask the bound window to save typed text on one page or all pages. No window returns `None`.
+    fn flush_window(&self, page: Option<&str>) -> Option<crate::write::Flushed>;
+    /// The English shell catalog text for a CLI message.
+    fn shell_text(&self, id: &'static str) -> &'static str;
+    /// Check that the current run's repository can take this page before planning a write.
+    fn before_write(&self, page: &PageId) -> Result<(), ErrorBody>;
+    /// Report the run's commit in the reply after a write lands.
+    fn after_write(&self, page: &PageId, old: Option<&[u8]>, new: Option<&[u8]>, reply: &mut Value);
     fn search_lanes(&self) -> &tine_graph_features::search::SearchLanes;
     /// `work` under a fresh cancellation flag registered on the binding.
     fn query_run<T>(&self, work: impl FnOnce(&tine_store::Cancel) -> T) -> T;
@@ -363,6 +379,7 @@ fn read_failed(log: Log, diag: Diag, message: String) -> ErrorBody {
 
 /// The graph view, taken after the launch diff, never from the launch checkpoint.
 pub fn whole_graph(b: &impl Binding) -> Result<WholeGraph, ErrorBody> {
+    crate::op_counts::count(b.root_key(), crate::op_counts::Op::View);
     b.view().map_err(|e| graph_load_failed(b.log(), e))
 }
 

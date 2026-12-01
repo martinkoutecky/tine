@@ -286,7 +286,7 @@ fn view_image(view: &crate::WholeGraph) -> String {
     out.push_str(&format!("assets {assets:?}\n"));
     for uuid in UUIDS {
         // At most two pages, the first in page-slot order: two means
-        // "ambiguous", whichever two (`owner/write.rs` refuses either way).
+        // "ambiguous", whichever two (`crates/tine-owner/src/write.rs` refuses either way).
         let mut pages = view.block_pages(uuid);
         pages.sort();
         if pages.len() == 2 {

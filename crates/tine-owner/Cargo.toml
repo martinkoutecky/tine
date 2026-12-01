@@ -1,4 +1,4 @@
-# The graph owner's protocol, read verbs and block handles.
+# The graph owner's protocol, command-line verbs and block handles.
 [package]
 name = "tine-owner"
 version.workspace = true
@@ -26,6 +26,8 @@ tine-store = { path = "../tine-store" }
 serde = { workspace = true }
 serde_json = { workspace = true }
 same-file = "1.0.6"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+uuid = { workspace = true }
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
@@ -36,4 +38,3 @@ tokio = { version = "1", default-features = false, features = ["net", "rt-multi-
 
 [dev-dependencies]
 tempfile = "3"
-uuid = { workspace = true }
