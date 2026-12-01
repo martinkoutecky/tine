@@ -8,7 +8,7 @@ import { render } from "solid-js/web";
 import { backend } from "../../src/backend";
 import { initParser } from "../../src/render/parse";
 import { doc, setDoc } from "../../src/document/model";
-import { openPage } from "../../src/router";
+import { current } from "../../src/navigation";
 import { Block } from "../../src/components/Block";
 import { taskFilter } from "../../src/editor/queryBuilder";
 import type { ParsedQuery, QueryResult } from "../../src/editor/queryIr";
@@ -27,7 +27,7 @@ setDoc({ byId: {
   format: "md", readOnly: false, guide: false },
 { name: "Bakery", title: "Bakery", kind: "page", roots: ["other"], preBlock: null,
   format: "md", readOnly: false, guide: false }], feed: ["Shopping"], loaded: true });
-openPage("Shopping");
+current().openPage("Shopping");
 const b = backend();
 b.parseQuery = async (_text, _name, properties = []): Promise<ParsedQuery> => ({
   query: { anchor: "block", filter: taskFilter(["TODO"]), source: { kind: "og", original: "(task TODO)", og_options: "" } },

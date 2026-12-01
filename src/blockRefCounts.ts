@@ -4,7 +4,6 @@ import { batch, createEffect, createRoot } from "solid-js";
 import { ChangeKeyRegistry } from "./changeKeyRegistry";
 import { backend, type GraphAnswersChange } from "./backend";
 import { graphEpoch } from "./graphSession";
-import { waitForWarmCache } from "./warmCache";
 import { blockExternalId } from "./document";
 import { observeGraphAnswers } from "./graphAnswers";
 import { installReferenceChangeCounter } from "./toasts";
@@ -67,8 +66,8 @@ const countsMap = createRoot(() => {
     const epoch = graphEpoch();
     const sum = (map: ReadonlyMap<string, number>) => ids.reduce((n, id) => n + (map.get(id) ?? 0), 0);
     if (heldEpoch === epoch && (ready || ids.every((id) => counts.has(id)))) return sum(counts);
-    // Reuse the ONE initial map read, including when an edit gets there before
-    // the startup warm-cache waiter. Never turn a missing cold entry into zero.
+    // Reuse the ONE initial map read when an edit gets there before it answers.
+    // Never turn a missing cold entry into zero.
     const known = new Map(ids.filter((id) => counts.has(id)).map((id) => [id, counts.get(id)!]));
     return loadCounts(epoch).then((result) => result.kind === "unavailable"
       ? sum(known) > 0 ? null : undefined
@@ -81,7 +80,6 @@ const countsMap = createRoot(() => {
     void (async () => {
       try {
         try {
-          if (!(await waitForWarmCache(epoch)) || epoch !== graphEpoch()) return;
           if (ready && heldEpoch === epoch) return;
           await loadCounts(epoch);
         } catch (error) {

@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-vi.mock("./warmCache", () => ({ waitForWarmCache: async () => true }));
 import { backend, type GraphAnswersChange, type GraphChange } from "./backend";
 import { allPageNames, allPages, installPageIndex, resetPageIndex } from "./pageIndex";
 import { applyGraphChange, applyGraphChangesBulk, resetStore } from "./document";

@@ -99,8 +99,8 @@ Concretely:
   exactly what single-instance already gives us — and it reopens the two-writer risk
   the moment the keying is wrong. Its only genuine win (fault isolation between
   graphs) does not outweigh that.
-- New commitments: warm-cache generation, the `warm-cache-done` event, and any
-  future whole-graph cache all become **per-window-key** rather than global; a
+- New commitments: warm-cache generation and any future whole-graph cache
+  become **per-window-key** rather than global; a
   reviewer must check no command still reads a process-global "current graph".
 - Each binding has a unique generation carried by graph-scoped frontend IPC. The
   backend rejects stale generations, closing the interval where a command queued

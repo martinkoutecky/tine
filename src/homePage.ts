@@ -11,8 +11,7 @@ import { allPages, linkTarget, resolvedTarget } from "./pageIndex";
 import { pageIdentityKey } from "./pageIdentity";
 import { readOwned } from "./owned";
 import { focusedSurfaceOwner } from "./focusedSurface";
-import { focusedRouter } from "./panes";
-import { openJournals } from "./router";
+import { current } from "./navigation";
 import { pushToast } from "./toasts";
 
 /** Configured home page name, trimmed (the backend keeps the config value
@@ -70,7 +69,7 @@ export async function openConfiguredHomePage(): Promise<HomeOutcome> {
   // Own the focused surface (router, active tab, route intent and route): an
   // A→B→A navigation or a focus move to another pane/tab showing an equal
   // route retires the read.
-  const router = focusedRouter();
+  const router = current();
   const owner = focusedSurfaceOwner();
   try {
     // A journal-titled home (OG resolves any page entity) opens that journal;
@@ -91,6 +90,6 @@ export async function openConfiguredHomePage(): Promise<HomeOutcome> {
 /** `g h`: the configured home page, else the Journals feed (OG's default home). */
 export function goHome(): void {
   void openConfiguredHomePage().then((outcome) => {
-    if (outcome === "unresolved") openJournals();
+    if (outcome === "unresolved") current().openJournals();
   });
 }

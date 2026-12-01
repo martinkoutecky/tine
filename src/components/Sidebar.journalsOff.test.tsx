@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { Sidebar } from "./Sidebar";
 import { setGraphMeta } from "../graphSession";
-import { openJournals, route } from "../router";
+import { current } from "../navigation";
 import { backend } from "../backend";
 import type { GraphMeta, PageInventory } from "../types";
 import { refreshPageIndex, resetPageIndex } from "../pageIndex";
@@ -43,13 +43,13 @@ describe("journals switched off", () => {
     meta({ enable_journals: false, default_home: "Directory" });
     await loadPages("Directory");
     vi.spyOn(backend(), "getPage").mockResolvedValue({ id: "h", name: "Directory", kind: "page", title: "Directory", pre_block: null, blocks: [], rev: "r", format: "md" } as never);
-    openJournals();
+    current().openJournals();
     const { root, dispose } = mount();
     try {
       expect(navTitles(root)[0]).toBe("Directory");
       expect(navTitles(root)).not.toContain("Journals");
       root.querySelector<HTMLElement>(".home-nav")!.click();
-      await vi.waitFor(() => expect(route()).toMatchObject({ kind: "page", name: "Directory" }));
+      await vi.waitFor(() => expect(current().route()).toMatchObject({ kind: "page", name: "Directory" }));
     } finally { dispose(); }
   });
   it("keeps Journals when the configured home page does not exist (OG get-default-home-if-valid)", async () => {

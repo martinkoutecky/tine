@@ -1,7 +1,6 @@
 import { t } from "../i18n";
 import { For, Show, createMemo, createSignal, type JSX, type Signal } from "solid-js";
-import { openPageAtBlock } from "../router";
-import { linkAuxClick, linkMouseDown, open, whereOf } from "../navigation";
+import { current, linkAuxClick, linkMouseDown, open, whereOf } from "../navigation";
 import { openContextMenu } from "../ui";
 import { shouldOpenBlockContextMenu } from "../contextMenuPolicy";
 import { focusedSurfaceOwner } from "../focusedSurface";
@@ -33,7 +32,7 @@ function focusMainOccurrence(
   span: MatchSpan,
   path?: string,
 ) {
-  openPageAtBlock(page, kind, blockId, path);
+  current().openPageAtBlock(page, kind, blockId, path);
   // The retry loop below waits for the target page to load. It belongs to the
   // surface the click opened, so a later navigation, tab or pane change, or a
   // graph switch, ends it instead of grabbing the editor from wherever the user

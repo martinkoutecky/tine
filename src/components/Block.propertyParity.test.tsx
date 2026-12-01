@@ -8,7 +8,8 @@ import { loadSingle } from "../document/workingSet";
 import { setGraphMeta } from "../graphSession";
 import { resetStore } from "../document";
 import { doc } from "../document/model";
-import { resetTabsToJournals, route } from "../router";
+import { resetTabsToJournals } from "../router";
+import { current } from "../navigation";
 beforeAll(initParser);
 afterEach(() => { resetStore(); setGraphMeta(null); resetTabsToJournals(); document.body.replaceChildren(); vi.restoreAllMocks(); });
 const raw = "what-is-this:: property before block content 1\nwhat-is-this:: property before block content 2\nclass:: test before\nblock properties test\nwhat-is-this:: property after block content 1\nwhat-is-this:: property after block content 2\nclass:: test after";
@@ -26,7 +27,7 @@ it("renders OG property rows and key navigation without changing raw content", a
     const link = rows[0].querySelector<HTMLAnchorElement>(".page-ref")!;
     expect(link).not.toBeNull();
     link.click();
-    expect(route()).toMatchObject({ kind: "page", name: "what-is-this" });
+    expect(current().route()).toMatchObject({ kind: "page", name: "what-is-this" });
     expect(doc.byId["property-parity"].raw).toBe(raw);
   } finally { dispose(); }
 });

@@ -5,7 +5,7 @@ import { pushToast } from "./toasts";
 import { msg } from "./i18n";
 import { graphMeta } from "./graphSession";
 import { appNow, journalTitle } from "./journal";
-import { openPage, route } from "./router";
+import { current as currentRouter } from "./navigation";
 import { captureTime } from "./shareShape";
 import {
   captureDestination, destinationName, shouldRedirect, templateOutline,
@@ -195,10 +195,10 @@ export async function installQuickCaptureReceiver(live: WriteOwner = ownedWhen((
         else if (title) pushToast(msg("app-captured-to", { title }), "info");
         else pushToast(msg("app-captured-to-today-s-journal"), "info");
         if (ok) {
-          const open = route();
+          const open = currentRouter().route();
           const name = destinationName(destination, todayTitle);
           if (shouldRedirect(options, name, open.kind === "page" ? open.name : null)) {
-            openPage(name, destination.kind === "journal" ? "journal" : "page");
+            currentRouter().openPage(name, destination.kind === "journal" ? "journal" : "page");
           }
         }
       }

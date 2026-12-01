@@ -31,7 +31,7 @@ import { doc, setDoc, type FeedPage, type Node as StoreNode } from "../document/
 import type { RefGroup } from "../types";
 import type { ExplainEmptyResult, ParsedQuery, Query, QueryResult, ViewSettings } from "../editor/queryIr";
 import { blockRunResult } from "../tests/queryReadingsTestkit";
-import { resetTabsToJournals, route } from "../router";
+import { resetTabsToJournals } from "../router";
 import { tryFreezeGraphRewrite } from "../document/graphRewriteState";
 import { toasts, setToasts } from "../toasts";
 import { bumpDataRev, bumpGraphEpoch } from "../graphSession";
@@ -41,6 +41,7 @@ import { resetQueryTextOpenForTests } from "../navSettings";
 import { startEditing } from "../editorController";
 import { testPublishedBackend } from "../publishedBackend.methods.test.support";
 import { queryExportRequest, setQueryExportRequest } from "../ui";
+import { current } from "../navigation";
 
 // These component fixtures do not bind a page host. Their source edits update
 // the working set; native coverage exercises actual publication and the epoch
@@ -392,7 +393,7 @@ describe("B1: a TQL block executes through query_run", () => {
       expect(root.querySelector(".query-count")?.textContent).toBe("1");
       expect(root.querySelector(".query-group")).toBeNull();
       (root.querySelector(".query-page-link") as HTMLButtonElement).click();
-      expect(route()).toMatchObject({ kind: "page", name: "Kalem", path: "pages/Kalem.md" });
+      expect(current().route()).toMatchObject({ kind: "page", name: "Kalem", path: "pages/Kalem.md" });
     } finally { dispose(); }
   });
   it("uses the exact page count and physical path returned by the shared page reader", async () => {
@@ -418,7 +419,7 @@ describe("B1: a TQL block executes through query_run", () => {
       await vi.waitFor(() => expect(root.querySelector(".query-page-link")?.textContent).toContain("Twin"));
       expect(root.querySelector(".query-count")?.textContent).toBe("43");
       (root.querySelector(".query-page-link") as HTMLButtonElement).click();
-      expect(route()).toMatchObject({
+      expect(current().route()).toMatchObject({
         kind: "page",
         name: "Twin",
         pageKind: "page",

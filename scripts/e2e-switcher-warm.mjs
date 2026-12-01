@@ -3,9 +3,7 @@
 // ask again, and then the display epoch moves, which retires every read begun
 // before it. The switcher kept the retired, empty answer, so an existing page
 // was offered only as "Create page: X" for as long as the switcher stayed open.
-// (Where the typing falls relative to the bind depends on the machine; the
-// journey records which side it landed on and asserts the same outcome either
-// way: the existing page is offered, never a Create row standing in for it.)
+// The existing page must be offered regardless of when the graph binds.
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
@@ -49,15 +47,12 @@ try {
   await input.waitForExist({ timeout: 10_000 });
   // The whole name at once, as a paste: one request for "page_A", not one per
   // keystroke, so a later keystroke cannot re-ask after the bind by itself.
-  // `warm_done` is refused until the graph is bound to this window, so a refusal
-  // right after the input proves the query was typed before the bind.
-  proof.boundWhenTyped = await browser.executeAsync((done) => {
+  await browser.execute(() => {
     const field = document.querySelector(".switcher-input");
     field.value = "page_A";
     field.dispatchEvent(new InputEvent("input", { bubbles: true }));
-    window.__TAURI_INTERNALS__.invoke("warm_done").then(() => done(true), () => done(false));
   });
-  proof.steps.push(`typed page_A at once (graph bound by then: ${proof.boundWhenTyped})`);
+  proof.steps.push("typed page_A at once");
   let last;
 
   // The page is offered once the switcher has answered, and it stays so: no

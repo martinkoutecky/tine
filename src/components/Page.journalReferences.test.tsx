@@ -5,7 +5,7 @@ import { PageView } from "./Page";
 import { backend } from "../backend";
 import { initParser } from "../render/parse";
 import { resetStore, flushAll, appendFeed, pageByName, extendFeedForScroll, feedNames } from "../document";
-import { openPage, resetTabsToJournals } from "../router";
+import { resetTabsToJournals } from "../router";
 import { currentDayKey, journalTitle } from "../journal";
 import { resetReferenceSectionState } from "../referenceSectionState";
 import { setGraphMeta, bumpDataRev } from "../graphSession";
@@ -13,6 +13,7 @@ import { startEditing, endEdit } from "../editorController";
 import { resetNearObserverForTests } from "../lazyObserve";
 import type { GraphMeta, PageRead, JournalFeedPage } from "../types";
 import * as viewportAnchor from "./readingViewportAnchor";
+import { current as currentRouter } from "../navigation";
 
 beforeAll(initParser);
 
@@ -109,7 +110,7 @@ it("GF4: completion covers days appended during loading, then retires with its r
     await vi.waitFor(() => expect(completions).toHaveLength(2));
     expect(read.mock.calls.at(-1)).toEqual([3, null, true, 20000101]);
     vi.spyOn(backend(), "getPage").mockResolvedValue({ ...makeDay("Elsewhere"), kind: "page", id: "pages/Elsewhere.md" });
-    openPage("Elsewhere", "page");
+    currentRouter().openPage("Elsewhere", "page");
     await vi.waitFor(() => expect(host.querySelector("h1.page-title")?.textContent).toContain("Elsewhere"));
     completions[1](response([current, old, late, older]));
     await new Promise(resolve => setTimeout(resolve, 0));
@@ -214,7 +215,7 @@ it.each([true, false])("GF4: navigation retires pending completion and paginatio
     await vi.waitFor(() => expect(pending).toHaveLength(1));
     const more = extendFeedForScroll();
     await vi.waitFor(() => expect(pending).toHaveLength(2));
-    openPage("Elsewhere", "page");
+    currentRouter().openPage("Elsewhere", "page");
     await vi.waitFor(() => expect(host.querySelector("h1.page-title")?.textContent).toContain("Elsewhere"));
     for (const index of completionFirst ? [0, 1] : [1, 0]) {
       pending[index]({ pages: [late], as_of_day: currentDayKey(), done: true, next_before_day: null });
@@ -365,7 +366,7 @@ it("GH #710: fileless mentions render without writes and Upcoming is opt-in, kee
     expect(entry.querySelector("a")).not.toBeNull();
     // A direct today route also has the opted-in section, independently of
     // the Journals route's cached feed metadata.
-    openPage(today, "journal");
+    currentRouter().openPage(today, "journal");
     await vi.waitFor(() => expect(host.querySelectorAll(".page-section")).toHaveLength(1));
     await vi.waitFor(() => expect(host.querySelector(".journal-upcoming")).not.toBeNull());
     resetTabsToJournals();

@@ -5,8 +5,8 @@ import { applySidebarSession, rightSidebar, setFavorites, setRecentPages } from 
 import { setToasts, toasts, toUiText } from "../toasts";
 import { renderEnglish } from "../i18n";
 import { GraphSwitcher, Sidebar } from "./Sidebar";
-import { open } from "../navigation";
-import { mainPaneRouter, openJournals, resetTabsToJournals, route, tabRoute, type Route } from "../router";
+import { current as currentRouter, open } from "../navigation";
+import { mainPaneRouter, resetTabsToJournals, tabRoute, type Route } from "../router";
 import { appNow, journalTitle } from "../journal";
 import { runGlobalCommand } from "../keybindings";
 import { readFileSync } from "node:fs";
@@ -44,7 +44,7 @@ it("GH #926: the named close icon shares the graph picker row and first-level ro
 
 it("GH #740: Shift-click the top-left Journals entry keeps the main page and opens today in the right sidebar", () => {
   mainPaneRouter.openPage("Project", "page", { inPlace: true });
-  const before = route();
+  const before = currentRouter().route();
   const completed = vi.fn();
   const root = document.body.appendChild(document.createElement("div"));
   const dispose = render(() => <Sidebar onActiveNavigationComplete={completed} />, root);
@@ -52,17 +52,17 @@ it("GH #740: Shift-click the top-left Journals entry keeps the main page and ope
     const journals = [...root.querySelectorAll<HTMLElement>(".nav-item")].find(el => el.textContent === "Journals")!;
     journals.dispatchEvent(new MouseEvent("click", { bubbles: true, shiftKey: true }));
     expect(rightSidebar()).toContainEqual(expect.objectContaining({ kind: "page", name: journalTitle(appNow()), pageKind: "journal" }));
-    expect(route()).toEqual(before);
+    expect(currentRouter().route()).toEqual(before);
     expect(completed).not.toHaveBeenCalled();
 
     // A plain click/tap still completes active navigation (closing the mobile drawer).
     journals.click();
-    expect(route()).toMatchObject({ kind: "journals" });
+    expect(currentRouter().route()).toMatchObject({ kind: "journals" });
     expect(completed).toHaveBeenCalledOnce();
 
     mainPaneRouter.openPage("Project", "page", { inPlace: true });
     expect(runGlobalCommand("go/journals")).toBe(true);
-    expect(route()).toMatchObject({ kind: "journals" });
+    expect(currentRouter().route()).toMatchObject({ kind: "journals" });
   } finally { dispose(); }
 });
 
@@ -145,13 +145,13 @@ it("GH #761: sidebar sections and graph switcher share SVG disclosures that foll
 });
 
 it("GH #335: All pages opens the full view directly", () => {
-  openJournals();
+  currentRouter().openJournals();
   const root = document.createElement("div"); document.body.append(root);
   const dispose = render(() => <Sidebar />, root);
   try {
     const entry = [...root.querySelectorAll<HTMLElement>(".nav-section-header")].find(el => /all pages/i.test(el.textContent ?? ""))!;
     entry.click();
-    expect(route()).toMatchObject({ kind: "all-pages" });
+    expect(currentRouter().route()).toMatchObject({ kind: "all-pages" });
     expect(entry.hasAttribute("aria-expanded")).toBe(false);
     const guide = readFileSync("crates/tine-guide/src/templates/where-things-are.md", "utf8");
     expect(guide).toContain("**All pages** entry opens");

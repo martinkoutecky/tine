@@ -5,8 +5,7 @@ import { revealCommentMarginFor } from "./commentMargin";
 // forward stack of routes; the active tab's current route drives the page view.
 // Middle-click opens links in a new tab. The whole tab session is persisted, so
 // relaunching restores every tab in order, with its zoom state, and the same tab
-// focused. `route()`/`openPage()`/`openJournals()` keep their old meaning via
-// focused-pane shims, so existing call sites are unchanged.
+// focused. Outside src/navigation/ the focused pane's router is read as `current()`.
 
 import { createMemo, createRoot, createSignal, type Accessor } from "solid-js";
 import { pushRecent } from "./ui";
@@ -1291,158 +1290,8 @@ export const historyRouteContextAdapter = {
   restore: restoreHistoryRouteContext,
 };
 
-export const tabs: Accessor<Tab[]> = () => focusedRouterInstance().tabs();
-export const activeId: Accessor<string> = () => focusedRouterInstance().activeId();
-
-export function activeTab(): Tab {
-  return focusedRouterInstance().activeTab();
-}
-
-export function route(): Route {
-  return focusedRouterInstance().route();
-}
-
-export function restoreScrollFor(r: Route) {
-  focusedRouterInstance().restoreScrollFor(r);
-}
-
-export function openPage(
-  name: string,
-  pageKind: "journal" | "page" = "page",
-  opts: { inPlace?: boolean } = {}
-) {
-  focusedRouterInstance().openPage(name, pageKind, opts);
-}
-
-export function openPageTarget(target: PageTarget, opts: { inPlace?: boolean } = {}) {
-  focusedRouterInstance().openPageTarget(target, opts);
-}
-
-export function openJournals(opts: { inPlace?: boolean } = {}) {
-  focusedRouterInstance().openJournals(opts);
-}
-
-export function openConflicts(opts: { inPlace?: boolean } = {}) {
-  focusedRouterInstance().openConflicts(opts);
-}
-
-export function openAllPages(opts: { inPlace?: boolean } = {}) {
-  focusedRouterInstance().openAllPages(opts);
-}
-
-export function openNamespaces(opts: { inPlace?: boolean } = {}) {
-  focusedRouterInstance().openNamespaces(opts);
-}
-
-export function openAllGraphs(opts: { inPlace?: boolean } = {}) {
-  focusedRouterInstance().openAllGraphs(opts);
-}
-
-export function openQueryInNewTab(
-  source: string,
-  presentation: QueryPresentation = "search",
-  foreground = true
-): QueryRoute {
-  return focusedRouterInstance().openQueryInNewTab(source, presentation, foreground);
-}
-
-export function updateActiveQuery(
-  patch: QueryRoutePatch
-) {
-  focusedRouterInstance().updateActiveQuery(patch);
-}
-
-export function replaceActiveRoute(nextRoute: Route) {
-  focusedRouterInstance().replaceActiveRoute(nextRoute);
-}
-
-export function settleActiveBlock() {
-  focusedRouterInstance().settleActiveBlock();
-}
-
 export function resetTabsToJournals() {
   mainRouterInstance().resetTabsToJournals();
-}
-
-export function openFile(
-  path: string,
-  name: string,
-  pageKind: "journal" | "page" = "journal",
-  opts: { inPlace?: boolean } = {}
-) {
-  focusedRouterInstance().openFile(path, name, pageKind, opts);
-}
-
-export function focusBlock(id: string | null) {
-  focusedRouterInstance().focusBlock(id);
-}
-
-export function zoomToBlock(target: BlockTarget) {
-  focusedRouterInstance().zoomToBlock(target);
-}
-
-export function openPageAtBlock(target: BlockTarget): void;
-export function openPageAtBlock(name: string, pageKind: PageKind, blockId: string, path?: string): void;
-export function openPageAtBlock(
-  targetOrName: BlockTarget | string,
-  pageKind?: PageKind,
-  blockId?: string,
-  path?: string,
-) {
-  const target: BlockTarget = typeof targetOrName === "string"
-    ? { name: targetOrName, pageKind: pageKind!, block: blockId!, ...(path ? { path } : {}) }
-    : targetOrName;
-  focusedRouterInstance().openPageAtBlock(target);
-}
-
-export function openInNewTab(r: Route, foreground = false) {
-  focusedRouterInstance().openInNewTab(r, foreground);
-}
-
-export function canGoBack(): boolean {
-  return focusedRouterInstance().canGoBack();
-}
-
-export function canGoForward(): boolean {
-  return focusedRouterInstance().canGoForward();
-}
-
-export function goBack() {
-  focusedRouterInstance().goBack();
-}
-
-export function goForward() {
-  focusedRouterInstance().goForward();
-}
-
-export function setActiveTab(id: string) {
-  focusedRouterInstance().setActiveTab(id);
-}
-
-export function closeActiveTab() {
-  focusedRouterInstance().closeActiveTab();
-}
-
-export function closeTab(id: string) {
-  return focusedRouterInstance().closeTab(id);
-}
-
-export function reopenClosedTab() {
-  focusedRouterInstance().reopenClosedTab();
-}
-
-export function activateAdjacentTab(dir: 1 | -1) {
-  focusedRouterInstance().activateAdjacentTab(dir);
-}
-export const activateNextTab = () => focusedRouterInstance().activateNextTab();
-export const activatePrevTab = () => focusedRouterInstance().activatePrevTab();
-
-export function togglePin(id: string) {
-  focusedRouterInstance().togglePin(id);
-}
-
-export function reorderTab(dragId: string, targetId: string) {
-  focusedRouterInstance().reorderTab(dragId, targetId);
 }
 
 export function scheduleSessionSave() {
@@ -1457,4 +1306,10 @@ export function restoreSession(): Promise<void> {
   return mainRouterInstance().restoreSession();
 }
 
-installRouterBridge({ route, focusBlock, scheduleSessionSave, openPageTarget, resolvePageTarget });
+installRouterBridge({
+  route: () => focusedRouterInstance().route(),
+  focusBlock: (id) => focusedRouterInstance().focusBlock(id),
+  scheduleSessionSave,
+  openPageTarget: (target) => focusedRouterInstance().openPageTarget(target),
+  resolvePageTarget,
+});

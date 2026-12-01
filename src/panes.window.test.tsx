@@ -11,7 +11,6 @@ import {
   dropWindowLayout,
   focusPane,
   focusedPaneId,
-  focusedRouter,
   installWorkspaceWindowCloser,
   layoutPaneIds,
   layoutRoot,
@@ -26,6 +25,7 @@ import {
 import { installPaneTracker } from "./ui";
 import { MAIN_WINDOW_ID, activeWindowId, mainWindow, registerWindow, setActiveWindowId } from "./windowRealm";
 import type { PaneSnapshot } from "./router";
+import { current } from "./navigation";
 
 const page = (name: string): PaneSnapshot => ({
   tabs: [{ history: [{ kind: "page", name, pageKind: "page" }], pos: 0, pinned: false }],
@@ -88,14 +88,14 @@ describe("per-window pane layouts", () => {
     expect(activeWindowId()).toBe("ws-2-1");
     expect(currentLayoutWindowId()).toBe("ws-2-1");
     expect(focusedPaneId()).toBe(ws.paneId);
-    expect(focusedRouter().paneId).toBe(ws.paneId);
+    expect(current().paneId).toBe(ws.paneId);
     expect(focusedPaneId(MAIN_WINDOW_ID)).toBe("main"); // main keeps its own focus
     // Focusing a pane of another window hands the user over to that window.
     const focusMain = vi.spyOn(mainWindow, "focus").mockImplementation(() => {});
     focusPane("main");
     expect(activeWindowId()).toBe(MAIN_WINDOW_ID);
     expect(focusMain).toHaveBeenCalledOnce();
-    expect(focusedRouter().paneId).toBe("main");
+    expect(current().paneId).toBe("main");
     focusMain.mockRestore();
   });
 

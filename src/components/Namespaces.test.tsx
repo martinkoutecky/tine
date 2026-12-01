@@ -4,7 +4,7 @@ import { backend } from "../backend";
 import { bumpGraphEpoch } from "../graphSession";
 import { resetPageIndex } from "../pageIndex";
 import { resetTabsToJournals, tabRoute } from "../router";
-import { focusedRouter } from "../panes";
+import { current } from "../navigation";
 import type { PaneRouter } from "../router";
 import { contextMenu, resetLeftSidebarSections, setLeftSidebarOpen } from "../ui";
 import type { PageInventoryEntry } from "../types";
@@ -158,11 +158,11 @@ describe("the Namespaces view", () => {
       expect(router.openPageTarget).toHaveBeenCalledWith({ name: "Project", pageKind: "page" });
       const notes = rows.find((el) => el.title === "Project/Notes")!;
       // A background tab opens in the focused pane, whichever pane the view is in (GH #87).
-      const before = focusedRouter().tabs().length;
+      const before = current().tabs().length;
       notes.dispatchEvent(new MouseEvent("click", { bubbles: true, ctrlKey: true }));
       expect(router.openInNewTab).not.toHaveBeenCalled();
-      expect(focusedRouter().tabs().length).toBe(before + 1);
-      expect(tabRoute(focusedRouter().tabs().at(-1)!)).toEqual({ kind: "page", name: "Project/Notes", pageKind: "page" });
+      expect(current().tabs().length).toBe(before + 1);
+      expect(tabRoute(current().tabs().at(-1)!)).toEqual({ kind: "page", name: "Project/Notes", pageKind: "page" });
     } finally { dispose(); }
   });
 

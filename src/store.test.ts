@@ -1286,6 +1286,25 @@ describe("carry unfinished tasks → today", () => {
     expect(doc.byId[a].children.map((id) => doc.byId[id].raw)).toEqual(["DONE A1"]);
   });
 
+  it("keeps the journal's page properties in place when carrying with context", async () => {
+    const today = journal(TODAY, [blk("")]);
+    const older = journal("Older", [blk("alias:: d", [blk("TODO h1"), blk("note n")]), blk("TODO r")]);
+    loadFeed([today, older]);
+    const disk = await bindMemoryDisk();
+    try {
+      const { moved, persisted } = carryUnfinished(["Older"], true, null);
+      expect(moved).toBe(2);
+      expect(raws("Older")).toEqual(["alias:: d"]);
+      const header = pageByName("Older")!.roots[0];
+      expect(doc.byId[header].children.map((id) => doc.byId[id].raw)).toEqual(["note n"]);
+      expect(raws(TODAY)).toEqual(["TODO h1", "TODO r"]);
+      expect(await persisted).toBe(true);
+      expect(disk.spies.move).toHaveBeenCalledTimes(1);
+    } finally {
+      for (const spy of Object.values(disk.spies)) spy.mockRestore();
+    }
+  });
+
   it("pull-out (keepContext off): extracts just the open-task subtrees, leaving scaffolding", async () => {
     const today = journal(TODAY, [blk("existing")]);
     const older = journal("Older", [blk("note D", [blk("TODO D1", [blk("DONE D1a")])])]);

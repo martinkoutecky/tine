@@ -12,7 +12,7 @@ import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
 import { endEdit, startEditing } from "../editorController";
 import { installKeybindings } from "../keybindings";
-import * as router from "../router";
+import { current } from "../navigation";
 import { Block } from "./Block";
 
 // GH #1040 changes macOS only: elsewhere Alt+Left / Alt+Right go Back and
@@ -30,7 +30,7 @@ afterEach(() => {
 });
 
 const ID = "10400000-4444-4444-8444-444444444444";
-const routeName = () => (router.route() as { name?: string }).name;
+const routeName = () => (current().route() as { name?: string }).name;
 
 describe.each<EditorKind>(["textarea", "cm6"])("Linux block editor (%s)", kind => {
   useEditorKind(kind);
@@ -40,8 +40,8 @@ describe.each<EditorKind>(["textarea", "cm6"])("Linux block editor (%s)", kind =
     loadSingle({ name: "Linux keys", kind: "page", title: "Linux keys", pre_block: null, blocks: [
       { id: ID, raw: "alpha beta", collapsed: false, children: [] },
     ] });
-    router.openPage("Earlier page", "page");
-    router.openPage("Linux keys", "page");
+    current().openPage("Earlier page", "page");
+    current().openPage("Linux keys", "page");
     startEditing(ID, 6);
     const root = document.createElement("div");
     document.body.appendChild(root);

@@ -15,7 +15,7 @@ import { clearTransientLayersForTest, dismissTopTransient } from "../transientLa
 import { backend } from "../backend";
 import { clearClipboardPayload, peekClipboardPayload } from "../clipboard";
 import { setToasts, toasts } from "../toasts";
-import { focusedRouter } from "../panes";
+import { current as currentRouter } from "../navigation";
 import { Toasts } from "./Toasts";
 import { bindTestHost } from "../document/host/wiring.test.support";
 import { conflictedInHost, openAsLoaded } from "./hostConflict.test.support";
@@ -105,7 +105,7 @@ describe("BlockMenu — convert an outline into a grid (Show children as →)", 
 
   it.each(["page", "writable block", "read-only block"])("GH #705: %s menu confirms a background tab", (source) => {
     load(source === "read-only block");
-    const router = focusedRouter();
+    const router = currentRouter();
     router.resetTabsToJournals();
     const before = router.activeTab();
     const count = router.tabs().length;
@@ -725,7 +725,7 @@ describe("BlockMenu — convert an outline into a grid (Show children as →)", 
     input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
     await vi.waitFor(() => expect(toasts().map((toast) => toast.message)).toContain(outcome === "merged" ? "Merged into “Q”" : "Renamed to “Q”"));
     expect(rename).toHaveBeenCalledOnce();
-    expect(focusedRouter().route()).toMatchObject({ kind: "page", name: "Q" });
+    expect(currentRouter().route()).toMatchObject({ kind: "page", name: "Q" });
     dispose();
   });
 
@@ -746,10 +746,10 @@ describe("BlockMenu — convert an outline into a grid (Show children as →)", 
     input.dispatchEvent(new Event("input", { bubbles: true }));
     input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
     await vi.waitFor(() => expect(finish).toBeDefined());
-    focusedRouter().openPage("Elsewhere", "page");
+    currentRouter().openPage("Elsewhere", "page");
     finish({ outcome: "renamed", touched: [], renamed: [{ from: "P", to: "Q", path: null }] });
     await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(focusedRouter().route()).toMatchObject({ kind: "page", name: "Elsewhere" });
+    expect(currentRouter().route()).toMatchObject({ kind: "page", name: "Elsewhere" });
     expect(toasts().map((toast) => toast.message)).not.toContain("Renamed to “Q”");
     dispose();
   });

@@ -8,6 +8,7 @@ import { setGraphMeta } from "../graphSession";
 import * as router from "../router";
 import { setToasts } from "../toasts";
 import { noteSeenAnswer, resetSeenForTests } from "./seenState";
+import { current } from "../navigation";
 
 beforeAll(() => initParser());
 beforeEach(() => resetSeenForTests());
@@ -27,7 +28,7 @@ it("Mark whole graph seen needs no page; Mark page seen needs a routed page with
   router.resetTabsToJournals();
   expect(ids()).toEqual(["seen/mark-graph"]);
   loadSingle({ name: "Notes", kind: "page", title: "Notes", pre_block: null, blocks: [], format: "md", id: "pages/Notes.md" } as never);
-  router.openPage("Notes", "page");
+  current().openPage("Notes", "page");
   expect(ids()).toEqual(["seen/mark-page", "seen/mark-graph"]);
   const mark = vi.spyOn(backend(), "markPageSeen").mockResolvedValue(undefined);
   const markGraph = vi.spyOn(backend(), "markGraphSeen").mockResolvedValue(undefined);

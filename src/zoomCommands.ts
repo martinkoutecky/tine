@@ -3,9 +3,10 @@ import { node as docNode } from "./document";
 import { hasSelection, paneSurface, topSelected } from "./actions";
 import { captureHistoryEditorContext, editingId, restoreHistoryEditorContext, type HistoryEditorContext } from "./editorController";
 import { commandTargetIds } from "./blockRefActions";
-import { focusedRouter, mainRouter, paneRouter } from "./panes";
+import { mainRouter, paneRouter } from "./panes";
 import { resolveRouteBlock, type PaneRouter } from "./router";
 import { pushToast } from "./toasts";
+import { current } from "./navigation";
 
 // GH #799. Keyboard twins of the bullet click (zoom in) and the breadcrumb
 // (zoom out one level). They reuse the router's one zoom path, `focusBlock`:
@@ -20,7 +21,7 @@ import { pushToast } from "./toasts";
 function zoomRouter(surface: string | null | undefined): PaneRouter {
   if (surface === "main") return mainRouter();
   const pane = surface?.startsWith("pane:") ? surface.slice(5) : null;
-  return pane ? paneRouter(pane) : focusedRouter();
+  return pane ? paneRouter(pane) : current();
 }
 
 function keepEditing(id: string, context: HistoryEditorContext, router: PaneRouter): void {

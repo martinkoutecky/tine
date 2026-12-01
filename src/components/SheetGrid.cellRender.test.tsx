@@ -4,7 +4,7 @@ import { Block } from "./Block";
 import { initParser } from "../render/parse";
 import { resetStore } from "../document";
 import { doc, type Node, type FeedPage, setDoc } from "../document/model";
-import { openJournals } from "../router";
+import { current } from "../navigation";
 import { resetCellSelectionForTests } from "../sheet/selection";
 import { editingId } from "../editorController";
 
@@ -12,7 +12,7 @@ beforeAll(async () => { await initParser(); });
 afterEach(() => {
   resetCellSelectionForTests();
   resetStore();
-  openJournals({ inPlace: true });
+  current().openJournals({ inPlace: true });
   document.body.innerHTML = "";
 });
 

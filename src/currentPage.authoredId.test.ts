@@ -5,9 +5,9 @@ import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import type { Route } from "./routeTypes";
 
 const state = vi.hoisted(() => ({ editing: null as string | null, element: null as Element | null }));
-vi.mock("./panes", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./panes")>()),
-  focusedRouterOf: () => ({ paneId: "pane", route: () => ({ kind: "page", name: "Loaded", pageKind: "page" } as Route) }),
+vi.mock("./navigation", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./navigation")>()),
+  current: () => ({ paneId: "pane", route: () => ({ kind: "page", name: "Loaded", pageKind: "page" } as Route) }),
 }));
 vi.mock("./windowRealm", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./windowRealm")>()),

@@ -61,6 +61,12 @@ pub fn apply_with_policy(
             to,
             inherit_from,
         } => move_to(&mut cx, keys, to, inherit_from.as_deref())?,
+        Verb::MoveToPageEnd {
+            keys,
+            page,
+            lead,
+            stub,
+        } => page_end::move_to_page_end(&mut cx, keys, page, lead.as_deref(), stub.as_deref())?,
         Verb::MoveUpDown {
             keys,
             up,

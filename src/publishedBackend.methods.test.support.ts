@@ -86,7 +86,6 @@ export const PUBLISHED_CONSTANT_METHODS = [
   "readCustomCss",
   "getSmoothScroll",
   "setSmoothScroll",
-  "warmDone",
   "indexingProgress",
   "listInstalledPlugins",
   "loadPluginRegistryCache",

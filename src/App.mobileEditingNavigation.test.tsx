@@ -20,9 +20,10 @@ import { pageByName, resetStore } from "./document";
 import { endEdit, editingId, startEditing } from "./editorController";
 import { bindTestHost, submittedPages } from "./document/host/wiring.test.support";
 import { resetPaneLayoutToSingle } from "./panes";
-import { mainPaneRouter, route } from "./router";
+import { mainPaneRouter } from "./router";
 import { resetMobileNavigationAtBottomForTests } from "./navSettings";
 import { firstLoadDone, setFirstLoadDone } from "./graphSession";
+import { current } from "./navigation";
 
 beforeAll(async () => { await initParser(); await bindTestHost(); });
 
@@ -98,7 +99,7 @@ async function openTine(bottom: boolean) {
   await until(host, () => firstLoadDone() ? true : null);
   resetMobileNavigationAtBottomForTests(bottom);
   mainPaneRouter.openPage("Tine", "page");
-  expect(route()).toMatchObject({ kind: "page", name: "Tine" });
+  expect(current().route()).toMatchObject({ kind: "page", name: "Tine" });
   const id = await until(host, () => {
     const first = pageByName("Tine")?.roots[0];
     return first && host.querySelector(`[data-block-id="${first}"]`) ? first : null;
@@ -144,7 +145,7 @@ describe("navigation buttons in the editing toolbar (GH #598)", { timeout: 30_00
       textarea.input("typed on the phone", undefined, { eventKind: "plain" });
       const back = toolbar.querySelector<HTMLButtonElement>('.mobile-keyboard-toolbar-nav button[title="Go back"]')!;
       expect(back.disabled).toBe(false);
-      expect(route()).toMatchObject({ kind: "page", name: "Tine" });
+      expect(current().route()).toMatchObject({ kind: "page", name: "Tine" });
 
       const down = pointer("pointerdown");
       back.dispatchEvent(down);
@@ -152,8 +153,8 @@ describe("navigation buttons in the editing toolbar (GH #598)", { timeout: 30_00
       back.dispatchEvent(pointer("pointerup"));
 
       expect(editingId(), "the edit ended").toBeNull();
-      await until(host, () => route().kind === "journals" ? route() : null);
-      expect(route(), "Back navigated").toMatchObject({ kind: "journals" });
+      await until(host, () => current().route().kind === "journals" ? current().route() : null);
+      expect(current().route(), "Back navigated").toMatchObject({ kind: "journals" });
       expect(pageByName("Tine")!.roots[0]).toBe(id);
       await until(host, () => lastSubmit()?.blocks[0].raw === "typed on the phone" ? true : null);
       expect(lastSubmit()?.blocks[0].raw).toBe("typed on the phone");

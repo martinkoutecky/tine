@@ -15,7 +15,7 @@ import { doc } from "../document/model";
 import { editingId, endEdit, startEditing } from "../editorController";
 import { installKeybindings } from "../keybindings";
 import type { ShortcutBinding } from "../shortcutBindings";
-import * as router from "../router";
+import { current } from "../navigation";
 import { Block } from "./Block";
 import { ContentWidthFields } from "./ContentWidthFields";
 
@@ -49,10 +49,10 @@ const optionRight = { key: "ArrowRight", code: "ArrowRight", altKey: true };
 
 /** History on both sides of "Mac keys", so Back and Forward each have somewhere to go. */
 function visitPages() {
-  router.openPage("Earlier page", "page");
-  router.openPage("Mac keys", "page");
-  router.openPage("Later page", "page");
-  router.goBack();
+  current().openPage("Earlier page", "page");
+  current().openPage("Mac keys", "page");
+  current().openPage("Later page", "page");
+  current().goBack();
 }
 
 function show(view: () => ReturnType<typeof Block>): HTMLElement {
@@ -84,7 +84,7 @@ function press(target: EventTarget, init: KeyboardEventInit): KeyboardEvent {
   return event;
 }
 
-const routeName = () => (router.route() as { name?: string }).name;
+const routeName = () => (current().route() as { name?: string }).name;
 
 describe.each<EditorKind>(["textarea", "cm6"])("GH #1040 macOS Option keys stay with the editor (%s)", kind => {
   useEditorKind(kind);
@@ -315,7 +315,7 @@ describe("GH #1040 macOS Option+Left/Right outside a block editor", () => {
   it("a Journals key saved on Cmd+[ opens Journals: Back's Cmd+[ is only an alias", () => {
     install({ "go/journals": "mod+[" });
     expect(press(document.body, { key: "[", code: "BracketLeft", metaKey: true }).defaultPrevented).toBe(true);
-    expect(router.route().kind).toBe("journals");
+    expect(current().route().kind).toBe("journals");
   });
 
   it("Option+Left in a text field clears a pending two-key sequence, as Back did on develop", () => {
@@ -325,8 +325,8 @@ describe("GH #1040 macOS Option+Left/Right outside a block editor", () => {
     // The sequence works in this field without the arrow in between …
     press(input, ctrl("j"));
     press(input, ctrl("k"));
-    expect(router.route().kind).toBe("journals");
-    router.goBack();
+    expect(current().route().kind).toBe("journals");
+    current().goBack();
     expect(routeName()).toBe("Mac keys");
     // … and Option+Left between its keys ends it.
     press(input, ctrl("j"));

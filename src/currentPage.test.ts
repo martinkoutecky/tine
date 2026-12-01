@@ -13,7 +13,7 @@ const api = vi.hoisted(() => ({
 }));
 vi.mock("./backend", () => ({ backend: () => ({ tineLinks: api }) }));
 vi.mock("./binding", () => ({ captureBinding: () => ({ backendGeneration: state.generation }) }));
-vi.mock("./panes", () => ({ focusedRouterOf: vi.fn(() => ({ paneId: "focused-pane", route: () => state.route })) }));
+vi.mock("./navigation", () => ({ current: vi.fn(() => ({ paneId: "focused-pane", route: () => state.route })) }));
 vi.mock("./windowRealm", () => ({
   activeWindow: () => ({ document: { hasFocus: () => state.focused } }),
   activeWindowId: () => state.window, activeElement: () => state.element,
@@ -21,7 +21,7 @@ vi.mock("./windowRealm", () => ({
 vi.mock("./editorController", () => ({ editingId: () => state.editing }));
 vi.mock("./document", () => ({ node: () => ({ page: state.sourcePage }), authoredBlockId: () => state.authored }));
 import { currentPage as snapshot, subscribeCurrentPage } from "./currentPage";
-import { focusedRouterOf } from "./panes";
+import { current as currentRouter } from "./navigation";
 
 const uuid = "11111111-1111-4111-8111-111111111111";
 const currentPage = () => snapshot(uuid);
@@ -47,7 +47,7 @@ describe("current page snapshot", () => {
     expect(currentPage()).toEqual({ kind: "current-page", name: state.page,
       url: `tine://page/%E6%97%A5%E6%9C%AC%20%2F%20A%3F%23%25?graph=${uuid}`, block_url: null });
     expect(api.identity).not.toHaveBeenCalled();
-    expect(focusedRouterOf).toHaveBeenCalledExactlyOnceWith("ws-main-2");
+    expect(currentRouter).toHaveBeenCalledExactlyOnceWith("ws-main-2");
   });
   it("includes only the editing block with focus in the active pane", () => {
     focusEditor();

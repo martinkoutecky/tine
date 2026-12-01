@@ -6,12 +6,12 @@ import { applyGraphAnswers } from "./graphAnswers";
 import { getTemplates } from "./editor/completionItems";
 import type { TemplateDto } from "./types";
 
-vi.mock("./warmCache", () => ({ waitForWarmCache: () => new Promise(() => {}) }));
 vi.mock("./editor/templateVars", async importOriginal => ({
   ...await importOriginal<typeof import("./editor/templateVars")>(), prepareTemplateVars: async () => {},
 }));
 
 it.skipIf(!process.env.PERF_RESIDUE_RETENTION)("reports template DTO and reference-count retention", async () => {
+  vi.spyOn(backend(), "getBlockRefCounts").mockReturnValue(new Promise(() => {}));
   await import("./blockRefCounts");
   for (const n of [100, 1000]) {
     bumpGraphEpoch();

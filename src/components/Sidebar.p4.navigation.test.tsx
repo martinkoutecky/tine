@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../backend";
 import { installMobileDrawerMode } from "../mobileDrawers";
-import { openPage, resetTabsToJournals, route } from "../router";
+import { resetTabsToJournals } from "../router";
 import type { LoadGraphPathOutcome } from "../graph";
 import type { PageEntry, PageInventoryEntry } from "../types";
 import { withOrdinaryParent } from "../namespaceInventory.test.support";
@@ -10,6 +10,7 @@ import { resetPageIndex } from "../pageIndex";
 import { activeDrawer, closeContextMenu, closeSwitcher, completeActiveLeftNavigation, resetLeftSidebarSections, setFavorites, setLeftSidebarOpen, setRecentPages, setRightSidebar, setRightSidebarOpen, sidebarOpen } from "../ui";
 import { bumpGraphEpoch } from "../graphSession";
 import { Sidebar, type GraphNavigationActions } from "./Sidebar";
+import { current as currentRouter } from "../navigation";
 
 type MutableMedia = MediaQueryList & { matches: boolean; emit(): void };
 
@@ -153,31 +154,31 @@ describe("GH #161 successful left-navigation boundary", () => {
     try {
       // Positive synchronous destinations, including same-page navigation and
       // the full All pages view, close through the shared callback.
-      openPage("Before journals", "page");
+      currentRouter().openPage("Before journals", "page");
       armLeft();
       let before = completion.mock.calls.length;
       dispatch(findText(root, ".nav-item", "Journals"));
       await expectCompleted(before);
-      expect(route().kind).toBe("journals");
+      expect(currentRouter().route().kind).toBe("journals");
 
-      openPage("Favorite same page", "page");
+      currentRouter().openPage("Favorite same page", "page");
       armLeft();
       before = completion.mock.calls.length;
       dispatch(findText(root, "#sidebar-favorites-list .nav-page", "Favorite same page"));
       await expectCompleted(before);
-      expect(route()).toMatchObject({ kind: "page", name: "Favorite same page" });
+      expect(currentRouter().route()).toMatchObject({ kind: "page", name: "Favorite same page" });
 
       armLeft();
       before = completion.mock.calls.length;
       dispatch(findText(root, "#sidebar-recent-list .nav-page", "Recent destination"));
       await expectCompleted(before);
-      expect(route()).toMatchObject({ kind: "page", name: "Recent destination" });
+      expect(currentRouter().route()).toMatchObject({ kind: "page", name: "Recent destination" });
 
       armLeft();
       before = completion.mock.calls.length;
       dispatch(findText(root, ".nav-section-header", "All pages"));
       await expectCompleted(before);
-      expect(route()).toMatchObject({ kind: "all-pages" });
+      expect(currentRouter().route()).toMatchObject({ kind: "all-pages" });
       expect(root.textContent).not.toContain("A path target");
 
       armLeft();
@@ -188,7 +189,7 @@ describe("GH #161 successful left-navigation boundary", () => {
       const namespace = await vi.waitFor(() => findText(root, ".ns-node-label", "Namespace"));
       dispatch(namespace);
       await expectCompleted(before);
-      expect(route()).toMatchObject({ kind: "page", name: "Namespace" });
+      expect(currentRouter().route()).toMatchObject({ kind: "page", name: "Namespace" });
 
       // Disclosures are not navigation completion. Namespace-node
       // disclosure is exercised separately from its adjacent page label.
@@ -322,7 +323,7 @@ describe("GH #161 successful left-navigation boundary", () => {
       before = completion.mock.calls.length;
       dispatch(findText(root, "#sidebar-favorites-list .nav-page", "Favorite same page"));
       await vi.waitFor(() => expect(completion).toHaveBeenCalledTimes(before + 1));
-      expect(route()).toMatchObject({ kind: "page", name: "Favorite same page" });
+      expect(currentRouter().route()).toMatchObject({ kind: "page", name: "Favorite same page" });
       expect(sidebarOpen()).toBe(true);
       expect(document.activeElement).toBe(desktopFocus);
       expect(completion.mock.results.at(-1)?.value).toBe(false);

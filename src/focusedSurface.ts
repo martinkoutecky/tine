@@ -9,16 +9,16 @@
  * O(route fields); each check is O(number of extra predicates). Exemplar:
  * `openConfiguredHomePage` in homePage.ts. */
 import { graphOwner, type Owner } from "./owned";
-import { focusedRouter } from "./panes";
+import { current } from "./navigation";
 import { sameRoute } from "./router";
 
 export function focusedSurfaceOwner(...live: Owner[]): Owner {
-  const router = focusedRouter();
+  const router = current();
   const tabId = router.activeId();
   const intent = router.routeIntentRevision();
   const startingRoute = { ...router.route() };
   return graphOwner(
-    () => focusedRouter() === router && router.activeId() === tabId
+    () => current() === router && router.activeId() === tabId
       && router.routeIntentRevision() === intent && sameRoute(router.route(), startingRoute),
     ...live,
   );

@@ -1,5 +1,6 @@
 OpenTarget
 Where
+current  # why: the focused pane's router, the one answer to which pane is current; batch-crate-wnavigation-2
 linkAuxClick
 linkMouseDown
 middleClickMouseDown

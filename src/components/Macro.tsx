@@ -70,8 +70,7 @@ import { blockDtoExternalId } from "../blockIdentity";
 import { QueryPrintRefusedError } from "../backend";
 import { readLatestOr, readOr } from "../resourceRead";
 import { createAnswerDay } from "../journal";
-import { focusedRouter } from "../panes";
-import { linkAuxClick, linkMouseDown, open, whereOf } from "../navigation";
+import { current as currentRouter, linkAuxClick, linkMouseDown, open, whereOf } from "../navigation";
 import { pushToast, pushToastUnique } from "../toasts";
 import {
   boundedFeature, cellText, withoutHostBlock, PAGES_AND_BLOCKS, RESULT_KINDS_PROPERTY,
@@ -297,7 +296,7 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
     return current && parsed.latest?.request.argument === arg() ? current.current_page_tokens : undefined;
   };
   const focusedTextPage = () => {
-    const route = focusedRouter().route();
+    const route = currentRouter().route();
     return route.kind === "page" ? route.name : undefined;
   };
   const executionArg = createMemo<string | null>(() => {

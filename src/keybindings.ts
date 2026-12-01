@@ -25,7 +25,7 @@ import { browserPlatform } from "./browserPlatform";
 // listed command is remappable from config.edn.
 
 import { openSwitcher, closeSwitcher, openCommandPalette, openDevtools, toggleTheme, toggleSidebar, openSettings, toggleHelpPopup, toggleRightSidebar, toggleWideMode, toggleDocumentMode, toggleFocusMode, toggleDimInactiveBlocks, focusMode, exitFocusMode, carryDays, showBrackets, changeShowBrackets, openPdfExport, dismissMobileDrawer } from "./ui";
-import { open } from "./navigation";
+import { current as currentRouter, open } from "./navigation";
 import { pushToast } from "./toasts";
 import { msg, render, renderEnglish, type UiText, type Msg } from "./i18n";
 import { customCssDisabled, setCustomCssDisabled } from "./customCss";
@@ -40,18 +40,7 @@ import { outlineSelectionAt, selectAllDialogs, selectAllFields } from "./outline
 import { DRAG_THRESHOLD_PX } from "./components/blockGestures";
 import { carryDaysBack } from "./carry";
 import {
-  openJournals,
-  openAllGraphs,
-  openQueryInNewTab,
-  openPage,
   pageTargetFromRoute,
-  goBack,
-  goForward,
-  closeActiveTab,
-  reopenClosedTab,
-  activateNextTab,
-  activatePrevTab,
-  route,
 } from "./router";
 import { journalTitle, parseJournalTitle, appNow } from "./journal";
 import { undo, redo, blockIsGridView, pageVisibleOrder, visibleOrder, toggleUndoRedoMode, buildClipboardPayload, node as docNode, loadedPage } from "./document";
@@ -77,12 +66,10 @@ import {
   adjustPaneSize,
   focusPane,
   focusedPaneId,
-  focusedRouter,
   layoutHasMultiplePanes,
   layoutPaneIds,
   layoutRoot,
   moveActiveTabInDirection,
-  paneRouter,
   splitPane,
   splitPaneAtSeam,
   splitRootAtEdge,
@@ -112,11 +99,11 @@ import { bindPluginBlockSnapshot, capturePluginGraphOwner, isPluginGraphOwnerCur
  * journal date, or today's local date on another route. O(1) before navigation;
  * the page loader owns any read error. No page is written here. */
 export function goAdjacentJournal(dir: 1 | -1): void {
-  const current = route();
+  const current = currentRouter().route();
   const anchor = current.kind === "page" && current.pageKind === "journal"
     ? parseJournalTitle(current.name) ?? appNow()
     : appNow();
-  openPage(journalTitle(new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate() + dir)), "journal");
+  currentRouter().openPage(journalTitle(new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate() + dir)), "journal");
 }
 function pluginFocusedBlock(): OwnedPluginBlockSnapshot | undefined {
   const owner = capturePluginGraphOwner();
@@ -229,17 +216,17 @@ function enterPaneSelectFromFocus() {
 }
 
 function seenRoutedPage(): string | null {
-  const route = paneRouter(focusedPaneId()).route();
+  const route = currentRouter().route();
   return route.kind === "page" ? route.name : null;
 }
 
 /** The page menu's "Open in sidebar" for the focused pane's page. */
 function openCurrentPageInSidebar(): void {
-  const target = pageTargetFromRoute(route()); if (target) open(target, "sidebar");
+  const target = pageTargetFromRoute(currentRouter().route()); if (target) open(target, "sidebar");
 }
 
 function firstVisibleBlockInFocusedPane(): string | null {
-  const currentRoute = paneRouter(focusedPaneId()).route();
+  const currentRoute = currentRouter().route();
   return currentRoute.kind === "page"
     ? pageVisibleOrder(currentRoute.name)[0] ?? null
     : visibleOrder()[0] ?? null;
@@ -362,7 +349,7 @@ const COMMANDS: CommandDef[] = [
   // GH #928, unbound by decision. "Today" is OG's `:sidebar/open-today-page` (config.cljs:396, alt+shift+j,
   // mod+shift+j on mac, which is Toggle devtools here); "current page" is the page menu's "Open in sidebar".
   { id: "sidebar/open-today", binding: "", label: msg("command-sidebar-open-today"), scope: "global", run: openTodayInSidebar, global: true },
-  { id: "sidebar/open-current-page", binding: "", label: msg("command-sidebar-open-current-page"), scope: "global", available: () => pageTargetFromRoute(route()) !== null, run: openCurrentPageInSidebar, global: true },
+  { id: "sidebar/open-current-page", binding: "", label: msg("command-sidebar-open-current-page"), scope: "global", available: () => pageTargetFromRoute(currentRouter().route()) !== null, run: openCurrentPageInSidebar, global: true },
   { id: "command-palette/toggle", binding: "mod+shift+p", label: msg("command-command-palette-toggle"), scope: "global", run: () => { rememberEditorSelectionForPalette(); openCommandPalette(pluginFocusedBlock() ?? null); }, global: true },
   // Margin dialogue (vision §3.7): the palette form of Ctrl/Cmd+R. Opening the
   // palette blurs the editor, so the selection is remembered as it opens.
@@ -385,27 +372,27 @@ const COMMANDS: CommandDef[] = [
   { id: "seen/next-change", binding: "", label: msg("command-seen-next-change"), scope: "global", available: () => seenStepAvailable(seenRoutedPage()), run: () => stepSeenChange(seenRoutedPage(), 1) },
   { id: "seen/previous-change", binding: "", label: msg("command-seen-previous-change"), scope: "global", available: () => seenStepAvailable(seenRoutedPage()), run: () => stepSeenChange(seenRoutedPage(), -1) },
   { id: "seen/mark-graph", binding: "", label: msg("command-seen-mark-graph"), scope: "global", available: () => { ensureSeenAvailability(); return seenAvailable() === true; }, run: () => void markGraphSeenNow() },
-  { id: "go/journals", binding: "g j", label: msg("command-go-journals"), scope: "global", run: openJournals },
-  { id: "go/all-graphs", binding: "g shift+g", label: msg("command-go-all-graphs"), scope: "global", run: openAllGraphs },
+  { id: "go/journals", binding: "g j", label: msg("command-go-journals"), scope: "global", run: () => currentRouter().openJournals() },
+  { id: "go/all-graphs", binding: "g shift+g", label: msg("command-go-all-graphs"), scope: "global", run: () => currentRouter().openAllGraphs() },
   { id: "go/home", binding: "g h", label: msg("command-go-home"), scope: "global", run: goHome },
   { id: "go/journal-next", binding: "g n", label: msg("command-go-journal-next"), scope: "global", run: () => goAdjacentJournal(1) },
   { id: "go/journal-prev", binding: "g p", label: msg("command-go-journal-prev"), scope: "global", run: () => goAdjacentJournal(-1) },
   { id: "go/keyboard-shortcuts", binding: "g s", label: msg("command-go-keyboard-shortcuts"), scope: "global", run: () => openSettings("shortcuts") },
   // Browser-style history nav (per-tab back/forward). Special-cased in the
   // dispatcher so they fire even while editing a block; remappable like any other.
-  { id: "go/backward", binding: "alt+left", alias: isMac ? "mod+[" : "", label: msg("command-go-backward"), scope: "global", run: goBack, global: true },
-  { id: "go/forward", binding: "alt+right", alias: isMac ? "mod+]" : "", label: msg("command-go-forward"), scope: "global", run: goForward, global: true },
+  { id: "go/backward", binding: "alt+left", alias: isMac ? "mod+[" : "", label: msg("command-go-backward"), scope: "global", run: () => currentRouter().goBack(), global: true },
+  { id: "go/forward", binding: "alt+right", alias: isMac ? "mod+]" : "", label: msg("command-go-forward"), scope: "global", run: () => currentRouter().goForward(), global: true },
   // mod+w is a mod-chord, so it clears the while-editing guard and reaches the
   // generic dispatch loop below — closes the active tab even mid-edit (like a
   // browser). The last tab can't be closed, so this never quits the app.
-  { id: "tab/close", binding: "mod+w", label: msg("command-tab-close"), scope: "global", run: closeActiveTab, global: true },
+  { id: "tab/close", binding: "mod+w", label: msg("command-tab-close"), scope: "global", run: () => currentRouter().closeActiveTab(), global: true },
   // Reopen the most-recently-closed tab (browser-style). mod-chord ⇒ fires even
   // mid-edit, like mod+w.
-  { id: "tab/reopen-closed", binding: "mod+shift+t", label: msg("command-tab-reopen-closed"), scope: "global", run: reopenClosedTab, global: true },
+  { id: "tab/reopen-closed", binding: "mod+shift+t", label: msg("command-tab-reopen-closed"), scope: "global", run: () => currentRouter().reopenClosedTab(), global: true },
   // Browser-style tab cycling (Ctrl+PgDn / Ctrl+PgUp on Linux/Windows; Cmd on
   // macOS). mod-chords, so they fire mid-edit; remappable like everything here.
-  { id: "tab/next", binding: "mod+pagedown", label: msg("command-tab-next"), scope: "global", run: activateNextTab, global: true },
-  { id: "tab/previous", binding: "mod+pageup", label: msg("command-tab-previous"), scope: "global", run: activatePrevTab, global: true },
+  { id: "tab/next", binding: "mod+pagedown", label: msg("command-tab-next"), scope: "global", run: () => currentRouter().activateNextTab(), global: true },
+  { id: "tab/previous", binding: "mod+pageup", label: msg("command-tab-previous"), scope: "global", run: () => currentRouter().activatePrevTab(), global: true },
   // mod+1..9 belong to pane focus. Leave these browser-style slots bindable.
   ...Array.from({ length: 9 }, (_, i): CommandDef => ({
     id: `tab/activate-${i + 1}`,
@@ -415,7 +402,7 @@ const COMMANDS: CommandDef[] = [
     scope: "global",
     global: true,
     run: () => {
-      const router = paneRouter(focusedPaneId());
+      const router = currentRouter();
       const tabs = router.tabs();
       const tab = tabs[i === 8 ? tabs.length - 1 : i];
       if (tab) router.setActiveTab(tab.id);
@@ -425,12 +412,12 @@ const COMMANDS: CommandDef[] = [
   { id: "pane/split-down", binding: "mod+alt+shift+\\", label: msg("command-pane-split-down"), scope: "global", run: () => void splitPane(focusedPaneId(), "col"), global: true },
   { id: "pane/close", binding: "", label: msg("command-pane-close"), scope: "global", run: () => void closePane(focusedPaneId()), global: true },
   { id: "pane/toggle-maximize", binding: "mod+alt+m", label: msg("command-pane-toggle-maximize"), scope: "global", run: () => { togglePaneMaximize(); }, global: true },
-  { id: "window/open-in-new-window", binding: "", label: msg("command-window-open-in-new-window"), scope: "global", available: () => workspaceWindowsSupported(), run: () => { if (workspaceWindowsSupported()) openWorkspaceWindow({ snapshot: focusedRouter().duplicateActiveSnapshot() }); }, global: true },
+  { id: "window/open-in-new-window", binding: "", label: msg("command-window-open-in-new-window"), scope: "global", available: () => workspaceWindowsSupported(), run: () => { if (workspaceWindowsSupported()) openWorkspaceWindow({ snapshot: currentRouter().duplicateActiveSnapshot() }); }, global: true },
   { id: "sidebar/grow-width", paletteHidden: true, binding: "", label: msg("command-sidebar-grow-width"), scope: "global", run: () => adjustSidebarWidth("left", true), global: true },
   { id: "sidebar/shrink-width", paletteHidden: true, binding: "", label: msg("command-sidebar-shrink-width"), scope: "global", run: () => adjustSidebarWidth("left", false), global: true },
   { id: "right-sidebar/grow-width", paletteHidden: true, binding: "", label: msg("command-right-sidebar-grow-width"), scope: "global", run: () => adjustSidebarWidth("right", true), global: true },
   { id: "right-sidebar/shrink-width", paletteHidden: true, binding: "", label: msg("command-right-sidebar-shrink-width"), scope: "global", run: () => adjustSidebarWidth("right", false), global: true },
-  { id: "go/search-tab", binding: "", label: msg("command-go-search-tab"), scope: "global", run: () => { closeSwitcher(); openQueryInNewTab("", "search", true); }, global: true },
+  { id: "go/search-tab", binding: "", label: msg("command-go-search-tab"), scope: "global", run: () => { closeSwitcher(); currentRouter().openQueryInNewTab("", "search", true); }, global: true },
   { id: "pane/grow-width", paletteHidden: true, binding: "", label: msg("command-pane-grow-width"), scope: "global", run: () => { adjustPaneSize(focusedPaneId(), "width", true); }, global: true },
   { id: "pane/shrink-width", paletteHidden: true, binding: "", label: msg("command-pane-shrink-width"), scope: "global", run: () => { adjustPaneSize(focusedPaneId(), "width", false); }, global: true },
   { id: "pane/grow-height", paletteHidden: true, binding: "", label: msg("command-pane-grow-height"), scope: "global", run: () => { adjustPaneSize(focusedPaneId(), "height", true); }, global: true },
@@ -476,7 +463,7 @@ const COMMANDS: CommandDef[] = [
     label: msg("command-page-export-pdf"),
     scope: "global",
     run: () => {
-      const r = route();
+      const r = currentRouter().route();
       if (r.kind === "page") openPdfExport(r.name);
       else pushToast(msg("commands-open-a-page-first-to-export-it"), "warn");
     },
@@ -1245,13 +1232,13 @@ export function installKeybindings(overrides: Record<string, ShortcutBinding> = 
     if (matchesCommand(e, "go/backward")) {
       e.preventDefault();
       resetSeq();
-      goBack();
+      currentRouter().goBack();
       return;
     }
     if (matchesCommand(e, "go/forward")) {
       e.preventDefault();
       resetSeq();
-      goForward();
+      currentRouter().goForward();
       return;
     }
 
@@ -1346,7 +1333,7 @@ export function installKeybindings(overrides: Record<string, ShortcutBinding> = 
       if (cs.length > seq.length) continue;
       const tail = seq.slice(seq.length - cs.length);
       if (cs.every((c, i) => chordEq(c, tail[i]))) {
-        if (cmd.id === "go/find-in-page" && paneRouter(focusedPaneId()).route().kind === "pdf") {
+        if (cmd.id === "go/find-in-page" && currentRouter().route().kind === "pdf") {
           resetSeq();
           return;
         }
@@ -1379,8 +1366,8 @@ export function installKeybindings(overrides: Record<string, ShortcutBinding> = 
   const webview2MouseHistory = nativeMainHistory && mouseHistorySource === "webview2";
   let mainMouse: ReturnType<typeof installMouseHistory> | undefined;
   const navigateMouseHistory = (direction: MouseHistoryDirection) => {
-    if (direction === "back") goBack();
-    else goForward();
+    if (direction === "back") currentRouter().goBack();
+    else currentRouter().goForward();
   };
   let disposed = false;
   const uninstallPlainPasteMenu = installPlainPasteMenu();
