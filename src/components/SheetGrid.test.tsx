@@ -18,7 +18,7 @@ beforeAll(async () => {
 afterEach(() => {
   resetCellSelectionForTests();
   resetStore();
-  current().openJournals({ inPlace: true });
+  current().openRoute({ kind: "journals" }, { inPlace: true });
   document.body.innerHTML = "";
 });
 

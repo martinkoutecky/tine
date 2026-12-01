@@ -9,7 +9,7 @@ import { doc, setDoc } from "./document/model";
 import { flushPage, isDirty, resetStore } from "./document";
 import { bindTestHost } from "./document/host/wiring.test.support";
 import { backend } from "./backend";
-import { current as currentRouter } from "./navigation";
+import { current as currentRouter, open } from "./navigation";
 
 // The router holds singleton tab state, so reset to a single unpinned journals
 // tab before each test. confirm() is stubbed true so closing pinned tabs (which
@@ -23,7 +23,7 @@ beforeEach(() => {
   for (const t of currentRouter().tabs()) if (t.pinned) currentRouter().togglePin(t.id);
   while (currentRouter().tabs().length > 1) void currentRouter().closeTab(currentRouter().tabs()[currentRouter().tabs().length - 1].id);
   currentRouter().setActiveTab(currentRouter().tabs()[0].id);
-  currentRouter().openJournals(); // reset its route in place
+  currentRouter().openRoute({ kind: "journals" }); // reset its route in place
 });
 
 const pinActive = () => currentRouter().togglePin(currentRouter().activeId());
@@ -144,7 +144,7 @@ describe("reuse already-open tabs on user navigation", () => {
     currentRouter().openInNewTab({ kind: "page", name: "Draft", pageKind: "page" }, true);
     const draftId = currentRouter().activeId();
 
-    currentRouter().openJournals();
+    currentRouter().openRoute({ kind: "journals" });
 
     expect(currentRouter().activeId()).toBe(journalsId);
     expect(currentRouter().tabs().length).toBe(2);
@@ -175,7 +175,7 @@ describe("reuse already-open tabs on user navigation", () => {
     currentRouter().openInNewTab({ kind: "page", name: "Draft", pageKind: "page" }, true);
     const draftId = currentRouter().activeId();
 
-    currentRouter().openJournals();
+    currentRouter().openRoute({ kind: "journals" });
 
     expect(currentRouter().activeId()).toBe(draftId);
     expect(currentRouter().tabs().length).toBe(2);
@@ -209,7 +209,7 @@ describe("reuse already-open tabs on user navigation", () => {
     currentRouter().openPage("Other");
     const sourceId = currentRouter().activeId();
 
-    currentRouter().focusBlock("block-zoom");
+    open("block-zoom", "here", { router: currentRouter() });
 
     expect(currentRouter().activeId()).toBe(sourceId);
     expect(currentRouter().activeId()).not.toBe(existingZoomId);
@@ -241,7 +241,7 @@ describe("reuse already-open tabs on user navigation", () => {
       loaded: true,
     });
 
-    currentRouter().focusBlock("bfresh-route");
+    open("bfresh-route", "here", { router: currentRouter() });
 
     expect(currentRouter().route()).toEqual({
       kind: "page",
@@ -316,7 +316,7 @@ describe("sticky (pinned) tabs", () => {
 
   it("inPlace navigation overrides stickiness (used by graph switch / post-delete)", () => {
     pinActive();
-    currentRouter().openJournals({ inPlace: true });
+    currentRouter().openRoute({ kind: "journals" }, { inPlace: true });
     expect(currentRouter().tabs().length).toBe(1);
     expect(currentRouter().activeTab().pinned).toBe(true);
   });
@@ -336,7 +336,7 @@ describe("sticky (pinned) tabs", () => {
 
 describe("path-pinned routes (#21 — reach a duplicate-day stray)", () => {
   it("openFile pins the route to a specific file path", () => {
-    currentRouter().openFile("journals/Friday, 26-06-2026.org", "Friday, 26-06-2026", "journal");
+    currentRouter().openPageTarget({ name: "Friday, 26-06-2026", pageKind: "journal", path: "journals/Friday, 26-06-2026.org" });
     expect(currentRouter().route()).toEqual({
       kind: "page",
       name: "Friday, 26-06-2026",
@@ -361,7 +361,7 @@ describe("path-pinned routes (#21 — reach a duplicate-day stray)", () => {
   it("navigating from a name route to the same name pinned to a file is NOT a no-op", () => {
     currentRouter().openPage("Friday, 26-06-2026", "journal");
     expect(currentRouter().route().kind).toBe("page");
-    currentRouter().openFile("journals/Friday, 26-06-2026.org", "Friday, 26-06-2026", "journal");
+    currentRouter().openPageTarget({ name: "Friday, 26-06-2026", pageKind: "journal", path: "journals/Friday, 26-06-2026.org" });
     // The path-pinned route is distinct, so it actually navigates (new history entry).
     expect((currentRouter().route() as { path?: string }).path).toBe("journals/Friday, 26-06-2026.org");
   });
@@ -382,16 +382,16 @@ describe("path-pinned routes (#21 — reach a duplicate-day stray)", () => {
       feed: ["Twin"],
       loaded: true,
     });
-    currentRouter().openFile(path, "Twin", "page");
+    currentRouter().openPageTarget({ name: "Twin", pageKind: "page", path: path });
 
-    currentRouter().focusBlock(id);
+    open(id, "here", { router: currentRouter() });
     // GH #373 + browsing-never-writes: a UUID-shaped runtime key is a locator for
     // this session only; zooming neither stamps an id:: nor mints one.
     expect(currentRouter().route()).toEqual({ kind: "page", name: "Twin", pageKind: "page", path, block: id });
     expect(doc.byId[id].raw).toBe("Client B");
     expect(random).not.toHaveBeenCalled();
 
-    currentRouter().focusBlock(null);
+    currentRouter().zoomOut();
     expect(currentRouter().route()).toEqual({ kind: "page", name: "Twin", pageKind: "page", path });
     random.mockRestore();
   });
