@@ -27,7 +27,9 @@ impl<'ast> Visit<'ast> for BodyScan {
                 .iter()
                 .map(|s| s.ident.to_string())
                 .collect();
-            if segments.first().is_some_and(|s| s == "tine_graph_features")
+            if segments
+                .first()
+                .is_some_and(|s| matches!(s.as_str(), "tine_graph_features" | "tine_ops"))
                 || segments.as_slice() == ["asset_handoff_target"]
             {
                 self.graph_calls += 1;
@@ -170,6 +172,17 @@ fn second_store_call_is_detected() {
             let _ = tine_graph_features::page_read_wire::get_page(PageSource::Live(&slot.store), "B", kind);
         }"#;
     assert!(scan(clients).contains(&"bad: more than one store/client call".into()));
+}
+
+#[test]
+fn second_ops_call_is_detected() {
+    let _integration_guard = crate::integration_lock();
+    let planted = r#"#[tauri::command]
+        fn bad(state: GraphContext<'_>) {
+            let _ = tine_ops::custom_css::ensure_custom_css(&slot.store);
+            let _ = tine_ops::custom_css::ensure_custom_css(&slot.store);
+        }"#;
+    assert!(scan(planted).contains(&"bad: more than one store/client call".into()));
 }
 
 #[test]
