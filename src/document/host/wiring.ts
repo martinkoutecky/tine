@@ -31,7 +31,7 @@ import { graphRewriteFrozen } from "../graphRewriteState";
 import { pageInstanceGeneration, rekeyPageInstance } from "../instance";
 import { doc, pageByName, pageReadOnly, setPageId } from "../model";
 import { ownerPath } from "../../pageIndex";
-import { alwaysAskHolds, draftPinned, ensurePageLoaded, forgetPage, installPageContent, rekeyPageIdentityByPath, reportPageLoadRefusal } from "../workingSet";
+import { alwaysAskHolds, draftPinned, ensurePageLoaded, forgetPage, installPageContent, rekeyPageIdentityByPath, reportPageLoadRefusal, textPinned } from "../workingSet";
 import { admitRead, invalidatePageRead } from "../readAdmission";
 import { applyOwnerPageRename } from "../graphRewrite";
 import { HostClient, reviewedDiskToken, type BaselineRev, type BlockWatch, type DocumentPort, type HostCutSource } from "./client";
@@ -146,7 +146,7 @@ const documentPort: DocumentPort = {
     }
     installPageContent(name, dto, client?.keyOf(name));
   },
-  holds: (name) => isBlockMoving() || draftPinned(name),
+  holds: textPinned,
   holdsPush: (name, content) => alwaysAskHolds(name, content),
   tombstoned: (name) => deletedPages.has(name),
   took: invalidatePageRead,
@@ -419,15 +419,14 @@ export function conflictReason(name: string): ConflictReason | undefined {
   return { kind: "disk-changed", observedRev: disk ? (disk.kind === "no-file" ? null : disk.rev) : undefined };
 }
 
-/** Pages whose input the host has not answered, has not published (the
- * client's publication debt, J6) or cannot save: the working set never evicts them. */
+/** The pages `hostBlocksReload` holds: the working set never evicts them. */
 export function unsettledPages(): string[] {
-  const c = host();
-  return [...early.keys(), ...transferPages,
-    ...(c ? c.names().filter((name) => c.busy(name) || c.owes(name) || c.conflicted(name)) : [])];
+  return [...early.keys(), ...transferPages, ...(host()?.names() ?? [])].filter(hostBlocksReload);
 }
 
-/** The page's client state blocks a reload: input unanswered or unpublished, or a conflict. */
+/** The window keeps the page's text: typed before the binding, a move's
+ * endpoint, unanswered, taken and not yet witnessed published, or conflicted.
+ * The working set keeps it (`unsettledPages`) and a reload of it is a conflict. */
 export function hostBlocksReload(name: string): boolean {
   const c = host();
   return early.has(name) || transferPages.has(name) || (!!c && (c.busy(name) || c.owes(name) || c.conflicted(name)));
