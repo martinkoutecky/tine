@@ -17,7 +17,7 @@ import { For, Show, createSignal, createEffect, onCleanup, onMount } from "solid
 import { initParser } from "./render/parse";
 import { initLinkDefault } from "./editor/linkDefault";
 import { Block, CaptureCtx, type CaptureApi } from "./components/Block";
-import { cm6EditorEnabled, cm6EditorLoading, initCm6EditorSetting, preloadCm6Editor } from "./editor";
+import { cm6EditorEnabled, initCm6EditorSetting, preloadChosenEditor } from "./editor";
 import { DatePicker } from "./components/DatePicker";
 import { applyTaskWorkflow, datePicker } from "./ui";
 import { ensurePageLoaded, pageByName, blockSubtreeMarkdown, deleteBlock, setRaw, node as docNode } from "./document";
@@ -636,9 +636,7 @@ function Capture() {
     void initPasteSettings();
     // Resolve and preload the stored editor choice while the window is hidden.
     void initCm6EditorSetting();
-    createEffect(() => {
-      if (!cm6EditorLoading() && cm6EditorEnabled()) void preloadCm6Editor();
-    });
+    preloadChosenEditor();
     seed();
     let stopConfig = () => {};
     onCleanup(() => stopConfig());

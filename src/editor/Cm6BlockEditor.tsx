@@ -4,7 +4,7 @@ import { Annotation, Compartment, EditorSelection, EditorState, StateEffect, Sta
 import { Decoration, EditorView, ViewPlugin, keymap, type DecorationSet, type ViewUpdate } from "@codemirror/view";
 import { cursorLineDown, cursorLineUp, defaultKeymap } from "@codemirror/commands";
 import { ctrlArrowAlias } from "../ctrlArrowAlias";
-import { blockWritable, depthOf, finishPageHeaderEdit, isBlockMoving, node, pageByName, rawToWrite, setRaw, type OutlineScope, type PendingEdit } from "../document";
+import { depthOf, finishPageHeaderEdit, isBlockMoving, node, pageByName, type OutlineScope, type PendingEdit } from "../document";
 import { captureEditIntent, editingId, editingOwner, endEdit, noteSurfaceFocused, registerHistoryEditorTarget, takeCaretFor, takeHistoryEditorSelectionFor, type CaretPos } from "../editorController";
 import { focusMountedEditor } from "./surfaceFocus";
 import { cm6CaretReveal } from "./cm6CaretReveal";
@@ -12,8 +12,8 @@ import { cm6EmptyCaret } from "./cm6EmptyCaret";
 import { cm6CodeHighlight, refreshCodeHighlight } from "./cm6CodeHighlight";
 import { SHEET_CELL_HIDE } from "./properties";
 import { propertyEditorSession } from "./propertySession";
-import { editorCommitRecovery } from "./commitRecovery";
-import { commitBlockEditorExit, editorMarkerBaseline } from "./commitExit";
+import { commitBlockEditorExit, editorCommit } from "./commitExit";
+import { blockNodeBinding } from "./nodeBinding";
 import { editorWindowFocus } from "./windowFocus";
 import { captureEditorScrollAnchor } from "./scrollAnchor";
 import { annotationInfo } from "./annotation";
@@ -45,7 +45,7 @@ import { createCodeBodyEditor } from "./codeBodyEditor";
 import { codeBodyProjection, codeLanguageCaret, codeSourceCaret } from "./codeFence";
 import { CodeLanguage, blurToOwnCodeLanguage } from "../render/CodeLanguage";
 import { codeFences } from "./fences";
-import { calcSource, evalCalc, serializeCalcExitCommit } from "./calc";
+import { calcSource, evalCalc } from "./calc";
 import { codeWrapping } from "../codeDisplay";
 import { codeGutterStyle, LineGutter } from "../render/LineGutter";
 import { AstBody } from "../render/body";
@@ -70,16 +70,17 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
   let alive = true;
   const propertySession = props.propertySession ?? propertyEditorSession();
   propertySession.begin();
-  const shownNode = node(props.id);
+  const binding = blockNodeBinding(() => props.id, () => alive);
+  const { shownNode } = binding;
   const format = pageByName(shownNode.page)?.format === "org" ? "org" : "md";
-  const current = () => alive && node(props.id) === shownNode && blockWritable(props.id);
+  const current = () => alive && binding.current() && edit.writable();
   const cell = useContext(SheetCellContext);
   const capture = useContext(CaptureCtx);
   const hiddenProperties = cell ? SHEET_CELL_HIDE
     : commentEditorHide(shownNode, propertySession.facets(shownNode.raw, format).properties, format, node);
   // A directly mounted editor can outlive its node during graph replacement.
-  // Its projections remain readable until disposal; current() gates all writes.
-  const source = () => node(props.id)?.raw ?? shownNode.raw;
+  // Its projections fall back to the node captured at mount.
+  const source = () => binding.node().raw;
   const parts = () => propertySession.split(source(), hiddenProperties, format);
   const visible = () => parts().visible;
   const [isCalc, setCalc] = createSignal(calcSource(visible()) !== null);
@@ -103,43 +104,24 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
   const spellcheck = new Compartment();
   const refreshPreview = StateEffect.define<null>();
   let updating = false;
-  let rawBeforeCommit = shownNode.raw;
-  const markerBaseline = editorMarkerBaseline(shownNode.raw, format);
-  const commitRecovery = editorCommitRecovery(() => view?.contentDOM, () => node(props.id) === shownNode,
-    () => view?.state.doc.toString() ?? "");
   let pendingScrollAnchor: ReturnType<typeof captureEditorScrollAnchor> | undefined;
   let anchorFrame: number | undefined;
-  /** The write `commit(text)` would make, decided but not made: `raw` is the block's text once written
-   *  (the clock transition settled, so it runs once), `write` writes it. A refused join throws here,
-   *  as in `commit`. A structural gesture that replaces the selection stages the replacement, asks
-   *  the kernel about the text it leaves and writes only on an answer. */
-  const stage = (text: string): PendingEdit => {
-    const unchanged = (): PendingEdit => ({ raw: node(props.id)?.raw ?? shownNode.raw, write() {} });
-    if (!current()) return unchanged();
-    if (text === shown()) { commitRecovery.applied(); return unchanged(); }
-    const raw = node(props.id).raw;
-    rawBeforeCommit = raw;
-    const next = commitRecovery.join(() => (isCalc() ? null : codeView.join(text))
-      ?? propertySession.join(isCalc() ? serializeCalcExitCommit(text, visible()) : text, parts().hidden, raw, hiddenProperties, format), text);
-    if (next === raw) return unchanged();
-    const settled = rawToWrite(props.id, next, { markerBaseline: markerBaseline(raw) });
-    return {
-      raw: settled,
-      write() {
-        // Capture before live mirrors react; one restoration per frame, with the
-        // same focus/scroll/gesture ownership as the textarea autosize path.
-        if (view && pendingScrollAnchor === undefined) {
-          pendingScrollAnchor = captureEditorScrollAnchor(view.contentDOM, nearestScrollableY(view.contentDOM));
-          anchorFrame = host.ownerDocument.defaultView!.requestAnimationFrame(() => {
-            pendingScrollAnchor?.restore(view?.contentDOM ?? null);
-            pendingScrollAnchor = undefined; anchorFrame = undefined;
-          });
-        }
-        setRaw(props.id, settled, { timetracking: false });
-      },
-    };
-  };
-  const commit = (text: string) => stage(text).write();
+  const edit = editorCommit({ id: props.id, binding, format: () => format, session: propertySession,
+    hidden: () => parts().hidden, hide: () => hiddenProperties, visible, shown, calc: isCalc, code: codeView,
+    element: () => view?.contentDOM, buffer: () => view?.state.doc.toString() ?? "",
+    write(apply) {
+      // Capture before live mirrors react, with one restoration per frame.
+      if (view && pendingScrollAnchor === undefined) {
+        pendingScrollAnchor = captureEditorScrollAnchor(view.contentDOM, nearestScrollableY(view.contentDOM));
+        anchorFrame = host.ownerDocument.defaultView!.requestAnimationFrame(() => {
+          pendingScrollAnchor?.restore(view?.contentDOM ?? null);
+          pendingScrollAnchor = undefined; anchorFrame = undefined;
+        });
+      }
+      apply();
+    },
+  });
+  const { stage, commit } = edit;
   /** Deleting `from..to` as a staged edit. Its write takes the text out of the view as a projection, so
    *  the typing listener does not commit it a second time; `stage` publishes it once. */
   const deleteSelection = (v: EditorView, from: number, to: number): PendingEdit => {
@@ -154,7 +136,7 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
       selection: { anchor: limit(anchor), head: limit(head) }, annotations: projection.of(true) });
   };
   const syncView = () => {
-    if (!view || updating || !current() || typing.active() || commitRecovery.held()) return;
+    if (!view || updating || !current() || typing.active() || edit.recovery.held()) return;
     const text = shown(), before = view.state.doc.toString(), s = view.state.selection.main;
     if (text !== before) showText(view, text, offsetThroughRewrite(before, text, s.anchor), offsetThroughRewrite(before, text, s.head));
     view.contentDOM.classList.toggle("code-edit", codeEditing());
@@ -188,7 +170,7 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
     },
   });
   const clipboard = cm6Clipboard({ id: props.id, format, current, commit, stage, literal, assets, cell, sheet: !!cell && !gridNestedBlock(props.id, cell), hiddenProperties });
-  const completion = cm6Completions({ ...props, format, current, literal, sheet: !!cell, view: () => view, visible, rawBeforeCommit: () => rawBeforeCommit,
+  const completion = cm6Completions({ ...props, format, current, literal, sheet: !!cell, view: () => view, visible, rawBeforeCommit: edit.rawBeforeCommit,
     stageDelete: (from, to) => deleteSelection(view!, from, to),
     annotation: () => annotationInfo(propertySession.facets(source(), format).properties) !== null,
     assets,

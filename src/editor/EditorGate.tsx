@@ -31,7 +31,6 @@ export function EditorGate(props: {
   function ChosenEngine(): JSX.Element {
     const enabled = untrack(cm6EditorEnabled);
     const Engine = enabled ? loadedEditor : undefined;
-    if (enabled) void preloadCm6Editor();
     return Engine ? <Engine id={props.id} surface={props.surface} scope={props.scope} propertySession={props.propertySession} />
       : props.classic();
   }

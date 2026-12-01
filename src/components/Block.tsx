@@ -69,7 +69,7 @@ import { effectiveHeadingLevel, facetsOf, headingPropertyFacets, EMPTY_FACETS, t
 import { CopyButton } from "../render/inline";
 import { touchPrimary } from "../inputCapability";
 import { openJournalDatePicker } from "../journalSlash";
-import { calcSource, serializeCalcExitCommit, evalCalc } from "../editor/calc";
+import { calcSource, evalCalc } from "../editor/calc";
 import { insertYoutubeTimestamp } from "./youtubeTimestampEdit";
 import { Rendered, detectMacro } from "./Rendered";
 import { SeenRemoved, useSeenRow, useSeenThread } from "../seen/SeenHeader";
@@ -104,8 +104,7 @@ import { selectionToolbarPlacement } from "./block/selectionToolbarPlacement";
 import { splitProps, BUILTIN_HIDE, SHEET_CELL_HIDE, HIDE_ALL, isEditorEmpty, caretOnPropertyLine, isPropertiesOnly, multilineExitTrim } from "../editor/properties";
 import { propertyEditorSession } from "../editor/propertySession";
 import { blockNodeBinding } from "../editor/nodeBinding";
-import { editorCommitRecovery } from "../editor/commitRecovery";
-import { commitBlockEditorExit, editorMarkerBaseline } from "../editor/commitExit";
+import { commitBlockEditorExit, editorCommit } from "../editor/commitExit";
 import { registerOutlineBlankZone } from "../outlineSelectionTarget";
 import { editorWindowFocus } from "../editor/windowFocus";
 import { createCodeBodyEditor } from "../editor/codeBodyEditor";
@@ -128,7 +127,7 @@ import { followBlockSwipe } from "./blockSwipeWiring";
 import { bindRowHost, bindRowPosition, type RowHost } from "./block/embedRowHost";
 import { beginEditGesture, dragId, dropInd, renderedClickOffset } from "./blockGestures";
 import { noteInstanceOwner } from "../editor/renderedSelectionDelete";
-import { bodyNeighbor, rawToWrite, type PendingEdit } from "../document";
+import { bodyNeighbor, type PendingEdit } from "../document";
 import { noticeMoveOutOfView } from "../moveNotice";
 import { captureEditorScrollAnchor } from "../editor/scrollAnchor";
 import { PRIMARY_SELECTION_GUARD_PLACEHOLDER } from "../textareaPrimarySelection";
@@ -535,8 +534,9 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
   });
   const autocompleteLayerId = `block-completion-${createUniqueId()}`;
   const selectionOverflowLayerId = `block-selection-overflow-${createUniqueId()}`;
-  const { node, shownNode, live: liveNode, current: editorNodeCurrent, writable: editorNodeWritable } = blockNodeBinding(() => props.id, () => editorMounted);
-  const replacedUnderEditor = () => !editorNodeWritable();
+  const binding = blockNodeBinding(() => props.id, () => editorMounted);
+  const { node, shownNode, live: liveNode } = binding;
+  const replacedUnderEditor = () => !binding.writable();
   const sheetInitialRaw = sheetCell ? node()?.raw ?? "" : null;
   // Page format drives in-block list markers (`-` is an org bullet, not md).
   const pageFmt = (): "md" | "org" => (pageByName(node().page)?.format === "org" ? "org" : "md");
@@ -584,54 +584,24 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
   });
   const isCalc = editingCalc;
   const calcRows = createMemo(() => (isCalc() ? evalCalc(calcLive() ?? "") : []));
-  let rawBeforeLastCommit = node().raw;
-  const markerBaseline = editorMarkerBaseline(node().raw, pageFmt());
-  const commitRecovery = editorCommitRecovery(() => ref, editorNodeCurrent, () => ref.value);
-  /** The write `commit(text)` would make, decided but not made: `raw` is the block's text once written (the
-   *  clock transition settled, so it runs once), `write` writes it. A refused join throws here, as in
-   *  `commit`. A structural gesture that edits the text it acts on (the multiline exit's trim) asks the
-   *  kernel about `raw` and writes only on an answer. */
-  const stage = (text: string, opts?: { timetracking?: boolean; calc?: boolean }): PendingEdit => {
-    const unchanged = (): PendingEdit => ({ raw: node().raw, write() {} });
-    // A disposed editor whose block was replaced never writes (see shownNode).
-    if (replacedUnderEditor()) return unchanged();
-    const commitAsCalc = opts?.calc ?? isCalc();
-    if (!commitAsCalc && !codeShown()) text = codeLanguageChange(editorValue(), text, pageFmt())?.value ?? text;
-    // For calc, `text` is the bare expressions the user sees — re-fence it.
-    // Keep any trailing space the user left (or that a `/priority` insert added as
-    // a typing convenience) in the live buffer — OG keeps it while you edit and
-    // only trims when the block is written to disk. We do the SAME: the trailing
-    // trim now lives at the save boundary (toDto in store.ts), not here. Trimming
-    // here re-synced the reactive textarea (`value={editorValue()}`) to the
-    // trimmed text on every keystroke, so backspacing to a trailing space ate the
-    // space out from under the caret — the block-eats-the-space bug.
-    // No-op commit (focus/blur with no real edit): if the editor-visible text is
-    // unchanged, don't rewrite. Needed for org, where reattaching the hidden
-    // drawer canonicalizes its position — so `next === raw` alone wouldn't catch
-    // a block whose drawer wasn't already canonical, and would churn the file.
-    if (!commitAsCalc && !codeShown() && text === editorValue()) { commitRecovery.applied(); return unchanged(); }
-    // For a code wrapper `text` is the payload body: re-attach the exact wrapper
-    // bytes (GH #412/#413: the body-only projection is reversible).
-    const visible = commitAsCalc ? serializeCalcExitCommit(text, editorValue()) : text;
-    const next = commitRecovery.join(() => (!commitAsCalc ? codeView.join(text) : null) ?? propertySession.join(visible, editorParts().hidden, node().raw, hideFn(), pageFmt()), text);
-    if (next === node().raw) return unchanged();
-    const setRawOpts = opts && "timetracking" in opts ? { timetracking: opts.timetracking } : undefined;
-    const settled = rawToWrite(props.id, next, { ...setRawOpts, markerBaseline: markerBaseline(node().raw) });
-    return {
-      raw: settled,
-      write() {
-        // GH #515: capture once for the autosize frame, before live mirrors above react.
-        if (pendingScrollAnchor === undefined) {
-          pendingScrollAnchor = ref && documentOf(ref).activeElement === ref
-            ? captureEditorScrollAnchor(ref, nearestScrollableY(ref)) : null;
-        }
-        autosize();
-        rawBeforeLastCommit = node().raw;
-        keepCaretThroughRewrite(ref, !commitAsCalc && !codeShown() && !compositionActive, () => setRaw(props.id, settled, { timetracking: false }));
-      },
-    };
-  };
-  const commit = (text: string, opts?: { timetracking?: boolean; calc?: boolean }) => stage(text, opts).write();
+  const edit = editorCommit({ id: props.id, binding, format: pageFmt, session: propertySession,
+    hidden: () => editorParts().hidden, hide: hideFn, visible: editorValue, shown: () => textareaValue(),
+    calc: isCalc, code: { join: body => codeView.join(body) }, element: () => ref, buffer: () => ref.value,
+    write(apply, calc) {
+      // GH #515: capture once for the autosize frame, before live mirrors above react.
+      if (pendingScrollAnchor === undefined) {
+        pendingScrollAnchor = ref && documentOf(ref).activeElement === ref
+          ? captureEditorScrollAnchor(ref, nearestScrollableY(ref)) : null;
+      }
+      autosize();
+      keepCaretThroughRewrite(ref, !calc && !codeShown() && !compositionActive, apply);
+    },
+  });
+  function stage(text: string): PendingEdit {
+    if (!isCalc() && !codeShown()) text = codeLanguageChange(editorValue(), text, pageFmt())?.value ?? text;
+    return edit.stage(text);
+  }
+  const commit = (text: string) => stage(text).write();
   /** Taking `from..to` out of the editor and the block, decided but not made: the textarea's counterpart of
    *  the CodeMirror editor's `deleteSelection`. Enter over a selection and a template completion's trigger
    *  removal stage it, ask the kernel about the text it leaves and write it only once it has answered. */
@@ -678,7 +648,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
     suppressTriggers: () => isCalc() || isAnnot() || !!sheetCell || codeShown() !== null,
     text: () => ref.value, caret: () => ref.selectionStart,
     selection: () => [ref.selectionStart, ref.selectionEnd],
-    rawBeforeCommit: () => rawBeforeLastCommit, visible: editorValue,
+    rawBeforeCommit: edit.rawBeforeCommit, visible: editorValue,
     stageDelete: deleteRange,
     apply: (raw, start, end = start, focus = true, restoreGuard) => {
       commit(raw);
@@ -2034,9 +2004,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
   // normalize-on-exit (M1c). The editor is closing, so there is no caret to preserve.
   const exitEditOnBlur = (handoff?: HTMLTextAreaElement) => {
     const intentIsCurrent = captureEditIntent();
-    const calcExit = isCalc();
-    commitBlockEditorExit({ id: props.id, text: ref.value, format: pageFmt(), literal: calcExit || !!codeShown(), handoff: !!handoff,
-      commit: text => commit(text, calcExit ? { calc: true } : undefined) });
+    commitBlockEditorExit({ id: props.id, text: ref.value, format: pageFmt(), literal: isCalc() || !!codeShown(), handoff: !!handoff, commit });
     const endIfCurrent = () => {
       // Blur precedes the destination's focus event. Let it record the active
       // surface before deciding whether this occurrence still owns the exit.
