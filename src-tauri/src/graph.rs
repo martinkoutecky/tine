@@ -976,8 +976,8 @@ fn create_graph_blocking(dir: String, name: String) -> Result<String, String> {
     if dir.is_empty() {
         return Err("no folder was chosen".into());
     }
-    let root = tine_ops::guide::create_demo_graph(Path::new(dir), &name)
-        .map_err(graph_creation_error)?;
+    let root =
+        tine_ops::guide::create_demo_graph(Path::new(dir), &name).map_err(graph_creation_error)?;
     Ok(root.display().to_string())
 }
 
