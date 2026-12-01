@@ -9,7 +9,7 @@ import { QUICK_SHARE_OFF, quickShareErrorText, type QuickSharePrepared } from ".
 import type { PageKind, QueryPublicationRequest, QueryPublicationPlan } from "../types";
 import { exportSheets } from "../sheet/exportSheets";
 import { initQueryExportBudget, queryExportBudgetBytes } from "../queryExportBudget";
-import { queryMacroExtents } from "../editor/queryMacro";
+import { queryMacroExtents } from "../text";
 import { queryWorkspaceDsl } from "./queryWorkspaceDsl";
 import { registerTransientLayer } from "../transientLayers";
 import { trapTab } from "./focusableElements";

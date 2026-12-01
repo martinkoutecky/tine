@@ -1,11 +1,11 @@
-import { editBlock, parseBlock, blockRegions, propertyValueInline } from "../render/parse";
-import { isRenderHiddenProp } from "../render/block";
-import type { RenderedTextOptions } from "../render/renderedText";
-import type { Format } from "../render/ast";
+import { editBlock, parseBlock, blockRegions, propertyValueInline } from "../parse";
+import { isRenderHiddenProp } from "../block";
+import type { RenderedTextOptions } from "../renderedText";
+import type { Format } from "../ast";
 import type { ExportNode, MaxDepth } from "./exportText";
-import { isCommentPresentationKey } from "../comments";
+import { isCommentPresentationKey } from "../../comments";
 import { projectExportNodes } from "./exportProjection";
-import { HIDE_ALL, joinProps, splitProps } from "./properties";
+import { HIDE_ALL, joinProps, splitProps } from "../../text";
 
 export interface MarkupExportOptions {
   includeComments?: boolean;

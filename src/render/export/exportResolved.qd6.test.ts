@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { beforeAll, expect, it } from "vitest";
-import { initParser } from "../render/parse";
+import { initParser } from "../parse";
 import { DEFAULT_EXPORT_OPTIONS, exportOutline, type ExportNode } from "./exportText";
 import { exportHtml } from "./exportHtml";
 import { exportOpml } from "./exportOpml";

@@ -32,7 +32,7 @@ import {
   sheetGridIdFromEventTarget,
 } from "../sheet/pointerSelection";
 import { setColumnWidth } from "../sheet/mutations";
-import { SHEET_CELL_HIDE, splitProps } from "../editor/properties";
+import { SHEET_CELL_HIDE, splitProps } from "../text";
 import { forbidsEditEntry } from "../editor/editTargets";
 import { editingId, editingOwner, startEditing } from "../editorController";
 import { openSheetContextMenu, zoomInto } from "../ui";

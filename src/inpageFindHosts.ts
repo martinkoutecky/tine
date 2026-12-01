@@ -2,7 +2,7 @@ import { createMemo, createSignal, onCleanup, untrack, type Accessor } from "sol
 import { formatForBlock, node, onPageRawChanged } from "./document";
 import { parseBody } from "./render/facets";
 import { isQuarantined, parserReady } from "./render/parse";
-import { isQueryMacroName } from "./editor/queryMacro";
+import { isQueryMacroName } from "./text";
 import { inspectBeginQuery } from "./render/beginQuery";
 import { hasQueryMacroCandidate, queryMacroRenderExtents, queryMacroRenderRun } from "./render/queryMacroRender";
 import type { Block, Format, Inline, ListItem } from "./render/ast";

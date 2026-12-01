@@ -10,7 +10,7 @@ import { changed, changedAny, pageChangeKey } from "../changeKeys";
 import { JOURNAL_SECTIONS_MARKER, markerChangeKeys } from "../tineKeys";
 import { bindingOwner, graphOwner, readOwned } from "../owned";
 import { errorFamily } from "../errorFamily";
-import { macroNameForDialect } from "../editor/queryMacroName";
+import { macroNameForDialect } from "../text";
 import { readOr } from "../resourceRead";
 import { agendaQuery, agendaTql } from "../ui";
 import { current as currentRouter, open } from "../navigation";
