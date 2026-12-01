@@ -101,12 +101,14 @@ mod atomic_file_store_tests;
 mod launch_diag;
 mod storage_diag;
 pub use storage_diag::DraftAdoptionReason;
+pub mod host_write;
 pub mod io_error;
 pub mod link_identity;
 #[cfg(test)]
 mod no_replace_tests;
 mod page_backlinks;
 mod page_host;
+pub mod parsed_text;
 mod root_binding;
 /// Fault and abort plants in the page host's I/O (tests only, Q-P2b-2).
 #[cfg(feature = "test-faults")]

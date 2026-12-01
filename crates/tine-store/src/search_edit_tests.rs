@@ -4,8 +4,9 @@ use crate::model::Graph;
 use crate::test_config_client::ConfigClient;
 use std::sync::Arc;
 use tine_core::PageKind;
-use tine_graph_features::{journals, pdf};
+use tine_graph_features::journals;
 use tine_ops::assets;
+use tine_ops::pdf_graph as pdf;
 use tine_store::Store;
 
 fn mk(tag: &str) -> std::path::PathBuf {
