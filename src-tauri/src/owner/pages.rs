@@ -180,9 +180,6 @@ pub(super) fn delete_named_page(slot: &GraphSlot, args: &Value) -> Result<Value,
         crate::page_commands::with_host(slot, |host| host.delete(None, &page, Some(&bytes)))
             .map_err(host_failed)?;
     host_deleted(result, &page)?;
-    if let Some(window) = slot.window.get() {
-        window.removed(page.as_str(), &parsed.doc.name, parsed.doc.kind);
-    }
     let mut reply = ok(
         "page-deleted",
         json!({"page":page.as_str(),"name":parsed.doc.name,"broken_refs":broken}),
