@@ -26,6 +26,10 @@ limits and error tokens are unchanged. `nativeReadWorkers.guard.test.ts`
 ratchets synchronous command additions; the Rust `off_ui_slow_read` test proves
 the shared dispatcher yields while a read waits (L7s4-03).
 
+A graph window requests block-reference counts as soon as it binds. The
+native count command answers after the store has applied launch reconciliation.
+While a count is unknown, merges protect the durable block ID.
+
 Quick Capture has no general graph slot. Shared editor imports, scratch edits
 and rendered page links must not start block-reference count reads or
 page-inventory reads there. Page/tag completion uses the dedicated bounded

@@ -39,6 +39,7 @@ fn reaches_load_wait(body: &str) -> bool {
         "graph_view(",
         "off_ui_graph_read(",
         "off_ui_slot_read(",
+        "counts_for_slot(",
         ".refresh(",
         // Opens a Store, joins the startup-open worker, and tears the
         // displaced graph's Store down (~200 ms for a Ready graph, measured on
@@ -72,6 +73,7 @@ fn load_waiting_tauri_commands_are_async_and_leave_the_ui_thread() {
         include_str!("page_commands.rs"),
         include_str!("identity_follow.rs"),
         include_str!("rename_would_change.rs"),
+        include_str!("commands/block_reference_counts.rs"),
         include_str!("commands/concord.rs"),
         include_str!("commands/rename.rs"),
         include_str!("commands/templates.rs"),
@@ -90,7 +92,7 @@ fn load_waiting_tauri_commands_are_async_and_leave_the_ui_thread() {
     for (name, asynchronous, body) in all.iter().cloned() {
         if reaches_load_wait(&body) {
             assert!(asynchronous, "I-13 / OG-RULES Rule 4: {name} reaches the initial graph-load wait; a synchronous Tauri command blocks the UI thread. Make it async and use the blocking pool; exemplar resolve_blocks");
-            assert!(body.contains("spawn_blocking(") || body.contains("off_ui_graph_read(") || body.contains("off_ui_slot_read(") || body.contains("off_ui("),
+            assert!(body.contains("spawn_blocking(") || body.contains("off_ui_graph_read(") || body.contains("off_ui_slot_read(") || body.contains("counts_for_slot(") || body.contains("off_ui("),
                 "I-13 / OG-RULES Rule 4: {name} must run load-waiting work on the blocking pool; exemplar resolve_blocks");
         }
     }
