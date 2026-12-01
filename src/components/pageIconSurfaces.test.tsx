@@ -32,7 +32,7 @@ beforeEach(async () => {
     Object.fromEntries(names.filter((n) => n.startsWith("Icon")).map((n) => [n, "🏁"])));
   vi.spyOn(backend(), "getBacklinks").mockResolvedValue([]);
   vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue([]);
-  vi.spyOn(backend(), "getBlockRefCounts").mockResolvedValue({});
+  vi.spyOn(backend(), "getBlockRefCounts").mockResolvedValue({ rev: "0", counts: {} });
 });
 afterEach(async () => {
   await settle();

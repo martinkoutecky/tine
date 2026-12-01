@@ -105,7 +105,7 @@ async function measureRightSidebar() {
     { kind: "block", uuid: "cs-two", page: pageDto.name, pageKind: "page" }] });
   vi.spyOn(backend(), "getBacklinks").mockResolvedValue([]);
   vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue([]);
-  vi.spyOn(backend(), "getBlockRefCounts").mockResolvedValue({});
+  vi.spyOn(backend(), "getBlockRefCounts").mockResolvedValue({ rev: "0", counts: {} });
   const { root, dispose } = mount(() => <RightSidebar />);
   try {
     const header = required(root.querySelector<HTMLElement>(".right-sidebar-header"), "the right sidebar header");

@@ -279,7 +279,7 @@ const surfaces: Surface[] = [
       applySidebarSession({ right: true, items: [{ kind: "page", name: "Side", pageKind: "page" }] });
       vi.spyOn(backend(), "getBacklinks").mockResolvedValue([]);
       vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue([]);
-      vi.spyOn(backend(), "getBlockRefCounts").mockResolvedValue({});
+      vi.spyOn(backend(), "getBlockRefCounts").mockResolvedValue({ rev: "0", counts: {} });
       const root = document.createElement("div"); document.body.append(root);
       const dispose = render(() => <RightSidebar />, root);
       await vi.waitFor(() => expect(root.querySelector(".rs-item-body")).not.toBeNull());
@@ -295,7 +295,7 @@ const surfaces: Surface[] = [
       applySidebarSession({ right: true, items: [{ kind: "block", uuid: fx.child, page: "Side", pageKind: "page" }] });
       vi.spyOn(backend(), "getBacklinks").mockResolvedValue([]);
       vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue([]);
-      vi.spyOn(backend(), "getBlockRefCounts").mockResolvedValue({});
+      vi.spyOn(backend(), "getBlockRefCounts").mockResolvedValue({ rev: "0", counts: {} });
       const root = document.createElement("div"); document.body.append(root);
       const dispose = render(() => <RightSidebar />, root);
       await vi.waitFor(() => expect(root.querySelector(".rs-item-body .ls-block")).not.toBeNull());

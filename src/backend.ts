@@ -435,7 +435,7 @@ class TauriBackend implements Backend {
     return this.call<import("./querySubscription").QueryRegistration>("register_query_subscription", { subscription, request }, bindingGeneration);
   }
   getBlockRefCounts() {
-    return this.call<Record<string, number>>("block_ref_counts", {});
+    return this.call<import("./types").BlockRefCounts>("block_ref_counts", {});
   }
   getBlockReferrers(uuid: string) {
     return this.call<RefGroup[]>("block_referrers", { uuid });

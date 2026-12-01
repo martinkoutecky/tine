@@ -93,7 +93,7 @@ beforeAll(async () => {
   vi.spyOn(b, "getBlockRefCounts").mockImplementation(async () => {
     const image = await peer.image();
     if (holdCounts) await new Promise<void>(resolve => initialCounts.push(resolve));
-    return image.counts;
+    return { rev: image.rev, counts: image.counts };
   });
   const { blockRefCount } = await import("../../blockRefCounts");
   createRoot(dispose => { disposeCount = dispose; mountedCount = createMemo(() => blockRefCount(TARGET)); });
