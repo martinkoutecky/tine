@@ -14,7 +14,7 @@ pub(super) enum Op {
     /// A place taken in the graph's line (`write::PageTurns::wait_turn`), the
     /// page's own turn or the whole graph's.
     Turn,
-    /// A view of the whole graph (`verbs::whole_graph`).
+    /// A view of the whole graph (`tine_owner::verbs::whole_graph`).
     View,
     /// One name lookup in a view (`WholeGraph::resolve`) made to find the page
     /// a write lands in.
