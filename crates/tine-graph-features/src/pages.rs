@@ -317,7 +317,7 @@ fn validate_target(ids: &[PageId], expected_path: Option<&str>) -> io::Result<()
 }
 
 fn read_text(store: &Store, file: &FileId) -> io::Result<(String, FileRev)> {
-    crate::parsed_text::read(store, file)
+    tine_store::parsed_text::read(store, file)
 }
 
 fn text_file(store: &Store, rel: &str) -> io::Result<FileId> {
@@ -578,7 +578,7 @@ fn multi_rename(
     let mut walked: Option<tine_store::PlanView> = None;
     let built = std::cell::RefCell::new(None);
     let replan = std::cell::Cell::new(false);
-    crate::retained::operation(
+    tine_store::host_write::operation(
         host,
         input,
         &expected,
@@ -650,7 +650,7 @@ fn multi_rename(
                     merge,
                     home,
                 } => {
-                    let mut op = crate::retained::plan(tx)?;
+                    let mut op = tine_store::host_write::plan(tx)?;
                     op.separate_case_entries = single;
                     op.inputs = inputs.clone();
                     // A merge's survivor holds the source's blocks: a move's
@@ -1080,7 +1080,7 @@ fn commit_config(
 pub(crate) fn rename_operation_error(err: io::Error) -> io::Error {
     if err
         .get_ref()
-        .is_some_and(|cause| cause.is::<crate::retained::Busy>())
+        .is_some_and(|cause| cause.is::<tine_store::host_write::Busy>())
     {
         rename_busy()
     } else {
@@ -1185,16 +1185,16 @@ pub fn rename_file_to_page(
             // C2: destination through the host, source retained until Applied.
             cleanup_rev = Some(rev.clone());
         }
-        crate::retained::plan(transaction(rev)).map(Some)
+        tine_store::host_write::plan(transaction(rev)).map(Some)
     };
-    let touched = crate::retained::pages(store, [&src, &to]);
-    crate::retained::operation(
+    let touched = tine_store::host_write::pages(store, [&src, &to]);
+    tine_store::host_write::operation(
         host,
         Input::Flush,
         &touched,
         "renaming the file",
         "page changed repeatedly during rescue",
-        crate::retained::unsaved,
+        tine_store::host_write::unsaved,
         plan,
     )?;
     if let Some(rev) = cleanup_rev {
@@ -1283,17 +1283,17 @@ pub(crate) fn merge_pages_checked(
     let plan = || {
         check()?;
         let survivor = merged_survivor(store, &src_id, &dst_id, None)?;
-        let mut op = crate::retained::plan(transaction(&survivor))?;
+        let mut op = tine_store::host_write::plan(transaction(&survivor))?;
         op.moves.push((dst_id.clone(), src_id.clone()));
         Ok(Some(op))
     };
-    crate::retained::operation(
+    tine_store::host_write::operation(
         host,
         Input::Flush,
         &[dst_id.clone(), src_id.clone()],
         "the merge",
         "pages changed repeatedly during merge",
-        crate::retained::unsaved,
+        tine_store::host_write::unsaved,
         plan,
     )
 }

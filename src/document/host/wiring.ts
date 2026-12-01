@@ -16,8 +16,8 @@ import { editingId } from "../../editorController";
 import { pagePropertyEntries } from "../../editor/properties";
 import { errorFamily } from "../../errorFamily";
 import { bindingOwner, ownedWhen, readOwned, readOwnedResource, writeOwned } from "../../owned";
-import { bumpDataRev, bumpPageInventoryRev } from "../../graphSession";
-import { installChangeKeyPublicationHold } from "../../changeKeys";
+import { bumpPageInventoryRev } from "../../graphSession";
+import { installOwnPublication, noteOwnPublication, pendingDataRevision } from "../../changeKeys";
 import { noteQueryInput } from "../../querySubscription";
 import { dismissToast, pushToast } from "../../toasts";
 import { msg, renderEnglish, type UiText } from "../../i18n";
@@ -40,7 +40,7 @@ import { planSteps } from "./transferPlan";
 import type { DiskToken, HostPort, MailNotice, PageMail, PageOperation, PageRefusal } from "./protocol";
 import { settle, UNBOUND, unpublishedAfterDrain, unsettled, type Unsettled } from "./settle";
 import { beginResultsChange, installResultsPendingGate, resetResultsEpoch } from "../../queryResultsEpoch";
-import { refreshReadsIdle, resetRefreshReads } from "../../refreshReads";
+import { resetRefreshReads } from "../../refreshReads";
 
 // ------------------------------------------------------------------ state
 
@@ -248,11 +248,7 @@ clearOnBindingInvalidated(() => {
   landing.clear();
   problemToasts.clear();
   inventoryPending = false;
-  if (dataTimer) clearTimeout(dataTimer);
-  dataTimer = null;
   pendingNeeds.clear();
-  queuedBump?.cancel();
-  queuedBump = null;
   resetRefreshReads();
   hostChanged();
 });
@@ -310,62 +306,24 @@ export function releaseHolds(): void {
 // ------------------------------------------------------------------ data revision
 
 const pendingNeeds = new Map<string, number>();
-let dataTimer: ReturnType<typeof setTimeout> | null = null;
-let dataWaits = 0;
-/** The one trailing bump waiting for the previous refresh round (GH #746). */
-let queuedBump: { cancel: () => void } | null = null;
-/** The trailing bump waits at most this long for the previous round, so a read
- * that never settles, or reads that never go quiet, cannot stop refreshes. */
-export const REFRESH_HOLD_MAX_MS = 5000;
 
 /** Whole-graph views recompute once the host published what it took, after
- * edits go quiet (today's 700 ms coalescing). */
+ * edits go quiet (changeKeys' trailing release). */
 function notePublication(key: string, version: number): void {
   pendingNeeds.set(key, Math.max(version, pendingNeeds.get(key) ?? 0));
   setHostRevision(value => value + 1);
-  if (dataTimer) clearTimeout(dataTimer);
-  dataTimer = setTimeout(() => {
-    dataTimer = null;
-    const c = client;
-    if (!c) return;
-    const needs = [...pendingNeeds].map(([need, at]) => ({ key: need, version: at }));
-    pendingNeeds.clear();
-    dataWaits += 1;
-    void c.published(needs).finally(() => {
-      dataWaits -= 1;
-      if (client === c) bumpAfterRefreshRound(c);
-    });
-  }, 700);
+  noteOwnPublication();
 }
-
-/** GH #746: one save-driven refresh round at a time. While the previous
- * round's reads run (the host never cancels them), the bump waits; every
- * publication meanwhile is covered by this one trailing bump, which runs after
- * all of them, so the last state is always refreshed. Cheap rounds are idle
- * by now and bump at once, as before. */
-function bumpAfterRefreshRound(c: HostClient): void {
-  if (queuedBump) return;
-  let done = false;
-  const bump = () => {
-    if (done) return;
-    done = true;
-    clearTimeout(hold);
-    queuedBump = null;
-    if (client !== c) return;
-    bumpDataRev(true);
-    setHostRevision(value => value + 1);
-    if (inventoryPending) { inventoryPending = false; bumpPageInventoryRev(); }
-  };
-  const hold = setTimeout(bump, REFRESH_HOLD_MAX_MS);
-  queuedBump = { cancel: () => { done = true; clearTimeout(hold); } };
-  void refreshReadsIdle().then(bump);
-}
-
-/** Read-only: derived membership waits for the coalesced publication revision. */
-export function pendingDataRevision(): boolean {
-  return dataTimer !== null || dataWaits > 0 || queuedBump !== null;
-}
-installChangeKeyPublicationHold(pendingDataRevision);
+installOwnPublication(() => {
+  const c = client;
+  if (!c) return null;
+  const needs = [...pendingNeeds].map(([need, at]) => ({ key: need, version: at }));
+  pendingNeeds.clear();
+  return { wait: c.published(needs), current: () => client === c };
+}, () => {
+  setHostRevision(value => value + 1);
+  if (inventoryPending) { inventoryPending = false; bumpPageInventoryRev(); }
+});
 
 // ------------------------------------------------------------------ state view
 

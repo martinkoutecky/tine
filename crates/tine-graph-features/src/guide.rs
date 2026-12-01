@@ -111,13 +111,13 @@ fn create_if_absent(
         }
         Err(why) => Err(why_error(why)),
     };
-    crate::retained::operation(
+    tine_store::host_write::operation(
         host,
         Input::Flush,
         std::slice::from_ref(&page),
         "copying the Guide",
         "a Guide page changed repeatedly during the copy",
-        crate::retained::unsaved,
+        tine_store::host_write::unsaved,
         plan,
     )?;
     Ok(created)

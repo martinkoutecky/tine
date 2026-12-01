@@ -1033,13 +1033,13 @@ fn migrate_hosted(
         tx.move_file(entry, rev, to, None);
         tx.plan().map(Some).map_err(migration_plan_error)
     };
-    crate::retained::operation(
+    tine_store::host_write::operation(
         host,
         Input::Flush,
         &[from.clone(), page.clone()],
         "renaming the journal file",
         "journal changed repeatedly during migration",
-        crate::retained::unsaved,
+        tine_store::host_write::unsaved,
         plan,
     )
 }
@@ -1227,15 +1227,15 @@ pub fn trash_journal_file(store: &Store, host: &PageHost, name: &str) -> io::Res
         };
         let mut tx = store.page_plan(Some(tine_store::EditKind::DeletePage));
         tx.trash(&id, rev, tine_store::TrashIf::Any);
-        crate::retained::plan(tx).map(Some)
+        tine_store::host_write::plan(tx).map(Some)
     };
-    crate::retained::operation(
+    tine_store::host_write::operation(
         host,
         Input::Flush,
         std::slice::from_ref(&page),
         "moving the journal to trash at logseq/.tine-trash/pages",
         "journal changed repeatedly during trash",
-        crate::retained::unsaved,
+        tine_store::host_write::unsaved,
         plan,
     )
 }

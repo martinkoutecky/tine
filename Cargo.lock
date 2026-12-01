@@ -5297,6 +5297,7 @@ dependencies = [
  "tempfile",
  "tine-base",
  "tine-core",
+ "tine-names",
  "tine-outline",
  "tine-query",
  "tine-store",
