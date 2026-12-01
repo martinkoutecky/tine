@@ -250,7 +250,7 @@ const WRITER_OR_FSYNC: &[&str] = &[
     "import_asset_file(",
     "import_asset_from_path(",
     "purge_asset_trash(",
-    "tine_graph_features::journals::trash_journal_file(",
+    "tine_ops::journals::trash_journal_file(",
     "tine_ops::pdf_graph::write_pdf_area_image(",
     "tine_ops::pdf_graph::rollback_pdf_area_image(",
     "tine_graph_features::conflicts::resolve_sync_conflict(",

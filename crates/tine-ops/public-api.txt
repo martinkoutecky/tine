@@ -101,6 +101,54 @@ impl serde_core::ser::Serialize for tine_ops::guide::GuideCopyResult
 pub fn tine_ops::guide::GuideCopyResult::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 pub fn tine_ops::guide::copy_guide_into_graph(&tine_store::store::Store, &tine_store::page_host::binding::PageHost, &str) -> std::io::error::Result<tine_ops::guide::GuideCopyResult>
 pub fn tine_ops::guide::create_demo_graph(&std::path::Path, &str) -> core::result::Result<std::path::PathBuf, tine_store::store::OpenError>
+pub mod tine_ops::journals
+pub struct tine_ops::journals::JournalFilenameMigration
+pub tine_ops::journals::JournalFilenameMigration::from: alloc::string::String
+pub tine_ops::journals::JournalFilenameMigration::to: alloc::string::String
+impl core::clone::Clone for tine_ops::journals::JournalFilenameMigration
+pub fn tine_ops::journals::JournalFilenameMigration::clone(&self) -> tine_ops::journals::JournalFilenameMigration
+impl core::cmp::Eq for tine_ops::journals::JournalFilenameMigration
+impl core::cmp::PartialEq for tine_ops::journals::JournalFilenameMigration
+pub fn tine_ops::journals::JournalFilenameMigration::eq(&self, &tine_ops::journals::JournalFilenameMigration) -> bool
+impl core::fmt::Debug for tine_ops::journals::JournalFilenameMigration
+pub fn tine_ops::journals::JournalFilenameMigration::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_ops::journals::JournalFilenameMigration
+impl serde_core::ser::Serialize for tine_ops::journals::JournalFilenameMigration
+pub fn tine_ops::journals::JournalFilenameMigration::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_ops::journals::JournalFilenameMigration
+pub fn tine_ops::journals::JournalFilenameMigration::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_ops::journals::MigrationResult
+pub tine_ops::journals::MigrationResult::migrated: usize
+pub tine_ops::journals::MigrationResult::skipped: alloc::vec::Vec<tine_ops::journals::MigrationSkip>
+impl core::cmp::Eq for tine_ops::journals::MigrationResult
+impl core::cmp::PartialEq for tine_ops::journals::MigrationResult
+pub fn tine_ops::journals::MigrationResult::eq(&self, &tine_ops::journals::MigrationResult) -> bool
+impl core::default::Default for tine_ops::journals::MigrationResult
+pub fn tine_ops::journals::MigrationResult::default() -> tine_ops::journals::MigrationResult
+impl core::fmt::Debug for tine_ops::journals::MigrationResult
+pub fn tine_ops::journals::MigrationResult::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_ops::journals::MigrationResult
+impl serde_core::ser::Serialize for tine_ops::journals::MigrationResult
+pub fn tine_ops::journals::MigrationResult::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub struct tine_ops::journals::MigrationSkip
+pub tine_ops::journals::MigrationSkip::file: alloc::string::String
+pub tine_ops::journals::MigrationSkip::reason: alloc::string::String
+impl core::clone::Clone for tine_ops::journals::MigrationSkip
+pub fn tine_ops::journals::MigrationSkip::clone(&self) -> tine_ops::journals::MigrationSkip
+impl core::cmp::Eq for tine_ops::journals::MigrationSkip
+impl core::cmp::PartialEq for tine_ops::journals::MigrationSkip
+pub fn tine_ops::journals::MigrationSkip::eq(&self, &tine_ops::journals::MigrationSkip) -> bool
+impl core::fmt::Debug for tine_ops::journals::MigrationSkip
+pub fn tine_ops::journals::MigrationSkip::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_ops::journals::MigrationSkip
+impl serde_core::ser::Serialize for tine_ops::journals::MigrationSkip
+pub fn tine_ops::journals::MigrationSkip::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub fn tine_ops::journals::absent_journal_id(&tine_store::store::Store, &str) -> core::result::Result<core::option::Option<tine_core::model::PageId>, tine_store::store::StoreError>
+pub fn tine_ops::journals::journal_filename_migrations(&tine_store::store::Store) -> std::io::error::Result<alloc::vec::Vec<tine_ops::journals::JournalFilenameMigration>>
+pub fn tine_ops::journals::migrate_journal_filenames(&tine_store::store::Store, &tine_store::page_host::binding::PageHost, &[tine_ops::journals::JournalFilenameMigration]) -> std::io::error::Result<tine_ops::journals::MigrationResult>
+pub fn tine_ops::journals::read_journal_file(&tine_store::store::Store, &str) -> std::io::error::Result<alloc::string::String>
+pub fn tine_ops::journals::read_view_journal_file(&tine_store::store::WholeGraph, &str) -> std::io::error::Result<alloc::string::String>
+pub fn tine_ops::journals::trash_journal_file(&tine_store::store::Store, &tine_store::page_host::binding::PageHost, &str) -> std::io::error::Result<()>
 pub mod tine_ops::pdf
 pub struct tine_ops::pdf::Highlight
 pub tine_ops::pdf::Highlight::color: alloc::string::String
@@ -194,3 +242,11 @@ pub fn tine_ops::pdf_key::PdfSuffix::clone(&self) -> tine_ops::pdf_key::PdfSuffi
 impl core::marker::Copy for tine_ops::pdf_key::PdfSuffix
 pub fn tine_ops::pdf_key::asset_key(&str, tine_ops::pdf_key::PdfSuffix) -> alloc::string::String
 pub fn tine_ops::pdf_key::legacy_asset_key(&str) -> alloc::string::String
+pub mod tine_ops::templates
+pub enum tine_ops::templates::NamedTemplate
+pub tine_ops::templates::NamedTemplate::Settled(core::option::Option<tine_core::model::TemplateDto>)
+pub tine_ops::templates::NamedTemplate::Unsettled
+impl core::fmt::Debug for tine_ops::templates::NamedTemplate
+pub fn tine_ops::templates::NamedTemplate::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn tine_ops::templates::named_template_from_files(&tine_store::store::Store, &str, impl core::ops::function::Fn() -> bool) -> std::io::error::Result<tine_ops::templates::NamedTemplate>
+pub fn tine_ops::templates::view_templates(&tine_store::store::WholeGraph, core::option::Option<&str>) -> alloc::vec::Vec<tine_core::model::TemplateDto>

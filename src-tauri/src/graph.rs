@@ -1312,8 +1312,8 @@ mod tests {
         );
         assert!(!dir.join("journals").join("2026_06_25.org").exists());
         assert_eq!(
-            tine_graph_features::journals::journal_filename_migrations(&loaded.store).unwrap(),
-            vec![tine_graph_features::journals::JournalFilenameMigration {
+            tine_ops::journals::journal_filename_migrations(&loaded.store).unwrap(),
+            vec![tine_ops::journals::JournalFilenameMigration {
                 from: "Thursday, 25-06-2026.org".into(),
                 to: "2026_06_25.org".into(),
             }],
@@ -1341,7 +1341,11 @@ mod tests {
             })
         };
         let mut callers = Vec::new();
-        for dir in ["src-tauri/src", "crates/tine-graph-features/src"] {
+        for dir in [
+            "src-tauri/src",
+            "crates/tine-graph-features/src",
+            "crates/tine-ops/src",
+        ] {
             for entry in std::fs::read_dir(root.join(dir)).unwrap() {
                 let path = entry.unwrap().path();
                 let stem = path.file_stem().unwrap().to_string_lossy().into_owned();

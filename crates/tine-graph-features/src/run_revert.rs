@@ -24,7 +24,8 @@ use tine_core::model::{Format, PageDto};
 use tine_core::sync_diff::{self, Diff3Verdict, DiffRow, RowKind};
 use tine_store::{PageId, Store};
 
-use crate::conflicts::{dto, parse};
+use crate::conflicts::dto;
+use tine_store::parsed_text::parse;
 
 /// One agent commit's effect on the page: its text before and after.
 /// An absent side (the commit created or deleted the file) is empty text.

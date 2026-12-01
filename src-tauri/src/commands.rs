@@ -18,8 +18,8 @@ use tine_graph_features::inventory_wire::{
     page_inventory_wire, page_modified_wire, resolve_name, AliasGroupWire, CompletionPageEntry,
     PageInventoryWire, PageModifiedWire, ResolvedWire,
 };
-use tine_graph_features::journals::{self, JournalFilenameMigration};
 use tine_graph_features::{config, search as graph_search};
+use tine_ops::journals::{self, JournalFilenameMigration};
 use tine_store::io_error::IncompleteTransaction as IncompleteTx;
 use tine_store::{PageId, StoreError, WholeGraph};
 pub(crate) mod block_reference_counts;
@@ -2075,12 +2075,8 @@ pub(crate) async fn trash_journal_file(
 ) -> Result<(), String> {
     let slot = slot_for_context(&state)?;
     crate::state::off_ui(move || {
-        tine_graph_features::journals::trash_journal_file(
-            &slot.store,
-            slot.host_slot()?.running()?,
-            &name,
-        )
-        .map_err(|e| e.to_string())
+        tine_ops::journals::trash_journal_file(&slot.store, slot.host_slot()?.running()?, &name)
+            .map_err(|e| e.to_string())
     })
     .await
 }
@@ -2094,8 +2090,7 @@ pub(crate) async fn read_journal_file(
 ) -> Result<String, String> {
     let slot = slot_for_context(&state)?;
     crate::state::off_ui(move || {
-        tine_graph_features::journals::read_journal_file(&slot.store, &name)
-            .map_err(|e| e.to_string())
+        tine_ops::journals::read_journal_file(&slot.store, &name).map_err(|e| e.to_string())
     })
     .await
 }

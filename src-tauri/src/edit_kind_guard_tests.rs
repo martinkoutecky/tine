@@ -96,7 +96,7 @@ fn every_tauri_page_writer_reaches_a_kind_taking_store_entry() {
     const CONFLICTS: &str = include_str!("../../crates/tine-graph-features/src/conflicts.rs");
     const PDF: &str = include_str!("../../crates/tine-ops/src/pdf_graph.rs");
     const GUIDE: &str = include_str!("../../crates/tine-ops/src/guide.rs");
-    const JOURNALS: &str = include_str!("../../crates/tine-graph-features/src/journals.rs");
+    const JOURNALS: &str = include_str!("../../crates/tine-ops/src/journals.rs");
     // The rename commands live in their own module (CM step 2 batch 12).
     let rename_routes = [("rename_page", "tine_graph_features::pages::rename_page_as")];
     let routes = [
@@ -110,7 +110,7 @@ fn every_tauri_page_writer_reaches_a_kind_taking_store_entry() {
         ),
         (
             "trash_journal_file",
-            "tine_graph_features::journals::trash_journal_file",
+            "tine_ops::journals::trash_journal_file",
         ),
         ("merge_pages", "tine_graph_features::pages::merge_pages"),
         (
