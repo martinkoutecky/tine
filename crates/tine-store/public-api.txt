@@ -749,6 +749,10 @@ impl tine_store::store::WholeGraph
 pub fn tine_store::store::WholeGraph::unreadable_file_reason(&self, &str) -> core::option::Option<&str>
 impl core::clone::Clone for tine_store::store::WholeGraph
 pub fn tine_store::store::WholeGraph::clone(&self) -> tine_store::store::WholeGraph
+impl tine_names::NameRead for tine_store::store::WholeGraph
+pub fn tine_store::store::WholeGraph::alias_declarers(&self, &str, core::option::Option<tine_config::date::JournalDate>) -> alloc::vec::Vec<tine_names::identity::PageId>
+pub fn tine_store::store::WholeGraph::both_name_buckets(&self, &str) -> alloc::vec::Vec<tine_names::identity::PageEntry>
+pub fn tine_store::store::WholeGraph::name_bucket(&self, &tine_names::claims::ClaimLookup<'_>) -> alloc::vec::Vec<tine_names::identity::PageEntry>
 pub mod tine_store::transaction
 pub enum tine_store::transaction::Content
 pub tine_store::transaction::Content::Bytes(alloc::vec::Vec<u8>)
@@ -2081,6 +2085,10 @@ impl tine_store::store::WholeGraph
 pub fn tine_store::store::WholeGraph::unreadable_file_reason(&self, &str) -> core::option::Option<&str>
 impl core::clone::Clone for tine_store::store::WholeGraph
 pub fn tine_store::store::WholeGraph::clone(&self) -> tine_store::store::WholeGraph
+impl tine_names::NameRead for tine_store::store::WholeGraph
+pub fn tine_store::store::WholeGraph::alias_declarers(&self, &str, core::option::Option<tine_config::date::JournalDate>) -> alloc::vec::Vec<tine_names::identity::PageId>
+pub fn tine_store::store::WholeGraph::both_name_buckets(&self, &str) -> alloc::vec::Vec<tine_names::identity::PageEntry>
+pub fn tine_store::store::WholeGraph::name_bucket(&self, &tine_names::claims::ClaimLookup<'_>) -> alloc::vec::Vec<tine_names::identity::PageEntry>
 pub const tine_store::PARSE_INPUT_MAX_BYTES: u64
 pub fn tine_store::is_asset_sidecar(&tine_names::identity::FileId) -> bool
 pub fn tine_store::is_graph_text(&tine_names::identity::FileId) -> bool

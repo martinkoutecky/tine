@@ -6,6 +6,7 @@
 
 use std::io;
 
+use tine_base::format::Format;
 use tine_config::NEW_GRAPH_CONFIG_EDN as CONFIG_EDN;
 use tine_guide::{
     guide_copy_page_name, guide_link_renames, rewrite_bundled_guide_links, GUIDE_ASSETS,
@@ -46,10 +47,7 @@ pub fn create_demo_graph(
     for template in GUIDE_TEMPLATES {
         seed.push((
             Area::Pages,
-            format!(
-                "{}.md",
-                tine_names::encode_page_name(template.title, config.file_name_format)
-            ),
+            tine_names::proposed_page_leaf(&config, template.title, Format::Md),
             template.markdown.as_bytes().to_vec(),
         ));
     }
@@ -150,10 +148,7 @@ pub fn copy_guide_into_graph(
             skipped_pages.push(name);
             continue;
         }
-        let rel = format!(
-            "{}.md",
-            tine_names::encode_page_name(&name, graph.config().config.file_name_format)
-        );
+        let rel = tine_names::proposed_page_leaf(graph.config(), &name, Format::Md);
         let markdown = rewrite_bundled_guide_links(template.markdown, &renames);
         let markdown = markdown
             .strip_prefix(&format!("title:: {}\n", template.title))

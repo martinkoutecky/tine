@@ -15,13 +15,13 @@ use serde_json::{json, Value};
 use tine_core::doc::DocBlock;
 use tine_core::editor_text::{set_text_with_policy, HidePolicy};
 use tine_core::model::{BlockDto, Format, PageDto};
-use tine_names::PageId;
+use tine_names::{PageId, Resolved};
 use tine_store::{
     ApplyRefusal, EditKind, HostExpected, HostReadError, Input, Refusal, SaveBase, StoreError,
     WholeGraph, Why,
 };
 
-use crate::claimants::{named_page, resolve_write_page, Named};
+use crate::claimants::{named_page, resolve_write_page};
 use crate::endpoint::busy;
 use crate::handles::{
     block_at, block_at_mut, handle, handle_of, is_org, parse_handle, resolve_on, stale, walk,
@@ -397,9 +397,9 @@ pub(crate) fn creation_turn(
     slot: &impl Binding,
     graph: &WholeGraph,
     name: &str,
-) -> Result<(Named, Option<PageTurn<'static>>), ErrorBody> {
+) -> Result<(Resolved, Option<PageTurn<'static>>), ErrorBody> {
     let named = named_page(slot, graph, name);
-    if let Named::Claimed { .. } = named {
+    if !matches!(named, Resolved::Absent { .. }) {
         return Ok((named, None));
     }
     let turn = graph_turn(slot)?;

@@ -15,8 +15,8 @@ fn violations(file: &str, source: &str) -> Vec<String> {
     {
         found.push("duplicated graph-text or sidecar classifier".to_owned());
     }
-    if file.ends_with("pages.rs") && !source.contains("tine_names::encode_page_name") {
-        found.push("page feature does not call canonical encoder".to_owned());
+    if file.ends_with("pages.rs") && !source.contains("tine_names::proposed_page_leaf(") {
+        found.push("page feature does not call the canonical filename proposal".to_owned());
     }
     // Match whole file names: `restore.rs` must not count as `store.rs`.
     if ["/model.rs", "/watch.rs", "/store.rs"]
@@ -76,7 +76,7 @@ fn violations(file: &str, source: &str) -> Vec<String> {
 
 fn assert_clean(file: &str, source: &str) {
     let found = violations(file, source);
-    assert!(found.is_empty(), "I-12: use the tine-names encoder and tine-store file-kind definitions; exemplar tine_names::encode_page_name. {file}: {found:?}");
+    assert!(found.is_empty(), "I-12: use the tine-names filename proposal and tine-store file-kind definitions; exemplar tine_names::proposed_page_leaf. {file}: {found:?}");
 }
 
 #[test]
@@ -131,6 +131,13 @@ fn shared_answers_have_one_definition() {
         assert_clean(file, &source);
     }
     let owner = fs::read_to_string(root.join("crates/tine-store/src/file_kind.rs")).unwrap();
+    let names = include_str!("../../tine-names/src/lib.rs");
+    let page_leaf = names.split_once("pub fn proposed_page_leaf(").unwrap().1;
+    let page_leaf = page_leaf.split_once("\n}").unwrap().0;
+    assert!(
+        page_leaf.contains("encode_page_name(name, config.file_name_format)"),
+        "I-12: filename proposals use the canonical page-name encoder"
+    );
     assert!(owner.contains("pub fn is_graph_text(") && owner.contains("pub fn is_asset_sidecar("),
         "I-12: tine-store owns the graph-text and asset-sidecar answers; exemplar tine_store::file_kind");
     assert!(

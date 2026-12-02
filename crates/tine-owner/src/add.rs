@@ -74,7 +74,7 @@ pub fn add_block(slot: &impl Binding, args: &Value) -> Result<Value, ErrorBody> 
             return Err(ErrorBody::new("bad-args", "page name is empty", false));
         }
         let (named, held) = creation_turn(slot, &graph, name)?;
-        (named.page(name)?, held)
+        (crate::claimants::write_target(named, name)?, held)
     } else {
         let day = journal_day(slot, args.journal.as_deref().filter(|d| !d.is_empty()))?;
         (journal_write_page(slot, &graph, day)?, None)

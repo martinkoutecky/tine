@@ -213,10 +213,7 @@ impl RenamePlan {
         if let Some(source) = self.moves.keys().next() {
             return Ok(Some(source.clone()));
         }
-        let rel = format!(
-            "{}.md",
-            tine_names::encode_page_name(&self.map.0[0].0, self.config.file_name_format)
-        );
+        let rel = tine_names::proposed_page_leaf(&self.config, &self.map.0[0].0, Format::Md);
         let file = store.file_id(Area::Pages, &rel).map_err(store_error)?;
         store
             .as_page(&file)
@@ -984,12 +981,8 @@ fn plan_request(
             }
             .error());
         }
-        let ext = Format::from_path(id.as_str().as_ref()).ext();
-        let basename = format!(
-            "{}.{}",
-            tine_names::encode_page_name(&new_name, config.file_name_format),
-            ext
-        );
+        let format = Format::from_path(id.as_str().as_ref());
+        let basename = tine_names::proposed_page_leaf(&config, &new_name, format);
         // OG compute-new-file-path changes only the leaf. Each namespace
         // child keeps its own parent too; a merge keeps its survivor above.
         let rel = match id.as_str().rsplit_once('/') {
