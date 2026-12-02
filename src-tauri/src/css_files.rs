@@ -58,7 +58,7 @@ pub(crate) fn install_global_css_watcher(app: &tauri::AppHandle) -> Result<(), S
 fn ensure_global_css(path: &Path) -> Result<(), String> {
     // Like graph CSS, existing files need only be regular, not valid UTF-8 or
     // small enough for the in-app editor. The external editor can repair them.
-    match crate::device_io::read_bounded(path, 0) {
+    match tine_files::regular_file::read_bounded(path, 0) {
         Ok(_) => Ok(()),
         Err(error) if error.kind() == io::ErrorKind::NotFound => {
             // Same guarded device writer as the in-app editor: concurrent
@@ -191,7 +191,7 @@ fn graph_save(store: &Store, text: String, revision: Option<String>) -> Result<S
 }
 
 fn global_read(path: &Path) -> Result<CssFile, String> {
-    match crate::device_io::read_bounded(path, 32 * 1024 * 1024) {
+    match tine_files::regular_file::read_bounded(path, 32 * 1024 * 1024) {
         Ok(Some(bytes)) => Ok(CssFile {
             revision: Some(FileRev::from_bytes(&bytes).into()),
             text: String::from_utf8(bytes).map_err(|e| e.to_string())?,

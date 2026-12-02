@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(tag = "kind", content = "time", rename_all = "snake_case")]
-pub(crate) enum Changed {
+pub enum Changed {
     Committed(i64),
     Uncommitted,
     HistoryLimit,
@@ -12,7 +12,7 @@ pub(crate) enum Changed {
 }
 
 #[derive(Clone, Serialize)]
-pub(crate) struct BlockChanged {
+pub struct BlockChanged {
     block_path: BlockPath,
     changed: Changed,
 }
@@ -20,7 +20,7 @@ pub(crate) struct BlockChanged {
 /// Binding-owned, one-page/HEAD cache. Historical parses are temporary; only
 /// HEAD's normalized tree and its dates survive, plus the last working map.
 #[derive(Default)]
-pub(crate) struct Cache(Option<Entry>);
+pub struct Cache(Option<Entry>);
 
 struct Entry {
     path: String,
@@ -35,7 +35,7 @@ impl Cache {
     /// Read a page on hover. One HEAD ref read on hits; at most WALK_LIMIT
     /// first-parent links on misses. No file writes or index/status reads.
     /// Re-mapping changed working text costs one page parse/alignment.
-    pub(crate) fn read_page_dates(
+    pub fn read_page_dates(
         &mut self,
         root: &Path,
         path: &str,

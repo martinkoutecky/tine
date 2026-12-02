@@ -318,13 +318,11 @@ mod tests {
         let modules = include_str!("owner/mod.rs");
         for module in [
             "git_autocommit",
-            "git_identity",
             "git_pull",
             "git_run",
             "git_stale_lock",
             "git_sync",
             "git_sync_cycle",
-            "seen",
         ] {
             let line = format!("pub(crate) mod {module};");
             let at = modules.find(&line).unwrap_or_else(|| panic!("{line}"));
@@ -332,6 +330,18 @@ mod tests {
             assert!(
                 !previous.trim_start().starts_with("#["),
                 "owner::{module} is gated `{previous}`"
+            );
+        }
+        let crate_modules = include_str!("../../crates/tine-owner/src/lib.rs");
+        for module in ["git_identity", "git_open", "seen"] {
+            let line = format!("pub mod {module};");
+            let at = crate_modules
+                .find(&line)
+                .unwrap_or_else(|| panic!("{line}"));
+            let previous = crate_modules[..at].lines().next_back().unwrap_or("");
+            assert!(
+                !previous.trim_start().starts_with("#["),
+                "tine_owner::{module} is gated `{previous}`"
             );
         }
     }

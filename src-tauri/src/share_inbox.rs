@@ -165,7 +165,7 @@ fn valid_file_name(name: &str) -> bool {
 }
 
 fn read_json<T: for<'de> Deserialize<'de>>(path: &Path, max: u64) -> Result<T, String> {
-    let bytes = crate::device_io::read_bounded(path, max)
+    let bytes = tine_files::regular_file::read_bounded(path, max)
         .map_err(|error| format!("{}: {error}", path.display()))?
         .ok_or_else(|| format!("{}: larger than {max} bytes", path.display()))?;
     serde_json::from_slice(&bytes).map_err(|error| format!("{}: {error}", path.display()))

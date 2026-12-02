@@ -6,17 +6,66 @@ use std::sync::Mutex;
 
 use git2::{ErrorCode, Oid, Repository};
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 use tine_core::doc::{DocBlock, Document};
 use tine_core::model::Format;
 use tine_core::sync_diff::{diff_blocks, diff_blocks_trimmed, DiffRow, PersistedIds};
 
-use crate::seen::{SeenBlock, SeenChanges, SeenRemoved};
-
-pub(crate) mod last_changed;
+pub mod last_changed;
 
 const COMMIT_LIMIT: usize = 200;
 static RECORD_LOCK: Mutex<()> = Mutex::new(());
 type BlockPath = Vec<usize>;
+
+#[derive(Debug, Serialize)]
+pub struct SeenBlock {
+    pub block_path: Vec<usize>,
+    pub persisted_id: Option<String>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct SeenRemoved {
+    pub text: String,
+    pub baseline_block_path: Vec<usize>,
+    pub parent_path: Option<Vec<usize>>,
+    pub previous_sibling_path: Option<Vec<usize>>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct SeenChanges {
+    pub available: bool,
+    pub reason: Option<String>,
+    pub head_commit: Option<String>,
+    pub baseline_commit: Option<String>,
+    pub current_text_sha256: String,
+    pub identity_known: bool,
+    pub unattributed: bool,
+    pub blocks: Vec<SeenBlock>,
+    pub removed: Vec<SeenRemoved>,
+}
+
+impl SeenChanges {
+    pub fn available(text: &str) -> Self {
+        Self {
+            available: true,
+            reason: None,
+            head_commit: None,
+            baseline_commit: None,
+            current_text_sha256: format!("{:x}", Sha256::digest(text.as_bytes())),
+            identity_known: false,
+            unattributed: false,
+            blocks: Vec::new(),
+            removed: Vec::new(),
+        }
+    }
+    pub fn unavailable(reason: &str) -> Self {
+        Self {
+            available: false,
+            reason: Some(reason.into()),
+            ..Self::available("")
+        }
+    }
+}
 
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -44,8 +93,7 @@ fn now() -> u64 {
 }
 
 fn record_path(data: &Path, root: &Path) -> PathBuf {
-    data.join("seen-git")
-        .join(crate::settings::session_id(root))
+    data.join("seen-git").join(crate::session_id(root))
 }
 
 fn outside_graph(data: &Path, root: &Path) -> Result<(), String> {
@@ -69,7 +117,7 @@ fn outside_graph(data: &Path, root: &Path) -> Result<(), String> {
 }
 
 fn load(path: &Path) -> Option<Record> {
-    let bytes = crate::device_io::read_bounded(path, 16 * 1024 * 1024)
+    let bytes = tine_files::regular_file::read_bounded(path, 16 * 1024 * 1024)
         .ok()
         .flatten()?;
     let record: Record = serde_json::from_slice(&bytes).ok()?;
@@ -92,7 +140,7 @@ fn save(path: &Path, record: &Record) -> Result<(), String> {
         return Err("seen record is too large".into());
     }
     std::fs::create_dir_all(path.parent().unwrap()).map_err(|e| e.to_string())?;
-    crate::device_io::atomic_write(path, &bytes).map_err(|e| e.to_string())
+    tine_files::atomic_file::atomic_write(path, &bytes).map_err(|e| e.to_string())
 }
 
 fn relative(path: &str) -> Result<(), String> {
@@ -107,21 +155,21 @@ fn relative(path: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// git_run's discovery and graph prefix, without its write-side checks
+/// The run writer's discovery and graph prefix (`git_open`), without its write-side checks
 /// (detached HEAD and index.lock do not prevent a read). Every way the graph
 /// has no usable repository (none, a `.git` file naming a missing directory, a
 /// bare one, a work tree that does not hold the graph, a repository another
 /// user owns) is one `Err` reason: the one classification of "git has nothing
 /// to say" that seen changes and bullet dates share (GH #980).
 fn open(root: &Path) -> Result<(Repository, PathBuf), String> {
-    let repo = match super::git_run::discover(root) {
+    let repo = match crate::git_open::discover(root) {
         Ok(repo) => repo,
         Err(e) if e.code() == ErrorCode::NotFound => {
             return Err("The graph is not in a git repository.".into())
         }
         Err(e) => return Err(e.to_string()),
     };
-    let prefix = super::git_run::graph_prefix(&repo, root)?;
+    let prefix = crate::git_open::graph_prefix(&repo, root)?;
     Ok((repo, prefix))
 }
 
@@ -146,7 +194,7 @@ fn fresh(commit: Option<Oid>) -> Record {
 
 /// Called at graph bind, before autocommit can move HEAD. Only this setup and
 /// explicit mark/forget operations write app data; get_page_changes never does.
-pub(crate) fn initialize(data: &Path, root: &Path) -> Result<(), String> {
+pub fn initialize(data: &Path, root: &Path) -> Result<(), String> {
     outside_graph(data, root)?;
     let (repo, _) = open(root)?;
     let _guard = RECORD_LOCK.lock().unwrap_or_else(|p| p.into_inner());
@@ -157,7 +205,7 @@ pub(crate) fn initialize(data: &Path, root: &Path) -> Result<(), String> {
     Ok(())
 }
 
-pub(crate) fn mark(data: &Path, root: &Path, page: Option<(&str, &str)>) -> Result<(), String> {
+pub fn mark(data: &Path, root: &Path, page: Option<(&str, &str)>) -> Result<(), String> {
     outside_graph(data, root)?;
     if let Some((key, path)) = page {
         if key.is_empty() {
@@ -212,7 +260,7 @@ pub(crate) fn mark(data: &Path, root: &Path, page: Option<(&str, &str)>) -> Resu
 /// Drop one page's override (Tine's own rename, merge or delete, D-20261017-SB1
 /// call 6): every entry under `key` or recorded at `path`. The page then
 /// inherits the graph baseline again. Nothing to drop writes nothing.
-pub(crate) fn forget_page(
+pub fn forget_page(
     data: &Path,
     root: &Path,
     key: Option<&str>,
@@ -234,7 +282,7 @@ pub(crate) fn forget_page(
     save(&file, &record)
 }
 
-pub(crate) fn forget(data: &Path, root: &Path) -> Result<(), String> {
+pub fn forget(data: &Path, root: &Path) -> Result<(), String> {
     outside_graph(data, root)?;
     let _guard = RECORD_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let path = record_path(data, root);
@@ -739,7 +787,7 @@ impl Walk {
         tip_blob: Option<Oid>,
         base: Option<Oid>,
         path: &Path,
-        me: Option<&super::git_run::UserIdentity>,
+        me: Option<&crate::git_identity::UserIdentity>,
     ) -> Result<Self, String> {
         let mut walk = Walk {
             links: Vec::new(),
@@ -844,7 +892,7 @@ impl Walk {
     }
 }
 
-pub(crate) fn changes(
+pub fn changes(
     data: &Path,
     root: &Path,
     key: &str,
@@ -888,7 +936,7 @@ fn changes_in(
         .unwrap_or(&record.first_open_commit);
     let base = baseline.as_ref().map(|s| Oid::from_str(s).unwrap());
     result.baseline_commit = baseline.clone();
-    let me = super::git_run::user_identity(&repo, name);
+    let me = crate::git_identity::user_identity(&repo, name);
     result.identity_known = me.known;
     if base == tip {
         return Ok(result);

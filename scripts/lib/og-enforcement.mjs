@@ -111,7 +111,7 @@ export const APPROVED_WRITER_SITES = Object.freeze({
   // in the same gitdir before deleting it, on the person's "Remove the stale lock" click (ADR 0078 §1 slice 3).
   // Martin approved 2026-10-29, D-20261029-GSL.
   "src-tauri/src/owner/git_stale_lock.rs": { sites: 1, approval: "Martin 2026-10-29 D-20261029-GSL; docs/adr/0078 §1 slice 3" },
-  "src-tauri/src/owner/seen.rs": { sites: 1, approval: "Martin 2026-10-28 D-20261028-SG; seen design rev 2; docs/adr/0079" },
+  "crates/tine-owner/src/seen.rs": { sites: 1, approval: "Martin 2026-10-28 D-20261028-SG; seen design rev 2; docs/adr/0079" },
   "src-tauri/src/flight_store.rs": { sites: 3, approval: "og QUESTIONS Q5 2026-09-29; docs/adr/0058" },
   "src-tauri/src/concord_ledger.rs": { sites: 1, approval: "og QUESTIONS Q4 2026-09-29; docs/adr/0056" },
   "src-tauri/src/drafts.rs": { sites: 1, approval: "og QUESTIONS Q6 2026-09-29; docs/adr/0061" },

@@ -5321,10 +5321,13 @@ name = "tine-owner"
 version = "0.10.0-beta.3"
 dependencies = [
  "chrono",
+ "git2",
  "libc",
+ "libgit2-sys",
  "same-file",
  "serde",
  "serde_json",
+ "sha2",
  "tempfile",
  "tine-base",
  "tine-config",

@@ -22,7 +22,7 @@ pub(crate) const VERIFY_OWNER: bool = !cfg!(target_os = "android");
 /// libgit2's process-wide options, set once before this process opens a
 /// repository: fsync on (D-20261019-G8) and [`VERIFY_OWNER`]. Production
 /// opens go through [`discover`].
-pub(crate) fn configure_libgit2() {
+pub fn configure_libgit2() {
     static ONCE: Once = Once::new();
     ONCE.call_once(|| {
         libgit2_init();
@@ -51,7 +51,7 @@ pub(crate) fn configure_libgit2() {
 /// directory it found and answered that directory's parent instead.
 /// A `.git` file at `path` naming no repository is an error, as in git
 /// ("not a git repository"), never "no repository here".
-pub(crate) fn discover(path: &Path) -> Result<Repository, git2::Error> {
+pub fn discover(path: &Path) -> Result<Repository, git2::Error> {
     configure_libgit2();
     let found = Repository::open_ext(
         path,
@@ -80,7 +80,7 @@ pub(crate) fn discover(path: &Path) -> Result<Repository, git2::Error> {
 /// The path from the work tree root to the graph root ("" when equal): the
 /// one answer to "is the graph inside this repository's work tree", compared
 /// canonically. The work tree is git's ([`discover`]).
-pub(crate) fn graph_prefix(repo: &Repository, graph_root: &Path) -> Result<PathBuf, String> {
+pub fn graph_prefix(repo: &Repository, graph_root: &Path) -> Result<PathBuf, String> {
     let workdir = repo.workdir().ok_or("the graph's repository is bare")?;
     let root = std::fs::canonicalize(graph_root).map_err(|e| e.to_string())?;
     let workdir = std::fs::canonicalize(workdir).map_err(|e| e.to_string())?;

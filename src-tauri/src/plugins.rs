@@ -434,7 +434,7 @@ fn unique_install_dir(root: &Path, id: &str, version: &str) -> Result<(String, P
 /// without reading past the limit, and a FIFO or device is refused without
 /// waiting on a writer (I-22: the plugin directory is imported content).
 fn read_bounded(path: &Path, max: usize) -> std::io::Result<Option<Vec<u8>>> {
-    crate::device_io::read_bounded(path, max as u64)
+    tine_files::regular_file::read_bounded(path, max as u64)
 }
 
 fn read_manifest_bounded(path: &Path) -> std::io::Result<Option<String>> {

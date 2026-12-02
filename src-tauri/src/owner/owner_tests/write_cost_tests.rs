@@ -2,7 +2,7 @@
 //! write to an existing page, a write that creates its page, and the losing
 //! one of two commands that create one new page under two spellings. The
 //! counts are the owner's own per-graph counts (`tine_owner::op_counts`); the
-//! timing budget follows `seen::last_changed_tests::block_dates_walk_timing_budget`.
+//! timing budget follows `tine_owner::seen::last_changed`'s `block_dates_walk_timing_budget`.
 
 use std::sync::Arc;
 use std::time::{Duration, Instant};

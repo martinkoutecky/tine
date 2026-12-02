@@ -1837,8 +1837,8 @@ fn an_autocommit_without_a_repository_identity_uses_the_shared_identity_rule() {
     assert_eq!(
         (author.name().ok(), author.email().ok()),
         (
-            Some(super::super::git_run::USER_FALLBACK.0),
-            Some(super::super::git_run::USER_FALLBACK.1)
+            Some(tine_owner::git_identity::USER_FALLBACK.0),
+            Some(tine_owner::git_identity::USER_FALLBACK.1)
         )
     );
     let me = super::super::git_run::user_identity(&f.repo, "");
@@ -1854,7 +1854,7 @@ fn an_autocommit_without_a_repository_identity_uses_the_shared_identity_rule() {
     let author = head(&f.repo).author().to_owned();
     assert_eq!(
         (author.name().ok(), author.email().ok()),
-        (Some("Ada"), Some(super::super::git_run::USER_FALLBACK.1))
+        (Some("Ada"), Some(tine_owner::git_identity::USER_FALLBACK.1))
     );
     assert!(super::super::git_run::user_identity(&f.repo, "").wrote(&author));
 }

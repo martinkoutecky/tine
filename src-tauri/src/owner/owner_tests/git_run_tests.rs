@@ -594,8 +594,7 @@ fn a_held_index_lock_refuses_a_revert_before_it_changes_anything() {
 /// "me" (ADR 0079) is the same identity.
 #[test]
 fn git_run_user_identity_is_repo_then_your_name_then_fallback() {
-    use crate::owner::git_identity::identity_from;
-    use crate::owner::git_run::USER_FALLBACK;
+    use tine_owner::git_identity::{identity_from, USER_FALLBACK};
     let some = |s: &str| Some(s.to_string());
     let cases = [
         (
@@ -665,7 +664,7 @@ fn git_run_user_identity_is_repo_then_your_name_then_fallback() {
 /// of the run, from the squash's parent, and says why.
 #[test]
 fn seen_shows_a_squashed_runs_changes_after_a_mid_run_leave() {
-    use crate::owner::seen;
+    use tine_owner::seen;
     let graph = Graph::new();
     let slot = graph.slot();
     let repo = repo(&graph);
@@ -685,7 +684,16 @@ fn seen_shows_a_squashed_runs_changes_after_a_mid_run_leave() {
     let ended = verb(&slot, "run.end", json!({ "run": run })).unwrap();
     assert!(ended["squashed"].is_string(), "{ended}");
     assert_eq!(head(&repo).parent_id(0).unwrap(), initial);
-    let after = open(&disk(&graph, "pages/a.md"));
+    // Seen and bullet dates never take the run lock: read while it is held.
+    let after = crate::owner::git_run::serialized(|| open(&disk(&graph, "pages/a.md")));
+    let dates = crate::owner::git_run::serialized(|| {
+        seen::last_changed::Cache::default().read_page_dates(
+            &graph.root,
+            "pages/a.md",
+            &disk(&graph, "pages/a.md"),
+        )
+    });
+    assert!(dates.is_ok());
     assert!(after.available, "{after:?}");
     assert!(after.reason.as_deref().unwrap().contains("rewritten"));
     assert_eq!(after.baseline_commit, Some(initial.to_string()));

@@ -731,7 +731,10 @@ fn the_endpoint_has_no_webview_or_plugin_door() {
             include_str!("git_autocommit_tests.rs"),
         ),
         ("git_commit_cadence", include_str!("git_commit_cadence.rs")),
-        ("git_identity", include_str!("git_identity.rs")),
+        (
+            "git_identity",
+            include_str!("../../../crates/tine-owner/src/git_identity.rs"),
+        ),
         ("git_ignore_setup", include_str!("git_ignore_setup.rs")),
         ("git_lifecycle", include_str!("git_lifecycle.rs")),
         ("git_pack_index", include_str!("git_pack_index.rs")),
@@ -751,7 +754,10 @@ fn the_endpoint_has_no_webview_or_plugin_door() {
             "index_lock_identity",
             include_str!("git_run/index_lock_identity.rs"),
         ),
-        ("git_run_open", include_str!("git_run/open.rs")),
+        (
+            "git_open",
+            include_str!("../../../crates/tine-owner/src/git_open.rs"),
+        ),
         ("git_sync", include_str!("git_sync.rs")),
         ("git_sync_clone", include_str!("git_sync/clone.rs")),
         (
@@ -799,8 +805,14 @@ fn the_endpoint_has_no_webview_or_plugin_door() {
             "query_export",
             include_str!("../../../crates/tine-owner/src/query_export.rs"),
         ),
-        ("seen", include_str!("seen.rs")),
-        ("seen_tests", include_str!("seen_tests.rs")),
+        (
+            "seen",
+            include_str!("../../../crates/tine-owner/src/seen.rs"),
+        ),
+        (
+            "seen_tests",
+            include_str!("../../../crates/tine-owner/src/seen_tests.rs"),
+        ),
         ("serve", include_str!("serve.rs")),
         ("terminal", include_str!("terminal.rs")),
         (
@@ -831,7 +843,7 @@ fn the_endpoint_has_no_webview_or_plugin_door() {
         );
     }
     let app = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
-    for (dir, count) in [("src/owner", 22), ("../crates/tine-owner/src", 20)] {
+    for (dir, count) in [("src/owner", 19), ("../crates/tine-owner/src", 24)] {
         let files = std::fs::read_dir(app.join(dir))
             .unwrap()
             .filter(|entry| {

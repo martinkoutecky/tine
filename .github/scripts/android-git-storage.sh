@@ -10,6 +10,7 @@ set -euo pipefail
 bin="$1"
 store_bin="$2"
 store_lib_bin="$3"
+owner_lib_bin="$4"
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 out="$repo_root/artifacts/android-git-storage"
 mkdir -p "$out"
@@ -32,7 +33,8 @@ fi
 adb push "$bin" "$device/tine_lib_tests" > /dev/null
 adb push "$store_bin" "$device/tine_store_integration" > /dev/null
 adb push "$store_lib_bin" "$device/tine_store_lib" > /dev/null
-adb shell "chmod 755 $device/tine_lib_tests $device/tine_store_integration $device/tine_store_lib && mkdir -p $device/tmp $shared/accept"
+adb push "$owner_lib_bin" "$device/tine_owner_lib" > /dev/null
+adb shell "chmod 755 $device/tine_lib_tests $device/tine_store_integration $device/tine_store_lib $device/tine_owner_lib && mkdir -p $device/tmp $shared/accept"
 # Just after boot MediaProvider may still refuse writes in shared storage
 # (EPERM on the first file, run 40762656695 API 33): wait until a file of the
 # kinds the tests write can be created and removed.
@@ -55,7 +57,7 @@ adb shell 'for f in /sys/fs/fuse/features/*; do echo "$f: $(cat "$f")"; done; un
 adb logcat -d -s FuseDaemon:* >> "$out/fuse.txt" 2>&1 || true
 cat "$out/fuse.txt"
 # Who the tests run as, and whom shared storage says owns its files (libgit2's
-# owner check, git_run::VERIFY_OWNER).
+# owner check, tine_owner::git_open::VERIFY_OWNER).
 adb shell "id; stat -c '%u:%g %A %n' $shared $device" > "$out/owners.txt" || true
 cat "$out/owners.txt"
 
@@ -111,6 +113,8 @@ for n in 1 2 3; do
   run "shared-storage-kill-$n" "TINE_HOST_FS_ROOT=$shared TINE_EXPECT_FUSE=1" \
     --exact owner::git_autocommit::mobile_tests::a_commit_or_push_the_os_ends_leaves_the_repository_whole
 done
-run private-storage "" owner::git_autocommit owner::seen
+run private-storage "" owner::git_autocommit
+# The seen baseline and bullet dates live in the owner crate.
+run_bin tine_owner_lib private-storage-seen "" seen::
 root_mtime_probe
 exit "$failed"

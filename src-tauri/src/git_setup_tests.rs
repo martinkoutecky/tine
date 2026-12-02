@@ -102,7 +102,7 @@ fn init_uses_guarded_ignore_and_autocommit_without_changing_page_bytes() {
     let commit = repo.head().unwrap().peel_to_commit().unwrap();
     assert_eq!(commit.parent_count(), 0);
     assert_eq!(commit.message().unwrap(), "Tine: initial graph");
-    let identity = crate::owner::git_identity::user_identity(&repo, &crate::settings::your_name());
+    let identity = tine_owner::git_identity::user_identity(&repo, &crate::settings::your_name());
     assert_eq!(commit.author().name().unwrap(), identity.name.as_str());
     let tree = commit.tree().unwrap();
     assert!(tree

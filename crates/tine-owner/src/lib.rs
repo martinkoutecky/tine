@@ -8,7 +8,9 @@
 //! - `wire`: framing and messages;
 //! - `endpoint`: the listener, its connections and its admission gate;
 //! - `lease`: lock plus endpoint, kept with the host;
-//! - `client`: the command line's side (desktop only): discovery and handover.
+//! - `client`: the command line's side (desktop only): discovery and handover;
+//! - `seen`: the device-local seen baseline and bullet dates, read from the graph's git
+//!   history (`git_open`, `git_identity`).
 
 mod add;
 mod arena;
@@ -20,6 +22,8 @@ pub use command_name::command_name;
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 pub use command_name::set_command_name;
 pub mod endpoint;
+pub mod git_identity;
+pub mod git_open;
 pub mod handles;
 pub mod lease;
 pub mod lock;
@@ -29,6 +33,7 @@ pub mod pages;
 mod properties;
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 pub mod query_export;
+pub mod seen;
 pub mod verbs;
 #[cfg(windows)]
 pub mod windows;
@@ -55,6 +60,22 @@ pub fn graph_hash(root: &std::path::Path) -> u64 {
         hash = hash.wrapping_mul(0x100000001b3);
     }
     hash
+}
+
+/// The graph's per-device file name: a readable basename plus [`graph_hash`]
+/// (its session, its seen record, and without `.json` its drafts' id).
+pub fn session_id(root: &std::path::Path) -> String {
+    // The readable basename is cosmetic; the hash prevents two same-named
+    // graphs in different folders colliding.
+    let hash = graph_hash(root);
+    let name = root
+        .file_name()
+        .and_then(|value| value.to_str())
+        .unwrap_or("graph")
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() { c } else { '_' })
+        .collect::<String>();
+    format!("{name}-{hash:016x}.json")
 }
 
 /// A failure to reach or become the owner (PROTOCOL §2.3, client-side codes).

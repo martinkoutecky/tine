@@ -196,9 +196,8 @@ fn block_dates_read_changes_no_git_bytes_and_ignores_write_locks() {
     g.commit("p.md", "- note\n", 100);
     std::fs::write(g.repo.path().join("index.lock"), "another writer").unwrap();
     let before = snapshot(g.repo.path());
-    let _run = super::super::super::git_run::RUN_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    // The run lock is the app's, out of this crate's reach: the app's
+    // `seen_shows_a_squashed_runs_changes_after_a_mid_run_leave` reads while holding it.
     assert_eq!(
         facts(&g.read("pages/p.md", "- note\n")),
         [Changed::Committed(100)]

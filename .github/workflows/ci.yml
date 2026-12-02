@@ -583,8 +583,14 @@ jobs:
             target/android-store-lib-build.json | tail -n 1)
           test -x "$store_lib"
           echo "TINE_ANDROID_STORE_LIB_TEST_BIN=$store_lib" >> "$GITHUB_ENV"
-          # The file lock's and the owner protocol's own tests compile for Android.
-          cargo test -p tine-files -p tine-owner --lib --no-run --target x86_64-linux-android
+          # The file lock's tests compile for Android; the owner crate's run there (seen).
+          cargo test -p tine-files --lib --no-run --target x86_64-linux-android
+          cargo test -p tine-owner --lib --no-run --target x86_64-linux-android \
+            --message-format=json > target/android-owner-lib-build.json
+          owner_lib=$(jq -r 'select(.reason == "compiler-artifact" and .profile.test and .target.name == "tine_owner") | .executable' \
+            target/android-owner-lib-build.json | tail -n 1)
+          test -x "$owner_lib"
+          echo "TINE_ANDROID_OWNER_LIB_TEST_BIN=$owner_lib" >> "$GITHUB_ENV"
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
@@ -602,7 +608,7 @@ jobs:
           emulator-boot-timeout: 300
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: bash .github/scripts/android-git-storage.sh "$TINE_ANDROID_TEST_BIN" "$TINE_ANDROID_STORE_TEST_BIN" "$TINE_ANDROID_STORE_LIB_TEST_BIN"
+          script: bash .github/scripts/android-git-storage.sh "$TINE_ANDROID_TEST_BIN" "$TINE_ANDROID_STORE_TEST_BIN" "$TINE_ANDROID_STORE_LIB_TEST_BIN" "$TINE_ANDROID_OWNER_LIB_TEST_BIN"
       - name: Upload device evidence even on failure
         if: always()
         uses: actions/upload-artifact@v4

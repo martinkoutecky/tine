@@ -59,6 +59,29 @@ pub fn tine_owner::endpoint::Handler::answer_request(&self, &tine_owner::wire::R
 pub fn tine_owner::endpoint::Handler::status(&self, &tine_owner::endpoint::Gate) -> serde_json::value::Value
 pub fn tine_owner::endpoint::blocking_connection(&std::os::unix::net::stream::UnixStream) -> std::io::error::Result<()>
 pub fn tine_owner::endpoint::busy() -> tine_owner::wire::ErrorBody
+pub mod tine_owner::git_identity
+pub struct tine_owner::git_identity::UserIdentity
+pub tine_owner::git_identity::UserIdentity::email: alloc::string::String
+pub tine_owner::git_identity::UserIdentity::known: bool
+pub tine_owner::git_identity::UserIdentity::name: alloc::string::String
+impl tine_owner::git_identity::UserIdentity
+pub fn tine_owner::git_identity::UserIdentity::signature(&self) -> git2::signature::Signature<'static>
+pub fn tine_owner::git_identity::UserIdentity::wrote(&self, &git2::signature::Signature<'_>) -> bool
+impl core::clone::Clone for tine_owner::git_identity::UserIdentity
+pub fn tine_owner::git_identity::UserIdentity::clone(&self) -> tine_owner::git_identity::UserIdentity
+impl core::cmp::Eq for tine_owner::git_identity::UserIdentity
+impl core::cmp::PartialEq for tine_owner::git_identity::UserIdentity
+pub fn tine_owner::git_identity::UserIdentity::eq(&self, &tine_owner::git_identity::UserIdentity) -> bool
+impl core::fmt::Debug for tine_owner::git_identity::UserIdentity
+pub fn tine_owner::git_identity::UserIdentity::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_owner::git_identity::UserIdentity
+pub const tine_owner::git_identity::USER_FALLBACK: (&str, &str)
+pub fn tine_owner::git_identity::identity_from(core::option::Option<alloc::string::String>, core::option::Option<alloc::string::String>, &str) -> tine_owner::git_identity::UserIdentity
+pub fn tine_owner::git_identity::user_identity(&git2::repo::Repository, &str) -> tine_owner::git_identity::UserIdentity
+pub mod tine_owner::git_open
+pub fn tine_owner::git_open::configure_libgit2()
+pub fn tine_owner::git_open::discover(&std::path::Path) -> core::result::Result<git2::repo::Repository, git2::error::Error>
+pub fn tine_owner::git_open::graph_prefix(&git2::repo::Repository, &std::path::Path) -> core::result::Result<std::path::PathBuf, alloc::string::String>
 pub mod tine_owner::handles
 pub fn tine_owner::handles::annotate_handles(&mut serde_json::value::Value, bool, &str)
 pub fn tine_owner::handles::block_at<'a>(&'a [tine_core::model::BlockDto], &[usize]) -> core::option::Option<&'a tine_core::model::BlockDto>
@@ -143,6 +166,70 @@ pub fn tine_owner::query_export::Args::serialize<__S>(&self, __S) -> core::resul
 impl<'de> serde_core::de::Deserialize<'de> for tine_owner::query_export::Args
 pub fn tine_owner::query_export::Args::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub fn tine_owner::query_export::publish(&tine_store::store::Store, tine_owner::query_export::Args, &[(alloc::string::String, alloc::vec::Vec<u8>)]) -> core::result::Result<tine_graph_features::publication_options::ExportReceipt, alloc::string::String>
+pub mod tine_owner::seen
+pub mod tine_owner::seen::last_changed
+pub enum tine_owner::seen::last_changed::Changed
+pub tine_owner::seen::last_changed::Changed::Committed(i64)
+pub tine_owner::seen::last_changed::Changed::HistoryLimit
+pub tine_owner::seen::last_changed::Changed::Uncommitted
+pub tine_owner::seen::last_changed::Changed::Unknown
+impl core::clone::Clone for tine_owner::seen::last_changed::Changed
+pub fn tine_owner::seen::last_changed::Changed::clone(&self) -> tine_owner::seen::last_changed::Changed
+impl core::cmp::PartialEq for tine_owner::seen::last_changed::Changed
+pub fn tine_owner::seen::last_changed::Changed::eq(&self, &tine_owner::seen::last_changed::Changed) -> bool
+impl core::fmt::Debug for tine_owner::seen::last_changed::Changed
+pub fn tine_owner::seen::last_changed::Changed::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_owner::seen::last_changed::Changed
+impl serde_core::ser::Serialize for tine_owner::seen::last_changed::Changed
+pub fn tine_owner::seen::last_changed::Changed::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub struct tine_owner::seen::last_changed::BlockChanged
+impl core::clone::Clone for tine_owner::seen::last_changed::BlockChanged
+pub fn tine_owner::seen::last_changed::BlockChanged::clone(&self) -> tine_owner::seen::last_changed::BlockChanged
+impl serde_core::ser::Serialize for tine_owner::seen::last_changed::BlockChanged
+pub fn tine_owner::seen::last_changed::BlockChanged::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub struct tine_owner::seen::last_changed::Cache(_)
+impl tine_owner::seen::last_changed::Cache
+pub fn tine_owner::seen::last_changed::Cache::read_page_dates(&mut self, &std::path::Path, &str, &str) -> core::result::Result<alloc::sync::Arc<alloc::vec::Vec<tine_owner::seen::last_changed::BlockChanged>>, alloc::string::String>
+impl core::default::Default for tine_owner::seen::last_changed::Cache
+pub fn tine_owner::seen::last_changed::Cache::default() -> tine_owner::seen::last_changed::Cache
+pub struct tine_owner::seen::SeenBlock
+pub tine_owner::seen::SeenBlock::block_path: alloc::vec::Vec<usize>
+pub tine_owner::seen::SeenBlock::persisted_id: core::option::Option<alloc::string::String>
+impl core::fmt::Debug for tine_owner::seen::SeenBlock
+pub fn tine_owner::seen::SeenBlock::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl serde_core::ser::Serialize for tine_owner::seen::SeenBlock
+pub fn tine_owner::seen::SeenBlock::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub struct tine_owner::seen::SeenChanges
+pub tine_owner::seen::SeenChanges::available: bool
+pub tine_owner::seen::SeenChanges::baseline_commit: core::option::Option<alloc::string::String>
+pub tine_owner::seen::SeenChanges::blocks: alloc::vec::Vec<tine_owner::seen::SeenBlock>
+pub tine_owner::seen::SeenChanges::current_text_sha256: alloc::string::String
+pub tine_owner::seen::SeenChanges::head_commit: core::option::Option<alloc::string::String>
+pub tine_owner::seen::SeenChanges::identity_known: bool
+pub tine_owner::seen::SeenChanges::reason: core::option::Option<alloc::string::String>
+pub tine_owner::seen::SeenChanges::removed: alloc::vec::Vec<tine_owner::seen::SeenRemoved>
+pub tine_owner::seen::SeenChanges::unattributed: bool
+impl tine_owner::seen::SeenChanges
+pub fn tine_owner::seen::SeenChanges::available(&str) -> Self
+pub fn tine_owner::seen::SeenChanges::unavailable(&str) -> Self
+impl core::fmt::Debug for tine_owner::seen::SeenChanges
+pub fn tine_owner::seen::SeenChanges::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl serde_core::ser::Serialize for tine_owner::seen::SeenChanges
+pub fn tine_owner::seen::SeenChanges::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub struct tine_owner::seen::SeenRemoved
+pub tine_owner::seen::SeenRemoved::baseline_block_path: alloc::vec::Vec<usize>
+pub tine_owner::seen::SeenRemoved::parent_path: core::option::Option<alloc::vec::Vec<usize>>
+pub tine_owner::seen::SeenRemoved::previous_sibling_path: core::option::Option<alloc::vec::Vec<usize>>
+pub tine_owner::seen::SeenRemoved::text: alloc::string::String
+impl core::fmt::Debug for tine_owner::seen::SeenRemoved
+pub fn tine_owner::seen::SeenRemoved::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl serde_core::ser::Serialize for tine_owner::seen::SeenRemoved
+pub fn tine_owner::seen::SeenRemoved::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub fn tine_owner::seen::changes(&std::path::Path, &std::path::Path, &str, &str, &str, &str) -> core::result::Result<tine_owner::seen::SeenChanges, alloc::string::String>
+pub fn tine_owner::seen::forget(&std::path::Path, &std::path::Path) -> core::result::Result<(), alloc::string::String>
+pub fn tine_owner::seen::forget_page(&std::path::Path, &std::path::Path, core::option::Option<&str>, core::option::Option<&str>) -> core::result::Result<(), alloc::string::String>
+pub fn tine_owner::seen::initialize(&std::path::Path, &std::path::Path) -> core::result::Result<(), alloc::string::String>
+pub fn tine_owner::seen::mark(&std::path::Path, &std::path::Path, core::option::Option<(&str, &str)>) -> core::result::Result<(), alloc::string::String>
 pub mod tine_owner::verbs
 pub enum tine_owner::verbs::Diag
 pub tine_owner::verbs::Diag::Encode
@@ -196,7 +283,7 @@ pub fn tine_owner::verbs::Binding::store(&self) -> &tine_store::store::Store
 pub fn tine_owner::verbs::Binding::turn_wait(&self) -> core::time::Duration
 pub fn tine_owner::verbs::Binding::view(&self) -> core::result::Result<tine_store::store::WholeGraph, tine_store::store::LoadError>
 pub fn tine_owner::verbs::Binding::with_host<T>(&self, impl core::ops::function::FnOnce(&tine_store::page_host::binding::PageHost) -> T) -> core::result::Result<T, tine_owner::wire::ErrorBody>
-pub fn tine_owner::verbs::answer(&impl tine_owner::verbs::Binding, &tine_owner::wire::Request) -> core::result::Result<serde_json::value::Value, tine_owner::wire::ErrorBody>
+pub fn tine_owner::verbs::answer_owner_verb(&impl tine_owner::verbs::Binding, &tine_owner::wire::Request) -> core::result::Result<serde_json::value::Value, tine_owner::wire::ErrorBody>
 pub fn tine_owner::verbs::internal(tine_owner::verbs::Log, tine_owner::verbs::Diag, impl core::convert::Into<alloc::string::String>) -> tine_owner::wire::ErrorBody
 pub fn tine_owner::verbs::journal_day(&impl tine_owner::verbs::Binding, core::option::Option<&str>) -> core::result::Result<tine_config::date::JournalDate, tine_owner::wire::ErrorBody>
 pub fn tine_owner::verbs::not_found(impl core::convert::Into<alloc::string::String>) -> tine_owner::wire::ErrorBody
@@ -336,4 +423,5 @@ pub trait tine_owner::Answer: core::marker::Send + core::marker::Sync
 pub fn tine_owner::Answer::answer_verb(&self, &tine_owner::wire::Request) -> core::result::Result<serde_json::value::Value, tine_owner::wire::ErrorBody>
 pub fn tine_owner::command_name() -> &'static str
 pub fn tine_owner::graph_hash(&std::path::Path) -> u64
+pub fn tine_owner::session_id(&std::path::Path) -> alloc::string::String
 pub fn tine_owner::set_command_name(core::option::Option<&std::ffi::os_str::OsStr>)

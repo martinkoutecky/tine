@@ -93,6 +93,23 @@ pub fn open_regular_file(
     Ok((file, meta))
 }
 
+/// Reads a regular file ([`open_regular_file`], following a final
+/// symlink: the caller chose the path) and never more than `max`
+/// bytes: the read stops at `max + 1` so a file that grows (or lies about its
+/// length) after the check cannot allocate past the limit (I-22). A larger file
+/// is `Ok(None)`. The one bounded-read door: plugin files, app-data JSON and
+/// caller-selected images all read through it.
+pub fn read_bounded(path: &Path, max: u64) -> io::Result<Option<Vec<u8>>> {
+    use std::io::Read;
+    let (file, meta) = open_regular_file(path, FinalSymlink::Follow)?;
+    if meta.len() > max {
+        return Ok(None);
+    }
+    let mut bytes = Vec::new();
+    file.take(max + 1).read_to_end(&mut bytes)?;
+    Ok((bytes.len() as u64 <= max).then_some(bytes))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

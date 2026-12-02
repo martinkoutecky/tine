@@ -15,7 +15,7 @@ use tauri::Manager;
 
 /// The v1 store file of the graph whose root key is `root`.
 fn drafts_file_name(root: &Path) -> String {
-    let id = crate::settings::session_id(root);
+    let id = tine_owner::session_id(root);
     let stem = id.strip_suffix(".json").unwrap_or(&id);
     format!("{stem}.v1.json")
 }

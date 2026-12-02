@@ -246,9 +246,8 @@ fn seen_read_is_git_byte_identical_and_ignores_both_write_locks() {
     fs::write(f.repo.path().join("index.lock"), b"someone else's lock").unwrap();
     let before = snapshot(f.repo.path());
     let record = fs::read(record_path(&f.data, &f.root)).unwrap();
-    let _run = super::super::git_run::RUN_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    // The run lock is the app's, out of this crate's reach: the app's
+    // `seen_shows_a_squashed_runs_changes_after_a_mid_run_leave` reads while holding it.
     assert_eq!(f.read(OTHER).blocks.len(), 1);
     assert_eq!(snapshot(f.repo.path()), before);
     assert_eq!(fs::read(record_path(&f.data, &f.root)).unwrap(), record);
@@ -333,7 +332,7 @@ fn seen_me_is_exactly_the_identity_tine_commits_as() {
             .unwrap();
         f.commit("pages/p.md", Some(BASE), "Me");
         f.start();
-        let writer = super::super::git_run::user_identity(&f.repo, yours);
+        let writer = crate::git_identity::user_identity(&f.repo, yours);
         f.commit_as("pages/p.md", OTHER, &writer.signature());
         let read = changes(&f.data, &f.root, "p", "pages/p.md", OTHER, yours).unwrap();
         assert!(

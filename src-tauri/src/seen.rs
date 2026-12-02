@@ -1,58 +1,5 @@
 //! The seen baseline's IPC (ADR 0079), on all five shipped targets.
-use serde::Serialize;
-use sha2::{Digest, Sha256};
-
-use crate::owner::seen as imp;
-
-#[derive(Debug, Serialize)]
-pub(crate) struct SeenBlock {
-    pub block_path: Vec<usize>,
-    pub persisted_id: Option<String>,
-}
-
-#[derive(Debug, Serialize)]
-pub(crate) struct SeenRemoved {
-    pub text: String,
-    pub baseline_block_path: Vec<usize>,
-    pub parent_path: Option<Vec<usize>>,
-    pub previous_sibling_path: Option<Vec<usize>>,
-}
-
-#[derive(Debug, Serialize)]
-pub(crate) struct SeenChanges {
-    pub available: bool,
-    pub reason: Option<String>,
-    pub head_commit: Option<String>,
-    pub baseline_commit: Option<String>,
-    pub current_text_sha256: String,
-    pub identity_known: bool,
-    pub unattributed: bool,
-    pub blocks: Vec<SeenBlock>,
-    pub removed: Vec<SeenRemoved>,
-}
-
-impl SeenChanges {
-    pub(crate) fn available(text: &str) -> Self {
-        Self {
-            available: true,
-            reason: None,
-            head_commit: None,
-            baseline_commit: None,
-            current_text_sha256: format!("{:x}", Sha256::digest(text.as_bytes())),
-            identity_known: false,
-            unattributed: false,
-            blocks: Vec::new(),
-            removed: Vec::new(),
-        }
-    }
-    pub(crate) fn unavailable(reason: &str) -> Self {
-        Self {
-            available: false,
-            reason: Some(reason.into()),
-            ..Self::available("")
-        }
-    }
-}
+use tine_owner::seen::{self as imp, SeenChanges};
 
 pub(crate) fn bound(app: &tauri::AppHandle, slot: &crate::state::GraphSlot) {
     if let Some(data) = crate::graph::checkpoint_app_data(app) {

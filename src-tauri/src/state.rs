@@ -25,7 +25,7 @@ pub(crate) struct GraphSlot {
     pub(crate) store: Arc<Store>,
     /// Latest `((` request per transport lane for this window binding.
     pub(crate) block_search_lanes: tine_graph_features::search::SearchLanes,
-    pub(crate) block_dates: Mutex<crate::owner::seen::last_changed::Cache>,
+    pub(crate) block_dates: Mutex<tine_owner::seen::last_changed::Cache>,
     /// One cancellation flag per in-flight IR query run (`query_run`,
     /// `query_explain_empty`, the owner's `query` verb). Revoking the binding
     /// sets every one, so a graph switch or close stops a running query

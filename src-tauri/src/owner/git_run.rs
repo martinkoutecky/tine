@@ -36,8 +36,7 @@ use tine_owner::wire::{ok, ErrorBody};
 
 pub(super) mod index_lock_identity;
 use index_lock_identity::IndexLockIdentity;
-mod open;
-pub(crate) use open::{configure_libgit2, discover, graph_prefix};
+pub(crate) use tine_owner::git_open::{configure_libgit2, discover, graph_prefix};
 mod attributes;
 mod scope;
 #[cfg(test)]
@@ -52,8 +51,7 @@ pub(crate) const TRAILER: &str = "Tine-Run";
 const SNAPSHOT_TRAILER: &str = "Tine-Snapshot";
 const REVERT_TRAILER: &str = "Tine-Run-Revert";
 pub(crate) const AGENT_EMAIL: &str = "agent@tine.invalid";
-pub(super) const USER_FALLBACK: (&str, &str) = ("Tine user", "user@tine.invalid");
-pub(crate) use super::git_identity::{user_identity, UserIdentity};
+pub(crate) use tine_owner::git_identity::user_identity;
 
 /// How far before a run's begin time its commits are looked for (clock steps).
 const WINDOW_SLACK_SECS: i64 = 600;

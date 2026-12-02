@@ -1,9 +1,10 @@
 //! Who Tine commits the user's changes as, and whom seen treats as "me"
-//! (ADR 0078 §2, ADR 0079). Split from `git_run.rs` along this seam.
+//! (ADR 0078 §2, ADR 0079).
 
 use git2::{Repository, Signature};
 
-use super::git_run::USER_FALLBACK;
+/// Who an unconfigured Tine commits as: every such Tine shares it.
+pub const USER_FALLBACK: (&str, &str) = ("Tine user", "user@tine.invalid");
 
 /// The identity Tine's git writers commit the user's changes as (autocommits,
 /// a run's snapshot of the user's pending bytes), and therefore the one seen
@@ -13,14 +14,14 @@ use super::git_run::USER_FALLBACK;
 /// exists the fixed [`USER_FALLBACK`]. One function, so the writer and the
 /// reader cannot disagree.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct UserIdentity {
-    pub(crate) name: String,
-    pub(crate) email: String,
+pub struct UserIdentity {
+    pub name: String,
+    pub email: String,
     /// False only for the fixed fallback, which every unconfigured Tine shares.
-    pub(crate) known: bool,
+    pub known: bool,
 }
 
-pub(crate) fn user_identity(repo: &Repository, your_name: &str) -> UserIdentity {
+pub fn user_identity(repo: &Repository, your_name: &str) -> UserIdentity {
     let config = repo.config().ok();
     let get = |key: &str| {
         config
@@ -33,7 +34,7 @@ pub(crate) fn user_identity(repo: &Repository, your_name: &str) -> UserIdentity 
 
 /// [`user_identity`] over already-read values. A value libgit2 would refuse
 /// in a signature (empty, or holding `<`/`>`) counts as unset.
-pub(crate) fn identity_from(
+pub fn identity_from(
     repo_name: Option<String>,
     repo_email: Option<String>,
     your_name: &str,
@@ -53,7 +54,7 @@ pub(crate) fn identity_from(
 }
 
 impl UserIdentity {
-    pub(crate) fn signature(&self) -> Signature<'static> {
+    pub fn signature(&self) -> Signature<'static> {
         Signature::now(&self.name, &self.email).expect("validated identity")
     }
 
@@ -61,7 +62,7 @@ impl UserIdentity {
     /// identifies the user on every machine and tool (case-insensitively, as
     /// git hosts compare it); the shared placeholder email does not, so then
     /// the name must match exactly too.
-    pub(crate) fn wrote(&self, author: &Signature<'_>) -> bool {
+    pub fn wrote(&self, author: &Signature<'_>) -> bool {
         let Ok(email) = author.email() else {
             return false;
         };

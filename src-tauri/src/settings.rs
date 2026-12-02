@@ -5,6 +5,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use tauri::Manager;
+use tine_owner::session_id;
 
 pub(crate) const NATIVE_FRAME_KEY: &str = "native_window_frame";
 static NATIVE_FRAME_ACTIVE: OnceLock<bool> = OnceLock::new();
@@ -605,20 +606,6 @@ fn legacy_session_path(app: &tauri::AppHandle) -> Option<PathBuf> {
         .app_data_dir()
         .ok()
         .map(|d| d.join("tine-session.json"))
-}
-
-pub(crate) fn session_id(root: &std::path::Path) -> String {
-    // The readable basename is cosmetic; the hash prevents two same-named
-    // graphs in different folders colliding.
-    let hash = tine_owner::graph_hash(root);
-    let name = root
-        .file_name()
-        .and_then(|value| value.to_str())
-        .unwrap_or("graph")
-        .chars()
-        .map(|c| if c.is_ascii_alphanumeric() { c } else { '_' })
-        .collect::<String>();
-    format!("{name}-{hash:016x}.json")
 }
 
 /// The graph id the page host keys its crash drafts by: `session_id`
