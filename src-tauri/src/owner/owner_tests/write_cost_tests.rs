@@ -210,6 +210,16 @@ fn a_write_that_names_its_page_spends_its_lower_bound() {
         "that day again"
     );
 
+    add(
+        &graph,
+        json!({ "under": super::UUID, "content": "- child", "no_author": true }),
+    );
+    assert_eq!(
+        spent(&slot),
+        EXISTING,
+        "add under a block: target resolution and fragment validation"
+    );
+
     let create = |name: &str| graph.connect().call("page.create", json!({ "name": name }));
     assert!(create("a").is_err());
     assert_eq!(
@@ -371,11 +381,9 @@ fn a_block_edit_spends_its_lower_bound() {
             c.bytes_written,
             old.len()
         );
-        // A move names two blocks: two lookups. Each handle's page is found in
-        // a view of its own (`write::move_block` calls `handle_page` twice);
-        // one view would do. Pinned, not changed here.
+        // A move resolves both handles in the same view before its turn.
         let owner = if verb == "block.move" {
-            cost(1, 2, 2, 1)
+            cost(1, 1, 2, 1)
         } else {
             cost(1, 1, 1, 1)
         };
