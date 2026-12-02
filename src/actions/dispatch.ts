@@ -5,7 +5,7 @@
  * the next Select All. `installDispatch` registers them on every Tine window and returns their disposer. The handlers
  * of the layers above this module (the shell's drawer, focus mode, pane select and router, the sheet's keys and paste,
  * the editor's handoff) are handed in by the shell as a `DispatchShell`. */
-import { shortcutKey } from "../shortcutKey";
+import { imeOwnsKey, shortcutKey } from "../shortcutKey";
 import type { ShortcutBinding } from "../shortcutBindings";
 import { isTauri } from "../backend";
 import { msg } from "../i18n";
@@ -139,7 +139,7 @@ export function installDispatch(commands: { id: string; chords: Chord[]; hidden?
     if (swallowHeldHandoffRepeat(e)) return; // ahead of every editor
     // IME composition owns Escape.  It must not fall through to a transient,
     // shortcut recorder, editor, or pane handler.
-    if (e.isComposing || e.keyCode === 229) return;
+    if (imeOwnsKey(e)) return;
     // GH #797: never let the webview reload the app on a stray key. The key still
     // dispatches below, so a command the user bound to it (the editor's
     // Comment, or Reload window) runs; with nothing bound it does nothing.

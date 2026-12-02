@@ -1,4 +1,4 @@
-import { shortcutKey } from "../shortcutKey";
+import { imeOwnsKey, shortcutKey } from "../shortcutKey";
 import { Rich } from "../i18n/Rich";
 import { msg, t } from "../i18n";
 import { nextResultIndex } from "../resultNavigation";
@@ -505,7 +505,7 @@ export function QuickSwitcher(): JSX.Element {
         else void choose(it);
       }
     } else if (e.key === "Escape") {
-      if (e.isComposing || e.keyCode === 229) return;
+      if (imeOwnsKey(e)) return;
       if (dismissTopTransient("escape")) e.preventDefault();
     }
   };

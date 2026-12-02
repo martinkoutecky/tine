@@ -1,3 +1,4 @@
+import { imeOwnsKey } from "../shortcutKey";
 import { PAGE_ICON_PROPERTIES, PAGE_ICON_PROPERTY } from "../pageIconImage";
 import { toggleCommentMargin } from "../commentMargin";
 import { commentMarginHidden } from "../commentMarginPref";
@@ -770,7 +771,7 @@ function MakeTemplate(props: { id: string; close: () => void }): JSX.Element {
           value={name()}
           onInput={(e) => setName(e.currentTarget.value)}
           onKeyDown={(e) => {
-            if (e.isComposing || e.keyCode === 229) return;
+            if (imeOwnsKey(e)) return;
             if (e.key === "Enter") { e.preventDefault(); void submit(); }
             else if (e.key === "Escape") { e.preventDefault(); setEditing(false); }
           }}
@@ -1022,7 +1023,7 @@ function PageIconMenu(props: { name: string; close: (restoreFocus?: boolean) => 
           value={value()} onInput={e => setValue(e.currentTarget.value)}
           onKeyDown={e => {
             e.stopPropagation();
-            if (e.isComposing || e.keyCode === 229) return;
+            if (imeOwnsKey(e)) return;
             if (e.key === "Enter") { e.preventDefault(); write(value().trim() || null); }
             else if (e.key === "Escape") { e.preventDefault(); setEditing(false); queueMicrotask(() => trigger?.focus()); }
           }} />
@@ -1141,7 +1142,7 @@ function RenamePage(props: {
           value={value()}
           onInput={(e) => setValue(e.currentTarget.value)}
           onKeyDown={(e) => {
-            if (e.isComposing || e.keyCode === 229) return;
+            if (imeOwnsKey(e)) return;
             if (e.key === "Enter") { e.preventDefault(); void submit(); }
             else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); cancel(); }
           }}

@@ -1,0 +1,66 @@
+import type { EditorOriginalKey } from "../ctrlArrowAlias";
+import { codeFences, rangeInLiteral } from "../text";
+import { typoTypeReplace } from "../render/typography";
+import { fullWidthCloserEdit, fullWidthRefReplace } from "./autocomplete";
+import { autoPairInsertOnInput, backspacePairEdit, SELECTION_WRAP, wrapSelectionEdit } from "./autopair";
+import { calcSource } from "./calc";
+import { languageEntry } from "./codeFence";
+
+type Format = "md" | "org";
+export const FENCE_SCAFFOLD = "```\n\n```";
+
+/** Typing decisions use editor-buffer UTF-16 offsets and touch at most one block. */
+export function selectionWrapOnKey(event: EditorOriginalKey, command: string | null, start: number, end: number, text: () => string) {
+  return command || start === end || event.ctrlKey || event.metaKey || !Object.hasOwn(SELECTION_WRAP, event.key)
+    ? null : wrapSelectionEdit(text(), start, end, event.key);
+}
+
+export function pairOnBackspace(text: string, caret: number, event: KeyboardEvent, pairing: boolean) {
+  if (event.ctrlKey || event.metaKey || event.altKey || (!pairing && (text[caret - 1] !== "[" || text[caret] !== "]"))) return null;
+  return backspacePairEdit(text, caret);
+}
+
+export function fullWidthOnCompositionEnd(text: string, caret: number, pairing: boolean) {
+  return fullWidthRefReplace(text, caret) ?? fullWidthCloserEdit(text, caret, pairing);
+}
+
+/** OG property-name authoring moves the caret before an empty property delimiter. */
+export function propertyNameInputCaret(value: string, caret: number, inserted: string, sheet: boolean): number | null {
+  if (sheet || inserted !== ":" || caret < 2) return null;
+  const start = value.lastIndexOf("\n", caret - 3) + 1;
+  return caret - start === 2 && value.slice(start, caret) === "::" ? start : null;
+}
+
+export function editOnTypedChar(text: string, caret: number, ch: string, format: Format, literal: boolean,
+    pairing: boolean, typography: boolean, collapsed: boolean) {
+  if (!literal && ch === "`" && format === "md" && text === "```" && caret === 3)
+    return { value: FENCE_SCAFFOLD, caret, scaffold: true };
+  if (!literal && ch === " " && text === "1. ") return "numbered" as const;
+  const wide = !collapsed ? null : "【（〈".includes(ch) ? fullWidthRefReplace(text, caret)
+    : "】）".includes(ch) ? fullWidthCloserEdit(text, caret, pairing) : null;
+  return wide ?? autoPairInsertOnInput(text, caret, ch, pairing)
+    ?? (!literal && typography ? typoTypeReplace(text, caret, ch,
+      (from, to) => calcSource(text) !== null || rangeInLiteral(text, format, from, to)) : null);
+}
+
+/** Use the parser-owned language slot to supply a missing Org separator. */
+export function codeLanguageInput(text: string, format: Format, caret: number, inserted: string, replaced = "", literal = false) {
+  if (literal) return null;
+  let start = 0, oldEnd = replaced.length, end = inserted.length;
+  while (start < oldEnd && start < end && replaced[start] === inserted[start]) start++;
+  while (oldEnd > start && end > start && replaced[oldEnd - 1] === inserted[end - 1]) { oldEnd--; end--; }
+  caret -= inserted.length - end;
+  inserted = inserted.slice(start, end);
+  if (!inserted || inserted.trimStart() !== inserted) return null;
+  const from = caret - inserted.length;
+  const before = text.slice(0, from) + text.slice(caret);
+  const fence = codeFences(before, format).find(fence => fence.delimEnd === from);
+  const entry = fence && languageEntry(before, fence);
+  return entry?.separator ? { value: text.slice(0, from) + entry.separator + text.slice(from), caret: caret + entry.separator.length,
+    change: { from, insert: entry.separator } } : null;
+}
+
+/** Whole-buffer input uses the same slot lookup as the changed-range adapter. */
+export function codeLanguageChange(before: string, text: string, format: Format, literal = false) {
+  return before === text ? null : codeLanguageInput(text, format, text.length, text, before, literal);
+}

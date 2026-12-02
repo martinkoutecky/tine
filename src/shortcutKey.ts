@@ -1,3 +1,8 @@
+/** Whether a key belongs to an active input method. Engine session state is supplied by the caller. */
+export function imeOwnsKey(event: Pick<KeyboardEvent, "isComposing" | "keyCode">, composing = false): boolean {
+  return composing || event.isComposing || event.keyCode === 229;
+}
+
 /** Shortcut identity only: never use this to transform editor input.
  * OG's Closure handler matches Latin key names plus legacy keyCodes. Use code
  * for a non-Latin character, where key cannot name the Latin binding, while

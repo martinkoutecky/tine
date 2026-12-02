@@ -1,3 +1,4 @@
+import { imeOwnsKey } from "../shortcutKey";
 import { msg, t } from "../i18n";
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount, untrack, type JSX } from "solid-js";
 import { pagePropsPanel, closePageProps, type PropsPanelScope } from "../ui";
@@ -219,7 +220,7 @@ function Field(props: { scope: PropsPanelScope; spec: PagePropSpec; write: Write
         onInput={(e) => setV(e.currentTarget.value)}
         onKeyDown={(e) => {
           e.stopPropagation();
-          if (e.isComposing || e.keyCode === 229) return;
+          if (imeOwnsKey(e)) return;
           if (e.key === "Enter") {
             commit();
             closePageProps();
@@ -260,7 +261,7 @@ function AddRow(props: { scope: PropsPanelScope; own: () => [string, string][]; 
   };
   const onKeyDown = (e: KeyboardEvent) => {
     e.stopPropagation();
-    if (e.isComposing || e.keyCode === 229) return;
+    if (imeOwnsKey(e)) return;
     if (e.key === "Enter") commit();
     else if (e.key === "Escape" && dismissTopTransient("escape")) e.preventDefault();
   };

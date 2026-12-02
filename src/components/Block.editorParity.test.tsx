@@ -3,7 +3,7 @@ import { render } from "solid-js/web";
 import { Cm6BlockEditor } from "../editor/Cm6BlockEditor";
 import { CaptureCtx, Editor, type CaptureApi } from "./Block";
 import { backend } from "../backend";
-import { isDirty, node, pageByName, resetStore } from "../document";
+import { blockProperty, isDirty, node, pageByName, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { endEdit, startEditing } from "../editorController";
 import { editorIn, type EditorKind } from "../tests/editorDriver";
@@ -11,7 +11,15 @@ import { commandDefaults, installKeybindings } from "../keybindings";
 import { setSpellcheckEnabled, spellcheckEnabled } from "../spellcheckSettings";
 import { blockRegions } from "../render/parse";
 import { setAutoPairing, setTypographyMode } from "../ui";
+import { cellOwner } from "../actions";
+import { SheetCellContext } from "../sheet/context";
 import * as cm6Commands from "../editor/cm6Commands";
+
+// The classic mount goes through EditorGate. The CodeMirror mount is explicit.
+vi.mock("../editor/cm6Setting", async importOriginal => ({
+  ...await importOriginal<typeof import("../editor/cm6Setting")>(),
+  cm6EditorEnabled: () => false,
+}));
 
 // These paired scenarios originated in the independent milestone review. Both
 // editors are real mounts; CaptureCtx and configured key dispatch stay live.
@@ -37,25 +45,30 @@ afterEach(async () => {
   vi.restoreAllMocks();
 });
 
-function remap(id: string) {
+function remap(id: string, key = "alt+shift+k") {
   uninstall?.();
-  uninstall = installKeybindings({ [id]: "alt+shift+k" });
+  uninstall = installKeybindings({ [id]: key });
 }
 
-function mount(kind: EditorKind, raw = "captured thought", options: { capture?: boolean; enterFiles?: boolean; neighbors?: boolean } = {}) {
+function mount(kind: EditorKind, raw = "captured thought", options: { capture?: boolean; enterFiles?: boolean; neighbors?: boolean; sheet?: boolean } = {}) {
   loadSingle({ name: "Parity", title: "Parity", kind: "page", pre_block: null, blocks: [
     ...(options.neighbors ? [{ id: "previous", raw: "previous", collapsed: false, children: [] }] : []),
     { id: "parity", raw, collapsed: false, children: [],
       properties: blockRegions(raw, "md").properties.filter(p => p.primary).map(p => [p.key, p.value] as [string, string]) },
     ...(options.neighbors ? [{ id: "next", raw: "next", collapsed: false, children: [] }] : []),
   ] });
-  startEditing("parity", raw.length);
+  const cell = options.sheet ? { gridId: "grid", row: 0, col: 0 } : null;
+  startEditing("parity", raw.length, cell ? cellOwner(cell) : null);
   const root = document.createElement("div"); document.body.append(root);
   const api = { submit: vi.fn(), cancel: vi.fn(), enterFiles: () => options.enterFiles ?? true, quickSwitch: vi.fn<CaptureApi["quickSwitch"]>(async () => []) };
   dispose = render(() => <CaptureCtx.Provider value={options.capture ? api : null}>
-    {kind === "cm6" ? <Cm6BlockEditor id="parity" surface="main" scope={null} /> : <Editor id="parity" />}
+    <SheetCellContext.Provider value={cell}>
+      {kind === "cm6" ? <Cm6BlockEditor id="parity" surface="main" scope={null} /> : <Editor id="parity" />}
+    </SheetCellContext.Provider>
   </CaptureCtx.Provider>, root);
-  return { editor: editorIn(root), api };
+  const editor = editorIn(root);
+  expect(editor.kind).toBe(kind);
+  return { editor, api };
 }
 
 const highlight = "Highlighted text\nid:: 12345678-1234-1234-1234-123456789abc\nls-type:: annotation\nhl-page:: 2\nhl-color:: yellow";
@@ -70,6 +83,81 @@ const motions = [
 ];
 
 describe.each<EditorKind>(["textarea", "cm6"])("editor parity: %s", kind => {
+  it.each([{ raw: "[]", pairing: false }, { raw: "()", pairing: true }])(
+    "leaves modified Backspace on $raw to the platform word-delete binding", async ({ raw, pairing }) => {
+      setAutoPairing(pairing);
+      const { editor } = mount(kind, raw);
+      editor.select(1);
+      const key = editor.keydown({ key: "Backspace", ctrlKey: true });
+      await Promise.resolve();
+      // jsdom omits the native textarea deletion. CodeMirror can do its own word deletion.
+      expect(editor.value()).toBe(kind === "textarea" ? raw : raw[1]);
+      expect(node("parity").raw).toBe(editor.value());
+      if (kind === "textarea") expect(key.defaultPrevented).toBe(false);
+    },
+  );
+
+  it("keeps the selection when a command bound to a delimiter declines", async () => {
+    remap("editor/select-block-up", "alt+[");
+    const { editor } = mount(kind, "first\nsecond\nthird");
+    editor.select(7, 11);
+    editor.keydown({ key: "[", altKey: true });
+    await Promise.resolve();
+    expect(editor.value()).toBe("first\nsecond\nthird");
+    expect(editor.selection()).toEqual([7, 11]);
+    expect(isDirty("Parity")).toBe(false);
+  });
+
+  it("looks up custom commands on the chord before applying the navigation alias", async () => {
+    remap("editor/clear-block", "up");
+    const raw = "first\nsecond\nthird";
+    const { editor } = mount(kind, raw);
+    editor.select(9);
+    editor.keydown({ key: "p", ctrlKey: true });
+    await Promise.resolve();
+    expect(editor.value()).toBe(raw);
+    expect(node("parity").raw).toBe(raw);
+  });
+
+  it("keeps the normal typing caret after a double colon in a sheet cell", () => {
+    const { editor } = mount(kind, "", { sheet: true });
+    editor.type(":");
+    editor.type(":");
+    expect(editor.value()).toBe("::");
+    expect(editor.selection()).toEqual([2, 2]);
+    expect(node("parity").raw).toBe("::");
+  });
+
+  it.each(["```calc\n2", "```calc\n2+2\n```\nThen a"])("keeps punctuation literal in a pasted calculator buffer: %s", raw => {
+    setTypographyMode("type");
+    const { editor } = mount(kind, "");
+    editor.input(raw + "-", raw.length + 1, { inputType: "insertFromPaste", data: null });
+    editor.type(">");
+    expect(editor.value()).toBe(raw + "->");
+    expect(node("parity").raw).toBe(raw + "->");
+  });
+
+  it.each([
+    { raw: "", typed: "[[", text: "[[]]", caret: 2, pairing: false },
+    { raw: "", typed: "(", text: "()", caret: 1, pairing: true },
+    { raw: "", typed: "【【", text: "[[]]", caret: 2, pairing: false },
+    { raw: "", typed: "```", text: "```\n\n```", caret: 3, pairing: false },
+    { raw: "", typed: "1. ", text: "", caret: 0, pairing: false, numbered: true },
+    { raw: "", typed: "::", text: "::", caret: 0, pairing: false },
+    { raw: "a", typed: "->", text: "a→", caret: 2, pairing: false },
+  ])("types $typed into '$raw' at the same caret", async ({ raw, typed, text, caret, pairing, numbered }) => {
+    setAutoPairing(pairing);
+    setTypographyMode("type");
+    const { editor } = mount(kind, raw);
+    editor.select(raw.length);
+    for (const ch of typed) editor.type(ch);
+    await Promise.resolve();
+    expect(editor.value()).toBe(text);
+    expect(editor.selection()).toEqual([caret, caret]);
+    expect(node("parity").raw).toBe(numbered ? "logseq.order-list-type:: number" : text);
+    expect(blockProperty("parity", "logseq.order-list-type")).toBe(numbered ? "number" : null);
+  });
+
   it.each([false, true])("Enter preserves highlight text, hidden metadata and identity (selection=%s)", selected => {
     const { editor } = mount(kind, highlight, { neighbors: true });
     expect(editor.value()).toBe("Highlighted text");
