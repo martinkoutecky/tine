@@ -122,8 +122,6 @@ fn take_disk_for_two(f: &Fixture) {
     f.host.discard(session, id + 1, &key).unwrap();
 }
 
-const BUSY: &str = "Another rename of these pages is still finishing; try again in a moment.";
-
 #[test]
 fn a_merge_over_a_running_renames_destination_waits_until_the_order_ends() {
     let _integration_guard = crate::integration_lock();

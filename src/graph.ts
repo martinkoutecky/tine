@@ -639,15 +639,13 @@ export function renameOutcomeMessage(outcome: RenameOutcome, from: string, to: s
   }
   if (typeof outcome === "object" && "moved" in outcome) return null;
   if (typeof outcome === "object") {
-    return outcome.mentions
-      ? msg("rename-refused-unsaved-mention", { page: outcome.unsaved, from })
-      : msg("rename-refused-unsaved", { page: outcome.unsaved });
+    return renameRefusalMessage({ kind: "pageWriteUnsaved", page: outcome.unsaved, mention: outcome.mentions ? from : undefined });
   }
   switch (outcome) {
     case "unchanged": return from.trim() === to.trim()
       ? msg("rename-unchanged-spelling", { to })
       : msg("rename-unchanged-unused", { from });
-    case "busy": return msg("rename-refused-busy");
+    case "busy": return renameRefusalMessage({ kind: "pageWriteBusy", scope: "graph" });
     case "uncertain": return msg("rename-uncertain", { from, to });
     default: return null;
   }

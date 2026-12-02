@@ -252,6 +252,8 @@ export interface AliasGroup {
  *  `image`, which the page `page` already holds (O4 capture), or several
  *  files claim a touched name (O4 contested). */
 export type RenameRefusal =
+  | { kind: "pageWriteBusy"; scope?: "graph" }
+  | { kind: "pageWriteUnsaved"; page: string; mention?: string }
   | { kind: "taken"; into: string }
   | { kind: "checkRefused"; guarantee: "P2" | "P3"; file: string }
   | { kind: "headerChildren" | "hiddenOccurrence" | "survivorIdentity" | "titleIdentity" | "bodyLayout" | "indentedBody" | "directiveEscape"; file: string }

@@ -10,6 +10,10 @@ export function showRenameNotice(message: Msg, kind: "info" | "error", options: 
 /** Localize the backend's refusal data; no interpretation of error prose. */
 export function renameRefusalMessage(reason: RenameRefusal): Msg {
   switch (reason.kind) {
+    case "pageWriteBusy": return msg("page-write-busy", { operation: "rename", scope: reason.scope ?? "pages" });
+    case "pageWriteUnsaved": return msg("page-write-unsaved", {
+      page: reason.page, operation: "rename", mentions: reason.mention === undefined ? 0 : 1, from: reason.mention ?? "",
+    });
     case "taken": return msg("rename-refused-taken", { file: reason.into });
     case "checkRefused": return reason.guarantee === "P3"
       ? msg("rename-refused-first-save", { file: reason.file })

@@ -47,9 +47,13 @@ revisions 2 and 3).
 
 ## Formatting
 
-- The frontend is the only formatter (`src/i18n/index.ts`). `t(id, args)` and
+- The frontend formats interface text (`src/i18n/index.ts`). `t(id, args)` and
   `render(text)` read the reactive active locale, so a Solid computation
   re-renders on a language change.
+- `page-write.ftl` also supplies the English diagnostics for Rust page-write
+  busy and unsaved refusals. The catalog generator prepares their English
+  patterns for Rust. The window receives typed rename refusals and formats
+  them in the active locale.
 - Stored state and tables hold `Msg` (`msg(id, args)`) or `RawText`, never a
   resolved string; only reactive consumers resolve.
 - The literal ratchet (`scripts/i18n-literals.mjs`, baseline
