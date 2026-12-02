@@ -19,7 +19,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 - The journal filename migration no longer refuses to rename a journal because a same-day file that is not a Markdown or Org file (an image, a .txt file) sits beside it; it follows the duplicate journal days list.
 
 ### Fixed
-- In the CodeMirror editor, a mouse press on a formatted preview reveals its source instead of first reaching a pointer handler drawn inside the preview. A code block's language button keeps its press.
+- In the CodeMirror editor, a primary mouse press on formatted text whose markup is hidden, such as bold, reveals its source instead of first reaching a pointer handler inside it.
 - When Tine is closed by a crash or by the system while it replaces a page whose change it then recovers at the next start (Linux, Android, macOS and iOS), that start no longer adds a spurious conflict copy of the page. With git sync on, a pull interrupted this way no longer stops on diverged changes because of such a copy (internal REG-LAUNCH-DISPLACED-DRAFT).
 - With the default shortcuts, Delete, Backspace, cut, copy, Tab, Enter and paste inside a modal dialog no longer act on blocks or cells selected behind it. A focused dropdown keeps Delete, the arrow keys and Escape under the same rules as other form controls. The mobile toolbar no longer indents or moves blocks in a table title or board card (GH #1128, UI-MODAL-SELECTION-KEYS).
 - A dialog open in one window no longer blocks Select All after clicking blank space in another window. Delete and Backspace on selected rendered block text in that other window open the block editor with the text selected (UI-MODAL-SELECTION-KEYS).

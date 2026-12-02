@@ -102,7 +102,7 @@ it("draws none inside a concealed construct either while Find is open (its widge
   expect(shown()).toBe("a – b c");
 });
 
-it("a mouse press reveals source without first reaching a pointer handler inside a concealed construct", () => {
+it("a primary mouse press on concealed bold text reveals source without first reaching a pointer handler inside it", () => {
   const { root, view } = mount("**hidden** following");
   const target = root.querySelector(".cm6-preview strong")!;
   const nested = vi.fn((event: Event) => event.preventDefault());
