@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { backend, type GraphConfigChange } from "./backend";
-import { cycleMarkerSmart } from "./editor/repeat";
+import { cycleMarkerSmart } from "./text/repeat";
 import { setWorkflow, workflow } from "./ui";
 import { pushToast, toasts } from "./toasts";
 import { msg } from "./i18n";

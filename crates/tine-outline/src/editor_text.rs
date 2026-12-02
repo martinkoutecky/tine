@@ -2,7 +2,7 @@
 //! the hidden lines themselves, and the offset maps between that text and raw.
 //!
 //! Transcribes the window's `classifyLines` / `splitProps` / `joinProps` /
-//! `rawOffsetToVisibleOffset` (`src/editor/properties.ts:161-280` at
+//! `rawOffsetToVisibleOffset` (`src/text/properties.ts:161-280` at
 //! `b217e8727`), so the kernel's verbs and the editor share one projection
 //! (outline-kernel DESIGN §5.1, twin 13). Offsets here are UTF-8 bytes; the
 //! window converts its UTF-16 caret with [`utf16_to_byte`] / [`byte_to_utf16`].

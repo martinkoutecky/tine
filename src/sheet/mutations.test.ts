@@ -30,7 +30,7 @@ import { setToasts, toasts } from "../toasts";
 import { observeMatrixDimensions } from "./matrix";
 import { backend } from "../backend";
 import { writeClipboardText } from "../clipboard";
-import { outlineMaxDepth, outlineDepth } from "../editor/outline";
+import { outlineMaxDepth, outlineDepth } from "../text/outline";
 
 let counter = 0;
 function blk(raw: string, children: BlockDto[] = []): BlockDto {

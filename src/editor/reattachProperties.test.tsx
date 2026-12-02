@@ -5,7 +5,7 @@ import { Block } from "../components/Block";
 import { startEditing, endEdit } from "../editorController";
 import { loadSingle, resetStore } from "../document/workingSet";
 import { doc } from "../document/model";
-import { joinProps } from "./properties";
+import { joinProps } from "../text/properties";
 import { existingBlockId } from "../document/edits/identity";
 import { setRaw, undo, withUndoUnit } from "../document";
 import { pageToDto } from "../document/convert";

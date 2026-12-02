@@ -17,7 +17,7 @@ import { createCommentChildren, createCommentIndexFor, type CommentIndex } from 
 import { NO_COMMENT_CHILDREN } from "../commentChildren";
 import { createQuoteCoverage } from "../render/quoteHighlight";
 import { datedThreadRoot, hasMessageDate } from "../document";
-export { commentEditorHide } from "../editor/commentProperties";
+export { commentEditorHide } from "../text";
 
 interface CommentNode { id: string; raw: string; parent: string | null; children: readonly string[] }
 type Props = readonly (readonly [string, string])[];

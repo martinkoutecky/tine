@@ -12,9 +12,9 @@ import { setBlockProperty, rawWithHeading } from "../document/edits/properties";
 import { existingBlockId, rawWithBlockId } from "../document/edits/identity";
 import { writeField } from "../sheet/fields";
 import { setWorkflow } from "../ui";
-import { joinProps, splitProps, BUILTIN_HIDE } from "./properties";
+import { joinProps, splitProps, BUILTIN_HIDE } from "../text/properties";
 import { normalizePlanning } from "./planning";
-import { rollRepeat, toggleTaskDone } from "./repeat";
+import { rollRepeat, toggleTaskDone } from "../text/repeat";
 import { literalBlockOfLine } from "./literalLines";
 
 beforeAll(async () => {

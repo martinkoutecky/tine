@@ -1,0 +1,13 @@
+# Wall-clock budget tests (a cost that must stay linear, an operation that must finish inside a time budget) fail when
+# the host is loaded by other builds and test runs, not because the code got slower. The gate tooling reads the filter
+# below, runs every other test in parallel without the matching tests, then runs the matching tests one at a time.
+# In a plain `cargo nextest run --config-file tests/nextest.toml` the group only keeps the matching tests from running
+# at the same time as each other; other tests still run beside them. The filter matches test names containing
+# "is_linear", "budget" or "timing". No budget is loosened by being matched.
+
+[test-groups]
+timing = { max-threads = 1 }
+
+[[profile.default.overrides]]
+filter = 'test(/is_linear|budget|timing/)'
+test-group = 'timing'

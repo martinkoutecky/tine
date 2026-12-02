@@ -115,7 +115,7 @@ describe("file links resolve from the graph folder (GH #457)", () => {
       vi.spyOn(backend(), "getPageByPath").mockResolvedValue(page);
       vi.spyOn(backend(), "getBacklinks").mockResolvedValue([]);
       vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue([]);
-      vi.spyOn(backend(), "getBlockRefCounts").mockResolvedValue({});
+      vi.spyOn(backend(), "getBlockRefCounts").mockResolvedValue({ rev: "0", counts: {} });
       panes.resetPaneLayoutToSingle({ tabs: [{ history: [{ kind: "page", name: "Plan", pageKind: "page" }], pos: 0, pinned: false }], activeIndex: 0 });
       applySidebarSession({ right: true, items: [{ kind: "page", name: "Plan", pageKind: "page" }] });
       const host = document.createElement("div"); document.body.append(host);

@@ -25,7 +25,7 @@ it("opening an alias in the sidebar follows its owner without rewriting the favo
   const write = vi.spyOn(backend(), "setFavorites").mockResolvedValue();
   vi.spyOn(backend(), "getBacklinks").mockResolvedValue([]);
   vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue([]);
-  vi.spyOn(backend(), "getBlockRefCounts").mockResolvedValue({});
+  vi.spyOn(backend(), "getBlockRefCounts").mockResolvedValue({ rev: "0", counts: {} });
   vi.spyOn(backend(), "getPage").mockResolvedValue({
     name: "Real Page", kind: "page", title: "Real Page", pre_block: null, id: "pages/Real Page.md", rev: null,
     blocks: [{ id: "owner-block", raw: "owner content", collapsed: false, children: [] }],

@@ -16,8 +16,8 @@ vi.mock("./render/wasm/lsdoc_wasm.js", async (importOriginal) => {
 });
 
 import { headerSpliceable, headerTokens } from "./markers";
-import { cycleMarker, setMarker } from "./editor/marker";
-import { setPriority } from "./editor/format";
+import { cycleMarker, setMarker } from "./text/marker";
+import { setPriority } from "./text/format";
 
 beforeAll(() => initParser());
 

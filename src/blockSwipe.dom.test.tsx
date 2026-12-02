@@ -7,7 +7,7 @@ import { attachBlockSwipe, blockSwipeDisabledTarget, swipeDisabledByTags } from 
 import { setGraphMeta } from "./graphSession";
 import type { GraphMeta } from "./types";
 import { wireBlockSwipe } from "./components/blockSwipeWiring";
-import { outlineMaxDepth } from "./editor/outline";
+import { outlineMaxDepth } from "./text/outline";
 import { initParser } from "./render/parse";
 import { clearSeededFacets } from "./render/facets";
 import { doc } from "./document/model";

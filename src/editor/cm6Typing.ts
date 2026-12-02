@@ -4,7 +4,7 @@ import { historyReplaying, makeOwnNumberedList, node, pinPageWhileDrafting } fro
 import { autoPairing, typographyMode } from "../ui";
 import { autoPairEdit, fullWidthCloserEdit, fullWidthRefReplace } from "./autocomplete";
 import { autoPairInsertOnInput } from "./autopair";
-import { rangeInLiteral } from "./inlineLiteral";
+import { rangeInLiteral } from "../text";
 import { calcSource } from "./calc";
 import { typoTypeReplace } from "../render/typography";
 import { codeLanguageChange, codeLanguageInput } from "./codeFence";

@@ -15,7 +15,7 @@ separate commits.
 
 Pipeline: `ContextMenu.tsx:453` "Copy / export as…" → `openExportModal` (`ui.ts:345`)
 → `ExportModal.tsx`. Text is a `createMemo` (`ExportModal.tsx:119`) calling
-`exportOutline` (`src/editor/exportText.ts:93`) → rendered mode →
+`exportOutline` (`src/render/export/exportText.ts:93`) → rendered mode →
 `renderedBlockText` (`src/render/renderedText.ts:245`), which parses each block once
 via the single lsdoc `parseBlock` and walks the AST (`blockLines` :199, `inlineText`
 :104). Copy = `backend().writeText(text())` (`ExportModal.tsx:128`).

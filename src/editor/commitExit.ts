@@ -1,6 +1,6 @@
 import { finishPageHeaderEdit } from "../document";
 import type { Format } from "../render/ast";
-import { leadingMarker } from "./marker";
+import { leadingMarker } from "../markers";
 import { normalizePlanning } from "./planning";
 
 /** Retain the accepted task state through incomplete typed markers. setRaw

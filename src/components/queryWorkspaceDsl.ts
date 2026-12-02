@@ -1,4 +1,4 @@
-import { formFamilyForMacroName, queryMacroExtent } from "../editor/queryMacro";
+import { formFamilyForMacroName, queryMacroExtent } from "../text";
 
 /** Bare Search DSL keeps its OG meaning. A whole native macro envelope carries
  * the dialect when a query block opens Search, without a new persisted key. */

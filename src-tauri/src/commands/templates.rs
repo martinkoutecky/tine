@@ -5,7 +5,7 @@ use super::{GraphSlot, PageKind, ResolvedWire, StoreError, WholeGraph};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use tine_core::model::TemplateDto;
-use tine_graph_features::templates::{named_template_from_files, view_templates, NamedTemplate};
+use tine_ops::templates::{named_template_from_files, view_templates, NamedTemplate};
 
 /// Names only, in discovery order. Same fallible graph load as the full listing.
 #[tauri::command]
@@ -46,7 +46,7 @@ pub(super) fn early_absent_journal(
     if kind != PageKind::Journal || view_at_hand(slot) {
         return None;
     }
-    match tine_graph_features::journals::absent_journal_id(&slot.store, name) {
+    match tine_ops::journals::absent_journal_id(&slot.store, name) {
         Ok(Some(id)) => Some(Ok(ResolvedWire::Absent { id: id.to_string() })),
         Err(StoreError::Closed) => Some(Err("graph load failed: Closed".to_owned())),
         // Claimed, not a day, or a read error: the graph-wide answer decides.

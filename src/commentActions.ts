@@ -11,7 +11,7 @@ import { focusedEditorCommandBridge } from "./editorCommandBridge";
 import { graphScopedSignal, refuseStaleWrite } from "./binding";
 import { anchorQuote, commentRaw, replyRaw, normalizeQuoteText, normalizeWithMap, occurrences, quoteSelectorFor, quoteSelectorOf, stampCommentDate, COMMENT_RESOLVED_KEY } from "./comments";
 import { facetsOf } from "./render/facets";
-import { splitProps, BUILTIN_HIDE } from "./editor/properties";
+import { splitProps, BUILTIN_HIDE } from "./text";
 import { pushToast } from "./toasts";
 import { msg, t } from "./i18n";
 import { revealCommentMargin, hasPendingReplyDraft } from "./commentMargin";

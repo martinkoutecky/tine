@@ -3,8 +3,8 @@ import { readFileSync } from "node:fs";
 import { initParser } from "./render/parse";
 import { clearSeededFacets, facetsOf } from "./render/facets";
 import { MARKERS, OPEN_MARKERS, DONE_MARKERS, matchLeadingMarker, leadingMarker, taskCheckboxState } from "./markers";
-import { cycleMarker, leadingMarker as leadingMarkerViaEditor, setMarker } from "./editor/marker";
-import { setPriority } from "./editor/format";
+import { cycleMarker, leadingMarker as leadingMarkerViaEditor, setMarker } from "./text/marker";
+import { setPriority } from "./text/format";
 import { visibleBody } from "./render/block";
 
 describe("task markers (single source of truth)", () => {

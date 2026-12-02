@@ -13,7 +13,8 @@ use std::path::{Path, PathBuf};
 use std::sync::{mpsc, Arc};
 use std::time::Duration;
 
-use tine_graph_features::{journals, pages};
+use tine_graph_features::pages;
+use tine_ops::journals;
 use tine_store::{PageHost, PageId, Store};
 
 const CONFIG: &str = "{:file/name-format :triple-lowbar}\n";
