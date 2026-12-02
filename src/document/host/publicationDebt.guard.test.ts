@@ -30,7 +30,7 @@ function bodies(file: string): Bodies {
 const LET_GO = {
   "src/document/host/client.ts": { maybeClose: "this.owing(page)" },
   "src/document/host/wiring.ts": {
-    unsettledPages: ".owes(name)",
+    unsettledPages: "filter(hostBlocksReload)",
     unsavedDrafts: ".owes(name)",
     hostBlocksReload: ".owes(name)",
     // The change signal those listings recompute on.

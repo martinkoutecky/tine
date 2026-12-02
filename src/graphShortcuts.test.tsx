@@ -26,7 +26,7 @@ it("All graphs keeps tab history and round-trips through the existing session pa
   const { createPaneRouter, routeTitle } = await import("./router");
   const { parsePersistedSession } = await import("./session");
   const router = createPaneRouter();
-  router.openAllGraphs({ inPlace: true });
+  router.openRoute({ kind: "all-graphs" }, { inPlace: true });
   expect(router.route()).toEqual({ kind: "all-graphs" });
   expect(routeTitle(router.route())).toBe("All graphs");
   router.goBack();

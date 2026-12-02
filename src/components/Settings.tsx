@@ -59,7 +59,7 @@ import {
 import { MEDIA_EDITORS, type MediaEditor } from "../mediaEditors";
 import { detectMediaEditorCommand, mediaEditorCommand, setMediaEditorCommand } from "../mediaEditorSettings";
 import { formatAssetName } from "../media";
-import { current as currentRouter } from "../navigation";
+import { open } from "../navigation";
 import { commandDefaults } from "../keybindings";
 import { eventToBindingString, setKeybindingsSuspended } from "../actions";
 import { bindingAlternatives, shortcutValue } from "../shortcutBindings";
@@ -1077,7 +1077,7 @@ function SectionsPageNote(): JSX.Element {
     <Show when={page()}>
       {(name) => <div class="settings-sections-note">
         {render(msg("settings-sections-page", { page: name() }))}{" "}
-        <button type="button" class="settings-link" onClick={() => { closeSettings(); currentRouter().openPage(name()); }}>{render(msg("settings-sections-open"))}</button>
+        <button type="button" class="settings-link" onClick={() => { closeSettings(); open({ name: name(), pageKind: "page" }); }}>{render(msg("settings-sections-open"))}</button>
       </div>}
     </Show>
   );
@@ -1262,11 +1262,11 @@ function JournalConflictsPanel(): JSX.Element {
     await writeOwned(owner, reconcile(() => backend().trashJournalFile(name, "delete-page"), msg("settings-ui-moved-to-trash", { name })));
   };
   const openFileRow = (file: JournalFile, title: string) => {
-    currentRouter().openFile(file.path, title, "journal");
+    open({ name: title, pageKind: "journal", path: file.path });
     closeSettings();
   };
   const openDay = (title: string) => {
-    currentRouter().openPage(title, "journal");
+    open({ name: title, pageKind: "journal" });
     closeSettings();
   };
   return (
@@ -1318,7 +1318,7 @@ function ConflictOverviewPointer(): JSX.Element {
       <div class="settings-section" style={{ "margin-top": "18px" }} {...settingAttributes(settings["settings-ui-conflicts"])}>{settingLabel(settings["settings-ui-conflicts"])}</div>
       <div class="settings-hint settings-block"><Rich message={msg("settings-conflicts-summary", { count: pendingConflictCount() })} /></div>
       <span class="journal-conflict-actions">
-        <button class="settings-btn" onClick={() => { currentRouter().openConflicts(); closeSettings(); }}>{settingDescription(settings["settings-ui-conflicts"])}</button>
+        <button class="settings-btn" onClick={() => { open({ kind: "conflicts" }); closeSettings(); }}>{settingDescription(settings["settings-ui-conflicts"])}</button>
       </span>
     </Show>
   );

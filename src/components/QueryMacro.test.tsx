@@ -1628,7 +1628,7 @@ describe("QueryMacro through query_parse + query_run", () => {
       current_page_input: true,
     }));
     const run = vi.spyOn(backend(), "queryRun").mockResolvedValue(emptyRun());
-    currentRouter().openJournals();
+    currentRouter().openRoute({ kind: "journals" });
     const { dispose } = mount(() => <Block id="query" />);
     try {
       // No routed page and no configured home: OG falls back to today.
