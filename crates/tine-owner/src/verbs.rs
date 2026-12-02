@@ -496,23 +496,19 @@ pub(crate) fn resolve_read_page(graph: &WholeGraph, name: &str) -> Result<PageId
 /// The journal day `date` names: today when absent, else `YYYY-MM-DD` (or
 /// `YYYY_MM_DD`), else a title in the graph's journal format.
 pub fn journal_day(b: &impl Binding, date: Option<&str>) -> Result<JournalDate, ErrorBody> {
-    let Some(date) = date.map(str::trim) else {
-        return Ok(JournalDate::today());
-    };
+    let date = date.map_or("today", str::trim);
     if date == "today" {
         return Ok(JournalDate::today());
     }
-    if let Some(day) = JournalDate::from_file_stem(date) {
-        return Ok(day);
-    }
-    let config = b.store().config();
-    config.journal_format().parse(date).ok_or_else(|| {
-        ErrorBody::new(
-            "bad-args",
-            format!("`{date}` is not a date (use YYYY-MM-DD)"),
-            false,
-        )
-    })
+    JournalDate::from_file_stem(date)
+        .or_else(|| b.store().config().journal_format().parse(date))
+        .ok_or_else(|| {
+            ErrorBody::new(
+                "bad-args",
+                format!("`{date}` is not a date (use YYYY-MM-DD)"),
+                false,
+            )
+        })
 }
 
 /// The byte bound of a preview, as the store's (`PREVIEW_MAX_BYTES`).

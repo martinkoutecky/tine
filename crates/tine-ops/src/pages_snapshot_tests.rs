@@ -1245,17 +1245,3 @@ fn a_hosted_rename_planned_before_a_config_change_replans() {
     drop(host);
     store.close();
 }
-
-#[test]
-fn busy_host_rename_keeps_its_existing_refusal_wording() {
-    let refusal = || tine_store::host_write::busy_refusal("the rename");
-    let err = crate::pages::rename_operation_error(refusal());
-    assert_eq!(err.kind(), io::ErrorKind::WouldBlock);
-    assert_eq!(
-        err.to_string(),
-        "Another rename of these pages is still finishing; try again in a moment."
-    );
-    // Other operation writers keep their existing refusal wording.
-    assert_eq!(tine_store::host_write::busy_refusal("the merge").to_string(),
-        "Tine is still finishing another change to these pages, so the merge did not start. Try again in a moment.");
-}

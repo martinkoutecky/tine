@@ -38,9 +38,9 @@ const RULE =
   + `\n`
   + `EXEMPLARS TO IMITATE (copy one of these, do not invent a third shape):\n`
   + `  • recognising a macro by NAME:   src/text/queryMacro.ts::isQueryMacroName\n`
-  + `                                   crates/tine-query/src/macro_text.rs::is_query_macro_name\n`
+  + `                                   crates/tine-query/src/macro_extent.rs::is_query_macro_name\n`
   + `  • finding macros in RAW source:  src/text/queryMacro.ts::queryMacroExtents\n`
-  + `                                   crates/tine-query/src/macro_text.rs::query_macro_extents\n`
+  + `                                   crates/tine-query/src/macro_extent.rs::query_macro_extents\n`
   + `  • WRITING a macro:               src/components/Macro.tsx::rewriteMacro (reads the authored name)\n`
   + `                                   src/text/queryMacroName.ts::QUERY_MACRO_SCAFFOLD (new empty macro)\n`
   + `\n`

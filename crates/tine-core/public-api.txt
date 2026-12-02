@@ -7,7 +7,6 @@ pub use tine_core::markdown_property_line -> lsdoc::markdown_property_line
 pub use tine_core::outline_kernel -> tine_outline::outline
 pub use tine_core::page_property_edit -> tine_outline::page_property_edit
 pub use tine_core::property_refs -> tine_outline::property_refs
-pub use tine_core::query_edn -> tine_query::query_edn
 pub use tine_core::tine_keys -> tine_outline::tine_keys
 pub mod tine_core::asset_refs
 pub fn tine_core::asset_refs::collect_asset_refs(&str, &mut std::collections::hash::set::HashSet<alloc::string::String>)
@@ -1179,16 +1178,6 @@ pub fn tine_core::projection::page_dto_document(&tine_core::model::PageDto, bool
 pub fn tine_core::projection::subtree_node_count(&tine_core::doc::DocBlock) -> usize
 pub fn tine_core::projection::visit_doc_runtime_ids<'a>(&'a [tine_core::doc::DocBlock], &str, impl core::ops::function::FnMut(&'a tine_core::doc::DocBlock, uuid::Uuid))
 pub mod tine_core::query
-pub use tine_core::query::FormFamily -> tine_query::macro_extent::FormFamily
-pub use tine_core::query::QUERY_SOURCE_MAX_BYTES -> tine_query::QUERY_SOURCE_MAX_BYTES
-pub use tine_core::query::is_advanced -> tine_query::is_advanced
-pub use tine_core::query::is_query_macro_name -> tine_query::macro_extent::is_query_macro_name
-pub use tine_core::query::macro_text -> tine_query::macro_text
-pub use tine_core::query::print -> tine_query::print
-pub use tine_core::query::query_macro_extents -> tine_query::macro_extent::query_macro_extents
-pub use tine_core::query::query_nesting_within_limit -> tine_query::query_nesting_within_limit
-pub use tine_core::query::query_source_within_limit -> tine_query::query_source_within_limit
-pub use tine_core::query::view -> tine_query::view
 pub mod tine_core::query::atom
 pub enum tine_core::query::atom::AtomFormat
 pub tine_core::query::atom::AtomFormat::Markdown

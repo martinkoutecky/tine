@@ -4,10 +4,10 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 use tine_core::block_regions::{self, Edit};
 use tine_core::model::{Format, PageDto};
-use tine_names::PageId;
+use tine_names::{PageId, Resolved};
 use tine_store::{EditKind, HostReadError, PageOperation};
 
-use crate::claimants::{named_rewrite_page, plan_view, Named};
+use crate::claimants::{named_rewrite_page, plan_view};
 use crate::handles::{block_at_mut, parse_handle, resolve_on};
 use crate::verbs::{check_uuid, not_found, parse, whole_graph, Binding};
 use crate::wire::{ok, ErrorBody};
@@ -35,7 +35,7 @@ pub(crate) fn create_named_page(slot: &impl Binding, args: &Value) -> Result<Val
     name_valid(&args.name)?;
     // Created under the whole graph's turn, in which the name is resolved again:
     // of two spellings of one new page the second finds the first (`page-exists`).
-    let (Named::New(id), Some(turn)) =
+    let (Resolved::Absent { id, .. }, Some(turn)) =
         write::creation_turn(slot, &whole_graph(slot)?, args.name.trim())?
     else {
         return Err(refused(
@@ -271,14 +271,7 @@ pub(crate) fn rename_named_page(slot: &impl Binding, args: &Value) -> Result<Val
                     page.as_ref(),
                     format!("{blocked}; nothing was renamed or merged"),
                 );
-            } else if let Some(check) =
-                tine_store::io_error::CheckRefused::of(&e)
-                    .cloned()
-                    .or_else(|| {
-                        tine_store::io_error::MergeRefused::of(&e)
-                            .and_then(|merge| merge.check_refused())
-                    })
-            {
+            } else if let Some(check) = tine_store::host_write::rewrite_check(&e) {
                 // The model's check of a file the rename would write (P2, P3),
                 // before renaming: `rename-refused`, with its message. Pending
                 // edits may already have been saved by the preparation flush.

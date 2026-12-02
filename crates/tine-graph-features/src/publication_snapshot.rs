@@ -73,12 +73,10 @@ impl HomePage {
     pub fn new(graph: &WholeGraph, pages: &[CorpusPage], name: &str) -> Result<Self, String> {
         let config = graph.config();
         let name = tine_core::doc::normalize_line_endings(name).replace('\n', " ");
-        let stem = tine_names::encode_page_name(&name, config.file_name_format);
-        let stem = if stem.len() + ".md".len() <= 255 {
-            stem
-        } else {
-            format!("export-{:x}", Sha256::digest(name.as_bytes()))
-        };
+        let mut leaf = tine_names::proposed_page_leaf(config, &name, tine_base::format::Format::Md);
+        if leaf.len() > 255 {
+            leaf = format!("export-{:x}.md", Sha256::digest(name.as_bytes()));
+        }
         let dir = Path::new(&config.pages_dir)
             .components()
             .map(|component| {
@@ -89,7 +87,7 @@ impl HomePage {
             })
             .collect::<Vec<_>>()
             .join("/");
-        let path = format!("{dir}/{stem}.md");
+        let path = format!("{dir}/{leaf}");
         if graph.publication_home_name_taken(&name)
             || pages.iter().any(|page| page.id.as_str() == path)
         {

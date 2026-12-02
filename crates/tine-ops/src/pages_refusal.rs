@@ -89,13 +89,7 @@ pub(super) fn unsaved_error(graph: &tine_store::WholeGraph, path: &str) -> io::E
         .iter()
         .find(|entry| physical(&entry.target).iter().any(|id| id.as_str() == path))
         .map_or(path, |entry| entry.name.as_str());
-    error(
-        io::ErrorKind::WouldBlock,
-        &format!(
-            "“{name}” has changes Tine could not save, and this rename would rewrite it. \
-             Save or discard those changes, then rename again."
-        ),
-    )
+    tine_store::host_write::rename_unsaved(name)
 }
 
 /// Save exactly `path` without an edit, using the normal save preparation and
@@ -114,7 +108,6 @@ pub fn save_page_unchanged(store: &Store, host: &PageHost, path: &str) -> io::Re
         std::slice::from_ref(&page),
         "the save",
         "page changed repeatedly during save",
-        tine_store::host_write::unsaved,
         || {
             let parsed = store.page(&page).map_err(store_error)?;
             let mut tx = store.page_plan(Some(tine_store::EditKind::SaveBlock));

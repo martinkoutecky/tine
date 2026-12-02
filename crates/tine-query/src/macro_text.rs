@@ -31,12 +31,11 @@
 
 use crate::ir::{Diagnostic, DiagnosticKind, Span};
 
-#[cfg(test)]
-use super::macro_extent::SCAN_WORK;
-pub use super::macro_extent::{
-    is_query_macro_name, query_macro_extent, query_macro_extents, FormFamily, MacroExtent,
-};
 use super::macro_extent::{page_ref_end, scan_braces, sql_quoted_end};
+pub use super::macro_extent::{query_macro_extent, MacroExtent};
+#[cfg(test)]
+use super::macro_extent::{query_macro_extents, SCAN_WORK};
+use super::FormFamily;
 
 // ---------------------------------------------------------------------------
 // C1 / W3 — the one `split_trailing_map`

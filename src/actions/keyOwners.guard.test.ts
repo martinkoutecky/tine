@@ -18,8 +18,7 @@ const otherControlQuestions = new Set([
   // Focus navigation.
   "components/focusableElements.ts", "mobileDrawers.ts", "transientLayers.ts", "components/QueryBuilder.tsx",
   // Whether a press hit an interactive control.
-  "components/RightSidebar.tsx", "components/SidebarFavorites.tsx", "components/CommentEntry.tsx",
-  "components/SheetGrid.tsx", "components/SheetTable.tsx", "sheet/pointerSelection.ts", "inpageFind.ts",
+  "components/CommentEntry.tsx", "inpageFind.ts",
 ]);
 
 function literal(node: ts.Node | undefined): string {
@@ -57,8 +56,9 @@ for (const path of readdirSync(sourceRoot, { recursive: true, encoding: "utf8" }
         && literal(node.initializer).split(/\s+/).includes("modal-overlay")) modalComponents.add(component);
     if (file !== "actions/keys.ts" && !otherControlQuestions.has(file)) {
       const value = literal(node);
+      const pointerControl = file === "actions/press.ts" && /\bbutton\b/.test(value);
       if (value === "isContentEditable" || (ts.isIdentifier(node) && node.text === "isContentEditable")
-          || (/\btextarea\b/i.test(value) && /\binput\b/i.test(value) && /\b(contenteditable|select)\b/i.test(value))) {
+          || (!pointerControl && /\btextarea\b/i.test(value) && /\binput\b/i.test(value) && /\b(contenteditable|select)\b/i.test(value))) {
         fieldClassifiers.push(file);
       }
     }

@@ -1,7 +1,6 @@
 //! One typed window boundary for rename and file-merge refusals. Other I/O
 //! failures retain their existing wire strings, including rollback failures.
 use tine_ops::pages;
-use tine_store::io_error::{CheckRefused, MergeRefused, RealizationError as M};
 
 #[derive(Debug, serde::Serialize)]
 #[serde(untagged)]
@@ -31,40 +30,12 @@ impl std::fmt::Display for RewriteError {
 
 impl RewriteError {
     pub(crate) fn of(error: std::io::Error) -> Self {
-        let refused = if let Some(check) = CheckRefused::of(&error) {
-            Some(
-                serde_json::json!({"kind":"checkRefused", "guarantee":check.guarantee, "file":check.file}),
-            )
-        } else if let Some(blocked) = pages::RenameBlocked::of(&error) {
+        let refused = if let Some(blocked) = pages::RenameBlocked::of(&error) {
             Some(serde_json::json!(blocked))
         } else if let Some(blocked) = pages::RewriteBlocked::of(&error) {
             Some(serde_json::json!(blocked))
-        } else if let Some(merge) = MergeRefused::of(&error) {
-            if let Some(check) = merge.check_refused() {
-                return Self::Refused {
-                    refused: serde_json::json!({
-                        "kind":"checkRefused", "guarantee":check.guarantee, "file":check.file
-                    }),
-                };
-            }
-            let kind = match &merge.reason {
-                M::HeaderChildren => Some("headerChildren"),
-                M::HiddenOccurrence => Some("hiddenOccurrence"),
-                M::SurvivorIdentity => Some("survivorIdentity"),
-                M::BodyLaw => Some("bodyLayout"),
-                M::IndentedBody => Some("indentedBody"),
-                M::DirectiveEscape => Some("directiveEscape"),
-                M::MissingNativeNameRange { declaration } => {
-                    return Self::Refused {
-                        refused: serde_json::json!({"kind":"aliasSpelling", "file":merge.file, "alias":declaration}),
-                    }
-                }
-                M::Trace(tine_core::text_trace::TraceError::TitleIdentity) => Some("titleIdentity"),
-                _ => None,
-            };
-            kind.map(|kind| serde_json::json!({"kind":kind, "file":merge.file}))
         } else {
-            None
+            tine_store::host_write::rewrite_refusal(&error)
         };
         match refused {
             Some(refused) => Self::Refused { refused },

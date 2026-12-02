@@ -2,6 +2,7 @@ import { touchPrimary } from "./inputCapability";
 import { isLongPressContextMenu } from "./render/longPress";
 import { isElementNode, isElementTag, isMouseEventValue } from "./windowRealm";
 import { textFieldOf } from "./actions";
+import { BLOCK_SURFACE_ATTR } from "./render/blockSurface";
 
 /** Desktop code editors with a caret offer the existing block actions; selected
  * text retains its native menu. Ordinary rows keep right-click, but on a
@@ -39,7 +40,6 @@ export function shouldOpenTextContextMenu(
  * query's results, an embed). A block-menu gesture inside it belongs to the
  * block row drawn there, or to nobody, never to the host (GH #726: a right
  * click on a query result opened the host's menu, so Cut deleted the query). */
-export const BLOCK_SURFACE_ATTR = "data-block-surface";
 const BLOCK_MENU_OWNER = `.block-main, .reference-excerpt-row, [${BLOCK_SURFACE_ATTR}]`;
 
 /** True when `row` (a block's own `.block-main`) is the nearest block-menu

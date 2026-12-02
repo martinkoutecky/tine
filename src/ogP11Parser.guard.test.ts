@@ -74,7 +74,7 @@ describe("OG-P11B one parser door", () => {
     const native = readFileSync("crates/tine-graph-features/src/render.rs", "utf8");
     const wasm = readFileSync("crates/lsdoc-wasm/src/lib.rs", "utf8");
     const live = readFileSync("src/render/beginQuery.ts", "utf8");
-    expect(native).toContain("tine_core::query_edn::inspect_begin_query(payload)");
+    expect(native).toContain("tine_query::query_edn::inspect_begin_query(payload)");
     expect(wasm).toContain("query_edn::inspect_begin_query(source)");
     expect(live).toContain('query_edn_json(container[1], "begin_query", "")');
     expect(native).not.toMatch(/fn (?:skip_edn_trivia|edn_\w+_end|parse_begin_query_map|unquote_begin_query_title|has_edn_keyword)\(/);

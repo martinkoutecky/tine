@@ -41,8 +41,8 @@ fn move_twin_checks_use_the_published_name_answerer() {
         .split("fn disk_twin(")
         .next()
         .unwrap();
-    assert!(twin.contains("self.store.move_claimant(&entry.name, entry.kind)"),
-        "I-12/I-25: a move consults the published identity index; exemplar store/snapshot.rs move_claimant");
+    assert!(twin.contains("self.store.indexed_claimant(&entry.name, entry.kind, None)"),
+        "I-12/I-25: a move consults the published identity index; exemplar store/snapshot.rs indexed_claimant");
     let snapshot = include_str!("../src/store/snapshot.rs");
     assert!(
         snapshot.contains("name_claimants(&snapshot.claimants, name, kind)"),

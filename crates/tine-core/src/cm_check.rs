@@ -23,7 +23,7 @@ use std::sync::Arc;
 
 use crate::model::Format;
 use tine_config::FileNameFormat;
-use tine_query::macro_text::FormFamily;
+use tine_query::FormFamily;
 
 mod observe;
 pub(crate) use observe::observe_with_readings;

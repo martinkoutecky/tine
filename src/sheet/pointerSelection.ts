@@ -2,17 +2,13 @@ import type { SheetCellCtx } from "./context";
 import { graphOwner } from "../owned";
 import { extendCellSelectionTo, setCellRangeSelection, setCellSel } from "./selection";
 import { isElementNode, windowOf } from "../windowRealm";
+import { primaryPress, sheetControlAt } from "../actions";
 
 const DRAG_THRESHOLD_PX = 4;
-const INTERACTIVE_SELECTOR = "textarea, input, select, button, a, [contenteditable='true']";
 
 export function sheetGridIdFromEventTarget(target: EventTarget | null): string | null {
   const el = isElementNode(target) ? target.closest("[data-sheet-grid-id]") as HTMLElement | null : null;
   return el?.dataset.sheetGridId ?? null;
-}
-
-export function isSheetPointerInteractive(target: EventTarget | null): boolean {
-  return isElementNode(target) && !!target.closest(INTERACTIVE_SELECTOR);
 }
 
 export function sheetCellFromEventTarget(target: EventTarget | null, gridId: string): SheetCellCtx | null {
@@ -33,8 +29,7 @@ export function sheetCellFromEventTarget(target: EventTarget | null, gridId: str
 }
 
 export function beginCellPointerSelection(e: PointerEvent, gridId: string, click?: (cell: SheetCellCtx) => void): boolean {
-  if (e.button !== 0 || e.ctrlKey || e.metaKey || e.altKey) return false;
-  if (isSheetPointerInteractive(e.target)) return false;
+  if (!primaryPress(e) || sheetControlAt(e.target)) return false;
   const anchor = sheetCellFromEventTarget(e.target, gridId);
   if (!anchor) return false;
 

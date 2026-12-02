@@ -21,8 +21,6 @@
 
 use serde::{Deserialize, Serialize};
 
-pub use super::macro_names::QUERY_MACRO_NAMES;
-
 /// A source span, in UTF-16 code units into the ORIGINAL source text.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Span {
@@ -922,14 +920,13 @@ pub(crate) enum CapsuleError {
 pub(crate) fn decode_raw_hex(
     kind: &str,
     hex: &str,
-    max_bytes: usize,
 ) -> Result<(DiagnosticKind, String), CapsuleError> {
     let kind = DiagnosticKind::from_capsule_name(kind).ok_or(CapsuleError::UnknownKind)?;
     if hex.len() % 2 != 0 {
         return Err(CapsuleError::NotHex);
     }
     // Size first: the byte count is `hex.len() / 2` before a single byte exists.
-    if hex.len() / 2 > max_bytes {
+    if hex.len() / 2 > crate::QUERY_SOURCE_MAX_BYTES {
         return Err(CapsuleError::TooLarge);
     }
     let digits = hex.as_bytes();
@@ -1318,12 +1315,6 @@ impl ExecutionContext {
     /// that needs it stays unsupported (§4.4).
     pub fn none() -> ExecutionContext {
         ExecutionContext::default()
-    }
-
-    pub fn on_page(page: impl Into<String>) -> ExecutionContext {
-        ExecutionContext {
-            current_page: Some(page.into()),
-        }
     }
 }
 

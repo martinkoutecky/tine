@@ -9,7 +9,7 @@ import { shouldOpenTextContextMenu } from "../contextMenuPolicy";
 import { observeNear, unobserveNear } from "../lazyObserve";
 import { LiveRefGroup } from "./LiveRefGroup";
 import { requestFrame } from "../windowRealm";
-import { bindOutlineSelection, createOutlineOwner } from "../outlineSelectionTarget";
+import { bindOutlineSelection, createOutlineOwner } from "../actions";
 import { registerQueryResultList, type QueryResultList } from "../collapseCommandSurface";
 
 interface QueryGroupProps { group: () => RefGroup | undefined; flat?: boolean; showBreadcrumb?: boolean; showPage?: boolean; /** The query block these results belong to (GH #792). */ hostBlockId?: string; bulkFold?: { n: number; collapsed: boolean; epochs: ReadonlyMap<string, number> }; resultList?: QueryResultList }

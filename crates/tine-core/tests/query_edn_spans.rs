@@ -161,7 +161,7 @@ fn malformed_ambiguous_or_deep_options_refuse() {
 #[test]
 fn native_macro_printer_refuses_unreadable_options() {
     use tine_query::ir::DiagnosticKind;
-    use tine_query::macro_text::{macro_safe, FormFamily};
+    use tine_query::{macro_text::macro_safe, FormFamily};
     // TQL's lexical boundary locates the malformed trailing map; the same
     // shared reader then refuses it at native macro serialization.
     let error = macro_safe("@block {:title \"\\q\"}", FormFamily::Tql).unwrap_err();

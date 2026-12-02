@@ -1538,9 +1538,7 @@ impl Store {
             // other days, which do not hold this one. The lookup also works
             // before Ready and after a contained load failure, without
             // waiting or reading journal bodies.
-            if let Some(entry) =
-                (self.day_claimants(&title).into_iter()).find(|entry| entry.date_key == Some(day.0))
-            {
+            if let Some(entry) = self.indexed_claimant(&title, PageKind::Journal, Some(day)) {
                 return PageId::from(self.graph.rel_path(&entry.path));
             }
         }
@@ -2904,7 +2902,7 @@ impl WholeGraph {
     ///
     /// Execute one simple or advanced query macro over this stable view.
     /// This entry carries no page context, so `:current-page` has no binding
-    /// here; the IR path binds it through `ExecutionContext::on_page`. A simple
+    /// here; the IR path binds it through `ExecutionContext::current_page`. A simple
     /// source above 64 KiB or 128 parenthesis levels returns
     /// `QueryError::Parse`; advanced unsupported clauses appear in its
     /// diagnostics. Exceeding 20,000 rows or 32 MiB returns

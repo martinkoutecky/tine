@@ -77,7 +77,7 @@ fn count_page(doc: &tine_core::doc::Document) -> PageCounts {
         counts.properties += projection.properties().len() as u64;
         let raw = block.raw();
         if raw.contains("{{") {
-            counts.queries += tine_query::macro_text::query_macro_extents(raw).len() as u64;
+            counts.queries += tine_query::query_macro_extents(raw).len() as u64;
         }
         stack.extend(block.children.iter().map(|child| (child, depth + 1)));
     }

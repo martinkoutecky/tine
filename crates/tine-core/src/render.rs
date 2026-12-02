@@ -69,7 +69,7 @@ pub fn parse_inline_bounded(text: &str, format: &str) -> Option<Vec<lsdoc::ast::
 /// configuration. The empty result means the renderer can look up the name.
 /// O(name bytes).
 pub fn builtin_macro(name: &str) -> &'static str {
-    if crate::query::is_query_macro_name(name.trim_end_matches('}')) {
+    if tine_query::is_query_macro_name(name.trim_end_matches('}')) {
         return "query";
     }
     for (prefix, kind) in [

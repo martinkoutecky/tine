@@ -200,5 +200,5 @@
       []
     ]
   ],
-  "comment": "Query `tine.col-aggregates` value golden (I-12). Rust: tine_core::query::view::parse_col_aggregates (authoritative). TS: sheet/aggregate.ts decodeAggregateSegment(segment, \"query\") over value.split(\";\"). Both suites read this file. Each case: [value, [[field, fn], ...]] (a bare count has field \"\")."
+  "comment": "Query `tine.col-aggregates` value golden (I-12). Rust: tine_query::view::parse_col_aggregates (authoritative). TS: sheet/aggregate.ts decodeAggregateSegment(segment, \"query\") over value.split(\";\"). Both suites read this file. Each case: [value, [[field, fn], ...]] (a bare count has field \"\")."
 }

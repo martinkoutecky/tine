@@ -1,4 +1,7 @@
+OutlineBlankOwner  # why: the layout's blank-outline registration context; batch-crate-wactions-G
 OutlineSelectionTarget
+bindLiveOutlineSelection  # why: publishes a live selection scope for a bound blank outline; batch-crate-wactions-G
+bindOutlineSelection  # why: registers the outline shell for blank presses; batch-crate-wactions-G
 blankOutlineSelection
 cellIsInLegacyRange  # why: which grid cells draw as a range, accepting unscoped selections; moved from src/sheet/selection.ts beside the cell selection; batch-crate-wactions-2b
 cellIsInRange  # why: which grid cells draw as inside the selected range; moved from src/sheet/selection.ts; batch-crate-wactions-2b
@@ -7,6 +10,7 @@ cellOwner  # why: the edit owner key of a cell, whose edits keep the cell select
 cellSel  # why: which grid cells are selected, moved from src/sheet/selection.ts beside the block selection; batch-crate-wactions-2
 clearCellSelection  # why: clears the cell selection; the sheet's clears call it; batch-crate-wactions-2
 clearSelection
+createOutlineOwner  # why: identifies an outline even while its roots are cold; batch-crate-wactions-G
 cycleSelectionTasks
 deleteSelection
 editorCommandFor  # why: which editor command a key names, for the two editors and the grid's cell keys; moved from src/keybindings.ts; batch-crate-wactions-3
@@ -27,10 +31,13 @@ matchesCommand  # why: whether a key names a command; moved from src/keybindings
 mergeSelection
 moveSelection
 moveSelectionItems
+movedPastOutlinePress  # why: outline edit drags and blank hits use the same movement threshold; batch-crate-wactions-G
 outdentSelection
 outlinedGridSelectionId  # why: the grid block the block selection last started on, moved from src/sheet/selection.ts; batch-crate-wactions-2
 ownSelectionSurface
 paneSurface  # why: the one spelling of the selection surface key of a pane's outline; batch-crate-wactions-1
+primaryPress  # why: shares the primary gesture's modifier rule with sheet presses; batch-crate-wactions-G
+registerOutlineBlankZone  # why: registers layout as empty space in its outline; batch-crate-wactions-G
 replaceCellSelection  # why: re-anchors the cell selection after a sort without a transition (sheet rebase); batch-crate-wactions-2
 resetCellSelection  # why: graph-switch reset of the cell selection and the outlined grid; batch-crate-wactions-2
 selectBlock
@@ -42,7 +49,12 @@ selectionMarkdown
 selectionScope
 setKeybindingsSuspended  # why: pauses the ladder while Settings records a binding; moved from src/keybindings.ts; batch-crate-wactions-3b
 setSelectionHeading
+sheetControlAt  # why: says when a sheet control keeps the pointer; batch-crate-wactions-G
 shortcutBindingsConflict  # why: whether two bindings collide under the dispatcher's normalization; moved from src/keybindings.ts; batch-crate-wactions-3
+sidebarControlAt  # why: says when a sidebar control keeps the pointer; batch-crate-wactions-G
 singleSelectedId
+takeBulletPress  # why: routes a bullet press to an outline drag or holds it for zoom; batch-crate-wactions-G
+takePreviewPress  # why: takes the preview gesture when it belongs to source reveal; batch-crate-wactions-G
+takeTextPress  # why: routes rendered text presses to edit or their nested surface; batch-crate-wactions-G
 textFieldOf  # why: the text field owning a target, for window keys, context menus, paste and typing diagnostics; batch-crate-wactions-K
 topSelected

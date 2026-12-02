@@ -32,7 +32,7 @@ use crate::ir::{
     Anchor, Attr, CmpOp, Diagnostic, DiagnosticKind, Filter, Leaf, Quant, Query, Rel, SortDir,
     Source, Value, ViewSettings,
 };
-use crate::macro_text::{self, FormFamily};
+use crate::{macro_text, FormFamily};
 
 /// The four printed forms of a query (§4.3, §7.1).
 ///

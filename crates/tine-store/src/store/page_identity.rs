@@ -1,6 +1,25 @@
 //! Store page identity and validated OS path handoff.
 
 use super::*;
+use tine_names::{claims::ClaimLookup, NameRead};
+
+impl NameRead for crate::model::Graph {
+    fn name_bucket(&self, lookup: &ClaimLookup<'_>) -> Vec<PageEntry> {
+        // A day named only by a title needs the pages preamble listing.
+        // Its dated rows belong to the journal bucket even when they are
+        // discovered by the pages walk.
+        match lookup.day {
+            Some(_) => self.both_name_buckets(&lookup.name),
+            None => self.find_claimants(&lookup.name, lookup.kind),
+        }
+    }
+
+    fn both_name_buckets(&self, name: &str) -> Vec<PageEntry> {
+        let mut entries = self.find_claimants(name, PageKind::Page);
+        entries.extend(self.find_claimants(name, PageKind::Journal));
+        entries
+    }
+}
 
 // File ids are slash-separated, already validated lexical paths. Test the
 // component boundary without allocating a directory prefix on every read.
@@ -32,33 +51,11 @@ impl Store {
     ) -> Result<Option<PageRead>, StoreError> {
         // The ready view's lookup rule, without reclassifying the file.
         let lookup = claims::claim_lookup(&self.graph.current_journal_format(), name, kind);
-        let held = |kind| {
-            (self.graph.find_claimants(&lookup.name, kind).into_iter())
-                .find(|entry| lookup.holds(entry))
-        };
-        // A day a pages file's `title::` names (CM-DAYFILE) is read only by
-        // the pages listing; a journals listing keeps the rows it found.
-        if lookup.day.is_some() {
-            self.graph.find_claimants(&lookup.name, PageKind::Page);
-        }
-        let journals_dir = &self.graph.current_config().journals_dir;
-        // A name that is no day is one identity across both kinds (a
-        // journals-directory file whose name is no date, SPEC §2.1).
-        let entry = held(lookup.kind).and_then(|_| {
-            [PageKind::Page, PageKind::Journal]
-                .into_iter()
-                .filter(|kind| lookup.day.is_none() || *kind == PageKind::Journal)
-                .filter_map(held)
-                .min_by(|a, b| tine_names::compare_page_claimants(journals_dir, a, b))
-        });
-        let Some(entry) = entry else {
-            return Ok(None);
-        };
-        let id = PageId::from(self.graph.rel_path(&entry.path));
-        match self.page(&id) {
-            Ok(read) => Ok(Some(read)),
+        let config = self.graph.current_config();
+        let id = tine_names::opening_file(self.graph.as_ref(), &config.journals_dir, &lookup);
+        match id.map(|id| self.page(&id)).transpose() {
             Err(StoreError::NotFound(_)) => Ok(None),
-            Err(error) => Err(error),
+            result => result,
         }
     }
 

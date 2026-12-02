@@ -120,15 +120,6 @@ pub fn edit_title(source: &str, title: &str) -> Option<String> {
     ))
 }
 
-pub(crate) fn read_option<T>(
-    source: &str,
-    key: &str,
-    select: impl FnOnce(&Form) -> T,
-) -> Option<T> {
-    let forms = edn::forms(source, Mode::Query, date_token)?;
-    option_form(option_pairs(&forms), key.strip_prefix(':')?).map(select)
-}
-
 fn option_pairs(forms: &[Form]) -> &[Form] {
     match forms {
         [form] if form.kind == Kind::Map => &form.children,
@@ -237,21 +228,20 @@ pub(crate) fn display_keeps_children(source: &str) -> bool {
     !source.is_empty() && map(source).is_some_and(|form| keeps_children(&form.children))
 }
 
-/// Whether an authored advanced-query source *declares* the option `key`
-/// (for example `:result-transform`): either as a direct entry of a map form
+/// Whether an authored advanced-query source declares `:result-transform`
+/// as a direct entry of a map form
 /// (`{:query [..] :result-transform (fn ..)}`) or as a top-level keyword
 /// followed by its value (`[:find ..] :inputs [..] :result-transform (fn ..)`).
 /// A mention inside a string, a comment, a `#_` discard or the query vector is
 /// not a declaration (I-12: the EDN owner decides, not a substring). Unreadable
 /// EDN declares nothing. O(source bytes).
-pub(crate) fn declares_option(source: &str, key: &str) -> bool {
+pub(crate) fn declares_result_transform(source: &str) -> bool {
     let Some(forms) = edn::forms(source, Mode::QuerySyntax, date_token) else {
         return false;
     };
-    let key = key.strip_prefix(':');
     option_pairs(&forms)
         .chunks(2)
-        .any(|pair| key.is_some() && pair[0].keyword() == key)
+        .any(|pair| pair[0].keyword() == Some("result-transform"))
 }
 
 /// An EDN query stream's final map, only when another form precedes it.

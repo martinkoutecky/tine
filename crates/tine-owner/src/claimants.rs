@@ -20,31 +20,26 @@ pub fn plan_view(slot: &impl Binding) -> Result<tine_store::PlanView, ErrorBody>
         .map_err(|e| graph_load_failed(slot.log(), e))
 }
 
-/// The page a write names: unlike a read's
-/// preferred claimant, a write never chooses among twins. Several files
+/// The claimant of a name for a write that needs an existing page. Unlike a
+/// read's preferred claimant, a write never chooses among twins. Several files
 /// claiming `name` (or several pages declaring it as an alias) refuse
 /// `ambiguous`, naming every file, and nothing is written. In-scope threat:
 /// sync delivery or an external editor leaving two files that claim one name
 /// (a sync conflict copy, a case twin, a `title::` collision); writing the
 /// owner silently edits one twin while the agent never learns of the other.
-/// `None`: nothing claims the name. The claimants are the store's answer
-/// (`Resolved::Existing { id, others, .. }`), never a second computation.
-fn write_claimant(
+pub fn resolve_write_page(
     slot: &impl Binding,
     graph: &WholeGraph,
     name: &str,
-) -> Result<Option<PageId>, ErrorBody> {
-    let Some((candidates, alias)) = claimed(slot, graph, name) else {
-        return Ok(None);
-    };
-    Named::Claimed { candidates, alias }.page(name).map(Some)
-}
-
-/// The claimants of `name` for a write: as a page, else as a journal day.
-fn claimed(slot: &impl Binding, graph: &WholeGraph, name: &str) -> Option<(Vec<PageId>, bool)> {
-    claimants(lookup(slot, graph, name, false))
-        .or_else(|_| claimants(lookup(slot, graph, name, true)))
-        .ok()
+) -> Result<PageId, ErrorBody> {
+    let mut resolved = lookup(slot, graph, name, false);
+    if matches!(resolved, Resolved::Absent { .. }) {
+        resolved = lookup(slot, graph, name, true);
+    }
+    if matches!(resolved, Resolved::Absent { .. }) {
+        return Err(not_found(format!("no page is named `{name}`")));
+    }
+    write_target(resolved, name)
 }
 
 /// The rewrite owner's file selection in the CLI's reply vocabulary.
@@ -67,52 +62,25 @@ fn lookup(slot: &impl Binding, graph: &WholeGraph, name: &str, journal: bool) ->
     graph.resolve(name, journal)
 }
 
-/// The files or alias owners that claim a name, and whether they are alias
-/// owners; `Err` with the id a new page would get when nothing does.
-fn claimants(resolved: Resolved) -> Result<(Vec<PageId>, bool), PageId> {
+/// Admit the name resolver's sole owner or proposed file for a write.
+pub(crate) fn write_target(resolved: Resolved, name: &str) -> Result<PageId, ErrorBody> {
     match resolved {
-        Resolved::Existing { id, mut others, .. } => {
+        Resolved::Existing { id, mut others, .. } if !others.is_empty() => {
             others.insert(0, id);
-            Ok((others, false))
+            Err(several_claimants(name, &others, false))
         }
-        Resolved::Alias { owners, .. } => Ok((owners, true)),
-        Resolved::Absent { id, .. } => Err(id),
-    }
-}
-
-/// What a name means to a command that creates its page when nothing claims
-/// it (`add --page`, `page create`).
-pub enum Named {
-    /// The files or alias owners that claim the name.
-    Claimed {
-        candidates: Vec<PageId>,
-        alias: bool,
-    },
-    /// Nothing claims it: the id the page created by this name gets.
-    New(PageId),
-}
-
-impl Named {
-    /// The page a write to this name lands in; several claimants refuse
-    /// `ambiguous` (CLI-DUPNAME).
-    pub(crate) fn page(self, name: &str) -> Result<PageId, ErrorBody> {
-        match self {
-            Named::New(id) => Ok(id),
-            Named::Claimed {
-                mut candidates,
-                alias,
-            } => {
-                if candidates.len() > 1 {
-                    return Err(several_claimants(name, &candidates, alias));
-                }
-                Ok(candidates.pop().expect("a claimed name has a claimant"))
-            }
+        Resolved::Alias { owners, .. } if owners.len() > 1 => {
+            Err(several_claimants(name, &owners, true))
         }
+        Resolved::Alias { mut owners, .. } => {
+            Ok(owners.pop().expect("a claimed name has a claimant"))
+        }
+        Resolved::Existing { id, .. } | Resolved::Absent { id, .. } => Ok(id),
     }
 }
 
 /// What `name` names for a command that creates its page when nothing claims
-/// it: the claimants [`write_claimant`] finds, or the id the new page gets. A
+/// it: the claimants the lookup finds, or the id the new page gets. A
 /// name that is a date in the graph's journal format, claimed by nothing,
 /// creates that day's journal, as the app opens `[[name]]`
 /// (`JournalFormat::absent_link_is_journal`, the rule `WholeGraph::link_target`
@@ -122,38 +90,23 @@ impl Named {
 /// answers it. Cost: one lookup when a page, file or alias claims the name;
 /// else the journal format's date check, and for a date one more lookup, of
 /// the day's journal.
-pub(crate) fn named_page(slot: &impl Binding, graph: &WholeGraph, name: &str) -> Named {
-    let id = match claimants(lookup(slot, graph, name, false)) {
-        Ok((candidates, alias)) => return Named::Claimed { candidates, alias },
-        Err(id) => id,
-    };
-    if !slot
-        .store()
-        .config()
-        .journal_format()
-        .absent_link_is_journal(name)
+pub(crate) fn named_page(slot: &impl Binding, graph: &WholeGraph, name: &str) -> Resolved {
+    let resolved = lookup(slot, graph, name, false);
+    if matches!(resolved, Resolved::Absent { .. })
+        && slot
+            .store()
+            .config()
+            .journal_format()
+            .absent_link_is_journal(name)
     {
-        return Named::New(id);
+        return lookup(slot, graph, name, true);
     }
-    match claimants(lookup(slot, graph, name, true)) {
-        Ok((candidates, alias)) => Named::Claimed { candidates, alias },
-        Err(day) => Named::New(day),
-    }
-}
-
-/// The claimant of a name for a write that needs an existing page.
-pub fn resolve_write_page(
-    slot: &impl Binding,
-    graph: &WholeGraph,
-    name: &str,
-) -> Result<PageId, ErrorBody> {
-    write_claimant(slot, graph, name)?
-        .ok_or_else(|| not_found(format!("no page is named `{name}`")))
+    resolved
 }
 
 /// The journal file a write to `day` lands in; a day several files claim
 /// (a Markdown and an Org file, a sync conflict copy) refuses as a page name
-/// does ([`write_claimant`]).
+/// does ([`resolve_write_page`]).
 pub(crate) fn journal_write_page(
     slot: &impl Binding,
     graph: &WholeGraph,

@@ -7,7 +7,7 @@
 
 use super::ir::{Field, SortDir};
 use super::sort::SortDecor;
-use crate::query_edn::{self, Form, Kind};
+use crate::query_edn::{Form, Kind};
 use tine_base::edn::Edn;
 
 #[derive(Clone, Copy, Debug)]
@@ -172,11 +172,6 @@ impl Transform {
 /// attributes: priority, scheduled, deadline, content. Defaults may be nil,
 /// a same-type scalar (string / safe integer), or another same-type supported
 /// `get` on that row. Unknown keys, code or comparators refuse the entire form.
-/// Cost O(source bytes), using the bounded, comment-aware EDN reader.
-pub fn advanced_result_sort(src: &str) -> Option<AdvancedResultSort> {
-    query_edn::read_option(src, ":result-transform", result_sort_form)?
-}
-
 pub(super) fn result_sort_form(form: &Form) -> Option<AdvancedResultSort> {
     let reader = Transform;
     let (result, body) = reader.lambda(form)?;

@@ -18,7 +18,7 @@ import { markerLabelClickable, queryMacroExtent, type MacroExtent, isQueryMacroN
 import { logbookInfo, type LogbookInfo } from "../logbook";
 import { annotationInfo } from "../editor/annotation";
 import { AnnotationBody } from "./AnnotationBody";
-import { forbidsEditEntry, pressBelongsToQueryResults } from "../editor/editTargets";
+import { takeTextPress } from "../actions";
 import { blockBackgroundColor } from "../blockColors";
 import { isQuarantined, parseBlock, parserReady, soleBlockMacro } from "../render/parse";
 import { beginEditGesture, renderedClickOffset } from "./blockGestures";
@@ -123,12 +123,8 @@ function RenderedContent(props: {
   // continuing the gesture within the block selects editor text, while crossing
   // into another block escalates to outline selection (see beginEditGesture).
   const onMouseDown = (e: MouseEvent) => {
-    if (e.button !== 0 || e.ctrlKey || e.metaKey || e.altKey) return;
     if (readOnly()) return; // read-only org page — never enter the editor
-    if (forbidsEditEntry(e)) return;
-    // GH #1000: a press in a query's results opens nothing and stays here, without the default (no text range forms)
-    if (pressBelongsToQueryResults(e)) { e.preventDefault(); e.stopPropagation(); return; }
-    e.stopPropagation(); // keep the row wrapper from arming a second gesture
+    if (!takeTextPress(e)) return;
     beginEditGesture(
       e,
       props.id,

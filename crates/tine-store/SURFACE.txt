@@ -646,7 +646,7 @@ fn store::WholeGraph::page_icons
 fn store::WholeGraph::property_facets
 fn store::WholeGraph::templates
 
-## Page host (ceiling: 71)
+## Page host (ceiling: 74)
 # GH #1041 (64 -> 65): `wait_departure`, the barrier a window waits at when it
 # leaves this graph for another (src-tauri page_commands.rs). `wait_published`
 # cannot answer it with a parameter and keep its own promise: its `Applied`
@@ -784,10 +784,14 @@ enum page_host::HostReadError
 fn host_write::operation
 fn host_write::plan
 fn host_write::pages
-fn host_write::unsaved
-struct host_write::Busy
-# test-oracle: the rename's busy wording test builds a host's Busy refusal without a busy host
-fn host_write::busy_refusal
+# Refusal map (71 -> 74): feature refusals retain typed input and busy causes. The callers own page
+# labels and the command envelope. The store projects its rewrite checks.
+fn host_write::rename_busy
+fn host_write::rename_refusal
+fn host_write::rename_unsaved
+fn host_write::rewrite_check
+fn host_write::rewrite_refusal
+fn host_write::unsaved_page
 # SB1-ACCEPT2 merge with SB2-DIAG: both branches added one re-export (13 -> 14).
 ## Re-exports (ceiling: 17)
 # The page and file identity types moved to tine-names (18 -> 17).

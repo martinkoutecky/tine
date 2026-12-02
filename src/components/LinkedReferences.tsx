@@ -24,7 +24,7 @@ import { createMembershipResource, groupsContainEdit } from "../resultMembership
 import { activeSurface } from "../editorController";
 import { navigationName } from "../pageIndex";
 import { readPageProperty, setPageProperty } from "../document";
-import { bindOutlineSelection, createOutlineOwner, registerOutlineBlankZone } from "../outlineSelectionTarget";
+import { bindOutlineSelection, createOutlineOwner, registerOutlineBlankZone } from "../actions";
 import { parseReferenceFilters, writeReferenceFilters } from "../referenceFilters";
 import { referenceKey, referenceRevision, registerUnlinkedReader } from "../referenceKeys";
 import { createCollapsedRevision } from "../collapsedRevision";
