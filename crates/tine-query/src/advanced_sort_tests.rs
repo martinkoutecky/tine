@@ -99,11 +99,16 @@ fn gh852_one_unknown_key_or_default_refuses_the_whole_query() {
 
 #[test]
 fn gh852_keys_match_og_nil_numeric_raw_utf16_and_stable_order() {
-    use super::advanced_sort::{advanced_result_sort, AdvancedSortRow};
+    use super::advanced_sort::AdvancedSortRow;
     use super::sort::compare_sort_decorations;
+    let today = JournalDate::from_ordinal(20261105);
     let sort_rows = |transform: &str, rows: &[AdvancedSortRow<'_>]| {
-        let src = format!("{{:result-transform {transform}}}");
-        let sort = advanced_result_sort(&src).unwrap();
+        let src = format!(
+            "{{:query [:find (pull ?h [*]) :where [?h :block/marker \"TODO\"]] :result-transform {transform}}}"
+        );
+        let (query, _) = parse_query_input(&src, QueryInput::Advanced, today, &());
+        let resolved = resolve_for_execution(&query, &ExecutionContext::none(), today);
+        let sort = resolved.advanced_sort().unwrap();
         let mut decorated: Vec<_> = rows
             .iter()
             .enumerate()

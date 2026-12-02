@@ -89,8 +89,9 @@ use crate::query::registry::Registry;
 use tine_query::ir::{
     Attr, CmpOp, DiagnosticKind, Filter, Quant, Query, Rel, Source, ViewSettings,
 };
-use tine_query::macro_text::{macro_safe, query_macro_extent, recognizable_macro, FormFamily};
+use tine_query::macro_text::{macro_safe, query_macro_extent, recognizable_macro};
 use tine_query::print::{query_print, PrintDialect};
+use tine_query::FormFamily;
 
 /// The TQL pane parse, through the language's public entry (TQL reads no day).
 fn parse_tql(source: &str, registry: &Registry) -> (Query, ViewSettings) {
@@ -826,7 +827,9 @@ fn resolution_replaces_the_provisional_inspection_diagnostic() {
     );
     let resolved = tine_query::resolve_for_execution(
         &query,
-        &tine_query::ir::ExecutionContext::on_page("Beta"),
+        &tine_query::ir::ExecutionContext {
+            current_page: Some("Beta".into()),
+        },
         JournalDate::today(),
     );
     assert!(
@@ -855,7 +858,9 @@ fn og_and_tql_resolve_to_themselves_with_an_empty_report() {
         let (query, _) = parse_query_text(text, dialect, JournalDate::today());
         let resolved = tine_query::resolve_for_execution(
             &query,
-            &tine_query::ir::ExecutionContext::on_page("Anywhere"),
+            &tine_query::ir::ExecutionContext {
+                current_page: Some("Anywhere".into()),
+            },
             JournalDate::today(),
         );
         assert_eq!(resolved.query().filter, query.filter, "{text}");

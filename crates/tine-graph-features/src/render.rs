@@ -1018,8 +1018,8 @@ fn inspect_begin_query(raw: &str, blocks: &[Block]) -> Option<BeginQueryInspecti
     if !is_query_body(blocks) {
         return Some(BeginQueryInspection::Unsupported);
     }
-    Some(match tine_core::query_edn::inspect_begin_query(payload) {
-        tine_core::query_edn::BeginQueryMatch::Supported {
+    Some(match tine_query::query_edn::inspect_begin_query(payload) {
+        tine_query::query_edn::BeginQueryMatch::Supported {
             title,
             query,
             keeps_block_children,
@@ -1028,7 +1028,7 @@ fn inspect_begin_query(raw: &str, blocks: &[Block]) -> Option<BeginQueryInspecti
             query,
             keeps_block_children,
         }),
-        tine_core::query_edn::BeginQueryMatch::Unsupported { .. } => {
+        tine_query::query_edn::BeginQueryMatch::Unsupported { .. } => {
             BeginQueryInspection::Unsupported
         }
     })
@@ -1237,16 +1237,16 @@ fn render_query_with_title(
     ctx: &Ctx,
     depth: u8,
 ) -> String {
-    if !tine_core::query::query_source_within_limit(src) {
+    if !tine_query::query_source_within_limit(src) {
         return format!(
             "<div class=\"query query-too-large\">Query source exceeds the {} KiB publication limit.</div>",
-            tine_core::query::QUERY_SOURCE_MAX_BYTES / 1024
+            tine_query::QUERY_SOURCE_MAX_BYTES / 1024
         );
     }
-    if !tine_core::query::query_nesting_within_limit(src) {
+    if !tine_query::query_nesting_within_limit(src) {
         return "<div class=\"query query-too-large\">Query nesting is too deep to publish safely.</div>".to_string();
     }
-    let is_advanced = tine_core::query::is_advanced(src);
+    let is_advanced = tine_query::is_advanced(src);
     let dialect = if tql {
         QueryTextDialect::MacroTql
     } else {

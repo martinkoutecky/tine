@@ -59,7 +59,7 @@ pub fn page_identity_key(name: &str) -> String {
 /// Native group-field grammar: O(value bytes), no I/O; invalid tokens return null.
 #[wasm_bindgen]
 pub fn canonical_group_field(value: &str) -> Option<String> {
-    tine_core::query::view::canonical_group_token(value).map(str::to_owned)
+    tine_query::view::canonical_group_token(value).map(str::to_owned)
 }
 
 /// The colour declarations each note `style` keeps in rendered output ("" if
@@ -916,16 +916,18 @@ pub fn query_edn_json(source: &str, operation: &str, value: &str) -> String {
             tine_base::edn::observe(source, operation)
         }
         "begin_query" => {
-            serde_json::to_string(&tine_core::query_edn::inspect_begin_query(source)).unwrap()
+            serde_json::to_string(&tine_query::query_edn::inspect_begin_query(source)).unwrap()
         }
-        "options" => serde_json::to_string(&tine_core::query_edn::options(source)).unwrap(),
-        "title" => serde_json::to_string(&tine_core::query_edn::edit_title(source, value)).unwrap(),
-        "read" => serde_json::to_string(&tine_core::query_edn::read(source)).unwrap(),
+        "options" => serde_json::to_string(&tine_query::query_edn::options(source)).unwrap(),
+        "title" => {
+            serde_json::to_string(&tine_query::query_edn::edit_title(source, value)).unwrap()
+        }
+        "read" => serde_json::to_string(&tine_query::query_edn::read(source)).unwrap(),
         "image_meta" => {
             serde_json::to_string(&tine_base::edn::read_image_metadata(source)).unwrap()
         }
         "split" => {
-            serde_json::to_string(&tine_core::query_edn::split_trailing_map(source)).unwrap()
+            serde_json::to_string(&tine_query::query_edn::split_trailing_map(source)).unwrap()
         }
         "quote" => serde_json::to_string(&tine_base::edn::quote(source)).unwrap(),
         "unquote" => serde_json::to_string(&tine_base::edn::read_string(source)).unwrap(),
@@ -937,13 +939,13 @@ pub fn query_edn_json(source: &str, operation: &str, value: &str) -> String {
 /// JSON offsets are UTF-8 bytes. Unterminated candidates are omitted.
 #[wasm_bindgen]
 pub fn query_macro_extents_json(raw: &str) -> String {
-    serde_json::to_string(&tine_core::query::query_macro_extents(raw)).unwrap()
+    serde_json::to_string(&tine_query::query_macro_extents(raw)).unwrap()
 }
 
 /// Whether a parser-tokenized macro name is a query; O(name bytes), no I/O.
 #[wasm_bindgen]
 pub fn is_query_macro_name(name: &str) -> bool {
-    tine_core::query::is_query_macro_name(name)
+    tine_query::is_query_macro_name(name)
 }
 
 /// Renderer dispatch for a parser-tokenized macro name, O(name bytes).
@@ -955,7 +957,7 @@ pub fn builtin_macro(name: &str) -> String {
 /// The raw reader's literal grammar for a macro name; O(name bytes), no I/O.
 #[wasm_bindgen]
 pub fn query_macro_is_tql(name: &str) -> bool {
-    tine_core::query::FormFamily::for_macro_name(name) == tine_core::query::FormFamily::Tql
+    tine_query::FormFamily::for_macro_name(name) == tine_query::FormFamily::Tql
 }
 
 thread_local! {

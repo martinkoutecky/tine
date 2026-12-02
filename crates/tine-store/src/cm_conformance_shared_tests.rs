@@ -108,7 +108,7 @@ fn block_json(raw: &str, level: usize, block: &DocBlock, config: &Config) -> Val
 /// outside the model's name algebra retain their complete IR as opaque tokens.
 fn stored_queries(raw: &str, org: bool) -> Vec<Value> {
     use tine_query::ir::{Attr, CmpOp, Filter, Leaf, Quant, Rel};
-    use tine_query::macro_text::{query_macro_extents, FormFamily};
+    use tine_query::{query_macro_extents, FormFamily};
     fn page_scope(q: Value) -> Value {
         for op in ["and", "or"] {
             if let Some(a) = q[op].as_array() {

@@ -1251,7 +1251,7 @@ fn lift_directives(items: Vec<Filter>) -> Vec<Filter> {
 /// forms gained a trailing options map too: one splitter, parameterized by the
 /// language family, rather than a second copy per grammar (I-12, D-14).
 fn split_trailing_map(arg: &str) -> (String, String) {
-    crate::macro_text::split_trailing_map(arg, crate::macro_text::FormFamily::Edn)
+    crate::macro_text::split_trailing_map(arg, crate::FormFamily::Edn)
 }
 
 /// The inverse of [`rebase_to_page`]: put every page-row leaf of a

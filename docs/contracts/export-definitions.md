@@ -161,7 +161,7 @@ comparison (`=`, `!=`, `in`, `not in`, and a block row's `page.name`) that
 names a renamed page, namespace descendants included. A new page created under
 the old name is therefore not what the definition shares.
 
-- Found by the TQL parser (`tine_core::query::tql::page_name_literals`) inside
+- Found by the TQL parser (`tine_query::tql::page_name_literals`) inside
   the macro extents of blocks the outline parser delimits, Markdown and Org; the
   rest of the file is byte-identical.
 - Part of `tine_core::refs::rename_rewrite`, the one rename rewrite the planner,

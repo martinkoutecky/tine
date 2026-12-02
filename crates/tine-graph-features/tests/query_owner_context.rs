@@ -93,7 +93,7 @@ fn check(query: &str, sheet: bool) {
         };
         let page = corpus.pages.iter().find(|page| page.name == owner).unwrap();
         let block = &page.document.roots[0];
-        let source = tine_query::macro_text::query_macro_extents(block.raw()).remove(0);
+        let source = tine_query::query_macro_extents(block.raw()).remove(0);
         let execution = source
             .argument
             .replace("<% current page %>", &format!("[[{owner}]]"));
@@ -204,7 +204,7 @@ fn published_query_keys_preserve_authored_table_and_tine_views() {
         .unwrap();
     assert_eq!(public.document.roots.len(), cases.len());
     for (block, (argument, properties, legacy_table)) in public.document.roots.iter().zip(cases) {
-        let source = tine_query::macro_text::query_macro_extents(block.raw()).remove(0);
+        let source = tine_query::query_macro_extents(block.raw()).remove(0);
         assert_eq!(source.argument, argument);
         for property in properties.lines() {
             let (key, value) = property.trim().split_once(":: ").unwrap();
