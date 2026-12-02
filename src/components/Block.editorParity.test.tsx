@@ -97,7 +97,7 @@ describe.each<EditorKind>(["textarea", "cm6"])("editor parity: %s", kind => {
     },
   );
 
-  it("keeps the selection when a command bound to a delimiter declines", async () => {
+  it("does not wrap the selection on the keydown when a command bound to a delimiter declines", async () => {
     remap("editor/select-block-up", "alt+[");
     const { editor } = mount(kind, "first\nsecond\nthird");
     editor.select(7, 11);
