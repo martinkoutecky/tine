@@ -2606,6 +2606,7 @@ mod og_20d_guide_tests {
         for concepts in [
             vec!["handle", "fingerprint", "id::", "stale"],
             vec!["handle", "printed name", "title::", "file you read"],
+            vec!["tine page rename", "page name conflicts", "retry"],
             vec!["1 mib", "tine edit", "frame-too-large", "before changing"],
             vec!["tine.author::", "agent", "--author", "tine_author"],
             vec!["by default", "every block", "tine.author::"],
