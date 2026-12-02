@@ -132,7 +132,7 @@ async function openAppRoute(app: AppRoute, current: () => boolean): Promise<void
     open({ name: read.value.name, pageKind: read.value.kind, path: read.value.id }, "tab", { router });
     return;
   }
-  router.openPage(today, "journal");
+  open({ name: today, pageKind: "journal" }, "here", { router });
   if (app.route === "today") return;
   // Quick capture: the same "continue writing below" as the page's trailing
   // target, in the pane that shows the journal.

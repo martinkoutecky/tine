@@ -851,7 +851,7 @@ describe("find-in-page routing", () => {
     const fake = installFakeWindow();
     const dispose = installKeybindings();
     const e = modFEvent();
-    paneRouter("main").openPdf(makePdfRoute("paper.pdf", "Paper"));
+    paneRouter("main").openRoute(makePdfRoute("paper.pdf", "Paper"));
 
     fake.dispatchCaptureKeydown(e.event);
 

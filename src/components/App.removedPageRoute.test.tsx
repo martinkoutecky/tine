@@ -19,12 +19,12 @@ const publication = (rev: string, pages: string[]): GraphAnswersChange => ({ rev
 
 it("a publication deferred during a rewrite keeps a reader who moved to a same-named file", async () => {
   ensurePageLoaded(removed);
-  mainPaneRouter.openFile(removed.id!, "Removed", "page");
+  mainPaneRouter.openPageTarget({ name: "Removed", pageKind: "page", path: removed.id! });
   const read = vi.spyOn(backend(), "getPageByPath").mockResolvedValue(null);
   const release = tryFreezeGraphRewrite();
   try {
     await applyGraphChangesBulk({ changes: [], answers: publication("1", ["removed"]) });
-    mainPaneRouter.openFile("pages/keeper.md", "Removed", "page");
+    mainPaneRouter.openPageTarget({ name: "Removed", pageKind: "page", path: "pages/keeper.md" });
   } finally { release?.(); }
   replayDeferredExternalReloads();
   await vi.waitFor(() => expect(read).toHaveBeenCalledOnce());
@@ -52,13 +52,13 @@ it("a missing publication target does not navigate a pane that already left it",
 // back onto the removed file.
 it("a missing publication target does not navigate a pane that moved to a same-named file", async () => {
   ensurePageLoaded(removed);
-  mainPaneRouter.openFile("pages/Removed.md", "Removed", "page");
+  mainPaneRouter.openPageTarget({ name: "Removed", pageKind: "page", path: "pages/Removed.md" });
   let deliver!: (dto: PageRead | null) => void;
   const read = vi.spyOn(backend(), "getPageByPath").mockImplementationOnce(() => new Promise(resolve => { deliver = resolve; }));
   vi.spyOn(backend(), "getPage").mockResolvedValue(null);
   const pending = applyGraphChangesBulk({ changes: [], answers: publication("1", ["removed"]) });
   await vi.waitFor(() => expect(read).toHaveBeenCalledOnce());
-  mainPaneRouter.openFile("pages/keeper.md", "Removed", "page");
+  mainPaneRouter.openPageTarget({ name: "Removed", pageKind: "page", path: "pages/keeper.md" });
   deliver(null);
   await pending;
   expect(mainPaneRouter.route()).toMatchObject({ kind: "page", name: "Removed", path: "pages/keeper.md" });

@@ -1,18 +1,21 @@
-// Pages and blocks open at a destination only through `open` in src/navigation/. Production sources under src/ are
-// parsed and the verbs behind it fail outside their owners (router.ts, panes.ts, ui.ts) and src/navigation/: an
+// Pages, blocks and views open at a destination, here included, only through `open` in src/navigation/. Production
+// sources under src/ are parsed and the verbs behind it fail outside their owners (router.ts, panes.ts, ui.ts,
+// routerBridge.ts) and src/navigation/: an
 // import (named or renamed), a namespace or instance member (`ui.openPageInSidebar`, `router.openInNewTab`), a
 // destructured binding, and a string element access (`r["openInNewTab"]`). A name computed at run time is not
-// caught. The listed exceptions open routes that are not a page or a block: the journals feed and a query.
+// caught. The one listed exception is the journals feed's fallback when there is no other pane.
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import ts from "typescript";
 import { expect, it } from "vitest";
 
-const VERBS = new Set(["openPageInSidebar", "openBlockInSidebar", "openRouteInOtherPane", "openInNewTab"]);
-const OWNERS = new Set(["src/router.ts", "src/panes.ts", "src/ui.ts"]);
+const VERBS = new Set([
+  "openPageInSidebar", "openBlockInSidebar", "openRouteInOtherPane", "openInNewTab",
+  "openPage", "openPageTarget", "openPageAtBlock", "zoomToBlock", "openRoute",
+]);
+const OWNERS = new Set(["src/router.ts", "src/panes.ts", "src/ui.ts", "src/routerBridge.ts"]);
 const ALLOWED: Record<string, string[]> = {
-  "src/journalsNavigation.ts": ["openInNewTab", "openRouteInOtherPane"], // the journals route
-  "src/components/QueryMacroActions.tsx": ["openInNewTab"], // a query route
+  "src/journalsNavigation.ts": ["openRouteInOtherPane"], // the journals feed when there is no other pane
 };
 
 function sourceFiles(dir = "src"): string[] {
@@ -96,12 +99,18 @@ it("catches each form it claims", () => {
     "const { openInNewTab: tab } = router;",
     'router["openPageInSidebar"]("A");',
     "router[`openInNewTab`](route);",
+    'current().openPage("A", "page");',
+    "router.openPageTarget(target, { inPlace: true });",
+    "const { openPageAtBlock } = current();",
+    "r.zoomToBlock(block);",
+    'current()["openRoute"]({ kind: "journals" });',
   ].join("\n")]]).map((use) => use.replace(/^src\/plant\.ts:/, ""))).toEqual([
     "1: openPageInSidebar", "2: openBlockInSidebar", "3: openRouteInOtherPane", "4: openInNewTab", "5: openInNewTab",
-    "6: openPageInSidebar", "7: openInNewTab",
+    "6: openPageInSidebar", "7: openInNewTab", "8: openPage", "9: openPageTarget", "10: openPageAtBlock",
+    "11: zoomToBlock", "12: openRoute",
   ]);
   expect(uses([["src/plant.ts", '// openInNewTab in a comment\nconst text = "openPageInSidebar";\n']])).toEqual([]);
   // An allowance is per file and per verb.
-  expect(uses([["src/journalsNavigation.ts", 'openInNewTab({ kind: "journals" });\nopenPageInSidebar("A");']]))
-    .toEqual(["src/journalsNavigation.ts:2: openPageInSidebar"]);
+  expect(uses([["src/journalsNavigation.ts", 'openRouteInOtherPane({ kind: "journals" });\nopenInNewTab({ kind: "journals" });']]))
+    .toEqual(["src/journalsNavigation.ts:2: openInNewTab"]);
 });

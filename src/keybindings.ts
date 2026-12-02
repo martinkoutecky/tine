@@ -103,7 +103,7 @@ export function goAdjacentJournal(dir: 1 | -1): void {
   const anchor = current.kind === "page" && current.pageKind === "journal"
     ? parseJournalTitle(current.name) ?? appNow()
     : appNow();
-  currentRouter().openPage(journalTitle(new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate() + dir)), "journal");
+  open({ name: journalTitle(new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate() + dir)), pageKind: "journal" });
 }
 function pluginFocusedBlock(): OwnedPluginBlockSnapshot | undefined {
   const owner = capturePluginGraphOwner();
@@ -359,8 +359,8 @@ const COMMANDS: CommandDef[] = [
   { id: "seen/next-change", binding: "", label: msg("command-seen-next-change"), scope: "global", available: () => seenStepAvailable(seenRoutedPage()), run: () => stepSeenChange(seenRoutedPage(), 1) },
   { id: "seen/previous-change", binding: "", label: msg("command-seen-previous-change"), scope: "global", available: () => seenStepAvailable(seenRoutedPage()), run: () => stepSeenChange(seenRoutedPage(), -1) },
   { id: "seen/mark-graph", binding: "", label: msg("command-seen-mark-graph"), scope: "global", available: () => { ensureSeenAvailability(); return seenAvailable() === true; }, run: () => void markGraphSeenNow() },
-  { id: "go/journals", binding: "g j", label: msg("command-go-journals"), scope: "global", run: () => currentRouter().openJournals() },
-  { id: "go/all-graphs", binding: "g shift+g", label: msg("command-go-all-graphs"), scope: "global", run: () => currentRouter().openAllGraphs() },
+  { id: "go/journals", binding: "g j", label: msg("command-go-journals"), scope: "global", run: () => open({ kind: "journals" }) },
+  { id: "go/all-graphs", binding: "g shift+g", label: msg("command-go-all-graphs"), scope: "global", run: () => open({ kind: "all-graphs" }) },
   { id: "go/home", binding: "g h", label: msg("command-go-home"), scope: "global", run: goHome },
   { id: "go/journal-next", binding: "g n", label: msg("command-go-journal-next"), scope: "global", run: () => goAdjacentJournal(1) },
   { id: "go/journal-prev", binding: "g p", label: msg("command-go-journal-prev"), scope: "global", run: () => goAdjacentJournal(-1) },

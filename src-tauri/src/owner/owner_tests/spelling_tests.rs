@@ -123,7 +123,7 @@ fn creating_a_page_takes_the_whole_graphs_turn_and_an_existing_page_does_not() {
     slot.turn_wait = std::time::Duration::from_millis(150);
     let slot = Arc::new(slot);
     let (_endpoint, _gate) = super::endpoint(&graph, slot.clone());
-    let held = super::super::write::page_turn(&slot, &PageId::from("pages/b.md"))
+    let held = tine_owner::write::page_turn(slot.as_ref(), &PageId::from("pages/b.md"))
         .unwrap_or_else(|_| panic!("the line is empty"));
     add(&graph, json!({ "page": "a", "content": "- existing" }))
         .expect("an existing page waits behind no other page");
