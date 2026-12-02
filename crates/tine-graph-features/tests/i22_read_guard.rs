@@ -73,7 +73,8 @@ fn parsed_and_rendered_inputs_use_the_shared_cap() {
         "crates/tine-graph-features/src/conflicts/queue.rs",
         "crates/tine-ops/src/pdf_graph.rs",
         "crates/tine-graph-features/src/pages.rs",
-        "crates/tine-graph-features/src/config.rs",
+        "crates/tine-ops/src/config.rs",
+        "crates/tine-ops/src/custom_css.rs",
         "crates/tine-graph-features/src/journals.rs",
         "crates/tine-ops/src/journals.rs",
     ];

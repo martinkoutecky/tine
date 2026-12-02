@@ -9,9 +9,9 @@ atomic publication have the same payload as their final name.
 |---|---|---|
 | Page Markdown | configured pages and journals directories, `.md` | `crates/tine-store/src/transaction.rs:403`, `:739`; `crates/tine-files/src/atomic_file.rs:34` |
 | Page Org | configured pages and journals directories, `.org` | `crates/tine-store/src/transaction.rs:403`, `:739`; `crates/tine-core/src/org.rs:210` |
-| Graph configuration EDN | `logseq/config.edn` | `crates/tine-store/src/store.rs:837`, `:844`; `crates/tine-graph-features/src/config.rs:35`, `:193` |
+| Graph configuration EDN | `logseq/config.edn` | `crates/tine-store/src/store.rs:837`, `:844`; `crates/tine-ops/src/config.rs` (`update`, `config_after_rename`) |
 | Graph link identity | `logseq/tine-graph-id`, one UUID + LF (37 ASCII bytes), created by explicit Copy link or `tine page current` | `crates/tine-store/src/link_identity.rs::ensure_link_identity`, through the existing guarded `Transaction::create` (ADR 0071; Martin 2026-10-04, D-20261113-PG) |
-| Graph stylesheet | `logseq/custom.css` | `crates/tine-store/src/store.rs:878` (graph seed); `crates/tine-ops/src/custom_css.rs::ensure_custom_css` creates a missing file, only, through the guarded `Transaction::create` (GH #610, Settings > Edit custom.css); `crates/tine-graph-features/src/config.rs:51` reads it |
+| Graph stylesheet | `logseq/custom.css` | `crates/tine-store/src/store.rs:878` (graph seed); `crates/tine-ops/src/custom_css.rs::ensure_custom_css` creates a missing file, only, through the guarded `Transaction::create` (GH #610, Settings > Edit custom.css); `read_graph_stylesheet` in the same file reads it and `save_graph_stylesheet` saves the in-app editor's text |
 | Graph assets | configured assets directory, original binary bytes | `crates/tine-ops/src/assets.rs:133`, `:137`, `:150`; `crates/tine-store/src/model.rs:4771` |
 | Asset sidecar EDN | assets `*.edn`, including PDF metadata | `crates/tine-ops/src/pdf_graph.rs:299`, `:340` |
 | Asset trash | `logseq/.tine-trash/assets/` | `crates/tine-ops/src/assets.rs:205`; `crates/tine-store/src/store.rs:1635` |

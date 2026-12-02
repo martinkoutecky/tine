@@ -254,7 +254,7 @@ mutations = ".graph_sync=1"
 
 
 [[site]]
-file = "crates/tine-graph-features/src/config.rs"
+file = "crates/tine-ops/src/config.rs"
 fn = "update"
 domain = "graph"
 guard = "crates/tine-store/src/transaction/preflight.rs#PagePlan::path"
@@ -1444,8 +1444,8 @@ note = "Forget removes only this graph's device-local baseline and syncs its par
 mutations = "directory_durability::sync_directory_entry=1, fs::remove_file=1"
 
 [[site]]
-file = "src-tauri/src/css_files.rs"
-fn = "graph_save"
+file = "crates/tine-ops/src/custom_css.rs"
+fn = "save_graph_stylesheet"
 domain = "graph"
 guard = "crates/tine-store/src/transaction/preflight.rs#PagePlan::path"
 test = "src-tauri/src/css_files.rs#css_edits_refuse_external_replacement_and_concurrent_creation"

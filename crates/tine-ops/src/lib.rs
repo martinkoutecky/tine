@@ -2,8 +2,9 @@
 //! `assets/<key>.edn` holds and which bytes a save writes ([`pdf`]), which key
 //! a PDF's files use ([`pdf_key`]), and what its `hls__<key>` page holds after
 //! a save.
-//! It also holds the asset operations ([`assets`]), the graph stylesheet's
-//! creation ([`custom_css`]), graph verification ([`graph_verification`]) and
+//! It also holds the asset operations ([`assets`]), the `config.edn` edits
+//! ([`config`]), the graph stylesheet's read, creation and save
+//! ([`custom_css`]), graph verification ([`graph_verification`]) and
 //! the PDF operation ([`pdf_graph`]: reads, area images, highlight saves),
 //! the Guide's graph creation and copy ([`guide`]), the journal operations ([`journals`]: today's file,
 //! the filename migration, reading and trashing one journal file) and the configured template found
@@ -11,6 +12,8 @@
 //! which need the store (feature `store`, on by default).
 #[cfg(feature = "store")]
 pub mod assets;
+#[cfg(feature = "store")]
+pub mod config;
 #[cfg(feature = "store")]
 pub mod custom_css;
 #[cfg(feature = "store")]

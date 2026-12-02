@@ -3,7 +3,7 @@
 use std::io;
 
 use crate::model::Graph;
-use tine_graph_features::config;
+use tine_ops::config;
 
 pub(crate) trait ConfigClient {
     fn set_favorites(&self, names: &[String]) -> io::Result<()>;

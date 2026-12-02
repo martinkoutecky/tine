@@ -3,7 +3,7 @@ use std::path::PathBuf;
 
 use tine_config::Config;
 use tine_core::model::Format;
-use tine_graph_features::config;
+use tine_ops::config;
 use tine_store::Store;
 
 fn fixture(label: &str, input: &str) -> (PathBuf, Store) {

@@ -5,7 +5,8 @@
 use std::fs;
 use tine_core::query::registry::Registry;
 use tine_core::query::{QueryResult, QueryRows};
-use tine_graph_features::{config, print};
+use tine_graph_features::print;
+use tine_ops::config;
 use tine_query::ir::ExecutionContext;
 use tine_query::{parse_query_input, QueryInput};
 use tine_store::{IrAnswer, IrRequest, Store};

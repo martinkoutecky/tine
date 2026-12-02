@@ -444,7 +444,7 @@ pub struct IdentityFollow {
     /// (also when another writer already moved them), so a window adopts
     /// the backend's list.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub favorites: Option<crate::config::FavoritesAfter>,
+    pub favorites: Option<tine_ops::config::FavoritesAfter>,
     /// Why a move was not written (see [`RenameReport::config_skipped`]).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub config_skipped: Option<String>,
@@ -484,7 +484,7 @@ pub fn follow_page_identity(store: &Store, path: &str, old: &str) -> io::Result<
     let step = commit_config(store, &renamed, None, None)?;
     let current = store.config();
     let favorites = step.favorites.or_else(|| {
-        Some(crate::config::FavoritesAfter {
+        Some(tine_ops::config::FavoritesAfter {
             names: current.config.favorites.clone(),
             page: current.config.favorites_page.clone(),
         })
@@ -1058,7 +1058,7 @@ fn commit_config(
     renamed: &dyn Fn(&str) -> Option<String>,
     merged_old: Option<&String>,
     merged_days: Option<&tine_config::date::JournalFormat>,
-) -> io::Result<crate::config::ConfigAfterRename> {
+) -> io::Result<tine_ops::config::ConfigAfterRename> {
     let home_renamed = |home: &str| {
         (merged_old != Some(&refs::normalize(home)))
             .then(|| renamed(home))
@@ -1066,7 +1066,7 @@ fn commit_config(
     };
     retry_on_conflict("config.edn changed repeatedly during rename", || {
         let mut step =
-            crate::config::config_after_rename(store, &home_renamed, renamed, merged_days);
+            tine_ops::config::config_after_rename(store, &home_renamed, renamed, merged_days);
         let Some((id, rev, bytes)) = step.write.take() else {
             return Ok(Some(step));
         };

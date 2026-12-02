@@ -133,7 +133,7 @@ fn settings_only_writes_keep_parsed_pages() {
     let _integration_guard = crate::exclusive_integration_lock();
     let (_dir, store, subscription) = cost_fixture();
     tine_base::cost_counters::reset();
-    tine_graph_features::config::set_favorites(&store, &["Page0".into()], None).unwrap();
+    tine_ops::config::set_favorites(&store, &["Page0".into()], None).unwrap();
     assert_no_page_reparse(&store, "favorites toggle + whole graph", 1);
     assert_eq!(store.config().favorites, ["Page0"]);
     let change = subscription.recv().unwrap();
@@ -143,7 +143,7 @@ fn settings_only_writes_keep_parsed_pages() {
         .any(|(id, _, _)| id.as_str() == "logseq/config.edn"));
 
     tine_base::cost_counters::reset();
-    tine_graph_features::config::set_default_journal_template(&store, Some("Daily")).unwrap();
+    tine_ops::config::set_default_journal_template(&store, Some("Daily")).unwrap();
     assert_no_page_reparse(&store, "journal template + whole graph", 1);
     assert_eq!(
         store.config().default_journal_template.as_deref(),
@@ -151,7 +151,7 @@ fn settings_only_writes_keep_parsed_pages() {
     );
 
     tine_base::cost_counters::reset();
-    tine_graph_features::config::set_show_brackets(&store, false).unwrap();
+    tine_ops::config::set_show_brackets(&store, false).unwrap();
     assert_no_page_reparse(&store, "display setting + whole graph", 1);
     assert!(!store.config().show_brackets);
     store.close();
@@ -204,7 +204,7 @@ fn own_build_config_change_still_reparses_pages() {
     let _integration_guard = crate::exclusive_integration_lock();
     let (_dir, store, _subscription) = cost_fixture();
     tine_base::cost_counters::reset();
-    tine_graph_features::config::set_journal_page_title_format(&store, "yyyy-MM-dd").unwrap();
+    tine_ops::config::set_journal_page_title_format(&store, "yyyy-MM-dd").unwrap();
     assert_eq!(
         store.whole_graph().unwrap().corpus(None, false).pages.len(),
         12

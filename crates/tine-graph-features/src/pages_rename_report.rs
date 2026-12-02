@@ -35,7 +35,7 @@ pub struct RenameReport {
     /// The favorites list and arrangement page name after the rename, when
     /// the same config.edn step changed them; the frontend adopts it.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub favorites: Option<crate::config::FavoritesAfter>,
+    pub favorites: Option<tine_ops::config::FavoritesAfter>,
     /// Why the config.edn step skipped a move the rename called for
     /// (config.edn unreadable, or a value it cannot edit safely); the rename
     /// itself succeeded.

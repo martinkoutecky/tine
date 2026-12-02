@@ -170,7 +170,8 @@ fn oversized_css_and_directory_read_failure_are_not_css_absence() {
     let file = fs::File::create(&path).unwrap();
     file.set_len(tine_store::PARSE_INPUT_MAX_BYTES + 1).unwrap();
     assert_eq!(
-        tine_graph_features::config::custom_css(&store)
+        tine_ops::custom_css::read_graph_stylesheet(&store)
+            .map(|(text, _)| text)
             .unwrap_err()
             .kind(),
         std::io::ErrorKind::InvalidData
@@ -178,9 +179,16 @@ fn oversized_css_and_directory_read_failure_are_not_css_absence() {
     drop(file);
     fs::remove_file(&path).unwrap();
     fs::create_dir(&path).unwrap();
-    assert!(tine_graph_features::config::custom_css(&store).is_err());
+    assert!(tine_ops::custom_css::read_graph_stylesheet(&store)
+        .map(|(text, _)| text)
+        .is_err());
     fs::remove_dir(&path).unwrap();
-    assert_eq!(tine_graph_features::config::custom_css(&store).unwrap(), "");
+    assert_eq!(
+        tine_ops::custom_css::read_graph_stylesheet(&store)
+            .map(|(text, _)| text)
+            .unwrap(),
+        ""
+    );
     store.close();
     let _ = fs::remove_dir_all(root);
 }

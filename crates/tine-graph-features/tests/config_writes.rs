@@ -10,7 +10,7 @@ use std::process::Command;
 
 use tine_config::Config;
 use tine_core::model::Format;
-use tine_graph_features::config;
+use tine_ops::config;
 use tine_store::{Area, FaultPoint, Store};
 
 fn scratch(label: &str, input: Option<&str>) -> PathBuf {
@@ -442,7 +442,7 @@ fn a_config_write_killed_after_its_step_reopens_whole() {
 #[test]
 fn every_config_setter_goes_through_the_one_guarded_update() {
     let _integration_guard = crate::integration_lock();
-    const SOURCE: &str = include_str!("../src/config.rs");
+    const SOURCE: &str = include_str!("../../tine-ops/src/config.rs");
     assert_eq!(
         SOURCE.matches("store.transaction(").count(),
         1,

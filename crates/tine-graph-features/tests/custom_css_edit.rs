@@ -2,7 +2,6 @@
 //! comes from the store; a missing stylesheet is created through one guarded
 //! no-replace transaction, and an existing one is never read or rewritten.
 
-use tine_graph_features::config;
 use tine_ops::custom_css;
 use tine_store::{OpenOptions, Store};
 
@@ -40,7 +39,12 @@ fn a_missing_custom_css_is_created_commented_and_then_left_alone() {
         "the starter names a real token"
     );
     // The created file is an ordinary stylesheet read by the one answerer.
-    assert_eq!(config::custom_css(&store).unwrap(), text);
+    assert_eq!(
+        custom_css::read_graph_stylesheet(&store)
+            .map(|(text, _)| text)
+            .unwrap(),
+        text
+    );
 
     std::fs::write(&path, "a { color: red }\n").unwrap();
     assert_eq!(custom_css::ensure_custom_css(&store).unwrap(), path);
@@ -61,7 +65,12 @@ fn an_oversized_existing_custom_css_can_still_be_opened_for_repair() {
     let big = vec![b'a'; 70 * 1024 * 1024];
     std::fs::write(root.join("logseq/custom.css"), &big).unwrap();
     let store = open(&root);
-    assert!(config::custom_css(&store).is_err(), "the reader refuses it");
+    assert!(
+        custom_css::read_graph_stylesheet(&store)
+            .map(|(text, _)| text)
+            .is_err(),
+        "the reader refuses it"
+    );
     assert!(
         custom_css::ensure_custom_css(&store).is_ok(),
         "the editor must not"

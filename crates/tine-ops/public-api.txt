@@ -30,8 +30,48 @@ pub fn tine_ops::assets::read_asset(&tine_store::store::Store, &str, u64) -> cor
 pub fn tine_ops::assets::save_asset(&tine_store::store::Store, &str, &[u8]) -> std::io::error::Result<alloc::string::String>
 pub fn tine_ops::assets::trash_asset(&tine_store::store::Store, &str) -> std::io::error::Result<tine_ops::assets::TrashOutcome>
 pub fn tine_ops::assets::validate_stream_asset(&tine_store::store::Store, &str) -> core::result::Result<(), tine_ops::assets::AssetAccessError>
+pub mod tine_ops::config
+pub struct tine_ops::config::ConfigAfterRename
+pub tine_ops::config::ConfigAfterRename::favorites: core::option::Option<tine_ops::config::FavoritesAfter>
+pub tine_ops::config::ConfigAfterRename::home: core::option::Option<alloc::string::String>
+pub tine_ops::config::ConfigAfterRename::skipped: core::option::Option<alloc::string::String>
+pub tine_ops::config::ConfigAfterRename::write: core::option::Option<(tine_names::identity::FileId, tine_store::store::FileRev, alloc::vec::Vec<u8>)>
+impl core::default::Default for tine_ops::config::ConfigAfterRename
+pub fn tine_ops::config::ConfigAfterRename::default() -> tine_ops::config::ConfigAfterRename
+impl core::fmt::Debug for tine_ops::config::ConfigAfterRename
+pub fn tine_ops::config::ConfigAfterRename::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct tine_ops::config::FavoritesAfter
+pub tine_ops::config::FavoritesAfter::names: alloc::vec::Vec<alloc::string::String>
+pub tine_ops::config::FavoritesAfter::page: core::option::Option<alloc::string::String>
+impl core::clone::Clone for tine_ops::config::FavoritesAfter
+pub fn tine_ops::config::FavoritesAfter::clone(&self) -> tine_ops::config::FavoritesAfter
+impl core::cmp::Eq for tine_ops::config::FavoritesAfter
+impl core::cmp::PartialEq for tine_ops::config::FavoritesAfter
+pub fn tine_ops::config::FavoritesAfter::eq(&self, &tine_ops::config::FavoritesAfter) -> bool
+impl core::fmt::Debug for tine_ops::config::FavoritesAfter
+pub fn tine_ops::config::FavoritesAfter::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_ops::config::FavoritesAfter
+impl serde_core::ser::Serialize for tine_ops::config::FavoritesAfter
+pub fn tine_ops::config::FavoritesAfter::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub fn tine_ops::config::config_after_rename(&tine_store::store::Store, &dyn core::ops::function::Fn(&str) -> core::option::Option<alloc::string::String>, &dyn core::ops::function::Fn(&str) -> core::option::Option<alloc::string::String>, core::option::Option<&tine_config::date::JournalFormat>) -> tine_ops::config::ConfigAfterRename
+pub fn tine_ops::config::set_default_home_page(&tine_store::store::Store, core::option::Option<&str>) -> std::io::error::Result<()>
+pub fn tine_ops::config::set_default_journal_template(&tine_store::store::Store, core::option::Option<&str>) -> std::io::error::Result<()>
+pub fn tine_ops::config::set_doc_mode_enter_for_new_block(&tine_store::store::Store, bool) -> std::io::error::Result<()>
+pub fn tine_ops::config::set_enable_tooltip(&tine_store::store::Store, bool) -> std::io::error::Result<()>
+pub fn tine_ops::config::set_favorites(&tine_store::store::Store, &[alloc::string::String], core::option::Option<&str>) -> std::io::error::Result<()>
+pub fn tine_ops::config::set_guide_announced(&tine_store::store::Store, bool) -> std::io::error::Result<()>
+pub fn tine_ops::config::set_journal_page_title_format(&tine_store::store::Store, &str) -> std::io::error::Result<()>
+pub fn tine_ops::config::set_logical_outdenting(&tine_store::store::Store, bool) -> std::io::error::Result<()>
+pub fn tine_ops::config::set_preferred_format(&tine_store::store::Store, tine_base::format::Format) -> std::io::error::Result<()>
+pub fn tine_ops::config::set_preferred_workflow(&tine_store::store::Store, &str) -> std::io::error::Result<()>
+pub fn tine_ops::config::set_show_brackets(&tine_store::store::Store, bool) -> std::io::error::Result<()>
+pub fn tine_ops::config::set_start_of_week(&tine_store::store::Store, u32) -> std::io::error::Result<()>
+pub fn tine_ops::config::set_timetracking_enabled(&tine_store::store::Store, bool) -> std::io::error::Result<()>
+pub fn tine_ops::config::store_journal_page_title_format(&tine_store::store::Store, &str) -> std::io::error::Result<alloc::vec::Vec<alloc::string::String>>
 pub mod tine_ops::custom_css
 pub fn tine_ops::custom_css::ensure_custom_css(&tine_store::store::Store) -> std::io::error::Result<std::path::PathBuf>
+pub fn tine_ops::custom_css::read_graph_stylesheet(&tine_store::store::Store) -> std::io::error::Result<(alloc::string::String, core::option::Option<tine_store::store::FileRev>)>
+pub fn tine_ops::custom_css::save_graph_stylesheet(&tine_store::store::Store, alloc::string::String, core::option::Option<tine_store::store::FileRev>) -> std::io::error::Result<tine_store::store::FileRev>
 pub mod tine_ops::graph_verification
 pub struct tine_ops::graph_verification::Cancelled
 impl core::cmp::Eq for tine_ops::graph_verification::Cancelled

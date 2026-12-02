@@ -245,7 +245,7 @@ fn guard_detects_a_synchronous_child_process_command() {
 const WRITER_OR_FSYNC: &[&str] = &[
     // store writer (`hosted(` admits to the page host, which saves)
     "hosted(",
-    "tine_graph_features::config::set_",
+    "tine_ops::config::set_",
     "tine_ops::assets::save_asset(",
     "import_asset_file(",
     "import_asset_from_path(",
@@ -547,22 +547,19 @@ fn guard_detects_a_synchronous_writer_or_fsync_command() {
             "x.rs".to_string(),
             "ok_helper".to_string(),
             true,
-            "{ with_config_store(&s, move |st| tine_graph_features::config::set_x(st)).await }"
-                .to_string(),
+            "{ with_config_store(&s, move |st| tine_ops::config::set_x(st)).await }".to_string(),
         ),
         (
             "x.rs".to_string(),
             "sync_helper".to_string(),
             false,
-            "{ with_config_store(&s, move |st| tine_graph_features::config::set_x(st)) }"
-                .to_string(),
+            "{ with_config_store(&s, move |st| tine_ops::config::set_x(st)) }".to_string(),
         ),
         (
             "x.rs".to_string(),
             "suffix".to_string(),
             true,
-            "{ not_with_config_store(&s, |st| tine_graph_features::config::set_x(st)).await }"
-                .to_string(),
+            "{ not_with_config_store(&s, |st| tine_ops::config::set_x(st)).await }".to_string(),
         ),
     ];
     let helpers = vec!["with_config_store".to_string()];

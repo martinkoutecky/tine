@@ -16,7 +16,7 @@ use tine_graph_features::inventory_wire::{
     page_inventory_wire, page_modified_wire, resolve_name, AliasGroupWire, CompletionPageEntry,
     PageInventoryWire, PageModifiedWire, ResolvedWire,
 };
-use tine_graph_features::{config, search as graph_search};
+use tine_graph_features::search as graph_search;
 use tine_names::{PageId, PageKind};
 use tine_ops::journals::{self, JournalFilenameMigration};
 use tine_store::io_error::IncompleteTransaction as IncompleteTx;
@@ -680,8 +680,7 @@ pub(crate) async fn set_preferred_workflow(
     state: GraphContext<'_>,
 ) -> Result<(), String> {
     with_config_store(&state, move |store| {
-        tine_graph_features::config::set_preferred_workflow(store, &workflow)
-            .map_err(|e| e.to_string())
+        tine_ops::config::set_preferred_workflow(store, &workflow).map_err(|e| e.to_string())
     })
     .await
 }
@@ -692,8 +691,7 @@ pub(crate) async fn set_timetracking_enabled(
     state: GraphContext<'_>,
 ) -> Result<(), String> {
     with_config_store(&state, move |store| {
-        tine_graph_features::config::set_timetracking_enabled(store, enabled)
-            .map_err(|e| e.to_string())
+        tine_ops::config::set_timetracking_enabled(store, enabled).map_err(|e| e.to_string())
     })
     .await?;
     Ok(())
@@ -705,7 +703,7 @@ pub(crate) async fn set_show_brackets(
     state: GraphContext<'_>,
 ) -> Result<(), String> {
     with_config_store(&state, move |store| {
-        tine_graph_features::config::set_show_brackets(store, enabled).map_err(|e| e.to_string())
+        tine_ops::config::set_show_brackets(store, enabled).map_err(|e| e.to_string())
     })
     .await?;
     Ok(())
@@ -717,7 +715,7 @@ pub(crate) async fn set_enable_tooltip(
     state: GraphContext<'_>,
 ) -> Result<(), String> {
     with_config_store(&state, move |store| {
-        tine_graph_features::config::set_enable_tooltip(store, enabled).map_err(|e| e.to_string())
+        tine_ops::config::set_enable_tooltip(store, enabled).map_err(|e| e.to_string())
     })
     .await?;
     Ok(())
@@ -729,7 +727,7 @@ pub(crate) async fn set_doc_mode_enter_for_new_block(
     state: GraphContext<'_>,
 ) -> Result<(), String> {
     with_config_store(&state, move |store| {
-        tine_graph_features::config::set_doc_mode_enter_for_new_block(store, enabled)
+        tine_ops::config::set_doc_mode_enter_for_new_block(store, enabled)
             .map_err(|e| e.to_string())
     })
     .await?;
@@ -742,8 +740,7 @@ pub(crate) async fn set_logical_outdenting(
     state: GraphContext<'_>,
 ) -> Result<(), String> {
     with_config_store(&state, move |store| {
-        tine_graph_features::config::set_logical_outdenting(store, enabled)
-            .map_err(|e| e.to_string())
+        tine_ops::config::set_logical_outdenting(store, enabled).map_err(|e| e.to_string())
     })
     .await?;
     Ok(())
@@ -755,8 +752,7 @@ pub(crate) async fn set_guide_announced(
     state: GraphContext<'_>,
 ) -> Result<(), String> {
     with_config_store(&state, move |store| {
-        tine_graph_features::config::set_guide_announced(store, announced)
-            .map_err(|e| e.to_string())
+        tine_ops::config::set_guide_announced(store, announced).map_err(|e| e.to_string())
     })
     .await?;
     Ok(())
@@ -768,7 +764,7 @@ pub(crate) async fn set_default_journal_template(
     state: GraphContext<'_>,
 ) -> Result<(), String> {
     with_config_store(&state, move |store| {
-        tine_graph_features::config::set_default_journal_template(store, name.as_deref())
+        tine_ops::config::set_default_journal_template(store, name.as_deref())
             .map_err(|e| e.to_string())
     })
     .await
@@ -777,7 +773,7 @@ pub(crate) async fn set_default_journal_template(
 #[tauri::command]
 pub(crate) async fn set_start_of_week(n: u32, state: GraphContext<'_>) -> Result<(), String> {
     with_config_store(&state, move |store| {
-        tine_graph_features::config::set_start_of_week(store, n).map_err(|e| e.to_string())
+        tine_ops::config::set_start_of_week(store, n).map_err(|e| e.to_string())
     })
     .await
 }
@@ -794,7 +790,7 @@ pub(crate) async fn set_preferred_format(
         tine_core::model::Format::Md
     };
     with_config_store(&state, move |store| {
-        tine_graph_features::config::set_preferred_format(store, fmt).map_err(|e| e.to_string())
+        tine_ops::config::set_preferred_format(store, fmt).map_err(|e| e.to_string())
     })
     .await?;
     Ok(())
@@ -809,7 +805,7 @@ pub(crate) async fn set_journal_title_format(
     state: GraphContext<'_>,
 ) -> Result<Vec<String>, String> {
     with_config_store(&state, move |store| {
-        tine_graph_features::config::store_journal_page_title_format(store, &format)
+        tine_ops::config::store_journal_page_title_format(store, &format)
             .map_err(|error| error.to_string())
     })
     .await
@@ -818,7 +814,9 @@ pub(crate) async fn set_journal_title_format(
 #[tauri::command]
 pub(crate) async fn read_custom_css(state: GraphContext<'_>) -> Result<String, String> {
     with_config_store(&state, move |store| {
-        config::custom_css(store).map_err(|error| error.to_string())
+        tine_ops::custom_css::read_graph_stylesheet(store)
+            .map(|(text, _)| text)
+            .map_err(|error| error.to_string())
     })
     .await
 }
