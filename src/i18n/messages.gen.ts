@@ -1533,6 +1533,8 @@ export interface MessageArgs {
   "page-ui-tine-did-not-modify-the-file-try-reopening-or": {};
   "page-ui-to-today": {};
   "page-ui-unfavorite": {};
+  "page-write-busy": { "operation": string | number; "scope": string | number };
+  "page-write-unsaved": { "from": string | number; "mentions": number; "operation": string | number; "page": string | number };
   "pages-all-column-journal-date": {};
   "pages-all-column-page": {};
   "pages-all-column-updated": {};
@@ -2465,7 +2467,6 @@ export interface MessageArgs {
   "rename-refused-alias-held": { "alias": string | number; "page": string | number };
   "rename-refused-alias-spelling": { "alias": string | number; "file": string | number };
   "rename-refused-body-layout": { "file": string | number };
-  "rename-refused-busy": {};
   "rename-refused-capture": { "image": string | number; "name": string | number; "page": string | number };
   "rename-refused-check-failed": { "file": string | number };
   "rename-refused-conflict-markers": { "file": string | number };
@@ -2490,8 +2491,6 @@ export interface MessageArgs {
   "rename-refused-taken": { "file": string | number };
   "rename-refused-title-identity": { "file": string | number };
   "rename-refused-unindexed": { "file": string | number };
-  "rename-refused-unsaved": { "page": string | number };
-  "rename-refused-unsaved-mention": { "from": string | number; "page": string | number };
   "rename-save-and-retry": {};
   "rename-uncertain": { "from": string | number; "to": string | number };
   "rename-unchanged-spelling": { "to": string | number };

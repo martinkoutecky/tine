@@ -1,10 +1,35 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { renameRefusalMessage } from "./renameRefusal";
 import { render, setActiveLocale } from "./i18n";
+import { setToasts, toasts } from "./toasts";
 
 const { invoke } = vi.hoisted(() => ({ invoke: vi.fn() }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke, convertFileSrc: (path: string) => path }));
-afterEach(async () => { await setActiveLocale("en"); vi.unstubAllGlobals(); invoke.mockReset(); });
+afterEach(async () => {
+  setToasts([]);
+  await setActiveLocale("en");
+  vi.unstubAllGlobals();
+  invoke.mockReset();
+});
+
+it.each([
+  ["en", { kind: "pageWriteBusy" }, "Tine is still finishing another change to these pages, so the rename did not start. Try again in a moment."],
+  ["zh-CN", { kind: "pageWriteBusy" }, "Tine 仍在完成对这些页面的另一项更改，因此重命名尚未开始。请稍后重试。"],
+  ["en", { kind: "pageWriteUnsaved", page: "Draft" }, "“Draft” has changes Tine could not save. Save or discard them, then try the rename again."],
+  ["zh-CN", { kind: "pageWriteUnsaved", page: "Draft" }, "“Draft”有 Tine 无法保存的更改。请先保存或放弃这些更改，再重试重命名。"],
+] as const)("shows a localized rename notice in %s for %j", async (locale, reason, sentence) => {
+  vi.stubGlobal("window", { __TAURI_INTERNALS__: {} });
+  invoke.mockImplementation(async (command: string) => {
+    if (command === "rename_offer") return { kind: "rename" };
+    if (command === "rename_page") throw { refused: reason };
+  });
+  const { renameOrMergePage } = await import("./graph");
+  await setActiveLocale(locale);
+  await expect(renameOrMergePage("Old", "New")).resolves.toBe("cancelled");
+  expect(toasts().map(({ text, kind, sticky }) => ({ text: render(text), kind, sticky }))).toEqual([
+    { text: sentence, kind: "error", sticky: true },
+  ]);
+});
 
 it.each([
   ["page header", "rename_offer", "Old", "New"],

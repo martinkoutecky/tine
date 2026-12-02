@@ -147,7 +147,9 @@ it("distinguishes a busy rewrite from an unsaved edit and an uncertain commit", 
   finish();
   expect(await pending).toBe("uncertain");
   expect(renderEnglish(renameOutcomeMessage("uncertain", "Old", "New")!)).toContain("Check whether");
-  expect(renderEnglish(renameOutcomeMessage("busy", "Old", "New")!)).not.toContain("pending edits");
+  const busy = renderEnglish(renameOutcomeMessage("busy", "Old", "New")!);
+  expect(busy).not.toContain("pending edits");
+  expect(busy).toBe("Tine is still finishing another change to the graph, so the rename did not start. Try again in a moment.");
 });
 
 // R4 / I-20 (og-flow3): a display repaint (here: another page's rename bumping

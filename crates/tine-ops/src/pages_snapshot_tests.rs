@@ -237,7 +237,10 @@ fn single_rename_refuses_unwritable_and_unsaved_referrers_untouched() {
         let before = host.read(&id).unwrap();
         let error = rename_or_merge_page(&store, host, "old", "new", None, None, &[]).unwrap_err();
         assert_eq!(error.kind(), io::ErrorKind::WouldBlock);
-        assert_eq!(error.to_string(), "“r” has changes Tine could not save, and this rename would rewrite it. Save or discard those changes, then rename again.");
+        assert_eq!(
+            error.to_string(),
+            "“r” has changes Tine could not save. Save or discard them, then try the rename again."
+        );
         assert_eq!(host.read(&id).unwrap(), before);
         assert_eq!(text_at(&root, "pages/old.md"), "- old\n");
         assert_eq!(text_at(&root, "pages/r.md"), "- see [[old]]\n");
@@ -300,7 +303,10 @@ fn single_rename_refusal_names_a_fresh_key_referrer_by_its_spelling() {
         assert_eq!(before.page, id);
         let error = rename_or_merge_page(&store, host, "t", "u", None, None, &[]).unwrap_err();
         assert_eq!(error.kind(), io::ErrorKind::WouldBlock);
-        assert_eq!(error.to_string(), "“b” has changes Tine could not save, and this rename would rewrite it. Save or discard those changes, then rename again.");
+        assert_eq!(
+            error.to_string(),
+            "“b” has changes Tine could not save. Save or discard them, then try the rename again."
+        );
         assert_eq!(host.read(&id).unwrap(), before);
         assert_eq!(text_at(&root, "pages/t.md"), "- t\n");
         assert!(!root.join("pages/u.md").exists());

@@ -89,7 +89,7 @@ pub(super) fn unsaved_error(graph: &tine_store::WholeGraph, path: &str) -> io::E
         .iter()
         .find(|entry| physical(&entry.target).iter().any(|id| id.as_str() == path))
         .map_or(path, |entry| entry.name.as_str());
-    tine_store::host_write::rename_unsaved(name)
+    tine_store::host_write::rename_unsaved(name.to_owned())
 }
 
 /// Save exactly `path` without an edit, using the normal save preparation and

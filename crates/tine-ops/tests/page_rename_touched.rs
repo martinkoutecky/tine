@@ -102,7 +102,11 @@ fn a_rename_refuses_to_write_a_file_with_unsaved_edits_and_changes_nothing() {
         } else {
             "“Referrer”"
         };
-        assert!(error.to_string().contains(name), "{error}");
+        assert_eq!(error.kind(), std::io::ErrorKind::WouldBlock);
+        assert_eq!(
+            error.to_string(),
+            format!("{name} has changes Tine could not save. Save or discard them, then try the rename again.")
+        );
         assert_eq!(snapshot(&root), before, "{blocked}");
     }
 }
@@ -152,7 +156,8 @@ fn a_merge_reports_its_survivor_and_source_and_honours_unsaved_paths() {
         )
     })
     .expect_err("the survivor holds unsaved edits");
-    assert!(error.to_string().contains("“Survivor”"), "{error}");
+    assert_eq!(error.kind(), std::io::ErrorKind::WouldBlock);
+    assert_eq!(error.to_string(), "“Survivor” has changes Tine could not save. Save or discard them, then try the rename again.");
     assert_eq!(snapshot(&root), before);
 
     let mut report = hosted(&store, |host| {
