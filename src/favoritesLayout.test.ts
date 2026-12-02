@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { BlockDto } from "./types";
 import {
   type FavLayout, favoriteNode, labelNode, layoutFromBlocks, layoutMembers, layoutToMarkdown,
-  moveNode, reconcileLayout, resolveDrop, uniqueGroupName, visibleRows,
+  moveNode, resolveDrop, uniqueGroupName, visibleRows,
 } from "./favoritesLayout";
 
 const block = (raw: string, children: BlockDto[] = [], collapsed = false): BlockDto => ({ id: raw, raw, collapsed, children });
@@ -17,7 +17,6 @@ describe("page round trip", () => {
     const layout = layoutFromBlocks([block("Work", [block(`((${uuid}))`), block("[[Alpha]]")])]);
     expect(layout[0].children[0]).toMatchObject({ target: null, blockId: uuid });
     expect(names(layout)).toEqual(["Alpha"]);
-    expect(layoutToMarkdown(reconcileLayout(layout, ["Alpha", "Beta"]))).toContain(`- ((${uuid}))`);
     expect(layoutFromBlocks([block(`code \`((${uuid}))\``)])[0].blockId).toBeUndefined();
   });
   it("reads favorites, labels and nesting to any depth, verbatim", () => {
@@ -40,15 +39,8 @@ describe("page round trip", () => {
   });
 });
 
-describe("reconciling with config.edn membership", () => {
+describe("group names", () => {
   const layout = [fav("A"), label("Work", [fav("B", [fav("C")])])];
-  it("keeps arrangement, promotes a removed favorite's children, keeps labels, appends new members", () => {
-    const next = reconcileLayout(layout, ["A", "C", "D"]);
-    expect(layoutToMarkdown(next)).toBe("- [[A]]\n- Work\n\t- [[C]]\n- [[D]]\n");
-  });
-  it("folds case and NFC/NFD spellings and drops duplicates", () => {
-    expect(reconcileLayout([], ["Café", "café"])).toHaveLength(1);
-  });
   it("names a new label without colliding at any depth", () => {
     expect(uniqueGroupName(layout, "work")).toBe("work 2");
   });

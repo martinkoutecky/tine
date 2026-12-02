@@ -16,8 +16,8 @@ describe("OG-DUPBL1 one answerer", () => {
     expect(source("crates/tine-ops/src/pdf.rs")).not.toContain("fn sanitize_filename");
     expect(source("crates/lsdoc-wasm/src/lib.rs")).toContain('tine_ops::pdf_key::asset_key(');
   });
-  it("I-4/I-12: favorites arrangement metadata uses the document page-property door", () => {
-    expect(source("src/favorites.ts")).toContain("pageHeaderProperties(disk)");
+  it("I-4/I-12: favorites reads no page metadata of its own (it never takes over an existing page)", () => {
+    expect(source("src/favorites.ts")).not.toContain("hasMarker(");
     expect(source("src/favorites.ts")).toContain('await import("./document")');
     expect(source("src/favorites.ts")).not.toContain("pagePropertyEntries");
     expect(source("src/favorites.ts")).not.toContain("IS_ARRANGEMENT_PAGE");
