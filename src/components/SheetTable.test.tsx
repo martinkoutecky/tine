@@ -175,6 +175,61 @@ function loadTableDoc() {
 }
 
 describe("SheetTable", () => {
+  it("leaves pointerdown on a date chip with the picker control", () => {
+    loadTableDoc();
+    const { root, dispose } = mount(() => <Block id="table" />);
+    try {
+      const chip = root.querySelector(".sheet-field-cell .date-chip")!;
+      const down = pointer("pointerdown", 10, 10);
+      chip.dispatchEvent(down);
+      window.dispatchEvent(pointer("pointerup", 10, 10));
+
+      expect(down.defaultPrevented).toBe(false);
+      expect(cellSel()).toBeNull();
+    } finally { dispose(); }
+  });
+
+  it("leaves a double-click on a property link with the link", () => {
+    loadTableDoc();
+    setDoc("byId", "r1", "raw", "Title\nowner:: [[Ada]]");
+    const { root, dispose } = mount(() => <Block id="table" />);
+    try {
+      const field = root.querySelector('[data-sheet-column-id="prop:owner"]')!;
+      const link = field.querySelector("a")!;
+      const click = doubleClick(link);
+
+      expect(click.defaultPrevented).toBe(false);
+      expect(cellSel()).toBeNull();
+      expect(field.querySelector("input")).toBeNull();
+    } finally { dispose(); }
+  });
+
+  it("leaves a double-click in an editable control in a table title with that editor", () => {
+    loadTableDoc();
+    const { root, dispose } = mount(() => <Block id="table" />);
+    try {
+      const control = document.createElement("div");
+      control.setAttribute("contenteditable", "true");
+      cell(root, 0, 0).append(control);
+
+      expect(doubleClick(control).defaultPrevented).toBe(false);
+      expect(editingId()).toBeNull();
+    } finally { dispose(); }
+  });
+
+  it("can still select a date formula from its displayed value", () => {
+    loadTableDoc();
+    setDoc("byId", "table", "raw", "Table\ntine.view:: table\ntine.formula.day:: today()");
+    const { root, dispose } = mount(() => <Block id="table" />);
+    try {
+      const date = root.querySelector('[data-sheet-column-id="formula:day"] .date-chip')!;
+      date.dispatchEvent(pointer("pointerdown", 10, 10));
+      window.dispatchEvent(pointer("pointerup", 10, 10));
+
+      expect(cellSel()).toMatchObject({ gridId: "table", row: 0, columnId: "formula:day" });
+    } finally { dispose(); }
+  });
+
   it("resizes a table column by identity and persists one width property", () => {
     loadTableDoc();
     const { root, dispose } = mount(() => <Block id="table" />);

@@ -53,7 +53,7 @@ export function FieldValueView(props: {
         {(v) => <span class={`block-priority priority-${v().raw}`} onClick={click()} onDblClick={dbl()}>{v().text}</span>}
       </Match>
       <Match when={is("date")}>
-        {(v) => <span class={`date-chip ${v().cls}`} onClick={click()} onDblClick={dbl()}>{v().text}</span>}
+        {(v) => <span class={`date-chip ${v().cls}`} data-sheet-display-only={click() ? undefined : ""} onClick={click()} onDblClick={dbl()}>{v().text}</span>}
       </Match>
       <Match when={is("chips")}>
         {(v) => (
