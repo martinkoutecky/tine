@@ -181,7 +181,7 @@ fn store::Store::path_for_os_handoff
 struct store::Day
 struct store::FileRev
 
-## Reads (ceiling: 27)
+## Reads (ceiling: 28)
 # Audit L8-03: the orphan-asset inventory moved from WholeGraph::referenced_assets
 # (parsed pages only, cannot read set-aside duplicate-day files or fail on an
 # unreadable one) to the store, which can; the WholeGraph question left the surface.
@@ -192,6 +192,10 @@ fn model::parse_input_depth_within_limit
 # UTF-8, nesting), moved here from tine-graph-features unchanged; `Store::read` answers bytes
 # without the admission, and the two limits above are its parts.
 fn parsed_text::read
+# Ops step 6 (27 -> 28): `parsed_text::parse`, the parser for a stored file's format, moved here from
+# tine-graph-features' conflicts unchanged so the operations crate (templates, the PDF page) and conflicts
+# share it; `parsed_text::read` answers text, not a document.
+fn parsed_text::parse
 # One error for bytes that are not UTF-8, so a feature reader and the store word
 # and classify the refusal the same (the depth check above is a predicate and
 # cannot build it).
@@ -420,7 +424,7 @@ fn store::Store::record_draft_namespace_adoption
 # append stream that exists before and without any Store.
 fn store::Store::diagnostics
 
-## Listing (ceiling: 15)
+## Listing (ceiling: 16)
 enum store::Area
 field store::FileEntry.area
 field store::FileEntry.id
@@ -433,6 +437,10 @@ field store::FileMeta.mtime
 field store::Listing.files
 field store::Listing.unreadable
 fn store::Store::scan_area
+# Ops step 6 (15 -> 16): `parsed_text::area_listing`, one area's listing with each unreadable entry worded
+# `dir/name: reason`, moved here from tine-graph-features' conflicts unchanged; `Store::scan_area` answers
+# the raw listing, and a parameter cannot add the wording conflicts and the journal operations report.
+fn parsed_text::area_listing
 struct store::FileEntry
 struct store::FileMeta
 struct store::Listing

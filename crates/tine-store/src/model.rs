@@ -6964,9 +6964,9 @@ mod tests {
         let store =
             std::sync::Arc::new(tine_store::Store::open(&dir, Default::default()).unwrap().0);
         let host = crate::test_fixture_io::test_host(&store);
-        let listed = tine_graph_features::journals::journal_filename_migrations(&store).unwrap();
+        let listed = tine_ops::journals::journal_filename_migrations(&store).unwrap();
         assert_eq!(
-            tine_graph_features::journals::migrate_journal_filenames(&store, &host, &listed)
+            tine_ops::journals::migrate_journal_filenames(&store, &host, &listed)
                 .unwrap()
                 .migrated,
             1,
