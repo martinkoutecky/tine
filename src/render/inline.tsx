@@ -3,6 +3,7 @@ import { isRtlContext } from "./textDirection";
 import { createPeekBridge } from "./peekBridge";
 import { previewsEnabled } from "../hoverPreviewSettings";
 import { urlDest } from "./urlDest";
+import { inlineLabel } from "./inlineLabel";
 import { isFavoriteBlock, isFavoritesPage } from "../favorites";
 // Inline markdown -> Solid components. Produces real interactive DOM (clickable
 // [[links]] and #tags), not an innerHTML string. Used to render a block when it
@@ -224,7 +225,7 @@ function renderInline(s: Inline, blockId?: string, spanMode = true, macroExpansi
     case "target":
       return <span class="org-target" {...((spanMode ? coarseSpanAttrs(s.span) : undefined) ?? {})}>{s.text}</span>;
     case "tag":
-      return <PageRef name={astText(s.children)} blockId={blockId} tag spanAttrs={spanMode ? coarseSpanAttrs(s.span) : undefined} />;
+      return <PageRef name={inlineLabel(s.children, "drawn")} blockId={blockId} tag spanAttrs={spanMode ? coarseSpanAttrs(s.span) : undefined} />;
     case "macro":
       return renderMacroBody(macroBody(s), blockId, s.args, macroExpansion ? undefined : rawQueryMacro(s, blockId),
         hostSpan(s, spanMode, macroExpansion), s.span?.[0]);
@@ -250,26 +251,6 @@ function renderInline(s: Inline, blockId?: string, spanMode = true, macroExpansi
       if (html !== null) return renderSanitizedHtml(html, spanMode ? coarseSpanAttrs(s.span) : undefined);
       return spanMode && s.span ? <span {...(coarseSpanAttrs(s.span) ?? {})}>{s.v}</span> : <>{s.v}</>;
   }
-}
-
-// Flatten an inline run to plain text (tag names, link/block-ref labels, and the
-// page-ref name fallback) — mirrors refs.rs `tag_text` / OG `get-tag`.
-export function astText(inlines: Inline[]): string {
-  let out = "";
-  for (const s of inlines) {
-    switch (s.k) {
-      case "plain": case "code": case "verbatim": out += s.text; break;
-      case "emphasis": case "subscript": case "superscript": out += astText(s.children); break;
-      case "tag": out += "#" + astText(s.children); break;
-      case "link": out += s.label && s.label.length ? astText(s.label) : urlDest(s.url); break;
-      case "nested_link": out += s.content; break;
-      case "target": out += s.text; break;
-      case "entity": out += s.unicode; break;
-      case "latex": out += s.body; break;
-      case "hiccup": out += s.v; break;
-    }
-  }
-  return out;
 }
 
 /** The token's source span in its host block's raw (GH #417 occurrence actions):
@@ -432,7 +413,7 @@ function renderLink(
   const url = s.url;
   const spanAttrs = spanMode ? coarseSpanAttrs(s.span) : undefined;
   if (url.type === "block_ref") {
-    const label = s.label && s.label.length ? astText(s.label) : undefined;
+    const label = s.label && s.label.length ? inlineLabel(s.label, "drawn") : undefined;
     return <BlockRefView id={url.v} label={label} spanAttrs={spanAttrs} blockId={blockId} span={hostSpan(s, spanMode, macroExpansion)} />;
   }
   const orgImage = url.type === "page_ref" && format === "org" && isOgOrgPageRefImageTarget(url.v);
@@ -465,7 +446,7 @@ function renderLink(
   if (readerGate && (fileTarget !== null || decision === "file")) {
     const outsidePath = externalPdfPath(readerDest);
     if (outsidePath.kind === "pdf") {
-      const label = s.label?.length ? astText(s.label) : outsidePath.path.split("/").pop()!;
+      const label = s.label?.length ? inlineLabel(s.label, "drawn") : outsidePath.path.split("/").pop()!;
       return <ExternalPdfLink dest={readerDest} path={outsidePath.path} label={label} spanAttrs={spanAttrs} />;
     }
   }
@@ -473,7 +454,7 @@ function renderLink(
   const assetPdf = relative && pdf && fileTarget?.kind !== "outside";
   if (s.image && (relative || web)) {
     const { width, height } = parseImageMetaBrace(s.metadata);
-    const alt = s.label && s.label.length ? astText(s.label) : "";
+    const alt = s.label && s.label.length ? inlineLabel(s.label, "drawn") : "";
     if (assetPdf) return <PdfAssetLink dest={dest} label={alt} spanAttrs={spanAttrs} />;
     const k = mediaKind(dest);
     if (k === "video" || k === "audio")
@@ -494,7 +475,7 @@ function renderLink(
     );
   }
   if (assetPdf) {
-    const labelStr = s.label && s.label.length ? astText(s.label) : pdfFilenameFromDest(dest);
+    const labelStr = s.label && s.label.length ? inlineLabel(s.label, "drawn") : pdfFilenameFromDest(dest);
     return <PdfAssetLink dest={dest} label={labelStr} spanAttrs={spanAttrs} />;
   }
   // OG parity (og-1.0.0 block.cljs:989-1011 show-link? -> :1213 media-link;

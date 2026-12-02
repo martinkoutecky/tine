@@ -1,6 +1,7 @@
 import { msg, t } from "../i18n";
 import { formatForBlock, setRaw, setCellProperty, setSchedule, blockPageReadOnly, withUndoUnit, node as docNode } from "../document";
-import { facetsFromDto, facetsOf, inlineText, parseBody, tagIdentityKey, type Facets } from "../render/facets";
+import { facetsFromDto, facetsOf, parseBody, tagIdentityKey, type Facets } from "../render/facets";
+import { inlineLabel } from "../render/inlineLabel";
 import { isRenderHiddenProp } from "../render/block";
 import { nextMarker, setMarker, cycleMarkerSmart, toggleMarkerLabel, setPriority } from "../text";
 import { leadingMarker } from "../markers";
@@ -101,7 +102,7 @@ function firstLineTagRange(raw: string, tag: string): [number, number] | null {
   for (const b of parseBody(raw, "md")) {
     if (!("inline" in b) || !Array.isArray(b.inline)) continue;
     if (visitTagInlines(b.inline, (i) => {
-      if (!i.span || tagIdentityKey(inlineText(i.children)) !== key) return false;
+      if (!i.span || tagIdentityKey(inlineLabel(i.children, "bare")) !== key) return false;
       const [start, end] = i.span;
       if (start < end && end <= firstLineEnd) {
         found = [start, end];

@@ -52,7 +52,7 @@ import {
 } from "../query";
 import { columnKey, compareCells, defaultHostColumns, hostColumns, hostSort, type TableSort } from "./legacyQueryTable";
 import { queryMacroExtent, queryMacroExtents, type MacroExtent, QUERY_MACRO_NAMES } from "../text";
-import { visibleBody } from "../render/block";
+import { visibleBlockExcerpt } from "../render/block";
 import { facetsOf } from "../render/facets";
 import { sheetConfig } from "../sheet/config";
 import { SheetTable } from "./SheetTable";
@@ -535,7 +535,7 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
         page: group.page,
         kind: group.kind,
         block,
-        display_text: format ? visibleBody(block.raw, format).join(" ") : block.raw,
+        display_text: visibleBlockExcerpt(block.raw, format),
         evidence: [],
       }));
     });
@@ -947,7 +947,7 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
           props[k] = val;
           byKey[columnKey(k)] ??= val;
         }
-        return { page: g.page, kind: g.kind, path: g.path, format, text: format ? visibleBody(b.raw, format).join(" ") : b.raw, props, byKey };
+        return { page: g.page, kind: g.kind, path: g.path, format, text: visibleBlockExcerpt(b.raw, format), props, byKey };
       });
     })
   );

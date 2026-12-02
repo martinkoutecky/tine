@@ -15,6 +15,7 @@ import { blockRegions, parseBlock, renderPlanningOf } from "./parse";
 import { propertyKeyNorm } from "./block";
 import { DONE_MARKERS } from "../markers";
 import type { Block, Format, Inline } from "./ast";
+import { inlineLabel } from "./inlineLabel";
 import { facetKey as keyOf, seededFacetsOf } from "./seededFacets";
 export { seedFacets, clearSeededFacets, seededFacetCount } from "./seededFacets";
 
@@ -195,50 +196,10 @@ function pushTag(out: string[], seen: Set<string>, tag: string): void {
   out.push(t);
 }
 
-export function inlineText(inlines: readonly Inline[]): string {
-  let out = "";
-  for (const i of inlines) {
-    switch (i.k) {
-      case "plain":
-      case "code":
-      case "verbatim":
-        out += i.text;
-        break;
-      case "emphasis":
-      case "subscript":
-      case "superscript":
-        out += inlineText(i.children);
-        break;
-      case "tag":
-        out += inlineText(i.children);
-        break;
-      case "link":
-        out += i.label && i.label.length ? inlineText(i.label) : i.url.type === "complex" ? i.url.link ?? "" : i.url.v;
-        break;
-      case "nested_link":
-        out += i.content;
-        break;
-      case "target":
-        out += i.text;
-        break;
-      case "entity":
-        out += i.unicode;
-        break;
-      case "latex":
-        out += i.body;
-        break;
-      case "hiccup":
-        out += i.v;
-        break;
-    }
-  }
-  return out;
-}
-
 function collectTagsFromInline(inlines: readonly Inline[], out: string[], seen: Set<string>): void {
   for (const i of inlines) {
     if (i.k === "tag") {
-      pushTag(out, seen, inlineText(i.children));
+      pushTag(out, seen, inlineLabel(i.children, "bare"));
       collectTagsFromInline(i.children, out, seen);
     } else if (i.k === "emphasis" || i.k === "subscript" || i.k === "superscript") {
       collectTagsFromInline(i.children, out, seen);

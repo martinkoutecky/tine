@@ -2,7 +2,8 @@ import { msg, type Msg } from "../i18n";
 import { splitProps, BUILTIN_HIDE } from "../text";
 import type { OutlineNode } from "../text";
 import type { Inline, TableBlock } from "../render/ast";
-import { inlineText, parseBody } from "../render/facets";
+import { parseBody } from "../render/facets";
+import { inlineLabel } from "../render/inlineLabel";
 import { utf8ByteToUtf16Offset } from "../render/spans";
 import { blockIsGridView, blockPageReadOnly, deleteBlock, formatForBlock, insertEmptyChildBlock, setBlockProperty, setRaw, withUndoUnit, node as docNode } from "../document";
 import { pushToast } from "../toasts";
@@ -48,7 +49,7 @@ function rawWithoutTable(raw: string, table: TableBlock): string {
 
 function cellRaw(raw: string, cell: TableCell): string {
   if (cell.length === 0) return "";
-  if (cell.some((inline) => !inline.span)) return inlineText(cell);
+  if (cell.some((inline) => !inline.span)) return inlineLabel(cell, "bare");
   return rawUtf16SliceFromSourceBytes(raw, cell[0].span![0], cell[cell.length - 1].span![1]);
 }
 
@@ -88,7 +89,7 @@ export function escapedPipeCellsRoundTrip(): boolean {
   const table = parseBody("T\n| a\\|b | c |\n| --- | --- |\n| x | y |", "md").find(
     (b): b is TableBlock => b.kind === "table",
   );
-  escapedPipeSupport = !!table && table.header?.length === 2 && inlineText(table.header[0]) === "a|b";
+  escapedPipeSupport = !!table && table.header?.length === 2 && inlineLabel(table.header[0], "bare") === "a|b";
   return escapedPipeSupport;
 }
 
