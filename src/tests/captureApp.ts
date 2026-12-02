@@ -7,6 +7,7 @@
 // Importing this module keeps the handle; the file's afterAll disposes the app,
 // so a later toast only changes the toast store.
 import { afterAll, vi } from "vitest";
+import { createContext } from "solid-js";
 
 const h = vi.hoisted(() => ({ dispose: undefined as undefined | (() => void) }));
 
@@ -35,6 +36,16 @@ export async function mountCapture(): Promise<HTMLElement> {
 export function disposeCapture(): void {
   h.dispose?.();
   h.dispose = undefined;
+}
+
+/** Actions used by Capture tests that render a stub block instead of an outline. */
+export function mockCaptureActions() {
+  return {
+    matchesCommand: () => false,
+    createOutlineOwner: () => ({}),
+    bindOutlineSelection: () => {},
+    OutlineBlankOwner: createContext(),
+  };
 }
 
 afterAll(disposeCapture);

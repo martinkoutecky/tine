@@ -1,5 +1,7 @@
 import { createContext, onCleanup, onMount, useContext } from "solid-js";
-import type { OutlineSelectionTarget } from "./actions";
+import { documentOf, isElementNode } from "../windowRealm";
+import { blankOutlineSelection, clearSelection, type OutlineSelectionTarget } from "./selection";
+import { movedPastOutlinePress, primaryPress } from "./press";
 
 interface OutlineBoundary extends OutlineSelectionTarget {
   page?: string;
@@ -52,7 +54,7 @@ export function bindLiveOutlineSelection(owner: OutlineOwner, boundary: OutlineS
  * are reached before the parent's text wrapper. A cold outline owns its hit
  * without loading its source. A stored hit reads the shell's current scope
  * and expires when the owner or its page leaves. */
-export function outlineSelectionAt(element: Element) {
+function outlineSelectionAt(element: Element) {
   const owner = zones.get(element)?.owner;
   if (!owner) return;
   for (let at: Element | null = element; at; at = at.parentElement) {
@@ -71,4 +73,53 @@ export function outlineSelectionAt(element: Element) {
       }
     };
   }
+}
+
+/** Qualify a blank click and retain its outline for the next Select All. */
+export function createOutlinePresses(canArm: () => boolean) {
+  const hits = new WeakMap<Document, NonNullable<ReturnType<typeof outlineSelectionAt>>>();
+  const attach = (win: Window) => {
+    const doc = win.document;
+    const retire = () => {
+      hits.delete(doc);
+      if (blankOutlineSelection()) clearSelection();
+    };
+    let press: { id: number; at: EventTarget | null; up?: EventTarget | null; x: number; y: number; moved: boolean } | undefined;
+    const cancel = () => { if (press) press.moved = true; };
+    const listeners = new AbortController();
+    const capture = { capture: true, signal: listeners.signal };
+    win.addEventListener("pointerdown", e => {
+      retire();
+      press = { id: e.pointerId, at: e.target, x: e.clientX, y: e.clientY, moved: !primaryPress(e, false) };
+    }, capture);
+    win.addEventListener("pointermove", e => {
+      if (press?.id === e.pointerId && !press.moved) press.moved = movedPastOutlinePress(e, press.x, press.y);
+    }, { ...capture, passive: true });
+    win.addEventListener("pointerup", e => {
+      if (!press || press.id !== e.pointerId) return;
+      press.moved ||= movedPastOutlinePress(e, press.x, press.y) || !primaryPress(e, false);
+      // Capture can retarget pointerup. Resolve the physical release instead.
+      const ownerDocument = documentOf(e);
+      press.up = ownerDocument.elementFromPoint ? ownerDocument.elementFromPoint(e.clientX, e.clientY) : e.target;
+    }, capture);
+    for (const type of ["pointercancel", "dragstart"]) win.addEventListener(type, cancel, capture);
+    for (const type of ["focusin", "focusout"]) win.addEventListener(type, retire, capture);
+    win.addEventListener("wheel", retire, { ...capture, passive: true });
+    win.addEventListener("click", e => {
+      retire();
+      const at = e.target, p = press;
+      press = undefined;
+      if (p && (p.moved || p.at !== at || p.up !== at)) return;
+      if (!primaryPress(e, false) || !isElementNode(at) || !canArm()) return;
+      const hit = outlineSelectionAt(at);
+      if (hit) hits.set(doc, hit);
+    }, capture);
+    win.addEventListener("blur", retire, { signal: listeners.signal });
+    return () => { listeners.abort(); retire(); };
+  };
+  return { attach, take(doc: Document, forSelectAll: boolean) {
+    const hit = forSelectAll ? hits.get(doc) : undefined;
+    hits.delete(doc);
+    return hit;
+  } };
 }

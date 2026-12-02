@@ -3,8 +3,9 @@
 //! Each refusal's in-scope scenario: `docs/storage-contract.md` I-8, row
 //! `tine-store::host_write`.
 
-use crate::io_error::{retry_on_conflict, why_error};
+use crate::io_error::{retry_on_conflict, why_error, CheckRefused, MergeRefused, RealizationError};
 use crate::{ApplyRefusal, HostOp, Input, PageHost};
+use std::borrow::Cow;
 use std::io;
 use tine_names::PageId;
 
@@ -19,41 +20,77 @@ pub fn pages<'a>(
         .collect()
 }
 
-/// The refusal of a flush-first writer whose page cannot be saved.
-pub fn unsaved(page: &str) -> io::Error {
+/// The rename could not proceed while the host was busy.
+pub fn rename_busy() -> io::Error {
     io::Error::new(
         io::ErrorKind::WouldBlock,
-        format!("“{page}” has changes Tine could not save. Save or discard them, then try again."),
+        "Another rename of these pages is still finishing; try again in a moment.",
     )
 }
 
-#[derive(Debug)]
-struct Replan;
-impl std::fmt::Display for Replan {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str("concurrent graph write")
-    }
+/// A rename would rewrite a page whose input did not save.
+pub fn rename_unsaved(name: &str) -> io::Error {
+    io::Error::new(
+        io::ErrorKind::WouldBlock,
+        format!("“{name}” has changes Tine could not save, and this rename would rewrite it. Save or discard those changes, then rename again."),
+    )
 }
-impl std::error::Error for Replan {}
 
-/// Preserve the admission refusal's type through io::Error so a rename
-/// can retain its own busy wording without recognizing message text.
+/// Keep the feature refusal's type for callers that know more about the page.
 #[derive(Debug)]
-pub struct Busy(String);
-impl std::fmt::Display for Busy {
+enum FeatureRefusal {
+    Replan,
+    Busy(String),
+    Unsaved(PageId),
+}
+
+impl std::fmt::Display for FeatureRefusal {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(&self.0)
+        match self {
+            Self::Replan => f.write_str("concurrent graph write"),
+            Self::Busy(message) => f.write_str(message),
+            Self::Unsaved(page) => write!(
+                f,
+                "“{}” has changes Tine could not save. Save or discard them, then try again.",
+                page.as_str()
+            ),
+        }
     }
 }
-impl std::error::Error for Busy {}
+impl std::error::Error for FeatureRefusal {}
+
+fn feature_refusal(error: &io::Error) -> Option<&FeatureRefusal> {
+    error.get_ref()?.downcast_ref()
+}
+
+/// A feature operation's unsaved input, for a caller with a reviewed version
+/// of the same file.
+pub fn unsaved_page(error: &io::Error) -> Option<&PageId> {
+    match feature_refusal(error) {
+        Some(FeatureRefusal::Unsaved(page)) => Some(page),
+        _ => None,
+    }
+}
+
+/// Contextualize a rename's host refusal. Fetch the page label only when the
+/// host reports unsaved input. All other errors pass through.
+pub fn rename_refusal(error: io::Error, unsaved: impl FnOnce(&str) -> io::Error) -> io::Error {
+    match feature_refusal(&error) {
+        Some(FeatureRefusal::Busy(_)) => rename_busy(),
+        Some(FeatureRefusal::Unsaved(page)) => unsaved(page.as_str()),
+        _ => error,
+    }
+}
 
 /// Preflight conflicts consume the same bounded retry as admission's Changed.
 /// Other Why values keep the refusal mapping of a non-page transaction.
 pub fn plan(tx: crate::PagePlan<'_>) -> io::Result<HostOp> {
     tx.plan().map_err(|why| match why {
-        crate::Why::Conflict { .. } => io::Error::new(io::ErrorKind::WouldBlock, Replan),
+        crate::Why::Conflict { .. } => {
+            io::Error::new(io::ErrorKind::WouldBlock, FeatureRefusal::Replan)
+        }
         crate::Why::Failed(error) if error.kind == io::ErrorKind::WouldBlock => {
-            io::Error::new(error.kind, Busy(error.message))
+            io::Error::new(error.kind, FeatureRefusal::Busy(error.message))
         }
         why => why_error(why),
     })
@@ -71,8 +108,7 @@ thread_local! {
 /// the operation carries. `plan` reads and computes the operation, or None
 /// when there is nothing to write; the host applies it, and a page that
 /// changed since the plan replans, as a store conflict does, `exhausted`
-/// after four tries. `what` names the change in messages; `refused(page)`
-/// is the writer's unsaved-input error.
+/// after four tries. `what` names the change in messages.
 ///
 /// `Flush` saves the unsaved input of `pages`, the pages the writer expects
 /// to touch, before the first plan: store reads answer saved bytes, so a
@@ -87,10 +123,9 @@ pub fn operation(
     pages: &[PageId],
     what: &str,
     exhausted: &'static str,
-    refused: impl Fn(&str) -> io::Error,
     mut plan: impl FnMut() -> io::Result<Option<HostOp>>,
 ) -> io::Result<()> {
-    let fail = |refusal| refusal_error(refusal, what, &refused);
+    let fail = |refusal| refusal_error(refusal, what);
     let mut saved: Vec<PageId> = Vec::new();
     if input == Input::Flush {
         host.flush_input(pages).map_err(fail)?;
@@ -102,7 +137,7 @@ pub fn operation(
     }
     retry_on_conflict(exhausted, || {
         let planned = match plan() {
-            Err(error) if error.get_ref().is_some_and(|cause| cause.is::<Replan>()) => {
+            Err(error) if matches!(feature_refusal(&error), Some(FeatureRefusal::Replan)) => {
                 return Ok(None)
             }
             result => result?,
@@ -130,17 +165,7 @@ pub fn operation(
     })
 }
 
-/// The error a writer of `what` meets when the host is busy with its pages (a test oracle).
-#[cfg(any(test, feature = "test-faults"))]
-pub fn busy_refusal(what: &str) -> io::Error {
-    refusal_error(ApplyRefusal::Busy, what, &|_| unreachable!())
-}
-
-fn refusal_error(
-    refusal: ApplyRefusal,
-    what: &str,
-    refused: &impl Fn(&str) -> io::Error,
-) -> io::Error {
+fn refusal_error(refusal: ApplyRefusal, what: &str) -> io::Error {
     let error = |kind, message: String| io::Error::new(kind, message);
     match refusal {
         // Only an applied operation's pages change; `operation` replans.
@@ -151,13 +176,13 @@ fn refusal_error(
                 capitalized(what)
             ),
         ),
-        ApplyRefusal::Unsaved(page) => refused(page.as_str()),
+        ApplyRefusal::Unsaved(page) => io::Error::new(io::ErrorKind::WouldBlock, FeatureRefusal::Unsaved(page)),
         // Another operation, a rename or a path lock held the
         // pages past OPERATION_WAIT, or a rename held them past a flush's
         // deadline: not only a rename.
         ApplyRefusal::Busy => io::Error::new(
             io::ErrorKind::WouldBlock,
-            Busy(format!("Tine is still finishing another change to these pages, so {what} did not start. Try again in a moment.")),
+            FeatureRefusal::Busy(format!("Tine is still finishing another change to these pages, so {what} did not start. Try again in a moment.")),
         ),
         ApplyRefusal::Refused => error(
             io::ErrorKind::Other,
@@ -195,6 +220,43 @@ fn refusal_error(
     }
 }
 
+/// The check that blocked a rewrite, including internal merge writer faults
+/// that are presented as a failed P2 check. No page reads.
+pub fn rewrite_check(error: &io::Error) -> Option<Cow<'_, CheckRefused>> {
+    CheckRefused::of(error)
+        .map(Cow::Borrowed)
+        .or_else(|| MergeRefused::of(error)?.check_refused().map(Cow::Owned))
+}
+
+/// Store rewrite refusal data for the window's localized explanation.
+/// The adapter owns the reply envelope. No page reads.
+pub fn rewrite_refusal(error: &io::Error) -> Option<serde_json::Value> {
+    use serde_json::json;
+    use RealizationError as M;
+    if let Some(check) = rewrite_check(error) {
+        return Some(json!({
+            "kind": "checkRefused", "guarantee": check.guarantee, "file": check.file
+        }));
+    }
+    let merge = MergeRefused::of(error)?;
+    let kind = match &merge.reason {
+        M::HeaderChildren => "headerChildren",
+        M::HiddenOccurrence => "hiddenOccurrence",
+        M::SurvivorIdentity => "survivorIdentity",
+        M::BodyLaw => "bodyLayout",
+        M::IndentedBody => "indentedBody",
+        M::DirectiveEscape => "directiveEscape",
+        M::MissingNativeNameRange { declaration } => {
+            return Some(
+                json!({"kind": "aliasSpelling", "file": merge.file, "alias": declaration}),
+            );
+        }
+        M::Trace(tine_core::text_trace::TraceError::TitleIdentity) => "titleIdentity",
+        M::Trace(_) | M::FusedLineEnding => return None,
+    };
+    Some(json!({"kind": kind, "file": merge.file}))
+}
+
 fn capitalized(text: &str) -> String {
     let mut chars = text.chars();
     chars
@@ -209,11 +271,7 @@ mod tests {
 
     #[test]
     fn incomplete_spelling_reports_entry_first_changes_and_an_ordinary_retry() {
-        let err = refusal_error(
-            ApplyRefusal::SpellingIncomplete,
-            "the rename",
-            &|_| unreachable!(),
-        );
+        let err = refusal_error(ApplyRefusal::SpellingIncomplete, "the rename");
         let message = err.to_string();
         assert!(message.contains("file name may already be changed"));
         assert!(message.contains("text change is not confirmed"));
@@ -221,9 +279,24 @@ mod tests {
         assert!(!message.contains("nothing changed"));
         assert!(!message.contains("keeps trying"));
         // A case-sensitive rename still has a drafted entry operation.
-        let ordinary = refusal_error(ApplyRefusal::Uncertain, "the rename", &|_| unreachable!());
+        let ordinary = refusal_error(ApplyRefusal::Uncertain, "the rename");
         assert!(ordinary
             .to_string()
             .contains("Tine keeps trying to finish it"));
+    }
+
+    #[test]
+    fn busy_host_rename_keeps_its_existing_refusal_wording() {
+        let err = rename_refusal(
+            refusal_error(ApplyRefusal::Busy, "the rename"),
+            |_| unreachable!(),
+        );
+        assert_eq!(err.kind(), io::ErrorKind::WouldBlock);
+        assert_eq!(
+            err.to_string(),
+            "Another rename of these pages is still finishing; try again in a moment."
+        );
+        assert_eq!(refusal_error(ApplyRefusal::Busy, "the merge").to_string(),
+            "Tine is still finishing another change to these pages, so the merge did not start. Try again in a moment.");
     }
 }

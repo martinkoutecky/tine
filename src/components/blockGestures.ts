@@ -16,7 +16,7 @@
 import { createSignal } from "solid-js";
 import { captureBinding, bindingCurrent } from "../binding";
 import { blockExternalId, blockWritable, ensureBlockId, insertOutlineAfter, insertOutlineBefore, insertOutlineChildren, moveBlocksRelative, node as docNode, type OutlineScope } from "../document";
-import { clearSelection, extendSelectionTo, hasSelection, selectionScope, selectBlock, topSelected } from "../actions";
+import { clearSelection, extendSelectionTo, hasSelection, movedPastOutlinePress, selectionScope, selectBlock, topSelected } from "../actions";
 import { msg } from "../i18n";
 import { pushToast } from "../toasts";
 import { editingId, endEdit, startEditing } from "../editorController";
@@ -160,8 +160,6 @@ async function referenceDrop(sourceId: string, targetId: string, position: Block
 // selects raw text in the editor, and the moment the pointer enters a different
 // block the gesture escalates to Tine's block selection (deterministic: purely
 // "did the pointer enter a different block", never timing).
-export const DRAG_THRESHOLD_PX = 4;
-
 interface EditGesture {
   blockId: string;
   offset: number;
@@ -288,9 +286,7 @@ export function beginEditGesture(
     }
   };
   const onMove = (ev: MouseEvent) => {
-    const moved =
-      Math.abs(ev.clientX - g.startX) > DRAG_THRESHOLD_PX || Math.abs(ev.clientY - g.startY) > DRAG_THRESHOLD_PX;
-    if (!moved) return;
+    if (!movedPastOutlinePress(ev, g.startX, g.startY)) return;
     autoscroll ??= startEdgeAutoscroll(doc, step, home);
     // A press that may still be a click or an in-block selection only scrolls
     // when pushed against the edge; once it is a block selection, the full zone.

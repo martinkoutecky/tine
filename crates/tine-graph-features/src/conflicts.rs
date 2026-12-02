@@ -805,9 +805,12 @@ fn fold_pair(
         &touched,
         "the merge",
         EXHAUSTED,
-        refused,
         plan,
-    );
+    )
+    .map_err(|error| match tine_store::host_write::unsaved_page(&error) {
+        Some(page) => refused(page.as_str()),
+        None => error,
+    });
     // Set by a plan only for a sync copy, which is no page of the operation.
     let Some(rev) = copy_rev else {
         return applied;
@@ -1211,7 +1214,6 @@ pub fn resolve_vcs_marker_conflict(
     let page = store.as_page(&file).ok_or_else(invalid_path)?;
     // A host operation (STEP3 §7): unsaved input on the page is refused as
     // a change on disk would be.
-    let refused = |_: &str| changed("file");
     // The review's text, read now. Scenario: the VCS or an external editor
     // changed the file after the review was computed; the user must review
     // the new version.
@@ -1249,9 +1251,15 @@ pub fn resolve_vcs_marker_conflict(
         std::slice::from_ref(&page),
         "resolving the merge",
         EXHAUSTED,
-        refused,
         plan,
     )
+    .map_err(|error| {
+        if tine_store::host_write::unsaved_page(&error).is_some() {
+            changed("file")
+        } else {
+            error
+        }
+    })
 }
 
 /// The page a marker resolution writes: the review's `decisions` over the

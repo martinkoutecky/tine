@@ -47,7 +47,7 @@ import { restoreMovedSelection, keepCaretThroughRewrite, syncTextareaToStore } f
 import { navigateJournalDown } from "../editor/journalNavigation";
 import { focusMountedEditor } from "../editor/surfaceFocus";
 import { pageByName, blockPageReadOnly, blockWritable, setRaw, makeOwnNumberedList, removeOwnNumberedList, stopOwnNumberedListOnEmptyEnter, indentBlock, outdentBlock, setCollapsed, beginPageHeaderEdit, finishPageHeaderEdit, exitMultilineBlock, insertOutlineAfter, insertSiblingAfterSubtree, insertEditorOutline, outlineFits, pasteClipboardPayload, sanitizeOutlineIdsForPaste, deleteBlock, moveBlockFeed, moveItem, isBlockMoving, withBlockMoving, orderedListMarker, depthOf, blockExternalId, pinPageWhileDrafting, blockHasFoldableBody, blockHasPageEmbed, blockHasQueryBody, type OutlineScope, node as docNode } from "../document";
-import { selectBlock, selectBlockSubtree, isSelected, cellOwner } from "../actions";
+import { selectBlock, selectBlockSubtree, isSelected, cellOwner, registerOutlineBlankZone, takeTextPress } from "../actions";
 import { pasteAsLinkEdit } from "../blockRefActions";
 import { BlockBullet } from "./BlockBullet";
 import {
@@ -111,7 +111,6 @@ import { selectionToolbarPlacement } from "./block/selectionToolbarPlacement";
 import { propertyEditorSession } from "../editor/propertySession";
 import { blockNodeBinding } from "../editor/nodeBinding";
 import { commitBlockEditorExit, editorCommit } from "../editor/commitExit";
-import { registerOutlineBlankZone } from "../outlineSelectionTarget";
 import { editorWindowFocus } from "../editor/windowFocus";
 import { createCodeBodyEditor } from "../editor/codeBodyEditor";
 import { codeBodyExitTrim, codeBodyProjection, codeLanguageCaret, codeSourceCaret } from "../editor/codeFence";
@@ -123,7 +122,6 @@ import { childrenSheetConfig } from "../sheet/childrenSheet";
 import { SheetCellContext } from "../sheet/context";
 import { appendSheetCellChild, structuralSheetPasteNode } from "../sheet/mutations";
 import { cellBlockId, cellSurfaceKey, selectCellAfterEdit, moveCellAfterEdit, selectTopRowSeamAfterEdit } from "../sheet/selection";
-import { forbidsEditEntry } from "../editor/editTargets";
 import { SheetGrid } from "./SheetGrid";
 import { SheetTable } from "./SheetTable";
 import { SheetBoard } from "./SheetBoard";
@@ -396,8 +394,7 @@ export function Block(props: { id: string; hideRefCount?: boolean; forceExpanded
             // Mousedown anywhere in the row (not on a link/chip) arms the same
             // click-or-drag gesture as block content, with an end-of-block caret
             // (the row padding has no text to map). Read-only org pages don't edit.
-            if (e.button !== 0 || e.ctrlKey || e.metaKey || e.altKey) return;
-            if (!editing() && !readOnly() && !forbidsEditEntry(e))
+            if (!editing() && !readOnly() && takeTextPress(e, "row-padding"))
               beginEditGesture(e, props.id, docNode(props.id).raw.length, instanceId, outlineScope);
           }}
         >
@@ -909,12 +906,10 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
   const textareaValue = createMemo(() => isCalc() ? (calcLive() ?? "") : (codeShown()?.body ?? editorValue()));
   const editMixedContext = (event: MouseEvent, side: "before" | "after") => {
     const context = mixedCodeContext();
-    if (!context || event.button !== 0 || forbidsEditEntry(event)) return;
+    if (!context || !takeTextPress(event, "mixed-code")) return;
     const raw = context[side];
     const offset = (side === "after" ? editorValue().length - raw.length : 0)
       + (renderedClickOffset(event.currentTarget as HTMLElement, raw, pageFmt(), event) ?? raw.length);
-    event.preventDefault();
-    event.stopPropagation();
     // Parser-owned entry selects another code body or the surrounding source.
     codeView.enter(offset);
     ref.value = textareaValue();

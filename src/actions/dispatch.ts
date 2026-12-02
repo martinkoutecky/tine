@@ -15,9 +15,9 @@ import { editingId, startEditing } from "../editorController";
 import { copyBlockOutline } from "../clipboard";
 import { cutBlocks } from "../cut";
 import { ctrlArrowAlias } from "../ctrlArrowAlias";
-import { documentOf, isElementNode, onEachWindow, selectionOf } from "../windowRealm";
+import { documentOf, onEachWindow, selectionOf } from "../windowRealm";
 import { dismissTopTransient, modalOpenIn } from "../transientLayers";
-import { outlineSelectionAt } from "../outlineSelectionTarget";
+import { createOutlinePresses } from "./outlinePress";
 import { paneSel, rememberBlockSelectionForPaneReturn } from "../paneSelect";
 import { blankOutlineSelection, selectionClaim, hasSelection, moveSelection, cycleSelectionTasks, expandBlockSelection,
   moveSelectionItems, indentSelection, outdentSelection, deleteSelection, selectionMarkdown, clearSelection, selectedIds,
@@ -44,7 +44,6 @@ export interface DispatchShell {
   focusedGridSurface(gridId: string): string | null;
   enterGridEdit(gridId: string, surface: string): boolean;
   currentRouter(): { goBack(): void; goForward(): void; route(): { kind: string } };
-  DRAG_THRESHOLD_PX: number;
 }
 
 // When true, the global dispatcher ignores all keys — used while the Settings
@@ -125,10 +124,10 @@ export function installDispatch(commands: { id: string; chords: Chord[]; hidden?
   overrides: Record<string, ShortcutBinding>, shell: DispatchShell): () => void {
   const { swallowHeldHandoffRepeat, openRenderedSelectionInEditor, dismissMobileDrawer, restoreDrawerFocus,
     handlePaneSelectKey, enterPaneSelectFromFocus, focusMode, exitFocusMode, handleCellSelectionKey, handleSheetPasteEvent,
-    editSelectedBlock, currentRouter, DRAG_THRESHOLD_PX } = shell;
+    editSelectedBlock, currentRouter } = shell;
   let seq: Chord[] = [];
   let seqTimer: ReturnType<typeof setTimeout> | null = null;
-  const outlineHits = new WeakMap<Document, NonNullable<ReturnType<typeof outlineSelectionAt>>>();
+  const outlines = createOutlinePresses(() => !paneSel());
   const resetSeq = () => {
     seq = [];
     if (seqTimer) clearTimeout(seqTimer);
@@ -152,8 +151,7 @@ export function installDispatch(commands: { id: string; chords: Chord[]; hidden?
     const modKey = chord.mod && !chord.shift && !chord.alt && !chord.ctrl && !chord.meta ? chord.key : "";
     const doc = documentOf(e);
     const selectionKeys = !modalOpenIn(doc) && !editing;
-    const hit = modKey === "a" ? outlineHits.get(doc) : undefined;
-    outlineHits.delete(doc);
+    const hit = outlines.take(doc, modKey === "a");
     const blank = blankOutlineSelection();
     const blankClipboard = modKey === "c" || modKey === "x";
     const blankDelete = (e.key === "Delete" || e.key === "Backspace")
@@ -369,70 +367,14 @@ export function installDispatch(commands: { id: string; chords: Chord[]; hidden?
     if (handleSheetPasteEvent(e)) e.preventDefault();
   };
   return onEachWindow((win) => {
-    const retireBlankSelection = () => {
-      outlineHits.delete(win.document);
-      if (blankOutlineSelection()) clearSelection();
-    };
-    // A click is a blank hit only if its primary press started on the clicked element
-    // and never moved beyond the drag threshold or was cancelled (GH #793).
-    let press: { id: number; at: EventTarget | null; up?: EventTarget | null; x: number; y: number; moved: boolean } | undefined;
-    const modified = (e: MouseEvent) => e.button !== 0 || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey;
-    const pressed = (e: PointerEvent) => {
-      retireBlankSelection();
-      press = { id: e.pointerId, at: e.target, x: e.clientX, y: e.clientY, moved: modified(e) };
-    };
-    const released = (e: PointerEvent) => {
-      if (!press || e.pointerId !== press.id) return;
-      moving(e);
-      // Pointer capture can retarget the release; ask where it physically happened
-      // (nothing there, e.g. outside the view, is no match).
-      const at = documentOf(e);
-      press.up = at.elementFromPoint ? at.elementFromPoint(e.clientX, e.clientY) : e.target;
-      if (modified(e)) press.moved = true;
-    };
-    const moving = (e: PointerEvent) => {
-      if (press && !press.moved && e.pointerId === press.id) {
-        press.moved = Math.abs(e.clientX - press.x) > DRAG_THRESHOLD_PX || Math.abs(e.clientY - press.y) > DRAG_THRESHOLD_PX;
-      }
-    };
-    const unpress = () => { if (press) press.moved = true; };
-    const rememberOutlineHit = (e: MouseEvent) => {
-      retireBlankSelection();
-      const at = e.target, p = press;
-      press = undefined;
-      if (p && (p.moved || p.at !== at || p.up !== at)) return;
-      if (e.button !== 0 || !isElementNode(at) || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey || paneSel()) return;
-      // Click follows native focus routing. The hit is used by the next key only.
-      const hit = outlineSelectionAt(at);
-      if (hit) outlineHits.set(win.document, hit);
-    };
-    win.addEventListener("pointerdown", pressed, true);
-    win.addEventListener("pointermove", moving, { capture: true, passive: true });
-    win.addEventListener("pointerup", released, true);
-    win.addEventListener("pointercancel", unpress, true);
-    win.addEventListener("dragstart", unpress, true);
-    win.addEventListener("focusin", retireBlankSelection, true);
-    win.addEventListener("focusout", retireBlankSelection, true);
-    win.addEventListener("wheel", retireBlankSelection, { capture: true, passive: true });
-    win.addEventListener("click", rememberOutlineHit, true);
-    win.addEventListener("blur", retireBlankSelection);
+    const detachOutlinePresses = outlines.attach(win);
     win.addEventListener("keydown", handler, true);
     win.addEventListener("paste", pasteHandler, true);
     win.addEventListener("keydown", superTracker, true);
     win.addEventListener("keyup", superTracker, true);
     win.addEventListener("blur", clearSuper);
     return () => {
-      win.removeEventListener("pointerdown", pressed, true);
-      win.removeEventListener("pointermove", moving, true);
-      win.removeEventListener("pointerup", released, true);
-      win.removeEventListener("pointercancel", unpress, true);
-      win.removeEventListener("dragstart", unpress, true);
-      win.removeEventListener("focusin", retireBlankSelection, true);
-      win.removeEventListener("focusout", retireBlankSelection, true);
-      win.removeEventListener("wheel", retireBlankSelection, true);
-      win.removeEventListener("click", rememberOutlineHit, true);
-      win.removeEventListener("blur", retireBlankSelection);
-      retireBlankSelection();
+      detachOutlinePresses();
       win.removeEventListener("keydown", handler, true);
       win.removeEventListener("paste", pasteHandler, true);
       win.removeEventListener("keydown", superTracker, true);
