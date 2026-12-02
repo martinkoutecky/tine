@@ -364,8 +364,8 @@ export async function loadGraphPath(
   // has already set up the tabs and focused one — leave that untouched, else a
   // restored pinned page tab would revert to Journals after every relaunch.
   if (switching) {
-    resetTabsToJournals();
     resetPaneLayoutToSingle();
+    resetTabsToJournals();
     await restoreSession();
   } else if (!hadGraph) {
     // Upgrade/first-bind fallback: main.tsx may have probed the old global

@@ -617,13 +617,7 @@ export function removeDeletedFileFromNavigation(target: PageTarget): void {
     setRecentPages(nextRecents);
     scheduleSessionSave();
   }
-  const nextSidebar = rightSidebar().filter((item) => {
-    const sameLogical = item.kind === "page"
-      ? item.name === name && item.pageKind === kind
-      : item.page === name && item.pageKind === kind;
-    return !sameLogical || (target.path !== undefined && item.path !== target.path);
-  });
-  if (nextSidebar.length !== rightSidebar().length) setRightSidebar(nextSidebar);
+  removeSidebarItems(target);
 }
 
 /** Re-key one resolved page identity in Recent and the sidebar, deduplicating
@@ -988,77 +982,27 @@ export function openPageInSidebar(
   path?: string,
 ) {
   const target = resolvePageTarget(typeof targetOrName === "string" ? { name: targetOrName, pageKind, path } : targetOrName);
-  const { name } = target;
-  pageKind = target.pageKind;
-  path = target.path;
-  setRightSidebarOpen(true);
-  // The working set is intentionally name-keyed. A duplicate physical file with
-  // the same logical page name therefore replaces that one live sidebar slot;
-  // retaining both would render/save one of them through the other's identity.
-  const existing = rightSidebar().findIndex((i) =>
-    i.kind === "page" && i.name === name && i.pageKind === pageKind
-  );
-  if (existing >= 0) {
-    const replaced = rightSidebar().map((item, i) =>
-      i === existing ? { ...item, name, pageKind, path, collapsed: false } : item
-    );
-    const compatible = replaced.filter((item, i) => {
-      if (i === existing) return true;
-      const sameOwnerName = item.kind === "page"
-        ? item.name === name && item.pageKind === pageKind
-        : item.page === name && item.pageKind === pageKind;
-      return !sameOwnerName || item.path === path;
-    });
-    const promoted = replaced[existing];
-    setRightSidebar([promoted, ...compatible.filter((item) => item !== promoted)]);
-    focusOpenedSidebarItem();
-    return;
-  }
-  const compatible = rightSidebar().filter((item) => {
-    const sameOwnerName = item.kind === "page"
-      ? item.name === name && item.pageKind === pageKind
-      : item.page === name && item.pageKind === pageKind;
-    return !sameOwnerName || item.path === path;
-  });
-  setRightSidebar([{ kind: "page", name, pageKind, path }, ...compatible]);
-  focusOpenedSidebarItem();
+  openSidebarItem({ kind: "page", name: target.name, pageKind: target.pageKind, path: target.path });
 }
-export function openBlockInSidebar(ref: {
-  uuid: string;
-  page: string;
-  pageKind: "journal" | "page";
-  path?: string;
-}) {
+export function openBlockInSidebar(ref: Pick<SidebarBlock, "uuid" | "page" | "pageKind" | "path">) {
+  openSidebarItem({ kind: "block", ...ref });
+}
+
+function sidebarItemOnPage(item: SidebarItem, name: string, kind: PageKind): boolean {
+  return item.pageKind === kind && (item.kind === "page" ? item.name : item.page) === name;
+}
+
+function openSidebarItem(target: SidebarPage | SidebarBlock) {
   setRightSidebarOpen(true);
-  const existing = rightSidebar().findIndex((i) => i.kind === "block" && i.uuid === ref.uuid);
-  if (existing >= 0) {
-    const updated = rightSidebar().map((item, i) =>
-      i === existing ? { ...item, ...ref, collapsed: false } : item
-    );
-    const compatible = updated.filter((item, i) => {
-      if (i === existing) return true;
-      const sameOwnerName = item.kind === "page"
-        ? item.name === ref.page && item.pageKind === ref.pageKind
-        : item.page === ref.page && item.pageKind === ref.pageKind;
-      return !sameOwnerName || item.path === ref.path;
-    });
-    const promoted = updated[existing];
-    setRightSidebar([promoted, ...compatible.filter((item) => item !== promoted)]);
-    focusOpenedSidebarItem();
-    return;
-  }
-  // A pathful duplicate selection must evict incompatible same-name items. The
-  // shared store can retain one physical owner for a logical page name, so stale
-  // siblings would otherwise become misleading missing/wrong-file block views.
-  const compatible = rightSidebar().filter((item) => {
-    const sameOwnerName = item.kind === "page"
-      ? item.name === ref.page && item.pageKind === ref.pageKind
-      : item.page === ref.page && item.pageKind === ref.pageKind;
-    if (!sameOwnerName) return true;
-    const itemPath = item.path;
-    return itemPath === ref.path;
-  });
-  setRightSidebar([{ kind: "block", ...ref }, ...compatible]);
+  const items = rightSidebar();
+  const key = sidebarItemKey(target);
+  const existing = items.findIndex((item) => item.kind === target.kind && sidebarItemKey(item) === key);
+  const name = target.kind === "page" ? target.name : target.page;
+  // The live working set can hold one physical owner of a logical page.
+  const compatible = items.filter((item, i) => i !== existing
+    && (!sidebarItemOnPage(item, name, target.pageKind) || item.path === target.path));
+  const promoted = existing < 0 ? target : { ...items[existing], ...target, collapsed: false };
+  setRightSidebar([promoted, ...compatible]);
   focusOpenedSidebarItem();
 }
 
@@ -1134,9 +1078,16 @@ export function moveRightSidebarItem(from: number, to: number) {
  * collapse preference lives on the item, so no parallel stale-state map can
  * survive the removal. */
 export function removeDeletedBlocksFromSidebar(uuids: ReadonlySet<string>) {
-  if (!uuids.size) return;
-  const next = rightSidebar().filter((item) => item.kind !== "block" || !uuids.has(item.uuid));
-  if (next.length !== rightSidebar().length) setRightSidebar(next);
+  if (uuids.size) removeSidebarItems(uuids);
+}
+
+function removeSidebarItems(target: PageTarget | ReadonlySet<string | SidebarBlock>) {
+  const removed = (item: SidebarItem) => "name" in target
+    ? sidebarItemOnPage(item, target.name, target.pageKind) && (target.path === undefined || item.path === target.path)
+    : item.kind === "block" && (target.has(item.uuid) || target.has(item));
+  const items = rightSidebar();
+  const next = items.filter((item) => !removed(item));
+  if (next.length !== items.length) setRightSidebar(next);
 }
 
 /** Swap a restored positional sidebar item for its settled form (same slot). */
@@ -1163,9 +1114,7 @@ export async function pruneSidebarBlocks(): Promise<void> {
   if (resolved.some((result) => result.status === "rejected")) {
     pushToast(msg("ui-ui-could-not-check-some-sidebar-blocks-try-again-after-the"), "error");
   }
-  if (dead.size) {
-    setRightSidebar(rightSidebar().filter((i) => i.kind !== "block" || !dead.has(i)));
-  }
+  if (dead.size) removeSidebarItems(dead);
 }
 
 // Right-click context menu — universal over its target (a block or a page),

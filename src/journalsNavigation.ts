@@ -1,5 +1,5 @@
 import { appNow, journalTitle } from "./journal";
-import { open, whereOf, openRouteInOtherPane, revealOpenJournalsFeed } from "./navigation";
+import { open, whereOf } from "./navigation";
 
 /** Park today's journal in the right sidebar: OG's `:sidebar/open-today-page`
  *  and the Journals Shift-click. Nothing is written here; a day with no file
@@ -20,12 +20,5 @@ export function openJournalsFromClick(event: MouseEvent): boolean {
     return false;
   }
   const dest = event.button === 1 ? "background" : whereOf(event);
-  if (dest !== "here" && revealOpenJournalsFeed()) return true;
-  if (dest === "background") {
-    open({ kind: "journals" }, "background");
-    return false;
-  }
-  if (dest === "pane" && openRouteInOtherPane({ kind: "journals" })) return false;
-  open({ kind: "journals" });
-  return true;
+  return open({ kind: "journals" }, dest === "sidebar" ? "here" : dest);
 }

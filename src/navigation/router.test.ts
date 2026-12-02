@@ -1,15 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  makeQueryRoute,
   tabRoute,
   sameRoute,
-  resetTabsToJournals,
 } from "./router";
 import { setNavReuseTabs } from "../navSettings";
 import { doc, setDoc } from "../document/model";
 import { flushPage, isDirty, resetStore } from "../document";
 import { bindTestHost } from "../document/host/wiring.test.support";
 import { backend } from "../backend";
-import { current as currentRouter, open } from ".";
+import { current as currentRouter, open, resetTabsToJournals } from ".";
 
 // The router holds singleton tab state, so reset to a single unpinned journals
 // tab before each test. confirm() is stubbed true so closing pinned tabs (which
@@ -61,9 +61,11 @@ it("keeps a tab opened while pinned close confirmation is pending", async () => 
 describe("independent empty query workspaces (GH #172)", () => {
   it("keeps same-timestamp empty query routes identity-distinct through edits, presentation, and tab history", () => {
     vi.spyOn(Date, "now").mockReturnValue(1_725_000_000_000);
-    const first = currentRouter().openQueryInNewTab("", "search", true);
+    const first = makeQueryRoute("");
+    open(first, "tab");
     const firstTab = currentRouter().activeId();
-    const second = currentRouter().openQueryInNewTab("", "search", true);
+    const second = makeQueryRoute("");
+    open(second, "tab");
     const secondTab = currentRouter().activeId();
     expect(first.id).not.toBe(second.id);
     expect(sameRoute(first, second)).toBe(false);
@@ -81,7 +83,7 @@ describe("independent empty query workspaces (GH #172)", () => {
 
 describe("a query workspace edit is validated as one atomic patch (og E, master P5C)", () => {
   it("refuses an unreadable display, presentation or membership without touching the route", () => {
-    currentRouter().openQueryInNewTab("alpha", "search", true);
+    open(makeQueryRoute("alpha"), "tab");
     currentRouter().updateActiveQuery({ pageDisplay: { columns: ["prop:owner"] } });
     const before = JSON.stringify(currentRouter().route());
     for (const bad of [
@@ -100,7 +102,7 @@ describe("a query workspace edit is validated as one atomic patch (og E, master 
   });
 
   it("keeps an untouched draft, clears on explicit undefined, and stores fresh normalized copies", () => {
-    currentRouter().openQueryInNewTab("alpha", "search", true);
+    open(makeQueryRoute("alpha"), "tab");
     currentRouter().updateActiveQuery({ pageDisplay: {}, blockDisplay: { columns: ["state"] } });
     currentRouter().updateActiveQuery({ source: "beta" });
     expect(currentRouter().route()).toMatchObject({ source: "beta", pageDisplay: {}, blockDisplay: { columns: ["state"] } });
@@ -117,7 +119,7 @@ describe("a query workspace edit is validated as one atomic patch (og E, master 
 
 describe("reuse already-open tabs on user navigation", () => {
   it("edits a virtual query in one stable history entry and can materialize it in place", () => {
-    currentRouter().openQueryInNewTab("alpha", "search", true);
+    open(makeQueryRoute("alpha"), "tab");
     const queryTab = currentRouter().activeTab();
     const original = currentRouter().route();
     expect(original).toMatchObject({ kind: "query", source: "alpha", presentation: "search" });
@@ -170,17 +172,19 @@ describe("reuse already-open tabs on user navigation", () => {
 
   it("toggle OFF restores duplicate/replace behavior", () => {
     setNavReuseTabs(false);
+    const target = { kind: "page" as const, name: "Target", pageKind: "page" as const };
+    currentRouter().openPageTarget(target);
     pinActive();
-    const journalsId = currentRouter().activeId();
+    const targetId = currentRouter().activeId();
     currentRouter().openInNewTab({ kind: "page", name: "Draft", pageKind: "page" }, true);
     const draftId = currentRouter().activeId();
 
-    currentRouter().openRoute({ kind: "journals" });
+    currentRouter().openPageTarget(target);
 
     expect(currentRouter().activeId()).toBe(draftId);
     expect(currentRouter().tabs().length).toBe(2);
-    expect(tabRoute(currentRouter().tabs().find((t) => t.id === draftId)!)).toEqual({ kind: "journals" });
-    expect(tabRoute(currentRouter().tabs().find((t) => t.id === journalsId)!)).toEqual({ kind: "journals" });
+    expect(tabRoute(currentRouter().tabs().find((t) => t.id === draftId)!)).toEqual(target);
+    expect(tabRoute(currentRouter().tabs().find((t) => t.id === targetId)!)).toEqual(target);
   });
 
   it("inPlace navigation never retargets to another tab", () => {

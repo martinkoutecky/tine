@@ -1,7 +1,7 @@
 import { createSignal } from "solid-js";
 import {
-  createPaneRouter, installLastTabCloseHandler, installNavigationInterceptor, mainPaneRouter, makePdfRoute,
-  resolvePageTarget, scheduleSessionSave, tabRoute, type AdoptedTab, type PaneSnapshot, type PaneRouter,
+  createPaneRouter, installLastTabCloseHandler, installWindowFeed, mainPaneRouter, makePdfRoute,
+  resolvePageTarget, reusableTab, scheduleSessionSave, tabRoute, type AdoptedTab, type PaneSnapshot, type PaneRouter,
 } from "./router";
 import type { Route, PageFollower, PageTarget, PdfRoute } from "../routeTypes";
 import { publishPdfNavigationIntent } from "../pdfNavigation";
@@ -213,28 +213,22 @@ export function removePageTargetAcrossPanes(target: PageTarget) {
 }
 
 export function feedPaneId(windowId = currentLayoutWindowId()): string | null {
-  return layoutPaneIds(layoutRoot(windowId)).find((id) => paneRouter(id).route().kind === "journals") ?? null;
+  return windowFeedHolder(windowId, true)?.router.paneId ?? null;
 }
 
-/** Bring forward a Journals feed some tab of this window already shows, as a plain Journals click does for an
- *  active one: an active feed is `feedPaneId`'s answer and only its pane is focused; else the first background tab
- *  holding it is selected and its pane focused. False when no tab holds it. Background tabs are scanned only when
- *  no pane shows the feed. Asked by the modified Journals click (journalsNavigation.ts, GH #1050). */
-export function revealOpenJournalsFeed(windowId = currentLayoutWindowId()): boolean {
-  const active = feedPaneId(windowId);
-  if (active) {
-    focusPane(active);
-    return true;
+function findPaneTab(ids: readonly string[], target: Parameters<typeof reusableTab>[1]) {
+  for (const id of ids) {
+    const router = paneRouter(id);
+    const tab = reusableTab(router.tabs(), target);
+    if (tab) return { router, tab };
   }
-  for (const paneId of layoutPaneIds(layoutRoot(windowId))) {
-    const router = paneRouter(paneId);
-    const tab = router.tabs().find((t) => tabRoute(t).kind === "journals");
-    if (!tab) continue;
-    router.setActiveTab(tab.id);
-    focusPane(paneId);
-    return true;
-  }
-  return false;
+}
+
+function windowFeedHolder(windowId: string, activeOnly = false) {
+  const ids = layoutPaneIds(layoutRoot(windowId));
+  const active = ids.map(paneRouter).find((router) => router.route().kind === "journals");
+  if (active) return { router: active, tab: active.activeTab() };
+  if (!activeOnly) return findPaneTab(ids, { kind: "journals" });
 }
 
 export function replacePaneInLayout(
@@ -637,18 +631,6 @@ export function openRouteInOtherPane(route: Route, sourcePaneId = focusedPaneId(
   return target;
 }
 
-function pdfTab(filename: string): { paneId: string; tabId: string; route: PdfRoute } | null {
-  // A plain open reuses a view of the file in any window; views of one PDF
-  // share its highlights, so any of them is the file's editor.
-  for (const paneId of allPaneIds()) {
-    for (const tab of paneRouter(paneId).tabs()) {
-      const route = tabRoute(tab);
-      if (route.kind === "pdf" && route.filename === filename) return { paneId, tabId: tab.id, route };
-    }
-  }
-  return null;
-}
-
 export interface OpenPdfOptions {
   /** Memory-only authorization supplied by Tine's own outside-PDF link click. */
   externalRead?: ExternalPdfRead;
@@ -668,18 +650,16 @@ export interface OpenPdfOptions {
  * history (and has no second view). Cost O(open tabs), no graph I/O. */
 export function openPdf(filename: string, label: string, page?: number,
   highlightId?: string, options: OpenPdfOptions = {}): PdfRoute | null {
-  const sourcePaneId = options.sourcePaneId && allPaneIds().includes(options.sourcePaneId)
-    ? options.sourcePaneId : focusedPaneId();
-  const sourceRoot = layoutRoot(windowOfPane(sourcePaneId));
-  const ids = layoutPaneIds(sourceRoot);
-  const existing = options.anotherView ? null : pdfTab(filename);
-  if (existing) {
-    const router = paneRouter(existing.paneId);
-    router.setActiveTab(existing.tabId);
+  const panes = allPaneIds();
+  const existing = options.anotherView ? undefined : findPaneTab(panes, { pdfFile: filename });
+  const current = existing && tabRoute(existing.tab);
+  if (existing && current?.kind === "pdf") {
+    const { router, tab } = existing;
+    router.setActiveTab(tab.id);
     // A restored outside route has no read authorization. An explicit link
     // open refreshes its mount in the same tab, preserving page and zoom.
     const route = options.externalRead ? makePdfRoute(filename, label,
-      { page: existing.route.page, scale: existing.route.scale }) : existing.route;
+      { page: current.page, scale: current.scale }) : current;
     if (options.externalRead) {
       authorizeExternalPdf(route.viewId, filename, options.externalRead);
       router.replaceActiveRoute(route);
@@ -688,11 +668,13 @@ export function openPdf(filename: string, label: string, page?: number,
     if (page !== undefined || highlightId !== undefined) {
       publishPdfNavigationIntent(route.viewId, { page, highlightId });
     }
-    if (!options.background) focusPane(existing.paneId);
+    if (!options.background) focusPane(router.paneId);
     return route;
   }
   // A phone shows one PDF per pane; a second view there would only replace it.
   if (options.anotherView && pdfTakesOverPane()) return null;
+  const sourcePaneId = options.sourcePaneId && panes.includes(options.sourcePaneId) ? options.sourcePaneId : focusedPaneId();
+  const sourceRoot = layoutRoot(windowOfPane(sourcePaneId));
   const route = makePdfRoute(filename, label, { page, scale: options.scale });
   if (options.externalRead) authorizeExternalPdf(route.viewId, filename, options.externalRead);
   publishPdfNavigationIntent(route.viewId, { page, highlightId });
@@ -700,7 +682,7 @@ export function openPdf(filename: string, label: string, page?: number,
     paneRouter(sourcePaneId).openRoute(route);
     return route;
   }
-  const companion = nearestPane(sourceRoot, sourcePaneId) ?? ids.find((id) => id !== sourcePaneId) ?? null;
+  const companion = nearestPane(sourceRoot, sourcePaneId) ?? layoutPaneIds(sourceRoot).find((id) => id !== sourcePaneId);
   if (companion) {
     paneRouter(companion).openInNewTab(route, !options.background);
     if (!options.background) focusPane(companion);
@@ -723,10 +705,7 @@ export function openPdfNotes(sourcePaneId: string, notesPage: string, block?: st
   const targetPaneId = nearestPane(layoutRoot(windowOfPane(sourcePaneId)), sourcePaneId);
   if (targetPaneId) {
     const router = paneRouter(targetPaneId);
-    const existing = router.tabs().find((tab) => {
-      const route = tabRoute(tab);
-      return route.kind === "page" && route.name === notesPage && route.pageKind === "page";
-    });
+    const existing = reusableTab(router.tabs(), { notesPage });
     if (existing) {
       router.setActiveTab(existing.id);
       if (block) router.openPageAtBlock({ name: notesPage, pageKind: "page", block });
@@ -829,15 +808,7 @@ installRouterBridge({
   resolvePageTarget,
 });
 installLastTabCloseHandler((paneId) => closePane(paneId));
-installNavigationInterceptor((paneId, r) => {
-  if (r.kind !== "journals") return false;
-  const existing = feedPaneId(windowOfPane(paneId));
-  if (existing && existing !== paneId) {
-    focusPane(existing);
-    return true;
-  }
-  return false;
-});
+installWindowFeed((paneId) => windowFeedHolder(windowOfPane(paneId)), focusPane);
 registerPaneRouteProvider(activePaneRoutes);
 // Pointer/focus-driven pane changes are genuine foreground activations. Raw
 // setFocusedPaneId remains for restore/preload/layout construction, which must

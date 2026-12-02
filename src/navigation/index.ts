@@ -27,9 +27,9 @@
 // Surfaces that skipped either half showed browser autoscroll / PRIMARY-paste or plain-click-only behavior
 // instead of the contract.
 import { blockRef, node } from "../document";
-import { resolvePageTarget, type PaneRouter } from "./router";
+import { resolvePageTarget, revealFeedInWindow, type PaneRouter } from "./router";
 import type { PageTarget, Route } from "../routeTypes";
-import { focusedRouter, openRouteInOtherPane } from "./panes";
+import { focusedPaneId, focusedRouter, openRouteInOtherPane } from "./panes";
 import { openBlockInSidebar, openPageInSidebar } from "../ui";
 import { refClickZoom } from "../copySettings";
 
@@ -46,7 +46,7 @@ interface OpenOptions {
   source?: string;
   /** How a block opens here: zoomed in (default), in place in its page, or as the ref-click-zoom setting says. */
   show?: "zoom" | "in-page" | "ref";
-  /** "here" only: skip the pin redirect and tab reuse, as the router's own `inPlace` (the journals feed may still move to the pane that shows it). */
+  /** "here" only: skip the pin redirect and ordinary tab reuse. Journals still reuses its window's feed. */
   inPlace?: boolean;
 }
 
@@ -88,17 +88,21 @@ function linkAuxClick(e: Pick<MouseEvent, "button" | "preventDefault">, openBack
  *  focused pane, not necessarily the one holding the link (GH #87; the pane tracker in ui.ts keeps the active
  *  pane across a middle-button press). Synchronous. Opening a block in the sidebar, a tab or the other pane
  *  writes nothing: OG stamps an `id::` only when a reference is created, and an ID-less block travels by
- *  position (`blockPos`, GH #623). An in-page block open may later save the ancestors it expands. */
+ *  position (`blockPos`, GH #623). An in-page block open may later save the ancestors it expands.
+ *  A Journals open returns whether the window brought the feed to the foreground. */
 function open(target: OpenTarget | string, where?: Where, opts?: OpenOptions): void;
+function open(target: Extract<ViewRoute, { kind: "journals" }>, where?: Exclude<Where, "sidebar">, opts?: OpenOptions): boolean;
 function open(target: ViewRoute, where?: Exclude<Where, "sidebar">, opts?: OpenOptions): void;
-function open(target: OpenTarget | ViewRoute | string, where: Where = "here", opts: OpenOptions = {}): void {
+function open(target: OpenTarget | ViewRoute | string, where: Where = "here", opts: OpenOptions = {}): boolean | void {
   // "here" and "tab" use the site's pane; a background tab always the focused one (GH #87).
   const router = () => (where === "here" || where === "tab") && opts.router || focusedRouter();
   if (typeof target !== "string" && !("name" in target)) {
-    if (where === "here") router().openRoute(target, opts);
-    else if (where === "pane") openRouteInOtherPane(target, opts.source);
-    else router().openInNewTab(target, where === "tab");
-    return;
+    if (where === "pane") {
+      if (target.kind === "journals" && revealFeedInWindow(opts.source ?? focusedPaneId())) return true;
+      if (openRouteInOtherPane(target, opts.source) || target.kind !== "journals") return false;
+    } else if (where !== "here") return router().openInNewTab(target, where === "tab");
+    router().openRoute(target, opts);
+    return true;
   }
   const t = typeof target === "string" ? loadedBlock(target) : target;
   if (!t) return;
@@ -133,5 +137,5 @@ export { linkAuxClick, linkMouseDown, middleClickMouseDown, open, whereOf, type 
 /** The focused pane's router: the current window's, or `windowId`'s. */
 export { focusedRouter as current } from "./panes";
 /** What the rest of the window reads from the router and the pane layout: routes, tabs, panes and their verbs. */
-export { type BlockTarget, type PaneRouter, type PaneSnapshot, type SerializedTab, type Tab, flushSession, installSessionPersistence, mainPaneRouter, makeQueryRoute, mintPdfViewId, pageTargetFromFeedPage, pageTargetFromRoute, pageTargetMatchesLoaded, resetTabsToJournals, resolvePageTarget, resolveRouteBlock, restoreSession, routeTitle, sameRoute, scheduleSessionSave } from "./router";
-export { type LayoutNode, adjustPaneSize, allPaneIds, closePane, createWindowLayout, currentLayoutWindowId, dropWindowLayout, feedPaneId, firstPaneId, focusPane, focusedPaneId, installWorkspaceWindowCloser, layoutHasMultiplePanes, layoutPaneIds, layoutRoot, layoutWindowIds, mainLayoutEpoch, mainRouter, moveActiveTabInDirection, moveTabToPane, moveTabToSeamSplit, moveTabToSplitPane, openPdf, openPdfNotes, openRouteInOtherPane, paneRouter, removePageTargetAcrossPanes, resetPaneLayoutToSingle, restorePaneLayout, revealOpenJournalsFeed, rewritePageTargetAcrossPanes, rewritePagesAcrossPanes, setSplitRatio, splitPane, splitPaneAtSeam, splitRootAtEdge, togglePaneMaximize, visibleLayoutNode, windowOfPane } from "./panes";
+export { type BlockTarget, type PaneRouter, type PaneSnapshot, type SerializedTab, type Tab, flushSession, installSessionPersistence, mainPaneRouter, makeQueryRoute, mintPdfViewId, pageTargetFromFeedPage, pageTargetFromRoute, pageTargetMatchesLoaded, replaceDuplicateFeed, resetTabsToJournals, resolvePageTarget, resolveRouteBlock, restoreSession, routeTitle, sameRoute, scheduleSessionSave } from "./router";
+export { type LayoutNode, adjustPaneSize, allPaneIds, closePane, createWindowLayout, currentLayoutWindowId, dropWindowLayout, feedPaneId, firstPaneId, focusPane, focusedPaneId, installWorkspaceWindowCloser, layoutHasMultiplePanes, layoutPaneIds, layoutRoot, layoutWindowIds, mainLayoutEpoch, mainRouter, moveActiveTabInDirection, moveTabToPane, moveTabToSeamSplit, moveTabToSplitPane, openPdf, openPdfNotes, paneRouter, removePageTargetAcrossPanes, resetPaneLayoutToSingle, restorePaneLayout, rewritePageTargetAcrossPanes, rewritePagesAcrossPanes, setSplitRatio, splitPane, splitPaneAtSeam, splitRootAtEdge, togglePaneMaximize, visibleLayoutNode, windowOfPane } from "./panes";
