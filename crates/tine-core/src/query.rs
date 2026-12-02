@@ -17,14 +17,6 @@ use serde::{Deserialize, Serialize};
 use tine_query::ir::{Diagnostic, QueryReport, QueryStatistics};
 use tine_query::QueryDialect;
 
-// Moved to `tine_query`; read here only by modules that still name them by
-// their old path.
-pub use tine_query::{
-    is_advanced, is_query_macro_name, macro_text, print, query_macro_extents,
-    query_nesting_within_limit, query_source_within_limit, view, FormFamily,
-    QUERY_SOURCE_MAX_BYTES,
-};
-
 #[allow(missing_docs)]
 pub mod atom;
 #[cfg(test)]

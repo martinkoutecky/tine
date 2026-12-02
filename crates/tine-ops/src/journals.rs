@@ -23,17 +23,16 @@ use tine_store::{Area, Day, FileEntry, Input, PageHost, Store, StoreError, Whole
 /// (a file-name listing check before Ready; one file read if a file claims the
 /// day) and O(path bytes). No write.
 pub fn absent_journal_id(store: &Store, name: &str) -> Result<Option<PageId>, StoreError> {
-    let fmt = format(store);
-    let Some(date) = fmt.parse(name) else {
-        return Ok(None);
-    };
-    if store
-        .page_named(name, tine_names::PageKind::Journal)?
-        .is_some()
-    {
-        return Ok(None);
+    match format(store).parse(name) {
+        Some(date)
+            if store
+                .page_named(name, tine_names::PageKind::Journal)?
+                .is_none() =>
+        {
+            Ok(Some(store.journal_id(Day(date.ordinal_key()), false)))
+        }
+        _ => Ok(None),
     }
-    Ok(Some(store.journal_id(Day(date.ordinal_key()), false)))
 }
 
 fn format(store: &Store) -> JournalFormat {

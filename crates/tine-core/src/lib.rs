@@ -30,7 +30,6 @@ pub use tine_outline::page_property_edit;
 pub use tine_outline::property_refs;
 pub use tine_outline::tine_keys;
 pub mod query;
-pub use tine_query::query_edn;
 pub mod query_plan;
 pub mod reference_evidence;
 pub mod refs;

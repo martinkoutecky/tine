@@ -46,12 +46,13 @@ use std::ops::Range;
 
 use crate::doc::{property_key_norm, DocBlock};
 use crate::outline;
-use crate::query::macro_text::{macro_safe, query_macro_extents, recognizable_macro, FormFamily};
 use crate::reference_evidence::RewriteTarget;
 use crate::refs::is_linkable_property_separator;
 use crate::text_trace::{TextTrace, TraceError};
 use tine_config::FileNameFormat;
 use tine_names::page_key;
+use tine_query::macro_text::{macro_safe, recognizable_macro};
+use tine_query::{query_macro_extents, FormFamily};
 use tine_text::Format;
 
 /// A covered site model r6 O7 reports: one the span writer cannot faithfully
@@ -1085,7 +1086,7 @@ fn query_edits(
             };
             let token = &raw[range.clone()];
             let spelled = match family {
-                FormFamily::Tql => crate::query::print::sql_string(&to),
+                FormFamily::Tql => tine_query::print::sql_string(&to),
                 FormFamily::Edn => og_token_spelling(token, &to),
             };
             let (range, spelled) = if let Some(at) = token.find(&name).filter(|_| !name.is_empty())
@@ -1127,7 +1128,7 @@ fn query_edits(
 
 /// An OG DSL page-name token respelled for `to`, keeping its form.
 pub(crate) fn og_token_spelling(token: &str, to: &str) -> String {
-    use crate::query::print::{quote_str, word};
+    use tine_query::print::{quote_str, word};
     if token.starts_with("\"[[") {
         quote_str(&format!("[[{to}]]"))
     } else if token.starts_with("[[") {

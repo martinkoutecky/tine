@@ -79,6 +79,53 @@ fn release_hook(pause: &TestPause) {
 }
 
 #[test]
+fn a_cold_day_lookup_uses_the_journals_directory_that_discovered_its_claimants() {
+    for (name, kind, has_old_claimant) in [
+        ("2026-03-05", PageKind::Page, false),
+        ("2026_03_05", PageKind::Journal, false),
+        ("Mar 5th, 2026", PageKind::Page, true),
+        ("2026-03-05", PageKind::Journal, true),
+    ] {
+        let root = graph();
+        for dir in ["zold", "znew"] {
+            fs::create_dir(root.path().join(dir)).unwrap();
+        }
+        fs::write(
+            root.path().join("logseq/config.edn"),
+            r#"{:journals-directory "zold" :journal/page-title-format "MM-dd"}"#,
+        )
+        .unwrap();
+        for path in [
+            "pages/2026_03_05.md",
+            "znew/2025_03_05.md",
+            "znew/2026_03_05.md",
+        ] {
+            fs::write(root.path().join(path), format!("- {path}\n")).unwrap();
+        }
+        if has_old_claimant {
+            fs::write(root.path().join("zold/2026_03_05.md"), "- old claimant\n").unwrap();
+        }
+
+        let store = held_open(root.path());
+        store.watch.stop_background_for_test();
+        let hook = pause();
+        *store.graph.discovery_walk_pause.lock().unwrap() = Some(Arc::clone(&hook));
+        let lookup = Arc::clone(&store);
+        let lookup = std::thread::spawn(move || lookup.page_named(name, kind));
+        wait_hook(&hook);
+        *store.graph.discovery_walk_pause.lock().unwrap() = None;
+        let mut config = (*store.graph.current_config()).clone();
+        config.journals_dir = "znew".into();
+        let reloaded = store.graph.reload_config(config);
+        release_hook(&hook);
+        let read = lookup.join().unwrap().unwrap().unwrap();
+        store.close();
+        reloaded.unwrap();
+        assert_eq!(read.id.as_str(), "znew/2026_03_05.md", "{kind:?} {name}");
+    }
+}
+
+#[test]
 fn ready_diagnostics_include_timings_before_deferred_publication() {
     let root = graph();
     let store = held_open(root.path());

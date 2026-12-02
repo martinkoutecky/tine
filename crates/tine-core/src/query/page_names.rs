@@ -5,7 +5,8 @@
 
 use std::collections::HashMap;
 use std::ops::Range;
-use tine_query::macro_text::{query_macro_extents, split_trailing_map, FormFamily};
+use tine_query::macro_text::split_trailing_map;
+use tine_query::{query_macro_extents, FormFamily};
 
 /// One query macro read for its page names.
 pub(crate) struct MacroPageNames {

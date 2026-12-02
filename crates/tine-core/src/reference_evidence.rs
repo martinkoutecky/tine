@@ -20,9 +20,9 @@ mod walk;
 use crate::block_regions;
 use crate::doc::property_key_norm;
 use crate::query::atom::{reference_parsing_suppressed, separated_by_commas, ParseConfig};
-use crate::query::macro_text::is_query_macro_name;
 use crate::render::parse_inline_bounded;
 pub use signature::{BlockSignature, ReferenceFilter};
+use tine_query::is_query_macro_name;
 pub(crate) use walk::project_into;
 #[cfg(test)]
 use walk::property_key_eligible;

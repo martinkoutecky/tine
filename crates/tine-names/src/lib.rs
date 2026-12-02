@@ -6,6 +6,8 @@
 //! them in; only the constructors here build an answer from them.
 pub mod claims;
 
+use claims::{claim_lookup, ClaimLookup};
+use tine_base::format::Format;
 use tine_config::date::{JournalDate, JournalFormat};
 use tine_config::Config;
 mod identity;
@@ -78,13 +80,6 @@ impl Resolved {
         (!owners.is_empty()).then_some(Self::Alias { owners })
     }
 
-    /// No file claims or declares `name`: the file it is created as
-    /// ([`proposed_file`]).
-    pub fn absent(config: &Config, format: &JournalFormat, name: &str, is_journal: bool) -> Self {
-        let id = proposed_file(config, format, name, is_journal);
-        Self::Absent { id }
-    }
-
     /// An ordinary page `name` with no file: the file it is created as.
     pub fn absent_page(config: &Config, name: &str) -> Self {
         let id = proposed_page_file(config, name);
@@ -137,53 +132,100 @@ fn owner<'a>(dir: &str, claimants: &'a [PageEntry], declarers: &'a [PageId]) -> 
     }
 }
 
-/// The real files claiming `name` asked as `kind`, in claimant order, from
-/// the index's lookups: `of_kind(name, kind)` gives the claimants of one
-/// name and kind, `of_both(name)` those of both kinds.
-pub fn claimants(
-    format: &JournalFormat,
-    name: &str,
-    kind: PageKind,
-    of_kind: impl FnOnce(&str, PageKind) -> Vec<PageEntry>,
-    of_both: impl FnOnce(&str) -> Vec<PageEntry>,
-) -> Vec<PageEntry> {
-    // A date in any accepted spelling is that day, held by its files in
-    // any directory (CM SPEC §2.1).
-    let lookup = claims::claim_lookup(format, name, kind);
-    let mut entries = of_kind(&lookup.name, lookup.kind);
+/// Read access to a name's stored claimants and alias declarations.
+pub trait NameRead {
+    /// The bucket for a classified name, including any rows sharing its label.
+    /// Exact-day rows come in the claimant order of the reader's discovery.
+    fn name_bucket(&self, lookup: &ClaimLookup<'_>) -> Vec<PageEntry>;
+    /// The two kinds' buckets for a non-day name, in the reader's claimant order.
+    fn both_name_buckets(&self, name: &str) -> Vec<PageEntry>;
+    /// Alias owners for the written name or its exact day. File listings have no aliases.
+    fn alias_declarers(&self, _name: &str, _day: Option<JournalDate>) -> Vec<PageId> {
+        Vec::new()
+    }
+}
+
+/// Real files holding this lookup. The index supplies buckets, and each
+/// candidate is checked once per bucket read. No graph-wide selection.
+pub fn claimants(read: &impl NameRead, lookup: &ClaimLookup<'_>) -> Vec<PageEntry> {
+    let mut entries = read.name_bucket(lookup);
     entries.retain(|entry| lookup.holds(entry));
     if !entries.is_empty() && lookup.day.is_none() {
         // A name that is no day is one identity across both kinds.
-        entries = of_both(&lookup.name);
+        entries = read.both_name_buckets(&lookup.name);
         entries.retain(|entry| lookup.holds(entry));
     }
     entries
+}
+
+/// The real file that opens a classified name in a listing. Cost linear in
+/// its candidate buckets, plus the listing's own discovery cost. `dir` ranks
+/// combined non-day buckets. An exact day uses its discovery order.
+pub fn opening_file(read: &impl NameRead, dir: &str, lookup: &ClaimLookup<'_>) -> Option<PageId> {
+    let entries = claimants(read, lookup);
+    match lookup.day {
+        Some(_) => entries.into_iter().next()?.rel_path,
+        None => owner(dir, &entries, &[]).cloned(),
+    }
+}
+
+/// Resolve one name from claimants, aliases, or its proposed file. Cost
+/// linear in the candidate buckets plus ordering alias paths when needed.
+pub fn resolve_name(
+    read: &impl NameRead,
+    config: &Config,
+    format: &JournalFormat,
+    name: &str,
+    is_journal: bool,
+) -> Resolved {
+    let lookup = claim_lookup(format, name, requested_kind(is_journal));
+    if let Some(found) = Resolved::claimed(&config.journals_dir, &claimants(read, &lookup)) {
+        return found;
+    }
+    if !is_journal || lookup.day.is_some() {
+        let day = lookup.day.map(JournalDate::from_ordinal);
+        if let Some(found) = Resolved::declared(read.alias_declarers(name, day)) {
+            return found;
+        }
+    }
+    Resolved::Absent {
+        id: proposed_for_lookup(config, format, lookup),
+    }
+}
+
+fn requested_kind(is_journal: bool) -> PageKind {
+    if is_journal {
+        PageKind::Journal
+    } else {
+        PageKind::Page
+    }
 }
 
 /// The file a new page `name` is created as (the resolver's absent
 /// answer), whatever claims or declares the name now: for a name a
 /// helper frees first (a released alias). O(name bytes), no I/O.
 pub fn proposed_file(config: &Config, format: &JournalFormat, name: &str, journal: bool) -> PageId {
-    let kind = if journal {
-        PageKind::Journal
-    } else {
-        PageKind::Page
-    };
-    // A day with no file gets a new one in the journals directory.
-    let lookup = claims::claim_lookup(format, name, kind);
-    if lookup.kind == PageKind::Journal {
-        return lookup.day.map_or_else(
-            || proposed_journal_id(config, name.to_owned()),
-            |day| proposed_day_file(config, format, JournalDate::from_ordinal(day)),
-        );
+    proposed_for_lookup(
+        config,
+        format,
+        claim_lookup(format, name, requested_kind(journal)),
+    )
+}
+
+fn proposed_for_lookup(config: &Config, format: &JournalFormat, lookup: ClaimLookup<'_>) -> PageId {
+    match (lookup.kind, lookup.day) {
+        (PageKind::Page, _) => proposed_page_file(config, &lookup.name),
+        (PageKind::Journal, None) => proposed_journal_id(config, &lookup.name),
+        (PageKind::Journal, Some(day)) => {
+            proposed_day_file(config, format, JournalDate::from_ordinal(day))
+        }
     }
-    proposed_page_file(config, name)
 }
 
 /// The proposed file for an exact day, before considering any claimant.
 /// O(path bytes), with no index or disk read.
 pub fn proposed_day_file(config: &Config, format: &JournalFormat, day: JournalDate) -> PageId {
-    proposed_journal_id(config, format.file_stem(day))
+    proposed_journal_id(config, &format.file_stem(day))
 }
 
 /// The file a page named `name` would be created as: the configured pages
@@ -191,11 +233,21 @@ pub fn proposed_day_file(config: &Config, format: &JournalFormat, day: JournalDa
 /// absent answer for an ordinary page).
 fn proposed_page_file(config: &Config, name: &str) -> PageId {
     let dir = &config.pages_dir;
-    let stem = encode_page_name(name, config.file_name_format);
-    PageId::from(format!("{dir}/{stem}.{}", config.preferred_format.ext()))
+    let leaf = proposed_page_leaf(config, name, config.preferred_format);
+    PageId::from(format!("{dir}/{leaf}"))
 }
 
-fn proposed_journal_id(config: &Config, stem: String) -> PageId {
+/// The encoded leaf for an ordinary page name in an explicitly chosen text
+/// format. The caller supplies the destination area and validates the path.
+pub fn proposed_page_leaf(config: &Config, name: &str, format: Format) -> String {
+    format!(
+        "{}.{}",
+        encode_page_name(name, config.file_name_format),
+        format.ext()
+    )
+}
+
+fn proposed_journal_id(config: &Config, stem: &str) -> PageId {
     let (dir, ext) = (&config.journals_dir, config.preferred_format.ext());
     PageId::from(format!("{dir}/{stem}.{ext}"))
 }

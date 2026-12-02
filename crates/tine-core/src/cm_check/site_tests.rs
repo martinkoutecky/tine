@@ -7,7 +7,7 @@
 use super::*;
 use crate::reference_evidence::RewriteTarget;
 use std::collections::HashMap;
-use tine_query::macro_text::FormFamily;
+use tine_query::FormFamily;
 
 const NAMES: FileNameFormat = FileNameFormat::TripleLowbar;
 const MD: Format = Format::Md;
@@ -315,6 +315,58 @@ fn a_query_macro_is_read_once_however_many_tokens_it_holds() {
         assert!(accepts("Old", "New", &before, &after, MD));
         assert_eq!(MACRO_READINGS.with(|r| r.get()), 1, "{n} tokens");
     }
+}
+
+/// One query macro with 1,000 page-name arguments: its observation holds the
+/// macro once (all its sites share it), so the observation's size is linear
+/// in the text; the writer's spelling of every argument passes.
+#[test]
+fn many_query_arguments_share_one_macro() {
+    let n = 1_000;
+    let before = format!("- {{{{query (or {})}}}}\n", "[[A]] ".repeat(n));
+    let after = before.replace("[[A]]", "[[B]]");
+    let c = read(&before, MD);
+    let mut seen = std::collections::HashSet::new();
+    let mut held = 0;
+    for s in c.blocks.iter().flat_map(|b| text_sites(&b.body)) {
+        if let Some((q, _)) = &s.within {
+            if seen.insert(Arc::as_ptr(q)) {
+                held += q.argument.len();
+            }
+        }
+    }
+    assert_eq!(
+        c.blocks[0]
+            .body
+            .iter()
+            .filter(|a| matches!(a, Atom::Site(_)))
+            .count(),
+        n
+    );
+    assert!(
+        held <= 2 * before.len(),
+        "{held} bytes of macro for a {}-byte text",
+        before.len()
+    );
+    assert!(accepts("A", "B", &before, &after, MD));
+    assert!(!accepts("A", "B", &before, &before, MD));
+}
+
+/// O6: "Text before the first block of a file is read as that file's first
+/// block": a query in preamble prose is a query site, as in a block.
+#[test]
+fn a_query_in_preamble_prose_reads_as_in_a_block() {
+    let within = |c: &Content| {
+        text_sites(&c.blocks[0].body)
+            .map(|s| (s.kind, s.within.as_ref().map(|w| w.0.name.clone())))
+            .collect::<Vec<_>>()
+    };
+    let block = read("- {{query [[A]]}}\n- x\n", MD);
+    assert_eq!(within(&read("{{query [[A]]}}\n- x\n", MD)), within(&block));
+    assert_eq!(
+        within(&read("title:: t\n{{query [[A]]}}\n- x\n", MD)),
+        within(&block)
+    );
 }
 
 /// A macro's tokens follow together or keep their bytes, the writer's rule: a
