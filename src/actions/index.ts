@@ -45,7 +45,11 @@
  *
  * Which handler a key or a paste goes to: `installDispatch(commands, overrides, shell)` registers the ladder on
  * every window, with the handlers of the layers above this module handed in; `setKeybindingsSuspended` pauses
- * it while Settings records a binding. */
+ * it while Settings records a binding.
+ *
+ * Press actions classify the input and target in O(DOM depth). The rendered
+ * surface applies its edit, reveal, control or drag action. Outline bindings
+ * register in O(1) and qualify empty-space clicks for Select All. */
 export { ownSelectionSurface, selectionScope, selectedIds, singleSelectedId, isSelected, selectBlock, clearSelection,
   extendSelectionTo, hasSelection, blankOutlineSelection, selectionClaim, moveSelection, selectBlockSubtree,
   expandBlockSelection, topSelected, selectionMarkdown, type OutlineSelectionTarget } from "./selection";
@@ -56,3 +60,5 @@ export { cellOwner, cellIsSelected, cellIsInLegacyRange, cellIsInRange } from ".
 export { installBindings, matchesCommand, editorCommandFor, eventToBindingString, shortcutBindingsConflict, isTabLikeEvent,
   isPermittedTabGesture, isWebviewReloadChord, textFieldOf, hasTextCaret } from "./keys";
 export { installDispatch, setKeybindingsSuspended } from "./dispatch";
+export { movedPastOutlinePress, primaryPress, sheetControlAt, sidebarControlAt, takeBulletPress, takePreviewPress, takeTextPress } from "./press";
+export { bindLiveOutlineSelection, bindOutlineSelection, createOutlineOwner, OutlineBlankOwner, registerOutlineBlankZone } from "./outlinePress";

@@ -4,7 +4,7 @@ import { SurfaceContext } from "./Block";
 import { createMarginSurface } from "./MarginColumn";
 import { MarginContext } from "./marginContext";
 import { CommentResolutionScope } from "./CommentResolutionScope";
-import { registerOutlineBlankZone } from "../outlineSelectionTarget";
+import { registerOutlineBlankZone } from "../actions";
 
 /** Secondary outlines measure their own width, using exactly the page tier
  * policy. Nested embeds own their margin instead of borrowing their host's. */

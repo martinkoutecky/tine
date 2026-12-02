@@ -21,6 +21,7 @@ import { SidebarTitle } from "./SidebarTitle";
 import { pageIcon } from "../pageIconBatch";
 import type { PageKind } from "../types";
 import { beginRowReorderDrag, rowReorderClickSuppressed, type RowDropTarget } from "./rowReorder";
+import { sidebarControlAt } from "../actions";
 import "../styles/favorites.css";
 
 /** Nesting step in px; also one pointer "step" right when choosing a depth. */
@@ -40,7 +41,7 @@ function resolveFor(rows: FavRow[], from: number, target: RowDropTarget) {
 }
 
 function startDrag(from: number, event: PointerEvent) {
-  if ((event.target as HTMLElement | null)?.closest("button, a, input, [contenteditable=\"true\"]")) return;
+  if (sidebarControlAt(event.target)) return;
   const rows = visibleRows(favoritesLayout());
   beginRowReorderDrag(event, "#sidebar-favorites-list .nav-page",
     (target) => {

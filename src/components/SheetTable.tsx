@@ -1,5 +1,5 @@
 import { focusOnMount } from "../focusOnMount";
-import { ownSelectionSurface, cellSel, cellOwner, cellIsSelected, cellIsInRange } from "../actions";
+import { ownSelectionSurface, cellSel, cellOwner, cellIsSelected, cellIsInRange, sheetControlAt, takeTextPress } from "../actions";
 import { t, msg, render } from "../i18n";
 import { sheetSourceRows } from "../sheet/sheetRows";
 import { QueryResultTask, openQueryResult } from "./QueryResultTask";
@@ -16,7 +16,6 @@ import { facetsOf } from "../render/facets";
 import { observeNear, unobserveNear } from "../lazyObserve";
 import { BUILTIN_HIDE } from "../text";
 import { isLegacyBareColumnList } from "../query";
-import { forbidsEditEntry } from "../editor/editTargets";
 import { editingId, editingOwner, prepareEditEntry, registerEditEntryGuard } from "../editorController";
 import { SheetCellContext, type SheetCellCtx } from "../sheet/context";
 import {
@@ -30,7 +29,7 @@ import {
   startCellEditing,
   type CellSel,
 } from "../sheet/selection";
-import { beginCellPointerSelection, isSheetPointerInteractive, sheetGridIdFromEventTarget } from "../sheet/pointerSelection";
+import { beginCellPointerSelection, sheetGridIdFromEventTarget } from "../sheet/pointerSelection";
 import {
   cycleField,
   toggleStateMarkerLabel,
@@ -487,7 +486,7 @@ export function SheetTable(props: {
     writeSchemaFields(next);
   };
   const beginFieldHeaderDrag = (field: FieldId, event: PointerEvent) => {
-    if (event.button !== 0 || isSheetPointerInteractive(event.target) || !canDragFieldHeader(field)) return;
+    if (event.button !== 0 || sheetControlAt(event.target) || !canDragFieldHeader(field)) return;
     cancelFieldHeaderDrag?.();
     const pointerId = event.pointerId;
     const startX = event.clientX;
@@ -808,7 +807,7 @@ export function SheetTable(props: {
     });
   };
   const onPointerDown = (e: PointerEvent) => {
-    if (sheetGridIdFromEventTarget(e.target) !== props.ownerId || isSheetPointerInteractive(e.target)) return;
+    if (sheetGridIdFromEventTarget(e.target) !== props.ownerId) return;
     beginCellPointerSelection(e, props.ownerId);
   };
   const stopSheetMouseDown = (e: MouseEvent) => {
@@ -1128,10 +1127,7 @@ function TitleCell(props: {
   });
 
   const onDoubleClick = (e: MouseEvent) => {
-    if (e.button !== 0 || e.ctrlKey || e.metaKey || e.altKey) return;
-    if (forbidsEditEntry(e)) return;
-    e.preventDefault();
-    e.stopPropagation();
+    if (!takeTextPress(e, "cell")) return;
     props.freezeColumns();
     if (!liveFormulaRowNode(props.row)) {
       setCellSel(cell());

@@ -4,6 +4,7 @@ import { blockPageReadOnly } from "../document";
 import { linkAuxClick, linkMouseDown, open, whereOf } from "../navigation";
 import { createBulletHistory } from "../seen/bulletHistory";
 import { beginDrag, bulletDragMoved } from "./blockGestures";
+import { takeBulletPress } from "../actions";
 
 /** The outline's bullet and shared clock tooltip. Git dates load only on
  * mouse hover, using the source block's page even inside embeds/references.
@@ -15,7 +16,7 @@ export function BlockBullet(props: { id: string; owner: string; closed: boolean;
     title={history.nativeTitle()} onMouseEnter={history.enter} onMouseLeave={history.leave}
     onMouseDown={e => {
       linkMouseDown(e);
-      if (e.button === 0 && !blockPageReadOnly(props.owner)) beginDrag(props.owner, e);
+      if (takeBulletPress(e, "outline") && !blockPageReadOnly(props.owner)) beginDrag(props.owner, e);
     }}
     onClick={e => {
       e.stopPropagation();

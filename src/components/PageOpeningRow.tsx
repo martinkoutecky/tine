@@ -3,8 +3,7 @@ import { pageOpening, type FeedPage } from "../document";
 import { t } from "../i18n";
 import { OpeningText } from "./OpeningText";
 import { BlockRenderBoundary } from "./BlockRenderBoundary";
-import { forbidsEditEntry } from "../editor/editTargets";
-import { registerOutlineBlankZone } from "../outlineSelectionTarget";
+import { registerOutlineBlankZone, takeTextPress } from "../actions";
 import { queryPageLocation } from "../render/queryLocation";
 
 /** A page's opening text, the prose before its first block (GH #85), as the
@@ -23,7 +22,7 @@ export function PageOpeningRow(props: { page: FeedPage; onEdit: () => void }): J
                 <span class="bullet" />
               </span>
             </div>
-            <div class="block-content-wrapper" onClick={(e) => { if (!forbidsEditEntry(e)) props.onEdit(); }}>
+            <div class="block-content-wrapper" onClick={(e) => { if (takeTextPress(e, "opening")) props.onEdit(); }}>
               <BlockRenderBoundary raw={content()}><div class="block-content"><OpeningText raw={content()} format={props.page.format}
                 pageKey={queryPageLocation(props.page.kind, props.page.name)} /></div></BlockRenderBoundary>
             </div>

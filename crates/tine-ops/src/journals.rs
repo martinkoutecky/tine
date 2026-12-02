@@ -329,7 +329,6 @@ fn migrate_hosted(
         &[from.clone(), page.clone()],
         "renaming the journal file",
         "journal changed repeatedly during migration",
-        tine_store::host_write::unsaved,
         plan,
     )
 }
@@ -429,7 +428,6 @@ pub fn trash_journal_file(store: &Store, host: &PageHost, name: &str) -> io::Res
         std::slice::from_ref(&page),
         "moving the journal to trash at logseq/.tine-trash/pages",
         "journal changed repeatedly during trash",
-        tine_store::host_write::unsaved,
         plan,
     )
 }

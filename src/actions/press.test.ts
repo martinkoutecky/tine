@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { forbidsEditEntry, pressBelongsToQueryResults } from "./editTargets";
+import { takeTextPress } from "./press";
 
 // jsdom does no layout, so the geometry of a code block with a classic
 // horizontal scrollbar is stated directly: 200x60 box, 44 px of client height,
@@ -24,45 +24,45 @@ function codeHost(zoom = 1) {
 }
 
 function press(host: Element, target: Element, x: number, y: number): MouseEvent {
-  const e = new MouseEvent("mousedown", { clientX: x, clientY: y, bubbles: true });
+  const e = new MouseEvent("mousedown", { clientX: x, clientY: y, bubbles: true, cancelable: true });
   Object.defineProperty(e, "target", { value: target });
   Object.defineProperty(e, "currentTarget", { value: host });
   return e;
 }
 
-describe("forbidsEditEntry: native scrollbar drag (master 8d404e9c1)", () => {
+describe("text press: native scrollbar drag (master 8d404e9c1)", () => {
   it("does not arm edit entry on a code block's horizontal scrollbar", () => {
     const { host, code } = codeHost();
     // y = 10 + 50: inside the 16 px gutter below the 44 px client area.
-    expect(forbidsEditEntry(press(host, code, 50, 60))).toBe(true);
+    expect(takeTextPress(press(host, code, 50, 60), "opening")).toBe(false);
   });
 
   it("still enters edit from the code text above the scrollbar", () => {
     const { host, code } = codeHost();
-    expect(forbidsEditEntry(press(host, code, 50, 30))).toBe(false);
+    expect(takeTextPress(press(host, code, 50, 30), "opening")).toBe(true);
   });
 
   it("finds the gutter under a zoomed layout", () => {
     const { host, code } = codeHost(1.25);
     // rendered box is 250x75 at (10,10): the gutter is y in [10+55, 10+75).
-    expect(forbidsEditEntry(press(host, code, 60, 10 + 70))).toBe(true);
-    expect(forbidsEditEntry(press(host, code, 60, 10 + 25))).toBe(false);
+    expect(takeTextPress(press(host, code, 60, 10 + 70), "opening")).toBe(false);
+    expect(takeTextPress(press(host, code, 60, 10 + 25), "opening")).toBe(true);
   });
 
   it("a code block that does not overflow has no scrollbar to protect", () => {
     const { host, code } = codeHost();
     Object.defineProperty(code, "scrollWidth", { value: 200, configurable: true });
-    expect(forbidsEditEntry(press(host, code, 50, 60))).toBe(false);
+    expect(takeTextPress(press(host, code, 50, 60), "opening")).toBe(true);
   });
 });
 
-describe("forbidsEditEntry: portalled surfaces (GH #619, master 2617ff194)", () => {
+describe("text press: portalled surfaces (GH #619, master 2617ff194)", () => {
   it("never arms edit entry for a press that originates outside the block that owns the handler", () => {
     const host = document.createElement("div");
     document.body.appendChild(host);
     const sheet = document.createElement("button"); // portalled to <body>, NOT inside host
     document.body.appendChild(sheet);
-    expect(forbidsEditEntry(press(host, sheet, 5, 5))).toBe(true);
+    expect(takeTextPress(press(host, sheet, 5, 5), "opening")).toBe(false);
   });
 
   it("still allows a press on the block's own text", () => {
@@ -70,16 +70,16 @@ describe("forbidsEditEntry: portalled surfaces (GH #619, master 2617ff194)", () 
     const text = document.createElement("span");
     host.appendChild(text);
     document.body.appendChild(host);
-    expect(forbidsEditEntry(press(host, text, 5, 5))).toBe(false);
+    expect(takeTextPress(press(host, text, 5, 5), "opening")).toBe(true);
   });
 });
 
-describe("forbidsEditEntry: mounted CodeMirror editors", () => {
+describe("text press: mounted CodeMirror editors", () => {
   it.each(["cm-content", "cm-line", "cm-scroller"])("leaves a press on %s with its live editor", className => {
     const host = document.createElement("div");
     host.innerHTML = '<div data-block-editor="cm6"><div class="cm-scroller"><div class="cm-content" contenteditable="true"><div class="cm-line">task</div></div></div></div>';
     document.body.append(host);
-    expect(forbidsEditEntry(press(host, host.querySelector(`.${className}`)!, 5, 5))).toBe(true);
+    expect(takeTextPress(press(host, host.querySelector(`.${className}`)!, 5, 5), "opening")).toBe(false);
   });
 });
 
@@ -100,9 +100,13 @@ describe("a press inside a query's results (GH #1000)", () => {
 
   it("the block that holds the query does not take a plain press anywhere in its results", () => {
     const { host, q } = queryHost();
-    for (const inside of INSIDE) expect(pressBelongsToQueryResults(press(host, q(inside), 5, 5)), inside).toBe(true);
-    expect(pressBelongsToQueryResults(press(host, q(".query-header"), 5, 5))).toBe(false);
-    expect(pressBelongsToQueryResults(press(host, host, 5, 5))).toBe(false);
+    for (const inside of INSIDE) {
+      const event = press(host, q(inside), 5, 5);
+      expect(takeTextPress(event), inside).toBe(false);
+      expect(event.defaultPrevented, inside).toBe(true);
+    }
+    expect(takeTextPress(press(host, q(".query-header"), 5, 5))).toBe(true);
+    expect(takeTextPress(press(host, host, 5, 5))).toBe(true);
   });
 
   it("a Shift-press still reaches the block, which extends the outline selection", () => {
@@ -110,18 +114,18 @@ describe("a press inside a query's results (GH #1000)", () => {
     const e = new MouseEvent("mousedown", { bubbles: true, shiftKey: true });
     Object.defineProperty(e, "target", { value: q(".query-group") });
     Object.defineProperty(e, "currentTarget", { value: host });
-    expect(pressBelongsToQueryResults(e)).toBe(false);
+    expect(takeTextPress(e)).toBe(true);
   });
 
   it("a result's own press handler keeps a press on its text: the region is around it, not inside", () => {
     const { q } = queryHost();
-    expect(pressBelongsToQueryResults(press(q(".block-content"), q(".block-content"), 5, 5))).toBe(false);
+    expect(takeTextPress(press(q(".block-content"), q(".block-content"), 5, 5))).toBe(true);
   });
 
   // Sheet cells, opening text, reference rows and the fence switch ask only the
   // shared check; it answers for a query's results as it always did.
   it("the shared check does not refuse a press in a query's results", () => {
     const { host, q } = queryHost();
-    for (const inside of INSIDE) expect(forbidsEditEntry(press(host, q(inside), 5, 5)), inside).toBe(false);
+    for (const inside of INSIDE) expect(takeTextPress(press(host, q(inside), 5, 5), "opening"), inside).toBe(true);
   });
 });

@@ -271,14 +271,7 @@ pub(crate) fn rename_named_page(slot: &impl Binding, args: &Value) -> Result<Val
                     page.as_ref(),
                     format!("{blocked}; nothing was renamed or merged"),
                 );
-            } else if let Some(check) =
-                tine_store::io_error::CheckRefused::of(&e)
-                    .cloned()
-                    .or_else(|| {
-                        tine_store::io_error::MergeRefused::of(&e)
-                            .and_then(|merge| merge.check_refused())
-                    })
-            {
+            } else if let Some(check) = tine_store::host_write::rewrite_check(&e) {
                 // The model's check of a file the rename would write (P2, P3),
                 // before renaming: `rename-refused`, with its message. Pending
                 // edits may already have been saved by the preparation flush.
