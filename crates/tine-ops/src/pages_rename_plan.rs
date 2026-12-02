@@ -50,6 +50,7 @@ pub(super) struct RenamePlan {
     /// Planned identities (including a fileless primary), in `map.0` order.
     /// The transaction adds reference-only identities from its applied edits.
     pub(super) renamed: Vec<RenamedPage>,
+    pub(super) source_name: Option<String>,
     pub(super) moved_titles_to_rebind: HashSet<PageId>,
     pub(super) merge: Option<(PageId, PageId)>,
     pub(super) ref_merge: bool,
@@ -785,8 +786,7 @@ fn plan_request(
         }
         .error());
     }
-    let source = existing(resolved);
-    validate_target(&source, expected_path)?;
+    let source = rewrite_target(resolved, expected_path)?;
     // The files the rename moves: no journal, and no day under the source,
     // which stays (O4) wherever its file is.
     let moves_with = |entry: &&tine_store::InventoryEntry| {
@@ -825,7 +825,7 @@ fn plan_request(
         &old_key,
         &selected,
         &owned,
-        source.first(),
+        source.as_ref(),
     );
     if let Some(contested) = touched.contested() {
         return Err(contested.error());
@@ -846,7 +846,7 @@ fn plan_request(
         Holder::Files(files) => {
             let others: Vec<PageId> = files
                 .iter()
-                .filter(|id| !source.contains(id))
+                .filter(|id| source.as_ref() != Some(*id))
                 .cloned()
                 .collect();
             match <[PageId; 1]>::try_from(others) {
@@ -869,6 +869,7 @@ fn plan_request(
         .iter()
         .find(|entry| refs::normalize(&entry.name) == old_key)
         .map_or(old, |entry| entry.name.as_str());
+    let source_name = source.as_ref().map(|_| own.to_owned());
     if own == new {
         if merge_into.is_some() {
             return Err(unasked(merge_into.unwrap()));
@@ -881,6 +882,7 @@ fn plan_request(
             lookup: HashMap::new(),
             moves: HashMap::new(),
             renamed: Vec::new(),
+            source_name,
             moved_titles_to_rebind: HashSet::new(),
             merge: None,
             ref_merge: false,
@@ -1137,6 +1139,7 @@ fn plan_request(
         lookup,
         moves,
         renamed,
+        source_name,
         moved_titles_to_rebind,
         merge,
         ref_merge,

@@ -169,11 +169,12 @@ fn collect_reference_matches<'a, M, T>(
     collect_matching_path(blocks, path, false, false, classify, materialize, out);
 }
 
-fn crumb_line_estimated_bytes(block: &DocBlock) -> usize {
+fn crumb_line_label(block: &DocBlock) -> (&str, &str) {
     let line = block.visible_text().lines().next().unwrap_or("").trim();
-    let mut chars = line.chars();
-    let bytes = chars.by_ref().take(60).map(char::len_utf8).sum::<usize>();
-    bytes + usize::from(chars.next().is_some()) * '…'.len_utf8()
+    match line.char_indices().nth(60) {
+        Some((cut, _)) => (&line[..cut], "…"),
+        None => (line, ""),
+    }
 }
 
 fn shallow_dto_estimated_bytes(block: &DocBlock, ancestors: &[&DocBlock]) -> usize {
@@ -188,7 +189,10 @@ fn shallow_dto_estimated_bytes(block: &DocBlock, ancestors: &[&DocBlock]) -> usi
         .saturating_add(
             ancestors
                 .iter()
-                .map(|ancestor| crumb_line_estimated_bytes(ancestor))
+                .map(|ancestor| {
+                    let (head, end) = crumb_line_label(ancestor);
+                    head.len() + end.len()
+                })
                 .sum::<usize>(),
         )
         .saturating_add(projection.tags().iter().map(String::len).sum::<usize>())
@@ -251,24 +255,12 @@ pub(crate) fn result_dto_constructions() -> usize {
     RESULT_DTO_CONSTRUCTIONS.with(std::cell::Cell::get)
 }
 
-/// Cancellable variant used by interactive search. Returning false from `f`
-/// stops the entire depth-first walk, including the current deep page.
 /// A short, single-line label for a block in a breadcrumb trail.
 pub(crate) fn crumb_line(b: &DocBlock) -> String {
     #[cfg(test)]
     CRUMB_LINES.with(|count| count.set(count.get().saturating_add(1)));
-    let line = b
-        .visible_text()
-        .lines()
-        .next()
-        .unwrap_or("")
-        .trim()
-        .to_string();
-    if line.chars().count() > 60 {
-        format!("{}…", line.chars().take(60).collect::<String>())
-    } else {
-        line
-    }
+    let (head, end) = crumb_line_label(b);
+    [head, end].concat()
 }
 
 /// Collect matching blocks across the graph, grouped by source page. Scans the

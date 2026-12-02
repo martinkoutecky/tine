@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { isPropertyLine, isRenderHiddenProp, pageProperties, visibleBody } from "./block";
+import { firstBlockSourceLine, isPropertyLine, isRenderHiddenProp, pageProperties, visibleBody } from "./block";
+import { HIDE_ALL } from "../text";
 import { page_alias_spellings } from "./wasm/lsdoc_wasm.js";
 import type { Format } from "../types";
 
@@ -7,6 +8,15 @@ import type { Format } from "../types";
 // build of tine-core `page_header::page_alias_spellings`, sorted, one spelling
 // per page identity.
 const aliasNames = (text: string | null, format?: Format) => page_alias_spellings(text ?? undefined, undefined, format === "org");
+
+describe("block-ref picker label", () => {
+  it("skips an Org property drawer, whose lines no `key:: value` regex recognises", () => {
+    expect(firstBlockSourceLine(":PROPERTIES:\n:ID: abc\n:END:\nTitle line", "org", HIDE_ALL)).toBe("Title line");
+  });
+  it("skips Markdown property lines", () => {
+    expect(firstBlockSourceLine("alias:: x\nText", "md", HIDE_ALL)).toBe("Text");
+  });
+});
 
 describe("visibleBody (body text for labels / reference render)", () => {
   it("uses whole-block task recognition before extracting the first visible line", () => {

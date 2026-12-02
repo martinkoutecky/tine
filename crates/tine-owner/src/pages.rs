@@ -7,9 +7,9 @@ use tine_core::model::{Format, PageDto};
 use tine_names::PageId;
 use tine_store::{EditKind, HostReadError, PageOperation};
 
-use crate::claimants::{delete_page_named, plan_view, rename_source, Named};
+use crate::claimants::{named_rewrite_page, plan_view, Named};
 use crate::handles::{block_at_mut, parse_handle, resolve_on};
-use crate::verbs::{check_uuid, parse, whole_graph, Binding};
+use crate::verbs::{check_uuid, not_found, parse, whole_graph, Binding};
 use crate::wire::{ok, ErrorBody};
 use crate::write::{self, apply_refused, refused, store_refused, Flushed, Planned};
 
@@ -100,7 +100,8 @@ pub(crate) fn delete_named_page(slot: &impl Binding, args: &Value) -> Result<Val
     // The file is ops' answer, the app's delete's, in a view that also sees a
     // twin on disk the watcher has not published.
     let planned = plan_view(slot)?;
-    let page = delete_page_named(&planned, &args.name)?;
+    let page = named_rewrite_page(&planned, &args.name)?
+        .ok_or_else(|| not_found(format!("no page is named `{}`", args.name)))?;
     slot.before_write(&page)?;
     let canonical = slot
         .store()
@@ -241,31 +242,12 @@ pub(crate) fn rename_named_page(slot: &impl Binding, args: &Value) -> Result<Val
     // It rewrites referrers too, so no command writes the graph meanwhile, and
     // its name resolves after the commands ahead of it have landed (GH #842).
     let _turn = write::graph_turn(slot)?;
-    let page = rename_source(slot, &*plan_view(slot)?, &args.old)?;
+    let page = named_rewrite_page(&*plan_view(slot)?, &args.old)?;
     flush_window(slot, None)?;
-    let parsed = page
-        .as_ref()
-        .map(|page| {
-            slot.store()
-                .page(page)
-                .map_err(|e| store_refused(slot.log(), e, page))
-        })
-        .transpose()?;
-    // The planner is asked about the name the user typed, as every request
-    // check (O0, O2) is: a journal's display title can be yearless (`10-26`)
-    // and no longer reads as the day the user named. The page's own name is
-    // what the window and the reply show.
-    let typed = args.old.trim();
-    let old = parsed
-        .as_ref()
-        .map_or_else(|| typed.to_owned(), |parsed| parsed.doc.name.clone());
-    let kind = parsed
-        .as_ref()
-        .map_or(tine_names::PageKind::Page, |parsed| parsed.doc.kind);
-    let new = args.new.trim();
+    let (typed, new) = (args.old.trim(), args.new.trim());
     let path = page.as_ref().map(PageId::as_str);
-    let notify = |report: &tine_ops::pages::RenameReport| {
-        slot.renamed(&old, new, path, kind, report);
+    let notify = |old: &str, report: &tine_ops::pages::RenameReport| {
+        slot.renamed(old, new, path, tine_names::PageKind::Page, report);
     };
     let report = slot
         .with_host(|host| {
@@ -274,7 +256,10 @@ pub(crate) fn rename_named_page(slot: &impl Binding, args: &Value) -> Result<Val
         .map_err(|e| {
             let mut body = ErrorBody::new("uncertain", e.to_string(), false);
             if let Some(report) = tine_ops::pages::RenameReport::applied_before_error(&e) {
-                notify(report);
+                notify(
+                    path.and(report.source_name.as_deref()).unwrap_or(typed),
+                    report,
+                );
                 body.detail = Some(json!({"admitted":true,"page":path,"report":report}));
             } else if let Some(blocked) = tine_ops::pages::RenameBlocked::of(&e) {
                 // The planner's refusal, before any write (O4, O5): no dialog
@@ -312,7 +297,8 @@ pub(crate) fn rename_named_page(slot: &impl Binding, args: &Value) -> Result<Val
             }
             body
         })?;
-    notify(&report);
+    let old = path.and(report.source_name.as_deref()).unwrap_or(typed);
+    notify(old, &report);
     Ok(ok(
         "page-renamed",
         json!({"old":old,"name":new,"report":report}),

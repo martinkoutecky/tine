@@ -164,6 +164,26 @@ fn existing(target: Resolved) -> Vec<PageId> {
     }
 }
 
+/// Pin a file for a name-based rewrite before the caller flushes its input.
+/// A name absent as a page is tried as a journal. Aliases pin no file and
+/// duplicate files refuse. At most two indexed resolutions, with no disk I/O.
+pub fn named_rewrite_target(
+    graph: &tine_store::WholeGraph,
+    name: &str,
+) -> io::Result<Option<PageId>> {
+    let mut resolved = graph.resolve(name, false);
+    if matches!(resolved, Resolved::Absent { .. }) {
+        resolved = graph.resolve(name, true);
+    }
+    rewrite_target(resolved, None)
+}
+
+fn rewrite_target(resolved: Resolved, expected_path: Option<&str>) -> io::Result<Option<PageId>> {
+    let ids = existing(resolved);
+    validate_target(&ids, expected_path)?;
+    Ok(ids.into_iter().next())
+}
+
 /// Every page with a block the rename rewrites although no reference names
 /// the page (so no referrers row selects it): a `{{query}}` page-name argument
 /// (D-20261031-CMQ), a `[[link]]` in another macro's argument (cloze,
@@ -514,7 +534,7 @@ fn rename_page_after_inventory(
         return Err(error(io::ErrorKind::InvalidInput, "empty name"));
     }
     if old.is_empty() {
-        return Ok(RenameReport::unchanged());
+        return Ok(RenameReport::unchanged(None));
     }
     let plan = |graph| {
         plan_rename(
@@ -540,7 +560,7 @@ fn rename_page_after_inventory(
             }
         };
         if first.map.0.is_empty() {
-            return Ok(Some(RenameReport::unchanged()));
+            return Ok(Some(RenameReport::unchanged(first.source_name)));
         }
         // One host operation of every page the plan writes (host-only-writer
         // S2, DESIGN §3.1, §3.5), planned again until the host applies it:
@@ -720,6 +740,7 @@ fn rename_transaction<'s>(
         lookup,
         moves,
         mut renamed,
+        source_name,
         moved_titles_to_rebind,
         merge,
         ref_merge,
@@ -940,7 +961,7 @@ fn rename_transaction<'s>(
                 outcome,
                 skipped_conflicted_referrers: skipped,
                 site_exceptions: sites,
-                ..RenameReport::unchanged()
+                ..RenameReport::unchanged(source_name)
             },
             home: (lookup, merged_old, days),
         });
@@ -1000,6 +1021,7 @@ fn rename_transaction<'s>(
         tx,
         report: RenameReport {
             outcome,
+            source_name,
             touched,
             renamed,
             skipped_conflicted_referrers: skipped,

@@ -2,13 +2,13 @@ import { t } from "../i18n";
 /** Small stateless pieces of the block view and editor, split out of Block.tsx:
  * task-marker/checkbox toggles on one block (each one `setRaw` of that block),
  * the clock badge and calendar glyph, and pure text/DOM helpers the editor uses
- * (in-block list line detection, first visible line, nearest vertical scroller, scroll-preserving textarea sizing,
+ * (in-block list line detection, nearest vertical scroller, scroll-preserving textarea sizing,
  * HH:MM stamp). None of them reads or writes anything beyond its arguments and,
  * for the two toggles, the block they name. */
 import { For, type JSX } from "solid-js";
 import { node as docNode, pageByName, setRaw } from "../document";
 import { literalBlockOfLine } from "../editor/literalLines";
-import { HIDE_ALL, splitProps, toggleMarkerLabel, toggleTaskDone } from "../text";
+import { toggleMarkerLabel, toggleTaskDone } from "../text";
 import type { LogbookInfo } from "../logbook";
 import { logbookWithSecondSupport, timetrackingEnabled, workflow } from "../ui";
 
@@ -104,16 +104,6 @@ export function resizeBlockEditor(editor: HTMLTextAreaElement): void {
   const scrollbar = Math.max(0, editor.offsetHeight - editor.clientHeight - borders);
   editor.style.height = `${editor.scrollHeight + borders + scrollbar}px`;
   if (scroller && top !== undefined && scroller.scrollTop !== top) scroller.scrollTop = top;
-}
-
-/** First visible (non-property) line of a block's raw text - what the block-reference picker shows as
- *  the candidate's label. Which lines are properties is lsdoc's (`splitProps` over the block-region
- *  door), so a `key:: value` line inside a code fence is content, not skipped metadata (I-12). */
-export function blockFirstLine(raw: string, format: "md" | "org" = "md"): string {
-  for (const line of splitProps(raw, HIDE_ALL, format).visible.split("\n")) {
-    if (line.trim() !== "") return line.trim();
-  }
-  return "";
 }
 
 /** If the caret sits on an in-block markdown list line (`+`/`*`/ordered — NOT the

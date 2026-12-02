@@ -11,6 +11,9 @@ use tine_core::refs;
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct RenameReport {
     pub outcome: RenameOutcome,
+    /// Old title of the file-backed source, including for a no-op.
+    #[serde(skip)]
+    pub source_name: Option<String>,
     /// Every page file moved, trashed or rewritten; empty when `Unchanged`.
     pub touched: Vec<TouchedPage>,
     /// Every page identity the rename moved, from its old name to the name it
@@ -67,9 +70,10 @@ impl RenameReport {
         })
     }
 
-    pub(super) fn unchanged() -> Self {
+    pub(super) fn unchanged(source_name: Option<String>) -> Self {
         Self {
             outcome: RenameOutcome::Unchanged,
+            source_name,
             touched: Vec::new(),
             renamed: Vec::new(),
             skipped_conflicted_referrers: Vec::new(),

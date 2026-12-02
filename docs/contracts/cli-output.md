@@ -365,8 +365,8 @@ or is killed while its write stands in line does not cancel it: the write can la
 - **A page name several files claim** (CLI-DUPNAME, D-20261103-CMA): every write that names its page, by a
   handle's `PAGE/`, by `--page`, by `--journal` (a day with a Markdown and an Org file, say), or by an `id::`
   UUID on such a page, refuses `ambiguous` and writes nothing. The message and `detail.candidates` name every
-  file (the owning file first); `detail.admitted` is `false`. `page rename` refuses the same way; `page delete`
-  refuses `ambiguous` with the app's delete message, its files in path order. In-scope threat: sync delivery or an
+  file (the owning file first); `detail.admitted` is `false`. `page rename` and `page delete`
+  refuse `ambiguous` with the app's message, their files in path order. In-scope threat: sync delivery or an
   external editor leaving two files that claim one name (a conflict
   copy, a case twin, a `title::` collision); a write to the owning file would edit one twin while the agent never
   learns of the other. Recovery: resolve the duplicate in the app (merge, or rename or remove one file), then

@@ -8,10 +8,11 @@ import {
 } from "../navigation";
 import type { Route } from "../routeTypes";
 import { formatForBlock, node as docNode } from "../document";
-import { splitProps, BUILTIN_HIDE, type PropFormat } from "../text";
+import { BUILTIN_HIDE, type PropFormat } from "../text";
 import { EmojiText } from "../render/emoji";
 import { parseBlock, parserReady } from "../render/parse";
-import { inlineText } from "../render/facets";
+import { firstBlockSourceLine } from "../render/block";
+import { inlineLabel } from "../render/inlineLabel";
 import { dismissOnOutsidePointer, registerTransientLayer } from "../transientLayers";
 import { MAIN_WINDOW_ID, isHTMLElementNode, newResizeObserver, useOwnerWindow } from "../windowRealm";
 import { isRtlContext } from "../render/textDirection";
@@ -34,14 +35,9 @@ const DRAG_THRESHOLD_PX = 4;
 // as the PARSER does (I-12): links show their label, page refs their name, emphasis
 // and code spans their text, and a heading its title - no regex over the markup.
 export function blockSummary(raw: string, format: PropFormat, truncate = true): string {
-  const { visible } = splitProps(raw, BUILTIN_HIDE, format);
-  const line =
-    visible
-      .split("\n")
-      .map((s) => s.trim())
-      .find((s) => s.length > 0) ?? "";
+  const line = firstBlockSourceLine(raw, format, BUILTIN_HIDE);
   const first = line && parserReady() ? parseBlock(line, format === "org")[0] : undefined;
-  const text = first && "inline" in first && Array.isArray(first.inline) ? inlineText(first.inline) : line;
+  const text = first && "inline" in first && Array.isArray(first.inline) ? inlineLabel(first.inline, "bare") : line;
   const marker = first && "marker" in first && first.marker ? `${first.marker} ` : "";
   const plain = (marker + text).replace(/\s+/g, " ").trim();
   return truncate && plain.length > MAX_TITLE ? plain.slice(0, MAX_TITLE - 1).trimEnd() + "…" : plain;

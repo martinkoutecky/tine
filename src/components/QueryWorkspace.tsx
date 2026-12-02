@@ -69,7 +69,8 @@ import { QueryResultSections, type ResultFamily } from "./QueryResultSections";
 import { registerModalLayer } from "../transientLayers";
 import { bumpPageInventoryRev } from "../graphSession";
 import { blockDtoExternalId } from "../blockIdentity";
-import { createPage, CreatePageRefusal, formatOfFile, queryWorkspacePage } from "../document";
+import { createPage, CreatePageRefusal, formatOfFile, queryWorkspacePage, sourceFormatForPage } from "../document";
+import { visibleBlockExcerpt } from "../render/block";
 import { searchResultsOpenInThisTab } from "../navSettings";
 import { steppedResultIndex } from "../resultNavigation";
 import { openPageContextMenu } from "../ui";
@@ -338,15 +339,18 @@ function irToExecution(result: QueryResult, explanation?: ExplainEmptyResult, tw
     evidence: [],
     score: 0,
   }));
-  const blockHits = (groups: RefGroup[]): QueryHit[] => groups.flatMap((group) => group.blocks.map((block) => ({
-    entity: "block" as const,
-    page: group.page,
-    kind: group.kind,
-    path: group.path,
-    block,
-    display_text: block.raw,
-    evidence: [],
-  })));
+  const blockHits = (groups: RefGroup[]): QueryHit[] => groups.flatMap((group) => {
+    const format = sourceFormatForPage(group.page, group.kind, group.path, group.format);
+    return group.blocks.map((block) => ({
+      entity: "block" as const,
+      page: group.page,
+      kind: group.kind,
+      path: group.path,
+      block,
+      display_text: visibleBlockExcerpt(block.raw, format),
+      evidence: [],
+    }));
+  });
   const hits: QueryHit[] = twin
     ? [...pageHits(twin.both.pages), ...blockHits(twin.blockGroups)]
     : result.anchor === "page" ? pageHits(result.pages) : blockHits(result.groups);
