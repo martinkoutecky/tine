@@ -3,7 +3,7 @@ import { readClipboardText } from "../clipboard";
 import { graphOwner, readOwned } from "../owned";
 import { msg } from "../i18n";
 import { pushToast } from "../toasts";
-import { shortcutKey } from "../shortcutKey";
+import { imeOwnsKey, shortcutKey } from "../shortcutKey";
 
 interface PasteTarget {
   current(): boolean;
@@ -39,7 +39,7 @@ export function plainTextPaste() {
     // Option can produce a Latin symbol rather than "v"; use the physical
     // key only for this macOS alias, keeping ordinary layout-aware shortcuts.
     const v = shortcutKey(e) === "v" || mac && e.altKey && e.code === "KeyV";
-    const match = !e.isComposing && e.keyCode !== 229 && e.shiftKey && v && (e.ctrlKey || e.metaKey);
+    const match = !imeOwnsKey(e) && e.shiftKey && v && (e.ctrlKey || e.metaKey);
     clearRaw();
     if (!match) return false;
     if (mac && e.metaKey) {

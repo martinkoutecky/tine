@@ -271,35 +271,6 @@ function triggerBeforeCaret(raw: string, caret: number, lineStart: number, forma
   return null;
 }
 
-/** OG-style bracket auto-pairing for page refs, run AFTER the browser has
- *  applied a single typed character. `value`/`caret` are the post-input textarea
- *  state; `typed` is the inserted char. Returns the adjusted `{value, caret}`, or
- *  null when nothing should change.
- *
- *  Two behaviours, both scoped to `]`/`[` so we don't auto-pair every bracket:
- *  - Typing the second `[` of a `[[` auto-inserts the matching `]]` (caret stays
- *    between → `[[|]]`), so a page ref is pre-closed like OG. Skipped if a `]`
- *    already follows (editing inside an existing ref).
- *  - Typing a `]` immediately before an existing `]` types THROUGH it instead of
- *    stacking a new one — so manually closing an auto-paired `[[…]]` can never
- *    pile up to `]]]]`. (The autocomplete-picker path is handled separately in
- *    the shared replacement range, which includes the reference's own `]]`.) */
-export function autoPairEdit(
-  value: string,
-  caret: number,
-  typed: string
-): { value: string; caret: number } | null {
-  if (typed === "[" && caret >= 2 && value.slice(caret - 2, caret) === "[[" && value[caret] !== "]") {
-    return { value: value.slice(0, caret) + "]]" + value.slice(caret), caret };
-  }
-  if (typed === "]" && value[caret] === "]") {
-    // The char at caret-1 is the `]` we just typed; drop it and step over the
-    // pre-existing `]` so the closer isn't duplicated.
-    return { value: value.slice(0, caret - 1) + value.slice(caret), caret };
-  }
-  return null;
-}
-
 /** Normalize Chinese IME reference and command openers to their ASCII forms.
  *  `value`/`caret` are the finalized post-input textarea state. The caller then
  *  uses ordinary trigger detection, just as for ASCII input. */
@@ -350,26 +321,6 @@ export function fullWidthCloserEdit(
   if (!ascii || value[caret] !== ascii) return null;
   if (ascii === ")" && !autoPairingOn) return null;
   return { value: value.slice(0, caret - 1) + value.slice(caret), caret };
-}
-
-/** Apply `fullWidthRefReplace` to the editor textarea at its collapsed caret. */
-export function applyFullWidthRefReplace(el: HTMLTextAreaElement): boolean {
-  if (el.selectionStart !== el.selectionEnd) return false;
-  const paired = fullWidthRefReplace(el.value, el.selectionStart);
-  if (!paired) return false;
-  el.value = paired.value;
-  el.setSelectionRange(paired.caret, paired.caret);
-  return true;
-}
-
-/** Apply `fullWidthCloserEdit` (GH #53) to the editor textarea at its collapsed caret. */
-export function applyFullWidthCloserThrough(el: HTMLTextAreaElement, autoPairingOn: boolean): boolean {
-  if (el.selectionStart !== el.selectionEnd) return false;
-  const stepped = fullWidthCloserEdit(el.value, el.selectionStart, autoPairingOn);
-  if (!stepped) return false;
-  el.value = stepped.value;
-  el.setSelectionRange(stepped.caret, stepped.caret);
-  return true;
 }
 
 /** Replace [start,end) in `raw` with `insert`; caret lands at

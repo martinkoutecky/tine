@@ -1,3 +1,4 @@
+import { imeOwnsKey } from "../shortcutKey";
 import { t } from "../i18n";
 import { For, Show, createEffect, createSignal, on, onCleanup, onMount, type JSX } from "solid-js";
 import {
@@ -25,7 +26,7 @@ import {
 } from "../inpageReplace";
 import { dismissTopTransient, registerTransientLayer } from "../transientLayers";
 import { onEachWindow } from "../windowRealm";
-import { paneRouter } from "../navigation";
+import { makeQueryRoute, open, paneRouter } from "../navigation";
 import { requestReferenceSearch } from "../referenceSectionState";
 
 const FIND_QUERY_DEBOUNCE_MS = 110;
@@ -70,7 +71,7 @@ export function InPageFind(): JSX.Element {
     queueMicrotask(() => (open ? replaceEl : inputEl)?.focus());
   };
   const escapeKey = (e: KeyboardEvent) => {
-    if (e.isComposing || e.keyCode === 229) return;
+    if (imeOwnsKey(e)) return;
     if (dismissTopTransient("escape")) e.preventDefault();
   };
   const closeFind = () => {
@@ -194,7 +195,7 @@ export function InPageFind(): JSX.Element {
             const router = paneRouter(inPageFindPaneScopeId());
             const query = draftQuery();
             closeFind();
-            router.openQueryInNewTab(query, "search", true);
+            open(makeQueryRoute(query), "tab", { router });
           }}>{t("in-page-find-search-journals")}</button>
         </div>}</Show>
         {/* GH #935: reference panels load groups as you scroll, so Find leaves them out
@@ -229,7 +230,7 @@ export function InPageFind(): JSX.Element {
               onInput={(e) => setInPageReplaceText(e.currentTarget.value)}
               onKeyDown={(e) => {
                 if (e.key === "Enter") {
-                  if (e.isComposing || e.keyCode === 229) return;
+                  if (imeOwnsKey(e)) return;
                   e.preventDefault();
                   if (e.ctrlKey || e.metaKey) replaceAll();
                   else replaceOne();

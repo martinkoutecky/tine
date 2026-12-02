@@ -12,6 +12,7 @@ import { expect, it } from "vitest";
 const VERBS = new Set([
   "openPageInSidebar", "openBlockInSidebar", "openRouteInOtherPane", "openInNewTab",
   "openPage", "openPageTarget", "openPageAtBlock", "zoomToBlock", "openRoute",
+  "openQueryInNewTab", "reusableTab",
 ]);
 const OWNERS = new Set(["src/ui.ts", "src/routerBridge.ts"]);
 const ALLOWED: Record<string, string[]> = {

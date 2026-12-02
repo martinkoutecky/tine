@@ -1,8 +1,8 @@
 import { createEffect, createSignal, createUniqueId, onCleanup, Show, useContext } from "solid-js";
 import { EditorView, type ViewUpdate } from "@codemirror/view";
-import { EditorState } from "@codemirror/state";
-import { editorCompletions, propertyNameInputCaret } from "./editorCompletions";
-import { cm6InputData } from "./cm6InputIntent";
+import type { EditorState } from "@codemirror/state";
+import type { EditorNavigationKey } from "../ctrlArrowAlias";
+import { editorCompletions } from "./editorCompletions";
 import { applyCompletion, pageInsert, withRefCompletionSpace } from "./autocomplete";
 import { graphOwner } from "../owned";
 import { calcSource } from "./calc";
@@ -121,19 +121,6 @@ export function cm6Completions(props: {
       completion.refresh();
     });
   };
-  // The property-name workflow authors name|::, starting with an empty ::.
-  // Adjust the input transaction itself so observers never see a stale caret.
-  const inputSelection = EditorState.transactionFilter.of(tr => {
-    if (props.sheet || !tr.isUserEvent("input.type") || tr.isUserEvent("input.type.compose")) return tr;
-    let inserted = "";
-    tr.changes.iterChanges((_from, _to, _newFrom, _newTo, text) => { inserted += text.toString(); });
-    const inputData = tr.annotation(cm6InputData);
-    const position = propertyNameInputCaret(tr.newDoc.toString(), tr.newSelection.main.head,
-      inputData === undefined ? inserted : inputData ?? "");
-    if (position !== null)
-      return [tr, { selection: { anchor: position }, sequential: true }];
-    return tr;
-  });
   const insertTrigger = (kind: "page" | "block" | "slash") => {
     const s = view().state.selection.main, selected = text().slice(s.from, s.to);
     const page = kind === "page", slash = kind === "slash";
@@ -155,7 +142,7 @@ export function cm6Completions(props: {
     "editor/insert-page-ref": () => insertTrigger("page"),
     "editor/insert-block-ref": () => insertTrigger("block"),
   });
-  const keydown = (event: KeyboardEvent): boolean => {
+  const keydown = (event: EditorNavigationKey): boolean => {
     if (acVisible() && event.key === "Escape") {
       const language = ac()?.kind === "code-language", raw = text(), pos = caret();
       closeAc(); if (language) props.completeRegion(raw, pos);
@@ -201,6 +188,6 @@ export function cm6Completions(props: {
     listRef={element => { acListRef = element; }} select={selectAc}
     blockState={acBlockState()} retry={() => void updateAutocomplete()} /></Show>;
   const scaffold = () => completion.openLanguagePicker("", 3, false);
-  return { mount, inputSelection, changed, input, keydown, commands, selectionChanged, close: closeAc, scaffold,
+  return { mount, changed, input, keydown, commands, selectionChanged, close: closeAc, scaffold,
     pause: () => { refreshedInput = undefined; completion.pause(); }, refresh, Popup };
 }

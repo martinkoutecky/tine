@@ -13,6 +13,7 @@
  * commit before disabling projection and returning visible source, or null if
  * no code view is showing. Editors own display and caret placement. */
 import { createMemo, createSignal, type Accessor } from "solid-js";
+import type { EditorNavigationKey } from "../ctrlArrowAlias";
 import { codeFences } from "../text";
 import { codeBodyJoin, codeBodyProjection, type CodeBodyProjection } from "./codeFence";
 
@@ -48,7 +49,7 @@ export function createCodeBodyEditor(visibleRaw: Accessor<string>, format: Acces
     // An initially plain editor can still create a scaffold and enter its body.
     if (!shown() && codeFences(visibleRaw(), format()).length) setRawMode(true);
   };
-  const leaveRange = (e: KeyboardEvent, value: string, start: number, end: number) => {
+  const leaveRange = (e: EditorNavigationKey, value: string, start: number, end: number) => {
     const p = shown();
     if (!p || e.ctrlKey || e.metaKey || e.altKey) return null;
     // Preserve the existing empty-card deletion door (GH #488).
@@ -65,7 +66,7 @@ export function createCodeBodyEditor(visibleRaw: Accessor<string>, format: Acces
     setRawMode(true);
     return { anchor: e.shiftKey ? anchor : caret, head: caret, direction: before ? "backward" as const : "forward" as const };
   };
-  const leaveOnKey = (e: KeyboardEvent, ta: HTMLTextAreaElement) => {
+  const leaveOnKey = (e: EditorNavigationKey, ta: HTMLTextAreaElement) => {
     const range = leaveRange(e, ta.value, ta.selectionStart, ta.selectionEnd);
     if (!range) return false;
     e.preventDefault();

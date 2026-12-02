@@ -2,19 +2,15 @@ import { EditorState, StateEffect, type AnnotationType, type ChangeSpec } from "
 import type { EditorView, ViewUpdate } from "@codemirror/view";
 import { historyReplaying, makeOwnNumberedList, node, pinPageWhileDrafting } from "../document";
 import { autoPairing, typographyMode } from "../ui";
-import { autoPairEdit, fullWidthCloserEdit, fullWidthRefReplace } from "./autocomplete";
-import { autoPairInsertOnInput } from "./autopair";
-import { rangeInLiteral } from "../text";
-import { calcSource } from "./calc";
-import { typoTypeReplace } from "../render/typography";
-import { codeLanguageChange, codeLanguageInput } from "./codeFence";
+import { cm6InputData } from "./cm6InputIntent";
+import { codeLanguageChange, codeLanguageInput, editOnTypedChar, FENCE_SCAFFOLD, fullWidthOnCompositionEnd, propertyNameInputCaret } from "./typingRules";
 
 const ownNumbered = StateEffect.define<null>();
 
 /** Apply the textarea's post-input edits before CM publishes the transaction.
  * Paste, commands, deletions and IME preedit never enter single-key transforms. */
 export function cm6Typing(ctx: {
-  id: string; format: "md" | "org";
+  id: string; format: "md" | "org"; sheet: boolean;
   current(): boolean; view(): EditorView | undefined;
   commit(text: string): void; refresh(): void; pauseCompletion(): void;
   literal(): boolean; scaffold(): void;
@@ -50,33 +46,26 @@ export function cm6Typing(ctx: {
       compositionBefore ??= tr.startState.doc.toString();
       return tr;
     }
-    const text = tr.newDoc.toString(), caret = tr.newSelection.main.head;
+    const text = tr.newDoc.toString(), s = tr.newSelection.main;
+    const literal = ctx.literal(), typed = tr.isUserEvent("input.type");
     const separators: ChangeSpec[] = [];
-    if (!ctx.literal()) tr.changes.iterChanges((a, b, _from, to, insert) => {
-      const language = codeLanguageInput(text, ctx.format, to, insert.toString(), tr.startState.doc.sliceString(a, b));
+    let inserted = "", count = 0;
+    tr.changes.iterChanges((a, b, _from, to, insert) => {
+      const value = insert.toString();
+      if (typed) { count++; inserted += value; }
+      const language = !literal && codeLanguageInput(text, ctx.format, to, value, tr.startState.doc.sliceString(a, b));
       if (language) separators.push(language.change);
     });
     if (separators.length) return [tr, { changes: separators, sequential: true }];
-    if (!tr.isUserEvent("input.type")) return tr;
-    let typed = "", count = 0;
-    tr.changes.iterChanges((_a, _b, _c, _d, insert) => { count++; typed = insert.toString(); });
-    if (count !== 1 || !tr.newSelection.main.empty) return tr;
-    if (typed.length !== 1) return tr;
-    if (!ctx.literal() && ctx.format === "md" && text === "```" && typed === "`" && caret === 3)
-      return [tr, { changes: { from: 0, to: text.length, insert: "```\n\n```" }, selection: { anchor: 3 }, sequential: true }];
-    let edit = typed === "【" || typed === "（" || typed === "〈" ? fullWidthRefReplace(text, caret)
-      : typed === "】" || typed === "）" ? fullWidthCloserEdit(text, caret, autoPairing()) : null;
-    if (!edit) {
-      if (autoPairing()) edit = autoPairInsertOnInput(text, caret, typed);
-      else if (typed === "[" || typed === "]") edit = autoPairEdit(text, caret, typed);
-    }
-    if (!edit && !ctx.literal() && typographyMode() === "type" && calcSource(text) === null)
-      edit = typoTypeReplace(text, caret, typed, (from, to) => rangeInLiteral(text, ctx.format, from, to));
-    if (!ctx.literal() && typed === " " && text === "1. ")
-      return [tr, { changes: { from: 0, to: text.length, insert: "" }, selection: { anchor: 0 },
-        effects: ownNumbered.of(null), sequential: true }];
-    return edit ? [tr, { changes: { from: 0, to: text.length, insert: edit.value },
-      selection: { anchor: edit.caret }, sequential: true }] : tr;
+    if (!typed) return tr;
+    const edit = count === 1 && s.empty && inserted.length === 1 && editOnTypedChar(text, s.head, inserted,
+      ctx.format, literal, autoPairing(), typographyMode() === "type", true);
+    if (edit === "numbered") return [tr, { changes: { from: 0, to: text.length }, selection: { anchor: 0 },
+      effects: ownNumbered.of(null), sequential: true }];
+    if (edit) return [tr, { changes: { from: 0, to: text.length, insert: edit.value }, selection: { anchor: edit.caret }, sequential: true }];
+    const inputData = tr.annotation(cm6InputData);
+    const caret = propertyNameInputCaret(text, s.head, inputData === undefined ? inserted : inputData ?? "", ctx.sheet);
+    return caret === null ? tr : [tr, { selection: { anchor: caret }, sequential: true }];
   });
   const changed = (update: ViewUpdate) => {
     if (update.transactions.some(tr => tr.isUserEvent("input.type.compose")) && !ending) {
@@ -86,8 +75,9 @@ export function cm6Typing(ctx: {
       else begin();
     }
     if (composing || ending || update.view.compositionStarted) return false;
-    if (update.transactions.some(tr => tr.isUserEvent("input") || tr.isUserEvent("delete"))) {
-      const duplicate = endValue === update.state.doc.toString();
+    const text = update.docChanged ? update.state.doc.toString() : undefined;
+    if (endValue !== undefined && update.transactions.some(tr => tr.isUserEvent("input") || tr.isUserEvent("delete"))) {
+      const duplicate = endValue === (text ?? update.state.doc.toString());
       endValue = undefined;
       if (duplicate) return false;
     }
@@ -95,12 +85,12 @@ export function cm6Typing(ctx: {
       makeOwnNumberedList(ctx.id, "");
       return true;
     }
-    if (update.docChanged) {
+    if (text !== undefined) {
       // Hold the raw scaffold before committing, so the reactive projection
       // cannot hide its opener while the picker is being installed.
-      if (!ctx.literal() && update.state.doc.toString() === "```\n\n```" && update.state.selection.main.head === 3
+      if (text === FENCE_SCAFFOLD && !ctx.literal() && update.state.selection.main.head === 3
         && update.transactions.some(tr => tr.isUserEvent("input.type"))) ctx.scaffold();
-      ctx.commit(update.state.doc.toString());
+      ctx.commit(text);
     }
     return true;
   };
@@ -113,8 +103,8 @@ export function cm6Typing(ctx: {
       return;
     }
     const text = view.state.doc.toString(), s = view.state.selection.main;
-    const edit = !ctx.literal() && codeLanguageChange(compositionBefore ?? text, text, ctx.format)
-      || s.empty && (fullWidthRefReplace(text, s.head) ?? fullWidthCloserEdit(text, s.head, autoPairing()));
+    const edit = codeLanguageChange(compositionBefore ?? text, text, ctx.format, ctx.literal())
+      ?? (s.empty ? fullWidthOnCompositionEnd(text, s.head, autoPairing()) : null);
     // Keep normalization and the final CM flush local until the single commit.
     if (edit) view.dispatch({ changes: { from: 0, to: text.length, insert: edit.value },
       selection: { anchor: edit.caret }, userEvent: "input.normalize" });

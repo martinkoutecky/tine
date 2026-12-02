@@ -62,14 +62,6 @@ export interface CompletionAdapter {
   refOwner?(): () => boolean;
 }
 
-/** OG property-name authoring moves before the delimiter only for a single
- * colon input. A multi-character input must keep the browser's selection. */
-export function propertyNameInputCaret(value: string, caret: number, inserted: string): number | null {
-  if (inserted !== ":" || caret < 2) return null;
-  const start = value.lastIndexOf("\n", caret - 3) + 1;
-  return caret - start === 2 && value.slice(start, caret) === "::" ? start : null;
-}
-
 export function editorCompletions(props: CompletionAdapter) {
   const current = props.current, text = props.text, caret = props.caret;
   const apply = props.apply;

@@ -1,3 +1,4 @@
+import { imeOwnsKey } from "./shortcutKey";
 import { t } from "./i18n";
 import { dbg, initDebug } from "./debug";
 import { Toasts } from "./components/Toasts";
@@ -751,7 +752,7 @@ function Capture() {
               // The global capture dispatcher declines IME Escape, so the title
               // target must do the same rather than falling through to submit,
               // cancellation, or title-to-editor focus movement.
-              if (e.isComposing || e.keyCode === 229) return;
+              if (imeOwnsKey(e)) return;
               if (matchesCommand(e, "editor/quick-capture-file")) {
                 e.preventDefault();
                 submit();

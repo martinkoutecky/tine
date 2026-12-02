@@ -1,4 +1,4 @@
-import { shortcutKey } from "../shortcutKey";
+import { imeOwnsKey, shortcutKey } from "../shortcutKey";
 import { plainTextPaste } from "../editor/plainTextPaste";
 import { autoEmbedVideoLinks } from "../pasteSettings";
 import { bindCollapseCommandSurface } from "../collapseCommandSurface";
@@ -14,7 +14,6 @@ import {
   caretInFence,
   caretOnOpeningFence,
   caretInDisplayMath,
-  rangeInLiteral,
   OUTLINE_MAX_SOURCE_CHARS,
   pastedPlainBlocks,
   type OutlineNode,
@@ -37,17 +36,12 @@ import {
 } from "../text";
 import { codeGutterStyle, LineGutter } from "../render/LineGutter";
 import { Show, Switch, Match, For, createMemo, createSignal, createContext, useContext, createUniqueId, createEffect, onMount, onCleanup, type JSX } from "solid-js";
-import { editorCompletions, propertyNameInputCaret } from "../editor/editorCompletions";
+import { editorCompletions } from "../editor/editorCompletions";
 import { reportUiFailure } from "../uiFailure";
 import { clearClipboardPayload, normalizeClipboardText, peekClipboardPayload, readClipboardText } from "../clipboard";
-import {
-  autoPairEdit,
-  applyFullWidthRefReplace,
-  applyFullWidthCloserThrough,
-} from "../editor/autocomplete";
 import { pluginManager } from "../plugins/manager";
-import { autoPairInsertOnInput, wrapSelectionEdit, doubleRefKind, backspacePairEdit, SELECTION_WRAP } from "../editor/autopair";
-import { typoTypeReplace } from "../render/typography";
+import { doubleRefKind } from "../editor/autopair";
+import { codeLanguageChange, editOnTypedChar, fullWidthOnCompositionEnd, pairOnBackspace, propertyNameInputCaret, selectionWrapOnKey } from "../editor/typingRules";
 import { spellcheckEnabled } from "../spellcheckSettings";
 import { restoreMovedSelection, keepCaretThroughRewrite, syncTextareaToStore } from "../editor/restoreMovedSelection";
 import { navigateJournalDown } from "../editor/journalNavigation";
@@ -102,7 +96,7 @@ import { graphOwner, readOwned } from "../owned";
 import { EditorAutocomplete } from "./EditorAutocomplete";
 import { parserReady } from "../render/parse";
 import { BlockReferences } from "./BlockReferences";
-import { editorCommandFor, isPermittedTabGesture, isTabLikeEvent } from "../actions";
+import { isPermittedTabGesture, isTabLikeEvent } from "../actions";
 import { registerTransientLayer } from "../transientLayers";
 import {
   caretAtFirstRow,
@@ -111,7 +105,7 @@ import {
   caretOffsetOnLastRow,
   textareaCaretLineRect,
 } from "../editor/caretRows";
-import { ctrlArrowAlias, ctrlArrowCaret } from "../ctrlArrowAlias";
+import { ctrlArrowCaret, editorKey } from "../ctrlArrowAlias";
 import { revealCaretColumn, revealCaretSettled } from "../editor/caretReveal";
 import { selectionToolbarPlacement } from "./block/selectionToolbarPlacement";
 import { propertyEditorSession } from "../editor/propertySession";
@@ -120,7 +114,7 @@ import { commitBlockEditorExit, editorCommit } from "../editor/commitExit";
 import { registerOutlineBlankZone } from "../outlineSelectionTarget";
 import { editorWindowFocus } from "../editor/windowFocus";
 import { createCodeBodyEditor } from "../editor/codeBodyEditor";
-import { codeBodyExitTrim, codeBodyProjection, codeLanguageCaret, codeLanguageChange, codeSourceCaret } from "../editor/codeFence";
+import { codeBodyExitTrim, codeBodyProjection, codeLanguageCaret, codeSourceCaret } from "../editor/codeFence";
 import { isAnnotationBlock, annotationInfo } from "../editor/annotation";
 import { inPageFindPreservesEditorBlur } from "../inpageFind";
 import { registerFocusedEditorCommandBridge, type MobileEditorCommandId } from "../editorCommandBridge";
@@ -594,7 +588,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
     },
   });
   function stage(text: string): PendingEdit {
-    if (!isCalc() && !codeShown()) text = codeLanguageChange(editorValue(), text, pageFmt())?.value ?? text;
+    text = codeLanguageChange(editorValue(), text, pageFmt(), isCalc() || !!codeShown())?.value ?? text;
     return edit.stage(text);
   }
   const commit = (text: string) => stage(text).write();
@@ -702,8 +696,6 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
   const codeEditing = createMemo(() => codeShown() !== null);
   const codeLines = createMemo(() => codeEditing() ? (codeShown()?.body ?? editorValue()).split("\n") : []);
   let scaffoldLanguagePicker = false;
-  const openFenceLanguagePicker = (raw: string, fenceEnd: number) =>
-    completion.openLanguagePicker(raw, fenceEnd);
   let acListRef: HTMLDivElement | undefined;
   // Anchor the autocomplete Portal to the caret, outside clipping ancestors.
   const [acRect, setAcRect] = createSignal<{ left: number; top: number; bottom: number } | null>(null);
@@ -1062,73 +1054,27 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
     const duplicate = compositionEndValue === ref.value;
     compositionEndValue = null;
     if (duplicate) return;
-    // Single-key transforms (not paste/IME/delete) edit ref.value BEFORE commit.
-    if (e.inputType === "insertText" && e.data && e.data.length === 1 && !e.isComposing) {
-      const ch = e.data; let handled = false;
-      // OG parity: typing `::` at the beginning of a property line places the
-      // caret before the delimiter. Subsequent property-name characters are
-      // authored as `name|::`, not the malformed `::name` that caused GH #306.
-      const propertyCaret = propertyNameInputCaret(ref.value, ref.selectionStart, ch);
-      if (propertyCaret !== null) {
-        ref.setSelectionRange(propertyCaret, propertyCaret);
-        handled = true;
-      }
-      if (ch === "【" || ch === "（" || ch === "〈") handled = applyFullWidthRefReplace(ref);
-      else if (ch === "】" || ch === "）") handled = applyFullWidthCloserThrough(ref, autoPairing());
-      // GH #413: the third backtick of a whole-block fence trigger is an EXPLICIT
-      // scaffold decision, not a character to pair: insert the matching closing
-      // fence and offer the language picker on the still-visible opener line
-      // (GH #507; the body-only view hides that line). Whole-buffer only, so a
-      // backtick run inside prose keeps ordinary inline behaviour.
-      if (
-        !handled && ch === "`" && pageFmt() === "md" &&
-        !isCalc() && codeShown() === null &&
-        ref.value === "```" && ref.selectionStart === 3
-      ) {
-        const scaffold = "```\n\n```";
-        ref.value = scaffold;
-        commit(scaffold);
-        openFenceLanguagePicker(scaffold, 3);
-        return;
-      }
-      if (!handled && autoPairing()) {
-        // Opt-in general auto-pairing (brackets/quotes), which also folds in the
-        // `[[`/`((`/`{{` doubling so it composes with — not fights — page-ref pairing.
-        const r = autoPairInsertOnInput(ref.value, ref.selectionStart, ch);
-        if (r) {
-          ref.value = r.value;
-          ref.setSelectionRange(r.caret, r.caret);
-          handled = true;
+    if (e.inputType === "insertText" && e.data?.length === 1) {
+      const start = ref.selectionStart, propertyCaret = propertyNameInputCaret(ref.value, start, e.data, !!sheetCell);
+      const edit = propertyCaret === null && editOnTypedChar(ref.value, start, e.data, pageFmt(), isCalc() || !!codeShown(),
+        autoPairing(), typographyMode() === "type", start === ref.selectionEnd);
+      if (edit === "numbered") {
+        if (makeOwnNumberedList(props.id, "")) {
+          ref.value = "";
+          ref.setSelectionRange(0, 0);
+          autosize();
+          refreshAutocompleteAfterInput();
+          return;
         }
-      } else if (ch === "[" || ch === "]") {
-        // Always-on OG-style page-ref pairing: `[[` → `[[]]`, type-through a `]`.
-        const paired = autoPairEdit(ref.value, ref.selectionStart, ch);
-        if (paired) {
-          ref.value = paired.value;
-          ref.setSelectionRange(paired.caret, paired.caret);
-          handled = true;
+      } else if (edit) {
+        ref.value = edit.value;
+        if ("scaffold" in edit) {
+          commit(edit.value);
+          completion.openLanguagePicker(edit.value, edit.caret);
+          return;
         }
-      }
-      // "On type" typographic replacement (source gets the glyph). Pair chars and
-      // typo triggers don't overlap, but skip if a pair op already consumed the char.
-      if (!handled && !codeShown() && !isCalc() && typographyMode() === "type") {
-        const typed = ref.value, fmt = pageFmt();
-        const r = typoTypeReplace(typed, ref.selectionStart, ch, (from, to) => rangeInLiteral(typed, fmt, from, to));
-        if (r) {
-          ref.value = r.value;
-          ref.setSelectionRange(r.caret, r.caret);
-        }
-      }
-      // Only a whole visible block `1. ` becomes own numbered-list state.
-      // Projected code/calc bodies are literal; their hidden wrappers must survive.
-      // OG: src/main/frontend/handler/editor.cljs:1888-1892 (6e7afa8eb).
-      if (ch === " " && ref.value === "1. " && !codeShown() && !isCalc() && makeOwnNumberedList(props.id, "")) {
-        ref.value = "";
-        ref.setSelectionRange(0, 0);
-        autosize();
-        refreshAutocompleteAfterInput();
-        return;
-      }
+        ref.setSelectionRange(edit.caret, edit.caret);
+      } else if (propertyCaret !== null) ref.setSelectionRange(propertyCaret, propertyCaret);
     }
     commit(ref.value);
     autosize();
@@ -1136,7 +1082,13 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
   };
   const onCompositionEnd = () => {
     compositionActive = false;
-    if (!applyFullWidthRefReplace(ref)) applyFullWidthCloserThrough(ref, autoPairing());
+    if (ref.selectionStart === ref.selectionEnd) {
+      const edit = fullWidthOnCompositionEnd(ref.value, ref.selectionStart, autoPairing());
+      if (edit) {
+        ref.value = edit.value;
+        ref.setSelectionRange(edit.caret, edit.caret);
+      }
+    }
     commit(ref.value);
     compositionEndValue = ref.value;
     endCompositionHold();
@@ -1522,13 +1474,12 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
 
   const onKeyDown = (e: KeyboardEvent) => runGridOutline(sheetCell, () => {
     // IME owns its key events until compositionend commits the finalized value.
-    if (compositionActive || e.isComposing || e.keyCode === 229) return;
-    // GH #986: Ctrl+P / Ctrl+N are Up / Down, unless the user bound the chord to a command.
-    const key = editorCommandFor(e) ? e : ctrlArrowAlias(e);
+    if (imeOwnsKey(e, compositionActive)) return;
+    const key = editorKey(e);
     handleOutlineKey(key);
-    ctrlArrowCaret(ref, e, key);
+    ctrlArrowCaret(ref, key);
   });
-  const handleOutlineKey = (e: KeyboardEvent) => {
+  const handleOutlineKey = ({ original, navigation: e, command: cmd }: ReturnType<typeof editorKey>) => {
     if (codeView.leaveOnKey(e, ref)) { autosize(); return; }
     const start = ref.selectionStart;
     const end = ref.selectionEnd;
@@ -1544,7 +1495,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
       return;
     }
 
-    if (plainPaste.keydown(e, capturePlainPaste)) return;
+    if (plainPaste.keydown(original, capturePlainPaste)) return;
 
     if (acVisible() && e.key === "Escape") {
       e.preventDefault(); closeAc(); return;
@@ -1574,49 +1525,24 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
       }
     }
 
-    if (commentKey(e, props.id, softNewlineCmd, () => { commit(ref.value); endEdit("page-navigation"); })) return;
+    if (commentKey(original, props.id, softNewlineCmd, () => { commit(ref.value); endEdit("page-navigation"); })) return;
     if (handleSheetCellKey(e, start, end, raw)) return;
 
     // Raw Control is not represented by `mod` on macOS. Decline every
     // modified Tab before command lookup so it cannot become indent/outdent.
     if (isTabLikeEvent(e) && !isPermittedTabGesture(e)) return;
 
-    // Resolve configured editor commands before incidental literal-key behavior:
-    // an explicit user binding (including Alt+[) must win over selection wrapping.
-    const cmd = editorCommandFor(e);
-
-    // Auto-pair wrap on a SELECTION (OG parity, always-on — independent of the
-    // opt-in empty-caret auto-pairing). Typing any of `SELECTION_WRAP` around
-    // selected text wraps it, keeping the selection: `*`/`~`/`=` etc. so a second
-    // press gives `**bold**`/`~~strike~~`/`==highlight==`, and `[`/`(` so `[[sel]]`
-    // makes a page ref and `((sel))` a block ref — the doubling bracket then opens
-    // the matching search seeded with the selection, so Enter links it to an
-    // existing page/block or creates it. Match OG by accepting an Alt-modified
-    // event when the layout still reports the literal delimiter as `event.key`;
-    // layout-produced characters remain native because they are not in the wrap
-    // map. Never shadow Ctrl/Cmd commands, explicit editor bindings, or IME input.
-    if (
-      start !== end &&
-      !cmd && !e.ctrlKey && !e.metaKey && !e.isComposing &&
-      e.key.length === 1 && Object.prototype.hasOwnProperty.call(SELECTION_WRAP, e.key)
-    ) {
-      const ed = wrapSelectionEdit(raw, start, end, e.key);
-      if (ed) {
-        e.preventDefault();
-        applyEdit(ed);
-        // The bracket that just DOUBLED (`[[sel]]` / `((sel))`) opens the page/
-        // block search seeded with the selection. applyEdit writes the textarea in
-        // a microtask, so defer to a following one (FIFO): collapse the caret to
-        // the inner end so detectTrigger reads the selection as the query, then
-        // open the popup. Enter picks an existing page/block or creates it.
-        if (doubleRefKind(ed.text, ed.start, ed.end)) {
-          queueMicrotask(() => {
-            ref.setSelectionRange(ed.end, ed.end);
-            void updateAutocomplete();
-          });
-        }
-        return;
-      }
+    const wrap = selectionWrapOnKey(original, cmd, start, end, () => raw);
+    if (wrap) {
+      e.preventDefault();
+      applyEdit(wrap);
+      // applyEdit restores the textarea in a microtask. Then open the reference
+      // search at the inner end of the doubled delimiter.
+      if (doubleRefKind(wrap.text, wrap.start, wrap.end)) queueMicrotask(() => {
+        ref.setSelectionRange(wrap.end, wrap.end);
+        void updateAutocomplete();
+      });
+      return;
     }
 
     // Edit-mode Mod+C with NO text selected → copy a reference to this block
@@ -1643,12 +1569,12 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
       e.preventDefault();
       return;
     }
-    if (cmd && runEditorCmd[cmd]?.(e)) return;
+    if (cmd && runEditorCmd[cmd]?.(original)) return;
 
     // Quick-capture window key handling (cap set only there). Runs AFTER the
     // autocomplete-popup block above, so when the popup is open Enter still
     // selects the highlighted item — only a popup-closed Enter files.
-    const captureIntent = captureKeyIntent(e, cmd, cap);
+    const captureIntent = captureKeyIntent(original, cmd, cap);
     if (captureIntent && cap) {
       e.preventDefault();
       if (captureIntent === "submit") { commit(raw); cap.submit(); }
@@ -1780,18 +1706,11 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
         splitBlockInView(props.id, start, outlineScope, navigationSurface(), hideFn(), replacement, collapseSurface, embedCollapsed);
       }
     } else if (e.key === "Backspace" && end === start) {
-      // Auto-pair Backspace: caret between an empty pair (`(|)`) deletes both
-      // chars, so an unwanted auto-inserted closer clears in one press. General
-      // auto-pairing is opt-in, but the page-ref pairing (`[[`→`[[]]`) is
-      // ALWAYS on — so the bracket case must clean up even with the opt-in off,
-      // otherwise backspacing a `[[]]` strands `]]` (GH #19).
-      {
-        const ed = backspacePairEdit(raw, start);
-        if (ed && (autoPairing() || (raw[start - 1] === "[" && raw[start] === "]"))) {
-          e.preventDefault();
-          applyEdit(ed);
-          return;
-        }
+      const pair = pairOnBackspace(raw, start, e, autoPairing());
+      if (pair) {
+        e.preventDefault();
+        applyEdit(pair);
+        return;
       }
       // In-block list: Backspace at the head of a list item's text removes the
       // marker (turns it into a blank/plain line) — the way to exit the list.

@@ -88,18 +88,23 @@ function closesAfterWord(typed: string, value: string, at: number): boolean {
  *      over it instead of stacking a duplicate;
  *   3. single pair insert — typing an opener at a boundary inserts its closer,
  *      caret between; a quote or backtick right after a letter or number is a
- *      closer and inserts nothing. */
+ *      closer and inserts nothing.
+ *  With optional pairing off, only page-ref doubling and `]` type-through apply. */
 export function autoPairInsertOnInput(
   value: string,
   caret: number,
-  typed: string
+  typed: string,
+  pairing = true,
 ): { value: string; caret: number } | null {
+  if (!pairing && typed !== "[" && typed !== "]") return null;
   // 1) Double-open: typing the second `[`/`(`/`{` of a pair.
   if (typed in DOUBLE && caret >= 2 && value[caret - 2] === typed && value[caret - 1] === typed) {
     const cl = DOUBLE[typed];
     // A single closer already sits after the caret (from the first bracket's own
     // pairing) → add one more so `[[]` becomes `[[]]`. Otherwise add the full pair.
-    const add = value[caret] === cl ? cl : cl + cl;
+    const alreadyClosed = value[caret] === cl;
+    if (alreadyClosed && !pairing) return null;
+    const add = alreadyClosed ? cl : cl + cl;
     return { value: value.slice(0, caret) + add + value.slice(caret), caret };
   }
   // 2) Skip-over: closer typed right before the identical closer.
@@ -108,7 +113,7 @@ export function autoPairInsertOnInput(
   }
   // 3) Single pair insert.
   const closer = PAIRS[typed];
-  if (closer && shouldAutoClose(value[caret]) && !closesAfterWord(typed, value, caret - 1)) {
+  if (pairing && closer && shouldAutoClose(value[caret]) && !closesAfterWord(typed, value, caret - 1)) {
     return { value: value.slice(0, caret) + closer + value.slice(caret), caret };
   }
   return null;

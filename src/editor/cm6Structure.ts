@@ -9,7 +9,7 @@ import {
   bodyNeighbor, type PendingEdit,
 } from "../document";
 import { selectBlock, selectBlockSubtree } from "../actions";
-import { captureEditIntent, editingId, endEdit, startEditing, type EditorSelection as CaretSelection } from "../editorController";
+import { captureEditIntent, editingId, startEditing, type EditorSelection as CaretSelection } from "../editorController";
 import { navigateJournalDown } from "./journalNavigation";
 import { isPermittedTabGesture, isTabLikeEvent } from "../actions";
 import { guardedCommands } from "./cm6Commands";
@@ -17,8 +17,8 @@ import { noticeMoveOutOfView } from "../moveNotice";
 import { pushToast } from "../toasts";
 import { msg } from "../i18n";
 import { autoPairing, documentMode, docModeEnterForNewBlock } from "../ui";
-import { backspacePairEdit } from "./autopair";
-import { commentKey } from "./commentKeys";
+import { pairOnBackspace } from "./typingRules";
+import type { EditorNavigationKey } from "../ctrlArrowAlias";
 import { bodyScopeOf } from "../document";
 import { detectMacro } from "../components/Rendered";
 import { listLineAt } from "../components/blockParts";
@@ -253,9 +253,8 @@ export function cm6Structure(ctx: StructureContext) {
     } else return false;
     return true;
   };
-  const keydown = (e: KeyboardEvent, v: EditorView) => {
-    if (!ctx.current() || v.compositionStarted || e.isComposing || e.keyCode === 229) return false;
-    if (commentKey(e, ctx.id, () => { softNewline(v); }, () => { ctx.commit(v.state.doc.toString()); endEdit("page-navigation"); })) return true;
+  const keydown = (e: EditorNavigationKey, v: EditorView) => {
+    if (!ctx.current()) return false;
     if (isTabLikeEvent(e) && !isPermittedTabGesture(e)) return false;
     const plain = !e.ctrlKey && !e.metaKey && !e.altKey;
     if (e.key === "Enter" && plain) {
@@ -274,8 +273,8 @@ export function cm6Structure(ctx: StructureContext) {
         else setRaw(ctx.id, "", { timetracking: false });
         return true;
       }
-      const pair = backspacePairEdit(raw, s.head);
-      if (pair && (autoPairing() || raw[s.head - 1] === "[" && raw[s.head] === "]")) {
+      const pair = pairOnBackspace(raw, s.head, e, autoPairing());
+      if (pair) {
         v.dispatch({ changes: { from: 0, to: raw.length, insert: pair.text }, selection: { anchor: pair.start }, userEvent: "delete.backward" });
         return true;
       }

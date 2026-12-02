@@ -1,3 +1,4 @@
+import { imeOwnsKey } from "../shortcutKey";
 import { msg, t } from "../i18n";
 import { ReferenceDisclosure } from "./ReferenceDisclosure";
 import { ToolbarActionIcon } from "./ToolbarActionIcon";
@@ -207,7 +208,7 @@ export function WorkspaceSwitcher(props: { compact?: boolean; toolbarStyle?: JSX
                   maxlength={80}
                   onInput={(event) => setEditValue(event.currentTarget.value)}
                   onKeyDown={(event) => {
-                    if (event.isComposing || event.keyCode === 229) return;
+                    if (imeOwnsKey(event)) return;
                     if (event.key === "Escape") setEdit(null);
                   }}
                 />

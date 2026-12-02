@@ -1,6 +1,18 @@
 import { moveCaretRow } from "./editor/caretRows";
 import { isMac } from "./nativeChrome";
 import { shortcutKey } from "./shortcutKey";
+import { editorCommandFor } from "./actions";
+
+declare const editorKeyRole: unique symbol;
+export type EditorOriginalKey = KeyboardEvent & { [editorKeyRole]: "original" };
+export type EditorNavigationKey = KeyboardEvent & { [editorKeyRole]: "navigation" };
+
+/** Resolve the configured binding on the browser chord before aliasing movement. */
+export function editorKey(event: KeyboardEvent) {
+  const command = editorCommandFor(event);
+  return { original: event as EditorOriginalKey,
+    navigation: (command ? event : ctrlArrowAlias(event)) as EditorNavigationKey, command };
+}
 
 /** Logseq binds Ctrl+P / Ctrl+N beside Up / Down on every platform: the editor,
  * the autocomplete popup and the date picker (og shortcut/config.cljs
@@ -36,8 +48,8 @@ export function ctrlArrowAlias(e: KeyboardEvent): KeyboardEvent {
  * elsewhere there is no such binding, so the caret moves a row as Up would (a selection collapses
  * to its start or end) and the key is consumed. Composition and commands bound to the chord never
  * reach here: the caller keeps IME events and configured commands on the original event. */
-export function ctrlArrowCaret(ta: HTMLTextAreaElement, e: KeyboardEvent, alias: KeyboardEvent): void {
-  if (alias === e || isMac || e.defaultPrevented) return;
+export function ctrlArrowCaret(ta: HTMLTextAreaElement, { original: e, navigation: alias }: ReturnType<typeof editorKey>): void {
+  if (Object.is(alias, e) || isMac || e.defaultPrevented) return;
   moveCaretRow(ta, alias.key === "ArrowUp" ? -1 : 1);
   e.preventDefault();
 }

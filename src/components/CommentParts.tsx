@@ -4,6 +4,7 @@
 // All of it is derived at render time from ordinary block properties. Slice 2
 // adds the main column's marker for comments drawn in the margin.
 
+import { imeOwnsKey } from "../shortcutKey";
 import { createEffect, createMemo, createSignal, createUniqueId, onCleanup, onMount, Show, type Accessor, type JSX } from "solid-js";
 import { DialogActions } from "./DialogActions";
 import { t, activeLocale } from "../i18n";
@@ -192,7 +193,7 @@ export function CommentComposer(props: { id: string; surface: string; card?: () 
             if (draft().trim()) runWithCommentName(() => { if (commentFromReplyDraft(props.id, draft(), selectionStart, selectionEnd, props.surface)) cancel(); });
           }
           else if (e.key === "Escape") { e.preventDefault(); cancel(); }
-          else if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); submit(); }
+          else if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !imeOwnsKey(e)) { e.preventDefault(); submit(); }
         }} />
       <Show when={expanded()}><DialogActions class="comment-composer-footer"
         cancel={<button type="button" onClick={cancel}>{t("confirm-cancel")}</button>}
