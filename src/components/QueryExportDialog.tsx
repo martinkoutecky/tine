@@ -12,7 +12,7 @@ import type { QueryPublicationRequest } from "../types";
 import { readOr } from "../resourceRead";
 import { initQueryExportBudget, queryExportBudgetBytes } from "../queryExportBudget";
 import { activeWindow, listen } from "../windowRealm";
-import { registerTransientLayer } from "../transientLayers";
+import { registerModalLayer } from "../transientLayers";
 import { FolderExportMembership } from "./FolderExportMembership";
 import { saveExportComments } from "../exportComments";
 
@@ -85,7 +85,7 @@ function Dialog(props: { request: QueryPublicationRequest }): JSX.Element {
     // An open app-level layer pins the overlay window (overlayWindowId), so
     // focusing another Tine window does not remount the dialog there and
     // discard its form (review F10).
-    onCleanup(registerTransientLayer({
+    onCleanup(registerModalLayer({
       id: "query-export",
       root: () => overlay ?? null,
       dismiss: () => { closeQueryExport(); return true; },

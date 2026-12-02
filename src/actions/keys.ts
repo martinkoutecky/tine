@@ -5,6 +5,22 @@
 import { shortcutKey } from "../shortcutKey";
 import { bindingAlternatives, type ShortcutBinding } from "../shortcutBindings";
 import { browserPlatform } from "../browserPlatform";
+import { isElementNode } from "../windowRealm";
+
+export function textFieldOf(target: EventTarget | null): Element | null {
+  if (!isElementNode(target)) return null;
+  return target.closest("textarea, input, select") ?? target.closest('[contenteditable]:not([contenteditable="false"])');
+}
+
+const CARET_INPUT_TYPES = new Set(["text", "search", "url", "tel", "email", "password", "number"]);
+
+export function hasTextCaret(target: EventTarget | null): boolean {
+  const el = target as HTMLElement | null;
+  if (!el?.tagName) return false;
+  if (el.tagName === "TEXTAREA") return true;
+  if (el.tagName === "INPUT") return CARET_INPUT_TYPES.has((el as HTMLInputElement).type);
+  return el.isContentEditable ?? (el.closest?.("[contenteditable]")?.getAttribute("contenteditable") ?? "false") !== "false";
+}
 
 export const isMac = typeof navigator !== "undefined" && browserPlatform("", navigator.platform).macKeyboard;
 

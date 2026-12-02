@@ -11,7 +11,7 @@ import { exportSheets } from "../sheet/exportSheets";
 import { initQueryExportBudget, queryExportBudgetBytes } from "../queryExportBudget";
 import { queryMacroExtents } from "../text";
 import { queryWorkspaceDsl } from "./queryWorkspaceDsl";
-import { registerTransientLayer } from "../transientLayers";
+import { registerModalLayer } from "../transientLayers";
 import { trapTab } from "./focusableElements";
 import { pushToast } from "../toasts";
 import { dbg } from "../debug";
@@ -221,7 +221,7 @@ function BatchDialog(props: { close: () => void; target: object }): JSX.Element 
   let dialog!: HTMLDivElement;
   let overlay!: HTMLDivElement;
   onMount(() => {
-    onCleanup(registerTransientLayer({ id: "quick-share-all", root: () => overlay, dismiss: () => { props.close(); return true; } }));
+    onCleanup(registerModalLayer({ id: "quick-share-all", root: () => overlay, dismiss: () => { props.close(); return true; } }));
     queueMicrotask(() => dialog?.focus());
     void prepare();
   });

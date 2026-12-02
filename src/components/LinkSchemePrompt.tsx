@@ -1,6 +1,6 @@
 import { Show, createSignal, onCleanup, onMount } from "solid-js";
 import { linkSchemeRequest, type LinkSchemeRequest } from "../linkSchemePrompt";
-import { registerTransientLayer } from "../transientLayers";
+import { registerModalLayer } from "../transientLayers";
 import { t } from "../i18n";
 import { DialogActions } from "./DialogActions";
 import "./LinkSchemePrompt.css";
@@ -20,7 +20,7 @@ function Prompt(props: { request: LinkSchemeRequest }) {
   onMount(() => {
     const previous = root.ownerDocument.activeElement as HTMLElement | null;
     cancel.focus();
-    onCleanup(registerTransientLayer({ id: "link-scheme", root: () => root, dismiss: () => { dismiss(); return true; } }));
+    onCleanup(registerModalLayer({ id: "link-scheme", root: () => root, dismiss: () => { dismiss(); return true; } }));
     onCleanup(() => { dismiss(); if (previous?.isConnected) previous.focus(); });
   });
   // tine#985: an outside-graph file names its path and offers "allow for this

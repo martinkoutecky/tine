@@ -47,9 +47,6 @@ export function bindLiveOutlineSelection(owner: OutlineOwner, boundary: OutlineS
   onCleanup(() => { if (owner.live === boundary) owner.live = undefined; });
 }
 
-export const selectAllDialogs = "dialog, [role='dialog'], [role='alertdialog']";
-export const selectAllFields = 'input, textarea, select, [contenteditable=""], [contenteditable="true"], [contenteditable="plaintext-only"]';
-
 /** Resolve blank outline space at click in O(DOM depth). Row padding
  * and child indentation belong to the enclosing outline. Embedded outlines
  * are reached before the parent's text wrapper. A cold outline owns its hit

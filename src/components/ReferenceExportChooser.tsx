@@ -6,7 +6,7 @@ import { visibleBody } from "../render/block";
 import { EmojiText } from "../render/emoji";
 import { openReferenceResultsCopy } from "./queryResultsCopy";
 import type { BlockDto, RefGroup } from "../types";
-import { registerTransientLayer } from "../transientLayers";
+import { registerModalLayer } from "../transientLayers";
 
 /** Choose from a stable snapshot of the filtered reference rows. Opening
  * costs O(reference rows). Continuing reads only the chosen source pages. */
@@ -20,7 +20,7 @@ export function ReferenceExportChooser(props: {
   let alive = true;
   onCleanup(() => { alive = false; });
   createEffect(() => {
-    const unregister = registerTransientLayer({
+    const unregister = registerModalLayer({
       id: `reference-export:${props.subject}`,
       root: () => root ?? null,
       dismiss: () => { props.onClose(); return true; },

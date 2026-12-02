@@ -11,7 +11,7 @@ import { readLatestOr, readOr } from "../resourceRead";
 import { dbg } from "../debug";
 import { pushToast } from "../toasts";
 import { closeShareDialog, openQueryExportThen, openQuickShare, type ShareTarget } from "../shareState";
-import { registerTransientLayer } from "../transientLayers";
+import { registerModalLayer } from "../transientLayers";
 import type { QueryPublicationRequest } from "../types";
 import { QueryBuilder, type BuilderSession } from "./QueryBuilder";
 import { QueryLivePreview } from "./QueryLivePreview";
@@ -189,7 +189,7 @@ function Dialog(props: { target: ShareTarget }): JSX.Element {
   let dialog!: HTMLDivElement;
   let overlay!: HTMLDivElement;
   onMount(() => {
-    onCleanup(registerTransientLayer({ id: LAYER_ID, root: () => overlay ?? null, dismiss: () => { closeShareDialog(); return true; } }));
+    onCleanup(registerModalLayer({ id: LAYER_ID, root: () => overlay ?? null, dismiss: () => { closeShareDialog(); return true; } }));
     queueMicrotask(() => dialog?.focus());
   });
 

@@ -66,7 +66,7 @@ import { createAnswerDay } from "../journal";
 import { SearchResultRow } from "./SearchResultRow";
 import { QueryPageResults, type QueryPageHit } from "./QueryPageResults";
 import { QueryResultSections, type ResultFamily } from "./QueryResultSections";
-import { registerTransientLayer } from "../transientLayers";
+import { registerModalLayer } from "../transientLayers";
 import { bumpPageInventoryRev } from "../graphSession";
 import { blockDtoExternalId } from "../blockIdentity";
 import { createPage, CreatePageRefusal, formatOfFile, queryWorkspacePage } from "../document";
@@ -590,7 +590,7 @@ function AdvancedModal(props: {
   let firstField: HTMLElement | undefined;
 
   createEffect(() => {
-    const unregister = registerTransientLayer({
+    const unregister = registerModalLayer({
       id: props.layerId,
       root: () => dialog ?? null,
       trigger: props.trigger,

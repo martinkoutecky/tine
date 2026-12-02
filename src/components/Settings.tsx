@@ -100,12 +100,12 @@ import {
   resetLauncherRanking,
   setLauncherRankingEnabled,
 } from "../launcherRanking";
-import { registerTransientLayer } from "../transientLayers";
+import { registerModalLayer, registerTransientLayer } from "../transientLayers";
 import { JOURNAL_TITLE_FORMATS } from "../journalTitleFormats";
 import { writePreference, loadPreference } from "../preferenceWrites";
 import { bindingOwner, graphOwner, latestOwner, readOwned, writeOwned } from "../owned";
 import { readOr } from "../resourceRead";
-import { activeWindow, listen, queryAllWindows } from "../windowRealm";
+import { activeWindow, listen } from "../windowRealm";
 import { pref, setPref } from "../prefs";
 const TABS: { id: SettingsTabId; label: Msg }[] = [
   { id: "appearance", label: msg("settings-ui-appearance") },
@@ -246,9 +246,9 @@ export function Settings(): JSX.Element {
   // blanket modal close and ensures disposal follows this component lifetime.
   createEffect(() => {
     if (!settingsOpen()) return;
-    const unregister = registerTransientLayer({
+    const unregister = registerModalLayer({
       id: "settings",
-      root: () => queryAllWindows<HTMLElement>(".settings-modal"),
+      root: () => modalRoot ?? null,
       dismiss: (reason) => {
         if (recording()) { setRecording(null); return true; }
         if (settingsQuery()) { setSettingsQuery(""); return true; }

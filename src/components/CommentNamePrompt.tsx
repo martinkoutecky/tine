@@ -1,6 +1,6 @@
 import { Show, createSignal, onCleanup, onMount } from "solid-js";
 import { commentNameRequest, type CommentNameRequest } from "../commentNamePrompt";
-import { registerTransientLayer } from "../transientLayers";
+import { registerModalLayer } from "../transientLayers";
 import { refuseStaleWrite } from "../binding";
 import { t } from "../i18n";
 import { DialogActions } from "./DialogActions";
@@ -26,7 +26,7 @@ function NameForm(props: { request: CommentNameRequest }) {
   const dismiss = () => finish(null);
   onMount(() => {
     input.focus();
-    onCleanup(registerTransientLayer({ id: "comment-name", root: () => root, dismiss: () => { dismiss(); return true; } }));
+    onCleanup(registerModalLayer({ id: "comment-name", root: () => root, dismiss: () => { dismiss(); return true; } }));
   });
   const submit = (event: SubmitEvent) => {
     event.preventDefault();

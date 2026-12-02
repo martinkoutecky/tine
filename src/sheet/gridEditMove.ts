@@ -82,6 +82,7 @@ const structureCommands = new Set([
 
 /** Bounds the outline verbs before either editor dispatches them. */
 export function gridBlocksCommand(id: string, cell: SheetCellCtx, command: string): boolean {
+  if (!editsLikeOutline(cell)) return structureCommands.has(command);
   const host = cellBlockId(cell);
   if (id === host) return structureCommands.has(command);
   if (command === "editor/move-block-up" || command === "editor/move-block-down") {
