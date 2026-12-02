@@ -294,7 +294,7 @@ describe("favorites arrangement page", () => {
     expect(config.names).toEqual(["A", "D"]);
   });
 
-  it("a save or a confirmation made on a page that has since changed writes nothing to config.edn", async () => {
+  it("a star whose save finds the page deleted before Tine noticed, and an export confirmed after Tine saw the page change, write nothing to config.edn", async () => {
     disk.set("Favs", { pre_block: "tine.favorites:: true", blocks: [b("[[A]]")], rev: 1 });
     config = { names: ["A", "C"], page: "Favs" };
     seedFavorites(config.names, config.page);
