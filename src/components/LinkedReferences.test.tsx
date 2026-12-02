@@ -6,7 +6,7 @@ import type { BacklinkFilterContext, BlockDto, Format, RefGroup } from "../types
 import { LinkedReferences } from "./LinkedReferences";
 import { resetReferenceSectionState } from "../referenceSectionState";
 import { setGraphMeta } from "../graphSession";
-import * as searchPolicy from "../editor/searchFold";
+import * as searchPolicy from "../query/searchFold";
 
 vi.mock("./LiveRefGroup", () => ({
   LiveRefGroup: (props: { blocks: BlockDto[]; format?: Format; showBreadcrumb?: boolean }) => (
@@ -522,7 +522,7 @@ describe("Linked References page header long-press (GH #207)", () => {
       await tick(); await tick();
       const header = root.querySelector<HTMLButtonElement>(".reference-page")!;
       expect(header.textContent).toBe("Backlink Owner");
-      currentRouter().openPage("Elsewhere", "page");
+      currentRouter().openPageTarget({ name: "Elsewhere", pageKind: "page" });
       vi.useFakeTimers();
       const touch = (type: string) => new PointerEvent(type, {
         bubbles: true, cancelable: true, pointerType: "touch", isPrimary: true, pointerId: 7, clientX: 20, clientY: 30,

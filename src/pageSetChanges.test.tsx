@@ -4,8 +4,8 @@ import { backend, type GraphAnswersChange, type GraphChange } from "./backend";
 import { allPageNames, allPages, installPageIndex, resetPageIndex } from "./pageIndex";
 import { applyGraphChange, applyGraphChangesBulk, resetStore } from "./document";
 import { bumpGraphEpoch } from "./graphSession";
-import { resetTabsToJournals } from "./router";
-import type { PaneRouter } from "./router";
+import { resetTabsToJournals } from "./navigation/router";
+import type { PaneRouter } from "./navigation/router";
 import type { PageInventoryEntry } from "./types";
 import { AllPages } from "./components/AllPages";
 
@@ -40,7 +40,7 @@ beforeEach(async () => {
       ...disk.refs.map((n) => entry(n, "absent"))],
     unreadable: disk.unreadable.length ? [...disk.unreadable] : undefined,
   }));
-  vi.spyOn(backend(), "getBlockRefCounts").mockResolvedValue({});
+  vi.spyOn(backend(), "getBlockRefCounts").mockResolvedValue({ rev: "0", counts: {} });
   vi.spyOn(backend(), "pageModified").mockResolvedValue({ rev: "1", modified: [] });
   vi.spyOn(backend(), "pageBacklinkCounts").mockResolvedValue([[], [], "1"]);
   installPageIndex(); bumpGraphEpoch();

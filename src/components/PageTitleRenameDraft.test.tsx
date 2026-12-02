@@ -9,7 +9,7 @@ import { resetStore } from "../document";
 import { doc, setDoc } from "../document/model";
 import { reloadPageIfStillSafe } from "../document/workingSet";
 import { endEdit } from "../editorController";
-import { mainPaneRouter, resetTabsToJournals } from "../router";
+import { mainPaneRouter, resetTabsToJournals } from "../navigation/router";
 import type { PageRead } from "../types";
 import { PageView } from "./Page";
 
@@ -38,7 +38,7 @@ describe("a page-title rename draft survives an external reload (og 20b)", () =>
     vi.spyOn(backend(), "getPageByPath").mockResolvedValue(dto);
     vi.spyOn(backend(), "getBacklinks").mockResolvedValue([]);
     vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue([]);
-    mainPaneRouter.openFile(dto.id, dto.name, "page", { inPlace: true });
+    mainPaneRouter.openPageTarget({ name: dto.name, pageKind: "page", path: dto.id }, { inPlace: true });
     const root = document.createElement("div");
     document.body.appendChild(root);
     const dispose = render(() => <PageView />, root);

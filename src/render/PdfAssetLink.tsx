@@ -1,4 +1,4 @@
-import { openPdf } from "../panes";
+import { openPdf } from "../navigation";
 import { pdfAssetFile } from "../editor/annotation";
 import { isQuickShareViewer } from "../publishedBackend";
 import { ShareMedia } from "../quickShare/ShareMedia";

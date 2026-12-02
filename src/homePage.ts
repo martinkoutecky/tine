@@ -11,7 +11,7 @@ import { allPages, linkTarget, resolvedTarget } from "./pageIndex";
 import { pageIdentityKey } from "./pageIdentity";
 import { readOwned } from "./owned";
 import { focusedSurfaceOwner } from "./focusedSurface";
-import { current } from "./navigation";
+import { current, open } from "./navigation";
 import { pushToast } from "./toasts";
 
 /** Configured home page name, trimmed (the backend keeps the config value
@@ -78,7 +78,7 @@ export async function openConfiguredHomePage(): Promise<HomeOutcome> {
     const read = await readOwned(owner, backend().getPage(link.name, link.kind));
     if (read.kind === "stale") return "stale";
     if (!read.value) return "unresolved";
-    router.openPage(read.value.name, read.value.kind, { inPlace: true });
+    open({ name: read.value.name, pageKind: read.value.kind }, "here", { router, inPlace: true });
     return "opened";
   } catch (error) {
     if (!owner()) return "stale";
@@ -90,6 +90,6 @@ export async function openConfiguredHomePage(): Promise<HomeOutcome> {
 /** `g h`: the configured home page, else the Journals feed (OG's default home). */
 export function goHome(): void {
   void openConfiguredHomePage().then((outcome) => {
-    if (outcome === "unresolved") current().openJournals();
+    if (outcome === "unresolved") open({ kind: "journals" });
   });
 }

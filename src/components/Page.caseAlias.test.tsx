@@ -6,7 +6,7 @@ import { initParser } from "../render/parse";
 import { resetStore } from "../document";
 import type { PageRead } from "../types";
 import { PageView } from "./Page";
-import { mainPaneRouter, resetTabsToJournals } from "../router";
+import { mainPaneRouter, resetTabsToJournals } from "../navigation/router";
 import { clearRecent, recentPages, setRecentPages } from "../ui";
 import { setGraphMeta } from "../graphSession";
 import { setToasts } from "../toasts";

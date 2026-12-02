@@ -13,8 +13,8 @@ import {
   propertyFilter,
   querySentence,
   taskFilter,
-} from "../editor/queryBuilder";
-import type { Filter } from "../editor/queryIr";
+} from "../query/queryBuilder";
+import type { Filter } from "../query/queryIr";
 
 // **I-22 for the two states of the builder.**
 //

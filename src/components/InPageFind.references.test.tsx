@@ -8,7 +8,7 @@ import { InPageFind } from "./InPageFind";
 import { LinkedReferences, ReferenceSection } from "./LinkedReferences";
 import { initParser } from "../render/parse";
 import { closeInPageFind, inPageFindMatches, openInPageFind, setInPageFindQuery } from "../inpageFind";
-import { resetPaneLayoutToSingle } from "../panes";
+import { resetPaneLayoutToSingle } from "../navigation/panes";
 import { resetStore } from "../document";
 import { setDoc } from "../document/model";
 import { resetReferenceSectionState } from "../referenceSectionState";

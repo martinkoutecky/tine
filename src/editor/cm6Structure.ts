@@ -27,13 +27,12 @@ import { type CollapseSurfaceApi } from "../components/Block";
 import { isBlockEmbedMacro } from "../components/blockParts";
 import { isAnnotationBlock } from "./annotation";
 import { calcSource } from "./calc";
-import { caretInFence, caretInDisplayMath, caretOnOpeningFence } from "./fences";
+import { caretInFence, caretInDisplayMath, caretOnOpeningFence, BUILTIN_HIDE, SHEET_CELL_HIDE, caretOnPropertyLine, isEditorEmpty, isPropertiesOnly, multilineExitTrim } from "../text";
 import { codeBodyExitTrim } from "./codeFence";
 import type { SheetCellCtx } from "../sheet/context";
 import { gridNestedBlock, openGridTarget, type StructuralWriters } from "../sheet/gridEditMove";
 import { gridEntry } from "../sheet/gridNeighbour";
 import { cm6ArrowLeave } from "./cm6ArrowLeave";
-import { BUILTIN_HIDE, SHEET_CELL_HIDE, caretOnPropertyLine, isEditorEmpty, isPropertiesOnly, multilineExitTrim } from "./properties";
 import { splitBlockInView } from "./splitBlockInView";
 
 interface StructureContext {

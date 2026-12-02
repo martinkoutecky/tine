@@ -4,7 +4,7 @@ import { ConflictBar } from "./ConflictBar";
 import { conflicts, isDirty, loadFeed, node, pageByName, resetStore } from "../document";
 import { backend } from "../backend";
 import { endEdit } from "../editorController";
-import { installRouterBridge } from "../routerBridge";
+import { current } from "../navigation";
 import type { PageTarget } from "../routeTypes";
 import { bindTestHost, mailPage } from "../document/host/wiring.test.support";
 import { baseRevFor } from "../document/host/wiring";
@@ -12,7 +12,7 @@ import { conflictedInHost, openAsLoaded, openInHost, reportConflict } from "./ho
 import { conflictReviewRequest } from "../liveConflicts";
 import { ConflictOverview } from "./ConflictOverview";
 import { ConflictQueueBadge } from "./Sidebar";
-import type { PaneRouter } from "../router";
+import type { PaneRouter } from "../navigation/router";
 
 let host: HTMLDivElement;
 let dispose: (() => void) | undefined;
@@ -50,7 +50,7 @@ it("22a: a live-draft conflict routes to the in-page review and never offers Kee
   openAsLoaded(test);
   await conflictedInHost(test, "Live");
   const opened: PageTarget[] = [];
-  installRouterBridge({ route: () => ({ kind: "journals" }), focusBlock: () => {}, scheduleSessionSave: () => {}, openPageTarget: (t) => opened.push(t), resolvePageTarget: (t) => t });
+  vi.spyOn(current(), "openPageTarget").mockImplementation((t) => { opened.push(t); });
   dispose = render(() => <ConflictBar />, host);
   const buttons = [...host.querySelectorAll("button")];
   expect(buttons.map((button) => button.textContent?.trim())).toEqual(["Review"]);

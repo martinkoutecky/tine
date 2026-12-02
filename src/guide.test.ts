@@ -159,7 +159,7 @@ describe("I-20: Guide navigation belongs to the surface that asked", () => {
     const open = vi.spyOn(navigation, "open").mockImplementation(() => {});
     await seedMeta("/mock/guide-open-moved");
     const pending = openGuide();
-    currentRouter().openPage("Elsewhere (open test)");
+    currentRouter().openPageTarget({ name: "Elsewhere (open test)", pageKind: "page" });
     finish([]);
     await pending;
     expect(open).not.toHaveBeenCalled();
@@ -167,10 +167,10 @@ describe("I-20: Guide navigation belongs to the surface that asked", () => {
   it("keeps the copy's bookkeeping and toast but does not navigate after the route moved", async () => {
     let finish!: (value: { name: string; created: boolean; created_pages: string[] }) => void;
     vi.spyOn(backend(), "copyGuideIntoGraph").mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
-    const nav = vi.spyOn(currentRouter(), "openPage");
+    const nav = vi.spyOn(currentRouter(), "openPageTarget");
     await seedMeta("/mock/guide-copy-moved");
     const pending = copyGuideIntoGraph("Tine-guide/Tine Guide");
-    currentRouter().openPage("Elsewhere (copy test)");
+    currentRouter().openPageTarget({ name: "Elsewhere (copy test)", pageKind: "page" });
     nav.mockClear();
     nav.mockImplementation(() => {});
     const before = pageInventoryRev();

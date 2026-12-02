@@ -5,7 +5,7 @@ import { backend } from "../backend";
 import { initParser } from "../render/parse";
 import { resetStore } from "../document";
 import { PageView, reloadJournalsFeedFromStart } from "./Page";
-import { resetTabsToJournals, restoreSession } from "../router";
+import { resetTabsToJournals, restoreSession } from "../navigation/router";
 import { graphEpoch, setGraphMeta } from "../graphSession";
 import { toasts, setToasts } from "../toasts";
 import { localDayKey } from "../journal";

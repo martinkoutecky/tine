@@ -2,11 +2,12 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../backend";
 import { refreshPageIndex, resetPageIndex } from "../pageIndex";
-import { paneRouter, resetPaneLayoutToSingle } from "../panes";
+import { paneRouter, resetPaneLayoutToSingle } from "../navigation/panes";
 import { setNavReuseTabs } from "../navSettings";
 import { TabBar } from "../components/TabBar";
 import { InlineText } from "./inline";
-import { createPaneRouter, type Route } from "../router";
+import { createPaneRouter } from "../navigation/router";
+import type { Route } from "../routeTypes";
 
 beforeEach(async () => {
   setNavReuseTabs(true);
@@ -45,7 +46,7 @@ it.each(["page", "journal"] as const)("plain %s names reuse the canonical physic
   const { router, host, dispose } = setup({ kind: "page", name: "Target", pageKind: kind, path: `${kind === "page" ? "pages" : "journals"}/Target.md` });
   try {
     if (kind === "page") host.querySelector<HTMLElement>(".page-ref")!.click();
-    else router.openPage("Target", "journal");
+    else router.openPageTarget({ name: "Target", pageKind: "journal" });
     expect(host.querySelector(".tab.active")?.textContent).toContain("Target");
     expect(router.tabs().map((t) => router.tabRoute(t))).toMatchObject([{ name: "Target" }, { name: "Source" }]);
   } finally { dispose(); }
@@ -54,7 +55,7 @@ it.each(["page", "journal"] as const)("plain %s names reuse the canonical physic
 it("physical search/history navigation reuses a name tab", () => {
   const { router, host, dispose } = setup({ kind: "page", name: "Target", pageKind: "page" });
   try {
-    router.openFile("pages/Target.md", "Target", "page");
+    router.openPageTarget({ name: "Target", pageKind: "page", path: "pages/Target.md" });
     expect(host.querySelector(".tab.active")?.textContent).toContain("Target");
     expect(router.tabRoute(router.tabs()[1])).toMatchObject({ name: "Source" });
   } finally { dispose(); }
@@ -78,8 +79,8 @@ it("OFF and explicit in-place keep navigation in the source tab", () => {
     host.querySelector<HTMLElement>(".page-ref")!.click();
     expect(router.activeId()).toBe(router.tabs()[1].id);
     setNavReuseTabs(true);
-    router.openPage("Source", "page", { inPlace: true });
-    router.openPage("Target", "page", { inPlace: true });
+    router.openPageTarget({ name: "Source", pageKind: "page" }, { inPlace: true });
+    router.openPageTarget({ name: "Target", pageKind: "page" }, { inPlace: true });
     expect(router.activeId()).toBe(router.tabs()[1].id);
   } finally { dispose(); }
 });
@@ -98,10 +99,10 @@ it("reuses within the destination pane without activating a matching tab in anot
   const { router: main, dispose } = setup({ kind: "page", name: "Target", pageKind: "page", path: "pages/Target.md" });
   const other = createPaneRouter("reuse-other");
   try {
-    other.openFile("pages/Target.md", "Target", "page");
+    other.openPageTarget({ name: "Target", pageKind: "page", path: "pages/Target.md" });
     const targetId = other.activeId();
     other.openInNewTab({ kind: "page", name: "Other source", pageKind: "page" }, true);
-    other.openPage("Target");
+    other.openPageTarget({ name: "Target", pageKind: "page" });
     expect(other.activeId()).toBe(targetId);
     expect(other.tabRoute(other.tabs()[1])).toMatchObject({ name: "Other source" });
     expect(main.route()).toMatchObject({ name: "Source" });

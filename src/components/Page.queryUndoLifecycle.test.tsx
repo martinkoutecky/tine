@@ -7,13 +7,13 @@ import { render } from "solid-js/web";
 import { backend } from "../backend";
 import { clearTransientLayersForTest } from "../transientLayers";
 import { endEdit } from "../editorController";
-import type { Filter, Query } from "../editor/queryIr";
+import type { Filter, Query } from "../query/queryIr";
 import { initParser } from "../render/parse";
 import { backendReadsQueries, blockRunResult } from "../tests/queryReadingsTestkit";
 import { resetSharedQueryResultsForTests } from "../queryResultCache";
 import { redo, resetStore, setRaw, undo } from "../document";
 import { doc, setDoc, type FeedPage, type Node as StoreNode } from "../document/model";
-import { mainPaneRouter, resetTabsToJournals } from "../router";
+import { mainPaneRouter, resetTabsToJournals } from "../navigation/router";
 import type { PageRead } from "../types";
 import { PageView } from "./Page";
 

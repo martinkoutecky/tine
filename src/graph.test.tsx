@@ -80,7 +80,7 @@ async function loadHarness(
   const resetAt: number[] = [];
   const applyTemplateVars = vi.fn((raw: string, _currentPage?: string) => raw);
   const prepareTemplateVars = vi.fn(async () => {});
-  const openPage = vi.fn();
+  const openPageTarget = vi.fn();
   const drainPdfWork = vi.fn(async () => {
     events.push("drain-pdf");
     return true;
@@ -161,17 +161,17 @@ async function loadHarness(
     }] }),
   }));
   vi.doMock("./assetCache", () => ({ clearAssetBlobCache: vi.fn() }));
-  vi.doMock("./router", () => ({
+  vi.doMock("./navigation/router", () => ({
     resetTabsToJournals,
-    openPage,
+    openPageTarget,
     openJournals: vi.fn(),
     route: () => ({ kind: "journals" }),
     sameRoute: (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b),
     restoreSession: vi.fn(async () => {}),
     flushSession: vi.fn(async () => {}),
   }));
-  const focused = { activeId: () => "tab", routeIntentRevision: () => 0, route: () => ({ kind: "journals" }), openPage };
-  vi.doMock("./panes", () => ({ resetPaneLayoutToSingle: vi.fn(), removePageTargetAcrossPanes: vi.fn(), rewritePagesAcrossPanes: vi.fn(), focusedRouter: () => focused }));
+  const focused = { activeId: () => "tab", routeIntentRevision: () => 0, route: () => ({ kind: "journals" }), openPageTarget };
+  vi.doMock("./navigation/panes", () => ({ resetPaneLayoutToSingle: vi.fn(), removePageTargetAcrossPanes: vi.fn(), rewritePagesAcrossPanes: vi.fn(), focusedRouter: () => focused }));
   vi.doMock("./journal", () => ({
     journalTitle: journal?.journalTitle ?? (() => "Jul 10th, 2026"),
     appNow: () => new Date(),
@@ -194,7 +194,7 @@ async function loadHarness(
   return {
     loadGraphPath, switchGraph, createNewGraph, chooseNewGraphParent, refreshAfterRename, ensureJournalTemplateForDay, applyGraphConfigChange, api, createPage, events, resetPageIndex, resetAt,
     drainPdfWork, retirePdfOwnership, activatePdfOwnership, resetTabsToJournals, flushAll, resetStore, resetFrozen, isFrozen, tryFreezeGraphRewrite,
-    applyTemplateVars, prepareTemplateVars, openPage, closeAllWorkspaceWindows,
+    applyTemplateVars, prepareTemplateVars, openPageTarget, closeAllWorkspaceWindows,
   };
 }
 
@@ -362,7 +362,7 @@ describe("GH #621 graph creation messages", () => {
     await expect(h.createNewGraph()).resolves.toEqual({ kind: "loaded", root: META.root });
     const { toasts } = await import("./toasts");
     expect(toasts().at(-1)).toMatchObject({ kind: "success", message: `Created and opened the graph at ${META.root}.` });
-    expect(h.openPage).toHaveBeenCalledWith("Welcome to Tine", "page");
+    expect(h.openPageTarget).toHaveBeenCalledWith({ name: "Welcome to Tine", pageKind: "page" });
   });
 
   it("reports the actual loaded folder when the backend canonicalizes the created path", async () => {
@@ -372,7 +372,7 @@ describe("GH #621 graph creation messages", () => {
     const { toasts } = await import("./toasts");
     expect(toasts().at(-1)).toMatchObject({ kind: "success", message: `Created and opened the graph at ${META.root}.` });
     expect(h.createPage).not.toHaveBeenCalled();
-    expect(h.openPage).not.toHaveBeenCalled();
+    expect(h.openPageTarget).not.toHaveBeenCalled();
   });
 
   it("recognizes an already-current graph as open", async () => {
@@ -662,7 +662,7 @@ describe("default journal template graph bind", () => {
   it("still switches graph when the current session cannot be saved", async () => {
     const { loadGraphPath, api } = await loadHarness(null);
     await loadGraphPath(META.root);
-    const { flushSession } = await import("./router");
+    const { flushSession } = await import("./navigation/router");
     vi.mocked(flushSession).mockRejectedValueOnce(new Error("session disk full"));
     expect(await loadGraphPath("/tmp/another-graph")).not.toEqual({ kind: "aborted" });
     expect(api.loadGraph).toHaveBeenCalledTimes(2);
@@ -726,7 +726,7 @@ describe("default journal template graph bind", () => {
   });
 
   it("drops demo seed and Welcome navigation when its page read lands after a graph switch (I-20)", async () => {
-    const { createNewGraph, api, openPage, createPage } = await loadHarness(null);
+    const { createNewGraph, api, openPageTarget, createPage } = await loadHarness(null);
     let finish!: (page: PageRead | null) => void;
     // Graph open no longer reads today's journal (master 5bb8ce020), so the
     // demo seed's page read is the first one.
@@ -739,7 +739,7 @@ describe("default journal template graph bind", () => {
     finish(null);
     await creating;
     expect(createPage).toHaveBeenCalledTimes(before);
-    expect(openPage).not.toHaveBeenCalled();
+    expect(openPageTarget).not.toHaveBeenCalled();
   });
 
   // Ported from "loads real page identities once and lets them win colliding
@@ -1105,42 +1105,42 @@ describe("graph home page on open (config.edn :default-home)", () => {
     await harness.loadGraphPath(META.root);
     await settle();
     expect(harness.api.getPage).toHaveBeenCalledWith("Directory", "page");
-    expect(harness.openPage).toHaveBeenCalledWith("Directory", "page", { inPlace: true });
+    expect(harness.openPageTarget).toHaveBeenCalledWith({ name: "Directory", pageKind: "page" }, { inPlace: true });
   });
 
   it("opens it on a graph switch too", async () => {
     const harness = await harnessWithHome("Directory", DIRECTORY);
     await harness.loadGraphPath(META.root);
     await settle();
-    harness.openPage.mockClear();
+    harness.openPageTarget.mockClear();
     await harness.loadGraphPath("/tmp/other-graph");
     await settle();
-    expect(harness.openPage).toHaveBeenCalledWith("Directory", "page", { inPlace: true });
+    expect(harness.openPageTarget).toHaveBeenCalledWith({ name: "Directory", pageKind: "page" }, { inPlace: true });
   });
 
   it.each([false, true])("keeps restored tab routes on graph open (switch: %s)", async (switching) => {
     const harness = await harnessWithHome("Directory", DIRECTORY);
     if (switching) await harness.loadGraphPath(META.root);
     await settle();
-    harness.openPage.mockClear();
+    harness.openPageTarget.mockClear();
     const { hasRestoredSession } = await import("./session");
     vi.mocked(hasRestoredSession).mockReturnValue(true);
     await harness.loadGraphPath(switching ? "/tmp/other-graph" : META.root);
     await settle();
-    expect(harness.openPage).not.toHaveBeenCalled();
+    expect(harness.openPageTarget).not.toHaveBeenCalled();
   });
 
   it("keeps the ordinary landing when none is configured or the page no longer resolves", async () => {
     const none = await harnessWithHome(null, DIRECTORY);
     await none.loadGraphPath(META.root);
     await settle();
-    expect(none.openPage).not.toHaveBeenCalled();
+    expect(none.openPageTarget).not.toHaveBeenCalled();
 
     const ghost = await harnessWithHome("Ghost", null);
     await ghost.loadGraphPath(META.root);
     await settle();
     expect(ghost.api.getPage).toHaveBeenCalledWith("Ghost", "page");
-    expect(ghost.openPage).not.toHaveBeenCalled();
+    expect(ghost.openPageTarget).not.toHaveBeenCalled();
     expect(ghost.createPage.mock.calls.map(([name]) => name))
       .not.toContain("Ghost"); // nothing is created for a missing home page
   });
@@ -1149,10 +1149,10 @@ describe("graph home page on open (config.edn :default-home)", () => {
     const harness = await harnessWithHome("Directory", DIRECTORY);
     await harness.loadGraphPath(META.root);
     await settle();
-    harness.openPage.mockClear();
+    harness.openPageTarget.mockClear();
     await harness.loadGraphPath(META.root, { forceRefresh: true });
     await settle();
-    expect(harness.openPage).not.toHaveBeenCalled();
+    expect(harness.openPageTarget).not.toHaveBeenCalled();
   });
 });
 

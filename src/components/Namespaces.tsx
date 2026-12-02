@@ -1,6 +1,6 @@
 import { For, Show, createMemo, createSignal, onCleanup, onMount, type JSX } from "solid-js";
 import { t } from "../i18n";
-import type { PaneRouter } from "../router";
+import { type PaneRouter, linkAuxClick, linkMouseDown, open as openAt, whereOf } from "../navigation";
 import type { PageKind } from "../types";
 import { allPageNames, allPages } from "../pages";
 import { installPageIndex } from "../pageIndex";
@@ -8,7 +8,6 @@ import { openPageContextMenu } from "../ui";
 import { pageIcon } from "../pageIconBatch";
 import { PageIcon } from "./PageIcon";
 import { ReferenceDisclosure } from "./ReferenceDisclosure";
-import { linkAuxClick, linkMouseDown, open as openAt, whereOf } from "../navigation";
 import { newResizeObserver } from "../windowRealm";
 import { namespaceTreeFor, nsNodeTarget } from "./Namespace";
 import { visibleRange } from "../allPagesList";
@@ -74,7 +73,7 @@ export function Namespaces(props: { router: PaneRouter }): JSX.Element {
     setExpanded(next);
   };
 
-  const openPage = ({ name, kind }: { name: string; kind: PageKind }, event: MouseEvent) =>
+  const openRow = ({ name, kind }: { name: string; kind: PageKind }, event: MouseEvent) =>
     openAt({ name, pageKind: kind }, whereOf(event), { router: props.router });
 
   return (
@@ -150,7 +149,7 @@ export function Namespaces(props: { router: PaneRouter }): JSX.Element {
                           type="button"
                           class="all-pages-open ns-view-open"
                           title={name()}
-                          onClick={(event) => openPage(target(), event)}
+                          onClick={(event) => openRow(target(), event)}
                           onAuxClick={(event) => linkAuxClick(event, () => openAt({ name: target().name, pageKind: target().kind }, "background"))}
                         >
                           <Show when={pageIcon(name())}>{(icon) => <span class="all-pages-icon"><PageIcon value={icon()} name={name()} /> </span>}</Show>

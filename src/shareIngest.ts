@@ -42,9 +42,8 @@ import { journalTitle, appNow } from "./journal";
 import { appendToJournalDay, flushPage, formatForPage, pageByName, trackAssetWrite } from "./document";
 import { assetFileName, assetMarkdown } from "./media";
 import { asOutlineBlock, captureTime, shapeShare } from "./shareShape";
-import { type BlockTarget } from "./router";
+import { type BlockTarget, open } from "./navigation";
 import type { NativeShareInbox, ShareInboxItem, SharePrepared } from "./nativeTineLinks";
-import { current } from "./navigation";
 
 /** The toast the in-app quick capture shows (App.tsx `installQuickCaptureReceiver`). */
 export const CAPTURED_TOAST = msg("share-ingest-captured");
@@ -215,7 +214,7 @@ export async function ingestShares(): Promise<void> {
       if (typeof outcome !== "string") landing = outcome;
       pushToast(msg(CAPTURED_TOAST.id), "info");
     }
-    if (landing && owner()) current().openPageAtBlock(landing);
+    if (landing && owner()) open(landing, "here", { show: "in-page" });
   } catch (error) {
     if (owner()) pushToast(msg("share-ingest-couldn-t-read-tine-s-share-inbox", { error: String(error) }), "error");
   }

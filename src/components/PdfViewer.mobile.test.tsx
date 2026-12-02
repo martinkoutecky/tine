@@ -9,7 +9,8 @@ import {
   dismissTopTransient,
   topTransientLayer,
 } from "../transientLayers";
-import { makePdfRoute, type PdfRoute } from "../router";
+import { makePdfRoute } from "../navigation/router";
+import type { PdfRoute } from "../routeTypes";
 
 // A phone: a finger is the primary input and the shell is single-pane (the PDF takeover).
 vi.mock("../inputCapability", async (importOriginal) => ({

@@ -196,7 +196,7 @@ pub fn tine_owner::verbs::Binding::store(&self) -> &tine_store::store::Store
 pub fn tine_owner::verbs::Binding::turn_wait(&self) -> core::time::Duration
 pub fn tine_owner::verbs::Binding::view(&self) -> core::result::Result<tine_store::store::WholeGraph, tine_store::store::LoadError>
 pub fn tine_owner::verbs::Binding::with_host<T>(&self, impl core::ops::function::FnOnce(&tine_store::page_host::binding::PageHost) -> T) -> core::result::Result<T, tine_owner::wire::ErrorBody>
-pub fn tine_owner::verbs::answer(&impl tine_owner::verbs::Binding, &tine_owner::wire::Request) -> core::result::Result<serde_json::value::Value, tine_owner::wire::ErrorBody>
+pub fn tine_owner::verbs::answer_owner_verb(&impl tine_owner::verbs::Binding, &tine_owner::wire::Request) -> core::result::Result<serde_json::value::Value, tine_owner::wire::ErrorBody>
 pub fn tine_owner::verbs::internal(tine_owner::verbs::Log, tine_owner::verbs::Diag, impl core::convert::Into<alloc::string::String>) -> tine_owner::wire::ErrorBody
 pub fn tine_owner::verbs::journal_day(&impl tine_owner::verbs::Binding, core::option::Option<&str>) -> core::result::Result<tine_config::date::JournalDate, tine_owner::wire::ErrorBody>
 pub fn tine_owner::verbs::not_found(impl core::convert::Into<alloc::string::String>) -> tine_owner::wire::ErrorBody

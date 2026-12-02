@@ -24,8 +24,21 @@ import {
   friendlySearchToDsl,
   friendlySearchToSavedDsl,
   parseSearchQuery,
-} from "../editor/searchQuery";
-import type { PaneRouter, QueryPresentation, QueryRoute } from "../router";
+  VIEW_KINDS,
+  type PageRow,
+  type ParsedQuery,
+  type Query,
+  type QueryResult,
+  type ViewSettings,
+  type ExplainEmptyResult,
+  type FriendlyPageMatchScope,
+  queryDisplaySettings,
+  type QueryDisplayDraft,
+  displayPropertyPatch,
+  queryScopedDisplayPropertyPatch,
+} from "../query";
+import { type PaneRouter, linkAuxClick, linkMouseDown, open, whereOf, type OpenTarget } from "../navigation";
+import type { QueryPresentation, QueryRoute } from "../routeTypes";
 import type {
   MatchSpan,
   PageDto,
@@ -37,16 +50,13 @@ import type {
   QueryPageScope,
   RefGroup,
 } from "../types";
-import { VIEW_KINDS, type PageRow, type ParsedQuery, type Query, type QueryResult, type ViewSettings, type ExplainEmptyResult, type FriendlyPageMatchScope } from "../editor/queryIr";
-import { queryDisplaySettings, type QueryDisplayDraft } from "../editor/queryDisplayDraft";
-import { displayPropertyPatch, queryScopedDisplayPropertyPatch } from "../editor/queryViewProperties";
 import { QueryBuilder, type BuilderSession } from "./QueryBuilder";
 import { createQueryRegistryAccess } from "./QueryBuilder";
 import { QueryDisplay } from "./QueryDisplay";
 import { queryRecordColumns } from "../queryResultColumns";
 import { QueryResultsSelection } from "./QueryResultsSelection";
 import { SourceTaskCheckbox } from "./SourceTaskCheckbox";
-import { QUERY_MACRO_NAMES } from "../editor/queryMacroName";
+import { QUERY_MACRO_NAMES } from "../text";
 import { queryWorkspaceDsl } from "./queryWorkspaceDsl";
 import { PAGES_AND_BLOCKS, RESULT_KINDS_PROPERTY, type BothFamilies } from "./queryMacroSupport";
 import { bothFamilies } from "../queryTwin";
@@ -60,7 +70,6 @@ import { registerTransientLayer } from "../transientLayers";
 import { bumpPageInventoryRev } from "../graphSession";
 import { blockDtoExternalId } from "../blockIdentity";
 import { createPage, CreatePageRefusal, formatOfFile, queryWorkspacePage } from "../document";
-import { linkAuxClick, linkMouseDown, open, whereOf, type OpenTarget } from "../navigation";
 import { searchResultsOpenInThisTab } from "../navSettings";
 import { steppedResultIndex } from "../resultNavigation";
 import { openPageContextMenu } from "../ui";
@@ -68,7 +77,7 @@ import { shouldOpenTextContextMenu } from "../contextMenuPolicy";
 import { readLatestOr, readOr } from "../resourceRead";
 import { documentOf } from "../windowRealm";
 import { focusableElements } from "./focusableElements";
-import type { QueryTextDialect } from "../editor/queryIr";
+import type { QueryTextDialect } from "../query";
 import { QueryOgHint } from "./QueryResultParts";
 import { t, msg, render } from "../i18n";
 import { DialogActions } from "./DialogActions";

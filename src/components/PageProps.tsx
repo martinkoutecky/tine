@@ -5,7 +5,7 @@ import {
   blockPageReadOnly, blockProperty, formatForBlock, node, pageByName, pageOpening, pageReadOnly, pageInstanceGeneration,
   readPageProperties, readPageProperty, setBlockProperty, setPageProperty,
 } from "../document";
-import { PAGE_PROP_SPECS, isEditablePropertyKey, FORM_MANAGED, hides, type PagePropSpec } from "../editor/properties";
+import { PAGE_PROP_SPECS, isEditablePropertyKey, FORM_MANAGED, hides, type PagePropSpec } from "../text";
 import { facetsOf } from "../render/facets";
 import { blockRegions } from "../render/parse";
 import { dismissTopTransient, registerTransientLayer } from "../transientLayers";

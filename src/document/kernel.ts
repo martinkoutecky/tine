@@ -7,14 +7,14 @@
 import { produce, unwrap } from "solid-js/store";
 import type { EditKind, EditKinds } from "../editKind";
 import type { PageDto } from "../types";
-import type { OutlineNode } from "../editor/outline";
+import type { OutlineNode } from "../text";
 import { outlineApply, outlineReads } from "../render/parse";
 import { graphRewriteFrozen } from "./graphRewriteState";
 import { capturePages, markDirty, pageFrozen, persistTransfer } from "./host/wiring";
 import { doc, keySource, keysUsed, pageByName, pageReadOnly, setDoc, writeRaw } from "./model";
 import { msg } from "../i18n";
 import { pushToastUnique } from "../toasts";
-import { editorHidePolicy } from "../editor/properties";
+import { editorHidePolicy } from "../text";
 import { bodyStructureChangeAllowed, bodyStructureVerb } from "./bodyStructure";
 
 /** Why a verb did nothing (`outline::Reason`). */

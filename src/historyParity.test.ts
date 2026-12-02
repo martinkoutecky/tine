@@ -13,7 +13,7 @@ import {
   paneRouter,
   resetPaneLayoutToSingle,
   splitPane,
-} from "./panes";
+} from "./navigation/panes";
 import { rightSidebar, rightSidebarOpen, setRightSidebar, setRightSidebarOpen } from "./ui";
 import { setToasts, toasts } from "./toasts";
 import type { BlockDto, PageDto } from "./types";

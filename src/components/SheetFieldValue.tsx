@@ -5,7 +5,7 @@ import { isFormulaField, type FieldId, type FieldValue } from "../sheet/fields";
 import { type FieldType } from "../sheet/config";
 import { cellView, isEnumFieldType, type CellView } from "../sheet/cellPresentation";
 import type { FormulaValue } from "../sheet/formula";
-import { markerLabelClickable } from "../editor/repeat";
+import { markerLabelClickable } from "../text";
 import type { FormulaEvalRow } from "../sheet/formulaEval";
 
 /** Render one field value in its declared presentation; read-only and O(value length).

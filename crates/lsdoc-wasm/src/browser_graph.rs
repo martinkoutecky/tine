@@ -416,7 +416,7 @@ impl BrowserGraph {
     /// desktop refuses (a bad name, no such file, too large, not UTF-8), and
     /// in a read-only graph, which keeps no files.
     pub fn read_journal_file_json(&self, name: &str) -> Result<String, JsValue> {
-        let text = tine_graph_features::journals::read_view_journal_file(&self.view, name);
+        let text = tine_ops::journals::read_view_journal_file(&self.view, name);
         wire(text.map_err(js_error)?)
     }
 
@@ -428,7 +428,7 @@ impl BrowserGraph {
     /// The desktop `list_templates` answer: every template, or the first
     /// named `name`.
     pub fn list_templates_json(&self, name: Option<String>) -> Result<String, JsValue> {
-        wire(tine_graph_features::templates::view_templates(
+        wire(tine_ops::templates::view_templates(
             &self.view,
             name.as_deref(),
         ))

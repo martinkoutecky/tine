@@ -4,7 +4,7 @@ import { createSignal } from "solid-js";
 import { InlineText } from "./inline";
 import { initParser } from "./parse";
 import { backend } from "../backend";
-import * as panes from "../panes";
+import * as panes from "../navigation/panes";
 import { ExternalPdfLink } from "./ExternalPdfLink";
 import { graphMeta, setGraphMeta } from "../graphSession";
 

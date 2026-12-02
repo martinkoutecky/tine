@@ -15,7 +15,7 @@ import { loadSingle } from "../document/workingSet";
 import { endEdit } from "../editorController";
 import type { PageDto, PageRead } from "../types";
 import { PageView } from "./Page";
-import { mainPaneRouter, resetTabsToJournals } from "../router";
+import { mainPaneRouter, resetTabsToJournals } from "../navigation/router";
 import { bindTestHost, submittedPages } from "../document/host/wiring.test.support";
 import { openAsLoaded } from "./hostConflict.test.support";
 import { setToasts, toasts } from "../toasts";
@@ -47,7 +47,7 @@ it("typing the title of a table block that is a page's first bullet toasts nothi
   vi.spyOn(backend(), "resolvePage").mockResolvedValue({ kind: "absent", id: "pages/Table first.md" });
   openAsLoaded(await bindTestHost());
   const save = vi.spyOn(backend(), "pageSubmit");
-  mainPaneRouter.openPage(dto.name, "page", { inPlace: true });
+  mainPaneRouter.openPageTarget({ name: dto.name, pageKind: "page" }, { inPlace: true });
   const { root, dispose } = mount(() => <PageView />);
   try {
     await tick(); await tick();
@@ -94,7 +94,7 @@ for (const pre of [
     vi.spyOn(backend(), "resolvePage").mockResolvedValue({ kind: "absent", id: "pages/Hl.md" });
     openAsLoaded(await bindTestHost());
     const save = vi.spyOn(backend(), "pageSubmit");
-    mainPaneRouter.openPage(dto.name, "page", { inPlace: true });
+    mainPaneRouter.openPageTarget({ name: dto.name, pageKind: "page" }, { inPlace: true });
     const { root, dispose } = mount(() => <PageView />);
     try {
       await tick(); await tick();

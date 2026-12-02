@@ -183,7 +183,7 @@ impl Handler for Owner {
         _yielder: &mut YieldRequest,
     ) -> (Result<Value, ErrorBody>, After) {
         (
-            tine_owner::verbs::answer(self.0.as_ref(), request),
+            tine_owner::verbs::answer_owner_verb(self.0.as_ref(), request),
             After::Continue,
         )
     }
@@ -1246,7 +1246,7 @@ fn a_connection_accepted_after_a_yields_sweep_is_closed() {
 
 /// One verb against the slot, as the endpoint would answer it.
 fn verb(slot: &GraphSlot, name: &str, args: Value) -> Result<Value, ErrorBody> {
-    tine_owner::verbs::answer(
+    tine_owner::verbs::answer_owner_verb(
         slot,
         &Request {
             id: 1,

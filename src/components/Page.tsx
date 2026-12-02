@@ -7,9 +7,13 @@ import { t, msg } from "../i18n";
 import { reportUiFailure } from "../uiFailure";
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount, untrack, useContext, type JSX } from "solid-js";
 import { admitRead, mainPages, pageByName, loadFeed, appendFeed, emptyPage, withToday, toLoadablePage, loadRoutedPage, setFeedExtender, formatForBlock, pageAliasNames, readPageProperties, readPageProperty, setPageProperty, appendToTodayJournal, ensureEmptyBlock, insertEmptyChildBlock, promotePagePreamble, beginPageHeaderEdit, pageHeaderProperties, isBlockMoving, isDirty, isSaving, installPageIdentityNavigation, rekeyPageIdentityByPath, followPageIdentity, type FeedPage, node as docNode, feedNames, isLoaded, loadedPage, pinPageWhileDrafting } from "../document";
-import { resolveRouteBlock, sameRoute, pageTargetFromFeedPage, pageTargetFromRoute, pageTargetMatchesLoaded, type PageTarget, type PaneRouter } from "../router";
-import { PaneContext, rewritePageTargetAcrossPanes } from "../panes";
-import { current as currentRouter, linkAuxClick, linkMouseDown, open, whereOf } from "../navigation";
+import {
+  resolveRouteBlock, sameRoute, pageTargetFromFeedPage, pageTargetFromRoute, pageTargetMatchesLoaded,
+  type PaneRouter, rewritePageTargetAcrossPanes, current as currentRouter, linkAuxClick, linkMouseDown, open,
+  whereOf,
+} from "../navigation";
+import type { PageTarget } from "../routeTypes";
+import { PaneContext } from "../paneContext";
 import { isFavorite, toggleFavorite, openPageContextMenu, carryDays, showCarryButtons, contextMenu, renamePageInNavigation, followPagesInNavigation, adoptResolvedPageName } from "../ui";
 import { openShareDialog } from "../shareState";
 import { ShareIcon } from "./ShareIcon";
@@ -53,7 +57,7 @@ import { editingId, endEditForSurface, startEditing } from "../editorController"
 import type { PageRead, PageReadSource } from "../types";
 import { tagRef } from "../tags";
 import { copyGuideIntoGraph, ensureGuidePagesLoaded, isGuidePageName } from "../guide";
-import { rendersAsPageHeader } from "../editor/properties";
+import { rendersAsPageHeader } from "../text";
 import { shouldOpenTextContextMenu } from "../contextMenuPolicy";
 import { PagePropertyValue } from "./PagePropertyValue";
 import { PropertyKey } from "../render/PropertyKey";
@@ -960,11 +964,7 @@ function ZoomedView(props: { id: string }): JSX.Element {
               <a
                 class="crumb"
                 onMouseDown={linkMouseDown}
-                onClick={(e) => {
-                  const where = whereOf(e);
-                  if (where === "here") router.focusBlock(aid);
-                  else open(aid, where);
-                }}
+                onClick={(e) => open(aid, whereOf(e), { router })}
                 onAuxClick={(e) => linkAuxClick(e, () => open(aid, "background"))}
               >
                 <InlineText text={crumb(aid)} format={formatForBlock(aid)} />
@@ -1103,11 +1103,11 @@ function PageSection(props: { page: FeedPage; routed: boolean; children?: JSX.El
     renameInFlight = true;
     try {
       const outcome = await renameOrMergePage(from, next, target, () => {
-        if (stillOnRenameTab()) router.openPage(next, "page");
+        if (stillOnRenameTab()) open({ name: next, pageKind: "page" }, "here", { router });
       });
       if (outcome === "cancelled") return;
       if (typeof outcome === "object" && "moved" in outcome) {
-        if (stillOnRenameTab()) router.openPage(outcome.moved, outcome.kind);
+        if (stillOnRenameTab()) open({ name: outcome.moved, pageKind: outcome.kind }, "here", { router });
         return;
       }
       const message = renameOutcomeMessage(outcome, from, next);

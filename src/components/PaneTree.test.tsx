@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { render } from "solid-js/web";
 import { PaneTree } from "../App";
-import { focusPane, layoutRoot, paneRouter, resetPaneLayoutToSingle, restorePaneLayout, type LayoutNode } from "../panes";
+import { focusPane, layoutRoot, paneRouter, resetPaneLayoutToSingle, restorePaneLayout, type LayoutNode } from "../navigation/panes";
 import { setPaneSel } from "../paneSelect";
 import { resetStore } from "../document";
-import type { PaneSnapshot } from "../router";
+import type { PaneSnapshot } from "../navigation/router";
 
 const pageSnapshot = (name: string): PaneSnapshot => ({
   tabs: [{ history: [{ kind: "page", name, pageKind: "page" }], pos: 0, pinned: false }],

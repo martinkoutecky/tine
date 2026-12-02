@@ -3,7 +3,7 @@ import { render } from "solid-js/web";
 import { PropertyType } from "./PropertyType";
 import { readPageProperty, resetStore } from "../document";
 import { setDoc } from "../document/model";
-import type { RegistryRow } from "../editor/queryIr";
+import type { RegistryRow } from "../query/queryIr";
 
 afterEach(() => { resetStore(); document.body.replaceChildren(); });
 

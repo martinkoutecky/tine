@@ -17,7 +17,7 @@ import { setFocusFullscreen } from "./focusFullscreen";
 import { captureBinding, clearOnBindingInvalidated, graphScopedSignal } from "./binding";
 import { bindingOwner, graphOwner, latestOwner, ownedWhen, readOwned, readOwnedResource, writeOwned } from "./owned";
 // Zoom is route state; these are call-time only, so the ui↔router cycle is safe.
-import { route, focusBlock, scheduleSessionSave, openPageTarget, resolvePageTarget } from "./routerBridge";
+import { route, scheduleSessionSave, openPageTarget, resolvePageTarget } from "./routerBridge";
 import { beginConflictRefresh, conflictQueue, conflictRefreshCurrent, forgetArrivalNotice, setConflictInventory, trackArrivalNotice } from "./conflictQueue";
 export { conflictQueue, settleArtifactConflict, syncConflicts, setSyncConflicts } from "./conflictQueue";
 import { parseBlockPos, type PageFollower, type PageTarget } from "./routeTypes";
@@ -260,7 +260,7 @@ export async function refreshSyncConflicts(notify: "new" | false = false): Promi
 // interface, pdf → the PDF's own scale). Transient session state, not persisted. ---
 export const [activePane, setActivePane] = createSignal<"notes" | "pdf">("notes");
 /** `paneId` null = an interaction outside every pane of `win` (the window it
- * happened in decides the default pane, src/panes.ts). */
+ * happened in decides the default pane, src/navigation/panes.ts). */
 let paneFocusSetter: ((paneId: string | null, win: Window) => void) | undefined;
 export function registerPaneFocusSetter(setter: (paneId: string | null, win: Window) => void) {
   paneFocusSetter = setter;
@@ -462,7 +462,7 @@ export function closePageProps() {
 
 // "Copy / export as" modal — a live-preview text export of a block subtree or a
 // multi-block selection, with indent-style + remove options (mirrors OG Logseq).
-export type ExportRequest = { ids: string[] } | { nodes: import("./editor/exportText").ExportNode[]; count: number; groupedDepth?: true };
+export type ExportRequest = { ids: string[] } | { nodes: import("./render/export").ExportNode[]; count: number; groupedDepth?: true };
 export const [exportModal, setExportModal] = graphScopedSignal<ExportRequest>();
 /** Open the shared export modal for a selection of document block ids. */
 export function openExportModal(ids: string[]) {
@@ -470,7 +470,7 @@ export function openExportModal(ids: string[]) {
 }
 /** Open the shared export modal for a read-only forest with its visible block
  * count. With grouped depth, the page labels sit above level 1. */
-export function openExportNodesModal(nodes: import("./editor/exportText").ExportNode[], count: number, groupedDepth?: true) {
+export function openExportNodesModal(nodes: import("./render/export").ExportNode[], count: number, groupedDepth?: true) {
   if (nodes.length) setExportModal({ nodes, count, ...(groupedDepth && { groupedDepth }) });
 }
 export function closeExportModal() {
@@ -795,12 +795,6 @@ export function closeFormulaEditor() {
 export function zoomedBlock(): string | null {
   const r = useContext(PaneContext)?.router.route() ?? route();
   return r.kind === "page" ? r.block ?? null : null;
-}
-export function zoomInto(id: string) {
-  focusBlock(id);
-}
-export function zoomOut() {
-  focusBlock(null);
 }
 
 // Right sidebar: a stack of items opened for reference (shift-click anything).

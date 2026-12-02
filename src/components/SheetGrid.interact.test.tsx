@@ -13,7 +13,7 @@ import { type FeedPage, type Node as StoreNode } from "../document/model";
 import { doc, setDoc } from "../document/model";
 import { editingId, endEdit } from "../editorController";
 import { installKeybindings } from "../keybindings";
-import { setFocusedPaneId } from "../panes";
+import { setFocusedPaneId } from "../navigation/panes";
 import { resetCommentAuthorNameForTests } from "../commentIdentity";
 import { commentNameRequest, resetCommentNamePromptForTests } from "../commentNamePrompt";
 import {

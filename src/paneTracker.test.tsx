@@ -12,7 +12,7 @@ describe("pane focus tracker", () => {
 
   beforeEach(() => {
     calls = [];
-    // A click outside every pane reports null plus its window; src/panes.ts
+    // A click outside every pane reports null plus its window; src/navigation/panes.ts
     // resolves that to "main" in the main window (see panes.window.test.tsx).
     registerPaneFocusSetter((id, win) => calls.push(id ?? (win === window ? "main" : "<other window>")));
     dispose = installPaneTracker();

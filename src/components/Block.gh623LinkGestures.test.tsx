@@ -5,7 +5,7 @@ import { backend } from "../backend";
 import { resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { initParser } from "../render/parse";
-import { layoutPaneIds, paneRouter, resetPaneLayoutToSingle } from "../panes";
+import { layoutPaneIds, paneRouter, resetPaneLayoutToSingle } from "../navigation/panes";
 import { rightSidebar, setRightSidebar, setRightSidebarOpen } from "../ui";
 
 const uuid = "62300000-0000-4000-8000-000000000014";

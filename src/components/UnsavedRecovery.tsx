@@ -7,11 +7,11 @@ import { DialogActions } from "./DialogActions";
 // the draft. Copying is read-only and never acknowledges a save.
 import { For, Show, createSignal, onCleanup, onMount, type JSX } from "solid-js";
 import { flushAll, unsavedDrafts } from "../document";
-import { mainPaneRouter } from "../router";
+import { mainPaneRouter, open } from "../navigation";
 import { writeClipboardText } from "../clipboard";
 import { closeUnsavedRecovery, unsavedRecoveryOpen } from "../unsavedRecovery";
 import { registerTransientLayer } from "../transientLayers";
-import { DEFAULT_EXPORT_OPTIONS, exportOutline, type ExportNode } from "../editor/exportText";
+import { DEFAULT_EXPORT_OPTIONS, exportOutline, type ExportNode } from "../render/export";
 import type { PageDto } from "../types";
 import "../styles/unsavedRecovery.css";
 
@@ -90,8 +90,7 @@ function RecoveryPanel(): JSX.Element {
         <button class="settings-btn" type="button" onClick={() => {
           const kind = entry.page?.kind ?? "page";
           closeUnsavedRecovery();
-          if (entry.path) mainPaneRouter.openFile(entry.path, entry.name, kind, { inPlace: true });
-          else mainPaneRouter.openPage(entry.name, kind, { inPlace: true });
+          open({ name: entry.name, pageKind: kind, ...(entry.path ? { path: entry.path } : {}) }, "here", { router: mainPaneRouter, inPlace: true });
         }}>{entry.state === "Conflict" ? t("unsaved-recovery-open-page-to-resolve-the-conflict") : t("unsaved-recovery-open-page")}</button>
         <Show when={entry.page} fallback={<p>{t("unsaved-recovery-no-page-draft-is-available-in-this-window")}</p>}>
           {(page) => <RecoveryDraft page={page()} />}

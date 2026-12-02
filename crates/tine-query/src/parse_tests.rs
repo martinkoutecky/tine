@@ -908,7 +908,7 @@ fn a_datalog_keyword_inside_text_is_a_simple_query_at_every_answerer() {
 /// I-12: the saved `(search "…")` form the frontend writes
 /// (`friendlySearchToSavedDsl`) reads back here as one content-match filter
 /// over exactly the trimmed friendly source, backslashes and quotes included;
-/// `src/editor/searchQuery.test.ts` reads the same golden for the TS side.
+/// `src/query/searchQuery.test.ts` reads the same golden for the TS side.
 #[test]
 fn the_shared_search_dsl_golden_reads_back_the_friendly_source() {
     let golden: serde_json::Value = serde_json::from_str(include_str!(

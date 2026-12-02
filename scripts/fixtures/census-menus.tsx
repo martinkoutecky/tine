@@ -23,7 +23,7 @@ const groups = ["Alpha", "Beta"].map(page => ({ page, kind: "page" as const,
   blocks: [{ id: page, raw: "Planning [[Target]]", collapsed: false, children: [] }] }));
 backend().getBacklinks = async () => groups;
 backend().getUnlinkedRefs = async () => groups;
-backend().getBlockRefCounts = async () => ({});
+backend().getBlockRefCounts = async () => ({ rev: "0", counts: {} });
 const [copied, setCopied] = createSignal("");
 const [folded, setFolded] = createSignal(false);
 backend().writeText = async text => { setCopied(text); };

@@ -112,7 +112,7 @@ impl Fixture {
     }
 
     fn ask(&self, verb: &str, args: Value) -> Result<Value, ErrorBody> {
-        tine_owner::verbs::answer(
+        tine_owner::verbs::answer_owner_verb(
             self.slot.as_ref(),
             &Request {
                 id: 1,

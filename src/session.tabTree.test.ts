@@ -5,8 +5,8 @@
 // session is never refused over it.
 import { beforeEach, describe, expect, it } from "vitest";
 import { applyParsedSession, buildPersistedSession, parsePersistedSession } from "./session";
-import { mainRouter, resetPaneLayoutToSingle } from "./panes";
-import type { PaneSnapshot, SerializedTab } from "./router";
+import { mainRouter, resetPaneLayoutToSingle } from "./navigation/panes";
+import type { PaneSnapshot, SerializedTab } from "./navigation/router";
 import { tabDepths } from "./tabTree";
 import { applySidebarSession } from "./ui";
 import { readFileSync } from "node:fs";

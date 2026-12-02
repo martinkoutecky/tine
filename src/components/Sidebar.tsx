@@ -4,12 +4,12 @@ import { msg, t } from "../i18n";
 import { HomeIcon, JournalsIcon } from "./JournalsIcon";
 import { goHome, isHomeRouteName, journalsReplacementHome } from "../homePage";
 import { ReferenceDisclosure } from "./ReferenceDisclosure";
-import { resolvePageTarget, type PageTarget } from "../router";
+import { resolvePageTarget, current as currentRouter, linkAuxClick, linkMouseDown, open, whereOf } from "../navigation";
+import type { PageTarget } from "../routeTypes";
 import { openJournalsFromClick } from "../journalsNavigation";
 import { openSwitcher, recentPages, openPageContextMenu, openActionContextMenu, favoritesSectionExpanded, recentSectionExpanded, toggleFavoritesSection, toggleRecentSection } from "../ui";
 import { pendingConflictCount } from "../liveConflicts";
 import { graphMeta } from "../graphSession";
-import { current as currentRouter, linkAuxClick, linkMouseDown, open, whereOf } from "../navigation";
 import { pushToast } from "../toasts";
 import { switchGraph, createNewGraph, loadGraphPath, authorizeGraphAccess, type LoadGraphPathOutcome } from "../graph";
 import { reportGraphOpenFailure } from "../graphOpenFailure";
@@ -203,7 +203,7 @@ export function Sidebar(props: {
             type="button"
             class="nav-section-header nav-first-level nav-all-pages-open"
             classList={{ active: currentRouter().route().kind === "all-pages" }}
-            onClick={() => { currentRouter().openAllPages(); props.onActiveNavigationComplete?.(); }}
+            onClick={() => { open({ kind: "all-pages" }); props.onActiveNavigationComplete?.(); }}
           >
             {t("pages-all-title")}
           </button>
@@ -220,7 +220,7 @@ export function Sidebar(props: {
               type="button"
               class="nav-item nav-namespaces-open"
               classList={{ active: currentRouter().route().kind === "namespaces" }}
-              onClick={() => { currentRouter().openNamespaces(); props.onActiveNavigationComplete?.(); }}
+              onClick={() => { open({ kind: "namespaces" }); props.onActiveNavigationComplete?.(); }}
             >
               {t("pages-namespaces-open-full-view")}
             </button>
@@ -279,7 +279,7 @@ export function GraphSwitcher(props: {
   onActiveNavigationComplete?: () => void;
   actions: GraphNavigationActions;
 }): JSX.Element {
-  const [open, setOpen] = createSignal(false);
+  const [menuOpen, setMenuOpen] = createSignal(false);
   const [cloning, setCloning] = createSignal(false);
   let alive = true;
   onCleanup(() => { alive = false; });
@@ -287,14 +287,14 @@ export function GraphSwitcher(props: {
   // A failed list never throws into render and never reads as "no other graphs":
   // the menu says it could not load them and offers Retry (ResourceFailure).
   const knownGraphs = () => readOr(knownGraphsResource, undefined, "known graphs");
-  const close = () => setOpen(false);
+  const close = () => setMenuOpen(false);
 
   createEffect(() => {
-    if (open()) void refetch();
+    if (menuOpen()) void refetch();
   });
 
   createEffect(() => {
-    if (!open()) return;
+    if (!menuOpen()) return;
     const unregister = registerTransientLayer({
       id: "graph-switch-menu",
       root: () => queryAllWindows<HTMLElement>(".graph-switch-menu"),
@@ -308,7 +308,7 @@ export function GraphSwitcher(props: {
       <button
         class="graph-switch-btn"
         title={graphMeta()?.display_root ?? graphMeta()?.root ?? undefined}
-        onClick={() => setOpen(!open())}
+        onClick={() => setMenuOpen(!menuOpen())}
       >
         <svg viewBox="0 0 24 24" class="graph-switch-icon">
           <ellipse cx="12" cy="5" rx="7" ry="3" fill="none" stroke="currentColor" stroke-width="1.6" />
@@ -318,7 +318,7 @@ export function GraphSwitcher(props: {
         <span class="graph-switch-name">{graphDisplayName()}</span>
         <ReferenceDisclosure class="graph-switch-caret" collapsed={false} />
       </button>
-      <Show when={open()}>
+      <Show when={menuOpen()}>
         <div
           class="graph-switch-backdrop"
           onClick={close}
@@ -329,7 +329,7 @@ export function GraphSwitcher(props: {
         />
         <div class="ctx-menu graph-switch-menu">
           <ResourceFailure of={knownGraphsResource} what="your other graphs" onRetry={() => void refetch()} />
-          <button class="ctx-item" onClick={() => { close(); currentRouter().openAllGraphs(); props.onActiveNavigationComplete?.(); }}>{t("command-go-all-graphs")}</button>
+          <button class="ctx-item" onClick={() => { close(); open({ kind: "all-graphs" }); props.onActiveNavigationComplete?.(); }}>{t("command-go-all-graphs")}</button>
           <For each={knownGraphs() ?? []}>
             {(graph) => (
               <div
@@ -414,7 +414,7 @@ export function ConflictQueueBadge(props: { onActiveNavigationComplete?: () => v
   const count = pendingConflictCount;
   return (
     <Show when={count()}>
-      <button class="conflict-queue-badge" title={t("sidebar-review-the-pages-that-need-a-decision")} onClick={() => { currentRouter().openConflicts(); props.onActiveNavigationComplete?.(); }}>
+      <button class="conflict-queue-badge" title={t("sidebar-review-the-pages-that-need-a-decision")} onClick={() => { open({ kind: "conflicts" }); props.onActiveNavigationComplete?.(); }}>
         <span class="conflict-queue-dot" aria-hidden="true" />
         {t("sidebar-conflict-count", { count: count() })}
       </button>

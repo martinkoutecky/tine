@@ -155,7 +155,7 @@ fn future_references_are_upcoming_and_deleting_a_referenced_file_keeps_the_day()
         .unwrap()
         .upcoming
         .is_empty());
-    journals::trash_journal_file(&store, &host, "2000_01_01.md").unwrap();
+    tine_ops::journals::trash_journal_file(&store, &host, "2000_01_01.md").unwrap();
     let after = completed_feed(&store, 5, None).unwrap();
     assert_eq!(after.pages.len(), 1);
     assert!(after.pages[0].doc.rev.is_none());

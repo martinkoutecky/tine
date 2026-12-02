@@ -20,7 +20,7 @@ import type {
   QueryTextDialect,
   RegistrySnapshot,
   ViewSettings,
-} from "./editor/queryIr";
+} from "./query";
 import type {
   BacklinkFilterContext,
   BacklinkFilterTarget,
@@ -435,7 +435,7 @@ class TauriBackend implements Backend {
     return this.call<import("./querySubscription").QueryRegistration>("register_query_subscription", { subscription, request }, bindingGeneration);
   }
   getBlockRefCounts() {
-    return this.call<Record<string, number>>("block_ref_counts", {});
+    return this.call<import("./types").BlockRefCounts>("block_ref_counts", {});
   }
   getBlockReferrers(uuid: string) {
     return this.call<RefGroup[]>("block_referrers", { uuid });
@@ -614,7 +614,7 @@ class TauriBackend implements Backend {
   search(query: string, limit: number, lane?: string) {
     return this.call<RefGroup[]>("search", { query, limit, lane, laneSeq: ++this.laneSeq });
   }
-  async runGraphSearch(source: string, pageLimit: number, blockLimit: number, lane = "graph-search", explain = false, scope?: QueryPageScope, pageMatchScope?: import("./editor/queryIr").FriendlyPageMatchScope, views?: { page: ViewSettings; block: ViewSettings }, transliteration = false) {
+  async runGraphSearch(source: string, pageLimit: number, blockLimit: number, lane = "graph-search", explain = false, scope?: QueryPageScope, pageMatchScope?: import("./query").FriendlyPageMatchScope, views?: { page: ViewSettings; block: ViewSettings }, transliteration = false) {
     const execution = await this.call<QueryExecution>("run_graph_search", { source, pageLimit, blockLimit, lane, laneSeq: ++this.laneSeq, explain, scope: scope ?? null, pageMatchScope: pageMatchScope ?? null, pageView: views?.page ?? null, blockView: views?.block ?? null, transliteration });
     return {
       ...execution,

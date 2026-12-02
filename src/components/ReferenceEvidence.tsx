@@ -1,6 +1,6 @@
 import { t } from "../i18n";
 import { For, Show, createMemo, createSignal, type JSX, type Signal } from "solid-js";
-import { current, linkAuxClick, linkMouseDown, open, whereOf } from "../navigation";
+import { linkAuxClick, linkMouseDown, open, whereOf } from "../navigation";
 import { openContextMenu } from "../ui";
 import { shouldOpenBlockContextMenu } from "../contextMenuPolicy";
 import { focusedSurfaceOwner } from "../focusedSurface";
@@ -10,7 +10,7 @@ import type { BlockDto, MatchSpan, PageKind, ReferenceBlockEvidence } from "../t
 import { blockDtoExternalId } from "../blockIdentity";
 import { EmojiText } from "../render/emoji";
 import { buildSearchExcerpt, type Segment } from "./SearchResultRow";
-import { BUILTIN_HIDE, rawOffsetToVisibleOffset } from "../editor/properties";
+import { BUILTIN_HIDE, rawOffsetToVisibleOffset } from "../text";
 
 /**
  * Land on the occurrence as a SELECTION, not a collapsed caret. Every jump for
@@ -32,7 +32,7 @@ function focusMainOccurrence(
   span: MatchSpan,
   path?: string,
 ) {
-  current().openPageAtBlock(page, kind, blockId, path);
+  open({ name: page, pageKind: kind, block: blockId, ...(path ? { path } : {}) }, "here", { show: "in-page" });
   // The retry loop below waits for the target page to load. It belongs to the
   // surface the click opened, so a later navigation, tab or pane change, or a
   // graph switch, ends it instead of grabbing the editor from wherever the user

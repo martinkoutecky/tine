@@ -3,7 +3,7 @@ import { render } from "solid-js/web";
 import { backend } from "../backend";
 import { bumpGraphEpoch } from "../graphSession";
 import { resetPageIndex } from "../pageIndex";
-import { resetTabsToJournals } from "../router";
+import { resetTabsToJournals } from "../navigation/router";
 import type { PageInventoryEntry } from "../types";
 import { withOrdinaryParent } from "../namespaceInventory.test.support";
 import { resetLeftSidebarSections, setLeftSidebarOpen } from "../ui";

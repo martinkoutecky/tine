@@ -20,7 +20,7 @@ import { initParser } from "./render/parse";
 import { resetStore } from "./document";
 import { setDoc, doc } from "./document/model";
 import { endEdit, startEditing } from "./editorController";
-import { mainPaneRouter, resetTabsToJournals } from "./router";
+import { mainPaneRouter, resetTabsToJournals } from "./navigation/router";
 import { resetNearObserverForTests } from "./lazyObserve";
 import { installKeybindings } from "./keybindings";
 import { PageView } from "./components/Page";
@@ -28,8 +28,8 @@ import { Block } from "./components/Block";
 import { PaneTree } from "./App";
 import { InPageFind } from "./components/InPageFind";
 import { openInPageFind, closeInPageFind, setInPageFindQuery } from "./inpageFind";
-import { layoutRoot, resetPaneLayoutToSingle, restorePaneLayout } from "./panes";
-import type { PaneSnapshot } from "./router";
+import { layoutRoot, resetPaneLayoutToSingle, restorePaneLayout } from "./navigation/panes";
+import type { PaneSnapshot } from "./navigation/router";
 import { RightSidebar } from "./components/RightSidebar";
 import { TodayTaskSummary } from "./components/TodayTaskSummary";
 import { loadSingle } from "./document/workingSet";
@@ -42,6 +42,7 @@ import { bindTestHost } from "./document/host/wiring.test.support";
 import { measure, median, type Measurement } from "./keystrokeProbe.test.support";
 import type { BlockDto, PageDto, RefGroup } from "./types";
 import { flags } from "./keystrokeScaling.flags";
+import { open } from "./navigation";
 
 vi.mock("solid-js/store", async (importOriginal) => {
   const actual = await importOriginal<typeof import("solid-js/store")>();
@@ -183,7 +184,7 @@ const surfaces: Surface[] = [
       const leaves = Array.from({ length: n - 1 }, (_, i) => blk(`zoom-${i}`, `Nested row ${i}`));
       const root = blk("zoom-root", "Zoom target", leaves);
       const m = await mountPage("Window", pageDto("Window", [edit === "nested root" ? blk("outside", "Outside zoom", [root]) : root]));
-      mainPaneRouter.focusBlock("zoom-root");
+      open("zoom-root", "here", { router: mainPaneRouter });
       await vi.waitFor(() => expect(m.host.querySelector(".zoomed-page")).not.toBeNull());
       return { ...m, editId: edit === "descendant" ? "zoom-0" : "zoom-root" };
     },
@@ -217,7 +218,7 @@ const surfaces: Surface[] = [
     mount: async (n) => {
       const fx = outline(n, "pg");
       const m = await mountPage("Window", pageDto("Window", fx.blocks));
-      mainPaneRouter.focusBlock(fx.child);
+      open(fx.child, "here", { router: mainPaneRouter });
       await vi.waitFor(() => expect(m.host.querySelector(".zoomed-page")).not.toBeNull());
       return { ...m, editId: fx.child };
     },
@@ -227,7 +228,7 @@ const surfaces: Surface[] = [
     mount: async (n) => {
       const fx = outline(n, "pg");
       const m = await mountPage("Window", pageDto("Window", fx.blocks));
-      mainPaneRouter.focusBlock(fx.child);
+      open(fx.child, "here", { router: mainPaneRouter });
       await vi.waitFor(() => expect(m.host.querySelector(".zoomed-page")).not.toBeNull());
       return { ...m, editId: fx.great };
     },
@@ -252,7 +253,7 @@ const surfaces: Surface[] = [
     name: "zoomed block (journal)",
     mount: async (n) => {
       const m = await mountJournals(n);
-      mainPaneRouter.focusBlock(m.fx.child);
+      open(m.fx.child, "here", { router: mainPaneRouter });
       await vi.waitFor(() => expect(m.host.querySelector(".zoomed-page")).not.toBeNull());
       return { ...m, editId: m.fx.child };
     },
@@ -279,7 +280,7 @@ const surfaces: Surface[] = [
       applySidebarSession({ right: true, items: [{ kind: "page", name: "Side", pageKind: "page" }] });
       vi.spyOn(backend(), "getBacklinks").mockResolvedValue([]);
       vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue([]);
-      vi.spyOn(backend(), "getBlockRefCounts").mockResolvedValue({});
+      vi.spyOn(backend(), "getBlockRefCounts").mockResolvedValue({ rev: "0", counts: {} });
       const root = document.createElement("div"); document.body.append(root);
       const dispose = render(() => <RightSidebar />, root);
       await vi.waitFor(() => expect(root.querySelector(".rs-item-body")).not.toBeNull());
@@ -295,7 +296,7 @@ const surfaces: Surface[] = [
       applySidebarSession({ right: true, items: [{ kind: "block", uuid: fx.child, page: "Side", pageKind: "page" }] });
       vi.spyOn(backend(), "getBacklinks").mockResolvedValue([]);
       vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue([]);
-      vi.spyOn(backend(), "getBlockRefCounts").mockResolvedValue({});
+      vi.spyOn(backend(), "getBlockRefCounts").mockResolvedValue({ rev: "0", counts: {} });
       const root = document.createElement("div"); document.body.append(root);
       const dispose = render(() => <RightSidebar />, root);
       await vi.waitFor(() => expect(root.querySelector(".rs-item-body .ls-block")).not.toBeNull());
@@ -358,7 +359,7 @@ surfaces.push(
       mainPaneRouter.replaceActiveRoute({ kind: "page", name: "Window", pageKind: "page" });
       const m = mountInto(() => <PageView />);
       await titleShown(m.host, "Window");
-      mainPaneRouter.focusBlock(null);
+      mainPaneRouter.zoomOut();
       return { ...m, editId: fx.grand };
     },
   },

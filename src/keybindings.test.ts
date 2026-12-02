@@ -24,9 +24,9 @@ import { closeInPageFind, inPageFindOpen } from "./inpageFind";
 import { commandDefaults, installKeybindings, paletteCommands, goAdjacentJournal, runGlobalCommand } from "./keybindings";
 import { eventToBindingString, isPermittedTabGesture } from "./actions";
 import { applySidebarSession, openPageInSidebar, rightSidebar, rightSidebarOpen, closeSettings, settingsOpen, closeSwitcher, focusMode, openSwitcher, setFocusMode, setWorkflow, switcherEmbryo, switcherMode, switcherOpen, switcherPluginBlock } from "./ui";
-import { makePdfRoute } from "./router";
+import { makePdfRoute } from "./navigation/router";
 import { bumpGraphEpoch, setGraphMeta } from "./graphSession";
-import { closePane, focusedPaneId, focusPane, layoutPaneIds, layoutRoot, paneRouter, resetPaneLayoutToSingle, splitRootAtEdge } from "./panes";
+import { closePane, focusedPaneId, focusPane, layoutPaneIds, layoutRoot, paneRouter, resetPaneLayoutToSingle, splitRootAtEdge } from "./navigation/panes";
 import { appNow, journalTitle } from "./journal";
 import { clearTransientLayersForTest, registerTransientLayer } from "./transientLayers";
 import { exitPaneSelect, paneSel } from "./paneSelect";
@@ -37,7 +37,7 @@ import { doc, setDoc } from "./document/model";
 import { editingId, endEdit, startEditing } from "./editorController";
 import { pluginManager } from "./plugins/manager";
 import { current as currentRouter } from "./navigation";
-import type { PaneSnapshot } from "./router";
+import type { PaneSnapshot } from "./navigation/router";
 import type { GraphMeta } from "./types";
 import { backend } from "./backend";
 import { CLIPBOARD_PAYLOAD_MAX_RAW_BYTES, clearClipboardPayload, peekClipboardPayload } from "./clipboard";
@@ -55,7 +55,7 @@ it("offers the journal navigation hotstrings and steps from the current journal 
   expect(defaults["go/home"]).toBe("g h");
   expect(defaults["go/journal-next"]).toBe("g n");
   expect(defaults["go/journal-prev"]).toBe("g p");
-  currentRouter().openPage("Jul 31st, 2026", "journal");
+  currentRouter().openPageTarget({ name: "Jul 31st, 2026", pageKind: "journal" });
   goAdjacentJournal(1);
   expect(currentRouter().route()).toMatchObject({ kind: "page", name: "Aug 1st, 2026", pageKind: "journal" });
   goAdjacentJournal(-1);
@@ -335,7 +335,7 @@ describe("mouse side-button navigation (#156)", () => {
     const unregister = registerWindow("workspace-history", popup as unknown as Window);
     try {
       await vi.waitFor(() => expect(nativeHistory.listener).toBeDefined());
-      for (let i = 0; i <= 7; i++) currentRouter().openPage(`Popup history ${i}`, "page");
+      for (let i = 0; i <= 7; i++) currentRouter().openPageTarget({ name: `Popup history ${i}`, pageKind: "page" });
       currentRouter().goBack();
       for (const direction of ["back", "forward"] as const) {
         for (let i = 0; i < 6; i++) {
@@ -372,7 +372,7 @@ describe("mouse side-button navigation (#156)", () => {
     const dispose = installKeybindings();
     try {
       await vi.waitFor(() => expect(nativeHistory.listener).toBeDefined());
-      for (let i = 0; i <= 7; i++) currentRouter().openPage(`History ${i}`, "page");
+      for (let i = 0; i <= 7; i++) currentRouter().openPageTarget({ name: `History ${i}`, pageKind: "page" });
       currentRouter().goBack();
       const step = (direction: "back" | "forward", keyboard: boolean) => {
         if (keyboard) {
@@ -416,7 +416,7 @@ describe("mouse side-button navigation (#156)", () => {
     const dispose = installKeybindings();
     try {
       await vi.waitFor(() => expect(nativeHistory.listener).toBeDefined());
-      for (let i = 0; i <= 3; i++) currentRouter().openPage(`Gesture ${i}`, "page");
+      for (let i = 0; i <= 3; i++) currentRouter().openPageTarget({ name: `Gesture ${i}`, pageKind: "page" });
       const back = () => { nativeHistory.listener?.({ payload: { direction: "back", target: "main" } }); return currentRouter().route(); };
       const at = (i: number) => ({ kind: "page", name: `Gesture ${i}` });
       fake.dispatchMouse("mousedown", 0, 1);
@@ -467,7 +467,7 @@ describe("mouse side-button navigation (#156)", () => {
     const dispose = installKeybindings();
     try {
       await vi.waitFor(() => expect(nativeHistory.listener).toBeDefined());
-      for (let i = 0; i <= 2; i++) currentRouter().openPage(`Custom UA ${i}`, "page");
+      for (let i = 0; i <= 2; i++) currentRouter().openPageTarget({ name: `Custom UA ${i}`, pageKind: "page" });
       fake.dispatchMouse("mousedown", 3, 8);
       fake.dispatchMouse("mouseup", 3);
       fake.dispatchAuxClick(3);
@@ -484,7 +484,7 @@ describe("mouse side-button navigation (#156)", () => {
     const dispose = installKeybindings();
     try {
       await vi.waitFor(() => expect(nativeHistory.listener).toBeDefined());
-      for (let i = 0; i <= 3; i++) currentRouter().openPage(`Gesture ${i}`, "page");
+      for (let i = 0; i <= 3; i++) currentRouter().openPageTarget({ name: `Gesture ${i}`, pageKind: "page" });
       const nativeBack = () => nativeHistory.listener?.({ payload: { direction: "back", target: "main" } });
       const release = () => {
         fake.dispatchMouse("mouseup", 3);
@@ -851,7 +851,7 @@ describe("find-in-page routing", () => {
     const fake = installFakeWindow();
     const dispose = installKeybindings();
     const e = modFEvent();
-    paneRouter("main").openPdf(makePdfRoute("paper.pdf", "Paper"));
+    paneRouter("main").openRoute(makePdfRoute("paper.pdf", "Paper"));
 
     fake.dispatchCaptureKeydown(e.event);
 
@@ -1318,15 +1318,15 @@ describe("g h opens the graph home page (config.edn :default-home)", () => {
     const dispose = installKeybindings();
     resetPaneLayoutToSingle(pageSnapshot("Source"));
     pressGH(fake);
-    currentRouter().openPage("User Chose This", "page", { inPlace: true });
+    currentRouter().openPageTarget({ name: "User Chose This", pageKind: "page" }, { inPlace: true });
     finish(homePage);
     await settle();
     expect(paneRouter("main").route()).toMatchObject({ kind: "page", name: "User Chose This" });
 
     resetPaneLayoutToSingle(pageSnapshot("Source"));
     pressGH(fake);
-    currentRouter().openPage("Elsewhere", "page", { inPlace: true });
-    currentRouter().openPage("Source", "page", { inPlace: true }); // A→B→A: an equal route, a newer intent
+    currentRouter().openPageTarget({ name: "Elsewhere", pageKind: "page" }, { inPlace: true });
+    currentRouter().openPageTarget({ name: "Source", pageKind: "page" }, { inPlace: true }); // A→B→A: an equal route, a newer intent
     finish(homePage);
     await settle();
     expect(paneRouter("main").route()).toMatchObject({ kind: "page", name: "Source" });

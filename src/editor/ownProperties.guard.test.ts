@@ -4,10 +4,10 @@ import { expect, it } from "vitest";
 // I-12, twin 13 (outline-kernel DESIGN §10): the editor-text projection has one
 // owner, the kernel's `editor_text` (crates/tine-outline/src/editor_text.rs),
 // which reads lsdoc's own-property regions. The window only delegates.
-const source = readFileSync(new URL("./properties.ts", import.meta.url), "utf8");
+const source = readFileSync(new URL("../text/properties.ts", import.meta.url), "utf8");
 const projection = source.slice(source.indexOf("export function splitProps"), source.indexOf("/** First value for"));
 
-it("I-12: hidden-property splitting is the kernel's editor_text; exemplar editor/properties.ts::splitProps", () => {
+it("I-12: hidden-property splitting is the kernel's editor_text; exemplar text/properties.ts::splitProps", () => {
   expect(projection).toContain("editorText(raw, format, policyText(hide))");
   expect(projection).toContain("editorOffsetOfRaw(raw, format, policyText(hide), rawOffset)");
   // No second classifier: the window never decides which lines are metadata.
@@ -15,7 +15,7 @@ it("I-12: hidden-property splitting is the kernel's editor_text; exemplar editor
   expect(projection).not.toMatch(/\.split\("\\n"\)|\.test\(|\.exec\(|RegExp|p\.primary/);
 });
 
-it("I-12: Org reattachment and hide policies are the kernel's; exemplar editor/properties.ts::joinProps", () => {
+it("I-12: Org reattachment and hide policies are the kernel's; exemplar text/properties.ts::joinProps", () => {
   expect(source).not.toMatch(/orgBlockDrawerRange|orgLinesWithNewDrawer|BUILTIN_HIDDEN/);
   const join = projection.slice(projection.indexOf("export function joinProps"));
   expect(join).toContain("editorTextJoin(visible, hidden, format)");

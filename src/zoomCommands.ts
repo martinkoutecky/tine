@@ -3,13 +3,11 @@ import { node as docNode } from "./document";
 import { hasSelection, paneSurface, topSelected } from "./actions";
 import { captureHistoryEditorContext, editingId, restoreHistoryEditorContext, type HistoryEditorContext } from "./editorController";
 import { commandTargetIds } from "./blockRefActions";
-import { mainRouter, paneRouter } from "./panes";
-import { resolveRouteBlock, type PaneRouter } from "./router";
+import { mainRouter, paneRouter, resolveRouteBlock, type PaneRouter, current, open } from "./navigation";
 import { pushToast } from "./toasts";
-import { current } from "./navigation";
 
 // GH #799. Keyboard twins of the bullet click (zoom in) and the breadcrumb
-// (zoom out one level). They reuse the router's one zoom path, `focusBlock`:
+// (zoom out one level). They reuse the one zoom path, `open` (and the router's `zoomOut`):
 // zoom is route state, so it joins the pane's back/forward history, and it
 // never writes the graph. OG's `:editor/zoom-in` / `:editor/zoom-out`
 // (handler/editor.cljs zoom-in! / zoom-out!) are the reference; both start
@@ -41,7 +39,7 @@ export function zoomInOnTarget(): boolean {
   const wasEditing = editingId() === id;
   const context = wasEditing ? captureHistoryEditorContext() : null;
   const router = zoomRouter(context?.surface);
-  router.focusBlock(id);
+  open(id, "here", { router });
   if (context) keepEditing(id, context, router);
   return true;
 }
@@ -56,7 +54,8 @@ export function zoomOutOneLevel(): boolean {
   if (route.kind !== "page" || !route.block) return false;
   const zoomed = resolveRouteBlock(route);
   const parent = zoomed ? docNode(zoomed)?.parent ?? null : null;
-  router.focusBlock(parent);
+  if (parent) open(parent, "here", { router });
+  else router.zoomOut();
   // Only an edit inside this pane continues; a sidebar editor is left alone.
   if (context && context.surface === paneSurface(router.paneId)) keepEditing(context.blockId, context, router);
   return true;

@@ -178,7 +178,7 @@ reads cache nothing. Intentional difference from OG `6e7afa8eb`
 `handler/editor.cljs:2211-2226`: OG starts values only after choosing a property
 name. Org drawers retain OG's absence of a value trigger.
 Retained outside this door, pending native doors: the Org drawer extents used when a page-property
-removal empties a drawer (`editor/properties.ts` `pagePartsWithProperty`), the outline/bullet grammar of
+removal empties a drawer (`text/properties.ts` `pagePartsWithProperty`), the outline/bullet grammar of
 pasted and copied outlines (`outline.ts`, `clipboard.ts` `outlineToHtml` cannot see a fence that
 follows a bullet marker), and the leading-ATX/list-marker grammar of a bare list-prefix line
 (`format.ts` `trimBlockTrailingSpace`). The empty-card separator fix is included. Copy projection

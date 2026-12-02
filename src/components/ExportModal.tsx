@@ -14,8 +14,8 @@ import { resolveBlockBatched, resolvedBlockRefSync } from "../resolveBatch";
 import { embedBlockTarget, embedPageTarget } from "../embedTarget";
 import { visibleBody, isRenderHiddenProp } from "../render/block";
 import { parseBlock, blockRegions, propertyValueInline } from "../render/parse";
-import { splitTrailingMap } from "../editor/edn";
-import { formFamilyForMacroName, isQueryMacroName } from "../editor/queryMacro";
+import { splitTrailingMap } from "../query";
+import { formFamilyForMacroName, isQueryMacroName } from "../text";
 import {
   exportOutline,
   DEFAULT_EXPORT_OPTIONS,
@@ -24,10 +24,11 @@ import {
   type ExportOptions,
   type IndentStyle,
   type MaxDepth,
-} from "../editor/exportText";
-import { exportOpml } from "../editor/exportOpml";
-import { exportHtml } from "../editor/exportHtml";
-import { referenceExportAtDepth, referenceExportCandidates } from "../editor/exportProjection";
+  exportOpml,
+  exportHtml,
+  referenceExportAtDepth,
+  referenceExportCandidates,
+} from "../render/export";
 import type { Block, Format, Inline, ListItem } from "../render/ast";
 import type { BlockDto, PageDto, QueryExportResult, QueryExportSpec, RefGroup } from "../types";
 import { registerTransientLayer } from "../transientLayers";

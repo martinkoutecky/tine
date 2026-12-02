@@ -23,7 +23,7 @@ try {
     if (width === 390) url.searchParams.set("platform", "ios");
     await page.goto(url.href, { waitUntil: "commit" });
     await page.locator("[data-search-trigger]").waitFor({ timeout: 60000 });
-    await page.evaluate(async () => (await import("/src/router.ts")).openPage("Tine"));
+    await page.evaluate(async () => (await import("/src/navigation/router.ts")).openPage("Tine"));
     await page.locator(".page-title").filter({ hasText: "Tine" }).first().waitFor();
     for (const close of await page.locator(".toast-close").all()) await close.click();
     await page.getByTitle(/^Settings/).first().click();

@@ -2,15 +2,15 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
-import { VIEW_KINDS } from "./editor/queryIr";
-import { normalizeQueryPresentation } from "./router";
+import { VIEW_KINDS } from "./query/queryIr";
+import { normalizeQueryPresentation } from "./queryRoutePatch";
 
 // I-12: the four query presentations are spelled once, as `VIEW_KINDS` in
-// `src/editor/queryIr.ts`. `QueryPresentation`, `QueryView`, the router and session
+// `src/query/queryIr.ts`. `QueryPresentation`, `QueryView`, the router and session
 // normalizer, and every picker derive from it, so a fifth presentation is one edit.
 // This scan fails on any other array literal naming those four strings (blessed
 // exemplar: `Macro.tsx` and `QueryWorkspace.tsx` iterate `VIEW_KINDS`).
-const OWNER = "src/editor/queryIr.ts";
+const OWNER = "src/query/queryIr.ts";
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {

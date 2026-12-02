@@ -16,7 +16,7 @@ import { msg } from "./i18n";
 import { createRoot, createSignal } from "solid-js";
 import { blockWritable, formatForBlock, node as docNode, setRaw, withUndoUnit } from "./document";
 import { annotationInfo } from "./editor/annotation";
-import { BUILTIN_HIDE, HIDE_ALL, joinProps, splitProps } from "./editor/properties";
+import { BUILTIN_HIDE, HIDE_ALL, joinProps, splitProps } from "./text";
 import { facetsOf } from "./render/facets";
 import type { Format } from "./types";
 import {

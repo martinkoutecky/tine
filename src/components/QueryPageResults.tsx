@@ -5,8 +5,8 @@ import { PropertyKey, visiblePageProperties } from "../render/PropertyKey";
  * The caller supplies the route operation; no file write or lookup occurs here. */
 import { For, Match, Show, Switch, createMemo, type JSX } from "solid-js";
 import type { QueryHit } from "../types";
-import type { QueryPresentation } from "../router";
-import { pageRowFieldValue, type ViewSettings } from "../editor/queryIr";
+import type { QueryPresentation } from "../routeTypes";
+import { pageRowFieldValue, type ViewSettings } from "../query";
 import { buildSearchExcerpt } from "./SearchResultRow";
 
 export type QueryPageHit = Extract<QueryHit, { entity: "page" }>;

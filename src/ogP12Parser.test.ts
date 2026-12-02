@@ -1,6 +1,6 @@
 import { blockRegions, editBlock } from "./render/parse";
 import { expect, it } from "vitest";
-import { readPropertyValue, pagePropertyEntries } from "./editor/properties";
+import { readPropertyValue, pagePropertyEntries } from "./text/properties";
 import { isPropertyLine } from "./render/block";
 import { propertyOccurrences } from "./sheet/renameField";
 import { block_reference_names } from "./render/wasm/lsdoc_wasm.js";

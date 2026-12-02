@@ -7,7 +7,7 @@ import { DatePicker } from "./DatePicker";
 import { closeDatePicker, openDatePicker } from "../ui";
 import { resetStore } from "../document";
 import { msg, renderEnglish } from "../i18n";
-import type { ViewSettings } from "../editor/queryIr";
+import type { ViewSettings } from "../query/queryIr";
 
 const locale = vi.hoisted(() => ({ set: (_value: boolean) => {} }));
 vi.mock("../i18n", async (original) => {

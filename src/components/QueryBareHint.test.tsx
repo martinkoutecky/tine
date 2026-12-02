@@ -20,7 +20,7 @@ import { resetSharedQueryResultsForTests } from "../queryResultCache";
 import { resetStore, undo } from "../document";
 import { doc, setDoc, type FeedPage, type Node as StoreNode } from "../document/model";
 import { bumpGraphEpoch } from "../graphSession";
-import type { Filter, OgQueryHint, ParsedQuery, Query } from "../editor/queryIr";
+import type { Filter, OgQueryHint, ParsedQuery, Query } from "../query/queryIr";
 import { blockRunResult } from "../tests/queryReadingsTestkit";
 
 beforeAll(async () => {

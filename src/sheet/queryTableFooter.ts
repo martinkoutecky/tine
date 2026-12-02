@@ -1,6 +1,6 @@
 import type { QueryFooterCell } from "../components/SheetAggregateFooter";
-import { querySummary, type QueryAggFn } from "../editor/queryAggregate";
-import type { QueryStatistics, ViewSettings } from "../editor/queryIr";
+import { querySummary, type QueryAggFn } from "../query";
+import type { QueryStatistics, ViewSettings } from "../query";
 import type { FieldId } from "./fields";
 import { queryFieldEncodable } from "./tablePresentation";
 

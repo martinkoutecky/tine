@@ -1,10 +1,10 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { backend } from "../backend";
 import type { BlockDto, PageDto } from "../types";
-import { outlineMaxDepth, OUTLINE_MAX_SOURCE_CHARS, outlineDepth, parseOutline, type OutlineNode } from "../editor/outline";
-import { exportOutline, DEFAULT_EXPORT_OPTIONS } from "../editor/exportText";
-import { exportHtml } from "../editor/exportHtml";
-import { exportOpml } from "../editor/exportOpml";
+import { outlineMaxDepth, OUTLINE_MAX_SOURCE_CHARS, outlineDepth, parseOutline, type OutlineNode } from "../text/outline";
+import { exportOutline, DEFAULT_EXPORT_OPTIONS } from "../render/export/exportText";
+import { exportHtml } from "../render/export/exportHtml";
+import { exportOpml } from "../render/export/exportOpml";
 import { initParser } from "../render/parse";
 import { pasteOutlineInto } from "../tests/pasteOutline";
 import { doc } from "./model";

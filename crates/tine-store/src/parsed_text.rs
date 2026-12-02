@@ -1,8 +1,10 @@
-//! Shared admission for feature clients that parse stored text.
+//! Shared reads for feature clients that parse stored text: a file's text admitted as parser
+//! input, the parser for its format, and an area's listing with its unreadable entries.
 
 use crate::io_error::store_error;
-use crate::{FileRev, Store};
+use crate::{Area, FileEntry, FileRev, Store};
 use std::io;
+use tine_core::doc::{self, Document};
 use tine_core::model::Format;
 use tine_names::FileId;
 
@@ -22,4 +24,39 @@ pub fn read(store: &Store, file: &FileId) -> io::Result<(String, FileRev)> {
         ));
     }
     Ok((text, rev))
+}
+
+/// The parser for `fmt`: Org headlines or Markdown bullets.
+pub fn parse(raw: &str, fmt: Format) -> Document {
+    if fmt == Format::Org {
+        tine_core::org::parse_org(raw)
+    } else {
+        doc::parse(raw)
+    }
+}
+
+/// The pages or journals listing (callers pass `Area::Pages` or
+/// `Area::Journals`; failures are labelled with that directory): the listed
+/// files, plus one line per scan failure, reported by the caller and never a
+/// reason to drop the rest. The one answerer for both conflict listings and
+/// the journal listings.
+pub fn area_listing(store: &Store, area: Area) -> io::Result<(Vec<FileEntry>, Vec<String>)> {
+    let listing = store.scan_area(area, None).map_err(store_error)?;
+    let config = store.config();
+    let dir = match area {
+        Area::Journals => &config.journals_dir,
+        _ => &config.pages_dir,
+    };
+    let unreadable = listing
+        .unreadable
+        .into_iter()
+        .map(|(name, error)| {
+            if name.is_empty() {
+                format!("{dir}: listing incomplete ({})", error.message)
+            } else {
+                format!("{dir}/{name}: {}", error.message)
+            }
+        })
+        .collect();
+    Ok((listing.files, unreadable))
 }

@@ -81,7 +81,7 @@ try {
     await page.evaluate(async (scale) => {
       const ui = await import("/src/ui.ts");
       ui.closeSettings();
-      await (await import("/src/router.ts")).openPage("Tine");
+      await (await import("/src/navigation/router.ts")).openPage("Tine");
       (await import("/src/zoom.ts")).applyAndroidInterfaceZoom(scale);
     }, scale);
     await page.locator(".page-title").filter({ hasText: "Tine" }).first().waitFor();

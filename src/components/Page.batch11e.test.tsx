@@ -11,7 +11,7 @@ import { endEdit, startEditing } from "../editorController";
 import { journalTitle } from "../journal";
 import type { GraphMeta, JournalFeedPage, PageDto, PageRead } from "../types";
 import { PageView, reloadJournalsFeedFromStart } from "./Page";
-import { mainPaneRouter, resetTabsToJournals } from "../router";
+import { mainPaneRouter, resetTabsToJournals } from "../navigation/router";
 import { clearRecent, recentPages, setRecentPages } from "../ui";
 import { graphEpoch, setGraphMeta } from "../graphSession";
 import { installKeybindings } from "../keybindings";

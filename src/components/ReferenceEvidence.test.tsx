@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { startEditing } from "../editorController";
 import { current } from "../navigation";
-import { resetPaneLayoutToSingle } from "../panes";
+import { resetPaneLayoutToSingle } from "../navigation/panes";
 
 vi.mock("../editorController", async (original) => ({ ...(await original<object>()), startEditing: vi.fn() }));
 vi.mock("../document", async (original) => ({
@@ -242,7 +242,7 @@ describe("I-20: a mention jump belongs to the surface the click opened", () => {
     vi.useFakeTimers();
     click();
     vi.advanceTimersByTime(20);
-    current().openPage("Somewhere else");
+    current().openPageTarget({ name: "Somewhere else", pageKind: "page" });
     vi.advanceTimersByTime(500);
     expect(startEditing).not.toHaveBeenCalled();
   });

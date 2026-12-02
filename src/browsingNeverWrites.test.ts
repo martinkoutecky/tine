@@ -13,7 +13,7 @@ import { bindTestHost, submittedPages } from "./document/host/wiring.test.suppor
 import { expectNoPageWrites, spyPageWrites } from "./pageWrites.test.support";
 import { doc, setDoc } from "./document/model";
 import { current, open } from "./navigation";
-import { resetTabsToJournals, resolveRouteBlock } from "./router";
+import { resetTabsToJournals, resolveRouteBlock } from "./navigation/router";
 import { applyParsedSession, buildPersistedSession, parsePersistedSession } from "./session";
 import { applySidebarSession, rightSidebar } from "./ui";
 
@@ -58,8 +58,8 @@ describe("navigation writes no byte", () => {
     const writes = spyPageWrites();
     const before = rawOf();
 
-    current().openPage("Notes", "page");
-    current().focusBlock(c);
+    current().openPageTarget({ name: "Notes", pageKind: "page" });
+    open(c, "here", { router: current() });
     open(c, "background");
     open(c, "sidebar");
     open(c, "pane");
@@ -78,8 +78,8 @@ describe("navigation writes no byte", () => {
     const { c } = loadNotes("k");
     await bindTestHost();
     const writes = spyPageWrites();
-    current().openPage("Notes", "page");
-    current().focusBlock(c);
+    current().openPageTarget({ name: "Notes", pageKind: "page" });
+    open(c, "here", { router: current() });
     const before = rawOf();
     const persisted = buildPersistedSession();
     JSON.stringify(persisted);
@@ -92,8 +92,8 @@ describe("navigation writes no byte", () => {
 describe("a zoom survives a restart without an id::", () => {
   it("stores the position path and restores to the same block under fresh runtime keys", () => {
     const { c } = loadNotes("old");
-    current().openPage("Notes", "page");
-    current().focusBlock(c);
+    current().openPageTarget({ name: "Notes", pageKind: "page" });
+    open(c, "here", { router: current() });
     const saved = buildPersistedSession();
     const json = JSON.stringify(saved);
     const savedRoute = saved.tabs[saved.activeIndex].history[saved.tabs[saved.activeIndex].pos];
@@ -115,8 +115,8 @@ describe("a zoom survives a restart without an id::", () => {
 
   it("falls back to the page top when the saved position no longer exists", () => {
     const { c } = loadNotes("old");
-    current().openPage("Notes", "page");
-    current().focusBlock(c);
+    current().openPageTarget({ name: "Notes", pageKind: "page" });
+    open(c, "here", { router: current() });
     const json = JSON.stringify(buildPersistedSession());
 
     resetStore();
@@ -130,8 +130,8 @@ describe("a zoom survives a restart without an id::", () => {
 
   it("rejects a malformed saved position instead of trusting it", () => {
     const { c } = loadNotes("old");
-    current().openPage("Notes", "page");
-    current().focusBlock(c);
+    current().openPageTarget({ name: "Notes", pageKind: "page" });
+    open(c, "here", { router: current() });
     const json = JSON.stringify(buildPersistedSession());
     expect(json).toContain('"blockPos":[1,0]');
     // Every copy of the position (legacy tabs and layout snapshots) is corrupted.
@@ -163,8 +163,8 @@ describe("a reference still writes id::", () => {
     const { c } = loadNotes("k");
     await bindTestHost();
     const save = vi.spyOn(backend(), "pageSubmit");
-    current().openPage("Notes", "page");
-    current().focusBlock(c);
+    current().openPageTarget({ name: "Notes", pageKind: "page" });
+    open(c, "here", { router: current() });
     expect(save).not.toHaveBeenCalled();
 
     expect(await ensureBlockId(c)).toBe(uuid);

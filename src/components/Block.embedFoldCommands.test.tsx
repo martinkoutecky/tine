@@ -17,10 +17,10 @@ import { endEdit } from "../editorController";
 import { editorIn } from "../tests/editorDriver";
 import { installKeybindings, runGlobalCommand } from "../keybindings";
 import { bumpDataRev } from "../graphSession";
-import { resetTabsToJournals } from "../router";
+import { resetTabsToJournals } from "../navigation/router";
 import { resolveBlockBatched } from "../resolveBatch";
 import { embedHostSource } from "./macroFold";
-import type { ParsedQuery, Source } from "../editor/queryIr";
+import type { ParsedQuery, Source } from "../query/queryIr";
 import { blockRunResult } from "../tests/queryReadingsTestkit";
 import { resetSharedQueryResultsForTests } from "../queryResultCache";
 import { resetNearObserverForTests } from "../lazyObserve";
@@ -157,7 +157,7 @@ describe("Collapse (one level) over block embeds (GH #1032)", () => {
     const { root, dispose } = mount(["h1"]);
     try {
       await tick();
-      current().openPage("Fixture", "page");
+      current().openPageTarget({ name: "Fixture", pageKind: "page" });
       runGlobalCommand("editor/collapse-children"); await tick();
       expect(blockProperty("h1", "collapsed")).toBe("true");
       expect(doc.byId.s1.raw).toBe("Source one");
@@ -213,7 +213,7 @@ describe("embeds the fold commands keep their earlier answer for (GH #1032 guard
 
   it("Expand with no target over a page of ordinary leaves changes nothing and adds no Undo step", () => {
     loadSingle(page("Fixture", [block("a", "Leaf a"), block("b", "Leaf b")]));
-    current().openPage("Fixture", "page");
+    current().openPageTarget({ name: "Fixture", pageKind: "page" });
     const before = undoTopTag();
     runGlobalCommand("editor/expand-children");
     expect(undoTopTag()).toBe(before);

@@ -1,6 +1,6 @@
 import { doc, blockIsOpaqueSheetView, mainPages, formatForBlock } from "./model";
 import { createRoot, createMemo, createComputed, createSignal, mapArray, untrack } from "solid-js";
-import { isEditorEmpty, BUILTIN_HIDE } from "../editor/properties";
+import { isEditorEmpty, BUILTIN_HIDE } from "../text";
 import { visibleChildren } from "./commentOrder";
 import { threadRootOf, threadRootsOf } from "./commentThreads";
 

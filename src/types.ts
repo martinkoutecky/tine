@@ -67,7 +67,7 @@ export interface QueryExportBatch {
 export interface QueryPublicationRequest {
   includeComments?: boolean;
   argument: string;
-  dialect: import("./editor/queryIr").QueryTextDialect;
+  dialect: import("./query").QueryTextDialect;
   properties: [string, string][];
   currentPage?: string | null;
   textualCurrentPage?: string;
@@ -401,6 +401,13 @@ export interface PageInventory {
 /** The final tuple member orders this snapshot against publication deltas. */
 export type PageBacklinkCounts = [files: [string, number][], references: [string, number][], rev: string];
 
+/** `block_ref_counts` result: referrers by durable block id, and the
+ *  publication revision the map was read at. */
+export interface BlockRefCounts {
+  rev: string;
+  counts: Record<string, number>;
+}
+
 /** `page_modified` result: `[graph-relative path, Unix seconds]` for each page
  *  file whose last-modified time the store holds. A file with no time is absent. */
 export interface PageModified {
@@ -714,7 +721,7 @@ export type QueryHit =
       entity: "page";
       page: PageEntry;
       /** Native-hydrated authored page facts for display columns; absent for references. */
-      row?: import("./editor/queryIr").PageRow;
+      row?: import("./query").PageRow;
       /** The matched content excerpt belongs to a margin-comment thread. */
       is_comment?: boolean;
       display_text: string;

@@ -11,7 +11,7 @@ import type {
   QueryTextDialect,
   RegistrySnapshot,
   ViewSettings,
-} from "./editor/queryIr";
+} from "./query";
 import type {
   BacklinkFilterContext,
   BacklinkFilterTarget,
@@ -198,7 +198,7 @@ export interface Backend {
   registerQuerySubscription?(subscription: string, request: import("./querySubscription").QuerySubscription | null,
     bindingGeneration: number): Promise<import("./querySubscription").QueryRegistration>;
   /** Map of block uuid → number of blocks that reference it (the count badge). */
-  getBlockRefCounts(): Promise<Record<string, number>>;
+  getBlockRefCounts(): Promise<import("./types").BlockRefCounts>;
   /** Blocks that reference block `uuid`, grouped by page (the referrers panel). */
   getBlockReferrers(uuid: string): Promise<RefGroup[]>;
   /** Rename a page and update all [[refs]]/#tags across the graph. `mergeInto`
@@ -501,7 +501,7 @@ export interface Backend {
     lane?: string,
     explain?: boolean,
     scope?: QueryPageScope,
-    pageMatchScope?: import("./editor/queryIr").FriendlyPageMatchScope,
+    pageMatchScope?: import("./query").FriendlyPageMatchScope,
     views?: { page: ViewSettings; block: ViewSettings },
     transliteration?: boolean
   ): Promise<QueryExecution>;

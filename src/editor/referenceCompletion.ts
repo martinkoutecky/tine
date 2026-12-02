@@ -6,7 +6,7 @@ import { utf8ToUtf16Cursor } from "../render/utf16Cursor";
 import { parse_inline_json } from "../render/wasm/lsdoc_wasm.js";
 import { isBareTagPrefix } from "../tags";
 import type { Trigger } from "./autocomplete";
-import { offsetInLiteral } from "./inlineLiteral";
+import { offsetInLiteral } from "../text";
 
 type ReferenceKind = "page" | "block";
 type Reference = { kind: ReferenceKind; start: number; end?: number };

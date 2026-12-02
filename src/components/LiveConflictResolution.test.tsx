@@ -14,7 +14,7 @@ import { STALE_VERSION, type MailPage, type MailText } from "../document/host/pr
 import { liveConflictForPage, liveConflictObjects } from "../liveConflicts";
 import { ConflictOverview } from "./ConflictOverview";
 import { ConflictQueueBadge } from "./Sidebar";
-import type { PaneRouter } from "../router";
+import type { PaneRouter } from "../navigation/router";
 import { setToasts, toasts } from "../toasts";
 import { PageConflictPanel, PageConflictResolution } from "./ConflictResolution";
 import { setConflictInventory } from "../conflictQueue";

@@ -7,14 +7,14 @@
 // OG Logseq's own publishing skips it, plus one overview block listing every definition. Definitions are
 // appended through the document layer's single capture writer; nothing here writes a file.
 import type { Format } from "./types";
-import type { Query } from "./editor/queryIr";
+import type { Query } from "./query";
 import { backend } from "./backend";
 import { bindingCurrent, captureBinding } from "./binding";
 import { createPage, exportsPage } from "./document";
 import { errorFamily } from "./errorFamily";
 import { graphMeta } from "./graphSession";
 import { graphOwner, readOwned } from "./owned";
-import { QUERY_MACRO_NAMES } from "./editor/queryMacroName";
+import { QUERY_MACRO_NAMES } from "./text";
 import { EXPORTS_MARKER, markerQuery } from "./tineKeys";
 
 export const EXPORTS_PAGE_PROPERTY = EXPORTS_MARKER;

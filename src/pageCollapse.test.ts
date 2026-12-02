@@ -5,7 +5,7 @@ import { doc } from "./document/model";
 import { resetStore, undo, setCollapsedDeep, setCollapsedTrees } from "./document";
 import * as wiring from "./document/host/wiring";
 import { current } from "./navigation";
-import { focusPane, layoutPaneIds, paneRouter, resetPaneLayoutToSingle, splitRootAtEdge } from "./panes";
+import { focusPane, layoutPaneIds, paneRouter, resetPaneLayoutToSingle, splitRootAtEdge } from "./navigation/panes";
 import { initParser } from "./render/parse";
 
 beforeAll(() => initParser());
@@ -16,7 +16,7 @@ it("offers OG's t o and explicit page commands, batching 60 blocks into one dirt
   loadSingle({ name: "Folding", title: "Folding", kind: "page", pre_block: null,
     blocks: Array.from({ length: 30 }, (_, i) => ({ id: `p${i}`, raw: `Parent ${i}`, collapsed: false,
       children: [{ id: `c${i}`, raw: `Child ${i}`, collapsed: false, children: [] }] })) });
-  current().openPage("Folding", "page");
+  current().openPageTarget({ name: "Folding", pageKind: "page" });
   const dirty = vi.spyOn(wiring, "markDirty");
   expect(commandDefaults().find(c => c.id === "editor/toggle-open-blocks")?.binding).toBe("t o");
   expect(runGlobalCommand("editor/collapse-all")).toBe(true);
@@ -72,10 +72,10 @@ it("changes only the focused pane's page, even with another page loaded", () => 
     blocks: [{ id: name, raw: name, collapsed: false, children: [{ id: `${name}-leaf`, raw: "Child", collapsed: false, children: [] }] }] });
   loadSingle(page("Left"));
   appendFeed([page("Right")]);
-  current().openPage("Left", "page");
+  current().openPageTarget({ name: "Left", pageKind: "page" });
   splitRootAtEdge("right");
   const right = layoutPaneIds().at(-1)!;
-  paneRouter(right).openPage("Right", "page");
+  paneRouter(right).openPageTarget({ name: "Right", pageKind: "page" });
   focusPane(right);
   runGlobalCommand("editor/collapse-all");
   expect(doc.byId.Right.collapsed).toBe(true);

@@ -58,7 +58,7 @@ describe('typoTypeReplace ("on type" mode)', () => {
     expect(typoTypeReplace("<--x", 4, "x", never)).toEqual({ value: "⟵x", caret: 2 });
   });
 
-  it("never rewrites a range the caller reports as literal (the parser decides, editor/inlineLiteral.ts)", () => {
+  it("never rewrites a range the caller reports as literal (the parser decides, text/inlineLiteral.ts)", () => {
     const seen: [number, number][] = [];
     const literal = (from: number, to: number) => { seen.push([from, to]); return true; };
     expect(typoTypeReplace("x->", 3, ">", literal)).toBeNull();

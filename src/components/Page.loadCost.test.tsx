@@ -7,7 +7,7 @@ import { loadSingle } from "../document/workingSet";
 import { initParser } from "../render/parse";
 import { resetNearObserverForTests } from "../lazyObserve";
 import { endEdit } from "../editorController";
-import { mainPaneRouter, resetTabsToJournals } from "../router";
+import { mainPaneRouter, resetTabsToJournals } from "../navigation/router";
 import type { PageDto, PageRead } from "../types";
 import { BlockList } from "./BlockList";
 import { PageView } from "./Page";
@@ -25,7 +25,7 @@ async function owners(n: number, view: (dto: PageDto) => () => JSX.Element): Pro
   const dto = dtoOf(`Cost ${n}`, n);
   loadSingle(dto);
   vi.spyOn(backend(), "getPage").mockResolvedValue(dto as PageRead);
-  mainPaneRouter.openPage(dto.name, "page", { inPlace: true });
+  mainPaneRouter.openPageTarget({ name: dto.name, pageKind: "page" }, { inPlace: true });
   vi.stubGlobal("IntersectionObserver", class { observe() {} unobserve() {} disconnect() {} });
   let count = 0;
   const hooks = DEV!.hooks, previous = hooks.afterCreateOwner;

@@ -96,8 +96,7 @@ fn an_unclaimed_journal_day_is_absent_before_ready_and_aliases_never_claim_it() 
         let (send, receive) = mpsc::channel();
         let (store, name) = (Arc::clone(&store), name.to_owned());
         std::thread::spawn(move || {
-            let _ =
-                send.send(tine_graph_features::journals::absent_journal_id(&store, &name).unwrap());
+            let _ = send.send(tine_ops::journals::absent_journal_id(&store, &name).unwrap());
         });
         receive.recv_timeout(Duration::from_secs(5))
     };

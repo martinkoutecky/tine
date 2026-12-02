@@ -34,8 +34,9 @@ mod fs {
     }
 }
 
-use tine_graph_features::{config, conflicts, guide, journals, pages};
+use tine_graph_features::{config, conflicts, journals, pages};
 use tine_ops::assets;
+use tine_ops::guide;
 use tine_ops::pdf::{Highlight, Position, Rect};
 use tine_ops::pdf_graph as pdf;
 use tine_store::{Area, Content, Day, FaultPoint, Store};
@@ -136,13 +137,17 @@ fn source_scan_guard_clients_touch_no_path() {
             include_str!("../../tine-ops/src/custom_css.rs"),
         ),
         ("journals", include_str!("../src/journals.rs")),
+        (
+            "journal_ops",
+            include_str!("../../tine-ops/src/journals.rs"),
+        ),
         ("pages", include_str!("../src/pages.rs")),
         (
             "pages/merge_payload",
             include_str!("../src/pages/merge_payload.rs"),
         ),
         ("pdf", include_str!("../../tine-ops/src/pdf_graph.rs")),
-        ("guide", include_str!("../src/guide.rs")),
+        ("guide", include_str!("../../tine-ops/src/guide.rs")),
         ("print", include_str!("../src/print.rs")),
         ("publish", include_str!("../src/publish.rs")),
         ("render", include_str!("../src/render.rs")),
@@ -721,19 +726,19 @@ fn journal_clients_match_legacy_feed_conflicts_read_trash_and_migration() {
         "journal_conflicts",
     );
     assert_eq!(
-        journals::read_journal_file(&store, "Jun 18th, 2026.org").unwrap(),
+        tine_ops::journals::read_journal_file(&store, "Jun 18th, 2026.org").unwrap(),
         "- duplicate\n"
     );
     // One deliberate difference: v0.6.5 renamed `Jun 18th, 2026.org` beside
     // `2026_06_18.md` (an md/org twin). It is not proposed (stale confirmations
     // are refused: tests/journal_migrations.rs), so it stays, listed by
     // `journal_conflicts`. Every other file matches.
-    let listed = journals::journal_filename_migrations(&store).unwrap();
+    let listed = tine_ops::journals::journal_filename_migrations(&store).unwrap();
     assert_eq!(
         format!("{listed:?}"),
         r#"[JournalFilenameMigration { from: "Jun 19th, 2026.md", to: "2026_06_19.md" }]"#
     );
-    let migration = journals::migrate_journal_filenames(&store, &host, &listed).unwrap();
+    let migration = tine_ops::journals::migrate_journal_filenames(&store, &host, &listed).unwrap();
     assert_eq!((migration.migrated, migration.skipped.len()), (1, 0));
     assert!(new_root.join("journals/Jun 20th, 2026.md").exists());
     assert!(new_root.join("journals/Jun 18th, 2026.org").exists());
@@ -743,7 +748,7 @@ fn journal_clients_match_legacy_feed_conflicts_read_trash_and_migration() {
         "journal_clients_match_legacy_feed_conflicts_read_trash_and_migration",
         "after_migration",
     );
-    journals::trash_journal_file(&store, &host, "Jun 20th, 2026.md").unwrap();
+    tine_ops::journals::trash_journal_file(&store, &host, "Jun 20th, 2026.md").unwrap();
     assert_disk_tree(
         &new_root,
         "journal_clients_match_legacy_feed_conflicts_read_trash_and_migration",
@@ -843,8 +848,8 @@ fn failed_journal_repair_keeps_legacy_filename() {
     let host = crate::test_host(&store);
     fs::create_dir_all(root.join("journals")).unwrap();
     fs::write(root.join("journals/Jun 18th, 2026.md"), "- preserve\n").unwrap();
-    let listed = journals::journal_filename_migrations(&store).unwrap();
-    let migration = journals::migrate_journal_filenames(&store, &host, &listed).unwrap();
+    let listed = tine_ops::journals::journal_filename_migrations(&store).unwrap();
+    let migration = tine_ops::journals::migrate_journal_filenames(&store, &host, &listed).unwrap();
     assert_eq!(migration.migrated, 0);
     assert_eq!(migration.skipped.len(), 1, "{migration:?}");
     assert_eq!(

@@ -57,7 +57,7 @@ try {
   // Use the actual drag handler and split insertion path, with enough tabs to
   // donate one. Compare preview and drop result to the screen's left side.
   await page.evaluate(async () => {
-    const { paneRouter } = await import("/src/panes.ts");
+    const { paneRouter } = await import("/src/navigation/panes.ts");
     const r = paneRouter("main");
     r.openInNewTab({ kind: "page", name: "RTL split probe" }, true);
   });
@@ -74,7 +74,7 @@ try {
   await page.mouse.up();
   await page.waitForFunction(() => document.querySelectorAll("[data-pane-id]").length >= 2);
   const split = await page.evaluate(async () => {
-    const { focusedPaneId } = await import("/src/panes.ts");
+    const { focusedPaneId } = await import("/src/navigation/panes.ts");
     return [...document.querySelectorAll("[data-pane-id]")].map(el => ({ id: el.dataset.paneId, x: el.getBoundingClientRect().left, focused: focusedPaneId() === el.dataset.paneId }));
   });
   facts.push({ preview, split });
@@ -85,7 +85,7 @@ try {
   // have the same physical side, independent of the interface direction.
   await page.evaluate(async () => {
     const { enterPaneSelect } = await import("/src/paneSelect.ts");
-    const { focusedPaneId } = await import("/src/panes.ts");
+    const { focusedPaneId } = await import("/src/navigation/panes.ts");
     enterPaneSelect(focusedPaneId());
   });
   await page.keyboard.press("ArrowLeft");
@@ -98,7 +98,7 @@ try {
   await page.keyboard.press("Escape");
   await delay(100);
   const keyboardSplit = await page.evaluate(async () => {
-    const { focusedPaneId } = await import("/src/panes.ts");
+    const { focusedPaneId } = await import("/src/navigation/panes.ts");
     return [...document.querySelectorAll("[data-pane-id]")].map(el => ({ id: el.dataset.paneId, x: el.getBoundingClientRect().left, focused: focusedPaneId() === el.dataset.paneId }));
   });
   facts.push({ keyboardSplit });
@@ -114,7 +114,7 @@ try {
   check(reorder.right.before && !reorder.left.before, "RTL tabs insert before on the physical right");
 
   const reorderPane = await page.evaluate(async () => {
-    const { focusedPaneId, paneRouter, togglePaneMaximize } = await import("/src/panes.ts");
+    const { focusedPaneId, paneRouter, togglePaneMaximize } = await import("/src/navigation/panes.ts");
     const id = focusedPaneId(), router = paneRouter(id);
     togglePaneMaximize(id); // keep the entire strip visible for the pointer journey
     router.openInNewTab({ kind: "page", name: "Reorder A" }, true);
@@ -139,7 +139,7 @@ try {
   check(afterOrder[0] === beforeOrder[1] && afterOrder[1] === beforeOrder[0], "dropping on the physical left inserts after in the RTL strip");
 
   const exported = await page.evaluate(async () => {
-    const { exportHtml } = await import("/src/editor/exportHtml.ts");
+    const { exportHtml } = await import("/src/render/export/exportHtml.ts");
     const html = exportHtml([{ raw: "یادداشت", children: [{ raw: "English child.", children: [] }] }], { stripLinks: false, removeTags: false, removeEmphasis: false });
     const host = document.createElement("div"); host.dir = "ltr"; host.innerHTML = html; document.body.append(host);
     const dir = getComputedStyle(host.querySelector("li li")).direction; host.remove(); return { html, dir };

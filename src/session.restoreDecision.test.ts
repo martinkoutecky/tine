@@ -2,10 +2,10 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { backend } from "./backend";
 import { resetStore } from "./document";
-import { mainRouter, resetPaneLayoutToSingle } from "./panes";
+import { mainRouter, resetPaneLayoutToSingle } from "./navigation/panes";
 import { buildPersistedSession, restoreSession } from "./session";
 import { activeWorkspaceId, resetWorkspacesForTest } from "./workspaces";
-import type { PaneSnapshot } from "./router";
+import type { PaneSnapshot } from "./navigation/router";
 
 let frames: FrameRequestCallback[];
 let scroller: HTMLDivElement;

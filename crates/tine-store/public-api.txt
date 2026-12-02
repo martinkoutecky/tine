@@ -118,6 +118,8 @@ pub const tine_store::model::PARSE_INPUT_MAX_BYTES: u64
 pub fn tine_store::model::not_utf8() -> std::io::error::Error
 pub fn tine_store::model::parse_input_depth_within_limit(&str) -> bool
 pub mod tine_store::parsed_text
+pub fn tine_store::parsed_text::area_listing(&tine_store::store::Store, tine_store::store::Area) -> std::io::error::Result<(alloc::vec::Vec<tine_store::store::FileEntry>, alloc::vec::Vec<alloc::string::String>)>
+pub fn tine_store::parsed_text::parse(&str, tine_base::format::Format) -> tine_core::doc::Document
 pub fn tine_store::parsed_text::read(&tine_store::store::Store, &tine_names::identity::FileId) -> std::io::error::Result<(alloc::string::String, tine_store::store::FileRev)>
 pub mod tine_store::publish
 pub enum tine_store::publish::PublishDest<'a>

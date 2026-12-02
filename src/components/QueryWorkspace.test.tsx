@@ -2,9 +2,10 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { initParser } from "../render/parse";
 import { createSignal } from "solid-js";
 import { render } from "solid-js/web";
-import { tabRoute, type PaneRouter, type QueryRoute } from "../router";
+import { tabRoute, type PaneRouter } from "../navigation/router";
+import type { QueryRoute } from "../routeTypes";
 import type { QueryExecution, ResolvedPage } from "../types";
-import type { Query } from "../editor/queryIr";
+import type { Query } from "../query/queryIr";
 import {
   clearTransientLayersForTest,
   dismissTopTransient,
@@ -22,7 +23,7 @@ import { startEditing, endEdit } from "../editorController";
 import { backend } from "../backend";
 import { resetStore } from "../document";
 import { contextMenu, closeAllRightSidebarItems, rightSidebar } from "../ui";
-import { resetPaneLayoutToSingle, paneRouter, layoutPaneIds, openRouteInOtherPane } from "../panes";
+import { resetPaneLayoutToSingle, paneRouter, layoutPaneIds, openRouteInOtherPane } from "../navigation/panes";
 import { resetQueryTextOpenForTests, resetSearchResultsOpenInThisTabForTests } from "../navSettings";
 import { setActiveLocale } from "../i18n";
 import { current as currentRouter } from "../navigation";

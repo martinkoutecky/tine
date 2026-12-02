@@ -19,7 +19,7 @@ crate-type = ["cdylib"]
 wasm-opt = ["-Oz"]
 
 [features]
-core = ["dep:tine-store", "dep:tine-graph-features", "dep:tine-names"]
+core = ["dep:tine-store", "dep:tine-graph-features", "dep:tine-names", "tine-ops/store"]
 # The differential reader test adds decoded observations to query_edn_json.
 edn-oracle = ["tine-core/test-faults"]
 

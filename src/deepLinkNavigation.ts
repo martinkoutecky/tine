@@ -10,14 +10,13 @@ import { backend, isTauri } from "./backend";
 import { captureBinding, stillBound } from "./binding";
 import { loadGraphPath } from "./graph";
 import { graphMeta } from "./graphSession";
-import { focusedPaneId } from "./panes";
+import { focusedPaneId, current as currentRouter, open } from "./navigation";
 import { pushToast } from "./toasts";
 import { parseTineLink, parseAppRoute, type AppRoute } from "./deepLinks";
 import { admitPageFile, captureEmptyPage, pageByName, reportPageLoadRefusal } from "./document";
 import { paneSurface } from "./actions";
 import { journalTitle, appNow } from "./journal";
 import { openSwitcher } from "./ui";
-import { current as currentRouter, open } from "./navigation";
 import { platformKind } from "./nativeChrome";
 import { activeElement, isElementTag, isHTMLElementNode, nextFrame } from "./windowRealm";
 import { focusPageTrailing } from "./components/pageTrailing";
@@ -132,7 +131,7 @@ async function openAppRoute(app: AppRoute, current: () => boolean): Promise<void
     open({ name: read.value.name, pageKind: read.value.kind, path: read.value.id }, "tab", { router });
     return;
   }
-  router.openPage(today, "journal");
+  open({ name: today, pageKind: "journal" }, "here", { router });
   if (app.route === "today") return;
   // Quick capture: the same "continue writing below" as the page's trailing
   // target, in the pane that shows the journal.

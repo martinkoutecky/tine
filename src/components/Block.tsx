@@ -9,7 +9,32 @@ import { StickyAncestor } from "./StickyAncestor";
 import { AstBody } from "../render/body";
 import { CodeLanguage, blurToOwnCodeLanguage } from "../render/CodeLanguage";
 import { BlockRenderBoundary } from "./BlockRenderBoundary";
-import { codeFences, caretInFence, caretOnOpeningFence, caretInDisplayMath } from "../editor/fences";
+import {
+  codeFences,
+  caretInFence,
+  caretOnOpeningFence,
+  caretInDisplayMath,
+  rangeInLiteral,
+  OUTLINE_MAX_SOURCE_CHARS,
+  pastedPlainBlocks,
+  type OutlineNode,
+  toggleInlineFormat,
+  insertLink,
+  wrapLink,
+  isPasteableUrl,
+  videoPasteMacro,
+  type Edit,
+  type InlineFormat,
+  cycleMarkerSmart,
+  splitProps,
+  BUILTIN_HIDE,
+  SHEET_CELL_HIDE,
+  HIDE_ALL,
+  isEditorEmpty,
+  caretOnPropertyLine,
+  isPropertiesOnly,
+  multilineExitTrim,
+} from "../text";
 import { codeGutterStyle, LineGutter } from "../render/LineGutter";
 import { Show, Switch, Match, For, createMemo, createSignal, createContext, useContext, createUniqueId, createEffect, onMount, onCleanup, type JSX } from "solid-js";
 import { editorCompletions, propertyNameInputCaret } from "../editor/editorCompletions";
@@ -23,7 +48,6 @@ import {
 import { pluginManager } from "../plugins/manager";
 import { autoPairInsertOnInput, wrapSelectionEdit, doubleRefKind, backspacePairEdit, SELECTION_WRAP } from "../editor/autopair";
 import { typoTypeReplace } from "../render/typography";
-import { rangeInLiteral } from "../editor/inlineLiteral";
 import { spellcheckEnabled } from "../spellcheckSettings";
 import { restoreMovedSelection, keepCaretThroughRewrite, syncTextareaToStore } from "../editor/restoreMovedSelection";
 import { navigateJournalDown } from "../editor/journalNavigation";
@@ -46,17 +70,7 @@ import {
   type CaretPos,
   takeHistoryEditorSelectionFor,
 } from "../editorController";
-import { OUTLINE_MAX_SOURCE_CHARS, pastedPlainBlocks, type OutlineNode } from "../editor/outline";
 import { structuredHtmlPaste } from "../editor/htmlPaste";
-import {
-  toggleInlineFormat,
-  insertLink,
-  wrapLink,
-  isPasteableUrl,
-  videoPasteMacro,
-  type Edit,
-  type InlineFormat,
-} from "../editor/format";
 import { textCommandHandlers } from "../editor/textCommands";
 import { captureKeyIntent } from "../editor/captureKeys";
 import {
@@ -74,7 +88,8 @@ import { insertYoutubeTimestamp } from "./youtubeTimestampEdit";
 import { Rendered, detectMacro } from "./Rendered";
 import { SeenRemoved, useSeenRow, useSeenThread } from "../seen/SeenHeader";
 import { CollapseAllBorder, NO_THREAD_LINES, rowDecorationClasses, rowDecorationStyle, threadLineSettings, type ThreadLineDecoration } from "./block/rowChrome";
-import { workflow, zoomInto, openContextMenu, openDatePicker, autoPairing, typographyMode, blockReferencesRequest, documentMode, docModeEnterForNewBlock } from "../ui";
+import { workflow, openContextMenu, openDatePicker, autoPairing, typographyMode, blockReferencesRequest, documentMode, docModeEnterForNewBlock } from "../ui";
+import { open } from "../navigation";
 import { ResultWriteTargetContext, liveWriteTarget } from "./queryResultIdentity";
 import { toggleViewFold, viewFoldSurface } from "./block/readOnlyFold";
 import { hostFolded } from "./macroFold";
@@ -88,7 +103,6 @@ import { EditorAutocomplete } from "./EditorAutocomplete";
 import { parserReady } from "../render/parse";
 import { BlockReferences } from "./BlockReferences";
 import { editorCommandFor, isPermittedTabGesture, isTabLikeEvent } from "../actions";
-import { cycleMarkerSmart } from "../editor/repeat";
 import { registerTransientLayer } from "../transientLayers";
 import {
   caretAtFirstRow,
@@ -100,7 +114,6 @@ import {
 import { ctrlArrowAlias, ctrlArrowCaret } from "../ctrlArrowAlias";
 import { revealCaretColumn, revealCaretSettled } from "../editor/caretReveal";
 import { selectionToolbarPlacement } from "./block/selectionToolbarPlacement";
-import { splitProps, BUILTIN_HIDE, SHEET_CELL_HIDE, HIDE_ALL, isEditorEmpty, caretOnPropertyLine, isPropertiesOnly, multilineExitTrim } from "../editor/properties";
 import { propertyEditorSession } from "../editor/propertySession";
 import { blockNodeBinding } from "../editor/nodeBinding";
 import { editorCommitRecovery } from "../editor/commitRecovery";
@@ -377,7 +390,7 @@ export function Block(props: { id: string; hideRefCount?: boolean; forceExpanded
             </Show>
           </span>
           <BlockBullet id={props.id} owner={rowHost()?.id ?? props.id} closed={collapsed() && hasFoldableBody()}
-            order={orderMarker()} open={() => bulletOpen ? bulletOpen(props.id) : zoomInto(props.id)} />
+            order={orderMarker()} open={() => bulletOpen ? bulletOpen(props.id) : open(props.id)} />
         </div>
         </Show>
 
@@ -2145,7 +2158,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
         pasteLiteralText(text);
         return;
       }
-      // One outline-module answer (editor/outline.ts): OG's bullet/heading test and paragraph split, with
+      // One outline-module answer (text/outline.ts): OG's bullet/heading test and paragraph split, with
       // literal source (fences, code) left whole. No blocks means the text is inserted as typed.
       const nodes = pastedPlainBlocks(text, pageFmt());
       if (!nodes) {

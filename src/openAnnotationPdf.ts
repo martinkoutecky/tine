@@ -2,7 +2,7 @@ import { backend } from "./backend";
 import { pdfFileForPage, pdfFileFromPreBlock } from "./editor/annotation";
 import { msg } from "./i18n";
 import { graphOwner, readOwned } from "./owned";
-import { openPdf } from "./panes";
+import { openPdf } from "./navigation";
 import { pushToast } from "./toasts";
 import type { PageKind } from "./types";
 

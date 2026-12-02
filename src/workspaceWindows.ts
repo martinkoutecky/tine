@@ -22,14 +22,9 @@ import { platformKind } from "./nativeChrome";
 import { endEdit } from "./editorController";
 import { flushAll } from "./document";
 import {
-  createWindowLayout,
-  dropWindowLayout,
-  installWorkspaceWindowCloser,
-  restorePaneLayout,
-  type LayoutNode,
-} from "./panes";
-import { scheduleSessionSave } from "./router";
-import type { PaneSnapshot } from "./router";
+  createWindowLayout, dropWindowLayout, installWorkspaceWindowCloser, restorePaneLayout, type LayoutNode,
+  scheduleSessionSave, type PaneSnapshot,
+} from "./navigation";
 import type { Route } from "./routeTypes";
 import type { ParsedWindow, WindowGeometry, WorkspaceWindowSession } from "./session";
 import { pushToast } from "./toasts";
