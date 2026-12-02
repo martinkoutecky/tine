@@ -93,15 +93,12 @@ export function subtreeEnd(list: readonly TreeTab[], index: number, depths = tab
 
 /** Remove one tab; its children move up one level, in place (#704: closing a
  *  parent never closes its children). */
-export function removeTabPromoting<T extends TreeTab>(list: readonly T[], ids: string | ReadonlySet<string>): T[] {
-  const promoted = new Map<string, string | null>();
-  const kept: T[] = [];
-  for (const tab of list) {
-    const parent = tab.parent !== null && promoted.has(tab.parent) ? promoted.get(tab.parent)! : tab.parent;
-    if (typeof ids === "string" ? tab.id === ids : ids.has(tab.id)) promoted.set(tab.id, parent);
-    else kept.push(parent === tab.parent ? tab : { ...tab, parent });
-  }
-  return promoted.size ? settleTabTree(kept) : list as T[];
+export function removeTabPromoting<T extends TreeTab>(list: readonly T[], id: string): T[] {
+  const gone = list.find((t) => t.id === id);
+  if (!gone) return list as T[];
+  return settleTabTree(list
+    .filter((t) => t.id !== id)
+    .map((t) => (t.parent === id ? { ...t, parent: gone.parent } : t)));
 }
 
 /** Where a subtree may land in front of `rest[slot]`: the depth range the

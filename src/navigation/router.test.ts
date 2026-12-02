@@ -1,15 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  makeQueryRoute,
   tabRoute,
   sameRoute,
+  resetTabsToJournals,
 } from "./router";
 import { setNavReuseTabs } from "../navSettings";
 import { doc, setDoc } from "../document/model";
 import { flushPage, isDirty, resetStore } from "../document";
 import { bindTestHost } from "../document/host/wiring.test.support";
 import { backend } from "../backend";
-import { current as currentRouter, open, resetTabsToJournals } from ".";
+import { current as currentRouter, makeQueryRoute, open } from ".";
 
 // The router holds singleton tab state, so reset to a single unpinned journals
 // tab before each test. confirm() is stubbed true so closing pinned tabs (which
@@ -172,19 +172,17 @@ describe("reuse already-open tabs on user navigation", () => {
 
   it("toggle OFF restores duplicate/replace behavior", () => {
     setNavReuseTabs(false);
-    const target = { kind: "page" as const, name: "Target", pageKind: "page" as const };
-    currentRouter().openPageTarget(target);
     pinActive();
-    const targetId = currentRouter().activeId();
+    const journalsId = currentRouter().activeId();
     currentRouter().openInNewTab({ kind: "page", name: "Draft", pageKind: "page" }, true);
     const draftId = currentRouter().activeId();
 
-    currentRouter().openPageTarget(target);
+    currentRouter().openRoute({ kind: "journals" });
 
     expect(currentRouter().activeId()).toBe(draftId);
     expect(currentRouter().tabs().length).toBe(2);
-    expect(tabRoute(currentRouter().tabs().find((t) => t.id === draftId)!)).toEqual(target);
-    expect(tabRoute(currentRouter().tabs().find((t) => t.id === targetId)!)).toEqual(target);
+    expect(tabRoute(currentRouter().tabs().find((t) => t.id === draftId)!)).toEqual({ kind: "journals" });
+    expect(tabRoute(currentRouter().tabs().find((t) => t.id === journalsId)!)).toEqual({ kind: "journals" });
   });
 
   it("inPlace navigation never retargets to another tab", () => {

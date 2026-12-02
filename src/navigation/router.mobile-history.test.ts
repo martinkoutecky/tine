@@ -97,22 +97,6 @@ describe("mobile History API bridge", () => {
     expect(right.route().kind).toBe("page");
   });
 
-  it("takes a removed page back locally through the mobile pop even when another pane holds Journals", async () => {
-    const { history } = installBrowserShim(ANDROID_UA);
-    const router = await loadRouter();
-    const left = router.createPaneRouter("left");
-    const right = router.createPaneRouter("right");
-    left.openPageTarget({ name: "Removed page", pageKind: "page" });
-    const focus = vi.fn();
-    router.installWindowFeed(() => ({ router: right, tab: right.activeTab() }), focus);
-
-    left.leaveRemovedPage();
-
-    expect(history.back).toHaveBeenCalledTimes(1);
-    expect(left.route()).toEqual({ kind: "journals" });
-    expect(focus).not.toHaveBeenCalled();
-  });
-
   it("a closed pane no longer answers Back", async () => {
     const { history } = installBrowserShim(ANDROID_UA);
     const router = await loadRouter();

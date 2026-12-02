@@ -10,7 +10,7 @@ import { isSinglePaneShell } from "./viewportClass";
 import {
   installSessionPersistence, mintPdfViewId, sameRoute, type PaneSnapshot, type SerializedTab, allPaneIds,
   feedPaneId, focusedPaneId, layoutPaneIds, layoutRoot, layoutWindowIds, mainLayoutEpoch, mainRouter, paneRouter,
-  replaceDuplicateFeed, resetPaneLayoutToSingle, restorePaneLayout, type LayoutNode,
+  resetPaneLayoutToSingle, restorePaneLayout, type LayoutNode,
 } from "./navigation";
 import { normalizeQueryPresentation } from "./queryRoutePatch";
 import type { Route } from "./routeTypes";
@@ -239,7 +239,7 @@ function compactTabs(saved: readonly (Partial<SerializedTab> | null | undefined)
   return out;
 }
 
-function parseSnapshotValue(raw: unknown, seenViewIds: Set<string>, layoutFeedSeen?: { value: boolean }): PaneSnapshot | null {
+function parseSnapshotValue(raw: unknown, seenViewIds: Set<string>): PaneSnapshot | null {
   const s = raw as Partial<PaneSnapshot> | null | undefined;
   if (!s || !Array.isArray(s.tabs)) return null;
   const saved = s.tabs as (Partial<SerializedTab> | null | undefined)[];
@@ -256,21 +256,31 @@ function parseSnapshotValue(raw: unknown, seenViewIds: Set<string>, layoutFeedSe
   });
   const tabs = compactTabs(saved, kept);
   if (!tabs.length) return null;
-  return sanitizeJournals({
+  return {
     tabs,
     activeIndex: Math.min(Math.max(0, s.activeIndex ?? 0), tabs.length - 1),
     scrolls: Array.isArray(s.scrolls)
       ? s.scrolls.map((x) => (typeof x === "number" && x > 0 ? x : null))
       : undefined,
-  }, layoutFeedSeen);
+  };
 }
 
 function currentRoute(t: SerializedTab): Route {
   return t.history[Math.min(Math.max(0, t.pos | 0), t.history.length - 1)];
 }
 
-function sanitizeJournals(snapshot: PaneSnapshot, layoutFeedSeen?: { value: boolean }): PaneSnapshot | null {
-  const journalsSeen = layoutFeedSeen ?? { value: false };
+function previousPageRoute(t: SerializedTab): Route | null {
+  for (let i = t.pos - 1; i >= 0; i--) {
+    const r = t.history[i];
+    if (r?.kind === "page") return r;
+  }
+  for (const r of t.history) {
+    if (r?.kind === "page") return r;
+  }
+  return null;
+}
+
+function sanitizeJournals(snapshot: PaneSnapshot, journalsSeen: { value: boolean }): PaneSnapshot | null {
   const kept: (SerializedTab | null)[] = [];
   const scrolls: (number | null)[] = [];
   let activeIndex = 0;
@@ -280,9 +290,11 @@ function sanitizeJournals(snapshot: PaneSnapshot, layoutFeedSeen?: { value: bool
     let next = tab;
     if (active.kind === "journals") {
       if (journalsSeen.value) {
-        const replacement = replaceDuplicateFeed(tab, layoutFeedSeen !== undefined);
-        if (!replacement) return;
-        next = replacement;
+        const repl = previousPageRoute(tab);
+        if (!repl) return;
+        const history = [...tab.history];
+        history[tab.pos] = repl;
+        next = { ...tab, history };
       } else {
         journalsSeen.value = true;
       }
@@ -319,9 +331,11 @@ function parseLayoutNode(
   if (o.kind === "pane") {
     const paneId = typeof o.paneId === "string" && o.paneId ? o.paneId : null;
     if (!paneId) return null;
-    const snap = parseSnapshotValue(o, seenViewIds, journalsSeen);
+    const snap = parseSnapshotValue(o, seenViewIds);
     if (!snap) return null;
-    snapshots.set(paneId, snap);
+    const sanitized = sanitizeJournals(snap, journalsSeen);
+    if (!sanitized) return null;
+    snapshots.set(paneId, sanitized);
     return { kind: "pane", paneId };
   }
   if (o.kind === "split") {

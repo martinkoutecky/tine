@@ -9,7 +9,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 ## [Unreleased]
 
 ### Changed
-- Journals brings forward the window's existing feed. Back and Forward can pass a feed entry already open in another tab.
 - Once a graph has a Favorites page, that page alone decides your favorites and their order. Tine no longer copies edits of the page into `config.edn :favorites`, and no longer fits `config.edn`'s list into the page when it opens the graph or when `config.edn` changes. A star toggled in Tine changes only the page. The new command **Write favorites to config.edn** (in the Favorites page's menu and the command palette) writes the page's page links, in order, to `:favorites`, leaving out groups and block favorites. Deleting the Favorites page returns to the `config.edn` list. A page with the Favorites marker that `config.edn` does not name is no longer taken over: Tine makes the next free name.
 - `tine page delete NAME` no longer deletes the page an alias names: a name only an alias declares is `not-found`. A name two files claim is refused `ambiguous` with the app's delete message, the files in path order.
 - Carrying unfinished tasks with their context keeps a journal day's page properties on the day and carries only the branches under them that hold open tasks.
