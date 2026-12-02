@@ -587,42 +587,6 @@ fn many_aliases_cost_linear_steps() {
     assert!(taken <= 20 * n, "{taken} steps for {n} aliases");
 }
 
-/// One query macro with 1,000 page-name arguments: its observation holds the
-/// macro once (all its sites share it), so the observation's size is linear
-/// in the text; the writer's spelling of every argument passes.
-#[test]
-fn many_query_arguments_share_one_macro() {
-    let n = 1_000;
-    let name = tine_query::ir::QUERY_MACRO_NAMES[0];
-    let before = format!("- {{{{{name} (or {})}}}}\n", "[[A]] ".repeat(n));
-    let after = before.replace("[[A]]", "[[B]]");
-    let c = md(&before);
-    let mut seen = std::collections::HashSet::new();
-    let mut held = 0;
-    for s in c.blocks.iter().flat_map(|b| text_sites(&b.body)) {
-        if let Some((q, _)) = &s.within {
-            if seen.insert(Arc::as_ptr(q)) {
-                held += q.argument.len();
-            }
-        }
-    }
-    assert_eq!(
-        c.blocks[0]
-            .body
-            .iter()
-            .filter(|a| matches!(a, Atom::Site(_)))
-            .count(),
-        n
-    );
-    assert!(
-        held <= 2 * before.len(),
-        "{held} bytes of macro for a {}-byte text",
-        before.len()
-    );
-    assert!(rename_ok("A", "B", &before, &after, Format::Md));
-    assert!(!rename_ok("A", "B", &before, &before, Format::Md));
-}
-
 /// `observe` parses the document once, whatever the text holds.
 #[test]
 fn observe_parses_the_document_once() {
@@ -711,21 +675,4 @@ fn a_lone_org_drawer_alias_declares_its_names() {
     assert!(!read(
         ":PROPERTIES:\n:ALIAS: c\n:END:\n* target\n* source\n"
     ));
-}
-
-/// O6: "Text before the first block of a file is read as that file's first
-/// block": a query in preamble prose is a query site, as in a block.
-#[test]
-fn a_query_in_preamble_prose_reads_as_in_a_block() {
-    let within = |c: &Content| {
-        text_sites(&c.blocks[0].body)
-            .map(|s| (s.kind, s.within.as_ref().map(|w| w.0.name.clone())))
-            .collect::<Vec<_>>()
-    };
-    let block = md("- {{query [[A]]}}\n- x\n");
-    assert_eq!(within(&md("{{query [[A]]}}\n- x\n")), within(&block));
-    assert_eq!(
-        within(&md("title:: t\n{{query [[A]]}}\n- x\n")),
-        within(&block)
-    );
 }

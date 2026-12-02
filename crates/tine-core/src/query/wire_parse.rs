@@ -477,7 +477,9 @@ mod tests {
                 };
                 let resolved = tine_query::resolve_for_execution(
                     &parsed.query,
-                    &ExecutionContext::on_page(page),
+                    &ExecutionContext {
+                        current_page: Some(page.into()),
+                    },
                     tine_config::date::JournalDate::today(),
                 );
                 let filter = expected.map(|page| {

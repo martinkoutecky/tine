@@ -152,6 +152,12 @@ fn case(graph: &WholeGraph, query: &str, expected: &[&str]) {
     assert_eq!(rows(graph, query), expected, "{query}");
 }
 
+fn context_on_page(page: &str) -> ExecutionContext {
+    ExecutionContext {
+        current_page: Some(page.into()),
+    }
+}
+
 fn run_ir(
     graph: &WholeGraph,
     query: &Query,
@@ -373,7 +379,7 @@ fn gh628_direct_reference_identity_joins_do_not_inherit_ancestors_or_owning_page
             &fixture.graph,
             &advanced_query(source),
             &ViewSettings::default(),
-            &ExecutionContext::on_page("Project"),
+            &context_on_page("Project"),
         );
         assert!(result.report.supported, "{source}: {:?}", result.report);
         assert_eq!(
@@ -1154,8 +1160,8 @@ fn one_parse_answers_differently_on_two_current_pages() {
     };
     assert_eq!(original, CURRENT_PAGE_QUERY);
     let view = ViewSettings::default();
-    let on_alpha = run_ir(graph, &query, &view, &ExecutionContext::on_page("Alpha"));
-    let on_beta = run_ir(graph, &query, &view, &ExecutionContext::on_page("Beta"));
+    let on_alpha = run_ir(graph, &query, &view, &context_on_page("Alpha"));
+    let on_beta = run_ir(graph, &query, &view, &context_on_page("Beta"));
     assert_eq!(block_lines(&on_beta), vec!["links to [[Beta]] and more"]);
     assert_eq!(block_lines(&on_alpha), vec!["links to [[Alpha]]"]);
     assert!(on_alpha.report.supported && on_beta.report.supported);
@@ -1163,7 +1169,7 @@ fn one_parse_answers_differently_on_two_current_pages() {
         .report
         .ran
         .contains(&"current-page-ref".to_string()));
-    let again = run_ir(graph, &query, &view, &ExecutionContext::on_page("Alpha"));
+    let again = run_ir(graph, &query, &view, &context_on_page("Alpha"));
     assert_eq!(block_lines(&again), block_lines(&on_alpha));
 }
 
@@ -1210,7 +1216,7 @@ fn run_and_explain_agree_on_results_and_report() {
     let _integration_guard = crate::integration_lock();
     let fixture = binding_graph();
     let query = advanced_query(CURRENT_PAGE_QUERY);
-    let context = ExecutionContext::on_page("Beta");
+    let context = context_on_page("Beta");
     let run = run_ir(&fixture.graph, &query, &ViewSettings::default(), &context);
     let explained = explain(&fixture.graph, &query, &context);
     assert_eq!(run.report, explained.report);

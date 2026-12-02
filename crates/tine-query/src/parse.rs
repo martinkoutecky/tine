@@ -183,8 +183,7 @@ pub fn parse_query_input_details(
                 let (query, view) = refuse_tql_source(text, String::new());
                 return (query, view, false);
             }
-            let (form, og_options) =
-                macro_text::split_trailing_map(text, macro_text::FormFamily::Tql);
+            let (form, og_options) = macro_text::split_trailing_map(text, crate::FormFamily::Tql);
             if !query_source_within_limit(&form) {
                 let (query, view) = refuse_tql_source(&form, og_options);
                 return (query, view, false);

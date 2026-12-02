@@ -85,7 +85,7 @@ fn sample(root: &Path) -> Vec<String> {
                 entry.1.insert(i);
                 entry.2 &= r.rule == "explicit_tag";
             }
-            for extent in tine_query::macro_text::query_macro_extents(block.raw()) {
+            for extent in tine_query::query_macro_extents(block.raw()) {
                 let arg = extent.argument.as_str();
                 for piece in arg.split("[[").skip(1) {
                     if let Some(end) = piece.find("]]") {

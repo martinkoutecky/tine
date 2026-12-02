@@ -1062,7 +1062,7 @@ impl Lower<'_> {
         else {
             return Filter::False;
         };
-        match decode_raw_hex(&kind_name, &hex, crate::QUERY_SOURCE_MAX_BYTES) {
+        match decode_raw_hex(&kind_name, &hex) {
             Ok((kind, text)) => {
                 self.diagnose(Diagnostic::new(kind, retained_message(kind, &text)));
                 Filter::raw(text, kind)

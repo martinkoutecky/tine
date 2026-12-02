@@ -13,7 +13,6 @@ pub tine_query::advanced_sort::AdvancedSortRow::content: core::option::Option<&'
 pub tine_query::advanced_sort::AdvancedSortRow::deadline: core::option::Option<i64>
 pub tine_query::advanced_sort::AdvancedSortRow::priority: core::option::Option<&'a str>
 pub tine_query::advanced_sort::AdvancedSortRow::scheduled: core::option::Option<i64>
-pub fn tine_query::advanced_sort::advanced_result_sort(&str) -> core::option::Option<tine_query::advanced_sort::AdvancedResultSort>
 pub mod tine_query::ir
 pub enum tine_query::ir::AggFn
 pub tine_query::ir::AggFn::Avg
@@ -510,7 +509,6 @@ pub struct tine_query::ir::ExecutionContext
 pub tine_query::ir::ExecutionContext::current_page: core::option::Option<alloc::string::String>
 impl tine_query::ir::ExecutionContext
 pub fn tine_query::ir::ExecutionContext::none() -> tine_query::ir::ExecutionContext
-pub fn tine_query::ir::ExecutionContext::on_page(impl core::convert::Into<alloc::string::String>) -> tine_query::ir::ExecutionContext
 impl core::clone::Clone for tine_query::ir::ExecutionContext
 pub fn tine_query::ir::ExecutionContext::clone(&self) -> tine_query::ir::ExecutionContext
 impl core::cmp::Eq for tine_query::ir::ExecutionContext
@@ -726,23 +724,8 @@ impl serde_core::ser::Serialize for tine_query::ir::ViewSettings
 pub fn tine_query::ir::ViewSettings::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for tine_query::ir::ViewSettings
 pub fn tine_query::ir::ViewSettings::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
-pub const tine_query::ir::QUERY_MACRO_NAMES: [&str; 2]
 pub fn tine_query::ir::format_number(f64) -> alloc::string::String
 pub mod tine_query::macro_text
-pub enum tine_query::macro_text::FormFamily
-pub tine_query::macro_text::FormFamily::Edn
-pub tine_query::macro_text::FormFamily::Tql
-impl tine_query::FormFamily
-pub fn tine_query::FormFamily::for_macro_name(&str) -> tine_query::FormFamily
-impl core::clone::Clone for tine_query::FormFamily
-pub fn tine_query::FormFamily::clone(&self) -> tine_query::FormFamily
-impl core::cmp::Eq for tine_query::FormFamily
-impl core::cmp::PartialEq for tine_query::FormFamily
-pub fn tine_query::FormFamily::eq(&self, &tine_query::FormFamily) -> bool
-impl core::fmt::Debug for tine_query::FormFamily
-pub fn tine_query::FormFamily::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::Copy for tine_query::FormFamily
-impl core::marker::StructuralPartialEq for tine_query::FormFamily
 pub struct tine_query::macro_text::MacroExtent
 pub tine_query::macro_text::MacroExtent::argument: alloc::string::String
 pub tine_query::macro_text::MacroExtent::end: usize
@@ -758,10 +741,8 @@ pub fn tine_query::macro_text::MacroExtent::fmt(&self, &mut core::fmt::Formatter
 impl core::marker::StructuralPartialEq for tine_query::macro_text::MacroExtent
 impl serde_core::ser::Serialize for tine_query::macro_text::MacroExtent
 pub fn tine_query::macro_text::MacroExtent::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
-pub fn tine_query::macro_text::is_query_macro_name(&str) -> bool
 pub fn tine_query::macro_text::macro_safe(&str, tine_query::FormFamily) -> core::result::Result<(), tine_query::ir::Diagnostic>
 pub fn tine_query::macro_text::query_macro_extent(&str) -> core::option::Option<tine_query::macro_text::MacroExtent>
-pub fn tine_query::macro_text::query_macro_extents(&str) -> alloc::vec::Vec<tine_query::macro_text::MacroExtent>
 pub fn tine_query::macro_text::recognizable_macro(&str, &str) -> core::result::Result<(), tine_query::ir::Diagnostic>
 pub fn tine_query::macro_text::split_trailing_map(&str, tine_query::FormFamily) -> (alloc::string::String, alloc::string::String)
 pub mod tine_query::og

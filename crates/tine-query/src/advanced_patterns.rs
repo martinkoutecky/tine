@@ -439,7 +439,7 @@ pub(super) fn lower_advanced(
         return refusal("query-nesting-too-deep");
     }
     let Some(declaration) = crate::query_edn::advanced(source) else {
-        let reason = if crate::query_edn::declares_option(source, ":result-transform") {
+        let reason = if crate::query_edn::declares_result_transform(source) {
             "result-transform"
         } else {
             "query-vector"

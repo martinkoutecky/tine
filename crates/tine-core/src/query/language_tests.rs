@@ -82,16 +82,15 @@ fn declaration_reads_are_shared_by_each_entry_path() {
         );
         let parsed = parse_query_pair(source, dialect, &[], Registry::none());
         once("execution lowering, child policy and sort", &mut || {
-            let resolved =
-                resolve_for_execution(&parsed.query, &ExecutionContext::on_page("Focus"), TODAY);
+            let context = ExecutionContext {
+                current_page: Some("Focus".into()),
+            };
+            let resolved = resolve_for_execution(&parsed.query, &context, TODAY);
             assert!(resolved.is_executable());
             assert!(resolved.advanced_sort().is_some());
             assert!(!resolved.keeps_block_children());
         });
     }
-    once("standalone result sort", &mut || {
-        assert!(tine_query::advanced_sort::advanced_result_sort(&map).is_some());
-    });
     once("BEGIN_QUERY inspection", &mut || {
         assert!(matches!(tine_query::query_edn::inspect_begin_query(&map),
             tine_query::query_edn::BeginQueryMatch::Supported { query, .. } if query == map));

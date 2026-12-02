@@ -3,7 +3,7 @@
 //! Rust exposes bytes; the frontend converts to UTF-16. Both boundaries must
 //! recover the same text, name and verbatim argument, including parser hazards.
 
-use crate::macro_text::query_macro_extents;
+use crate::query_macro_extents;
 
 #[derive(serde::Deserialize)]
 struct Case {
