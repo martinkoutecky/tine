@@ -117,7 +117,6 @@ fn create_if_absent(
         std::slice::from_ref(&page),
         "copying the Guide",
         "a Guide page changed repeatedly during the copy",
-        tine_store::host_write::unsaved,
         plan,
     )?;
     Ok(created)

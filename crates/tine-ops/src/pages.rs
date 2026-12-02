@@ -103,23 +103,13 @@ pub fn source_path_for_os_handoff(
         })
 }
 
+use tine_store::host_write::{rename_busy, rename_refusal};
 use tine_store::io_error::{
     commit_retry, load_error, retry_on_conflict, store_error, tx_error, MergeRefused,
 };
 
 fn error(kind: io::ErrorKind, message: &str) -> io::Error {
     io::Error::new(kind, message)
-}
-
-/// A rename still finishing holds these pages: the host rename's `Busy`,
-/// and a host operation's past its bound (M6). In-scope scenario: a disk
-/// error keeps failing the rename's writes, or an external editor or a sync
-/// service conflicted a referrer (`docs/storage-contract.md`, I-8).
-pub(crate) fn rename_busy() -> io::Error {
-    error(
-        io::ErrorKind::WouldBlock,
-        "Another rename of these pages is still finishing; try again in a moment.",
-    )
 }
 
 fn view(store: &Store) -> io::Result<tine_store::WholeGraph> {
@@ -592,7 +582,6 @@ fn multi_rename(
     }
     let expected = first.pages(store)?;
     let graph = first.graph.clone();
-    let refused = |page: &str| unsaved_error(&graph, page);
     let mut initial = Some(first);
     let mut walked: Option<tine_store::PlanView> = None;
     let built = std::cell::RefCell::new(None);
@@ -603,7 +592,6 @@ fn multi_rename(
         &expected,
         "the rename",
         "page changed repeatedly during rename",
-        refused,
         || {
             built.replace(None);
             // Reuse only while view/config and held input still match. The
@@ -683,7 +671,7 @@ fn multi_rename(
             }
         },
     )
-    .map_err(rename_operation_error)?;
+    .map_err(|error| rename_refusal(error, |page| unsaved_error(&graph, page)))?;
     if replan.get() {
         return Ok(None);
     }
@@ -1098,17 +1086,6 @@ fn commit_config(
     })
 }
 
-pub(crate) fn rename_operation_error(err: io::Error) -> io::Error {
-    if err
-        .get_ref()
-        .is_some_and(|cause| cause.is::<tine_store::host_write::Busy>())
-    {
-        rename_busy()
-    } else {
-        err
-    }
-}
-
 /// O4's unchanged-save restriction, naming the input file.
 fn read_only_org(file: &str) -> io::Error {
     RewriteBlocked::ReadOnlyOrg {
@@ -1215,7 +1192,6 @@ pub fn rename_file_to_page(
         &touched,
         "renaming the file",
         "page changed repeatedly during rescue",
-        tine_store::host_write::unsaved,
         plan,
     )?;
     if let Some(rev) = cleanup_rev {
@@ -1314,7 +1290,6 @@ pub fn merge_pages_checked(
         &[dst_id.clone(), src_id.clone()],
         "the merge",
         "pages changed repeatedly during merge",
-        tine_store::host_write::unsaved,
         plan,
     )
 }
