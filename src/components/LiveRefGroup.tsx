@@ -40,7 +40,7 @@ import { trackRetirementPin } from "../retirementPins";
 import { BlockList } from "./BlockList";
 import { CommentSurface } from "./CommentSurface";
 import { pageOpening, promotePagePreamble, pageInstanceGeneration } from "../document";
-import { rendersAsPageHeader } from "../editor/properties";
+import { rendersAsPageHeader } from "../text";
 import { t } from "../i18n";
 import { retainResultDraft } from "../queryResultDrafts";
 

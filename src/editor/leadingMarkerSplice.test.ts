@@ -8,7 +8,7 @@ import { doc, setDoc, type FeedPage, type Node } from "../document/model";
 import { setWorkflow } from "../ui";
 import { toggleBlockCheckbox } from "../components/blockParts";
 import { cycleField, writeField } from "../sheet/fields";
-import { cycleMarkerSmart, rollRepeat, toggleTaskDone } from "./repeat";
+import { cycleMarkerSmart, rollRepeat, toggleTaskDone } from "../text/repeat";
 
 beforeAll(async () => {
   await initParser();

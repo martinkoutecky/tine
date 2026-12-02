@@ -4,7 +4,7 @@ import { FloatingPortal } from "./FloatingPortal";
 import { hoverIntent } from "./hoverIntent";
 import { resolveRouteBlock, routeTitle, type PaneRouter, type Route, type Tab } from "../router";
 import { formatForBlock, node as docNode } from "../document";
-import { splitProps, BUILTIN_HIDE, type PropFormat } from "../editor/properties";
+import { splitProps, BUILTIN_HIDE, type PropFormat } from "../text";
 import { EmojiText } from "../render/emoji";
 import { parseBlock, parserReady } from "../render/parse";
 import { inlineText } from "../render/facets";

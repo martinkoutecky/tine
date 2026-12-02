@@ -210,3 +210,36 @@ test("src/query is entered through its index only, by every import form", () => 
     "query-index-only: src/deep-type.ts -> src/query/queryIr.ts",
   ]);
 });
+
+test("src/text and src/render/export are entered through their index only, and src/document never imports src/editor", () => {
+  const folders = {
+    ...documentFolder,
+    "src/text/index.ts": 'export { props } from "./properties";\n',
+    "src/text/properties.ts": "export const props = 1;\nexport type Props = number;\n",
+    "src/text/outline.ts": "export const outline = 2;\n",
+    "src/text/inside.ts": 'import { outline } from "./outline";\nexport const y = outline;\n',
+    "src/render/export/index.ts": 'export { exportText } from "./exportText";\n',
+    "src/render/export/exportText.ts": 'import { props } from "../../text";\nexport const exportText = props;\n',
+    "src/render/block.ts": 'import { exportText } from "./export";\nexport const b = exportText;\n',
+    "src/editor/caret.ts": 'import { props } from "../text";\nexport const c = props;\n',
+    "src/document/b.ts": 'import { props } from "../text";\nimport type { exportText } from "../render/export";\nexport const b: typeof exportText = props;\n',
+    "src/document/editor.test.ts": 'import { c } from "../editor/caret";\nexport const t = c;\n',
+    "src/mock.ts": 'export { outline } from "./text/outline";\n',
+    "src/deep.test.ts": 'export { outline } from "./text/outline";\n',
+    "src/tests/driver.ts": 'export { exportText } from "../render/export/exportText";\n',
+    "src/testSetup.render.ts": 'export type S = typeof import("./text/properties");\n',
+  };
+  assert.deepEqual(violations(folders), []);
+  assert.deepEqual(violations({
+    ...folders,
+    "src/deep-type.ts": 'import type { Props } from "./text/properties";\nexport const c: Props = 1;\n',
+    "src/deep-dynamic.ts": 'export const lazy = () => import("./render/export/exportText");\n',
+    "src/deep-reexport.ts": 'export { outline } from "./text/outline";\n',
+    "src/document/c.ts": 'import { c } from "../editor/caret";\nexport const d = c;\n',
+  }), [
+    "document-below-editor: src/document/c.ts -> src/editor/caret.ts",
+    "render-export-index-only: src/deep-dynamic.ts -> src/render/export/exportText.ts",
+    "text-index-only: src/deep-reexport.ts -> src/text/outline.ts",
+    "text-index-only: src/deep-type.ts -> src/text/properties.ts",
+  ]);
+});

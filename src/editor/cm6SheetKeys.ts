@@ -7,7 +7,7 @@ import type { SheetCellCtx } from "../sheet/context";
 import { appendSheetCellChild } from "../sheet/mutations";
 import { cellOwner } from "../actions";
 import { cellBlockId, cellSurfaceKey, moveCellAfterEdit, selectCellAfterEdit, selectTopRowSeamAfterEdit } from "../sheet/selection";
-import { SHEET_CELL_HIDE, splitProps } from "./properties";
+import { SHEET_CELL_HIDE, splitProps } from "../text";
 import { cm6ArrowLeave } from "./cm6ArrowLeave";
 import { editsLikeOutline, gridBlocksCommand, gridEditKey } from "../sheet/gridEditMove";
 import { sheetFaceGridId, sheetOutlineNeighbor } from "../sheet/outlineNavigation";

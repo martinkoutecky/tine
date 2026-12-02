@@ -7,7 +7,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { initParser } from "./render/parse";
 import { hidden_from_all_pages } from "./render/wasm/lsdoc_wasm";
-import { splitPagePreamble } from "./editor/properties";
+import { splitPagePreamble } from "./text/properties";
 
 beforeAll(async () => {
   await initParser();

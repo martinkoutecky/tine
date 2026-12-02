@@ -81,7 +81,7 @@ block's **native Logseq attributes**, all of which Tine already parses into its
 - **explicit `property::`** — one field kind, opt-in (`isPropertyLine` `block.ts:31-38`)
 
 Write-back is per field kind: a **status** cell reuses `cycleMarker`
-(`src/editor/marker.ts:39-55`); a **scheduled** cell reuses the planning
+(`src/text/marker.ts:39-55`); a **scheduled** cell reuses the planning
 normalizer (`src/editor/planning.ts:22-65`); a **property** cell rewrites the
 `key:: value` line. This is what lets the table/board work on how people
 *actually* structure data (tasks, tags, dates) without requiring properties.
@@ -548,7 +548,7 @@ Grounded facts (code study, Jul 3 2026):
 | block zoom as route | `src/ui.ts:619-628`, `src/router.ts:206-216` | "zoom into a cell" — already built |
 | **facets = the field extractors** | `src/render/facets.ts:111-125` (`deriveFacets`) | marker/priority/scheduled/props per block — the `Field` substrate already exists |
 | task markers | `src/markers.ts:13-25`; `src/render/ast.ts:129` | the status field's value set |
-| **marker write-back** | `src/editor/marker.ts:39-55` (`cycleMarker`), `repeat.ts:81-91` (smart) | card-move on a task board = flip the marker |
+| **marker write-back** | `src/text/marker.ts:39-55` (`cycleMarker`), `repeat.ts:81-91` (smart) | card-move on a task board = flip the marker |
 | scheduled/deadline | `readSchedule` `src/store.ts:1260-1276`; `src/editor/planning.ts:22-65` | date field extract + write-back |
 | tags/links | lsdoc AST `src/render/ast.ts:60-65` | tag field |
 | property parsing | `isPropertyLine` `src/render/block.ts:31-38`; `pageProperties` `:44-81` | the property field kind (opt-in) |

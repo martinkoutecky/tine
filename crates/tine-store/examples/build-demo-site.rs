@@ -11,10 +11,10 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use tine_graph_features::guide::create_demo_graph;
 use tine_graph_features::publish::sheet_export_inputs;
 use tine_graph_features::publish_query::publish_live_with_sheets;
 use tine_graph_features::SheetExport;
+use tine_ops::guide::create_demo_graph;
 use tine_store::Store;
 
 fn bundle(dir: &Path, prefix: &str, files: &mut Vec<(String, Vec<u8>)>) -> std::io::Result<()> {

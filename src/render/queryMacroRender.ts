@@ -1,5 +1,5 @@
 import type { Format, Inline } from "./ast";
-import { isQueryMacroName, queryMacroExtents, type MacroExtent } from "../editor/queryMacro";
+import { isQueryMacroName, queryMacroExtents, type MacroExtent } from "../text";
 import { utf8ByteLength, utf8ByteToUtf16Offset } from "./spans";
 import { parse_inline_json } from "./wasm/lsdoc_wasm.js";
 
