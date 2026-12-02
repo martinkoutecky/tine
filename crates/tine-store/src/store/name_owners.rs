@@ -7,6 +7,8 @@
 use super::*;
 use tine_names::{claims::ClaimLookup, NameRead};
 
+struct CapturedNames<'a>(&'a WholeGraph);
+
 impl WholeGraph {
     /// The file a name opens in this view, if any. Cost as [Self::resolve],
     /// with no document or disk read.
@@ -33,9 +35,10 @@ impl WholeGraph {
             }
             None => vec![tine_names::page_key(name)],
         };
+        let read = CapturedNames(self);
         NameOwners {
-            claimants: tine_names::claimants(self, &lookup),
-            declarers: self.alias_declarers(name, day),
+            claimants: tine_names::claimants(&read, &lookup),
+            declarers: read.alias_declarers(name, day),
             spellings,
             journals_dir: self.config.config.journals_dir.clone(),
         }
@@ -64,7 +67,7 @@ impl WholeGraph {
     /// alias-key build when no real file wins.
     pub fn resolve(&self, name: &str, is_journal: bool) -> Resolved {
         tine_names::resolve_name(
-            self,
+            &CapturedNames(self),
             &self.config.config,
             &self.journal_format,
             name,
@@ -87,17 +90,18 @@ impl WholeGraph {
     }
 }
 
-impl NameRead for WholeGraph {
+impl NameRead for CapturedNames<'_> {
     fn name_bucket(&self, lookup: &ClaimLookup<'_>) -> Vec<PageEntry> {
-        self.name_claimants(&lookup.name, lookup.kind)
+        self.0.name_claimants(&lookup.name, lookup.kind)
     }
 
     fn both_name_buckets(&self, name: &str) -> Vec<PageEntry> {
-        self.all_name_claimants(name)
+        self.0.all_name_claimants(name)
     }
 
     fn alias_declarers(&self, name: &str, day: Option<JournalDate>) -> Vec<PageId> {
-        self.graph
+        self.0
+            .graph
             .alias_owner_paths(&tine_names::page_key(name), day)
             .map(|paths| paths.into_iter().map(PageId::from).collect())
             .unwrap_or_default()

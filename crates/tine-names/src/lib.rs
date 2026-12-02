@@ -135,6 +135,7 @@ fn owner<'a>(dir: &str, claimants: &'a [PageEntry], declarers: &'a [PageId]) -> 
 /// Read access to a name's stored claimants and alias declarations.
 pub trait NameRead {
     /// The bucket for a classified name, including any rows sharing its label.
+    /// Exact-day rows come in the claimant order of the reader's discovery.
     fn name_bucket(&self, lookup: &ClaimLookup<'_>) -> Vec<PageEntry>;
     /// The two kinds' buckets for a non-day name, in the reader's claimant order.
     fn both_name_buckets(&self, name: &str) -> Vec<PageEntry>;
@@ -158,9 +159,14 @@ pub fn claimants(read: &impl NameRead, lookup: &ClaimLookup<'_>) -> Vec<PageEntr
 }
 
 /// The real file that opens a classified name in a listing. Cost linear in
-/// its candidate buckets, plus the listing's own discovery cost.
+/// its candidate buckets, plus the listing's own discovery cost. `dir` ranks
+/// combined non-day buckets. An exact day uses its discovery order.
 pub fn opening_file(read: &impl NameRead, dir: &str, lookup: &ClaimLookup<'_>) -> Option<PageId> {
-    owner(dir, &claimants(read, lookup), &[]).cloned()
+    let entries = claimants(read, lookup);
+    match lookup.day {
+        Some(_) => entries.into_iter().next()?.rel_path,
+        None => owner(dir, &entries, &[]).cloned(),
+    }
 }
 
 /// Resolve one name from claimants, aliases, or its proposed file. Cost

@@ -8,10 +8,9 @@ impl NameRead for crate::model::Graph {
         // A day named only by a title needs the pages preamble listing.
         // Its dated rows belong to the journal bucket even when they are
         // discovered by the pages walk.
-        if lookup.day.is_some() {
-            self.both_name_buckets(&lookup.name)
-        } else {
-            self.find_claimants(&lookup.name, lookup.kind)
+        match lookup.day {
+            Some(_) => self.both_name_buckets(&lookup.name),
+            None => self.find_claimants(&lookup.name, lookup.kind),
         }
     }
 
@@ -53,14 +52,10 @@ impl Store {
         // The ready view's lookup rule, without reclassifying the file.
         let lookup = claims::claim_lookup(&self.graph.current_journal_format(), name, kind);
         let config = self.graph.current_config();
-        let Some(id) = tine_names::opening_file(self.graph.as_ref(), &config.journals_dir, &lookup)
-        else {
-            return Ok(None);
-        };
-        match self.page(&id) {
-            Ok(read) => Ok(Some(read)),
+        let id = tine_names::opening_file(self.graph.as_ref(), &config.journals_dir, &lookup);
+        match id.map(|id| self.page(&id)).transpose() {
             Err(StoreError::NotFound(_)) => Ok(None),
-            Err(error) => Err(error),
+            result => result,
         }
     }
 
