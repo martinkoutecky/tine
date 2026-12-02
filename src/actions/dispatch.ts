@@ -16,15 +16,15 @@ import { copyBlockOutline } from "../clipboard";
 import { cutBlocks } from "../cut";
 import { ctrlArrowAlias } from "../ctrlArrowAlias";
 import { documentOf, isElementNode, onEachWindow, selectionOf } from "../windowRealm";
-import { dismissTopTransient, topTransientLayer } from "../transientLayers";
-import { outlineSelectionAt, selectAllDialogs, selectAllFields } from "../outlineSelectionTarget";
+import { dismissTopTransient, modalOpenIn } from "../transientLayers";
+import { outlineSelectionAt } from "../outlineSelectionTarget";
 import { paneSel, rememberBlockSelectionForPaneReturn } from "../paneSelect";
 import { blankOutlineSelection, selectionClaim, hasSelection, moveSelection, cycleSelectionTasks, expandBlockSelection,
   moveSelectionItems, indentSelection, outdentSelection, deleteSelection, selectionMarkdown, clearSelection, selectedIds,
   topSelected } from "./selection";
 import { cellSel, outlinedGridSelectionId } from "./cellSelection";
 import { chordEq, eventToChord, isMac, isModifierKey, isPermittedTabGesture, isWebviewReloadChord, matchesCommand,
-  releaseSuperKey, trackSuperKey, type Chord } from "./keys";
+  hasTextCaret, releaseSuperKey, textFieldOf, trackSuperKey, type Chord } from "./keys";
 
 /** What the shell hands the dispatcher: the handlers of the layers above src/actions, each called where the ladder
  * reaches it. */
@@ -55,29 +55,7 @@ export function setKeybindingsSuspended(b: boolean) {
   suspended = b;
 }
 
-function isEditableTarget(t: EventTarget | null): boolean {
-  const el = t as HTMLElement | null;
-  if (!el) return false;
-  const tag = el.tagName;
-  return tag === "TEXTAREA" || tag === "INPUT" || el.isContentEditable
-    || !!el.closest?.('[data-block-editor="cm6"]');
-}
-
-const CARET_INPUT_TYPES = new Set(["text", "search", "url", "tel", "email", "password", "number"]);
-
-/** A field with a text caret: a textarea, a text-like input, or editable content
- *  (CodeMirror's). The target itself, not its editor wrapper: a button inside an
- *  editor has no caret. */
 const HISTORY_COMMANDS = ["go/backward", "go/forward"];
-
-function isTextCaretTarget(t: EventTarget | null): boolean {
-  const el = t as HTMLElement | null;
-  if (!el?.tagName) return false;
-  if (el.tagName === "TEXTAREA") return true;
-  if (el.tagName === "INPUT") return CARET_INPUT_TYPES.has((el as HTMLInputElement).type);
-  // isContentEditable, with the nearest contenteditable attribute where it is missing.
-  return el.isContentEditable ?? (el.closest?.("[contenteditable]")?.getAttribute("contenteditable") ?? "false") !== "false";
-}
 
 function isOutlineBlockEditorTarget(t: EventTarget | null): boolean {
   const el = t as HTMLElement | null;
@@ -169,9 +147,11 @@ export function installDispatch(commands: { id: string; chords: Chord[]; hidden?
     // Ignore bare modifier presses (incl. Super/Windows).
     if (isModifierKey(e)) return;
     const chord = eventToChord(e);
-    const editing = isEditableTarget(e.target);
+    const field = textFieldOf(e.target);
+    const editing = field !== null || isOutlineBlockEditorTarget(e.target);
     const modKey = chord.mod && !chord.shift && !chord.alt && !chord.ctrl && !chord.meta ? chord.key : "";
     const doc = documentOf(e);
+    const selectionKeys = !modalOpenIn(doc) && !editing;
     const hit = modKey === "a" ? outlineHits.get(doc) : undefined;
     outlineHits.delete(doc);
     const blank = blankOutlineSelection();
@@ -262,7 +242,7 @@ export function installDispatch(commands: { id: string; chords: Chord[]; hidden?
     // either dispatch path below (this test, the global list) can take them. A
     // chord the user saved for Back or Forward still navigates, also when it is
     // the other one's default key. The Cmd+[ / ] aliases are not touched here.
-    if (isMac && isTextCaretTarget(e.target)
+    if (isMac && hasTextCaret(e.target)
         && HISTORY_COMMANDS.some((id) => matchesCommand(e, id))
         && !HISTORY_COMMANDS.some((id) => id in overrides && matchesCommand(e, id))) {
       resetSeq();
@@ -286,7 +266,7 @@ export function installDispatch(commands: { id: string; chords: Chord[]; hidden?
     }
 
     // Cell-selection mode keys (no editor focused).
-    if (!editing && cellSel()) {
+    if (selectionKeys && cellSel()) {
       if (handleCellSelectionKey(e)) {
         e.preventDefault();
         resetSeq();
@@ -295,23 +275,13 @@ export function installDispatch(commands: { id: string; chords: Chord[]; hidden?
     }
 
     if (modKey === "a") {
-      const target = e.target;
-      const field = isElementNode(target) && target.closest(selectAllFields);
-      const owner = !editing && !editingId() ? hit?.() : undefined;
-      if (field && !isOutlineBlockEditorTarget(target)) {
+      if (field && !isOutlineBlockEditorTarget(e.target)) {
         if (blank) clearSelection();
         resetSeq();
         return;
       }
-      if (owner) {
-        const dialog = isElementNode(target) && target.closest(selectAllDialogs);
-        const top = topTransientLayer()?.root?.();
-        if ((dialog && !dialog.contains(owner.host)) || (top?.matches(selectAllDialogs) && !top.contains(owner.host))) {
-          resetSeq();
-          return;
-        }
-      }
-      if (!editing && (blank || owner)) {
+      const owner = selectionKeys && !editingId() ? hit?.() : undefined;
+      if (selectionKeys && (blank || owner)) {
         if (blank || (owner?.outline && expandBlockSelection(owner.outline))) {
           selectionOf(e)?.removeAllRanges();
           e.preventDefault();
@@ -322,7 +292,7 @@ export function installDispatch(commands: { id: string; chords: Chord[]; hidden?
       }
     }
 
-    if (blank && !editing && (blankClipboard || blankDelete)) {
+    if (blank && selectionKeys && (blankClipboard || blankDelete)) {
       if (blankClipboard) writeSelectionToClipboard(modKey === "x", blank);
       else deleteSelection();
       e.preventDefault();
@@ -331,7 +301,7 @@ export function installDispatch(commands: { id: string; chords: Chord[]; hidden?
     }
 
     // Block-selection mode keys (no editor focused).
-    if (!editing && hasSelection()) {
+    if (selectionKeys && hasSelection()) {
       if (handleSelectionKey(e, shell)) {
         e.preventDefault();
         resetSeq();
@@ -342,7 +312,7 @@ export function installDispatch(commands: { id: string; chords: Chord[]; hidden?
     // Delete/Backspace over a RENDERED (not-editing) text selection opens the
     // block's editor with that range selected; without this the
     // keypress reaches no editor and dies silently.
-    if (!editing && (e.key === "Delete" || e.key === "Backspace") && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey
+    if (selectionKeys && (e.key === "Delete" || e.key === "Backspace") && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey
         && openRenderedSelectionInEditor(e.key)) {
       e.preventDefault();
       resetSeq();
@@ -394,7 +364,7 @@ export function installDispatch(commands: { id: string; chords: Chord[]; hidden?
   const superTracker = (e: KeyboardEvent) => trackSuperKey(e);
   const clearSuper = () => releaseSuperKey();
   const pasteHandler = (e: ClipboardEvent) => {
-    if (isEditableTarget(e.target)) return;
+    if (modalOpenIn(documentOf(e)) || textFieldOf(e.target) || isOutlineBlockEditorTarget(e.target)) return;
     if (!cellSel()) return;
     if (handleSheetPasteEvent(e)) e.preventDefault();
   };

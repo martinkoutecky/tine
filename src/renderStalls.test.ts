@@ -1,6 +1,9 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { textFieldOf } from "./actions";
 import { clearRenderStalls, createStallBuffer, installRenderStallMonitor, renderStallSnapshot, safeScriptSource } from "./renderStalls";
+
+const isTextField = (target: EventTarget | null) => textFieldOf(target) !== null;
 
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); clearRenderStalls(); document.body.replaceChildren(); });
 
@@ -26,7 +29,7 @@ describe("renderer stall diagnostics", () => {
     vi.stubGlobal("cancelAnimationFrame", vi.fn(() => { next = undefined; }));
     vi.spyOn(document, "hidden", "get").mockReturnValue(false);
     vi.spyOn(performance, "now").mockReturnValue(100);
-    const stop = installRenderStallMonitor();
+    const stop = installRenderStallMonitor(isTextField);
     expect(request).not.toHaveBeenCalled();
     const editor = document.createElement("textarea");
     document.body.append(editor);
@@ -60,7 +63,7 @@ describe("renderer stall diagnostics", () => {
     vi.stubGlobal("cancelAnimationFrame", () => {});
     vi.spyOn(document, "hidden", "get").mockReturnValue(false);
     vi.spyOn(performance, "now").mockReturnValue(100);
-    const stop = installRenderStallMonitor();
+    const stop = installRenderStallMonitor(isTextField);
     expect(live).toBe(0); // scrolling and loading pay nothing (hosted bench)
     expect(renderStallSnapshot().supported).toEqual(["long-animation-frame", "event"]);
     const editor = document.createElement("textarea");
@@ -93,7 +96,7 @@ describe("renderer stall diagnostics", () => {
     vi.stubGlobal("cancelAnimationFrame", () => {});
     vi.spyOn(document, "hidden", "get").mockReturnValue(false);
     vi.spyOn(performance, "now").mockReturnValue(100);
-    const stop = installRenderStallMonitor();
+    const stop = installRenderStallMonitor(isTextField);
     const editor = document.createElement("textarea");
     document.body.append(editor);
     editor.dispatchEvent(new Event("input", { bubbles: true }));

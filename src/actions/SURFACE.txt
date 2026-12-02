@@ -14,6 +14,7 @@ eventToBindingString  # why: names a key event as a binding string for the short
 expandBlockSelection
 extendSelectionTo
 hasSelection
+hasTextCaret  # why: whether the focused target has a text caret, for history keys and routed keyboard focus; batch-crate-wactions-K
 headingTargets  # why: the one answer to which blocks a heading command acts on, for the command and the context menu; batch-crate-wactions-1
 indentSelection
 installBindings  # why: replaces the binding table and returns the global dispatch list; the shell installs its commands with it; batch-crate-wactions-3
@@ -43,4 +44,5 @@ setKeybindingsSuspended  # why: pauses the ladder while Settings records a bindi
 setSelectionHeading
 shortcutBindingsConflict  # why: whether two bindings collide under the dispatcher's normalization; moved from src/keybindings.ts; batch-crate-wactions-3
 singleSelectedId
+textFieldOf  # why: the text field owning a target, for window keys, context menus, paste and typing diagnostics; batch-crate-wactions-K
 topSelected

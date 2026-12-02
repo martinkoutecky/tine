@@ -1,4 +1,5 @@
 import { isElementNode, listen, onEachWindow } from "./windowRealm";
+import { textFieldOf } from "./actions";
 
 // Linux middle-click (PRIMARY) paste belongs to the editable you middle-click.
 // WebKitGTK pastes on EVERY middle-button release into the focused frame's
@@ -14,15 +15,6 @@ import { isElementNode, listen, onEachWindow } from "./windowRealm";
 // guard disarms right after the release. Middle-clicking into the editor's own
 // text still pastes there, as everywhere on Linux.
 
-function focusedEditable(doc: Document): Element | null {
-  const active = doc.activeElement;
-  if (!active || active === doc.body) return null;
-  if (active.localName === "textarea" || active.localName === "input") return active;
-  // isContentEditable, with the attribute as a fallback where it is missing.
-  if ((active as HTMLElement).isContentEditable) return active;
-  return active.closest('[contenteditable]:not([contenteditable="false"])');
-}
-
 /** Installs the guard in every window. Returns the uninstaller. */
 export function installMiddleClickPasteGuard(): () => void {
   return onEachWindow((win) => {
@@ -32,7 +24,8 @@ export function installMiddleClickPasteGuard(): () => void {
       clearTimeout(disarm);
       armed = false;
       if (event.button !== 1) return;
-      const editable = focusedEditable(win.document);
+      const { activeElement, body } = win.document;
+      const editable = activeElement === body ? null : textFieldOf(activeElement);
       if (!editable) return;
       const target = event.target;
       armed = event.defaultPrevented || !isElementNode(target) || !editable.contains(target);

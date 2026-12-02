@@ -364,8 +364,8 @@ it("selects the routed page outline from blank space and preserves native select
   dialog.setAttribute("role", "dialog");
   root.append(dialog);
   body.click();
-  expect(press("a", { ctrlKey: true }, dialog).defaultPrevented).toBe(false);
-  expect(selectedIds()).toEqual([]);
+  expect(press("a", { ctrlKey: true }, dialog).defaultPrevented).toBe(true);
+  expect(selectedIds()).toEqual([target.blocks[0].id]);
 });
 
 it.each([false, true])("copies every reference root when expanded context repeats the first hit (trailing group: %s)", async (trailing) => {

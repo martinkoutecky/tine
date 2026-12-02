@@ -1,3 +1,4 @@
+import { createRequire } from "node:module";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 // The reload-chord tests flip this; every other test sees the real isTauri().
@@ -214,12 +215,14 @@ function trackedKeyEvent(init: Partial<KeyboardEvent>) {
   };
 }
 
+const { JSDOM }: { JSDOM: new () => { window: { document: Document } } } = createRequire(import.meta.url)("jsdom");
+const targetDocument = new JSDOM().window.document;
+
 function editableTarget(tagName: string, options: { blockEditor?: boolean; contentEditable?: boolean } = {}) {
-  return {
-    tagName,
-    isContentEditable: options.contentEditable ?? false,
-    classList: { contains: (name: string) => options.blockEditor === true && name === "block-editor" },
-  } as unknown as EventTarget;
+  const target = targetDocument.createElement(tagName);
+  if (options.blockEditor) target.classList.add("block-editor");
+  if (options.contentEditable) target.setAttribute("contenteditable", "true");
+  return target;
 }
 
 const pageSnapshot = (name: string): PaneSnapshot => ({
@@ -1067,7 +1070,7 @@ describe("pane-select Esc cascade", () => {
     const typed = trackedKeyEvent({
       key: "a",
       code: "KeyA",
-      target: { tagName: "TEXTAREA", isContentEditable: false } as unknown as EventTarget,
+      target: editableTarget("textarea"),
     });
     fake.dispatchCaptureKeydown(typed.event);
 
@@ -1377,9 +1380,9 @@ describe("secondary default chords (aliases)", () => {
     const fake = installFakeWindow();
     const dispose = installKeybindings();
     try {
-      for (const target of [null, { tagName: "TEXTAREA" }]) {
+      for (const target of [null, editableTarget("textarea")]) {
         closeSettings();
-        const alias = trackedKeyEvent({ key: ",", code: "Comma", ctrlKey: true, target: target as unknown as EventTarget });
+        const alias = trackedKeyEvent({ key: ",", code: "Comma", ctrlKey: true, target });
         fake.dispatchCaptureKeydown(alias.event);
         expect(settingsOpen()).toBe(true);
         expect(alias.prevented()).toBe(true);
@@ -1461,7 +1464,7 @@ describe("secondary default chords (aliases)", () => {
       key: "y",
       code: "KeyY",
       ctrlKey: true,
-      target: { tagName: "TEXTAREA" } as unknown as EventTarget,
+      target: editableTarget("textarea"),
     }).event);
     expect(doc.byId.b1.raw).toBe("Body edited");
 

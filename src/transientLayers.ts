@@ -12,6 +12,7 @@ export interface TransientLayer {
   id: string;
   /** Semantic parent for branch-local dismissal order; unrelated to DOM containment. */
   parentId?: string;
+  modal?: true;
   root?: () => HTMLElement | null;
   trigger?: () => HTMLElement | null;
   dismiss: (reason: TransientDismissReason) => boolean;
@@ -68,6 +69,19 @@ export function registerTransientLayer(layer: TransientLayer): () => void {
       bumpLayers();
     }
   };
+}
+
+export function registerModalLayer(layer: TransientLayer & Required<Pick<TransientLayer, "root">>): () => void {
+  return registerTransientLayer({ ...layer, modal: true });
+}
+
+/** Whether a connected modal owns selection keys in this document. O(open layers). */
+export function modalOpenIn(doc: Document): boolean {
+  for (const layer of layers.values()) {
+    const root = layer.modal ? layer.root?.() : null;
+    if (root?.isConnected && root.ownerDocument === doc) return true;
+  }
+  return false;
 }
 
 export function topTransientLayer(): Entry | undefined {

@@ -9,7 +9,7 @@ import { dbg } from "../debug";
 import { pushToast } from "../toasts";
 import { closeQuickShare, quickShareDefinition } from "../shareState";
 import { GRAPH_CHANGED, finishSharePending, markSharePending, shareValue, shareGistId, pendingRecordId } from "../quickShare/definitions";
-import { registerTransientLayer } from "../transientLayers";
+import { registerModalLayer } from "../transientLayers";
 import type { QueryPublicationRequest } from "../types";
 import {
   quickShareConnectText, quickShareErrorText, quickShareSize,
@@ -321,7 +321,7 @@ function Dialog(props: { request: QueryPublicationRequest }): JSX.Element {
   let dialog!: HTMLDivElement;
   let overlay!: HTMLDivElement;
   onMount(() => {
-    onCleanup(registerTransientLayer({ id: LAYER_ID, root: () => overlay ?? null, dismiss: () => { closeQuickShare(); return true; } }));
+    onCleanup(registerModalLayer({ id: LAYER_ID, root: () => overlay ?? null, dismiss: () => { closeQuickShare(); return true; } }));
     queueMicrotask(() => dialog?.focus());
   });
 

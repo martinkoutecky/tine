@@ -477,22 +477,6 @@ export function Block(props: { id: string; hideRefCount?: boolean; forceExpanded
   );
 }
 
-const SHEET_CELL_BLOCKED_EDITOR_COMMANDS = new Set([
-  // A cell is not an outline parent; the grid also owns mod+r (fill right).
-  "editor/comment",
-  "editor/indent",
-  "editor/outdent",
-  "editor/move-block-up",
-  "editor/move-block-down",
-  "editor/select-block-up",
-  "editor/select-block-down",
-  // The grid owns mod+a (whole-grid selection) — a cell editor must not
-  // escalate into outline block selection.
-  "editor/select-all",
-  // A cell is not an outline sibling; Alt+Enter there appends a child (sheet keys).
-  "editor/new-sibling-after-subtree",
-]);
-
 
 // Block editor for `props.id`. Inside quick capture, CaptureCtx repurposes
 // Enter/Escape when autocomplete is closed to commit or dismiss the capture.
@@ -1389,7 +1373,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
   const mobileKeyEvent = { preventDefault() {} } as KeyboardEvent;
   const dispatchMobileEditorCommand = (command: MobileEditorCommandId): boolean => runGridOutline(sheetCell, () => {
     if (!ref || !ref.isConnected) return false;
-    if (sheetCell && editsLikeOutline(sheetCell) && gridBlocksCommand(props.id, sheetCell, command)) return true;
+    if (sheetCell && gridBlocksCommand(props.id, sheetCell, command)) return true;
     ref.focus();
     switch (command) {
       case "editor/outdent":
@@ -1685,7 +1669,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
     // (runEditorCmd) instead of ~20 sequential matchesCommand checks. A handler
     // returns false to fall through — select-block does this off the block edge
     // so the textarea extends the selection by a wrapped line.
-    if (sheetCell && cmd && (editsLikeOutline(sheetCell) ? gridBlocksCommand(props.id, sheetCell, cmd) : SHEET_CELL_BLOCKED_EDITOR_COMMANDS.has(cmd))) {
+    if (sheetCell && cmd && gridBlocksCommand(props.id, sheetCell, cmd)) {
       e.preventDefault();
       return;
     }

@@ -2,7 +2,7 @@ import { Show, createSignal, onCleanup, onMount } from "solid-js";
 import { backend } from "../backend";
 import { chooseNewGraphParent, loadGraphPath } from "../graph";
 import { bindingOwner, readOwned, writeOwned } from "../owned";
-import { registerTransientLayer } from "../transientLayers";
+import { registerModalLayer } from "../transientLayers";
 import { t } from "../i18n";
 import { DialogActions } from "./DialogActions";
 
@@ -22,7 +22,7 @@ export function CloneGraphDialog(props: { onClose: () => void; onOpened?: () => 
   const close = () => { if (!busy()) props.onClose(); };
   onMount(() => {
     input.focus();
-    onCleanup(registerTransientLayer({ id: "git-clone", root: () => root, dismiss: () => { close(); return true; } }));
+    onCleanup(registerModalLayer({ id: "git-clone", root: () => root, dismiss: () => { close(); return true; } }));
   });
   const submit = async (event: SubmitEvent) => {
     event.preventDefault();

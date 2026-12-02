@@ -1,5 +1,5 @@
 import { onCleanup, onMount, type JSX } from "solid-js";
-import { registerTransientLayer } from "../transientLayers";
+import { registerModalLayer } from "../transientLayers";
 import { documentOf } from "../windowRealm";
 import "./RenameAliasDialog.css";
 
@@ -10,7 +10,7 @@ export function RenameDialogFrame(props: { id: string; label: string; dismiss: (
   let root!: HTMLElement;
   onCleanup(() => props.dismiss());
   onMount(() => {
-    onCleanup(registerTransientLayer({ id: props.id, root: () => root,
+    onCleanup(registerModalLayer({ id: props.id, root: () => root,
       dismiss: () => { props.dismiss(); return true; } }));
     root.querySelector<HTMLButtonElement>("button[data-choice]")?.focus();
   });

@@ -14,12 +14,12 @@ import { focusedPaneId } from "./panes";
 import { pushToast } from "./toasts";
 import { parseTineLink, parseAppRoute, type AppRoute } from "./deepLinks";
 import { admitPageFile, captureEmptyPage, pageByName, reportPageLoadRefusal } from "./document";
-import { paneSurface } from "./actions";
+import { hasTextCaret, paneSurface } from "./actions";
 import { journalTitle, appNow } from "./journal";
 import { openSwitcher } from "./ui";
 import { current as currentRouter, open } from "./navigation";
 import { platformKind } from "./nativeChrome";
-import { activeElement, isElementTag, isHTMLElementNode, nextFrame } from "./windowRealm";
+import { activeElement, nextFrame } from "./windowRealm";
 import { focusPageTrailing } from "./components/pageTrailing";
 import { ownerPath, resolvedTarget, refreshPageIndex } from "./pageIndex";
 import { chooseLinkGraph } from "./components/DeepLinkGraphChoice";
@@ -145,22 +145,16 @@ async function openAppRoute(app: AppRoute, current: () => boolean): Promise<void
 
 const ROUTE_FOCUS_FRAMES = 60;
 
-function editableFocused(): boolean {
-  const active = activeElement();
-  return isElementTag(active, "input") || isElementTag(active, "textarea")
-    || (isHTMLElementNode(active) && active.isContentEditable);
-}
-
 /** A route's focus is script-made, so Android leaves the keyboard down until
  * the user taps the input. Ask the host for it once the routed input holds
  * focus (it is focused after a render: wait at most ~1 s of frames). */
 async function showKeyboardForFocusedInput(current: () => boolean): Promise<void> {
   const show = backend().tineLinks?.showKeyboard;
   if (platformKind !== "android" || !show) return;
-  for (let frame = 0; frame < ROUTE_FOCUS_FRAMES && !editableFocused(); frame++) {
+  for (let frame = 0; frame < ROUTE_FOCUS_FRAMES && !hasTextCaret(activeElement()); frame++) {
     await nextFrame();
   }
-  if (!current() || !editableFocused()) return;
+  if (!current() || !hasTextCaret(activeElement())) return;
   try { await show(); }
   catch { console.warn("[tine] couldn't show the keyboard"); }
 }

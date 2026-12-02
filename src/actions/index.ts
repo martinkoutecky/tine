@@ -40,6 +40,8 @@
  * dispatch list; `matchesCommand(e, id)` and `editorCommandFor(e)` match a key event against it (single chords),
  * `eventToBindingString` names an event as a binding, `shortcutBindingsConflict` compares two bindings, and
  * `isTabLikeEvent`, `isPermittedTabGesture` and `isWebviewReloadChord` classify an event.
+ * `textFieldOf(target)` finds a form field or editing host in O(DOM depth); `hasTextCaret(target)`
+ * checks for a text caret at the target, with an O(DOM depth) attribute fallback.
  *
  * Which handler a key or a paste goes to: `installDispatch(commands, overrides, shell)` registers the ladder on
  * every window, with the handlers of the layers above this module handed in; `setKeybindingsSuspended` pauses
@@ -52,5 +54,5 @@ export { cycleSelectionTasks, indentSelection, outdentSelection, deleteSelection
 export { cellSel, outlinedGridSelectionId, replaceCellSelection, clearCellSelection, resetCellSelection } from "./cellSelection";
 export { cellOwner, cellIsSelected, cellIsInLegacyRange, cellIsInRange } from "./cellSelection";
 export { installBindings, matchesCommand, editorCommandFor, eventToBindingString, shortcutBindingsConflict, isTabLikeEvent,
-  isPermittedTabGesture, isWebviewReloadChord } from "./keys";
+  isPermittedTabGesture, isWebviewReloadChord, textFieldOf, hasTextCaret } from "./keys";
 export { installDispatch, setKeybindingsSuspended } from "./dispatch";

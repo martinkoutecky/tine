@@ -1,15 +1,16 @@
 import { Show, createEffect, onCleanup, type JSX } from "solid-js";
 import { cssEditorSession, cssEditorText, setCssEditorText, cssEditorProblem, cssEditorBusy, flushCssEditor, closeCssEditor, closeCssEditorOnOutsideClick, cancelCssEditor, reloadCssEditor, checkCssEditorDisk } from "../cssEditor";
 import { DialogActions } from "./DialogActions";
-import { registerTransientLayer } from "../transientLayers";
+import { registerModalLayer } from "../transientLayers";
 import { t } from "../i18n";
 import { graphTransitioning } from "../ui";
 import { onEachWindow } from "../windowRealm";
 
 export function CssEditor(): JSX.Element {
+  let root: HTMLDivElement | undefined;
   createEffect(() => {
     if (!cssEditorSession()) return;
-    const unregister = registerTransientLayer({ id: "css-editor", dismiss: () => { void cancelCssEditor(); return true; } });
+    const unregister = registerModalLayer({ id: "css-editor", root: () => root ?? null, dismiss: () => { void cancelCssEditor(); return true; } });
     onCleanup(unregister);
     const focus = () => { void checkCssEditorDisk(cssEditorSession()?.global ?? false); };
     onCleanup(onEachWindow((win) => {
@@ -19,7 +20,7 @@ export function CssEditor(): JSX.Element {
   });
   return <Show when={cssEditorSession()}>{(session) =>
     <div class="modal-overlay" onClick={() => void closeCssEditorOnOutsideClick()}>
-      <div class="settings-modal" role="dialog" aria-modal="true" aria-label={t("css-editor-title")}
+      <div ref={root} class="settings-modal" role="dialog" aria-modal="true" aria-label={t("css-editor-title")}
         style={{ "flex-direction": "column", padding: "20px", gap: "12px" }} onClick={(event) => event.stopPropagation()}>
         <h2 style={{ margin: "0" }}>{session().global ? t("css-global-file") : t("css-graph-file")}</h2>
         <textarea aria-label={t("css-editor-title")} spellcheck={false} value={cssEditorText()} disabled={cssEditorBusy() || graphTransitioning()}
