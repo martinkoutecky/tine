@@ -47,9 +47,13 @@ the exchange, or after it, leaves the displaced name in place. When the page hos
 each `.displaced` name the graph's open listing saw (every folder it lists
 for pages: the pages and journals folders, `logseq/` and the graph's other
 folders, but no hidden, excluded or symlinked one) is taken by its kind, with
-no listing of its own: a regular file
-becomes such a conflict copy, a directory moves back to its page's name when
-nothing stands there, anything else stays; nothing is deleted. One temporary
+no listing of its own: a regular file holding exactly the base or the bytes
+of a draft record launch recovers for that page (the interrupted save's own:
+what the save would have removed, or what its recovered draft publishes again)
+is removed, once that record is durable and before the draft is published; any
+other regular file becomes such a
+conflict copy, a directory moves back to its page's name when nothing stands
+there, anything else stays. One temporary
 file, two fsyncs and one rename per create, whether the source is bytes or a
 byte-capped open file (on Windows a graph folder's rename is write-through and
 its directory is not flushed). Restore creates each file through this same

@@ -420,8 +420,8 @@ domain = "primitive"
 guard = ""
 test = ""
 oracle = false
-note = "Shared I/O primitive; target policy belongs to the caller. Own body is censused separately; no independent oracle claim. Launch moves a leftover displaced directory back to its page name with no-replace (never over an entry), and never exchanges or unlinks; tested by displaced_entry_custody_table."
-mutations = "no_replace::move_file_noreplace=1"
+note = "Shared I/O primitive; target policy belongs to the caller. Own body is censused separately; no independent oracle claim. Launch moves a leftover displaced directory back to its page name with no-replace (never over an entry), and never exchanges; it unlinks only a regular displaced file whose bytes equal one the caller names (the base or bytes of a durable draft record launch recovers for that page); tested by displaced_entry_custody_table, keep_displaced_removes_only_the_saves_own_bytes and launch_removes_a_displaced_file_only_when_its_draft_record_holds_its_bytes."
+mutations = "fs::remove_file=1, no_replace::move_file_noreplace=1"
 
 [[site]]
 file = "crates/tine-files/src/atomic_file.rs"

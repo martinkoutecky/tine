@@ -350,6 +350,30 @@ impl<F: HostIo> Host<F> {
     /// Launch: adopt every readable paired operation into `Order` with its
     /// decisions. Returns the keys whose logical record is a cancelled
     /// pair's operation record (not recovered).
+    /// Launch, right after its draft sync. A failed sync takes draft I/O
+    /// down, and a down draft store pauses paired recovery: no source removal
+    /// until a launch can make the pairing durable again. Then each displaced
+    /// file the open listing saw is taken by `HostIo::launch_displaced`: one
+    /// holding a recovered record's base or bytes is the interrupted save's
+    /// own, and only a record this launch recovers, once durable, vouches for
+    /// that (else every one is kept as a copy).
+    pub(super) fn after_draft_sync(
+        &mut self,
+        synced: bool,
+        scan: &drafts::Scan,
+        skipped: &BTreeSet<PageKey>,
+    ) {
+        if !synced {
+            self.fs.drafts_unsynced();
+            self.order.block_all();
+        }
+        let recovered: Vec<_> = (scan.logical.iter())
+            .filter(|(key, _)| synced && !skipped.contains(*key))
+            .map(|(key, record)| (key.as_str(), record))
+            .collect();
+        self.fs.launch_displaced(&recovered);
+    }
+
     pub(super) fn adopt_pairing(&mut self, scan: &drafts::Scan) -> BTreeSet<PageKey> {
         let mut skipped = BTreeSet::new();
         for (name, pairs) in &scan.pairs {

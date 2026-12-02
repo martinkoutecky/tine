@@ -323,6 +323,9 @@ impl HostIo for NativeFs {
     fn page_twin(&mut self, page: &str) -> IoResult<Option<String>> {
         self.native.page_twin(page)
     }
+    fn launch_displaced(&mut self, recovered: &[(&str, &super::drafts::Record)]) {
+        self.native.launch_displaced(recovered);
+    }
     fn graph_launch(
         &mut self,
         pages: &BTreeSet<String>,
