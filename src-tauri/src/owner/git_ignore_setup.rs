@@ -103,7 +103,8 @@ fn git_ignores(repo: &git2::Repository, path: &str) -> Result<bool, git2::Error>
 /// Fixed non-page target; read exact bytes once, then create without replacing
 /// an occupied path or replace against that byte revision under Store's lock.
 fn append_git_ignore(store: &tine_store::Store, lines: &[&str]) -> Result<(), String> {
-    use tine_store::{Content, FileId, StoreError, TxOutcome};
+    use tine_names::FileId;
+    use tine_store::{Content, StoreError, TxOutcome};
     let id = FileId::from(".gitignore".to_owned());
     let (mut bytes, base) = match store.read(&id, Some(tine_store::PARSE_INPUT_MAX_BYTES)) {
         Ok((bytes, rev)) => (bytes, Some(rev)),

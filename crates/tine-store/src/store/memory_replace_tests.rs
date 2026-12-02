@@ -6,12 +6,12 @@
 use super::subgraph_tests::answers;
 use crate::model::file_source::MEMORY_ROOT;
 use crate::model::unchanged_save::take_parses;
-use crate::{ChangeKind, FileId, FileRev, OpenOptions, PageId, Store, WatchMode, WholeGraph};
+use crate::{ChangeKind, FileRev, OpenOptions, Store, WatchMode, WholeGraph};
 use std::collections::BTreeMap;
 use std::io;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
-use tine_core::model::PageKind;
+use tine_names::{FileId, PageId, PageKind};
 
 pub(super) type Files = BTreeMap<String, Vec<u8>>;
 

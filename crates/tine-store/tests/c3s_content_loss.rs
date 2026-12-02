@@ -4,8 +4,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::test_host_writer::{HostWriter, SaveRefused};
-use crate::{FileRev, PageId, SaveBase, Store};
+use crate::{FileRev, SaveBase, Store};
 use std::sync::Arc;
+use tine_names::PageId;
 
 fn scratch(label: &str) -> PathBuf {
     let root = crate::test_support::fresh_dir(&format!("tine-c3s-{label}-"));

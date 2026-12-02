@@ -12,8 +12,9 @@
 use std::path::Path;
 
 use tine_config::date::JournalDate;
-use tine_core::model::{PageKind, RefGroup};
+use tine_core::model::RefGroup;
 use tine_core::query::{QueryResult, QueryRows};
+use tine_names::PageKind;
 use tine_query::ir::{Anchor, ExecutionContext, ExplainEmptyResult, Query, Source, ViewSettings};
 use tine_query::{parse_query_input, parse_query_text, QueryDialect, QueryInput};
 use tine_store::{IrAnswer, IrRequest, OpenOptions, Store, WholeGraph};
@@ -808,7 +809,7 @@ fn all_page_tags_answer_follows_an_edit_of_another_pages_tags() {
         vec!["Target"],
         "second run is the memoized one"
     );
-    let id = tine_store::PageId::from("pages/Alpha.md".to_string());
+    let id = tine_names::PageId::from("pages/Alpha.md".to_string());
     let read = store.page(&id).unwrap();
     let mut doc = read.doc;
     doc.pre_block = Some("tags:: Other".to_string());
@@ -1123,7 +1124,7 @@ fn advanced_page_property_refreshes_after_save_and_reopen() {
         )
     };
     assert_eq!(page_names(&answer(&store)), vec!["Alpha"]);
-    let id = tine_store::PageId::from("pages/Alpha.md");
+    let id = tine_names::PageId::from("pages/Alpha.md");
     let read = store.page(&id).unwrap();
     let mut doc = read.doc;
     doc.pre_block = Some("type:: Book".into());
@@ -1258,7 +1259,7 @@ fn an_edit_moves_the_answer_and_an_unrelated_edit_keeps_it() {
     assert_eq!(answer(&store), vec!["TODO first"]);
     // Replace the first block's text through the ordinary save path.
     let save = |path: &str, raw: &str| {
-        let id = tine_store::PageId::from(path);
+        let id = tine_names::PageId::from(path);
         let read = store.page(&id).unwrap();
         let mut doc = read.doc;
         doc.blocks[0].raw = raw.to_string();
@@ -1461,7 +1462,7 @@ fn hierarchy_rows_use_their_own_refs_and_refresh_after_an_edit() {
         )),
         vec!["needle"]
     );
-    let id = tine_store::PageId::from("pages/Outline.md");
+    let id = tine_names::PageId::from("pages/Outline.md");
     let read = store.page(&id).unwrap();
     let mut doc = read.doc;
     doc.blocks[0].children[0].raw = "changed [[Middle]]".into();

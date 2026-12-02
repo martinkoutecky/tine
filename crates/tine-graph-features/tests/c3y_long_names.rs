@@ -8,10 +8,11 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::test_host_writer::HostWriter;
-use tine_core::model::{BlockDto, Format, PageDto, PageKind};
+use tine_core::model::{BlockDto, Format, PageDto};
 use tine_graph_features::pages;
+use tine_names::{PageId, PageKind};
 use tine_ops::assets;
-use tine_store::{Content, EditKind, PageId, SaveBase, Store};
+use tine_store::{Content, EditKind, SaveBase, Store};
 
 const NAME_MAX: usize = 255;
 

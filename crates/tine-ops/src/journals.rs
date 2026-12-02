@@ -6,12 +6,11 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashSet};
 use std::io;
 use tine_config::date::JournalFormat;
+use tine_names::{FileId, PageId};
 use tine_store::io_error::{
     commit_retry, retry_on_conflict, store_error, tx_error, why_error, ConfigUnreadable,
 };
-use tine_store::{
-    Area, Day, FileEntry, FileId, Input, PageHost, PageId, Store, StoreError, WholeGraph, Why,
-};
+use tine_store::{Area, Day, FileEntry, Input, PageHost, Store, StoreError, WholeGraph, Why};
 
 /// The file a journal day no file claims would be created as, answered
 /// without the graph-wide parse (BqbeQ: saving an empty today's daily
@@ -29,7 +28,7 @@ pub fn absent_journal_id(store: &Store, name: &str) -> Result<Option<PageId>, St
         return Ok(None);
     };
     if store
-        .page_named(name, tine_core::model::PageKind::Journal)?
+        .page_named(name, tine_names::PageKind::Journal)?
         .is_some()
     {
         return Ok(None);

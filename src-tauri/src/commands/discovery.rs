@@ -37,8 +37,9 @@ mod inventory_adapter_tests {
     use tine_graph_features::inventory_wire::{
         page_inventory_wire, page_modified_wire, resolve_name, PageInventoryWire, ResolvedWire,
     };
+    use tine_names::PageId;
+    use tine_store::SaveBase;
     use tine_store::WholeGraph;
-    use tine_store::{PageId, SaveBase};
 
     fn temp_root(tag: &str) -> std::path::PathBuf {
         std::env::temp_dir().join(format!(

@@ -337,7 +337,8 @@ mod tests {
     };
     use std::sync::atomic::AtomicBool;
     use std::sync::{mpsc, Barrier, Mutex, RwLock};
-    use tine_store::{EditKind, PageHost, PageId, PageMail, Store};
+    use tine_names::PageId;
+    use tine_store::{EditKind, PageHost, PageMail, Store};
 
     #[test]
     fn l9_retiring_source_refuses_draft_recovery() {

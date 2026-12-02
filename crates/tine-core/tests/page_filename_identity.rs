@@ -1,6 +1,6 @@
 use std::collections::HashSet;
 use tine_config::FileNameFormat;
-use tine_core::model::{decode_page_name, encode_page_name};
+use tine_names::{decode_page_name, encode_page_name};
 
 #[test]
 fn new_page_filenames_are_reversible_injective_and_windows_safe() {

@@ -6,7 +6,8 @@ use tine_config::date::JournalDate;
 use tine_core::query::{registry::Registry, QueryRows};
 use tine_query::{ir::ExecutionContext, parse_query_input, QueryInput};
 
-use crate::{IrAnswer, IrRequest, PageId, Store};
+use crate::{IrAnswer, IrRequest, Store};
+use tine_names::PageId;
 
 // Explicit classifications; the adjacent JSON pins exact observations, so
 // both improvement and regression require reviewing this list and the oracle.

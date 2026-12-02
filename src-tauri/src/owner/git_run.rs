@@ -29,7 +29,7 @@ use std::sync::{Arc, Mutex};
 
 use git2::{ErrorCode, Oid, Repository, RepositoryState, Signature};
 use serde_json::{json, Value};
-use tine_store::PageId;
+use tine_names::PageId;
 
 use crate::state::GraphSlot;
 use tine_owner::wire::{ok, ErrorBody};

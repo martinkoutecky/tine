@@ -49,7 +49,7 @@ impl Store {
                 .into_iter()
                 .filter(|kind| lookup.day.is_none() || *kind == PageKind::Journal)
                 .filter_map(held)
-                .min_by(|a, b| crate::model::compare_page_claimants(journals_dir, a, b))
+                .min_by(|a, b| tine_names::compare_page_claimants(journals_dir, a, b))
         });
         let Some(entry) = entry else {
             return Ok(None);

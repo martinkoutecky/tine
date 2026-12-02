@@ -369,7 +369,7 @@ fn round15k_merge_measures_real_writer_bytes_on_one_and_sixty_blocks() {
         // O6: `C#` reads as the kept `C\#` and is dropped, nowhere kept.
         assert!(output.starts_with("alias:: C\\#\n- target\n"));
         let loaded = store
-            .page(&tine_core::model::PageId::from("pages/dst.md"))
+            .page(&tine_names::PageId::from("pages/dst.md"))
             .unwrap();
         assert!(!loaded.doc.blocks.iter().any(|b| b.raw.contains("alias")));
         assert_eq!(output.matches("- source\n").count(), blocks);
@@ -415,8 +415,8 @@ fn valid_merge(
     fs::write(dir.path().join(&target), dst).unwrap();
     let store = Arc::new(Store::open(dir.path(), Default::default()).unwrap().0);
     let host = crate::test_host(&store);
-    let src_id = tine_core::model::PageId::from(source.as_str());
-    let dst_id = tine_core::model::PageId::from(target.as_str());
+    let src_id = tine_names::PageId::from(source.as_str());
+    let dst_id = tine_names::PageId::from(target.as_str());
     let before_src = store.page(&src_id).unwrap().doc;
     let before_dst = store.page(&dst_id).unwrap().doc;
     if let Err(error) = pages::merge_pages(&store, &host, &source, &target) {
@@ -984,7 +984,7 @@ fn preamble_prose_keeps_its_body_row_through_merge_and_saves() {
         let store = Arc::new(Store::open(dir.path(), Default::default()).unwrap().0);
         let host = crate::test_host(&store);
         pages::merge_pages(&store, &host, &source, &target).unwrap();
-        let id = tine_core::model::PageId::from(target.as_str());
+        let id = tine_names::PageId::from(target.as_str());
         let bytes = fs::read_to_string(dir.path().join(&target)).unwrap();
         // Both models are LF-canonical (REG-ORG-CRLF-EMPTY-HEADLINE); the
         // file keeps its own endings.
@@ -1134,8 +1134,8 @@ fn tag_alias_name_cuts_keep_hash_and_existing_wrappers() {
                     fs::write(dir.path().join(&source_path), &source).unwrap();
                     fs::write(dir.path().join(&target_path), &target).unwrap();
                     let store = Arc::new(Store::open(dir.path(), Default::default()).unwrap().0);
-                    let source_id = tine_core::model::PageId::from(source_path.as_str());
-                    let target_id = tine_core::model::PageId::from(target_path.as_str());
+                    let source_id = tine_names::PageId::from(source_path.as_str());
+                    let target_id = tine_names::PageId::from(target_path.as_str());
                     let map = std::collections::HashMap::from([("src".into(), destination.into())]);
                     let proof = pages::merge_payload::propose(
                         &store.page(&target_id).unwrap().doc,
@@ -1230,7 +1230,7 @@ fn survivor_first_root_headers_keep_native_save_closure() {
         let store = Arc::new(Store::open(dir.path(), Default::default()).unwrap().0);
         let host = crate::test_host(&store);
         pages::merge_pages(&store, &host, "pages/src.md", "pages/dst.md").unwrap();
-        let id = tine_core::model::PageId::from("pages/dst.md");
+        let id = tine_names::PageId::from("pages/dst.md");
         let bytes = fs::read_to_string(dir.path().join("pages/dst.md")).unwrap();
         for _ in 0..2 {
             let loaded = store.page(&id).unwrap();
@@ -2004,7 +2004,7 @@ fn unchanged_after(
     let host = crate::test_host(&store);
     let ids: Vec<_> = files
         .iter()
-        .map(|(name, _)| tine_core::model::PageId::from(format!("pages/{name}").as_str()))
+        .map(|(name, _)| tine_names::PageId::from(format!("pages/{name}").as_str()))
         .collect();
     for id in &ids {
         store.page(id).expect("every input page opens");
@@ -2324,7 +2324,7 @@ fn renamed_child(
         .find(|(name, _)| !name.starts_with(&format!("{root}.")))
         .unwrap()
         .clone();
-    let id = tine_core::model::PageId::from(format!("pages/{name}").as_str());
+    let id = tine_names::PageId::from(format!("pages/{name}").as_str());
     let store = Arc::new(Store::open(dir, Default::default()).unwrap().0);
     let host = crate::test_host(&store);
     let loaded = store.page(&id).unwrap();

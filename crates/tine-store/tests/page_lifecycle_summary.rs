@@ -6,12 +6,13 @@
 use super::change_summary::{
     answers_with, apply_published, check, commit, edit, fixture, strings, Answers,
 };
-use crate::{Area, EditKind, PageId, SaveBase, Store};
+use crate::{Area, EditKind, SaveBase, Store};
 use serde_json::Value;
 use std::collections::BTreeSet;
 use std::fs;
 use std::sync::Arc;
 use tine_core::model::PageDto;
+use tine_names::PageId;
 use tine_query::ir::Query;
 
 const EXTRA_TARGETS: &[&str] = &[
@@ -585,7 +586,7 @@ fn page_lifecycle_timings_on_the_realistic_graph() {
         .corpus(None, false)
         .pages
         .iter()
-        .filter(|page| page.kind == tine_core::model::PageKind::Page)
+        .filter(|page| page.kind == tine_names::PageKind::Page)
         .map(|page| page.name.clone())
         .collect();
     let template = fs::read_dir(dir.path().join("pages"))

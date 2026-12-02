@@ -9,7 +9,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 use tine_graph_features::pages;
-use tine_store::{PageHost, PageId, Store};
+use tine_names::PageId;
+use tine_store::{PageHost, Store};
 
 #[path = "conformance_fixture.rs"]
 mod fixture;

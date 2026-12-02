@@ -10,12 +10,13 @@ use tine_config::date::{JournalDate, JournalFormat};
 use tine_core::doc::{property_key_norm, DocBlock, Document};
 use tine_core::model::{
     BacklinkFilterContext, BacklinkFilterEntry, BacklinkFilterTarget, BlockDto, BlockPreview,
-    Format, PageEntry, PageKind, RefGroup, ReferenceBlockEvidence, ReferenceKind, TemplateDto,
+    Format, RefGroup, ReferenceBlockEvidence, ReferenceKind, TemplateDto,
 };
 use tine_core::projection::block_to_shallow_dto;
 use tine_core::projection::{block_to_bounded_dto, subtree_node_count};
 use tine_core::query::{AdvancedResult, QueryExportBatch, QueryExportResult, QueryExportSpec};
 use tine_core::refs;
+use tine_names::{PageEntry, PageKind};
 use tine_query::admit_source;
 pub(crate) mod eval;
 pub(crate) mod exec;

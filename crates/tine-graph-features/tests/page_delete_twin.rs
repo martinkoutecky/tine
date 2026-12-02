@@ -5,9 +5,8 @@ use std::fs;
 use std::sync::Arc;
 
 use tine_core::concord_queue::ConflictSource;
-use tine_core::model::PageKind;
 use tine_graph_features::{conflicts, pages};
-use tine_names::Resolved;
+use tine_names::{PageKind, Resolved};
 use tine_store::{FileRev, PageHost, PageOperation, Store};
 
 const WINNER: &str = "pages/XX1.md";

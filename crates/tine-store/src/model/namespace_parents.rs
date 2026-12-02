@@ -164,7 +164,7 @@ impl ReadSnapshot {
     /// exclusion (it already holds every alias key).
     pub(crate) fn completion_namespace_parents<'a>(
         &'a self,
-        files: &'a [tine_core::model::PageEntry],
+        files: &'a [tine_names::PageEntry],
         referenced: &'a [std::borrow::Cow<'a, str>],
     ) -> Vec<&'a str> {
         let seeds = self.namespace_seeds_over(

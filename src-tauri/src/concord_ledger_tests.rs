@@ -8,7 +8,8 @@ use crate::state::GraphSlot;
 use std::collections::HashMap;
 use std::sync::Arc;
 use tine_graph_features::conflicts;
-use tine_store::{OpenOptions, PageId, SaveBase, Store, WatchMode};
+use tine_names::PageId;
+use tine_store::{OpenOptions, SaveBase, Store, WatchMode};
 
 const COPY: &str = "pages/Desk.sync-conflict-20260929-101010-ABCDEFG.md";
 const ID: &str = "aaaaaaaa-0000-0000-0000-0000000000d5";

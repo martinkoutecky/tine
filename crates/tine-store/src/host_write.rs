@@ -4,13 +4,14 @@
 //! `tine-store::host_write`.
 
 use crate::io_error::{retry_on_conflict, why_error};
-use crate::{ApplyRefusal, HostOp, Input, PageHost, PageId};
+use crate::{ApplyRefusal, HostOp, Input, PageHost};
 use std::io;
+use tine_names::PageId;
 
 /// The pages among `files`, for a writer whose key set is its arguments.
 pub fn pages<'a>(
     store: &crate::Store,
-    files: impl IntoIterator<Item = &'a crate::FileId>,
+    files: impl IntoIterator<Item = &'a tine_names::FileId>,
 ) -> Vec<PageId> {
     files
         .into_iter()

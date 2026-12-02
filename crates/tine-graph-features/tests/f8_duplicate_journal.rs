@@ -8,10 +8,10 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use tine_core::concord_queue::{ConflictObject, ConflictSource};
-use tine_core::model::PageKind;
 use tine_core::sync_diff::{DiffRow, RowKind};
 use tine_graph_features::conflicts::{self, ConflictQueue};
-use tine_store::{FileId, Store};
+use tine_names::{FileId, PageKind};
+use tine_store::Store;
 
 const KEEPER: &str = "journals/2026_06_26.md";
 const STRAY: &str = "journals/Friday, 26-06-2026.md";
@@ -83,7 +83,7 @@ fn f8_cross_kind_feed_shows_the_journal_over_a_date_titled_page() {
             }
         }
         let physical = store
-            .page(&tine_store::PageId::from(
+            .page(&tine_names::PageId::from(
                 "journals/2026_11_06.md".to_owned(),
             ))
             .unwrap();
@@ -702,7 +702,7 @@ fn journal_conflicts_expose_a_routable_path_per_file() {
     for f in files {
         assert!(
             store
-                .page(&tine_store::PageId::from(f.path.clone()))
+                .page(&tine_names::PageId::from(f.path.clone()))
                 .is_ok(),
             "conflict path resolves: {}",
             f.path
@@ -853,7 +853,7 @@ fn a_pages_directory_day_is_labelled_a_journal_in_conflict_data() {
     store.whole_graph().unwrap();
     let reverted = tine_graph_features::run_revert::revert_page(
         &store,
-        &tine_store::PageId::from(day),
+        &tine_names::PageId::from(day),
         "- the day\n",
         &[],
     )

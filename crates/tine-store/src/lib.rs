@@ -28,8 +28,8 @@
 //! A directory sync error after a rename reports failure even though the new
 //! name may already be visible. Re-read disk state before retrying; a
 //! transaction also attempts undo and reports any remaining changes.
-//! [`FileId`] and [`PageId`] are re-exports of the same types in
-//! `tine_core::model`, not separate store-specific identities.
+//! File and page identities (`FileId`, `PageId`) are `tine_names` types; the store
+//! has no identity types of its own.
 //!
 //! Storage unit cost (I-25, measured 2026-09-26): a one-block edit writes one
 //! page file through one temporary file, 8 bytes in the 1-block fixture; a
@@ -164,11 +164,10 @@ pub use store::change_summary::{QueryRegistration, QuerySubscription};
 pub use store::checkpoint::CheckpointWrite;
 pub use store::{
     Area, Budget, Cancel, Change, ChangeKind, ConfigState, CorpusScope, Day, Depth, FacetPolicy,
-    FileEntry, FileId, FileMeta, FileRev, GraphAccessInspection, GraphRev, Inventory,
-    InventoryEntry, InventoryScope, IrAnswer, IrRequest, LinkTarget, Listing, LoadError, OpenError,
-    OpenOptions, Origin, PageId, PageRead, PageReadSource, PlanView, QueryError, SaveBase,
-    SearchRequest, Store, StoreError, Subscription, SubscriptionEnd, TrashKind, WatchBatch,
-    WatchMode, WholeGraph,
+    FileEntry, FileMeta, FileRev, GraphAccessInspection, GraphRev, Inventory, InventoryEntry,
+    InventoryScope, IrAnswer, IrRequest, LinkTarget, Listing, LoadError, OpenError, OpenOptions,
+    Origin, PageRead, PageReadSource, PlanView, QueryError, SaveBase, SearchRequest, Store,
+    StoreError, Subscription, SubscriptionEnd, TrashKind, WatchBatch, WatchMode, WholeGraph,
 };
 #[cfg(any(test, feature = "test-faults"))]
 pub use store::{QueryDialect, QueryResult};

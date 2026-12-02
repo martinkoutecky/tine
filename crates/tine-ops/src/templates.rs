@@ -27,7 +27,8 @@ use std::io;
 use tine_store::io_error::store_error;
 
 use tine_core::model::TemplateDto;
-use tine_store::{Area, FileId, Store, StoreError, WholeGraph};
+use tine_names::FileId;
+use tine_store::{Area, Store, StoreError, WholeGraph};
 
 /// The view's templates (`WholeGraph::templates`), or with `name` the
 /// first so named (at most one): the `list_templates` answer once a graph
@@ -88,7 +89,7 @@ pub fn named_template_from_files(
         .filter(|e| e.page.is_some() && e.day.is_some_and(|day| per_day[&day.0] > 1))
         .map(|e| e.id.clone())
         .collect();
-    let mut found: Vec<(tine_store::PageId, Vec<tine_core::model::BlockDto>)> = Vec::new();
+    let mut found: Vec<(tine_names::PageId, Vec<tine_core::model::BlockDto>)> = Vec::new();
     for entry in &listing.files {
         let Some(page) = entry.page.as_ref() else {
             continue;

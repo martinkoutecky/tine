@@ -6,7 +6,7 @@ use super::snapshot::PendingFiles;
 use super::{Change, ChangeKind, ConfigState, FileRev, GraphRev, Origin, Snapshot, WholeGraph};
 use crate::model::file_source::{serialized, Content};
 use crate::model::Graph;
-use crate::{FileId, PageId, PageRefusal};
+use crate::PageRefusal;
 use std::collections::HashMap;
 use std::io;
 use std::path::Path;
@@ -14,6 +14,7 @@ use std::sync::{Arc, RwLock};
 use std::time::SystemTime;
 use tine_config::date::JournalFormat;
 use tine_core::model::PageDto;
+use tine_names::{FileId, PageId};
 
 /// The graph a view built from files reads. Readers share it through `&`
 /// (its caches sit behind locks); only [`WholeGraph::replace_files`], with

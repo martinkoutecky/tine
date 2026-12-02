@@ -2,10 +2,10 @@
 //! host fields, physical draft selection or guarantee history.
 use super::*;
 use crate::page_state::conformance::Oracle;
-use crate::PageId;
 use io::Phase;
 use model_fs::{Fault, ModelFs};
 use serde_json::{json, Value};
+use tine_names::PageId;
 
 #[path = "conformance_creation.rs"]
 mod creation;
@@ -943,7 +943,13 @@ impl<F: ConformanceIo> Driver<F> {
         let creations: Vec<_> = eff
             .iter()
             .filter(|(p, t)| **t != ABSENT && plan.get(p) == Some(&ABSENT))
-            .map(|(&p, _)| (crate::FileId::from(format!("pages/{}", key(p))), None, None))
+            .map(|(&p, _)| {
+                (
+                    tine_names::FileId::from(format!("pages/{}", key(p))),
+                    None,
+                    None,
+                )
+            })
             .collect();
         if creations.is_empty() {
             return None;

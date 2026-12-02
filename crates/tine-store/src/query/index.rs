@@ -26,12 +26,13 @@ use std::sync::{Arc, Mutex, OnceLock};
 
 use tine_config::Config;
 use tine_core::doc::{property_key_norm, DocBlock, Document};
-use tine_core::model::{Format, PageEntry};
+use tine_core::model::Format;
 use tine_core::query::atom::{AtomFormat, ParseConfig};
 use tine_core::query::registry::{
     build_registry, is_internal_key, patch_registry, OwnerRow, OwnerType, PageMeta, Registry,
     DECLARED_TYPE_KEY,
 };
+use tine_names::PageEntry;
 
 #[path = "index_checkpoint.rs"]
 pub(crate) mod checkpoint;
@@ -880,7 +881,7 @@ mod tests {
     fn entry(name: &str) -> PageEntry {
         PageEntry {
             name: name.into(),
-            kind: tine_core::model::PageKind::Page,
+            kind: tine_names::PageKind::Page,
             date_key: None,
             rel_path: Some(format!("pages/{name}.md").into()),
             path: format!("pages/{name}.md").into(),

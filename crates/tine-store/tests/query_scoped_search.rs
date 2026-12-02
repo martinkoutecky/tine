@@ -10,7 +10,8 @@ use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
 
 use tine_core::query_plan::QueryHit;
-use tine_store::{Cancel, OpenOptions, PageId, SearchRequest, Store};
+use tine_names::PageId;
+use tine_store::{Cancel, OpenOptions, SearchRequest, Store};
 
 #[test]
 fn a_page_scoped_block_search_is_not_consumed_by_out_of_scope_matches() {

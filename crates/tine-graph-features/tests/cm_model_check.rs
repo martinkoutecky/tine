@@ -135,7 +135,7 @@ fn enclosing_link_candidates_keep_only_the_models_inner_sites() {
                     let page_path = |name| {
                         format!(
                             "pages/{}.{ext}",
-                            tine_core::model::encode_page_name(
+                            tine_names::encode_page_name(
                                 name,
                                 tine_config::FileNameFormat::TripleLowbar
                             )

@@ -8,8 +8,9 @@
 //! outline, the GH #163 firewall refused it, and the page stopped saving.
 
 use std::fs;
-use tine_core::model::{BlockDto, Format, PageDto, PageKind};
-use tine_store::{PageId, SaveBase, Store};
+use tine_core::model::{BlockDto, Format, PageDto};
+use tine_names::{PageId, PageKind};
+use tine_store::{SaveBase, Store};
 
 fn block(id: &str, raw: &str, children: Vec<BlockDto>) -> BlockDto {
     BlockDto {

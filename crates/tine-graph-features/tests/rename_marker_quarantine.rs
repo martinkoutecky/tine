@@ -5,7 +5,8 @@
 use std::fs;
 use std::path::PathBuf;
 use tine_graph_features::pages::{self, RenameOutcome};
-use tine_store::{PageId, RenameMap, Store, TitleRebind};
+use tine_names::PageId;
+use tine_store::{RenameMap, Store, TitleRebind};
 
 fn hosted<T>(
     store: &std::sync::Arc<tine_store::Store>,
@@ -73,7 +74,7 @@ fn single_rename_refuses_a_held_marked_org_referrer_that_does_not_round_trip() {
         let session = serde_json::to_value(host.window_reloaded()).unwrap()["session"]
             .as_u64()
             .unwrap();
-        host.open(session, 1, &tine_store::PageId::from("pages/r.org"), "r")
+        host.open(session, 1, &tine_names::PageId::from("pages/r.org"), "r")
             .unwrap();
         pages::rename_or_merge_page(&store, host, "Old", "New", None, None, &[])
     })

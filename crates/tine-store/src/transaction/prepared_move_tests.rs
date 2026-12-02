@@ -149,7 +149,7 @@ fn a_prepared_step_keeps_neither_its_certificate_nor_its_reading() {
         store.file_id(Area::Pages, "Old.md").unwrap(),
         store.file_id(Area::Pages, "New.md").unwrap(),
     );
-    let ref_id = crate::PageId::from("pages/Ref.md");
+    let ref_id = tine_names::PageId::from("pages/Ref.md");
     let renames = std::sync::Arc::new(map());
     let mut tx = store.page_plan(Some(EditKind::RenamePage));
     let p = proposal(&store, referrer);

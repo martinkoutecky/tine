@@ -5,7 +5,8 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 use tine_graph_features::{conflicts, journals};
-use tine_store::{FileId, Store};
+use tine_names::FileId;
+use tine_store::Store;
 
 fn fixture(label: &str, files: &[(&str, &[u8])]) -> (PathBuf, Store) {
     let root = crate::test_support::fresh_dir(&format!("tine-og-c5-p2-bad-{label}-"));

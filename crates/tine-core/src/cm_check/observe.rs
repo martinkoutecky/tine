@@ -564,7 +564,7 @@ fn target_sites(
             };
             let at = range.start + stem.start..range.start + stem.end;
             let stem = &raw[at.clone()];
-            let name = crate::model::decode_page_name(stem, r.names);
+            let name = tine_names::decode_page_name(stem, r.names);
             let mut s = site(SiteKind::OrgFile, stem, 0..stem.len(), Some(&name));
             s.file_link = Some(Arc::from(&raw[range]));
             out.push((at, s));

@@ -3,10 +3,9 @@
 //! commands (`src-tauri/src/commands/discovery.rs`) and the browser core
 //! (`crates/lsdoc-wasm`) serialize through these types.
 use serde::Serialize;
-use tine_core::model::PageEntry;
 use tine_core::query_plan::ObjectiveMatchClass;
-use tine_names::Resolved;
-use tine_store::{InventoryEntry, InventoryScope, PageId, WholeGraph};
+use tine_names::{PageEntry, PageId, Resolved};
+use tine_store::{InventoryEntry, InventoryScope, WholeGraph};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]

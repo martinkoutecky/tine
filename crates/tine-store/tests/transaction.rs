@@ -8,10 +8,11 @@ use std::sync::{mpsc, Arc, Barrier};
 use std::time::Duration;
 
 use crate::{
-    Area, Content, FileId, FileRev, OpenOptions, PageId, Refusal, RenameMap, RewriteEffect,
-    SaveBase, StepResult, Store, TitleRebind, TxOutcome, WatchMode, Why,
+    Area, Content, FileRev, OpenOptions, Refusal, RenameMap, RewriteEffect, SaveBase, StepResult,
+    Store, TitleRebind, TxOutcome, WatchMode, Why,
 };
-use tine_core::model::{BlockDto, Format, PageDto, PageKind};
+use tine_core::model::{BlockDto, Format, PageDto};
+use tine_names::{FileId, PageId, PageKind};
 
 struct Fixture {
     root: PathBuf,

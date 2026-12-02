@@ -225,7 +225,7 @@ fn merge_input_trace_failures_keep_their_own_file() {
         };
         let page = |path: &str, text: &str| {
             store
-                .page_of(&tine_store::PageId::from(path), text.as_bytes())
+                .page_of(&tine_names::PageId::from(path), text.as_bytes())
                 .unwrap()
                 .doc
         };
@@ -285,7 +285,7 @@ fn a_merge_refusal_after_flush_saves_pending_edits_but_merges_nothing() {
         let session = serde_json::to_value(host.window_reloaded()).unwrap()["session"]
             .as_u64()
             .unwrap();
-        let target = tine_store::PageId::from("pages/target.md");
+        let target = tine_names::PageId::from("pages/target.md");
         let opened =
             serde_json::to_value(host.open(session, 1, &target, "target").unwrap()).unwrap();
         let next = |id| loop {

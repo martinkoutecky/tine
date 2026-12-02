@@ -1,9 +1,10 @@
 use crate::test_host_writer::HostWriter;
 use std::fs;
 use std::path::Path;
-use tine_core::model::{BlockDto, Format, PageDto, PageKind};
+use tine_core::model::{BlockDto, Format, PageDto};
 use tine_graph_features::pages;
-use tine_store::{Area, PageId, RestoreFile, SaveBase, Store};
+use tine_names::{PageId, PageKind};
+use tine_store::{Area, RestoreFile, SaveBase, Store};
 
 #[test]
 fn merge_source_preamble_survives_in_lsdoc_tree() {

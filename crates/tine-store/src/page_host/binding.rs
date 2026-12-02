@@ -9,11 +9,12 @@ use super::progress::{backoff, Clock, Notice, Progress, Stopping};
 use super::*;
 use crate::model::{bytes_hold_block_id, content_rev};
 use crate::store::PublishedObservations;
-use crate::{ChangeKind, EditKind, FileId, FileRev, Origin, PageId, Store, Why};
+use crate::{ChangeKind, EditKind, FileRev, Origin, Store, Why};
 use std::collections::HashMap;
 use std::path::Path;
 use tine_core::doc::Document;
 use tine_core::model::PageDto;
+use tine_names::{FileId, PageId};
 
 /// The graph binding's page host. Every command carries the window
 /// generation and a strictly increasing request id (§3.1).

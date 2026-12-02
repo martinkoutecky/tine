@@ -33,7 +33,7 @@ fn merged(src: &str, dst: &str, org: bool) -> Result<(String, PageDto), String> 
     }
     assert!(!dir.path().join(&source).exists());
     let bytes = fs::read_to_string(dir.path().join(&target)).unwrap();
-    let id = tine_core::model::PageId::from(target.as_str());
+    let id = tine_names::PageId::from(target.as_str());
     for _ in 0..2 {
         let loaded = store.page(&id).unwrap();
         assert_eq!(loaded.doc.name, "dst", "P3: the survivor keeps its name");
@@ -99,7 +99,7 @@ fn rename_merged(
     }
     assert!(!dir.path().join(path(old)).exists());
     let bytes = fs::read_to_string(dir.path().join(&survivor)).unwrap();
-    let id = tine_core::model::PageId::from(survivor.as_str());
+    let id = tine_names::PageId::from(survivor.as_str());
     assert!(
         refs_same(&store.page(&id).unwrap().doc.name, new),
         "P3: the survivor keeps its name"

@@ -253,7 +253,7 @@ pub(crate) fn journal_ids_from_entries<'a>(
     claimants
         .into_iter()
         .filter_map(|(day, mut entries)| {
-            entries.sort_by(|a, b| crate::model::compare_page_claimants(journals_dir, a, b));
+            entries.sort_by(|a, b| tine_names::compare_page_claimants(journals_dir, a, b));
             entries.into_iter().next()?.rel_path.map(|id| (day, id))
         })
         .collect()

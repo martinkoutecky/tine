@@ -214,7 +214,7 @@ impl RenamePlan {
         }
         let rel = format!(
             "{}.md",
-            tine_core::model::encode_page_name(&self.map.0[0].0, self.config.file_name_format)
+            tine_names::encode_page_name(&self.map.0[0].0, self.config.file_name_format)
         );
         let file = store.file_id(Area::Pages, &rel).map_err(store_error)?;
         store
@@ -985,7 +985,7 @@ fn plan_request(
         let ext = Format::from_path(id.as_str().as_ref()).ext();
         let basename = format!(
             "{}.{}",
-            tine_core::model::encode_page_name(&new_name, config.file_name_format),
+            tine_names::encode_page_name(&new_name, config.file_name_format),
             ext
         );
         // OG compute-new-file-path changes only the leaf. Each namespace

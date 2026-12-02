@@ -24,11 +24,11 @@ fn parent_success_header_bytes_are_preserved() {
         let source = row["source"].as_str().unwrap();
         let target = row["target"].as_str().unwrap();
         let src = store
-            .page_of(&tine_store::PageId::from("pages/src.md"), source.as_bytes())
+            .page_of(&tine_names::PageId::from("pages/src.md"), source.as_bytes())
             .unwrap()
             .doc;
         let dst = store
-            .page_of(&tine_store::PageId::from("pages/dst.md"), target.as_bytes())
+            .page_of(&tine_names::PageId::from("pages/dst.md"), target.as_bytes())
             .unwrap()
             .doc;
         let proposal = propose(
@@ -111,7 +111,7 @@ fn prose_uses_the_readers_content_end_and_excludes_only_layout() {
         let ext = if org { "org" } else { "md" };
         let page = |name, text: &str| {
             store
-                .page_of(&tine_store::PageId::from(name), text.as_bytes())
+                .page_of(&tine_names::PageId::from(name), text.as_bytes())
                 .unwrap()
                 .doc
         };
@@ -179,7 +179,7 @@ fn prose_content_comparison_visits_each_observed_byte_once() {
             let ext = if org { "org" } else { "md" };
             let page = |name, text: &str| {
                 store
-                    .page_of(&tine_store::PageId::from(name), text.as_bytes())
+                    .page_of(&tine_names::PageId::from(name), text.as_bytes())
                     .unwrap()
                     .doc
             };
@@ -217,7 +217,7 @@ fn org_final_breaks_are_only_consumed_join_layout() {
         let source = format!("* source{source_eol}{source_eol}");
         let page = |name, text: &str| {
             store
-                .page_of(&tine_store::PageId::from(name), text.as_bytes())
+                .page_of(&tine_names::PageId::from(name), text.as_bytes())
                 .unwrap()
                 .doc
         };
@@ -262,7 +262,7 @@ fn source_indentation_work_is_one_visit_per_line_and_bounded_by_merge_work() {
         .0;
     let page = |name, text: &str| {
         store
-            .page_of(&tine_store::PageId::from(name), text.as_bytes())
+            .page_of(&tine_names::PageId::from(name), text.as_bytes())
             .unwrap()
             .doc
     };
@@ -341,8 +341,8 @@ fn source_and_survivor_trace_context_survive_the_io_boundary() {
         .unwrap()
         .0;
     let links = HashMap::from([("a".into(), "B".into())]);
-    let src = tine_store::PageId::from("pages/source.md");
-    let dst = tine_store::PageId::from("pages/survivor.md");
+    let src = tine_names::PageId::from("pages/source.md");
+    let dst = tine_names::PageId::from("pages/survivor.md");
     for source_fails in [false, true] {
         let text = "title:: A/[[A]]\n\n- body\n";
         let (source, target) = if source_fails {
@@ -398,7 +398,7 @@ fn ordinary_line_endings_never_require_an_internal_trace_refusal() {
                     let page = |name, text: &str| {
                         store
                             .page_of(
-                                &tine_store::PageId::from(format!("pages/{name}.{ext}")),
+                                &tine_names::PageId::from(format!("pages/{name}.{ext}")),
                                 text.as_bytes(),
                             )
                             .unwrap()
@@ -443,7 +443,7 @@ mod drawer_cost_tests {
             .0;
         let source = ":PROPERTIES:\n:S: w\n:END:\n* source\n";
         let page = |p: &str, bytes: &str| {
-            let id = tine_core::model::PageId::from(p);
+            let id = tine_names::PageId::from(p);
             store.page_of(&id, bytes.as_bytes()).unwrap().doc
         };
         let (dst, src) = (page("pages/dst.org", target), page("pages/src.org", source));

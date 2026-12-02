@@ -26,7 +26,7 @@ use std::sync::Arc;
 
 use tine_config::date::JournalDate;
 use tine_core::doc::{DocBlock, Document};
-use tine_core::model::{BlockDto, PageEntry, PageKind, RefGroup};
+use tine_core::model::{BlockDto, RefGroup};
 use tine_core::query::atom::ParseConfig;
 use tine_core::query::path_refs::{PathRefCounts, PathRefVisitor};
 use tine_core::query::registry::Registry;
@@ -34,6 +34,7 @@ use tine_core::query::statistics::{StatisticsFold, StatisticsResourceLimit};
 use tine_core::query::AdvancedResult;
 use tine_core::query::{PageRow, QueryResult, QueryRows};
 use tine_core::refs;
+use tine_names::{PageEntry, PageKind};
 use tine_query::ir::{
     Anchor, Attr, Bounds, CmpOp, ExecutionContext, ExplainEmptyResult, Filter, Leaf, Quant, Query,
     Rel, SortDir, ViewSettings,

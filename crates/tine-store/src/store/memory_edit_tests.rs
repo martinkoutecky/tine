@@ -3,12 +3,13 @@
 //! open does, hold what a fresh open holds, and are opt-in.
 use super::memory_replace_tests::{apply, assert_opens_alike, graph_files, open, Files};
 use crate::model::file_source::{Content, FileSource, Files as Tree, MEMORY_ROOT};
-use crate::{PageId, PageRefusal, WholeGraph};
+use crate::{PageRefusal, WholeGraph};
 use std::collections::BTreeMap;
 use std::io;
 use std::path::Path;
 use std::sync::Arc;
 use tine_core::model::{BlockDto, PageDto};
+use tine_names::PageId;
 
 /// Each block's runtime id by its label (the first word of its text).
 fn ids(blocks: &[BlockDto], out: &mut BTreeMap<String, String>) {

@@ -5,8 +5,8 @@
 
 use tine_config::date::JournalDate;
 use tine_core::doc::{property_key_norm, DocBlock};
-use tine_core::model::{PageEntry, PageKind};
 use tine_core::query::statistics::StatisticsFold;
+use tine_names::{PageEntry, PageKind};
 use tine_query::sort::{lexical_property_sort_text, SortDecor};
 
 /// Preserve OG's pulled attribute types for an advanced result transform.

@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-use tine_core::model::FileId;
+use tine_names::FileId;
 
 /// GS1's Unicode collision filter, also used before checking out a new clone.
 pub fn fold_entry_name(name: &str) -> String {

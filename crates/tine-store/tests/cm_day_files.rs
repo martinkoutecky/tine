@@ -9,9 +9,8 @@
 use std::fs;
 use std::path::Path;
 
-use tine_core::model::PageKind;
-use tine_names::Resolved;
-use tine_store::{Day, InventoryScope, PageId, Store};
+use tine_names::{PageId, PageKind, Resolved};
+use tine_store::{Day, InventoryScope, Store};
 
 const NOV_2: Day = Day(20261102);
 

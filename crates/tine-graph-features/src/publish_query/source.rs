@@ -2,8 +2,8 @@
 //! owns evaluation, validation, review, output and recovery.
 use super::*;
 use tine_core::doc::DocBlock;
-use tine_core::model::PageId;
 use tine_core::CorpusPage;
+use tine_names::PageId;
 
 #[cfg(test)]
 thread_local! {

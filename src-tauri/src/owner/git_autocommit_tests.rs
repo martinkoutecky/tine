@@ -944,7 +944,8 @@ fn committed_own_files_are_untracked_in_their_own_commit_with_the_next_change() 
 
 #[test]
 fn root_gitignore_keeps_the_non_page_revision_and_target_guards() {
-    use tine_store::{Content, FileId, TxOutcome, Why};
+    use tine_names::FileId;
+    use tine_store::{Content, TxOutcome, Why};
     let f = fixture(&[("pages/a.md", "- a\n")]);
     let store = tine_store::Store::open(&f.work, Default::default())
         .unwrap()

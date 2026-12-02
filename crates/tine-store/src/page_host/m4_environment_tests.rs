@@ -560,7 +560,7 @@ fn sb1_c8_native_unicode_admission_and_noreplace_follow_volume() {
             .0;
         let store = std::sync::Arc::new(store);
         store.whole_graph_reconciled().unwrap();
-        let id = crate::FileId::from(to.clone());
+        let id = tine_names::FileId::from(to.clone());
         let admission = store.page_plan(None).page_create_checks(&id, proposed);
         if aliases {
             assert!(
@@ -582,7 +582,7 @@ fn sb1_c8_native_unicode_admission_and_noreplace_follow_volume() {
             let rename_admission = store.page_plan(None).admission_slot(
                 &id,
                 None,
-                Some(&crate::FileId::from("pages/incoming.md".to_owned())),
+                Some(&tine_names::FileId::from("pages/incoming.md".to_owned())),
             );
             assert!(
                 matches!(
@@ -628,8 +628,8 @@ fn sb1_c8_native_unicode_admission_and_noreplace_follow_volume() {
             assert_eq!(fs::read(&new).unwrap(), INPUT);
             // Files that coexist must retain separate identities and remain
             // editable, even if their logical name folds happen to collide.
-            let first = store.page(&crate::PageId::from(from.clone())).unwrap();
-            let second = store.page(&crate::PageId::from(to.clone())).unwrap();
+            let first = store.page(&tine_names::PageId::from(from.clone())).unwrap();
+            let second = store.page(&tine_names::PageId::from(to.clone())).unwrap();
             assert_ne!(first.id, second.id);
             let mut first_doc = first.doc;
             let mut second_doc = second.doc;
@@ -671,8 +671,8 @@ fn sb1_c8_native_unicode_self_alias_rename_keeps_bytes() {
     for &(before, after) in SB1_C8_UNICODE_PAIRS {
         let dir = native_tempdir();
         fs::create_dir(dir.path().join("pages")).unwrap();
-        let from = crate::FileId::from(format!("pages/{before}.md"));
-        let to = crate::FileId::from(format!("pages/{after}.md"));
+        let from = tine_names::FileId::from(format!("pages/{before}.md"));
+        let to = tine_names::FileId::from(format!("pages/{after}.md"));
         let src = dir.path().join(from.as_str());
         let dst = dir.path().join(to.as_str());
         fs::write(&src, OLD).unwrap();
@@ -751,7 +751,7 @@ fn m4_c8_native_case_insensitive_volume_admission_refuses_collision() {
     store.whole_graph_reconciled().unwrap();
     let result = store
         .page_plan(None)
-        .page_create_checks(&crate::FileId::from("pages/Foo.md".to_owned()), "Foo");
+        .page_create_checks(&tine_names::FileId::from("pages/Foo.md".to_owned()), "Foo");
     assert!(
         matches!(
             result,

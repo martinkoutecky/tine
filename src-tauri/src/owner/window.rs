@@ -18,7 +18,7 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use tauri::Emitter;
-use tine_core::model::PageKind;
+use tine_names::PageKind;
 
 use tine_owner::verbs::Diag;
 use tine_owner::write::Flushed;

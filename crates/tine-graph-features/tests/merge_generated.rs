@@ -764,14 +764,14 @@ pub fn run(case: &Case) -> Run {
     fs::write(dir.path().join(&target), &dst).unwrap();
     let store = Arc::new(Store::open(dir.path(), Default::default()).unwrap().0);
     let host = crate::test_host(&store);
-    let dst_id = tine_core::model::PageId::from(target.as_str());
+    let dst_id = tine_names::PageId::from(target.as_str());
     let mut failures = Vec::new();
     let mut inputs = Vec::new();
     // The oracle reads each input with the parser line by line; the reader's
     // whole-header projection must agree, or the oracle itself is wrong.
     for (path, lines) in [(&source, &case.src), (&target, &case.dst)] {
         let doc = store
-            .page(&tine_core::model::PageId::from(path.as_str()))
+            .page(&tine_names::PageId::from(path.as_str()))
             .unwrap()
             .doc;
         let own: Vec<_> = decls(lines, case.org)

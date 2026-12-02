@@ -12,9 +12,10 @@ use tine_core::concord_queue::{vcs_conflict_markers, ConflictSource, SideRole};
 use tine_core::model::Format;
 use tine_core::sync_diff::{DiffRow, MergedSource, RowKind};
 use tine_graph_features::conflicts;
+use tine_names::PageId;
 use tine_ops::pdf::{Highlight, Position, Rect};
 use tine_ops::pdf_graph as pdf;
-use tine_store::{EditKind, PageId, Refusal, SaveBase, Store, Why};
+use tine_store::{EditKind, Refusal, SaveBase, Store, Why};
 
 /// Markers exactly as `git merge` writes them in `diff3` style.
 const DIFF3: &str = concat!(
@@ -1089,8 +1090,8 @@ fn resolving_one_copy_lets_its_identical_twin_be_trashed() {
         .refresh_files(
             &store,
             &[
-                tine_store::FileId::from("pages/Notes.md".to_owned()),
-                tine_store::FileId::from(first.to_owned()),
+                tine_names::FileId::from("pages/Notes.md".to_owned()),
+                tine_names::FileId::from(first.to_owned()),
             ],
         )
         .unwrap();

@@ -1,9 +1,10 @@
 //! DESIGN §3.1c: planning shares commit's preflight and writes nothing.
 use crate::{
-    Area, Content, EditKind, HostEffect, HostExpected, PageHost, PageId, Refusal, SaveBase, Store,
-    TrashIf, Why,
+    Area, Content, EditKind, HostEffect, HostExpected, PageHost, Refusal, SaveBase, Store, TrashIf,
+    Why,
 };
 use std::fs;
+use tine_names::PageId;
 
 fn graph() -> (tempfile::TempDir, std::sync::Arc<Store>) {
     let dir = tempfile::tempdir().unwrap();

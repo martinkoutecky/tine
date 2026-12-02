@@ -6,7 +6,8 @@ use crate::test_config_client::ConfigClient;
 use std::path::PathBuf;
 use std::sync::Arc;
 use tine_graph_features::{conflicts, pages};
-use tine_store::{Cancel, PageId, SaveBase, SearchRequest, Store};
+use tine_names::PageId;
+use tine_store::{Cancel, SaveBase, SearchRequest, Store};
 
 use crate::test_fixture_io::hosted;
 
@@ -96,7 +97,7 @@ fn lists_journals_and_pages() {
 fn loads_a_page_with_nesting_and_properties() {
     let g = demo_graph();
     let entry = g
-        .find_entry("logseq-claude", tine_core::PageKind::Page)
+        .find_entry("logseq-claude", tine_names::PageKind::Page)
         .unwrap();
     let dto = g.load_page(&entry).unwrap();
     assert_eq!(
@@ -375,7 +376,8 @@ fn publishes_only_public_pages() {
 
 #[test]
 fn search_cache_reflects_saves_and_deletes() {
-    use tine_core::model::{BlockDto, PageDto, PageKind};
+    use tine_core::model::{BlockDto, PageDto};
+    use tine_names::PageKind;
 
     // Isolated temp graph so we can mutate it freely.
     let root = crate::test_support::fresh_dir("tine-cache-test-");
@@ -439,7 +441,8 @@ fn search_cache_reflects_saves_and_deletes() {
 
 #[test]
 fn search_finds_user_properties_but_ignores_hidden_metadata() {
-    use tine_core::model::{BlockDto, PageDto, PageKind};
+    use tine_core::model::{BlockDto, PageDto};
+    use tine_names::PageKind;
 
     let root = crate::test_support::fresh_dir("tine-search-meta-");
     std::fs::create_dir_all(root.join("journals")).unwrap();
@@ -826,7 +829,8 @@ fn consecutive_self_saves_do_not_conflict() {
     // conflict. Each save returns the new baseline rev, which the next save passes
     // back (exactly what the frontend does) — so our own write is never mistaken
     // for an external edit.
-    use tine_core::model::{BlockDto, PageDto, PageKind};
+    use tine_core::model::{BlockDto, PageDto};
+    use tine_names::PageKind;
 
     let root = crate::test_support::fresh_dir("tine-selfsave-");
     std::fs::create_dir_all(root.join("pages")).unwrap();
@@ -908,7 +912,10 @@ fn sync_file_detects_external_change_and_suppresses_self() {
     let changed = store.whole_graph().unwrap();
     assert!(changed.rev() > initial, "external change detected");
     assert_eq!(store.page(&id).unwrap().doc.name, "S");
-    assert_eq!(store.page(&id).unwrap().doc.kind, tine_core::PageKind::Page);
+    assert_eq!(
+        store.page(&id).unwrap().doc.kind,
+        tine_names::PageKind::Page
+    );
     assert_eq!(
         search_count(&store, "after"),
         1,
@@ -940,7 +947,8 @@ fn noop_save_does_not_bump_cache_generation() {
     // unchanged page) must NOT bump cache_gen — that key invalidates every
     // memoized query/backlink/derived result, so a no-op re-save would force a
     // whole-graph requery on every open dashboard. A real edit still bumps it.
-    use tine_core::model::{BlockDto, PageDto, PageKind};
+    use tine_core::model::{BlockDto, PageDto};
+    use tine_names::PageKind;
 
     let root = crate::test_support::fresh_dir("tine-noopgen-");
     std::fs::create_dir_all(root.join("pages")).unwrap();
@@ -1016,7 +1024,8 @@ fn self_write_marker_does_not_outlive_its_save() {
     // later suppress a REAL external change that restores Tine's earlier bytes
     // (a delete+recreate). Before this fix, the stale marker made
     // the recreate look like our own write and it was silently dropped.
-    use tine_core::model::{BlockDto, PageDto, PageKind};
+    use tine_core::model::{BlockDto, PageDto};
+    use tine_names::PageKind;
 
     let root = crate::test_support::fresh_dir("tine-marker-life-");
     std::fs::create_dir_all(root.join("pages")).unwrap();
@@ -1079,7 +1088,8 @@ fn disk_rev_fast_path_is_fresh_and_detects_external_change() {
     // B1: an unchanged file syncs to a no-op via the disk_rev fast-path (no
     // reparse), but a genuine external edit is still detected — the rev must
     // never mask a change, and the served content must update.
-    use tine_core::model::{BlockDto, PageDto, PageKind};
+    use tine_core::model::{BlockDto, PageDto};
+    use tine_names::PageKind;
 
     let root = crate::test_support::fresh_dir("tine-diskrev-");
     std::fs::create_dir_all(root.join("pages")).unwrap();
@@ -1154,7 +1164,8 @@ fn self_write_is_not_reported_as_external_change() {
     // report a false external change. Post-save, disk_revs reflects the write and
     // suppresses the poll (the short-lived marker covers only the in-flight
     // window). Uses the multi-line `> quote` shape that surfaced the original bug.
-    use tine_core::model::{BlockDto, PageDto, PageKind};
+    use tine_core::model::{BlockDto, PageDto};
+    use tine_names::PageKind;
 
     let root = crate::test_support::fresh_dir("tine-selfwrite-");
     std::fs::create_dir_all(root.join("pages")).unwrap();
@@ -1517,7 +1528,7 @@ fn query_and_not_includes_everything_except_excluded() {
 
 #[test]
 fn page_aliases_resolve_and_collect_backlinks() {
-    use tine_core::model::PageKind;
+    use tine_names::PageKind;
     let root = crate::test_support::fresh_dir("tine-alias-test-");
     std::fs::create_dir_all(root.join("pages")).unwrap();
     // Canonical page "Parameterized Complexity" with an alias "PC".
@@ -1582,7 +1593,7 @@ fn page_aliases_resolve_and_collect_backlinks() {
 /// one page alias/tag) is not Tine's: such a header declares nothing here.
 #[test]
 fn property_members_and_aliases_follow_ogs_value_grammar() {
-    use tine_core::model::PageKind;
+    use tine_names::PageKind;
     let root = crate::test_support::fresh_dir("tine-property-members-");
     std::fs::create_dir_all(root.join("pages")).unwrap();
     let w = |name: &str, text: &str| std::fs::write(root.join("pages").join(name), text).unwrap();
@@ -1650,7 +1661,7 @@ fn property_members_and_aliases_follow_ogs_value_grammar() {
 /// macro's link is one, a nested link names only its outermost page.
 #[test]
 fn property_members_are_top_level_with_macros_skipped() {
-    use tine_core::model::PageKind;
+    use tine_names::PageKind;
     let root = crate::test_support::fresh_dir("tine-property-top-level-");
     std::fs::create_dir_all(root.join("pages")).unwrap();
     let w = |name: &str, text: &str| std::fs::write(root.join("pages").join(name), text).unwrap();
@@ -1684,7 +1695,7 @@ fn property_members_are_top_level_with_macros_skipped() {
 /// text: its links are backlinks, and no alias is declared from after it.
 #[test]
 fn opening_text_around_page_properties_is_indexed() {
-    use tine_core::model::PageKind;
+    use tine_names::PageKind;
     let root = crate::test_support::fresh_dir("tine-header-text-");
     std::fs::create_dir_all(root.join("pages")).unwrap();
     let w = |name: &str, text: &str| std::fs::write(root.join("pages").join(name), text).unwrap();
@@ -2432,7 +2443,7 @@ fn config_writers_skip_comment_between_key_and_value() {
 
 #[test]
 fn deleted_journal_is_not_served_from_stale_cache() {
-    use tine_core::PageKind;
+    use tine_names::PageKind;
     let root = crate::test_support::fresh_dir("tine-del-cache-");
     std::fs::create_dir_all(root.join("journals")).unwrap();
     std::fs::create_dir_all(root.join("pages")).unwrap();

@@ -78,7 +78,7 @@ fn reader_redesign_preserves_parent_bytes_and_refusal_provenance() {
                 .map(|s| {
                     store
                         .page_of(
-                            &tine_store::PageId::from(if org {
+                            &tine_names::PageId::from(if org {
                                 "pages/Src.org"
                             } else {
                                 "pages/Src.md"
@@ -184,7 +184,7 @@ fn merge_reads_each_input_and_the_output_outline_once() {
                 };
                 let page = store
                     .page_of(
-                        &tine_store::PageId::from(if org {
+                        &tine_names::PageId::from(if org {
                             "pages/Src.org"
                         } else {
                             "pages/Src.md"
@@ -195,7 +195,7 @@ fn merge_reads_each_input_and_the_output_outline_once() {
                     .doc;
                 let dst = store
                     .page_of(
-                        &tine_store::PageId::from(if org {
+                        &tine_names::PageId::from(if org {
                             "pages/Dst.org"
                         } else {
                             "pages/Dst.md"
@@ -265,14 +265,14 @@ fn reader_redesign_preserves_drawer_context_and_mapped_titles() {
                             });
                             let src = store
                                 .page_of(
-                                    &tine_store::PageId::from("pages/Src.org"),
+                                    &tine_names::PageId::from("pages/Src.org"),
                                     source.as_bytes(),
                                 )
                                 .unwrap()
                                 .doc;
                             let dst = store
                                 .page_of(
-                                    &tine_store::PageId::from("pages/Dst.org"),
+                                    &tine_names::PageId::from("pages/Dst.org"),
                                     target.as_bytes(),
                                 )
                                 .unwrap()
@@ -367,7 +367,7 @@ fn identical_clashing_directive_merges_as_a_leftover_quote() {
     for (text, merged) in cases {
         let page = |path: &str| {
             store
-                .page_of(&tine_store::PageId::from(path), text.as_bytes())
+                .page_of(&tine_names::PageId::from(path), text.as_bytes())
                 .unwrap()
                 .doc
         };
@@ -415,7 +415,7 @@ fn a_no_break_space_header_line_is_content_for_insertion() {
         let source = format!("- plain{eol}");
         let page = |path: &str, text: &str| {
             store
-                .page_of(&tine_store::PageId::from(path), text.as_bytes())
+                .page_of(&tine_names::PageId::from(path), text.as_bytes())
                 .unwrap()
                 .doc
         };

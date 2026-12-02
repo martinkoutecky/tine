@@ -1,7 +1,8 @@
 //! I-12/I-25: every publisher uses the same bounded native answer signal.
-use crate::{Area, EditKind, PageId, SaveBase, Store};
+use crate::{Area, EditKind, SaveBase, Store};
 use serde_json::{json, Value};
 use std::fs;
+use tine_names::PageId;
 const ONE: &str = "00000000-0000-4000-8000-000000000001";
 const TWO: &str = "00000000-0000-4000-8000-000000000002";
 fn fixture() -> (tempfile::TempDir, std::sync::Arc<Store>) {

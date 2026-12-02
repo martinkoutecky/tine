@@ -41,7 +41,7 @@ impl Graph {
     /// (invalid UTF-8 or an oversized preamble) whether the file's bytes,
     /// folded as page names are, contain `key`. A file unreadable now could be
     /// any page. Cost: one `lstat` plus at most one bounded read of that file.
-    pub(crate) fn unreadable_page_could_own(&self, failed: &crate::FileId, key: &str) -> bool {
+    pub(crate) fn unreadable_page_could_own(&self, failed: &tine_names::FileId, key: &str) -> bool {
         let path = self.root.join(failed.as_str());
         let kind = match self.source.lstat(&path) {
             Ok(kind) => kind,
@@ -126,7 +126,7 @@ mod cold_index_tests {
         .unwrap();
         fs::write(dir.join("journals/2026_10_03.md"), b"- caf\xe9 Target\n").unwrap();
         let graph = Graph::open(&dir);
-        let id = |rel: &str| crate::FileId::from(rel.to_string());
+        let id = |rel: &str| tine_names::FileId::from(rel.to_string());
         let key = tine_core::refs::page_key;
         // Undecodable name: the folded bytes decide, and the file name counts.
         assert!(graph.unreadable_page_could_own(&id("pages/Bad.md"), &key("Target")));
@@ -779,7 +779,10 @@ fn list_pages(
                     // directory's failures; the
                     // other files' failures are an ordinary listing's.
                     if kind != Some(PageKind::Journal) {
-                        failures.push((crate::FileId::from(graph.rel_path(&path)), error.into()));
+                        failures.push((
+                            tine_names::FileId::from(graph.rel_path(&path)),
+                            error.into(),
+                        ));
                     }
                     // Keep the physical claim; the file is reported as
                     // unreadable and the readable names stay available.
@@ -805,11 +808,12 @@ fn list_pages(
             path,
         });
     });
-    failures.extend(
-        walk_errors
-            .into_iter()
-            .map(|(path, error)| (crate::FileId::from(graph.rel_path(&path)), error.into())),
-    );
+    failures.extend(walk_errors.into_iter().map(|(path, error)| {
+        (
+            tine_names::FileId::from(graph.rel_path(&path)),
+            error.into(),
+        )
+    }));
     #[cfg(test)]
     crate::store::pause_at_hook(&graph.discovery_walk_pause);
     (entries, failures)

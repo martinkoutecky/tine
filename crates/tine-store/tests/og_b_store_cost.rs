@@ -2,7 +2,8 @@
 //! Run with `--ignored --nocapture --test-threads=1`; no release build needed.
 use std::{fs, time::Instant};
 use tine_base::cost_counters;
-use tine_store::{Cancel, EditKind, OpenOptions, PageId, SaveBase, SearchRequest, Store};
+use tine_names::PageId;
+use tine_store::{Cancel, EditKind, OpenOptions, SaveBase, SearchRequest, Store};
 
 #[test]
 #[ignore = "explicit 2k/10k open/save benchmark"]

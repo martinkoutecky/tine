@@ -3,7 +3,7 @@
 use serde_json::{json, Value};
 use tine_core::editor_text::{split, HidePolicy};
 use tine_core::model::{BlockDto, Format, PageDto};
-use tine_store::PageId;
+use tine_names::PageId;
 
 use crate::wire::ErrorBody;
 

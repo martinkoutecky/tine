@@ -2,8 +2,8 @@
 //! CM-COUNT): each page's count is the number of blocks its unfiltered Linked
 //! References panel lists ([`crate::query::page_counts`]).
 use crate::store::WholeGraph;
-use tine_core::model::PageKind;
 use tine_core::refs;
+use tine_names::PageKind;
 
 impl WholeGraph {
     /// The counts All pages shows, unfiltered (A14), as `(files, references)`:
@@ -66,7 +66,7 @@ mod tests {
         edit: impl FnOnce(&mut tine_core::PageDto),
     ) -> serde_json::Value {
         let changes = store.subscribe();
-        let id = crate::PageId::from(path);
+        let id = tine_names::PageId::from(path);
         let mut read = store.page(&id).unwrap();
         edit(&mut read.doc);
         crate::test_host_writer::HostWriter::start(store)

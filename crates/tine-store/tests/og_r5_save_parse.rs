@@ -2,7 +2,8 @@
 //! publishes by reparsing the written bytes.
 use std::fs;
 use tine_base::cost_counters;
-use tine_store::{EditKind, PageId, SaveBase, Store};
+use tine_names::PageId;
+use tine_store::{EditKind, SaveBase, Store};
 
 #[test]
 fn ordinary_host_save_plans_two_parses_and_publishes_the_written_tree() {

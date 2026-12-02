@@ -11,11 +11,12 @@ use std::sync::Arc;
 use tine_core::doc::{self, DocBlock};
 use tine_core::html_sanitize::safe_export_url;
 use tine_core::lsdoc::ast::{Block, Inline, Url};
-use tine_core::model::{BlockPreview, Format, PageKind, RefGroup};
+use tine_core::model::{BlockPreview, Format, RefGroup};
 use tine_core::projection::{block_to_bounded_dto, subtree_node_count};
 use tine_core::query::wire_parse::QueryTextDialect;
 use tine_core::refs::block_id;
 use tine_core::{Corpus, CorpusPage};
+use tine_names::PageKind;
 use tine_store::{Area, Store, WholeGraph};
 
 #[path = "render_facets.rs"]

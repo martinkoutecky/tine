@@ -101,7 +101,7 @@ pub(crate) fn file_stem_spelling(
     names: tine_config::FileNameFormat,
 ) -> Option<String> {
     let run = crate::model::org_file_link_stem(node)?;
-    let spelling = crate::model::encode_page_name(to, names);
+    let spelling = tine_names::encode_page_name(to, names);
     let candidate = format!("{}{}{}", &node[..run.start], spelling, &node[run.end..]);
     let reading = |text: &str| {
         let mut block = crate::doc::DocBlock::new(text);
@@ -126,9 +126,8 @@ pub(crate) fn file_stem_spelling(
             crate::reference_evidence::RewriteTarget::FileLink(range)
                 if range == (0..candidate.len()) =>
             {
-                crate::model::org_file_link_stem(&candidate).is_some_and(|stem| {
-                    crate::model::decode_page_name(&candidate[stem], names) == to
-                })
+                crate::model::org_file_link_stem(&candidate)
+                    .is_some_and(|stem| tine_names::decode_page_name(&candidate[stem], names) == to)
             }
             _ => false,
         })

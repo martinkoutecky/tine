@@ -17,7 +17,7 @@ pub(crate) struct RealPageNames {
 
 /// The real-name table with what ranks its twins: the owner of a normalized
 /// name across kinds is the least claimant by
-/// [`crate::model::compare_page_claimants`], the same across-kind order that
+/// [`tine_names::compare_page_claimants`], the same across-kind order that
 /// `resolve` uses (R13 OWN2, I-12). Only this key's claimant bucket is visited;
 /// the configured journals directory is the only setting that ranks (CM SPEC
 /// §2.2), and filename-format ranks play no part.
@@ -50,7 +50,7 @@ impl RealPageOwners {
         &self,
         entries: impl Iterator<Item = &'a PageEntry>,
     ) -> Option<&'a PageEntry> {
-        entries.min_by(|a, b| crate::model::compare_page_claimants(&self.journals_dir, a, b))
+        entries.min_by(|a, b| tine_names::compare_page_claimants(&self.journals_dir, a, b))
     }
     /// Active real-name owners under an identity prefix, in identity order.
     /// O(log P + C) for C matching physical claimants; no document reads.

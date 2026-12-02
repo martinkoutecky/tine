@@ -3,8 +3,9 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use tine_core::model::{BlockDto, Format, PageDto, PageKind};
+use tine_core::model::{BlockDto, Format, PageDto};
 use tine_graph_features::{conflicts, pages};
+use tine_names::PageKind;
 use tine_store::{Area, FaultPoint, OpenOptions, RestoreFile, Store};
 
 /// Renames are the page host's (STEP3 §7): each runs through a host started

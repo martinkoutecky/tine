@@ -21,7 +21,7 @@ fn main() {
     let view = store.whole_graph().unwrap();
     let inventory = view.inventory(tine_store::InventoryScope::All);
     let build_ms = start.elapsed().as_secs_f64() * 1000.0;
-    let id = tine_store::PageId::from("pages/CM bench.md");
+    let id = tine_names::PageId::from("pages/CM bench.md");
     let writer = test_host_writer::HostWriter::start(&store);
     let mut samples = Vec::new();
     for n in 0..21 {

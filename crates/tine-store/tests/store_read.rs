@@ -1,9 +1,9 @@
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 
-use crate::{Area, ChangeKind, Content, OpenOptions, PageId, Refusal, Store, StoreError, Why};
-use tine_core::model::{PageDto, PageKind};
-use tine_names::Resolved;
+use crate::{Area, ChangeKind, Content, OpenOptions, Refusal, Store, StoreError, Why};
+use tine_core::model::PageDto;
+use tine_names::{PageId, PageKind, Resolved};
 
 struct Fixture(std::path::PathBuf);
 

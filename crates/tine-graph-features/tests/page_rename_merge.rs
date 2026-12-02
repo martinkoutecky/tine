@@ -494,7 +494,7 @@ fn merge_keeps_edits_held_pages_have_not_indexed() {
     let host = crate::test_host(&store);
     store.whole_graph().unwrap();
     for rel in ["pages/src.md", "pages/dst.md"] {
-        store.hold_page(&tine_store::PageId::from(rel)).unwrap();
+        store.hold_page(&tine_names::PageId::from(rel)).unwrap();
     }
     fs::write(root.join("pages/src.md"), "- moved\n- source edit\n").unwrap();
     fs::write(root.join("pages/dst.md"), "- kept\n- survivor edit\n").unwrap();

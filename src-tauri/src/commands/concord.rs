@@ -35,7 +35,7 @@ fn ledger_bases(slot: &GraphSlot, winner: &str, conflict: &str) -> Vec<String> {
 fn settle_queue(slot: &GraphSlot, paths: &[&str]) {
     let files: Vec<_> = paths
         .iter()
-        .map(|path| tine_store::FileId::from((*path).to_owned()))
+        .map(|path| tine_names::FileId::from((*path).to_owned()))
         .collect();
     if let Err(error) = slot.conflict_queue.refresh_files(&slot.store, &files) {
         crate::debug::diag_private("conflict-refresh-failed", error.to_string());

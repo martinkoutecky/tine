@@ -10,7 +10,8 @@ use std::path::Path;
 use super::Graph;
 use crate::owner::git_autocommit::{commit_now, Outcome, UNTRACK_MESSAGE};
 use crate::owner::git_pull::{pull, test_hook, Held, PullOutcome, Step};
-use tine_store::{ApplyRefusal, PageId};
+use tine_names::PageId;
+use tine_store::ApplyRefusal;
 
 const A_AT_H: &str = "- one\n  id:: 6512bd43-d9ca-4e3b-9f7a-1a2b3c4d5e6f\n\t- under one\n- two\n";
 

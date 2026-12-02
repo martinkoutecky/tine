@@ -110,7 +110,8 @@ mod tests {
 
     use crate::launch_diag::DiffTrigger;
     use crate::store::{OpenOptions, Store, WatchMode};
-    use crate::{ChangeKind, Origin, PageId, SaveBase, Why};
+    use crate::{ChangeKind, Origin, SaveBase, Why};
+    use tine_names::PageId;
 
     fn temp_root(tag: &str) -> PathBuf {
         let root = crate::test_support::fresh_dir(&format!("tine-{tag}-"));

@@ -545,7 +545,7 @@ mod tests {
             name: name.to_owned(),
             kind: PageKind::Page,
             date_key: None,
-            rel_path: Some(crate::PageId::from(path.to_owned())),
+            rel_path: Some(tine_names::PageId::from(path.to_owned())),
             path: PathBuf::from(format!("/g/{path}")),
         }
     }

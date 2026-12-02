@@ -4,8 +4,8 @@
 
 use std::fs;
 
-use tine_names::Resolved;
-use tine_store::{InventoryScope, PageId, Store, WholeGraph};
+use tine_names::{PageId, Resolved};
+use tine_store::{InventoryScope, Store, WholeGraph};
 
 fn graph(files: &[(&str, &str)]) -> (tempfile::TempDir, Store) {
     let dir = tempfile::tempdir().unwrap();
@@ -402,6 +402,6 @@ fn every_resolver_picks_the_same_first_owner() {
         .expect("the inventory lists the alias");
     assert_eq!(owners[0], PageId::from("pages/a b.md".to_owned()));
     assert_eq!(owners[0], listed[0]);
-    let opened = store.page_named("shared", tine_core::model::PageKind::Page);
+    let opened = store.page_named("shared", tine_names::PageKind::Page);
     assert_eq!(opened.unwrap().unwrap().id, owners[0]);
 }

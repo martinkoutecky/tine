@@ -60,7 +60,8 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{mpsc, Arc, Mutex, Weak};
 use std::time::{Duration, Instant};
-use tine_store::{Change, ChangeKind, FileId, FileRev};
+use tine_names::FileId;
+use tine_store::{Change, ChangeKind, FileRev};
 
 /// Schema of index and pin entries; another schema reads as "no base".
 pub(crate) const LEDGER_SCHEMA: u32 = 1;
