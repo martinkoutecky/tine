@@ -17,7 +17,8 @@ body content.
 
 Native document loads, templates and outline import fold a block when any
 primary `collapsed` row has the value `true`. Primary rows include accepted
-Markdown fold rows after a final quote, and in Org they belong to the head drawer.
+Markdown fold rows after a final quote, and in Org the rows of the property node
+the parser groups at the head.
 This reads the already derived regions. Native property inventories retain the
 parser's top-level declaration order and value spellings for query and ID
 lookup, with the existing recovery for a final quote's author. The first
