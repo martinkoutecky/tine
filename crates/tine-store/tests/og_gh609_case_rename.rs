@@ -1,6 +1,6 @@
 //! GH #609: one rename changes spelling without a second page identity.
 use std::fs;
-use tine_graph_features::pages::{rename_or_merge_page, RenameOutcome};
+use tine_ops::pages::{rename_or_merge_page, RenameOutcome};
 use tine_store::Store;
 
 /// Renames are the page host's (STEP3 §7): each runs through a host started

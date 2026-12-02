@@ -12,9 +12,10 @@
 use crate::state::{GraphSlot, PageHostSlot, NO_PAGE_HOST};
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
-use tine_graph_features::{conflicts, pages};
+use tine_graph_features::conflicts;
 use tine_ops::guide;
 use tine_ops::journals;
+use tine_ops::pages;
 use tine_ops::pdf_graph as pdf;
 use tine_store::{OpenOptions, Store, WatchMode};
 

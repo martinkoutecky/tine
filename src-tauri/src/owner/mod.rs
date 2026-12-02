@@ -13,8 +13,8 @@ use std::path::Path;
 use std::sync::Arc;
 
 use serde_json::Value;
-use tine_graph_features::pages::RenameReport;
 use tine_names::{PageId, PageKind};
+use tine_ops::pages::RenameReport;
 use tine_owner::lease::{Claimed, Lease};
 use tine_owner::verbs::RunVerb;
 use tine_owner::wire::{Drafts, ErrorBody, Request};

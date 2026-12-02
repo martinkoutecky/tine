@@ -119,7 +119,7 @@ jobs:
           npm test
 
       - name: Rust core tests
-        run: cargo test --no-fail-fast -p tine-base -p tine-files -p tine-config -p tine-query -p tine-core -p tine-store -p tine-guide -p tine-graph-features -p tine-ops -p tine-owner
+        run: cargo test --no-fail-fast -p tine-base -p tine-files -p tine-config -p tine-text -p tine-names -p tine-query -p tine-core -p tine-store -p tine-guide -p tine-graph-features -p tine-ops -p tine-owner
 
       # Real TS HostClient against a real native PageHost (builds the tine-store
       # lib-test peer, reusing this job's target). Mandatory: it must not skip.
@@ -222,7 +222,7 @@ jobs:
       # Independent of the frontend and contract steps: their failure still reports these.
       - name: Rust core tests
         if: ${{ !cancelled() }}
-        run: cargo test --no-fail-fast -p tine-base -p tine-files -p tine-config -p tine-query -p tine-core -p tine-store -p tine-guide -p tine-graph-features -p tine-ops -p tine-owner
+        run: cargo test --no-fail-fast -p tine-base -p tine-files -p tine-config -p tine-text -p tine-names -p tine-query -p tine-core -p tine-store -p tine-guide -p tine-graph-features -p tine-ops -p tine-owner
 
       # The storage ledger records each tested volume's filesystem from this output.
       - name: Linux tested volumes (filesystem types for the storage ledger)
@@ -302,7 +302,7 @@ jobs:
       - name: UNC prefix normalization controls (vendored cap-primitives, GH #533)
         run: cargo test --locked --manifest-path vendor/cap-primitives-4.0.2/Cargo.toml --lib removing_extended_prefix_keeps_unc_paths_absolute -- --nocapture
       - name: Windows core and graph-feature tests (including junction filesystem behavior)
-        run: cargo test --no-fail-fast -p tine-base -p tine-files -p tine-config -p tine-query -p tine-core -p tine-store -p tine-guide -p tine-graph-features -p tine-ops -p tine-owner
+        run: cargo test --no-fail-fast -p tine-base -p tine-files -p tine-config -p tine-text -p tine-names -p tine-query -p tine-core -p tine-store -p tine-guide -p tine-graph-features -p tine-ops -p tine-owner
       # The storage ledger records each tested volume's filesystem from this output.
       - name: Windows tested volumes (filesystem types for the storage ledger)
         if: ${{ !cancelled() }}
@@ -346,13 +346,13 @@ jobs:
       # M4 availability measurement (REVIEW-3b-P2b-2 G1): the release rename of 250 and of
       # 1000 referrers must reach its caller inside OPERATION_WAIT; the timings print here.
       - name: Windows release rename availability (250 and 1000 referrers)
-        run: cargo test --release -p tine-graph-features --test integration -- --ignored --exact --nocapture rename_cost::a_250_referrer_rename_completes_inside_the_caller_bound rename_cost::a_thousand_referrer_rename_completes_inside_the_caller_bound
+        run: cargo test --release -p tine-ops --test integration -- --ignored --exact --nocapture rename_cost::a_250_referrer_rename_completes_inside_the_caller_bound rename_cost::a_thousand_referrer_rename_completes_inside_the_caller_bound
       - name: Windows storage timing probes (informational, G1)
         if: ${{ !cancelled() }}
         run: |
           cargo test --release -p tine-store --lib probe_deletion_step_timing -- --ignored --nocapture
           cargo test --release -p tine-store --lib root_binding::tests::l9_measure_per_save_root_checks -- --ignored --exact --nocapture --test-threads=1
-          cargo test --release -p tine-graph-features --test integration rename_cost::probe_rename_wall_time -- --ignored --exact --nocapture
+          cargo test --release -p tine-ops --test integration rename_cost::probe_rename_wall_time -- --ignored --exact --nocapture
       - name: Windows Tauri shell compiles
         run: cargo check -p tine --features custom-protocol
       # Independent of the core step: a core-test failure still reports these.

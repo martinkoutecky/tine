@@ -17,7 +17,8 @@ use tine_core::editor_text::{set_text_with_policy, HidePolicy};
 use tine_core::model::{BlockDto, Format, PageDto};
 use tine_names::PageId;
 use tine_store::{
-    ApplyRefusal, EditKind, HostExpected, HostReadError, Input, Refusal, SaveBase, StoreError, Why,
+    ApplyRefusal, EditKind, HostExpected, HostReadError, Input, Refusal, SaveBase, StoreError,
+    WholeGraph, Why,
 };
 
 use crate::claimants::{named_page, resolve_write_page, Named};
@@ -93,17 +94,21 @@ fn plan_failed(log: Log, error: tine_store::IoError, page: &PageId) -> ErrorBody
     }
 }
 
-/// The page a handle writes: its own page, or the page holding the `id::`.
+/// The page a handle writes in this publication: its own page, or the page
+/// holding the `id::`.
 /// A page name several files claim refuses (`claimants::resolve_write_page`,
 /// CLI-DUPNAME), also when an `id::` names a block on such a page.
-pub(crate) fn handle_page(slot: &impl Binding, handle: &Handle) -> Result<PageId, ErrorBody> {
-    let graph = whole_graph(slot)?;
+pub(crate) fn handle_page(
+    slot: &impl Binding,
+    graph: &WholeGraph,
+    handle: &Handle,
+) -> Result<PageId, ErrorBody> {
     match handle {
-        Handle::At { page, .. } => resolve_write_page(slot, &graph, page),
+        Handle::At { page, .. } => resolve_write_page(slot, graph, page),
         // Graph-wide: an id on two pages is `ambiguous`, never the first match
         // (ambiguous block id).
         Handle::Uuid(uuid) => match graph.block_pages(uuid).as_slice() {
-            [page] => resolve_write_page(slot, &graph, page),
+            [page] => resolve_write_page(slot, graph, page),
             [] => Err(ErrorBody::new(
                 "not-found",
                 format!("no block has id:: {uuid}"),
@@ -382,7 +387,7 @@ pub fn graph_turn(slot: &impl Binding) -> Result<PageTurn<'static>, ErrorBody> {
 /// names in that turn. A name something claims in the caller's view `graph`
 /// comes back at once with no turn: the caller takes that page's own. Else the
 /// command takes the whole graph's turn and resolves the name again in a fresh
-/// view that replaces `graph`, so a command ahead in line that created the page
+/// publication, so a command ahead in line that created the page
 /// (`Foo`) is seen by the one behind it (`foo`): one page, not two ids on two
 /// page turns (a page's turn can only be taken once its name is resolved). The
 /// one behind writes to that page in the graph's turn it holds, which covers
@@ -390,7 +395,7 @@ pub fn graph_turn(slot: &impl Binding) -> Result<PageTurn<'static>, ErrorBody> {
 /// new name, or one created ahead in line, one turn, one more view, two lookups.
 pub(crate) fn creation_turn(
     slot: &impl Binding,
-    graph: &mut tine_store::WholeGraph,
+    graph: &WholeGraph,
     name: &str,
 ) -> Result<(Named, Option<PageTurn<'static>>), ErrorBody> {
     let named = named_page(slot, graph, name);
@@ -398,8 +403,7 @@ pub(crate) fn creation_turn(
         return Ok((named, None));
     }
     let turn = graph_turn(slot)?;
-    *graph = whole_graph(slot)?;
-    Ok((named_page(slot, graph, name), Some(turn)))
+    Ok((named_page(slot, &whole_graph(slot)?, name), Some(turn)))
 }
 
 /// One write: wait for the page's turn, flush, read through the host, compute,
@@ -650,7 +654,7 @@ pub(crate) fn write_page_in_turn(
                     && saved.kind == tine_names::PageKind::Page
                     && !tine_core::refs::same_page(&current.doc.name, &saved.name)
                 {
-                    let follow = tine_graph_features::pages::follow_page_identity(
+                    let follow = tine_ops::pages::follow_page_identity(
                         slot.store(),
                         read.page.as_str(),
                         &current.doc.name,
@@ -787,7 +791,7 @@ pub(crate) fn edit_block(slot: &impl Binding, args: &Value) -> Result<Value, Err
         author_property,
     } = parse(args)?;
     let handle = parse_handle(&text)?;
-    let page = handle_page(slot, &handle)?;
+    let page = handle_page(slot, &whole_graph(slot)?, &handle)?;
     // Clock-only changes leave a visible-text fingerprint unchanged. A
     // full-buffer replacement must therefore carry the read's file revision.
     // Check before flushing drafts or entering the guarded save path, using
@@ -899,14 +903,16 @@ pub(crate) fn move_block(slot: &impl Binding, args: &Value) -> Result<Value, Err
     } = parse(args)?;
     let handle = parse_handle(&text)?;
     let target = parse_handle(&to_text)?;
-    let page = handle_page(slot, &handle)?;
-    if handle_page(slot, &target)? != page {
+    let graph = whole_graph(slot)?;
+    let page = handle_page(slot, &graph, &handle)?;
+    if handle_page(slot, &graph, &target)? != page {
         return Err(refused(
             "cross-page",
             Some(&page),
             "moving a block to another page is not supported yet; both blocks must be on one page",
         ));
     }
+    drop(graph);
     if !matches!(at.as_str(), "under" | "after" | "before") {
         return Err(ErrorBody::new(
             "bad-args",
@@ -1004,7 +1010,7 @@ pub(crate) fn delete_block(slot: &impl Binding, args: &Value) -> Result<Value, E
         yes,
     } = parse(args)?;
     let handle = parse_handle(&text)?;
-    let page = handle_page(slot, &handle)?;
+    let page = handle_page(slot, &whole_graph(slot)?, &handle)?;
     let mut deleted = (String::new(), 0usize);
     let mut removed = (String::new(), 0usize);
     let mut format = Format::Md;

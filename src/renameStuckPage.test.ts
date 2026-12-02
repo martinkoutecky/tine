@@ -149,7 +149,7 @@ it("a rewritten page that cannot be re-read leaves the working set instead of st
 // (`renameWouldChange`, the `rename_would_change` command), so no frontend
 // walker can disagree with the rewrite. The reference cases this test used to
 // pin on a frontend walker are pinned on that answer in Rust
-// (`crates/tine-graph-features/tests/rename_would_change.rs`); here, the
+// (`crates/tine-ops/tests/rename_would_change.rs`); here, the
 // window sends the stuck page's texts as it holds them and follows the answer.
 it.each([true, false])("a stuck page blocks a rename exactly when the rename would rewrite its text (answer %s)", async (changes) => {
   graph("Other");

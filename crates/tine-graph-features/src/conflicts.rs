@@ -1125,7 +1125,7 @@ pub fn resolve_duplicate_journal_day(
 
 /// Merge one stray of a duplicate journal day into the day's canonical file
 /// whole (blocks appended, aliases united) and trash the stray recoverably,
-/// through the file merge [`crate::pages::merge_pages`]. Refuses what
+/// through the file merge [`tine_ops::pages::merge_pages`]. Refuses what
 /// [`duplicate_day_keeper`] refuses, writing nothing. Cost per plan: the
 /// keeper check and the merge.
 pub fn merge_duplicate_journal_day(
@@ -1137,7 +1137,7 @@ pub fn merge_duplicate_journal_day(
     if canonical == stray {
         return Err(same_file());
     }
-    crate::pages::merge_pages_checked(store, host, stray, canonical, || {
+    tine_ops::pages::merge_pages_checked(store, host, stray, canonical, || {
         duplicate_day_keeper(store, canonical, stray)
     })
 }

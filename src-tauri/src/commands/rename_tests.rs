@@ -53,7 +53,7 @@ fn rename_question_preserves_duplicate_stale_and_unindexed_refusal_data() {
 
 #[test]
 fn ordinary_merge_limitations_name_the_failing_input_at_the_window_boundary() {
-    use tine_graph_features::pages;
+    use tine_ops::pages;
     for (source, target, ext, kind, file) in [
         (
             // A clashing `#+END_QUOTE:` directive is a leftover line that
@@ -156,7 +156,7 @@ fn ordinary_merge_limitations_name_the_failing_input_at_the_window_boundary() {
 
 #[test]
 fn indented_sources_merge_through_both_command_entries_with_checks_enforced() {
-    use tine_graph_features::pages;
+    use tine_ops::pages;
     for named in [false, true] {
         for eol in ["\n", "\r\n"] {
             for source in [
@@ -209,7 +209,7 @@ fn indented_sources_merge_through_both_command_entries_with_checks_enforced() {
 
 #[test]
 fn merge_input_trace_failures_keep_their_own_file() {
-    use tine_graph_features::pages::merge_payload::{self, MergePart};
+    use tine_ops::pages::merge_payload::{self, MergePart};
     use tine_store::io_error::RealizationError;
     let root = tempfile::tempdir().unwrap();
     let store = tine_store::Store::open(root.path(), Default::default())
@@ -256,7 +256,7 @@ fn merge_input_trace_failures_keep_their_own_file() {
 
 #[test]
 fn a_merge_refusal_after_flush_saves_pending_edits_but_merges_nothing() {
-    use tine_graph_features::pages;
+    use tine_ops::pages;
     for named in [false, true] {
         let root = tempfile::tempdir().unwrap();
         std::fs::create_dir_all(root.path().join("pages")).unwrap();
@@ -400,7 +400,7 @@ fn unchanged_save_recovery_cost_is_one_page_and_no_graph_walk() {
     assert!(host.quiescent_for_tests());
     tine_base::cost_counters::reset();
     let started = std::time::Instant::now();
-    tine_graph_features::pages::save_page_unchanged(&store, &host, "pages/r.md").unwrap();
+    tine_ops::pages::save_page_unchanged(&store, &host, "pages/r.md").unwrap();
     // Publication returns before draft cleanup. Count through the host's
     // semantic idle boundary; this fixture deliberately has no watcher.
     let deadline = started + std::time::Duration::from_secs(2);
@@ -475,7 +475,7 @@ fn real_merge_refusals_name_the_source_or_survivor_and_preserve_both_files() {
         );
         let data = tempfile::tempdir().unwrap();
         let host = tine_store::PageHost::start_for_tests(&store, data.path()).unwrap();
-        let error = tine_graph_features::pages::merge_pages(&store, &host, &src, &dst).unwrap_err();
+        let error = tine_ops::pages::merge_pages(&store, &host, &src, &dst).unwrap_err();
         let wire = serde_json::to_value(RewriteError::of(error)).unwrap();
         assert_eq!(wire["refused"]["kind"], kind);
         assert_eq!(wire["refused"]["file"], format!("pages/{file}.{ext}"));
@@ -502,15 +502,12 @@ fn stopping_between_the_save_and_repeat_keeps_only_the_ordinary_save() {
         );
         let host =
             tine_store::PageHost::start_for_tests(&store, std::path::Path::new(&data)).unwrap();
-        assert!(
-            tine_graph_features::pages::save_page_unchanged(&store, &host, "pages/missing.md")
-                .is_err()
-        );
+        assert!(tine_ops::pages::save_page_unchanged(&store, &host, "pages/missing.md").is_err());
         assert_eq!(
             std::fs::read_to_string(std::path::Path::new(&root).join("pages/r.md")).unwrap(),
             "- tags:: [[Old]]\n"
         );
-        tine_graph_features::pages::save_page_unchanged(&store, &host, "pages/r.md").unwrap();
+        tine_ops::pages::save_page_unchanged(&store, &host, "pages/r.md").unwrap();
         println!("CM_SAVE_GAP_PUBLISHED");
         std::io::stdout().flush().unwrap();
         // The parent kills this process before the second operation starts.
@@ -639,7 +636,7 @@ fn rewrite_boundary_reports_internal_merge_writer_faults_as_tines_failed_check()
 
 #[test]
 fn explicit_unchanged_save_then_rename_or_merge_has_exact_ordinary_save_then_rename_bytes() {
-    use tine_graph_features::pages;
+    use tine_ops::pages;
     for merge in [false, true] {
         for eol in ["\n", "\r\n"] {
             let root = tempfile::tempdir().unwrap();
@@ -731,22 +728,19 @@ fn a_failed_config_write_after_the_files_moved_reaches_the_window_as_the_rename(
     let logseq = dir.join("logseq");
     std::fs::set_permissions(&logseq, std::fs::Permissions::from_mode(0o555)).unwrap();
     let writable = std::fs::write(logseq.join("probe"), "x").is_ok();
-    let answer = window_answer(tine_graph_features::pages::rename_page_as(
+    let answer = window_answer(tine_ops::pages::rename_page_as(
         &store,
         &host,
         "Start",
         "Begin",
         None,
-        tine_graph_features::pages::RenameChoice::Rename,
+        tine_ops::pages::RenameChoice::Rename,
         &[],
     ));
     std::fs::set_permissions(&logseq, std::fs::Permissions::from_mode(0o755)).unwrap();
     assert!(!writable, "the injected failure needs a non-root user");
     let report = answer.expect("the window is told the rename happened");
-    assert_eq!(
-        report.outcome,
-        tine_graph_features::pages::RenameOutcome::Renamed
-    );
+    assert_eq!(report.outcome, tine_ops::pages::RenameOutcome::Renamed);
     assert!(
         report
             .config_skipped
@@ -798,13 +792,13 @@ fn a_rename_refused_for_an_unreadable_config_reaches_the_window_as_its_wire_fami
     store.whole_graph().unwrap();
     let app_data = tempfile::tempdir().unwrap();
     let host = tine_store::PageHost::start_for_tests(&store, app_data.path()).unwrap();
-    let refused = window_answer(tine_graph_features::pages::rename_page_as(
+    let refused = window_answer(tine_ops::pages::rename_page_as(
         &store,
         &host,
         "Start",
         "Begin",
         None,
-        tine_graph_features::pages::RenameChoice::Rename,
+        tine_ops::pages::RenameChoice::Rename,
         &[],
     ))
     .expect_err("a read-only graph refuses the rename");

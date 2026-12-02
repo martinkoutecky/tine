@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 
 use super::*;
 
-#[path = "../../../../crates/tine-graph-features/tests/cm_favorites_shared.rs"]
+#[path = "../../../../crates/tine-ops/tests/cm_favorites_shared.rs"]
 mod shared;
 
 /// An owner test graph holding only the scenario's files.

@@ -82,14 +82,8 @@ pub(crate) fn delete(
             }
             _ => None,
         };
-        let operation = tine_graph_features::pages::delete_page_expected(
-            store,
-            host,
-            session,
-            name,
-            kind,
-            expected_path,
-        )?;
+        let operation =
+            tine_ops::pages::delete_page_expected(store, host, session, name, kind, expected_path)?;
         // Finding B: `Applied` once the deletion's own save published it;
         // `Pending` when it cannot publish without the user. The index
         // publication is the window's barrier, waited for here.

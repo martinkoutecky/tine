@@ -87,56 +87,17 @@ mod c3s_sync_copy_base;
 #[path = "c3w_keep_both_ids.rs"]
 mod c3w_keep_both_ids;
 
-#[path = "c3w_rename_refs.rs"]
-mod c3w_rename_refs;
-#[path = "cm_rename_bytes.rs"]
-mod cm_rename_bytes;
-#[path = "rename_report_identities.rs"]
-mod rename_report_identities;
-#[path = "rename_would_change.rs"]
-mod rename_would_change;
-
-#[path = "cm_merge_rules.rs"]
-mod cm_merge_rules;
-
-#[path = "cm_helper_native_crash.rs"]
-mod cm_helper_native_crash;
-#[path = "cm_helper_preview_cost.rs"]
-mod cm_helper_preview_cost;
-#[path = "cm_rename_helpers.rs"]
-mod cm_rename_helpers;
-
-#[path = "cm_merge_o6.rs"]
-mod cm_merge_o6;
-
-#[path = "cm_operation_cost.rs"]
-mod cm_operation_cost;
-
 #[path = "cm_conformance_names.rs"]
 mod cm_conformance_names;
 
-#[path = "cm_alias_merge.rs"]
-mod cm_alias_merge;
-
-#[path = "cm_favorites_rename.rs"]
-mod cm_favorites_rename;
 #[path = "cm_keys_publish.rs"]
 mod cm_keys_publish;
 
 #[path = "cm_conformance_published.rs"]
 mod cm_conformance_published;
 
-#[path = "c3w_rename_unreadable.rs"]
-mod c3w_rename_unreadable;
-
 #[path = "c3w_union_pre.rs"]
 mod c3w_union_pre;
-
-#[path = "c3y_alias_separator.rs"]
-mod c3y_alias_separator;
-
-#[path = "c3y_long_names.rs"]
-mod c3y_long_names;
 
 #[path = "client.rs"]
 mod client;
@@ -180,20 +141,11 @@ mod graph_verification;
 #[path = "guide_host_op.rs"]
 mod guide_host_op;
 
-#[path = "home_rename.rs"]
-mod home_rename;
-
-#[path = "host_moves.rs"]
-mod host_moves;
-
 #[path = "host_op_conflicts.rs"]
 mod host_op_conflicts;
 
 #[path = "swap_conflict_copy.rs"]
 mod swap_conflict_copy;
-
-#[path = "i04_roundtrip.rs"]
-mod i04_roundtrip;
 
 #[path = "i12_single_definitions.rs"]
 mod i12_single_definitions;
@@ -236,14 +188,6 @@ mod live_home;
 #[path = "og_c5_p2_bad_file.rs"]
 mod og_c5_p2_bad_file;
 
-#[path = "og_c5_p2_merge_rename.rs"]
-mod og_c5_p2_merge_rename;
-
-mod merge_generated;
-#[path = "merge_keeps_aliases.rs"]
-mod merge_keeps_aliases;
-mod merge_text_trace;
-
 #[path = "og_dupal2_format.rs"]
 mod og_dupal2_format;
 
@@ -265,34 +209,11 @@ mod og_r_print_cost;
 #[path = "og_r_render.rs"]
 mod og_r_render;
 
-#[path = "operation_claims_keep_rows.rs"]
-mod operation_claims_keep_rows;
-
-#[path = "os_handoff.rs"]
-mod os_handoff;
-
 #[path = "page_case_alias.rs"]
 mod page_case_alias;
 
-#[path = "page_delete_missing.rs"]
-mod page_delete_missing;
-
 #[path = "page_delete_twin.rs"]
 mod page_delete_twin;
-
-#[path = "page_op_walks.rs"]
-mod page_op_walks;
-
-#[path = "page_rename_identity.rs"]
-mod page_rename_identity;
-#[path = "page_rename_subfolder.rs"]
-mod page_rename_subfolder;
-
-#[path = "page_rename_merge.rs"]
-mod page_rename_merge;
-
-#[path = "page_rename_touched.rs"]
-mod page_rename_touched;
 
 #[path = "pdf_area_lifecycle.rs"]
 mod pdf_area_lifecycle;
@@ -333,23 +254,8 @@ mod share_cost;
 #[path = "share_selector.rs"]
 mod share_selector;
 
-#[path = "rename_cost.rs"]
-mod rename_cost;
-
-#[path = "rename_io.rs"]
-mod rename_io;
-
-#[path = "rename_marker_quarantine.rs"]
-mod rename_marker_quarantine;
-
-#[path = "rescue_identity.rs"]
-mod rescue_identity;
-
 #[path = "retained_host.rs"]
 mod retained_host;
-
-#[path = "retained_over_running_rename.rs"]
-mod retained_over_running_rename;
 
 #[path = "sheets_export.rs"]
 mod sheets_export;
@@ -359,9 +265,6 @@ mod sheets_export_chrome;
 
 #[path = "transport_flows.rs"]
 mod transport_flows;
-
-#[path = "org_link_spans_in_tags.rs"]
-mod org_link_spans_in_tags;
 
 #[path = "write_deciding_views.rs"]
 mod write_deciding_views;

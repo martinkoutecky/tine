@@ -79,9 +79,8 @@ pub fn set_default_home_page(store: &Store, name: Option<&str>) -> io::Result<()
 /// `config.edn`: the ONE answer for `:default-home`, `:favorites` and
 /// `:tine/favorites-page` after it (CM step 2, census Q12). `write` is the
 /// guarded replacement `(id, base rev, bytes)` when anything moved.
-/// Public for the page rename, which consumes `write` in its own transaction.
 #[derive(Debug, Default)]
-pub struct ConfigAfterRename {
+pub(crate) struct ConfigAfterRename {
     pub write: Option<(FileId, FileRev, Vec<u8>)>,
     /// The new home name, when home moved.
     pub home: Option<String>,
@@ -164,7 +163,7 @@ pub(crate) fn favorites_after_rename(
 /// file unchanged and is reported in `skipped` ("pages done, settings not
 /// updated"); it never blocks the rename (refusal scenario: external-editor
 /// race / sync delivery, docs/contracts/config-live-reload.md).
-pub fn config_after_rename(
+pub(crate) fn config_after_rename(
     store: &Store,
     home_renamed: &dyn Fn(&str) -> Option<String>,
     renamed: &dyn Fn(&str) -> Option<String>,

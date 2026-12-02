@@ -36,7 +36,7 @@ pub(crate) fn create_named_page(slot: &impl Binding, args: &Value) -> Result<Val
     // Created under the whole graph's turn, in which the name is resolved again:
     // of two spellings of one new page the second finds the first (`page-exists`).
     let (Named::New(id), Some(turn)) =
-        write::creation_turn(slot, &mut whole_graph(slot)?, args.name.trim())?
+        write::creation_turn(slot, &whole_graph(slot)?, args.name.trim())?
     else {
         return Err(refused(
             "page-exists",
@@ -264,32 +264,23 @@ pub(crate) fn rename_named_page(slot: &impl Binding, args: &Value) -> Result<Val
         .map_or(tine_names::PageKind::Page, |parsed| parsed.doc.kind);
     let new = args.new.trim();
     let path = page.as_ref().map(PageId::as_str);
-    let notify = |report: &tine_graph_features::pages::RenameReport| {
+    let notify = |report: &tine_ops::pages::RenameReport| {
         slot.renamed(&old, new, path, kind, report);
     };
     let report = slot
         .with_host(|host| {
-            tine_graph_features::pages::rename_or_merge_page(
-                slot.store(),
-                host,
-                typed,
-                new,
-                path,
-                None,
-                &[],
-            )
+            tine_ops::pages::rename_or_merge_page(slot.store(), host, typed, new, path, None, &[])
         })?
         .map_err(|e| {
             let mut body = ErrorBody::new("uncertain", e.to_string(), false);
-            if let Some(report) = tine_graph_features::pages::RenameReport::applied_before_error(&e)
-            {
+            if let Some(report) = tine_ops::pages::RenameReport::applied_before_error(&e) {
                 notify(report);
                 body.detail = Some(json!({"admitted":true,"page":path,"report":report}));
-            } else if let Some(blocked) = tine_graph_features::pages::RenameBlocked::of(&e) {
+            } else if let Some(blocked) = tine_ops::pages::RenameBlocked::of(&e) {
                 // The planner's refusal, before any write (O4, O5): no dialog
                 // here, so a held destination is refused, never merged.
                 return rename_refused(blocked, page.as_ref());
-            } else if let Some(blocked) = tine_graph_features::pages::RewriteBlocked::of(&e) {
+            } else if let Some(blocked) = tine_ops::pages::RewriteBlocked::of(&e) {
                 return refused(
                     "rename-refused",
                     page.as_ref(),
@@ -333,11 +324,8 @@ pub(crate) fn rename_named_page(slot: &impl Binding, args: &Value) -> Result<Val
 /// alias another page declares) is `page-exists`; every other model refusal
 /// (no such page, a day, the page's own namespace, conflict markers) is
 /// `rename-refused`, with the model's message.
-fn rename_refused(
-    blocked: &tine_graph_features::pages::RenameBlocked,
-    page: Option<&PageId>,
-) -> ErrorBody {
-    use tine_graph_features::pages::RenameBlocked as B;
+fn rename_refused(blocked: &tine_ops::pages::RenameBlocked, page: Option<&PageId>) -> ErrorBody {
+    use tine_ops::pages::RenameBlocked as B;
     let (reason, message) = match blocked {
         B::Taken { .. } => ("page-exists", blocked.to_string()),
         B::FileTaken { .. } | B::AliasHeld { .. } | B::Capture { .. } | B::Contested { .. } => {
@@ -364,7 +352,7 @@ pub(crate) fn block_reference(
 ) -> Result<Value, ErrorBody> {
     let args: RefArgs = parse(args)?;
     let handle = parse_handle(&args.handle)?;
-    let page = write::handle_page(slot, &handle)?;
+    let page = write::handle_page(slot, &whole_graph(slot)?, &handle)?;
     let mut uuid = String::new();
     let mut reply = write::write_page(
         slot,

@@ -9,8 +9,8 @@ license.workspace = true
 doctest = false
 
 [features]
-# Test helpers over tine-store's test-faults surface (for example
-# `pages::rename_page_expected`); never enabled by a production build.
+# Test helpers over tine-store's test-faults surface; never enabled by a
+# production build.
 test-faults = ["tine-base/test-faults", "tine-store/test-faults"]
 
 [dependencies]
