@@ -1,3 +1,4 @@
+import { imeOwnsKey } from "../shortcutKey";
 import { t } from "../i18n";
 import { DialogActions } from "./DialogActions";
 import { stepMonth } from "./primitives";
@@ -199,7 +200,7 @@ function Picker(props: { bid: string; which: DatePickerTarget; x: number; y: num
       <div ref={root} class="date-picker" style={{ left: `${left()}px`, top: `${top()}px` }} onClick={(e) => e.stopPropagation()}
         role="dialog" aria-label={t("date-date-picker-choose-date", { value1: label() })}
         onKeyDown={(e) => {
-          if (e.isComposing || e.keyCode === 229) return;
+          if (imeOwnsKey(e)) return;
           if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); return; }
           if (e.key === "Enter" && !(e.target as HTMLElement).matches("button:not(.dp-cell), select")) {
             e.preventDefault(); e.stopPropagation();

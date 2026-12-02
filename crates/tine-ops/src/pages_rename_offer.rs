@@ -7,11 +7,11 @@ use std::io;
 use tine_store::io_error::load_error;
 
 use tine_names::PageId;
-use tine_store::{PageHost, Store};
+use tine_store::{PageHost, Store, WholeGraph};
 
 use super::rename_helpers::{self, AliasEdit, Effect, TagUnion};
 use super::rename_plan::{name_of, plan_released_rename, plan_rename, RenameBlocked, RenameChoice};
-use super::{error, existing, rename_page_after_inventory, RenameReport};
+use super::{error, existing, rename_page_after_inventory, rewrite_target, RenameReport};
 
 /// What renaming `old` to `new` asks of the user, decided by the rename's own
 /// planner (one guard: the dialog never re-derives it). See [`RenameOffer`].
@@ -62,10 +62,7 @@ pub fn rename_offer(
     Ok(match blocked {
         RenameBlocked::Taken { into } => {
             let (name, journal) = entry(&into).unwrap_or_else(|| (new.to_owned(), false));
-            let source = existing(graph.resolve(old, false))
-                .into_iter()
-                .find(|id| expected_path.is_none_or(|path| id.as_str() == path));
-            let tags = match source {
+            let tags = match offer_source(&graph, old, expected_path)? {
                 Some(source) => {
                     rename_helpers::tag_union(store, &PageId::from(into.clone()), &source)?
                 }
@@ -88,6 +85,13 @@ pub fn rename_offer(
             reason: refused,
         },
     })
+}
+
+fn offer_source(graph: &WholeGraph, old: &str, path: Option<&str>) -> io::Result<Option<PageId>> {
+    match path {
+        Some(path) if path.trim().is_empty() => Ok(None),
+        _ => rewrite_target(graph.resolve(old, false), path),
+    }
 }
 
 /// The rename question's answer ([`rename_offer`]), serialized for the
@@ -288,9 +292,7 @@ fn alias_dialog(
         tine_names::Resolved::Alias { owners, .. } => owners,
         _ => Vec::new(),
     };
-    let source_id = existing(graph.resolve(old, false))
-        .into_iter()
-        .find(|id| expected_path.is_none_or(|path| id.as_str() == path));
+    let source_id = offer_source(graph, old, expected_path)?;
     let source = match &source_id {
         Some(id) => dialog_page(graph, id),
         None => DialogPage {

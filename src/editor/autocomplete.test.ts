@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, type MockInstance } from "vitest";
 import hljs from "highlight.js/lib/common";
+import { autoPairInsertOnInput } from "./autopair";
 import {
   COMMANDS,
   ADVANCED_BLOCK_COMMANDS,
@@ -9,7 +10,6 @@ import {
   applyCompletion,
   completionReplacementEnd,
   withRefCompletionSpace,
-  autoPairEdit,
   fullWidthRefReplace,
   pageInsert,
   tagInsert,
@@ -44,41 +44,6 @@ it("keeps Unicode command input active and matches localized < labels (GH #107)"
   } finally { await setActiveLocale("en"); }
 });
 
-describe("autoPairEdit (OG-style [[ ]] auto-pairing)", () => {
-  // `value`/`caret` are the POST-input textarea state; `typed` is the char.
-  it("auto-closes [[ → [[]] with caret left between", () => {
-    // user typed the 2nd '[' so value is "[[" caret 2
-    expect(autoPairEdit("[[", 2, "[")).toEqual({ value: "[[]]", caret: 2 });
-  });
-
-  it("auto-closes [[ mid-text", () => {
-    // "see [[" caret 6
-    expect(autoPairEdit("see [[", 6, "[")).toEqual({ value: "see [[]]", caret: 6 });
-  });
-
-  it("does NOT auto-close a lone [ (first bracket)", () => {
-    expect(autoPairEdit("a[", 2, "[")).toBeNull();
-  });
-
-  it("does NOT auto-close when a ] already follows (editing inside an existing ref)", () => {
-    // caret between the brackets of "[[]]" then typed '[' → "[[[]]" — guard off
-    expect(autoPairEdit("[[[]]", 3, "[")).toBeNull();
-  });
-
-  it("types THROUGH a ] typed right before an existing ] (no doubling)", () => {
-    // "[[Foo]]" caret 5, user types ']' → browser yields "[[Foo]]]" caret 6
-    expect(autoPairEdit("[[Foo]]]", 6, "]")).toEqual({ value: "[[Foo]]", caret: 6 });
-  });
-
-  it("type-through is idempotent over a full manual ]] close", () => {
-    // second ']' keystroke: "[[Foo]]" caret 6 → browser "[[Foo]]]" caret 7
-    expect(autoPairEdit("[[Foo]]]", 7, "]")).toEqual({ value: "[[Foo]]", caret: 7 });
-  });
-
-  it("leaves a literal ] alone when no ] follows", () => {
-    expect(autoPairEdit("a]", 2, "]")).toBeNull();
-  });
-});
 
 describe("fullWidthRefReplace (Chinese IME full-width page refs)", () => {
   it("normalizes block references and preserves surrounding text", () => {
@@ -109,9 +74,9 @@ describe("fullWidthRefReplace (Chinese IME full-width page refs)", () => {
     expect(fullWidthRefReplace("a【", 2)).toBeNull();
   });
 
-  it("leaves the existing ASCII [[ path to autoPairEdit", () => {
+  it("leaves the existing ASCII [[ path to the pairing rule", () => {
     expect(fullWidthRefReplace("[[", 2)).toBeNull();
-    expect(autoPairEdit("[[", 2, "[")).toEqual({ value: "[[]]", caret: 2 });
+    expect(autoPairInsertOnInput("[[", 2, "[", false)).toEqual({ value: "[[]]", caret: 2 });
   });
 });
 

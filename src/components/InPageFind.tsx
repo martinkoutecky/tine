@@ -1,3 +1,4 @@
+import { imeOwnsKey } from "../shortcutKey";
 import { t } from "../i18n";
 import { For, Show, createEffect, createSignal, on, onCleanup, onMount, type JSX } from "solid-js";
 import {
@@ -70,7 +71,7 @@ export function InPageFind(): JSX.Element {
     queueMicrotask(() => (open ? replaceEl : inputEl)?.focus());
   };
   const escapeKey = (e: KeyboardEvent) => {
-    if (e.isComposing || e.keyCode === 229) return;
+    if (imeOwnsKey(e)) return;
     if (dismissTopTransient("escape")) e.preventDefault();
   };
   const closeFind = () => {
@@ -229,7 +230,7 @@ export function InPageFind(): JSX.Element {
               onInput={(e) => setInPageReplaceText(e.currentTarget.value)}
               onKeyDown={(e) => {
                 if (e.key === "Enter") {
-                  if (e.isComposing || e.keyCode === 229) return;
+                  if (imeOwnsKey(e)) return;
                   e.preventDefault();
                   if (e.ctrlKey || e.metaKey) replaceAll();
                   else replaceOne();

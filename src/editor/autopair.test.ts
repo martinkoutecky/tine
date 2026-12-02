@@ -142,6 +142,42 @@ describe("autoPairInsertOnInput — double-open composes with [[ / (( / {{", () 
   });
 });
 
+describe("autoPairInsertOnInput (OG-style [[ ]] auto-pairing)", () => {
+  // `value`/`caret` are the POST-input textarea state; `typed` is the char.
+  it("auto-closes [[ → [[]] with caret left between", () => {
+    // user typed the 2nd '[' so value is "[[" caret 2
+    expect(autoPairInsertOnInput("[[", 2, "[", false)).toEqual({ value: "[[]]", caret: 2 });
+  });
+
+  it("auto-closes [[ mid-text", () => {
+    // "see [[" caret 6
+    expect(autoPairInsertOnInput("see [[", 6, "[", false)).toEqual({ value: "see [[]]", caret: 6 });
+  });
+
+  it("does NOT auto-close a lone [ (first bracket)", () => {
+    expect(autoPairInsertOnInput("a[", 2, "[", false)).toBeNull();
+  });
+
+  it("does NOT auto-close when a ] already follows (editing inside an existing ref)", () => {
+    // caret between the brackets of "[[]]" then typed '[' → "[[[]]" — guard off
+    expect(autoPairInsertOnInput("[[[]]", 3, "[", false)).toBeNull();
+  });
+
+  it("types THROUGH a ] typed right before an existing ] (no doubling)", () => {
+    // "[[Foo]]" caret 5, user types ']' → browser yields "[[Foo]]]" caret 6
+    expect(autoPairInsertOnInput("[[Foo]]]", 6, "]", false)).toEqual({ value: "[[Foo]]", caret: 6 });
+  });
+
+  it("type-through is idempotent over a full manual ]] close", () => {
+    // second ']' keystroke: "[[Foo]]" caret 6 → browser "[[Foo]]]" caret 7
+    expect(autoPairInsertOnInput("[[Foo]]]", 7, "]", false)).toEqual({ value: "[[Foo]]", caret: 7 });
+  });
+
+  it("leaves a literal ] alone when no ] follows", () => {
+    expect(autoPairInsertOnInput("a]", 2, "]", false)).toBeNull();
+  });
+});
+
 describe("wrapSelectionEdit", () => {
   it("wraps full-width selection openers with ASCII brackets and parentheses", () => {
     expect(wrapSelectionEdit("hello", 1, 4, "（")).toEqual({ text: "h(ell)o", start: 2, end: 5 });

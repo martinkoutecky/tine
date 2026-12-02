@@ -1,4 +1,4 @@
-import { shortcutKey } from "../shortcutKey";
+import { imeOwnsKey, shortcutKey } from "../shortcutKey";
 import { createMembershipResource } from "../resultMembership";
 import { createSearchResultRows } from "../searchResultRows";
 import {
@@ -1037,7 +1037,7 @@ export function QueryWorkspace(props: QueryWorkspaceProps): JSX.Element {
   // Roving focus keeps real buttons accessible in every presentation, including
   // tables and boards. Read displayed rows so section order stays authoritative.
   const resultKeyDown = (event: KeyboardEvent) => {
-    if (event.isComposing || event.keyCode === 229) return;
+    if (imeOwnsKey(event)) return;
     const target = event.target as HTMLElement;
     const fromInput = target === sourceInput;
     const key = target.dataset.queryResult;
