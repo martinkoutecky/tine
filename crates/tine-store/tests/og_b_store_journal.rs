@@ -52,7 +52,8 @@ fn absent_journal_proposals_share_the_path_rule() {
         "I-12: Store::journal_id proposes through the names owner"
     );
     assert!(
-        resolve.contains("Resolved::absent("),
-        "I-12: WholeGraph::resolve proposes through the names owner"
+        resolve.contains("tine_names::resolve_name(")
+            && names.contains("id: proposed_for_lookup(config, format, lookup)"),
+        "I-12: WholeGraph uses the names resolver, which shares the absent proposal"
     );
 }

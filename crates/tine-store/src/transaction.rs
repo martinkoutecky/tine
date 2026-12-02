@@ -1024,7 +1024,7 @@ impl<'a> PagePlan<'a> {
             ClaimStage::Transaction { .. } if source.is_none() => {
                 graph.find_entry(&entry.name, entry.kind)
             }
-            _ => self.store.move_claimant(&entry.name, entry.kind),
+            _ => self.store.indexed_claimant(&entry.name, entry.kind, None),
         };
         let twin = claimant
             .map(|existing| existing.path)

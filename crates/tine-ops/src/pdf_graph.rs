@@ -718,14 +718,12 @@ pub fn write_highlights(
     // The writer's Flush contract before anything is written: an operation
     // with nothing to write saves the pages' unsaved input.
     let flush = || Ok(None);
-    let unsaved = tine_store::host_write::unsaved;
     tine_store::host_write::operation(
         host,
         Input::Flush,
         &pages,
         PAGE_UPDATE,
         PAGE_CHANGED,
-        unsaved,
         flush,
     )?;
     let (merged, old) = retry_on_conflict(SIDECAR_CHANGED, || {
@@ -781,7 +779,6 @@ pub fn write_highlights(
             &pages,
             PAGE_UPDATE,
             PAGE_CHANGED,
-            unsaved,
             plan,
         )
         .inspect_err(|_| {

@@ -18,22 +18,24 @@ impl Store {
     /// Use the latest published identity index for a move or a creating host save.
     /// Before the first publication, live discovery still supplies the index;
     /// never wait for the load worker while holding the transaction writer lock.
-    pub(crate) fn move_claimant(&self, name: &str, kind: PageKind) -> Option<PageEntry> {
+    /// An exact day restricts a shared journal label to its day's files.
+    pub(crate) fn indexed_claimant(
+        &self,
+        name: &str,
+        kind: PageKind,
+        day: Option<Day>,
+    ) -> Option<PageEntry> {
+        let holds = |entry: &PageEntry| day.is_none_or(|day| entry.date_key == Some(day.0));
         if let Some(snapshot) = self.changes.snapshot.read().unwrap().as_ref() {
             return name_claimants(&snapshot.claimants, name, kind)
-                .first()
+                .iter()
+                .find(|entry| holds(entry))
                 .cloned();
         }
-        self.graph.find_entry(name, kind)
-    }
-
-    /// Every journal-kind claimant of the day title `title`, in claimant
-    /// order: the published names, or the live index before a view exists.
-    pub(crate) fn day_claimants(&self, title: &str) -> Vec<PageEntry> {
-        if let Some(snapshot) = self.changes.snapshot.read().unwrap().as_ref() {
-            return name_claimants(&snapshot.claimants, title, PageKind::Journal).to_vec();
-        }
-        self.graph.find_claimants(title, PageKind::Journal)
+        self.graph
+            .find_claimants(name, kind)
+            .into_iter()
+            .find(holds)
     }
 
     /// Whether `entry`, read by path, is the winning claimant of its name
