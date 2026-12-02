@@ -12,7 +12,7 @@ it.each([2000,10000])("ordinary save IPC on %i pages", async (pages) => {
  const counts = Object.fromEntries(entries.map((_,i)=>[`00000000-0000-4000-8000-${String(i).padStart(12,"0")}`,1]));
  const inventory = {rev:"1",entries};
  const names = vi.spyOn(backend(),"pageInventory").mockResolvedValue(inventory);
- const refs = vi.spyOn(backend(),"getBlockRefCounts").mockResolvedValue(counts);
+ const refs = vi.spyOn(backend(),"getBlockRefCounts").mockResolvedValue({ rev: "0", counts });
  installPageIndex(); bumpGraphEpoch(); blockRefCount("body");
  await vi.waitFor(()=>expect(names.mock.calls.length).toBeGreaterThan(0));
  await vi.waitFor(()=>expect(refs.mock.calls.length).toBeGreaterThan(0));

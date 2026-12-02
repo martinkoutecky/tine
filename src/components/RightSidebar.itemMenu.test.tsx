@@ -46,7 +46,7 @@ function mount() {
   });
   vi.spyOn(backend(), "getBacklinks").mockResolvedValue([]);
   vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue([]);
-  vi.spyOn(backend(), "getBlockRefCounts").mockResolvedValue({});
+  vi.spyOn(backend(), "getBlockRefCounts").mockResolvedValue({ rev: "0", counts: {} });
   const root = document.createElement("div");
   document.body.appendChild(root);
   return { root, dispose: render(() => <RightSidebar />, root) };

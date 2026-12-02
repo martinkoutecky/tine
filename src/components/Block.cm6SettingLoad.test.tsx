@@ -30,7 +30,7 @@ beforeEach(() => {
   vi.spyOn(backend(), "setAppBool").mockResolvedValue();
   vi.spyOn(backend(), "getBacklinks").mockResolvedValue([]);
   vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue([]);
-  vi.spyOn(backend(), "getBlockRefCounts").mockResolvedValue({});
+  vi.spyOn(backend(), "getBlockRefCounts").mockResolvedValue({ rev: "0", counts: {} });
 });
 
 afterEach(async () => {

@@ -1,12 +1,12 @@
 /** Which command a key names: the chord a key event normalizes to and the merged binding table (defaults plus
  * config overrides) it is matched against. The window's global dispatcher (src/keybindings.ts) and the editors' key
  * handlers resolve keys through this one table, so every listed command is remappable from config.edn. The
- * dispatcher's ladder (which handler a key goes to) is still in src/keybindings.ts. */
+ * dispatcher's ladder (which handler a key goes to) is src/actions/dispatch.ts. */
 import { shortcutKey } from "../shortcutKey";
 import { bindingAlternatives, type ShortcutBinding } from "../shortcutBindings";
 import { browserPlatform } from "../browserPlatform";
 
-const isMac = typeof navigator !== "undefined" && browserPlatform("", navigator.platform).macKeyboard;
+export const isMac = typeof navigator !== "undefined" && browserPlatform("", navigator.platform).macKeyboard;
 
 export interface Chord {
   mod: boolean;

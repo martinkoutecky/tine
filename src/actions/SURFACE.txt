@@ -1,4 +1,3 @@
-Chord  # why: a key event's normalized chord; the dispatcher's ladder in src/keybindings.ts reads it until it joins src/actions; batch-crate-wactions-3
 OutlineSelectionTarget
 blankOutlineSelection
 cellIsInLegacyRange  # why: which grid cells draw as a range, accepting unscoped selections; moved from src/sheet/selection.ts beside the cell selection; batch-crate-wactions-2b
@@ -6,21 +5,19 @@ cellIsInRange  # why: which grid cells draw as inside the selected range; moved 
 cellIsSelected  # why: which grid cell draws as the focused cell; moved from src/sheet/selection.ts; batch-crate-wactions-2b
 cellOwner  # why: the edit owner key of a cell, whose edits keep the cell selection; moved from src/sheet/selection.ts; batch-crate-wactions-2b
 cellSel  # why: which grid cells are selected, moved from src/sheet/selection.ts beside the block selection; batch-crate-wactions-2
-chordEq  # why: chord equality for the dispatcher's sequence match in src/keybindings.ts, until the ladder joins src/actions; batch-crate-wactions-3
 clearCellSelection  # why: clears the cell selection; the sheet's clears call it; batch-crate-wactions-2
 clearSelection
 cycleSelectionTasks
 deleteSelection
 editorCommandFor  # why: which editor command a key names, for the two editors and the grid's cell keys; moved from src/keybindings.ts; batch-crate-wactions-3
 eventToBindingString  # why: names a key event as a binding string for the shortcut recorder; moved from src/keybindings.ts; batch-crate-wactions-3
-eventToChord  # why: a key event's normalized chord; the dispatcher's ladder in src/keybindings.ts reads it until it joins src/actions; batch-crate-wactions-3
 expandBlockSelection
 extendSelectionTo
 hasSelection
 headingTargets  # why: the one answer to which blocks a heading command acts on, for the command and the context menu; batch-crate-wactions-1
 indentSelection
 installBindings  # why: replaces the binding table and returns the global dispatch list; the shell installs its commands with it; batch-crate-wactions-3
-isModifierKey  # why: a bare modifier press; the dispatcher's ladder in src/keybindings.ts reads it until it joins src/actions; batch-crate-wactions-3
+installDispatch  # why: registers the key, paste and gesture ladder on every window with the shell's handlers; moved from src/keybindings.ts; batch-crate-wactions-3b
 isPermittedTabGesture  # why: a bare Tab the editors own; moved from src/keybindings.ts; batch-crate-wactions-3
 isSelected
 isTabLikeEvent  # why: a Tab press by key or code; moved from src/keybindings.ts; batch-crate-wactions-3
@@ -33,7 +30,6 @@ outdentSelection
 outlinedGridSelectionId  # why: the grid block the block selection last started on, moved from src/sheet/selection.ts; batch-crate-wactions-2
 ownSelectionSurface
 paneSurface  # why: the one spelling of the selection surface key of a pane's outline; batch-crate-wactions-1
-releaseSuperKey  # why: the Super key's held state ends (window blur); the dispatcher's listeners call it; batch-crate-wactions-3
 replaceCellSelection  # why: re-anchors the cell selection after a sort without a transition (sheet rebase); batch-crate-wactions-2
 resetCellSelection  # why: graph-switch reset of the cell selection and the outlined grid; batch-crate-wactions-2
 selectBlock
@@ -43,8 +39,8 @@ selectedIds
 selectionClaim
 selectionMarkdown
 selectionScope
+setKeybindingsSuspended  # why: pauses the ladder while Settings records a binding; moved from src/keybindings.ts; batch-crate-wactions-3b
 setSelectionHeading
 shortcutBindingsConflict  # why: whether two bindings collide under the dispatcher's normalization; moved from src/keybindings.ts; batch-crate-wactions-3
 singleSelectedId
 topSelected
-trackSuperKey  # why: the Super key's held state from its own keydown/keyup; the dispatcher's listeners call it; batch-crate-wactions-3
