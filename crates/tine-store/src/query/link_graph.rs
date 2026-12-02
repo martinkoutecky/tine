@@ -117,7 +117,7 @@ impl LinkGraph {
                     return false;
                 }
                 let key = refs::page_key(&entry.name);
-                let kind = usize::from(entry.kind == tine_core::model::PageKind::Journal);
+                let kind = usize::from(entry.kind == tine_names::PageKind::Journal);
                 if table.by_key[kind].contains_key(&key) {
                     continue;
                 }
@@ -133,8 +133,7 @@ impl LinkGraph {
                 if cancelled() {
                     return false;
                 }
-                let source = table.by_key
-                    [usize::from(entry.kind == tine_core::model::PageKind::Journal)]
+                let source = table.by_key[usize::from(entry.kind == tine_names::PageKind::Journal)]
                     [&refs::page_key(&entry.name)];
                 if favorites
                     .as_deref()

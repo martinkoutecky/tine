@@ -305,7 +305,7 @@ fn save(
     edit: impl FnOnce(&mut tine_core::PageDto),
 ) {
     let host_writer = crate::test_host_writer::HostWriter::start(store);
-    let id = crate::PageId::from(rel.to_owned());
+    let id = tine_names::PageId::from(rel.to_owned());
     let read = store.page(&id).unwrap();
     let mut doc = read.doc;
     edit(&mut doc);
@@ -327,7 +327,7 @@ fn save_any(
     edit: impl FnOnce(&mut tine_core::PageDto),
 ) {
     let host_writer = crate::test_host_writer::HostWriter::start(store);
-    let id = crate::PageId::from(rel.to_owned());
+    let id = tine_names::PageId::from(rel.to_owned());
     let read = store.page(&id).unwrap();
     let mut doc = read.doc;
     edit(&mut doc);
@@ -421,7 +421,7 @@ fn incremental_run(root: &Path) -> (String, Vec<String>) {
 
     let mut tx = store.page_plan(Some(crate::EditKind::ReplacePage));
     tx.create(
-        &crate::PageId::from(probe_rel.to_owned()).file(),
+        &tine_names::PageId::from(probe_rel.to_owned()).file(),
         crate::Content::Bytes(
             format!(
                 "alias:: 探针别名\n\n- probe [[孤独测试]] [[{target}]] #gj5tag\n  gj5key:: [[孤独测试]]\n- TODO second [[GJ5 Other]]\n"
@@ -449,9 +449,9 @@ fn incremental_run(root: &Path) -> (String, Vec<String>) {
     let to = format!("pages/{renamed}.md");
     let mut tx = store.page_plan(Some(crate::EditKind::ReplacePage));
     tx.move_file(
-        &crate::PageId::from(from.clone()).file(),
+        &tine_names::PageId::from(from.clone()).file(),
         rev(root, &from),
-        &crate::PageId::from(to.clone()).file(),
+        &tine_names::PageId::from(to.clone()).file(),
         Some(&*map),
     );
     let mut files = Vec::new();
@@ -463,7 +463,7 @@ fn incremental_run(root: &Path) -> (String, Vec<String>) {
         let text = fs::read_to_string(root.join(rel)).unwrap();
         if text.to_lowercase().contains(&needle) {
             tx.rewrite_refs(
-                &crate::PageId::from(rel.clone()),
+                &tine_names::PageId::from(rel.clone()),
                 rev(root, rel),
                 Some(&text),
                 &map,
@@ -482,7 +482,7 @@ fn incremental_run(root: &Path) -> (String, Vec<String>) {
 
     let mut tx = store.page_plan(Some(crate::EditKind::ReplacePage));
     tx.trash(
-        &crate::PageId::from(to.clone()).file(),
+        &tine_names::PageId::from(to.clone()).file(),
         rev(root, &to),
         crate::TrashIf::Any,
     );
@@ -491,7 +491,7 @@ fn incremental_run(root: &Path) -> (String, Vec<String>) {
 
     let mut tx = store.page_plan(Some(crate::EditKind::ReplacePage));
     tx.trash(
-        &crate::PageId::from(probe_rel.to_owned()).file(),
+        &tine_names::PageId::from(probe_rel.to_owned()).file(),
         rev(root, probe_rel),
         crate::TrashIf::Any,
     );
@@ -652,7 +652,7 @@ fn random_alias_edits_equal_a_fresh_build() {
                     let alias = POOL[next(POOL.len())];
                     let mut tx = store.page_plan(Some(crate::EditKind::ReplacePage));
                     tx.create(
-                        &crate::PageId::from(rel.clone()).file(),
+                        &tine_names::PageId::from(rel.clone()).file(),
                         crate::Content::Bytes(
                             format!("title:: {claimed}\naliases:: {alias}\n\n- twin\n")
                                 .into_bytes(),
@@ -675,7 +675,7 @@ fn random_alias_edits_equal_a_fresh_build() {
                 }
                 3 => {
                     // Case only: the same names, other capitals.
-                    let id = crate::PageId::from(target.clone());
+                    let id = tine_names::PageId::from(target.clone());
                     let flipped = store.page(&id).unwrap().doc.pre_block.map(|pre| {
                         pre.chars()
                             .map(|c| {
@@ -696,7 +696,7 @@ fn random_alias_edits_equal_a_fresh_build() {
                     let alias = POOL[next(POOL.len())];
                     let mut tx = store.page_plan(Some(crate::EditKind::ReplacePage));
                     tx.create(
-                        &crate::PageId::from(rel.clone()).file(),
+                        &tine_names::PageId::from(rel.clone()).file(),
                         crate::Content::Bytes(
                             format!("aliases:: {alias}\n\n- created\n").into_bytes(),
                         ),
@@ -710,9 +710,9 @@ fn random_alias_edits_equal_a_fresh_build() {
                     let to = format!("pages/Moved {fresh_page}.md");
                     let mut tx = store.page_plan(Some(crate::EditKind::ReplacePage));
                     tx.move_file(
-                        &crate::PageId::from(target.clone()).file(),
+                        &tine_names::PageId::from(target.clone()).file(),
                         rev(root, &target),
-                        &crate::PageId::from(to.clone()).file(),
+                        &tine_names::PageId::from(to.clone()).file(),
                         None,
                     );
                     commit(&store, tx, "rename");
@@ -723,7 +723,7 @@ fn random_alias_edits_equal_a_fresh_build() {
                 _ if live.len() > 3 => {
                     let mut tx = store.page_plan(Some(crate::EditKind::ReplacePage));
                     tx.trash(
-                        &crate::PageId::from(target.clone()).file(),
+                        &tine_names::PageId::from(target.clone()).file(),
                         rev(root, &target),
                         crate::TrashIf::Any,
                     );

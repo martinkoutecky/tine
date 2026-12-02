@@ -16,8 +16,9 @@ use std::sync::{mpsc, Arc};
 use std::time::Duration;
 
 use tine_config::date::JournalDate;
-use tine_core::model::{BlockDto, Format, PageDto, PageKind};
-use tine_store::{EditKind, PageHost, PageId, PageOperation, Store};
+use tine_core::model::{BlockDto, Format, PageDto};
+use tine_names::{PageId, PageKind};
+use tine_store::{EditKind, PageHost, PageOperation, Store};
 
 fn volume() -> tempfile::TempDir {
     match std::env::var_os("TINE_HOST_FS_ROOT") {

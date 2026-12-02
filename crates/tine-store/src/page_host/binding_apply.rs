@@ -83,7 +83,7 @@ pub struct HostOp {
     /// Transaction creation preconditions: page, optional DTO name, optional
     /// move source. In-memory admission metadata; no persisted format changes.
     /// Hand-built operations use an empty vector and the raw-create checks.
-    pub(crate) creation_checks: Vec<(PageId, Option<String>, Option<crate::FileId>)>,
+    pub(crate) creation_checks: Vec<(PageId, Option<String>, Option<tine_names::FileId>)>,
     /// The planner's view (`Transaction::expect_view`, B2): admitted only
     /// while no publication or config delivery has happened since, else the
     /// feature replans (in-scope scenario: a sync service or an external
@@ -105,7 +105,7 @@ pub struct Saved {
     /// The page's name from its new bytes (`title::`, else its file name).
     pub name: String,
     /// Page or journal.
-    pub kind: tine_core::model::PageKind,
+    pub kind: tine_names::PageKind,
     /// The new bytes' parse.
     pub document: tine_core::doc::Document,
 }
@@ -500,7 +500,11 @@ impl PageHost {
 /// before the inner host can draft or version an operation.
 pub(in crate::page_host) fn creation_refusal(
     store: &crate::Store,
-    creations: &[(crate::FileId, Option<String>, Option<crate::FileId>)],
+    creations: &[(
+        tine_names::FileId,
+        Option<String>,
+        Option<tine_names::FileId>,
+    )],
 ) -> Option<ApplyRefusal> {
     let tx = store.page_plan(None);
     creations

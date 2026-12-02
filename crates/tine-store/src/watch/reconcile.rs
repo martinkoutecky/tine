@@ -1255,7 +1255,9 @@ mod tests {
             .collect();
         assert_eq!(
             unreadable,
-            [crate::FileId::from("journals/2026_10_02.md".to_owned())]
+            [tine_names::FileId::from(
+                "journals/2026_10_02.md".to_owned()
+            )]
         );
         assert!(view.explicit_referrers(&["P1".into()]).is_empty());
         assert_eq!(

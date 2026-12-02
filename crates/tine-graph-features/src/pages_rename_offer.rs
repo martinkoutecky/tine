@@ -6,7 +6,8 @@
 use std::io;
 use tine_store::io_error::load_error;
 
-use tine_store::{PageHost, PageId, Store};
+use tine_names::PageId;
+use tine_store::{PageHost, Store};
 
 use super::rename_helpers::{self, AliasEdit, Effect, TagUnion};
 use super::rename_plan::{name_of, plan_released_rename, plan_rename, RenameBlocked, RenameChoice};

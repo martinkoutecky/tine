@@ -192,7 +192,7 @@ fn extending_completion_only_ranks_previous_matches() {
             .0,
     );
     let writer = crate::test_host_writer::HostWriter::start(&store);
-    let id = crate::PageId::from("pages/Other 999.md");
+    let id = tine_names::PageId::from("pages/Other 999.md");
     let read = store.page(&id).unwrap();
     let block = read.doc.blocks[0].id.clone();
     let original = read.doc.blocks[0].raw.clone();

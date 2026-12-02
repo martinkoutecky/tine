@@ -14,8 +14,9 @@ use std::sync::{mpsc, Arc};
 use std::time::Duration;
 
 use tine_graph_features::pages;
+use tine_names::PageId;
 use tine_ops::journals;
-use tine_store::{PageHost, PageId, Store};
+use tine_store::{PageHost, Store};
 
 const CONFIG: &str = "{:file/name-format :triple-lowbar}\n";
 
@@ -132,7 +133,7 @@ fn a_non_page_rescue_is_published_by_the_host() {
     let f = hosted(&[(src, "- rescued copy\n")]);
     assert!(f
         .store
-        .as_page(&tine_store::FileId::from(src.to_owned()))
+        .as_page(&tine_names::FileId::from(src.to_owned()))
         .is_none());
     drop(f.host);
     let (sent, received) = mpsc::channel();
@@ -170,7 +171,7 @@ fn a_non_page_rescue_preserves_invalid_utf8() {
     f.store.refresh(tine_store::Depth::Bytes).unwrap();
     assert!(f
         .store
-        .as_page(&tine_store::FileId::from(src.to_owned()))
+        .as_page(&tine_names::FileId::from(src.to_owned()))
         .is_none());
     pages::rename_file_to_page(&f.store, &f.host, src, "Rescued").unwrap();
     assert_eq!(fs::read(f.root.join("pages/Rescued.md")).unwrap(), bytes);

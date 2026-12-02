@@ -167,7 +167,7 @@ pub(crate) fn rewrite_move(
     let Some(stem) = path.file_stem().and_then(|stem| stem.to_str()) else {
         return done(proposal);
     };
-    let destination_name = tine_core::model::decode_page_name(stem, spelling.names);
+    let destination_name = tine_names::decode_page_name(stem, spelling.names);
     let source = std::str::from_utf8(old).map_err(|_| Why::Refused(Refusal::Undecodable))?;
     #[cfg(any(test, feature = "test-faults"))]
     if source.contains(crate::model::TEST_TITLE_READ_PANIC_SENTINEL) {

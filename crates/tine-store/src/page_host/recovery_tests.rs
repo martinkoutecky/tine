@@ -176,7 +176,8 @@ fn measure_recovery_rescan() {
 
 fn rebuild_release(nested: usize, check: bool, during_certification: bool) {
     use crate::model::{GRAPH_LIST_CALLS, GRAPH_PREAMBLE_READS};
-    use crate::{Depth, PageId};
+    use crate::Depth;
+    use tine_names::PageId;
 
     let dir = tempfile::tempdir().unwrap();
     let page = PageId::from("pages/straße.md");
@@ -295,7 +296,7 @@ fn rebuild_release(nested: usize, check: bool, during_certification: bool) {
 #[test]
 fn page_open_completes_while_rebuild_certification_is_paused() {
     let dir = tempfile::tempdir().unwrap();
-    let page = crate::PageId::from("pages/A.md");
+    let page = tine_names::PageId::from("pages/A.md");
     fs::create_dir(dir.path().join("pages")).unwrap();
     fs::write(dir.path().join(page.as_str()), "- contents\n").unwrap();
     fs::write(dir.path().join("pages/B.md"), "- open this\n").unwrap();
@@ -312,7 +313,7 @@ fn page_open_completes_while_rebuild_certification_is_paused() {
     let opening = store.clone();
     let (sent, opened) = std::sync::mpsc::channel();
     let open = std::thread::spawn(move || {
-        sent.send(opening.page(&crate::PageId::from("pages/B.md")))
+        sent.send(opening.page(&tine_names::PageId::from("pages/B.md")))
             .unwrap();
     });
     let read = opened.recv_timeout(std::time::Duration::from_secs(2));
@@ -354,7 +355,7 @@ fn refresh_publishes_an_external_edit_to_a_held_page_before_returning() {
     host.open(
         host.session(),
         1,
-        &crate::PageId::from("pages/Old.md"),
+        &tine_names::PageId::from("pages/Old.md"),
         "Old",
     )
     .unwrap();

@@ -494,7 +494,7 @@ fn links_near_k2_on_the_realistic_graph() {
         .corpus(None, false)
         .pages
         .iter()
-        .filter(|page| page.kind == tine_core::model::PageKind::Page)
+        .filter(|page| page.kind == tine_names::PageKind::Page)
         .map(|page| page.name.clone())
         .collect();
     // Two seeds: an ordinary page, and the most linked-to of a sample (a hub,

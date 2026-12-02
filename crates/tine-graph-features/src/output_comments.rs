@@ -141,10 +141,8 @@ pub(crate) fn collect_wanted_doc_blocks<'a, 'w>(
 mod tests {
     use super::*;
     use std::sync::Arc;
-    use tine_core::{
-        doc,
-        model::{PageId, PageKind},
-    };
+    use tine_core::doc;
+    use tine_names::{PageId, PageKind};
 
     #[test]
     fn exclusion_clones_only_changed_pages_and_preserves_the_held_source() {

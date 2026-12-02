@@ -2608,6 +2608,7 @@ dependencies = [
  "tine-config",
  "tine-core",
  "tine-graph-features",
+ "tine-names",
  "tine-ops",
  "tine-outline",
  "tine-query",
@@ -5202,6 +5203,7 @@ dependencies = [
  "tine-base",
  "tine-config",
  "tine-core",
+ "tine-names",
  "tine-outline",
  "tine-query",
  "tine-search",
@@ -5281,8 +5283,10 @@ dependencies = [
 name = "tine-names"
 version = "0.10.0-beta.3"
 dependencies = [
+ "serde",
+ "tine-base",
  "tine-config",
- "tine-core",
+ "tine-outline",
 ]
 
 [[package]]

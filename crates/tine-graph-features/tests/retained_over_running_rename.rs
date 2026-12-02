@@ -14,8 +14,9 @@ use std::path::Path;
 use std::sync::{mpsc, Arc};
 use std::time::{Duration, Instant};
 use tine_graph_features::pages;
+use tine_names::PageId;
 use tine_store::host_faults::{fail, Phase};
-use tine_store::{PageHost, PageId, Store};
+use tine_store::{PageHost, Store};
 
 fn put(root: &Path, rel: &str, body: &str) {
     let path = root.join(rel);

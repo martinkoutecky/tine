@@ -780,7 +780,8 @@ struct host_write::Busy
 # test-oracle: the rename's busy wording test builds a host's Busy refusal without a busy host
 fn host_write::busy_refusal
 # SB1-ACCEPT2 merge with SB2-DIAG: both branches added one re-export (13 -> 14).
-## Re-exports (ceiling: 18)
+## Re-exports (ceiling: 17)
+# The page and file identity types moved to tine-names (18 -> 17).
 # SB1's existing app-facing directory identity/containment witness, above.
 use crate::root_binding::BoundDirectory
 use crate::storage_diag::DraftAdoptionReason
@@ -801,8 +802,7 @@ use transaction::model_check::{CheckPlan,Guarantee,RenameCheck}
 use transaction::refusal::Refusal
 use crate::publish::{PublishDest,PublishFailed,PublishReceipt,SiteWriter}
 use crate::restore::{RestoreFailed,RestoreFile,RestoreReport}
-use crate::store::{Area,Budget,Cancel,Change,ChangeKind,ConfigState,CorpusScope,Day,Depth,FacetPolicy,FileEntry,FileId,FileMeta,FileRev,GraphAccessInspection,GraphRev,Inventory,InventoryEntry,InventoryScope,IrAnswer,IrRequest,LinkTarget,Listing,LoadError,OpenError,OpenOptions,Origin,PageId,PageRead,PageReadSource,PlanView,QueryError,SaveBase,SearchRequest,Store,StoreError,Subscription,SubscriptionEnd,TrashKind,WatchBatch,WatchMode,WholeGraph,}
-use store::tine_core::model::{FileId,PageId}
+use crate::store::{Area,Budget,Cancel,Change,ChangeKind,ConfigState,CorpusScope,Day,Depth,FacetPolicy,FileEntry,FileMeta,FileRev,GraphAccessInspection,GraphRev,Inventory,InventoryEntry,InventoryScope,IrAnswer,IrRequest,LinkTarget,Listing,LoadError,OpenError,OpenOptions,Origin,PageRead,PageReadSource,PlanView,QueryError,SaveBase,SearchRequest,Store,StoreError,Subscription,SubscriptionEnd,TrashKind,WatchBatch,WatchMode,WholeGraph,}
 # Card hB9Zjw: the inventory types moved beside their implementation in
 # store/inventory.rs (size ratchet seam); the same items, re-exported by store.
 use store::inventory::{Inventory,InventoryEntry,InventoryScope,LinkTarget}

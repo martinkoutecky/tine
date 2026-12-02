@@ -2,8 +2,9 @@
 //! touches only the pages that hold the requested blocks, never every page,
 //! and answers exactly what a scan of every page in page order would.
 use crate::model::ReadSnapshot;
-use crate::store::{Depth, OpenOptions, PageId, SaveBase, Store};
+use crate::store::{Depth, OpenOptions, SaveBase, Store};
 use tine_core::doc::DocBlock;
+use tine_names::PageId;
 
 /// Enough pages that any per-call whole-graph pass dwarfs the allowed work.
 const BALLAST: usize = 1_500;

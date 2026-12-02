@@ -1,5 +1,5 @@
-use tine_core::model::PageKind;
 use tine_graph_features::pages;
+use tine_names::PageKind;
 use tine_ops::assets;
 use tine_store::{OpenOptions, Store, StoreError};
 

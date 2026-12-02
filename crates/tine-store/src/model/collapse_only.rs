@@ -68,7 +68,7 @@ impl ReadSnapshot {
         &self,
         old: &Self,
         changed_paths: &[String],
-    ) -> Option<Vec<(tine_core::model::PageEntry, Arc<Document>, Arc<Document>)>> {
+    ) -> Option<Vec<(tine_names::PageEntry, Arc<Document>, Arc<Document>)>> {
         let old_positions = Arc::clone(&old.reference_candidate_index.read().unwrap().positions);
         let new_positions = Arc::clone(&self.reference_candidate_index.read().unwrap().positions);
         let mut edits = Vec::new();
@@ -134,7 +134,7 @@ impl ReadSnapshot {
 /// One path's active page before and after a publication; see
 /// [`ReadSnapshot::page_changes`].
 type PageChange = (Option<PageSide>, Option<PageSide>);
-type PageSide = (tine_core::model::PageEntry, Arc<Document>);
+type PageSide = (tine_names::PageEntry, Arc<Document>);
 
 #[cfg(test)]
 mod tests {

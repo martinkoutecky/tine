@@ -3,12 +3,12 @@
 use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
 
-use tine_core::model::{BacklinkFilterTarget, PageEntry, PageKind};
+use tine_core::model::BacklinkFilterTarget;
 use tine_core::query::QueryExportSpec;
-use tine_names::Resolved;
+use tine_names::{PageEntry, PageId, PageKind, Resolved};
 use tine_query::ir::{Field, FriendlyPageMatchScope, SortDir, ViewSettings};
 use tine_store::{
-    Area, Cancel, FacetPolicy, PageId, QueryDialect, QueryError, QueryResult, SearchRequest, Store,
+    Area, Cancel, FacetPolicy, QueryDialect, QueryError, QueryResult, SearchRequest, Store,
     StoreError,
 };
 
@@ -215,7 +215,7 @@ fn identity_resolution_and_wire_paths() {
     let file = id.file();
     assert_eq!(serde_json::to_string(&file).unwrap(), "\"pages/a.md\"");
     assert_eq!(
-        serde_json::from_str::<tine_store::FileId>("\"pages/a.md\"").unwrap(),
+        serde_json::from_str::<tine_names::FileId>("\"pages/a.md\"").unwrap(),
         file
     );
     let decoded: PageId = serde_json::from_str("\"pages/a.md\"").unwrap();

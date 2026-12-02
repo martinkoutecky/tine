@@ -3,8 +3,8 @@
 use crate::model::Graph;
 use crate::test_config_client::ConfigClient;
 use std::sync::Arc;
-use tine_core::PageKind;
 use tine_graph_features::journals;
+use tine_names::PageKind;
 use tine_ops::assets;
 use tine_ops::pdf_graph as pdf;
 use tine_store::Store;
@@ -442,7 +442,7 @@ fn own_write_is_suppressed_by_watcher() {
     let store = store_at(&root);
     let store = std::sync::Arc::new(store);
     let host_writer = crate::test_host_writer_ext::HostWriter::start(&store);
-    let id = tine_store::PageId::from("pages/Notes.md");
+    let id = tine_names::PageId::from("pages/Notes.md");
     let before = store.whole_graph().unwrap().rev();
 
     // Before any edit, an unchanged file is already suppressed.
@@ -812,7 +812,7 @@ fn save_new_page_while_initial_load_is_pending() {
     let store = std::sync::Arc::new(store);
     let host_writer = crate::test_host_writer_ext::HostWriter::start(&store);
     let mut b = store
-        .page(&tine_store::PageId::from("pages/A.md"))
+        .page(&tine_names::PageId::from("pages/A.md"))
         .unwrap()
         .doc;
     b.name = "B".into();
@@ -821,7 +821,7 @@ fn save_new_page_while_initial_load_is_pending() {
     assert!(matches!(
         host_writer.save(
             tine_store::EditKind::ReplacePage,
-            &tine_store::PageId::from("pages/B.md"),
+            &tine_names::PageId::from("pages/B.md"),
             tine_store::SaveBase::CreateNew,
             &b,
         ),
@@ -859,7 +859,7 @@ fn list_pages_memo_reflects_new_and_deleted_pages() {
     // brand-new page carries no path, so the save resolves the file by name (a
     // loaded page keeps its own path and saves back to that file, #21).
     let mut b = store
-        .page(&tine_store::PageId::from("pages/A.md"))
+        .page(&tine_names::PageId::from("pages/A.md"))
         .unwrap()
         .doc;
     b.name = "B".into();
@@ -868,7 +868,7 @@ fn list_pages_memo_reflects_new_and_deleted_pages() {
     assert!(matches!(
         host_writer.save(
             tine_store::EditKind::ReplacePage,
-            &tine_store::PageId::from("pages/B.md"),
+            &tine_names::PageId::from("pages/B.md"),
             tine_store::SaveBase::CreateNew,
             &b
         ),
@@ -882,11 +882,11 @@ fn list_pages_memo_reflects_new_and_deleted_pages() {
 
     // Delete A → memo must drop it.
     let (_, rev) = store
-        .read(&tine_store::PageId::from("pages/A.md").file(), None)
+        .read(&tine_names::PageId::from("pages/A.md").file(), None)
         .unwrap();
     let mut tx = store.page_plan(Some(tine_store::EditKind::ReplacePage));
     tx.trash(
-        &tine_store::PageId::from("pages/A.md").file(),
+        &tine_names::PageId::from("pages/A.md").file(),
         rev,
         tine_store::TrashIf::Any,
     );
@@ -1073,7 +1073,7 @@ fn page_icons_index_updates_after_icon_and_alias_edit() {
     let store = std::sync::Arc::new(store);
     let host_writer = crate::test_host_writer_ext::HostWriter::start(&store);
     let old = store.whole_graph().unwrap();
-    let id = tine_store::PageId::from("pages/IconPage.md");
+    let id = tine_names::PageId::from("pages/IconPage.md");
     let read = store.page(&id).unwrap();
     let mut doc = read.doc;
     doc.pre_block = Some("icon:: moon\nalias:: New Alias\n".into());
@@ -1356,7 +1356,7 @@ fn crlf_files_round_trip_without_churn() {
     let store = store_at(&root);
     let store = std::sync::Arc::new(store);
     let host_writer = crate::test_host_writer_ext::HostWriter::start(&store);
-    let id = tine_store::PageId::from("pages/Win.md");
+    let id = tine_names::PageId::from("pages/Win.md");
     let _ = store.whole_graph().unwrap();
 
     let read = store.page(&id).unwrap();

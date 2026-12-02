@@ -13,9 +13,10 @@ use std::fs;
 use tine_core::block_regions::{edit, Edit};
 use tine_core::query::registry::Registry;
 use tine_core::query::QueryRows;
+use tine_names::PageId;
 use tine_query::ir::ExecutionContext;
 use tine_query::{parse_query_input, QueryInput};
-use tine_store::{EditKind, IrAnswer, IrRequest, PageId, SaveBase, Store};
+use tine_store::{EditKind, IrAnswer, IrRequest, SaveBase, Store};
 
 const TASKS: &str = "(task TODO DONE)";
 

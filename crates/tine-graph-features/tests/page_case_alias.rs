@@ -7,7 +7,8 @@
 //! lives in `src/components/Page.test.tsx`.
 use std::fs;
 use std::path::PathBuf;
-use tine_store::{PageId, Store, StoreError};
+use tine_names::PageId;
+use tine_store::{Store, StoreError};
 
 fn fixture(label: &str) -> (PathBuf, Store) {
     let root = crate::test_support::fresh_dir(&format!("tine-case-alias-{label}-"));

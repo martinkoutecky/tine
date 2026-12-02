@@ -592,7 +592,7 @@ pub(crate) fn start_slot_events(app: tauri::AppHandle, label: String, slot: &Arc
 #[cfg(test)]
 mod tests {
     use super::*;
-    use tine_core::model::PageKind;
+    use tine_names::PageKind;
 
     #[test]
     fn live_config_publications_carry_the_read_problem_and_its_recovery() {
@@ -795,7 +795,7 @@ mod tests {
         let app = tempfile::tempdir().unwrap();
         let host = tine_store::PageHost::start_for_tests(&store, app.path()).unwrap();
         let subscription = store.subscribe();
-        let id = tine_store::PageId::from("pages/A.md");
+        let id = tine_names::PageId::from("pages/A.md");
         let mut read = store.page(&id).unwrap();
         read.doc.blocks[0].raw = "after".into();
         let mut tx = store.page_plan(Some(tine_store::EditKind::ReplacePage));

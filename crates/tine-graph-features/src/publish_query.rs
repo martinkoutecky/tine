@@ -21,12 +21,12 @@ use sha2::{Digest, Sha256};
 use std::collections::{HashMap, HashSet};
 use std::io;
 use std::path::Path;
-use tine_core::model::PageKind;
 use tine_core::query::wire_parse::{
     anchored_view, bind_current_page, parse_query_pair, QueryTextDialect,
 };
 use tine_core::query::{QueryResult, QueryRows};
 use tine_core::refs::page_key;
+use tine_names::PageKind;
 use tine_query::ir::ExecutionContext;
 use tine_store::io_error::store_error;
 use tine_store::{IrAnswer, IrRequest, PlanView, Store, WholeGraph};

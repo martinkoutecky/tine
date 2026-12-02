@@ -663,7 +663,7 @@ fn delete_detects_an_external_twin_before_selecting_a_file() {
             host,
             session,
             "Old",
-            tine_core::model::PageKind::Page,
+            tine_names::PageKind::Page,
             None,
         )
     })

@@ -5,8 +5,8 @@
 //! changed answers `Stale` too, and nothing is deleted.
 use std::io;
 
-use tine_core::model::PageKind;
-use tine_store::{Area, FileRev, PageHost, PageId, PageOperation, Store, StoreError, WholeGraph};
+use tine_names::{PageId, PageKind};
+use tine_store::{Area, FileRev, PageHost, PageOperation, Store, StoreError, WholeGraph};
 
 use super::{error, existing, text_file, validate_target, RewriteBlocked};
 use tine_store::io_error::{load_error, store_error};

@@ -2,9 +2,10 @@
 
 use crate::block_id::BlockId;
 use crate::doc::{self, DocBlock};
-use crate::model::{BlockDto, Format, PageDto, PageKind};
+use crate::model::{BlockDto, Format, PageDto};
 use sha2::{Digest, Sha256};
 use std::collections::HashSet;
+use tine_names::PageKind;
 use uuid::Uuid;
 
 /// Versioned namespace for file-mode runtime block locators. These UUIDs are

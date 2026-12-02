@@ -48,7 +48,7 @@ pub fn create_demo_graph(
             Area::Pages,
             format!(
                 "{}.md",
-                tine_core::model::encode_page_name(template.title, config.file_name_format)
+                tine_names::encode_page_name(template.title, config.file_name_format)
             ),
             template.markdown.as_bytes().to_vec(),
         ));
@@ -157,7 +157,7 @@ pub fn copy_guide_into_graph(
         }
         let rel = format!(
             "{}.md",
-            tine_core::model::encode_page_name(&name, config.config.file_name_format)
+            tine_names::encode_page_name(&name, config.config.file_name_format)
         );
         let markdown = rewrite_bundled_guide_links(template.markdown, &renames);
         let markdown = markdown

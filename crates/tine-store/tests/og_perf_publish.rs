@@ -11,9 +11,9 @@ use std::time::{Duration, SystemTime};
 use crate::test_host_writer::HostWriter;
 use tine_base::cost_counters;
 use tine_config::date::JournalDate;
-use tine_core::model::{BlockDto, Format, PageDto, PageKind};
-use tine_names::Resolved;
-use tine_store::{EditKind, PageId, SaveBase, Store};
+use tine_core::model::{BlockDto, Format, PageDto};
+use tine_names::{PageId, PageKind, Resolved};
+use tine_store::{EditKind, SaveBase, Store};
 
 const PAGES: usize = 40;
 

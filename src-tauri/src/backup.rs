@@ -617,7 +617,7 @@ impl Budget {
 
     /// One file through Store, within the per-entry limit and what is left.
     /// Over either: `FileTooLarge`, having read at most one byte past it.
-    fn read(&mut self, store: &Store, id: &tine_store::FileId) -> Result<Vec<u8>, ErrorKind> {
+    fn read(&mut self, store: &Store, id: &tine_names::FileId) -> Result<Vec<u8>, ErrorKind> {
         if self.entries == 0 {
             return Err(ErrorKind::FileTooLarge);
         }
@@ -643,7 +643,7 @@ fn read_store_area(
     store: &Store,
     area: Area,
     prefix: &str,
-    include: fn(&tine_store::FileId) -> bool,
+    include: fn(&tine_names::FileId) -> bool,
     cancelled: &dyn Fn() -> bool,
     budget: &mut Budget,
     out: &mut Vec<(String, Vec<u8>)>,

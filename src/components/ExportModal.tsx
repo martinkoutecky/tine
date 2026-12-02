@@ -31,7 +31,7 @@ import {
 } from "../render/export";
 import type { Block, Format, Inline, ListItem } from "../render/ast";
 import type { BlockDto, PageDto, QueryExportResult, QueryExportSpec, RefGroup } from "../types";
-import { registerTransientLayer } from "../transientLayers";
+import { registerModalLayer } from "../transientLayers";
 import { activeWindow, listen } from "../windowRealm";
 import { parseYoutubeTimestamp, formatYoutubeTimestamp } from "../youtubeTimestamp";
 import { pref, setPref } from "../prefs";
@@ -428,7 +428,7 @@ export function ExportModal(): JSX.Element {
 function Modal(props: { request: ExportRequest }): JSX.Element {
   let root: HTMLDivElement | undefined;
   createEffect(() => {
-    const unregister = registerTransientLayer({ id: "copy-export", root: () => root ?? null, dismiss: () => { closeExportModal(); return true; } });
+    const unregister = registerModalLayer({ id: "copy-export", root: () => root ?? null, dismiss: () => { closeExportModal(); return true; } });
     onCleanup(unregister);
   });
   const [opts, setOpts] = createSignal<ExportOptions>(loadOptions());

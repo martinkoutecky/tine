@@ -1,6 +1,7 @@
 //! Neighbors of prepared-parse publication: physical ownership and parser shape.
 use std::fs;
-use tine_store::{EditKind, PageId, SaveBase, Store};
+use tine_names::PageId;
+use tine_store::{EditKind, SaveBase, Store};
 
 #[test]
 fn a_saved_shadow_journal_does_not_replace_the_canonical_published_day() {

@@ -12,11 +12,6 @@ import { cm6ArrowLeave } from "./cm6ArrowLeave";
 import { editsLikeOutline, gridBlocksCommand, gridEditKey } from "../sheet/gridEditMove";
 import { sheetFaceGridId, sheetOutlineNeighbor } from "../sheet/outlineNavigation";
 
-const blockedCommands = new Set([
-  "editor/comment", "editor/indent", "editor/outdent", "editor/move-block-up", "editor/move-block-down",
-  "editor/select-block-up", "editor/select-block-down", "editor/select-all", "editor/new-sibling-after-subtree",
-]);
-
 /** The same sheet/outline boundary as the ordinary editor, using CM visual rows.
  * Sheet selection and mutations remain owned by the existing sheet commands. */
 export function cm6SheetKeys(id: string, cell: SheetCellCtx, commit: (text: string) => void) {
@@ -75,7 +70,7 @@ export function cm6SheetKeys(id: string, cell: SheetCellCtx, commit: (text: stri
       }
     }
     const cmd = editorCommandFor(e);
-    return !!cmd && blockedCommands.has(cmd);
+    return !!cmd && gridBlocksCommand(id, cell, cmd);
   };
-  return { keydown, blocks: (command: string) => editsLikeOutline(cell) ? gridBlocksCommand(id, cell, command) : blockedCommands.has(command) };
+  return { keydown, blocks: (command: string) => gridBlocksCommand(id, cell, command) };
 }

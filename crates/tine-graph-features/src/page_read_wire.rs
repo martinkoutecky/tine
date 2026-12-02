@@ -3,10 +3,11 @@
 //! read provenance.
 
 use serde::Serialize;
-use tine_core::model::{PageDto, PageKind};
+use tine_core::model::PageDto;
+use tine_names::{PageId, PageKind};
 #[cfg(not(target_arch = "wasm32"))]
 use tine_store::Store;
-use tine_store::{PageId, PageRead, PageReadSource, StoreError, WholeGraph};
+use tine_store::{PageRead, PageReadSource, StoreError, WholeGraph};
 
 use crate::journals::{self, FeedPage};
 

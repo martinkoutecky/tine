@@ -62,7 +62,7 @@ impl Store {
                 }
                 let journals_dir = &snapshot.config.config.journals_dir;
                 return listed.iter().all(|claimant| {
-                    crate::model::compare_page_claimants(journals_dir, entry, claimant).is_lt()
+                    tine_names::compare_page_claimants(journals_dir, entry, claimant).is_lt()
                 });
             }
         }
@@ -96,7 +96,7 @@ impl WholeGraph {
             .flat_map(|kind| name_claimants(&self.claimants, name, kind).iter().cloned())
             .collect();
         let journals_dir = &self.config.config.journals_dir;
-        entries.sort_by(|a, b| crate::model::compare_page_claimants(journals_dir, a, b));
+        entries.sort_by(|a, b| tine_names::compare_page_claimants(journals_dir, a, b));
         entries
     }
 }
@@ -409,8 +409,7 @@ impl Snapshot {
                     }
                     let bucket = buckets.get_mut(&key).unwrap();
                     bucket.push(entry.clone());
-                    bucket
-                        .sort_by(|a, b| crate::model::compare_page_claimants(&journals_dir, a, b));
+                    bucket.sort_by(|a, b| tine_names::compare_page_claimants(&journals_dir, a, b));
                 }
                 let list = Arc::make_mut(&mut list);
                 list.remove_path(&path);

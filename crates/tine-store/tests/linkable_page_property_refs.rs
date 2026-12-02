@@ -1,4 +1,5 @@
-use crate::{Depth, EditKind, PageId, QueryDialect, QueryResult, SaveBase, Store};
+use crate::{Depth, EditKind, QueryDialect, QueryResult, SaveBase, Store};
+use tine_names::PageId;
 
 #[test]
 fn linkable_page_headers_match_queries_and_linked_references() {

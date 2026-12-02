@@ -16,7 +16,7 @@ use tine_core::refs::page_key;
 
 use crate::query::document_alias_spellings;
 use crate::Store;
-use tine_core::model::PageKind;
+use tine_names::PageKind;
 
 /// The store names the shared code uses (`super::store_crate` there).
 mod store_crate {
@@ -706,7 +706,7 @@ fn alias_header_cases() {
     let view = store.whole_graph().unwrap();
     let mut cases = Vec::new();
     for (rel, text) in HEADERS {
-        let read = store.page(&crate::PageId::from(*rel)).unwrap();
+        let read = store.page(&tine_names::PageId::from(*rel)).unwrap();
         let declared = document_alias_spellings(&shared::parse_file(rel, text));
         let mut resolves = BTreeMap::new();
         for alias in &declared {

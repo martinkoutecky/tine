@@ -7,11 +7,10 @@ use serde_json::{json, Value};
 use std::path::Path;
 use std::sync::{atomic::AtomicBool, Arc};
 use std::time::{Duration, Instant};
-use tine_core::model::PageKind;
+use tine_names::{PageId, PageKind};
 use tine_query::{ir::ExecutionContext, parse_query_text, QueryDialect as Dialect};
 use tine_store::{
-    Cancel, IrAnswer, IrRequest, OpenOptions, PageId, QueryDialect, QueryResult, SearchRequest,
-    Store,
+    Cancel, IrAnswer, IrRequest, OpenOptions, QueryDialect, QueryResult, SearchRequest, Store,
 };
 
 fn rss() -> u64 {

@@ -11,7 +11,8 @@ use std::process::Command;
 use std::sync::Arc;
 
 use crate::test_host_writer::HostWriter;
-use tine_store::{EditKind, OpenOptions, PageId, Store};
+use tine_names::PageId;
+use tine_store::{EditKind, OpenOptions, Store};
 
 const PAGE: &str = "pages/sub/Foo.md";
 const BASE: &[u8] = b"- base\n";

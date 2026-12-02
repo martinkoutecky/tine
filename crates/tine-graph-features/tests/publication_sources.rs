@@ -586,7 +586,7 @@ fn multiline_journal_name_uses_ordinary_home_collision_rules() {
             Some("Nov 22nd, 2026 (export)")
         );
         let home = graph.corpus(Some("Nov 22nd, 2026 (export)"), true);
-        assert_eq!(home.pages[0].kind, tine_core::model::PageKind::Page);
+        assert_eq!(home.pages[0].kind, tine_names::PageKind::Page);
         let root = tempfile::tempdir().unwrap();
         let refused = share_document(root.path(), CLASH, &request).unwrap_err();
         assert!(refused.contains("journal date"), "{refused}");

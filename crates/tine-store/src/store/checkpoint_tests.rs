@@ -1564,8 +1564,9 @@ fn the_anchor_flags_round_trip_and_follow_edits_made_while_closed() {
     let marked = "- a\n<<<<<<< HEAD\n- b\n>>>>>>> x\n";
     fs::write(root.path().join("pages/Marked.md"), marked).unwrap();
     set_mtime(&root.path().join("pages/Marked.md"), old());
-    let state =
-        |store: &Store, rel: &str| store.vcs_anchor_state(&crate::FileId::from(rel.to_owned()));
+    let state = |store: &Store, rel: &str| {
+        store.vcs_anchor_state(&tine_names::FileId::from(rel.to_owned()))
+    };
     let dir = tempfile::tempdir().unwrap();
     let cp = dir.path().join("graph.bin");
     write_checkpoint(root.path(), &cp);

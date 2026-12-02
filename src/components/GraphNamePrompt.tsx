@@ -1,6 +1,6 @@
 import { Show, createSignal, onCleanup, onMount } from "solid-js";
 import { graphNameRequest, type GraphNameRequest } from "../graphNamePrompt";
-import { registerTransientLayer } from "../transientLayers";
+import { registerModalLayer } from "../transientLayers";
 import { refuseStaleWrite } from "../binding";
 import { t } from "../i18n";
 import { DialogActions } from "./DialogActions";
@@ -20,7 +20,7 @@ function NameForm(props: { request: GraphNameRequest }) {
   const cancel = () => { if (!busy()) request.finish(null); };
   onMount(() => {
     input.focus(); input.select();
-    onCleanup(registerTransientLayer({ id: "graph-name", root: () => root,
+    onCleanup(registerModalLayer({ id: "graph-name", root: () => root,
       dismiss: () => { cancel(); return true; } }));
   });
   const submit = async (event: SubmitEvent) => {

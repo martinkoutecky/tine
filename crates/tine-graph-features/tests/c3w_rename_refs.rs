@@ -45,7 +45,7 @@ fn rn_c_rename_keeps_org_inline_literals_and_updates_file_links() {
                 host.open(
                     window["session"].as_u64().unwrap(),
                     window["nextId"].as_u64().unwrap(),
-                    &tine_store::PageId::from(rel.as_str()),
+                    &tine_names::PageId::from(rel.as_str()),
                     "Notes",
                 )
                 .unwrap();
@@ -169,7 +169,7 @@ fn a_link_in_prose_before_the_first_bullet_is_rewritten_on_every_page() {
         host.open(
             window["session"].as_u64().unwrap(),
             window["nextId"].as_u64().unwrap(),
-            &tine_store::PageId::from("pages/Held.md"),
+            &tine_names::PageId::from("pages/Held.md"),
             "Held",
         )
         .unwrap();

@@ -3,7 +3,8 @@ use std::fs;
 use std::path::PathBuf;
 use std::process::Command;
 
-use tine_store::{FileRev, PageId, SaveBase, Store, StoreError};
+use tine_names::PageId;
+use tine_store::{FileRev, SaveBase, Store, StoreError};
 
 #[test]
 fn bounded_outline_round_trips_unchanged() {
@@ -342,7 +343,7 @@ fn hostile_child() {
             &tine_core::model::PageDto {
                 name: "Hostile".into(),
                 title: "Hostile".into(),
-                kind: tine_core::model::PageKind::Page,
+                kind: tine_names::PageKind::Page,
                 format: tine_core::model::Format::Md,
                 blocks: Vec::new(),
                 pre_block: None,

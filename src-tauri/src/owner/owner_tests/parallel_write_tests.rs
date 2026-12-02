@@ -305,7 +305,7 @@ fn gh842_a_handle_still_refuses_once_a_parallel_writer_changed_its_block() {
 /// read and its operation, from inside the window `compute` runs in.
 fn write_with_outside_changes(graph: &Graph, changes: usize) -> Result<Value, String> {
     let slot = graph.slot();
-    let page = tine_store::PageId::from("pages/a.md");
+    let page = tine_names::PageId::from("pages/a.md");
     let mut left = changes;
     let mut count = 0;
     let result = tine_owner::write::write_page(
@@ -365,7 +365,7 @@ fn gh842_a_write_past_its_wait_in_line_is_page_busy_and_writes_nothing() {
     let read = verb(&slot, "page.show", json!({ "name": "a" })).unwrap();
     let second = format!("a/{}", block_handle(&read, 1));
     let wedged =
-        tine_owner::write::page_turn(slot.as_ref(), &tine_store::PageId::from("pages/a.md"))
+        tine_owner::write::page_turn(slot.as_ref(), &tine_names::PageId::from("pages/a.md"))
             .unwrap_or_else(|_| panic!("the line is empty"));
     let mut conn = graph.connect();
     for (name, args) in [

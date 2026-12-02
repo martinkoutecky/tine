@@ -2,8 +2,8 @@
 //! browser core's edits answer in too: one per active page a publication
 //! moved (`Change::pages`).
 
-use tine_core::model::PageKind;
-use tine_store::{ChangeKind, FileId};
+use tine_names::{FileId, PageKind};
+use tine_store::ChangeKind;
 
 /// One active page a publication created, changed or removed.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]

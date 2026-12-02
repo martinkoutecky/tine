@@ -6,7 +6,7 @@ use super::*;
 pub(super) struct Creation {
     bytes: Text,
     name: Option<String>,
-    source: Option<crate::FileId>,
+    source: Option<tine_names::FileId>,
 }
 
 impl ProductionIo {
@@ -15,7 +15,7 @@ impl ProductionIo {
         page: &str,
         bytes: Text,
         name: Option<String>,
-        source: Option<crate::FileId>,
+        source: Option<tine_names::FileId>,
     ) {
         self.creation_rules.insert(
             page.into(),
@@ -61,8 +61,8 @@ impl ProductionIo {
         };
         let target = self.page_path(page);
         self.check_path(&target)?;
-        let file = crate::FileId::from(self.spellings.spelling(page));
-        let source = source.map(|source| crate::FileId::from(source.to_owned()));
+        let file = tine_names::FileId::from(self.spellings.spelling(page));
+        let source = source.map(|source| tine_names::FileId::from(source.to_owned()));
         // A retained raw create or binary rescue keeps opaque bytes, as its
         // transaction does. Only decodable text contributes a preamble name;
         // the filename identity and unreadable-owner rules still apply.

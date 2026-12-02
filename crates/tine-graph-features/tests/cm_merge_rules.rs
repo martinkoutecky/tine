@@ -506,7 +506,7 @@ fn selected_spelling_oracle(label: &str, files: &BTreeMap<String, String>) {
 fn selected_spelling_save(store: &Arc<Store>, root: &Path, files: &BTreeMap<String, String>) {
     let host = crate::test_host(store);
     for (path, bytes) in files {
-        let id = tine_core::model::PageId::from(path.as_str());
+        let id = tine_names::PageId::from(path.as_str());
         let page = store.page(&id).unwrap();
         crate::test_host_writer::save_on(
             &host,
@@ -653,7 +653,7 @@ fn selected_spelling_in_native_reference_sites() {
         assert_eq!(files[&referrer_path], expected);
         selected_spelling_save(&store, &root, &files);
         let fresh = Store::open(&root, Default::default()).unwrap().0;
-        assert_eq!(fresh.page(&tine_core::model::PageId::from(referrer_path.as_str())).unwrap().doc.name, "referrer");
+        assert_eq!(fresh.page(&tine_names::PageId::from(referrer_path.as_str())).unwrap().doc.name, "referrer");
     }
 }
 
@@ -699,7 +699,7 @@ fn selected_spelling_identifies_a_day_with_an_ambiguous_label() {
     selected_spelling_save(&store, &root, &files);
     let fresh = Store::open(&root, Default::default()).unwrap().0;
     for year in [2026, 2027] {
-        let id = tine_core::model::PageId::from(format!("journals/{year}_10_26.md").as_str());
+        let id = tine_names::PageId::from(format!("journals/{year}_10_26.md").as_str());
         let page = fresh.page(&id).unwrap();
         assert_eq!(page.doc.name, "10-26");
         assert_eq!(page.doc.blocks[0].raw, year.to_string());

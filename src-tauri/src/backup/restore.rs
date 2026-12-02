@@ -105,7 +105,7 @@ pub(crate) fn restore_hosted(
         Ok(stopped) => stopped,
         Err((host, pages)) => {
             *slot = PageHostSlot::Running(*host);
-            let pages: Vec<_> = pages.iter().map(tine_store::PageId::as_str).collect();
+            let pages: Vec<_> = pages.iter().map(tine_names::PageId::as_str).collect();
             return Err(format!(
                 "restore-aborted: unsaved pages: {}",
                 pages.join(", ")
@@ -259,7 +259,7 @@ fn verified_zip(
         .iter()
         .zip(verified.files)
         .map(|(entry, bytes)| {
-            let id = tine_store::FileId::from(entry.path.clone());
+            let id = tine_names::FileId::from(entry.path.clone());
             let (area, rel) = if entry.path == "logseq/config.edn" {
                 (Area::Meta, "config.edn")
             } else if let Some(rel) = entry
@@ -429,10 +429,10 @@ fn read_verified_dir_files(
             };
             let accepted = match area {
                 Area::Journals | Area::Pages | Area::Graph => {
-                    is_graph_text(&tine_store::FileId::from(format!("{prefix}/{rel}")))
+                    is_graph_text(&tine_names::FileId::from(format!("{prefix}/{rel}")))
                 }
                 Area::Assets => {
-                    is_asset_sidecar(&tine_store::FileId::from(format!("{prefix}/{rel}")))
+                    is_asset_sidecar(&tine_names::FileId::from(format!("{prefix}/{rel}")))
                 }
                 Area::Meta => rel == "config.edn",
                 Area::Trash => false,
@@ -694,7 +694,7 @@ mod tests {
         let canonical = Store::canonical_root(&root).unwrap();
         let mut old = GraphSlot::new(store.clone(), canonical.clone());
         let host = tine_store::PageHost::start_for_tests(&store, &app_data).unwrap();
-        let reservation = host.pause_for_tests(&[tine_store::PageId::from("pages/a.md")]);
+        let reservation = host.pause_for_tests(&[tine_names::PageId::from("pages/a.md")]);
         *old.host.get_mut().unwrap() = PageHostSlot::Running(host);
         let old = Arc::new(old);
         let mut registry = GraphRegistry::default();

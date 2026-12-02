@@ -13,7 +13,8 @@ use std::time::{Duration, Instant};
 
 use crate::test_host_writer::HostWriter;
 use tine_graph_features::conflicts;
-use tine_store::{ChangeKind, EditKind, Origin, PageId, Store};
+use tine_names::PageId;
+use tine_store::{ChangeKind, EditKind, Origin, Store};
 
 const PAGE: &str = "pages/Foo.md";
 const MINE: &[u8] = b"- typed in Tine\n";

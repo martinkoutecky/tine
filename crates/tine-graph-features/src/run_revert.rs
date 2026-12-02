@@ -22,7 +22,8 @@ use std::collections::HashMap;
 use tine_core::doc::Document;
 use tine_core::model::{Format, PageDto};
 use tine_core::sync_diff::{self, Diff3Verdict, DiffRow, RowKind};
-use tine_store::{PageId, Store};
+use tine_names::PageId;
+use tine_store::Store;
 
 use crate::conflicts::dto;
 use tine_store::parsed_text::parse;

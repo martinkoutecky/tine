@@ -890,7 +890,7 @@ pub fn expected_path(rename: &Rename, path: &str, page: &str, fixed: bool) -> St
     format!(
         "{}{}{extension}",
         &path[..stem_start],
-        crate::model::encode_page_name(&n, rename.names)
+        tine_names::encode_page_name(&n, rename.names)
     )
 }
 

@@ -5,8 +5,9 @@
 use std::fs;
 use std::path::PathBuf;
 
-use tine_core::model::{BlockDto, Format, PageDto, PageKind};
-use tine_store::{PageId, SaveBase, Store};
+use tine_core::model::{BlockDto, Format, PageDto};
+use tine_names::{PageId, PageKind};
+use tine_store::{SaveBase, Store};
 
 fn scratch() -> PathBuf {
     let root = crate::test_support::fresh_dir("tine-c3w-w1-");

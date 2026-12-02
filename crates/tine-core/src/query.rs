@@ -139,7 +139,7 @@ pub struct PageRow {
     /// Physical graph-relative owner path. Display names are not unique.
     pub path: String,
     pub name: String,
-    pub kind: crate::model::PageKind,
+    pub kind: tine_names::PageKind,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub journal_day: Option<i64>,
     /// Authored page properties, in source order and original spelling.

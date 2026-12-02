@@ -87,7 +87,7 @@ fn active_twins_mask_meaning_and_promote_unchanged_siblings() {
             .any(|name| name == "VisibleTarget" || name == "HiddenTarget"));
         assert_eq!(
             view.explicit_referrers(&["HiddenTarget".to_owned()]),
-            [crate::PageId::from("pages/Z.md")]
+            [tine_names::PageId::from("pages/Z.md")]
         );
         // The physical corpus is the mutation input, including inactive sites.
         assert_eq!(view.corpus(None, false).pages.len(), 2);
@@ -106,7 +106,7 @@ fn active_twins_mask_meaning_and_promote_unchanged_siblings() {
     std::fs::write(&hold, "").unwrap();
     let store = open();
     let cold = store
-        .page_named("Shared", tine_core::model::PageKind::Page)
+        .page_named("Shared", tine_names::PageKind::Page)
         .unwrap()
         .unwrap();
     assert_eq!(cold.id.as_str(), "pages/A.org");
@@ -235,8 +235,8 @@ fn cross_kind_claims_prefer_the_journals_directory_and_keep_all_physical_files()
         assert_eq!(
             others,
             [
-                tine_store::PageId::from("journals/2026_11_06.md".to_owned()),
-                tine_store::PageId::from("pages/A.org".to_owned()),
+                tine_names::PageId::from("journals/2026_11_06.md".to_owned()),
+                tine_names::PageId::from("pages/A.org".to_owned()),
             ]
         );
     }

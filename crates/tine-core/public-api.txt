@@ -346,7 +346,7 @@ pub fn tine_core::concord_queue::ConflictInventory::deserialize<__D>(__D) -> cor
 pub struct tine_core::concord_queue::ConflictObject
 pub tine_core::concord_queue::ConflictObject::block_conflicts: core::option::Option<usize>
 pub tine_core::concord_queue::ConflictObject::id: alloc::string::String
-pub tine_core::concord_queue::ConflictObject::kind: tine_core::model::PageKind
+pub tine_core::concord_queue::ConflictObject::kind: tine_names::identity::PageKind
 pub tine_core::concord_queue::ConflictObject::markers: alloc::vec::Vec<alloc::string::String>
 pub tine_core::concord_queue::ConflictObject::page_name: alloc::string::String
 pub tine_core::concord_queue::ConflictObject::page_path: alloc::string::String
@@ -361,7 +361,7 @@ pub fn tine_core::concord_queue::ConflictObject::serialize<__S>(&self, __S) -> c
 impl<'de> serde_core::de::Deserialize<'de> for tine_core::concord_queue::ConflictObject
 pub fn tine_core::concord_queue::ConflictObject::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub struct tine_core::concord_queue::ConflictSide
-pub tine_core::concord_queue::ConflictSide::kind: core::option::Option<tine_core::model::PageKind>
+pub tine_core::concord_queue::ConflictSide::kind: core::option::Option<tine_names::identity::PageKind>
 pub tine_core::concord_queue::ConflictSide::label: alloc::string::String
 pub tine_core::concord_queue::ConflictSide::path: core::option::Option<alloc::string::String>
 pub tine_core::concord_queue::ConflictSide::role: tine_core::concord_queue::SideRole
@@ -403,7 +403,7 @@ impl core::fmt::Debug for tine_core::concord_queue::MarkerSides
 pub fn tine_core::concord_queue::MarkerSides::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for tine_core::concord_queue::MarkerSides
 pub struct tine_core::concord_queue::VcsMarkerConflict
-pub tine_core::concord_queue::VcsMarkerConflict::kind: tine_core::model::PageKind
+pub tine_core::concord_queue::VcsMarkerConflict::kind: tine_names::identity::PageKind
 pub tine_core::concord_queue::VcsMarkerConflict::markers: alloc::vec::Vec<alloc::string::String>
 pub tine_core::concord_queue::VcsMarkerConflict::name: alloc::string::String
 pub tine_core::concord_queue::VcsMarkerConflict::path: alloc::string::String
@@ -432,8 +432,8 @@ impl core::default::Default for tine_core::corpus::Corpus
 pub fn tine_core::corpus::Corpus::default() -> tine_core::corpus::Corpus
 pub struct tine_core::corpus::CorpusPage
 pub tine_core::corpus::CorpusPage::document: alloc::sync::Arc<tine_core::doc::Document>
-pub tine_core::corpus::CorpusPage::id: tine_core::model::PageId
-pub tine_core::corpus::CorpusPage::kind: tine_core::model::PageKind
+pub tine_core::corpus::CorpusPage::id: tine_names::identity::PageId
+pub tine_core::corpus::CorpusPage::kind: tine_names::identity::PageKind
 pub tine_core::corpus::CorpusPage::name: alloc::string::String
 impl core::clone::Clone for tine_core::corpus::CorpusPage
 pub fn tine_core::corpus::CorpusPage::clone(&self) -> tine_core::corpus::CorpusPage
@@ -770,24 +770,6 @@ pub fn tine_core::local_target::percent_decode(&str) -> alloc::string::String
 pub fn tine_core::local_target::resolve_file(&tine_core::local_target::Route, &str) -> core::option::Option<alloc::string::String>
 pub mod tine_core::model
 pub use tine_core::model::Format -> tine_base::format::Format
-pub enum tine_core::model::PageKind
-pub tine_core::model::PageKind::Journal
-pub tine_core::model::PageKind::Page
-impl core::clone::Clone for tine_core::model::PageKind
-pub fn tine_core::model::PageKind::clone(&self) -> tine_core::model::PageKind
-impl core::cmp::Eq for tine_core::model::PageKind
-impl core::cmp::PartialEq for tine_core::model::PageKind
-pub fn tine_core::model::PageKind::eq(&self, &tine_core::model::PageKind) -> bool
-impl core::fmt::Debug for tine_core::model::PageKind
-pub fn tine_core::model::PageKind::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::hash::Hash for tine_core::model::PageKind
-pub fn tine_core::model::PageKind::hash<__H: core::hash::Hasher>(&self, &mut __H)
-impl core::marker::Copy for tine_core::model::PageKind
-impl core::marker::StructuralPartialEq for tine_core::model::PageKind
-impl serde_core::ser::Serialize for tine_core::model::PageKind
-pub fn tine_core::model::PageKind::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
-impl<'de> serde_core::de::Deserialize<'de> for tine_core::model::PageKind
-pub fn tine_core::model::PageKind::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub enum tine_core::model::PreambleRead
 pub tine_core::model::PreambleRead::More
 pub tine_core::model::PreambleRead::Settled(core::option::Option<alloc::string::String>)
@@ -848,7 +830,7 @@ pub fn tine_core::model::BacklinkFilterContext::deserialize<__D>(__D) -> core::r
 pub struct tine_core::model::BacklinkFilterEntry
 pub tine_core::model::BacklinkFilterEntry::block_id: alloc::string::String
 pub tine_core::model::BacklinkFilterEntry::facets: alloc::vec::Vec<alloc::string::String>
-pub tine_core::model::BacklinkFilterEntry::kind: tine_core::model::PageKind
+pub tine_core::model::BacklinkFilterEntry::kind: tine_names::identity::PageKind
 pub tine_core::model::BacklinkFilterEntry::page: alloc::string::String
 pub tine_core::model::BacklinkFilterEntry::text: alloc::string::String
 pub tine_core::model::BacklinkFilterEntry::truncated: bool
@@ -862,7 +844,7 @@ impl<'de> serde_core::de::Deserialize<'de> for tine_core::model::BacklinkFilterE
 pub fn tine_core::model::BacklinkFilterEntry::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub struct tine_core::model::BacklinkFilterTarget
 pub tine_core::model::BacklinkFilterTarget::block_id: alloc::string::String
-pub tine_core::model::BacklinkFilterTarget::kind: tine_core::model::PageKind
+pub tine_core::model::BacklinkFilterTarget::kind: tine_names::identity::PageKind
 pub tine_core::model::BacklinkFilterTarget::page: alloc::string::String
 impl core::clone::Clone for tine_core::model::BacklinkFilterTarget
 pub fn tine_core::model::BacklinkFilterTarget::clone(&self) -> tine_core::model::BacklinkFilterTarget
@@ -918,25 +900,6 @@ impl core::clone::Clone for tine_core::model::BoundedRefGroups
 pub fn tine_core::model::BoundedRefGroups::clone(&self) -> tine_core::model::BoundedRefGroups
 impl core::fmt::Debug for tine_core::model::BoundedRefGroups
 pub fn tine_core::model::BoundedRefGroups::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-pub struct tine_core::model::FileId(_)
-impl tine_core::model::FileId
-pub fn tine_core::model::FileId::as_str(&self) -> &str
-impl core::clone::Clone for tine_core::model::FileId
-pub fn tine_core::model::FileId::clone(&self) -> tine_core::model::FileId
-impl core::cmp::Eq for tine_core::model::FileId
-impl core::cmp::PartialEq for tine_core::model::FileId
-pub fn tine_core::model::FileId::eq(&self, &tine_core::model::FileId) -> bool
-impl core::convert::From<alloc::string::String> for tine_core::model::FileId
-pub fn tine_core::model::FileId::from(alloc::string::String) -> Self
-impl core::fmt::Debug for tine_core::model::FileId
-pub fn tine_core::model::FileId::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::hash::Hash for tine_core::model::FileId
-pub fn tine_core::model::FileId::hash<__H: core::hash::Hasher>(&self, &mut __H)
-impl core::marker::StructuralPartialEq for tine_core::model::FileId
-impl serde_core::ser::Serialize for tine_core::model::FileId
-pub fn tine_core::model::FileId::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
-impl<'de> serde_core::de::Deserialize<'de> for tine_core::model::FileId
-pub fn tine_core::model::FileId::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub struct tine_core::model::GraphMeta
 pub tine_core::model::GraphMeta::block_hidden_properties: alloc::vec::Vec<alloc::string::String>
 pub tine_core::model::GraphMeta::default_home: core::option::Option<alloc::string::String>
@@ -1017,7 +980,7 @@ pub struct tine_core::model::PageDto
 pub tine_core::model::PageDto::blocks: alloc::vec::Vec<tine_core::model::BlockDto>
 pub tine_core::model::PageDto::format: tine_base::format::Format
 pub tine_core::model::PageDto::guide: bool
-pub tine_core::model::PageDto::kind: tine_core::model::PageKind
+pub tine_core::model::PageDto::kind: tine_names::identity::PageKind
 pub tine_core::model::PageDto::name: alloc::string::String
 pub tine_core::model::PageDto::pre_block: core::option::Option<alloc::string::String>
 pub tine_core::model::PageDto::read_only: bool
@@ -1031,73 +994,11 @@ impl serde_core::ser::Serialize for tine_core::model::PageDto
 pub fn tine_core::model::PageDto::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for tine_core::model::PageDto
 pub fn tine_core::model::PageDto::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
-pub struct tine_core::model::PageEntry
-pub tine_core::model::PageEntry::date_key: core::option::Option<i64>
-pub tine_core::model::PageEntry::kind: tine_core::model::PageKind
-pub tine_core::model::PageEntry::name: alloc::string::String
-pub tine_core::model::PageEntry::path: std::path::PathBuf
-pub tine_core::model::PageEntry::rel_path: core::option::Option<tine_core::model::PageId>
-impl tine_core::model::PageEntry
-pub fn tine_core::model::PageEntry::rel_path_str(&self) -> &str
-pub fn tine_core::model::PageEntry::source_format(&self) -> core::option::Option<tine_base::format::Format>
-impl core::clone::Clone for tine_core::model::PageEntry
-pub fn tine_core::model::PageEntry::clone(&self) -> tine_core::model::PageEntry
-impl core::fmt::Debug for tine_core::model::PageEntry
-pub fn tine_core::model::PageEntry::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl serde_core::ser::Serialize for tine_core::model::PageEntry
-pub fn tine_core::model::PageEntry::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
-impl<'de> serde_core::de::Deserialize<'de> for tine_core::model::PageEntry
-pub fn tine_core::model::PageEntry::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
-pub struct tine_core::model::PageId(_)
-impl tine_core::model::PageId
-pub fn tine_core::model::PageId::as_str(&self) -> &str
-pub fn tine_core::model::PageId::file(&self) -> tine_core::model::FileId
-pub fn tine_core::model::PageId::is_empty(&self) -> bool
-pub fn tine_core::model::PageId::len(&self) -> usize
-impl core::clone::Clone for tine_core::model::PageId
-pub fn tine_core::model::PageId::clone(&self) -> tine_core::model::PageId
-impl core::cmp::Eq for tine_core::model::PageId
-impl core::cmp::Ord for tine_core::model::PageId
-pub fn tine_core::model::PageId::cmp(&self, &tine_core::model::PageId) -> core::cmp::Ordering
-impl core::cmp::PartialEq for tine_core::model::PageId
-pub fn tine_core::model::PageId::eq(&self, &tine_core::model::PageId) -> bool
-impl core::cmp::PartialEq<&str> for tine_core::model::PageId
-pub fn tine_core::model::PageId::eq(&self, &&str) -> bool
-impl core::cmp::PartialEq<alloc::string::String> for tine_core::model::PageId
-pub fn tine_core::model::PageId::eq(&self, &alloc::string::String) -> bool
-impl core::cmp::PartialEq<str> for tine_core::model::PageId
-pub fn tine_core::model::PageId::eq(&self, &str) -> bool
-impl core::cmp::PartialEq<tine_core::model::PageId> for alloc::string::String
-pub fn alloc::string::String::eq(&self, &tine_core::model::PageId) -> bool
-impl core::cmp::PartialOrd for tine_core::model::PageId
-pub fn tine_core::model::PageId::partial_cmp(&self, &tine_core::model::PageId) -> core::option::Option<core::cmp::Ordering>
-impl core::convert::AsRef<str> for tine_core::model::PageId
-pub fn tine_core::model::PageId::as_ref(&self) -> &str
-impl core::convert::From<&str> for tine_core::model::PageId
-pub fn tine_core::model::PageId::from(&str) -> Self
-impl core::convert::From<alloc::string::String> for tine_core::model::PageId
-pub fn tine_core::model::PageId::from(alloc::string::String) -> Self
-impl core::convert::From<tine_core::model::PageId> for alloc::string::String
-pub fn alloc::string::String::from(tine_core::model::PageId) -> Self
-impl core::fmt::Debug for tine_core::model::PageId
-pub fn tine_core::model::PageId::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::fmt::Display for tine_core::model::PageId
-pub fn tine_core::model::PageId::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::hash::Hash for tine_core::model::PageId
-pub fn tine_core::model::PageId::hash<__H: core::hash::Hasher>(&self, &mut __H)
-impl core::marker::StructuralPartialEq for tine_core::model::PageId
-impl core::ops::deref::Deref for tine_core::model::PageId
-pub type tine_core::model::PageId::Target = str
-pub fn tine_core::model::PageId::deref(&self) -> &str
-impl serde_core::ser::Serialize for tine_core::model::PageId
-pub fn tine_core::model::PageId::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
-impl<'de> serde_core::de::Deserialize<'de> for tine_core::model::PageId
-pub fn tine_core::model::PageId::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub struct tine_core::model::RefGroup
 pub tine_core::model::RefGroup::blocks: alloc::vec::Vec<tine_core::model::BlockDto>
 pub tine_core::model::RefGroup::evidence: alloc::vec::Vec<tine_core::model::ReferenceBlockEvidence>
 pub tine_core::model::RefGroup::format: core::option::Option<tine_base::format::Format>
-pub tine_core::model::RefGroup::kind: tine_core::model::PageKind
+pub tine_core::model::RefGroup::kind: tine_names::identity::PageKind
 pub tine_core::model::RefGroup::page: alloc::string::String
 impl core::clone::Clone for tine_core::model::RefGroup
 pub fn tine_core::model::RefGroup::clone(&self) -> tine_core::model::RefGroup
@@ -1161,7 +1062,7 @@ pub fn tine_core::model::ReferenceSpan::deserialize<__D>(__D) -> core::result::R
 pub struct tine_core::model::SyncConflict
 pub tine_core::model::SyncConflict::base_name: alloc::string::String
 pub tine_core::model::SyncConflict::base_path: core::option::Option<alloc::string::String>
-pub tine_core::model::SyncConflict::kind: tine_core::model::PageKind
+pub tine_core::model::SyncConflict::kind: tine_names::identity::PageKind
 pub tine_core::model::SyncConflict::path: alloc::string::String
 pub tine_core::model::SyncConflict::preview: alloc::string::String
 pub tine_core::model::SyncConflict::tag: alloc::string::String
@@ -1175,7 +1076,7 @@ impl<'de> serde_core::de::Deserialize<'de> for tine_core::model::SyncConflict
 pub fn tine_core::model::SyncConflict::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub struct tine_core::model::TemplateDto
 pub tine_core::model::TemplateDto::blocks: alloc::vec::Vec<tine_core::model::BlockDto>
-pub tine_core::model::TemplateDto::kind: tine_core::model::PageKind
+pub tine_core::model::TemplateDto::kind: tine_names::identity::PageKind
 pub tine_core::model::TemplateDto::name: alloc::string::String
 pub tine_core::model::TemplateDto::page: alloc::string::String
 impl core::clone::Clone for tine_core::model::TemplateDto
@@ -1205,9 +1106,6 @@ pub fn tine_core::model::TrashStats::serialize<__S>(&self, __S) -> core::result:
 impl<'de> serde_core::de::Deserialize<'de> for tine_core::model::TrashStats
 pub fn tine_core::model::TrashStats::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub fn tine_core::model::block_dto_estimated_bytes(&tine_core::model::BlockDto) -> usize
-pub fn tine_core::model::compare_page_claimants(&str, &tine_core::model::PageEntry, &tine_core::model::PageEntry) -> core::cmp::Ordering
-pub fn tine_core::model::decode_page_name(&str, tine_config::FileNameFormat) -> alloc::string::String
-pub fn tine_core::model::encode_page_name(&str, tine_config::FileNameFormat) -> alloc::string::String
 pub fn tine_core::model::is_sync_conflict(&str) -> bool
 pub fn tine_core::model::org_file_link_stem(&str) -> core::option::Option<core::ops::range::Range<usize>>
 pub fn tine_core::model::own_title_span(&str, tine_base::format::Format, &str) -> core::option::Option<core::ops::range::Range<usize>>
@@ -1625,7 +1523,7 @@ impl<'de> serde_core::de::Deserialize<'de> for tine_core::query::AdvancedResult
 pub fn tine_core::query::AdvancedResult::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub struct tine_core::query::PageRow
 pub tine_core::query::PageRow::journal_day: core::option::Option<i64>
-pub tine_core::query::PageRow::kind: tine_core::model::PageKind
+pub tine_core::query::PageRow::kind: tine_names::identity::PageKind
 pub tine_core::query::PageRow::name: alloc::string::String
 pub tine_core::query::PageRow::path: alloc::string::String
 pub tine_core::query::PageRow::properties: alloc::vec::Vec<(alloc::string::String, alloc::string::String)>
@@ -1725,10 +1623,10 @@ pub tine_core::query_plan::QueryHit::Block::block: tine_core::model::BlockDto
 pub tine_core::query_plan::QueryHit::Block::display_text: alloc::string::String
 pub tine_core::query_plan::QueryHit::Block::evidence: alloc::vec::Vec<tine_core::query_plan::MatchEvidence>
 pub tine_core::query_plan::QueryHit::Block::is_comment: bool
-pub tine_core::query_plan::QueryHit::Block::kind: tine_core::model::PageKind
+pub tine_core::query_plan::QueryHit::Block::kind: tine_names::identity::PageKind
 pub tine_core::query_plan::QueryHit::Block::match_class: tine_core::query_plan::ObjectiveMatchClass
 pub tine_core::query_plan::QueryHit::Block::page: alloc::string::String
-pub tine_core::query_plan::QueryHit::Block::path: tine_core::model::PageId
+pub tine_core::query_plan::QueryHit::Block::path: tine_names::identity::PageId
 pub tine_core::query_plan::QueryHit::Block::score: i32
 pub tine_core::query_plan::QueryHit::Page
 pub tine_core::query_plan::QueryHit::Page::display_text: alloc::string::String
@@ -1736,7 +1634,7 @@ pub tine_core::query_plan::QueryHit::Page::evidence: alloc::vec::Vec<tine_core::
 pub tine_core::query_plan::QueryHit::Page::is_comment: bool
 pub tine_core::query_plan::QueryHit::Page::match_class: tine_core::query_plan::ObjectiveMatchClass
 pub tine_core::query_plan::QueryHit::Page::matched_alias: core::option::Option<alloc::string::String>
-pub tine_core::query_plan::QueryHit::Page::page: tine_core::model::PageEntry
+pub tine_core::query_plan::QueryHit::Page::page: tine_names::identity::PageEntry
 pub tine_core::query_plan::QueryHit::Page::row: core::option::Option<tine_core::query::PageRow>
 pub tine_core::query_plan::QueryHit::Page::score: i32
 impl core::clone::Clone for tine_core::query_plan::QueryHit
@@ -2395,24 +2293,6 @@ pub fn tine_core::text_trace::alias_nonsyntax(&str, core::ops::range::Range<usiz
 pub fn tine_core::text_trace::alias_syntax(&str) -> bool
 pub fn tine_core::text_trace::blank(&str) -> bool
 pub fn tine_core::text_trace::layout(&str) -> bool
-pub enum tine_core::PageKind
-pub tine_core::PageKind::Journal
-pub tine_core::PageKind::Page
-impl core::clone::Clone for tine_core::model::PageKind
-pub fn tine_core::model::PageKind::clone(&self) -> tine_core::model::PageKind
-impl core::cmp::Eq for tine_core::model::PageKind
-impl core::cmp::PartialEq for tine_core::model::PageKind
-pub fn tine_core::model::PageKind::eq(&self, &tine_core::model::PageKind) -> bool
-impl core::fmt::Debug for tine_core::model::PageKind
-pub fn tine_core::model::PageKind::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::hash::Hash for tine_core::model::PageKind
-pub fn tine_core::model::PageKind::hash<__H: core::hash::Hasher>(&self, &mut __H)
-impl core::marker::Copy for tine_core::model::PageKind
-impl core::marker::StructuralPartialEq for tine_core::model::PageKind
-impl serde_core::ser::Serialize for tine_core::model::PageKind
-pub fn tine_core::model::PageKind::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
-impl<'de> serde_core::de::Deserialize<'de> for tine_core::model::PageKind
-pub fn tine_core::model::PageKind::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub struct tine_core::BlockDto
 pub tine_core::BlockDto::breadcrumb: alloc::vec::Vec<alloc::string::String>
 pub tine_core::BlockDto::children: alloc::vec::Vec<tine_core::model::BlockDto>
@@ -2508,8 +2388,8 @@ impl core::default::Default for tine_core::corpus::Corpus
 pub fn tine_core::corpus::Corpus::default() -> tine_core::corpus::Corpus
 pub struct tine_core::CorpusPage
 pub tine_core::CorpusPage::document: alloc::sync::Arc<tine_core::doc::Document>
-pub tine_core::CorpusPage::id: tine_core::model::PageId
-pub tine_core::CorpusPage::kind: tine_core::model::PageKind
+pub tine_core::CorpusPage::id: tine_names::identity::PageId
+pub tine_core::CorpusPage::kind: tine_names::identity::PageKind
 pub tine_core::CorpusPage::name: alloc::string::String
 impl core::clone::Clone for tine_core::corpus::CorpusPage
 pub fn tine_core::corpus::CorpusPage::clone(&self) -> tine_core::corpus::CorpusPage
@@ -2625,7 +2505,7 @@ pub struct tine_core::PageDto
 pub tine_core::PageDto::blocks: alloc::vec::Vec<tine_core::model::BlockDto>
 pub tine_core::PageDto::format: tine_base::format::Format
 pub tine_core::PageDto::guide: bool
-pub tine_core::PageDto::kind: tine_core::model::PageKind
+pub tine_core::PageDto::kind: tine_names::identity::PageKind
 pub tine_core::PageDto::name: alloc::string::String
 pub tine_core::PageDto::pre_block: core::option::Option<alloc::string::String>
 pub tine_core::PageDto::read_only: bool
@@ -2639,28 +2519,11 @@ impl serde_core::ser::Serialize for tine_core::model::PageDto
 pub fn tine_core::model::PageDto::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for tine_core::model::PageDto
 pub fn tine_core::model::PageDto::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
-pub struct tine_core::PageEntry
-pub tine_core::PageEntry::date_key: core::option::Option<i64>
-pub tine_core::PageEntry::kind: tine_core::model::PageKind
-pub tine_core::PageEntry::name: alloc::string::String
-pub tine_core::PageEntry::path: std::path::PathBuf
-pub tine_core::PageEntry::rel_path: core::option::Option<tine_core::model::PageId>
-impl tine_core::model::PageEntry
-pub fn tine_core::model::PageEntry::rel_path_str(&self) -> &str
-pub fn tine_core::model::PageEntry::source_format(&self) -> core::option::Option<tine_base::format::Format>
-impl core::clone::Clone for tine_core::model::PageEntry
-pub fn tine_core::model::PageEntry::clone(&self) -> tine_core::model::PageEntry
-impl core::fmt::Debug for tine_core::model::PageEntry
-pub fn tine_core::model::PageEntry::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl serde_core::ser::Serialize for tine_core::model::PageEntry
-pub fn tine_core::model::PageEntry::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
-impl<'de> serde_core::de::Deserialize<'de> for tine_core::model::PageEntry
-pub fn tine_core::model::PageEntry::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub struct tine_core::RefGroup
 pub tine_core::RefGroup::blocks: alloc::vec::Vec<tine_core::model::BlockDto>
 pub tine_core::RefGroup::evidence: alloc::vec::Vec<tine_core::model::ReferenceBlockEvidence>
 pub tine_core::RefGroup::format: core::option::Option<tine_base::format::Format>
-pub tine_core::RefGroup::kind: tine_core::model::PageKind
+pub tine_core::RefGroup::kind: tine_names::identity::PageKind
 pub tine_core::RefGroup::page: alloc::string::String
 impl core::clone::Clone for tine_core::model::RefGroup
 pub fn tine_core::model::RefGroup::clone(&self) -> tine_core::model::RefGroup

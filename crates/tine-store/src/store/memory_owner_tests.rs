@@ -3,9 +3,10 @@
 //! (`page_host::binding_tests::an_editor_save_holds_each_runtime_id_once`),
 //! and a change that is not graph text never reaches the page validator.
 use super::memory_replace_tests::{assert_opens_alike, open, Files};
-use crate::{ChangeKind, FileId, FileRev, PageId};
+use crate::{ChangeKind, FileRev};
 use std::collections::{BTreeMap, BTreeSet};
 use tine_core::model::{BlockDto, PageDto};
+use tine_names::{FileId, PageId};
 
 const AUTHORED: &str = "6566c5a4-0000-4000-8000-000000000003";
 

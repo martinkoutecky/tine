@@ -24,7 +24,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use tine_config::Config;
 use tine_core::doc::Document;
-use tine_core::model::PageKind;
+use tine_names::PageKind;
 
 type PageIdentity = (String, String, PageKind);
 

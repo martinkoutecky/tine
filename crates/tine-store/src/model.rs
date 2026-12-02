@@ -84,13 +84,14 @@ use tine_core::doc::{self, DocBlock, Document};
 use tine_core::model::AssetInfo;
 use tine_core::model::{
     is_sync_conflict, path_is_sync_conflict, ref_groups_estimated_bytes, BoundedRefGroups, Format,
-    PageDto, PageEntry, PageKind, ReferenceKind,
+    PageDto, ReferenceKind,
 };
 #[cfg(test)]
 use tine_core::model::{sync_conflict_base, BlockDto, GraphMeta, RefGroup, SyncConflict};
 use tine_core::projection::{assign_doc_runtime_ids, block_to_dto};
 use tine_core::reference_evidence::{BlockSignature, ReferenceFilter};
 use tine_files::path_identity::canonical_existing_path;
+use tine_names::{compare_page_claimants, PageEntry, PageKind};
 
 /// Maximum source bytes admitted to a page/config/EDN parser or renderer.
 pub const PARSE_INPUT_MAX_BYTES: u64 = 64 * 1024 * 1024;
@@ -1363,7 +1364,7 @@ impl ReadSnapshot {
     fn carry_memos_from(
         &self,
         old: &Self,
-        edits: &[(tine_core::model::PageEntry, Arc<Document>, Arc<Document>)],
+        edits: &[(tine_names::PageEntry, Arc<Document>, Arc<Document>)],
     ) {
         if old.memos.derived_cache.read().unwrap().is_none() && old.memos.query.is_empty() {
             return;
@@ -2507,8 +2508,6 @@ fn is_date_stem_entry(entry: &PageEntry, fmt: &JournalFormat) -> bool {
             })
         })
 }
-
-pub(crate) use tine_core::model::compare_page_claimants;
 
 /// Gen+today-tagged cache of derived scan results. Reset wholesale whenever the
 /// tag no longer matches — so every entry is always consistent with the current
@@ -4628,7 +4627,7 @@ pub(crate) fn content_rev(s: &str) -> String {
 /// Windows-reserved-name rules are not yet mirrored (rare).
 #[cfg(test)]
 fn encode_page_name(name: &str, fmt: FileNameFormat) -> String {
-    tine_core::model::encode_page_name(name, fmt)
+    tine_names::encode_page_name(name, fmt)
 }
 
 /// Inverse of [`encode_page_name`]. Legacy: percent-decode (`%2F`→`/`).
@@ -4636,7 +4635,7 @@ fn encode_page_name(name: &str, fmt: FileNameFormat) -> String {
 /// (`util.cljs:153-160`), so an encoded literal `___` (stored `%5F%5F%5F`)
 /// survives instead of being turned into a separator.
 fn decode_page_name(stem: &str, fmt: FileNameFormat) -> String {
-    tine_core::model::decode_page_name(stem, fmt)
+    tine_names::decode_page_name(stem, fmt)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -5119,7 +5118,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let graph = Graph::open(dir.path());
         graph.test_install_discovery(vec![(
-            crate::FileId::from("pages/Gone.md".to_owned()),
+            tine_names::FileId::from("pages/Gone.md".to_owned()),
             io::Error::from(io::ErrorKind::NotFound).into(),
         )]);
         assert!(
@@ -5141,7 +5140,7 @@ mod tests {
                 None,
                 None,
                 Some(&vec![(
-                    crate::FileId::from("pages/Gone.md".to_owned()),
+                    tine_names::FileId::from("pages/Gone.md".to_owned()),
                     io::Error::from(io::ErrorKind::NotFound).into()
                 )])
             )
@@ -6366,7 +6365,7 @@ mod tests {
         fs::write(dir.join("pages").join("Gone.md"), "- old\n").unwrap();
         let store =
             std::sync::Arc::new(tine_store::Store::open(&dir, Default::default()).unwrap().0);
-        let id = tine_store::PageId::from("pages/Gone.md");
+        let id = tine_names::PageId::from("pages/Gone.md");
         assert!(store.page(&id).is_ok());
         assert_eq!(
             delete(&store, "Gone", None).unwrap(),
@@ -6393,7 +6392,7 @@ mod tests {
         .unwrap();
         let store =
             std::sync::Arc::new(tine_store::Store::open(&dir, Default::default()).unwrap().0);
-        let old_id = tine_store::PageId::from("pages/Old.md");
+        let old_id = tine_names::PageId::from("pages/Old.md");
         assert!(store.page(&old_id).is_ok());
         hosted(&store, |_, host| {
             tine_graph_features::pages::rename_page_expected(&store, host, "Old", "New", None)
@@ -6408,7 +6407,7 @@ mod tests {
             tine_names::Resolved::Absent { .. }
         ));
         let new_page = store
-            .page(&tine_store::PageId::from("pages/New.md"))
+            .page(&tine_names::PageId::from("pages/New.md"))
             .unwrap()
             .doc;
         assert_eq!(new_page.name, "New");
@@ -7147,10 +7146,7 @@ mod tests {
             crate::store::Store::open(&dir, Default::default())
                 .unwrap()
                 .0
-                .path_for_os_handoff(
-                    &crate::store::PageId::from(g.rel_path(&future)).file(),
-                    false
-                )
+                .path_for_os_handoff(&tine_names::PageId::from(g.rel_path(&future)).file(), false)
                 .unwrap(),
             future.canonicalize().unwrap()
         );
@@ -7318,8 +7314,8 @@ mod tests {
         fs::write(dir.join("assets/Alpha.txt"), original).unwrap();
         fs::write(dir.join("pages/Other.md"), ref_original).unwrap();
         let store = loaded_store(&dir);
-        let from = crate::FileId::from("assets/Alpha.txt".to_owned());
-        let to = crate::FileId::from("assets/Beta.txt".to_owned());
+        let from = tine_names::FileId::from("assets/Alpha.txt".to_owned());
+        let to = tine_names::FileId::from("assets/Beta.txt".to_owned());
         let rev = store.read(&from, None).unwrap().1;
         store.inject_fault(crate::FaultPoint::MidStepIo);
         store.inject_fault(crate::FaultPoint::UndoLiveWrite);
@@ -7421,7 +7417,7 @@ mod tests {
         fs::write(&path, "* plain\n").unwrap();
         let store = tine_store::Store::open(&dir, Default::default()).unwrap().0;
         let store = std::sync::Arc::new(store);
-        let id = tine_store::PageId::from("pages/ManualOrg.org");
+        let id = tine_names::PageId::from("pages/ManualOrg.org");
         let mut dto = store.page(&id).unwrap().doc;
         let mut rev = dto.rev.clone().unwrap();
         let typed = "plain\n:LOGBOOK:\nCLOCK: [2026-10-21 Wed 08:54:45]\n:END: suffix";
@@ -7445,7 +7441,7 @@ mod tests {
         fs::write(dir.join("pages").join("Org Notes.org"), src).unwrap();
         let store = tine_store::Store::open(&dir, Default::default()).unwrap().0;
         let store = std::sync::Arc::new(store);
-        let id = tine_store::PageId::from("pages/Org Notes.org");
+        let id = tine_names::PageId::from("pages/Org Notes.org");
 
         // Listed, recognized as an org page.
         let entry = store.whole_graph().unwrap().resolve("Org Notes", false);
@@ -7514,7 +7510,7 @@ mod tests {
         assert!(matches!(
             host_writer.save(
                 tine_store::EditKind::ReplacePage,
-                &tine_store::PageId::from("pages/Guide.md"),
+                &tine_names::PageId::from("pages/Guide.md"),
                 tine_store::SaveBase::CreateNew,
                 &page,
             ),
@@ -7564,7 +7560,7 @@ mod tests {
         let src = "* a\n*** c\n";
         fs::write(dir.join("pages").join("Weird.org"), src).unwrap();
         let store = tine_store::Store::open(&dir, Default::default()).unwrap().0;
-        let id = tine_store::PageId::from("pages/Weird.org");
+        let id = tine_names::PageId::from("pages/Weird.org");
         let read = store.page(&id).unwrap();
         let dto = read.doc;
         assert_eq!(dto.format, Format::Org);
@@ -7985,7 +7981,7 @@ mod tests {
         fs::write(dir.join("pages").join("P.org"), "* one\n* two\n").unwrap();
         let store = tine_store::Store::open(&dir, Default::default()).unwrap().0;
         let store = std::sync::Arc::new(store);
-        let id = tine_store::PageId::from("pages/P.org");
+        let id = tine_names::PageId::from("pages/P.org");
         let dto = store.page(&id).unwrap().doc;
         assert_eq!(dto.blocks.len(), 2);
         // Edit block 0's body to contain a column-0 headline marker.
@@ -8063,7 +8059,7 @@ mod tests {
         let store = tine_store::Store::open(&dir, Default::default()).unwrap().0;
         let store = std::sync::Arc::new(store);
         let dto = store
-            .page(&tine_store::PageId::from("pages/A.md"))
+            .page(&tine_names::PageId::from("pages/A.md"))
             .unwrap()
             .doc;
         let gen_before = store.whole_graph().unwrap().rev();
@@ -8103,7 +8099,7 @@ mod tests {
             let store = tine_store::Store::open(&dir, Default::default()).unwrap().0;
             let store = std::sync::Arc::new(store);
             let host_writer = crate::test_host_writer_ext::HostWriter::start(&store);
-            let id = tine_store::PageId::from("pages/Property.md");
+            let id = tine_names::PageId::from("pages/Property.md");
             let read = store.page(&id).unwrap();
             let mut dto = read.doc;
             let normalized = original.replace("\r\n", "\n");
@@ -8187,7 +8183,7 @@ mod tests {
                 let path = dir.join("pages").join("Property.md");
                 fs::write(&path, original).unwrap();
                 let store = tine_store::Store::open(&dir, Default::default()).unwrap().0;
-                let id = tine_store::PageId::from("pages/Property.md");
+                let id = tine_names::PageId::from("pages/Property.md");
                 let cached_before = store.page(&id).unwrap();
                 let mut dto = cached_before.doc.clone();
                 let generation_before = store.whole_graph().unwrap().rev();
@@ -8253,7 +8249,7 @@ mod tests {
         fs::write(&path, "A:: header\nB:: shared\n\n- B:: shared\n").unwrap();
         let store = tine_store::Store::open(&dir, Default::default()).unwrap().0;
         let store = std::sync::Arc::new(store);
-        let id = tine_store::PageId::from("pages/Property.md");
+        let id = tine_names::PageId::from("pages/Property.md");
         let mut dto = store.page(&id).unwrap().doc;
         dto.pre_block = Some("A:: edited header".into());
         saved_rev(save_on_store(&store, &dto, dto.rev.as_deref()));
@@ -8295,7 +8291,7 @@ mod tests {
             fs::write(&path, original).unwrap();
             let store = tine_store::Store::open(&dir, Default::default()).unwrap().0;
             let store = std::sync::Arc::new(store);
-            let id = tine_store::PageId::from("pages/Property.md");
+            let id = tine_names::PageId::from("pages/Property.md");
             let mut dto = store.page(&id).unwrap().doc;
             dto.pre_block = Some("icon:: ★\nA:: XX\nB:: XX\nC:: XX".into());
             saved_rev(save_on_store(&store, &dto, dto.rev.as_deref()));
@@ -8349,7 +8345,7 @@ mod tests {
             "alias:: book\nklíč:: hodnota\n\n- Reading list\n"
         );
 
-        let id = tine_store::PageId::from("pages/Property Authoring.md");
+        let id = tine_names::PageId::from("pages/Property Authoring.md");
         let warm = store.page(&id).unwrap().doc;
         assert_eq!(
             warm.pre_block.as_deref(),
@@ -8375,7 +8371,7 @@ mod tests {
         let store = tine_store::Store::open(&dir, Default::default()).unwrap().0;
         let store = std::sync::Arc::new(store);
         let _ = store.whole_graph().unwrap();
-        let id = tine_store::PageId::from("pages/Runtime.md");
+        let id = tine_names::PageId::from("pages/Runtime.md");
         let mut dto = PageDto {
             name: "Runtime".into(),
             kind: PageKind::Page,
@@ -8438,7 +8434,7 @@ mod tests {
         let store = tine_store::Store::open(&dir, Default::default()).unwrap().0;
         let store = std::sync::Arc::new(store);
         let loaded = store
-            .page(&tine_store::PageId::from("pages/The Nazi Mind.md"))
+            .page(&tine_names::PageId::from("pages/The Nazi Mind.md"))
             .unwrap()
             .doc;
         assert_eq!(
@@ -8502,7 +8498,7 @@ mod tests {
         fs::write(&path, "- Body\r\n").unwrap();
         let store = tine_store::Store::open(&dir, Default::default()).unwrap().0;
         let store = std::sync::Arc::new(store);
-        let id = tine_store::PageId::from("pages/Existing.md");
+        let id = tine_names::PageId::from("pages/Existing.md");
         let mut dto = store.page(&id).unwrap().doc;
         dto.blocks.insert(
             0,
@@ -8537,7 +8533,7 @@ mod tests {
         fs::write(&path, original).unwrap();
         let store = tine_store::Store::open(&dir, Default::default()).unwrap().0;
         let store = std::sync::Arc::new(store);
-        let id = tine_store::PageId::from("pages/Imported.md");
+        let id = tine_names::PageId::from("pages/Imported.md");
         let mut dto = store.page(&id).unwrap().doc;
         dto.pre_block = None;
         dto.blocks.insert(
@@ -10226,7 +10222,7 @@ mod tests {
         assert_eq!(
             store
                 .path_for_os_handoff(
-                    &crate::store::PageId::from("pages/client-a/Note.md").file(),
+                    &tine_names::PageId::from("pages/client-a/Note.md").file(),
                     false
                 )
                 .unwrap(),
@@ -10235,7 +10231,7 @@ mod tests {
         assert_eq!(
             store
                 .path_for_os_handoff(
-                    &crate::store::PageId::from(g.rel_path(&g.path_for("Note", PageKind::Page)))
+                    &tine_names::PageId::from(g.rel_path(&g.path_for("Note", PageKind::Page)))
                         .file(),
                     false,
                 )
@@ -10243,7 +10239,7 @@ mod tests {
             canonical.canonicalize().unwrap()
         );
         assert!(store
-            .as_page(&crate::store::PageId::from("assets/Note.md").file())
+            .as_page(&tine_names::PageId::from("assets/Note.md").file())
             .is_none());
         let _ = fs::remove_dir_all(&dir);
     }
@@ -10361,7 +10357,7 @@ mod tests {
         assert!(!other.join("after-retarget.txt").exists());
         assert!(store
             .read(
-                &tine_store::FileId::from("assets/approved.txt".to_owned()),
+                &tine_names::FileId::from("assets/approved.txt".to_owned()),
                 None
             )
             .is_err());
@@ -10382,7 +10378,7 @@ mod tests {
         fs::write(other.join("secret.txt"), b"private").unwrap();
         assert!(store
             .read(
-                &tine_store::FileId::from("assets/escape.txt".to_owned()),
+                &tine_names::FileId::from("assets/escape.txt".to_owned()),
                 None
             )
             .is_err());
@@ -10521,7 +10517,7 @@ mod tests {
 
         // By id → the STRAY's own content, even though it shares the (kind,name).
         let stray = store
-            .page(&crate::PageId::from("journals/Friday, 26-06-2026.org"))
+            .page(&tine_names::PageId::from("journals/Friday, 26-06-2026.org"))
             .unwrap();
         assert_eq!(stray.doc.blocks[0].raw, "stray body");
         assert_eq!(stray.id.as_str(), "journals/Friday, 26-06-2026.org");
@@ -10536,7 +10532,7 @@ mod tests {
         let store = loaded_store(&dir);
         let store = std::sync::Arc::new(store);
         let host_writer = crate::test_host_writer::HostWriter::start(&store);
-        let id = crate::PageId::from("journals/Friday, 26-06-2026.org");
+        let id = tine_names::PageId::from("journals/Friday, 26-06-2026.org");
         let read = store.page(&id).unwrap();
         let mut stray = read.doc;
         stray.blocks[0].raw = "stray body edited".into();
@@ -10583,9 +10579,9 @@ mod tests {
         let store = std::sync::Arc::new(store);
         let host_writer = crate::test_host_writer::HostWriter::start(&store);
         let read = store
-            .page(&crate::PageId::from("journals/Friday, 26-06-2026.org"))
+            .page(&tine_names::PageId::from("journals/Friday, 26-06-2026.org"))
             .unwrap();
-        let bad = crate::PageId::from("../escape.md");
+        let bad = tine_names::PageId::from("../escape.md");
         assert!(
             matches!(
                 host_writer.save(
@@ -10714,8 +10710,8 @@ mod tests {
         let store = std::sync::Arc::new(store);
         let host_writer = crate::test_host_writer::HostWriter::start(&store);
 
-        let a_id = crate::PageId::from("pages/client-a/foo.md");
-        let b_id = crate::PageId::from("pages/client-b/foo.md");
+        let a_id = tine_names::PageId::from("pages/client-a/foo.md");
+        let b_id = tine_names::PageId::from("pages/client-b/foo.md");
         let a = store.page(&a_id).unwrap();
         let b = store.page(&b_id).unwrap();
         assert_eq!(a.doc.name, "foo");
@@ -10795,7 +10791,7 @@ mod tests {
         // Save through the duplicate's own id after both entries have been
         // warmed. The name winner must remain stable while the other physical
         // owner receives its own cached document and revision.
-        let non_winner_id = crate::PageId::from(non_winner_entry.rel_path_str());
+        let non_winner_id = tine_names::PageId::from(non_winner_entry.rel_path_str());
         let read = store.page(&non_winner_id).unwrap();
         let mut non_winner = read.doc;
         non_winner.blocks[0].raw = "nested saved sentinel".into();
@@ -10916,7 +10912,7 @@ mod tests {
         store.refresh(crate::Depth::Stamps).unwrap();
         assert_eq!(
             store
-                .page(&crate::PageId::from("pages/External.md"))
+                .page(&tine_names::PageId::from("pages/External.md"))
                 .unwrap()
                 .doc
                 .blocks[0]

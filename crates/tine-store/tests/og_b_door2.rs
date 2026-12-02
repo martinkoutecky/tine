@@ -1,5 +1,6 @@
 //! Public entry-point regressions for parser-owned page metadata and literals.
-use tine_store::{EditKind, PageId, SaveBase, Store};
+use tine_names::PageId;
+use tine_store::{EditKind, SaveBase, Store};
 
 #[test]
 fn org_page_drawers_and_directives_contribute_backlinks_but_prose_does_not() {

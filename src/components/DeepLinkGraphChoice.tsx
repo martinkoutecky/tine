@@ -1,6 +1,6 @@
 import { t } from "../i18n";
 import { createSignal, createEffect, onCleanup, For, Show } from "solid-js";
-import { registerTransientLayer } from "../transientLayers";
+import { registerModalLayer } from "../transientLayers";
 import type { LinkTarget } from "../deepLinkNavigation";
 import "./DeepLinkGraphChoice.css";
 import { documentOf } from "../windowRealm";
@@ -16,7 +16,7 @@ export function DeepLinkGraphChoice() {
   createEffect(() => {
     const pending = choice();
     if (!pending) return;
-    const unregister = registerTransientLayer({ id: "tine-link-choice", root: () => root ?? null,
+    const unregister = registerModalLayer({ id: "tine-link-choice", root: () => root ?? null,
       dismiss: () => { pending.finish(null); return true; } });
     onCleanup(unregister);
     queueMicrotask(() => root?.querySelector<HTMLButtonElement>("button")?.focus());

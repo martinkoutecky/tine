@@ -21,7 +21,7 @@ fn a_fileless_held_journal_reads_a_late_sync_delivery_without_a_watcher_event() 
     fs::rename(&temp, live.root.join(&key)).unwrap();
     assert_eq!(
         live.store
-            .read(&crate::FileId::from(key.clone()), None)
+            .read(&tine_names::FileId::from(key.clone()), None)
             .unwrap()
             .0,
         bytes
@@ -274,7 +274,7 @@ fn a_pinned_fileless_day_never_answers_its_twin() {
         ));
     }
     let named = (live.store)
-        .page_named("Nov 10th, 2026", tine_core::model::PageKind::Journal)
+        .page_named("Nov 10th, 2026", tine_names::PageKind::Journal)
         .unwrap()
         .expect("the day opens by name");
     assert_eq!(named.id.as_str(), "journals/2026-11-10.md");
@@ -402,7 +402,7 @@ fn an_absent_day_opens_a_file_delivered_unobserved_under_another_accepted_name()
         b"- delivered under the ISO name\n",
     );
     let read = (live.store)
-        .page_named("Nov 10th, 2026", tine_core::model::PageKind::Journal)
+        .page_named("Nov 10th, 2026", tine_names::PageKind::Journal)
         .unwrap()
         .expect("the delivered day opens");
     assert_eq!(read.id.as_str(), "journals/2026-11-10.md");
@@ -455,7 +455,7 @@ fn a_held_absent_day_keeps_an_unobserved_masked_delivery_absent() {
         for spelling in ["2026-10-23", "2026_10_23"] {
             let day = live
                 .store
-                .page_named(spelling, tine_core::model::PageKind::Journal)
+                .page_named(spelling, tine_names::PageKind::Journal)
                 .unwrap()
                 .expect("the day's file");
             assert_eq!(day.id.as_str(), "pages/2026_10_23.md");
@@ -521,7 +521,7 @@ fn a_held_absent_day_opens_by_name_a_missed_delivery_its_busy_owner_observes() {
     deliver(&live, &key, b"- Journal delivered by sync\n");
     let store = Arc::clone(&live.store);
     let named = std::thread::spawn(move || {
-        store.page_named("Nov 10th, 2026", tine_core::model::PageKind::Journal)
+        store.page_named("Nov 10th, 2026", tine_names::PageKind::Journal)
     });
     // The owner stays busy until the lookup waits for it (or answered).
     let deadline = Instant::now() + Duration::from_secs(10);
@@ -553,7 +553,7 @@ fn an_absent_day_whose_unobserved_delivery_cannot_be_read_answers_the_error() {
     // The watcher's refusal keeps the file's stamp: a second lookup sees it
     // unchanged since observed and must still answer the error (review r4).
     for lookup in 1..=2 {
-        match (live.store).page_named("Nov 10th, 2026", tine_core::model::PageKind::Journal) {
+        match (live.store).page_named("Nov 10th, 2026", tine_names::PageKind::Journal) {
             Err(crate::StoreError::NotFound(_)) | Ok(None) => {
                 panic!("lookup {lookup}: an unreadable delivered day answered absent")
             }
@@ -579,7 +579,7 @@ fn an_absent_day_in_an_unsearchable_journals_folder_answers_the_error() {
     let journals = live.root.join("journals");
     fs::set_permissions(&journals, fs::Permissions::from_mode(0o600)).unwrap();
     let probe = fs::symlink_metadata(journals.join("2026-11-10.md"));
-    let named = (live.store).page_named("Nov 10th, 2026", tine_core::model::PageKind::Journal);
+    let named = (live.store).page_named("Nov 10th, 2026", tine_names::PageKind::Journal);
     fs::set_permissions(&journals, fs::Permissions::from_mode(0o755)).unwrap();
     if probe.is_ok() {
         return; // running with privileges that bypass the permission bits
@@ -612,7 +612,7 @@ fn an_absent_day_held_before_its_first_publication_opens_its_delivered_file() {
         crate::model::Source::HeldUnindexed
     ));
     let read = (live.store)
-        .page_named("Nov 10th, 2026", tine_core::model::PageKind::Journal)
+        .page_named("Nov 10th, 2026", tine_names::PageKind::Journal)
         .unwrap()
         .expect("the held delivered day opens");
     assert_eq!(read.id.as_str(), rel);
@@ -636,7 +636,7 @@ fn an_absent_day_opens_an_unpadded_delivery_and_proposes_no_duplicate() {
     deaf(&live);
     deliver(&live, "journals/2026-11-1.md", b"- delivered unpadded\n");
     let read = (live.store)
-        .page_named("Nov 1st, 2026", tine_core::model::PageKind::Journal)
+        .page_named("Nov 1st, 2026", tine_names::PageKind::Journal)
         .unwrap()
         .expect("the delivered day opens");
     assert_eq!(read.id.as_str(), "journals/2026-11-1.md");

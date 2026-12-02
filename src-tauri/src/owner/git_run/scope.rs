@@ -1,7 +1,7 @@
 //! The run scope: which git run the current write verb belongs to, and the hooks a write calls inside it.
 
 use serde_json::{json, Value};
-use tine_store::PageId;
+use tine_names::PageId;
 
 use super::{check_page, commit_write, reason_of, RunCtx};
 use crate::state::GraphSlot;

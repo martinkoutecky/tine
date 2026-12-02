@@ -1,11 +1,7 @@
 import { touchPrimary } from "./inputCapability";
 import { isLongPressContextMenu } from "./render/longPress";
 import { isElementNode, isElementTag, isMouseEventValue } from "./windowRealm";
-
-function editableTarget(target: EventTarget | null): boolean {
-  const element = isElementNode(target) ? target : null;
-  return !!element?.closest("textarea,input,select,[contenteditable='true']");
-}
+import { textFieldOf } from "./actions";
 
 /** Desktop code editors with a caret offer the existing block actions; selected
  * text retains its native menu. Ordinary rows keep right-click, but on a
@@ -18,7 +14,7 @@ export function shouldOpenBlockContextMenu(
 ): boolean {
   const mobile = touch;
   if (!mobile && isElementTag(target, "textarea") && target.classList.contains("code-edit") && target.selectionStart === target.selectionEnd) return true;
-  if (editableTarget(target)) return false;
+  if (textFieldOf(target) !== null) return false;
   const element = isElementNode(target) ? target : null;
   return !mobile || !!element?.closest(".bullet-container, .comment-handle");
 }
@@ -36,8 +32,7 @@ export function shouldOpenTextContextMenu(
   const target: EventTarget | null = event
     ? event.target
     : targetOrEvent as EventTarget | null;
-  if (event && isLongPressContextMenu(event)) return !editableTarget(target);
-  return !mobile && !editableTarget(target);
+  return (!mobile || !!event && isLongPressContextMenu(event)) && textFieldOf(target) === null;
 }
 
 /** Marks an element that draws OTHER blocks inside a host block's content (a

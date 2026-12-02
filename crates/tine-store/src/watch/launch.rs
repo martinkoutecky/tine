@@ -14,7 +14,8 @@ use tine_base::clock::Instant;
 
 use super::{collect_with_errors, Core, Stamp};
 use crate::launch_diag::DiffTrigger;
-use crate::store::{ChangeKind, FileId, FileRev, LoadError};
+use crate::store::{ChangeKind, FileRev, LoadError};
+use tine_names::FileId;
 
 /// Where a watcher's graph-text baseline comes from.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -31,7 +32,7 @@ pub(crate) enum Baseline {
 pub(crate) struct Deferred {
     pub(crate) files: Vec<(FileId, ChangeKind, Option<FileRev>)>,
     pub(crate) config_changed: bool,
-    pub(crate) pages: Vec<(FileId, tine_core::model::PageKind, String)>,
+    pub(crate) pages: Vec<(FileId, tine_names::PageKind, String)>,
 }
 
 impl Core {
@@ -100,7 +101,7 @@ impl Core {
     /// in the files a clone, unzip or sync batch wrote just before launch).
     pub(crate) fn announce_written_since_open(
         &self,
-        written: Vec<(PathBuf, bool, tine_core::model::PageKind, String)>,
+        written: Vec<(PathBuf, bool, tine_names::PageKind, String)>,
         deferred: &mut Deferred,
     ) {
         let snapshot = self.snapshot.lock().unwrap();

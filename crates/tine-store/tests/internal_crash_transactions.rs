@@ -1,8 +1,9 @@
-use crate::{Area, FaultPoint, OpenOptions, PageId, RenameMap, SaveBase, Store};
+use crate::{Area, FaultPoint, OpenOptions, RenameMap, SaveBase, Store};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use tine_core::model::{BlockDto, Format, PageDto, PageKind};
+use tine_core::model::{BlockDto, Format, PageDto};
+use tine_names::{PageId, PageKind};
 
 fn scratch(label: &str) -> PathBuf {
     let root = crate::test_support::fresh_dir(&format!("tine-i02-{label}-"));

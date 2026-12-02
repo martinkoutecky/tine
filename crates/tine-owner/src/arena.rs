@@ -217,7 +217,7 @@ mod tests {
         }
         let doc = PageDto {
             name: "deep".into(),
-            kind: tine_core::model::PageKind::Page,
+            kind: tine_names::PageKind::Page,
             title: "Deep title".into(),
             blocks: tree,
             pre_block: Some("alias:: deeper".into()),
@@ -244,7 +244,7 @@ mod tests {
         let doc = PageDto {
             name: "p".into(),
             blocks: vec![block("a", vec![block("a1", vec![])]), block("b", vec![])],
-            kind: tine_core::model::PageKind::Page,
+            kind: tine_names::PageKind::Page,
             title: "p".into(),
             pre_block: None,
             rev: None,

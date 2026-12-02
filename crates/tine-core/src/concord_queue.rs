@@ -25,8 +25,9 @@
 //! ordinary block-level machinery (`sync_diff::diff_docs` / `diff3_docs`,
 //! `sync_diff::merge_blocks3`) applies unchanged.
 
-use crate::model::{Format, PageKind};
+use crate::model::Format;
 use serde::{Deserialize, Serialize};
+use tine_names::PageKind;
 
 /// Distinct VCS merge-conflict marker kinds present in `content`, in order of
 /// first appearance — empty when the file is not merge-conflicted.

@@ -1,6 +1,6 @@
 // GH #746: renderer work can block typing even when every IPC is fast.
 // Memory only; no input text, key, DOM target, URL or function name is retained.
-import { isHTMLElementNode, onEachWindow } from "./windowRealm";
+import { onEachWindow } from "./windowRealm";
 export type Stall = {
   kind: "frame" | "key-frame" | "loaf" | "event";
   startTime: number;
@@ -48,13 +48,13 @@ export const clearRenderStalls = () => ring.clear();
  * (hosted bench, 8554ec5a1), so a burst of keys requests one frame and records
  * key -> frame. LoAF and Event Timing observers (Chromium) run from the first
  * key, buffered so its entries arrive, until 2 s without input. */
-export function installRenderStallMonitor(): () => void {
-  return onEachWindow(win => installWindowMonitor(win));
+export function installRenderStallMonitor(isTextField: (target: EventTarget | null) => boolean): () => void {
+  return onEachWindow(win => installWindowMonitor(win, isTextField));
 }
 
 const IDLE_MS = 2000;
 
-function installWindowMonitor(win: Window): () => void {
+function installWindowMonitor(win: Window, isTextField: (target: EventTarget | null) => boolean): () => void {
   const doc = win.document;
   const Observer = (win as Window & { PerformanceObserver?: typeof PerformanceObserver }).PerformanceObserver;
   const types: ("long-animation-frame" | "event")[] = [];
@@ -107,7 +107,7 @@ function installWindowMonitor(win: Window): () => void {
     pendingKey = undefined;
   };
   const input = (event: Event) => {
-    if (!isHTMLElementNode(event.target) || !event.target.matches("textarea, input, [contenteditable=true]")) return;
+    if (!isTextField(event.target)) return;
     lastInput = win.performance.now();
     if (doc.hidden) return;
     // Keep the earliest key before the next frame (a freeze queues many keys).

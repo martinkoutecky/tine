@@ -1,8 +1,9 @@
 //! Pure query result data shared by the store and clients.
 #![deny(missing_docs)]
 
-use crate::model::{BlockDto, PageEntry, PageId, PageKind};
+use crate::model::BlockDto;
 use serde::{Deserialize, Serialize};
+use tine_names::{PageEntry, PageId, PageKind};
 
 /// Text field tested by a text predicate.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

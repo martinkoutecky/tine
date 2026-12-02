@@ -6,9 +6,10 @@
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
+use tine_names::FileId;
 use tine_store::{
-    ChangeKind, Content, FileId, OpenOptions, Origin, Refusal, Store, Subscription, TxOutcome,
-    WatchMode, Why,
+    ChangeKind, Content, OpenOptions, Origin, Refusal, Store, Subscription, TxOutcome, WatchMode,
+    Why,
 };
 
 fn scratch(name: &str) -> PathBuf {

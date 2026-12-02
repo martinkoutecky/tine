@@ -107,7 +107,7 @@ fn run_batch(cases: &[Case], survivor: &dyn Fn(&Case) -> Option<String>) -> usiz
             "{}",
             label()
         );
-        let id = tine_core::model::PageId::from(b.as_str());
+        let id = tine_names::PageId::from(b.as_str());
         let loaded = store.page(&id).unwrap();
         crate::test_host_writer::save_on(
             &host,

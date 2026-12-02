@@ -1,6 +1,7 @@
-# Which file a page name or a journal day opens: the answer type and the
-# rules that build it. Depends on tine-config (the journal format) and
-# tine-core (the page identity types) only.
+# Which file a page name or a journal day opens: the page and file identity
+# types, the answer type and the rules that build it. Depends on tine-base
+# (the file format), tine-config (the journal format) and tine-outline (the
+# page-name file codec) only.
 [package]
 autotests = false
 name = "tine-names"
@@ -13,8 +14,10 @@ publish = false
 doctest = false
 
 [dependencies]
+tine-base = { path = "../tine-base" }
 tine-config = { path = "../tine-config" }
-tine-core = { path = "../tine-core" }
+tine-outline = { path = "../tine-outline" }
+serde = { workspace = true }
 
 [[test]]
 name = "constructors"

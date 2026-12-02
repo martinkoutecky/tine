@@ -29,17 +29,15 @@ use serde_json::{json, Value};
 use tine_config::date::{JournalDate, JournalFormat};
 use tine_config::{Config, FileNameFormat};
 use tine_core::doc::{self, property_key_norm, DocBlock, Document};
-use tine_core::model::{
-    decode_page_name, encode_page_name, page_title_from_preamble, Format, PageId, RefGroup,
-};
+use tine_core::model::{page_title_from_preamble, Format, RefGroup};
 use tine_core::query::QueryRows;
 use tine_core::reference_evidence::visit_reference_targets;
 use tine_core::refs::page_key;
+use tine_names::{decode_page_name, encode_page_name, PageId, Resolved};
 use tine_query::ir::ExecutionContext;
 use tine_query::{parse_query_text, QueryDialect};
 
 use super::store_crate::{Cancel, InventoryScope, IrAnswer, IrRequest, WholeGraph};
-use tine_names::Resolved;
 
 /// The fixture directory (tine-store's).
 pub fn fixture_dir(manifest_dir: &str) -> std::path::PathBuf {
@@ -1283,8 +1281,8 @@ fn ref_group_wire(g: &RefGroup) -> Value {
     json!({
         "page": g.page,
         "kind": match g.kind {
-            tine_core::model::PageKind::Journal => "journal",
-            tine_core::model::PageKind::Page => "page",
+            tine_names::PageKind::Journal => "journal",
+            tine_names::PageKind::Page => "page",
         },
         "blocks": g.blocks.iter().map(|b| json!({
             "id": b.id,
@@ -1403,8 +1401,8 @@ pub fn compare_queries(ctx: &Ctx, queries: &[QuerySpec]) -> Vec<Diff> {
             QueryRows::Page { pages } => {
                 for row in pages {
                     let kind = match row.kind {
-                        tine_core::model::PageKind::Journal => "journal",
-                        tine_core::model::PageKind::Page => "page",
+                        tine_names::PageKind::Journal => "journal",
+                        tine_names::PageKind::Page => "page",
                     };
                     tine_pages.insert((kind.to_owned(), ctx.key(&row.name)));
                 }

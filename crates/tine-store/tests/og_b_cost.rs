@@ -2,7 +2,8 @@
 use std::{fs, sync::Mutex};
 static CASE: Mutex<()> = Mutex::new(());
 use tine_base::cost_counters;
-use tine_store::{EditKind, OpenOptions, PageId, SaveBase, Store};
+use tine_names::PageId;
+use tine_store::{EditKind, OpenOptions, SaveBase, Store};
 
 #[test]
 fn retained_views_bound_content_and_structural_publication_work() {

@@ -11,7 +11,8 @@
 use std::fs;
 
 use tine_core::model::BlockDto;
-use tine_store::{EditKind, PageId, SaveBase, Store};
+use tine_names::PageId;
+use tine_store::{EditKind, SaveBase, Store};
 
 fn block(id: &str, raw: &str) -> BlockDto {
     BlockDto {

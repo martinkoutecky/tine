@@ -18,7 +18,7 @@ use super::*;
 use crate::launch_diag::FileFacts;
 use serde_json::{json, Value};
 use std::collections::HashMap;
-use tine_core::model::PageKind;
+use tine_names::PageKind;
 
 /// `{n, min, p10, p50, p90, p99, max, sum}` of `values` (nearest rank).
 /// `n == 0` reports zeros rather than omitting the key.

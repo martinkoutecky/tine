@@ -8,7 +8,10 @@ pub mod claims;
 
 use tine_config::date::{JournalDate, JournalFormat};
 use tine_config::Config;
-use tine_core::model::{compare_page_claimants, encode_page_name, PageEntry, PageId, PageKind};
+mod identity;
+pub use identity::{
+    compare_page_claimants, decode_page_name, encode_page_name, FileId, PageEntry, PageId, PageKind,
+};
 
 /// Result of resolving a page name or journal day in one snapshot.
 #[derive(Clone, Debug, PartialEq, Eq)]

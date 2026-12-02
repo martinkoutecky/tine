@@ -395,7 +395,7 @@ fn wrong_output(row: &Value) {
         trace.add_input(old, &[(range, replacement)], &[]).unwrap();
         trace.ordered_output();
         trace.check_shadow(new).unwrap();
-        let id = tine_core::model::PageId::from(before[1]["path"].as_str().unwrap());
+        let id = tine_names::PageId::from(before[1]["path"].as_str().unwrap());
         let (_, rev) = store.read(&id.file(), None).unwrap();
         let map = Arc::new(tine_store::RenameMap(vec![(
             row[2].as_str().unwrap().into(),

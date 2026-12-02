@@ -1306,7 +1306,7 @@ fn a_completed_move_stays_visible_when_the_receiver_closes_first() {
             moving.creation_checks.push((
                 PageId::from(to.clone()),
                 None,
-                Some(crate::FileId::from(from.clone())),
+                Some(tine_names::FileId::from(from.clone())),
             ));
             assert_eq!(live.host.apply(moving), Ok(()), "{watch:?}: {from} -> {to}");
             let target_name = live.store.graph.entry_for_path(&dst).unwrap().name;

@@ -7,8 +7,7 @@
 use std::sync::Arc;
 
 use serde_json::{json, Value};
-use tine_names::Resolved;
-use tine_store::PageId;
+use tine_names::{PageId, Resolved};
 
 use super::parallel_writes::{all_landed, at_once, disk, failure_code, ROUNDS, WRITERS};
 use super::Graph;

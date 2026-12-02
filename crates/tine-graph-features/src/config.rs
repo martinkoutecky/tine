@@ -13,7 +13,8 @@ use std::io;
 
 use tine_config::edit::{self, check_root};
 
-use tine_store::{Area, Content, FileId, FileRev, Store};
+use tine_names::FileId;
+use tine_store::{Area, Content, FileRev, Store};
 
 use tine_store::io_error::{commit_retry, config_unreadable, retry_on_conflict, store_error};
 

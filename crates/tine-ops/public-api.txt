@@ -143,7 +143,7 @@ pub fn tine_ops::journals::MigrationSkip::fmt(&self, &mut core::fmt::Formatter<'
 impl core::marker::StructuralPartialEq for tine_ops::journals::MigrationSkip
 impl serde_core::ser::Serialize for tine_ops::journals::MigrationSkip
 pub fn tine_ops::journals::MigrationSkip::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
-pub fn tine_ops::journals::absent_journal_id(&tine_store::store::Store, &str) -> core::result::Result<core::option::Option<tine_core::model::PageId>, tine_store::store::StoreError>
+pub fn tine_ops::journals::absent_journal_id(&tine_store::store::Store, &str) -> core::result::Result<core::option::Option<tine_names::identity::PageId>, tine_store::store::StoreError>
 pub fn tine_ops::journals::journal_filename_migrations(&tine_store::store::Store) -> std::io::error::Result<alloc::vec::Vec<tine_ops::journals::JournalFilenameMigration>>
 pub fn tine_ops::journals::migrate_journal_filenames(&tine_store::store::Store, &tine_store::page_host::binding::PageHost, &[tine_ops::journals::JournalFilenameMigration]) -> std::io::error::Result<tine_ops::journals::MigrationResult>
 pub fn tine_ops::journals::read_journal_file(&tine_store::store::Store, &str) -> std::io::error::Result<alloc::string::String>
