@@ -105,12 +105,17 @@ fn cli_duplicate_title_refusal_carries_both_candidate_files() {
     )
     .unwrap_err();
     assert_eq!(body.code, "ambiguous");
+    let detail = body.detail.unwrap();
+    assert_eq!(detail["admitted"], false);
     assert_eq!(
-        body.detail.unwrap()["candidates"],
+        detail["candidates"],
         json!(["pages/one.md", "pages/two.md"])
     );
     assert!(
-        body.message.contains("resolve the duplicate in the app"),
+        body.message.contains("these files claim the same page")
+            && body.message.contains("pages/one.md")
+            && body.message.contains("pages/two.md")
+            && body.message.contains("Page name conflicts"),
         "{}",
         body.message
     );
