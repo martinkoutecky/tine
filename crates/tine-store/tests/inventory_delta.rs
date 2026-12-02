@@ -1,12 +1,13 @@
 //! Cost-model audit 2026-11-02 rows 1 and 2 (lane og-perf-names): a link edit
 //! changes the window's name answers only by what moved graph-wide, carried
 //! as a delta; `[[` completion answers from the resident name table.
-use crate::{EditKind, InventoryEntry, InventoryScope, PageId, SaveBase, Store};
+use crate::{EditKind, InventoryEntry, InventoryScope, SaveBase, Store};
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
+use tine_names::PageId;
 
 fn graph(files: &[(&str, &str)]) -> tempfile::TempDir {
     let dir = tempfile::tempdir().unwrap();
@@ -332,7 +333,7 @@ fn fileless_dates_are_one_journal_in_full_and_incremental_inventory() {
                 .iter()
                 .find(|page| page.name == title)
                 .expect("query lists the day");
-            assert_eq!(page.kind, tine_core::model::PageKind::Journal);
+            assert_eq!(page.kind, tine_names::PageKind::Journal);
             assert_eq!(page.journal_day, rows[0].day.map(|day| day.0));
             assert!(page.path.is_empty());
         }
@@ -572,7 +573,7 @@ fn a_masked_journal_cannot_extend_an_ordinary_files_literal_date_claim() {
     let journal = "journals/2026_10_23.md";
     assert_eq!(
         store
-            .page_named("2026-10-23", tine_core::model::PageKind::Journal)
+            .page_named("2026-10-23", tine_names::PageKind::Journal)
             .unwrap()
             .unwrap()
             .id

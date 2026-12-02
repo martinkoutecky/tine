@@ -1,12 +1,13 @@
 //! GX4 S1 soundness oracle: compare real immutable host answers, then require
 //! an invalidation key for every changed answer. The oracle does no writes
 //! outside its temporary graph; ordinary edits use the guarded transaction.
-use crate::{Area, Cancel, EditKind, IrAnswer, IrRequest, PageId, SaveBase, Store};
+use crate::{Area, Cancel, EditKind, IrAnswer, IrRequest, SaveBase, Store};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use tine_core::model::{BlockDto, PageDto, RefGroup};
 use tine_core::refs::page_key;
+use tine_names::PageId;
 
 const PERSISTED: &str = "00000000-0000-4000-8000-000000000001";
 

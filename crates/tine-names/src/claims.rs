@@ -1,7 +1,7 @@
 //! Which name a file claims, and which claims answer a lookup of a name.
+use crate::{PageEntry, PageKind};
 use std::borrow::Cow;
 use tine_config::date::JournalFormat;
-use tine_core::model::{PageEntry, PageKind};
 
 /// The claim a graph text file outside the journals directory makes, from
 /// its effective name `name` (its `title::`, else its decoded file name):

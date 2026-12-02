@@ -84,7 +84,7 @@ pub enum AssetAccessError {
     StreamSymlink,
 }
 
-fn named_asset(store: &Store, name: &str) -> Result<tine_store::FileId, AssetAccessError> {
+fn named_asset(store: &Store, name: &str) -> Result<tine_names::FileId, AssetAccessError> {
     if !validate_read_name(name) {
         return Err(AssetAccessError::BadName);
     }

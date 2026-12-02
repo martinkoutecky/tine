@@ -9,7 +9,8 @@ use std::sync::{mpsc, Mutex};
 use std::time::{Duration, SystemTime};
 
 use tine_base::cost_counters::{self, Counts};
-use tine_store::{EditKind, PageHost, PageId, Store};
+use tine_names::PageId;
+use tine_store::{EditKind, PageHost, Store};
 
 /// The counters are process-global: one case at a time.
 static CASE_LOCK: Mutex<()> = Mutex::new(());

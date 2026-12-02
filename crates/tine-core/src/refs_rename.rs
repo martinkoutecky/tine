@@ -1230,7 +1230,7 @@ pub(crate) fn tag_spelling(to: &str, bracketed: bool, org: bool) -> Option<Strin
 fn file_link_stem_edit(raw: &str, link: Range<usize>, renames: &Renames<'_>) -> Option<Edit> {
     let stem = crate::model::org_file_link_stem(raw.get(link.clone())?)?;
     let stem = link.start + stem.start..link.start + stem.end;
-    let decoded = crate::model::decode_page_name(&raw[stem.clone()], renames.file_name_format);
+    let decoded = tine_names::decode_page_name(&raw[stem.clone()], renames.file_name_format);
     let to = renames.page(&decoded)?;
     let Some(spelling) =
         crate::refs::label::file_stem_spelling(&raw[link.clone()], &to, renames.file_name_format)

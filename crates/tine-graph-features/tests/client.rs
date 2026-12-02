@@ -375,7 +375,7 @@ fn guide_copy_rewrites_inter_guide_links_and_keeps_existing_files() {
             let name = tine_guide::guide_copy_page_name("Features/Sheets");
             let file = format!(
                 "{}.md",
-                tine_core::model::encode_page_name(
+                tine_names::encode_page_name(
                     &name,
                     tine_config::Config::default().file_name_format
                 )
@@ -1921,7 +1921,7 @@ fn page_merge_delete_and_rescue_match_legacy_bytes() {
         let session = serde_json::to_value(host.window_reloaded()).unwrap()["session"]
             .as_u64()
             .unwrap();
-        let page = tine_store::PageId::from("pages/delete.md");
+        let page = tine_names::PageId::from("pages/delete.md");
         assert_eq!(
             host.delete(session, &page, Some(&stale[..])),
             tine_store::PageOperation::Stale
@@ -1933,7 +1933,7 @@ fn page_merge_delete_and_rescue_match_legacy_bytes() {
                 host,
                 session,
                 "delete",
-                tine_core::model::PageKind::Page,
+                tine_names::PageKind::Page,
                 None
             )
             .unwrap(),

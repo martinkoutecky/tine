@@ -13,9 +13,8 @@ use std::time::Duration;
 use tine_core::model::PageDto;
 use tine_core::sync_diff::{DiffRow, RowKind};
 use tine_graph_features::live_conflict::{live_conflict_diff, merge_live_conflict};
-use tine_store::{
-    DiskToken, EditKind, FileRev, PageHost, PageId, PageOperation, PageRefusal, Store,
-};
+use tine_names::PageId;
+use tine_store::{DiskToken, EditKind, FileRev, PageHost, PageOperation, PageRefusal, Store};
 
 const PAGE: &str = "pages/Desk.md";
 const BASE: &str = "- the shared intro line\n- the plan for today\n";

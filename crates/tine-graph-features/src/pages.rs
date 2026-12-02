@@ -8,8 +8,9 @@ use std::collections::{HashMap, HashSet};
 use std::io;
 use std::sync::Arc;
 
-use tine_core::model::{Format, PageKind};
+use tine_core::model::Format;
 use tine_core::refs;
+use tine_names::{FileId, PageId, PageKind, Resolved};
 #[path = "pages_rename_plan.rs"]
 mod rename_plan;
 pub use rename_plan::{RenameBlocked, RenameChoice, RenamedPage};
@@ -44,10 +45,8 @@ impl RenamePlan {
         }
     }
 }
-use tine_names::Resolved;
 use tine_store::{
-    Area, FileId, FileRev, Input, LoadError, PageHost, PageId, RenameMap, Store, StoreError,
-    TitleRebind,
+    Area, FileRev, Input, LoadError, PageHost, RenameMap, Store, StoreError, TitleRebind,
 };
 
 /// A page read or OS source selection failed at the load, identity, or file step.
@@ -150,7 +149,7 @@ fn retained_legacy_page_identity_exists(store: &Store, name: &str) -> io::Result
                 .file_stem()
                 .and_then(|stem| stem.to_str())
                 .is_some_and(|stem| {
-                    refs::same_page(&tine_core::model::decode_page_name(stem, format), name)
+                    refs::same_page(&tine_names::decode_page_name(stem, format), name)
                 })
     }))
 }
@@ -1144,7 +1143,7 @@ pub fn rename_file_to_page(
     let ext = Format::from_path(src.as_str().as_ref()).ext();
     let rel = format!(
         "{}.{}",
-        tine_core::model::encode_page_name(name, store.config().file_name_format),
+        tine_names::encode_page_name(name, store.config().file_name_format),
         ext
     );
     let to = store.file_id(Area::Pages, &rel).map_err(store_error)?;

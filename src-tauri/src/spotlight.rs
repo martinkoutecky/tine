@@ -30,7 +30,7 @@
 use serde::Serialize;
 use std::collections::VecDeque;
 use std::sync::{Arc, Condvar, Mutex, OnceLock};
-use tine_core::model::PageKind;
+use tine_names::PageKind;
 
 /// The longest excerpt shown under a result, in characters.
 const EXCERPT_CHARS: usize = 120;

@@ -13,7 +13,7 @@
 //! answers exactly once into its caller's slot; the caller owns the slot and
 //! removes it on every exit, so a late answer creates nothing.
 use super::*;
-use crate::PageId;
+use tine_names::PageId;
 
 /// A caller's reply slot, scoped to the host incarnation that admitted it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]

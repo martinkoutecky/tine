@@ -1,9 +1,10 @@
 //! Shared admission for feature clients that parse stored text.
 
 use crate::io_error::store_error;
-use crate::{FileId, FileRev, Store};
+use crate::{FileRev, Store};
 use std::io;
 use tine_core::model::Format;
+use tine_names::FileId;
 
 /// The text of `file` and its revision, admitted as parser input (size, UTF-8, nesting).
 pub fn read(store: &Store, file: &FileId) -> io::Result<(String, FileRev)> {

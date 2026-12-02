@@ -3,7 +3,8 @@
 use serde_json::Value;
 use std::fs;
 use std::time::{Duration, Instant, SystemTime};
-use tine_store::{PageId, Store};
+use tine_names::PageId;
+use tine_store::Store;
 
 const SECRET_NAME: &str = "Zyxwvu-Distinctive-Page-Name";
 const SECRET_BODY: &str = "quixotic-planted-body-sentence";

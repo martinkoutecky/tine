@@ -148,7 +148,7 @@ pub fn add_block(slot: &impl Binding, args: &Value) -> Result<Value, ErrorBody> 
                 author: Option<&str>,
                 graph: &tine_store::WholeGraph,
                 live_ids: &mut Vec<String>,
-                page: &tine_store::PageId,
+                page: &tine_names::PageId,
                 header: bool,
             ) -> Result<Vec<BlockDto>, ErrorBody> {
                 blocks

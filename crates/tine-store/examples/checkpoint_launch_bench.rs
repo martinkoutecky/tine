@@ -15,7 +15,8 @@
 use std::path::{Path, PathBuf};
 use std::sync::{atomic::AtomicBool, Arc};
 use std::time::Instant;
-use tine_store::{Cancel, OpenOptions, PageId, SearchRequest, Store, WholeGraph};
+use tine_names::PageId;
+use tine_store::{Cancel, OpenOptions, SearchRequest, Store, WholeGraph};
 
 /// A generic Ctrl-K needle; only hit counts are printed, never content.
 const SEARCH: &str = "the";

@@ -15,7 +15,7 @@ fn violations(file: &str, source: &str) -> Vec<String> {
     {
         found.push("duplicated graph-text or sidecar classifier".to_owned());
     }
-    if file.ends_with("pages.rs") && !source.contains("tine_core::model::encode_page_name") {
+    if file.ends_with("pages.rs") && !source.contains("tine_names::encode_page_name") {
         found.push("page feature does not call canonical encoder".to_owned());
     }
     // Match whole file names: `restore.rs` must not count as `store.rs`.
@@ -74,7 +74,7 @@ fn violations(file: &str, source: &str) -> Vec<String> {
 
 fn assert_clean(file: &str, source: &str) {
     let found = violations(file, source);
-    assert!(found.is_empty(), "I-12: use the tine-core encoder and tine-store file-kind definitions; exemplar tine_core::model::encode_page_name. {file}: {found:?}");
+    assert!(found.is_empty(), "I-12: use the tine-names encoder and tine-store file-kind definitions; exemplar tine_names::encode_page_name. {file}: {found:?}");
 }
 
 #[test]

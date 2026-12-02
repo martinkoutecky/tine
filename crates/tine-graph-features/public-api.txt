@@ -46,7 +46,7 @@ pub struct tine_graph_features::conflicts::ConflictQueue
 impl tine_graph_features::conflicts::ConflictQueue
 pub fn tine_graph_features::conflicts::ConflictQueue::inventory(&self, &tine_store::store::Store) -> std::io::error::Result<tine_core::concord_queue::ConflictInventory>
 pub fn tine_graph_features::conflicts::ConflictQueue::refresh_change(&self, &tine_store::store::Store, &tine_store::store::Change) -> std::io::error::Result<bool>
-pub fn tine_graph_features::conflicts::ConflictQueue::refresh_files(&self, &tine_store::store::Store, &[tine_core::model::FileId]) -> std::io::error::Result<bool>
+pub fn tine_graph_features::conflicts::ConflictQueue::refresh_files(&self, &tine_store::store::Store, &[tine_names::identity::FileId]) -> std::io::error::Result<bool>
 pub fn tine_graph_features::conflicts::ConflictQueue::undecided_copies(&self) -> alloc::vec::Vec<(alloc::string::String, alloc::string::String)>
 impl core::default::Default for tine_graph_features::conflicts::ConflictQueue
 pub fn tine_graph_features::conflicts::ConflictQueue::default() -> tine_graph_features::conflicts::ConflictQueue
@@ -58,7 +58,7 @@ pub fn tine_graph_features::conflicts::resolve_duplicate_journal_day(&tine_store
 pub fn tine_graph_features::conflicts::resolve_sync_conflict(&tine_store::store::Store, &tine_store::page_host::binding::PageHost, &str, &str, &std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>, &str, &str, core::option::Option<&str>, &[alloc::string::String], &str) -> std::io::error::Result<()>
 pub fn tine_graph_features::conflicts::resolve_vcs_marker_conflict(&tine_store::store::Store, &tine_store::page_host::binding::PageHost, &str, &std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>, &str, &str) -> std::io::error::Result<()>
 pub fn tine_graph_features::conflicts::sync_conflict_diff(&tine_store::store::Store, &str, &str, &[alloc::string::String]) -> std::io::error::Result<core::option::Option<tine_core::sync_diff::SyncConflictDiff>>
-pub fn tine_graph_features::conflicts::sync_copy_of(&tine_store::store::Store, &tine_core::model::FileId) -> core::option::Option<alloc::string::String>
+pub fn tine_graph_features::conflicts::sync_copy_of(&tine_store::store::Store, &tine_names::identity::FileId) -> core::option::Option<alloc::string::String>
 pub fn tine_graph_features::conflicts::sync_copy_winner(&str) -> core::option::Option<alloc::string::String>
 pub fn tine_graph_features::conflicts::trash_identical_sync_copies(&tine_store::store::Store, &tine_graph_features::conflicts::ConflictQueue) -> std::io::error::Result<alloc::vec::Vec<alloc::string::String>>
 pub fn tine_graph_features::conflicts::trash_sync_conflict(&tine_store::store::Store, core::option::Option<&tine_store::page_host::binding::PageHost>, &str) -> std::io::error::Result<()>
@@ -66,12 +66,12 @@ pub fn tine_graph_features::conflicts::vcs_marker_conflict_diff(&tine_store::sto
 pub mod tine_graph_features::graph_change_wire
 pub struct tine_graph_features::graph_change_wire::GraphChange
 pub tine_graph_features::graph_change_wire::GraphChange::created: bool
-pub tine_graph_features::graph_change_wire::GraphChange::kind: tine_core::model::PageKind
+pub tine_graph_features::graph_change_wire::GraphChange::kind: tine_names::identity::PageKind
 pub tine_graph_features::graph_change_wire::GraphChange::name: alloc::string::String
 pub tine_graph_features::graph_change_wire::GraphChange::path: alloc::string::String
 pub tine_graph_features::graph_change_wire::GraphChange::removed: bool
 impl tine_graph_features::graph_change_wire::GraphChange
-pub fn tine_graph_features::graph_change_wire::GraphChange::of(&tine_core::model::FileId, tine_store::store::ChangeKind, tine_core::model::PageKind, &str) -> Self
+pub fn tine_graph_features::graph_change_wire::GraphChange::of(&tine_names::identity::FileId, tine_store::store::ChangeKind, tine_names::identity::PageKind, &str) -> Self
 impl core::clone::Clone for tine_graph_features::graph_change_wire::GraphChange
 pub fn tine_graph_features::graph_change_wire::GraphChange::clone(&self) -> tine_graph_features::graph_change_wire::GraphChange
 impl core::cmp::Eq for tine_graph_features::graph_change_wire::GraphChange
@@ -155,7 +155,7 @@ impl core::marker::StructuralPartialEq for tine_graph_features::inventory_wire::
 impl serde_core::ser::Serialize for tine_graph_features::inventory_wire::AliasGroupWire
 pub fn tine_graph_features::inventory_wire::AliasGroupWire::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 pub struct tine_graph_features::inventory_wire::CompletionPageEntry
-pub tine_graph_features::inventory_wire::CompletionPageEntry::page: tine_core::model::PageEntry
+pub tine_graph_features::inventory_wire::CompletionPageEntry::page: tine_names::identity::PageEntry
 impl core::fmt::Debug for tine_graph_features::inventory_wire::CompletionPageEntry
 pub fn tine_graph_features::inventory_wire::CompletionPageEntry::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl serde_core::ser::Serialize for tine_graph_features::inventory_wire::CompletionPageEntry
@@ -201,7 +201,7 @@ impl serde_core::ser::Serialize for tine_graph_features::inventory_wire::PageMod
 pub fn tine_graph_features::inventory_wire::PageModifiedWire::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 pub fn tine_graph_features::inventory_wire::alias_group_wire(&tine_store::store::WholeGraph, &str) -> tine_graph_features::inventory_wire::AliasGroupWire
 pub fn tine_graph_features::inventory_wire::capture_quick_switch(&tine_store::store::WholeGraph, &str, usize, bool) -> alloc::vec::Vec<tine_graph_features::inventory_wire::CompletionPageEntry>
-pub fn tine_graph_features::inventory_wire::completion_entries(alloc::vec::Vec<(tine_core::model::PageEntry, tine_core::query_plan::ObjectiveMatchClass)>) -> alloc::vec::Vec<tine_graph_features::inventory_wire::CompletionPageEntry>
+pub fn tine_graph_features::inventory_wire::completion_entries(alloc::vec::Vec<(tine_names::identity::PageEntry, tine_core::query_plan::ObjectiveMatchClass)>) -> alloc::vec::Vec<tine_graph_features::inventory_wire::CompletionPageEntry>
 pub fn tine_graph_features::inventory_wire::entry_wire(&tine_store::store::inventory::InventoryEntry) -> tine_graph_features::inventory_wire::PageInventoryEntryWire
 pub fn tine_graph_features::inventory_wire::page_backlink_counts_wire(&tine_store::store::WholeGraph) -> tine_graph_features::inventory_wire::PageBacklinkCounts
 pub fn tine_graph_features::inventory_wire::page_inventory_wire(&tine_store::store::WholeGraph) -> tine_graph_features::inventory_wire::PageInventoryWire
@@ -221,7 +221,7 @@ impl<T> serde_core::ser::Serialize for tine_graph_features::journals::FeedPage<T
 pub fn tine_graph_features::journals::FeedPage<T>::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 pub struct tine_graph_features::journals::FeedRead
 pub tine_graph_features::journals::FeedRead::doc: tine_core::model::PageDto
-pub tine_graph_features::journals::FeedRead::id: tine_core::model::PageId
+pub tine_graph_features::journals::FeedRead::id: tine_names::identity::PageId
 impl core::convert::From<tine_store::store::page_read::PageRead> for tine_graph_features::page_read_wire::PageWire
 pub fn tine_graph_features::page_read_wire::PageWire::from(tine_store::store::page_read::PageRead) -> Self
 impl serde_core::ser::Serialize for tine_graph_features::page_read_wire::PageWire
@@ -267,7 +267,7 @@ pub fn tine_graph_features::journals::MigrationSkip::fmt(&self, &mut core::fmt::
 impl core::marker::StructuralPartialEq for tine_graph_features::journals::MigrationSkip
 impl serde_core::ser::Serialize for tine_graph_features::journals::MigrationSkip
 pub fn tine_graph_features::journals::MigrationSkip::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
-pub fn tine_graph_features::journals::absent_journal_id(&tine_store::store::Store, &str) -> core::result::Result<core::option::Option<tine_core::model::PageId>, tine_store::store::StoreError>
+pub fn tine_graph_features::journals::absent_journal_id(&tine_store::store::Store, &str) -> core::result::Result<core::option::Option<tine_names::identity::PageId>, tine_store::store::StoreError>
 pub fn tine_graph_features::journals::feed_page_through(&tine_store::store::Store, usize, core::option::Option<i64>, core::option::Option<i64>, bool) -> core::result::Result<tine_graph_features::journals::FeedPage<tine_graph_features::page_read_wire::PageWire>, std::io::error::Error>
 pub fn tine_graph_features::journals::journal_conflicts(&tine_store::store::Store) -> std::io::error::Result<alloc::vec::Vec<tine_core::model::JournalConflict>>
 pub fn tine_graph_features::journals::journal_filename_migrations(&tine_store::store::Store) -> std::io::error::Result<alloc::vec::Vec<tine_graph_features::journals::JournalFilenameMigration>>
@@ -290,13 +290,13 @@ impl serde_core::ser::Serialize for tine_graph_features::page_read_wire::PagePat
 pub fn tine_graph_features::page_read_wire::PagePathAnswer::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 pub struct tine_graph_features::page_read_wire::PageWire
 pub tine_graph_features::page_read_wire::PageWire::doc: tine_core::model::PageDto
-pub tine_graph_features::page_read_wire::PageWire::id: tine_core::model::PageId
+pub tine_graph_features::page_read_wire::PageWire::id: tine_names::identity::PageId
 impl core::convert::From<tine_store::store::page_read::PageRead> for tine_graph_features::page_read_wire::PageWire
 pub fn tine_graph_features::page_read_wire::PageWire::from(tine_store::store::page_read::PageRead) -> Self
 impl serde_core::ser::Serialize for tine_graph_features::page_read_wire::PageWire
 pub fn tine_graph_features::page_read_wire::PageWire::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
-pub fn tine_graph_features::page_read_wire::get_page(tine_graph_features::page_read_wire::PageSource<'_>, &str, tine_core::model::PageKind) -> core::result::Result<core::option::Option<tine_graph_features::page_read_wire::PageWire>, tine_store::store::StoreError>
-pub fn tine_graph_features::page_read_wire::get_page_by_path(tine_graph_features::page_read_wire::PageSource<'_>, tine_core::model::PageId) -> core::result::Result<tine_graph_features::page_read_wire::PagePathAnswer, tine_store::store::StoreError>
+pub fn tine_graph_features::page_read_wire::get_page(tine_graph_features::page_read_wire::PageSource<'_>, &str, tine_names::identity::PageKind) -> core::result::Result<core::option::Option<tine_graph_features::page_read_wire::PageWire>, tine_store::store::StoreError>
+pub fn tine_graph_features::page_read_wire::get_page_by_path(tine_graph_features::page_read_wire::PageSource<'_>, tine_names::identity::PageId) -> core::result::Result<tine_graph_features::page_read_wire::PagePathAnswer, tine_store::store::StoreError>
 pub fn tine_graph_features::page_read_wire::journal_feed_page(tine_graph_features::page_read_wire::PageSource<'_>, usize, core::option::Option<i64>, core::option::Option<i64>, bool) -> std::io::error::Result<tine_graph_features::journals::FeedPage<tine_graph_features::page_read_wire::PageWire>>
 pub mod tine_graph_features::pages
 pub mod tine_graph_features::pages::merge_payload
@@ -730,9 +730,9 @@ pub fn tine_graph_features::pages::TouchedPage::fmt(&self, &mut core::fmt::Forma
 impl core::marker::StructuralPartialEq for tine_graph_features::pages::TouchedPage
 impl serde_core::ser::Serialize for tine_graph_features::pages::TouchedPage
 pub fn tine_graph_features::pages::TouchedPage::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
-pub fn tine_graph_features::pages::delete_page_expected(&tine_store::store::Store, &tine_store::page_host::binding::PageHost, u64, &str, tine_core::model::PageKind, core::option::Option<&str>) -> std::io::error::Result<tine_store::page_host::binding::PageOperation>
+pub fn tine_graph_features::pages::delete_page_expected(&tine_store::store::Store, &tine_store::page_host::binding::PageHost, u64, &str, tine_names::identity::PageKind, core::option::Option<&str>) -> std::io::error::Result<tine_store::page_host::binding::PageOperation>
 pub fn tine_graph_features::pages::delete_page_file(&tine_store::store::Store, &tine_store::page_host::binding::PageHost, u64, &str, &str) -> std::io::error::Result<tine_store::page_host::binding::PageOperation>
-pub fn tine_graph_features::pages::delete_target(&tine_store::store::WholeGraph, &str, tine_core::model::PageKind, core::option::Option<&str>) -> std::io::error::Result<core::option::Option<tine_core::model::PageId>>
+pub fn tine_graph_features::pages::delete_target(&tine_store::store::WholeGraph, &str, tine_names::identity::PageKind, core::option::Option<&str>) -> std::io::error::Result<core::option::Option<tine_names::identity::PageId>>
 pub fn tine_graph_features::pages::follow_page_identity(&tine_store::store::Store, &str, &str) -> std::io::error::Result<tine_graph_features::pages::IdentityFollow>
 pub fn tine_graph_features::pages::merge_pages(&tine_store::store::Store, &tine_store::page_host::binding::PageHost, &str, &str) -> std::io::error::Result<()>
 pub fn tine_graph_features::pages::rename_file_to_page(&tine_store::store::Store, &tine_store::page_host::binding::PageHost, &str, &str) -> std::io::error::Result<()>
@@ -741,7 +741,7 @@ pub fn tine_graph_features::pages::rename_or_merge_page(&tine_store::store::Stor
 pub fn tine_graph_features::pages::rename_page_as(&tine_store::store::Store, &tine_store::page_host::binding::PageHost, &str, &str, core::option::Option<&str>, tine_graph_features::pages::RenameChoice<'_>, &[alloc::string::String]) -> std::io::error::Result<tine_graph_features::pages::RenameReport>
 pub fn tine_graph_features::pages::rename_would_change(&tine_store::store::Store, &str, &str, &[tine_graph_features::pages::RenameProbeText]) -> std::io::error::Result<alloc::vec::Vec<bool>>
 pub fn tine_graph_features::pages::save_page_unchanged(&tine_store::store::Store, &tine_store::page_host::binding::PageHost, &str) -> std::io::error::Result<()>
-pub fn tine_graph_features::pages::source_path_for_os_handoff(&tine_store::store::Store, &str, tine_core::model::PageKind, core::option::Option<&str>) -> core::result::Result<std::path::PathBuf, tine_graph_features::pages::PageReadError>
+pub fn tine_graph_features::pages::source_path_for_os_handoff(&tine_store::store::Store, &str, tine_names::identity::PageKind, core::option::Option<&str>) -> core::result::Result<std::path::PathBuf, tine_graph_features::pages::PageReadError>
 pub mod tine_graph_features::print
 pub struct tine_graph_features::print::PrintOpts
 pub tine_graph_features::print::PrintOpts::expand_collapsed: bool
@@ -877,7 +877,7 @@ pub fn tine_graph_features::publish_query::publish_query_with_sheets(&tine_store
 pub fn tine_graph_features::publish_query::publish_static(&tine_store::store::Store, &std::path::Path, &str, bool, bool) -> std::io::error::Result<tine_graph_features::publish_query::ExportReceipt>
 pub fn tine_graph_features::publish_query::query_request_by_uuid(&tine_store::store::Store, &str, core::option::Option<&str>, bool) -> std::io::error::Result<tine_graph_features::publish_query::QueryExportRequest>
 pub fn tine_graph_features::publish_query::query_request_inline(alloc::string::String, &str, bool) -> tine_graph_features::publish_query::QueryExportRequest
-pub fn tine_graph_features::publish_query::query_request_on_page(&tine_store::store::WholeGraph, &tine_core::model::PageId, core::option::Option<&str>, bool) -> std::io::error::Result<tine_graph_features::publish_query::QueryExportRequest>
+pub fn tine_graph_features::publish_query::query_request_on_page(&tine_store::store::WholeGraph, &tine_names::identity::PageId, core::option::Option<&str>, bool) -> std::io::error::Result<tine_graph_features::publish_query::QueryExportRequest>
 pub fn tine_graph_features::publish_query::selection_view(&tine_store::store::Store) -> std::io::error::Result<tine_store::store::plan_view::PlanView>
 pub mod tine_graph_features::query_error_wire
 pub fn tine_graph_features::query_error_wire::query_error(tine_store::store::QueryError) -> alloc::string::String
@@ -981,10 +981,10 @@ pub struct tine_graph_features::run_revert::RevertedPage
 pub tine_graph_features::run_revert::RevertedPage::changed: bool
 pub tine_graph_features::run_revert::RevertedPage::doc: tine_core::model::PageDto
 pub tine_graph_features::run_revert::RevertedPage::kept: alloc::vec::Vec<tine_graph_features::run_revert::KeptBlock>
-pub fn tine_graph_features::run_revert::revert_page(&tine_store::store::Store, &tine_core::model::PageId, &str, &[tine_graph_features::run_revert::RevertStep<'_>]) -> core::result::Result<tine_graph_features::run_revert::RevertedPage, tine_core::sync_diff::MergeRefused>
+pub fn tine_graph_features::run_revert::revert_page(&tine_store::store::Store, &tine_names::identity::PageId, &str, &[tine_graph_features::run_revert::RevertStep<'_>]) -> core::result::Result<tine_graph_features::run_revert::RevertedPage, tine_core::sync_diff::MergeRefused>
 pub mod tine_graph_features::search
 pub struct tine_graph_features::search::Scope
-pub tine_graph_features::search::Scope::kind: tine_core::model::PageKind
+pub tine_graph_features::search::Scope::kind: tine_names::identity::PageKind
 pub tine_graph_features::search::Scope::name: alloc::string::String
 pub tine_graph_features::search::Scope::path: core::option::Option<alloc::string::String>
 impl<'de> serde_core::de::Deserialize<'de> for tine_graph_features::search::Scope

@@ -4,12 +4,12 @@
 //! are the only calls whose API differs at the pre-A-H2 baseline.
 
 use crate::model::{content_rev, PageKind};
-use crate::{Depth, PageId, Store};
+use crate::{Depth, Store};
 use std::fs;
 use std::path::Path;
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
-use tine_names::Resolved;
+use tine_names::{PageId, Resolved};
 
 fn graph(files: &[(&str, &[u8])]) -> (tempfile::TempDir, Arc<Store>) {
     let temp = tempfile::tempdir().unwrap();

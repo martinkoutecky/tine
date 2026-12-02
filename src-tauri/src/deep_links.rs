@@ -8,8 +8,7 @@ use crate::state::{slot_for_context, AppState, GraphContext};
 use std::collections::HashMap;
 use std::sync::Mutex;
 use tauri::{Emitter, Manager};
-use tine_core::model::PageKind;
-use tine_names::Resolved;
+use tine_names::{PageKind, Resolved};
 use tine_store::link_identity::LinkProbe;
 use tine_store::Store;
 

@@ -7,14 +7,14 @@ use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
-use tine_core::model::{PageKind, RefGroup};
+use tine_core::model::RefGroup;
 use tine_core::query_plan::{QueryExecution, QueryExplanation, QueryHasMore, QueryHit};
-use tine_names::Resolved;
+use tine_names::{PageId, PageKind, Resolved};
 use tine_query::ir::FriendlyPageMatchScope;
 use tine_query::ir::ViewSettings;
 #[cfg(test)]
 use tine_store::Store;
-use tine_store::{Cancel, PageId, QueryError, SearchRequest, WholeGraph};
+use tine_store::{Cancel, QueryError, SearchRequest, WholeGraph};
 
 /// Per-transport-lane cancellation flags, hidden behind search operations.
 /// A lane entry also keeps the issue order of its request, when the caller

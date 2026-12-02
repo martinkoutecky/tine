@@ -20,7 +20,7 @@ fn sb1_run_refuses_the_root_replaced_since_store_open() {
     let error = crate::owner::git_run::commit_write(
         &slot,
         &run,
-        &tine_store::PageId::from("pages/a.md"),
+        &tine_names::PageId::from("pages/a.md"),
         "Edit",
         None,
         Some(b"- retained input\n"),
@@ -131,7 +131,7 @@ fn run_commit_boundary_refuses_conversion_before_objects() {
     let result = crate::owner::git_run::commit_write(
         &slot,
         &run,
-        &tine_store::PageId::from("pages/a.md"),
+        &tine_names::PageId::from("pages/a.md"),
         "Edit",
         Some(before.as_bytes()),
         Some(b"- confidential new content\n"),

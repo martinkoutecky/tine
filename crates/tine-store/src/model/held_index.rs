@@ -140,9 +140,9 @@ impl Graph {
 #[cfg(test)]
 mod tests {
     use crate::store::{Store, TestPause};
-    use crate::PageId;
     use std::sync::{Arc, Condvar, Mutex};
     use std::time::{Duration, Instant};
+    use tine_names::PageId;
 
     /// A build that read a page before a host held it declines its
     /// install even when the owner has not published yet (A-V4): its disk

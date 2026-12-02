@@ -3,10 +3,10 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 use tine_core::model::ReferenceKind;
-use tine_core::{PageKind, RefGroup};
+use tine_core::RefGroup;
 use tine_graph_features::pages;
-use tine_names::Resolved;
-use tine_store::{PageId, SaveBase, Store};
+use tine_names::{PageId, PageKind, Resolved};
+use tine_store::{SaveBase, Store};
 
 struct Fixture {
     root: PathBuf,

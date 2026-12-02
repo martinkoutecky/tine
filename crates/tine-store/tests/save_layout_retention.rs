@@ -5,7 +5,8 @@ use std::fs;
 use std::path::PathBuf;
 
 use tine_core::model::{BlockDto, PageDto};
-use tine_store::{Depth, EditKind, PageId, SaveBase, Store};
+use tine_names::PageId;
+use tine_store::{Depth, EditKind, SaveBase, Store};
 
 /// Layout the DTO cannot express: every root under a base tab, a depth jump
 /// (a child three tabs deep), a whitespace-only continuation line, trailing

@@ -8,8 +8,8 @@ use tine_graph_features::guide;
 use tine_guide::{
     bundled_guide_pages, guide_copy_page_name, rewrite_bundled_guide_links, GUIDE_TEMPLATES,
 };
-use tine_names::Resolved;
-use tine_store::{PageId, Store};
+use tine_names::{PageId, Resolved};
+use tine_store::Store;
 
 const TARGET_ID: &str = "7a1c0f5e-0000-4000-8000-000000000001";
 

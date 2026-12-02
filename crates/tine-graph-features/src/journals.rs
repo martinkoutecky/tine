@@ -7,9 +7,9 @@ use std::io;
 
 use tine_config::date::{JournalDate, JournalFormat};
 use tine_core::model::{JournalConflict, JournalFile};
+use tine_names::{FileId, PageId};
 use tine_store::{
-    Area, Day, FileEntry, FileId, Input, InventoryScope, PageHost, PageId, Store, StoreError,
-    WholeGraph, Why,
+    Area, Day, FileEntry, Input, InventoryScope, PageHost, Store, StoreError, WholeGraph, Why,
 };
 
 use tine_store::io_error::{
@@ -134,7 +134,7 @@ fn virtual_read(id: PageId, title: String, format: tine_core::model::Format) -> 
         doc: tine_core::model::PageDto {
             name: title.clone(),
             title,
-            kind: tine_core::model::PageKind::Journal,
+            kind: tine_names::PageKind::Journal,
             pre_block: None,
             blocks: Vec::new(),
             rev: None,
@@ -643,7 +643,7 @@ pub fn absent_journal_id(store: &Store, name: &str) -> Result<Option<PageId>, St
         return Ok(None);
     };
     if store
-        .page_named(name, tine_core::model::PageKind::Journal)?
+        .page_named(name, tine_names::PageKind::Journal)?
         .is_some()
     {
         return Ok(None);
@@ -1114,7 +1114,7 @@ pub(crate) fn journal_conflict_days(store: &Store) -> io::Result<Vec<(String, Jo
         let opened = store
             .page_named(
                 &fmt.identifying_spelling(date),
-                tine_core::model::PageKind::Journal,
+                tine_names::PageKind::Journal,
             )
             .ok()
             .flatten()
@@ -1122,15 +1122,15 @@ pub(crate) fn journal_conflict_days(store: &Store) -> io::Result<Vec<(String, Jo
         let journals_dir = store.config().config.journals_dir.clone();
         journal_files.sort_by(|a, b| {
             let opens = |file: &JournalFile| opened.as_deref() == Some(file.path.as_str());
-            let claimant = |file: &JournalFile| tine_core::model::PageEntry {
+            let claimant = |file: &JournalFile| tine_names::PageEntry {
                 name: title.clone(),
-                kind: tine_core::model::PageKind::Journal,
+                kind: tine_names::PageKind::Journal,
                 date_key: Some(day.0),
-                rel_path: Some(tine_store::PageId::from(file.path.as_str())),
+                rel_path: Some(tine_names::PageId::from(file.path.as_str())),
                 path: Default::default(),
             };
             opens(b).cmp(&opens(a)).then_with(|| {
-                tine_core::model::compare_page_claimants(&journals_dir, &claimant(a), &claimant(b))
+                tine_names::compare_page_claimants(&journals_dir, &claimant(a), &claimant(b))
             })
         });
         for (i, file) in journal_files.iter_mut().enumerate() {

@@ -35,9 +35,9 @@ use std::sync::{Arc, Mutex};
 
 use git2::{Delta, FileMode, ObjectType, Oid};
 use tine_core::model::Format;
+use tine_names::{FileId, PageId};
 use tine_store::{
-    ApplyRefusal, Content, EditKind, FileId, FileRev, HostEffect, HostOp, Input, PageId, TrashIf,
-    TxOutcome, Why,
+    ApplyRefusal, Content, EditKind, FileRev, HostEffect, HostOp, Input, TrashIf, TxOutcome, Why,
 };
 
 use super::git_autocommit::{self, Outcome, Unusable};

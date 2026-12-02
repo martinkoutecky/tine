@@ -11,8 +11,9 @@ use std::{
     process::{Command, Stdio},
     time::{Duration, Instant},
 };
+use tine_names::PageId;
 use tine_store::host_faults::{abort_before, Phase};
-use tine_store::{OpenOptions, PageHost, PageId, Store};
+use tine_store::{OpenOptions, PageHost, Store};
 
 /// The host phases a killed merge stops before, by boundary.
 const KILLS: [Phase; 2] = [Phase::PageRename, Phase::TrashMove];

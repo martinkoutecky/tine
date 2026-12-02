@@ -42,9 +42,10 @@ use crate::launch_diag::{
 };
 use crate::model::{Graph, SyncFileResult};
 use crate::store::{
-    ChangeFeed, ChangeKind, ConfigState, Day, FileId, FileRev, LoadError, LoadState, LoadStatus,
-    Origin, PageId, WatchBatch, WatchMode,
+    ChangeFeed, ChangeKind, ConfigState, Day, FileRev, LoadError, LoadState, LoadStatus, Origin,
+    WatchBatch, WatchMode,
 };
+use tine_names::{FileId, PageId};
 
 /// Boundary between "a burst of ordinary edits" and "an external revision"
 /// (a VCS checkout, branch switch or first big sync; master 1229f32fb, GH
@@ -2317,7 +2318,7 @@ mod tests {
         std::thread::sleep(Duration::from_millis(400));
         let core = store.watch.core_for_load();
         let before = core.event_full_diffs.load(Ordering::Relaxed);
-        let id = crate::PageId::from("pages/A.md");
+        let id = tine_names::PageId::from("pages/A.md");
         for round in 0..3 {
             let read = store.page(&id).unwrap();
             let mut doc = read.doc;
@@ -2537,7 +2538,7 @@ mod tests {
                 .pages()
                 .map(|(id, _, kind, name)| (id.as_str(), kind, name))
                 .collect::<Vec<_>>(),
-            vec![("pages/A.md", tine_core::model::PageKind::Page, "A")]
+            vec![("pages/A.md", tine_names::PageKind::Page, "A")]
         );
         assert!(store
             .whole_graph()
@@ -2573,7 +2574,9 @@ mod tests {
         )
         .unwrap();
         store.whole_graph().unwrap();
-        store.hold_page(&crate::PageId::from("pages/a.md")).unwrap();
+        store
+            .hold_page(&tine_names::PageId::from("pages/a.md"))
+            .unwrap();
         let path = store.graph.root.join("pages/a.md");
         {
             let _writer = store.writer.lock().unwrap();

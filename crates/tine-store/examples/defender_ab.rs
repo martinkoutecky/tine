@@ -14,7 +14,8 @@
 use std::path::{Path, PathBuf};
 use std::sync::{atomic::AtomicBool, Arc};
 use std::time::Instant;
-use tine_store::{Cancel, OpenOptions, PageId, SearchRequest, Store, WholeGraph};
+use tine_names::PageId;
+use tine_store::{Cancel, OpenOptions, SearchRequest, Store, WholeGraph};
 
 fn ms(since: Instant) -> f64 {
     since.elapsed().as_secs_f64() * 1e3

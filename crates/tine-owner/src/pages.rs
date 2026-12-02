@@ -4,7 +4,8 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 use tine_core::block_regions::{self, Edit};
 use tine_core::model::{Format, PageDto};
-use tine_store::{EditKind, HostReadError, PageId, PageOperation};
+use tine_names::PageId;
+use tine_store::{EditKind, HostReadError, PageOperation};
 
 use crate::claimants::{plan_view, rename_source, resolve_write_page, Named};
 use crate::handles::{block_at_mut, parse_handle, resolve_on};
@@ -261,7 +262,7 @@ pub(crate) fn rename_named_page(slot: &impl Binding, args: &Value) -> Result<Val
         .map_or_else(|| typed.to_owned(), |parsed| parsed.doc.name.clone());
     let kind = parsed
         .as_ref()
-        .map_or(tine_core::model::PageKind::Page, |parsed| parsed.doc.kind);
+        .map_or(tine_names::PageKind::Page, |parsed| parsed.doc.kind);
     let new = args.new.trim();
     let path = page.as_ref().map(PageId::as_str);
     let notify = |report: &tine_graph_features::pages::RenameReport| {

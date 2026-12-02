@@ -19,7 +19,7 @@ crate-type = ["cdylib"]
 wasm-opt = ["-Oz"]
 
 [features]
-core = ["dep:tine-store", "dep:tine-graph-features"]
+core = ["dep:tine-store", "dep:tine-graph-features", "dep:tine-names"]
 # The differential reader test adds decoded observations to query_edn_json.
 edn-oracle = ["tine-core/test-faults"]
 
@@ -30,6 +30,8 @@ tine-search = { path = "../tine-search" }
 # which this crate once compiled in by path.
 tine-config = { path = "../tine-config" }
 tine-core = { path = "../tine-core" }
+# Page and file identity (the browser graph).
+tine-names = { path = "../tine-names", optional = true }
 # The PDF key (`pdf_asset_key`).
 tine-ops = { path = "../tine-ops", default-features = false }
 tine-query = { path = "../tine-query" }

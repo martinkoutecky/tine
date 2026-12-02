@@ -88,7 +88,7 @@ impl Graph {
     }
 
     fn list_unreadable(&self, rel: String, reason: String, producer: &'static str) {
-        let id = crate::FileId::from(rel);
+        let id = tine_names::FileId::from(rel);
         let mut unreadable = self.derived.unreadable_pages.write().unwrap();
         if !unreadable.iter().any(|(known, _)| *known == id) {
             tine_base::diag_line::diagnostic_line(producer);

@@ -47,15 +47,14 @@ use crate::model::{classify_legacy_trash_entry, trash_dir_kind, trash_root, Tras
 use serde::{Deserialize, Serialize};
 use tine_config::date::{JournalDate, JournalFormat};
 use tine_core::model::{
-    BacklinkFilterContext, BacklinkFilterTarget, BlockPreview, BoundedRefGroups, PageDto,
-    PageEntry, PageKind, RefGroup, TemplateDto,
+    BacklinkFilterContext, BacklinkFilterTarget, BlockPreview, BoundedRefGroups, PageDto, RefGroup,
+    TemplateDto,
 };
-pub use tine_core::model::{FileId, PageId};
 #[cfg(any(test, feature = "test-faults"))]
 use tine_core::query::AdvancedResult;
 use tine_core::query::{QueryExportBatch, QueryExportSpec};
 use tine_core::query_plan::QueryExecution;
-use tine_names::{claims, NameOwners, Resolved};
+use tine_names::{claims, FileId, NameOwners, PageEntry, PageId, PageKind, Resolved};
 
 use crate::model::{CheckedOpenError, Graph, ReadSnapshot};
 
@@ -2686,7 +2685,8 @@ impl QueryError {
 #[cfg(test)]
 mod bridge_matching_blocks_tests {
     use super::{Budget, QueryError, RESULT_BRIDGE_MAX_BYTES, RESULT_BRIDGE_MAX_ROWS};
-    use tine_core::model::{ref_groups_estimated_bytes, BlockDto, PageKind, RefGroup};
+    use tine_core::model::{ref_groups_estimated_bytes, BlockDto, RefGroup};
+    use tine_names::PageKind;
 
     fn group(blocks: Vec<BlockDto>) -> RefGroup {
         RefGroup {

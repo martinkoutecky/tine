@@ -9,9 +9,7 @@ use crate::state::{
 use serde::Serialize;
 use std::sync::Arc;
 use tauri::{State, WebviewWindow};
-use tine_core::model::{
-    AssetInfo, BacklinkFilterContext, BacklinkFilterTarget, PageKind, RefGroup,
-};
+use tine_core::model::{AssetInfo, BacklinkFilterContext, BacklinkFilterTarget, RefGroup};
 use tine_graph_features::graph_read_wire::{self, AutocompleteFacetScope};
 use tine_graph_features::inventory_wire::{
     alias_group_wire, capture_quick_switch as capture_completion, completion_entries,
@@ -20,8 +18,9 @@ use tine_graph_features::inventory_wire::{
 };
 use tine_graph_features::journals::{self, JournalFilenameMigration};
 use tine_graph_features::{config, search as graph_search};
+use tine_names::{PageId, PageKind};
 use tine_store::io_error::IncompleteTransaction as IncompleteTx;
-use tine_store::{PageId, StoreError, WholeGraph};
+use tine_store::{StoreError, WholeGraph};
 pub(crate) mod block_reference_counts;
 #[cfg(test)]
 mod browser_core_fixture_tests;

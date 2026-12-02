@@ -10,8 +10,8 @@ use std::fs;
 use std::sync::Arc;
 use std::time::Duration;
 use tine_base::cost_counters::{self, Counts};
-use tine_core::model::PageKind;
 use tine_graph_features::pages;
+use tine_names::PageKind;
 use tine_store::{PageHost, Store};
 
 const PAGES: usize = 120;

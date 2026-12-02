@@ -6,7 +6,7 @@
 use crate::test_host_writer::HostWriter;
 use std::fs;
 use std::sync::Arc;
-use tine_core::model::PageKind;
+use tine_names::PageKind;
 use tine_ops::assets::{self, TrashOutcome};
 use tine_store::{EditKind, SaveBase, Store};
 

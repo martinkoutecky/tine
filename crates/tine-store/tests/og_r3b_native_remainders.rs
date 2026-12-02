@@ -1,6 +1,7 @@
 use std::fs;
 use tine_graph_features::pages;
-use tine_store::{EditKind, PageId, SaveBase, Store};
+use tine_names::PageId;
+use tine_store::{EditKind, SaveBase, Store};
 
 /// Renames are the page host's (STEP3 §7): each runs through a host started
 /// for it under its own app data, as the app's graph binding runs one.

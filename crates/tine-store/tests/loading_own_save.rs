@@ -8,9 +8,10 @@ use std::path::Path;
 use std::sync::{mpsc, Arc};
 use std::time::Duration;
 
-use crate::{EditKind, PageHost, PageId, PageOperation, Store};
+use crate::{EditKind, PageHost, PageOperation, Store};
 use tine_config::date::JournalDate;
-use tine_core::model::{BlockDto, Format, PageDto, PageKind};
+use tine_core::model::{BlockDto, Format, PageDto};
+use tine_names::{PageId, PageKind};
 
 fn answer(mail: &mpsc::Receiver<serde_json::Value>, id: u64) -> serde_json::Value {
     loop {

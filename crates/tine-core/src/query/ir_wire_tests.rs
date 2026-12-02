@@ -11,7 +11,8 @@
 //! file, and the file deserializes back to the value.
 
 use super::{PageRow, QueryResult, QueryRows};
-use crate::model::{BlockDto, PageKind, RefGroup};
+use crate::model::{BlockDto, RefGroup};
+use tine_names::PageKind;
 use tine_query::ir::{
     AggFn, Anchor, Attr, Bounds, Cardinality, CmpOp, Diagnostic, DiagnosticKind, Field, Filter,
     Leaf, ObservedType, Quant, Query, QueryReport, RegistryRow, RegistrySnapshot, Rel, SortDir,

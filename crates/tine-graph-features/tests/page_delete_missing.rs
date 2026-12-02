@@ -3,9 +3,9 @@
 //! the bytes they read (`pages::delete_page_expected`, Q-P2b-5).
 use std::fs;
 use std::sync::Arc;
-use tine_core::model::PageKind;
 use tine_graph_features::pages;
-use tine_store::{PageHost, PageId, PageOperation, Store};
+use tine_names::{PageId, PageKind};
+use tine_store::{PageHost, PageOperation, Store};
 
 fn fixture(files: &[(&str, &str)]) -> (tempfile::TempDir, Arc<Store>) {
     let root = tempfile::tempdir().unwrap();

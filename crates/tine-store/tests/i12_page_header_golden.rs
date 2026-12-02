@@ -1,7 +1,8 @@
 use std::fs;
 use std::path::Path;
 use tine_core::model::PageDto;
-use tine_store::{PageId, SaveBase, Store};
+use tine_names::PageId;
+use tine_store::{SaveBase, Store};
 
 #[test]
 fn rust_save_matches_shared_page_header_golden() {

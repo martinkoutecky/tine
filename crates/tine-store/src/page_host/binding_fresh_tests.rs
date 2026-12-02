@@ -1113,7 +1113,7 @@ fn a_store_retitle_moves_the_live_page_list() {
     assert_eq!(names(&store), ["a", "b"]);
     assert!(store
         .graph
-        .find_entry("a", tine_core::model::PageKind::Page)
+        .find_entry("a", tine_names::PageKind::Page)
         .is_some());
 
     let store = std::sync::Arc::new(store);
@@ -1139,14 +1139,14 @@ fn a_store_retitle_moves_the_live_page_list() {
     assert!(
         store
             .graph
-            .find_entry("a", tine_core::model::PageKind::Page)
+            .find_entry("a", tine_names::PageKind::Page)
             .is_none(),
         "the old name still finds the retitled page"
     );
     assert_eq!(
         (store
             .graph
-            .find_entry("Renamed", tine_core::model::PageKind::Page))
+            .find_entry("Renamed", tine_names::PageKind::Page))
         .map(|entry| entry.path),
         Some(store.graph.root.join("pages/a.md")),
         "the new name finds nothing"
@@ -1250,7 +1250,7 @@ fn a_journal_claimant_is_promoted_after_arrival_removal_and_held_reload() {
                 .corpus(None, true)
                 .pages
                 .into_iter()
-                .filter(|page| page.kind == tine_core::model::PageKind::Journal)
+                .filter(|page| page.kind == tine_names::PageKind::Journal)
                 .map(|page| page.id)
                 .collect::<Vec<_>>()
         };

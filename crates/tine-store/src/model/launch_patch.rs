@@ -31,7 +31,7 @@ pub(super) struct LaunchPass {
     pub(super) stamps: HashMap<PathBuf, crate::watch::Stamp>,
     pub(super) racy: HashSet<PathBuf>,
     pub(super) named: Vec<PageEntry>,
-    pub(super) discovery: Vec<(crate::FileId, crate::IoError)>,
+    pub(super) discovery: Vec<(tine_names::FileId, crate::IoError)>,
     /// The pages a hold withheld from the build when it listed the files.
     pub(super) withheld: HashSet<PathBuf>,
     pub(super) identities: entry_identity::Memo,
@@ -107,7 +107,7 @@ impl Graph {
         // Successful reads name their own parsed rows. Retain just the
         // physical names for unreadable, unparsed or withheld pages.
         let journals = self.journals_path();
-        let mut discovery: Vec<(crate::FileId, crate::IoError)> = Vec::new();
+        let mut discovery: Vec<(tine_names::FileId, crate::IoError)> = Vec::new();
         // Per-file phase time accumulates across the worker threads (atomics, no
         // allocation): read/parse/stat are summed THREAD time, so with N workers
         // they can exceed the parallel wall time reported next to them.
@@ -209,7 +209,7 @@ impl Graph {
                 racy.insert(path.clone());
             }
             if let Some(error) = name_failure {
-                discovery.push((crate::FileId::from(self.rel_path(&path)), error.into()));
+                discovery.push((tine_names::FileId::from(self.rel_path(&path)), error.into()));
             }
             named.extend(name_only);
             if let Err(PageParseFailure::Panic(entry, _)) = &parsed {
@@ -297,9 +297,9 @@ impl Graph {
             }
         }
         discovery.extend(
-            walk_errors
-                .into_iter()
-                .map(|(path, error)| (crate::FileId::from(self.rel_path(&path)), error.into())),
+            walk_errors.into_iter().map(|(path, error)| {
+                (tine_names::FileId::from(self.rel_path(&path)), error.into())
+            }),
         );
         // Install only if nobody else built it and no Tine save/remove raced our
         // reads (its cache mutation would have no-op'd against the None cache, so
@@ -473,7 +473,7 @@ impl Graph {
                     if !path.starts_with(&journals) {
                         let failure = io::Error::new(error.kind(), error.to_string());
                         pass.discovery
-                            .push((crate::FileId::from(rel.clone()), failure.into()));
+                            .push((tine_names::FileId::from(rel.clone()), failure.into()));
                     }
                     pass.built.collect(PageParseFailure::unreadable(
                         rel.clone(),
@@ -487,7 +487,7 @@ impl Graph {
             };
             if let Err(error) = self.name_from(&mut entry, &read) {
                 pass.discovery
-                    .push((crate::FileId::from(rel.clone()), error.into()));
+                    .push((tine_names::FileId::from(rel.clone()), error.into()));
             }
             let parsed = isolate_page_parse(entry, |entry| Some(parse_page_content(entry, &read)));
             if let Err(PageParseFailure::Panic(entry, _)) = &parsed {

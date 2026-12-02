@@ -62,7 +62,7 @@ fn case_only_rename_changes_filename_title_refs_and_namespace() {
             "- [[My Note]] [[My Note/child]]\n"
         );
         let page = store
-            .page_named("My Note", tine_core::model::PageKind::Page)
+            .page_named("My Note", tine_names::PageKind::Page)
             .unwrap()
             .unwrap();
         assert_eq!(page.doc.name, "My Note");
@@ -70,7 +70,7 @@ fn case_only_rename_changes_filename_title_refs_and_namespace() {
         let reopened = Store::open(dir.path(), Default::default()).unwrap().0;
         assert_eq!(
             reopened
-                .page_named("my note", tine_core::model::PageKind::Page)
+                .page_named("my note", tine_names::PageKind::Page)
                 .unwrap()
                 .unwrap()
                 .doc
@@ -565,7 +565,7 @@ fn case_rename_uses_the_shared_unicode_identity_on_normalizing_filesystems() {
     );
     assert_eq!(
         store
-            .page_named("CAFÉ", tine_core::model::PageKind::Page)
+            .page_named("CAFÉ", tine_names::PageKind::Page)
             .unwrap()
             .unwrap()
             .doc

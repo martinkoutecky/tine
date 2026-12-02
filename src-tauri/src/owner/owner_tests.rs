@@ -6,7 +6,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use serde_json::{json, Value};
-use tine_store::{PageHost, PageId, Store};
+use tine_names::PageId;
+use tine_store::{PageHost, Store};
 
 use crate::state::{GraphRegistry, GraphSlot, PageHostSlot};
 #[cfg(unix)]

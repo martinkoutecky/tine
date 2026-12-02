@@ -17,7 +17,8 @@ use std::path::{Path, PathBuf};
 use tine_core::concord_queue::vcs_conflict_markers;
 use tine_core::model::{sync_conflict_base, Format};
 use tine_graph_features::conflicts::{conflict_inventory, ConflictQueue};
-use tine_store::{FileId, Store};
+use tine_names::FileId;
+use tine_store::Store;
 
 fn scratch(label: &str) -> PathBuf {
     let root = crate::test_support::fresh_dir(&format!("tine-perf3-{label}-"));

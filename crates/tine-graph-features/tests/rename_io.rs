@@ -294,7 +294,7 @@ fn a_forwarded_echo_bills_as_an_observation_read() {
         .open(
             session,
             id,
-            &tine_store::PageId::from("pages/Held.md"),
+            &tine_names::PageId::from("pages/Held.md"),
             "Held",
         )
         .unwrap();

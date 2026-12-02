@@ -7,7 +7,8 @@ use std::path::Path;
 #[cfg(all(feature = "test-faults", unix))]
 use super::{fault, FaultPoint};
 use super::{IoError, Refusal, Why};
-use crate::store::{FileId, FileRev, Store};
+use crate::store::{FileRev, Store};
+use tine_names::FileId;
 
 pub(super) fn failed(error: io::Error) -> Why {
     Why::Failed(error.into())

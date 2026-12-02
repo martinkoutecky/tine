@@ -13,8 +13,8 @@ use std::path::Path;
 use std::sync::Arc;
 use tine_base::edn::{self, Edn};
 use tine_config::Config;
-use tine_core::model::PageKind;
 use tine_core::{Corpus, CorpusPage};
+use tine_names::PageKind;
 use tine_store::WholeGraph;
 
 const CONFIG_PATH: &str = "logseq/config.edn";
@@ -73,7 +73,7 @@ impl HomePage {
     pub fn new(graph: &WholeGraph, pages: &[CorpusPage], name: &str) -> Result<Self, String> {
         let config = graph.config();
         let name = tine_core::doc::normalize_line_endings(name).replace('\n', " ");
-        let stem = tine_core::model::encode_page_name(&name, config.file_name_format);
+        let stem = tine_names::encode_page_name(&name, config.file_name_format);
         let stem = if stem.len() + ".md".len() <= 255 {
             stem
         } else {
@@ -728,7 +728,7 @@ mod tests {
                 pages: vec![CorpusPage {
                     id: "pages/Public.md".into(),
                     name: "Public".into(),
-                    kind: tine_core::model::PageKind::Page,
+                    kind: tine_names::PageKind::Page,
                     document: Arc::new(tine_core::doc::parse(&text)),
                 }],
             };

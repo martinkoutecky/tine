@@ -9,8 +9,9 @@ use tine_core::concord_queue::{
     decidable_row_count, vcs_conflict_markers, ConflictInventory, ConflictObject, ConflictSide,
     ConflictSource, MarkerConflictDiff, SideRole, VcsMarkerConflict,
 };
-use tine_core::model::{sync_conflict_base, PageKind, SyncConflict};
-use tine_store::{Area, FileId, PageId, Store};
+use tine_core::model::{sync_conflict_base, SyncConflict};
+use tine_names::{FileId, PageId, PageKind};
+use tine_store::{Area, Store};
 
 use super::{
     area_listing, duplicate_journal_diff, format, graph_text_stem, id, marker_row_name,
@@ -569,7 +570,7 @@ impl ConflictQueue {
                 .map_err(|error| io::Error::other(format!("{error:?}")))?;
             for file in files {
                 names.extend(
-                    view.inventory(tine_store::InventoryScope::File(&tine_store::PageId::from(
+                    view.inventory(tine_store::InventoryScope::File(&tine_names::PageId::from(
                         file.as_str(),
                     )))
                     .0

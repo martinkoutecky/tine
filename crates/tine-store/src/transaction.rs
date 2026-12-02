@@ -62,9 +62,8 @@ use crate::model::{
     atomic_copy_file_new, atomic_copy_new, atomic_write, atomic_write_new, move_file_noreplace,
     replace_if, trash_stamp, Withdrawal,
 };
-use crate::store::{
-    Area, ChangeKind, FileId, FileRev, GraphRev, Origin, PageId, SaveBase, Store, StoreError,
-};
+use crate::store::{Area, ChangeKind, FileRev, GraphRev, Origin, SaveBase, Store, StoreError};
+use tine_names::{FileId, PageId};
 
 /// Content staged for a new file. Streams are bounded while being copied.
 pub enum Content {
@@ -486,7 +485,8 @@ struct Undo {
 /// ```
 /// The commit builder cannot acquire page-save capability either:
 /// ```compile_fail,E0599
-/// use tine_store::{EditKind, PageId, SaveBase, Store};
+/// use tine_names::PageId;
+/// use tine_store::{EditKind, SaveBase, Store};
 /// use tine_core::model::PageDto;
 /// fn feature_write(store: &Store, page: &PageId, doc: &PageDto) {
 ///     let mut tx = store.transaction(Some(EditKind::ReplacePage));
@@ -1035,7 +1035,7 @@ impl<'a> PagePlan<'a> {
                 existing: PageId::from(graph.rel_path(&twin)),
             }));
         }
-        if source.is_none() && entry.kind == tine_core::model::PageKind::Page {
+        if source.is_none() && entry.kind == tine_names::PageKind::Page {
             self.unreadable_owner(file, &entry.name, name)?;
         }
         Ok(())

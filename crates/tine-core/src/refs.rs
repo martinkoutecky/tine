@@ -738,7 +738,7 @@ mod tests {
             let raw = format!("[[file:./pages/{old_stem}.org][page]]");
             let expected = format!(
                 "[[file:./pages/{}.org][page]]",
-                crate::model::encode_page_name(new_title, format)
+                tine_names::encode_page_name(new_title, format)
             );
             assert_eq!(
                 rename_block_raw(&raw, true, &renames, format, None),

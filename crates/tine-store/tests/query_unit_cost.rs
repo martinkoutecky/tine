@@ -10,9 +10,10 @@ use std::sync::Mutex;
 
 use tine_base::cost_counters::{self, Counts};
 use tine_config::date::JournalDate;
+use tine_names::PageId;
 use tine_query::ir::{ExecutionContext, ViewSettings};
 use tine_query::{parse_query_text, QueryDialect as IrDialect};
-use tine_store::{IrAnswer, IrRequest, PageId, QueryDialect, SaveBase, Store, WholeGraph};
+use tine_store::{IrAnswer, IrRequest, QueryDialect, SaveBase, Store, WholeGraph};
 
 /// Counts bytes allocated while `COUNTING` is set, process-wide except the
 /// watcher thread: its settlement of an earlier write lands in a measured

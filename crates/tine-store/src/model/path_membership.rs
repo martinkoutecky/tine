@@ -177,7 +177,7 @@ impl ReadSnapshot {
         self.query_index
             .get(&self.pages, &positions, &self.config, self.cache_generation)
     }
-    pub(crate) fn physical_explicit_referrers(&self, names: &[String]) -> Vec<crate::PageId> {
+    pub(crate) fn physical_explicit_referrers(&self, names: &[String]) -> Vec<tine_names::PageId> {
         // O(postings · log P): each posting's page by its slot; the index is
         // built from the physical pages, so a name with no postings costs a
         // shard lookup and examines no page.

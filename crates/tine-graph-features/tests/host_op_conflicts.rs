@@ -15,7 +15,8 @@ use std::time::Duration;
 
 use tine_core::sync_diff::{DiffRow, RowKind};
 use tine_graph_features::conflicts;
-use tine_store::{FaultPoint, PageHost, PageId, Store};
+use tine_names::PageId;
+use tine_store::{FaultPoint, PageHost, Store};
 
 const CONFIG: &str = "{:journal/page-title-format \"EEEE, dd-MM-yyyy\"}\n";
 const WINNER: &str = "pages/Foo.md";

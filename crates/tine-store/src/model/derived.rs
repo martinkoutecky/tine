@@ -50,7 +50,7 @@ use std::collections::{BTreeSet, HashSet};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
 
-pub(super) type DiscoveryErrors = Vec<(crate::FileId, crate::IoError)>;
+pub(super) type DiscoveryErrors = Vec<(tine_names::FileId, crate::IoError)>;
 
 /// The parsed rows and the observations needed to publish their inventory.
 #[derive(Default)]
@@ -184,7 +184,7 @@ pub(crate) struct Derived {
     /// the row stays out until its bytes change, the cache is rebuilt, or a
     /// bounded retry passes (`derived_contained.rs`).
     index_retired: RwLock<HashMap<PathBuf, contained::Retired>>,
-    unreadable_pages: RwLock<Arc<Vec<(crate::store::FileId, String)>>>,
+    unreadable_pages: RwLock<Arc<Vec<(tine_names::FileId, String)>>>,
     /// Retryable reads inside the racy window. Storage guards still need
     /// this uncertainty even though automatic notices wait for settling.
     unsettled_reads: RwLock<Arc<HashMap<PathBuf, String>>>,
@@ -456,7 +456,7 @@ impl Graph {
                     if let Some(error) =
                         unreadable_error(error, "Tine unreadable file producer=journal-claimant")
                     {
-                        let id = crate::FileId::from(winner.rel_path_str().to_owned());
+                        let id = tine_names::FileId::from(winner.rel_path_str().to_owned());
                         let mut errors = self.derived.unreadable_pages.write().unwrap();
                         if !errors.iter().any(|(known, _)| *known == id) {
                             Arc::make_mut(&mut errors).push((id, error.to_string()));
@@ -518,7 +518,7 @@ impl Graph {
         Arc::clone(&self.derived.observed_mtimes.read().unwrap())
     }
 
-    pub(crate) fn unreadable_pages(&self) -> Arc<Vec<(crate::store::FileId, String)>> {
+    pub(crate) fn unreadable_pages(&self) -> Arc<Vec<(tine_names::FileId, String)>> {
         let mut rows = self.reported_unreadable_pages();
         let pending = Arc::clone(&self.derived.unsettled_reads.read().unwrap());
         if pending.is_empty() {
@@ -529,7 +529,12 @@ impl Graph {
             pending
                 .iter()
                 .filter(|(path, _)| self.disk_sourced_in(&mut memo, path))
-                .map(|(path, reason)| (crate::FileId::from(self.rel_path(path)), reason.clone())),
+                .map(|(path, reason)| {
+                    (
+                        tine_names::FileId::from(self.rel_path(path)),
+                        reason.clone(),
+                    )
+                }),
         );
         Arc::make_mut(&mut rows).sort_by(|a, b| a.0.as_str().cmp(b.0.as_str()));
         Arc::make_mut(&mut rows).dedup_by(|a, b| a.0 == b.0);
@@ -560,7 +565,7 @@ impl Graph {
     }
 
     /// Only settled read failures belong in the published automatic notice.
-    pub(crate) fn reported_unreadable_pages(&self) -> Arc<Vec<(crate::store::FileId, String)>> {
+    pub(crate) fn reported_unreadable_pages(&self) -> Arc<Vec<(tine_names::FileId, String)>> {
         let cache = self.derived.cache.read().unwrap();
         self.reported_errors(&cache.discovery)
     }
@@ -568,7 +573,7 @@ impl Graph {
     fn reported_errors(
         &self,
         discovery: &DiscoveryErrors,
-    ) -> Arc<Vec<(crate::store::FileId, String)>> {
+    ) -> Arc<Vec<(tine_names::FileId, String)>> {
         let mut rows = Arc::clone(&self.derived.unreadable_pages.read().unwrap());
         Arc::make_mut(&mut rows).extend(
             discovery
@@ -718,7 +723,7 @@ impl Graph {
         let affected: HashSet<_> = previous
             .keys()
             .chain(current.keys())
-            .map(|path| crate::store::FileId::from(self.rel_path(path)))
+            .map(|path| tine_names::FileId::from(self.rel_path(path)))
             .collect();
         // The watcher holds the store writer, which excludes ownership
         // changes while we classify its directory observations.
@@ -733,7 +738,7 @@ impl Graph {
         rows.retain(|(id, _)| !affected.contains(id));
         rows.extend(current.into_iter().map(|(path, reason)| {
             (
-                crate::store::FileId::from(self.rel_path(path)),
+                tine_names::FileId::from(self.rel_path(path)),
                 reason.clone(),
             )
         }));
@@ -777,7 +782,7 @@ impl Graph {
     /// lock so no transition passes between the decision and the record.
     pub(super) fn record_name_discovery(&self, path: &Path, failure: Option<io::Error>) {
         let stamp = self.name_stamp();
-        let id = crate::FileId::from(self.rel_path(path));
+        let id = tine_names::FileId::from(self.rel_path(path));
         let record = failure
             .filter(|_| self.disk_sourced(path))
             .and_then(|error| {
@@ -914,7 +919,7 @@ impl Graph {
         let unreadable = Arc::new(
             unreadable
                 .into_iter()
-                .map(|(path, reason)| (crate::FileId::from(path), reason))
+                .map(|(path, reason)| (tine_names::FileId::from(path), reason))
                 .collect(),
         );
         let rows = built

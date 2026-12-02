@@ -8,9 +8,10 @@
 use crate::state::{off_ui, slot_for_context, GraphContext, GraphSlot, PageHostSlot};
 use std::time::Duration;
 use tine_core::model::PageDto;
+use tine_names::PageId;
 use tine_store::{
-    DiskToken, DraftStatus, EditKind, Opened, PageHost, PageId, PageMail, PageOperation,
-    PageRefusal, Reloaded,
+    DiskToken, DraftStatus, EditKind, Opened, PageHost, PageMail, PageOperation, PageRefusal,
+    Reloaded,
 };
 
 /// Run `work` on the binding's running host, under the slot's host read
@@ -193,7 +194,7 @@ pub(crate) fn around_delete(
 pub(crate) async fn page_delete(
     session: u64,
     name: String,
-    kind: tine_core::model::PageKind,
+    kind: tine_names::PageKind,
     expected_path: Option<String>,
     app: tauri::AppHandle,
     ctx: GraphContext<'_>,

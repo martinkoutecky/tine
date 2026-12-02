@@ -69,7 +69,7 @@ impl RefClass {
                 && !self
                     .real
                     .opening_entry(name)
-                    .is_some_and(|entry| entry.kind == tine_core::model::PageKind::Page)
+                    .is_some_and(|entry| entry.kind == tine_names::PageKind::Page)
                 // Days are used only by conservative plan touch/memo probes.
                 // A normalized key can lose a configured literal's case;
                 // execution uses exact authored spelling keys with no days.
@@ -95,7 +95,7 @@ impl RefClasses {
         self.real
             .as_ref()
             .and_then(|real| real.opening_entry(key))
-            .is_some_and(|entry| entry.kind == tine_core::model::PageKind::Page)
+            .is_some_and(|entry| entry.kind == tine_names::PageKind::Page)
     }
     /// The empty table: every operand compares literally. Only plans with no
     /// reference leaf, or test plans built without a graph, read it.

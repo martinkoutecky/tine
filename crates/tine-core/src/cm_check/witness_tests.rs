@@ -70,7 +70,7 @@ fn page_name(file: &Value) -> String {
     crate::model::page_title_from_preamble(text, format_of(file)).unwrap_or_else(|| {
         let stem = path.rsplit('/').next().unwrap();
         let stem = stem.rsplit_once('.').map_or(stem, |(s, _)| s);
-        crate::model::decode_page_name(stem, NAMES)
+        tine_names::decode_page_name(stem, NAMES)
     })
 }
 

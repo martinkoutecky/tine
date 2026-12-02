@@ -24,12 +24,12 @@ impl<F: ConformanceIo> Driver<F> {
             .unwrap()
             .0;
         store.whole_graph_reconciled().unwrap();
-        let file = crate::FileId::from(format!("pages/{}", job.page));
+        let file = tine_names::FileId::from(format!("pages/{}", job.page));
         let source = self
             .host
             .order
             .partner(&job.page)
-            .map(|key| crate::FileId::from(format!("pages/{key}")));
+            .map(|key| tine_names::FileId::from(format!("pages/{key}")));
         let proposed = store.graph.entry_for_path_in(
             &root.path().join(file.as_str()),
             Some(std::str::from_utf8(job.bytes.as_deref().unwrap()).unwrap()),

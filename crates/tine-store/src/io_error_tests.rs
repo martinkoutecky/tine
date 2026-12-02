@@ -1,5 +1,6 @@
 use super::*;
-use crate::{FileId, IoError, Rollback, Store};
+use crate::{IoError, Rollback, Store};
+use tine_names::FileId;
 
 #[test]
 fn planning_busy_keeps_its_message_and_retryable_kind() {

@@ -2,8 +2,7 @@
 use std::path::PathBuf;
 use tine_config::date::JournalDate;
 use tine_config::Config;
-use tine_core::model::{PageEntry, PageId, PageKind};
-use tine_names::Resolved;
+use tine_names::{PageEntry, PageId, PageKind, Resolved};
 
 fn entry(path: Option<&str>, date_key: Option<i64>) -> PageEntry {
     PageEntry {

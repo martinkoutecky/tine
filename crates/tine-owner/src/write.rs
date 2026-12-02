@@ -15,9 +15,9 @@ use serde_json::{json, Value};
 use tine_core::doc::DocBlock;
 use tine_core::editor_text::{set_text_with_policy, HidePolicy};
 use tine_core::model::{BlockDto, Format, PageDto};
+use tine_names::PageId;
 use tine_store::{
-    ApplyRefusal, EditKind, HostExpected, HostReadError, Input, PageId, Refusal, SaveBase,
-    StoreError, Why,
+    ApplyRefusal, EditKind, HostExpected, HostReadError, Input, Refusal, SaveBase, StoreError, Why,
 };
 
 use crate::claimants::{named_page, resolve_write_page, Named};
@@ -646,8 +646,8 @@ pub(crate) fn write_page_in_turn(
                 // answerer, after the page landed:
                 // the page write stands whatever the config step does.
                 if !absent
-                    && current.doc.kind == tine_core::model::PageKind::Page
-                    && saved.kind == tine_core::model::PageKind::Page
+                    && current.doc.kind == tine_names::PageKind::Page
+                    && saved.kind == tine_names::PageKind::Page
                     && !tine_core::refs::same_page(&current.doc.name, &saved.name)
                 {
                     let follow = tine_graph_features::pages::follow_page_identity(
@@ -1088,7 +1088,7 @@ mod tests {
                 kind: std::io::ErrorKind::WouldBlock,
                 message: message.into(),
             },
-            &tine_store::PageId::from("pages/a.md"),
+            &tine_names::PageId::from("pages/a.md"),
         );
         assert_eq!(body.code, "refused");
         assert_eq!(body.message, message);

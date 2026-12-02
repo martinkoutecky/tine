@@ -3,11 +3,10 @@
 //! capture of the same parsed pages, and verify an older view stays unchanged.
 
 use crate::model::ReadSnapshot;
-use crate::store::{
-    OpenOptions, PageId, SaveBase, Store, RESULT_BRIDGE_MAX_BYTES, RESULT_BRIDGE_MAX_ROWS,
-};
+use crate::store::{OpenOptions, SaveBase, Store, RESULT_BRIDGE_MAX_BYTES, RESULT_BRIDGE_MAX_ROWS};
 use std::sync::Arc;
 use tine_core::{BlockDto, RefGroup};
+use tine_names::PageId;
 
 // --- deterministic PRNG (xorshift64) so a failure reproduces from its seed ----
 struct Rng(u64);

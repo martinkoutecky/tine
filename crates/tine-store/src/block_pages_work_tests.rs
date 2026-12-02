@@ -5,7 +5,8 @@
 //! not a handle), ASCII case and surrounding whitespace ignored, page order,
 //! stopping at the second page (a duplicate id is ambiguous).
 use crate::model::ReadSnapshot;
-use crate::store::{Depth, OpenOptions, PageId, SaveBase, Store};
+use crate::store::{Depth, OpenOptions, SaveBase, Store};
+use tine_names::PageId;
 
 /// Enough pages that a per-call whole-graph walk dwarfs the allowed work.
 const BALLAST: usize = 1_500;

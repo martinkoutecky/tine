@@ -11,9 +11,10 @@ use std::sync::{mpsc, Arc};
 use std::time::Duration;
 
 use tine_graph_features::{conflicts, guide, journals, pages};
+use tine_names::PageId;
 use tine_ops::pdf::{self, Highlight};
 use tine_ops::pdf_graph as features_pdf;
-use tine_store::{PageHost, PageId, Store};
+use tine_store::{PageHost, Store};
 
 const CONFIG: &str = "{:file/name-format :triple-lowbar\n :default-home {:page \"Start\"}}\n";
 
@@ -535,7 +536,7 @@ fn the_guide_copy_waits_for_a_reservation_of_its_page() {
     let _integration_guard = crate::integration_lock();
     let page = format!(
         "pages/{}.md",
-        tine_core::model::encode_page_name(
+        tine_names::encode_page_name(
             &tine_guide::guide_copy_page_name("Tine Guide"),
             tine_config::Config::parse(CONFIG).file_name_format
         )

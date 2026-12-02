@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use std::cmp::Ordering;
 use std::collections::{BinaryHeap, HashMap, HashSet};
 use tine_core::doc::DocBlock;
-use tine_core::model::{Format, PageEntry, PageKind};
+use tine_core::model::Format;
 use tine_core::query_plan::{
     ExplainNode, MatchEvidence, MatchSpan, ObjectiveMatchClass, QueryDiagnostic, QueryExecution,
     QueryExplanation, QueryHasMore, QueryHit, TextField, TextMatchMode,
@@ -16,6 +16,7 @@ use tine_core::query_plan::{
 use tine_core::refs;
 use tine_core::refs::page_key;
 use tine_core::search_query::{canonical_fold, literal_fold, Matcher, Term};
+use tine_names::{PageEntry, PageKind};
 use tine_query::ir::FriendlyPageMatchScope;
 use tine_query::ir::{SortDir, ViewSettings};
 use tine_query::sort::{compare_sort_decorations, SortDecor};

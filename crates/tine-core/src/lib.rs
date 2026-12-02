@@ -49,7 +49,7 @@ pub use lsdoc;
 pub use block_id::BlockId;
 pub use corpus::{Corpus, CorpusPage};
 pub use doc::{DocBlock, Document};
-pub use model::{BlockDto, BlockPreview, GraphMeta, PageDto, PageEntry, PageKind, RefGroup};
+pub use model::{BlockDto, BlockPreview, GraphMeta, PageDto, RefGroup};
 
 pub mod standalone_macro;
 

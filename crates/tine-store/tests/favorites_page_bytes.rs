@@ -6,7 +6,8 @@
 use std::fs;
 
 use tine_core::model::PageDto;
-use tine_store::{EditKind, PageId, SaveBase, Store};
+use tine_names::PageId;
+use tine_store::{EditKind, SaveBase, Store};
 
 #[test]
 fn favorites_arrangement_page_bytes() {

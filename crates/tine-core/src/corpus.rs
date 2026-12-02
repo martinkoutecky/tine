@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use crate::doc::Document;
-use crate::model::{PageId, PageKind};
+use tine_names::{PageId, PageKind};
 
 /// One physical page file. Duplicate logical page names stay separate so an
 /// evaluator can decide whether a name has an unambiguous source.

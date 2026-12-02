@@ -7,8 +7,8 @@
 use super::*;
 use crate::model::{content_rev, Source};
 use crate::store::Store;
-use crate::PageId;
 use std::sync::Arc;
+use tine_names::PageId;
 
 /// A graph with `files`, opened on a non-canonical spelling of its root,
 /// its whole graph loaded.

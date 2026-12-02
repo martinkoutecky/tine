@@ -16,12 +16,11 @@ use tine_store::io_error::{
 
 use tine_core::concord_queue::{parse_vcs_marker_sides, MarkerConflictDiff};
 use tine_core::doc::{self, Document};
-use tine_core::model::{
-    decode_page_name, sync_conflict_base, Format, PageDto, PageKind, SyncConflict,
-};
+use tine_core::model::{sync_conflict_base, Format, PageDto, SyncConflict};
 use tine_core::projection::{assign_doc_runtime_ids, block_to_dto};
 use tine_core::sync_diff::{self, SyncConflictDiff};
-use tine_store::{Area, FileId, FileRev, Input, PageHost, PageId, SaveBase, Store};
+use tine_names::{decode_page_name, FileId, PageId, PageKind};
+use tine_store::{Area, FileRev, Input, PageHost, SaveBase, Store};
 
 mod queue;
 pub use queue::{conflict_inventory, ConflictQueue};

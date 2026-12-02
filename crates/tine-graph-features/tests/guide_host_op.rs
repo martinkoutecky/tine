@@ -9,7 +9,8 @@ use std::sync::{mpsc, Arc};
 use std::time::Duration;
 
 use tine_graph_features::guide;
-use tine_store::{PageHost, PageId, Store};
+use tine_names::PageId;
+use tine_store::{PageHost, Store};
 
 const CONFIG: &str = "{:file/name-format :triple-lowbar}\n";
 
@@ -45,10 +46,7 @@ fn hosted(files: &[(&str, &str)]) -> Hosted {
 fn first_copy() -> (String, String) {
     let name = tine_guide::guide_copy_page_name("Tine Guide");
     let format = tine_config::Config::parse(CONFIG).file_name_format;
-    let rel = format!(
-        "pages/{}.md",
-        tine_core::model::encode_page_name(&name, format)
-    );
+    let rel = format!("pages/{}.md", tine_names::encode_page_name(&name, format));
     (name, rel)
 }
 
@@ -77,10 +75,7 @@ fn with_a_host_the_guide_copy_creates_absent_pages_and_skips_existing_ones() {
     for created in &copied.created_pages {
         let text = read(
             &g.root,
-            &format!(
-                "pages/{}.md",
-                tine_core::model::encode_page_name(created, format)
-            ),
+            &format!("pages/{}.md", tine_names::encode_page_name(created, format)),
         );
         assert!(!text.is_empty(), "{created} is empty");
     }

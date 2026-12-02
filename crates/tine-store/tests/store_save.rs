@@ -8,10 +8,11 @@ use std::sync::Arc;
 use crate::host_faults::{abort_before, fail, Phase};
 use crate::test_host_writer::{HostWriter, SaveRefused};
 use crate::{
-    Area, Content, EditKind, FaultPoint, FileRev, PageId, Refusal, SaveBase, Store, StoreError,
-    TxOutcome, Why,
+    Area, Content, EditKind, FaultPoint, FileRev, Refusal, SaveBase, Store, StoreError, TxOutcome,
+    Why,
 };
-use tine_core::model::{BlockDto, Format, PageDto, PageKind};
+use tine_core::model::{BlockDto, Format, PageDto};
+use tine_names::{PageId, PageKind};
 
 type Entry = (PageId, SaveBase, PageDto, Vec<EditKind>);
 

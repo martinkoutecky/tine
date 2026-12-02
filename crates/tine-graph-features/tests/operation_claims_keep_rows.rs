@@ -7,8 +7,8 @@
 use std::fs;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
-use tine_core::model::PageKind;
 use tine_graph_features::pages;
+use tine_names::PageKind;
 use tine_store::{ChangeKind, FileRev, PageHost, Store};
 
 fn fixture(files: &[(&str, &str)]) -> (tempfile::TempDir, Arc<Store>) {

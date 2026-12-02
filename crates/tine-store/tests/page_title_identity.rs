@@ -1,7 +1,6 @@
 use std::fs;
-use tine_core::model::PageKind;
-use tine_names::Resolved;
-use tine_store::{EditKind, PageId, SaveBase, Store};
+use tine_names::{PageId, PageKind, Resolved};
+use tine_store::{EditKind, SaveBase, Store};
 
 /// Renames are the page host's (STEP3 §7): each runs through a host started
 /// for it under its own app data, as the app's graph binding runs one.
@@ -512,7 +511,7 @@ fn file_names_with_malformed_escapes_and_empty_namespace_parts_get_ogs_name() {
                 tine_config::FileNameFormat::Legacy
             };
             assert_eq!(
-                tine_core::model::decode_page_name(&stem, format),
+                tine_names::decode_page_name(&stem, format),
                 format!("{name} new"),
                 "{stem} ({config:?})"
             );

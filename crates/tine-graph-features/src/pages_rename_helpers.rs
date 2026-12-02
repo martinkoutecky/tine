@@ -12,7 +12,8 @@ use tine_core::cm_check;
 use tine_core::doc::native::{NativeAlias, NativeDocument};
 use tine_core::model::Format;
 use tine_core::refs;
-use tine_store::{PageId, Store};
+use tine_names::PageId;
+use tine_store::Store;
 
 use super::rename_plan::{name_of, RenamePlan};
 
@@ -381,9 +382,9 @@ pub(super) fn retargets(
                 .is_none_or(|id| !plan.moves.contains_key(id) && Some(id) != source)
         });
         for (to, id) in gained.iter().filter(|(to, _)| refs::same_page(to, &name)) {
-            after.claimants.push(tine_core::model::PageEntry {
+            after.claimants.push(tine_names::PageEntry {
                 name: (*to).to_owned(),
-                kind: tine_core::model::PageKind::Page,
+                kind: tine_names::PageKind::Page,
                 date_key: None,
                 rel_path: Some(id.clone()),
                 path: Default::default(),

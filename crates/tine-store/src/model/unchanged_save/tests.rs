@@ -3,7 +3,8 @@
 
 use super::*;
 use crate::test_host_writer::HostWriter;
-use crate::{EditKind, PageId, SaveBase, Store};
+use crate::{EditKind, SaveBase, Store};
+use tine_names::PageId;
 
 /// Inputs of the existing save tests (`tests/save_layout_retention.rs`, the
 /// A5, GH #163, lone-CR and Org round-trip tests in `model.rs`), plus the

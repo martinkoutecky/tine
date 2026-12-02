@@ -2,8 +2,8 @@
 
 use serde_json::json;
 use tine_config::date::JournalDate;
-use tine_names::Resolved;
-use tine_store::{Day, PageId, WholeGraph};
+use tine_names::{PageId, Resolved};
+use tine_store::{Day, WholeGraph};
 
 use crate::verbs::{graph_load_failed, not_found, Binding};
 use crate::wire::ErrorBody;
