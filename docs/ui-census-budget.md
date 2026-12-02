@@ -231,3 +231,7 @@ journey (`scripts/e2e-*.mjs`), not here.
   and `commands.palette` 95→96 for the requested remappable **Open current page in right sidebar** and **Open
   today's journal in right sidebar** (no default keys). The first is offered in the palette only while a page is
   shown, so the default palette count grows by one. No menu, topbar or Settings control is added.
+- 2026-12-02, Favorites (maintainer request, 2026-12-02): `commands.registry` 157→158 for **Write favorites to
+  config.edn** (no default key), which copies the Favorites page's page links into `config.edn :favorites`. It is
+  offered in the palette, and as a row of the Favorites page's own menu, only while that page exists, so the default
+  palette and page-menu counts do not grow. No Settings control is added.

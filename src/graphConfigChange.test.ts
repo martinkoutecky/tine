@@ -43,8 +43,9 @@ describe("config-derived state has one producer", () => {
   });
 
   it("does not re-seed favorites the user is already being shown", () => {
-    const getPage = vi.spyOn(backend(), "getPage");
-    seedFavorites(["Alpha", "Beta"]);
+    const getPage = vi.spyOn(backend(), "getPage").mockResolvedValue(null);
+    seedFavorites(["Alpha", "Beta"], "Favorites");
+    getPage.mockClear();
     applyConfigDerivedState(
       { ...meta, favorites: ["Alpha", "Beta"], favorites_page: "Favorites" },
       { ...meta, favorites: ["Zulu"], favorites_page: "Favorites" },

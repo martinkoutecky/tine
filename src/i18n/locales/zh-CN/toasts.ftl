@@ -229,7 +229,9 @@ history-redo-skipped-a-block-with-the-same-id = 已跳过重做：相同 id 的�
 
 favorites-could-not-read-the-favorites-page = 无法读取收藏页面“{ $page }”：{ $error }
 
-favorites-recovered-the-favorites-page-from-an-interrupted-save = 已从中断的保存中恢复收藏页面“{ $name }”，请重复上次更改。
+favorites-write-to-config-confirm = 用收藏页面按顺序列出的 { $count } 个页面替换 config.edn 中的收藏？分组和块收藏不包括在内。
+
+favorites-written-to-config = 已将 { $count } 个收藏写入 config.edn。
 
 filedrop-drop-a-file-onto-a-block-to-insert = 将文件拖放到块上以插入。
 

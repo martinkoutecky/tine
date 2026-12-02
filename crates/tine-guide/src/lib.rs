@@ -428,6 +428,8 @@ mod journal_guide_tests {
             "a `((uuid))` row",
             "clicking zooms into that block",
             "never add `favorite::` properties",
+            "**Write favorites to config.edn**",
+            "Delete the page to go back to the `config.edn` list",
         ] {
             assert!(
                 favorites.contains(detail),

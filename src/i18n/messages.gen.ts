@@ -216,6 +216,7 @@ export interface MessageArgs {
   "command-editor-undo": {};
   "command-editor-zoom-in": {};
   "command-editor-zoom-out": {};
+  "command-favorites-write-to-config": {};
   "command-go-all-graphs": {};
   "command-go-backward": {};
   "command-go-find-in-page": {};
@@ -938,7 +939,8 @@ export interface MessageArgs {
   "favorites-block-action": {};
   "favorites-block-remove-action": {};
   "favorites-could-not-read-the-favorites-page": { "error": string | number; "page": string | number };
-  "favorites-recovered-the-favorites-page-from-an-interrupted-save": { "name": string | number };
+  "favorites-write-to-config-confirm": { "count": string | number };
+  "favorites-written-to-config": { "count": string | number };
   "filedrop-couldn-t-insert-dropped-file": { "error": string | number };
   "filedrop-drop-a-file-onto-a-block-to-insert": {};
   "filedrop-dropped-files-could-not-be-inserted-at-this": {};

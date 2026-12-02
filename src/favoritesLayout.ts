@@ -1,8 +1,8 @@
 // The Favorites arrangement: nesting and order, stored as an ordinary page named
 // by `:tine/favorites-page` (port of master 7cefc9a7c/7b162cb8d). A page, not a
 // blob, so it merges and resolves conflicts like any page, and `[[links]]`
-// follow renames. Membership stays in `config.edn :favorites` as the flat,
-// Logseq-readable list, projected from this tree in pre-order.
+// follow renames. While it exists it decides the favorites; `config.edn
+// :favorites` (the flat, Logseq-readable list) is the list only without it.
 //
 //     tine.favorites:: true      (stable wrote tine/favorites::, still read)
 //
@@ -93,25 +93,6 @@ export function layoutMembers(layout: FavLayout): FavItem[] {
     ...(node.target ? [{ name: node.target, kind: node.kind ?? itemKind(node.target) }] : []),
     ...layoutMembers(node.children),
   ]);
-}
-
-/** Fold a membership list into the arrangement: a removed favorite's children
- *  take its place, a duplicate spelling is dropped, a new member is appended at
- *  the top level, labels are always kept. `key` is the membership identity. */
-export function reconcileLayout(layout: FavLayout, membership: string[], key: (name: string) => string = pageIdentityKey): FavLayout {
-  const wanted = new Map(membership.map((name) => [key(name), name] as const));
-  const seen = new Set<string>();
-  const keep = (nodes: FavNode[]): FavNode[] => nodes.flatMap((node) => {
-    const children = keep(node.children);
-    if (node.target === null) return [{ ...node, children }];
-    const k = key(node.target);
-    if (!wanted.has(k) || seen.has(k)) return children;
-    seen.add(k);
-    return [{ ...node, children }];
-  });
-  const next = keep(layout);
-  for (const [k, name] of wanted) if (!seen.has(k)) next.push(favoriteNode(name));
-  return next;
 }
 
 /** A label name no other label already uses ("Work", "Work 2", …). */
