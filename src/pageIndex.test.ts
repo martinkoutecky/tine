@@ -192,6 +192,39 @@ describe("page index: the one frontend name answerer", () => {
     await vi.waitFor(() => expect(navigationName("shared")).toBe("Alpha"));
   });
 
+  it("keeps exact journal dates distinct when two days share a display title", async () => {
+    const { setJournalFormats } = await import("./journal");
+    setJournalFormats("yy-MM-dd", null);
+    try {
+      backendMock.pageInventory.mockResolvedValue(inventory(1, {
+        ...file("26-11-02", "journals/1926_11_02.md", ["journals/2026_11_02.md"]),
+        is_journal: true,
+        day: 19261102,
+        link: { name: "26-11-02", kind: "journal", path: "journals/2026_11_02.md" },
+      }));
+      const { installPageIndex, linkTarget } = await load();
+      installPageIndex();
+      await vi.waitFor(() => expect(linkTarget("1926-11-02")).toEqual({ name: "26-11-02", kind: "journal", path: "journals/1926_11_02.md" }));
+      expect(linkTarget("2026-11-02")).toEqual({ name: "2026-11-02", kind: "journal" });
+      expect(linkTarget("26-11-02")).toEqual({ name: "26-11-02", kind: "journal", path: "journals/2026_11_02.md" });
+    } finally {
+      setJournalFormats(null, null);
+    }
+  });
+
+  it("opens a non-date journal-directory name as the ordinary link destination", async () => {
+    backendMock.pageInventory.mockResolvedValue(inventory(1, {
+      ...file("notes", "journals/notes.md"),
+      is_journal: true,
+      link: { name: "notes", kind: "page" },
+    }));
+    const { installPageIndex, linkTarget, navigationTarget, resolvedTarget } = await load();
+    installPageIndex();
+    await vi.waitFor(() => expect(resolvedTarget("notes", "journal")).toMatchObject({ id: "journals/notes.md" }));
+    expect(linkTarget("notes")).toEqual({ name: "notes", kind: "page" });
+    expect(navigationTarget("notes")).toEqual(linkTarget("notes"));
+  });
+
   // R13-C4 retires live EMPTY-ALIAS. A stale compatibility flag cannot
   // redirect a real named route in either the main pane or right sidebar.
   it("keeps a real page's named route even if a retired empty-alias flag arrives", async () => {

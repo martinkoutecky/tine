@@ -35,7 +35,7 @@ export function graphReads(graphRead: GraphRead) {
       read("journal_feed_page_json", limit, before === null ? undefined : BigInt(before),
         waitForReferences, through === null ? undefined : BigInt(through)),
     journalContentDays: () => read("journal_content_days_json"),
-    pageIcons: names => read("page_icons_json", JSON.stringify(names)),
+    pageIcons: (names, files) => read("page_icons_json", JSON.stringify(names), files && JSON.stringify(files)),
     getBacklinks: name => read("get_backlinks_json", name),
     getBacklinkFilterContext: (name, targets) =>
       read("get_backlink_filter_context_json", name, JSON.stringify(targets)),

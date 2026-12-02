@@ -544,8 +544,8 @@ class TauriBackend implements Backend {
   queryFacets(scope: FacetScope) {
     return this.call<[string, string[]][]>("query_facets", { scope });
   }
-  pageIcons(names: string[]) {
-    return this.call<Record<string, string>>("page_icons", { names });
+  pageIcons(names: string[], files?: Record<string, string>) {
+    return this.call<Record<string, string>>("page_icons", { names, files });
   }
   setFavorites(names: string[], page: string | null = null) {
     return this.call<void>("set_favorites", { names, page });

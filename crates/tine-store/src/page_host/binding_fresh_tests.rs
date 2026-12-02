@@ -305,7 +305,10 @@ fn view_image(view: &crate::WholeGraph) -> String {
         .collect();
     counts.sort();
     out.push_str(&format!("view block_ref_counts {counts:?}\n"));
-    let mut icons: Vec<_> = view.page_icons(&names).into_iter().collect();
+    let mut icons: Vec<_> = view
+        .page_icons(&names, &Default::default())
+        .into_iter()
+        .collect();
     icons.sort();
     out.push_str(&format!("view icons {icons:?}\n"));
     out.push_str(&format!("unreadable {:?}\n", view.unreadable_files()));
@@ -1297,7 +1300,10 @@ fn a_twin_claimed_name_keeps_its_icon_across_a_config_reload() {
     let image = |store: &Store| {
         let view = store.whole_graph().unwrap();
         let canonical = resolved(view.resolve("Delta", false));
-        format!("{canonical} {:?}", view.page_icons(&["Delta".to_owned()]))
+        format!(
+            "{canonical} {:?}",
+            view.page_icons(&["Delta".to_owned()], &Default::default())
+        )
     };
     for watch in [crate::WatchMode::Notify, crate::WatchMode::Poll] {
         let files = [
@@ -1359,7 +1365,7 @@ fn a_twin_icon_uses_path_precedence_and_preserves_an_absent_icon() {
             matches!(view.resolve("Delta", false), tine_names::Resolved::Existing { id, others, .. }
             if id.as_str() == "pages/AAA.md" && others.len() == 1)
         );
-        let icons = view.page_icons(&["Delta".to_owned()]);
+        let icons = view.page_icons(&["Delta".to_owned()], &Default::default());
         assert_eq!(
             icons.get("Delta").map(String::as_str),
             (!icon.is_empty()).then_some("🚀")

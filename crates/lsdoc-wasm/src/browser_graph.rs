@@ -147,9 +147,18 @@ impl BrowserGraph {
         wire(read::journal_content_days(&self.view))
     }
 
-    pub fn page_icons_json(&self, names_json: &str) -> Result<String, JsValue> {
+    pub fn page_icons_json(
+        &self,
+        names_json: &str,
+        files_json: Option<String>,
+    ) -> Result<String, JsValue> {
         let names: Vec<String> = input(names_json)?;
-        wire(read::page_icons(&self.view, &names))
+        let files = files_json
+            .as_deref()
+            .map(input)
+            .transpose()?
+            .unwrap_or_default();
+        wire(read::page_icons(&self.view, &names, &files))
     }
 
     pub fn get_backlinks_json(&self, name: &str) -> Result<String, JsValue> {

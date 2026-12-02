@@ -490,7 +490,7 @@ field restore::RestoreFailed.phase
 field restore::RestoreFailed.cause
 field restore::RestoreFailed.done
 
-## WholeGraph: Names (ceiling: 34)
+## WholeGraph: Names (ceiling: 35)
 # CLI export extends corpus's selection parameter to indexed block-ID candidate
 # pages. A page name cannot identify those pages; CorpusScope types that existing
 # parameter. No Store operation or WholeGraph question is added.
@@ -537,6 +537,9 @@ field store::InventoryEntry.empty_alias
 struct store::LinkTarget
 field store::LinkTarget.name
 field store::LinkTarget.is_journal
+# The path carries the file already selected by the link resolver. A name
+# and kind alone can reopen a different day under a shared journal title.
+field store::LinkTarget.path
 # test-oracle: the conformance harnesses (tine-store, and tine-graph-features sharing them) ask the link answer for names the inventory does not list; production reads InventoryEntry.link.
 fn store::WholeGraph::link_target
 # Browser core slice 4: resolve gives a file or alias and a link also gives a

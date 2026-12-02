@@ -72,7 +72,7 @@ pub fn tine_graph_features::graph_read_wire::block_ref_counts(&tine_store::store
 pub fn tine_graph_features::graph_read_wire::block_referrers(&tine_store::store::WholeGraph, &str) -> core::result::Result<alloc::sync::Arc<alloc::vec::Vec<tine_core::model::RefGroup>>, alloc::string::String>
 pub fn tine_graph_features::graph_read_wire::graph_meta_wire(alloc::string::String, &tine_store::store::ConfigState) -> tine_core::model::GraphMeta
 pub fn tine_graph_features::graph_read_wire::journal_content_days(&tine_store::store::WholeGraph) -> alloc::vec::Vec<i64>
-pub fn tine_graph_features::graph_read_wire::page_icons(&tine_store::store::WholeGraph, &[alloc::string::String]) -> std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>
+pub fn tine_graph_features::graph_read_wire::page_icons(&tine_store::store::WholeGraph, &[alloc::string::String], &std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>) -> std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>
 pub fn tine_graph_features::graph_read_wire::preview_block(&tine_store::store::WholeGraph, &str, usize) -> core::result::Result<core::option::Option<tine_core::model::BlockPreview>, alloc::string::String>
 pub fn tine_graph_features::graph_read_wire::query_facets(&tine_store::store::WholeGraph, tine_store::store::FacetPolicy) -> alloc::vec::Vec<(alloc::string::String, alloc::vec::Vec<alloc::string::String>)>
 pub fn tine_graph_features::graph_read_wire::resolve_blocks(&tine_store::store::WholeGraph, &[alloc::string::String]) -> core::result::Result<alloc::vec::Vec<core::option::Option<tine_core::model::RefGroup>>, alloc::string::String>
@@ -124,6 +124,7 @@ pub fn tine_graph_features::inventory_wire::CompletionPageEntry::serialize<__S>(
 pub struct tine_graph_features::inventory_wire::LinkWire
 pub tine_graph_features::inventory_wire::LinkWire::kind: &'static str
 pub tine_graph_features::inventory_wire::LinkWire::name: alloc::string::String
+pub tine_graph_features::inventory_wire::LinkWire::path: core::option::Option<alloc::string::String>
 impl core::clone::Clone for tine_graph_features::inventory_wire::LinkWire
 pub fn tine_graph_features::inventory_wire::LinkWire::clone(&self) -> tine_graph_features::inventory_wire::LinkWire
 impl core::fmt::Debug for tine_graph_features::inventory_wire::LinkWire

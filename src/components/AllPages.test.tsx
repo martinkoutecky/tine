@@ -69,8 +69,8 @@ async function mountAllPages(entries = inventory(), modified: [string, number][]
   else readModified.mockResolvedValue({ rev: "1", modified });
   const readCounts = vi.spyOn(backend(), "pageBacklinkCounts").mockResolvedValue([backlinks, references, "1"]);
   const otherCalls = spyOnEverythingElse();
-  const icons = vi.spyOn(backend(), "pageIcons").mockImplementation(async (names: string[]) =>
-    Object.fromEntries(names.filter((name) => name === "Page 00001").map((name) => [name, "🚩"])));
+  const icons = vi.spyOn(backend(), "pageIcons").mockImplementation(async (names, files = {}) =>
+    Object.fromEntries([...names, ...Object.keys(files)].filter((name) => name === "Page 00001").map((name) => [name, "🚩"])));
   bumpGraphEpoch();
   const router = stubRouter();
   const host = document.createElement("div");
@@ -321,7 +321,7 @@ describe("the All Pages view", () => {
     expect(readModified).toHaveBeenCalledTimes(1);
     expect(otherCalls()).toEqual([]);
     // Icons are one coalesced read per rendered window, never per row or per graph page.
-    for (const [names] of icons.mock.calls) expect(names.length).toBeLessThan(60);
+    for (const [names, files] of icons.mock.calls) expect(names.length + Object.keys(files ?? {}).length).toBeLessThan(60);
     expect(icons.mock.calls.length).toBeLessThanOrEqual(4);
     dispose();
   });

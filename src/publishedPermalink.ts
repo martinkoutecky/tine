@@ -84,7 +84,7 @@ export async function openPublishedPermalink(
     go({ name: group.page, pageKind: group.kind, path: group.path, block: target.block }, "here", { router, show: "in-page" });
   } else {
     const link = pageLink(target.page);
-    const path = ownerPath(await reads.resolvePage(link.name, link.kind));
+    const path = link.path ?? ownerPath(await reads.resolvePage(link.name, link.kind));
     if (!current()) return { status: "ignored" };
     if (!path) return { status: "missing" };
     go({ name: link.name, pageKind: link.kind, path }, "here", { router });

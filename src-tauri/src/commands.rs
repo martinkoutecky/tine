@@ -656,10 +656,15 @@ pub(crate) async fn query_facets(
 #[tauri::command]
 pub(crate) async fn page_icons(
     names: Vec<String>,
+    files: Option<std::collections::HashMap<String, String>>,
     state: GraphContext<'_>,
 ) -> Result<std::collections::HashMap<String, String>, String> {
     off_ui_graph_read(&state, move |view| {
-        Ok(graph_read_wire::page_icons(&view, &names))
+        Ok(graph_read_wire::page_icons(
+            &view,
+            &names,
+            &files.unwrap_or_default(),
+        ))
     })
     .await
 }

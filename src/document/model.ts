@@ -202,7 +202,9 @@ export function pageReadOnly(page: ReadonlyFeedPage | undefined): boolean {
 export function node(id: string): ReadonlyNode { return doc.byId[id]; }
 export function childIds(id: string): readonly string[] { return doc.byId[id]?.children ?? []; }
 export function pageRoots(name: string): readonly string[] { return pageByName(name)?.roots ?? []; }
-export function loadedPage(name: string): ReadonlyFeedPage | undefined { return pageByName(name); }
+export function loadedPage(target: string | { path: string }): ReadonlyFeedPage | undefined {
+  return typeof target === "string" ? pageByName(target) : loadedPageByPath(target.path);
+}
 export function feedNames(): readonly string[] { return doc.feed; }
 export function isLoaded(name?: string): boolean { return name === undefined ? doc.loaded : !!pageByName(name); }
 

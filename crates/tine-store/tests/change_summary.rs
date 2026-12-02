@@ -763,7 +763,11 @@ pub(super) fn answers_with(
             .insert(key.clone(), serde_json::to_value(rows).unwrap());
         out.icons.insert(
             key,
-            serde_json::to_value(view.page_icons(&[target.to_owned()]).get(target)).unwrap(),
+            serde_json::to_value(
+                view.page_icons(&[target.to_owned()], &Default::default())
+                    .get(target),
+            )
+            .unwrap(),
         );
     }
     out

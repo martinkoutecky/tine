@@ -7,10 +7,10 @@ import { graphEpoch } from "./graphSession";
 import { changed, iconChangeKey } from "./changeKeys";
 import { clearOnBindingInvalidated } from "./binding";
 import { isQuickCaptureWindow } from "./windowRole";
-import { pageByName, pageHeaderProperties } from "./document";
+import { loadedPage, pageByName, pageHeaderProperties } from "./document";
 import { pushToast } from "./toasts";
 import { PAGE_ICON_PROPERTIES } from "./pageIconImage";
-import { pageNameForPath, resolvedTarget } from "./pageIndex";
+import { linkTarget } from "./pageIndex";
 
 // Inline page-icon lookups, made cheap for icon-heavy pages. Every icon property
 // requested in the same microtask tick is coalesced into ONE page_icons IPC, each
@@ -25,9 +25,10 @@ import { pageNameForPath, resolvedTarget } from "./pageIndex";
 // edits. Unloaded names refresh on matching property publications or full
 // invalidations, in one batch per microtask.
 let cacheRev = -1;
-const [iconMap, setIconMap] = createStore<Record<string, string | undefined>>({});
-const requested = new Map<string, string>();
-let pending = new Map<string, string>();
+type IconRequest = { revision: string; path: string | undefined };
+const [iconMap, setIconMap] = createStore<Record<string, { value: string; path: string | undefined } | undefined>>({});
+const requested = new Map<string, IconRequest>();
+let pending = new Map<string, IconRequest>();
 let scheduled = false;
 clearOnBindingInvalidated(() => { requested.clear(); pending.clear(); cacheRev = -1; setIconMap(reconcile({})); });
 
@@ -57,16 +58,28 @@ function flush() {
   }
   const batchRev = cacheRev;
   const owner = graphOwner(() => graphEpoch() === batchRev);
-  void readOwned(owner, backend().pageIcons(batch))
+  const names: string[] = [];
+  const files: [string, string][] = [];
+  for (const [name, { path }] of revisions) {
+    if (path === undefined) names.push(name);
+    else files.push([name, path]);
+  }
+  const icons = files.length ? backend().pageIcons(names, Object.fromEntries(files)) : backend().pageIcons(names);
+  void readOwned(owner, icons)
     .then((result) => {
       if (result.kind === "stale") return;
       const map = result.value;
-      const current = batch.filter(name => changed(iconChangeKey(name)) === revisions.get(name));
       // Publish only changed names. No dictionary copy or unrelated reader
       // notification when one icon arrives in a later scroll batch.
       batchUpdates(() => {
-        for (const n of current) {
-          if ((map[n] ?? "") !== (iconMap[n] ?? "")) setIconMap(n, map[n] || undefined);
+        for (const name of batch) {
+          const request = revisions.get(name)!;
+          if (requested.get(name) !== request || changed(iconChangeKey(name)) !== request.revision) continue;
+          const value = map[name];
+          const previous = iconMap[name];
+          if (value ? value !== previous?.value || request.path !== previous.path : previous) {
+            setIconMap(name, value ? { value, path: request.path } : undefined);
+          }
         }
       });
     })
@@ -81,65 +94,54 @@ function flush() {
  *  lazily enqueues a batched fetch; the value fills in once the batch resolves.
  *  A window granted no graph read (Quick Capture) shows no icon for an unloaded
  *  page and does not ask. */
-export function pageIcon(name: string): string {
-  if (pageByName(name)) return readPageIconProperty(name);
+export function pageIcon(name: string, path = linkTarget(name).path): string {
+  const page = loadedPage(path ? { path } : name);
+  if (page) return loadedIconProperty(page)?.value ?? "";
   if (isQuickCaptureWindow()) return "";
   ensureRev();
   const revision = changed(iconChangeKey(name));
-  if (requested.get(name) !== revision) {
-    requested.set(name, revision);
-    pending.set(name, revision);
+  const previous = requested.get(name);
+  if (previous?.revision !== revision || previous.path !== path) {
+    const request = { revision, path };
+    requested.set(name, request);
+    pending.set(name, request);
     if (!scheduled) {
       scheduled = true;
       queueMicrotask(flush);
     }
   }
-  return iconMap[name] ?? "";
+  const shown = iconMap[name];
+  return shown?.path === path ? shown?.value ?? "" : "";
 }
 
 /** Loaded-page lookup, with the shared policy's property precedence
  *  (`tine.icon::`, then the OG-compatible `icon::`). */
 export function readPageIconProperty(name: string): string {
-  const property = pageIconPropertyInUse(name);
-  return property ? firstNonblank(name, property) : "";
+  return loadedIconProperty(pageByName(name))?.value ?? "";
 }
 
 /** The first nonblank value of `property`, as the native index picks it
  *  (`page_icons.rs` `pre_block_icon`); repeats come only from outside edits. */
-function firstNonblank(name: string, property: string): string {
-  const page = pageByName(name);
-  if (!page) return "";
-  const key = property.toLowerCase();
-  for (const [candidate, value] of pageHeaderProperties(page)) {
-    if (candidate.toLowerCase() === key && value.trim()) return value.trim();
+function loadedIconProperty(page: ReturnType<typeof pageByName>) {
+  if (!page) return undefined;
+  const properties = pageHeaderProperties(page);
+  for (const property of PAGE_ICON_PROPERTIES) {
+    for (const [candidate, value] of properties) {
+      if (candidate.toLowerCase() === property && value.trim()) return { property, value: value.trim() };
+    }
   }
-  return "";
+  return undefined;
 }
 
 /** The property currently supplying a loaded page's icon (first nonblank in
  *  policy order), or "" when it has none. The menu edits this one in place so a
  *  page written for OG (`icon:: 🏁`) keeps a single, OG-visible property. */
 export function pageIconPropertyInUse(name: string): string {
-  for (const property of PAGE_ICON_PROPERTIES) {
-    if (firstNonblank(name, property)) return property;
-  }
-  return "";
+  return loadedIconProperty(pageByName(name))?.property ?? "";
 }
 
-/** Relative image links belong to the page supplying the icon. Alias claimants
- * can be in different directories; navigation's first owner need not supply an
- * icon. Reuse the same batched lookup to identify that owner, without a scan. */
-export function pageIconOwnerPath(name: string, value: string): string {
-  const loaded = pageByName(name)?.id;
-  if (loaded) return loaded;
-  const target = resolvedTarget(name);
-  if (target?.kind === "existing") return target.id;
-  if (target?.kind === "alias") {
-    for (const path of target.owners) {
-      const owner = pageNameForPath(path);
-      if (owner && pageIcon(owner) === value) return path;
-    }
-  }
-  return "";
+/** Relative icon images resolve from the selected file. */
+export function pageIconOwnerPath(name: string): string {
+  return linkTarget(name).path ?? pageByName(name)?.id ?? "";
 }
 

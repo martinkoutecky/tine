@@ -4,6 +4,7 @@ import { pageIcon } from "../pageIconBatch";
 import { Rich } from "../i18n/Rich";
 import { BlockList } from "./BlockList";
 import { t, msg } from "../i18n";
+import { namespaceRow } from "../pageIndex";
 import { reportUiFailure } from "../uiFailure";
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount, untrack, useContext, type JSX } from "solid-js";
 import { admitRead, mainPages, pageByName, loadFeed, appendFeed, emptyPage, withToday, toLoadablePage, loadRoutedPage, setFeedExtender, formatForBlock, pageAliasNames, readPageProperties, readPageProperty, setPageProperty, appendToTodayJournal, ensureEmptyBlock, insertEmptyChildBlock, promotePagePreamble, beginPageHeaderEdit, pageHeaderProperties, isBlockMoving, isDirty, isSaving, installPageIdentityNavigation, rekeyPageIdentityByPath, followPageIdentity, type FeedPage, node as docNode, feedNames, isLoaded, loadedPage, pinPageWhileDrafting } from "../document";
@@ -550,7 +551,12 @@ export function PageView(): JSX.Element {
           // everything else resolves by name as before.
           // This is a snapshot for the route request, not an effect dependency:
           // loadRoutedPage publishes loadedPage below and must not restart us.
-          const loadedPath = r.path ? undefined : untrack(() => loadedPage(r.name)?.id);
+          const loadedPath = r.path ? undefined : untrack(() => {
+            const loaded = loadedPage(r.name);
+            const journal = loaded?.kind === "journal" && r.pageKind === "page"
+              ? namespaceRow(r.name, "journal") : undefined;
+            return journal?.link?.kind === "page" ? undefined : loaded?.id;
+          });
           let readSource: PageReadSource | null = null;
           const result = await admitRead(routeOwner, () => r.path
             ? backend().getPageByPath(r.path, source => { readSource = source; }).catch((error: unknown) => { pathRefusal = "unreadable"; throw error; })
@@ -1177,7 +1183,7 @@ function PageSection(props: { page: FeedPage; routed: boolean; children?: JSX.El
               </svg>
             </Show>
             <Show
-              when={pageIcon(props.page.name)}
+              when={pageIcon(props.page.name, props.page.id)}
             >
               {(icon) => (
                 <span
@@ -1188,7 +1194,7 @@ function PageSection(props: { page: FeedPage; routed: boolean; children?: JSX.El
                     editPageHeader();
                   }}
                 >
-                  <PageIcon value={icon()} name={props.page.name} />
+                  <PageIcon value={icon()} name={props.page.name} path={props.page.id} />
                 </span>
               )}
             </Show>

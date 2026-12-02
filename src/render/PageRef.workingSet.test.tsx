@@ -5,7 +5,7 @@ import { backend } from "../backend";
 import { ensurePageLoaded, pageByName, resetStore, setPageProperty } from "../document";
 import * as icons from "../pageIconBatch";
 import { PageRef } from "./inline";
-import { installPageIndex, linkTarget, patchPageIndex, resetPageIndex } from "../pageIndex";
+import { installPageIndex, linkTarget, patchPageIndex, refreshPageIndex, resetPageIndex } from "../pageIndex";
 import { current } from "../navigation";
 import type { PageInventoryEntry } from "../types";
 
@@ -51,6 +51,31 @@ it("resolves newly loaded names inside an enclosing reactive batch, including pr
   });
   resetStore();
   expect(pageByName("constructor")).toBeUndefined();
+});
+
+it("shows the icon from the loaded file an alias opens even when its title belongs to another day", async () => {
+  vi.spyOn(backend(), "graphBindingGeneration").mockReturnValue(1);
+  vi.spyOn(backend(), "pageIcons").mockResolvedValue({ "Earlier": "later" });
+  const path = "journals/1926_11_02.md";
+  resetPageIndex();
+  vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", entries: [
+    { key: "earlier", name: "Earlier", is_journal: false, day: null, target: { kind: "alias", owners: [path] },
+      link: { name: "26-11-02", kind: "journal", path } },
+  ] });
+  await refreshPageIndex();
+  expect(linkTarget("Earlier").path).toBe(path);
+  ensurePageLoaded({
+    name: "26-11-02", title: "26-11-02", id: path, kind: "journal", pre_block: "icon:: earlier", format: "md", blocks: [],
+  });
+  const root = document.createElement("div");
+  document.body.append(root);
+  const dispose = render(() => <PageRef name="Earlier" />, root);
+  try {
+    await vi.waitFor(() => expect(root.querySelector(".page-ref-icon")?.textContent).toBe("earlier"));
+  } finally {
+    dispose();
+    resetPageIndex();
+  }
 });
 
 it("loading unrelated sources does not reevaluate retained property-link icons, while the target's live icon still updates", async () => {

@@ -7,7 +7,7 @@
  * an exact buffer; editor facts take precedence and mismatched facts throw.
  * O(block bytes): loaded parser-owned absence avoids a parse; unknown/possible
  * identity uses cached parser regions. Callers need no knowledge of the seeds.
- * `node(id)`, `childIds`, `pageRoots`, `loadedPage`, `feedNames`,
+ * `node(id)`, `childIds`, `pageRoots`, `loadedPage(name | { path })`, `feedNames`,
  * `isLoaded` read the live Solid store on each call. Call them inside a tracking
  * scope (JSX, memo, effect) to re-render on change; a value read once in setup
  * is a snapshot, not a subscription. Returned values are readonly.

@@ -6,10 +6,10 @@ import { EmojiText } from "../render/emoji";
 
 /** All icon surfaces share the existing bounded asset transport and refresh
  * signal. Refused/missing/undecodable images show no icon. */
-export function PageIcon(props: { value: string; name: string }) {
+export function PageIcon(props: { value: string; name: string; path?: string }) {
   const image = createMemo(() => {
     if (!props.value.startsWith("!") && !props.value.startsWith("[[")) return { isImage: false, rel: null };
-    const path = pageIconOwnerPath(props.name, props.value);
+    const path = props.path ?? pageIconOwnerPath(props.name);
     const node = pageIconImageLink(props.value, path);
     return { isImage: !!node, rel: pageIconAsset(props.value, path, node) };
   });

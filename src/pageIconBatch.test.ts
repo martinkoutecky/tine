@@ -31,19 +31,21 @@ it.each([8, 32])("GH #886: one new unloaded icon leaves K unrelated readers asle
 
 afterEach(() => { vi.restoreAllMocks(); setToasts([]); });
 
-it("an alias resolves relative links from the claimant supplying its icon", async () => {
+it("an alias resolves a relative icon image from the file the link opens", async () => {
   vi.spyOn(backend(), "graphBindingGeneration").mockReturnValue(1);
   bumpDataRev();
   const image = "![](../../assets/logo.png)";
-  vi.spyOn(backend(), "pageIcons").mockResolvedValue({ Owner: image });
+  const icons = vi.spyOn(backend(), "pageIcons").mockResolvedValue({ Alias: image });
   vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", entries: [
     { key: "plain", name: "Plain", is_journal: false, day: null, target: { kind: "existing", id: "pages/Plain.md", others: [] } },
-    { key: "owner", name: "Owner", is_journal: false, day: null, target: { kind: "existing", id: "pages/nested/Owner.md", others: [] } },
-    { key: "alias", name: "Alias", is_journal: false, day: null, target: { kind: "alias", owners: ["pages/Plain.md", "pages/nested/Owner.md"] } },
+    { key: "owner", name: "Owner", is_journal: false, day: null, target: { kind: "existing", id: "pages/A/Owner.md", others: [] } },
+    { key: "alias", name: "Alias", is_journal: false, day: null, target: { kind: "alias", owners: ["pages/A/Owner.md", "pages/Plain.md"] }, link: { name: "Owner", kind: "page", path: "pages/A/Owner.md" } },
   ] });
   await refreshPageIndex();
   try {
-    await vi.waitFor(() => expect(pageIconOwnerPath("Alias", image)).toBe("pages/nested/Owner.md"));
+    await vi.waitFor(() => expect(pageIcon("Alias")).toBe(image));
+    expect(pageIconOwnerPath("Alias")).toBe("pages/A/Owner.md");
+    expect(icons).toHaveBeenCalledExactlyOnceWith([], { Alias: "pages/A/Owner.md" });
   } finally { resetPageIndex(); }
 });
 

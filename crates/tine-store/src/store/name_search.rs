@@ -21,7 +21,7 @@ impl WholeGraph {
                 let spellings =
                     crate::query::journal_spelling_keys(&self.journal_format, date, &title);
                 if spellings.iter().any(|spelling| {
-                    self.name_claimants(spelling, PageKind::Page)
+                    snapshot::name_claimants(&self.claimants, spelling, PageKind::Page)
                         .iter()
                         .any(|entry| entry.kind == PageKind::Page)
                         || self

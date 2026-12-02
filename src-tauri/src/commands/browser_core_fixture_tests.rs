@@ -110,7 +110,11 @@ fn browser_core_command_wires() {
     );
     record!(
         "page_icons",
-        graph_read_wire::page_icons(&view, &["Shortcut".into(), "Missing".into()])
+        graph_read_wire::page_icons(
+            &view,
+            &["Shortcut".into(), "Missing".into()],
+            &Default::default()
+        )
     );
     let backlinks = graph_read_wire::backlinks(&view, "Target")
         .map_err(reference_error)

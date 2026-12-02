@@ -25,9 +25,13 @@ pub fn journal_content_days(view: &WholeGraph) -> Vec<i64> {
         .collect()
 }
 
-/// Icons for the requested names, with indexed alias lookup.
-pub fn page_icons(view: &WholeGraph, names: &[String]) -> HashMap<String, String> {
-    view.page_icons(names)
+/// Batch requested names and already selected link files in one graph read.
+pub fn page_icons(
+    view: &WholeGraph,
+    names: &[String],
+    files: &HashMap<String, String>,
+) -> HashMap<String, String> {
+    view.page_icons(names, files)
 }
 
 /// Linked reference groups, bounded by the store, O(blocks) worst case.

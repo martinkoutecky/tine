@@ -573,6 +573,7 @@ impl core::marker::StructuralPartialEq for tine_store::InventoryEntry
 pub struct tine_store::store::LinkTarget
 pub tine_store::store::LinkTarget::is_journal: bool
 pub tine_store::store::LinkTarget::name: alloc::string::String
+pub tine_store::store::LinkTarget::path: core::option::Option<tine_names::identity::PageId>
 impl core::clone::Clone for tine_store::LinkTarget
 pub fn tine_store::LinkTarget::clone(&self) -> tine_store::LinkTarget
 impl core::cmp::Eq for tine_store::LinkTarget
@@ -708,7 +709,7 @@ pub fn tine_store::store::WholeGraph::explicit_referrers(&self, &[alloc::string:
 pub fn tine_store::store::WholeGraph::export_query_subtrees(&self, &[tine_core::query::QueryExportSpec]) -> core::result::Result<tine_core::query::QueryExportBatch, tine_store::store::QueryError>
 pub fn tine_store::store::WholeGraph::find_blocks(&self, &str, usize, &tine_store::store::Cancel) -> core::result::Result<alloc::vec::Vec<tine_core::model::RefGroup>, tine_store::store::QueryError>
 pub fn tine_store::store::WholeGraph::journal_content_days(&self) -> alloc::vec::Vec<tine_store::store::Day>
-pub fn tine_store::store::WholeGraph::page_icons(&self, &[alloc::string::String]) -> std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>
+pub fn tine_store::store::WholeGraph::page_icons(&self, &[alloc::string::String], &std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>) -> std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>
 pub fn tine_store::store::WholeGraph::page_modified(&self) -> alloc::vec::Vec<(alloc::string::String, i64)>
 pub fn tine_store::store::WholeGraph::preview_block(&self, &str, usize) -> core::result::Result<core::option::Option<tine_core::model::BlockPreview>, tine_store::store::QueryError>
 pub fn tine_store::store::WholeGraph::property_facets(&self, tine_store::store::FacetPolicy) -> alloc::vec::Vec<(alloc::string::String, alloc::vec::Vec<alloc::string::String>)>
@@ -1747,6 +1748,7 @@ impl core::marker::StructuralPartialEq for tine_store::transaction::IoError
 pub struct tine_store::LinkTarget
 pub tine_store::LinkTarget::is_journal: bool
 pub tine_store::LinkTarget::name: alloc::string::String
+pub tine_store::LinkTarget::path: core::option::Option<tine_names::identity::PageId>
 impl core::clone::Clone for tine_store::LinkTarget
 pub fn tine_store::LinkTarget::clone(&self) -> tine_store::LinkTarget
 impl core::cmp::Eq for tine_store::LinkTarget
@@ -2040,7 +2042,7 @@ pub fn tine_store::store::WholeGraph::explicit_referrers(&self, &[alloc::string:
 pub fn tine_store::store::WholeGraph::export_query_subtrees(&self, &[tine_core::query::QueryExportSpec]) -> core::result::Result<tine_core::query::QueryExportBatch, tine_store::store::QueryError>
 pub fn tine_store::store::WholeGraph::find_blocks(&self, &str, usize, &tine_store::store::Cancel) -> core::result::Result<alloc::vec::Vec<tine_core::model::RefGroup>, tine_store::store::QueryError>
 pub fn tine_store::store::WholeGraph::journal_content_days(&self) -> alloc::vec::Vec<tine_store::store::Day>
-pub fn tine_store::store::WholeGraph::page_icons(&self, &[alloc::string::String]) -> std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>
+pub fn tine_store::store::WholeGraph::page_icons(&self, &[alloc::string::String], &std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>) -> std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>
 pub fn tine_store::store::WholeGraph::page_modified(&self) -> alloc::vec::Vec<(alloc::string::String, i64)>
 pub fn tine_store::store::WholeGraph::preview_block(&self, &str, usize) -> core::result::Result<core::option::Option<tine_core::model::BlockPreview>, tine_store::store::QueryError>
 pub fn tine_store::store::WholeGraph::property_facets(&self, tine_store::store::FacetPolicy) -> alloc::vec::Vec<(alloc::string::String, alloc::vec::Vec<alloc::string::String>)>

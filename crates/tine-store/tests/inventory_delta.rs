@@ -795,7 +795,8 @@ fn namespace_parents_are_listed_pages() {
         view.link_target("work"),
         crate::LinkTarget {
             name: "work".to_owned(),
-            is_journal: false
+            is_journal: false,
+            path: None,
         }
     );
     store.close();
@@ -1054,6 +1055,7 @@ fn a_delta_keeps_the_link_answer_fresh() {
         entry.link.unwrap_or(crate::LinkTarget {
             name: entry.name,
             is_journal: entry.is_journal,
+            path: entry.target.page_owner().cloned(),
         })
     };
     let pre = |text: Option<&'static str>| {
@@ -1085,6 +1087,36 @@ fn a_delta_keeps_the_link_answer_fresh() {
         }
     }
     store.close();
+}
+
+#[test]
+fn written_links_use_exact_days_and_the_ordinary_name_resolver() {
+    let _integration_guard = crate::test_transactions::integration_lock();
+    let (_dir, store) = fixture(&[
+        (
+            "logseq/config.edn",
+            "{:journal/page-title-format \"MM-dd\"}",
+        ),
+        (
+            "journals/2026_11_02.md",
+            "alias:: First year\n- first year\n",
+        ),
+        ("journals/2027_11_02.md", "- second year\n"),
+        ("journals/notes.md", "- stray file\n"),
+    ]);
+    let view = store.whole_graph_reconciled().unwrap();
+    assert!(!view.link_target("notes").is_journal);
+    assert!(!view.link_target("11-02").is_journal);
+    for (name, path) in [
+        ("2026-11-02", "journals/2026_11_02.md"),
+        ("2027-11-02", "journals/2027_11_02.md"),
+        ("First year", "journals/2026_11_02.md"),
+    ] {
+        let link = view.link_target(name);
+        let owner = link.path.unwrap();
+        assert_eq!(owner.as_str(), path, "link {name}");
+        assert_eq!(store.page(&owner).unwrap().id, owner);
+    }
 }
 
 #[test]
@@ -1488,6 +1520,7 @@ fn window_link(store: &Store, name: &str) -> (String, bool, bool) {
     let link = entry.link.clone().unwrap_or(crate::LinkTarget {
         name: entry.name.clone(),
         is_journal: entry.is_journal,
+        path: entry.target.page_owner().cloned(),
     });
     // The per-name oracle is the same answer.
     assert_eq!(

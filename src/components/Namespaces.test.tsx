@@ -75,8 +75,8 @@ function spyOnEverythingElse() {
 async function mountNamespaces(entries: PageInventoryEntry[], icons: Record<string, string> = {}) {
   const read = vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", entries });
   const otherCalls = spyOnEverythingElse();
-  const iconRead = vi.spyOn(backend(), "pageIcons").mockImplementation(async (names: string[]) =>
-    Object.fromEntries(names.filter((name) => name in icons).map((name) => [name, icons[name]])));
+  const iconRead = vi.spyOn(backend(), "pageIcons").mockImplementation(async (names, files = {}) =>
+    Object.fromEntries([...names, ...Object.keys(files)].filter((name) => name in icons).map((name) => [name, icons[name]])));
   bumpGraphEpoch();
   const router = stubRouter();
   const host = document.createElement("div");
@@ -233,7 +233,7 @@ describe("the Namespaces view", () => {
       await setFilter(host, "");
       expect(read).toHaveBeenCalledTimes(1);
       expect(otherCalls()).toEqual([]);
-      for (const [names] of iconRead.mock.calls) expect(names.length).toBeLessThan(60);
+      for (const [names, files] of iconRead.mock.calls) expect(names.length + Object.keys(files ?? {}).length).toBeLessThan(60);
       expect(iconRead.mock.calls.length).toBeLessThanOrEqual(8);
     } finally { dispose(); }
   });

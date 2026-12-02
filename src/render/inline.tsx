@@ -288,17 +288,17 @@ export function PageRef(props: { name: string; alias?: JSX.Element; tag?: boolea
   // title / namespace macro). Emoji route through EmojiText → Twemoji SVG, since
   // WebKitGTK paints color-emoji webfonts blank. Reactive + batched + cached per
   // graph; an icon-less graph costs one IPC and no re-render (see pageIconBatch).
-  const icon = () => (isGuidePageName(targetName()) ? null : pageIcon(targetName()));
   // What the link opens: the store's answer (`linkTarget`), never re-derived.
-  const link = (): LinkDestination => (isGuidePageName(targetName()) || props.file ? { name: targetName(), kind: "page" } : linkTarget(targetName()));
+  const link = createMemo((): LinkDestination => (isGuidePageName(targetName()) || props.file ? { name: targetName(), kind: "page" } : linkTarget(targetName())));
   const kind = (): PageKind => link().kind;
-  const path = () => (props.file ? ownerPath(resolvedTarget(targetName(), "page")) : undefined); // exact path: no redirect
+  const path = () => (props.file ? ownerPath(resolvedTarget(targetName(), "page")) : link().path);
+  const icon = () => (isGuidePageName(targetName()) ? null : pageIcon(targetName(), link().path));
   const target = () => ({ name: link().name, pageKind: kind(), ...(path() ? { path: path() } : {}) });
   // Deliberate Martin-approved OG divergence (master fd1fd6e1c): a missing page
   // link signals a blank destination. Tags are exempt: a tag whose page has no
   // file is ordinary Logseq usage, and dimming them would mark most tags in a
   // normal graph. I-12/I-25: existence comes from the page index only.
-  const missing = () => !props.tag && !isGuidePageName(targetName()) && resolvedTarget(link().name, kind())?.kind === "absent";
+  const missing = () => !props.tag && !isGuidePageName(targetName()) && !path() && resolvedTarget(link().name, kind())?.kind === "absent";
   const follow = (e: MouseEvent) => {
     if (longPress.consumeClick(e)) {
       e.preventDefault();
@@ -331,7 +331,8 @@ export function PageRef(props: { name: string; alias?: JSX.Element; tag?: boolea
       ...new Set([pageChangeKey(targetName()), pageChangeKey(previewPage() ?? targetName())]),
     ])}` : null),
     async () => {
-      const result = await readOwned(graphOwner(), backend().getPage(link().name, kind()));
+      const owner = path();
+      const result = await readOwned(graphOwner(), owner ? backend().getPageByPath(owner) : backend().getPage(link().name, kind()));
       if (result.kind === "stale") return null;
       setPreviewPage(result.value?.name);
       return result.value;
@@ -373,7 +374,7 @@ export function PageRef(props: { name: string; alias?: JSX.Element; tag?: boolea
         }}
       >
         <Show when={icon()}>
-          <span class="page-icon page-ref-icon"><PageIcon value={icon()!} name={targetName()} /></span>
+          <span class="page-icon page-ref-icon"><PageIcon value={icon()!} name={targetName()} path={link().path} /></span>
         </Show>
         <Show when={props.tag} fallback={
           <Show when={props.alias} fallback={<PageReferenceLabel>{props.name}</PageReferenceLabel>}>

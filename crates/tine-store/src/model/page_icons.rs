@@ -1,9 +1,7 @@
 use super::*;
 
-/// Real page presence, icon-bearing page slots, and alias claimants are
-/// persistent per-name trees. Publication changes only the edited page's rows;
-/// requested names resolve from these captured trees, including ordered alias
-/// inheritance. No graph walk is moved to the query path (I-12/I-25).
+/// Persistent icon slots and name presence. Publication changes only the edited
+/// page's rows. Presence lets ordinary missing names skip the resolver.
 #[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct IconIndex {
     real: SharedMap<String, SharedMap<usize, ()>>,
@@ -90,67 +88,50 @@ impl IconIndex {
             next
         }
     }
-    // Alias rows are applied in (path, alias) order. An alias inherits its
-    // owner's icon only from earlier rows; decreasing bounds also stop cycles.
-    fn get(&self, key: &str, (pages, journals_dir): (&Pages, &str)) -> Option<&String> {
-        let real_icon = |key: &str| {
-            let owners = self.real.get(key)?;
-            if owners.len() == 1 {
-                return self.icons.get(key)?.get(owners.first()?.0);
-            }
-            // Slots are allocation order, not claimant precedence. Inspect only
-            // this name's real owners, using the same rule as resolve(). A
-            // winner without an icon does not borrow a losing twin's icon.
-            let (slot, _) = owners
-                .iter()
-                .filter_map(|(slot, _)| pages.get(*slot).map(|(entry, _)| (slot, entry)))
-                .min_by(|(_, a), (_, b)| compare_page_claimants(journals_dir, a, b))?;
-            self.icons.get(key)?.get(slot)
-        };
-        if let Some(icon) = real_icon(key) {
-            return Some(icon);
-        }
-        if self.real.contains_key(key) {
-            return None;
-        }
-        let mut stack = vec![(None, self.aliases.get(key)?.iter())];
-        let mut visited = std::collections::HashSet::new();
-        while let Some((bound, rows)) = stack.last_mut() {
-            let Some((row, owner)) = rows.next() else {
-                stack.pop();
-                continue;
-            };
-            if bound.is_some_and(|bound| row >= bound) {
-                stack.pop();
-                continue;
-            }
-            if let Some(icon) = real_icon(owner) {
-                return Some(icon);
-            }
-            if self.real.contains_key(owner) || !visited.insert((owner.as_str(), row)) {
-                continue;
-            }
-            if let Some(owners) = self.aliases.get(owner) {
-                stack.push((Some(row), owners.iter()));
+    fn get(&self, graph: &ReadSnapshot, path: &str) -> Option<String> {
+        if let Some(slot) = graph.pages.positions.get(path) {
+            let (entry, _) = graph.pages.get(*slot)?;
+            if entry.kind == PageKind::Page {
+                return self
+                    .icons
+                    .get(&tine_names::page_key(&entry.name))?
+                    .get(slot)
+                    .cloned();
             }
         }
-        None
+        let (entry, doc) = snapshot_page_by_rel(&graph.physical_pages, None, path)?;
+        pre_block_icon(entry, doc)
     }
 }
 impl ReadSnapshot {
-    pub(crate) fn page_icons(&self, names: &[String]) -> HashMap<String, String> {
+    pub(crate) fn page_icons(
+        &self,
+        names: &[String],
+        format: &tine_config::date::JournalFormat,
+        resolve: impl Fn(&str) -> Option<tine_names::PageId>,
+    ) -> HashMap<String, String> {
         let icons = self.icon_index.get().expect("icons built at publication");
         names
             .iter()
             .filter_map(|name| {
-                icons
-                    .get(
-                        &tine_names::page_key(name),
-                        (&self.pages, &self.config.journals_dir),
-                    )
-                    .map(|icon| (name.clone(), icon.clone()))
+                let key = tine_names::page_key(name);
+                if !icons.real.contains_key(&key)
+                    && !icons.aliases.contains_key(&key)
+                    && format.parse(name).is_none()
+                {
+                    return None;
+                }
+                let path = resolve(name)?;
+                Some((name.clone(), icons.get(self, path.as_str())?))
             })
             .collect()
+    }
+
+    pub(crate) fn page_icon_at(&self, path: &str) -> Option<String> {
+        self.icon_index
+            .get()
+            .expect("icons built at publication")
+            .get(self, path)
     }
 }
 

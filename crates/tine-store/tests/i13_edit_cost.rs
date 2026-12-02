@@ -177,7 +177,7 @@ fn held_snapshot_edit_and_icon_request_have_bounded_page_work() {
             let host_writer = crate::test_host_writer::HostWriter::start(&store);
             let old = store.whole_graph().unwrap();
             cost_counters::reset();
-            let _icons = old.page_icons(&["Page0000".into()]);
+            let _icons = old.page_icons(&["Page0000".into()], &Default::default());
             let icon = cost_counters::snapshot();
             let read = store.page(&id).unwrap();
             let mut doc = read.doc;

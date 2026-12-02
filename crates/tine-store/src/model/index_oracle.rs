@@ -184,14 +184,11 @@ fn image(snapshot: &ReadSnapshot, probes: &[&str], include_layout: bool) -> Stri
     for (name, owners) in snapshot.transliteration_owners.iter() {
         out.push_str(&format!("name_owners {name:?} {owners}\n"));
     }
-    // The icon index keys pages by slot; its slot-free projection is the
-    // icon each page name resolves to.
-    let names: Vec<String> = pages
+    // Compare the icon in every file's slot using its stable relative path.
+    let icons: Vec<_> = pages
         .iter()
-        .map(|(_, entry, _)| entry.name.clone())
+        .filter_map(|(path, _, _)| snapshot.page_icon_at(path).map(|icon| (path, icon)))
         .collect();
-    let mut icons: Vec<_> = snapshot.page_icons(&names).into_iter().collect();
-    icons.sort();
     out.push_str(&format!("icons {icons:?}\n"));
     lazy_lines(&mut out, snapshot, &pages, probes, include_layout);
     out

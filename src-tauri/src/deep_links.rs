@@ -198,7 +198,7 @@ fn target_in_view(
         block: None,
         error: None,
     };
-    let (name, kind, block) = if let Some(id) = &request.block {
+    let (resolved, kind, block) = if let Some(id) = &request.block {
         let Some(group) = view
             .blocks(&[id.clone()], false)
             .map_err(|e| format!("{e:?}"))?
@@ -208,26 +208,27 @@ fn target_in_view(
         else {
             return Ok(None);
         };
-        (group.page, group.kind, Some(id.clone()))
+        (
+            view.resolve(&group.page, group.kind == PageKind::Journal),
+            group.kind,
+            Some(id.clone()),
+        )
     } else if let Some(name) = &request.page {
         // One existing physical page; no alias guessing or virtual creation.
-        let kind = [PageKind::Page, PageKind::Journal]
+        let found = [PageKind::Page, PageKind::Journal]
             .into_iter()
-            .find(|kind| {
-                matches!(
-                    view.resolve(name, *kind == PageKind::Journal),
-                    Resolved::Existing { .. }
-                )
+            .find_map(|kind| {
+                let resolved = view.resolve(name, kind == PageKind::Journal);
+                matches!(resolved, Resolved::Existing { .. }).then_some((resolved, kind))
             });
-        let Some(kind) = kind else {
+        let Some((resolved, kind)) = found else {
             return Ok(None);
         };
-        (name.clone(), kind, None)
+        (resolved, kind, None)
     } else {
         return Ok(Some(target));
     };
-    let Resolved::Existing { id, others, .. } = view.resolve(&name, kind == PageKind::Journal)
-    else {
+    let Resolved::Existing { id, others, .. } = resolved else {
         return Ok(None);
     };
     // The physical block index names only the logical page. Same-name pages (and duplicate

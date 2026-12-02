@@ -1136,7 +1136,10 @@ mod tests {
                 fs::write(&path, "title:: Before\nicon:: 📚\n\n- original\n").unwrap();
                 store.refresh(crate::Depth::Bytes).unwrap();
                 // Populate the previous generation's lazy icon index, too.
-                store.whole_graph().unwrap().page_icons(&["Before".into()]);
+                store
+                    .whole_graph()
+                    .unwrap()
+                    .page_icons(&["Before".into()], &Default::default());
                 fs::write(
                     &path,
                     "title:: Delivered\nicon:: 🚀\n\n- delivered before restore\n",
@@ -1206,8 +1209,16 @@ mod tests {
                 };
                 assert_eq!(inventory(&live), inventory(&cold));
                 let names = ["Before".into(), "Delivered".into(), "P0".into()];
-                assert_eq!(live.page_icons(&names), cold.page_icons(&names));
-                assert_eq!(live.page_icons(&names).get("Delivered").unwrap(), "🚀");
+                assert_eq!(
+                    live.page_icons(&names, &Default::default()),
+                    cold.page_icons(&names, &Default::default())
+                );
+                assert_eq!(
+                    live.page_icons(&names, &Default::default())
+                        .get("Delivered")
+                        .unwrap(),
+                    "🚀"
+                );
                 fresh.close();
                 assert_eq!(
                     store.page(&PageId::from("pages/P0.md")).unwrap().doc.blocks[0].raw,

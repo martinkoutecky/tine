@@ -71,12 +71,15 @@ fn page_icons_use_the_file_format_and_parser_property_ownership() {
         std::fs::write(dir.path().join("pages").join(name), raw).unwrap();
     }
     let store = Store::open(dir.path(), Default::default()).unwrap().0;
-    let icons = store.whole_graph().unwrap().page_icons(&[
-        "Markdown".into(),
-        "Org".into(),
-        "Drawer".into(),
-        "Literal".into(),
-    ]);
+    let icons = store.whole_graph().unwrap().page_icons(
+        &[
+            "Markdown".into(),
+            "Org".into(),
+            "Drawer".into(),
+            "Literal".into(),
+        ],
+        &Default::default(),
+    );
     assert!(
         !icons.contains_key("Markdown"),
         "Markdown #+ICON is prose: {icons:?}"
@@ -131,7 +134,7 @@ fn page_icons_prefer_tine_icon_and_fall_back_to_icon() {
     let icons = store
         .whole_graph()
         .unwrap()
-        .page_icons(&names.map(String::from));
+        .page_icons(&names.map(String::from), &Default::default());
     let icon = |name: &str| icons.get(name).map(String::as_str);
     assert_eq!(icon("Tine"), Some("![](../assets/a.png)"));
     assert_eq!(icon("Legacy"), Some("🏁"), "icon:: is the fallback");
@@ -155,6 +158,69 @@ fn page_icons_prefer_tine_icon_and_fall_back_to_icon() {
         Some("⭐"),
         "an alias inherits the owner's icon"
     );
+}
+
+#[test]
+fn link_icons_come_from_the_selected_file() {
+    let _integration_guard = crate::integration_lock();
+    let dir = tempfile::tempdir().unwrap();
+    for folder in ["pages/a", "journals", "logseq"] {
+        std::fs::create_dir_all(dir.path().join(folder)).unwrap();
+    }
+    for (path, text) in [
+        (
+            "logseq/config.edn",
+            "{:journal/page-title-format \"yy-MM-dd\"}",
+        ),
+        ("pages/a b.md", "alias:: Twin\n\n- first\n"),
+        (
+            "pages/a/nested.md",
+            "alias:: tWiN\nicon:: later\n\n- second\n",
+        ),
+        (
+            "pages/first.md",
+            "alias:: Decorated\nicon:: first\n\n- first\n",
+        ),
+        (
+            "pages/second.md",
+            "alias:: Decorated\nicon:: second\n\n- second\n",
+        ),
+        (
+            "journals/1926_11_02.md",
+            "alias:: Earlier\nicon:: earlier\n\n- first day\n",
+        ),
+        ("journals/2026_11_02.md", "icon:: newer\n\n- second day\n"),
+    ] {
+        std::fs::write(dir.path().join(path), text).unwrap();
+    }
+    let store = Store::open(dir.path(), Default::default()).unwrap().0;
+    let view = store.whole_graph().unwrap();
+    let cells = [
+        ("Twin", "pages/a b.md", None),
+        ("Decorated", "pages/first.md", Some("first")),
+        ("Earlier", "journals/1926_11_02.md", Some("earlier")),
+        ("26-11-02", "journals/2026_11_02.md", Some("newer")),
+    ];
+    let icons = view.page_icons(
+        &cells.map(|(name, _, _)| name.to_owned()),
+        &Default::default(),
+    );
+    for (name, path, icon) in cells {
+        assert_eq!(
+            view.resolve(name, false).page_owner().unwrap().as_str(),
+            path
+        );
+        assert_eq!(icons.get(name).map(String::as_str), icon, "{name}");
+    }
+    let pinned = view.page_icons(
+        &[],
+        &std::collections::HashMap::from([
+            ("26-11-02".into(), "journals/1926_11_02.md".into()),
+            ("Twin".into(), "pages/a b.md".into()),
+        ]),
+    );
+    assert_eq!(pinned.get("26-11-02").map(String::as_str), Some("earlier"));
+    assert!(!pinned.contains_key("Twin"));
 }
 
 #[test]

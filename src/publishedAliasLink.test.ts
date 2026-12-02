@@ -23,6 +23,7 @@ async function load(source: Record<string, string> = files) {
   await vi.waitFor(() => expect(index.allPageNames()).toContain("Public"));
   const open = (name: string) => {
     const link = index.linkTarget(name);
+    if (link.path) return api.getPageByPath(link.path);
     const route = link.kind === "page" ? index.navigationTarget(link.name) : link;
     return api.getPage(route.name, route.kind);
   };
@@ -45,7 +46,7 @@ describe("published site: alias links use the core inventory", () => {
   it("opens the journal of a journal's alias on a published site", async () => {
     const { api, open, linkTarget } = await load();
     const link = linkTarget("launch day");
-    expect(link).toEqual({ name: "Oct 26th, 2026", kind: "journal" });
+    expect(link).toEqual({ name: "Oct 26th, 2026", kind: "journal", path: "journals/2026_10_26.md" });
     const page = await open("launch day");
     expect(page?.id).toBe("journals/2026_10_26.md");
     expect(page?.blocks[0]?.raw).toBe("Launch journal body");
@@ -62,6 +63,17 @@ describe("published site: alias links use the core inventory", () => {
     expect(await open("Shared")).toMatchObject({ id: "pages/Public.md", blocks: [{ raw: "Owner body" }] });
   });
 
+  it("opens a journal alias by its declaring file when its title names another day", async () => {
+    const { open } = await load({
+      "logseq/config.edn": '{:journal/page-title-format "yy-MM-dd"}',
+      "pages/Public.md": "- [[Historic day]]\n",
+      "journals/1926_11_02.md": "alias:: Historic day\n\n- Historic entry\n",
+      "journals/2026_11_02.md": "- Recent entry\n",
+    });
+    expect(await open("Historic day")).toMatchObject({ id: "journals/1926_11_02.md", blocks: [{ raw: "Historic entry" }] });
+    expect(await open("26-11-02")).toMatchObject({ id: "journals/2026_11_02.md", blocks: [{ raw: "Recent entry" }] });
+  });
+
   it("answers the related pages shown for a published page and journal", async () => {
     const { api } = await load({ ...files, "pages/Group.md": "alias:: Public\n\n- Group body\n" });
     expect(await api.pageAliasGroup("Public")).toEqual({ aliases: ["Alias"], pages: ["Group"] });
@@ -75,7 +87,7 @@ describe("published site: alias links use the core inventory", () => {
       "journals/2026-26-10.md": "- Launch journal body\n",
     });
     for (const spelling of ["2026-10-26", "26.10.2026"]) {
-      expect(linkTarget(spelling)).toEqual({ name: "26.10.2026", kind: "journal" });
+      expect(linkTarget(spelling)).toEqual({ name: "26.10.2026", kind: "journal", path: "journals/2026-26-10.md" });
       expect(await open(spelling)).toMatchObject({ id: "journals/2026-26-10.md", title: "26.10.2026" });
     }
     expect(linkTarget("27.10.2026")).toEqual({ name: "27.10.2026", kind: "journal" });

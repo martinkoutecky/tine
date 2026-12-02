@@ -1047,12 +1047,15 @@ fn page_icons_answer_from_cached_pages_with_page_key_lookup() {
     let view = store.whole_graph().unwrap();
     std::fs::rename(root.join("pages"), root.join("pages.offline")).unwrap();
 
-    let icons = view.page_icons(&[
-        "iconpage".to_string(),
-        "Icon Alias".to_string(),
-        "NoIcon".to_string(),
-        "Missing".to_string(),
-    ]);
+    let icons = view.page_icons(
+        &[
+            "iconpage".to_string(),
+            "Icon Alias".to_string(),
+            "NoIcon".to_string(),
+            "Missing".to_string(),
+        ],
+        &Default::default(),
+    );
     assert_eq!(icons.get("iconpage").map(String::as_str), Some("star"));
     assert_eq!(icons.get("Icon Alias").map(String::as_str), Some("star"));
     assert!(!icons.contains_key("NoIcon"));
@@ -1088,12 +1091,15 @@ fn page_icons_index_updates_after_icon_and_alias_edit() {
     ));
     let current = store.whole_graph().unwrap();
     assert_eq!(
-        old.page_icons(&["Old Alias".into()])
+        old.page_icons(&["Old Alias".into()], &Default::default())
             .get("Old Alias")
             .map(String::as_str),
         Some("star")
     );
-    let icons = current.page_icons(&["IconPage".into(), "Old Alias".into(), "New Alias".into()]);
+    let icons = current.page_icons(
+        &["IconPage".into(), "Old Alias".into(), "New Alias".into()],
+        &Default::default(),
+    );
     assert_eq!(icons.get("IconPage").map(String::as_str), Some("moon"));
     assert_eq!(icons.get("New Alias").map(String::as_str), Some("moon"));
     assert!(!icons.contains_key("Old Alias"));

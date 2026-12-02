@@ -3288,11 +3288,23 @@ impl WholeGraph {
         crate::query::templates(&self.graph)
     }
 
-    /// Icons for requested names from captured per-name trees, O(names log P
-    /// + reachable alias rows). Initial publication builds O(P) rows; later
-    /// publications patch only the changed page's icon and alias rows.
-    pub fn page_icons(&self, names: &[String]) -> HashMap<String, String> {
-        self.graph.page_icons(names)
+    /// Icons for named links and selected graph-relative files. Resolves only
+    /// the named links, with one indexed file lookup per selected file and no
+    /// disk access. A selected journal's preamble is read from the captured page.
+    pub fn page_icons(
+        &self,
+        names: &[String],
+        files: &HashMap<String, String>,
+    ) -> HashMap<String, String> {
+        let mut icons = self.graph.page_icons(names, &self.journal_format, |name| {
+            self.page_owner(name, PageKind::Page)
+        });
+        for (name, path) in files {
+            if let Some(icon) = self.graph.page_icon_at(path) {
+                icons.insert(name.clone(), icon);
+            }
+        }
+        icons
     }
 
     /// Journal days with content in this view, excluding duplicate-day strays.
@@ -5122,7 +5134,10 @@ mod rev5_tests {
             ("templates", format!("{:?}", view.templates())),
             (
                 "page_icons",
-                format!("{:?}", view.page_icons(&["Source".into()])),
+                format!(
+                    "{:?}",
+                    view.page_icons(&["Source".into()], &Default::default())
+                ),
             ),
             (
                 "journal_content_days",

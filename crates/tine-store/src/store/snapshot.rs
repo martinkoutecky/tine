@@ -3,7 +3,7 @@ use super::*;
 use crate::model::derived::Named;
 use std::collections::HashSet;
 
-fn name_claimants<'a>(
+pub(super) fn name_claimants<'a>(
     index: &'a SharedMap<(bool, String), Vec<PageEntry>>,
     name: &str,
     kind: PageKind,
@@ -89,18 +89,22 @@ impl WholeGraph {
         Some(&self.unreadable[index].1)
     }
 
-    pub(super) fn name_claimants(&self, name: &str, kind: PageKind) -> Vec<PageEntry> {
-        name_claimants(&self.claimants, name, kind).to_vec()
-    }
     pub(super) fn all_name_claimants(&self, name: &str) -> Vec<PageEntry> {
-        let mut entries: Vec<_> = [PageKind::Page, PageKind::Journal]
-            .into_iter()
-            .flat_map(|kind| name_claimants(&self.claimants, name, kind).iter().cloned())
-            .collect();
-        let journals_dir = &self.config.config.journals_dir;
-        entries.sort_by(|a, b| tine_names::compare_page_claimants(journals_dir, a, b));
-        entries
+        all_name_claimants(&self.claimants, &self.config.config.journals_dir, name)
     }
+}
+
+pub(super) fn all_name_claimants(
+    index: &SharedMap<(bool, String), Vec<PageEntry>>,
+    journals_dir: &str,
+    name: &str,
+) -> Vec<PageEntry> {
+    let mut entries: Vec<_> = [PageKind::Page, PageKind::Journal]
+        .into_iter()
+        .flat_map(|kind| name_claimants(index, name, kind).iter().cloned())
+        .collect();
+    entries.sort_by(|a, b| tine_names::compare_page_claimants(journals_dir, a, b));
+    entries
 }
 
 /// Test-only hook on snapshot publication: a pause before a snapshot is

@@ -357,10 +357,7 @@ export function resolvedTarget(name: string, kind: PageKind = "page"): ResolvedP
 // The pure row readers in `inventoryRows.ts` apply to the held inventory.
 export { ownerPath, type LinkDestination } from "./inventoryRows";
 
-/** What `[[name]]` opens: `linkTargetIn` over the held inventory (the store's
- *  `WholeGraph::link_target`, carried as the entry's `link`; a name the
- *  inventory does not list answers as an absent page of the Rust-decided
- *  kind). O(1), no IPC. */
+/** What `[[name]]` opens, from the held inventory. O(1), no IPC. */
 export function linkTarget(name: string): LinkDestination {
   ensureInstalled();
   return linkTargetIn(nameAnswer(pageIdentityKey(name)), name, nameAnswer);
@@ -382,7 +379,7 @@ export function namespaceRow(name: string, kind?: PageKind): PageInventoryEntry 
   const key = pageIdentityKey(name);
   const answer = nameAnswer(key);
   return kind ? (kind === "journal" ? answer?.journals : answer?.pages)?.get(key)
-    : answer?.pages.get(key) ?? answer?.journals.get(key) ?? journalRowIn(answer, name, nameAnswer);
+    : answer?.pages.get(key) ?? answer?.journals.get(key) ?? journalRowIn(answer, name, nameAnswer)?.row;
 }
 
 /** Typed entity navigation preserves an absent day's safe opening spelling. */
@@ -403,6 +400,7 @@ export function navigationTarget(name: string): LinkDestination {
   const answer = nameAnswer(key);
   const entry = answer?.pages.get(key) ?? answer?.journals.get(key);
   if (entry?.target.kind === "existing") {
+    if (entry.is_journal && entry.link?.kind === "page") return entry.link;
     const id = ownerPath(entry.target);
     return { name: (id === undefined ? undefined : answer?.nameById.get(id)) ?? entry.name,
       kind: entry.is_journal ? "journal" : "page" };

@@ -153,7 +153,7 @@ fn all_whole_graph_questions_use_the_public_view() {
         [("color".to_string(), vec!["blue".to_string()])]
     );
     assert!(view.templates().iter().any(|t| t.name == "Example"));
-    let icons = view.page_icons(&["Source".into()]);
+    let icons = view.page_icons(&["Source".into()], &Default::default());
     assert_eq!(icons.get("Source").map(String::as_str), Some("⭐"));
     assert!(view
         .journal_content_days()

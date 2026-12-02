@@ -349,7 +349,7 @@ export interface PageInventoryEntry {
   /** What a `[[name]]` link opens, when that is not this entry itself: the
    *  store's `WholeGraph::link_target` (an alias's owner, a date spelling's
    *  journal). Absent means the entry itself. */
-  link?: { name: string; kind: PageKind };
+  link?: { name: string; kind: PageKind; path?: string };
   /** Set when the entry exists only as the namespace parent of a listed name
    *  (`n` for `n/y`; conceptual model rule 1, `InventoryEntry::namespace_parent`).
    *  Absent means false. */

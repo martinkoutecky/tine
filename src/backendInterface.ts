@@ -311,8 +311,8 @@ export interface Backend {
    *  empty), `{ key }` that key's values only. A backend may ignore `scope`
    *  and answer every key with its values; callers read only what they asked. */
   queryFacets(scope: FacetScope): Promise<[string, string[]][]>;
-  /** `icon::` property for each named page that has one (page-name → icon). */
-  pageIcons(names: string[]): Promise<Record<string, string>>;
+  /** Icons for named pages and selected files, keyed by the request names. */
+  pageIcons(names: string[], files?: Record<string, string>): Promise<Record<string, string>>;
   /** Persist favorited page names to config.edn `:favorites` and, when given,
    *  the arrangement page to `:tine/favorites-page`, in one config write. */
   setFavorites(names: string[], page?: string | null): Promise<void>;

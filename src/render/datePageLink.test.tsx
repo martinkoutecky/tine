@@ -85,3 +85,29 @@ it("a link in a loaded routed page displays the existing date page's content", a
     expect(paneRouter("main").route()).toMatchObject({ name, pageKind: "page" });
   } finally { dispose(); }
 });
+
+it("a journal alias opens its declaring file when its short title names another day", async () => {
+  const name = "26-11-02";
+  const currentDay = { id: "journals/2026_11_02.md", name, title: name, kind: "journal" as const, pre_block: null,
+    blocks: [{ id: "other-day-content", raw: "Other day's body", collapsed: false, children: [] }] };
+  const owner = { ...currentDay, id: "journals/1926_11_02.md",
+    blocks: [{ id: "alias-content", raw: "Declaring file body", collapsed: false, children: [] }] };
+  vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", entries: [
+    { key: name, name, is_journal: true, day: 19261102, target: { kind: "existing", id: owner.id, others: [currentDay.id] },
+      link: { name, kind: "journal", path: currentDay.id } },
+    { key: "shortcut", name: "Shortcut", is_journal: false, day: null, target: { kind: "alias", owners: [owner.id] },
+      link: { name, kind: "journal", path: owner.id } },
+  ] });
+  await refreshPageIndex();
+  vi.spyOn(backend(), "getPage").mockResolvedValue(currentDay);
+  vi.spyOn(backend(), "getPageByPath").mockImplementation(async path => path === owner.id ? owner : currentDay);
+  resetPaneLayoutToSingle({ tabs: [{ history: [{ kind: "page", name, pageKind: "journal", path: currentDay.id }], pos: 0, pinned: false }], activeIndex: 0 });
+  const host = document.createElement("div"); document.body.append(host);
+  const dispose = render(() => <><PageRef name="Shortcut" /><PageView /></>, host);
+  try {
+    await vi.waitFor(() => expect(host.textContent).toContain("Other day's body"));
+    host.querySelector<HTMLElement>("a.page-ref")!.click();
+    await vi.waitFor(() => expect(host.textContent).toContain("Declaring file body"));
+    expect(paneRouter("main").route()).toMatchObject({ name, path: owner.id });
+  } finally { dispose(); }
+});

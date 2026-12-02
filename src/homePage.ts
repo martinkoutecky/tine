@@ -33,6 +33,7 @@ export function journalsReplacementHome(): string | null {
   if (!name) return null;
   if (allPages() === undefined) return name;
   const link = linkTarget(name);
+  if (link.path) return name;
   const target = resolvedTarget(link.name, link.kind);
   return target && target.kind !== "absent" ? name : null;
 }
@@ -56,7 +57,7 @@ export type HomeOutcome = "opened" | "unresolved" | "stale";
  *  restored tabs retain their own routes (internal card 3x4). OG 0.10.9's
  *  container.cljs `main-content` resolves default-home on :home; Tine's multi-tab
  *  session restore is deliberately separate from that home navigation.
- *  Cost: one `getPage`, which waits (no timeout) for the backend's initial
+ *  Cost: one page read, which can wait for the backend's initial
  *  whole-graph parse — O(pages) — so on graph open the home page can land
  *  seconds after the landing on a large graph, or not at all if the user
  *  navigates first. Writes nothing to the graph (navigation schedules the
@@ -75,10 +76,12 @@ export async function openConfiguredHomePage(): Promise<HomeOutcome> {
     // A journal-titled home (OG resolves any page entity) opens that journal;
     // the classifier is the one `[[links]]` and favorites use.
     const link = linkTarget(name);
-    const read = await readOwned(owner, backend().getPage(link.name, link.kind));
+    const carriedPath = link.kind === "journal" || link.name !== name ? link.path : undefined;
+    const read = await readOwned(owner, carriedPath ? backend().getPageByPath(carriedPath) : backend().getPage(link.name, link.kind));
     if (read.kind === "stale") return "stale";
     if (!read.value) return "unresolved";
-    open({ name: read.value.name, pageKind: read.value.kind }, "here", { router, inPlace: true });
+    const path = carriedPath ?? (link.kind === "journal" && read.value.name !== link.name ? read.value.id : undefined);
+    open({ name: read.value.name, pageKind: read.value.kind, ...(path ? { path } : {}) }, "here", { router, inPlace: true });
     return "opened";
   } catch (error) {
     if (!owner()) return "stale";

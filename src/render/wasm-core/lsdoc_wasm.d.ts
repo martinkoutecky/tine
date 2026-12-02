@@ -77,7 +77,7 @@ export class BrowserGraph {
     constructor(paths: string[], files: Uint8Array[], options_json?: string | null);
     page_alias_group_json(name: string): string;
     page_backlink_counts_json(): string;
-    page_icons_json(names_json: string): string;
+    page_icons_json(names_json: string, files_json?: string | null): string;
     page_inventory_json(): string;
     page_modified_json(): string;
     /**
@@ -581,7 +581,7 @@ export interface InitOutput {
     readonly browsergraph_new: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];
     readonly browsergraph_page_alias_group_json: (a: number, b: number, c: number) => [number, number, number, number];
     readonly browsergraph_page_backlink_counts_json: (a: number) => [number, number, number, number];
-    readonly browsergraph_page_icons_json: (a: number, b: number, c: number) => [number, number, number, number];
+    readonly browsergraph_page_icons_json: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];
     readonly browsergraph_page_inventory_json: (a: number) => [number, number, number, number];
     readonly browsergraph_page_modified_json: (a: number) => [number, number, number, number];
     readonly browsergraph_parse_query_json: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number, number, number];

@@ -5,11 +5,32 @@
 //! dropped declarations) patches a [`WholeGraph::name_owners`] answer and
 //! asks the same rule, so it cannot disagree with the resolver.
 use super::*;
+use tine_config::Config;
 use tine_names::{claims::ClaimLookup, NameRead};
 
-struct CapturedNames<'a>(&'a WholeGraph);
+pub(super) struct CapturedNames<'a> {
+    pub(super) graph: &'a ReadSnapshot,
+    pub(super) claimants: &'a SharedMap<(bool, String), Vec<PageEntry>>,
+    pub(super) config: &'a Config,
+    pub(super) format: &'a JournalFormat,
+}
+
+impl CapturedNames<'_> {
+    pub(super) fn resolve(&self, name: &str, journal: bool) -> Resolved {
+        tine_names::resolve_name(self, self.config, self.format, name, journal)
+    }
+}
 
 impl WholeGraph {
+    pub(super) fn captured_names(&self) -> CapturedNames<'_> {
+        CapturedNames {
+            graph: &self.graph,
+            claimants: &self.claimants,
+            config: &self.config.config,
+            format: &self.journal_format,
+        }
+    }
+
     /// The file a name opens in this view, if any. Cost as [Self::resolve],
     /// with no document or disk read.
     pub fn page_owner(&self, name: &str, kind: PageKind) -> Option<PageId> {
@@ -35,7 +56,7 @@ impl WholeGraph {
             }
             None => vec![tine_names::page_key(name)],
         };
-        let read = CapturedNames(self);
+        let read = self.captured_names();
         NameOwners {
             claimants: tine_names::claimants(&read, &lookup),
             declarers: read.alias_declarers(name, day),
@@ -66,13 +87,7 @@ impl WholeGraph {
     /// O(1) indexed lookup after the snapshot's one-time O(all aliases)
     /// alias-key build when no real file wins.
     pub fn resolve(&self, name: &str, is_journal: bool) -> Resolved {
-        tine_names::resolve_name(
-            &CapturedNames(self),
-            &self.config.config,
-            &self.journal_format,
-            name,
-            is_journal,
-        )
+        self.captured_names().resolve(name, is_journal)
     }
 
     /// The file a new page `name` is created as ([`Self::resolve`]'s absent
@@ -92,16 +107,15 @@ impl WholeGraph {
 
 impl NameRead for CapturedNames<'_> {
     fn name_bucket(&self, lookup: &ClaimLookup<'_>) -> Vec<PageEntry> {
-        self.0.name_claimants(&lookup.name, lookup.kind)
+        snapshot::name_claimants(self.claimants, &lookup.name, lookup.kind).to_vec()
     }
 
     fn both_name_buckets(&self, name: &str) -> Vec<PageEntry> {
-        self.0.all_name_claimants(name)
+        snapshot::all_name_claimants(self.claimants, &self.config.journals_dir, name)
     }
 
     fn alias_declarers(&self, name: &str, day: Option<JournalDate>) -> Vec<PageId> {
-        self.0
-            .graph
+        self.graph
             .alias_owner_paths(&tine_names::page_key(name), day)
             .map(|paths| paths.into_iter().map(PageId::from).collect())
             .unwrap_or_default()

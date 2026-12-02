@@ -36,11 +36,12 @@ export function nativeDialogWindows(env = process.env) {
  *  the affirmative action in the native GTK dialog,
  *  "no" dismisses with Escape, which GTK reports as a refusal. Resolves once
  *  the dialog is gone; throws naming what it saw otherwise. */
-export async function answerNativeDialog(answer, { env = process.env, timeoutMs = 10_000 } = {}) {
+export async function answerNativeDialog(answer, { env = process.env, timeoutMs = 10_000, expectedTitle } = {}) {
   const deadline = Date.now() + timeoutMs;
   let id;
   while (!id && Date.now() < deadline) {
-    id = nativeDialogWindows(env).at(-1);
+    id = nativeDialogWindows(env).findLast(window =>
+      expectedTitle === undefined || run(XDOTOOL, ["getwindowname", window], env) === expectedTitle);
     if (!id) await sleep(100);
   }
   if (!id) throw new Error("no native confirmation dialog appeared");

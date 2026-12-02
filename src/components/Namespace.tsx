@@ -7,7 +7,7 @@ import { pageIdentityKey } from "../pageIdentity";
 import { pageIcon } from "../pageIconBatch";
 import { linkAuxClick, linkMouseDown, open, whereOf } from "../navigation";
 import { allPageNames } from "../pages";
-import { allPageNameKeys, entityOpening, isNamespaceName, isNamespacePage, linkTarget, namespaceRow, namespaceTarget } from "../pageIndex";
+import { allPageNameKeys, entityOpening, isNamespaceName, isNamespacePage, linkTarget, namespaceRow, namespaceTarget, type LinkDestination } from "../pageIndex";
 import { isPublishedExport } from "../publishedBackend";
 import { EmojiText } from "../render/emoji";
 import { PageReferenceLabel } from "../render/PageReferenceLabel";
@@ -24,8 +24,12 @@ import { shouldOpenTextContextMenu } from "../contextMenuPolicy";
  *  Shift → right sidebar (GH #63), Ctrl/Cmd or middle → background tab
  *  (GH #283), Alt → other pane (GH #438). `stop` keeps a row's own click
  *  handler from also firing. */
-export function nsLink(name: string, after?: () => void, stop = false, kind: PageKind = "page") {
-  const opening = () => { const target = entityOpening(name, kind); return { name: target.name, pageKind: target.kind }; };
+export function nsLink(name: string, after?: () => void, stop = false, kind: PageKind = "page", path?: string) {
+  const opening = () => {
+    if (path) return { name, pageKind: kind, path };
+    const target = entityOpening(name, kind);
+    return { name: target.name, pageKind: target.kind };
+  };
   return {
     "data-ref": pageIdentityKey(name),
     onMouseDown: linkMouseDown,
@@ -48,10 +52,10 @@ export function NamespaceCrumb(props: { name: string }): JSX.Element {
         <For each={parts().slice(0, -1)}>
           {(_, i) => {
             const prefix = () => parts().slice(0, i() + 1).join("/");
-            const target = () => isPublishedExport() ? { name: prefix(), kind: "page" as const } : linkTarget(prefix());
+            const target = (): LinkDestination => isPublishedExport() ? { name: prefix(), kind: "page" } : linkTarget(prefix());
             return (
               <>
-                <span class="ns-crumb-item" {...nsLink(target().name, undefined, false, target().kind)}>
+                <span class="ns-crumb-item" {...nsLink(target().name, undefined, false, target().kind, target().path)}>
                   {parts()[i()]}
                 </span>
                 <span class="ns-crumb-sep">/</span>
@@ -420,8 +424,8 @@ export function NamespaceHierarchy(props: { name: string }): JSX.Element {
                       const full = () => segs.slice(0, i() + 1).join("/");
                       // A prefix opens what its link opens; the last segment is
                       // the row's own page (the page's tree parent, else itself).
-                      const target = () => {
-                        if (isPublishedExport()) return { name: full(), kind: "page" as const };
+                      const target = (): LinkDestination => {
+                        if (isPublishedExport()) return { name: full(), kind: "page" };
                         if (i() < segs.length - 1) return linkTarget(full());
                         const parent = namespaceRow(props.name)?.parent;
                         return parent?.name === full() ? parent : namespaceTarget(full())!;
@@ -433,7 +437,7 @@ export function NamespaceHierarchy(props: { name: string }): JSX.Element {
                           </Show>
                           <a
                             class="page-ref"
-                            {...nsLink(target().name, undefined, true, target().kind)}
+                            {...nsLink(target().name, undefined, true, target().kind, target().path)}
                           >
                             <PageReferenceLabel>{seg}</PageReferenceLabel>
                           </a>

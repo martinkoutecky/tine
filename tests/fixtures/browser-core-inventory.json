@@ -107,7 +107,8 @@
    },
    "link": {
     "name": "Display Alpha",
-    "kind": "page"
+    "kind": "page",
+    "path": "pages/Alpha.md"
    },
    "namespace_excluded": true
   },

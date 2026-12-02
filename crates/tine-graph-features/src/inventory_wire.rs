@@ -50,9 +50,8 @@ pub struct PageInventoryEntryWire {
     pub is_journal: bool,
     pub day: Option<i64>,
     pub target: ResolvedWire,
-    /// What a `[[name]]` link opens when that is not this entry itself
-    /// (`WholeGraph::link_target`): sent only then, so most entries cost no
-    /// bytes. `PageRef` routes by it; the frontend decides nothing itself.
+    /// The resolver's link destination when it differs from this row.
+    /// The common case uses the row's target directly.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub link: Option<LinkWire>,
     /// Listed only because a listed name lies under it (`n` for `n/y`):
@@ -91,6 +90,8 @@ pub struct PageInventoryEntryWire {
 pub struct LinkWire {
     pub name: String,
     pub kind: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub path: Option<String>,
 }
 
 /// One inventory row in its wire shape.
@@ -104,11 +105,13 @@ pub fn entry_wire(entry: &InventoryEntry) -> PageInventoryEntryWire {
         link: entry.link.as_ref().map(|link| LinkWire {
             name: link.name.clone(),
             kind: if link.is_journal { "journal" } else { "page" },
+            path: link.path.as_ref().map(|path| path.as_str().to_owned()),
         }),
         namespace_parent: entry.namespace_parent,
         parent: entry.parent.as_ref().map(|parent| LinkWire {
             name: parent.name.clone(),
             kind: if parent.is_journal { "journal" } else { "page" },
+            path: None,
         }),
         namespace_day: entry.namespace_day,
         empty_alias: entry.empty_alias,

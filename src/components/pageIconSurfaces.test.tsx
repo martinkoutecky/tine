@@ -28,8 +28,8 @@ const settle = async () => { for (let i = 0; i < 30; i++) await Promise.resolve(
 beforeAll(async () => { await initParser(); });
 beforeEach(async () => {
   await bindTestHost();
-  vi.spyOn(backend(), "pageIcons").mockImplementation(async (names: string[]) =>
-    Object.fromEntries(names.filter((n) => n.startsWith("Icon")).map((n) => [n, "🏁"])));
+  vi.spyOn(backend(), "pageIcons").mockImplementation(async (names, files = {}) =>
+    Object.fromEntries([...names, ...Object.keys(files)].filter((n) => n.startsWith("Icon")).map((n) => [n, "🏁"])));
   vi.spyOn(backend(), "getBacklinks").mockResolvedValue([]);
   vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue([]);
   vi.spyOn(backend(), "getBlockRefCounts").mockResolvedValue({ rev: "0", counts: {} });

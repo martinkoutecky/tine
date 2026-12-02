@@ -114,7 +114,10 @@ export function Sidebar(props: {
               classList={{ active: (() => { const r = currentRouter().route(); return r.kind === "page" && isHomeRouteName(r.name, home()); })() }}
               onClick={() => { goHome(); props.onActiveNavigationComplete?.(); }}
               onMouseDown={linkMouseDown}
-              onAuxClick={(e) => linkAuxClick(e, () => open({ name: linkTarget(home()).name, pageKind: linkTarget(home()).kind }, "background"))}
+              onAuxClick={(e) => linkAuxClick(e, () => {
+                const { name, kind, path } = linkTarget(home());
+                open({ name, pageKind: kind, ...(path ? { path } : {}) }, "background");
+              })}
             >
               <HomeIcon />
               <span>{home()}</span>
@@ -147,7 +150,8 @@ export function Sidebar(props: {
                     openPageContextMenu(point?.x ?? 0, point?.y ?? 0, target.name, target.pageKind);
                     return;
                   }
-                  open({ name, pageKind: kind }, where);
+                  const link = linkTarget(name);
+                  open(link.kind === kind && link.path ? { name: link.name, pageKind: kind, path: link.path } : { name, pageKind: kind }, where);
                   if (where === "here") props.onActiveNavigationComplete?.();
                 }}
               />
