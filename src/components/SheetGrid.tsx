@@ -746,10 +746,7 @@ function SheetGridCell(props: { gridId: string; surfaceId: string; cell: MatrixC
       data-row={props.cell.row}
       data-col={props.cell.col}
       style={bgColor() ? { background: bgColor() } : undefined}
-      onDblClick={(e) => {
-        // Once editing, let the editor's native double-click select a word.
-        if (!e.target || !(e.target as Element).closest("textarea, [contenteditable='true']")) onDoubleClick(e);
-      }}
+      onDblClick={onDoubleClick}
       onContextMenu={openCellMenu}
     >
       <Show when={props.cell.blockId}>

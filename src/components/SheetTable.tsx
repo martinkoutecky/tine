@@ -1,5 +1,5 @@
 import { focusOnMount } from "../focusOnMount";
-import { ownSelectionSurface, cellSel, cellOwner, cellIsSelected, cellIsInRange, sheetControlAt, takeTextPress } from "../actions";
+import { ownSelectionSurface, cellSel, cellOwner, cellIsSelected, cellIsInRange, primaryPress, sheetControlAt, takeTextPress } from "../actions";
 import { t, msg, render } from "../i18n";
 import { sheetSourceRows } from "../sheet/sheetRows";
 import { QueryResultTask, openQueryResult } from "./QueryResultTask";
@@ -486,7 +486,7 @@ export function SheetTable(props: {
     writeSchemaFields(next);
   };
   const beginFieldHeaderDrag = (field: FieldId, event: PointerEvent) => {
-    if (event.button !== 0 || sheetControlAt(event.target) || !canDragFieldHeader(field)) return;
+    if (event.button !== 0 || sheetControlAt(event) || !canDragFieldHeader(field)) return;
     cancelFieldHeaderDrag?.();
     const pointerId = event.pointerId;
     const startX = event.clientX;
@@ -807,7 +807,7 @@ export function SheetTable(props: {
     });
   };
   const onPointerDown = (e: PointerEvent) => {
-    if (sheetGridIdFromEventTarget(e.target) !== props.ownerId) return;
+    if (sheetGridIdFromEventTarget(e.target) !== props.ownerId || !primaryPress(e) || sheetControlAt(e)) return;
     beginCellPointerSelection(e, props.ownerId);
   };
   const stopSheetMouseDown = (e: MouseEvent) => {
@@ -1339,7 +1339,7 @@ function FieldCell(props: {
   };
 
   const onDoubleClick = (e: MouseEvent) => {
-    if (e.button !== 0 || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (!primaryPress(e) || sheetControlAt(e)) return;
     e.preventDefault();
     e.stopPropagation();
     props.freezeColumns();
