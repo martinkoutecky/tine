@@ -4,8 +4,10 @@ pub use tine_store::edit_kind -> tine_outline::edit_kind
 pub mod tine_store::file_kind
 pub fn tine_store::file_kind::case_only(&tine_names::identity::FileId, &tine_names::identity::FileId) -> bool
 pub fn tine_store::file_kind::fold_entry_name(&str) -> alloc::string::String
+pub fn tine_store::file_kind::graph_text_file_stem(&tine_names::identity::FileId) -> core::option::Option<&str>
 pub fn tine_store::file_kind::is_asset_sidecar(&tine_names::identity::FileId) -> bool
 pub fn tine_store::file_kind::is_graph_text(&tine_names::identity::FileId) -> bool
+pub fn tine_store::file_kind::journal_files_sharing_days(&[tine_store::store::FileEntry]) -> alloc::collections::btree::map::BTreeMap<tine_store::store::Day, alloc::vec::Vec<&tine_store::store::FileEntry>>
 pub mod tine_store::host_write
 pub struct tine_store::host_write::Busy(_)
 impl core::error::Error for tine_store::host_write::Busy

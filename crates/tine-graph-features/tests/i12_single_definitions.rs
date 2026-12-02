@@ -30,6 +30,8 @@ fn violations(file: &str, source: &str) -> Vec<String> {
         .iter()
         .any(|name| file.ends_with(name))
         && !source.contains("tine_store::is_graph_text(")
+        && !(file.ends_with("journals.rs")
+            && source.contains("tine_store::file_kind::journal_files_sharing_days("))
     {
         found.push("feature client does not use FileId graph-text classifier".to_owned());
     }
@@ -153,6 +155,41 @@ fn shared_answers_have_one_definition() {
     assert!(store.contains("fn fnv_update("));
     let parsed = fs::read_to_string(root.join("crates/tine-store/src/parsed_text.rs")).unwrap();
     assert!(parsed.contains("pub fn read(") && parsed.contains("headline_levels_within_limit"));
+}
+
+/// Which journal files share a day, and a graph-text file's stem, are answered
+/// once, in `tine_store::file_kind`. The duplicate-day listing,
+/// the filename migration and the daily template ask it, and the migration and
+/// the conflict listings take their stems from it.
+#[test]
+fn ops11_shared_days_and_stems_ask_file_kind() {
+    let _integration_guard = crate::integration_lock();
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let read = |file: &str| fs::read_to_string(root.join(file)).unwrap();
+    for file in [
+        "crates/tine-graph-features/src/journals.rs",
+        "crates/tine-ops/src/journals.rs",
+        "crates/tine-ops/src/templates.rs",
+    ] {
+        let source = read(file);
+        assert!(
+            source.contains("tine_store::file_kind::journal_files_sharing_days(")
+                && !source.contains("per_day")
+                && !source.contains(".or_default().push(entry)"),
+            "I-12: {file} counts shared journal days itself; exemplar tine_store::file_kind::journal_files_sharing_days"
+        );
+    }
+    for file in [
+        "crates/tine-ops/src/journals.rs",
+        "crates/tine-graph-features/src/conflicts.rs",
+    ] {
+        let source = read(file);
+        assert!(
+            source.contains("tine_store::file_kind::graph_text_file_stem(")
+                && !source.contains("fn stem("),
+            "I-12: {file} cuts a graph-text stem itself; exemplar tine_store::file_kind::graph_text_file_stem"
+        );
+    }
 }
 
 #[test]

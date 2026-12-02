@@ -146,7 +146,7 @@ field store::WatchBatch.reconcile_started
 # private transaction module).
 fn transaction::Store::read_is_current
 
-## Identity (ceiling: 13)
+## Identity (ceiling: 14)
 # CM step 2 (CM-DAYFILE, D-20261111-CMR14): a date-named pages file is its day,
 # so the feed before the first view must list days the journals directory
 # listing cannot see. `journal_id` answers one given day and a parameter cannot
@@ -165,6 +165,10 @@ fn file_kind::case_only
 fn file_kind::fold_entry_name
 fn file_kind::is_graph_text
 fn file_kind::is_asset_sidecar
+# `graph_text_file_stem` gives the graph-text file stem that the journal filename migration
+# (tine-ops) and the conflict listings (graph-features) each cut themselves; `is_graph_text` answers whether, not
+# the stem, and a parameter of it cannot return a string.
+fn file_kind::graph_text_file_stem
 # og 21a: a live-conflict review finds its Concord-ledger base by the draft's revision.
 fn store::FileRev::from_bytes
 fn store::Store::as_page
@@ -424,7 +428,7 @@ fn store::Store::record_draft_namespace_adoption
 # append stream that exists before and without any Store.
 fn store::Store::diagnostics
 
-## Listing (ceiling: 16)
+## Listing (ceiling: 17)
 enum store::Area
 field store::FileEntry.area
 field store::FileEntry.id
@@ -441,6 +445,11 @@ fn store::Store::scan_area
 # `dir/name: reason`, moved here from tine-graph-features' conflicts unchanged; `Store::scan_area` answers
 # the raw listing, and a parameter cannot add the wording conflicts and the journal operations report.
 fn parsed_text::area_listing
+# `file_kind::journal_files_sharing_days` gives the journal files of a listing that share a day,
+# counted before by the duplicate-day listing, the filename migration and the daily template each with its own
+# rule; it groups a listing the caller already holds (`scan_area` or `area_listing`), so neither listing call can
+# answer it with a parameter.
+fn file_kind::journal_files_sharing_days
 struct store::FileEntry
 struct store::FileMeta
 struct store::Listing

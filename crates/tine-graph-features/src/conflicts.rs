@@ -167,22 +167,16 @@ impl Unreadable {
 /// a journal (K SPEC §2.1).
 fn graph_text_stem(store: &Store, file: &FileId) -> Option<(PageKind, String)> {
     let config = store.config();
-    let (kind, rel) = if let Some(rel) = file
-        .as_str()
-        .strip_prefix(&format!("{}/", config.journals_dir))
-    {
-        (PageKind::Journal, rel)
+    let under = |dir: &str| file.as_str().starts_with(&format!("{dir}/"));
+    let kind = if under(&config.journals_dir) {
+        PageKind::Journal
+    } else if under(&config.pages_dir) {
+        PageKind::Page
     } else {
-        let rel = file
-            .as_str()
-            .strip_prefix(&format!("{}/", config.pages_dir))?;
-        (PageKind::Page, rel)
-    };
-    if !tine_store::is_graph_text(file) {
         return None;
-    }
-    let stem = rel.rsplit('/').next()?.rsplit_once('.')?.0.to_owned();
-    Some((kind, stem))
+    };
+    let stem = tine_store::file_kind::graph_text_file_stem(file)?;
+    Some((kind, stem.to_owned()))
 }
 
 /// A VCS-marker row's page name from its file name alone, for bytes the

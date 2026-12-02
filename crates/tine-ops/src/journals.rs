@@ -3,7 +3,7 @@
 //! writes are guarded transactions or host operations.
 
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeSet, HashSet};
 use std::io;
 use tine_config::date::JournalFormat;
 use tine_names::{FileId, PageId};
@@ -57,20 +57,8 @@ fn complete_files(store: &Store) -> io::Result<Vec<FileEntry>> {
     Ok(files)
 }
 
-fn stem(entry: &FileEntry) -> Option<&str> {
-    if !tine_store::is_graph_text(&entry.id) {
-        return None;
-    }
-    entry
-        .rel
-        .rsplit('/')
-        .next()?
-        .rsplit_once('.')
-        .map(|(stem, _)| stem)
-}
-
 fn migration_target(entry: &FileEntry, fmt: &JournalFormat) -> Option<String> {
-    let source_stem = stem(entry)?;
+    let source_stem = tine_store::file_kind::graph_text_file_stem(&entry.id)?;
     if fmt.is_canonical_stem(source_stem) {
         return None;
     }
@@ -111,21 +99,20 @@ pub struct JournalFilenameMigration {
 struct Listing {
     entries: Vec<FileEntry>,
     rels: HashSet<String>,
-    days: BTreeMap<Day, usize>,
+    shared_days: BTreeSet<Day>,
 }
 
 impl Listing {
     fn new(store: &Store) -> io::Result<Self> {
         let entries = complete_files(store)?;
         let rels = entries.iter().map(|entry| entry.rel.clone()).collect();
-        let mut days = BTreeMap::new();
-        for day in entries.iter().filter_map(|entry| entry.day) {
-            *days.entry(day).or_insert(0) += 1;
-        }
+        let shared_days = tine_store::file_kind::journal_files_sharing_days(&entries)
+            .into_keys()
+            .collect();
         Ok(Self {
             entries,
             rels,
-            days,
+            shared_days,
         })
     }
 }
@@ -134,8 +121,9 @@ impl Listing {
 /// for [`journal_filename_migrations`] and [`migrate_journal_filenames`]: a
 /// top-level journal whose stem parses as a `:journal/page-title-format` title
 /// gets `to` from `:journal/file-name-format`, unless that file exists,
-/// another journal file (any extension, including a second title) has the
-/// same day, or `to` is not a valid journal file name. `Err` is the reason;
+/// it shares its day with another journal file
+/// ([`tine_store::file_kind::journal_files_sharing_days`]), or `to` is not a
+/// valid journal file name. `Err` is the reason;
 /// `None` means the file is not a title-named journal. Cost O(log J).
 fn migration_plan(
     entry: &FileEntry,
@@ -149,7 +137,7 @@ fn migration_plan(
     let target = migration_target(entry, fmt)?;
     let same_day = entry
         .day
-        .is_some_and(|day| listing.days.get(&day).copied().unwrap_or(0) > 1);
+        .is_some_and(|day| listing.shared_days.contains(&day));
     Some(if listing.rels.contains(&target) {
         Err(format!("target {target} already exists"))
     } else if same_day {
@@ -242,7 +230,7 @@ pub fn migrate_journal_filenames(
         };
         match moved {
             Ok(()) => {
-                // The day count is unchanged: the moved file keeps its day.
+                // The shared days are unchanged: the moved file keeps its day.
                 listing.rels.remove(&proposal.from);
                 listing.rels.insert(target);
                 result.migrated += 1;

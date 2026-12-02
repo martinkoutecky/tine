@@ -13,6 +13,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 - A property value that starts or ends with a next-line character (U+0085) now keeps it, as Logseq does: a `public:: false` with a U+0085 before `false` no longer marks the page private (so publishing all pages includes it), a `title::` value led by U+0085 names the page with that character, and a `tine.exports:: true` marker with a U+0085 edge no longer marks the exports page (internal REG-PROP-VALUE-LEAD).
 - A page opened through an alias in a new tab or in the other pane is now named by the page, as a plain click already does.
 - A middle-click in All pages, Namespaces or the search workspace now opens the background tab in the active pane, as everywhere else.
+- The journal filename migration no longer refuses to rename a journal because a same-day file that is not a Markdown or Org file (an image, a .txt file) sits beside it; it follows the duplicate journal days list.
 
 ### Fixed
 - With the default shortcuts, Delete, Backspace, cut, copy, Tab, Enter and paste inside a modal dialog no longer act on blocks or cells selected behind it. A focused dropdown keeps Delete, the arrow keys and Escape under the same rules as other form controls. The mobile toolbar no longer indents or moves blocks in a table title or board card (GH #1128, UI-MODAL-SELECTION-KEYS).

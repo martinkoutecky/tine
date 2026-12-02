@@ -22,7 +22,7 @@
 //! whose bytes contain `template`; one page read for the winner's page name.
 //! No write, no lock held across files, no persisted state.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 use std::io;
 use tine_store::io_error::store_error;
 
@@ -77,18 +77,12 @@ pub fn named_template_from_files(
     if !journals.unreadable.is_empty() {
         return Ok(NamedTemplate::Unsettled);
     }
-    let mut per_day: HashMap<i64, usize> = HashMap::new();
-    for entry in journals.files.iter().filter(|e| e.page.is_some()) {
-        if let Some(day) = entry.day {
-            *per_day.entry(day.0).or_default() += 1;
-        }
-    }
-    let shared_day: HashSet<FileId> = journals
-        .files
-        .iter()
-        .filter(|e| e.page.is_some() && e.day.is_some_and(|day| per_day[&day.0] > 1))
-        .map(|e| e.id.clone())
-        .collect();
+    let shared_day: HashSet<FileId> =
+        tine_store::file_kind::journal_files_sharing_days(&journals.files)
+            .into_values()
+            .flatten()
+            .map(|e| e.id.clone())
+            .collect();
     let mut found: Vec<(tine_names::PageId, Vec<tine_core::model::BlockDto>)> = Vec::new();
     for entry in &listing.files {
         let Some(page) = entry.page.as_ref() else {
