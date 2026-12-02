@@ -2,7 +2,6 @@ import type { SheetCellCtx } from "./context";
 import { graphOwner } from "../owned";
 import { extendCellSelectionTo, setCellRangeSelection, setCellSel } from "./selection";
 import { isElementNode, windowOf } from "../windowRealm";
-import { primaryPress, sheetControlAt } from "../actions";
 
 const DRAG_THRESHOLD_PX = 4;
 
@@ -28,17 +27,16 @@ export function sheetCellFromEventTarget(target: EventTarget | null, gridId: str
   };
 }
 
-export function beginCellPointerSelection(e: PointerEvent, gridId: string, click?: (cell: SheetCellCtx) => void): boolean {
-  if (!primaryPress(e) || sheetControlAt(e.target)) return false;
+export function beginCellPointerSelection(e: PointerEvent, gridId: string, click?: (cell: SheetCellCtx) => void): void {
   const anchor = sheetCellFromEventTarget(e.target, gridId);
-  if (!anchor) return false;
+  if (!anchor) return;
 
   e.preventDefault();
   e.stopPropagation();
 
   if (e.shiftKey) {
     extendCellSelectionTo(gridId, { row: anchor.row, col: anchor.col }, anchor.surfaceId);
-    return true;
+    return;
   }
 
   setCellSel(anchor);
@@ -99,5 +97,4 @@ export function beginCellPointerSelection(e: PointerEvent, gridId: string, click
   dragWindow.addEventListener("pointerup", onUp, true);
   dragWindow.addEventListener("pointercancel", onCancel, true);
   dragWindow.addEventListener("blur", onCancel);
-  return true;
 }
