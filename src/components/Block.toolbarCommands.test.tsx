@@ -1,9 +1,10 @@
-import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { For } from "solid-js";
 import { EditorView } from "@codemirror/view";
 import { Block } from "./Block";
 import { MobileKeyboardToolbar, NATIVE_IME_EVENT, revealFocusedEditorAboveToolbar } from "./MobileKeyboardToolbar";
+import { SheetTable } from "./SheetTable";
 import { DatePicker } from "./DatePicker";
 import { initParser } from "../render/parse";
 import { loadSingle } from "../document/workingSet";
@@ -13,6 +14,7 @@ import { editingId, endEdit, startEditing } from "../editorController";
 import { dispatchFocusedEditorCommand } from "../editorCommandBridge";
 import { installKeybindings } from "../keybindings";
 import { editorIn } from "../tests/editorDriver";
+import { useEditorKind } from "../tests/editorKind";
 import { closeDatePicker, datePicker, setWorkflow } from "../ui";
 import { clearTransientLayersForTest } from "../transientLayers";
 import * as caretRows from "../editor/caretRows";
@@ -85,6 +87,33 @@ it("preserves the selected range through dock indent and outdent", async () => {
   tap("Outdent");
   await vi.waitFor(() => expect(node("task").parent).toBeNull());
   expect(editorIn().selection()).toEqual([2, 8]); expect(editorIn().direction()).toBe("backward");
+});
+
+describe("textarea in a table", () => {
+  useEditorKind("textarea");
+
+  it("keeps a table title under the table when tapping Indent", async () => {
+    loadSingle({ name: "Dock", title: "Dock", kind: "page", format: "md", pre_block: null, blocks: [
+      { id: "table", raw: "Table\ntine.view:: table", collapsed: false, children: [
+        { id: "before", raw: "First row", collapsed: false, children: [] },
+        { id: "task", raw: "Second row", collapsed: false, children: [] },
+      ] },
+    ] });
+    const root = document.createElement("main");
+    document.body.append(root);
+    dispose = render(() => <><SheetTable ownerId="table" rowSource="children" /><MobileKeyboardToolbar /></>, root);
+    const title = await vi.waitFor(() => {
+      const cell = root.querySelector('.sheet-cell[data-sheet-grid-id="table"][data-row="1"][data-col="0"]');
+      expect(cell).not.toBeNull();
+      return cell!;
+    });
+    title.dispatchEvent(new MouseEvent("dblclick", { bubbles: true, cancelable: true }));
+    await vi.waitFor(() => expect(editorIn().kind).toBe("textarea"));
+    expect(editingId()).toBe("task");
+    tap("Indent");
+    expect(node("table").children).toEqual(["before", "task"]);
+    expect(node("task").parent).toBe("table");
+  });
 });
 
 it("uses one document timeline for keyboard and dock undo/redo across a structural edit", async () => {

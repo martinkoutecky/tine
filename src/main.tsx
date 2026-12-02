@@ -33,6 +33,7 @@ import { installEditableEmojiPlatform } from "./editableEmoji";
 import { installTextareaPrimarySelectionGuard } from "./textareaPrimarySelection";
 import { installMiddleClickPasteGuard } from "./middleClickPaste";
 import { installRenderStallMonitor } from "./renderStalls";
+import { textFieldOf } from "./actions";
 import "./styles/editableEmoji.css";
 import "./styles/app.css";
 import "./styles/settingsRows.css"; // right after app.css: its Settings row primitives, split out
@@ -64,7 +65,7 @@ installSystemInsetOwner();
 installEditableEmojiPlatform();
 installTextareaPrimarySelectionGuard();
 installMiddleClickPasteGuard();
-if (!isPublishedExport()) installRenderStallMonitor();
+if (!isPublishedExport()) installRenderStallMonitor(target => textFieldOf(target) !== null);
 applyTheme();
 applyAccent();
 // Workspace windows (desktop): wired before the session restore reopens them.

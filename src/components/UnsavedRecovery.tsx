@@ -10,7 +10,7 @@ import { flushAll, unsavedDrafts } from "../document";
 import { mainPaneRouter, open } from "../navigation";
 import { writeClipboardText } from "../clipboard";
 import { closeUnsavedRecovery, unsavedRecoveryOpen } from "../unsavedRecovery";
-import { registerTransientLayer } from "../transientLayers";
+import { registerModalLayer } from "../transientLayers";
 import { DEFAULT_EXPORT_OPTIONS, exportOutline, type ExportNode } from "../render/export";
 import type { PageDto } from "../types";
 import "../styles/unsavedRecovery.css";
@@ -58,7 +58,7 @@ function RecoveryPanel(): JSX.Element {
   };
   onMount(() => {
     const timer = window.setInterval(refresh, 500);
-    const unregister = registerTransientLayer({ id: "unsaved-recovery", root: () => root ?? null,
+    const unregister = registerModalLayer({ id: "unsaved-recovery", root: () => root ?? null,
       dismiss: () => { closeUnsavedRecovery(); return true; } });
     root?.focus();
     onCleanup(() => { clearInterval(timer); unregister(); });

@@ -17,9 +17,10 @@ export interface TransientLayer {
   dismiss: (reason: TransientDismissReason) => boolean;
 }
 
-type Entry = TransientLayer & { token: number };
+type LayerKey = string | symbol;
+type Entry = { key: LayerKey; layer: TransientLayer; token: number };
 let serial = 0;
-const layers = new Map<string, Entry>();
+const layers = new Map<LayerKey, Entry>();
 /** Moves whenever a layer registers or unregisters, so the overlay window
  * below re-reads the registry. */
 const [layerVersion, setLayerVersion] = createSignal(0);
@@ -34,19 +35,31 @@ function containsEventTarget(root: HTMLElement, target: EventTarget | null): boo
 }
 
 export function registerTransientLayer(layer: TransientLayer): () => void {
-  // A stale Solid cleanup must never remove a newer owner that reused the
-  // stable semantic id (for example a completion remounting while its prior
-  // effect is being disposed).  Keep the entry identity in the disposer.
-  const entry: Entry = { ...layer, token: ++serial };
-  layers.set(layer.id, entry);
+  return registerLayer(layer, layer.id);
+}
+
+export function registerModalLayer(layer: TransientLayer & Required<Pick<TransientLayer, "root">>): () => void {
+  return registerLayer(layer, Symbol());
+}
+
+function removeEntry(entry: Entry) {
+  if (layers.get(entry.key) !== entry) return;
+  layers.delete(entry.key);
+  bumpLayers();
+}
+
+function registerLayer(layer: TransientLayer, key: LayerKey): () => void {
+  const entry: Entry = { key, layer: { ...layer }, token: ++serial };
+  layers.delete(key);
+  layers.set(key, entry);
   bumpLayers();
   // A visible owner can be brought in front of another visible owner without a
   // remount (for example two right-sidebar editors).  Bind this at the actual
   // registered root rather than relying on a registry-only test call.
   const activateFromEvent = (event: Event) => {
-    const root = entry.root?.();
+    const root = entry.layer.root?.();
     const target = event.target;
-    if (layers.get(entry.id) === entry && root && containsEventTarget(root, target)) {
+    if (layers.get(key) === entry && root && containsEventTarget(root, target)) {
       entry.token = ++serial;
     }
   };
@@ -63,27 +76,40 @@ export function registerTransientLayer(layer: TransientLayer): () => void {
   });
   return () => {
     stopListening();
-    if (layers.get(layer.id) === entry) {
-      layers.delete(layer.id);
-      bumpLayers();
-    }
+    removeEntry(entry);
   };
 }
 
-export function topTransientLayer(): Entry | undefined {
+/** Whether a connected modal owns selection keys in this document. O(open layers). */
+export function modalOpenIn(doc: Document): boolean {
+  for (const { key, layer } of layers.values()) {
+    const root = typeof key === "symbol" ? layer.root?.() : null;
+    if (root?.isConnected && root.ownerDocument === doc) return true;
+  }
+  return false;
+}
+
+export function topTransientLayer(): TransientLayer | undefined {
+  return topLayerEntry()?.layer;
+}
+
+function topLayerEntry(): Entry | undefined {
   // Normalize the live parent graph before ranking it.  A missing parent is a
   // root; every member of a detected cycle becomes a root, while descendants of
   // those members retain their edge.  The resulting graph is a forest.
-  const parent = new Map<string, string | undefined>();
+  const byId = new Map<string, Entry>();
+  for (const entry of layers.values()) byId.set(entry.layer.id, entry);
+  const parent = new Map<Entry, Entry | undefined>();
   for (const entry of layers.values()) {
-    parent.set(entry.id, entry.parentId && layers.has(entry.parentId) ? entry.parentId : undefined);
+    const { parentId } = entry.layer;
+    parent.set(entry, parentId ? byId.get(parentId) : undefined);
   }
-  const visited = new Set<string>();
+  const visited = new Set<Entry>();
   for (const start of parent.keys()) {
     if (visited.has(start)) continue;
-    const path: string[] = [];
-    const position = new Map<string, number>();
-    let current: string | undefined = start;
+    const path: Entry[] = [];
+    const position = new Map<Entry, number>();
+    let current: Entry | undefined = start;
     while (current && !visited.has(current)) {
       const prior = position.get(current);
       if (prior != null) {
@@ -94,37 +120,36 @@ export function topTransientLayer(): Entry | undefined {
       path.push(current);
       current = parent.get(current);
     }
-    for (const id of path) visited.add(id);
+    for (const entry of path) visited.add(entry);
   }
 
-  const children = new Map<string, string[]>();
-  const roots: string[] = [];
-  for (const id of parent.keys()) {
-    const parentId = parent.get(id);
-    if (!parentId) roots.push(id);
-    else (children.get(parentId) ?? children.set(parentId, []).get(parentId)!).push(id);
+  const children = new Map<Entry, Entry[]>();
+  const roots: Entry[] = [];
+  for (const [entry, owner] of parent) {
+    if (!owner) roots.push(entry);
+    else (children.get(owner) ?? children.set(owner, []).get(owner)!).push(entry);
   }
-  const subtreeMax = new Map<string, number>();
-  const maximumToken = (id: string): number => {
-    const cached = subtreeMax.get(id);
+  const subtreeMax = new Map<Entry, number>();
+  const maximumToken = (entry: Entry): number => {
+    const cached = subtreeMax.get(entry);
     if (cached != null) return cached;
-    let maximum = layers.get(id)!.token;
-    for (const child of children.get(id) ?? []) maximum = Math.max(maximum, maximumToken(child));
-    subtreeMax.set(id, maximum);
+    let maximum = entry.token;
+    for (const child of children.get(entry) ?? []) maximum = Math.max(maximum, maximumToken(child));
+    subtreeMax.set(entry, maximum);
     return maximum;
   };
-  const greatest = (ids: string[]) => ids.reduce((best, id) => {
-    const candidateToken = maximumToken(id);
+  const greatest = (entries: Entry[]) => entries.reduce((best, entry) => {
+    const candidateToken = maximumToken(entry);
     const bestToken = maximumToken(best);
-    return candidateToken > bestToken || (candidateToken === bestToken && id > best) ? id : best;
+    return candidateToken > bestToken || (candidateToken === bestToken && entry.layer.id > best.layer.id) ? entry : best;
   });
 
   if (!roots.length) return undefined;
-  let id = greatest(roots);
+  let entry = greatest(roots);
   for (;;) {
-    const directChildren = children.get(id) ?? [];
-    if (!directChildren.length) return layers.get(id);
-    id = greatest(directChildren);
+    const directChildren = children.get(entry);
+    if (!directChildren?.length) return entry;
+    entry = greatest(directChildren);
   }
 }
 
@@ -139,14 +164,11 @@ export function setTransientLayerTokenForTest(id: string, token: number) {
 /** A false/stale top layer is removed but does not allow one physical gesture
  * to fall through and dismiss a lower layer. */
 export function dismissTopTransient(reason: TransientDismissReason): boolean {
-  const top = topTransientLayer();
+  const top = topLayerEntry();
   if (!top) return false;
-  const handled = top.dismiss(reason);
-  if (!handled && layers.get(top.id) === top) {
-    layers.delete(top.id);
-    bumpLayers();
-  }
-  if (handled) queueMicrotask(() => restoreAfterTransientDismissal(top));
+  const handled = top.layer.dismiss(reason);
+  if (handled) queueMicrotask(() => restoreAfterTransientDismissal(top.layer));
+  else removeEntry(top);
   return true;
 }
 
@@ -182,7 +204,7 @@ function tryFocusRoot(root: HTMLElement | null | undefined): boolean {
 /** Restore to the exact dismissed opener first, then the surviving semantic
  * owner, and finally the active drawer.  The registry deliberately stays
  * independent of ui.ts. */
-function restoreAfterTransientDismissal(top: Entry) {
+function restoreAfterTransientDismissal(top: TransientLayer) {
   if (typeof document === "undefined") return;
   if (tryFocus(top.trigger?.())) return;
   const newer = topTransientLayer();
@@ -204,7 +226,7 @@ export function clearTransientLayersForTest() {
 function appOverlayOpen(): boolean {
   layerVersion();
   for (const entry of layers.values()) {
-    const root = entry.root?.();
+    const root = entry.layer.root?.();
     if (root?.isConnected && !root.closest("[data-pane-id]")) return true;
   }
   return false;
