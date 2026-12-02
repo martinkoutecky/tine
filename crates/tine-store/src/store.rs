@@ -1538,9 +1538,7 @@ impl Store {
             // other days, which do not hold this one. The lookup also works
             // before Ready and after a contained load failure, without
             // waiting or reading journal bodies.
-            if let Some(entry) =
-                (self.day_claimants(&title).into_iter()).find(|entry| entry.date_key == Some(day.0))
-            {
+            if let Some(entry) = self.indexed_claimant(&title, PageKind::Journal, Some(day)) {
                 return PageId::from(self.graph.rel_path(&entry.path));
             }
         }

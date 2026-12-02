@@ -2,7 +2,21 @@
 use std::path::PathBuf;
 use tine_config::date::JournalDate;
 use tine_config::Config;
-use tine_names::{PageEntry, PageId, PageKind, Resolved};
+use tine_names::{
+    claims::ClaimLookup, resolve_name, NameRead, PageEntry, PageId, PageKind, Resolved,
+};
+
+struct EmptyNames;
+
+impl NameRead for EmptyNames {
+    fn name_bucket(&self, _: &ClaimLookup<'_>) -> Vec<PageEntry> {
+        Vec::new()
+    }
+
+    fn both_name_buckets(&self, _: &str) -> Vec<PageEntry> {
+        Vec::new()
+    }
+}
 
 fn entry(path: Option<&str>, date_key: Option<i64>) -> PageEntry {
     PageEntry {
@@ -85,6 +99,7 @@ fn absent_proposes_the_day_file_the_journal_file_or_the_page_file() {
     let day = JournalDate::from_ordinal(20261102);
     let stem = format.file_stem(day);
     let ext = config.preferred_format.ext();
+    let resolve = |name: &str, journal| resolve_name(&EmptyNames, &config, &format, name, journal);
     let absent = |r: Resolved| match r {
         Resolved::Absent { id, .. } => id.as_str().to_owned(),
         other => panic!("not absent: {other:?}"),
@@ -94,23 +109,12 @@ fn absent_proposes_the_day_file_the_journal_file_or_the_page_file() {
         absent(Resolved::absent_day(&config, &format, day)),
         day_file
     );
+    assert_eq!(absent(resolve(&format.title(day), false)), day_file);
     assert_eq!(
-        absent(Resolved::absent(
-            &config,
-            &format,
-            &format.title(day),
-            false
-        )),
-        day_file
-    );
-    assert_eq!(
-        absent(Resolved::absent(&config, &format, "notes", true)),
+        absent(resolve("notes", true)),
         format!("{}/notes.{ext}", config.journals_dir)
     );
     let page_file = format!("{}/notes.{ext}", config.pages_dir);
-    assert_eq!(
-        absent(Resolved::absent(&config, &format, "notes", false)),
-        page_file
-    );
+    assert_eq!(absent(resolve("notes", false)), page_file);
     assert_eq!(absent(Resolved::absent_page(&config, "notes")), page_file);
 }

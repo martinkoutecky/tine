@@ -1139,12 +1139,8 @@ pub fn rename_file_to_page(
         return Err(error(io::ErrorKind::InvalidInput, "empty page name"));
     }
     let src = text_file(store, src_rel)?;
-    let ext = Format::from_path(src.as_str().as_ref()).ext();
-    let rel = format!(
-        "{}.{}",
-        tine_names::encode_page_name(name, store.config().file_name_format),
-        ext
-    );
+    let format = Format::from_path(src.as_str().as_ref());
+    let rel = tine_names::proposed_page_leaf(&store.config(), name, format);
     let to = store.file_id(Area::Pages, &rel).map_err(store_error)?;
     let taken = || {
         error(

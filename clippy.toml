@@ -6,8 +6,13 @@
 disallowed-methods = [
     { path = "tine_names::Resolved::claimed", reason = "only the index builds a name's answer from its lists; read one through `WholeGraph::resolve`" },
     { path = "tine_names::Resolved::declared", reason = "only the index builds a name's answer from its lists; read one through `WholeGraph::resolve`" },
-    { path = "tine_names::Resolved::absent", reason = "only the index builds a name's answer from its lists; read one through `WholeGraph::resolve`" },
     { path = "tine_names::Resolved::absent_page", reason = "only the index builds a name's answer from its lists; read one through `WholeGraph::resolve`" },
     { path = "tine_names::Resolved::absent_day", reason = "only the index builds a name's answer from its lists; read one through `WholeGraph::resolve`" },
+    { path = "tine_names::resolve_name", reason = "read the index's resolved name through `WholeGraph::resolve`" },
+    { path = "tine_names::opening_file", reason = "read a live file claimant through `Store::page_named`" },
+    { path = "tine_names::claimants", reason = "read the index's classified claimants through `WholeGraph::name_owners`" },
+    { path = "tine_names::NameRead::name_bucket", reason = "the name resolver selects claimants from index buckets" },
+    { path = "tine_names::NameRead::both_name_buckets", reason = "the name resolver selects claimants from index buckets" },
+    { path = "tine_names::NameRead::alias_declarers", reason = "read indexed alias owners through `WholeGraph::name_owners`" },
 ]
 disallowed-types = []
