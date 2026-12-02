@@ -104,7 +104,6 @@ graph-rewrite-rename-failed = تغییر نام ناموفق بود: { $error }
 history-undo-history-for-this-page-was-discarded-the = تاریخچهٔ واگرد این صفحه دور انداخته شد: صفحه پس از آن ویرایش‌ها دوباره بارگذاری شده است
 history-redo-skipped-a-block-with-the-same-id = ازنو رد شد: اکنون بلوکی با همان شناسه وجود دارد
 favorites-could-not-read-the-favorites-page = صفحهٔ برگزیده‌های «{ $page }» خوانده نشد: { $error }
-favorites-recovered-the-favorites-page-from-an-interrupted-save = صفحهٔ برگزیده‌های «{ $name }» از ذخیرهٔ ناتمام بازیابی شد؛ آخرین تغییرتان را تکرار کنید.
 filedrop-drop-a-file-onto-a-block-to-insert = برای درج، فایل را روی یک بلوک رها کنید.
 filedrop-has-cells-csv-tsv-drops-are-limited-to = «{ $fileName }» { $cells } خانه دارد؛ رها کردن CSV/TSV به { $cellLimit } محدود است.
 filedrop-dropped-files-could-not-be-inserted-at-this = فایل‌های رهاشده در این عمق طرح درج نشدند.

@@ -72,6 +72,7 @@ import { copyTargetBlockRefs, duplicateTargetBlocks, insertChildIntoTarget, merg
 import { dispatchFocusedEditorCommand } from "./editorCommandBridge";
 import { installPlainPasteMenu } from "./editor/plainPasteMenu";
 import { goHome } from "./homePage";
+import { favoritesPageShown, writeFavoritesToConfig } from "./favorites";
 import { pluginManager } from "./plugins/manager";
 import { bindPluginBlockSnapshot, capturePluginGraphOwner, isPluginGraphOwnerCurrent, type OwnedPluginBlockSnapshot } from "./plugins/ownership";
 
@@ -477,6 +478,7 @@ const COMMANDS: CommandDef[] = [
   { id: "editor/merge-selected-blocks", binding: "", label: msg("command-editor-merge-selected-blocks"), scope: "global", run: () => { mergeSelectedBlocks(); }, global: true },
   // GH #918: the block context menu's Remove author. Always listed; with no authored block it says so.
   { id: "editor/remove-author", binding: "", label: msg("command-editor-remove-author"), scope: "global", run: () => removeAuthor(), global: true },
+  { id: "favorites/write-to-config", binding: "", label: msg("command-favorites-write-to-config"), scope: "global", run: () => void writeFavoritesToConfig(), available: favoritesPageShown, global: true },
   { id: "editor/select-embedding-block", binding: "", label: msg("command-editor-select-embedding-block"), scope: "global", run: () => { dispatchFocusedEditorCommand("editor/select-embedding-block"); }, global: true },
   { id: "editor/collapse-children", binding: "", label: msg("command-editor-collapse-children"), scope: "global", run: () => { setTargetChildrenCollapsed(true); }, global: true },
   { id: "editor/expand-children", binding: "", label: msg("command-editor-expand-children"), scope: "global", run: () => { setTargetChildrenCollapsed(false); }, global: true },

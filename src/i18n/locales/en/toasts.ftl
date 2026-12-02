@@ -251,7 +251,11 @@ history-redo-skipped-a-block-with-the-same-id = Redo skipped: a block with the s
 # $error is an untranslated diagnostic from the operating system or backend.
 favorites-could-not-read-the-favorites-page = Could not read the Favorites page "{ $page }": { $error }
 
-favorites-recovered-the-favorites-page-from-an-interrupted-save = Recovered the Favorites page "{ $name }" from an interrupted save; repeat your last change.
+# $count (number): how many page favorites the Favorites page lists.
+favorites-write-to-config-confirm = Replace config.edn's favorites with the { $count } pages the Favorites page lists, in order? Groups and block favorites are left out.
+
+# $count (number): how many page favorites were written.
+favorites-written-to-config = Wrote { $count } favorites to config.edn.
 
 filedrop-drop-a-file-onto-a-block-to-insert = Drop a file onto a block to insert it.
 

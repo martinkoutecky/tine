@@ -12,7 +12,7 @@ import { applyChangeSummary } from "./changeSummary";
 import {
   addFavoriteGroup, deleteFavoriteGroup, favorites, favoritesLayout, moveFavoriteRow,
   renameFavoriteGroup, seedFavorites, setFavoriteRowCollapsed, toggleFavorite,
-  favoriteBlock, isFavoriteBlock, adoptRenamedFavorites,
+  favoriteBlock, isFavoriteBlock, adoptRenamedFavorites, favoritesPublished, writeFavoritesToConfig,
 } from "./favorites";
 import { ensurePageLoaded } from "./document";
 import { layoutToMarkdown } from "./favoritesLayout";
@@ -119,13 +119,13 @@ describe("favorites arrangement page", () => {
     expect(writes).toEqual([]);
     addFavoriteGroup("Home");
     await settle();
-    expect(config.names).toEqual(["A"]);
+    expect(writes.some((w) => w.startsWith("config:"))).toBe(false);
     expect(shape(disk.get("Favorites")!).text).toContain(`((${uuid}))`);
     disk.set("Favorites", { pre_block: "tine/favorites:: true", blocks: [b("[[A]]")], rev: 3 });
     bumpDataRev(); await settle();
     expect(favoritesLayout().some(node => node.blockId)).toBe(false);
   });
-  it("a flat list never grows a page; the first label creates it, page first, then config", async () => {
+  it("a flat list never grows a page; the first label creates it, its name recorded first, then the page", async () => {
     toggleFavorite("A");
     toggleFavorite("B");
     await settle();
@@ -134,7 +134,7 @@ describe("favorites arrangement page", () => {
     addFavoriteGroup();
     await settle();
     expect(shape(disk.get("Favorites")!)).toEqual({ pre: "tine.favorites:: true", text: "- [[A]]\n- [[B]]\n- New group\n" });
-    expect(writes.slice(2)).toEqual(["page:Favorites:create-page", "config:A|B:Favorites"]);
+    expect(writes.slice(2)).toEqual(["config:A|B:Favorites", "page:Favorites:create-page"]);
     expect(config).toEqual({ names: ["A", "B"], page: "Favorites" });
   });
 
@@ -146,7 +146,8 @@ describe("favorites arrangement page", () => {
     moveFavoriteRow([0], [2], 0); // A into Work
     await settle();
     expect(md()).toBe("- [[B]]\n- Work\n\t- [[A]]\n");
-    expect(config.names).toEqual(["B", "A"]);
+    expect(favorites().map((f) => f.name)).toEqual(["B", "A"]);
+    expect(config.names).toEqual(["A", "B"]); // the page decides; config.edn keeps its list
     addFavoriteGroup("Work");
     renameFavoriteGroup([1], "work");
     await settle();
@@ -187,15 +188,15 @@ describe("favorites arrangement page", () => {
     expect(shape(disk.get("Favorites 2")!).text).toBe("- [[A]]\n- Work\n");
   });
 
-  it("opens with config.edn membership over the page, writing nothing", async () => {
+  it("opens with the page's rows, config.edn's list set aside, writing nothing", async () => {
     disk.set("Favs", { pre_block: "tine/favorites:: true", blocks: [b("Work", [b("[[A]]"), b("[[Gone]]", [b("[[C]]")])])], rev: 3 });
     seedFavorites(["A", "C", "New"], "Favs");
     await settle();
-    expect(md()).toBe("- Work\n\t- [[A]]\n\t- [[C]]\n- [[New]]\n");
+    expect(md()).toBe("- Work\n\t- [[A]]\n\t- [[Gone]]\n\t\t- [[C]]\n");
     expect(writes).toEqual([]);
   });
 
-  it("adopts an edit to the page as membership, without writing the page back", async () => {
+  it("shows an edit to the page and writes nothing", async () => {
     disk.set("Favs", { pre_block: "tine/favorites:: true", blocks: [b("[[A]]"), b("[[B]]")], rev: 1 });
     seedFavorites(["A", "B"], "Favs");
     await settle();
@@ -203,10 +204,10 @@ describe("favorites arrangement page", () => {
     bumpDataRev();
     await settle();
     expect(md()).toBe("- Work\n\t- [[B]]\n- [[D]]\n");
-    expect(writes).toEqual(["config:B|D:Favs"]);
+    expect(writes).toEqual([]);
     bumpDataRev(); // an unrelated save: the page is unchanged, nothing happens
     await settle();
-    expect(writes).toHaveLength(1);
+    expect(writes).toEqual([]);
   });
 
   it("the parser decides which bullets are favorites (OG-C5 L12 I-12)", async () => {
@@ -221,7 +222,7 @@ describe("favorites arrangement page", () => {
     bumpDataRev();
     await settle();
     expect(favorites().map((f) => f.name)).toEqual(["A", "a]b", "C"]);
-    expect(config.names).toEqual(["A", "a]b", "C"]);
+    expect(writes).toEqual([]);
     disk.set("Org Favs", { pre_block: "#+tine/favorites: true", format: "org", rev: 1,
       blocks: [b("[[D]]"), b("[[file:../pages/e.org]]"), b("[[D][Label]]")] });
     seedFavorites(["D"], "Org Favs");
@@ -242,53 +243,118 @@ describe("favorites arrangement page", () => {
     expect(toasts().some((t) => t.kind === "error")).toBe(true);
   });
 
-  it("kill-and-reopen between the page write and the config write: the next edit recovers the orphan instead of overwriting it", async () => {
-    toggleFavorite("A");
-    toggleFavorite("B");
-    await settle();
-    vi.spyOn(backend(), "setFavorites").mockRejectedValueOnce(new Error("killed"));
-    addFavoriteGroup("Kept"); // page written, then the process dies
-    await settle();
-    expect(config).toEqual({ names: ["A", "B"], page: null }); // config never saw the page
-    expect(shape(disk.get("Favorites")!).text).toBe("- [[A]]\n- [[B]]\n- Kept\n");
-    config.names = ["A"]; // meanwhile Logseq unstarred B: config stays authoritative for membership
+  it("a save stopped after recording the page name leaves config.edn's list in charge; the next grouped edit creates the page there", async () => {
+    // What an interrupted first grouped save leaves: the name is recorded, the page was never written.
+    config = { names: ["A", "B"], page: "Favorites" };
     seedFavorites(config.names, config.page); // reopen
     await settle();
-    expect(md()).toBe("- [[A]]\n");
-    setToasts([]);
-    addFavoriteGroup("Work"); // a later grouped edit finds the orphan
+    expect(md()).toBe("- [[A]]\n- [[B]]\n");
+    toggleFavorite("C"); // still config.edn's list: no page is created for a star
     await settle();
+    expect(disk.has("Favorites")).toBe(false);
+    expect(config).toEqual({ names: ["A", "B", "C"], page: "Favorites" });
+    addFavoriteGroup("Work");
     await settle();
-    expect(toasts().some((t) => t.message.includes("Recovered the Favorites page"))).toBe(true);
-    expect(md()).toBe("- [[A]]\n- Kept\n"); // the orphan's arrangement, config's membership
-    expect(config).toEqual({ names: ["A"], page: "Favorites" });
-    expect(shape(disk.get("Favorites")!).text).toBe("- [[A]]\n- Kept\n");
+    expect(shape(disk.get("Favorites")!).text).toBe("- [[A]]\n- [[B]]\n- [[C]]\n- Work\n");
     expect(disk.has("Favorites 2")).toBe(false);
-    addFavoriteGroup("Work"); // repeating the change now lands over the recovered page
-    await settle();
-    expect(shape(disk.get("Favorites")!).text).toBe("- [[A]]\n- Kept\n- Work\n");
+    expect(toasts()).toEqual([]);
   });
 
-  it("an orphan recovery scheduled in one graph never lands in the next one (OG-C5 L12, I-20)", async () => {
-    toggleFavorite("A");
+  it("a marked page config.edn does not name is left alone; the first grouped edit takes the next free name", async () => {
+    disk.set("Favorites", { pre_block: "tine.favorites:: true", blocks: [b("[[A]]"), b("Kept")], rev: 1 });
+    seedFavorites(["A"]);
     await settle();
-    vi.spyOn(backend(), "setFavorites").mockRejectedValueOnce(new Error("killed"));
-    addFavoriteGroup("Kept"); // page written, config never saw it
+    addFavoriteGroup("Work");
     await settle();
-    seedFavorites(config.names, config.page); // reopen with the orphan on disk
+    expect(shape(disk.get("Favorites")!).text).toBe("- [[A]]\n- Kept\n");
+    expect(config).toEqual({ names: ["A"], page: "Favorites 2" });
+    expect(shape(disk.get("Favorites 2")!).text).toBe("- [[A]]\n- Work\n");
+    expect(toasts()).toEqual([]);
+  });
+
+  it("while the page exists, a star writes only the page and a config.edn change shows nothing new", async () => {
+    disk.set("Favs", { pre_block: "tine.favorites:: true", blocks: [b("[[A]]"), b("G")], rev: 1 });
+    config = { names: ["A"], page: "Favs" };
+    seedFavorites(config.names, config.page);
     await settle();
-    setToasts([]);
-    addFavoriteGroup("Work"); // finds the orphan and schedules its recovery
-    for (let i = 0; i < 60 && !toasts().length; i++) await Promise.resolve();
-    expect(toasts().some((t) => t.message.includes("Recovered the Favorites page"))).toBe(true);
-    // The next graph binds before the scheduled recovery runs.
-    disk.set("Other", { pre_block: "tine/favorites:: true", blocks: [b("[[X]]"), b("[[Y]]")], rev: 1 });
-    writes = [];
-    seedFavorites(["X"], "Other");
+    toggleFavorite("B");
     await settle();
+    expect(writes).toEqual(["page:Favs:replace-page"]);
+    expect(config.names).toEqual(["A"]);
+    favoritesPublished(["A", "Z"], "Favs"); // an outside edit of :favorites
     await settle();
-    expect(writes).toEqual([]);
-    expect(md()).toBe("- [[X]]\n");
+    expect(md()).toBe("- [[A]]\n- G\n- [[B]]\n");
+    expect(writes).toHaveLength(1);
+    moveFavoriteRow([0], [], 0); // dropped where it was
+    await settle();
+    expect(writes).toHaveLength(1);
+    adoptRenamedFavorites({ names: ["A"], page: null }); // the setting removed: config.edn's list again
+    toggleFavorite("D");
+    await settle();
+    expect(config.names).toEqual(["A", "D"]);
+  });
+
+  it("a star whose save finds the page deleted before Tine noticed, and an export confirmed after Tine saw the page change, write nothing to config.edn", async () => {
+    disk.set("Favs", { pre_block: "tine.favorites:: true", blocks: [b("[[A]]")], rev: 1 });
+    config = { names: ["A", "C"], page: "Favs" };
+    seedFavorites(config.names, config.page);
+    await settle();
+    disk.delete("Favs"); // not yet noticed
+    toggleFavorite("B");
+    await settle();
+    expect(config.names).toEqual(["A", "C"]);
+    expect(md()).toBe("- [[A]]\n- [[C]]\n");
+    disk.set("Favs", { pre_block: "tine.favorites:: true", blocks: [b("[[A]]"), b("[[B]]")], rev: 1 });
+    bumpDataRev();
+    await settle();
+    let answer: (ok: boolean) => void = () => {};
+    vi.spyOn(backend(), "confirm").mockReturnValueOnce(new Promise((resolve) => { answer = resolve; }));
+    const done = writeFavoritesToConfig();
+    disk.set("Favs", { pre_block: "tine.favorites:: true", blocks: [b("[[B]]")], rev: 2 });
+    bumpDataRev();
+    await settle();
+    answer(true);
+    await done;
+    expect(config.names).toEqual(["A", "C"]);
+  });
+
+  it("deleting the page returns to config.edn's list", async () => {
+    disk.set("Favs", { pre_block: "tine.favorites:: true", blocks: [b("[[A]]"), b("G")], rev: 1 });
+    config = { names: ["A", "C"], page: "Favs" };
+    seedFavorites(config.names, config.page);
+    await settle();
+    expect(md()).toBe("- [[A]]\n- G\n");
+    disk.delete("Favs");
+    bumpDataRev();
+    await settle();
+    expect(md()).toBe("- [[A]]\n- [[C]]\n");
+    toggleFavorite("B");
+    await settle();
+    expect(disk.has("Favs")).toBe(false);
+    expect(config).toEqual({ names: ["A", "C", "B"], page: "Favs" });
+    addFavoriteGroup("H"); // the page again, from that list
+    await settle();
+    disk.delete("Favs");
+    bumpDataRev();
+    await settle();
+    expect(md()).toBe("- [[A]]\n- [[C]]\n- [[B]]\n");
+  });
+
+  it("Write favorites to config.edn copies the page's page links in order, without groups or block rows", async () => {
+    const uuid = "57000000-0000-4000-8000-000000000002";
+    disk.set("Favs", { pre_block: "tine.favorites:: true", blocks: [b("Work", [b("[[B]]"), b(`((${uuid}))`)]), b("[[A]]")], rev: 1 });
+    config = { names: ["Z"], page: "Favs" };
+    seedFavorites(config.names, config.page);
+    await settle();
+    const confirm = vi.spyOn(backend(), "confirm").mockResolvedValueOnce(false);
+    await writeFavoritesToConfig();
+    expect(config.names).toEqual(["Z"]);
+    confirm.mockResolvedValueOnce(true);
+    await writeFavoritesToConfig();
+    await settle();
+    expect(config).toEqual({ names: ["B", "A"], page: "Favs" });
+    expect(shape(disk.get("Favs")!).text).toBe(`- Work\n\t- [[B]]\n\t- ((${uuid}))\n- [[A]]\n`);
+    expect(toasts().some((t) => t.kind === "success")).toBe(true);
   });
 
   it("an older page read that lands after a newer one is dropped (I-20)", async () => {
@@ -320,7 +386,7 @@ describe("favorites arrangement page", () => {
     getPage.mockImplementation(real);
     await settle();
     expect(favorites().map((f) => f.name)).toEqual(["A", "B", "C"]);
-    expect(config.names).toEqual(["A", "B", "C"]);
+    expect(config.names).toEqual(["A", "B"]); // the page decides; config.edn keeps the list it was created with
   });
 
   it("renaming the arrangement page moves :tine/favorites-page with it", async () => {

@@ -116,8 +116,9 @@ follows every admitted rename, also one whose page step changes no bytes (every
 site left unspellable); only a request for the page's own spelling skips it. A title:: change that renames a page moves
 both the same way, as the backend observes it (`follow_page_identity`: called by
 the window on an identity change, and by the CLI owner's page write). The rename
-report and the follow reply carry the new list; the window adopts it and never
-computes or writes favorites for a rename.
+report and the follow reply carry the new list; the window adopts it (and shows
+it while there is no Favorites page) and never computes or writes favorites for
+a rename.
 
 On graph open, a readable device-local session restores its tabs, histories,
 order, pins and active tab before any home landing. `:default-home` supplies
@@ -173,9 +174,13 @@ complete EDN read.
 
 ## 5. What this does not close
 
-`:favorites` is written wholesale from the list the frontend holds. Live
-reload shrinks, but does not close, the window in which a favorite added
-elsewhere is overwritten by the next star toggled in Tine (master §6).
+While the page `:tine/favorites-page` names exists, that page alone decides
+the favorites: Tine neither reads nor writes `:favorites` for it, except when
+the user runs **Write favorites to config.edn** (the page's page links, in
+order) and in a rename's config step (§2). Without the page, `:favorites` is
+written wholesale from the list the frontend holds. Live reload shrinks, but
+does not close, the window in which a favorite added elsewhere is overwritten
+by the next star toggled in Tine (master §6).
 
 A crash between a rename's last page step and its config step leaves home and
 favorites naming the old page; the user re-picks them. No page content is at

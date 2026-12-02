@@ -10,11 +10,11 @@ import { backend, type CustomCssChange, type GraphConfigChange } from "./backend
 import { captureBinding, bindingCurrent } from "./binding";
 import { bindingOwner, graphOwner, readOwned, writeOwned, type Owned, type Owner } from "./owned";
 import { setGraphMeta, bumpGraphEpoch, bumpPageInventoryRev, graphMeta, graphEpoch } from "./graphSession";
-import { applyTaskWorkflow, setRightSidebar, seedFavorites, favorites, pruneSidebarBlocks, refreshJournalConflicts, refreshSyncConflicts, clearRecent, graphTransitioning, setGraphTransitioning, followPagesInNavigation, resetLeftSidebarSections, closePageProps, setAudioPlayer } from "./ui";
+import { applyTaskWorkflow, setRightSidebar, seedFavorites, pruneSidebarBlocks, refreshJournalConflicts, refreshSyncConflicts, clearRecent, graphTransitioning, setGraphTransitioning, followPagesInNavigation, resetLeftSidebarSections, closePageProps, setAudioPlayer } from "./ui";
 import { dismissToast, pushToast } from "./toasts";
 import { restartTine } from "./update";
 import { bindHost, resetStore, flushAllUnsettled, createPage, journalTemplatePage, demoJournalPage, installRenameRefreshHandler, renamePageOnDisk, favoritesArrangementPage, favoritesArrangementBlocks, tryFreezeGraphRewrite } from "./document";
-import { installFavoritesPageDoor } from "./favorites";
+import { favoritesPublished, installFavoritesPageDoor } from "./favorites";
 import { clearAssetBlobCache } from "./assetCache";
 import {
   resetTabsToJournals, restoreSession, flushSession, resetPaneLayoutToSingle, removePageTargetAcrossPanes,
@@ -103,14 +103,8 @@ export function applyConfigDerivedState(meta: GraphMeta, previous: GraphMeta | n
   if (fileNameFormatMoved) setFileNameFormat(meta.file_name_format);
   setGraphMeta(meta);
   if (!previous || journalFormatsMoved || fileNameFormatMoved || previous.preferred_format !== meta.preferred_format) bumpGraphEpoch();
-  const incoming = meta.favorites ?? [];
-  const alreadyShown = previous !== null && previous.favorites_page === meta.favorites_page
-    && sameNames(favorites().map((item) => item.name), incoming);
-  if (!alreadyShown) seedFavorites(incoming, meta.favorites_page ?? null);
-}
-
-function sameNames(shown: string[], incoming: string[]): boolean {
-  return shown.length === incoming.length && shown.every((name, index) => name === incoming[index]);
+  if (previous) favoritesPublished(meta.favorites ?? [], meta.favorites_page ?? null);
+  else seedFavorites(meta.favorites ?? [], meta.favorites_page ?? null);
 }
 
 /** Load a graph by path ("" → backend uses env/CLI). Updates meta, persists a
