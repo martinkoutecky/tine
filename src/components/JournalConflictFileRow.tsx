@@ -1,3 +1,4 @@
+import { imeOwnsKey } from "../shortcutKey";
 import { t } from "../i18n";
 import { DialogActions } from "./DialogActions";
 import { Show, createEffect, createSignal, onCleanup, type JSX } from "solid-js";
@@ -103,7 +104,7 @@ export function ConflictFileRow(props: {
             value={newName()}
             onInput={(e) => setNewName(e.currentTarget.value)}
             onKeyDown={(e) => {
-              if (e.isComposing || e.keyCode === 229) return;
+              if (imeOwnsKey(e)) return;
               if (e.key === "Enter") submitRename();
               else if (e.key === "Escape") setRenaming(false);
             }}

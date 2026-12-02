@@ -7,6 +7,7 @@ import { startEditing } from "../editorController";
 import { pasteAsLinkEdit } from "../blockRefActions";
 import { copyBlockLink } from "../components/blockLinkCopy";
 import { shortcutKey } from "../shortcutKey";
+import type { EditorOriginalKey } from "../ctrlArrowAlias";
 import { graphOwner, readOwned } from "../owned";
 import { reportUiFailure } from "../uiFailure";
 import { msg } from "../i18n";
@@ -102,7 +103,7 @@ export function cm6Clipboard(ctx: ClipboardContext) {
       ctx.commit(v.state.doc.toString()); void copyBlockLink(ctx.id, "embed"); return true;
     },
   });
-  const keydown = (e: KeyboardEvent, v: EditorView) => {
+  const keydown = (e: EditorOriginalKey, v: EditorView) => {
     if (plainPaste.keydown(e, () => capturePlainPaste(v))) return e.defaultPrevented;
     if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && shortcutKey(e) === "c" && v.state.selection.main.empty) {
       ctx.commit(v.state.doc.toString()); void copyBlockLink(ctx.id, "ref"); return true;

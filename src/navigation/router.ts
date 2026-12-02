@@ -114,7 +114,6 @@ export interface PaneRouter {
   updateActivePdfViewState(state: { page?: number; scale?: number }): void;
   /** Close the reader tab, returning through history or Journals if needed. */
   closePdf(): Promise<boolean>;
-  openQueryInNewTab(source: string, presentation?: QueryPresentation, foreground?: boolean): QueryRoute;
   updateActiveQuery(patch: QueryRoutePatch): void;
   settleActiveBlock(): void;
   replaceActiveRoute(route: Route): void;
@@ -219,6 +218,18 @@ function sameNavigationRoute(a: Route, b: Route): boolean {
   };
   const path = physicalPath(a);
   return path !== undefined && path === physicalPath(b);
+}
+
+type ReuseTarget = Route | { pdfFile: string } | { notesPage: string };
+
+/** Find the first reusable current entry in strip order. Cost is O(tabs), with no I/O. */
+export function reusableTab(tabs: readonly Tab[], target: ReuseTarget): Tab | undefined {
+  return tabs.find((tab) => {
+    const route = tabRoute(tab);
+    if ("pdfFile" in target) return route.kind === "pdf" && route.filename === target.pdfFile;
+    if ("notesPage" in target) return route.kind === "page" && route.pageKind === "page" && route.name === target.notesPage;
+    return sameNavigationRoute(route, target);
+  });
 }
 
 const CLOSED_CAP = 10;
@@ -536,7 +547,7 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
     rememberScroll(); // capture where we are before leaving this entry
     const active = activeTab();
     if (opts.sticky && navReuseTabs()) {
-      const existing = tabs().find((t) => sameNavigationRoute(tabRoute(t), r));
+      const existing = reusableTab(tabs(), r);
       if (existing) {
         if (existing.id !== active.id) {
           setActiveTab(existing.id);
@@ -611,16 +622,6 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
     }));
     activateCurrentRoute();
     persist();
-  }
-
-  function openQueryInNewTab(
-    source: string,
-    presentation: QueryPresentation = "search",
-    foreground = true
-  ): QueryRoute {
-    const queryRoute = makeQueryRoute(source, presentation);
-    openInNewTab(queryRoute, foreground);
-    return queryRoute;
   }
 
   function updateActiveQuery(
@@ -1102,7 +1103,6 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
     openRoute,
     updateActivePdfViewState,
     closePdf,
-    openQueryInNewTab,
     updateActiveQuery,
     settleActiveBlock,
     replaceActiveRoute,

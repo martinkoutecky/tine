@@ -18,6 +18,23 @@ use tine_ops::pages::{
 };
 use tine_store::Store;
 
+#[test]
+fn named_delete_and_rename_offers_use_the_shared_rewrite_target() {
+    let delete = include_str!("../src/pages_delete.rs");
+    let (page_offers, _) = include_str!("../src/pages_rename_offer.rs")
+        .split_once("\nfn day_move(")
+        .unwrap();
+    for (surface, source) in [
+        ("named delete", delete),
+        ("ordinary rename offers", page_offers),
+    ] {
+        assert!(
+            source.contains("rewrite_target(") && !source.contains("existing("),
+            "{surface} must get its file from rewrite_target"
+        );
+    }
+}
+
 fn fixture(label: &str, files: &[(&str, &str)]) -> (PathBuf, Arc<Store>) {
     let root = crate::test_support::fresh_dir(&format!("tine-cm-helpers-{label}-"));
     for dir in ["pages", "journals", "assets", "logseq"] {

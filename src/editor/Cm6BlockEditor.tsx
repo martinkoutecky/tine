@@ -3,7 +3,8 @@ import { createEffect, createMemo, createSignal, For, Show, getOwner, onCleanup,
 import { Annotation, Compartment, EditorSelection, EditorState, StateEffect, StateField, type Transaction } from "@codemirror/state";
 import { Decoration, EditorView, ViewPlugin, keymap, type DecorationSet, type ViewUpdate } from "@codemirror/view";
 import { cursorLineDown, cursorLineUp, defaultKeymap } from "@codemirror/commands";
-import { ctrlArrowAlias } from "../ctrlArrowAlias";
+import { editorKey } from "../ctrlArrowAlias";
+import { imeOwnsKey } from "../shortcutKey";
 import { depthOf, finishPageHeaderEdit, isBlockMoving, node, pageByName, type OutlineScope, type PendingEdit } from "../document";
 import { captureEditIntent, editingId, editingOwner, endEdit, noteSurfaceFocused, registerHistoryEditorTarget, takeCaretFor, takeHistoryEditorSelectionFor, type CaretPos } from "../editorController";
 import { focusMountedEditor } from "./surfaceFocus";
@@ -37,7 +38,7 @@ import { editorAssets } from "./editorAssets";
 import { cm6Completions } from "./cm6Completions";
 import { cm6Typing } from "./cm6Typing";
 import { offsetThroughRewrite } from "./caretThroughRewrite";
-import { editorCommandFor, isPermittedTabGesture, isWebviewReloadChord } from "../actions";
+import { isPermittedTabGesture, isWebviewReloadChord } from "../actions";
 import { spellcheckEnabled } from "../spellcheckSettings";
 import { documentHasFocus, isNodeValue } from "../windowRealm";
 import { nearestScrollableY } from "../components/blockParts";
@@ -190,7 +191,7 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
       if (calc !== null || p) showText(view, shown(), caret - (calc !== null ? text.indexOf("\n") + 1 : p!.open.length));
     },
   });
-  const typing = cm6Typing({ id: props.id, format, current, view: () => view, commit, projection,
+  const typing = cm6Typing({ id: props.id, format, sheet: !!cell, current, view: () => view, commit, projection,
     literal, scaffold: completion.scaffold, refresh: completion.refresh, pauseCompletion: completion.pause });
   const formatting = cm6Formatting({ ...props, format, current, commit, view: () => view,
     owner: cell && editsLikeOutline(cell) ? cellOwner(cell) : null,
@@ -332,7 +333,7 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
             .map(f => ({ from: f.openEnd, to: Math.min(f.closeStart, state.doc.length), lang: f.kind === "example" ? "" : f.lang }));
         }),
         decorations, glyphLayer, wrapping.of(!isCalc() && (!codeEditing() || codeWrapping()) ? EditorView.lineWrapping : []),
-        editability.of([EditorState.readOnly.of(!current()), EditorView.editable.of(current())]), completion.inputSelection, typing.filter,
+        editability.of([EditorState.readOnly.of(!current()), EditorView.editable.of(current())]), typing.filter,
         spellcheck.of(EditorView.contentAttributes.of({ spellcheck: String(spellcheckEnabled()) })),
         EditorView.editorAttributes.of({ "data-block-editor": "cm6" }),
         EditorView.contentAttributes.of({ "data-cm6-editor": props.id, "aria-label": "" }),
@@ -410,37 +411,33 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
     // belongs to the document, just like the mobile toolbar and textarea.
     const compositionKeys = (event: KeyboardEvent) => {
       if (!isNodeValue(event.target) || !view?.contentDOM.contains(event.target)) return;
-      if (!event.isComposing && event.keyCode !== 229) typing.beforeKey();
+      if (!imeOwnsKey(event)) typing.beforeKey();
       // composing becomes true only after the first DOM change; the public
       // compositionStarted also covers preedit before that first change.
       // Leave the native IME default action intact, but keep application and
       // CM keymaps out of both modern and legacy-229 composition key events.
-      if (event.isComposing || event.keyCode === 229 || typing.active()) {
-        event.stopImmediatePropagation();
-        return;
-      }
+      if (imeOwnsKey(event, typing.active())) event.stopImmediatePropagation();
     };
     const structuralKeys = (event: KeyboardEvent) => {
       if (!view || !view.contentDOM.contains(event.target as Node) || !current()
         || (event.target as Element | null)?.closest?.("button.code-language")
-        || event.isComposing || event.keyCode === 229 || typing.active()) return;
+        || imeOwnsKey(event, typing.active())) return;
       // Global capture (including transient/suspension ownership) runs first.
       // Tab and native reload chords are pre-cancelled there while their bound
       // editor commands still own dispatch. Transients stop propagation upstream.
-      if (event.defaultPrevented && !isPermittedTabGesture(event)
-        && !(isWebviewReloadChord(event) && editorCommandFor(event))) return;
+      const preCancelled = event.defaultPrevented && !isPermittedTabGesture(event);
+      if (preCancelled && !isWebviewReloadChord(event)) return;
+      const { original, navigation, command: id } = editorKey(event);
+      if (preCancelled && !id) return;
       // Run before CM's target handler: desktop WebKit suppresses its keymaps
       // just after compositionend, including an already committed plain Enter.
-      const id = editorCommandFor(event);
-      // GH #986: Ctrl+P / Ctrl+N are Up / Down, unless the user bound the chord to a command.
-      const arrow = id ? event : ctrlArrowAlias(event);
-      if (completion.keydown(arrow)) {
+      if (completion.keydown(navigation)) {
         event.preventDefault(); event.stopImmediatePropagation(); return;
       }
-      if (commentKey(event, props.id, () => view!.dispatch(view!.state.replaceSelection("\n"), { userEvent: "input" }), () => { commit(view!.state.doc.toString()); endEdit("page-navigation"); })) {
+      if (commentKey(original, props.id, () => view!.dispatch(view!.state.replaceSelection("\n"), { userEvent: "input" }), () => { commit(view!.state.doc.toString()); endEdit("page-navigation"); })) {
         event.stopImmediatePropagation(); return;
       }
-      const intent = captureKeyIntent(event, id, capture);
+      const intent = captureKeyIntent(original, id, capture);
       if (intent) {
         if (intent === "submit") submitCapture();
         else capture!.cancel();
@@ -455,11 +452,12 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
         }
       }
       const s = view.state.selection.main;
-      const leave = codeView.leaveRange(arrow, view.state.doc.toString(), s.from, s.to);
+      const leave = code() && codeView.leaveRange(navigation, view.state.doc.toString(), s.from, s.to);
       if (leave) showText(view, visible(), leave.anchor, leave.head);
       let handled: boolean;
       try {
-        handled = !!runGridOutline(cell, () => leave || clipboard.keydown(event, view!) || sheet?.keydown(arrow, view!) || id && command(id) || formatting.keydown(event) || structure.keydown(arrow, view!));
+        handled = !!runGridOutline(cell, () => leave || clipboard.keydown(original, view!) || sheet?.keydown(navigation, view!)
+          || id && command(id) || formatting.keydown(original, id) || structure.keydown(navigation, view!));
       } catch (error) {
         // A command that threw (a refused commit, a parser trap before the kernel answered) still
         // owns its key: CodeMirror's own binding would put the Enter or Tab into the text, and the

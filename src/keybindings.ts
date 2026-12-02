@@ -25,7 +25,7 @@ import { browserPlatform } from "./browserPlatform";
 
 import { openSwitcher, closeSwitcher, openCommandPalette, openDevtools, toggleTheme, toggleSidebar, openSettings, toggleHelpPopup, toggleRightSidebar, toggleWideMode, toggleDocumentMode, toggleFocusMode, toggleDimInactiveBlocks, focusMode, exitFocusMode, carryDays, showBrackets, changeShowBrackets, openPdfExport, dismissMobileDrawer } from "./ui";
 import {
-  current as currentRouter, open, pageTargetFromRoute, closePane, adjustPaneSize, focusPane, focusedPaneId,
+  current as currentRouter, makeQueryRoute, open, pageTargetFromRoute, closePane, adjustPaneSize, focusPane, focusedPaneId,
   layoutHasMultiplePanes, layoutPaneIds, layoutRoot, moveActiveTabInDirection, splitPane, splitPaneAtSeam,
   splitRootAtEdge, togglePaneMaximize,
 } from "./navigation";
@@ -384,7 +384,7 @@ const COMMANDS: CommandDef[] = [
   { id: "sidebar/shrink-width", paletteHidden: true, binding: "", label: msg("command-sidebar-shrink-width"), scope: "global", run: () => adjustSidebarWidth("left", false), global: true },
   { id: "right-sidebar/grow-width", paletteHidden: true, binding: "", label: msg("command-right-sidebar-grow-width"), scope: "global", run: () => adjustSidebarWidth("right", true), global: true },
   { id: "right-sidebar/shrink-width", paletteHidden: true, binding: "", label: msg("command-right-sidebar-shrink-width"), scope: "global", run: () => adjustSidebarWidth("right", false), global: true },
-  { id: "go/search-tab", binding: "", label: msg("command-go-search-tab"), scope: "global", run: () => { closeSwitcher(); currentRouter().openQueryInNewTab("", "search", true); }, global: true },
+  { id: "go/search-tab", binding: "", label: msg("command-go-search-tab"), scope: "global", run: () => { closeSwitcher(); open(makeQueryRoute(""), "tab"); }, global: true },
   { id: "pane/grow-width", paletteHidden: true, binding: "", label: msg("command-pane-grow-width"), scope: "global", run: () => { adjustPaneSize(focusedPaneId(), "width", true); }, global: true },
   { id: "pane/shrink-width", paletteHidden: true, binding: "", label: msg("command-pane-shrink-width"), scope: "global", run: () => { adjustPaneSize(focusedPaneId(), "width", false); }, global: true },
   { id: "pane/grow-height", paletteHidden: true, binding: "", label: msg("command-pane-grow-height"), scope: "global", run: () => { adjustPaneSize(focusedPaneId(), "height", true); }, global: true },

@@ -1,4 +1,5 @@
 import { EditorSelection } from "@codemirror/state";
+import type { EditorNavigationKey } from "../ctrlArrowAlias";
 import type { EditorView } from "@codemirror/view";
 import { node, setRaw } from "../document";
 import { startEditing } from "../editorController";
@@ -18,7 +19,7 @@ export function cm6SheetKeys(id: string, cell: SheetCellCtx, commit: (text: stri
   const initial = node(id).raw;
   const length = (key: string) => splitProps(node(key)?.raw ?? "", SHEET_CELL_HIDE).visible.length;
   const open = (key: string, offset: number) => startEditing(key, offset, cellOwner(cell));
-  const keydown = (e: KeyboardEvent, v: EditorView): boolean => {
+  const keydown = (e: EditorNavigationKey, v: EditorView): boolean => {
     const s = v.state.selection.main, raw = v.state.doc.toString();
     const plain = !e.ctrlKey && !e.metaKey && !e.altKey;
     if (editsLikeOutline(cell)) {

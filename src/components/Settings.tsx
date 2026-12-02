@@ -1,3 +1,4 @@
+import { imeOwnsKey } from "../shortcutKey";
 import { settings } from "./settingDefinitions";
 import { showRewriteRefusal } from "../renameRefusal";
 import { Rich } from "../i18n/Rich";
@@ -270,7 +271,7 @@ export function Settings(): JSX.Element {
     const onKey = (e: KeyboardEvent) => {
       // Escape belongs to the one capture dispatcher.  It will dismiss this
       // recording rung before the lower Settings/modal ladder.
-      if (e.key === "Escape" || e.isComposing || e.keyCode === 229) return;
+      if (e.key === "Escape" || imeOwnsKey(e)) return;
       e.preventDefault();
       e.stopPropagation();
       const b = eventToBindingString(e);
@@ -325,7 +326,7 @@ export function Settings(): JSX.Element {
                 value={settingsQuery()}
                 onInput={(event) => { setRevealedQuery(""); setSettingsQuery(event.currentTarget.value); }}
                 onKeyDown={(event) => {
-                  if (event.isComposing || event.keyCode === 229) return;
+                  if (imeOwnsKey(event)) return;
                   if (event.key === "Escape" && settingsQuery()) {
                     event.preventDefault();
                     setSettingsQuery("");
@@ -492,7 +493,7 @@ function AdvancedSection(props: { tab: SettingsTabId; forceOpen: boolean; childr
         aria-expanded={expanded()}
         onClick={toggle}
         onKeyDown={(event) => {
-          if (event.isComposing || event.keyCode === 229) return;
+          if (imeOwnsKey(event)) return;
           if (event.key === "Escape" && open() && !props.forceOpen) {
             event.preventDefault();
             setOpen(false);
