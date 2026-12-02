@@ -1,6 +1,5 @@
 EditorGate
 cm6EditorEnabled
-cm6EditorLoading
 initCm6EditorSetting
-preloadCm6Editor
+preloadChosenEditor  # why: the window-start load of the chosen engine; batch-weditor-E4
 setCm6EditorEnabled

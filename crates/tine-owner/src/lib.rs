@@ -10,9 +10,9 @@
 //! - `lease`: lock plus endpoint, kept with the host;
 //! - `client`: the command line's side (desktop only): discovery and handover.
 
-pub mod add;
+mod add;
 mod arena;
-pub mod claimants;
+mod claimants;
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 pub mod client;
 mod command_name;
@@ -25,7 +25,8 @@ pub mod lease;
 pub mod lock;
 pub mod namespace;
 pub mod op_counts;
-pub mod properties;
+pub mod pages;
+mod properties;
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 pub mod query_export;
 pub mod verbs;

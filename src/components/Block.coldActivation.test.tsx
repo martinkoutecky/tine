@@ -24,6 +24,7 @@ import { loadSingle } from "../document/workingSet";
 import { endEdit, noteSurfaceFocused, startEditing } from "../editorController";
 import { setCm6EditorEnabled } from "../editor/cm6Setting";
 import { editorIn } from "../tests/editorDriver";
+import { preloadChosenEditor } from "../editor";
 import { preloadCm6Editor } from "../editor/EditorGate";
 
 let dispose: (() => void) | undefined;
@@ -47,10 +48,13 @@ it("keeps cold typing, input-only Backspace and native caret movement across blo
     blocks: [...["typed", "deleted", "moved"], ...Array.from({ length: 1497 }, (_, i) => `filler-${i}`)]
       .map(id => ({ id, raw: "hello", collapsed: false, children: [] })) });
   const host = document.createElement("div"); document.body.append(host);
-  dispose = render(() => <>
-    <section data-main><SurfaceContext.Provider value="main"><For each={pageByName("Cold editor")?.roots}>{id => <Block id={id} />}</For></SurfaceContext.Provider></section>
-    <section data-sidebar><SurfaceContext.Provider value="sidebar"><For each={pageByName("Cold editor")?.roots}>{id => <Block id={id} />}</For></SurfaceContext.Provider></section>
-  </>, host);
+  dispose = render(() => {
+    preloadChosenEditor();
+    return <>
+      <section data-main><SurfaceContext.Provider value="main"><For each={pageByName("Cold editor")?.roots}>{id => <Block id={id} />}</For></SurfaceContext.Provider></section>
+      <section data-sidebar><SurfaceContext.Provider value="sidebar"><For each={pageByName("Cold editor")?.roots}>{id => <Block id={id} />}</For></SurfaceContext.Provider></section>
+    </>;
+  }, host);
   noteSurfaceFocused("main");
   startEditing("typed", 5);
   expect(editorIn(host).kind).toBe("textarea");

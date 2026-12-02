@@ -23,6 +23,7 @@ import { loadSingle } from "../document/workingSet";
 import { endEdit, startEditing } from "../editorController";
 import { setCm6EditorEnabled } from "../editor/cm6Setting";
 import { editorIn } from "../tests/editorDriver";
+import { preloadChosenEditor } from "../editor";
 import { preloadCm6Editor } from "../editor/EditorGate";
 
 let dispose: (() => void) | undefined;
@@ -38,7 +39,10 @@ it("reports a failed import once and preserves native caret edits, paste and sub
     blocks: [{ id: "failed", raw: "hello", collapsed: false, children: [] }] });
   setCm6EditorEnabled(true);
   const host = document.createElement("div"); document.body.append(host);
-  dispose = render(() => <Block id="failed" />, host);
+  dispose = render(() => {
+    preloadChosenEditor();
+    return <Block id="failed" />;
+  }, host);
   startEditing("failed", 2);
   await vi.waitFor(() => expect(chunk.reject).toBeDefined());
   const editor = editorIn(host);

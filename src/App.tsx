@@ -106,7 +106,7 @@ import { initAssetSettings } from "./assetSettings";
 import { initMediaEditorSettings } from "./mediaEditorSettings";
 import { initSpellcheckSettings } from "./spellcheckSettings";
 import { initLinkDefault } from "./editor/linkDefault";
-import { cm6EditorEnabled, cm6EditorLoading, initCm6EditorSetting, preloadCm6Editor } from "./editor";
+import { initCm6EditorSetting, preloadChosenEditor } from "./editor";
 import { initNoteLayoutSetting } from "./noteLayoutSetting";
 import { rootIsRtl } from "./render/textDirection";
 import { initDebug, dbg, recordDiagnostic, recordSessionActive } from "./debug";
@@ -924,9 +924,7 @@ export function App(): JSX.Element {
   // Load the `[[`/`#` autocomplete default-action preference (link-first vs create).
   onMount(() => void initLinkDefault());
   onMount(() => void initCm6EditorSetting());
-  createEffect(() => {
-    if (!cm6EditorLoading() && cm6EditorEnabled()) void preloadCm6Editor();
-  });
+  preloadChosenEditor();
   onMount(initNoteLayoutSetting);
 
   // Android/iOS WebViews otherwise navigate raw target=_blank links in-app.

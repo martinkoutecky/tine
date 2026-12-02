@@ -5,7 +5,7 @@
 //! owner; it never opens a page host of its own. The protocol itself (key,
 //! lock, frames, endpoint, lease, client) is `tine_owner`; here:
 //!
-//! - `verbs` dispatches to the crate's verbs or the app's page and run verbs.
+//! - `tine_owner::verbs` answers every shared CLI verb through the binding.
 //! - `serve` and `terminal`: the command line's side (desktop only): the
 //!   headless owner and the read commands.
 
@@ -13,7 +13,10 @@ use std::path::Path;
 use std::sync::Arc;
 
 use serde_json::Value;
+use tine_core::model::PageKind;
+use tine_graph_features::pages::RenameReport;
 use tine_owner::lease::{Claimed, Lease};
+use tine_owner::verbs::RunVerb;
 use tine_owner::wire::{Drafts, ErrorBody, Request};
 use tine_owner::OwnerError;
 use tine_store::{PageHost, PageId};
@@ -27,13 +30,11 @@ pub(crate) mod git_run;
 pub(crate) mod git_stale_lock;
 pub(crate) mod git_sync;
 pub(crate) mod git_sync_cycle;
-mod pages;
 pub(crate) mod seen;
 #[cfg(desktop)]
 pub(crate) mod serve;
 #[cfg(desktop)]
 pub(crate) mod terminal;
-pub(crate) mod verbs;
 pub(crate) mod window;
 
 // Both exercise `serve`, `client` and `terminal`, which are desktop only.
@@ -45,7 +46,7 @@ mod owner_tests;
 /// The app lease's requests reach the slot holding the host now.
 impl tine_owner::Answer for GraphSlot {
     fn answer_verb(&self, request: &Request) -> Result<Value, ErrorBody> {
-        verbs::answer_verb(self, request)
+        tine_owner::verbs::answer_owner_verb(self, request)
     }
 }
 
@@ -111,6 +112,42 @@ impl tine_owner::verbs::Binding for GraphSlot {
 
     fn log(&self) -> tine_owner::verbs::Log {
         debug_log
+    }
+
+    fn in_run(
+        &self,
+        args: &Value,
+        subject: &str,
+        verb: impl FnOnce() -> Result<Value, ErrorBody>,
+    ) -> Result<Value, ErrorBody> {
+        git_run::write_in_run(self, args, subject, verb)
+    }
+
+    fn run_verb(&self, verb: RunVerb, args: &Value) -> Result<Value, ErrorBody> {
+        match verb {
+            RunVerb::Begin => git_run::run_begin(self),
+            RunVerb::Show => git_run::run_show(self, args),
+            RunVerb::End => git_run::serialized(|| git_run::run_end(self, args)),
+            RunVerb::Revert => git_run::serialized(|| git_run::run_revert(self, args)),
+        }
+    }
+
+    fn renamed(
+        &self,
+        old: &str,
+        new: &str,
+        path: Option<&str>,
+        kind: PageKind,
+        report: &RenameReport,
+    ) {
+        if let Some(window) = self.window.get() {
+            window.renamed(old, new, path, kind, report);
+        }
+    }
+
+    #[cfg(desktop)]
+    fn export_bundle(&self) -> Vec<(String, Vec<u8>)> {
+        crate::cli::bundle()
     }
 }
 
