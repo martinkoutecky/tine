@@ -406,7 +406,7 @@ describe("right-sidebar item title follows the gesture contract (GH #207)", () =
     });
     vi.spyOn(backend(), "getBacklinks").mockResolvedValue([]);
     vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue([]);
-    vi.spyOn(backend(), "getBlockRefCounts").mockResolvedValue({});
+    vi.spyOn(backend(), "getBlockRefCounts").mockResolvedValue({ rev: "0", counts: {} });
     applySidebarSession({ right: true, items: [{ kind: "page", name: "Twin", pageKind: "page" }] });
     const m = mount(() => <RightSidebar />);
     try {

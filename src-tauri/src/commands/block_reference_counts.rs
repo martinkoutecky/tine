@@ -1,18 +1,17 @@
 use super::{off_ui_slot_read, Publication};
 use crate::state::{slot_for_context, GraphContext, GraphSlot};
-use std::{collections::HashMap, sync::Arc};
-use tine_graph_features::graph_read_wire;
+use std::sync::Arc;
+use tine_graph_features::graph_read_wire::{self, BlockRefCounts};
 
-/// Counts of referrers by durable block ID over the whole graph, fetched once
-/// per binding for badges and edits that depend on those counts.
+/// Counts of referrers by durable block ID over the whole graph, and the
+/// publication they were read at, fetched once per binding for badges and
+/// edits that depend on those counts.
 #[tauri::command]
-pub(crate) async fn block_ref_counts(
-    state: GraphContext<'_>,
-) -> Result<Arc<HashMap<String, usize>>, String> {
+pub(crate) async fn block_ref_counts(state: GraphContext<'_>) -> Result<BlockRefCounts, String> {
     counts_for_slot(slot_for_context(&state)?).await
 }
 
-async fn counts_for_slot(slot: Arc<GraphSlot>) -> Result<Arc<HashMap<String, usize>>, String> {
+async fn counts_for_slot(slot: Arc<GraphSlot>) -> Result<BlockRefCounts, String> {
     off_ui_slot_read(slot, Publication::Ready, |_, view| {
         Ok(graph_read_wire::block_ref_counts(&view))
     })

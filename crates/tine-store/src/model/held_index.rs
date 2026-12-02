@@ -349,7 +349,7 @@ mod tests {
         "now",
         "page_writer_wait",
         "elapsed",
-        "cache_generation",
+        "model_mark",
         "page_spot",
         // GH #863: the target check, and a held page's wait for its owner's
         // observation; their bodies are checked for content reads below.

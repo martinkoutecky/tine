@@ -158,7 +158,7 @@ pub(super) fn index(store: &Store, publication: &Publication) -> Indexing {
         store.watch.reconcile_raced(&raced);
         return indexed;
     };
-    let before = graph.cache_generation();
+    let before = graph.model_mark();
     let entry = match &owned {
         Ok(entry) => entry.clone(),
         Err(()) => graph.transaction_publish_page_inner(
@@ -168,9 +168,7 @@ pub(super) fn index(store: &Store, publication: &Publication) -> Indexing {
             kind != ChangeKind::Modified,
         ),
     };
-    if graph.cache_generation() == before {
-        graph.transaction_bump_generation(&[&path]);
-    }
+    graph.publication_moved(before, || vec![path.clone()]);
     // Before the first view the launch pass reads every file and announces
     // what changed since open: an owner's first reading is no change (BqbeQ).
     // It defers as a publication does, which keeps a launch checkpoint declined.

@@ -40,7 +40,7 @@ beforeEach(async () => {
       ...disk.refs.map((n) => entry(n, "absent"))],
     unreadable: disk.unreadable.length ? [...disk.unreadable] : undefined,
   }));
-  vi.spyOn(backend(), "getBlockRefCounts").mockResolvedValue({});
+  vi.spyOn(backend(), "getBlockRefCounts").mockResolvedValue({ rev: "0", counts: {} });
   vi.spyOn(backend(), "pageModified").mockResolvedValue({ rev: "1", modified: [] });
   vi.spyOn(backend(), "pageBacklinkCounts").mockResolvedValue([[], [], "1"]);
   installPageIndex(); bumpGraphEpoch();
