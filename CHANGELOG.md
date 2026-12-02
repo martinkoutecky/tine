@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 ## [Unreleased]
 
 ### Changed
+- `tine page delete NAME` no longer deletes the page an alias names: a name only an alias declares is `not-found`. A name two files claim is refused `ambiguous` with the app's delete message, the files in path order.
 - Carrying unfinished tasks with their context keeps a journal day's page properties on the day and carries only the branches under them that hold open tasks.
 - A property value that starts or ends with a next-line character (U+0085) now keeps it, as Logseq does: a `public:: false` with a U+0085 before `false` no longer marks the page private (so publishing all pages includes it), a `title::` value led by U+0085 names the page with that character, and a `tine.exports:: true` marker with a U+0085 edge no longer marks the exports page (internal REG-PROP-VALUE-LEAD).
 - A page opened through an alias in a new tab or in the other pane is now named by the page, as a plain click already does.
