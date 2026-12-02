@@ -298,7 +298,7 @@ pub fn occurrence_constructions() -> usize {
 /// names folds to the same property key.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ReferenceTarget<'a> {
-    /// A normalized page key (`refs::page_key`).
+    /// A normalized page key (`tine_names::page_key`).
     PageKey(&'a str),
     /// A property-key fold (`doc::property_key_norm`) of a page name.
     PropertyKey(&'a str),
@@ -318,7 +318,7 @@ pub fn visit_reference_targets(
                 &crate::doc::property_key_norm(&reference.name),
             ));
     }
-    let key = refs::page_key(&reference.name);
+    let key = tine_names::page_key(&reference.name);
     let found = refs::namespace_refs(&key).any(|key| visit(ReferenceTarget::PageKey(key)));
     found
 }

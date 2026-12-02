@@ -1,7 +1,7 @@
 //! Re-share keeps the reviewed revision and membership in memory.
 use super::*;
 use std::collections::BTreeMap;
-use tine_core::refs::page_key;
+use tine_names::page_key;
 
 pub(super) struct UpdateReview {
     row: ShareRow,

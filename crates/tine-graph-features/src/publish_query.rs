@@ -25,8 +25,7 @@ use tine_core::query::wire_parse::{
     anchored_view, bind_current_page, parse_query_pair, QueryTextDialect,
 };
 use tine_core::query::{QueryResult, QueryRows};
-use tine_core::refs::page_key;
-use tine_names::PageKind;
+use tine_names::{page_key, PageKind};
 use tine_query::ir::ExecutionContext;
 use tine_store::io_error::store_error;
 use tine_store::{IrAnswer, IrRequest, PlanView, Store, WholeGraph};
@@ -638,7 +637,7 @@ pub(crate) fn planned_page_keys(
         .selected
         .pages
         .iter()
-        .map(|page| tine_core::refs::page_key(&page.name))
+        .map(|page| tine_names::page_key(&page.name))
         .collect())
 }
 
@@ -893,11 +892,11 @@ fn live(
     }
     corpus.pages.sort_by(|a, b| a.name.cmp(&b.name));
     let find = |wanted: &str| {
-        let wanted = tine_core::refs::page_key(wanted);
+        let wanted = tine_names::page_key(wanted);
         corpus
             .pages
             .iter()
-            .find(|p| tine_core::refs::page_key(&p.name) == wanted)
+            .find(|p| tine_names::page_key(&p.name) == wanted)
     };
     let home =
         match requested_home {

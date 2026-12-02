@@ -867,7 +867,7 @@ impl ReadSnapshot {
         let owners = self.alias_relation().owner_files(key);
         owners
             .flat_map(|path| index.get(path).into_iter().flatten())
-            .filter(|spelling| tine_core::refs::page_key(spelling) == key)
+            .filter(|spelling| tine_names::page_key(spelling) == key)
             .min()
             .cloned()
     }
@@ -1636,7 +1636,7 @@ impl ReadSnapshot {
     ) -> Option<String> {
         let title = self.config.journal_format().title(day);
         self.real_page_owners()
-            .opening_entry(&tine_core::refs::page_key(&title))
+            .opening_entry(&tine_names::page_key(&title))
             .filter(|entry| {
                 entry.kind == PageKind::Journal && entry.date_key == Some(day.ordinal_key())
             })
@@ -1933,7 +1933,7 @@ fn collect_document_referenced_names_with_baseline(
     let mut seen = HashMap::new();
     visit_document_referenced_names(doc, baseline, config, &mut |name| {
         if !name.is_empty() {
-            seen.entry(tine_core::refs::page_key(name))
+            seen.entry(tine_names::page_key(name))
                 .or_insert_with(|| name.to_owned());
         }
     });
@@ -3321,11 +3321,11 @@ impl Graph {
             return load(&entry);
         }
         if kind == PageKind::Page {
-            let tnorm = tine_core::refs::page_key(name);
+            let tnorm = tine_names::page_key(name);
             if let Some((_, canon)) = self
                 .page_aliases()
                 .into_iter()
-                .find(|(alias, _)| tine_core::refs::page_key(alias) == tnorm)
+                .find(|(alias, _)| tine_names::page_key(alias) == tnorm)
             {
                 if let Some(entry) = self.find_entry(&canon, kind) {
                     return load(&entry);
@@ -5883,8 +5883,8 @@ mod tests {
         let mut snapshot = published_snapshot(&store);
 
         let names = vec![
-            tine_core::refs::page_key("Target"),
-            tine_core::refs::page_key("Alias"),
+            tine_names::page_key("Target"),
+            tine_names::page_key("Alias"),
         ];
         let explicit = snapshot.reference_candidate_pages(&names, ReferenceKind::Explicit);
         assert!(explicit.indexed);
@@ -5896,7 +5896,7 @@ mod tests {
         // Non-ASCII names are filtered too (GH #623): the block signatures key
         // on the matcher's own folding, so "Café" prunes the unrelated pages.
         let unicode = snapshot
-            .reference_candidate_pages(&[tine_core::refs::page_key("Café")], ReferenceKind::Plain);
+            .reference_candidate_pages(&[tine_names::page_key("Café")], ReferenceKind::Plain);
         assert!(unicode.indexed);
         assert!(unicode.pages.len() < unicode.full_page_count);
         // A name with no key at all (a lone combining mark) cannot be
@@ -6075,7 +6075,7 @@ mod tests {
             crate::store::Store::open(&dir, crate::store::OpenOptions::default()).unwrap();
         let snapshot = published_snapshot(&store);
 
-        let names = vec![tine_core::refs::page_key("K")];
+        let names = vec![tine_names::page_key("K")];
         let candidates = snapshot.reference_candidate_pages(&names, ReferenceKind::Plain);
         assert!(candidates.indexed);
         assert!(candidate_paths(&candidates).contains(&"pages/Source.md".to_string()));
@@ -6109,7 +6109,7 @@ mod tests {
         let store = model_store(&dir);
         let snapshot = published_snapshot(&store);
         let build_ms = started.elapsed().as_millis();
-        let names = vec![tine_core::refs::page_key("Needle")];
+        let names = vec![tine_names::page_key("Needle")];
         let explicit = snapshot.reference_candidate_pages(&names, ReferenceKind::Explicit);
         let plain = snapshot.reference_candidate_pages(&names, ReferenceKind::Plain);
         let estimated_bytes = {

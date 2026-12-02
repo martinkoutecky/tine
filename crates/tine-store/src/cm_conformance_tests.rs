@@ -12,11 +12,10 @@ use std::fs;
 use std::path::Path;
 
 use serde_json::{json, Value};
-use tine_core::refs::page_key;
+use tine_names::{page_key, PageKind};
 
 use crate::query::document_alias_spellings;
 use crate::Store;
-use tine_names::PageKind;
 
 /// The store names the shared code uses (`super::store_crate` there).
 mod store_crate {

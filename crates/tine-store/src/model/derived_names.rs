@@ -323,7 +323,7 @@ impl Graph {
     }
 
     pub(crate) fn find_claimants(&self, name: &str, kind: PageKind) -> Vec<PageEntry> {
-        let key = (kind, tine_core::refs::page_key(name));
+        let key = (kind, tine_names::page_key(name));
         loop {
             let stamp = self.name_stamp();
             let gen = stamp.0;
@@ -429,7 +429,7 @@ impl Graph {
             let Some((g, index)) = cache.as_mut() else {
                 return;
             };
-            let key = claimant_key(&(entry.kind, tine_core::refs::page_key(&entry.name)));
+            let key = claimant_key(&(entry.kind, tine_names::page_key(&entry.name)));
             let known = (index.entries.get(&key)).is_some_and(|entries| {
                 entries.iter().any(|candidate| candidate.path == entry.path)
             });

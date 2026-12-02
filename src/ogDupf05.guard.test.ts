@@ -6,14 +6,14 @@ it("I-12: page keys and canonical group tokens have one native owner, shared wit
   const page = read("src/pageIdentity.ts");
   const group = read("src/query/queryViewProperties.ts");
   const wasm = read("crates/lsdoc-wasm/src/lib.rs");
-  expect(page, "I-12: use refs::page_key via page_identity_key; exemplar src/pageIdentity.ts").toContain("page_identity_key");
+  expect(page, "I-12: use tine_names::page_key via page_identity_key; exemplar src/pageIdentity.ts").toContain("page_identity_key");
   expect(page).not.toMatch(/\.trim\(|\.toLowerCase\(|\.normalize\(/);
   expect(group, "I-12: canonicalGroupField uses tine-query group_field.rs via WASM").toContain("canonical_group_field(value)");
   expect(group).not.toContain("QUERY_COLUMN_BUILTINS");
   expect(group).not.toContain('value.trim()');
-  expect(wasm).toContain('tine_core::refs::page_key(name)');
+  expect(wasm).toContain('tine_names::page_key(name)');
   expect(wasm).toContain('tine_core::query::view::canonical_group_token(value)');
-  expect(read("crates/tine-core/src/refs.rs")).toContain('pub use page_identity::page_key;');
+  expect(read("crates/tine-names/src/lib.rs")).toContain('pub use key_fold::{fold_file_name, page_key};');
   expect(read("crates/tine-query/src/view.rs")).toContain('group_field::canonical_group_token(value).map(Field::new)');
 });
 

@@ -56,7 +56,7 @@ impl Graph {
         if path.starts_with(self.journals_path()) {
             return false;
         }
-        if stem.is_some_and(|stem| tine_core::refs::page_key(&decode_page_name(stem, fmt)) == key) {
+        if stem.is_some_and(|stem| tine_names::page_key(&decode_page_name(stem, fmt)) == key) {
             return true;
         }
         if !matches!(kind, EntryKind::File) {
@@ -65,7 +65,7 @@ impl Graph {
             return false;
         }
         match effective_page_name(&self.source, &path, stem.unwrap_or(""), fmt) {
-            Ok(name) => tine_core::refs::page_key(&name) == key,
+            Ok(name) => tine_names::page_key(&name) == key,
             Err(error) if error.kind() == io::ErrorKind::NotFound => false,
             Err(error) if error.kind() == io::ErrorKind::InvalidData => {
                 let mut bytes = Vec::new();
@@ -74,9 +74,7 @@ impl Graph {
                         .take(PARSE_INPUT_MAX_BYTES)
                         .read_to_end(&mut bytes)
                 }) {
-                    Ok(_) => {
-                        tine_core::refs::page_key(&String::from_utf8_lossy(&bytes)).contains(key)
-                    }
+                    Ok(_) => tine_names::page_key(&String::from_utf8_lossy(&bytes)).contains(key),
                     Err(error) => error.kind() != io::ErrorKind::NotFound,
                 }
             }
@@ -92,7 +90,7 @@ pub(super) fn page_claimants(journals_dir: &str, entries: &[PageEntry]) -> Claim
     let mut claimants: HashMap<(PageKind, String), Vec<PageEntry>> = HashMap::new();
     for entry in entries {
         claimants
-            .entry((entry.kind, tine_core::refs::page_key(&entry.name)))
+            .entry((entry.kind, tine_names::page_key(&entry.name)))
             .or_default()
             .push(entry.clone());
     }
@@ -127,7 +125,7 @@ mod cold_index_tests {
         fs::write(dir.join("journals/2026_10_03.md"), b"- caf\xe9 Target\n").unwrap();
         let graph = Graph::open(&dir);
         let id = |rel: &str| tine_names::FileId::from(rel.to_string());
-        let key = tine_core::refs::page_key;
+        let key = tine_names::page_key;
         // Undecodable name: the folded bytes decide, and the file name counts.
         assert!(graph.unreadable_page_could_own(&id("pages/Bad.md"), &key("Target")));
         assert!(graph.unreadable_page_could_own(&id("pages/Bad.md"), &key("bad")));
@@ -584,8 +582,7 @@ impl Graph {
                 };
                 claimed.map(|entry| {
                     entry.is_some_and(|entry| {
-                        tine_core::refs::page_key(&entry.name)
-                            == tine_core::refs::page_key(&lookup.name)
+                        tine_names::page_key(&entry.name) == tine_names::page_key(&lookup.name)
                             && lookup.holds(&entry)
                     })
                 })

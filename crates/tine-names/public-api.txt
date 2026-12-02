@@ -146,5 +146,7 @@ pub fn tine_names::claimants(&tine_config::date::JournalFormat, &str, tine_names
 pub fn tine_names::compare_page_claimants(&str, &tine_names::PageEntry, &tine_names::PageEntry) -> core::cmp::Ordering
 pub fn tine_names::decode_page_name(&str, tine_config::FileNameFormat) -> alloc::string::String
 pub fn tine_names::encode_page_name(&str, tine_config::FileNameFormat) -> alloc::string::String
+pub fn tine_names::fold_file_name(&str) -> alloc::string::String
+pub fn tine_names::page_key(&str) -> alloc::string::String
 pub fn tine_names::proposed_day_file(&tine_config::Config, &tine_config::date::JournalFormat, tine_config::date::JournalDate) -> tine_names::PageId
 pub fn tine_names::proposed_file(&tine_config::Config, &tine_config::date::JournalFormat, &str, bool) -> tine_names::PageId

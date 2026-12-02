@@ -275,7 +275,7 @@ pub fn validate_legacy_document(document: &[u8]) -> io::Result<serde_json::Value
         .map(Vec::as_slice)
         .unwrap_or(&[]);
     if let Some(home) = pages.iter().find(|p| p["path"] == "") {
-        let key = tine_core::refs::page_key(home["name"].as_str().unwrap_or(""));
+        let key = tine_names::page_key(home["name"].as_str().unwrap_or(""));
         let names = pages
             .iter()
             .filter(|p| p["path"] != "")
@@ -290,7 +290,7 @@ pub fn validate_legacy_document(document: &[u8]) -> io::Result<serde_json::Value
             );
         if let Some(clash) = names
             .into_iter()
-            .find(|name| tine_core::refs::page_key(name) == key)
+            .find(|name| tine_names::page_key(name) == key)
         {
             return Err(refusal(format!(
                 "a shared page is already called \"{clash}\"; give the share another name"

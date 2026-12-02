@@ -668,7 +668,7 @@ fn doctor_report(path: &Path) -> Result<DoctorReport, String> {
     let mut identities: std::collections::BTreeMap<String, Vec<String>> = Default::default();
     for page in &corpus.pages {
         identities
-            .entry(tine_core::refs::page_key(&page.name))
+            .entry(tine_names::page_key(&page.name))
             .or_default()
             .push(String::from(page.id.clone()));
     }

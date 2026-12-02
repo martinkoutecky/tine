@@ -294,7 +294,7 @@ pub(crate) fn excerpt(document: &tine_core::doc::Document) -> String {
 
 fn entry_with(name: &str, excerpt: String) -> Entry {
     Entry {
-        id: tine_core::refs::page_key(name),
+        id: tine_names::page_key(name),
         title: name.to_owned(),
         excerpt,
         url: format!("tine://page/{}", encode_component(name)),
@@ -386,12 +386,12 @@ fn updates_for_change(store: &tine_store::Store, changed: Changed) -> Vec<Update
             Ok(Some(Some(read))) => {
                 // A former title can now resolve through an alias to the renamed
                 // page. Retire that former index identity before upserting.
-                if tine_core::refs::page_key(&name) != tine_core::refs::page_key(&read.doc.name) {
-                    ids.push(tine_core::refs::page_key(&name));
+                if tine_names::page_key(&name) != tine_names::page_key(&read.doc.name) {
+                    ids.push(tine_names::page_key(&name));
                 }
                 entries.push(entry_for_page(&read.doc));
             }
-            Ok(_) => ids.push(tine_core::refs::page_key(&name)),
+            Ok(_) => ids.push(tine_names::page_key(&name)),
             Err(error) => {
                 crate::debug::diag_private("spotlight-page-read-failed", &format!("{error:?}"))
             }
@@ -514,7 +514,7 @@ mod tests {
     fn an_entry_is_title_excerpt_and_the_open_page_route() {
         let doc = document("title:: ignored\n\n- \n- First **real** line\n  continues\n- second\n");
         let entry = entry("Über Plan/2026", &doc);
-        assert_eq!(entry.id, tine_core::refs::page_key("Über Plan/2026"));
+        assert_eq!(entry.id, tine_names::page_key("Über Plan/2026"));
         assert_eq!(entry.title, "Über Plan/2026");
         assert!(entry.excerpt.starts_with("First"), "{:?}", entry.excerpt);
         assert!(!entry.excerpt.contains('\n'));

@@ -87,8 +87,8 @@ fn required(filter: &Filter, anchor: Anchor) -> Option<Req> {
 fn name_keys(name: &str, format: &JournalFormat) -> impl Iterator<Item = String> {
     let journal = eval::reference_day(name, format)
         .and(format.parse(name))
-        .map(|day| refs::page_key(&format.title(day)));
-    std::iter::once(refs::page_key(name)).chain(journal)
+        .map(|day| tine_names::page_key(&format.title(day)));
+    std::iter::once(tine_names::page_key(name)).chain(journal)
 }
 
 /// The page keys a fileless row meeting `req` must carry: such a row has
@@ -297,9 +297,9 @@ impl<'a> Candidates<'a> {
             FILELESS_ROWS.with(|count| count.set(count.get() + rows.len()));
             rows.into_iter()
                 .filter(|answer| {
-                    wanted
-                        .as_ref()
-                        .is_none_or(|wanted| wanted.contains(refs::page_key(&answer.name).as_str()))
+                    wanted.as_ref().is_none_or(|wanted| {
+                        wanted.contains(tine_names::page_key(&answer.name).as_str())
+                    })
                 })
                 .map(|answer| (answer.page_entry(), Arc::clone(&empty)))
                 .collect()

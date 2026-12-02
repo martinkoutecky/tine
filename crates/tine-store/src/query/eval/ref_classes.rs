@@ -29,7 +29,6 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use tine_config::date::{JournalDate, JournalFormat};
-use tine_core::refs;
 use tine_query::ir::{Attr, CmpOp, Filter, Leaf, Rel, Value};
 
 use crate::model::ReadSnapshot;
@@ -115,7 +114,7 @@ impl RefClasses {
         let mut by_key: HashMap<String, Arc<RefClass>> = HashMap::new();
         let mut by_text = HashMap::new();
         for operand in operands {
-            let key = refs::page_key(&operand);
+            let key = tine_names::page_key(&operand);
             if let Some(class) = by_key.get(&key) {
                 by_text.insert(operand, Arc::clone(class));
                 continue;
@@ -171,7 +170,7 @@ impl RefClasses {
         }
         self.by_text
             .get(name)
-            .or_else(|| self.by_key.get(&refs::page_key(name)))
+            .or_else(|| self.by_key.get(&tine_names::page_key(name)))
             .map(|class| &**class)
     }
 

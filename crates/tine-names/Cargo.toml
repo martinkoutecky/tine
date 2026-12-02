@@ -1,7 +1,7 @@
 # Which file a page name or a journal day opens: the page and file identity
 # types, the answer type and the rules that build it. Depends on tine-base
-# (the file format), tine-config (the journal format) and tine-outline (the
-# page-name file codec) only.
+# (the file format), tine-config (the journal format), tine-outline (the
+# page-name file codec) and unicode-normalization (the page-name key fold) only.
 [package]
 autotests = false
 name = "tine-names"
@@ -18,6 +18,7 @@ tine-base = { path = "../tine-base" }
 tine-config = { path = "../tine-config" }
 tine-outline = { path = "../tine-outline" }
 serde = { workspace = true }
+unicode-normalization = "0.1"
 
 [[test]]
 name = "constructors"

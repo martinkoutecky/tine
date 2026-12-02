@@ -104,7 +104,7 @@ const diskLayout = (page: PageDto) =>
 
 
 /** THE favorites identity: kind, then the alias-resolved name folded like
- *  core `refs::page_key`. Membership, arrangement and deletion all use it. */
+ *  `tine_names::page_key`. Membership, arrangement and deletion all use it. */
 export function favoriteKey(name: string, kind: PageKind): string {
   return `${kind}\0${pageIdentityKey(kind === "page" ? navigationName(name) : name)}`;
 }

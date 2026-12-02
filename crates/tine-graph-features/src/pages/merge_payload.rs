@@ -377,7 +377,7 @@ impl Writer {
 fn reading(name: &str, format: &refs::RenameFormat<'_>) -> String {
     match format.days.and_then(|days| days.parse(name)) {
         Some(day) => format!("\u{0}{}", day.ordinal_key()),
-        None => refs::page_key(name),
+        None => tine_names::page_key(name),
     }
 }
 

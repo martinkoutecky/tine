@@ -35,7 +35,6 @@ use std::sync::Arc;
 
 use tine_core::doc::{property_key_norm, DocBlock};
 use tine_core::reference_evidence::{visit_reference_targets, ReferenceTarget};
-use tine_core::refs;
 use tine_query::ir::{Leaf, NearDir, Quant, Rel};
 
 use super::{pre_blocks_with_config, PanelResolver};
@@ -82,7 +81,7 @@ impl LinkGraph {
         let favorites = config
             .favorites_page
             .as_deref()
-            .map(refs::page_key)
+            .map(tine_names::page_key)
             .filter(|key| !key.is_empty());
         let parse_config = tine_core::query::atom::ParseConfig::from_config(config);
 
@@ -116,7 +115,7 @@ impl LinkGraph {
                 if cancelled() {
                     return false;
                 }
-                let key = refs::page_key(&entry.name);
+                let key = tine_names::page_key(&entry.name);
                 let kind = usize::from(entry.kind == tine_names::PageKind::Journal);
                 if table.by_key[kind].contains_key(&key) {
                     continue;
@@ -126,7 +125,7 @@ impl LinkGraph {
                 register(node, &names, &mut by_name, &mut by_property_key);
                 table.by_key[kind].insert(key.clone(), node);
                 node_keys.push(key);
-                self_keys.push(refs::page_key(&self_page));
+                self_keys.push(tine_names::page_key(&self_page));
             }
             table.physical = node_keys.len();
             for (entry, doc) in pages.iter() {
@@ -134,10 +133,10 @@ impl LinkGraph {
                     return false;
                 }
                 let source = table.by_key[usize::from(entry.kind == tine_names::PageKind::Journal)]
-                    [&refs::page_key(&entry.name)];
+                    [&tine_names::page_key(&entry.name)];
                 if favorites
                     .as_deref()
-                    .is_some_and(|favorites| refs::page_key(&entry.name) == favorites)
+                    .is_some_and(|favorites| tine_names::page_key(&entry.name) == favorites)
                 {
                     continue;
                 }
@@ -171,7 +170,7 @@ impl LinkGraph {
                                 match target {
                                     ReferenceTarget::PageKey(key) => PendingTarget::Page {
                                         key: key.to_owned(),
-                                        spelling: if key == refs::page_key(&reference.name) {
+                                        spelling: if key == tine_names::page_key(&reference.name) {
                                             reference.name.trim().to_owned()
                                         } else {
                                             key.to_owned()
@@ -237,12 +236,12 @@ impl LinkGraph {
             let node = node_keys.len() as u32;
             let (canonical, names, self_page) = resolve(spelling);
             register(node, &names, &mut by_name, &mut by_property_key);
-            node_keys.push(refs::page_key(&canonical));
-            self_keys.push(refs::page_key(&self_page));
+            node_keys.push(tine_names::page_key(&canonical));
+            self_keys.push(tine_names::page_key(&self_page));
             // A page-anchored query row of a reference-only page finds its
             // node by key, as a file row does (D-20261102-CM4 CM-REFONLY).
             table.by_key[usize::from(format.parse(&canonical).is_some())]
-                .entry(refs::page_key(&canonical))
+                .entry(tine_names::page_key(&canonical))
                 .or_insert(node);
             table.virtuals.push(VirtualNode {
                 journal_day: format.parse(&canonical).map(|day| day.ordinal_key()),

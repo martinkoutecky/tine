@@ -126,7 +126,7 @@ pub fn header_alias_spellings(text: &str, is_org: bool) -> Vec<String> {
     let mut aliases = crate::reference_evidence::header_alias_members(text, is_org);
     aliases.sort_unstable();
     let mut seen = std::collections::HashSet::new();
-    aliases.retain(|alias| seen.insert(crate::refs::page_key(alias)));
+    aliases.retain(|alias| seen.insert(tine_names::page_key(alias)));
     aliases
 }
 

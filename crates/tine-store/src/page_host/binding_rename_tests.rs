@@ -53,7 +53,7 @@ impl PageHost {
                 let keyed = |pairs: &[(String, String)]| {
                     pairs
                         .iter()
-                        .map(|(a, b)| (tine_core::refs::page_key(a), b.clone()))
+                        .map(|(a, b)| (tine_names::page_key(a), b.clone()))
                         .collect()
                 };
                 let certificate = tine_core::refs::rename_proposal(

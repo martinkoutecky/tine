@@ -5,8 +5,8 @@ use crate::query::{exec::Plan, index::PageFacts};
 use std::collections::BTreeSet;
 use tine_core::doc::{property_key_norm, DocBlock, Document};
 use tine_core::query::atom::ParseConfig;
-use tine_core::refs::page_key;
 use tine_core::BlockId;
+use tine_names::page_key;
 use tine_query::ir::{ExecutionContext, Query};
 
 /// In-memory, binding-owned readers. These never enter a checkpoint.

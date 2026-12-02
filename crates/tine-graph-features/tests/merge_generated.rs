@@ -377,7 +377,7 @@ pub fn expected(case: &Case) -> Expected {
     let mut seen = std::collections::HashSet::new();
     for d in target.iter().chain(&source) {
         for (name, token) in &d.tokens {
-            if seen.insert(tine_core::refs::page_key(name)) {
+            if seen.insert(tine_names::page_key(name)) {
                 aliases.push(name.clone());
                 if let Some(token) = token {
                     *tokens.entry(token.clone()).or_default() += 1;
@@ -684,7 +684,7 @@ pub fn model_refusal(case: &Case) -> Option<&'static str> {
             for r in block.projection().reference_source().explicit {
                 if !matches!(r.rule, "explicit_task_marker" | "explicit_priority") {
                     *counts
-                        .entry((r.rule, tine_core::refs::page_key(&r.name)))
+                        .entry((r.rule, tine_names::page_key(&r.name)))
                         .or_default() += 1;
                 }
             }

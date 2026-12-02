@@ -44,7 +44,7 @@ pub fn resolve_name(view: &WholeGraph, name: &str, journal: bool) -> ResolvedWir
 
 #[derive(Clone, Debug, Serialize)]
 pub struct PageInventoryEntryWire {
-    /// `refs::page_key(name)`: the frontend looks names up by this key only.
+    /// `tine_names::page_key(name)`: the frontend looks names up by this key only.
     pub key: String,
     pub name: String,
     pub is_journal: bool,
@@ -96,7 +96,7 @@ pub struct LinkWire {
 /// One inventory row in its wire shape.
 pub fn entry_wire(entry: &InventoryEntry) -> PageInventoryEntryWire {
     PageInventoryEntryWire {
-        key: tine_core::refs::page_key(&entry.name),
+        key: tine_names::page_key(&entry.name),
         name: entry.name.clone(),
         is_journal: entry.is_journal,
         day: entry.day.map(|day| day.0),

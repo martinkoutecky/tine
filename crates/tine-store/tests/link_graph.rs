@@ -9,8 +9,7 @@ use tine_query::ir::ExecutionContext;
 
 use tine_core::query::registry::Registry;
 use tine_core::query::QueryRows;
-use tine_core::refs::page_key;
-use tine_names::Resolved;
+use tine_names::{page_key, Resolved};
 use tine_query::{parse_query_input, QueryInput};
 use tine_store::{Cancel, IrAnswer, IrRequest, Store, WholeGraph};
 

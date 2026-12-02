@@ -37,7 +37,7 @@ pub(crate) fn alias_group_members(
 ) -> Vec<((bool, String), String)> {
     let real = real_page_names(graph);
     let (_, component, _) = graph_equivalent_page_names(graph, target, false);
-    let own = refs::page_key(target);
+    let own = tine_names::page_key(target);
     let format = graph.config().journal_format();
     let own_day = real
         .opening_entry(&own)
@@ -66,7 +66,7 @@ pub(crate) fn alias_group_members(
             if own_day.is_some() && answer.day == own_day {
                 continue;
             }
-            let canonical_key = refs::page_key(&answer.name);
+            let canonical_key = tine_names::page_key(&answer.name);
             let spelling = answer.opening_name.unwrap_or(answer.name);
             members
                 .entry((answer.day.is_some(), canonical_key))
@@ -133,8 +133,8 @@ fn date_keys(spellings: &[String], format: &JournalFormat) -> Vec<(String, i64)>
         .filter_map(|name| {
             let day = format.parse(name)?;
             Some([
-                (refs::page_key(name), day.ordinal_key()),
-                (refs::page_key(&format.title(day)), day.ordinal_key()),
+                (tine_names::page_key(name), day.ordinal_key()),
+                (tine_names::page_key(&format.title(day)), day.ordinal_key()),
             ])
         })
         .flatten()
@@ -153,8 +153,8 @@ enum Table {
 /// directions of its edge and the spelling each end was written with. Both
 /// the bulk build and the delta go through this one definition.
 fn pair_facts(alias: &str, owner: &str) -> [(Table, String, String); 4] {
-    let alias_norm = refs::page_key(alias);
-    let owner_norm = refs::page_key(owner);
+    let alias_norm = tine_names::page_key(alias);
+    let owner_norm = tine_names::page_key(owner);
     [
         (Table::Neighbors, alias_norm.clone(), owner_norm.clone()),
         (Table::Neighbors, owner_norm.clone(), alias_norm.clone()),
@@ -287,7 +287,10 @@ impl AliasRow {
         Some(Self {
             name: entry.name.clone(),
             rel: entry.rel_path_str().to_owned(),
-            keys: sorted.into_iter().map(|s| refs::page_key(s)).collect(),
+            keys: sorted
+                .into_iter()
+                .map(|s| tine_names::page_key(s))
+                .collect(),
             dates: date_keys(spellings, format),
         })
     }
@@ -322,7 +325,7 @@ impl AliasRelation {
                     *tally.entry(k).or_default().entry(m).or_default() += 1;
                 }
                 owners
-                    .entry(refs::page_key(key))
+                    .entry(tine_names::page_key(key))
                     .or_default()
                     .entry(path.clone())
                     .or_insert_with(|| (row.rel.clone(), 0))
@@ -412,7 +415,7 @@ impl AliasRelation {
         Arc::make_mut(&mut self.edges).apply_dates(&row.dates, add);
         for key in &row.keys {
             Arc::make_mut(&mut self.edges).apply(key, &row.name, add);
-            let alias_norm = refs::page_key(key);
+            let alias_norm = tine_names::page_key(key);
             let mut by_path = self.owners.get(&alias_norm).cloned().unwrap_or_default();
             let count = by_path.get(path).map_or(0, |(_, n)| *n);
             if add {
@@ -564,7 +567,7 @@ mod tests {
         for row in model.values() {
             for key in &row.keys {
                 list.push((key.clone(), row.name.clone(), row.rel.clone()));
-                let (alias, owner) = (refs::page_key(key), refs::page_key(&row.name));
+                let (alias, owner) = (tine_names::page_key(key), tine_names::page_key(&row.name));
                 neighbors
                     .entry(alias.clone())
                     .or_default()
@@ -605,8 +608,8 @@ mod tests {
             .flat_map(|row| {
                 row.keys
                     .iter()
-                    .map(|key| refs::page_key(key))
-                    .chain([refs::page_key(&row.name)])
+                    .map(|key| tine_names::page_key(key))
+                    .chain([tine_names::page_key(&row.name)])
             })
             .collect();
         let classes = classes_of(names.into_iter(), |name| {

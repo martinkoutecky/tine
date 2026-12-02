@@ -98,7 +98,7 @@ pub(crate) fn page_gone(
     let Some(data) = crate::graph::checkpoint_app_data(app) else {
         return;
     };
-    let key = name.map(tine_core::refs::page_key);
+    let key = name.map(tine_names::page_key);
     let paths: Vec<Option<&str>> = if paths.is_empty() {
         vec![None]
     } else {

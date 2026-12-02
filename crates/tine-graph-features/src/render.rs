@@ -167,7 +167,7 @@ pub(crate) fn slug(name: &str) -> String {
 
 /// Output slugs for physical names and owned aliases, assigned after filenames.
 /// A published alias link reaches its owner's file.
-type SlugMap = std::collections::HashMap<String, String>; // keyed by `refs::page_key`
+type SlugMap = std::collections::HashMap<String, String>; // keyed by `tine_names::page_key`
 
 /// FNV-1a 64-bit hash → 8 lowercase hex chars. Deterministic across runs (unlike
 /// std's `DefaultHasher`/`RandomState`, which are randomly seeded), so re-exports
@@ -224,7 +224,7 @@ fn build_slug_map(names: &[&str]) -> (SlugMap, Vec<(String, String, String)>) {
             collisions.push((name.to_string(), base, chosen.clone()));
         }
         used.insert(chosen.clone());
-        map.insert(tine_core::refs::page_key(name), chosen);
+        map.insert(tine_names::page_key(name), chosen);
     }
     (map, collisions)
 }
@@ -233,7 +233,7 @@ fn build_slug_map(names: &[&str]) -> (SlugMap, Vec<(String, String, String)>) {
 /// raw slug fallback; publication callers check membership before linking.
 fn page_slug(ctx: &Ctx, name: &str) -> String {
     ctx.slugs
-        .and_then(|m| m.get(&tine_core::refs::page_key(name)))
+        .and_then(|m| m.get(&tine_names::page_key(name)))
         .cloned()
         .unwrap_or_else(|| slug(name))
 }
@@ -557,12 +557,12 @@ fn decorate(html: &str, ctx: &Ctx, depth: u8) -> String {
                     out.push_str(&format!(
                         "<a class=\"ref\" href=\"{}.html\" data-ref=\"{}\">",
                         page_slug(ctx, &page),
-                        esc_attr(&tine_core::refs::page_key(&page))
+                        esc_attr(&tine_names::page_key(&page))
                     ));
                 } else {
                     out.push_str(&format!(
                         "<span class=\"ref ref-outside\" data-ref=\"{}\">",
-                        esc_attr(&tine_core::refs::page_key(&page))
+                        esc_attr(&tine_names::page_key(&page))
                     ));
                     inert_link_closures += 1;
                 }
@@ -577,12 +577,12 @@ fn decorate(html: &str, ctx: &Ctx, depth: u8) -> String {
                     out.push_str(&format!(
                         "<a class=\"tag\" href=\"{}.html\" data-ref=\"{}\">",
                         page_slug(ctx, &page),
-                        esc_attr(&tine_core::refs::page_key(&page))
+                        esc_attr(&tine_names::page_key(&page))
                     ));
                 } else {
                     out.push_str(&format!(
                         "<span class=\"tag tag-outside\" data-ref=\"{}\">",
-                        esc_attr(&tine_core::refs::page_key(&page))
+                        esc_attr(&tine_names::page_key(&page))
                     ));
                     inert_link_closures += 1;
                 }
@@ -1302,7 +1302,7 @@ fn render_query_with_title(
             out.push_str(&format!(
                 "<li><a class=\"ref\" href=\"{}.html\" data-ref=\"{}\">{}</a></li>",
                 esc(&page_slug(ctx, &page.name)),
-                esc_attr(&tine_core::refs::page_key(&page.name)),
+                esc_attr(&tine_names::page_key(&page.name)),
                 esc(&page.name)
             ));
         }
@@ -1352,11 +1352,10 @@ fn render_embed(graph: &RenderGraph<'_>, arg: &str, ctx: &Ctx, depth: u8) -> Str
     }
     if let Some(page) = arg.strip_prefix("[[").and_then(|s| s.strip_suffix("]]")) {
         let page = page.trim();
-        if let Some(doc) = ctx.pages.and_then(|pages| {
-            pages
-                .get(&tine_core::refs::page_key(page))
-                .map(|(_, doc)| *doc)
-        }) {
+        if let Some(doc) = ctx
+            .pages
+            .and_then(|pages| pages.get(&tine_names::page_key(page)).map(|(_, doc)| *doc))
+        {
             return render_page_embed_doc(page, doc, ctx, depth);
         }
         if ctx.pages.is_some() {
@@ -1439,7 +1438,7 @@ fn render_namespace(graph: &RenderGraph<'_>, ns: &str, ctx: &Ctx) -> String {
         out.push_str(&format!(
             "<li><a class=\"ref\" href=\"{}.html\" data-ref=\"{}\">{}</a></li>",
             page_slug(ctx, c),
-            esc_attr(&tine_core::refs::page_key(c)),
+            esc_attr(&tine_names::page_key(c)),
             esc(c)
         ));
     }
@@ -1449,14 +1448,14 @@ fn render_namespace(graph: &RenderGraph<'_>, ns: &str, ctx: &Ctx) -> String {
 
 fn publish_page_allowed(ctx: &Ctx, page: &str) -> bool {
     ctx.pages
-        .is_none_or(|pages| pages.contains_key(&tine_core::refs::page_key(page)))
+        .is_none_or(|pages| pages.contains_key(&tine_names::page_key(page)))
 }
 
 /// `publish_page_allowed` for one physical file: the published page of that
 /// name must be this file (a same-name file outside the export is not).
 fn publish_file_allowed(ctx: &Ctx, page: &str, path: &str) -> bool {
     ctx.pages.is_none_or(|pages| {
-        (pages.get(&tine_core::refs::page_key(page))).is_some_and(|(file, _)| *file == path)
+        (pages.get(&tine_names::page_key(page))).is_some_and(|(file, _)| *file == path)
     })
 }
 
@@ -1464,7 +1463,7 @@ fn render_page_embed_doc(page: &str, doc: &doc::Document, ctx: &Ctx, depth: u8) 
     let mut out = format!(
         "<div class=\"embed page-embed\"><a class=\"embed-title ref\" href=\"{}.html\" data-ref=\"{}\">{}</a><ul>",
         page_slug(ctx, page),
-        esc_attr(&tine_core::refs::page_key(page)),
+        esc_attr(&tine_names::page_key(page)),
         esc(page)
     );
     for b in &doc.roots {
@@ -2244,7 +2243,7 @@ pub(crate) fn ambiguous_source_keys(whole: &WholeGraph) -> HashSet<String> {
     let mut buckets = std::collections::HashMap::<String, (usize, HashSet<i64>)>::new();
     for entry in &inventory.0 {
         let (count, days) = buckets
-            .entry(tine_core::refs::page_key(&entry.name))
+            .entry(tine_names::page_key(&entry.name))
             .or_default();
         if !entry.is_journal || entry.day.is_none_or(|day| days.insert(day.0)) {
             *count += 1;
@@ -2283,7 +2282,7 @@ pub(crate) fn publish_graph(
     let mut source_identity_counts: HashMap<String, usize> = HashMap::new();
     for page in &pages {
         *source_identity_counts
-            .entry(tine_core::refs::page_key(&page.name))
+            .entry(tine_names::page_key(&page.name))
             .or_default() += 1;
     }
     // Rendering reads active documents; the existing publication admission
@@ -2307,7 +2306,7 @@ pub(crate) fn publish_graph(
         tine_core::projection::assign_doc_runtime_ids(&mut parsed.roots, e.id.as_str());
         let parsed = Arc::new(parsed);
         if source_identity_counts
-            .get(&tine_core::refs::page_key(&e.name))
+            .get(&tine_names::page_key(&e.name))
             .copied()
             .unwrap_or(0)
             != 1
@@ -2334,7 +2333,7 @@ pub(crate) fn publish_graph(
         if let tine_names::Resolved::Existing { id, .. } =
             graph.whole.resolve(name, *kind == PageKind::Journal)
         {
-            if let Some(slug) = slugs.get(&tine_core::refs::page_key(name)) {
+            if let Some(slug) = slugs.get(&tine_names::page_key(name)) {
                 exported_ids.insert(id, slug.clone());
             }
         }
@@ -2343,14 +2342,14 @@ pub(crate) fn publish_graph(
         if let alias @ tine_names::Resolved::Alias { .. } = &entry.target {
             if let Some(slug) = alias.page_owner().and_then(|owner| exported_ids.get(owner)) {
                 slugs
-                    .entry(tine_core::refs::page_key(&entry.name))
+                    .entry(tine_names::page_key(&entry.name))
                     .or_insert_with(|| slug.clone());
             }
         }
     }
     let slug_of = |name: &str| -> String {
         slugs
-            .get(&tine_core::refs::page_key(name))
+            .get(&tine_names::page_key(name))
             .cloned()
             .unwrap_or_else(|| slug(name))
     };
@@ -2369,7 +2368,7 @@ pub(crate) fn publish_graph(
 
     let page_docs: HashMap<String, (&str, &doc::Document)> = public
         .iter()
-        .map(|(name, _, parsed, file)| (tine_core::refs::page_key(name), (*file, parsed.as_ref())))
+        .map(|(name, _, parsed, file)| (tine_names::page_key(name), (*file, parsed.as_ref())))
         .collect();
     let mut reverse_refs = ReverseRefIndex::new();
     for (name, _, parsed, _) in &public {
@@ -2433,13 +2432,13 @@ pub(crate) fn publish_graph(
         index_list.push_str(&format!(
             "<li><a class=\"ref\" href=\"{}\" data-ref=\"{}\">{}</a>{}</li>",
             file,
-            esc_attr(&tine_core::refs::page_key(name)),
+            esc_attr(&tine_names::page_key(name)),
             esc(name),
             tag
         ));
         sidebar_pages.push(json!({
             "title": *name,
-            "ref": tine_core::refs::page_key(name),
+            "ref": tine_names::page_key(name),
             "slug": slug,
             "journal": journal,
             "favorite": favorites.contains(*name),

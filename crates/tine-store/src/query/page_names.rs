@@ -101,7 +101,7 @@ impl RealPageNames {
         })
     }
     fn update(&mut self, entry: &PageEntry, added: bool) {
-        let key = refs::page_key(&entry.name);
+        let key = tine_names::page_key(&entry.name);
         let mut bucket = self.claimants.get(&key).cloned().unwrap_or_default();
         if added {
             bucket.insert(entry.path.clone(), entry.clone());

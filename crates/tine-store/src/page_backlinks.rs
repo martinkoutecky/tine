@@ -2,7 +2,6 @@
 //! CM-COUNT): each page's count is the number of blocks its unfiltered Linked
 //! References panel lists ([`crate::query::page_counts`]).
 use crate::store::WholeGraph;
-use tine_core::refs;
 use tine_names::PageKind;
 
 impl WholeGraph {
@@ -22,7 +21,7 @@ impl WholeGraph {
         let counts = crate::query::page_counts::referring_block_counts(&self.graph);
         let count = |name: &str, journal: bool| {
             counts
-                .get(&(journal, refs::page_key(name)))
+                .get(&(journal, tine_names::page_key(name)))
                 .map_or(0, |&n| n as usize)
         };
         let mut files = Vec::new();
@@ -639,7 +638,7 @@ mod tests {
         // The lean counter's own table agrees, key by key.
         let counts = crate::query::page_counts::referring_block_counts(&view.graph);
         for (path, count) in &files {
-            let key = tine_core::refs::page_key(&names[path]);
+            let key = tine_names::page_key(&names[path]);
             assert_eq!(
                 counts
                     .get(&(path.starts_with("journals/"), key.clone()))

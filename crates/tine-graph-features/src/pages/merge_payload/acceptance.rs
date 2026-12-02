@@ -159,7 +159,7 @@ impl Intended {
                 for &n in leftover {
                     for r in &src.lines[n].references {
                         *required
-                            .entry((r.rule, refs::page_key(&r.name)))
+                            .entry((r.rule, tine_names::page_key(&r.name)))
                             .or_insert(0usize) += 1;
                     }
                 }
@@ -167,7 +167,7 @@ impl Intended {
                 for r in actual.projection().reference_source().explicit {
                     if !matches!(r.rule, "explicit_task_marker" | "explicit_priority") {
                         *found
-                            .entry((r.rule, refs::page_key(&r.name)))
+                            .entry((r.rule, tine_names::page_key(&r.name)))
                             .or_insert(0usize) += 1;
                     }
                 }

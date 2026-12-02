@@ -53,7 +53,7 @@ pub(super) fn slot_spelling(
     index
         .get(&entry.path)?
         .iter()
-        .find(|name| tine_core::refs::page_key(name) == key)
+        .find(|name| tine_names::page_key(name) == key)
         .cloned()
 }
 
@@ -88,7 +88,7 @@ impl ReferencedNameTable {
             probe(1);
             for name in names {
                 let name = name.as_ref();
-                keys.entry(tine_core::refs::page_key(name))
+                keys.entry(tine_names::page_key(name))
                     .and_modify(|(_, slots)| slots.push(slot))
                     .or_insert_with(|| (name.to_owned(), vec![slot]));
             }
@@ -153,7 +153,7 @@ impl ReferencedNameTable {
             #[cfg(test)]
             probe(1);
             for name in names.iter() {
-                let key = tine_core::refs::page_key(name);
+                let key = tine_names::page_key(name);
                 let Some(referrers) = next.keys.get(&key) else {
                     continue;
                 };
@@ -173,7 +173,7 @@ impl ReferencedNameTable {
             #[cfg(test)]
             probe(1);
             for name in names.iter() {
-                let key = tine_core::refs::page_key(name);
+                let key = tine_names::page_key(name);
                 let mut referrers = next.keys.get(&key).cloned().unwrap_or(KeyReferrers {
                     spelling: name.clone(),
                     slots: SharedMap::new(),
@@ -327,7 +327,7 @@ impl ReadSnapshot {
                     let mut first = std::collections::HashMap::new();
                     for name in names {
                         first
-                            .entry(tine_core::refs::page_key(name))
+                            .entry(tine_names::page_key(name))
                             .or_insert_with(|| name.clone());
                     }
                     first
@@ -507,7 +507,7 @@ impl ReadSnapshot {
             probe(1);
             for name in index.get(&entry.path).into_iter().flatten() {
                 affected
-                    .entry(tine_core::refs::page_key(name))
+                    .entry(tine_names::page_key(name))
                     .or_default()
                     .entry(slot)
                     .or_insert(None);
@@ -517,7 +517,7 @@ impl ReadSnapshot {
                 Some((id, original)),
                 &self.config,
             ) {
-                let key = tine_core::refs::page_key(&name);
+                let key = tine_names::page_key(&name);
                 *affected.entry(key).or_default().entry(slot).or_default() = Some(name);
             }
         }
@@ -579,10 +579,7 @@ impl ReadSnapshot {
     /// lookup cannot place falls back to one pass over the pages.
     fn pages_named(&self, name: &str) -> Vec<(usize, &PageEntry, &Document)> {
         let mut found = Vec::new();
-        for (path, claimed) in self
-            .real_page_names
-            .owners(&tine_core::refs::page_key(name))
-        {
+        for (path, claimed) in self.real_page_names.owners(&tine_names::page_key(name)) {
             if !self.is_active_path(path) {
                 continue;
             }
@@ -639,7 +636,7 @@ impl ReadSnapshot {
                 _ => index.get(&entry.path).cloned().unwrap_or_default(),
             };
             for name in names {
-                seen.entry(tine_core::refs::page_key(&name)).or_insert(name);
+                seen.entry(tine_names::page_key(&name)).or_insert(name);
             }
         }
         seen.into_values().collect()

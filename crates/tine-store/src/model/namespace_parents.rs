@@ -46,7 +46,7 @@ use std::collections::BTreeMap;
 pub(crate) fn parent_prefixes(name: &str) -> impl Iterator<Item = (&str, String)> {
     tine_core::refs::namespace_refs(name)
         .filter(move |prefix| prefix.len() < name.len())
-        .map(|prefix| (prefix, tine_core::refs::page_key(prefix)))
+        .map(|prefix| (prefix, tine_names::page_key(prefix)))
         .filter(|(_, key)| !key.is_empty())
 }
 
@@ -178,7 +178,7 @@ impl ReadSnapshot {
             .filter(|(key, _)| {
                 self.real_page_names.owners(key).next().is_none()
                     && referenced
-                        .binary_search_by(|name| tine_core::refs::page_key(name).as_str().cmp(key))
+                        .binary_search_by(|name| tine_names::page_key(name).as_str().cmp(key))
                         .is_err()
             })
             .map(|(_, spelling)| spelling)

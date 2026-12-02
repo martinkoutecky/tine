@@ -6,8 +6,7 @@ use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use tine_core::model::{BlockDto, PageDto, RefGroup};
-use tine_core::refs::page_key;
-use tine_names::PageId;
+use tine_names::{page_key, PageId};
 
 const PERSISTED: &str = "00000000-0000-4000-8000-000000000001";
 

@@ -24,12 +24,12 @@ impl WholeGraph {
                 let title = self.journal_format.title(day);
                 let mut keys =
                     crate::query::journal_spelling_keys(&self.journal_format, day, &title);
-                keys.push(tine_core::refs::page_key(name));
+                keys.push(tine_names::page_key(name));
                 let mut seen = HashSet::new();
                 keys.retain(|key| seen.insert(key.clone()));
                 keys
             }
-            None => vec![tine_core::refs::page_key(name)],
+            None => vec![tine_names::page_key(name)],
         };
         NameOwners {
             claimants: self.claimants_of(name, PageKind::Page),
@@ -54,7 +54,7 @@ impl WholeGraph {
     fn declarers_of(&self, name: &str) -> Vec<PageId> {
         let day = self.journal_format.parse(name);
         (self.graph)
-            .alias_owner_paths(&tine_core::refs::page_key(name), day)
+            .alias_owner_paths(&tine_names::page_key(name), day)
             .map(|paths| paths.into_iter().map(PageId::from).collect())
             .unwrap_or_default()
     }

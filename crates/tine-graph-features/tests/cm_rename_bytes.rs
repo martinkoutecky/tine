@@ -80,7 +80,7 @@ fn sample(root: &Path) -> Vec<String> {
                     continue;
                 }
                 let entry = seen
-                    .entry(tine_core::refs::page_key(&r.name))
+                    .entry(tine_names::page_key(&r.name))
                     .or_insert_with(|| (r.name.clone(), BTreeSet::new(), true));
                 entry.1.insert(i);
                 entry.2 &= r.rule == "explicit_tag";
@@ -105,8 +105,8 @@ fn sample(root: &Path) -> Vec<String> {
     by_pages.sort_by(|a, b| b.1 .1.len().cmp(&a.1 .1.len()).then(a.0.cmp(b.0)));
     let mut names: Vec<String> = Vec::new();
     let push = |name: &str, names: &mut Vec<String>| {
-        let key = tine_core::refs::page_key(name);
-        if !key.is_empty() && !names.iter().any(|n| tine_core::refs::page_key(n) == key) {
+        let key = tine_names::page_key(name);
+        if !key.is_empty() && !names.iter().any(|n| tine_names::page_key(n) == key) {
             names.push(name.to_string());
         }
     };

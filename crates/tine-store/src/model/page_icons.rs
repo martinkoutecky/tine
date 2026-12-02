@@ -14,7 +14,7 @@ impl IconIndex {
     fn update(&mut self, slot: usize, entry: &PageEntry, doc: &Document, added: bool) {
         #[cfg(feature = "test-faults")]
         tine_base::cost_counters::icon_page_probe();
-        let key = tine_core::refs::page_key(&entry.name);
+        let key = tine_names::page_key(&entry.name);
         if entry.kind == PageKind::Page {
             let mut real = self.real.get(&key).cloned().unwrap_or_default();
             let mut icons = self.icons.get(&key).cloned().unwrap_or_default();
@@ -145,7 +145,7 @@ impl ReadSnapshot {
             .filter_map(|name| {
                 icons
                     .get(
-                        &tine_core::refs::page_key(name),
+                        &tine_names::page_key(name),
                         (&self.pages, &self.config.journals_dir),
                     )
                     .map(|icon| (name.clone(), icon.clone()))

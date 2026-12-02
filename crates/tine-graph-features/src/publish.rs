@@ -34,9 +34,7 @@ pub enum SheetScope {
 fn page_keys<'a>(
     pages: impl Iterator<Item = &'a tine_core::CorpusPage>,
 ) -> std::collections::HashSet<String> {
-    pages
-        .map(|page| tine_core::refs::page_key(&page.name))
-        .collect()
+    pages.map(|page| tine_names::page_key(&page.name)).collect()
 }
 
 /// The sheet blocks of the named pages (all pages when `None`), each with the

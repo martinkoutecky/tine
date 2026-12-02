@@ -334,15 +334,15 @@ fn guide_link_set_is_closed_over_demo_pages() {
     let _integration_guard = crate::integration_lock();
     let guide: HashSet<String> = GUIDE_TEMPLATES
         .iter()
-        .map(|t| tine_core::refs::page_key(t.title))
+        .map(|t| tine_names::page_key(t.title))
         .collect();
     let demo: HashSet<String> = GUIDE_TEMPLATES
         .iter()
-        .map(|t| tine_core::refs::page_key(t.title))
+        .map(|t| tine_names::page_key(t.title))
         .collect();
     for template in GUIDE_TEMPLATES {
         for target in extract_page_links(template.markdown) {
-            let key = tine_core::refs::page_key(&target);
+            let key = tine_names::page_key(&target);
             if demo.contains(&key) {
                 assert!(guide.contains(&key), "guide page {:?} links to demo page {:?}, which is not in GUIDE_TEMPLATES — the link dangles in the in-app guide and in copy-into-graph. Add it to GUIDE_TEMPLATES.", template.title, target);
             }
@@ -374,7 +374,7 @@ fn guide_copy_rewrites_interguide_page_refs_only() {
         .iter()
         .map(|title| {
             (
-                tine_core::refs::page_key(title),
+                tine_names::page_key(title),
                 guide_copy_page_name(title.trim()),
             )
         })

@@ -45,10 +45,8 @@ use std::path::Path;
 use serde_json::{json, Value};
 use tine_config::FileNameFormat;
 use tine_core::doc::DocBlock;
-use tine_core::refs::{
-    namespace_refs, page_key, rename_block_raw, rename_pre_block, rename_rewrite,
-};
-use tine_names::{decode_page_name, encode_page_name};
+use tine_core::refs::{namespace_refs, rename_block_raw, rename_pre_block, rename_rewrite};
+use tine_names::{decode_page_name, encode_page_name, page_key};
 
 use super::shared;
 use super::shared::Section;

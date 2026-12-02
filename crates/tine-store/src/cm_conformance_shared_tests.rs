@@ -32,8 +32,7 @@ use tine_core::doc::{self, property_key_norm, DocBlock, Document};
 use tine_core::model::{page_title_from_preamble, Format, RefGroup};
 use tine_core::query::QueryRows;
 use tine_core::reference_evidence::visit_reference_targets;
-use tine_core::refs::page_key;
-use tine_names::{decode_page_name, encode_page_name, PageId, Resolved};
+use tine_names::{decode_page_name, encode_page_name, page_key, PageId, Resolved};
 use tine_query::ir::ExecutionContext;
 use tine_query::{parse_query_text, QueryDialect};
 

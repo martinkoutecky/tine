@@ -164,10 +164,10 @@ pub(crate) fn may_have_dotted_destination(text: &str) -> bool {
 }
 
 /// The key liveness compares a directory entry by: the file-name fold
-/// ([`crate::refs::fold_file_name`]), coarser than any volume's equivalence,
+/// ([`tine_names::fold_file_name`]), coarser than any volume's equivalence,
 /// so two spellings one volume opens as the same file meet.
 pub fn live_key(name: &str) -> String {
-    crate::refs::fold_file_name(name)
+    tine_names::fold_file_name(name)
 }
 
 /// Whether directory entry `name` is live in a set [`collect_live_asset_refs`]

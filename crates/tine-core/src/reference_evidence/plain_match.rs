@@ -6,7 +6,7 @@
 //!
 //! The fold here is a different question from page identity (census Q1,
 //! I-12): it compares a span of source text with a name, so it cannot trim or
-//! strip boundary slashes the way `page_identity::page_key` does (a span
+//! strip boundary slashes the way `tine_names::page_key` does (a span
 //! ` Foo` or `/Foo` is not an occurrence of `Foo` in the text). The needle's
 //! name has already been chosen by page identity; only the text comparison is
 //! case- and NFC-folded here.

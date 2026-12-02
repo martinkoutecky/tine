@@ -89,7 +89,7 @@ impl Answer {
         }
         self.groups()
             .iter()
-            .map(|group| tine_core::refs::page_key(&group.page))
+            .map(|group| tine_names::page_key(&group.page))
             .collect()
     }
 
@@ -118,7 +118,7 @@ struct Entry {
 impl Entry {
     fn contains(&self, entry: &PageEntry) -> bool {
         self.pages.contains(entry.rel_path_str())
-            || self.pages.contains(&tine_core::refs::page_key(&entry.name))
+            || self.pages.contains(&tine_names::page_key(&entry.name))
     }
 }
 

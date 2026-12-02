@@ -53,7 +53,7 @@ fn assert_linked_spellings_have_rows(
     let rows = snapshot["answers"]["inventory"].as_array().unwrap();
     for spelling in linked_spellings(spec) {
         *checked += 1;
-        let key = tine_core::refs::page_key(&spelling);
+        let key = tine_names::page_key(&spelling);
         if !rows.iter().any(|row| row["key"] == key.as_str()) {
             missing.push(format!("{name}: [[{spelling}]] (key {key:?})"));
         }

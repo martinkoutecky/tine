@@ -141,7 +141,7 @@ fn member_line(
         .names
         .iter()
         .zip(&members.tokens)
-        .map(|((name, _), token)| (refs::page_key(name), text[token.clone()].to_owned()))
+        .map(|((name, _), token)| (tine_names::page_key(name), text[token.clone()].to_owned()))
         .collect();
     Some(MemberLine {
         key,
@@ -231,9 +231,13 @@ pub(super) fn alias_release(
         return Ok(None);
     };
     let org = is_org(declarer);
-    let key = refs::page_key(alias);
-    let holds =
-        |members: &&NativeAlias| members.names.iter().any(|(n, _)| refs::page_key(n) == key);
+    let key = tine_names::page_key(alias);
+    let holds = |members: &&NativeAlias| {
+        members
+            .names
+            .iter()
+            .any(|(n, _)| tine_names::page_key(n) == key)
+    };
     let Some(line) = member_line(&text, org, |line| line.alias.as_ref().filter(holds)) else {
         return Ok(None);
     };
@@ -357,7 +361,7 @@ pub(super) fn retargets(
     let mut given: HashMap<String, Vec<&str>> = HashMap::new();
     for page in &plan.renamed {
         given
-            .entry(refs::page_key(&page.to))
+            .entry(tine_names::page_key(&page.to))
             .or_default()
             .push(&page.from);
     }
@@ -394,7 +398,11 @@ pub(super) fn retargets(
         // The declarations the request rewrites: a file the executor skips
         // (`RenamePlan::skips`) keeps declaring the old name.
         let mut respelled = Vec::new();
-        for from in given.get(&refs::page_key(&name)).into_iter().flatten() {
+        for from in given
+            .get(&tine_names::page_key(&name))
+            .into_iter()
+            .flatten()
+        {
             for id in graph.name_owners(from).declarers {
                 if !sites_outside_aliases(store, plan, &mut outside, &id)?.skipped {
                     respelled.push(id);
@@ -536,7 +544,7 @@ fn sites_outside_aliases<'a>(
 
 /// A site's page key and those of the sites the parser reads inside it.
 fn site_keys(site: &cm_check::Site, keys: &mut HashSet<String>) {
-    keys.insert(refs::page_key(&site.name));
+    keys.insert(tine_names::page_key(&site.name));
     for (_, inner) in &site.inner {
         site_keys(inner, keys);
     }

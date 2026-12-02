@@ -2855,7 +2855,7 @@ impl WholeGraph {
     }
 
     /// Pages whose explicit references name any of `names` (page keys, compared
-    /// after `refs::page_key`). Supply display names; this method normalizes
+    /// after `tine_names::page_key`). Supply display names; this method normalizes
     /// them, so pre-normalized keys are not required. Explicit means OG's
     /// `:block/refs`: page refs, tags, and parser-recognized page references
     /// in property values such as `tags::`, plus `{{embed}}`. Property keys do
@@ -2870,7 +2870,7 @@ impl WholeGraph {
     pub fn explicit_referrers(&self, names: &[String]) -> Vec<PageId> {
         let keys: Vec<String> = names
             .iter()
-            .map(|name| tine_core::refs::page_key(name))
+            .map(|name| tine_names::page_key(name))
             .collect();
         // Mutation discovery includes inactive twins: their physical sites
         // must still be rewritten and checked even though they supply no meaning.
@@ -3402,8 +3402,8 @@ mod rev5_tests {
         let ordered_names: Vec<_> = inventory.0.iter().map(|entry| entry.name.clone()).collect();
         let mut legacy_order = ordered_names.clone();
         legacy_order.sort_by(|a, b| {
-            tine_core::refs::page_key(a)
-                .cmp(&tine_core::refs::page_key(b))
+            tine_names::page_key(a)
+                .cmp(&tine_names::page_key(b))
                 .then_with(|| a.cmp(b))
         });
         assert_eq!(ordered_names, legacy_order);

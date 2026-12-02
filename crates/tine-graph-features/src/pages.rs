@@ -198,7 +198,7 @@ fn rewrite_target_pages(
     let quoted = needles.iter().any(|key| key.contains(['\'', '"']));
     let spells_a_key = |raw: &str| {
         quoted || raw.contains('\\') || {
-            let folded = refs::page_key(raw);
+            let folded = tine_names::page_key(raw);
             needles.iter().any(|key| folded.contains(key))
         }
     };

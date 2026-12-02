@@ -93,7 +93,7 @@ fn assert_fresh(root: &Path, store: Arc<Store>, what: &str, restart: bool) -> Ar
         .graph
         .referenced_page_names_for_editor_walk(None)
         .into_iter()
-        .map(|name| (tine_core::refs::page_key(&name), name))
+        .map(|name| (tine_names::page_key(&name), name))
         .collect();
     for ((_, key, name), target) in &live {
         if !target.starts_with("Existing") {
@@ -166,7 +166,7 @@ fn image(entries: &[InventoryEntry]) -> BTreeMap<(bool, String, String), String>
             (
                 (
                     entry.is_journal,
-                    tine_core::refs::page_key(&entry.name),
+                    tine_names::page_key(&entry.name),
                     entry.name.clone(),
                 ),
                 // `link` is part of the answer the window holds: a delta that
@@ -1043,12 +1043,12 @@ fn a_delta_keeps_the_link_answer_fresh() {
     ]);
     // What the window routes by: the entry's `link`, else the entry itself.
     let link = |store: &Store, name: &str| {
-        let key = tine_core::refs::page_key(name);
+        let key = tine_names::page_key(name);
         let inventory = store.whole_graph().unwrap().inventory(InventoryScope::All);
         let entry = inventory
             .0
             .iter()
-            .find(|entry| tine_core::refs::page_key(&entry.name) == key)
+            .find(|entry| tine_names::page_key(&entry.name) == key)
             .unwrap_or_else(|| panic!("{name} listed"))
             .clone();
         entry.link.unwrap_or(crate::LinkTarget {
@@ -1476,13 +1476,13 @@ fn names_table_resident_probe() {
 /// What `[[name]]` opens, as the window reads it: the `All` entry's `link`,
 /// else the entry itself; with the entry's `empty_alias` bit.
 fn window_link(store: &Store, name: &str) -> (String, bool, bool) {
-    let key = tine_core::refs::page_key(name);
+    let key = tine_names::page_key(name);
     let view = store.whole_graph().unwrap();
     let inventory = view.inventory(InventoryScope::All);
     let entry = inventory
         .0
         .iter()
-        .find(|entry| !entry.is_journal && tine_core::refs::page_key(&entry.name) == key)
+        .find(|entry| !entry.is_journal && tine_names::page_key(&entry.name) == key)
         .unwrap_or_else(|| panic!("{name} listed"))
         .clone();
     let link = entry.link.clone().unwrap_or(crate::LinkTarget {
@@ -2031,7 +2031,7 @@ fn an_alias_month_travels_in_the_delta() {
 /// Whether the inventory lists a tree node of this kind and page key: a row
 /// that is no alias (what the tree attaches a candidate to).
 fn node(store: &Store, journal: bool, name: &str) -> bool {
-    let key = tine_core::refs::page_key(name);
+    let key = tine_names::page_key(name);
     store
         .whole_graph()
         .unwrap()
@@ -2040,7 +2040,7 @@ fn node(store: &Store, journal: bool, name: &str) -> bool {
         .iter()
         .any(|entry| {
             entry.is_journal == journal
-                && tine_core::refs::page_key(&entry.name) == key
+                && tine_names::page_key(&entry.name) == key
                 && !matches!(entry.target, tine_names::Resolved::Alias { .. })
         })
 }
@@ -2067,7 +2067,7 @@ fn tree_place(store: &Store, journal: bool, name: &str) -> (Option<(bool, String
 fn candidate_key(store: &Store, journal: bool, name: &str) -> Option<(bool, String)> {
     tree_place(store, journal, name)
         .0
-        .map(|(journal, name)| (journal, tine_core::refs::page_key(&name)))
+        .map(|(journal, name)| (journal, tine_names::page_key(&name)))
 }
 
 /// Parent part counts and days read folded keys: a month spelled with a

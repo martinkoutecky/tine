@@ -1,4 +1,4 @@
-use tine_core::refs::page_key;
+use tine_names::page_key;
 use tine_query::view::canonical_group_field;
 
 #[test]

@@ -262,10 +262,10 @@ fn may_hold_reference(
 /// Compared under page identity's own folding (case and Unicode normal form),
 /// so a link in any spelling that names the page is seen.
 fn text_mentions_a_name(text: &str, map: &RenameMap) -> bool {
-    let text = refs::page_key(text);
+    let text = tine_names::page_key(text);
     map.0
         .iter()
-        .any(|(old, _)| text.contains(&refs::page_key(old)))
+        .any(|(old, _)| text.contains(&tine_names::page_key(old)))
 }
 
 /// The same search for a file too big to hold in memory: chunks overlap by more
@@ -382,7 +382,7 @@ impl<'a> Touched<'a> {
         // `touched.map nameMap` unfiltered), so a day the rename newly
         // produces is checked for contest like any other image.
         let mut add = |name: &str, touched: &mut Vec<String>| {
-            if keys.insert(refs::page_key(name)) {
+            if keys.insert(tine_names::page_key(name)) {
                 touched.push(name.to_owned());
             }
         };
@@ -395,7 +395,7 @@ impl<'a> Touched<'a> {
         let fileless = graph.inventory(tine_store::InventoryScope::FilelessUnder(old_key));
         for entry in owned.0.iter().chain(&fileless.0) {
             for name in refs::namespace_refs(&entry.name) {
-                let key = refs::page_key(name);
+                let key = tine_names::page_key(name);
                 if key == old_key || key.starts_with(&under) {
                     touch(name, &mut touched);
                 }
@@ -459,8 +459,8 @@ impl<'a> Touched<'a> {
     /// plan, so every claimant of any other image counts.
     pub(super) fn capture(&self, survivor: Option<&PageId>) -> Option<RenameBlocked> {
         self.names.iter().find_map(|(name, image)| {
-            let key = refs::page_key(name);
-            if key == self.old_key || key == refs::page_key(image) {
+            let key = tine_names::page_key(name);
+            if key == self.old_key || key == tine_names::page_key(image) {
                 return None;
             }
             let claimants = match holder(self.graph, self.journal_format, image) {

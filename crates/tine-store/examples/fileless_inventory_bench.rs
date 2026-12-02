@@ -44,7 +44,7 @@ fn main() {
                 if let Some((keys, rows)) = change.inventory_delta().1 {
                     held.retain(|entry| {
                         matches!(entry.target, tine_names::Resolved::Existing { .. })
-                            || !keys.contains(&tine_core::refs::page_key(&entry.name))
+                            || !keys.contains(&tine_names::page_key(&entry.name))
                     });
                     held.extend(rows.0.iter().cloned());
                 } else {

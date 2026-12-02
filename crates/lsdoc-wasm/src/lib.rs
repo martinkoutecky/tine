@@ -53,7 +53,7 @@ pub fn last_panic() -> String {
 /// Native page-name key: O(name bytes), no I/O; Rust trim/lowercase/slashes/NFC.
 #[wasm_bindgen]
 pub fn page_identity_key(name: &str) -> String {
-    tine_core::refs::page_key(name)
+    tine_names::page_key(name)
 }
 
 /// Native group-field grammar: O(value bytes), no I/O; invalid tokens return null.
@@ -100,7 +100,7 @@ pub fn linkable_property_names(value: &str, is_org: bool) -> Vec<String> {
     let mut seen = std::collections::HashSet::new();
     tine_outline::property_refs::linkable_names(value, is_org)
         .into_iter()
-        .filter(|name| seen.insert(tine_core::refs::page_key(name)))
+        .filter(|name| seen.insert(tine_names::page_key(name)))
         .collect()
 }
 

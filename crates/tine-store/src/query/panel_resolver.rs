@@ -56,7 +56,7 @@ impl PanelResolver {
                 referenced_by_day
                     .get_mut(&day)
                     .unwrap()
-                    .push(refs::page_key(name));
+                    .push(tine_names::page_key(name));
             }
         }
         PanelResolver {
@@ -153,7 +153,7 @@ impl PanelResolver {
                     .get(&day)
                     .cloned()
                     .unwrap_or_default();
-                let key = refs::page_key(&spelling);
+                let key = tine_names::page_key(&spelling);
                 names.retain(|name| name != &key);
                 if add {
                     names.push(key);

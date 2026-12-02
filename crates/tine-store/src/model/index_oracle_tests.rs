@@ -372,7 +372,7 @@ fn pick_pages(snapshot: &ReadSnapshot) -> (String, String) {
                 .all(|c| c.is_ascii_alphanumeric() || c == ' ' || c == '-');
             (simple && rel == format!("pages/{}.md", entry.name) && !doc.roots.is_empty()).then(
                 || {
-                    let key = tine_core::refs::page_key(&entry.name);
+                    let key = tine_names::page_key(&entry.name);
                     let referrers = snapshot.explicit_index.shards
                         [SnapshotExplicitIndex::shard(&key)]
                     .get(&key)

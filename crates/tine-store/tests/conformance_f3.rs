@@ -196,7 +196,7 @@ fn assert_query_controls(
     linked: bool,
     at: &str,
 ) {
-    use tine_core::refs::page_key;
+    use tine_names::page_key;
     use tine_store::{QueryDialect, QueryResult};
     let view = store.whole_graph().unwrap();
     let source = format!("[[{name}]]");
@@ -249,7 +249,7 @@ fn assert_incoming_query(store: &Store, target: &str, at: &str) {
         "@page and any(linked_by, name = 'Ref0')",
     );
     assert!(
-        targets.contains(&tine_core::refs::page_key(target)),
+        targets.contains(&tine_names::page_key(target)),
         "positive incoming-link query -> {target} at {at}"
     );
 }

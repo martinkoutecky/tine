@@ -108,7 +108,7 @@ fn rename_merged(
 }
 
 fn refs_same(a: &str, b: &str) -> bool {
-    tine_core::refs::page_key(a) == tine_core::refs::page_key(b)
+    tine_names::page_key(a) == tine_names::page_key(b)
 }
 
 /// The survivor's alias members as Tine reads them from its header.

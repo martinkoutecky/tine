@@ -6,7 +6,6 @@ use super::*;
 use std::collections::{BTreeMap, BTreeSet};
 use tine_core::doc::{property_key_norm, DocBlock};
 use tine_core::reference_evidence::{visit_reference_targets, ReferenceTarget};
-use tine_core::refs;
 
 const CHUNK: u32 = 128;
 #[cfg(test)]
@@ -54,11 +53,11 @@ fn member_rows(
     if config
         .favorites_page
         .as_deref()
-        .is_some_and(|name| refs::page_key(name) == refs::page_key(&entry.name))
+        .is_some_and(|name| tine_names::page_key(name) == tine_names::page_key(&entry.name))
     {
         return Arc::from([]);
     }
-    let source = refs::page_key(&entry.name);
+    let source = tine_names::page_key(&entry.name);
     let mut rows = Vec::new();
     visit_source_blocks(entry, doc, config, |block, ordinal| {
         for reference in block.projection().reference_source().explicit {
@@ -112,7 +111,9 @@ fn source_target_names(
         for reference in block.projection().reference_source().explicit {
             visit_reference_targets(reference, config, |target| {
                 names.insert(match target {
-                    ReferenceTarget::PageKey(key) if key != refs::page_key(&reference.name) => {
+                    ReferenceTarget::PageKey(key)
+                        if key != tine_names::page_key(&reference.name) =>
+                    {
                         key.to_owned()
                     }
                     _ => reference.name.trim().to_owned(),
@@ -335,7 +336,7 @@ impl BacklinkMembership {
         if config
             .favorites_page
             .as_deref()
-            .is_some_and(|name| refs::page_key(name) == refs::page_key(&entry.name))
+            .is_some_and(|name| tine_names::page_key(name) == tine_names::page_key(&entry.name))
         {
             return;
         }
@@ -343,7 +344,9 @@ impl BacklinkMembership {
             for reference in block.projection().reference_source().explicit {
                 visit_reference_targets(reference, config, |target| {
                     let spelling = match target {
-                        ReferenceTarget::PageKey(key) if key != refs::page_key(&reference.name) => {
+                        ReferenceTarget::PageKey(key)
+                            if key != tine_names::page_key(&reference.name) =>
+                        {
                             key
                         }
                         _ => reference.name.trim(),
@@ -356,7 +359,7 @@ impl BacklinkMembership {
                     let key = match target {
                         ReferenceTarget::PageKey(key) => key,
                         ReferenceTarget::PropertyKey(_) => {
-                            own_key = refs::page_key(spelling);
+                            own_key = tine_names::page_key(spelling);
                             own_key.as_str()
                         }
                     };
@@ -417,16 +420,16 @@ impl BacklinkMembership {
         }
     }
     fn register(&mut self, name: &str, journal: bool, opening: &str) -> u32 {
-        let key = refs::page_key(name);
+        let key = tine_names::page_key(name);
         if let Some(id) = self.identity(&key, journal) {
             return id;
         }
         let (_, names, own) = self.resolver.resolve(opening);
         let key = self.intern(&key);
-        let own = if refs::page_key(&own) == key.as_ref() {
+        let own = if tine_names::page_key(&own) == key.as_ref() {
             Arc::clone(&key)
         } else {
-            self.intern(&refs::page_key(&own))
+            self.intern(&tine_names::page_key(&own))
         };
         let names: Arc<[Arc<str>]> = names
             .iter()
@@ -499,7 +502,7 @@ impl BacklinkMembership {
     /// Alias-only openings share a real panel only when its self exclusion
     /// and complete name set agree. O(names and reached panels).
     pub(crate) fn selection(&self, names: &[String], own: &str) -> Option<u32> {
-        let own = refs::page_key(own);
+        let own = tine_names::page_key(own);
         self.names
             .get(names.first()?.as_str())?
             .ids(DIRECT)
@@ -676,7 +679,7 @@ impl BacklinkMembership {
         }
         let mut keys = BTreeSet::new();
         for name in seeds {
-            keys.insert(refs::page_key(&name));
+            keys.insert(tine_names::page_key(&name));
             for (_, key) in super::namespace_parents::parent_prefixes(&name) {
                 keys.insert(key);
             }
@@ -707,14 +710,17 @@ impl BacklinkMembership {
                     .filter(|entry| graph.pages.positions.contains_key(entry.rel_path_str()))
                 {
                     wanted.insert(
-                        (entry.kind == PageKind::Journal, refs::page_key(&entry.name)),
+                        (
+                            entry.kind == PageKind::Journal,
+                            tine_names::page_key(&entry.name),
+                        ),
                         entry.name.clone(),
                     );
                 }
             }
             if let Some(spelling) = graph.explicit_key_spelling(key) {
                 let (canonical, names, own) = next.resolver.resolve(&spelling);
-                let canonical_key = refs::page_key(&canonical);
+                let canonical_key = tine_names::page_key(&canonical);
                 let real = graph.real_page_owners();
                 let served = real.opening_entry(key).is_some()
                     || real.opening_entry(&canonical_key).is_some_and(|entry| {
@@ -734,7 +740,7 @@ impl BacklinkMembership {
             let identity = (panel.journal, panel.key.to_string());
             let same = wanted.get(&identity).is_some_and(|name| {
                 let (_, names, own) = next.resolver.resolve(name);
-                panel.own.as_ref() == refs::page_key(&own)
+                panel.own.as_ref() == tine_names::page_key(&own)
                     && panel
                         .names
                         .iter()
@@ -904,13 +910,13 @@ impl ReadSnapshot {
         (members, pages)
     }
     fn one_panel_members(&self, names: &[String], own: &str) -> PanelMembers {
-        let own = refs::page_key(own);
+        let own = tine_names::page_key(own);
         let folds: BTreeSet<String> = names.iter().map(|name| property_key_norm(name)).collect();
         // A property-key reference is indexed under its folded spelling's key.
         let keys: Vec<String> = names
             .iter()
             .cloned()
-            .chain(folds.iter().map(|fold| refs::page_key(fold)))
+            .chain(folds.iter().map(|fold| tine_names::page_key(fold)))
             .collect::<BTreeSet<_>>()
             .into_iter()
             .collect();
