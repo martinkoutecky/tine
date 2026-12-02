@@ -365,8 +365,9 @@ or is killed while its write stands in line does not cancel it: the write can la
 - **A page name several files claim** (CLI-DUPNAME, D-20261103-CMA): every write that names its page, by a
   handle's `PAGE/`, by `--page`, by `--journal` (a day with a Markdown and an Org file, say), or by an `id::`
   UUID on such a page, refuses `ambiguous` and writes nothing. The message and `detail.candidates` name every
-  file (the owning file first); `detail.admitted` is `false`. `page rename` and `page delete` refuse the same
-  way. In-scope threat: sync delivery or an external editor leaving two files that claim one name (a conflict
+  file (the owning file first); `detail.admitted` is `false`. `page rename` refuses the same way; `page delete`
+  refuses `ambiguous` with the app's delete message, its files in path order. In-scope threat: sync delivery or an
+  external editor leaving two files that claim one name (a conflict
   copy, a case twin, a `title::` collision); a write to the owning file would edit one twin while the agent never
   learns of the other. Recovery: resolve the duplicate in the app (merge, or rename or remove one file), then
   retry. Reads keep answering the owning file.
@@ -665,8 +666,10 @@ unchanged without failing the rename: `report.config_skipped` says why.
 
 `tine page delete NAME --yes` (alias `--force`) uses the host's delete operation,
 including graph trash and its checked-byte guard. Without confirmation it refuses
-as `refused:confirmation`. A missing page is `not-found`, duplicate identities
-are `ambiguous`, a stale `--rev` is `stale`, and read-only pages refuse. A pending
+as `refused:confirmation`. It asks the app's delete which file a name takes, as a
+page, else (when nothing answers the name as a page) as a journal day. A missing page,
+or a name only an alias declares, is `not-found`; duplicate identities are `ambiguous`,
+a stale `--rev` is `stale`, and read-only pages refuse. A pending
 admitted deletion returns `unwritten`, `superseded` or `uncertain`, never success
 before publication. `--run` commits the deletion.
 
