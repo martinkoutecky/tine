@@ -150,7 +150,7 @@ concurrent edits belong to the storage composition.
 - `tine-core/src/cm_check`: independent expected observations and comparison.
 - `tine-store/src/transaction/model_check.rs`: P2/P3 on final staged bytes,
   before any guarded write.
-- `tine-graph-features/tests/cm_witness.rs`: K's requests through the real
+- `tine-ops/tests/cm_witness.rs`: K's requests through the real
   offer, host and writers; expected paths and observations come from the model
   fixture. Refusals preserve file bytes. Deliberately wrong output rows are
   injected into the checker rather than treated as refused user requests.

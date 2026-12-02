@@ -53,7 +53,7 @@ export function crossPageSaveViolations(file: string, source: string): string[] 
 
 function assertRatchet(file: string, source: string): void {
   const found = crossPageSaveViolations(file, source);
-  if (found.length) throw new Error(`I-3: a new multi-page intent needs one below-UI operation; exemplar crates/tine-graph-features/src/pages.rs rename_page_expected.\n${found.join("\n")}`);
+  if (found.length) throw new Error(`I-3: a new multi-page intent needs one below-UI operation; exemplar crates/tine-ops/src/pages.rs rename_page_expected.\n${found.join("\n")}`);
 }
 
 describe("I-3 cross-page save ratchet", () => {
@@ -66,7 +66,7 @@ describe("I-3 cross-page save ratchet", () => {
 
   it("fails a planted new multi-page action", () => {
     expect(() => assertRatchet("src/newAction.ts", "function sweep(pages) { for (const page of pages) markDirty(page); }"))
-      .toThrow(/I-3:.*exemplar crates\/tine-graph-features\/src\/pages\.rs/s);
+      .toThrow(/I-3:.*exemplar crates\/tine-ops\/src\/pages\.rs/s);
   });
 
   it("flags a second dirty page even after an await", () => {

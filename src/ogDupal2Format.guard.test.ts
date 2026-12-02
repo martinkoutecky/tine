@@ -5,7 +5,7 @@ it("I-12: feature file formats use tine_core::model::Format::from_path, as store
   const files = {
     conflicts: "crates/tine-graph-features/src/conflicts.rs",
     pdf: "crates/tine-ops/src/pdf_graph.rs",
-    pages: "crates/tine-graph-features/src/pages.rs",
+    pages: "crates/tine-ops/src/pages.rs",
     print: "crates/tine-graph-features/src/print.rs",
     parsed_text: "crates/tine-store/src/parsed_text.rs",
   };

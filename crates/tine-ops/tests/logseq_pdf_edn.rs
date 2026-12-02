@@ -19,6 +19,7 @@ mod unix {
 
     #[test]
     fn current_logseq_sidecar_parses_with_bounded_memory() {
+        let _integration_guard = crate::integration_lock();
         if std::env::var_os(CHILD_ENV).is_some() {
             let highlights = tine_ops::pdf::parse_highlights(SIDE_CAR);
             assert_eq!(highlights.len(), 1);
@@ -69,6 +70,7 @@ mod unix {
 
 #[test]
 fn og_sidecar_edit_preserves_untouched_shapes_and_reads_legacy_tine_shapes() {
+    let _integration_guard = crate::integration_lock();
     const OG_SIDECAR: &str = r#"{:highlights
       [{:id #uuid "11111111-1111-1111-1111-111111111111"
         :page 1

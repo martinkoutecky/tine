@@ -1,6 +1,6 @@
 use std::fs;
-use tine_graph_features::pages;
 use tine_names::PageId;
+use tine_ops::pages;
 use tine_store::{EditKind, SaveBase, Store};
 
 /// Renames are the page host's (STEP3 §7): each runs through a host started

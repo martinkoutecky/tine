@@ -7,6 +7,7 @@ use tine_ops::pdf::{self, Highlight};
 
 #[test]
 fn annotation_refresh_keeps_literal_properties() {
+    let _integration_guard = crate::integration_lock();
     let raw = "Highlight\nls-type:: annotation\nid:: highlight\nhl-color:: yellow\nhl-page:: 1\n```\nhl-color:: literal\nhl-page:: 99\n```";
     let doc = Document {
         pre_block: None,

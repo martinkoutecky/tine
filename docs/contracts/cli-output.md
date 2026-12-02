@@ -365,8 +365,8 @@ or is killed while its write stands in line does not cancel it: the write can la
 - **A page name several files claim** (CLI-DUPNAME, D-20261103-CMA): every write that names its page, by a
   handle's `PAGE/`, by `--page`, by `--journal` (a day with a Markdown and an Org file, say), or by an `id::`
   UUID on such a page, refuses `ambiguous` and writes nothing. The message and `detail.candidates` name every
-  file (the owning file first); `detail.admitted` is `false`. `page rename` refuses the same way; `page delete`
-  refuses `ambiguous` with the app's delete message, its files in path order. In-scope threat: sync delivery or an
+  file (the owning file first); `detail.admitted` is `false`. `page rename` and `page delete`
+  refuse `ambiguous` with the app's message, their files in path order. In-scope threat: sync delivery or an
   external editor leaving two files that claim one name (a conflict
   copy, a case twin, a `title::` collision); a write to the owning file would edit one twin while the agent never
   learns of the other. Recovery: resolve the duplicate in the app (merge, or rename or remove one file), then
@@ -644,7 +644,7 @@ unchanged without failing the rename: `report.config_skipped` says why.
 | `kind` | string | always | no | `"page-renamed"` |
 | `old` | string | always | no | canonical file title, or trimmed source name for a fileless source |
 | `name` | string | always | no | requested destination title, trimmed |
-| `report` | `tine_graph_features::pages::RenameReport` | always | no | app operation report |
+| `report` | `tine_ops::pages::RenameReport` | always | no | app operation report |
 | `report.outcome` | string | always | no | `renamed` for every admitted rename, also one that changes no page bytes (every referrer left unspellable, already reading the new name, or conflicted); its config.edn step runs either way. `unchanged` only when the request names the page's own spelling: nothing is written |
 | `report.touched` | array | always | no | old paths and whether they moved |
 | `report.renamed` | array | always | no | every page identity the rename moved: the renamed page (one with no file too), each file-backed namespace descendant, and each reference-only namespace member named by an applied rewrite (links, tags, macro/query arguments and Org file links, including namespace parents; `path` is `null`). Skipped conflicted files contribute no reference-only members. Once per page, in no promised order. The app's window moves its tabs (closed ones too), Recent and sidebar by exactly this list. Empty for `unchanged` |

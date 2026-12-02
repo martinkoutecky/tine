@@ -5354,8 +5354,7 @@ mod tests {
             std::sync::Arc::new(tine_store::Store::open(&dir, Default::default()).unwrap().0);
         let host = crate::test_fixture_io::test_host(&store);
         let _ = store.whole_graph().unwrap();
-        tine_graph_features::pages::merge_pages(&store, &host, "pages/src.md", "pages/dst.md")
-            .unwrap();
+        tine_ops::pages::merge_pages(&store, &host, "pages/src.md", "pages/dst.md").unwrap();
         let merged = fs::read_to_string(dir.join("pages").join("dst.md")).unwrap();
         assert!(
             merged.contains("alias:: Foo"),
@@ -6395,7 +6394,7 @@ mod tests {
         let old_id = tine_names::PageId::from("pages/Old.md");
         assert!(store.page(&old_id).is_ok());
         hosted(&store, |_, host| {
-            tine_graph_features::pages::rename_page_expected(&store, host, "Old", "New", None)
+            tine_ops::pages::rename_page_expected(&store, host, "Old", "New", None)
         })
         .unwrap();
         assert!(
@@ -6432,13 +6431,8 @@ mod tests {
             tine_names::Resolved::Existing { .. }
         ));
 
-        tine_graph_features::pages::rename_file_to_page(
-            &store,
-            &host,
-            "journals/Loose.md",
-            "Rescued",
-        )
-        .unwrap();
+        tine_ops::pages::rename_file_to_page(&store, &host, "journals/Loose.md", "Rescued")
+            .unwrap();
         let after = store.whole_graph().unwrap();
         assert!(matches!(
             after.resolve("Loose", true),
@@ -7255,7 +7249,7 @@ mod tests {
         let store =
             std::sync::Arc::new(tine_store::Store::open(&dir, Default::default()).unwrap().0);
         hosted(&store, |_, host| {
-            tine_graph_features::pages::rename_page_expected(&store, host, "Alpha", "Beta", None)
+            tine_ops::pages::rename_page_expected(&store, host, "Alpha", "Beta", None)
         })
         .unwrap();
         // The page file moved (content preserved) and the old file is gone.
@@ -7296,7 +7290,7 @@ mod tests {
         );
 
         hosted(&store, |_, host| {
-            tine_graph_features::pages::rename_page_expected(&store, host, "Old", "New", None)
+            tine_ops::pages::rename_page_expected(&store, host, "Old", "New", None)
         })
         .unwrap();
         let rewritten = fs::read_to_string(&referrer).unwrap();
@@ -7363,9 +7357,7 @@ mod tests {
         let store =
             std::sync::Arc::new(tine_store::Store::open(&dir, Default::default()).unwrap().0);
         hosted(&store, |_, host| {
-            tine_graph_features::pages::rename_page_expected(
-                &store, host, "Project", "Archive", None,
-            )
+            tine_ops::pages::rename_page_expected(&store, host, "Project", "Archive", None)
         })
         .unwrap();
 
@@ -7597,7 +7589,7 @@ mod tests {
             std::sync::Arc::new(tine_store::Store::open(&dir, Default::default()).unwrap().0);
         assert!(
             hosted(&store, |_, host| {
-                tine_graph_features::pages::rename_page_expected(&store, host, "Foo", "Bar", None)
+                tine_ops::pages::rename_page_expected(&store, host, "Foo", "Bar", None)
             })
             .is_err(),
             "rename refused on twin"
@@ -7934,7 +7926,7 @@ mod tests {
         let store =
             std::sync::Arc::new(tine_store::Store::open(&dir, Default::default()).unwrap().0);
         let err = hosted(&store, |_, host| {
-            tine_graph_features::pages::rename_page_expected(&store, host, "Alpha", "Beta", None)
+            tine_ops::pages::rename_page_expected(&store, host, "Alpha", "Beta", None)
         })
         .unwrap_err();
         assert_eq!(err.kind(), io::ErrorKind::PermissionDenied);
@@ -7961,7 +7953,7 @@ mod tests {
         let store =
             std::sync::Arc::new(tine_store::Store::open(&dir, Default::default()).unwrap().0);
         hosted(&store, |_, host| {
-            tine_graph_features::pages::rename_page_expected(&store, host, "Old", "New", None)
+            tine_ops::pages::rename_page_expected(&store, host, "Old", "New", None)
         })
         .unwrap();
         let got = fs::read_to_string(dir.join("pages").join("Ref.org")).unwrap();
@@ -10989,7 +10981,7 @@ mod tests {
             std::sync::Arc::new(tine_store::Store::open(&dir, Default::default()).unwrap().0);
 
         let err = hosted(&store, |_, host| {
-            tine_graph_features::pages::rename_page_expected(&store, host, "foo", "bar", None)
+            tine_ops::pages::rename_page_expected(&store, host, "foo", "bar", None)
         })
         .unwrap_err();
 
@@ -11039,7 +11031,7 @@ mod tests {
 
         fs::write(&b, "- client b\n").unwrap();
         let ambiguous = hosted(&store, |_, host| {
-            tine_graph_features::pages::rename_page_expected(
+            tine_ops::pages::rename_page_expected(
                 &store,
                 host,
                 "Twin",
@@ -11067,7 +11059,7 @@ mod tests {
             std::sync::Arc::new(tine_store::Store::open(&dir, Default::default()).unwrap().0);
 
         let err = hosted(&store, |_, host| {
-            tine_graph_features::pages::rename_page_expected(&store, host, "Old", "New", None)
+            tine_ops::pages::rename_page_expected(&store, host, "Old", "New", None)
         })
         .unwrap_err();
 
@@ -11091,7 +11083,7 @@ mod tests {
             std::sync::Arc::new(tine_store::Store::open(&dir, Default::default()).unwrap().0);
 
         let err = hosted(&store, |_, host| {
-            tine_graph_features::pages::rename_page_expected(&store, host, "Old", "New", None)
+            tine_ops::pages::rename_page_expected(&store, host, "Old", "New", None)
         })
         .unwrap_err();
 
@@ -11110,7 +11102,7 @@ mod tests {
             std::sync::Arc::new(tine_store::Store::open(&dir, Default::default()).unwrap().0);
         let host = crate::test_fixture_io::test_host(&store);
         let _ = store.whole_graph().unwrap();
-        tine_graph_features::pages::merge_pages(
+        tine_ops::pages::merge_pages(
             &store,
             &host,
             "journals/Friday, 26-06-2026.org",
@@ -11145,7 +11137,7 @@ mod tests {
             std::sync::Arc::new(tine_store::Store::open(&dir, Default::default()).unwrap().0);
         let host = crate::test_fixture_io::test_host(&store);
         let _ = store.whole_graph().unwrap();
-        tine_graph_features::pages::rename_file_to_page(
+        tine_ops::pages::rename_file_to_page(
             &store,
             &host,
             "journals/Friday, 26-06-2026.org",
@@ -11170,7 +11162,7 @@ mod tests {
         )
         .unwrap();
         assert!(
-            tine_graph_features::pages::rename_file_to_page(
+            tine_ops::pages::rename_file_to_page(
                 &store,
                 &host,
                 "journals/Saturday, 27-06-2026.org",

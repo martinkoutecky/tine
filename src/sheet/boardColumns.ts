@@ -1,4 +1,4 @@
-import { visibleBody } from "../render/block";
+import { visibleBlockLine } from "../render/block";
 import { t } from "../i18n";
 import { MARKERS } from "../markers";
 import type { FieldSpec } from "./config";
@@ -119,10 +119,9 @@ export function buildBoardColumns<R extends FormulaEvalRow>(
   }));
 }
 
-/** A board card's title: the first visible body line. O(1). */
+/** A board card's first visible body line. */
 export function boardRowTitle(row: FormulaEvalRow, format: Format | null): string {
-  const raw = rowRaw(row);
-  return format ? visibleBody(raw, format)[0] ?? "" : raw;
+  return visibleBlockLine(rowRaw(row), format);
 }
 
 /** One field's text as the card chips show it, live or from a DTO. O(1). */

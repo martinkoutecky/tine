@@ -9,8 +9,9 @@ use std::fs;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use tine_graph_features::{conflicts, journals, pages};
+use tine_graph_features::{conflicts, journals};
 use tine_names::Resolved;
+use tine_ops::pages;
 use tine_store::{Store, WatchMode};
 
 struct Graph {
@@ -68,6 +69,7 @@ impl Graph {
 
 #[test]
 fn the_stuck_page_probe_sees_a_namespace_child_saved_a_moment_before() {
+    let _integration_guard = crate::integration_lock();
     let graph = open("{}\n", &[("pages/foo.md", "title:: Foo\n- parent\n")]);
     graph.write("pages/foo kid.md", "title:: Foo/Kid\n- child\n");
     assert!(
@@ -89,6 +91,7 @@ fn the_stuck_page_probe_sees_a_namespace_child_saved_a_moment_before() {
 
 #[test]
 fn the_rename_offer_asks_to_merge_into_a_page_saved_a_moment_before() {
+    let _integration_guard = crate::integration_lock();
     let graph = open("{}\n", &[("pages/a.md", "title:: A\n- a\n")]);
     graph.write("pages/b.md", "title:: B\n- b\n");
     assert!(
@@ -135,6 +138,7 @@ fn retitled(twin_on_disk: bool) -> Graph {
 
 #[test]
 fn home_stays_on_a_title_another_file_on_disk_still_has() {
+    let _integration_guard = crate::integration_lock();
     let graph = retitled(true);
     let follow = pages::follow_page_identity(&graph.store, "pages/one.md", "Old").unwrap();
     assert_eq!(follow.name, None);
@@ -147,6 +151,7 @@ fn home_stays_on_a_title_another_file_on_disk_still_has() {
 
 #[test]
 fn home_follows_a_title_whose_other_file_was_deleted_on_disk() {
+    let _integration_guard = crate::integration_lock();
     let graph = retitled(false);
     let follow = pages::follow_page_identity(&graph.store, "pages/one.md", "Old").unwrap();
     assert_eq!(follow.home_page.as_deref(), Some("New"));
@@ -168,6 +173,7 @@ fn keep_both(rows: &[tine_core::sync_diff::DiffRow], out: &mut HashMap<String, S
 
 #[test]
 fn a_fold_whose_day_has_a_new_keeper_on_disk_refuses_and_writes_nothing() {
+    let _integration_guard = crate::integration_lock();
     let (keeper, stray, third) = (
         "journals/2026_06_26.md",
         "journals/Friday, 26-06-2026.md",
@@ -244,6 +250,7 @@ fn duplicate_day() -> Graph {
 
 #[test]
 fn a_settings_merge_whose_day_has_a_new_keeper_on_disk_refuses_and_writes_nothing() {
+    let _integration_guard = crate::integration_lock();
     let (keeper, stray, third) = DAY;
     let graph = duplicate_day();
     // A third file of the day, which opens the day once published.
@@ -267,6 +274,7 @@ fn a_settings_merge_whose_day_has_a_new_keeper_on_disk_refuses_and_writes_nothin
 
 #[test]
 fn a_settings_merge_into_the_current_keeper_folds_the_stray_and_trashes_it() {
+    let _integration_guard = crate::integration_lock();
     let (keeper, stray, _) = DAY;
     let graph = duplicate_day();
     settings_merge(&graph, keeper, stray).unwrap();

@@ -2,7 +2,7 @@ import { t } from "../i18n";
 import { DialogActions } from "./DialogActions";
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, type JSX } from "solid-js";
 import { sourceFormatForPage } from "../document";
-import { visibleBody } from "../render/block";
+import { visibleBlockLine } from "../render/block";
 import { EmojiText } from "../render/emoji";
 import { openReferenceResultsCopy } from "./queryResultsCopy";
 import type { BlockDto, RefGroup } from "../types";
@@ -64,10 +64,6 @@ export function ReferenceExportChooser(props: {
         <div class="ref-export-list" role="group" aria-label={t("reference-export-chooser-entries", { subject: String(props.subject) })}>
           <For each={groups}>{(group) => {
             const format = createMemo(() => sourceFormatForPage(group.page, group.kind, group.path, group.format));
-            const title = (block: BlockDto) => {
-              const sourceFormat = format();
-              return sourceFormat ? visibleBody(block.raw, sourceFormat)[0] ?? "" : block.raw;
-            };
             return (
             <div class="ref-export-group">
               <div class="ref-export-group-name"><EmojiText text={group.page} /></div>
@@ -76,7 +72,7 @@ export function ReferenceExportChooser(props: {
                 return <label class="ref-export-row">
                   <input type="checkbox" checked={selected().has(key)} disabled={opening()}
                     onChange={(event) => toggle(key, event.currentTarget.checked)} />
-                  <span class="ref-export-text"><EmojiText text={title(block)} /></span>
+                  <span class="ref-export-text"><EmojiText text={visibleBlockLine(block.raw, format())} /></span>
                 </label>;
               }}</For>
             </div>

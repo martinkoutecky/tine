@@ -6,7 +6,10 @@ use tine_config::FileNameFormat;
 
 impl PagePlan<'_> {
     pub(super) fn record_kinds(&mut self, kinds: &[crate::EditKind]) {
-        assert!(!kinds.is_empty(),"OG-RULES Rule 8: page save needs a kind; exemplar crates/tine-graph-features/src/pages.rs");
+        assert!(
+            !kinds.is_empty(),
+            "OG-RULES Rule 8: page save needs a kind; exemplar crates/tine-ops/src/pages.rs"
+        );
         for kind in kinds {
             if !self.kinds.contains(kind) {
                 self.kinds.push(*kind);

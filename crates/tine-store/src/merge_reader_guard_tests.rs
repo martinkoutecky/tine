@@ -336,8 +336,7 @@ fn modules(path: &Path, files: &mut Vec<PathBuf>) {
 
 #[test]
 fn merge_writer_uses_reader_coordinates_without_reading_inputs() {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../tine-graph-features/src/pages/merge_payload.rs");
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../tine-ops/src/pages/merge_payload.rs");
     let mut files = Vec::new();
     modules(&root, &mut files);
     assert!(files.len() >= 2, "guard must follow production modules");

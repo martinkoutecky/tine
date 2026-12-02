@@ -10,10 +10,11 @@ use std::path::{Path, PathBuf};
 use std::sync::{mpsc, Arc};
 use std::time::Duration;
 
-use tine_graph_features::{conflicts, pages};
+use tine_graph_features::conflicts;
 use tine_names::PageId;
 use tine_ops::guide;
 use tine_ops::journals;
+use tine_ops::pages;
 use tine_ops::pdf::{self, Highlight};
 use tine_ops::pdf_graph as features_pdf;
 use tine_store::{PageHost, Store};

@@ -8,8 +8,8 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
-use tine_graph_features::pages;
 use tine_names::PageId;
+use tine_ops::pages;
 use tine_store::{PageHost, Store};
 
 #[path = "conformance_fixture.rs"]

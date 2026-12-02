@@ -205,7 +205,7 @@ impl WindowLink {
         new: &str,
         path: Option<&str>,
         kind: PageKind,
-        report: &tine_graph_features::pages::RenameReport,
+        report: &tine_ops::pages::RenameReport,
     ) {
         let _ = self.app.emit_to(
             self.label.as_str(),

@@ -274,7 +274,7 @@ pub fn tine_owner::verbs::Binding::host_read(&self, &tine_names::identity::PageI
 pub fn tine_owner::verbs::Binding::in_run(&self, &serde_json::value::Value, &str, impl core::ops::function::FnOnce() -> core::result::Result<serde_json::value::Value, tine_owner::wire::ErrorBody>) -> core::result::Result<serde_json::value::Value, tine_owner::wire::ErrorBody>
 pub fn tine_owner::verbs::Binding::log(&self) -> tine_owner::verbs::Log
 pub fn tine_owner::verbs::Binding::query_run<T>(&self, impl core::ops::function::FnOnce(&tine_store::store::Cancel) -> T) -> T
-pub fn tine_owner::verbs::Binding::renamed(&self, &str, &str, core::option::Option<&str>, tine_names::identity::PageKind, &tine_graph_features::pages::rename_report::RenameReport)
+pub fn tine_owner::verbs::Binding::renamed(&self, &str, &str, core::option::Option<&str>, tine_names::identity::PageKind, &tine_ops::pages::rename_report::RenameReport)
 pub fn tine_owner::verbs::Binding::root_key(&self) -> &std::path::Path
 pub fn tine_owner::verbs::Binding::run_verb(&self, tine_owner::verbs::RunVerb, &serde_json::value::Value) -> core::result::Result<serde_json::value::Value, tine_owner::wire::ErrorBody>
 pub fn tine_owner::verbs::Binding::search_lanes(&self) -> &tine_graph_features::search::SearchLanes

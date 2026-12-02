@@ -411,10 +411,22 @@ fn rename_uses_title_identity_and_namespace_descendants_in_both_formats() {
             ],
         );
         let slot = graph.slot();
+        let unchanged = verb(
+            &slot,
+            "page.rename",
+            json!({"old":"project","new":"Project"}),
+        )
+        .unwrap();
+        assert_eq!(unchanged["old"], "Project");
+        assert_eq!(unchanged["report"]["outcome"], "unchanged");
+        assert!(unchanged["report"]["renamed"]
+            .as_array()
+            .unwrap()
+            .is_empty());
         let result = verb(
             &slot,
             "page.rename",
-            json!({"old":"Project","new":"New/Project"}),
+            json!({"old":"project","new":"New/Project"}),
         )
         .unwrap();
         assert_eq!(result["old"], "Project");

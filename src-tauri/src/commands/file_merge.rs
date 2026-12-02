@@ -15,13 +15,8 @@ pub(crate) async fn merge_pages(
     let slot = slot_for_context(&state)?;
     tauri::async_runtime::spawn_blocking(move || {
         merge_files(&slot, &src, &dst, save_first.as_deref(), || {
-            tine_graph_features::pages::merge_pages(
-                &slot.store,
-                slot.host_slot()?.running()?,
-                &src,
-                &dst,
-            )
-            .map_err(RewriteError::of)
+            tine_ops::pages::merge_pages(&slot.store, slot.host_slot()?.running()?, &src, &dst)
+                .map_err(RewriteError::of)
         })
         .inspect(|()| crate::seen::page_gone(&app, &slot, None, &[src.as_str()]))
     })
@@ -72,7 +67,7 @@ fn merge_files(
         || format!("Merge \"{src}\" into \"{dst}\""),
         || {
             if let Some(path) = save_first {
-                tine_graph_features::pages::save_page_unchanged(
+                tine_ops::pages::save_page_unchanged(
                     &slot.store,
                     slot.host_slot()?.running()?,
                     path,

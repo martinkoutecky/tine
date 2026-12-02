@@ -7,9 +7,9 @@ use tine_core::model::{Format, PageDto};
 use tine_names::PageId;
 use tine_store::{EditKind, HostReadError, PageOperation};
 
-use crate::claimants::{delete_page_named, plan_view, rename_source, Named};
+use crate::claimants::{named_rewrite_page, plan_view, Named};
 use crate::handles::{block_at_mut, parse_handle, resolve_on};
-use crate::verbs::{check_uuid, parse, whole_graph, Binding};
+use crate::verbs::{check_uuid, not_found, parse, whole_graph, Binding};
 use crate::wire::{ok, ErrorBody};
 use crate::write::{self, apply_refused, refused, store_refused, Flushed, Planned};
 
@@ -36,7 +36,7 @@ pub(crate) fn create_named_page(slot: &impl Binding, args: &Value) -> Result<Val
     // Created under the whole graph's turn, in which the name is resolved again:
     // of two spellings of one new page the second finds the first (`page-exists`).
     let (Named::New(id), Some(turn)) =
-        write::creation_turn(slot, &mut whole_graph(slot)?, args.name.trim())?
+        write::creation_turn(slot, &whole_graph(slot)?, args.name.trim())?
     else {
         return Err(refused(
             "page-exists",
@@ -100,7 +100,8 @@ pub(crate) fn delete_named_page(slot: &impl Binding, args: &Value) -> Result<Val
     // The file is ops' answer, the app's delete's, in a view that also sees a
     // twin on disk the watcher has not published.
     let planned = plan_view(slot)?;
-    let page = delete_page_named(&planned, &args.name)?;
+    let page = named_rewrite_page(&planned, &args.name)?
+        .ok_or_else(|| not_found(format!("no page is named `{}`", args.name)))?;
     slot.before_write(&page)?;
     let canonical = slot
         .store()
@@ -241,55 +242,30 @@ pub(crate) fn rename_named_page(slot: &impl Binding, args: &Value) -> Result<Val
     // It rewrites referrers too, so no command writes the graph meanwhile, and
     // its name resolves after the commands ahead of it have landed (GH #842).
     let _turn = write::graph_turn(slot)?;
-    let page = rename_source(slot, &*plan_view(slot)?, &args.old)?;
+    let page = named_rewrite_page(&*plan_view(slot)?, &args.old)?;
     flush_window(slot, None)?;
-    let parsed = page
-        .as_ref()
-        .map(|page| {
-            slot.store()
-                .page(page)
-                .map_err(|e| store_refused(slot.log(), e, page))
-        })
-        .transpose()?;
-    // The planner is asked about the name the user typed, as every request
-    // check (O0, O2) is: a journal's display title can be yearless (`10-26`)
-    // and no longer reads as the day the user named. The page's own name is
-    // what the window and the reply show.
-    let typed = args.old.trim();
-    let old = parsed
-        .as_ref()
-        .map_or_else(|| typed.to_owned(), |parsed| parsed.doc.name.clone());
-    let kind = parsed
-        .as_ref()
-        .map_or(tine_names::PageKind::Page, |parsed| parsed.doc.kind);
-    let new = args.new.trim();
+    let (typed, new) = (args.old.trim(), args.new.trim());
     let path = page.as_ref().map(PageId::as_str);
-    let notify = |report: &tine_graph_features::pages::RenameReport| {
-        slot.renamed(&old, new, path, kind, report);
+    let notify = |old: &str, report: &tine_ops::pages::RenameReport| {
+        slot.renamed(old, new, path, tine_names::PageKind::Page, report);
     };
     let report = slot
         .with_host(|host| {
-            tine_graph_features::pages::rename_or_merge_page(
-                slot.store(),
-                host,
-                typed,
-                new,
-                path,
-                None,
-                &[],
-            )
+            tine_ops::pages::rename_or_merge_page(slot.store(), host, typed, new, path, None, &[])
         })?
         .map_err(|e| {
             let mut body = ErrorBody::new("uncertain", e.to_string(), false);
-            if let Some(report) = tine_graph_features::pages::RenameReport::applied_before_error(&e)
-            {
-                notify(report);
+            if let Some(report) = tine_ops::pages::RenameReport::applied_before_error(&e) {
+                notify(
+                    path.and(report.source_name.as_deref()).unwrap_or(typed),
+                    report,
+                );
                 body.detail = Some(json!({"admitted":true,"page":path,"report":report}));
-            } else if let Some(blocked) = tine_graph_features::pages::RenameBlocked::of(&e) {
+            } else if let Some(blocked) = tine_ops::pages::RenameBlocked::of(&e) {
                 // The planner's refusal, before any write (O4, O5): no dialog
                 // here, so a held destination is refused, never merged.
                 return rename_refused(blocked, page.as_ref());
-            } else if let Some(blocked) = tine_graph_features::pages::RewriteBlocked::of(&e) {
+            } else if let Some(blocked) = tine_ops::pages::RewriteBlocked::of(&e) {
                 return refused(
                     "rename-refused",
                     page.as_ref(),
@@ -321,7 +297,8 @@ pub(crate) fn rename_named_page(slot: &impl Binding, args: &Value) -> Result<Val
             }
             body
         })?;
-    notify(&report);
+    let old = path.and(report.source_name.as_deref()).unwrap_or(typed);
+    notify(old, &report);
     Ok(ok(
         "page-renamed",
         json!({"old":old,"name":new,"report":report}),
@@ -333,11 +310,8 @@ pub(crate) fn rename_named_page(slot: &impl Binding, args: &Value) -> Result<Val
 /// alias another page declares) is `page-exists`; every other model refusal
 /// (no such page, a day, the page's own namespace, conflict markers) is
 /// `rename-refused`, with the model's message.
-fn rename_refused(
-    blocked: &tine_graph_features::pages::RenameBlocked,
-    page: Option<&PageId>,
-) -> ErrorBody {
-    use tine_graph_features::pages::RenameBlocked as B;
+fn rename_refused(blocked: &tine_ops::pages::RenameBlocked, page: Option<&PageId>) -> ErrorBody {
+    use tine_ops::pages::RenameBlocked as B;
     let (reason, message) = match blocked {
         B::Taken { .. } => ("page-exists", blocked.to_string()),
         B::FileTaken { .. } | B::AliasHeld { .. } | B::Capture { .. } | B::Contested { .. } => {
@@ -364,7 +338,7 @@ pub(crate) fn block_reference(
 ) -> Result<Value, ErrorBody> {
     let args: RefArgs = parse(args)?;
     let handle = parse_handle(&args.handle)?;
-    let page = write::handle_page(slot, &handle)?;
+    let page = write::handle_page(slot, &whole_graph(slot)?, &handle)?;
     let mut uuid = String::new();
     let mut reply = write::write_page(
         slot,

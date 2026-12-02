@@ -435,7 +435,7 @@ fn rename_keeps_a_heading_blocks_title_property() {
     .unwrap();
     let store = std::sync::Arc::new(Store::open(&root, Default::default()).unwrap().0);
     hosted(&store, |host| {
-        tine_graph_features::pages::rename_page_expected(&store, host, "Physical", "Moved", None)
+        tine_ops::pages::rename_page_expected(&store, host, "Physical", "Moved", None)
     })
     .unwrap();
     assert_eq!(

@@ -31,15 +31,6 @@ pub fn tine_ops::assets::save_asset(&tine_store::store::Store, &str, &[u8]) -> s
 pub fn tine_ops::assets::trash_asset(&tine_store::store::Store, &str) -> std::io::error::Result<tine_ops::assets::TrashOutcome>
 pub fn tine_ops::assets::validate_stream_asset(&tine_store::store::Store, &str) -> core::result::Result<(), tine_ops::assets::AssetAccessError>
 pub mod tine_ops::config
-pub struct tine_ops::config::ConfigAfterRename
-pub tine_ops::config::ConfigAfterRename::favorites: core::option::Option<tine_ops::config::FavoritesAfter>
-pub tine_ops::config::ConfigAfterRename::home: core::option::Option<alloc::string::String>
-pub tine_ops::config::ConfigAfterRename::skipped: core::option::Option<alloc::string::String>
-pub tine_ops::config::ConfigAfterRename::write: core::option::Option<(tine_names::identity::FileId, tine_store::store::FileRev, alloc::vec::Vec<u8>)>
-impl core::default::Default for tine_ops::config::ConfigAfterRename
-pub fn tine_ops::config::ConfigAfterRename::default() -> tine_ops::config::ConfigAfterRename
-impl core::fmt::Debug for tine_ops::config::ConfigAfterRename
-pub fn tine_ops::config::ConfigAfterRename::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct tine_ops::config::FavoritesAfter
 pub tine_ops::config::FavoritesAfter::names: alloc::vec::Vec<alloc::string::String>
 pub tine_ops::config::FavoritesAfter::page: core::option::Option<alloc::string::String>
@@ -53,7 +44,6 @@ pub fn tine_ops::config::FavoritesAfter::fmt(&self, &mut core::fmt::Formatter<'_
 impl core::marker::StructuralPartialEq for tine_ops::config::FavoritesAfter
 impl serde_core::ser::Serialize for tine_ops::config::FavoritesAfter
 pub fn tine_ops::config::FavoritesAfter::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
-pub fn tine_ops::config::config_after_rename(&tine_store::store::Store, &dyn core::ops::function::Fn(&str) -> core::option::Option<alloc::string::String>, &dyn core::ops::function::Fn(&str) -> core::option::Option<alloc::string::String>, core::option::Option<&tine_config::date::JournalFormat>) -> tine_ops::config::ConfigAfterRename
 pub fn tine_ops::config::set_default_home_page(&tine_store::store::Store, core::option::Option<&str>) -> std::io::error::Result<()>
 pub fn tine_ops::config::set_default_journal_template(&tine_store::store::Store, core::option::Option<&str>) -> std::io::error::Result<()>
 pub fn tine_ops::config::set_doc_mode_enter_for_new_block(&tine_store::store::Store, bool) -> std::io::error::Result<()>
@@ -189,6 +179,453 @@ pub fn tine_ops::journals::migrate_journal_filenames(&tine_store::store::Store, 
 pub fn tine_ops::journals::read_journal_file(&tine_store::store::Store, &str) -> std::io::error::Result<alloc::string::String>
 pub fn tine_ops::journals::read_view_journal_file(&tine_store::store::WholeGraph, &str) -> std::io::error::Result<alloc::string::String>
 pub fn tine_ops::journals::trash_journal_file(&tine_store::store::Store, &tine_store::page_host::binding::PageHost, &str) -> std::io::error::Result<()>
+pub mod tine_ops::pages
+pub mod tine_ops::pages::merge_payload
+pub enum tine_ops::pages::merge_payload::MergePart
+pub tine_ops::pages::merge_payload::MergePart::Output
+pub tine_ops::pages::merge_payload::MergePart::Source
+pub tine_ops::pages::merge_payload::MergePart::Survivor
+impl core::clone::Clone for tine_ops::pages::merge_payload::MergePart
+pub fn tine_ops::pages::merge_payload::MergePart::clone(&self) -> tine_ops::pages::merge_payload::MergePart
+impl core::cmp::Eq for tine_ops::pages::merge_payload::MergePart
+impl core::cmp::PartialEq for tine_ops::pages::merge_payload::MergePart
+pub fn tine_ops::pages::merge_payload::MergePart::eq(&self, &tine_ops::pages::merge_payload::MergePart) -> bool
+impl core::convert::From<usize> for tine_ops::pages::merge_payload::MergePart
+pub fn tine_ops::pages::merge_payload::MergePart::from(usize) -> Self
+impl core::fmt::Debug for tine_ops::pages::merge_payload::MergePart
+pub fn tine_ops::pages::merge_payload::MergePart::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_ops::pages::merge_payload::MergePart
+impl core::marker::StructuralPartialEq for tine_ops::pages::merge_payload::MergePart
+pub enum tine_ops::pages::merge_payload::Origin
+pub tine_ops::pages::merge_payload::Origin::Leftover
+pub tine_ops::pages::merge_payload::Origin::Source(usize)
+pub tine_ops::pages::merge_payload::Origin::Target(usize)
+pub tine_ops::pages::merge_payload::Origin::TargetHeader
+impl core::clone::Clone for tine_ops::pages::merge_payload::Origin
+pub fn tine_ops::pages::merge_payload::Origin::clone(&self) -> tine_ops::pages::merge_payload::Origin
+impl core::cmp::Eq for tine_ops::pages::merge_payload::Origin
+impl core::cmp::PartialEq for tine_ops::pages::merge_payload::Origin
+pub fn tine_ops::pages::merge_payload::Origin::eq(&self, &tine_ops::pages::merge_payload::Origin) -> bool
+impl core::fmt::Debug for tine_ops::pages::merge_payload::Origin
+pub fn tine_ops::pages::merge_payload::Origin::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_ops::pages::merge_payload::Origin
+pub struct tine_ops::pages::merge_payload::MergeProposal
+pub tine_ops::pages::merge_payload::MergeProposal::origins: alloc::vec::Vec<alloc::vec::Vec<tine_ops::pages::merge_payload::Origin>>
+pub tine_ops::pages::merge_payload::MergeProposal::rewritten: std::collections::hash::set::HashSet<(alloc::string::String, alloc::string::String)>
+pub tine_ops::pages::merge_payload::MergeProposal::text: alloc::string::String
+pub tine_ops::pages::merge_payload::MergeProposal::trace: tine_core::text_trace::TextTrace
+pub tine_ops::pages::merge_payload::MergeProposal::unrealized: alloc::vec::Vec<(usize, tine_core::refs::rename::Site)>
+impl core::clone::Clone for tine_ops::pages::merge_payload::MergeProposal
+pub fn tine_ops::pages::merge_payload::MergeProposal::clone(&self) -> tine_ops::pages::merge_payload::MergeProposal
+impl core::fmt::Debug for tine_ops::pages::merge_payload::MergeProposal
+pub fn tine_ops::pages::merge_payload::MergeProposal::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct tine_ops::pages::merge_payload::RealizationFailure
+pub tine_ops::pages::merge_payload::RealizationFailure::part: tine_ops::pages::merge_payload::MergePart
+pub tine_ops::pages::merge_payload::RealizationFailure::reason: tine_store::io_error::RealizationError
+impl core::clone::Clone for tine_ops::pages::merge_payload::RealizationFailure
+pub fn tine_ops::pages::merge_payload::RealizationFailure::clone(&self) -> tine_ops::pages::merge_payload::RealizationFailure
+impl core::cmp::Eq for tine_ops::pages::merge_payload::RealizationFailure
+impl core::cmp::PartialEq for tine_ops::pages::merge_payload::RealizationFailure
+pub fn tine_ops::pages::merge_payload::RealizationFailure::eq(&self, &tine_ops::pages::merge_payload::RealizationFailure) -> bool
+impl core::convert::From<tine_core::text_trace::TraceError> for tine_ops::pages::merge_payload::RealizationFailure
+pub fn tine_ops::pages::merge_payload::RealizationFailure::from(tine_core::text_trace::TraceError) -> Self
+impl core::error::Error for tine_ops::pages::merge_payload::RealizationFailure
+impl core::fmt::Debug for tine_ops::pages::merge_payload::RealizationFailure
+pub fn tine_ops::pages::merge_payload::RealizationFailure::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for tine_ops::pages::merge_payload::RealizationFailure
+pub fn tine_ops::pages::merge_payload::RealizationFailure::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_ops::pages::merge_payload::RealizationFailure
+pub fn tine_ops::pages::merge_payload::propose<'f>(&tine_core::model::PageDto, &str, &tine_core::model::PageDto, &str, &std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>, bool, impl core::convert::Into<tine_core::refs::RenameFormat<'f>>) -> core::result::Result<tine_ops::pages::merge_payload::MergeProposal, tine_ops::pages::merge_payload::RealizationFailure>
+pub enum tine_ops::pages::Disposition
+pub tine_ops::pages::Disposition::NormalizedKey
+pub tine_ops::pages::Disposition::Unspellable
+impl core::clone::Clone for tine_ops::pages::Disposition
+pub fn tine_ops::pages::Disposition::clone(&self) -> tine_ops::pages::Disposition
+impl core::cmp::Eq for tine_ops::pages::Disposition
+impl core::cmp::PartialEq for tine_ops::pages::Disposition
+pub fn tine_ops::pages::Disposition::eq(&self, &tine_ops::pages::Disposition) -> bool
+impl core::fmt::Debug for tine_ops::pages::Disposition
+pub fn tine_ops::pages::Disposition::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_ops::pages::Disposition
+impl core::marker::StructuralPartialEq for tine_ops::pages::Disposition
+impl serde_core::ser::Serialize for tine_ops::pages::Disposition
+pub fn tine_ops::pages::Disposition::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub enum tine_ops::pages::OwnRefusal
+pub tine_ops::pages::OwnRefusal::AliasLine
+pub tine_ops::pages::OwnRefusal::AliasLine::page: alloc::string::String
+pub tine_ops::pages::OwnRefusal::AliasLine::path: alloc::string::String
+pub tine_ops::pages::OwnRefusal::Other
+pub tine_ops::pages::OwnRefusal::Plan
+pub tine_ops::pages::OwnRefusal::Plan::reason: tine_ops::pages::RenameBlocked
+impl core::clone::Clone for tine_ops::pages::OwnRefusal
+pub fn tine_ops::pages::OwnRefusal::clone(&self) -> tine_ops::pages::OwnRefusal
+impl core::cmp::Eq for tine_ops::pages::OwnRefusal
+impl core::cmp::PartialEq for tine_ops::pages::OwnRefusal
+pub fn tine_ops::pages::OwnRefusal::eq(&self, &tine_ops::pages::OwnRefusal) -> bool
+impl core::fmt::Debug for tine_ops::pages::OwnRefusal
+pub fn tine_ops::pages::OwnRefusal::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_ops::pages::OwnRefusal
+impl serde_core::ser::Serialize for tine_ops::pages::OwnRefusal
+pub fn tine_ops::pages::OwnRefusal::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub enum tine_ops::pages::PageReadError
+pub tine_ops::pages::PageReadError::Load(tine_store::store::LoadError)
+pub tine_ops::pages::PageReadError::Source(alloc::string::String)
+pub tine_ops::pages::PageReadError::Store(tine_store::store::StoreError)
+impl core::fmt::Debug for tine_ops::pages::PageReadError
+pub fn tine_ops::pages::PageReadError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub enum tine_ops::pages::RenameBlocked
+pub tine_ops::pages::RenameBlocked::AliasHeld
+pub tine_ops::pages::RenameBlocked::AliasHeld::alias: alloc::string::String
+pub tine_ops::pages::RenameBlocked::AliasHeld::page: alloc::string::String
+pub tine_ops::pages::RenameBlocked::AliasHeld::path: alloc::string::String
+pub tine_ops::pages::RenameBlocked::Capture
+pub tine_ops::pages::RenameBlocked::Capture::image: alloc::string::String
+pub tine_ops::pages::RenameBlocked::Capture::name: alloc::string::String
+pub tine_ops::pages::RenameBlocked::Capture::page: alloc::string::String
+pub tine_ops::pages::RenameBlocked::ConflictMarkers
+pub tine_ops::pages::RenameBlocked::ConflictMarkers::file: alloc::string::String
+pub tine_ops::pages::RenameBlocked::Contested
+pub tine_ops::pages::RenameBlocked::Contested::files: alloc::vec::Vec<alloc::string::String>
+pub tine_ops::pages::RenameBlocked::Contested::name: alloc::string::String
+pub tine_ops::pages::RenameBlocked::Day
+pub tine_ops::pages::RenameBlocked::Day::name: alloc::string::String
+pub tine_ops::pages::RenameBlocked::FileTaken
+pub tine_ops::pages::RenameBlocked::FileTaken::file: alloc::string::String
+pub tine_ops::pages::RenameBlocked::FileTaken::page: alloc::string::String
+pub tine_ops::pages::RenameBlocked::NotAPage
+pub tine_ops::pages::RenameBlocked::NotAPage::name: alloc::string::String
+pub tine_ops::pages::RenameBlocked::OwnChild
+pub tine_ops::pages::RenameBlocked::OwnChild::new: alloc::string::String
+pub tine_ops::pages::RenameBlocked::OwnChild::old: alloc::string::String
+pub tine_ops::pages::RenameBlocked::Taken
+pub tine_ops::pages::RenameBlocked::Taken::into: alloc::string::String
+impl tine_ops::pages::RenameBlocked
+pub fn tine_ops::pages::RenameBlocked::of(&std::io::error::Error) -> core::option::Option<&tine_ops::pages::RenameBlocked>
+impl core::clone::Clone for tine_ops::pages::RenameBlocked
+pub fn tine_ops::pages::RenameBlocked::clone(&self) -> tine_ops::pages::RenameBlocked
+impl core::cmp::Eq for tine_ops::pages::RenameBlocked
+impl core::cmp::PartialEq for tine_ops::pages::RenameBlocked
+pub fn tine_ops::pages::RenameBlocked::eq(&self, &tine_ops::pages::RenameBlocked) -> bool
+impl core::error::Error for tine_ops::pages::RenameBlocked
+impl core::fmt::Debug for tine_ops::pages::RenameBlocked
+pub fn tine_ops::pages::RenameBlocked::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for tine_ops::pages::RenameBlocked
+pub fn tine_ops::pages::RenameBlocked::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_ops::pages::RenameBlocked
+impl serde_core::ser::Serialize for tine_ops::pages::RenameBlocked
+pub fn tine_ops::pages::RenameBlocked::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub enum tine_ops::pages::RenameChoice<'a>
+pub tine_ops::pages::RenameChoice::MergeInto(&'a str)
+pub tine_ops::pages::RenameChoice::Rename
+impl<'a> core::clone::Clone for tine_ops::pages::RenameChoice<'a>
+pub fn tine_ops::pages::RenameChoice<'a>::clone(&self) -> tine_ops::pages::RenameChoice<'a>
+impl<'a> core::cmp::Eq for tine_ops::pages::RenameChoice<'a>
+impl<'a> core::cmp::PartialEq for tine_ops::pages::RenameChoice<'a>
+pub fn tine_ops::pages::RenameChoice<'a>::eq(&self, &tine_ops::pages::RenameChoice<'a>) -> bool
+impl<'a> core::fmt::Debug for tine_ops::pages::RenameChoice<'a>
+pub fn tine_ops::pages::RenameChoice<'a>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<'a> core::marker::Copy for tine_ops::pages::RenameChoice<'a>
+impl<'a> core::marker::StructuralPartialEq for tine_ops::pages::RenameChoice<'a>
+pub enum tine_ops::pages::RenameOffer
+pub tine_ops::pages::RenameOffer::Alias(tine_ops::pages::AliasDialog)
+pub tine_ops::pages::RenameOffer::Contested
+pub tine_ops::pages::RenameOffer::Contested::files: alloc::vec::Vec<alloc::string::String>
+pub tine_ops::pages::RenameOffer::Contested::message: alloc::string::String
+pub tine_ops::pages::RenameOffer::Contested::name: alloc::string::String
+pub tine_ops::pages::RenameOffer::Contested::opens: core::option::Option<alloc::string::String>
+pub tine_ops::pages::RenameOffer::Contested::reason: tine_ops::pages::RenameBlocked
+pub tine_ops::pages::RenameOffer::DayMove(tine_ops::pages::DayMove)
+pub tine_ops::pages::RenameOffer::Merge
+pub tine_ops::pages::RenameOffer::Merge::into: alloc::string::String
+pub tine_ops::pages::RenameOffer::Merge::journal: bool
+pub tine_ops::pages::RenameOffer::Merge::name: alloc::string::String
+pub tine_ops::pages::RenameOffer::Merge::tags: core::option::Option<tine_ops::pages::TagUnion>
+pub tine_ops::pages::RenameOffer::Refused
+pub tine_ops::pages::RenameOffer::Refused::message: alloc::string::String
+pub tine_ops::pages::RenameOffer::Refused::reason: tine_ops::pages::RenameBlocked
+pub tine_ops::pages::RenameOffer::Rename
+impl core::clone::Clone for tine_ops::pages::RenameOffer
+pub fn tine_ops::pages::RenameOffer::clone(&self) -> tine_ops::pages::RenameOffer
+impl core::cmp::Eq for tine_ops::pages::RenameOffer
+impl core::cmp::PartialEq for tine_ops::pages::RenameOffer
+pub fn tine_ops::pages::RenameOffer::eq(&self, &tine_ops::pages::RenameOffer) -> bool
+impl core::fmt::Debug for tine_ops::pages::RenameOffer
+pub fn tine_ops::pages::RenameOffer::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_ops::pages::RenameOffer
+impl serde_core::ser::Serialize for tine_ops::pages::RenameOffer
+pub fn tine_ops::pages::RenameOffer::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub enum tine_ops::pages::RenameOutcome
+pub tine_ops::pages::RenameOutcome::Merged
+pub tine_ops::pages::RenameOutcome::Renamed
+pub tine_ops::pages::RenameOutcome::Unchanged
+impl core::clone::Clone for tine_ops::pages::RenameOutcome
+pub fn tine_ops::pages::RenameOutcome::clone(&self) -> tine_ops::pages::RenameOutcome
+impl core::cmp::Eq for tine_ops::pages::RenameOutcome
+impl core::cmp::PartialEq for tine_ops::pages::RenameOutcome
+pub fn tine_ops::pages::RenameOutcome::eq(&self, &tine_ops::pages::RenameOutcome) -> bool
+impl core::fmt::Debug for tine_ops::pages::RenameOutcome
+pub fn tine_ops::pages::RenameOutcome::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_ops::pages::RenameOutcome
+impl core::marker::StructuralPartialEq for tine_ops::pages::RenameOutcome
+impl serde_core::ser::Serialize for tine_ops::pages::RenameOutcome
+pub fn tine_ops::pages::RenameOutcome::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub enum tine_ops::pages::RewriteBlocked
+pub tine_ops::pages::RewriteBlocked::DifferentFormats
+pub tine_ops::pages::RewriteBlocked::DifferentFormats::source: alloc::string::String
+pub tine_ops::pages::RewriteBlocked::DifferentFormats::target: alloc::string::String
+pub tine_ops::pages::RewriteBlocked::DuplicateFiles
+pub tine_ops::pages::RewriteBlocked::DuplicateFiles::files: alloc::vec::Vec<alloc::string::String>
+pub tine_ops::pages::RewriteBlocked::MergeConflictMarkers
+pub tine_ops::pages::RewriteBlocked::MergeConflictMarkers::file: alloc::string::String
+pub tine_ops::pages::RewriteBlocked::ReadOnlyOrg
+pub tine_ops::pages::RewriteBlocked::ReadOnlyOrg::file: alloc::string::String
+pub tine_ops::pages::RewriteBlocked::SameFile
+pub tine_ops::pages::RewriteBlocked::SameFile::file: alloc::string::String
+pub tine_ops::pages::RewriteBlocked::StaleMerge
+pub tine_ops::pages::RewriteBlocked::StaleMerge::file: alloc::string::String
+pub tine_ops::pages::RewriteBlocked::StaleSource
+pub tine_ops::pages::RewriteBlocked::StaleSource::file: alloc::string::String
+pub tine_ops::pages::RewriteBlocked::Unindexed
+pub tine_ops::pages::RewriteBlocked::Unindexed::file: alloc::string::String
+impl tine_ops::pages::RewriteBlocked
+pub fn tine_ops::pages::RewriteBlocked::of(&std::io::error::Error) -> core::option::Option<&Self>
+impl core::clone::Clone for tine_ops::pages::RewriteBlocked
+pub fn tine_ops::pages::RewriteBlocked::clone(&self) -> tine_ops::pages::RewriteBlocked
+impl core::cmp::Eq for tine_ops::pages::RewriteBlocked
+impl core::cmp::PartialEq for tine_ops::pages::RewriteBlocked
+pub fn tine_ops::pages::RewriteBlocked::eq(&self, &tine_ops::pages::RewriteBlocked) -> bool
+impl core::error::Error for tine_ops::pages::RewriteBlocked
+impl core::fmt::Debug for tine_ops::pages::RewriteBlocked
+pub fn tine_ops::pages::RewriteBlocked::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for tine_ops::pages::RewriteBlocked
+pub fn tine_ops::pages::RewriteBlocked::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_ops::pages::RewriteBlocked
+impl serde_core::ser::Serialize for tine_ops::pages::RewriteBlocked
+pub fn tine_ops::pages::RewriteBlocked::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub struct tine_ops::pages::AliasDialog
+pub tine_ops::pages::AliasDialog::component: alloc::vec::Vec<tine_ops::pages::rename_offer::DialogPage>
+pub tine_ops::pages::AliasDialog::merges: alloc::vec::Vec<tine_ops::pages::rename_offer::MergeChoice>
+pub tine_ops::pages::AliasDialog::merges_refused: alloc::vec::Vec<tine_ops::pages::RefusedMerge>
+pub tine_ops::pages::AliasDialog::message: alloc::string::String
+pub tine_ops::pages::AliasDialog::opens: tine_ops::pages::rename_offer::DialogPage
+pub tine_ops::pages::AliasDialog::own: core::option::Option<tine_ops::pages::rename_offer::OwnChoice>
+pub tine_ops::pages::AliasDialog::own_refused: core::option::Option<tine_ops::pages::OwnRefusal>
+pub tine_ops::pages::AliasDialog::reason: tine_ops::pages::RenameBlocked
+pub tine_ops::pages::AliasDialog::source: tine_ops::pages::rename_offer::DialogPage
+impl core::clone::Clone for tine_ops::pages::AliasDialog
+pub fn tine_ops::pages::AliasDialog::clone(&self) -> tine_ops::pages::AliasDialog
+impl core::cmp::Eq for tine_ops::pages::AliasDialog
+impl core::cmp::PartialEq for tine_ops::pages::AliasDialog
+pub fn tine_ops::pages::AliasDialog::eq(&self, &tine_ops::pages::AliasDialog) -> bool
+impl core::fmt::Debug for tine_ops::pages::AliasDialog
+pub fn tine_ops::pages::AliasDialog::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_ops::pages::AliasDialog
+impl serde_core::ser::Serialize for tine_ops::pages::AliasDialog
+pub fn tine_ops::pages::AliasDialog::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub struct tine_ops::pages::AliasEdit
+pub tine_ops::pages::AliasEdit::after: core::option::Option<alloc::string::String>
+pub tine_ops::pages::AliasEdit::before: alloc::string::String
+pub tine_ops::pages::AliasEdit::journal: bool
+pub tine_ops::pages::AliasEdit::key: alloc::string::String
+pub tine_ops::pages::AliasEdit::page: alloc::string::String
+pub tine_ops::pages::AliasEdit::path: alloc::string::String
+impl core::clone::Clone for tine_ops::pages::AliasEdit
+pub fn tine_ops::pages::AliasEdit::clone(&self) -> tine_ops::pages::AliasEdit
+impl core::cmp::Eq for tine_ops::pages::AliasEdit
+impl core::cmp::PartialEq for tine_ops::pages::AliasEdit
+pub fn tine_ops::pages::AliasEdit::eq(&self, &tine_ops::pages::AliasEdit) -> bool
+impl core::fmt::Debug for tine_ops::pages::AliasEdit
+pub fn tine_ops::pages::AliasEdit::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_ops::pages::AliasEdit
+impl serde_core::ser::Serialize for tine_ops::pages::AliasEdit
+pub fn tine_ops::pages::AliasEdit::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub struct tine_ops::pages::DayMove
+pub tine_ops::pages::DayMove::day: tine_ops::pages::rename_offer::DialogPage
+pub tine_ops::pages::DayMove::into: core::option::Option<tine_ops::pages::rename_offer::DialogPage>
+pub tine_ops::pages::DayMove::journal: bool
+pub tine_ops::pages::DayMove::message: alloc::string::String
+pub tine_ops::pages::DayMove::name: alloc::string::String
+pub tine_ops::pages::DayMove::path: alloc::string::String
+pub tine_ops::pages::DayMove::reason: tine_ops::pages::RenameBlocked
+pub tine_ops::pages::DayMove::reference_count: usize
+pub tine_ops::pages::DayMove::references: alloc::vec::Vec<alloc::string::String>
+pub tine_ops::pages::DayMove::release: core::option::Option<tine_ops::pages::AliasEdit>
+pub tine_ops::pages::DayMove::retargeted: core::option::Option<tine_ops::pages::Retarget>
+impl core::clone::Clone for tine_ops::pages::DayMove
+pub fn tine_ops::pages::DayMove::clone(&self) -> tine_ops::pages::DayMove
+impl core::cmp::Eq for tine_ops::pages::DayMove
+impl core::cmp::PartialEq for tine_ops::pages::DayMove
+pub fn tine_ops::pages::DayMove::eq(&self, &tine_ops::pages::DayMove) -> bool
+impl core::fmt::Debug for tine_ops::pages::DayMove
+pub fn tine_ops::pages::DayMove::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_ops::pages::DayMove
+impl serde_core::ser::Serialize for tine_ops::pages::DayMove
+pub fn tine_ops::pages::DayMove::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub struct tine_ops::pages::Effect
+pub tine_ops::pages::Effect::page_count: usize
+pub tine_ops::pages::Effect::pages: alloc::vec::Vec<alloc::string::String>
+pub tine_ops::pages::Effect::retargeted: alloc::vec::Vec<tine_ops::pages::Retarget>
+impl core::clone::Clone for tine_ops::pages::Effect
+pub fn tine_ops::pages::Effect::clone(&self) -> tine_ops::pages::Effect
+impl core::cmp::Eq for tine_ops::pages::Effect
+impl core::cmp::PartialEq for tine_ops::pages::Effect
+pub fn tine_ops::pages::Effect::eq(&self, &tine_ops::pages::Effect) -> bool
+impl core::fmt::Debug for tine_ops::pages::Effect
+pub fn tine_ops::pages::Effect::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_ops::pages::Effect
+impl serde_core::ser::Serialize for tine_ops::pages::Effect
+pub fn tine_ops::pages::Effect::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub struct tine_ops::pages::IdentityFollow
+pub tine_ops::pages::IdentityFollow::config_skipped: core::option::Option<alloc::string::String>
+pub tine_ops::pages::IdentityFollow::favorites: core::option::Option<tine_ops::config::FavoritesAfter>
+pub tine_ops::pages::IdentityFollow::home_page: core::option::Option<alloc::string::String>
+pub tine_ops::pages::IdentityFollow::name: core::option::Option<alloc::string::String>
+impl core::clone::Clone for tine_ops::pages::IdentityFollow
+pub fn tine_ops::pages::IdentityFollow::clone(&self) -> tine_ops::pages::IdentityFollow
+impl core::cmp::Eq for tine_ops::pages::IdentityFollow
+impl core::cmp::PartialEq for tine_ops::pages::IdentityFollow
+pub fn tine_ops::pages::IdentityFollow::eq(&self, &tine_ops::pages::IdentityFollow) -> bool
+impl core::default::Default for tine_ops::pages::IdentityFollow
+pub fn tine_ops::pages::IdentityFollow::default() -> tine_ops::pages::IdentityFollow
+impl core::fmt::Debug for tine_ops::pages::IdentityFollow
+pub fn tine_ops::pages::IdentityFollow::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_ops::pages::IdentityFollow
+impl serde_core::ser::Serialize for tine_ops::pages::IdentityFollow
+pub fn tine_ops::pages::IdentityFollow::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub struct tine_ops::pages::RefusedMerge
+pub tine_ops::pages::RefusedMerge::name: alloc::string::String
+pub tine_ops::pages::RefusedMerge::path: alloc::string::String
+pub tine_ops::pages::RefusedMerge::reason: tine_ops::pages::RenameBlocked
+impl core::clone::Clone for tine_ops::pages::RefusedMerge
+pub fn tine_ops::pages::RefusedMerge::clone(&self) -> tine_ops::pages::RefusedMerge
+impl core::cmp::Eq for tine_ops::pages::RefusedMerge
+impl core::cmp::PartialEq for tine_ops::pages::RefusedMerge
+pub fn tine_ops::pages::RefusedMerge::eq(&self, &tine_ops::pages::RefusedMerge) -> bool
+impl core::fmt::Debug for tine_ops::pages::RefusedMerge
+pub fn tine_ops::pages::RefusedMerge::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_ops::pages::RefusedMerge
+impl serde_core::ser::Serialize for tine_ops::pages::RefusedMerge
+pub fn tine_ops::pages::RefusedMerge::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub struct tine_ops::pages::RenameProbeText
+pub tine_ops::pages::RenameProbeText::org: bool
+pub tine_ops::pages::RenameProbeText::pre_block: bool
+pub tine_ops::pages::RenameProbeText::raw: alloc::string::String
+impl core::clone::Clone for tine_ops::pages::RenameProbeText
+pub fn tine_ops::pages::RenameProbeText::clone(&self) -> tine_ops::pages::RenameProbeText
+impl core::fmt::Debug for tine_ops::pages::RenameProbeText
+pub fn tine_ops::pages::RenameProbeText::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<'de> serde_core::de::Deserialize<'de> for tine_ops::pages::RenameProbeText
+pub fn tine_ops::pages::RenameProbeText::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_ops::pages::RenameReport
+pub tine_ops::pages::RenameReport::config_skipped: core::option::Option<alloc::string::String>
+pub tine_ops::pages::RenameReport::favorites: core::option::Option<tine_ops::config::FavoritesAfter>
+pub tine_ops::pages::RenameReport::home_page: core::option::Option<alloc::string::String>
+pub tine_ops::pages::RenameReport::outcome: tine_ops::pages::RenameOutcome
+pub tine_ops::pages::RenameReport::renamed: alloc::vec::Vec<tine_ops::pages::RenamedPage>
+pub tine_ops::pages::RenameReport::site_exceptions: alloc::vec::Vec<tine_ops::pages::SiteException>
+pub tine_ops::pages::RenameReport::skipped_conflicted_referrers: alloc::vec::Vec<alloc::string::String>
+pub tine_ops::pages::RenameReport::source_name: core::option::Option<alloc::string::String>
+pub tine_ops::pages::RenameReport::touched: alloc::vec::Vec<tine_ops::pages::TouchedPage>
+impl tine_ops::pages::RenameReport
+pub fn tine_ops::pages::RenameReport::applied_before_error(&std::io::error::Error) -> core::option::Option<&Self>
+pub fn tine_ops::pages::RenameReport::with_config_failure(&std::io::error::Error) -> core::option::Option<Self>
+impl core::clone::Clone for tine_ops::pages::RenameReport
+pub fn tine_ops::pages::RenameReport::clone(&self) -> tine_ops::pages::RenameReport
+impl core::cmp::Eq for tine_ops::pages::RenameReport
+impl core::cmp::PartialEq for tine_ops::pages::RenameReport
+pub fn tine_ops::pages::RenameReport::eq(&self, &tine_ops::pages::RenameReport) -> bool
+impl core::fmt::Debug for tine_ops::pages::RenameReport
+pub fn tine_ops::pages::RenameReport::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_ops::pages::RenameReport
+impl serde_core::ser::Serialize for tine_ops::pages::RenameReport
+pub fn tine_ops::pages::RenameReport::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub struct tine_ops::pages::RenamedPage
+pub tine_ops::pages::RenamedPage::from: alloc::string::String
+pub tine_ops::pages::RenamedPage::path: core::option::Option<alloc::string::String>
+pub tine_ops::pages::RenamedPage::to: alloc::string::String
+impl core::clone::Clone for tine_ops::pages::RenamedPage
+pub fn tine_ops::pages::RenamedPage::clone(&self) -> tine_ops::pages::RenamedPage
+impl core::cmp::Eq for tine_ops::pages::RenamedPage
+impl core::cmp::PartialEq for tine_ops::pages::RenamedPage
+pub fn tine_ops::pages::RenamedPage::eq(&self, &tine_ops::pages::RenamedPage) -> bool
+impl core::fmt::Debug for tine_ops::pages::RenamedPage
+pub fn tine_ops::pages::RenamedPage::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_ops::pages::RenamedPage
+impl serde_core::ser::Serialize for tine_ops::pages::RenamedPage
+pub fn tine_ops::pages::RenamedPage::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub struct tine_ops::pages::Retarget
+pub tine_ops::pages::Retarget::after: alloc::string::String
+pub tine_ops::pages::Retarget::before: alloc::string::String
+pub tine_ops::pages::Retarget::name: alloc::string::String
+pub tine_ops::pages::Retarget::page_count: usize
+pub tine_ops::pages::Retarget::pages: alloc::vec::Vec<alloc::string::String>
+impl core::clone::Clone for tine_ops::pages::Retarget
+pub fn tine_ops::pages::Retarget::clone(&self) -> tine_ops::pages::Retarget
+impl core::cmp::Eq for tine_ops::pages::Retarget
+impl core::cmp::PartialEq for tine_ops::pages::Retarget
+pub fn tine_ops::pages::Retarget::eq(&self, &tine_ops::pages::Retarget) -> bool
+impl core::fmt::Debug for tine_ops::pages::Retarget
+pub fn tine_ops::pages::Retarget::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_ops::pages::Retarget
+impl serde_core::ser::Serialize for tine_ops::pages::Retarget
+pub fn tine_ops::pages::Retarget::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub struct tine_ops::pages::SiteException
+pub tine_ops::pages::SiteException::disposition: tine_ops::pages::Disposition
+pub tine_ops::pages::SiteException::end: usize
+pub tine_ops::pages::SiteException::kind: tine_core::refs::rename::SiteKind
+pub tine_ops::pages::SiteException::path: alloc::string::String
+pub tine_ops::pages::SiteException::start: usize
+impl core::clone::Clone for tine_ops::pages::SiteException
+pub fn tine_ops::pages::SiteException::clone(&self) -> tine_ops::pages::SiteException
+impl core::cmp::Eq for tine_ops::pages::SiteException
+impl core::cmp::PartialEq for tine_ops::pages::SiteException
+pub fn tine_ops::pages::SiteException::eq(&self, &tine_ops::pages::SiteException) -> bool
+impl core::fmt::Debug for tine_ops::pages::SiteException
+pub fn tine_ops::pages::SiteException::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_ops::pages::SiteException
+impl serde_core::ser::Serialize for tine_ops::pages::SiteException
+pub fn tine_ops::pages::SiteException::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub struct tine_ops::pages::TagUnion
+pub tine_ops::pages::TagUnion::source: alloc::string::String
+pub tine_ops::pages::TagUnion::survivor: alloc::string::String
+pub tine_ops::pages::TagUnion::united: alloc::string::String
+impl core::clone::Clone for tine_ops::pages::TagUnion
+pub fn tine_ops::pages::TagUnion::clone(&self) -> tine_ops::pages::TagUnion
+impl core::cmp::Eq for tine_ops::pages::TagUnion
+impl core::cmp::PartialEq for tine_ops::pages::TagUnion
+pub fn tine_ops::pages::TagUnion::eq(&self, &tine_ops::pages::TagUnion) -> bool
+impl core::fmt::Debug for tine_ops::pages::TagUnion
+pub fn tine_ops::pages::TagUnion::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_ops::pages::TagUnion
+impl serde_core::ser::Serialize for tine_ops::pages::TagUnion
+pub fn tine_ops::pages::TagUnion::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub struct tine_ops::pages::TouchedPage
+pub tine_ops::pages::TouchedPage::moved: bool
+pub tine_ops::pages::TouchedPage::path: alloc::string::String
+impl core::clone::Clone for tine_ops::pages::TouchedPage
+pub fn tine_ops::pages::TouchedPage::clone(&self) -> tine_ops::pages::TouchedPage
+impl core::cmp::Eq for tine_ops::pages::TouchedPage
+impl core::cmp::PartialEq for tine_ops::pages::TouchedPage
+pub fn tine_ops::pages::TouchedPage::eq(&self, &tine_ops::pages::TouchedPage) -> bool
+impl core::fmt::Debug for tine_ops::pages::TouchedPage
+pub fn tine_ops::pages::TouchedPage::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_ops::pages::TouchedPage
+impl serde_core::ser::Serialize for tine_ops::pages::TouchedPage
+pub fn tine_ops::pages::TouchedPage::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub fn tine_ops::pages::delete_page_expected(&tine_store::store::Store, &tine_store::page_host::binding::PageHost, u64, &str, tine_names::identity::PageKind, core::option::Option<&str>) -> std::io::error::Result<tine_store::page_host::binding::PageOperation>
+pub fn tine_ops::pages::delete_page_file(&tine_store::store::Store, &tine_store::page_host::binding::PageHost, u64, &str, &str) -> std::io::error::Result<tine_store::page_host::binding::PageOperation>
+pub fn tine_ops::pages::delete_target(&tine_store::store::WholeGraph, &str, tine_names::identity::PageKind, core::option::Option<&str>) -> std::io::error::Result<core::option::Option<tine_names::identity::PageId>>
+pub fn tine_ops::pages::follow_page_identity(&tine_store::store::Store, &str, &str) -> std::io::error::Result<tine_ops::pages::IdentityFollow>
+pub fn tine_ops::pages::merge_pages(&tine_store::store::Store, &tine_store::page_host::binding::PageHost, &str, &str) -> std::io::error::Result<()>
+pub fn tine_ops::pages::merge_pages_checked(&tine_store::store::Store, &tine_store::page_host::binding::PageHost, &str, &str, impl core::ops::function::Fn() -> std::io::error::Result<()>) -> std::io::error::Result<()>
+pub fn tine_ops::pages::named_rewrite_target(&tine_store::store::WholeGraph, &str) -> std::io::error::Result<core::option::Option<tine_names::identity::PageId>>
+pub fn tine_ops::pages::rename_file_to_page(&tine_store::store::Store, &tine_store::page_host::binding::PageHost, &str, &str) -> std::io::error::Result<()>
+pub fn tine_ops::pages::rename_offer(&tine_store::store::Store, &str, &str, core::option::Option<&str>) -> std::io::error::Result<tine_ops::pages::RenameOffer>
+pub fn tine_ops::pages::rename_or_merge_page(&tine_store::store::Store, &tine_store::page_host::binding::PageHost, &str, &str, core::option::Option<&str>, core::option::Option<&str>, &[alloc::string::String]) -> std::io::error::Result<tine_ops::pages::RenameReport>
+pub fn tine_ops::pages::rename_page_as(&tine_store::store::Store, &tine_store::page_host::binding::PageHost, &str, &str, core::option::Option<&str>, tine_ops::pages::RenameChoice<'_>, &[alloc::string::String]) -> std::io::error::Result<tine_ops::pages::RenameReport>
+pub fn tine_ops::pages::rename_would_change(&tine_store::store::Store, &str, &str, &[tine_ops::pages::RenameProbeText]) -> std::io::error::Result<alloc::vec::Vec<bool>>
+pub fn tine_ops::pages::save_page_unchanged(&tine_store::store::Store, &tine_store::page_host::binding::PageHost, &str) -> std::io::error::Result<()>
+pub fn tine_ops::pages::source_path_for_os_handoff(&tine_store::store::Store, &str, tine_names::identity::PageKind, core::option::Option<&str>) -> core::result::Result<std::path::PathBuf, tine_ops::pages::PageReadError>
 pub mod tine_ops::pdf
 pub struct tine_ops::pdf::Highlight
 pub tine_ops::pdf::Highlight::color: alloc::string::String

@@ -6,7 +6,7 @@
 //! conflicts, active files, owners, navigation, Linked References and their
 //! counts, raw query rows, the link table, the namespace tree (`tree`,
 //! `namespaceTree`) and the alias classes (`aliasEdges`). Real operation
-//! witnesses run in `tine-graph-features/tests/cm_witness.rs` without an
+//! witnesses run in `tine-ops/tests/cm_witness.rs` without an
 //! operation bridge.
 //!
 //! What the model needs beyond the older protocol:

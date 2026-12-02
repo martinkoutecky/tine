@@ -64,21 +64,22 @@ pub fn add_block(slot: &impl Binding, args: &Value) -> Result<Value, ErrorBody> 
         .or(args.after.as_ref())
         .or(args.before.as_ref());
     let handle = anchor.map(|s| parse_handle(s)).transpose()?;
-    let mut graph = whole_graph(slot)?;
+    let graph = whole_graph(slot)?;
     // A page named by a name nothing claimed is written under the whole graph's
     // turn (`creation_turn`); any other target under its page's own.
     let (page, held) = if let Some(handle) = &handle {
-        (handle_page(slot, handle)?, None)
+        (handle_page(slot, &graph, handle)?, None)
     } else if let Some(name) = &args.page {
         if name.trim().is_empty() {
             return Err(ErrorBody::new("bad-args", "page name is empty", false));
         }
-        let (named, held) = creation_turn(slot, &mut graph, name)?;
+        let (named, held) = creation_turn(slot, &graph, name)?;
         (named.page(name)?, held)
     } else {
         let day = journal_day(slot, args.journal.as_deref().filter(|d| !d.is_empty()))?;
         (journal_write_page(slot, &graph, day)?, None)
     };
+    drop(graph);
     let turn = match held {
         Some(turn) => turn,
         None => page_turn(slot, &page)?,

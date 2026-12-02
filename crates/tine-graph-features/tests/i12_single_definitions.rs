@@ -84,7 +84,7 @@ fn shared_answers_have_one_definition() {
     let _integration_guard = crate::integration_lock();
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     for file in [
-        "crates/tine-graph-features/src/pages.rs",
+        "crates/tine-ops/src/pages.rs",
         "crates/tine-store/src/restore.rs",
         "src-tauri/src/backup.rs",
         "src-tauri/src/backup/restore.rs",

@@ -247,34 +247,23 @@ fn encode_component(text: &str) -> String {
     out
 }
 
+fn first_excerpt<T>(
+    blocks: &[T],
+    body: &impl Fn(&T) -> String,
+    children: fn(&T) -> &[T],
+) -> Option<String> {
+    blocks.iter().find_map(|block| {
+        let text = body(block);
+        if text.is_empty() {
+            first_excerpt(children(block), body, children)
+        } else {
+            Some(text)
+        }
+    })
+}
+
 fn collapsed(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
-}
-
-fn first_text(blocks: &[tine_core::doc::DocBlock]) -> Option<String> {
-    blocks.iter().find_map(|block| {
-        let text = collapsed(block.visible_text());
-        if text.is_empty() {
-            first_text(&block.children)
-        } else {
-            Some(text)
-        }
-    })
-}
-
-/// The same walk over a loaded page's blocks (watcher updates): each body is
-/// projected exactly as [`tine_core::doc::DocBlock::visible_text`] does.
-fn first_dto_text(blocks: &[tine_core::model::BlockDto], is_org: bool) -> Option<String> {
-    blocks.iter().find_map(|block| {
-        let mut doc = tine_core::doc::DocBlock::new(block.raw.clone());
-        doc.set_org(is_org);
-        let text = collapsed(doc.visible_text());
-        if text.is_empty() {
-            first_dto_text(&block.children, is_org)
-        } else {
-            Some(text)
-        }
-    })
 }
 
 /// Whitespace-collapsed text cut to [`EXCERPT_CHARS`].
@@ -289,7 +278,12 @@ fn cut(text: String) -> String {
 /// The first non-empty block's visible text, whitespace collapsed, cut to
 /// [`EXCERPT_CHARS`].
 pub(crate) fn excerpt(document: &tine_core::doc::Document) -> String {
-    cut(first_text(&document.roots).unwrap_or_default())
+    let first = first_excerpt(
+        &document.roots,
+        &|block| collapsed(block.visible_text()),
+        |block| &block.children,
+    );
+    cut(first.unwrap_or_default())
 }
 
 fn entry_with(name: &str, excerpt: String) -> Entry {
@@ -308,10 +302,16 @@ pub(crate) fn entry(name: &str, document: &tine_core::doc::Document) -> Entry {
 /// [`entry`] for a page the store just loaded.
 pub(crate) fn entry_for_page(page: &tine_core::model::PageDto) -> Entry {
     let is_org = page.format == tine_core::model::Format::Org;
-    entry_with(
-        &page.name,
-        cut(first_dto_text(&page.blocks, is_org).unwrap_or_default()),
-    )
+    let first = first_excerpt(
+        &page.blocks,
+        &|block| {
+            let mut doc = tine_core::doc::DocBlock::new(block.raw.clone());
+            doc.set_org(is_org);
+            collapsed(doc.visible_text())
+        },
+        |block| &block.children,
+    );
+    entry_with(&page.name, cut(first.unwrap_or_default()))
 }
 
 fn binding_of(slot: &crate::state::GraphSlot) -> Binding {

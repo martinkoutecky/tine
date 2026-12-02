@@ -33,7 +33,7 @@
 //!   and each text's blocks with their evidence keys go to `frontend-refs/`
 //!   for `src/cmConformanceRefs.test.ts`, which runs the frontend's
 //!   `swipeRefNames` on the same texts (`unsavedPathsFor` asks the rename
-//!   itself since phase B: `tine-graph-features/tests/rename_would_change.rs`);
+//!   itself since phase B: `tine-ops/tests/rename_would_change.rs`);
 //! - `CM_ANON=<graph dir>` (ignored test `extraction_anonymized_graph`): every
 //!   page of a real graph, reporting forms and counts only, never text or
 //!   names, to `artifacts/cm/extraction-anonymized.json`.

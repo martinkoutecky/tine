@@ -1,6 +1,6 @@
 //! One typed window boundary for rename and file-merge refusals. Other I/O
 //! failures retain their existing wire strings, including rollback failures.
-use tine_graph_features::pages;
+use tine_ops::pages;
 use tine_store::io_error::{CheckRefused, MergeRefused, RealizationError as M};
 
 #[derive(Debug, serde::Serialize)]

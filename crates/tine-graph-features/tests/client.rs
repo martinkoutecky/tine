@@ -34,10 +34,11 @@ mod fs {
     }
 }
 
-use tine_graph_features::{conflicts, journals, pages};
+use tine_graph_features::{conflicts, journals};
 use tine_ops::assets;
 use tine_ops::config;
 use tine_ops::guide;
+use tine_ops::pages;
 use tine_ops::pdf::{Highlight, Position, Rect};
 use tine_ops::pdf_graph as pdf;
 use tine_store::{Area, Content, Day, FaultPoint, Store};
@@ -142,10 +143,10 @@ fn source_scan_guard_clients_touch_no_path() {
             "journal_ops",
             include_str!("../../tine-ops/src/journals.rs"),
         ),
-        ("pages", include_str!("../src/pages.rs")),
+        ("pages", include_str!("../../tine-ops/src/pages.rs")),
         (
             "pages/merge_payload",
-            include_str!("../src/pages/merge_payload.rs"),
+            include_str!("../../tine-ops/src/pages/merge_payload.rs"),
         ),
         ("pdf", include_str!("../../tine-ops/src/pdf_graph.rs")),
         ("guide", include_str!("../../tine-ops/src/guide.rs")),

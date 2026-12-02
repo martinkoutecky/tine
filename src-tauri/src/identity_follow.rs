@@ -13,11 +13,10 @@ pub(crate) async fn follow_page_identity(
     path: String,
     old: String,
     state: GraphContext<'_>,
-) -> Result<tine_graph_features::pages::IdentityFollow, String> {
+) -> Result<tine_ops::pages::IdentityFollow, String> {
     let slot = slot_for_context(&state)?;
     tauri::async_runtime::spawn_blocking(move || {
-        tine_graph_features::pages::follow_page_identity(&slot.store, &path, &old)
-            .map_err(|e| e.to_string())
+        tine_ops::pages::follow_page_identity(&slot.store, &path, &old).map_err(|e| e.to_string())
     })
     .await
     .map_err(|error| error.to_string())?
