@@ -503,10 +503,8 @@ fn swallowed_rows_leave_the_render_ast_but_not_quoted_text() {
     }
 }
 
-/// GH #721 follow-up F1: OG loads a swallowed `collapsed:: true` as NOT collapsed
-/// (mldoc sees quote text, so `:block/properties` has no `collapsed`), so the first
-/// collapse tap must write a row the parser accepts. A true -> true rewrite in place
-/// left the row swallowed and the collapse was lost on restart.
+/// GH #721 follow-up F1: a collapse edit moves a swallowed row to a position
+/// where the parser declares it as a property.
 #[test]
 fn collapsing_a_block_with_a_swallowed_row_writes_a_parser_accepted_row() {
     let set = |raw: &str, key: &str, value: Option<&str>| {
@@ -522,9 +520,10 @@ fn collapsing_a_block_with_a_swallowed_row_writes_a_parser_accepted_row() {
             )
             .unwrap()
     };
-    // OG parity of the LOAD side: the facet does not see the swallowed row.
     let swallowed = "Outside\n> Something\ncollapsed:: true";
-    assert!(!tine_core::DocBlock::new(swallowed.to_string()).collapsed());
+    let loaded = tine_core::DocBlock::new(swallowed);
+    assert!(loaded.collapsed());
+    assert_eq!(loaded.property("collapsed"), None);
     for (raw, expected) in [
         (swallowed, "Outside\ncollapsed:: true\n> Something"),
         // A titleless quote: the row goes above it.
@@ -547,9 +546,13 @@ fn collapsing_a_block_with_a_swallowed_row_writes_a_parser_accepted_row() {
     ] {
         let out = set(raw, "collapsed", Some("true"));
         assert_eq!(out, expected, "{raw:?}");
-        // The collapse now survives a restart: the facet reads it ...
-        assert!(tine_core::DocBlock::new(out.clone()).collapsed(), "{raw:?}");
-        // ... the hidden row is owned, and toggling again is stable and reversible.
+        let reopened = tine_core::DocBlock::new(out.clone());
+        assert!(reopened.collapsed(), "{raw:?}");
+        assert_eq!(
+            reopened.property("collapsed").as_deref(),
+            Some("true"),
+            "{raw:?}"
+        );
         assert_eq!(set(&out, "collapsed", Some("true")), out, "{raw:?}");
         assert_eq!(set(&out, "collapsed", None).replace("\r\n", "\n"), {
             let mut body = raw.replace("\r\n", "\n");

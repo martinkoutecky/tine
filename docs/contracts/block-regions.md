@@ -15,6 +15,14 @@ start of a line may have a glued body suffix; edits retain that suffix, detachin
 it onto a body line when replacing the timestamp. Mid-prose timestamps remain
 body content.
 
+Native document loads, templates and outline import fold a block when any
+primary `collapsed` row has the value `true`. Primary rows include accepted
+Markdown fold rows after a final quote, and in Org they belong to the head drawer.
+This reads the already derived regions. Native property inventories retain the
+parser's top-level declaration order and value spellings for query and ID
+lookup, with the existing recovery for a final quote's author. The first
+normalized key match supplies the declared value.
+
 The render bundle and native date facets take their display tokens from this
 same region pass. A line-leading run can display consecutive SCHEDULED and
 DEADLINE tokens separated by whitespace, with any suffix after the run kept

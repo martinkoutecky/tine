@@ -45,6 +45,7 @@ pub tine_outline::block_regions::BlockRegions::property_regions: alloc::vec::Vec
 pub tine_outline::block_regions::BlockRegions::quarantined: bool
 impl tine_outline::block_regions::BlockRegions
 pub fn tine_outline::block_regions::BlockRegions::apply(&self, &str, bool, tine_outline::block_regions::Edit) -> core::result::Result<alloc::string::String, alloc::string::String>
+pub fn tine_outline::block_regions::BlockRegions::collapsed(&self) -> bool
 pub fn tine_outline::block_regions::BlockRegions::insert_drawer(&self, &str, bool, &str) -> core::result::Result<alloc::string::String, alloc::string::String>
 pub fn tine_outline::block_regions::BlockRegions::literal_at(&self, usize) -> bool
 pub fn tine_outline::block_regions::BlockRegions::other_spelling(&self, &str, bool, &str) -> core::option::Option<alloc::string::String>
@@ -270,6 +271,8 @@ pub fn tine_outline::block_text::Coords::value(self, &str, lsdoc::projection::Sp
 impl core::clone::Clone for tine_outline::block_text::Coords
 pub fn tine_outline::block_text::Coords::clone(&self) -> tine_outline::block_text::Coords
 impl core::marker::Copy for tine_outline::block_text::Coords
+pub fn tine_outline::block_text::declared_properties(&tine_text::block::BlockText) -> impl core::iter::traits::iterator::Iterator<Item = (&str, &str)>
+pub fn tine_outline::block_text::declared_property_value<'a>(impl core::iter::traits::iterator::Iterator<Item = (&'a str, &'a str)>, &str) -> core::option::Option<&'a str>
 pub fn tine_outline::block_text::storable(&str) -> alloc::string::String
 pub fn tine_outline::block_text::text_format(bool) -> tine_text::Format
 pub mod tine_outline::edit_kind

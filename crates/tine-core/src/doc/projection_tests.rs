@@ -1,5 +1,89 @@
 use super::*;
 
+#[test]
+fn published_fold_reads_the_editable_block_rows() {
+    let cases = [
+        ("final quote", false, "x\n> quote\ncollapsed:: true", true),
+        (
+            "final quote with earlier false",
+            false,
+            "x\ncollapsed:: false\n> quote\ncollapsed:: true",
+            true,
+        ),
+        (
+            "quoted lookalike",
+            false,
+            "x\n> quote\n> collapsed:: true",
+            false,
+        ),
+        (
+            "fenced lookalike",
+            false,
+            "x\n```\ncollapsed:: true\n```",
+            false,
+        ),
+        (
+            "markdown duplicate",
+            false,
+            "x\ncollapsed:: false\nCOLLAPSED:: true",
+            true,
+        ),
+        (
+            "org duplicate",
+            true,
+            "x\n:PROPERTIES:\n:collapsed: false\n:COLLAPSED: true\n:END:",
+            true,
+        ),
+        (
+            "org body drawer",
+            true,
+            "x\n\nBody\n:PROPERTIES:\n:collapsed: true\n:END:",
+            false,
+        ),
+        (
+            "org drawer in markdown",
+            false,
+            "x\n:PROPERTIES:\n:collapsed: true\n:END:",
+            false,
+        ),
+        ("padded key", false, "x\ncollapsed\u{a0}:: true", false),
+        (
+            "padded org value",
+            true,
+            "x\n:PROPERTIES:\n:collapsed: true \n:END:",
+            true,
+        ),
+        ("BOM", false, "x\ncollapsed:: \u{feff}true", true),
+        (
+            "NBSP",
+            true,
+            "x\n:PROPERTIES:\n:collapsed: true\u{a0}\n:END:",
+            true,
+        ),
+        (
+            "ideographic space",
+            false,
+            "x\ncollapsed:: true\u{3000}",
+            true,
+        ),
+    ];
+    let mut mismatches = Vec::new();
+    for (name, org, raw, expected) in cases {
+        for nl in ["\n", "\r\n"] {
+            let raw = raw.replace('\n', nl);
+            let mut block = DocBlock::new(raw.clone());
+            block.set_org(org);
+            block.uuid = crate::block_id::BlockId::from("fixture-block");
+            let dto = crate::projection::block_to_dto(&block);
+            assert_eq!(dto.raw, raw);
+            if dto.collapsed != expected {
+                mismatches.push((name, nl, expected, dto.collapsed));
+            }
+        }
+    }
+    assert!(mismatches.is_empty(), "{mismatches:?}");
+}
+
 /// The body tree of a Markdown block `raw` with its planning lines stripped.
 fn stripped(raw: &str) -> Vec<lsdoc::ast::Block> {
     let mut text = crate::render::parse_block(raw, false);
