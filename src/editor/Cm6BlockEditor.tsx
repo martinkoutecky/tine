@@ -29,7 +29,7 @@ import { captureKeyIntent } from "./captureKeys";
 import { cm6CommandHandlers } from "./cm6Commands";
 import { commentEditorHide, marginNavigation } from "../components/blockComments";
 import { SheetCellContext } from "../sheet/context";
-import { cellOwner } from "../actions";
+import { cellOwner, takeTextPress } from "../actions";
 import { cm6SheetKeys } from "./cm6SheetKeys";
 import { editsLikeOutline, gridNestedBlock, gridOutlineScope, runGridOutline, structuralWriters } from "../sheet/gridEditMove";
 import { cm6Clipboard } from "./cm6Clipboard";
@@ -53,7 +53,6 @@ import { t as translate } from "../i18n";
 import { touchPrimary } from "../inputCapability";
 import { openContextMenu } from "../ui";
 import { renderedClickOffset } from "../components/blockGestures";
-import { forbidsEditEntry } from "./editTargets";
 import { effectiveHeadingLevel } from "../render/facets";
 import { parserReady } from "../render/parse";
 import { blockDirAttr } from "../render/textDirection";
@@ -142,11 +141,10 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
   };
   const editMixedContext = (event: MouseEvent, side: "before" | "after") => {
     const context = mixedContext();
-    if (!view || !context || event.button !== 0 || forbidsEditEntry(event)) return;
+    if (!view || !context || !takeTextPress(event, "mixed-code")) return;
     const raw = context[side];
     const offset = (side === "after" ? visible().length - raw.length : 0)
       + (renderedClickOffset(event.currentTarget as HTMLElement, raw, format, event) ?? raw.length);
-    event.preventDefault(); event.stopPropagation();
     codeView.enter(offset);
     showText(view, shown(), offset - (code()?.open.length ?? 0));
     view.focus();

@@ -27,7 +27,7 @@ import { captureBinding, clearOnBindingInvalidated, graphScopedSignal } from "..
 import { createTagTableAvailabilityResource, createTagTableResource } from "../tagTable";
 import { graphOwner, latestOwner, readOwned, type Owner } from "../owned";
 import { isConflicted, pageReadOnly, pageLoadRefusalMessage, reportPageLoadRefusal, whenPageReplaceable, type PageLoadRefusal } from "../document";
-import { ownSelectionSurface, paneSurface } from "../actions";
+import { ownSelectionSurface, paneSurface, bindOutlineSelection, createOutlineOwner, OutlineBlankOwner, registerOutlineBlankZone } from "../actions";
 import { carryDay, carryPrevDay, carryDaysBack } from "../carry";
 import { backend } from "../backend";
 import { recordFeedReason } from "../journalFeedDiagnostic";
@@ -36,7 +36,6 @@ import { pushToast } from "../toasts";
 import { focusPageTrailing } from "./pageTrailing";
 import { ensureJournalTemplateForDay, renameOrMergePage, renameOutcomeMessage, switchGraph } from "../graph";
 import { Block, OutlineScopeContext } from "./Block";
-import { bindOutlineSelection, createOutlineOwner, OutlineBlankOwner, registerOutlineBlankZone } from "../outlineSelectionTarget";
 import { TaggedPages } from "./TaggedPages";
 import { AliasGroupHeader } from "./AliasGroup";
 import { LinkedReferences } from "./LinkedReferences";

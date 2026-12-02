@@ -38,7 +38,6 @@ import { isTauri } from "./backend";
 import { zoomReset } from "./zoom";
 import { zoomInOnTarget, zoomOutOneLevel } from "./zoomCommands";
 import { activeWindowId, MAIN_WINDOW_ID, onEachWindow, queryAllWindows } from "./windowRealm";
-import { DRAG_THRESHOLD_PX } from "./components/blockGestures";
 import { carryDaysBack } from "./carry";
 import { journalTitle, parseJournalTitle, appNow } from "./journal";
 import { undo, redo, pageVisibleOrder, visibleOrder, toggleUndoRedoMode, node as docNode, loadedPage } from "./document";
@@ -854,7 +853,7 @@ export function installKeybindings(overrides: Record<string, ShortcutBinding> = 
   const uninstallDispatch = installDispatch(commands, overrides, { swallowHeldHandoffRepeat, openRenderedSelectionInEditor,
     dismissMobileDrawer, restoreDrawerFocus, handlePaneSelectKey, enterPaneSelectFromFocus, focusMode, exitFocusMode,
     handleCellSelectionKey, handleSheetPasteEvent, editSelectedBlock, editSelectedGridChild, focusedGridSurface,
-    enterGridEdit, currentRouter, DRAG_THRESHOLD_PX });
+    enterGridEdit, currentRouter });
   const uninstallWindows = onEachWindow((win, id) => {
     win.addEventListener("keyup", releaseHeldHandoffKey, true);
     win.addEventListener("blur", releaseHeldHandoffKey);

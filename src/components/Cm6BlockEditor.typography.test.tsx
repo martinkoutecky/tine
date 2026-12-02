@@ -102,6 +102,18 @@ it("draws none inside a concealed construct either while Find is open (its widge
   expect(shown()).toBe("a – b c");
 });
 
+it("a mouse press reveals source without first reaching a pointer handler inside a concealed construct", () => {
+  const { root, view } = mount("**hidden** following");
+  const target = root.querySelector(".cm6-preview strong")!;
+  const nested = vi.fn((event: Event) => event.preventDefault());
+  target.addEventListener("pointerdown", nested);
+  target.dispatchEvent(new PointerEvent("pointerdown", { button: 0, pointerType: "mouse", bubbles: true, cancelable: true }));
+  expect(nested).not.toHaveBeenCalled();
+  target.dispatchEvent(new MouseEvent("mousedown", { button: 0, bubbles: true, cancelable: true }));
+  expect(view().state.selection.main.head).toBe(0);
+  expect(root.querySelector(".cm6-preview strong")).toBeNull();
+});
+
 // The view draws glyphs per plain run, so prose keeps them in a block that also holds a code fence; the fence stays raw.
 describe("a block with a code fence", () => {
   const cases: [string, "md" | "org", string][] = [

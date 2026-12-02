@@ -24,7 +24,7 @@ import { BeginQuery } from "./BeginQuery";
 import { inspectBeginQuery } from "../render/beginQuery";
 import { blockDtoExternalId } from "../blockIdentity";
 import { SourceTaskCheckbox } from "./SourceTaskCheckbox";
-import { forbidsEditEntry } from "../editor/editTargets";
+import { takeTextPress } from "../actions";
 import { CalGlyph } from "./blockParts";
 import { blockDirAttr } from "../render/textDirection";
 import { noteLayoutDirAttr } from "../noteLayoutSetting";
@@ -288,18 +288,11 @@ function RefBlock(props: {
             dir={props.sourceFormat ? blockDirAttr(props.block.raw, props.sourceFormat) : undefined}
             classList={{ done: facets().done, [`heading h${headingLevel() ?? ""}`]: !!props.sourceFormat && headingLevel() != null }}
             onClick={(event) => {
-              if (props.block.page_preamble && props.onEditPreamble) {
-                if (forbidsEditEntry(event)) return;
-                event.stopPropagation();
-                props.onEditPreamble();
-                return;
-              }
-              // GH #486: the same gesture as the source page's properties area
-              // (Page.tsx editPageHeader); links and buttons keep their own click.
-              if (!props.block.page_property || !props.onEditPageProperties) return;
-              if (forbidsEditEntry(event)) return;
+              const edit = (props.block.page_preamble && props.onEditPreamble)
+                || (props.block.page_property && props.onEditPageProperties);
+              if (!edit || !takeTextPress(event, "opening")) return;
               event.stopPropagation();
-              props.onEditPageProperties(event);
+              edit(event);
             }}
           >
             <Show when={!props.readOnly && taskCheckboxState(facets().marker) !== null && !props.block.page_property}>

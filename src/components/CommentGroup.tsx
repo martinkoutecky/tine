@@ -2,8 +2,7 @@ import { createContext, createUniqueId, For, Show, useContext, type JSX } from "
 import { Block, SurfaceContext } from "./Block";
 import { CommentQuoteHeader } from "./CommentParts";
 import { blockWritable, formatForBlock, node } from "../document";
-import { ownSelectionSurface } from "../actions";
-import { bindOutlineSelection, createOutlineOwner, OutlineBlankOwner } from "../outlineSelectionTarget";
+import { ownSelectionSurface, bindOutlineSelection, createOutlineOwner, OutlineBlankOwner } from "../actions";
 import { quoteSelectorOf } from "../comments";
 import { facetsOf } from "../render/facets";
 import { appendThreadForPassage } from "../commentActions";

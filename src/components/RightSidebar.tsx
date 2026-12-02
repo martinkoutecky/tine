@@ -1,6 +1,6 @@
 import { t } from "../i18n";
 import { graphOwner } from "../owned";
-import { ownSelectionSurface } from "../actions";
+import { ownSelectionSurface, sidebarControlAt } from "../actions";
 import { rootIsRtl } from "../render/textDirection";
 import { BlockList } from "./BlockList";
 import { CommentSurface } from "./CommentSurface";
@@ -47,7 +47,7 @@ const [rsDropTarget, setRsDropTarget] = createSignal<RowDropTarget | null>(null)
  *  interactive child (toggle/close button, title link). The drop lands before
  *  or after the target row, within the list only. */
 function startRowDrag(from: number, event: PointerEvent) {
-  if ((event.target as HTMLElement | null)?.closest("button, a, input, textarea, [contenteditable=\"true\"]")) return;
+  if (sidebarControlAt(event.target, true)) return;
   beginRowReorderDrag(event, ".right-sidebar-body .rs-item", setRsDropTarget, ({ index, before }) => {
     const at = index + (before ? 0 : 1);
     moveRightSidebarItem(from, at > from ? at - 1 : at);

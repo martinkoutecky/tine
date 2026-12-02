@@ -8,6 +8,7 @@ import { CalGlyph } from "../components/blockParts";
 import { taskCheckboxState } from "../markers";
 import type { PreviewSpan } from "./cm6Preview";
 import { codeSourceCaret } from "./codeFence";
+import { takePreviewPress } from "../actions";
 
 /** The marker as the view draws it (Rendered.tsx): the task checkbox and the marker chip are SIBLINGS joined by a space
  * (the checkbox colour is `.block-task-checkbox:has(+ .marker-x)`, and the chip must not wrap the box), and CANCELED has no box.
@@ -68,21 +69,19 @@ export class PreviewWidget extends WidgetType {
       return <PriorityChip label={span.label!} />;
     }, el));
     if (dispose) roots.set(el, dispose);
-    const languageControl = (event: Event) => (event.target as Element | null)?.closest?.("button.code-language");
-    const reveal = (event: MouseEvent | PointerEvent) => {
-      if (event.button !== 0 || languageControl(event)) return;
+    const press = (event: MouseEvent) => {
+      if (!takePreviewPress(event)) return;
       const lo = span.revealFrom ?? span.from;
       const offset = renderedClickOffset(el, this.raw, format, event) ?? lo;
       const head = Math.max(lo, Math.min(span.to, offset));
-      event.preventDefault(); event.stopPropagation();
       view.dispatch({ selection: { anchor: event.shiftKey ? view.state.selection.main.anchor : head, head }, scrollIntoView: true });
       view.focus();
     };
     // Touch/pen do not necessarily emit mousedown. Mouse uses mousedown so
     // the source is exposed before the browser attempts a DOM selection.
-    el.addEventListener("pointerdown", event => { if (event.pointerType !== "mouse") reveal(event); }, true);
-    el.addEventListener("mousedown", reveal, true);
-    el.addEventListener("click", event => { if (!languageControl(event)) { event.preventDefault(); event.stopPropagation(); } }, true);
+    el.addEventListener("pointerdown", press, true);
+    el.addEventListener("mousedown", press, true);
+    el.addEventListener("click", takePreviewPress, true);
     return el;
   }
   destroy(dom: HTMLElement) { roots.get(dom)?.(); roots.delete(dom); }
