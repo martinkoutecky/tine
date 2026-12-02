@@ -144,3 +144,50 @@ it("restores only one feed from a layout-free session", () => {
   }))?.snapshots.get("main");
   expect(restored?.tabs.map((tab) => tab.history[tab.pos])).toEqual([feed, target]);
 });
+
+const retainedRoutes: Route[] = [
+  { kind: "query", id: "draft", sourceKind: "search", source: "pages tagged working draft", presentation: "search" },
+  { kind: "pdf", filename: "paper.pdf", label: "Paper", viewId: "reader", page: 17, scale: 1.5 },
+  { kind: "all-pages" },
+];
+
+for (const route of retainedRoutes) {
+  it.each(["back", "forward"] as const)(`reopens a ${route.kind} entry on the %s side of a held feed`, async (side) => {
+    const history = side === "back" ? [route, feed] : [feed, route];
+    resetPaneLayoutToSingle({ tabs: [tab([source]), tab(history, history.indexOf(feed))], activeIndex: 1 });
+    const router = current();
+    await router.closeTab(router.activeId());
+    open(feed, "background");
+    router.reopenClosedTab();
+
+    expect(router.tabs().map(tabRoute)).toEqual([source, feed, route]);
+    expect(router.route()).toEqual(route);
+    expect(router.activeTab().history).toEqual(history);
+  });
+
+  it.each(["back", "forward"] as const)(`keeps a ${route.kind} entry on the %s side after deleting the current page`, (side) => {
+    const history = side === "back" ? [route, feed, target] : [feed, target, route];
+    const companion = splitPane("main", "row", {
+      snapshot: { tabs: [tab(history, history.indexOf(target))], activeIndex: 0 },
+    })!;
+    paneRouter("main").openInNewTab(feed);
+
+    removePageTargetAcrossPanes(target);
+
+    expect(layoutPaneIds()).toContain(companion);
+    expect(paneRouter(companion).route()).toEqual(route);
+    expect(paneRouter(companion).activeTab().history).toEqual(history.filter((entry) => entry !== target));
+  });
+
+  it.each(["back", "forward"] as const)(`restores a ${route.kind} entry on the %s side from a layout-free session`, (side) => {
+    const history = side === "back" ? [route, feed] : [feed, route];
+    const saved = { tabs: [tab([feed]), tab(history, history.indexOf(feed))], activeIndex: 1 };
+    const restored = parsePersistedSession(JSON.stringify(saved))?.snapshots.get("main");
+    expect(restored?.tabs.map((tab) => tab.history[tab.pos])).toEqual([feed, route]);
+    expect(restored?.tabs[restored.activeIndex].history).toEqual(history);
+    const withLayout = parsePersistedSession(JSON.stringify({
+      layout: { kind: "pane", paneId: "main", ...saved },
+    }))?.snapshots.get("main");
+    expect(withLayout?.tabs.map((tab) => tab.history[tab.pos])).toEqual([feed]);
+  });
+}

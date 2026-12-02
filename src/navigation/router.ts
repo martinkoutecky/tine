@@ -127,6 +127,8 @@ export interface PaneRouter {
   rewritePageTarget(from: PageTarget, to: PageTarget): void;
   rewritePages(follow: PageFollower): void;
   removePageTarget(target: PageTarget): void;
+  /** Leave a missing page in this pane through its local history or Journals. */
+  leaveRemovedPage(): void;
   canGoBack(): boolean;
   canGoForward(): boolean;
   goBack(): void;
@@ -233,13 +235,15 @@ export function reusableTab(tabs: readonly Tab[], target: ReuseTarget): Tab | un
   });
 }
 
-/** Retain a duplicate feed tab at a page in its history when possible. */
-export function replaceDuplicateFeed<T extends Pick<Tab, "history" | "pos">>(tab: T): T | null {
+/** Retain a duplicate feed tab at a page, or by selecting an existing non-feed entry. */
+export function replaceDuplicateFeed<T extends Pick<Tab, "history" | "pos">>(tab: T, pagesOnly = false): T | null {
   const { history, pos } = tab;
   let index = pos - 1;
   while (index >= 0 && history[index]?.kind !== "page") index--;
   const page = history[index] ?? history.find((route) => route.kind === "page");
-  return page ? withCurrentRoute(tab, page) : null;
+  if (page) return withCurrentRoute(tab, page);
+  const other = pagesOnly ? -1 : history.findIndex((route) => route.kind !== "journals");
+  return other < 0 ? null : { ...tab, pos: other };
 }
 
 function withCurrentRoute<T extends Pick<Tab, "history" | "pos">>(tab: T, route: Route): T {
@@ -429,7 +433,7 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
   let scrollerElement: HTMLElement | null = null;
 
   let mobileHistoryDepth = 0;
-  let mobileHistoryBackPending = false;
+  let mobileHistoryBackPending: "navigate" | "leave-removed-page" | undefined;
   let handlingMobilePopState = false;
   let pdfViewStateSaveTimer: ReturnType<typeof setTimeout> | undefined;
   function setScrollerElement(el: HTMLElement | null) {
@@ -489,21 +493,21 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
     setTabs(tabs().map((tab) => tab.id === id ? edit(tab) : tab));
   }
 
-  function stepHistory(dir: -1 | 1, closingPdf = false) {
+  function stepHistory(dir: -1 | 1, action: "navigate" | "close-pdf" | "leave-removed-page" = "navigate") {
     const tab = activeTab();
     let pos = tab.pos + dir;
     if (!tab.history[pos]) return;
-    const holder = competingFeed(tab.history[pos], tab.id);
+    const holder = action === "leave-removed-page" ? undefined : competingFeed(tab.history[pos], tab.id);
     if (holder) {
       while (tab.history[pos]?.kind === "journals") pos += dir;
       if (!tab.history[pos]) {
-        if (closingPdf) lastTabCloseHandler(paneId);
+        if (action === "close-pdf") lastTabCloseHandler(paneId);
         revealFeed(holder);
         return;
       }
     }
     intentRevision++;
-    if (dir < 0 && requestMobileHistoryBack()) return;
+    if (dir < 0 && requestMobileHistoryBack(action === "close-pdf" ? "navigate" : action)) return;
     rememberScroll();
     editActiveTab((tab) => ({ ...tab, pos }));
     activateCurrentRoute();
@@ -512,14 +516,15 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
   }
 
   const mobileHistoryBridge: MobileHistoryBridge = {
-    requested: () => mobileHistoryBackPending,
+    requested: () => mobileHistoryBackPending !== undefined,
     pop() {
       if (mobileHistoryDepth > 0) mobileHistoryDepth--;
-      mobileHistoryBackPending = false;
+      const pending = mobileHistoryBackPending;
+      mobileHistoryBackPending = undefined;
       if (!canGoBack()) return false;
       handlingMobilePopState = true;
       try {
-        goBack();
+        stepHistory(-1, pending);
       } finally {
         handlingMobilePopState = false;
       }
@@ -546,17 +551,17 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
     }
   }
 
-  function requestMobileHistoryBack(): boolean {
+  function requestMobileHistoryBack(action: "navigate" | "leave-removed-page"): boolean {
     if (!mobileHistoryAvailable() || handlingMobilePopState || mobileHistoryDepth <= 0) {
       return false;
     }
     if (mobileHistoryBackPending) return true;
-    mobileHistoryBackPending = true;
+    mobileHistoryBackPending = action;
     try {
       window.history.back();
       return true;
     } catch {
-      mobileHistoryBackPending = false;
+      mobileHistoryBackPending = undefined;
       return false;
     }
   }
@@ -591,13 +596,13 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
 
   // Sticky opens reuse a tab before redirecting away from a pin. Other
   // navigation pushes an entry in place, dropping any forward history.
-  function navigate(r: Route, opts: { sticky?: boolean } = {}) {
+  function navigate(r: Route, mode?: "sticky" | "leave-removed-page") {
     const active = activeTab();
-    if (revealCompetingFeed(r, active.id)) {
-      if (opts.sticky && activeId() !== active.id && navReuseTabs()) pushMobileHistoryEntry();
+    if (mode !== "leave-removed-page" && revealCompetingFeed(r, active.id)) {
+      if (mode === "sticky" && activeId() !== active.id && navReuseTabs()) pushMobileHistoryEntry();
       return;
     }
-    const existing = r.kind !== "journals" && opts.sticky && navReuseTabs() && reusableTab(tabs(), r);
+    const existing = r.kind !== "journals" && mode === "sticky" && navReuseTabs() && reusableTab(tabs(), r);
     if (existing && existing.id !== active.id) {
       setActiveTab(existing.id);
       pushMobileHistoryEntry();
@@ -605,7 +610,7 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
     }
     rememberScroll();
     if (existing || sameRoute(tabRoute(active), r)) return;
-    if (opts.sticky && active.pinned) {
+    if (mode === "sticky" && active.pinned) {
       appendTab(r, true);
       return;
     }
@@ -618,11 +623,16 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
 
   function openPageTarget(target: PageTarget, opts: { inPlace?: boolean } = {}) {
     const { name, pageKind, path } = resolvePageTarget(target);
-    navigate({ kind: "page", name, pageKind, ...(path ? { path } : {}) }, { sticky: !opts.inPlace });
+    navigate({ kind: "page", name, pageKind, ...(path ? { path } : {}) }, opts.inPlace ? undefined : "sticky");
   }
 
   function openRoute(r: Exclude<Route, { kind: "page" | "invalid" }>, opts: { inPlace?: boolean } = {}) {
-    navigate(r, { sticky: !opts.inPlace });
+    navigate(r, opts.inPlace ? undefined : "sticky");
+  }
+
+  function leaveRemovedPage() {
+    if (canGoBack()) stepHistory(-1, "leave-removed-page");
+    else if (!lastTabCloseHandler(paneId)) navigate({ kind: "journals" }, "leave-removed-page");
   }
 
   function updateActivePdfViewState(state: { page?: number; scale?: number }) {
@@ -642,7 +652,7 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
   async function closePdf(): Promise<boolean> {
     if (route().kind !== "pdf") return false;
     if (tabs().length > 1) { await closeTab(activeId()); return true; }
-    if (canGoBack()) { stepHistory(-1, true); return true; }
+    if (canGoBack()) { stepHistory(-1, "close-pdf"); return true; }
     if (lastTabCloseHandler(paneId)) return true;
     replaceActiveRoute({ kind: "journals" });
     return true;
@@ -815,11 +825,9 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
         pos: Math.max(0, Math.min(pos, history.length - 1)) };
       const route = tabRoute(next);
       if (route.kind !== "journals" || tabRoute(tab).kind === "journals") return next;
-      feedTaken ??= !!competingFeed(route, tab.id);
-      if (!feedTaken) {
-        feedTaken = true;
-        return next;
-      }
+      const collides = feedTaken ?? !!competingFeed(route, tab.id);
+      feedTaken = true;
+      if (!collides) return next;
       const replacement = replaceDuplicateFeed(next);
       if (!replacement) removed.add(tab.id);
       return replacement ?? next;
@@ -915,26 +923,20 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
     persist();
   }
 
-  /** Reopen the most-recently-closed tab (Ctrl+Shift+T), restoring its full
-   *  back/forward history and the entry it was on, and focusing it. No-op if no
-   *  tab has been closed this session (the stack is in-memory only). */
+  /** Reopen and focus the latest closed tab, repairing any feed collision. */
   function reopenClosedTab() {
     const last = closedTabs.pop();
-    if (!last || !last.history.length) return;
-    const pos = Math.min(Math.max(0, last.pos | 0), last.history.length - 1);
-    const holder = competingFeed(last.history[pos]);
-    if (holder) {
-      const replacement = replaceDuplicateFeed({ ...last, pos });
-      if (!replacement) {
-        revealFeed(holder);
-        return;
-      }
-      last.history = replacement.history;
+    if (!last) return;
+    const holder = competingFeed(last.history[last.pos]);
+    const tab = holder ? replaceDuplicateFeed(last) : last;
+    if (!tab) {
+      revealFeed(holder);
+      return;
     }
     intentRevision++;
     const id = newId();
     // New tabs are unpinned, so appending preserves the pinned-left invariant.
-    setTabs([...tabs(), { id, history: last.history, pos, pinned: false, parent: null, collapsed: false }]);
+    setTabs([...tabs(), { ...tab, id, pinned: false, parent: null, collapsed: false }]);
     setActiveId(id);
     activateCurrentRoute();
     persist();
@@ -1147,6 +1149,7 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
     rewritePageTarget,
     rewritePages,
     removePageTarget,
+    leaveRemovedPage,
     canGoBack,
     canGoForward,
     goBack,

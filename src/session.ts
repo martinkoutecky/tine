@@ -239,7 +239,7 @@ function compactTabs(saved: readonly (Partial<SerializedTab> | null | undefined)
   return out;
 }
 
-function parseSnapshotValue(raw: unknown, seenViewIds: Set<string>, journalsSeen = { value: false }): PaneSnapshot | null {
+function parseSnapshotValue(raw: unknown, seenViewIds: Set<string>, layoutFeedSeen?: { value: boolean }): PaneSnapshot | null {
   const s = raw as Partial<PaneSnapshot> | null | undefined;
   if (!s || !Array.isArray(s.tabs)) return null;
   const saved = s.tabs as (Partial<SerializedTab> | null | undefined)[];
@@ -262,14 +262,15 @@ function parseSnapshotValue(raw: unknown, seenViewIds: Set<string>, journalsSeen
     scrolls: Array.isArray(s.scrolls)
       ? s.scrolls.map((x) => (typeof x === "number" && x > 0 ? x : null))
       : undefined,
-  }, journalsSeen);
+  }, layoutFeedSeen);
 }
 
 function currentRoute(t: SerializedTab): Route {
   return t.history[Math.min(Math.max(0, t.pos | 0), t.history.length - 1)];
 }
 
-function sanitizeJournals(snapshot: PaneSnapshot, journalsSeen: { value: boolean }): PaneSnapshot | null {
+function sanitizeJournals(snapshot: PaneSnapshot, layoutFeedSeen?: { value: boolean }): PaneSnapshot | null {
+  const journalsSeen = layoutFeedSeen ?? { value: false };
   const kept: (SerializedTab | null)[] = [];
   const scrolls: (number | null)[] = [];
   let activeIndex = 0;
@@ -279,7 +280,7 @@ function sanitizeJournals(snapshot: PaneSnapshot, journalsSeen: { value: boolean
     let next = tab;
     if (active.kind === "journals") {
       if (journalsSeen.value) {
-        const replacement = replaceDuplicateFeed(tab);
+        const replacement = replaceDuplicateFeed(tab, layoutFeedSeen !== undefined);
         if (!replacement) return;
         next = replacement;
       } else {

@@ -56,7 +56,7 @@ import { WelcomeLayer } from "./components/Welcome";
 import { FailureBoundary } from "./components/FailureBoundary";
 import {
   flushSession, sameRoute, type PaneRouter, current as currentRouter, linkAuxClick, middleClickMouseDown, open,
-  closePane, currentLayoutWindowId, firstPaneId, focusedPaneId, layoutHasMultiplePanes, layoutRoot,
+  currentLayoutWindowId, firstPaneId, focusedPaneId, layoutHasMultiplePanes, layoutRoot,
   visibleLayoutNode, paneRouter, openPdf, openPdfNotes, layoutPaneIds, allPaneIds, setSplitRatio,
   type LayoutNode,
 } from "./navigation";
@@ -234,10 +234,7 @@ installExternalChangeUiHandler(() => {
       // showed when the change was observed, never one the reader has since moved, even to a same-named file.
       for (const p of routes) {
         if (p.route.kind === "page" && p.route.name === name && allPaneIds().includes(p.paneId)
-          && sameRoute(p.router.route(), p.route)) {
-          if (p.router.canGoBack()) p.router.goBack();
-          else if (!closePane(p.paneId)) open({ kind: "journals" }, "here", { router: p.router, inPlace: true });
-        }
+          && sameRoute(p.router.route(), p.route)) p.router.leaveRemovedPage();
       }
     },
     restartJournalFeed: () => requestJournalFeedWatcherRestart(routes),
