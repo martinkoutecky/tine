@@ -14,7 +14,7 @@ import { resetPaneLayoutToSingle } from "../panes";
 import type { QueryExecution, RefGroup } from "../types";
 import { queryMacroExtent } from "../editor/queryMacro";
 import { backendReadsQueries, blockRunResult, type QueryReading } from "../tests/queryReadingsTestkit";
-import type { Query, QueryResult } from "../editor/queryIr";
+import type { Query, QueryResult } from "../query/queryIr";
 import { setGraphMeta } from "../graphSession";
 import { journalTitle } from "../journal";
 import { closeQueryExport, queryExportRequest } from "../ui";

@@ -101,5 +101,5 @@ fn only_the_command_line_arena_takes_block_text_out() {
         })
         .collect();
     callers.sort();
-    assert_eq!(callers, ["src-tauri/src/owner/arena.rs"]);
+    assert_eq!(callers, ["crates/tine-owner/src/arena.rs"]);
 }

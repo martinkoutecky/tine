@@ -7,12 +7,12 @@
 //! while the third is in TypeScript. Rust has exactly one implementation
 //! (`query::view::resolve_query_columns`, which `publish.rs` calls rather than
 //! copying); TypeScript has an adapter at the existing cross-language boundary
-//! (`src/editor/queryViewProperties.ts`), because rendering a table is a
+//! (`src/query/queryViewProperties.ts`), because rendering a table is a
 //! synchronous walk over blocks already in memory and cannot take an IPC
 //! round-trip per block.
 //!
 //! What makes that pair legitimate rather than a twin is THIS FILE: one fixture
-//! set, read by `src/editor/queryViewProperties.test.ts` and by the test below.
+//! set, read by `src/query/queryViewProperties.test.ts` and by the test below.
 //! If the two readers ever disagree about which columns a note selects, one of
 //! these two tests goes red — and a published page silently showing different
 //! columns from the app is exactly the failure the pinning exists to prevent.

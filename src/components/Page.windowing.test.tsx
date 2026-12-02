@@ -16,6 +16,7 @@ import { PageView } from "./Page";
 import * as blockIdentity from "../blockIdentity";
 import * as documentApi from "../document";
 import { setDoc } from "../document/model";
+import { open } from "../navigation";
 
 class WindowObserver {
   static observers: WindowObserver[] = [];
@@ -70,7 +71,7 @@ async function mount(count = 2000, nested = false, branched = false, collapse?: 
 it.each([400, 1500])("GH #248: typing in a zoomed block does not read identities of %i page siblings", async count => {
   const { host, dispose } = await mount(count);
   try {
-    mainPaneRouter.focusBlock("window-0");
+    open("window-0", "here", { router: mainPaneRouter });
     await vi.waitFor(() => expect(host.querySelector(".zoomed-page")).not.toBeNull());
     startEditing("window-0", 0);
     await vi.waitFor(() => expect(maybeEditorIn(host)).not.toBeNull());
@@ -324,7 +325,7 @@ it("collapse/expand and zoom retain a large child outline with model-driven desc
     expect(host.querySelector('[data-block-id="window-0"]')).toBeNull();
     host.querySelector<HTMLElement>('[data-block-id="window-parent"] > .block-main .collapse-toggle')!.click();
     expect(node("window-parent")?.collapsed).toBe(false);
-    mainPaneRouter.focusBlock("window-parent");
+    open("window-parent", "here", { router: mainPaneRouter });
     await vi.waitFor(() => expect(host.querySelector(".zoomed-page")).not.toBeNull());
     revealOutlineBlock("window-1999", host);
     expect(host.querySelector('[data-block-id="window-1999"]')).not.toBeNull();

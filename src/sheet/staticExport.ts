@@ -30,7 +30,7 @@ import {
 import { formulaFieldId, formulaNameFromField, formulasOf, mergeFormulas } from "./formulaFields";
 import { fieldIdsForRecords, tableFieldOrder, tableRowTitle } from "./tableFields";
 import { queryColumnFieldId } from "./tablePresentation";
-import type { ViewSettings } from "../editor/queryIr";
+import type { ViewSettings } from "../query";
 
 /** What the Rust publisher sends per candidate sheet block. */
 /** Which pages the export consuming a sheet's inputs publishes; a query sheet's

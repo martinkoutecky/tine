@@ -21,7 +21,7 @@ import { resetStore } from "../document";
 import { setDoc } from "../document/model";
 import { backendReadsQueries, blockRunResult } from "../tests/queryReadingsTestkit";
 import { currentDayKey, journalTitle, localDateFromDayKey, localDayKey, setBackendClock, setCurrentDayKeyForTest } from "../journal";
-import type { QueryResult } from "../editor/queryIr";
+import type { QueryResult } from "../query/queryIr";
 
 beforeAll(async () => {
   await initParser();

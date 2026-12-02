@@ -44,7 +44,7 @@ fn property_value<'a>(block_properties: &'a [(String, String)], name: &str) -> O
 /// Every consumer calls THIS function rather than re-deriving the precedence
 /// (D-4/D-12: one producer of one answer). In og the only consumer so far is
 /// `merge_block_property_view`; master's static publisher and TypeScript half
-/// (`src/editor/queryViewProperties.ts`) are later lanes, and the precedence is
+/// (`src/query/queryViewProperties.ts`) are later lanes, and the precedence is
 /// pinned by `query/fixtures/query-columns/resolution.json`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum QueryColumns {

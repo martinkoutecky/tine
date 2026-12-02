@@ -186,6 +186,35 @@ impl Page {
         self.version = version;
     }
 
+    /// Keep mine, leaving a conflict unless the disk observation matches `base`.
+    fn resolve(&mut self, bytes: Text, base: Text, version: u64) {
+        self.buf = bytes;
+        self.typed = true;
+        self.version = version;
+        self.conflict = self.obs != Some(base.clone());
+        self.base = Base::Known(base);
+        self.risk |= self.conflict;
+    }
+
+    /// Take the page's buffer at `version` and mark it at risk.
+    fn take(&mut self, version: u64) {
+        self.version = version;
+        self.typed = true;
+        self.risk = true;
+    }
+
+    /// The page holds text that is not safely on disk: it keeps a draft.
+    fn hold(&mut self) {
+        self.risk = true;
+    }
+
+    /// Its save of `bytes` published: they are the base, nothing is owed.
+    fn published(&mut self, bytes: Text) {
+        self.base = Base::Known(bytes);
+        self.typed = false;
+        self.risk = false;
+    }
+
     /// SPEC read table: compare base, cleanliness, then buffer, in that order.
     fn observe(&mut self, bytes: Text, version: u64) {
         self.obs = Some(bytes.clone());
@@ -1064,12 +1093,7 @@ impl<F: HostIo> Host<F> {
                 };
                 let next = self.next_version();
                 if let Some(base) = resolve {
-                    page.buf = bytes.clone();
-                    page.base = Base::Known(base.clone());
-                    page.version = next;
-                    page.typed = true;
-                    page.conflict = page.obs != Some(base.clone());
-                    page.risk |= page.conflict;
+                    page.resolve(bytes.clone(), base.clone(), next);
                 } else {
                     page.submit(bytes.clone(), *version, next);
                 }
@@ -1103,7 +1127,7 @@ impl<F: HostIo> Host<F> {
                 let mut target = b;
                 source.submit(source_text.clone(), *source_version, vs);
                 target.submit(receiver_text.clone(), *receiver_version, vd);
-                target.risk = true;
+                target.hold();
                 let record = self.record(receiver, &target);
                 self.install_operation(
                     BTreeMap::from([(key.clone(), source), (receiver.clone(), target)]),

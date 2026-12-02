@@ -145,7 +145,7 @@ it("GH #761: sidebar sections and graph switcher share SVG disclosures that foll
 });
 
 it("GH #335: All pages opens the full view directly", () => {
-  currentRouter().openJournals();
+  currentRouter().openRoute({ kind: "journals" });
   const root = document.createElement("div"); document.body.append(root);
   const dispose = render(() => <Sidebar />, root);
   try {

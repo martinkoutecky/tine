@@ -17,7 +17,7 @@ import { setFocusFullscreen } from "./focusFullscreen";
 import { captureBinding, clearOnBindingInvalidated, graphScopedSignal } from "./binding";
 import { bindingOwner, graphOwner, latestOwner, ownedWhen, readOwned, readOwnedResource, writeOwned } from "./owned";
 // Zoom is route state; these are call-time only, so the ui↔router cycle is safe.
-import { route, focusBlock, scheduleSessionSave, openPageTarget, resolvePageTarget } from "./routerBridge";
+import { route, scheduleSessionSave, openPageTarget, resolvePageTarget } from "./routerBridge";
 import { beginConflictRefresh, conflictQueue, conflictRefreshCurrent, forgetArrivalNotice, setConflictInventory, trackArrivalNotice } from "./conflictQueue";
 export { conflictQueue, settleArtifactConflict, syncConflicts, setSyncConflicts } from "./conflictQueue";
 import { parseBlockPos, type PageFollower, type PageTarget } from "./routeTypes";
@@ -795,12 +795,6 @@ export function closeFormulaEditor() {
 export function zoomedBlock(): string | null {
   const r = useContext(PaneContext)?.router.route() ?? route();
   return r.kind === "page" ? r.block ?? null : null;
-}
-export function zoomInto(id: string) {
-  focusBlock(id);
-}
-export function zoomOut() {
-  focusBlock(null);
 }
 
 // Right sidebar: a stack of items opened for reference (shift-click anything).
