@@ -33,7 +33,7 @@ pub fn prop_block(slot: &impl Binding, args: &Value) -> Result<Value, ErrorBody>
         .as_deref()
         .ok_or_else(|| ErrorBody::new("bad-args", "block.prop needs a handle", false))?;
     let handle = parse_handle(text)?;
-    let page = handle_page(slot, &handle)?;
+    let page = handle_page(slot, &whole_graph(slot)?, &handle)?;
     let value = if args.key.eq_ignore_ascii_case(tine_core::tine_keys::AUTHOR) {
         args.value
             .as_deref()

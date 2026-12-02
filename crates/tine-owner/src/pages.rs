@@ -36,7 +36,7 @@ pub(crate) fn create_named_page(slot: &impl Binding, args: &Value) -> Result<Val
     // Created under the whole graph's turn, in which the name is resolved again:
     // of two spellings of one new page the second finds the first (`page-exists`).
     let (Named::New(id), Some(turn)) =
-        write::creation_turn(slot, &mut whole_graph(slot)?, args.name.trim())?
+        write::creation_turn(slot, &whole_graph(slot)?, args.name.trim())?
     else {
         return Err(refused(
             "page-exists",
@@ -364,7 +364,7 @@ pub(crate) fn block_reference(
 ) -> Result<Value, ErrorBody> {
     let args: RefArgs = parse(args)?;
     let handle = parse_handle(&args.handle)?;
-    let page = write::handle_page(slot, &handle)?;
+    let page = write::handle_page(slot, &whole_graph(slot)?, &handle)?;
     let mut uuid = String::new();
     let mut reply = write::write_page(
         slot,
