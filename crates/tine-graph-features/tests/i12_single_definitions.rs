@@ -91,6 +91,7 @@ fn shared_answers_have_one_definition() {
         "crates/tine-store/src/store.rs",
         "crates/tine-store/src/query_plan.rs",
         "crates/tine-graph-features/src/journals.rs",
+        "crates/tine-ops/src/journals.rs",
         "crates/tine-graph-features/src/conflicts.rs",
         "crates/tine-ops/src/pdf_graph.rs",
     ] {

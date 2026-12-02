@@ -1,9 +1,9 @@
 // Export-only projection. The existing Rust-backed discriminator owns comment
 // identity; carry thread membership down the already-required O(blocks) walk.
 // No I/O, document edits, ancestor scans or per-edit work.
-import { COMMENT_QUOTE_KEY, isCommentBlock, isCommentPresentationKey, authorOf, commentDateOf } from "../comments";
-import { blockRegions, editBlock } from "../render/parse";
-import { t } from "../i18n";
+import { COMMENT_QUOTE_KEY, isCommentBlock, isCommentPresentationKey, authorOf, commentDateOf } from "../../comments";
+import { blockRegions, editBlock } from "../parse";
+import { t } from "../../i18n/index";
 import type { ExportNode } from "./exportText";
 
 /** Ordered candidates for a reference group's depth cutoff. O(source subtree). */

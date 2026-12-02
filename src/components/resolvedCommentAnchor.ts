@@ -1,6 +1,6 @@
 import { anchorQuote, quoteSelectorOf } from "../comments";
 import { formatForBlock, node } from "../document";
-import { BUILTIN_HIDE, rawOffsetToVisibleOffset } from "../editor/properties";
+import { BUILTIN_HIDE, rawOffsetToVisibleOffset } from "../text";
 import { facetsOf } from "../render/facets";
 import { renderedPointFromEditorOffset } from "../render/spans";
 

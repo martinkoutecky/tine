@@ -3,7 +3,7 @@ import { render } from "solid-js/web";
 import { For } from "solid-js";
 import { COMMANDS, ADVANCED_BLOCK_COMMANDS, advancedBlockInsertion, filterCommands } from "../editor/autocomplete";
 import { DATE_PRESETS } from "../query/dateExpr";
-import { PAGE_PROP_SPECS } from "../editor/properties";
+import { PAGE_PROP_SPECS } from "../text/properties";
 import { SEARCH_SYNTAX } from "../query/searchQuery";
 import { SELECTION_ACTIONS } from "../editor/selectionActions";
 import { PdfExportDialog } from "./PdfExportDialog";

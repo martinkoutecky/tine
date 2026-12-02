@@ -5,7 +5,7 @@ import { resetStore, toggleCollapse } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
 import { rawWithCollapsed } from "../document/edits/properties";
-import { joinProps, splitProps, BUILTIN_HIDE } from "../editor/properties";
+import { joinProps, splitProps, BUILTIN_HIDE } from "../text/properties";
 import { Block } from "./Block";
 
 beforeAll(() => initParser());

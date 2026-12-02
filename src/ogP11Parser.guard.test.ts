@@ -61,7 +61,7 @@ function outlineLiteralScanners(source: string): string[] {
 
 describe("OG-P11B one parser door", () => {
   it("I-12: outline literals belong to render/parse.ts blockRegions, never a fence/src recognizer", () => {
-    const source = readFileSync("src/editor/outline.ts", "utf8");
+    const source = readFileSync("src/text/outline.ts", "utf8");
     expect(source).toContain("blockRegions(normalized, format).literals");
     expect(outlineLiteralScanners(source)).toEqual([]);
   });
@@ -109,7 +109,7 @@ describe("OG-P12 parser-owned properties, references and header spans", () => {
     const lineReader = block.slice(block.indexOf("export function isPropertyLine"), block.indexOf("/** A page-property"));
     expect(lineReader).toContain("acceptedPropertyLine(line)");
     expect(propertyOrMarkerScanners(lineReader)).toEqual([]);
-    const props = readFileSync("src/editor/properties.ts", "utf8");
+    const props = readFileSync("src/text/properties.ts", "utf8");
     for (const name of ["readPropertyValue", "pagePropertyEntries"]) {
       const start = props.indexOf(`export function ${name}`);
       const next = props.indexOf("\nexport ", start + 1);
@@ -182,8 +182,8 @@ function priorityOrMarkerRecognizers(source: string): string[] {
 }
 
 describe("OG-P12B one answerer for page headers, fences and task markers", () => {
-  it("I-12: the Markdown page header is render/parse.ts-owned page_header_json; imitate editor/properties.ts pageHeader", () => {
-    const props = readFileSync("src/editor/properties.ts", "utf8");
+  it("I-12: the Markdown page header is render/parse.ts-owned page_header_json; imitate text/properties.ts pageHeader", () => {
+    const props = readFileSync("src/text/properties.ts", "utf8");
     expect(props, "I-12: page-header recognition belongs to the wasm door page_header_json (Rust block_regions::page_header)").toContain("page_header_json(raw)");
     for (const name of ["isPageHeaderPropertiesOnly", "splitPagePreamble", "pagePropertyEntries"]) {
       const start = props.indexOf(`export function ${name}`);
@@ -209,12 +209,12 @@ describe("OG-P12B one answerer for page headers, fences and task markers", () =>
     expect(conflicts, "I-12: conflict preambles are read through block_regions::parse_document").toContain("tine_core::block_regions::parse_document(");
     expect(conflicts).not.toMatch(/fn pre_property\(/);
   });
-  it("I-12: code fences come from the parser's literal_blocks (src/editor/fences.ts); imitate editor/codeFence.ts", () => {
-    for (const path of ["src/editor/fences.ts", "src/editor/codeFence.ts", "src/editor/calc.ts", "src/editor/autocomplete.ts", "src/render/block.ts"]) {
+  it("I-12: code fences come from the parser's literal_blocks (src/text/fences.ts); imitate editor/codeFence.ts", () => {
+    for (const path of ["src/text/fences.ts", "src/editor/codeFence.ts", "src/editor/calc.ts", "src/editor/autocomplete.ts", "src/render/block.ts"]) {
       expect(fenceRecognizers(readFileSync(path, "utf8")),
-        `I-12: ${path} must not recognize fences itself; use codeFences()/caretInFence() in src/editor/fences.ts (blockRegions literal_blocks)`).toEqual([]);
+        `I-12: ${path} must not recognize fences itself; use codeFences()/caretInFence() in src/text/fences.ts (blockRegions literal_blocks)`).toEqual([]);
     }
-    const fences = readFileSync("src/editor/fences.ts", "utf8");
+    const fences = readFileSync("src/text/fences.ts", "utf8");
     expect(fences).toContain("literal_blocks");
     expect(fences).toContain("open_fence");
     const rust = readFileSync("crates/tine-outline/src/block_regions.rs", "utf8");
@@ -225,7 +225,7 @@ describe("OG-P12B one answerer for page headers, fences and task markers", () =>
       expect(priorityOrMarkerRecognizers(readFileSync(path, "utf8")),
         `I-12: ${path} must not recognize markers/priority; use headerTokens() in src/markers.ts`).toEqual([]);
     }
-    const format = readFileSync("src/editor/format.ts", "utf8");
+    const format = readFileSync("src/text/format.ts", "utf8");
     const setPriority = format.slice(format.indexOf("export function setPriority"), format.indexOf("\nexport ", format.indexOf("export function setPriority") + 1));
     expect(priorityOrMarkerRecognizers(setPriority), "I-12: setPriority must edit the parser's priority span").toEqual([]);
     expect(readFileSync("src/markers.ts", "utf8")).toContain("header_tokens_json(");

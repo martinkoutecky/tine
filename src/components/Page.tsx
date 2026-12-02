@@ -57,7 +57,7 @@ import { editingId, endEditForSurface, startEditing } from "../editorController"
 import type { PageRead, PageReadSource } from "../types";
 import { tagRef } from "../tags";
 import { copyGuideIntoGraph, ensureGuidePagesLoaded, isGuidePageName } from "../guide";
-import { rendersAsPageHeader } from "../editor/properties";
+import { rendersAsPageHeader } from "../text";
 import { shouldOpenTextContextMenu } from "../contextMenuPolicy";
 import { PagePropertyValue } from "./PagePropertyValue";
 import { PropertyKey } from "../render/PropertyKey";

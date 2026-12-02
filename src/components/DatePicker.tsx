@@ -9,7 +9,7 @@ import { daysInCalendarMonth, parseIsoDateLike, utcCalendarMillis } from "../she
 import { registerTransientLayer } from "../transientLayers";
 import { captureBinding, bindingCurrent, refuseStaleWrite } from "../binding";
 
-import { parseRepeater, type RepMode } from "../editor/repeat";
+import { parseRepeater, type RepMode } from "../text";
 import { appNow, journalTitle, localCalendarDate } from "../journal";
 import { ctrlArrowAlias } from "../ctrlArrowAlias";
 import { keepCaretThroughRewrite } from "../editor/restoreMovedSelection";

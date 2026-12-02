@@ -590,9 +590,7 @@ impl<F: HostIo> Host<F> {
             self.fs.page_finish(&key);
             let mut page = self.pages[&key].clone();
             if outcome == Outcome::Published {
-                page.base = Base::Known(job.bytes.clone());
-                page.typed = false;
-                page.risk = false;
+                page.published(job.bytes.clone());
                 if job.bytes.is_none() {
                     self.post_check(&key);
                 } else {
@@ -647,7 +645,7 @@ impl<F: HostIo> Host<F> {
                     epoch: job.epoch,
                 });
             } else {
-                page.risk = true;
+                page.hold();
             }
             self.set_page(&key, Some(page));
             self.events.push(Event::SaveOutcome {

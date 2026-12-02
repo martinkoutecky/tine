@@ -1,4 +1,4 @@
-import { msg, render } from "../i18n";
+import { msg, render } from "../i18n/index";
 // Parser helpers for reading/editing a block's properties or a page pre-block.
 // Standard editor policies additionally read the current graph's hidden keys.
 

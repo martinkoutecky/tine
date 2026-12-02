@@ -10,7 +10,7 @@ import type { BlockDto, MatchSpan, PageKind, ReferenceBlockEvidence } from "../t
 import { blockDtoExternalId } from "../blockIdentity";
 import { EmojiText } from "../render/emoji";
 import { buildSearchExcerpt, type Segment } from "./SearchResultRow";
-import { BUILTIN_HIDE, rawOffsetToVisibleOffset } from "../editor/properties";
+import { BUILTIN_HIDE, rawOffsetToVisibleOffset } from "../text";
 
 /**
  * Land on the occurrence as a SELECTION, not a collapsed caret. Every jump for

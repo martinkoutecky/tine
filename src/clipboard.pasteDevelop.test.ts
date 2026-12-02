@@ -17,7 +17,7 @@ import { buildClipboardPayload, deleteBlock, insertEditorOutline, loadFeed, page
 import { doc } from "./document/model";
 import { bindTestHost } from "./document/host/wiring.test.support";
 import { installDiskHost } from "./diskHost.test.support";
-import { BUILTIN_HIDE } from "./editor/properties";
+import { BUILTIN_HIDE } from "./text/properties";
 import { setGraphEpoch, setGraphMeta } from "./graphSession";
 import { setGraphTransitioning } from "./ui";
 import { setToasts, toasts } from "./toasts";

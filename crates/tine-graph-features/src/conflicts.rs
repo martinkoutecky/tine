@@ -15,12 +15,13 @@ use tine_store::io_error::{
 };
 
 use tine_core::concord_queue::{parse_vcs_marker_sides, MarkerConflictDiff};
-use tine_core::doc::{self, Document};
+use tine_core::doc::Document;
 use tine_core::model::{
     decode_page_name, sync_conflict_base, Format, PageDto, PageKind, SyncConflict,
 };
 use tine_core::projection::{assign_doc_runtime_ids, block_to_dto};
 use tine_core::sync_diff::{self, SyncConflictDiff};
+use tine_store::parsed_text::{area_listing, parse};
 use tine_store::{Area, FileId, FileRev, Input, PageHost, PageId, SaveBase, Store};
 
 mod queue;
@@ -79,14 +80,6 @@ pub(crate) fn format(id: &FileId) -> Format {
     Format::from_path(id.as_str().as_ref())
 }
 
-pub(crate) fn parse(raw: &str, fmt: Format) -> Document {
-    if fmt == Format::Org {
-        tine_core::org::parse_org(raw)
-    } else {
-        doc::parse(raw)
-    }
-}
-
 pub(crate) fn preview(store: &Store, file: &FileId) -> io::Result<String> {
     let (content, _) = read_text(store, file)?;
     let document = parse(&content, format(file));
@@ -105,34 +98,6 @@ pub(crate) fn preview(store: &Store, file: &FileId) -> io::Result<String> {
                 .collect()
         })
         .unwrap_or_default())
-}
-
-/// One area's listing: every listed file, plus `dir/name: reason` for each
-/// entry the scan could not read (reported by the caller, never a reason to
-/// drop the rest). A failed scan of the whole area is an error. The one
-/// answerer for both conflict listings and the journal listings.
-pub(crate) fn area_listing(
-    store: &Store,
-    area: Area,
-) -> io::Result<(Vec<tine_store::FileEntry>, Vec<String>)> {
-    let listing = store.scan_area(area, None).map_err(store_error)?;
-    let config = store.config();
-    let dir = match area {
-        Area::Journals => &config.journals_dir,
-        _ => &config.pages_dir,
-    };
-    let unreadable = listing
-        .unreadable
-        .into_iter()
-        .map(|(name, error)| {
-            if name.is_empty() {
-                format!("{dir}: listing incomplete ({})", error.message)
-            } else {
-                format!("{dir}/{name}: {}", error.message)
-            }
-        })
-        .collect();
-    Ok((listing.files, unreadable))
 }
 
 /// Whether `error` is a failure of the whole store rather than of one file: a

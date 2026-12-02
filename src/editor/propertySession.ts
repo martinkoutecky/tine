@@ -5,7 +5,7 @@
 import { blockRegions, type BlockIdentityFacts } from "../render/parse";
 import { facetsOf, type Facets } from "../render/facets";
 import { existingBlockId } from "../document";
-import { editorHidePolicy, hasLogbookDrawer, splitLogbook, hides, joinProps, splitProps, type HidePolicy, type PropFormat } from "./properties";
+import { editorHidePolicy, hasLogbookDrawer, splitLogbook, hides, joinProps, splitProps, type HidePolicy, type PropFormat } from "../text";
 
 export function propertyEditorSession() {
   let edited: { raw: string; format: PropFormat; hide: HidePolicy; hiddenFacts: [string, string][]; parts: ReturnType<typeof splitProps>; facets: Facets; identity: BlockIdentityFacts } | undefined;

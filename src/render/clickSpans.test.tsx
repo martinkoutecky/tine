@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { render } from "solid-js/web";
-import { BUILTIN_HIDE } from "../editor/properties";
+import { BUILTIN_HIDE } from "../text/properties";
 import { AstBody } from "./body";
 import { initParser } from "./parse";
 import { clickBeyondRenderedEnd, codeCardOffsetFromRange, editorOffsetFromRenderedRange } from "./spans";

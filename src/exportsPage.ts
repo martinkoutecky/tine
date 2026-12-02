@@ -14,7 +14,7 @@ import { createPage, exportsPage } from "./document";
 import { errorFamily } from "./errorFamily";
 import { graphMeta } from "./graphSession";
 import { graphOwner, readOwned } from "./owned";
-import { QUERY_MACRO_NAMES } from "./editor/queryMacroName";
+import { QUERY_MACRO_NAMES } from "./text";
 import { EXPORTS_MARKER, markerQuery } from "./tineKeys";
 
 export const EXPORTS_PAGE_PROPERTY = EXPORTS_MARKER;

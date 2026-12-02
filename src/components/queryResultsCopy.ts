@@ -1,5 +1,5 @@
 import { exportNodesFor, pageByName, pageOpening, resolveBlockRef } from "../document";
-import { splitPagePreamble } from "../editor/properties";
+import { splitPagePreamble } from "../text";
 import { noticeChangedResults, samePreBlockResult, resolveResultRow, referenceExportSource } from "./queryResultIdentity";
 import { blockDtoExternalId } from "../blockIdentity";
 import { resultTicket, resultsTicketActionable } from "../queryResultsEpoch";
@@ -9,9 +9,9 @@ import { pushToast } from "../toasts";
 import { msg, t } from "../i18n";
 import { openExportNodesModal } from "../ui";
 import { blockDtosToExportNodes } from "./ExportModal";
-import type { ExportNode } from "../editor/exportText";
+import type { ExportNode } from "../render/export";
 import type { BlockDto, PageEntry, RefGroup } from "../types";
-import { projectExportNodes } from "../editor/exportProjection";
+import { projectExportNodes } from "../render/export";
 
 export function uniqueResultRoots(blocks: BlockDto[]): BlockDto[] {
   const descendants = new Set<string>();

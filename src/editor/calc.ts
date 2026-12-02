@@ -10,7 +10,7 @@
 // The upstream source is Logseq at 6e7afa8eb; precise semantic
 // citations appear alongside each grammar/evaluation transcription below.
 
-import { codeFences, type LiteralContainer } from "./fences";
+import { codeFences, type LiteralContainer } from "../text";
 
 export interface CalcLine {
   input: string;

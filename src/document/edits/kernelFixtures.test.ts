@@ -44,7 +44,7 @@ vi.mock("../../editorController", async (orig) => ({
 
 import { initParser } from "../../render/parse";
 import { clearSeededFacets } from "../../render/facets";
-import { BUILTIN_HIDE, rawOffsetToVisibleOffset } from "../../editor/properties";
+import { BUILTIN_HIDE, rawOffsetToVisibleOffset } from "../../text/properties";
 import { doc, setDoc } from "../model";
 import { nextVisible } from "../tree";
 import { loadFeed, resetStore } from "../workingSet";

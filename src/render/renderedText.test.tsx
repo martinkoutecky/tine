@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { initParser } from "./parse";
 import { renderedBlockText, type RenderedTextOptions } from "./renderedText";
-import { exportOutline } from "../editor/exportText";
+import { exportOutline } from "./export/exportText";
 
 beforeAll(async () => {
   await initParser();

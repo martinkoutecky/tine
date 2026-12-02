@@ -5,8 +5,8 @@
 // policies over parser-owned spans, shared with markup export.
 
 import { cleanInline, expandExportNodes } from "./exportMarkup";
-import { renderedBlockText, type RenderedTextOptions } from "../render/renderedText";
-import type { Format } from "../render/ast";
+import { renderedBlockText, type RenderedTextOptions } from "../renderedText";
+import type { Format } from "../ast";
 import { projectExportNodes, exportCommentLabel, exportSourceRaw } from "./exportProjection";
 
 // dashes  = Logseq outline: `\t`×level + "- " + text (paste back into Logseq).

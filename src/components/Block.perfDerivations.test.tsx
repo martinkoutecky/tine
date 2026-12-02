@@ -23,8 +23,8 @@ vi.mock("../document", async (importOriginal) => {
     },
   };
 });
-vi.mock("../editor/queryMacro", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("../editor/queryMacro")>();
+vi.mock("../text/queryMacro", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../text/queryMacro")>();
   return {
     ...actual,
     queryMacroExtents: (text: string) => {

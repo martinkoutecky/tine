@@ -1,4 +1,4 @@
-import type { HidePolicy } from "../editor/properties";
+import type { HidePolicy } from "../text";
 import { editorOffsetFromRenderedRange } from "../render/spans";
 import { openSheetCellContextMenu } from "../ui";
 

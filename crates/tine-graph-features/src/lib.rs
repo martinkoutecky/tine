@@ -15,7 +15,6 @@ pub mod config_problem;
 pub mod conflicts;
 pub mod graph_change_wire;
 pub mod graph_read_wire;
-pub mod guide;
 pub mod inventory_wire;
 pub mod journals;
 pub mod live_conflict;
@@ -43,13 +42,9 @@ pub mod run_revert;
 pub use render::{SheetExport, SheetInput};
 pub mod search;
 pub mod share_admission;
-pub mod templates;
 
 #[cfg(test)]
 mod duplicate_day_keeper_tests;
-
-#[cfg(test)]
-use test_host::test_host;
 
 #[cfg(test)]
 use tine_store as store_crate;
