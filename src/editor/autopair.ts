@@ -14,7 +14,7 @@
 // bold/italic/highlight already have the toolbar + Ctrl shortcuts. Apostrophe is
 // excluded too (it would fight contractions like "don't").
 
-import type { Edit } from "./format";
+import type { Edit } from "../text";
 
 /** Opener → closer. Symmetric pairs (`"`, backtick) close with themselves. */
 export const PAIRS: Record<string, string> = {

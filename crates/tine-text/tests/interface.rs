@@ -114,8 +114,8 @@ const READER_FILES: &[&str] = &[
     "src/render/quoteHighlight.ts",
     "src/render/queryMacroRender.ts",
     "src/editor/cm6Preview.ts",
-    "src/editor/exportMarkup.ts",
-    "src/editor/queryMacro.ts",
+    "src/render/export/exportMarkup.ts",
+    "src/text/queryMacro.ts",
     "src/editor/nearestLink.ts",
 ];
 

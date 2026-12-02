@@ -158,14 +158,6 @@ fn format(id: &PageId) -> Format {
     Format::from_path(id.as_str().as_ref())
 }
 
-fn parse_doc(raw: &str, fmt: Format) -> tine_core::doc::Document {
-    if fmt == Format::Org {
-        tine_core::org::parse_org(raw)
-    } else {
-        tine_core::doc::parse(raw)
-    }
-}
-
 fn dto(id: &PageId, name: &str, doc: &tine_core::doc::Document) -> PageDto {
     let mut doc = doc.clone();
     tine_core::projection::assign_doc_runtime_ids(&mut doc.roots, id.as_str());
@@ -523,7 +515,9 @@ fn annotation_dto(
     merged: &Merged,
 ) -> PageDto {
     let fmt = format(&annotation.page);
-    let prior = annotation.prior().map(|raw| parse_doc(raw, fmt));
+    let prior = annotation
+        .prior()
+        .map(|raw| tine_store::parsed_text::parse(raw, fmt));
     let doc = pdf::merge_hls_page_for_format(
         prior.as_ref(),
         pdf_name,

@@ -11,7 +11,7 @@ import {
   node, pageByName, pageRoots, queryBlockRaw, reportPageLoadRefusal, setBlockProperty,
 } from "../document";
 import { SHARE_PROPERTY, ensureExportsPage, locateExportsPages } from "../exportsPage";
-import { queryMacroExtents } from "../editor/queryMacro";
+import { queryMacroExtents } from "../text";
 import { bindingOwner, ownedWhen, readOwned, type Owner, type WriteOwner } from "../owned";
 import type { PageKind } from "../types";
 import { COMMENTS_PROPERTY, stageExportComments } from "../exportComments";

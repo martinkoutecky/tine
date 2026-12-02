@@ -2,7 +2,6 @@
 
 import { query_macro_extents_json, is_query_macro_name, query_macro_is_tql } from "../render/wasm/lsdoc_wasm.js";
 import { QUERY_MACRO_NAMES } from "./queryMacroName";
-export { QUERY_MACRO_SCAFFOLD } from "./queryMacroName";
 
 export { QUERY_MACRO_NAMES };
 

@@ -4,7 +4,7 @@ import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
 // One answerer for "this page's properties" (og 14 Q5, Rule 3). The grammar is
-// editor/properties.ts `pagePropertyEntries`; a loaded page's properties are
+// text/properties.ts `pagePropertyEntries`; a loaded page's properties are
 // read ONLY through document/edits/properties.ts `pageHeaderProperties` /
 // `readPageProperties` / `readPageProperty`, which also decide which source
 // (pre-block or header root) the writer targets. A second parser of a page's
@@ -17,7 +17,7 @@ const RULE = "one page-property answerer: read a loaded page's properties with r
 // Files allowed to call the raw grammar, and why.
 const GRAMMAR_CALLERS: Record<string, readonly string[]> = {
   // The grammar itself and its writer (pagePartsWithProperty).
-  "src/editor/properties.ts": ["pagePropertyEntries"],
+  "src/text/properties.ts": ["pagePropertyEntries"],
   // The renderer's `[key, value]` view of the grammar.
   "src/render/block.ts": ["pagePropertyEntries", "pageProperties"],
   // The one answerer over a loaded page.

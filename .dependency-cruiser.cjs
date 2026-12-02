@@ -55,6 +55,27 @@ module.exports = {
       to: { path: "^src/query/", pathNot: "^src/query/index\\.ts$" },
     },
     {
+      name: "text-index-only",
+      comment: "src/text is entered through src/text/index.ts only (tests, test setup and mocks excepted)",
+      severity: "error",
+      from: { path: "^src/", pathNot: ["^src/text/", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\."] },
+      to: { path: "^src/text/", pathNot: "^src/text/index\\.ts$" },
+    },
+    {
+      name: "render-export-index-only",
+      comment: "src/render/export is entered through src/render/export/index.ts only (tests, test setup and mocks excepted)",
+      severity: "error",
+      from: { path: "^src/", pathNot: ["^src/render/export/", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\."] },
+      to: { path: "^src/render/export/", pathNot: "^src/render/export/index\\.ts$" },
+    },
+    {
+      name: "document-below-editor",
+      comment: "src/document never imports src/editor (its tests excepted): the editor reads the document, not the reverse",
+      severity: "error",
+      from: { path: "^src/document/", pathNot: "\\.test\\." },
+      to: { path: "^src/editor/" },
+    },
+    {
       name: "prefs-leaf",
       comment: "src/prefs imports only src/toasts.ts and src/i18n/ (its tests excepted)",
       severity: "error",

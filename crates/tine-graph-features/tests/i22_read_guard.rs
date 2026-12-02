@@ -75,6 +75,7 @@ fn parsed_and_rendered_inputs_use_the_shared_cap() {
         "crates/tine-graph-features/src/pages.rs",
         "crates/tine-graph-features/src/config.rs",
         "crates/tine-graph-features/src/journals.rs",
+        "crates/tine-ops/src/journals.rs",
     ];
     let mut found = Vec::new();
     for file in files {

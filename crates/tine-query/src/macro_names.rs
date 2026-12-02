@@ -8,7 +8,7 @@
 /// cannot render, re-edit or export (Y1), and the way that used to happen was a
 /// second `/\{\{query\b/` regex somewhere the first author never looked.
 ///
-/// The frontend authoring list in `src/editor/queryMacroName.ts` is pinned to
+/// The frontend authoring list in `src/text/queryMacroName.ts` is pinned to
 /// this literal by `src/queryMacroNameConsistency.test.ts`. Recognition and
 /// extent reading compile the same Rust source into native and wasm (I-12).
 ///

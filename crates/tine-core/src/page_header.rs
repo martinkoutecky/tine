@@ -42,7 +42,7 @@ pub const BLOCK_SCOPED_PROPERTY_KEYS: &[&str] = &[
 ];
 
 /// The ONE predicate for "this first root's raw is a page header" (TS twin:
-/// `isPropertiesOnly`, `src/editor/properties.ts`): canonical page-header
+/// `isPropertiesOnly`, `src/text/properties.ts`): canonical page-header
 /// properties (the parser's `page_header_only`, I-12) and no block-scoped key.
 /// Save-time promotion and alias reading both call it, so a block cannot be
 /// promoted/read as the header in one place and kept an outline block in

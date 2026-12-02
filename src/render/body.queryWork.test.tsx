@@ -2,7 +2,7 @@ import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { AstBody } from "./body";
 import { initParser } from "./parse";
-import * as extents from "../editor/queryMacro";
+import * as extents from "../text/queryMacro";
 import * as reconciliation from "./queryMacroRender";
 
 vi.mock("../components/Macro", () => ({ QueryMacro: () => <span>Query fixture</span> }));

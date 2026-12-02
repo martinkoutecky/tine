@@ -18,7 +18,7 @@ import type { BlockDto, Format, PageDto } from "./types";
 import { graphEpoch, setGraphEpoch, setGraphMeta } from "./graphSession";
 import { setGraphTransitioning } from "./ui";
 import { setToasts, toasts } from "./toasts";
-import { parseOutline } from "./editor/outline";
+import { parseOutline } from "./text/outline";
 import { bindTestHost } from "./document/host/wiring.test.support";
 import { installDiskHost } from "./diskHost.test.support";
 

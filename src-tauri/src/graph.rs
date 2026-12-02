@@ -400,7 +400,7 @@ pub(crate) async fn load_graph(
                 Some(binding_generation),
             )?;
             // A local, so the host guard drops before `slot` (E0597).
-            let copied = tine_graph_features::guide::copy_guide_into_graph(
+            let copied = tine_ops::guide::copy_guide_into_graph(
                 &slot.store,
                 slot.host_slot()?.running()?,
                 "Tine Guide",
@@ -976,8 +976,8 @@ fn create_graph_blocking(dir: String, name: String) -> Result<String, String> {
     if dir.is_empty() {
         return Err("no folder was chosen".into());
     }
-    let root = tine_graph_features::guide::create_demo_graph(Path::new(dir), &name)
-        .map_err(graph_creation_error)?;
+    let root =
+        tine_ops::guide::create_demo_graph(Path::new(dir), &name).map_err(graph_creation_error)?;
     Ok(root.display().to_string())
 }
 
@@ -1312,8 +1312,8 @@ mod tests {
         );
         assert!(!dir.join("journals").join("2026_06_25.org").exists());
         assert_eq!(
-            tine_graph_features::journals::journal_filename_migrations(&loaded.store).unwrap(),
-            vec![tine_graph_features::journals::JournalFilenameMigration {
+            tine_ops::journals::journal_filename_migrations(&loaded.store).unwrap(),
+            vec![tine_ops::journals::JournalFilenameMigration {
                 from: "Thursday, 25-06-2026.org".into(),
                 to: "2026_06_25.org".into(),
             }],
@@ -1341,7 +1341,11 @@ mod tests {
             })
         };
         let mut callers = Vec::new();
-        for dir in ["src-tauri/src", "crates/tine-graph-features/src"] {
+        for dir in [
+            "src-tauri/src",
+            "crates/tine-graph-features/src",
+            "crates/tine-ops/src",
+        ] {
             for entry in std::fs::read_dir(root.join(dir)).unwrap() {
                 let path = entry.unwrap().path();
                 let stem = path.file_stem().unwrap().to_string_lossy().into_owned();
