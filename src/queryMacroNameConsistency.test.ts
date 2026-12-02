@@ -192,7 +192,7 @@ describe("the one query macro-name list (§7.9)", () => {
         .split("\n")
         .filter((line) => !/^\s*(\/\/|\/\*|\*|#!|\/\/!|\/\/\/)/.test(line))
         // The owner dispatches a CLI verb here. The query parser handles document macros.
-        .filter((line) => name !== "crates/tine-owner/src/verbs.rs" || line.trim() !== '"query" => arm(|| {')
+        .filter((line) => name !== "crates/tine-owner/src/verbs.rs" || line.trim() !== '"query" => {')
         .join("\n");
       if (!SHAPES.some((shape) => shape.test(code))) continue;
       if (READS_SHARED.some((symbol) => raw.includes(symbol))) continue;

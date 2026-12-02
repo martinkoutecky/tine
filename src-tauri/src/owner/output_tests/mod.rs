@@ -25,7 +25,6 @@ use tine_store::{PageHost, Store};
 
 use super::serve::ServeOwner;
 use super::terminal::{error_json, error_text, exit_code, render, serve_exit, EXIT_CODES};
-use super::verbs::{answer_verb, internal};
 use crate::state::{GraphSlot, PageHostSlot};
 use tine_owner::client::dial;
 use tine_owner::endpoint::Gate;
@@ -113,8 +112,8 @@ impl Fixture {
     }
 
     fn ask(&self, verb: &str, args: Value) -> Result<Value, ErrorBody> {
-        answer_verb(
-            &self.slot,
+        tine_owner::verbs::answer_owner_verb(
+            self.slot.as_ref(),
             &Request {
                 id: 1,
                 verb: verb.into(),
@@ -580,7 +579,7 @@ fn the_diagnostic_ids_in_the_contract_are_the_codes() {
         "two Diag variants share an id"
     );
     for diag in Diag::ALL {
-        let body = internal(diag, "the detail");
+        let body = tine_owner::verbs::internal(super::debug_log, diag, "the detail");
         assert_eq!(body.code, "internal");
         assert!(
             body.message.starts_with(&format!("{}: ", diag.id())),
@@ -618,7 +617,7 @@ fn the_error_envelope_fields_are_documented() {
         fixture
             .ask("query", json!({ "text": "(nosuch x)" }))
             .unwrap_err(),
-        internal(Diag::Encode, "x"),
+        tine_owner::verbs::internal(super::debug_log, Diag::Encode, "x"),
         ErrorBody {
             code: "owner-start".into(),
             message: "no answer".into(),

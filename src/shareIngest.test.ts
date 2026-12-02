@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { renderEnglish } from "./i18n";
 import { readFileSync } from "node:fs";
-import { mainPaneRouter } from "./router";
+import { mainPaneRouter } from "./navigation/router";
 import { setNavReuseTabs } from "./navSettings";
 import { refreshPageIndex, resetPageIndex } from "./pageIndex";
 import { pageIdentityKey } from "./pageIdentity";
@@ -115,7 +115,7 @@ beforeEach(async () => {
     target: { kind: "existing", id: `journals/${day()}.md`, others: [] },
   }] });
   await refreshPageIndex();
-  mainPaneRouter.openPage("Other");
+  mainPaneRouter.openPageTarget({ name: "Other", pageKind: "page" });
 });
 
 afterEach(() => { resetStore(); resetPageIndex(); setGraphMeta(null); setToasts([]); delete backend().tineLinks; vi.restoreAllMocks(); });
@@ -150,7 +150,7 @@ it("after an Android share, opens its journal and reveals the last captured bloc
 
 it.each([true, false])("share navigation respects tab reuse = %s", async (reuse) => {
   setNavReuseTabs(reuse);
-  mainPaneRouter.openPage(day(), "journal");
+  mainPaneRouter.openPageTarget({ name: day(), pageKind: "journal" });
   const journalTab = mainPaneRouter.activeId();
   mainPaneRouter.openInNewTab({ kind: "page", name: "Other", pageKind: "page" }, true);
   const sourceTab = mainPaneRouter.activeId();

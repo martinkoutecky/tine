@@ -1,7 +1,7 @@
 import { afterEach, expect, it } from "vitest";
 import { render } from "solid-js/web";
 import { commandDefaults, installKeybindings } from "../keybindings";
-import { focusPane, focusedPaneId, paneRouter, resetPaneLayoutToSingle, splitPane } from "../panes";
+import { focusPane, focusedPaneId, paneRouter, resetPaneLayoutToSingle, splitPane } from "../navigation/panes";
 import { closeSettings, closeSwitcher, openSwitcher, switcherOpen, openSettings, setSidebarWidth, sidebarWidth, setRightSidebarWidth, rightSidebarWidth, setSidebarOpen, setRightSidebarOpen } from "../ui";
 import { rightSidebarMaxWidth } from "../sidebarSizing";
 import { Settings } from "./Settings";

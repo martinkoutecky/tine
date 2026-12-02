@@ -3,7 +3,7 @@ import { render } from "solid-js/web";
 import { InlineText } from "./inline";
 import { initParser } from "./parse";
 import { backend } from "../backend";
-import * as panes from "../panes";
+import * as panes from "../navigation/panes";
 import { resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { applySidebarSession } from "../ui";
@@ -108,7 +108,7 @@ describe("GH #577: file PDF links are reads through the OS opener (I-2, I-4)", (
       vi.spyOn(backend(), "getPageByPath").mockResolvedValue(page);
       vi.spyOn(backend(), "getBacklinks").mockResolvedValue([]);
       vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue([]);
-      vi.spyOn(backend(), "getBlockRefCounts").mockResolvedValue({});
+      vi.spyOn(backend(), "getBlockRefCounts").mockResolvedValue({ rev: "0", counts: {} });
       panes.resetPaneLayoutToSingle({ tabs: [{ history: [{ kind: "page", name: page.name, pageKind: "page" }], pos: 0, pinned: false }], activeIndex: 0 });
       applySidebarSession({ right: true, items: [{ kind: "page", name: page.name, pageKind: "page" }] });
       const host = document.createElement("div");

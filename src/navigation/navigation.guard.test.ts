@@ -1,6 +1,6 @@
 // Pages, blocks and views open at a destination, here included, only through `open` in src/navigation/. Production
-// sources under src/ are parsed and the verbs behind it fail outside their owners (router.ts, panes.ts, ui.ts,
-// routerBridge.ts) and src/navigation/: an
+// sources under src/ are parsed and the verbs behind it fail outside src/navigation/ (router.ts and panes.ts among
+// it) and their two other owners (ui.ts, routerBridge.ts): an
 // import (named or renamed), a namespace or instance member (`ui.openPageInSidebar`, `router.openInNewTab`), a
 // destructured binding, and a string element access (`r["openInNewTab"]`). A name computed at run time is not
 // caught. The one listed exception is the journals feed's fallback when there is no other pane.
@@ -13,7 +13,7 @@ const VERBS = new Set([
   "openPageInSidebar", "openBlockInSidebar", "openRouteInOtherPane", "openInNewTab",
   "openPage", "openPageTarget", "openPageAtBlock", "zoomToBlock", "openRoute",
 ]);
-const OWNERS = new Set(["src/router.ts", "src/panes.ts", "src/ui.ts", "src/routerBridge.ts"]);
+const OWNERS = new Set(["src/ui.ts", "src/routerBridge.ts"]);
 const ALLOWED: Record<string, string[]> = {
   "src/journalsNavigation.ts": ["openRouteInOtherPane"], // the journals feed when there is no other pane
 };

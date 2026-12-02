@@ -16,8 +16,11 @@ import { restartTine } from "./update";
 import { bindHost, resetStore, flushAllUnsettled, createPage, journalTemplatePage, demoJournalPage, installRenameRefreshHandler, renamePageOnDisk, favoritesArrangementPage, favoritesArrangementBlocks, tryFreezeGraphRewrite } from "./document";
 import { installFavoritesPageDoor } from "./favorites";
 import { clearAssetBlobCache } from "./assetCache";
-import { resetTabsToJournals, restoreSession, flushSession, type PageFollower, type PageTarget } from "./router";
-import { resetPaneLayoutToSingle, removePageTargetAcrossPanes, rewritePagesAcrossPanes } from "./panes";
+import {
+  resetTabsToJournals, restoreSession, flushSession, resetPaneLayoutToSingle, removePageTargetAcrossPanes,
+  rewritePagesAcrossPanes, open,
+} from "./navigation";
+import type { PageFollower, PageTarget } from "./routeTypes";
 import { journalTitle, localDayKey, setJournalFormats, appNow } from "./journal";
 import { setFileNameFormat } from "./render/pageRefs";
 import { applyTemplateVars, prepareTemplateVars } from "./editor/templateVars";
@@ -45,7 +48,6 @@ import { APP_IOS_DISPLAY_NAME } from "./appIdentity";
 import { primeQuickShareGate } from "./quickShareGate";
 import { setGraphConfigProblem } from "./graphConfig";
 import { pref, setPref } from "./prefs";
-import { open } from "./navigation";
 
 
 /** Apply the store's fresh config snapshot without reopening the graph. A

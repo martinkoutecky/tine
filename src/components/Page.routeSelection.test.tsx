@@ -4,8 +4,9 @@ import { backend } from "../backend";
 import { resetStore, undo, extendFeedForScroll } from "../document";
 import { selectBlock, selectedIds, mergeSelection, moveSelection } from "../actions";
 import { pageToDto } from "../document/convert";
-import { mainPaneRouter, resetTabsToJournals, type PaneRouter } from "../router";
-import { PaneContext, resetPaneLayoutToSingle, setFocusedPaneId, splitPane, paneRouter } from "../panes";
+import { mainPaneRouter, resetTabsToJournals, type PaneRouter } from "../navigation/router";
+import { resetPaneLayoutToSingle, setFocusedPaneId, splitPane, paneRouter } from "../navigation/panes";
+import { PaneContext } from "../paneContext";
 import { endEdit, noteSurfaceFocused } from "../editorController";
 import { installKeybindings, runGlobalCommand } from "../keybindings";
 import { applySidebarSession, closeSwitcher, openSwitcher, setRecentPages, setRightSidebar } from "../ui";
@@ -68,9 +69,9 @@ it("leaving a routed page releases its selection", async () => {
 
 it.each(["link", "palette", "back", "forward", "keyboard"])("Delete after %s navigation leaves the departed page unchanged", async entry => {
   const { host } = await mounted();
-  if (entry === "back") mainPaneRouter.openPage("Other", "page", { inPlace: true });
+  if (entry === "back") mainPaneRouter.openPageTarget({ name: "Other", pageKind: "page" }, { inPlace: true });
   if (entry === "forward") {
-    mainPaneRouter.openPage("Other", "page", { inPlace: true });
+    mainPaneRouter.openPageTarget({ name: "Other", pageKind: "page" }, { inPlace: true });
     mainPaneRouter.goBack();
   }
   const source = entry === "back" ? "Other" : "Cold";
@@ -137,7 +138,7 @@ it("a sidebar selection survives main-pane navigation and retires when its own c
   await vi.waitFor(() => expect(sidebar.textContent).toContain("Cold visible content"));
   const surface = sidebar.querySelector<HTMLElement>("[data-sidebar-surface]")!.dataset.sidebarSurface!;
   noteSurfaceFocused(surface); selectBlock("Cold-root");
-  mainPaneRouter.openPage("Other");
+  mainPaneRouter.openPageTarget({ name: "Other", pageKind: "page" });
   await vi.waitFor(() => expect(host.textContent).toContain("Other visible content"));
   expect(selectedIds()).toEqual(["Cold-root"]);
   const before = pageToDto("Cold");
@@ -163,7 +164,7 @@ it("navigation retires selection made by Escape inside a nested editable page em
   editor.keydown({ key: "Escape", code: "Escape" });
   expect(selectedIds()).toEqual(["Source-root"]);
   const before = pageToDto("Source");
-  mainPaneRouter.openPage("Other");
+  mainPaneRouter.openPageTarget({ name: "Other", pageKind: "page" });
   await vi.waitFor(() => expect(host.textContent).toContain("Other visible content"));
   pressDelete();
   expect(selectedIds()).toEqual([]);
@@ -196,7 +197,7 @@ it.each(["delete", "merge"])("the block reselected after %s is still retired by 
     expect(selectedIds()).toEqual(["Cold-root"]);
   }
   const before = pageToDto("Cold");
-  mainPaneRouter.openPage("Other");
+  mainPaneRouter.openPageTarget({ name: "Other", pageKind: "page" });
   await vi.waitFor(() => expect(host.textContent).toContain("Other visible content"));
   pressDelete();
   expect(selectedIds()).toEqual([]);

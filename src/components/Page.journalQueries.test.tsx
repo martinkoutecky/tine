@@ -5,7 +5,7 @@ import { backend } from "../backend";
 import { initParser } from "../render/parse";
 import { node, resetStore } from "../document";
 import { clearSelection, selectedIds, topSelected } from "../actions";
-import { resetTabsToJournals } from "../router";
+import { resetTabsToJournals } from "../navigation/router";
 import { currentDayKey, journalTitle, appNow } from "../journal";
 import { setGraphMeta } from "../graphSession";
 import { agendaQuery, agendaTql, agendaDaysAhead, requestBlockReferences, setAgendaDaysAhead, setBlockReferencesRequest } from "../ui";

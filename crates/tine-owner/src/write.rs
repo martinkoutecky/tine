@@ -96,7 +96,7 @@ fn plan_failed(log: Log, error: tine_store::IoError, page: &PageId) -> ErrorBody
 /// The page a handle writes: its own page, or the page holding the `id::`.
 /// A page name several files claim refuses (`claimants::resolve_write_page`,
 /// CLI-DUPNAME), also when an `id::` names a block on such a page.
-pub fn handle_page(slot: &impl Binding, handle: &Handle) -> Result<PageId, ErrorBody> {
+pub(crate) fn handle_page(slot: &impl Binding, handle: &Handle) -> Result<PageId, ErrorBody> {
     let graph = whole_graph(slot)?;
     match handle {
         Handle::At { page, .. } => resolve_write_page(slot, &graph, page),
@@ -388,7 +388,7 @@ pub fn graph_turn(slot: &impl Binding) -> Result<PageTurn<'static>, ErrorBody> {
 /// one behind writes to that page in the graph's turn it holds, which covers
 /// every page. Cost (`owner_tests::write_cost`): a claimed name, one lookup; a
 /// new name, or one created ahead in line, one turn, one more view, two lookups.
-pub fn creation_turn(
+pub(crate) fn creation_turn(
     slot: &impl Binding,
     graph: &mut tine_store::WholeGraph,
     name: &str,
@@ -450,7 +450,7 @@ fn write_page_from_source(
 /// A write for a caller that already holds the turn: `page`'s
 /// own, or the whole graph's ([`creation_turn`]). The turn is held until the
 /// write has landed or failed.
-pub fn write_page_in_turn(
+pub(crate) fn write_page_in_turn(
     slot: &impl Binding,
     _turn: PageTurn<'static>,
     page: &PageId,
@@ -715,7 +715,7 @@ fn written(
     )
 }
 
-pub fn store_refused(log: Log, error: StoreError, page: &PageId) -> ErrorBody {
+pub(crate) fn store_refused(log: Log, error: StoreError, page: &PageId) -> ErrorBody {
     match error {
         StoreError::TooLarge { limit, len } => ErrorBody::new(
             "too-large",
@@ -779,7 +779,7 @@ fn kernel_refused(page: &PageId, message: String) -> ErrorBody {
 /// window's `setRaw` runs. Intentional difference from OG and from the app's
 /// editor, whose buffer owns visible properties (#840): Logseq has
 /// no command line, and a caller naming new text has not asked to drop `src::`.
-pub fn edit_block(slot: &impl Binding, args: &Value) -> Result<Value, ErrorBody> {
+pub(crate) fn edit_block(slot: &impl Binding, args: &Value) -> Result<Value, ErrorBody> {
     let EditArgs {
         handle: text,
         text: new_text,
@@ -889,7 +889,7 @@ pub fn edit_block(slot: &impl Binding, args: &Value) -> Result<Value, ErrorBody>
 /// `block.move`: the kernel's `MoveTo` (the window's drag and drop), with
 /// its subtree. Both blocks on one page; a move across pages is refused
 /// until it is one operation over both pages.
-pub fn move_block(slot: &impl Binding, args: &Value) -> Result<Value, ErrorBody> {
+pub(crate) fn move_block(slot: &impl Binding, args: &Value) -> Result<Value, ErrorBody> {
     use tine_core::outline_kernel::{apply, Place, Verb};
     let MoveArgs {
         handle: text,
@@ -996,7 +996,7 @@ fn removed_fragment(root: &BlockDto, org: bool) -> (String, usize) {
 /// `delete <handle>`: the block and its subtree, with the number of
 /// references the deletion leaves broken (the app's notice rule). Incoming
 /// references require explicit confirmation; every success carries recovery text.
-pub fn delete_block(slot: &impl Binding, args: &Value) -> Result<Value, ErrorBody> {
+pub(crate) fn delete_block(slot: &impl Binding, args: &Value) -> Result<Value, ErrorBody> {
     use tine_core::outline_kernel::{apply, Verb};
     let DeleteArgs {
         handle: text,

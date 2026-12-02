@@ -50,9 +50,19 @@ pub fn unlinked_refs(view: &WholeGraph, name: &str) -> Result<Arc<Vec<RefGroup>>
     view.unlinked_references(name)
 }
 
-/// The captured block-reference counts, shared with no copy until serialization.
-pub fn block_ref_counts(view: &WholeGraph) -> Arc<HashMap<String, usize>> {
-    view.block_ref_counts()
+/// The captured block-reference counts and the publication revision they
+/// were read at, shared with no copy until serialization.
+#[derive(serde::Serialize)]
+pub struct BlockRefCounts {
+    pub rev: String,
+    pub counts: Arc<HashMap<String, usize>>,
+}
+
+pub fn block_ref_counts(view: &WholeGraph) -> BlockRefCounts {
+    BlockRefCounts {
+        rev: view.rev().into(),
+        counts: view.block_ref_counts(),
+    }
 }
 
 /// The bounded referrers of one block identifier.

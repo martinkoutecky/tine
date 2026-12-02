@@ -90,9 +90,14 @@ impl core::fmt::Debug for tine_graph_features::graph_read_wire::AutocompleteFace
 pub fn tine_graph_features::graph_read_wire::AutocompleteFacetScope::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl<'de> serde_core::de::Deserialize<'de> for tine_graph_features::graph_read_wire::AutocompleteFacetScope
 pub fn tine_graph_features::graph_read_wire::AutocompleteFacetScope::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_graph_features::graph_read_wire::BlockRefCounts
+pub tine_graph_features::graph_read_wire::BlockRefCounts::counts: alloc::sync::Arc<std::collections::hash::map::HashMap<alloc::string::String, usize>>
+pub tine_graph_features::graph_read_wire::BlockRefCounts::rev: alloc::string::String
+impl serde_core::ser::Serialize for tine_graph_features::graph_read_wire::BlockRefCounts
+pub fn tine_graph_features::graph_read_wire::BlockRefCounts::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 pub fn tine_graph_features::graph_read_wire::backlink_filter_context(&tine_store::store::WholeGraph, &str, &[tine_core::model::BacklinkFilterTarget]) -> core::result::Result<tine_core::model::BacklinkFilterContext, alloc::string::String>
 pub fn tine_graph_features::graph_read_wire::backlinks(&tine_store::store::WholeGraph, &str) -> core::result::Result<alloc::sync::Arc<alloc::vec::Vec<tine_core::model::RefGroup>>, tine_store::store::QueryError>
-pub fn tine_graph_features::graph_read_wire::block_ref_counts(&tine_store::store::WholeGraph) -> alloc::sync::Arc<std::collections::hash::map::HashMap<alloc::string::String, usize>>
+pub fn tine_graph_features::graph_read_wire::block_ref_counts(&tine_store::store::WholeGraph) -> tine_graph_features::graph_read_wire::BlockRefCounts
 pub fn tine_graph_features::graph_read_wire::block_referrers(&tine_store::store::WholeGraph, &str) -> core::result::Result<alloc::sync::Arc<alloc::vec::Vec<tine_core::model::RefGroup>>, alloc::string::String>
 pub fn tine_graph_features::graph_read_wire::graph_meta_wire(alloc::string::String, &tine_store::store::ConfigState) -> tine_core::model::GraphMeta
 pub fn tine_graph_features::graph_read_wire::journal_content_days(&tine_store::store::WholeGraph) -> alloc::vec::Vec<i64>

@@ -1,7 +1,7 @@
 // Pane-select keyboard navigation from an off-centre seam (master 91d102fba4; og-G2 row 45).
 import { describe, expect, it } from "vitest";
 import { stepPaneTarget, type PaneTarget } from "./paneSelect";
-import type { LayoutNode } from "./panes";
+import type { LayoutNode } from "./navigation/panes";
 
 describe("og-G2 91d102fb pane seam navigation", () => {
   it("steps from an off-centre seam into its adjacent pane, not a perpendicular window edge", () => {

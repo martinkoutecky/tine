@@ -49,9 +49,9 @@ const optionRight = { key: "ArrowRight", code: "ArrowRight", altKey: true };
 
 /** History on both sides of "Mac keys", so Back and Forward each have somewhere to go. */
 function visitPages() {
-  current().openPage("Earlier page", "page");
-  current().openPage("Mac keys", "page");
-  current().openPage("Later page", "page");
+  current().openPageTarget({ name: "Earlier page", pageKind: "page" });
+  current().openPageTarget({ name: "Mac keys", pageKind: "page" });
+  current().openPageTarget({ name: "Later page", pageKind: "page" });
   current().goBack();
 }
 

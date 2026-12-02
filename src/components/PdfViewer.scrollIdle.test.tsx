@@ -5,7 +5,7 @@ import { activatePdfOwnership, resetPdfOwnershipForTest } from "../pdfOwnership"
 import { PdfViewer } from "./PdfViewer";
 import { KeyedPdfViewer } from "./KeyedPdfViewer";
 import { createSignal } from "solid-js";
-import { makePdfRoute } from "../router";
+import { makePdfRoute } from "../navigation/router";
 const { getDocument } = vi.hoisted(() => ({ getDocument: vi.fn() }));
 vi.mock("pdfjs-dist", () => ({ GlobalWorkerOptions: {}, getDocument, TextLayer: class {
   render() { return Promise.resolve(); } update() { return Promise.resolve(); } cancel() {}

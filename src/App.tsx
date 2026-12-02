@@ -54,9 +54,15 @@ import { scheduleAutomaticUpdateCheck, setUpdateExitGuard } from "./update";
 import { flushCssEditor } from "./cssEditor";
 import { WelcomeLayer } from "./components/Welcome";
 import { FailureBoundary } from "./components/FailureBoundary";
-import { flushSession, sameRoute, type PaneRouter, type PdfRoute, type QueryRoute } from "./router";
+import {
+  flushSession, sameRoute, type PaneRouter, current as currentRouter, linkAuxClick, middleClickMouseDown, open,
+  closePane, currentLayoutWindowId, firstPaneId, focusedPaneId, layoutHasMultiplePanes, layoutRoot,
+  visibleLayoutNode, paneRouter, openPdf, openPdfNotes, layoutPaneIds, allPaneIds, setSplitRatio,
+  type LayoutNode,
+} from "./navigation";
+import type { PdfRoute, QueryRoute } from "./routeTypes";
+import { PaneContext } from "./paneContext";
 import { openJournalsFromClick } from "./journalsNavigation";
-import { current as currentRouter, linkAuxClick, middleClickMouseDown, open } from "./navigation";
 import { theme, toggleTheme, sidebarOpen, toggleSidebar, rightSidebarOpen, toggleRightSidebar, openSwitcher, sidebarWidth, openSettings, settingsOpen, welcomeOpen, closeWelcome, shortcutOverrides, wideMode, documentMode, focusMode, dimInactiveBlocks, exitFocusMode, installPaneTracker, refreshSyncConflicts, graphTransitioning, setGraphTransitioning, activeDrawer, completeActiveLeftNavigation, dismissMobileDrawer, setLeftSidebarOpen } from "./ui";
 import { openShareDialog } from "./shareState";
 import { graphMeta, firstLoadDone, setFirstLoadDone, graphEpoch, setStartupOpenFailure } from "./graphSession";
@@ -108,23 +114,6 @@ import { WindowControls, ResizeGrips, installWindowChrome, maximized } from "./c
 import { initNativeChrome, isMac, isMobilePlatform, osDrawsWindowControls, touchGesturePlatform } from "./nativeChrome";
 import { touchPrimary } from "./inputCapability";
 import { pdfTakesOverPane, tabStripFits } from "./viewportClass";
-import {
-  PaneContext,
-  closePane,
-  currentLayoutWindowId,
-  firstPaneId,
-  focusedPaneId,
-  layoutHasMultiplePanes,
-  layoutRoot,
-  visibleLayoutNode,
-  paneRouter,
-  openPdf,
-  openPdfNotes,
-  layoutPaneIds,
-  allPaneIds,
-  setSplitRatio,
-  type LayoutNode,
-} from "./panes";
 import { paneSel, samePaneTarget } from "./paneSelect";
 import { SurfaceContext } from "./components/Block";
 import { endEdit } from "./editorController";

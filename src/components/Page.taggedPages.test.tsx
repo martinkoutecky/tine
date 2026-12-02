@@ -8,7 +8,7 @@ import { backend } from "../backend";
 import { initParser } from "../render/parse";
 import { loadSingle } from "../document/workingSet";
 import { resetStore } from "../document";
-import { mainPaneRouter, resetTabsToJournals } from "../router";
+import { mainPaneRouter, resetTabsToJournals } from "../navigation/router";
 import { bumpDataRev } from "../graphSession";
 import type { QueryResult } from "../query/queryIr";
 import { resetReferenceSectionState } from "../referenceSectionState";
@@ -49,7 +49,7 @@ it("routed tag page lists tagged pages before references, navigates, and refresh
   vi.spyOn(backend(), "queryRun").mockImplementation(async () => ({ anchor: "block", groups: [], total: 0, exceeded: false, report: { supported: true, ran: [], ignored: [] } }));
   let names = ["Zulu", "Alpha"];
   const run = vi.spyOn(backend(), "taggedPages").mockImplementation(async () => result(names));
-  mainPaneRouter.openPage(dto.name, "page");
+  mainPaneRouter.openPageTarget({ name: dto.name, pageKind: "page" });
   const host = document.createElement("div"); document.body.append(host);
   const dispose = render(() => <PageView />, host);
   try {

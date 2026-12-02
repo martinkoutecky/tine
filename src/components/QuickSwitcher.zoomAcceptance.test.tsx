@@ -3,7 +3,7 @@ import { render } from "solid-js/web";
 import { QuickSwitcher } from "./QuickSwitcher";
 import { closeSwitcher, openCommandPalette, setActivePane, switcherOpen } from "../ui";
 import { setGraphMeta } from "../graphSession";
-import { focusedPaneId, focusPane, layoutPaneIds, paneRouter, resetPaneLayoutToSingle, splitRootAtEdge } from "../panes";
+import { focusedPaneId, focusPane, layoutPaneIds, paneRouter, resetPaneLayoutToSingle, splitRootAtEdge } from "../navigation/panes";
 import { interfaceZoom, installInterfaceZoomKeys, zoomIn, zoomOut, zoomReset } from "../zoom";
 
 let dispose: (() => void) | undefined;

@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { openJournalsFromClick } from "./journalsNavigation";
-import { focusedPaneId, layoutPaneIds, paneRouter, resetPaneLayoutToSingle, restorePaneLayout } from "./panes";
-import { tabRoute, type Route } from "./router";
+import { focusedPaneId, layoutPaneIds, paneRouter, resetPaneLayoutToSingle, restorePaneLayout } from "./navigation/panes";
+import { tabRoute } from "./navigation/router";
+import type { Route } from "./routeTypes";
 import { applySidebarSession, rightSidebar } from "./ui";
 import { appNow, journalTitle } from "./journal";
 

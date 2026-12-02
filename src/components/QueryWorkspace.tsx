@@ -37,7 +37,8 @@ import {
   displayPropertyPatch,
   queryScopedDisplayPropertyPatch,
 } from "../query";
-import type { PaneRouter, QueryPresentation, QueryRoute } from "../router";
+import { type PaneRouter, linkAuxClick, linkMouseDown, open, whereOf, type OpenTarget } from "../navigation";
+import type { QueryPresentation, QueryRoute } from "../routeTypes";
 import type {
   MatchSpan,
   PageDto,
@@ -69,7 +70,6 @@ import { registerTransientLayer } from "../transientLayers";
 import { bumpPageInventoryRev } from "../graphSession";
 import { blockDtoExternalId } from "../blockIdentity";
 import { createPage, CreatePageRefusal, formatOfFile, queryWorkspacePage } from "../document";
-import { linkAuxClick, linkMouseDown, open, whereOf, type OpenTarget } from "../navigation";
 import { searchResultsOpenInThisTab } from "../navSettings";
 import { steppedResultIndex } from "../resultNavigation";
 import { openPageContextMenu } from "../ui";

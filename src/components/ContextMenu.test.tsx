@@ -746,7 +746,7 @@ describe("BlockMenu — convert an outline into a grid (Show children as →)", 
     input.dispatchEvent(new Event("input", { bubbles: true }));
     input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
     await vi.waitFor(() => expect(finish).toBeDefined());
-    currentRouter().openPage("Elsewhere", "page");
+    currentRouter().openPageTarget({ name: "Elsewhere", pageKind: "page" });
     finish({ outcome: "renamed", touched: [], renamed: [{ from: "P", to: "Q", path: null }] });
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(currentRouter().route()).toMatchObject({ kind: "page", name: "Elsewhere" });

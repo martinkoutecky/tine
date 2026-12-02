@@ -5,7 +5,7 @@ import { AudioOverlay } from "../components/AudioOverlay";
 import { ExternalLink } from "../components/ExternalLink";
 import { LinkSchemePrompt } from "../components/LinkSchemePrompt";
 import { initLinkSchemeSettings } from "../linkSchemeSettings";
-import * as panes from "../panes";
+import * as panes from "../navigation/panes";
 import { setToasts } from "../toasts";
 import { setAudioPlayer } from "../ui";
 import { AstBody } from "./body";

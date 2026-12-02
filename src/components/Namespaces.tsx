@@ -1,6 +1,6 @@
 import { For, Show, createMemo, createSignal, onCleanup, onMount, type JSX } from "solid-js";
 import { t } from "../i18n";
-import type { PaneRouter } from "../router";
+import { type PaneRouter, linkAuxClick, linkMouseDown, open as openAt, whereOf } from "../navigation";
 import type { PageKind } from "../types";
 import { allPageNames, allPages } from "../pages";
 import { installPageIndex } from "../pageIndex";
@@ -8,7 +8,6 @@ import { openPageContextMenu } from "../ui";
 import { pageIcon } from "../pageIconBatch";
 import { PageIcon } from "./PageIcon";
 import { ReferenceDisclosure } from "./ReferenceDisclosure";
-import { linkAuxClick, linkMouseDown, open as openAt, whereOf } from "../navigation";
 import { newResizeObserver } from "../windowRealm";
 import { namespaceTreeFor, nsNodeTarget } from "./Namespace";
 import { visibleRange } from "../allPagesList";

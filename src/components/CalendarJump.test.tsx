@@ -10,7 +10,7 @@ import { CalendarJump } from "./CalendarJump";
 import { bumpGraphEpoch, bumpDataRev } from "../graphSession";
 import { applyChangeSummary } from "../changeSummary";
 import { applySidebarSession, rightSidebar } from "../ui";
-import { mainPaneRouter } from "../router";
+import { mainPaneRouter } from "../navigation/router";
 import { appNow, journalTitle } from "../journal";
 import { current } from "../navigation";
 
@@ -42,7 +42,7 @@ function lowerSentinel(id: string) {
 
 describe("CalendarJump transient ownership", () => {
   it.each(["day", "today", "trigger"])("GH #740: Shift-click %s opens the journal in the sidebar and leaves the route alone", async (target) => {
-    mainPaneRouter.openPage("Calendar host", "page");
+    mainPaneRouter.openPageTarget({ name: "Calendar host", pageKind: "page" });
     const before = current().route();
     const { root, dispose } = mountCalendar();
     try {

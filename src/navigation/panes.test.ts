@@ -22,16 +22,16 @@ import {
   visibleLayoutNode,
   type LayoutNode,
 } from "./panes";
-import { hasSelection, selectBlock, cellSel } from "./actions";
-import { setDoc } from "./document/model";
-import { setCellSel } from "./sheet/selection";
+import { hasSelection, selectBlock, cellSel } from "../actions";
+import { setDoc } from "../document/model";
+import { setCellSel } from "../sheet/selection";
 import type { PaneSnapshot } from "./router";
-import { clearRecent, recentPages } from "./ui";
-import { journalTitle } from "./journal";
-import { exitPaneSelect, rememberBlockSelectionForPaneReturn } from "./paneSelect";
-import { pdfNavigationIntent, resetPdfNavigationForTest } from "./pdfNavigation";
-import { invalidateBinding } from "./binding";
-import { takeExternalPdfSource } from "./externalPdfSource";
+import { clearRecent, recentPages } from "../ui";
+import { journalTitle } from "../journal";
+import { exitPaneSelect, rememberBlockSelectionForPaneReturn } from "../paneSelect";
+import { pdfNavigationIntent, resetPdfNavigationForTest } from "../pdfNavigation";
+import { invalidateBinding } from "../binding";
+import { takeExternalPdfSource } from "../externalPdfSource";
 
 const pageSnapshot = (name: string): PaneSnapshot => ({
   tabs: [{ history: [{ kind: "page", name, pageKind: "page" }], pos: 0, pinned: false }],

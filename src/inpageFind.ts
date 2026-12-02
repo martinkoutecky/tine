@@ -6,8 +6,7 @@ import { renderedBlockText, type RenderedTextOptions } from "./render/renderedTe
 import { renderedBlocks } from "./lazyObserve";
 import { createPendingFindHosts } from "./inpageFindHosts";
 import type { Format } from "./types";
-import { focusedPaneId, layoutPaneIds, visibleLayoutNode, paneRouter } from "./panes";
-import { sameRoute } from "./router";
+import { focusedPaneId, layoutPaneIds, visibleLayoutNode, paneRouter, sameRoute } from "./navigation";
 import { captureBinding, stillBound } from "./binding";
 import { searchSubstringSpans } from "./query";
 import { rightSidebar, rightSidebarOpen, sidebarItemKey, searchRemoveAccents, typographyMode } from "./ui";

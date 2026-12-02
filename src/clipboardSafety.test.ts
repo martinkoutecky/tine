@@ -20,7 +20,7 @@ it("all Cut entry points use the guarded copy-before-delete path", () => {
     "src/components/ContextMenu.tsx:cutBlocks",
     "src/cut.ts:direct cut",
     "src/cut.ts:cutBlocks",
-    "src/keybindings.ts:cutBlocks",
+    "src/actions/dispatch.ts:cutBlocks",
     "src/sheet/mutations.ts:cutSheetSelection",
     "src/sheet/selection.ts:cutSheetSelection",
   ].sort());

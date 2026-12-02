@@ -9,9 +9,9 @@ import { pageByName } from "./document";
 import { doc } from "./document/model";
 import { activateInPageFindIndex, closeInPageFind, glyphsShown, inPageFindMatches, openInPageFind, setInPageFindQuery } from "./inpageFind";
 import { replaceActiveInPageFindMatch } from "./inpageReplace";
-import { resetPaneLayoutToSingle } from "./panes";
+import { resetPaneLayoutToSingle } from "./navigation/panes";
 import { setTypographyModeSig, typographyMode } from "./ui";
-import type { PaneSnapshot } from "./router";
+import type { PaneSnapshot } from "./navigation/router";
 import { Block } from "./components/Block";
 import { blk, installBlockEditorLifecycle, mount, page } from "./tests/blockEditorTestkit";
 

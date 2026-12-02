@@ -21,7 +21,7 @@ try {
   await page.locator("[data-search-trigger]").waitFor();
   await page.evaluate(async () => {
     document.documentElement.dataset.theme = "light";
-    (await import("/src/router.ts")).openPage("Org label brackets 966");
+    (await import("/src/navigation/router.ts")).openPage("Org label brackets 966");
   });
   const block = page.locator(".page-blocks .block-content-wrapper").first();
   await block.waitFor();

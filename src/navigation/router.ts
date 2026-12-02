@@ -1,6 +1,6 @@
-import { t as translate } from "./i18n";
-import { revealOutlineBlock } from "./outlineViewport";
-import { revealCommentMarginFor } from "./commentMargin";
+import { t as translate } from "../i18n";
+import { revealOutlineBlock } from "../outlineViewport";
+import { revealCommentMarginFor } from "../commentMargin";
 // Tab-based routing with per-tab navigation history. Each tab holds a back/
 // forward stack of routes; the active tab's current route drives the page view.
 // Middle-click opens links in a new tab. The whole tab session is persisted, so
@@ -8,28 +8,25 @@ import { revealCommentMarginFor } from "./commentMargin";
 // focused. Outside src/navigation/ the focused pane's router is read as `current()`.
 
 import { createMemo, createRoot, createSignal, type Accessor } from "solid-js";
-import { pushRecent } from "./ui";
-import { navigationTarget, ownerPath, resolvedTarget } from "./pageIndex";
-import { resolveBlockRef, settleBlockRef, expandAncestors, extendFeedForScroll, type HistoryRouteContext, loadedPage } from "./document";
-import { backend } from "./backend";
-import { captureBinding, stillBound } from "./binding";
-import { graphOwner, readOwned } from "./owned";
-import { renderedBlocks } from "./lazyObserve";
-import { navReuseTabs } from "./navSettings";
-import { isMobilePlatform } from "./nativeChrome";
-import type { PageKind } from "./types";
-import { installRouterBridge } from "./routerBridge";
-import { retirePdfNavigationIntent } from "./pdfNavigation";
-import { applyQueryRoutePatch, type QueryRoutePatch } from "./queryRoutePatch";
-import type { PageFollower, PageTarget, Route, QueryPresentation, QueryRoute, PdfRoute } from "./routeTypes";
-import { mainWindow } from "./windowRealm";
-import { captureScrollAnchor, pursueScroll, type ScrollAnchor } from "./routeScrollAnchor";
+import { pushRecent } from "../ui";
+import { navigationTarget, ownerPath, resolvedTarget } from "../pageIndex";
+import { resolveBlockRef, settleBlockRef, expandAncestors, extendFeedForScroll } from "../document";
+import { backend } from "../backend";
+import { captureBinding, stillBound } from "../binding";
+import { graphOwner, readOwned } from "../owned";
+import { renderedBlocks } from "../lazyObserve";
+import { navReuseTabs } from "../navSettings";
+import { isMobilePlatform } from "../nativeChrome";
+import type { PageKind } from "../types";
+import { retirePdfNavigationIntent } from "../pdfNavigation";
+import { applyQueryRoutePatch, type QueryRoutePatch } from "../queryRoutePatch";
+import type { PageFollower, PageTarget, Route, QueryPresentation, QueryRoute, PdfRoute } from "../routeTypes";
+import { mainWindow } from "../windowRealm";
+import { captureScrollAnchor, pursueScroll, type ScrollAnchor } from "../routeScrollAnchor";
 import {
   moveTabOutOfGroup as treeMoveOutOfGroup, moveTabSubtree, removeTabPromoting,
   rootSlot, setTabCollapsed as treeSetCollapsed, settleTabTree,
-} from "./tabTree";
-export type { PageFollower, PageTarget, Route, QueryPresentation, QueryRoute, PdfRoute } from "./routeTypes";
-export { normalizeQueryPresentation, applyQueryRoutePatch, type QueryRoutePatch } from "./queryRoutePatch";
+} from "../tabTree";
 
 /** One logical page plus its optional concrete graph-relative file owner. */
 export interface BlockTarget extends PageTarget {
@@ -110,11 +107,6 @@ export interface PaneRouter {
   /** Record the currently displayed route as a real foreground activation.
    *  Session restore/preload deliberately do not call this boundary. */
   activateCurrentRoute(): void;
-  openPage(
-    name: string,
-    pageKind?: "journal" | "page",
-    opts?: { inPlace?: boolean }
-  ): void;
   openPageTarget(target: PageTarget, opts?: { inPlace?: boolean }): void;
   /** Navigate this pane to a route that is not a page (a PDF tab reads no file until mounted). Cost O(tabs). */
   openRoute(route: Exclude<Route, { kind: "page" | "invalid" }>, opts?: { inPlace?: boolean }): void;
@@ -295,8 +287,6 @@ export function resolvePageTarget(target: PageTarget): PageTarget {
 function promoteRecentRoute(r: Route): void {
   if (r.kind === "page" && !isGuideRouteName(r.name)) pushRecent(pageTargetFromRoute(r)!);
 }
-
-export { partitionPinned } from "./tabTree";
 
 let sessionPersistence = {
   schedule: () => {},
@@ -572,14 +562,6 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
     activateCurrentRoute();
     persist();
     pushMobileHistoryEntry();
-  }
-
-  function openPage(
-    name: string,
-    pageKind: "journal" | "page" = "page",
-    opts: { inPlace?: boolean } = {}
-  ) {
-    openPageTarget({ name, pageKind }, opts);
   }
 
   function openPageTarget(target: PageTarget, opts: { inPlace?: boolean } = {}) {
@@ -1116,7 +1098,6 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
     route,
     restoreScrollFor,
     activateCurrentRoute,
-    openPage,
     openPageTarget,
     openRoute,
     updateActivePdfViewState,
@@ -1164,76 +1145,18 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
 
 export const mainPaneRouter = createPaneRouter("main");
 
-let focusedRouterProvider: () => PaneRouter = () => mainPaneRouter;
-let mainRouterProvider: () => PaneRouter = () => mainPaneRouter;
-let routerForPaneProvider: (paneId: string) => PaneRouter | undefined = (paneId) =>
-  paneId === "main" ? mainPaneRouter : undefined;
-let activatePaneProvider: (paneId: string) => boolean = (paneId) => paneId === "main";
-
-export function installPaneRouterRegistry(registry: {
-  focusedRouter: () => PaneRouter;
-  mainRouter: () => PaneRouter;
-  routerForPane?: (paneId: string) => PaneRouter | undefined;
-  activatePane?: (paneId: string) => boolean;
-}) {
-  focusedRouterProvider = registry.focusedRouter;
-  mainRouterProvider = registry.mainRouter;
-  if (registry.routerForPane) routerForPaneProvider = registry.routerForPane;
-  if (registry.activatePane) activatePaneProvider = registry.activatePane;
-}
-
-function focusedRouterInstance(): PaneRouter {
-  return focusedRouterProvider();
-}
-
-function mainRouterInstance(): PaneRouter {
-  return mainRouterProvider();
-}
-
-function captureHistoryRouteContext(): HistoryRouteContext {
-  const router = focusedRouterInstance();
-  return { paneId: router.paneId, route: { ...router.route() } };
-}
-
-function restoreHistoryRouteContext(context: HistoryRouteContext): boolean {
-  const router = routerForPaneProvider(context.paneId);
-  if (!router) return false;
-  const route = context.route;
-  if (route.kind === "page") {
-    const candidate = loadedPage(route.name);
-    const page = candidate?.kind === route.pageKind
-      && (route.path === undefined || candidate.id === route.path) ? candidate : undefined;
-    if (!page) return false;
-  }
-  if (!activatePaneProvider(context.paneId)) return false;
-  router.replaceActiveRoute({ ...route });
-  return true;
-}
-
-export const historyRouteContextAdapter = {
-  capture: captureHistoryRouteContext,
-  restore: restoreHistoryRouteContext,
-};
-
 export function resetTabsToJournals() {
-  mainRouterInstance().resetTabsToJournals();
+  mainPaneRouter.resetTabsToJournals();
 }
 
 export function scheduleSessionSave() {
-  mainRouterInstance().scheduleSessionSave();
+  mainPaneRouter.scheduleSessionSave();
 }
 
 export function flushSession(): Promise<void> {
-  return mainRouterInstance().flushSession();
+  return mainPaneRouter.flushSession();
 }
 
 export function restoreSession(): Promise<void> {
-  return mainRouterInstance().restoreSession();
+  return mainPaneRouter.restoreSession();
 }
-
-installRouterBridge({
-  route: () => focusedRouterInstance().route(),
-  scheduleSessionSave,
-  openPageTarget: (target) => focusedRouterInstance().openPageTarget(target),
-  resolvePageTarget,
-});

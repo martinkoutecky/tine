@@ -1,18 +1,16 @@
-//! Page verbs call the app's host operations. Helpers use the same parser-owned
-//! property edit as Copy block ref; no client writes graph files.
+//! Page verbs call the page host through the binding.
+
 use serde::Deserialize;
 use serde_json::{json, Value};
 use tine_core::block_regions::{self, Edit};
 use tine_core::model::{Format, PageDto};
 use tine_store::{EditKind, HostReadError, PageId, PageOperation};
 
-use super::verbs::graph_load_failed;
-use crate::state::GraphSlot;
-use tine_owner::claimants::{plan_view, rename_source, resolve_write_page, Named};
-use tine_owner::handles::{block_at_mut, parse_handle, resolve_on};
-use tine_owner::verbs::{check_uuid, parse, whole_graph, Binding};
-use tine_owner::wire::{ok, ErrorBody};
-use tine_owner::write::{self, apply_refused, refused, store_refused, Flushed, Planned};
+use crate::claimants::{plan_view, rename_source, resolve_write_page, Named};
+use crate::handles::{block_at_mut, parse_handle, resolve_on};
+use crate::verbs::{check_uuid, parse, whole_graph, Binding};
+use crate::wire::{ok, ErrorBody};
+use crate::write::{self, apply_refused, refused, store_refused, Flushed, Planned};
 
 #[derive(Deserialize)]
 struct PageArgs {
@@ -31,7 +29,7 @@ fn name_valid(name: &str) -> Result<(), ErrorBody> {
     }
 }
 
-pub(super) fn create_named_page(slot: &GraphSlot, args: &Value) -> Result<Value, ErrorBody> {
+pub(crate) fn create_named_page(slot: &impl Binding, args: &Value) -> Result<Value, ErrorBody> {
     let args: PageArgs = parse(args)?;
     name_valid(&args.name)?;
     // Created under the whole graph's turn, in which the name is resolved again:
@@ -61,7 +59,7 @@ pub(super) fn create_named_page(slot: &GraphSlot, args: &Value) -> Result<Value,
     )
 }
 
-fn flush_window(slot: &GraphSlot, page: Option<&str>) -> Result<(), ErrorBody> {
+fn flush_window(slot: &impl Binding, page: Option<&str>) -> Result<(), ErrorBody> {
     let Some(result) = slot.flush_window(page) else {
         return Ok(());
     };
@@ -85,8 +83,7 @@ fn flush_window(slot: &GraphSlot, page: Option<&str>) -> Result<(), ErrorBody> {
     Ok(())
 }
 
-pub(super) fn delete_named_page(slot: &GraphSlot, args: &Value) -> Result<Value, ErrorBody> {
-    let run = super::git_run::run_of(args)?;
+pub(crate) fn delete_named_page(slot: &impl Binding, args: &Value) -> Result<Value, ErrorBody> {
     let args: PageArgs = parse(args)?;
     name_valid(&args.name)?;
     if !args.yes {
@@ -104,11 +101,9 @@ pub(super) fn delete_named_page(slot: &GraphSlot, args: &Value) -> Result<Value,
     // watcher has not published.
     let planned = plan_view(slot)?;
     let page = resolve_write_page(slot, &planned, &args.name)?;
-    if run.is_some() {
-        super::git_run::check_page(slot, &page)?;
-    }
+    slot.before_write(&page)?;
     let canonical = slot
-        .store
+        .store()
         .page(&page)
         .map_err(|e| store_refused(slot.log(), e, &page))?
         .doc
@@ -118,7 +113,7 @@ pub(super) fn delete_named_page(slot: &GraphSlot, args: &Value) -> Result<Value,
         host.flush_input(std::slice::from_ref(&page))
             .map_err(|r| apply_refused(r, &page))?;
         host.read(&page).map_err(|e| match e {
-            HostReadError::Ended => tine_owner::endpoint::busy(),
+            HostReadError::Ended => crate::endpoint::busy(),
             HostReadError::Store(e) => store_refused(slot.log(), e, &page),
         })
     })??;
@@ -130,7 +125,7 @@ pub(super) fn delete_named_page(slot: &GraphSlot, args: &Value) -> Result<Value,
         )
     })?;
     let parsed = slot
-        .store
+        .store()
         .page_of(&page, &bytes)
         .map_err(|e| store_refused(slot.log(), e, &page))?;
     if parsed.read_only.is_some() || parsed.doc.read_only || parsed.doc.guide {
@@ -149,7 +144,9 @@ pub(super) fn delete_named_page(slot: &GraphSlot, args: &Value) -> Result<Value,
     }
     // Count linked page referrers and references to every deleted block id,
     // using the same removal counter as block delete and the app's notice.
-    let graph = planned.latest(&slot.store).map_err(graph_load_failed)?;
+    let graph = planned
+        .latest(slot.store())
+        .map_err(|e| crate::verbs::graph_load_failed(slot.log(), e))?;
     let page_refs = graph
         .backlinks(&parsed.doc.name)
         .map_err(|e| refused("store", Some(&page), format!("{e:?}")))?
@@ -180,7 +177,7 @@ pub(super) fn delete_named_page(slot: &GraphSlot, args: &Value) -> Result<Value,
         "page-deleted",
         json!({"page":page.as_str(),"name":parsed.doc.name,"broken_refs":broken}),
     );
-    super::git_run::commit_if_in_run(slot, &page, Some(&bytes), None, &mut reply);
+    slot.after_write(&page, Some(&bytes), None, &mut reply);
     Ok(reply)
 }
 
@@ -192,7 +189,7 @@ fn stale(detail: Value) -> ErrorBody {
 }
 
 /// The host's answer to a page deletion as this command's: `Ok` once applied.
-pub(super) fn host_deleted(result: PageOperation, page: &PageId) -> Result<(), ErrorBody> {
+pub fn host_deleted(result: PageOperation, page: &PageId) -> Result<(), ErrorBody> {
     match result {
         PageOperation::Applied => Ok(()),
         PageOperation::Waiting => Err(refused(
@@ -228,7 +225,7 @@ struct RenameArgs {
     run: Option<String>,
 }
 
-pub(super) fn rename_named_page(slot: &GraphSlot, args: &Value) -> Result<Value, ErrorBody> {
+pub(crate) fn rename_named_page(slot: &impl Binding, args: &Value) -> Result<Value, ErrorBody> {
     let args: RenameArgs = parse(args)?;
     name_valid(&args.old)?;
     name_valid(&args.new)?;
@@ -249,7 +246,7 @@ pub(super) fn rename_named_page(slot: &GraphSlot, args: &Value) -> Result<Value,
     let parsed = page
         .as_ref()
         .map(|page| {
-            slot.store
+            slot.store()
                 .page(page)
                 .map_err(|e| store_refused(slot.log(), e, page))
         })
@@ -268,14 +265,12 @@ pub(super) fn rename_named_page(slot: &GraphSlot, args: &Value) -> Result<Value,
     let new = args.new.trim();
     let path = page.as_ref().map(PageId::as_str);
     let notify = |report: &tine_graph_features::pages::RenameReport| {
-        if let Some(window) = slot.window.get() {
-            window.renamed(&old, new, path, kind, report);
-        }
+        slot.renamed(&old, new, path, kind, report);
     };
     let report = slot
         .with_host(|host| {
             tine_graph_features::pages::rename_or_merge_page(
-                &slot.store,
+                slot.store(),
                 host,
                 typed,
                 new,
@@ -362,8 +357,8 @@ struct RefArgs {
     rev: Option<String>,
 }
 
-pub(super) fn block_reference(
-    slot: &GraphSlot,
+pub(crate) fn block_reference(
+    slot: &impl Binding,
     args: &Value,
     embed: bool,
 ) -> Result<Value, ErrorBody> {

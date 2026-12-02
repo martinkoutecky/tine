@@ -31,7 +31,7 @@ import { doc, setDoc, type FeedPage, type Node as StoreNode } from "../document/
 import type { RefGroup } from "../types";
 import type { ExplainEmptyResult, ParsedQuery, Query, QueryResult, ViewSettings } from "../query/queryIr";
 import { blockRunResult } from "../tests/queryReadingsTestkit";
-import { resetTabsToJournals } from "../router";
+import { resetTabsToJournals } from "../navigation/router";
 import { tryFreezeGraphRewrite } from "../document/graphRewriteState";
 import { toasts, setToasts } from "../toasts";
 import { bumpDataRev, bumpGraphEpoch } from "../graphSession";

@@ -9,7 +9,7 @@ import { initParser } from "../render/parse";
 import { node, resetStore } from "../document";
 import { editingId } from "../editorController";
 import { setGraphMeta } from "../graphSession";
-import { mainPaneRouter, resetTabsToJournals } from "../router";
+import { mainPaneRouter, resetTabsToJournals } from "../navigation/router";
 import { paletteCommands } from "../keybindings";
 import { setToasts } from "../toasts";
 import { noteSeenAnswer, resetSeenForTests } from "../seen/seenState";

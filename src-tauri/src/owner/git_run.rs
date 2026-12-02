@@ -39,11 +39,14 @@ use index_lock_identity::IndexLockIdentity;
 mod open;
 pub(crate) use open::{configure_libgit2, discover, graph_prefix};
 mod attributes;
+mod scope;
 #[cfg(test)]
 pub(crate) use attributes::attr_counts;
 pub(super) use attributes::{
     attribute_files_apply, checkout_conversion, raw_content_conversion, shared_attribute_files,
 };
+use scope::refuse_while_quitting;
+pub(super) use scope::{before_write, commit_if_in_run, in_run};
 
 pub(crate) const TRAILER: &str = "Tine-Run";
 const SNAPSHOT_TRAILER: &str = "Tine-Snapshot";
@@ -80,57 +83,25 @@ pub(crate) struct RunCtx {
     reverts: Option<RunId>,
 }
 
-thread_local! {
-    /// The git run the current write verb belongs to (set by the verb
-    /// dispatcher for the duration of one verb), with the verb's commit subject.
-    static RUN: std::cell::RefCell<Option<(RunCtx, String)>> =
-        const { std::cell::RefCell::new(None) };
-}
-
-/// Run `verb` with its writes committed to the graph's git repository as
-/// part of `run`.
-pub(super) fn in_run<T>(run: Option<RunCtx>, subject: &str, verb: impl FnOnce() -> T) -> T {
-    struct Reset;
-    impl Drop for Reset {
-        fn drop(&mut self) {
-            RUN.with(|r| r.borrow_mut().take());
-        }
-    }
-    RUN.with(|r| *r.borrow_mut() = run.map(|run| (run, subject.to_string())));
-    let _reset = Reset;
-    verb()
-}
-
-/// Commit a successful write when it belongs to a run. A commit that fails
-/// does not undo the saved write: the reply says so under `git`.
-pub(super) fn commit_if_in_run(
+/// A write verb, committed to git when its arguments name a run.
+pub(crate) fn write_in_run(
     slot: &GraphSlot,
-    page: &PageId,
-    old: Option<&[u8]>,
-    new: Option<&[u8]>,
-    reply: &mut Value,
-) {
-    let Some((run, subject)) = RUN.with(|r| r.borrow().clone()) else {
-        return;
+    args: &Value,
+    subject: &str,
+    verb: impl FnOnce() -> Result<Value, ErrorBody>,
+) -> Result<Value, ErrorBody> {
+    let Some(run) = run_of(args)? else {
+        return verb();
     };
-    let git = match commit_write(slot, &run, page, &subject, old, new) {
-        Ok(done) => done.to_json(),
-        Err(error) => json!({
-            "committed": false,
-            "error": reason_of(&error),
-            "message": error.message,
-        }),
-    };
-    if let Some(reply) = reply.as_object_mut() {
-        reply.insert("git".into(), git);
-    }
-}
-
-pub(super) fn before_write(slot: &GraphSlot, page: &PageId) -> Result<(), ErrorBody> {
-    if RUN.with(|r| r.borrow().is_some()) {
-        check_page(slot, page)?;
-    }
-    Ok(())
+    // Before the lock too: the exit flush keeps it, so a later write would wait
+    // out the process instead of being told.
+    refuse_while_quitting(super::git_autocommit::exiting())?;
+    // The save and its commits as one step, in save order (CL1).
+    serialized(|| {
+        refuse_while_quitting(super::git_autocommit::exiting())?;
+        check_repository(slot)?;
+        in_run(Some(run), subject, verb)
+    })
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

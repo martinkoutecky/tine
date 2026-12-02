@@ -6,7 +6,7 @@ import { doc } from "../document/model";
 import { setBackendClock } from "../journal";
 import type { JournalFeedPage, PageDto, PageRead } from "../types";
 import { reloadJournalsFeedFromStart } from "./Page";
-import { resetTabsToJournals } from "../router";
+import { resetTabsToJournals } from "../navigation/router";
 import { graphEpoch, setGraphMeta } from "../graphSession";
 
 beforeAll(async () => { await initParser(); });

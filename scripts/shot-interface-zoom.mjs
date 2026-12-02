@@ -53,7 +53,7 @@ try {
   await page.locator("[data-search-trigger]").waitFor({ timeout: 60000 });
   await page.evaluate(async () => {
     (await import("/src/navSettings.ts")).setMobileNavigationAtBottom(true);
-    (await import("/src/router.ts")).openPage("Tine");
+    (await import("/src/navigation/router.ts")).openPage("Tine");
   });
   await page.locator(".page-title").filter({ hasText: "Tine" }).waitFor();
   while (await page.locator(".toast-close").count()) await page.locator(".toast-close").first().click();
@@ -199,7 +199,7 @@ try {
     await surface.goto(server.resolvedUrls.local[0]);
     await surface.locator("[data-search-trigger]").waitFor({ timeout: 60000 });
     for (const dir of ["row", "col"]) {
-      const pane = await surface.evaluate(async dir => (await import("/src/panes.ts")).splitPane(undefined, dir), dir);
+      const pane = await surface.evaluate(async dir => (await import("/src/navigation/panes.ts")).splitPane(undefined, dir), dir);
       assert.ok(pane, `${kind}: split is available`);
       for (const scale of kind === "tablet" ? [1, 1.1, 1.5, 0.5, 3] : [1]) {
         await surface.evaluate(async scale => (await import("/src/zoom.ts")).applyAndroidInterfaceZoom(scale), scale);
@@ -213,7 +213,7 @@ try {
           await surface.screenshot({ path: `${out}/${label}-${kind}-${dir}-${scale}.png` });
         }, surface);
       }
-      await surface.evaluate(async pane => (await import("/src/panes.ts")).closePane(pane), pane);
+      await surface.evaluate(async pane => (await import("/src/navigation/panes.ts")).closePane(pane), pane);
     }
     await surface.close();
   }

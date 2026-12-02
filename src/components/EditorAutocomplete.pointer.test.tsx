@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { EditorAutocomplete } from "./EditorAutocomplete";
 import { installPaneTracker } from "../ui";
-import { focusedPaneId, resetPaneLayoutToSingle, setFocusedPaneId, splitPane } from "../panes";
+import { focusedPaneId, resetPaneLayoutToSingle, setFocusedPaneId, splitPane } from "../navigation/panes";
 
 afterEach(() => {
   resetPaneLayoutToSingle({ tabs: [{ history: [{ kind: "journals" }], pos: 0, pinned: false }], activeIndex: 0 });

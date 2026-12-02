@@ -80,7 +80,7 @@
   "src/render/inline.tsx#BlockRefView",
   "src/render/inline.tsx#MediaEmbed",
   "src/resolveBatch.ts#flush",
-  "src/router.ts#createPaneRouter.closeTab",
+  "src/navigation/router.ts#createPaneRouter.closeTab",
   "src/safeClose.ts#createSafeCloseCoordinator.prepare",
   "src/session.ts#flushSession",
   "src/session.ts#restoreSession",

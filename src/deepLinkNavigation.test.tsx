@@ -18,7 +18,7 @@ import { bindTestHost } from "./document/host/wiring.test.support";
 import { setGraphMeta, bumpGraphEpoch } from "./graphSession";
 import { setToasts, toasts } from "./toasts";
 import { invalidateBinding } from "./binding";
-import { resetPaneLayoutToSingle, splitPane, focusPane, paneRouter } from "./panes";
+import { resetPaneLayoutToSingle, splitPane, focusPane, paneRouter } from "./navigation/panes";
 import { current as currentRouter } from "./navigation";
 const id = "11111111-1111-4111-8111-111111111111";
 const root = "/fixture";

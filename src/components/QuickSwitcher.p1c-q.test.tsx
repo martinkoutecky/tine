@@ -5,7 +5,7 @@ import { installKeybindings } from "../keybindings";
 import { clearTransientLayersForTest, registerTransientLayer, topTransientLayer } from "../transientLayers";
 import { installMobileDrawerMode, mobileDrawerMode, takeDrawerOpener } from "../mobileDrawers";
 import { activeDrawer, closeSwitcher, openSwitcher, setLeftSidebarOpen, setRightSidebarOpen, switcherEmbryo, switcherOpen } from "../ui";
-import { layoutPaneIds, resetPaneLayoutToSingle, splitPane } from "../panes";
+import { layoutPaneIds, resetPaneLayoutToSingle, splitPane } from "../navigation/panes";
 
 type Mounted = { root: HTMLDivElement; dispose: () => void };
 let disposeMobileMode: (() => void) | undefined;

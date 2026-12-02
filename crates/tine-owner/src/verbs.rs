@@ -1,10 +1,12 @@
-//! CLI read verbs shared by both owners. Page text comes from the page host,
+//! CLI verbs shared by both owners. Page text comes from the page host,
 //! including unsaved edits in a held page's buffer.
 
 use serde::Deserialize;
 use serde_json::{json, Value};
 use tine_config::date::JournalDate;
+use tine_core::model::PageKind;
 use tine_core::query::wire_parse::QueryTextDialect;
+use tine_graph_features::pages::RenameReport;
 use tine_graph_features::query_error_wire::{query_error, reference_error};
 use tine_names::Resolved;
 use tine_store::{Day, HostRead, HostReadError, InventoryScope, PageId, StoreError, WholeGraph};
@@ -15,6 +17,15 @@ use crate::wire::{ok, ErrorBody, Request};
 
 /// Sends the event to stderr and its private detail to the opt-in debug log.
 pub type Log = fn(&'static str, &str);
+
+/// The git run verbs answered by the binding.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RunVerb {
+    Begin,
+    Show,
+    End,
+    Revert,
+}
 
 /// What the verbs ask of the binding that holds the graph now.
 pub trait Binding {
@@ -45,6 +56,27 @@ pub trait Binding {
     /// `page.current`'s answer.
     fn current_page(&self) -> Result<Value, ErrorBody>;
     fn log(&self) -> Log;
+    /// Run a write verb, inside the run its arguments name, if any.
+    fn in_run(
+        &self,
+        args: &Value,
+        subject: &str,
+        verb: impl FnOnce() -> Result<Value, ErrorBody>,
+    ) -> Result<Value, ErrorBody>;
+    /// `run.begin`, `run.show`, `run.end`, `run.revert`.
+    fn run_verb(&self, verb: RunVerb, args: &Value) -> Result<Value, ErrorBody>;
+    /// Tell the bound window, if any, that a page was renamed.
+    fn renamed(
+        &self,
+        old: &str,
+        new: &str,
+        path: Option<&str>,
+        kind: PageKind,
+        report: &RenameReport,
+    );
+    /// The window's built files a query export publishes.
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    fn export_bundle(&self) -> Vec<(String, Vec<u8>)>;
 }
 
 /// The most nodes a `block.show` preview carries; `max_nodes` clamps to it.
@@ -95,26 +127,26 @@ impl Diag {
     }
 }
 
-/// Answer a recognized read request against the binding's graph and page host.
-pub fn answer_read(b: &impl Binding, request: &Request) -> Option<Result<Value, ErrorBody>> {
+/// Answer a request against the binding's graph and page host.
+pub fn answer_owner_verb(b: &impl Binding, request: &Request) -> Result<Value, ErrorBody> {
     let args = &request.args;
     match request.verb.as_str() {
-        "page.current" => Some(b.current_page()),
-        "page.show" => arm(|| {
+        "page.current" => b.current_page(),
+        "page.show" => {
             let PageArgs { name } = parse(args)?;
             let graph = whole_graph(b)?;
             let id = resolve_read_page(&graph, &name)?;
             let names = graph.inventory(InventoryScope::File(&id));
             let name = names.0.first().map(|entry| entry.name.as_str());
             page_answer(b, id, "page", name)
-        }),
-        "journal" => arm(|| {
+        }
+        "journal" => {
             let JournalArgs { date } = parse(args)?;
             let day = journal_day(b, date.as_deref())?;
             let id = b.store().journal_id(Day(day.ordinal_key()), true);
             page_answer(b, id, "journal", None)
-        }),
-        "block.show" => arm(|| {
+        }
+        "block.show" => {
             let BlockArgs { uuid, max_nodes } = parse(args)?;
             check_uuid(&uuid)?;
             let graph = whole_graph(b)?;
@@ -141,8 +173,8 @@ pub fn answer_read(b: &impl Binding, request: &Request) -> Option<Result<Value, 
                     Err(read_failed(b.log(), Diag::ReadFailed, message))
                 }
             }
-        }),
-        "refs" => arm(|| {
+        }
+        "refs" => {
             let RefsArgs { target, block } = parse(args)?;
             let graph = whole_graph(b)?;
             let groups = if block {
@@ -158,8 +190,8 @@ pub fn answer_read(b: &impl Binding, request: &Request) -> Option<Result<Value, 
             let mut payload = json!({ "target": target, "block": block, "groups": &*groups });
             omit_result_formats(&mut payload);
             Ok(ok("refs", payload))
-        }),
-        "search" => arm(|| {
+        }
+        "search" => {
             let SearchArgs {
                 text,
                 pages,
@@ -183,8 +215,8 @@ pub fn answer_read(b: &impl Binding, request: &Request) -> Option<Result<Value, 
             )
             .map_err(|e| read_failed(b.log(), Diag::ReadFailed, query_error(e)))?;
             Ok(ok("search", to_value(b.log(), &execution)?))
-        }),
-        "query" => arm(|| {
+        }
+        "query" => {
             let QueryArgs { text, tql } = parse(args)?;
             let graph = whole_graph(b)?;
             // `MacroQuery` is what a `{{query …}}` holds: OG simple or
@@ -230,8 +262,8 @@ pub fn answer_read(b: &impl Binding, request: &Request) -> Option<Result<Value, 
                 fields.insert("og_hint".into(), hint);
             }
             Ok(ok("query", payload))
-        }),
-        "pages" => arm(|| {
+        }
+        "pages" => {
             let PagesArgs { namespace } = parse(args)?;
             let graph = whole_graph(b)?;
             let key = namespace.as_deref().map(tine_core::refs::page_key);
@@ -256,13 +288,42 @@ pub fn answer_read(b: &impl Binding, request: &Request) -> Option<Result<Value, 
                 "pages",
                 json!({ "namespace": namespace, "pages": pages }),
             ))
+        }
+        #[cfg(not(any(target_os = "android", target_os = "ios")))]
+        "query.export" => {
+            let args: crate::query_export::Args = parse(args)?;
+            let receipt = crate::query_export::publish(b.store(), args, &b.export_bundle())
+                .map_err(|message| ErrorBody::new("refused", message, true))?;
+            to_value(b.log(), &receipt)
+        }
+        "block.edit" => b.in_run(args, "tine edit", || crate::write::edit_block(b, args)),
+        "block.prop" => b.in_run(args, "tine prop", || crate::properties::prop_block(b, args)),
+        "page.prop" => b.in_run(args, "tine prop --page", || {
+            crate::properties::prop_page(b, args)
         }),
-        _ => None,
+        "block.move" => b.in_run(args, "tine move", || crate::write::move_block(b, args)),
+        "block.delete" => b.in_run(args, "tine delete", || crate::write::delete_block(b, args)),
+        "block.add" => b.in_run(args, "tine add", || crate::add::add_block(b, args)),
+        "page.create" => b.in_run(args, "tine page create", || {
+            crate::pages::create_named_page(b, args)
+        }),
+        "page.rename" => crate::pages::rename_named_page(b, args),
+        "page.delete" => b.in_run(args, "tine page delete", || {
+            crate::pages::delete_named_page(b, args)
+        }),
+        "ref" | "embed" => b.in_run(args, "tine block id", || {
+            crate::pages::block_reference(b, args, request.verb == "embed")
+        }),
+        "run.begin" => b.run_verb(RunVerb::Begin, args),
+        "run.show" => b.run_verb(RunVerb::Show, args),
+        "run.end" => b.run_verb(RunVerb::End, args),
+        "run.revert" => b.run_verb(RunVerb::Revert, args),
+        other => Err(ErrorBody::new(
+            "unknown-verb",
+            format!("this owner does not know `{other}`; it may be an older Tine"),
+            false,
+        )),
     }
-}
-
-fn arm(f: impl FnOnce() -> Result<Value, ErrorBody>) -> Option<Result<Value, ErrorBody>> {
-    Some(f())
 }
 
 #[derive(Deserialize)]
@@ -312,11 +373,11 @@ struct PagesArgs {
     namespace: Option<String>,
 }
 
-pub fn parse<T: serde::de::DeserializeOwned>(args: &Value) -> Result<T, ErrorBody> {
+pub(crate) fn parse<T: serde::de::DeserializeOwned>(args: &Value) -> Result<T, ErrorBody> {
     crate::wire::read_object(args.clone()).map_err(|e| ErrorBody::new("bad-args", e, false))
 }
 
-pub fn to_value(log: Log, value: &impl serde::Serialize) -> Result<Value, ErrorBody> {
+pub(crate) fn to_value(log: Log, value: &impl serde::Serialize) -> Result<Value, ErrorBody> {
     serde_json::to_value(value).map_err(|e| internal(log, Diag::Encode, e.to_string()))
 }
 
@@ -378,17 +439,17 @@ fn read_failed(log: Log, diag: Diag, message: String) -> ErrorBody {
 }
 
 /// The graph view, taken after the launch diff, never from the launch checkpoint.
-pub fn whole_graph(b: &impl Binding) -> Result<WholeGraph, ErrorBody> {
+pub(crate) fn whole_graph(b: &impl Binding) -> Result<WholeGraph, ErrorBody> {
     crate::op_counts::count(b.root_key(), crate::op_counts::Op::View);
     b.view().map_err(|e| graph_load_failed(b.log(), e))
 }
 
-pub fn graph_load_failed(log: Log, e: tine_store::LoadError) -> ErrorBody {
+pub(crate) fn graph_load_failed(log: Log, e: tine_store::LoadError) -> ErrorBody {
     internal(log, Diag::GraphLoad, format!("graph load failed: {e:?}"))
 }
 
 /// A persisted `id::` value. Runtime block ids change every open.
-pub fn check_uuid(uuid: &str) -> Result<(), ErrorBody> {
+pub(crate) fn check_uuid(uuid: &str) -> Result<(), ErrorBody> {
     let groups: Vec<&str> = uuid.split('-').collect();
     let shaped = groups.iter().map(|g| g.len()).eq([8, 4, 4, 4, 12])
         && groups

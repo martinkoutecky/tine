@@ -23,7 +23,7 @@ try {
     backend().gitAutocommitStatus = async () => ({ available: true, repository: true, branch: "main", policy: "commit", interval_minutes: 10,
       sync_unusable: ["no-upstream", "configure one tracked upstream before syncing"],
       last: { commit: "d31e850f01234567", committed_at: 1700000000, gitignore_added: "/example/graph/.gitignore", gitignore_lines: [".syncthing.*", "logseq/.tine-*"] } });
-    (await import("/src/router.ts")).openPage("Tine");
+    (await import("/src/navigation/router.ts")).openPage("Tine");
   });
   await page.locator(".page-title").filter({ hasText: "Tine" }).first().waitFor();
   await page.getByTitle(/^Settings/).first().click();
