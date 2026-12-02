@@ -16,6 +16,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 
 ### Fixed
 - With the default shortcuts, Delete, Backspace, cut, copy, Tab, Enter and paste inside a modal dialog no longer act on blocks or cells selected behind it. A focused dropdown keeps Delete, the arrow keys and Escape under the same rules as other form controls. The mobile toolbar no longer indents or moves blocks in a table title or board card (GH #1128, UI-MODAL-SELECTION-KEYS).
+- A dialog open in one window no longer blocks Select All after clicking blank space in another window. Delete and Backspace on selected rendered block text in that other window open the block editor with the text selected (UI-MODAL-SELECTION-KEYS).
+- Right-clicking in a text editing area marked as plain text or with an empty `contenteditable` attribute opens the system text menu.
+- On Linux, middle-clicking outside a focused dropdown no longer triggers a paste from the primary selection (UI-MIDDLE-CLICK-LINK-PASTES).
 - With "Always ask before applying an external change" on, opening the page in the editor, navigating to it, or a journal feed or sidebar load no longer replaces the version you were reading (or chose to keep) with the other program's: the page keeps its text and asks again. "Use disk version" no longer replaces text you typed after the bar appeared (internal REG-ALWAYS-ASK-EVERY-PATH).
 - Printing a page right after opening a graph no longer shows the page as it was before changes made while Tine was closed.
 - Right after opening a graph, the `tine` commands `page show`, `block show`, `refs`, `search`, `query`, `pages`, `add`, `edit`, `move`, `delete`, `prop`, `page create`, `ref` and `embed` no longer use the graph as it was before changes made while Tine was closed (a new alias, a page or block id another file now also claims): they wait until those changes are read. `tine journal` is not changed.

@@ -1,4 +1,5 @@
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
+import { Show, createSignal } from "solid-js";
 import { render } from "solid-js/web";
 import { cellSel, selectBlock, selectedIds } from "../actions";
 import { node, pageByName, resetStore } from "../document";
@@ -8,9 +9,11 @@ import { installKeybindings } from "../keybindings";
 import { bindOutlineSelection, createOutlineOwner } from "../outlineSelectionTarget";
 import { initParser } from "../render/parse";
 import { setCellSel } from "../sheet/selection";
+import { modalOpenIn } from "../transientLayers";
 import { closeSettings, openSettings } from "../ui";
 import { registerWindow } from "../windowRealm";
 import { Block } from "./Block";
+import { ReferenceExportChooser } from "./ReferenceExportChooser";
 import { RenameDialogFrame } from "./RenameDialogFrame";
 import { Settings } from "./Settings";
 import { ShareDialog } from "./ShareDialog";
@@ -32,7 +35,7 @@ afterEach(() => {
 function install() {
   loadSingle({ name: page, kind: "page", title: page, id: "pages/Modal keys.md", rev: "r1", format: "md", pre_block: null,
     blocks: [{ id: "plain", raw: "selected block", children: [], collapsed: false },
-      { id: "grid", raw: "Grid\ntine.view:: grid", collapsed: false, children: [
+      { id: "grid", raw: "Grid\ntine.view:: grid", properties: [["tine.view", "grid"]], collapsed: false, children: [
         { id: "row", raw: "", collapsed: false, children: [{ id: "cell", raw: "selected cell", collapsed: false, children: [] }] },
       ] }] });
   cleanups.push(installKeybindings());
@@ -40,6 +43,12 @@ function install() {
 
 function press(target: HTMLElement, key: string, ctrlKey = false) {
   return target.dispatchEvent(new KeyboardEvent("keydown", { key, ctrlKey, bubbles: true, cancelable: true }));
+}
+
+function paste(target: HTMLElement) {
+  const event = new Event("paste", { bubbles: true, cancelable: true });
+  Object.defineProperty(event, "clipboardData", { value: { getData: () => "pasted text" } });
+  return target.dispatchEvent(event);
 }
 
 function showSettings() {
@@ -96,15 +105,46 @@ it.each(["block", "cell"] as const)("keeps the %s selection and its text behind 
   button.focus();
   expect(document.activeElement).toBe(button);
 
-  const paste = new Event("paste", { bubbles: true, cancelable: true });
-  Object.defineProperty(paste, "clipboardData", { value: { getData: () => "pasted text" } });
-  expect(button.dispatchEvent(paste)).toBe(true);
+  expect(paste(button)).toBe(true);
   expect(press(button, "x", true)).toBe(true);
   expect(press(button, "Delete")).toBe(true);
   expect(node("plain")?.raw).toBe("selected block");
   expect(node("cell")?.raw).toBe("selected cell");
   expect(selectedIds()).toEqual(selection === "block" ? ["plain"] : []);
   expect(cellSel()).toEqual(selectedCell);
+});
+
+it.each(["block", "cell"] as const)("protects the %s selection after closing a second chooser with the same heading", selection => {
+  install();
+  if (selection === "block") selectBlock("plain");
+  else setCellSel({ kind: "cell", gridId: "grid", row: 0, col: 0, rowId: "row", columnId: "cell" });
+  const selectedCell = cellSel();
+  const [first, setFirst] = createSignal(true);
+  const [second, setSecond] = createSignal(true);
+  cleanups.push(render(() => <>
+    <Show when={first()}><ReferenceExportChooser subject="Linked references" groups={[]} onClose={() => setFirst(false)} /></Show>
+    <Show when={second()}><ReferenceExportChooser subject="Linked references" groups={[]} onClose={() => setSecond(false)} /></Show>
+  </>, document.body));
+  const [firstCancel, secondCancel] = document.querySelectorAll<HTMLButtonElement>(".ref-export-chooser .export-btn-secondary");
+  expect(modalOpenIn(document)).toBe(true);
+  secondCancel.click();
+  expect(secondCancel.isConnected).toBe(false);
+  expect(firstCancel.isConnected).toBe(true);
+  expect.soft(modalOpenIn(document)).toBe(true);
+
+  firstCancel.focus();
+  expect(document.activeElement).toBe(firstCancel);
+  if (selection === "cell") expect(cellSel()).toMatchObject({ gridId: "grid", row: 0, col: 0 });
+  expect.soft(paste(firstCancel)).toBe(true);
+  expect.soft(node("cell")?.raw).toBe("selected cell");
+  expect.soft(press(firstCancel, "Delete")).toBe(true);
+  expect(node("plain")?.raw).toBe("selected block");
+  expect(node("cell")?.raw).toBe("selected cell");
+  expect(selectedIds()).toEqual(selection === "block" ? ["plain"] : []);
+  expect(cellSel()).toEqual(selectedCell);
+
+  firstCancel.click();
+  expect(modalOpenIn(document)).toBe(false);
 });
 
 it.each(["Select All", "rendered Delete"])("lets %s act in the window without the dialog", action => {

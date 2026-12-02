@@ -8,6 +8,10 @@ const sourceRoot = process.env.KEY_OWNERS_SOURCE_ROOT ?? "src";
 type ModalRegistration<T extends Parameters<typeof import("../transientLayers").registerModalLayer>[0]> = T;
 // @ts-expect-error Modal registration requires a root.
 export type RootlessModalRegistration = ModalRegistration<{ id: string; dismiss: () => boolean }>;
+// @ts-expect-error Ordinary registration has no modal option.
+export type OrdinaryModalFlag = Parameters<typeof import("../transientLayers").registerTransientLayer>[0]["modal"];
+// @ts-expect-error The dismissal stack does not expose modal ownership.
+export type StackModalFlag = NonNullable<ReturnType<typeof import("../transientLayers").topTransientLayer>>["modal"];
 
 const selectorCalls = new Set(["querySelector", "querySelectorAll", "closest", "matches", "queryAllWindows"]);
 const otherControlQuestions = new Set([
