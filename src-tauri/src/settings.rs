@@ -1329,7 +1329,7 @@ pub(crate) async fn set_favorites(
 ) -> Result<(), String> {
     let slot = slot_for_context(&state)?;
     crate::state::off_ui(move || {
-        tine_graph_features::config::set_favorites(&slot.store, &names, page.as_deref())
+        tine_ops::config::set_favorites(&slot.store, &names, page.as_deref())
             .map_err(|e| e.to_string())
     })
     .await
@@ -1344,7 +1344,7 @@ pub(crate) async fn set_default_home(
 ) -> Result<(), String> {
     let slot = slot_for_context(&state)?;
     crate::state::off_ui(move || {
-        tine_graph_features::config::set_default_home_page(&slot.store, name.as_deref())
+        tine_ops::config::set_default_home_page(&slot.store, name.as_deref())
             .map_err(|error| error.to_string())
     })
     .await

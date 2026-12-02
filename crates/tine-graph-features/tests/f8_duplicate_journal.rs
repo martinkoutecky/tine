@@ -562,7 +562,7 @@ fn a_journal_title_format_change_that_reveals_a_twin_queues_the_day() {
     // The Settings path, observed through the change feed exactly as the
     // watcher hook (`concord_observe`) sees it: an own-origin config change.
     let changes = store.subscribe();
-    tine_graph_features::config::set_journal_page_title_format(&store, "EEEE, dd-MM-yyyy").unwrap();
+    tine_ops::config::set_journal_page_title_format(&store, "EEEE, dd-MM-yyyy").unwrap();
     let mut changed = false;
     while let Ok(Some(change)) = changes.try_recv() {
         changed |= queue.refresh_change(&store, &change).unwrap();

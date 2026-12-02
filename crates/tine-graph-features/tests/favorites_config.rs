@@ -2,7 +2,7 @@
 //! config write, byte-identical to master's `set_favorites_page` then
 //! `set_favorites` (20d986e67), and read back through GraphMeta.
 use std::fs;
-use tine_graph_features::config;
+use tine_ops::config;
 use tine_store::Store;
 
 fn graph(label: &str, config_edn: Option<&str>) -> (std::path::PathBuf, Store) {

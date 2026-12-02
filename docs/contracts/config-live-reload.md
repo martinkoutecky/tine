@@ -23,7 +23,7 @@ the oracle for behaviour; the mechanism here is develop's.
   publications only for that binding generation. Its scratch document remains
   separate and never becomes a graph writer.
 - **Door (I-1).** Every settings write goes through
-  `tine_graph_features::config::update`: a known store read problem returns
+  `tine_ops::config::update`: a known store read problem returns
   the typed config failure without another file read. A writable attempt uses
   one read of the file, a pure text
   edit, and a `Transaction::replace` (or `create`) guarded by the revision just

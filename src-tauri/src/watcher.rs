@@ -635,7 +635,7 @@ mod tests {
         let slot = GraphSlot::new(store, root.path().to_path_buf());
         let subscription = slot.store.subscribe();
         for workflow in ["todo", "now"] {
-            tine_graph_features::config::set_preferred_workflow(&slot.store, workflow).unwrap();
+            tine_ops::config::set_preferred_workflow(&slot.store, workflow).unwrap();
             let change = subscription
                 .try_recv()
                 .unwrap()
@@ -666,7 +666,7 @@ mod tests {
         store.whole_graph().unwrap();
         let slot = GraphSlot::new(store, root.path().to_path_buf());
         // Published before the window subscribes: covered by the baseline.
-        tine_graph_features::config::set_preferred_workflow(&slot.store, "now").unwrap();
+        tine_ops::config::set_preferred_workflow(&slot.store, "now").unwrap();
         assert_eq!(slot.rescan.emitted(), None);
         let subscription = slot.store.subscribe();
         slot.rescan.dispatched(subscription.start_rev());
@@ -676,7 +676,7 @@ mod tests {
             baseline > rev(0),
             "the earlier publication is inside the baseline"
         );
-        tine_graph_features::config::set_preferred_workflow(&slot.store, "todo").unwrap();
+        tine_ops::config::set_preferred_workflow(&slot.store, "todo").unwrap();
         let change = subscription.try_recv().unwrap().expect("first publication");
         let answers = serde_json::to_value(&change).unwrap();
         let next = (String::from(baseline).parse::<u64>().unwrap() + 1).to_string();

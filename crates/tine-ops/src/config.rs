@@ -53,20 +53,6 @@ fn update(store: &Store, edit: impl Fn(&str) -> io::Result<String>) -> io::Resul
     })
 }
 
-/// Return bounded custom.css text, or empty text only for a missing file.
-/// Read/UTF-8/size failures propagate: callers apply no CSS and report once
-/// per graph open. Cost O(custom.css bytes), capped by PARSE_INPUT_MAX_BYTES.
-pub fn custom_css(store: &Store) -> io::Result<String> {
-    let id = store
-        .file_id(Area::Meta, "custom.css")
-        .map_err(store_error)?;
-    match tine_store::parsed_text::read(store, &id) {
-        Ok((text, _)) => Ok(text),
-        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(String::new()),
-        Err(error) => Err(error),
-    }
-}
-
 /// Persist the favorites list to `:favorites [...]`, replacing the existing
 /// value whatever its shape (vector, `nil`, …) or inserting the key into the
 /// top-level map, preserving the rest of the file. `page`, when given, is
@@ -93,16 +79,17 @@ pub fn set_default_home_page(store: &Store, name: Option<&str>) -> io::Result<()
 /// `config.edn`: the ONE answer for `:default-home`, `:favorites` and
 /// `:tine/favorites-page` after it (CM step 2, census Q12). `write` is the
 /// guarded replacement `(id, base rev, bytes)` when anything moved.
+/// Public for the page rename, which consumes `write` in its own transaction.
 #[derive(Debug, Default)]
-pub(crate) struct ConfigAfterRename {
-    pub(crate) write: Option<(FileId, FileRev, Vec<u8>)>,
+pub struct ConfigAfterRename {
+    pub write: Option<(FileId, FileRev, Vec<u8>)>,
     /// The new home name, when home moved.
-    pub(crate) home: Option<String>,
+    pub home: Option<String>,
     /// The new favorites, when they changed.
-    pub(crate) favorites: Option<FavoritesAfter>,
+    pub favorites: Option<FavoritesAfter>,
     /// Why a move the rename called for was not written (config.edn
     /// unreadable, or a value it cannot edit safely).
-    pub(crate) skipped: Option<String>,
+    pub skipped: Option<String>,
 }
 
 /// The favorites list and arrangement page name after a rename.
@@ -177,7 +164,7 @@ pub(crate) fn favorites_after_rename(
 /// file unchanged and is reported in `skipped` ("pages done, settings not
 /// updated"); it never blocks the rename (refusal scenario: external-editor
 /// race / sync delivery, docs/contracts/config-live-reload.md).
-pub(crate) fn config_after_rename(
+pub fn config_after_rename(
     store: &Store,
     home_renamed: &dyn Fn(&str) -> Option<String>,
     renamed: &dyn Fn(&str) -> Option<String>,

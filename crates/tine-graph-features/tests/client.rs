@@ -34,8 +34,9 @@ mod fs {
     }
 }
 
-use tine_graph_features::{config, conflicts, journals, pages};
+use tine_graph_features::{conflicts, journals, pages};
 use tine_ops::assets;
+use tine_ops::config;
 use tine_ops::guide;
 use tine_ops::pdf::{Highlight, Position, Rect};
 use tine_ops::pdf_graph as pdf;
@@ -131,7 +132,7 @@ fn source_scan_guard_clients_touch_no_path() {
         ("assets", include_str!("../../tine-ops/src/assets.rs")),
         ("conflicts", include_str!("../src/conflicts.rs")),
         ("conflicts/queue", include_str!("../src/conflicts/queue.rs")),
-        ("config", include_str!("../src/config.rs")),
+        ("config", include_str!("../../tine-ops/src/config.rs")),
         (
             "custom_css",
             include_str!("../../tine-ops/src/custom_css.rs"),
@@ -581,7 +582,7 @@ fn custom_css_matches_legacy_present_absent_and_unreadable() {
         if let Some(contents) = contents {
             fs::write(root.join("logseq/custom.css"), contents).unwrap();
         }
-        let css = config::custom_css(&store);
+        let css = tine_ops::custom_css::read_graph_stylesheet(&store).map(|(text, _)| text);
         match index {
             0 => assert_eq!(css.unwrap(), "body { color: red }"),
             1 => assert_eq!(css.unwrap(), ""),
