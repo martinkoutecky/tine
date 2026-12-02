@@ -4,7 +4,7 @@ import { DialogActions } from "./DialogActions";
 import { backend } from "../backend";
 import { bindingCurrent, captureBinding } from "../binding";
 import { appendQueryBlock, blockProperty, blockWritable, setBlockProperty } from "../document";
-import { QUERY_MACRO_NAMES } from "../editor/queryMacroName";
+import { QUERY_MACRO_NAMES } from "../text";
 import { EXPORT_PROPERTY, SHARE_PROPERTY, ensureExportsPage, pageSelectorMacro, selectorPageName } from "../exportsPage";
 import { graphOwner, readOwned } from "../owned";
 import { readLatestOr, readOr } from "../resourceRead";

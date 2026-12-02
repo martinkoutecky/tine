@@ -2,7 +2,7 @@ import DOMPurify from "dompurify";
 import TurndownService from "turndown";
 import { gfm } from "turndown-plugin-gfm";
 import type { Format } from "../types";
-import { parseOutline, type OutlineNode } from "./outline";
+import { parseOutline, type OutlineNode } from "../text";
 
 export const HTML_PASTE_LIMITS = {
   inputBytes: 2 * 1024 * 1024,

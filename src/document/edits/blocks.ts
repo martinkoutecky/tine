@@ -13,8 +13,7 @@ import { pushRawUndo, pushUndo, undo, undoTopTag, withUndoUnit } from "../histor
 import { markDirty, noteTitleIdentityIntent } from "../host/wiring";
 import { produce } from "solid-js/store";
 import { applyOutlineChange, markOutlineDirty, noteOutlineRefusal, outlineChange, outlineChangePages, type OutlineChange, type OutlinePlace } from "../kernel";
-import { outlineMaxDepth, outlineDepth, type OutlineNode } from "../../editor/outline";
-import { isEditorEmpty, BUILTIN_HIDE, isPropertiesOnly, readPropertyValue, visibleOffsetToRawByte, type HidePolicy } from "../../editor/properties";
+import { outlineMaxDepth, outlineDepth, type OutlineNode, isEditorEmpty, BUILTIN_HIDE, isPropertiesOnly, readPropertyValue, visibleOffsetToRawByte, type HidePolicy, queryMacroExtent } from "../../text";
 import { startEditing, editingId, endEdit, type EditorSelection } from "../../editorController";
 import { batch } from "solid-js";
 import { isBlockMoving, setBlockMoving } from "./moves";
@@ -23,7 +22,6 @@ import { existingBlockId } from "./identity";
 import { captureReferenceChangeCount, pushReferenceChangeNotice, pushToast } from "../../toasts";
 import { graphEpoch } from "../../graphSession";
 import { parserReady, removalRefs, soleBlockMacro } from "../../render/parse";
-import { queryMacroExtent } from "../../editor/queryMacro";
 import { bodyNeighbor } from "../bodyNavigation";
 
 let referenceEditSeq = 0;

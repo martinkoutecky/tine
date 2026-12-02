@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { exportOpml } from "./exportOpml";
 import type { ExportNode } from "./exportText";
-import { expectOrderedIn } from "../testOrder.test.support";
+import { expectOrderedIn } from "../../testOrder.test.support";
 
 const forest: ExportNode[] = [
   {

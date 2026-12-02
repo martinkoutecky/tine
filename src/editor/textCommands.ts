@@ -1,4 +1,4 @@
-import { killLineBefore, killLineAfter, killWordBackward, killWordForward, wordBackward, wordForward, type Edit } from "./format";
+import { killLineBefore, killLineAfter, killWordBackward, killWordForward, wordBackward, wordForward, type Edit } from "../text";
 
 // Command semantics are shared; each editor applies edits and caret moves to
 // its own buffer. A motion must not publish a text edit or create an undo unit.

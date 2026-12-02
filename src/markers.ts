@@ -6,7 +6,7 @@
 // so carry silently skipped those tasks and the builder couldn't filter them.
 // The recognizers later drifted the same way (DUP-7, 2026-08-25 duplication
 // audit): MARKER_RE accepted a TAB after the marker and store.ts pre-trimmed
-// with Unicode `trimStart`, while editor/marker.ts and render/block.ts used a
+// with Unicode `trimStart`, while text/marker.ts and render/block.ts used a
 // narrower literal-space/no-trim rule — so carry-forward and the priority
 // writers disagreed with the lsdoc-rendered checkbox. Everything now imports
 // from here.

@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { pagePartsWithProperty, splitPagePreamble } from "./editor/properties";
+import { pagePartsWithProperty, splitPagePreamble } from "./text/properties";
 import { pageProperties } from "./render/block";
 
 // The anonymized-graph acceptance gate for GH #164's property writers
@@ -30,7 +30,7 @@ import { pageProperties } from "./render/block";
 // **Known limit, stated so a green run is not over-read:** this corpus is all
 // Markdown (1075 `.md`, 0 `.org`), so it cannot exercise the Org page-property
 // directive writer from the same packet. Org stays proven at the unit layer
-// (`pagePartsWithProperty` in src/editor/properties.test.ts and
+// (`pagePartsWithProperty` in src/text/properties.test.ts and
 // src/document/edits/pageProperties14q5.test.ts). A gate cannot prove what its corpus lacks.
 const ANON = process.env.ANON_GRAPH;
 const PROBES = ["tine.corpus-probe", "klíč-probe"];

@@ -1,4 +1,4 @@
-import type { Edit } from "../editor/format";
+import type { Edit } from "../text";
 import { youtubeTimestampMacroFor } from "./MediaMacros";
 export { youtubeTimestampMacroFor } from "./MediaMacros";
 

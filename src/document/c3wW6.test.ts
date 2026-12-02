@@ -9,7 +9,7 @@ import { depthOf } from "./tree";
 import { reloadPage } from "./workingSet";
 import { setToasts, toasts } from "../toasts";
 import { setGraphMeta } from "../graphSession";
-import { outlineMaxDepth } from "../editor/outline";
+import { outlineMaxDepth } from "../text/outline";
 import type { ClipboardBlock, ClipboardPayloadSlot } from "../clipboard";
 import type { BlockDto, PageDto } from "../types";
 import { answerOpensFromDocument } from "./host/documentHost.test.support";

@@ -23,7 +23,7 @@ import { utf8ByteToUtf16Offset } from "./render/spans";
 import { utf8ToUtf16Cursor } from "./render/utf16Cursor";
 import { blockRegions, parserReady } from "./render/parse";
 import { isRenderHiddenProp } from "./render/block";
-import { hideKeys, splitProps } from "./editor/properties";
+import { hideKeys, splitProps } from "./text";
 import type { Format, Span } from "./render/ast";
 
 export interface RefOccurrence {

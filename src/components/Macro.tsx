@@ -51,8 +51,7 @@ import {
   mergeQueryAggregateValue,
 } from "../query";
 import { columnKey, compareCells, defaultHostColumns, hostColumns, hostSort, type TableSort } from "./legacyQueryTable";
-import { queryMacroExtent, queryMacroExtents, type MacroExtent } from "../editor/queryMacro";
-import { QUERY_MACRO_NAMES } from "../editor/queryMacroName";
+import { queryMacroExtent, queryMacroExtents, type MacroExtent, QUERY_MACRO_NAMES } from "../text";
 import { visibleBody } from "../render/block";
 import { facetsOf } from "../render/facets";
 import { sheetConfig } from "../sheet/config";
