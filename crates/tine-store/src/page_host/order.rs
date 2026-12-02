@@ -1390,7 +1390,9 @@ impl<F: HostIo> Host<F> {
             && (page.buf == bytes || self.draft_of(key).is_some_and(|draft| draft.bytes == bytes));
         self.version = self.next_version();
         let mut page = Self::initial_page(bytes, self.version);
-        page.risk = hold;
+        if hold {
+            page.hold();
+        }
         self.set_page(key, Some(page));
     }
 
