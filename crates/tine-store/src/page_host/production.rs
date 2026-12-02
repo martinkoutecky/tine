@@ -811,6 +811,39 @@ impl HostIo for ProductionIo {
             .collect()
     }
 
+    fn launch_displaced(&mut self, recovered: &[(&str, &super::drafts::Record)]) {
+        // A save a crash interrupted after its temp took its displaced name
+        // left that entry: each one the store's open listing saw (every
+        // folder the graph walk lists) is taken by `keep_displaced`'s rule,
+        // with no listing of its own. The recovered record of the page it
+        // names holds that save's base and bytes: a displaced file holding
+        // either is the save's own. One that cannot be moved stays for the
+        // next launch.
+        let Some(store) = self.store.upgrade() else {
+            return;
+        };
+        for (entry, kind) in store.graph.take_launch_displaced() {
+            if entry
+                .parent()
+                .is_some_and(|dir| self.check_path(dir).is_ok())
+            {
+                let known = |page: &Path| {
+                    (recovered.iter())
+                        .filter(|(key, _)| self.page_path(key) == page)
+                        .flat_map(|(_, record)| {
+                            let base = match &record.base {
+                                super::Base::Known(base) => base.as_ref(),
+                                super::Base::Unknown => None,
+                            };
+                            [base, record.bytes.as_ref()].into_iter().flatten()
+                        })
+                        .collect::<Vec<_>>()
+                };
+                let _ = tine_files::atomic_file::keep_displaced(&entry, kind, known);
+            }
+        }
+    }
+
     fn graph_launch(
         &mut self,
         pages: &std::collections::BTreeSet<String>,
@@ -827,21 +860,6 @@ impl HostIo for ProductionIo {
         // their final checks; the directory syncs stay the launch's own. Only
         // the directories of those sources' chains keep evidence (identity and
         // result): with no decided source the pass is the plain one above.
-        // First, a save a crash interrupted after its temp took its displaced
-        // name left that entry: each one the store's open listing saw (every
-        // folder the graph walk lists) is taken by `keep_displaced`'s rule,
-        // with no listing of its own. One that cannot be moved stays for the
-        // next launch.
-        if let Some(store) = self.store.upgrade() {
-            for (entry, kind) in store.graph.take_launch_displaced() {
-                if entry
-                    .parent()
-                    .is_some_and(|dir| self.check_path(dir).is_ok())
-                {
-                    let _ = tine_files::atomic_file::keep_displaced(&entry, kind);
-                }
-            }
-        }
         let reads: Vec<_> = (sources.iter())
             .map(|(page, bytes)| {
                 let path = self.page_path(page);

@@ -1399,6 +1399,14 @@ impl<F: HostIo> Host<F> {
             // until a launch can make the pairing durable again.
             self.order.block_all();
         }
+        // A displaced file holding a recovered record's base or bytes is the
+        // interrupted save's own: only a record this launch recovers, and only
+        // once it is durable, vouches for that (else every one is kept as a copy).
+        let recovered: Vec<_> = (scan.logical.iter())
+            .filter(|(key, _)| synced && !skipped.contains(*key))
+            .map(|(key, record)| (key.as_str(), record))
+            .collect();
+        self.fs.launch_displaced(&recovered);
         self.drafts = drafts::scan(self.fs.draft_files(true)).files;
         self.index_drafts();
         self.vehicle_debt = if synced {

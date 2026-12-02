@@ -391,3 +391,81 @@ fn refresh_publishes_an_external_edit_to_a_held_page_before_returning() {
     host.stop();
     store.close();
 }
+
+/// A crash inside a page replace leaves the replace's displaced file beside
+/// the page, holding the save's base or its new bytes, while the save's draft
+/// record holds both. The next launch removes such a file, as the save would
+/// have (no conflict copy appears), and recovers the draft. A displaced file
+/// holding any other bytes, or one beside a page no recovered record names,
+/// is kept as a conflict copy.
+#[test]
+fn launch_removes_a_displaced_file_only_when_its_draft_record_holds_its_bytes() {
+    use tine_files::atomic_file::{temp_path, TempTag};
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().join("graph");
+    let app = dir.path().join("app");
+    let drafts_dir = app.join("drafts-v2/test-graph");
+    fs::create_dir_all(root.join("pages")).unwrap();
+    fs::create_dir_all(&drafts_dir).unwrap();
+    let base = b"- base\n";
+    let mine = b"- typed in Tine\n";
+    let other = b"- another program\n";
+    let page = root.join("pages/Foo.md");
+    let bare = root.join("pages/Bar.md");
+    fs::write(&page, base).unwrap();
+    fs::write(&bare, base).unwrap();
+    fs::write(
+        drafts_dir.join(drafts::page_name("pages/Foo.md")),
+        drafts::encode(&[Record {
+            page: "pages/Foo.md".into(),
+            wseq: 1,
+            version: 1,
+            base: Base::Known(Some(Arc::from(base.as_slice()))),
+            bytes: Some(Arc::from(mine.as_slice())),
+        }]),
+    )
+    .unwrap();
+    let own = [
+        temp_path(&page, 3, TempTag::Displaced),
+        temp_path(&page, 4, TempTag::Displaced),
+    ];
+    fs::write(&own[0], mine).unwrap();
+    fs::write(&own[1], base).unwrap();
+    let foreign = temp_path(&page, 5, TempTag::Displaced);
+    fs::write(&foreign, other).unwrap();
+    let unrecorded = temp_path(&bare, 6, TempTag::Displaced);
+    fs::write(&unrecorded, mine).unwrap();
+
+    let store = Arc::new(Store::open(&root, Default::default()).unwrap().0);
+    store.whole_graph_reconciled().unwrap();
+    let host = PageHost::start_for_tests(&store, &app).unwrap();
+    let copies = |stem: &str| -> Vec<Vec<u8>> {
+        let mut found: Vec<_> = fs::read_dir(root.join("pages"))
+            .unwrap()
+            .map(|entry| entry.unwrap().path())
+            .filter(|path| {
+                let name = path.file_name().unwrap().to_str().unwrap();
+                name.starts_with(&format!("{stem} (Tine conflicted copy "))
+            })
+            .map(|path| fs::read(path).unwrap())
+            .collect();
+        found.sort();
+        found
+    };
+    for entry in own.iter().chain([&foreign, &unrecorded]) {
+        assert!(!entry.exists(), "{entry:?} left under its displaced name");
+    }
+    assert_eq!(
+        copies("Foo"),
+        vec![other.to_vec()],
+        "only the foreign bytes"
+    );
+    assert_eq!(copies("Bar"), vec![mine.to_vec()], "no record names Bar");
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
+    while fs::read(&page).unwrap() != mine {
+        assert!(std::time::Instant::now() < deadline, "draft not recovered");
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    host.stop();
+    store.close();
+}

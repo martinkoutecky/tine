@@ -168,6 +168,11 @@ pub(super) trait HostIo {
     fn folded_keys(&self, _key: &str) -> Vec<String> {
         Vec::new()
     }
+    /// Launch's rule for each entry the graph's open listing found under a
+    /// displaced name (`tine_files::atomic_file::keep_displaced`), with the
+    /// draft records launch recovers, by page key, once they are durable:
+    /// before any page is published.
+    fn launch_displaced(&mut self, _recovered: &[(&str, &super::drafts::Record)]) {}
     /// Best effort only; it is not a publication or promise. Launch's one
     /// directory pass also witnesses the decided `sources` (page, the bytes
     /// launch read, each its pair's preimage): every source's file steps

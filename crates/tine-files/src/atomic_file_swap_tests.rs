@@ -35,7 +35,7 @@ fn launch(dir: &Path) -> Vec<PathBuf> {
     });
     let kinds: Vec<_> = kinds.collect();
     (kinds.into_iter())
-        .filter_map(|(entry, kind)| keep_displaced(&entry, kind))
+        .filter_map(|(entry, kind)| keep_displaced(&entry, kind, |_| Vec::<&[u8]>::new()))
         .collect()
 }
 
@@ -499,13 +499,19 @@ fn keep_displaced_moves_only_a_displaced_name() {
     assert!(!is_displaced_name(
         other.file_name().unwrap().to_str().unwrap()
     ));
-    assert_eq!(keep_displaced(&other, EntryKind::File), None);
+    assert_eq!(
+        keep_displaced(&other, EntryKind::File, |_| Vec::<&[u8]>::new()),
+        None
+    );
     assert_eq!(fs::read(&other).unwrap(), BASE);
     let gone = temp_path(&page, 5, TempTag::Displaced);
-    assert_eq!(keep_displaced(&gone, EntryKind::File), None);
+    assert_eq!(
+        keep_displaced(&gone, EntryKind::File, |_| Vec::<&[u8]>::new()),
+        None
+    );
     let held = temp_path(&page, 3, TempTag::Displaced);
     fs::write(&held, MINE).unwrap();
-    let copy = keep_displaced(&held, EntryKind::File).unwrap();
+    let copy = keep_displaced(&held, EntryKind::File, |_| Vec::<&[u8]>::new()).unwrap();
     assert_eq!(copy.parent(), Some(dir.path()));
     assert!(copy.to_str().unwrap().contains("a (Tine conflicted copy "));
     assert_eq!(fs::read(&copy).unwrap(), MINE);
@@ -515,6 +521,30 @@ fn keep_displaced_moves_only_a_displaced_name() {
         3,
         "the page, the other temp, the copy"
     );
+}
+
+/// A displaced file holding exactly bytes the interrupted save's durable
+/// record names for its page (its base, or its own bytes) is that save's
+/// own and is removed; one holding anything else, a prefix included, is
+/// kept as a copy. The rule is asked about the page the name carries.
+#[test]
+fn keep_displaced_removes_only_the_saves_own_bytes() {
+    let (dir, page) = fixture();
+    for (seq, held) in [(3, BASE), (4, MINE)] {
+        let entry = temp_path(&page, seq, TempTag::Displaced);
+        fs::write(&entry, held).unwrap();
+        let copy = keep_displaced(&entry, EntryKind::File, |named| {
+            assert_eq!(named, page);
+            vec![BASE, MINE]
+        });
+        assert_eq!(copy, None);
+        assert!(!entry.exists());
+    }
+    let entry = temp_path(&page, 5, TempTag::Displaced);
+    fs::write(&entry, b"BASE+").unwrap();
+    let copy = keep_displaced(&entry, EntryKind::File, |_| vec![BASE, MINE]).unwrap();
+    assert_eq!(fs::read(&copy).unwrap(), b"BASE+");
+    assert_eq!(names(dir.path()).len(), 2, "the page, the copy");
 }
 
 /// A taken copy name takes the next mark inside the parentheses.

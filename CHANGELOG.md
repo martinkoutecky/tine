@@ -15,6 +15,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 - A middle-click in All pages, Namespaces or the search workspace now opens the background tab in the active pane, as everywhere else.
 
 ### Fixed
+- When Tine is closed by a crash or by the system while it replaces a page (Linux, Android, macOS and iOS), the next start no longer adds a spurious conflict copy of that page, and with git sync on, sync no longer stops on diverged changes because of it (internal REG-LAUNCH-DISPLACED-DRAFT).
 - With the default shortcuts, Delete, Backspace, cut, copy, Tab, Enter and paste inside a modal dialog no longer act on blocks or cells selected behind it. A focused dropdown keeps Delete, the arrow keys and Escape under the same rules as other form controls. The mobile toolbar no longer indents or moves blocks in a table title or board card (GH #1128, UI-MODAL-SELECTION-KEYS).
 - A dialog open in one window no longer blocks Select All after clicking blank space in another window. Delete and Backspace on selected rendered block text in that other window open the block editor with the text selected (UI-MODAL-SELECTION-KEYS).
 - Right-clicking in a text editing area marked as plain text or with an empty `contenteditable` attribute opens the system text menu.

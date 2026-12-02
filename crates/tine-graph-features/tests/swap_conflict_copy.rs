@@ -170,7 +170,11 @@ fn a_displaced_file_pairs_only_with_its_own_page() {
                             })
                             .collect::<Vec<_>>()
                             .into_iter()
-                            .filter_map(|path| af::keep_displaced(&path, af::EntryKind::File))
+                            .filter_map(|path| {
+                                af::keep_displaced(&path, af::EntryKind::File, |_| {
+                                    Vec::<&[u8]>::new()
+                                })
+                            })
                             .collect(),
                         Published::Done => vec![],
                         other => panic!("{name}: {other:?}"),

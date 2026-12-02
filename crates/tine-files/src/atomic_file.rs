@@ -1022,20 +1022,33 @@ pub fn is_displaced_name(name: &str) -> bool {
 
 /// Launch's rule for one entry a listing found under a displaced name (a
 /// save a crash interrupted after its tag move), by the kind the listing
-/// gave: a regular file is moved to a conflict copy beside the page its name
-/// carries, uncompared and never removed; a directory is moved back to that
-/// page's name when nothing stands there; anything else, and anything a move
-/// cannot place (every copy name taken, an I/O error), stays, with a fixed
-/// diagnostic line (no path: I-5). An entry gone since the listing is left
-/// alone. Launch never exchanges and never unlinks. Returns the copy made.
-/// Cost: no listing, no read, one rename; no lock: every move is no-replace.
-pub fn keep_displaced(entry: &Path, kind: EntryKind) -> Option<PathBuf> {
+/// gave: a regular file holding exactly one of the bytes `known` names for
+/// the page its name carries (the interrupted save's base or its own bytes,
+/// as a durable record of that save holds them) is removed, as the save
+/// would have removed it or will publish it again; any other regular file is
+/// moved to a conflict copy beside that page; a directory is moved back to
+/// that page's name when nothing stands there; anything else, and anything a
+/// move cannot place (every copy name taken, an I/O error), stays, with a
+/// fixed diagnostic line (no path: I-5). An entry gone since the listing is
+/// left alone. Launch never exchanges. Returns the copy made. Cost: no
+/// listing; a file reads at most each known text's length plus one byte, then
+/// one rename or unlink; no lock: every move is no-replace.
+pub fn keep_displaced<B: AsRef<[u8]>>(
+    entry: &Path,
+    kind: EntryKind,
+    known: impl FnOnce(&Path) -> Vec<B>,
+) -> Option<PathBuf> {
     let name = entry.file_name().and_then(|name| name.to_str());
     let page = match name.and_then(parse_temp_name) {
         Some((page, tag)) if tag == TempTag::Displaced.suffix() => entry.with_file_name(page),
         _ => return None,
     };
     let placed = match kind {
+        EntryKind::File
+            if (known(&page).iter()).any(|bytes| holds(entry, bytes.as_ref()).unwrap_or(false)) =>
+        {
+            fs::remove_file(entry).map(|()| None)
+        }
         EntryKind::File => conflict_copy(entry, &page).map(Some),
         EntryKind::Dir => super::no_replace::move_file_noreplace(entry, &page).map(|()| None),
         EntryKind::Other => Err(io::ErrorKind::Unsupported.into()),
