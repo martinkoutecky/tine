@@ -1,4 +1,4 @@
-import { rawOffsetToVisibleOffset, visibleOffsetToRawByte, type HidePolicy, type PropFormat } from "../editor/properties";
+import { rawOffsetToVisibleOffset, visibleOffsetToRawByte, type HidePolicy, type PropFormat } from "../text";
 import { typographicSegments } from "./typography";
 import type { Span, SpanMap } from "./ast";
 

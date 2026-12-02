@@ -5,7 +5,7 @@ import { resetStore, toggleCollapse } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
 import { rawWithCollapsed } from "../document/edits/properties";
-import { splitProps, BUILTIN_HIDE } from "../editor/properties";
+import { splitProps, BUILTIN_HIDE } from "../text/properties";
 import { facetsOf } from "../render/facets";
 import { Block } from "./Block";
 

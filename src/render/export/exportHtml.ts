@@ -1,4 +1,4 @@
-import { blockTextDirection, type TextDirection } from "../render/textDirection";
+import { blockTextDirection, type TextDirection } from "../textDirection";
 import type { ExportNode } from "./exportText";
 import { exportCommentLabel } from "./exportProjection";
 import { escapeXmlText } from "./exportMarkup";

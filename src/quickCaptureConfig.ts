@@ -24,7 +24,7 @@
  *   block's text (its children and the other top-level blocks follow unchanged),
  *   `{url}` is empty (the window has no link), and trailing whitespace is trimmed
  *   (as for shares, shareShape.ts). */
-import type { OutlineNode } from "./editor/outline";
+import type { OutlineNode } from "./text";
 import { quickCaptureContent } from "./shareShape";
 import type { Format } from "./types";
 

@@ -30,7 +30,7 @@ import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import { initParser } from "./render/parse";
-import { pagePropertyEntries } from "./editor/properties";
+import { pagePropertyEntries } from "./text/properties";
 import { setFileNameFormat } from "./render/pageRefs";
 import { nearestLink } from "./editor/nearestLink";
 

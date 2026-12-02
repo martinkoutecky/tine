@@ -1,7 +1,7 @@
 import { For, Match, Switch, createMemo, type JSX } from "solid-js";
 import type { Format } from "../render/ast";
 import { AstBody } from "../render/body";
-import { openingSegments } from "../editor/properties";
+import { openingSegments } from "../text";
 import { QueryLocationContext } from "../render/queryLocation";
 
 type Piece = { kind: "group" | "text" | "blank"; text: string };

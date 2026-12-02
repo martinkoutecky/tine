@@ -12,7 +12,7 @@ import { resetStore, undo } from "../document";
 import { doc, setDoc, type FeedPage, type Node as StoreNode } from "../document/model";
 import { editingId, endEdit, registerEditEntryGuard, registerEditExitGuard, startEditing } from "../editorController";
 import { installKeybindings } from "../keybindings";
-import { BUILTIN_HIDE } from "../editor/properties";
+import { BUILTIN_HIDE } from "../text/properties";
 import { editorOffsetFromRenderedRange } from "../render/spans";
 import { editorIn, maybeEditorIn, type EditorKind } from "../tests/editorDriver";
 import { useEditorKind } from "../tests/editorKind";

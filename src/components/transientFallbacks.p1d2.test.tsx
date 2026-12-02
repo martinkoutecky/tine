@@ -12,7 +12,7 @@ import { readPageProperty, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { focusPane, resetPaneLayoutToSingle } from "../panes";
 import type { PaneSnapshot } from "../router";
-import { PAGE_PROP_SPECS } from "../editor/properties";
+import { PAGE_PROP_SPECS } from "../text/properties";
 import { initParser } from "../render/parse";
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));

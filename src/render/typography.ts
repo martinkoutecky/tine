@@ -87,7 +87,7 @@ function splice(value: string, from: number, to: number, glyph: string, caret: n
  *
  *  `inLiteral(from, to)` says whether `value[from, to)` is literal source (inline code, verbatim,
  *  a code container, or a span still being typed): that is the PARSER's answer, supplied by the
- *  caller (`editor/inlineLiteral.ts`); a literal range is never rewritten. */
+ *  caller (`text/inlineLiteral.ts`); a literal range is never rewritten. */
 export function typoTypeReplace(
   value: string,
   caret: number,

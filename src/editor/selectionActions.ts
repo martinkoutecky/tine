@@ -1,5 +1,5 @@
 import { msg, render } from "../i18n";
-import { insertLink, toggleInlineFormat, toggleWrap, type Edit, type InlineFormat } from "./format";
+import { insertLink, toggleInlineFormat, toggleWrap, type Edit, type InlineFormat } from "../text";
 
 // Deferred catalog messages; property getters resolve in the consuming computation.
 const UI_MESSAGES = {

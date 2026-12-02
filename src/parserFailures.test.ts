@@ -24,7 +24,7 @@ vi.mock("./render/wasm/lsdoc_wasm.js", async (importOriginal) => {
 
 import { applyMarkerTransition, logbookInfo } from "./logbook";
 import { headerTokens } from "./markers";
-import { splitPagePreamble } from "./editor/properties";
+import { splitPagePreamble } from "./text/properties";
 
 beforeAll(() => initParser());
 beforeEach(() => { setToasts([]); wasm.fail = true; });

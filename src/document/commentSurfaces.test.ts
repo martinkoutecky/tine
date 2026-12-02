@@ -4,11 +4,11 @@ import { loadFeed, resetStore, pageByName, ensureEmptyBlock, exportNodesFor, blo
 import { doc } from "./model";
 import { threadRootOf } from "./commentThreads";
 import { dtoSubtreeMarkdown } from "./edits/serialize";
-import { exportOutline, DEFAULT_EXPORT_OPTIONS } from "../editor/exportText";
-import { exportHtml } from "../editor/exportHtml";
-import { exportOpml } from "../editor/exportOpml";
-import { expandExportNodes } from "../editor/exportMarkup";
-import type { ExportNode } from "../editor/exportText";
+import { exportOutline, DEFAULT_EXPORT_OPTIONS } from "../render/export/exportText";
+import { exportHtml } from "../render/export/exportHtml";
+import { exportOpml } from "../render/export/exportOpml";
+import { expandExportNodes } from "../render/export/exportMarkup";
+import type { ExportNode } from "../render/export/exportText";
 import type { BlockDto, Format } from "../types";
 import { blockRegions } from "../render/parse";
 import { collectInPageFindMatches } from "../inpageFind";

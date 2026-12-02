@@ -13,7 +13,7 @@ import { captureBinding, clearOnBindingInvalidated } from "../../binding";
 import type { ClipboardSourcePage } from "../../clipboard";
 import type { EditKind, EditKinds } from "../../editKind";
 import { editingId } from "../../editorController";
-import { pagePropertyEntries } from "../../editor/properties";
+import { pagePropertyEntries } from "../../text";
 import { errorFamily } from "../../errorFamily";
 import { bindingOwner, ownedWhen, readOwned, readOwnedResource, writeOwned } from "../../owned";
 import { bumpPageInventoryRev } from "../../graphSession";
