@@ -16,9 +16,9 @@
 // No Solid state here; the toolbar component owns visibility.
 import { blockPageReadOnly, blockWritable, node as docNode, pageByName, setRaw } from "../document";
 import { exactEditorOffsetFromRenderedRange, renderedPointFromEditorOffset } from "../render/spans";
-import { BUILTIN_HIDE, joinProps, splitProps } from "./properties";
+import { BUILTIN_HIDE, joinProps, splitProps } from "../text";
 import { calcSource } from "./calc";
-import type { Edit } from "./format";
+import type { Edit } from "../text";
 import { SELECTION_ACTIONS, type SelectionAction } from "./selectionActions";
 
 /** The attribute `Rendered` puts on a block's own rendered content (never on a

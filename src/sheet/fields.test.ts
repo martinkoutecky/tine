@@ -292,7 +292,7 @@ describe("writeTagDelta", () => {
 
 describe("cell edits report refusal (I-9)", () => {
   it("no component calls the silent writeField: user-driven cell writes go through writeFieldVisibly", () => {
-    const offenders = ["src/components", "src/editor", "src/query"]
+    const offenders = ["src/components", "src/editor", "src/query", "src/render/export", "src/text"]
       .flatMap((dir) => readdirSync(dir).map((name) => `${dir}/${name}`))
       .filter((path) => /\.tsx?$/.test(path) && !/\.test\./.test(path))
       .filter((path) => /\bwriteField\(/.test(readFileSync(path, "utf8")));

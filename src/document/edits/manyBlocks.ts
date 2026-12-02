@@ -11,7 +11,7 @@ import { blockWritable, rawWithHeading, type HeadingState } from "./properties";
 import { formatForBlock } from "../model";
 import { pushUndo } from "../history";
 import { produce } from "solid-js/store";
-import { cycleMarkerSmart } from "../../editor/repeat";
+import { cycleMarkerSmart } from "../../text";
 import { workflow, timetrackingEnabled, logbookWithSecondSupport } from "../../ui";
 import { markDirty } from "../host/wiring";
 import { pushToast } from "../../toasts";

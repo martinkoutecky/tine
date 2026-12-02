@@ -1,4 +1,4 @@
-import { queryMacroExtents } from "../editor/queryMacro";
+import { queryMacroExtents } from "../text";
 import { sheetConfig, type SheetConfig } from "./config";
 
 /** The children-source sheet a block owns, or `view: null`. A table/board view on a

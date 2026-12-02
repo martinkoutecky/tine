@@ -1,14 +1,14 @@
 // OG-P12B (Martin 2026-10-01): page headers, code fences and task markers all follow the
 // parser (OG/mldoc). Each test names the user-visible behaviour it protects.
 import { describe, expect, it } from "vitest";
-import { isPageHeaderPropertiesOnly, pagePropertyEntries, splitPagePreamble, caretOnPropertyLine } from "./editor/properties";
-import { caretInFence, codeFences } from "./editor/fences";
+import { isPageHeaderPropertiesOnly, pagePropertyEntries, splitPagePreamble, caretOnPropertyLine } from "./text/properties";
+import { caretInFence, codeFences } from "./text/fences";
 import { codeBodyProjection, codeFenceOnly } from "./editor/codeFence";
 import { calcSource } from "./editor/calc";
 import { visibleBody } from "./render/block";
 import { matchLeadingMarker, headerTokens } from "./markers";
-import { cycleMarker, setMarker } from "./editor/marker";
-import { setPriority } from "./editor/format";
+import { cycleMarker, setMarker } from "./text/marker";
+import { setPriority } from "./text/format";
 import { blockRegions } from "./render/parse";
 import { detectTrigger } from "./editor/autocomplete";
 

@@ -7,7 +7,7 @@ import { pageToDto } from "./convert";
 import { doc } from "./model";
 import { readPageProperty, setPageProperty, setBlockProperty, setSchedule } from "./edits/properties";
 import { rawWithBlockId, existingBlockId } from "./edits/identity";
-import { BUILTIN_HIDE, joinProps, splitProps } from "../editor/properties";
+import { BUILTIN_HIDE, joinProps, splitProps } from "../text/properties";
 
 beforeAll(() => initParser());
 beforeEach(() => { resetStore(); setGraphMeta(null); });

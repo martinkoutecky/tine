@@ -32,8 +32,8 @@ vi.mock("../document/host/wiring", () => new Proxy({}, {
 }));
 // The draft cases need a commit the property join refuses once, as a malformed buffer does.
 const join = vi.hoisted(() => ({ refuse: false }));
-vi.mock("../editor/properties", async importOriginal => {
-  const actual = await importOriginal<typeof import("../editor/properties")>();
+vi.mock("../text/properties", async importOriginal => {
+  const actual = await importOriginal<typeof import("../text/properties")>();
   return { ...actual, joinProps: (...args: Parameters<typeof actual.joinProps>) => {
     if (join.refuse) throw new Error("join refused");
     return actual.joinProps(...args);

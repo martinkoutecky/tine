@@ -1,5 +1,5 @@
 import { journalTitle, appNow } from "../../journal";
-import { outlineMaxDepth, outlineDepth, parseOutline, type OutlineNode } from "../../editor/outline";
+import { outlineMaxDepth, outlineDepth, parseOutline, type OutlineNode } from "../../text";
 import { type Format, type PageKind } from "../../types";
 import { bindingOwner } from "../../owned";
 import { pageByName, freshId, setDoc, formatForPage, doc } from "../model";
