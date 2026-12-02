@@ -25,7 +25,7 @@ import {
 } from "../inpageReplace";
 import { dismissTopTransient, registerTransientLayer } from "../transientLayers";
 import { onEachWindow } from "../windowRealm";
-import { paneRouter } from "../panes";
+import { paneRouter } from "../navigation";
 import { requestReferenceSearch } from "../referenceSectionState";
 
 const FIND_QUERY_DEBOUNCE_MS = 110;

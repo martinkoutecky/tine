@@ -16,9 +16,9 @@ import { endEdit } from "./editorController";
 import { handleCellSelectionKey, matrixForGrid, resetCellSelectionForTests, setCellSel } from "./sheet/selection";
 import { handlePaneSelectKey } from "./keybindings";
 import { enterPaneSelect, exitPaneSelect, paneSel } from "./paneSelect";
-import { focusPane, layoutPaneIds, layoutRoot, resetPaneLayoutToSingle, splitRootAtEdge } from "./panes";
+import { focusPane, layoutPaneIds, layoutRoot, resetPaneLayoutToSingle, splitRootAtEdge } from "./navigation/panes";
 import { closeSwitcher, switcherOpen } from "./ui";
-import type { PaneSnapshot } from "./router";
+import type { PaneSnapshot } from "./navigation/router";
 
 function ev(init: Partial<KeyboardEvent>): KeyboardEvent {
   return {

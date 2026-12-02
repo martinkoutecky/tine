@@ -4,12 +4,12 @@ import {
   sameRoute,
   resetTabsToJournals,
 } from "./router";
-import { setNavReuseTabs } from "./navSettings";
-import { doc, setDoc } from "./document/model";
-import { flushPage, isDirty, resetStore } from "./document";
-import { bindTestHost } from "./document/host/wiring.test.support";
-import { backend } from "./backend";
-import { current as currentRouter, open } from "./navigation";
+import { setNavReuseTabs } from "../navSettings";
+import { doc, setDoc } from "../document/model";
+import { flushPage, isDirty, resetStore } from "../document";
+import { bindTestHost } from "../document/host/wiring.test.support";
+import { backend } from "../backend";
+import { current as currentRouter, open } from ".";
 
 // The router holds singleton tab state, so reset to a single unpinned journals
 // tab before each test. confirm() is stubbed true so closing pinned tabs (which
@@ -163,7 +163,7 @@ describe("reuse already-open tabs on user navigation", () => {
     currentRouter().openInNewTab({ kind: "page", name: "Target", pageKind: "page" }, true);
     currentRouter().openInNewTab({ kind: "page", name: "Other", pageKind: "page" }, true);
 
-    currentRouter().openPage("Target");
+    currentRouter().openPageTarget({ name: "Target", pageKind: "page" });
 
     expect(currentRouter().activeId()).toBe(firstTargetId);
   });
@@ -189,7 +189,7 @@ describe("reuse already-open tabs on user navigation", () => {
     currentRouter().setActiveTab(currentRouter().tabs()[0].id);
     const sourceId = currentRouter().activeId();
 
-    currentRouter().openPage("Target", "page", { inPlace: true });
+    currentRouter().openPageTarget({ name: "Target", pageKind: "page" }, { inPlace: true });
 
     expect(currentRouter().activeId()).toBe(sourceId);
     expect(currentRouter().activeId()).not.toBe(existingTargetId);
@@ -206,7 +206,7 @@ describe("reuse already-open tabs on user navigation", () => {
     currentRouter().openInNewTab(zoomed, true);
     const existingZoomId = currentRouter().activeId();
     currentRouter().setActiveTab(currentRouter().tabs()[0].id);
-    currentRouter().openPage("Other");
+    currentRouter().openPageTarget({ name: "Other", pageKind: "page" });
     const sourceId = currentRouter().activeId();
 
     open("block-zoom", "here", { router: currentRouter() });
@@ -272,11 +272,11 @@ describe("reuse already-open tabs on user navigation", () => {
   });
 
   it("navigating to the current route is a no-op", () => {
-    currentRouter().openPage("Current");
+    currentRouter().openPageTarget({ name: "Current", pageKind: "page" });
     const id = currentRouter().activeId();
     const historyLength = currentRouter().activeTab().history.length;
 
-    currentRouter().openPage("Current");
+    currentRouter().openPageTarget({ name: "Current", pageKind: "page" });
 
     expect(currentRouter().activeId()).toBe(id);
     expect(currentRouter().activeTab().history).toHaveLength(historyLength);
@@ -290,7 +290,7 @@ describe("sticky (pinned) tabs", () => {
     const pinnedId = currentRouter().activeId();
     expect(currentRouter().activeTab().pinned).toBe(true);
 
-    currentRouter().openPage("Some Page");
+    currentRouter().openPageTarget({ name: "Some Page", pageKind: "page" });
 
     // A new tab was created and focused; the pinned tab still shows journals.
     expect(currentRouter().tabs().length).toBe(2);
@@ -302,15 +302,15 @@ describe("sticky (pinned) tabs", () => {
   });
 
   it("an UNPINNED tab navigates in place (no new tab)", () => {
-    currentRouter().openPage("Page A");
+    currentRouter().openPageTarget({ name: "Page A", pageKind: "page" });
     expect(currentRouter().tabs().length).toBe(1);
     expect(currentRouter().route()).toEqual({ kind: "page", name: "Page A", pageKind: "page" });
   });
 
   it("navigating to the route the pinned tab already shows is a no-op (no stray tab)", () => {
-    currentRouter().openPage("Repeat");
+    currentRouter().openPageTarget({ name: "Repeat", pageKind: "page" });
     pinActive();
-    currentRouter().openPage("Repeat"); // same route → no redirect, no new tab
+    currentRouter().openPageTarget({ name: "Repeat", pageKind: "page" }); // same route → no redirect, no new tab
     expect(currentRouter().tabs().length).toBe(1);
   });
 
@@ -359,7 +359,7 @@ describe("path-pinned routes (#21 — reach a duplicate-day stray)", () => {
   });
 
   it("navigating from a name route to the same name pinned to a file is NOT a no-op", () => {
-    currentRouter().openPage("Friday, 26-06-2026", "journal");
+    currentRouter().openPageTarget({ name: "Friday, 26-06-2026", pageKind: "journal" });
     expect(currentRouter().route().kind).toBe("page");
     currentRouter().openPageTarget({ name: "Friday, 26-06-2026", pageKind: "journal", path: "journals/Friday, 26-06-2026.org" });
     // The path-pinned route is distinct, so it actually navigates (new history entry).
@@ -430,7 +430,7 @@ describe("pinned-left ordering", () => {
 
 describe("graph switch tab reset", () => {
   it("collapses every tab to a single fresh journals tab", () => {
-    currentRouter().openPage("Page A");
+    currentRouter().openPageTarget({ name: "Page A", pageKind: "page" });
     currentRouter().openInNewTab({ kind: "page", name: "Page B", pageKind: "page" });
     pinActive(); // pin one for good measure
     expect(currentRouter().tabs().length).toBeGreaterThan(1);

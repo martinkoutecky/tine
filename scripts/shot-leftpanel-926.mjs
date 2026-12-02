@@ -27,7 +27,7 @@ try {
     await page.goto(`http://localhost:${port}/`);
     await page.locator(".page-title").first().waitFor();
     await page.evaluate(async () => {
-      const { openPage } = await import("/src/router.ts");
+      const { openPage } = await import("/src/navigation/router.ts");
       const { seedFavorites } = await import("/src/favorites.ts");
       const { backend } = await import("/src/backend.ts");
       const { setToasts } = await import("/src/toasts.ts");

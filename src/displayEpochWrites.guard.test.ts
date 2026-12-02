@@ -18,7 +18,7 @@ const DISPLAY_ONLY: Record<string, string> = {
   "src/binding.ts": "defines stillBound; graphScopedSignal reads popup targets",
   "src/owned.ts": "graphOwner: the display owner for render/read results",
   "src/inpageFind.ts": "find-in-page highlight/reveal; display only",
-  "src/router.ts": "route/tab navigation continuations; display only",
+  "src/navigation/router.ts": "route/tab navigation continuations; display only",
   "src/deepLinkNavigation.ts": "deep-link navigation; display only",
 };
 

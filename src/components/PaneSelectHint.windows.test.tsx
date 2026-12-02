@@ -4,7 +4,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { render } from "solid-js/web";
 import { PaneSelectHint } from "../App";
-import { createWindowLayout, dropWindowLayout, firstPaneId, layoutRoot, resetPaneLayoutToSingle } from "../panes";
+import { createWindowLayout, dropWindowLayout, firstPaneId, layoutRoot, resetPaneLayoutToSingle } from "../navigation/panes";
 import { enterPaneSelect, exitPaneSelect } from "../paneSelect";
 import { MAIN_WINDOW_ID, WindowContext, registerWindow, setActiveWindowId } from "../windowRealm";
 

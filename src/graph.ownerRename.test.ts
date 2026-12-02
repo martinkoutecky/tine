@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { backend } from "./backend";
-import { paneRouter, resetPaneLayoutToSingle } from "./panes";
+import { paneRouter, resetPaneLayoutToSingle } from "./navigation/panes";
 import { refreshAfterRename } from "./graph";
 import { applyOwnerPageRename, followRename, renamePageOnDisk } from "./document/graphRewrite";
 import { graphEpoch, pageInventoryRev } from "./graphSession";
@@ -104,7 +104,7 @@ it("renames Foo to Foo/bar once from the app's rename dialog, which reopens the 
   vi.spyOn(backend(), "renamePage").mockResolvedValueOnce(fooReport);
   // As the page title's dialog does (Page.tsx): reopen the new name in its pane.
   expect(await renamePageOnDisk("Foo", "Foo/bar", { name: "Foo", pageKind: "page", path: "pages/Foo.md" }, undefined,
-    () => paneRouter("main").openPage("Foo/bar", "page"))).toBe("renamed");
+    () => paneRouter("main").openPageTarget({ name: "Foo/bar", pageKind: "page" }))).toBe("renamed");
   expectFooOnceMoved();
 });
 

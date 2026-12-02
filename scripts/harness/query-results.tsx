@@ -20,7 +20,7 @@ setDoc({ byId: Object.fromEntries(ids.map((id) => [id, {
   page: "Index", parent: null, children: [], collapsed: false,
 }])), pages: [{ name: "Index", kind: "page", title: "Index", preBlock: null, roots: ids,
   format: "md", readOnly: false, guide: false }], feed: ["Index"], loaded: true });
-current().openPage("Index");
+current().openPageTarget({ name: "Index", pageKind: "page" });
 const b = backend();
 b.parseQuery = async (text, _dialect, properties = []): Promise<ParsedQuery> => ({
   query: { anchor: "page", filter: { kind: "raw", text, diagnostic_kind: "not_applicable" },

@@ -19,8 +19,8 @@ afterEach(() => {
 // GH #1040 changes the Mac keyboard convention only.
 it("on an iPad reporting iPad, Option+Left in a text field goes Back, as before", () => {
   dispose = installKeybindings();
-  current().openPage("Earlier page", "page");
-  current().openPage("iPad keys", "page");
+  current().openPageTarget({ name: "Earlier page", pageKind: "page" });
+  current().openPageTarget({ name: "iPad keys", pageKind: "page" });
   const input = document.createElement("input");
   document.body.appendChild(input);
   input.focus();

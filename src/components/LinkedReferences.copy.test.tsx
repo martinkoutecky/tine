@@ -13,7 +13,7 @@ import { resetNearObserverForTests } from "../lazyObserve";
 import { exitPaneSelect } from "../paneSelect";
 import { resetReferenceSectionState } from "../referenceSectionState";
 import { initParser } from "../render/parse";
-import { mainPaneRouter, resetTabsToJournals } from "../router";
+import { mainPaneRouter, resetTabsToJournals } from "../navigation/router";
 import { openCommentThread } from "../tests/commentEntry";
 import { maybeEditorIn } from "../tests/editorDriver";
 import { backendReadsQueries, blockRunResult } from "../tests/queryReadingsTestkit";

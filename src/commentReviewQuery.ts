@@ -7,9 +7,8 @@
 // no graph write, no persisted record beyond the sidebar item.
 
 import { rightSidebar, setRightSidebar, setRightSidebarOpen, sidebarItemKey, setRightSidebarFocusRequest, type SidebarQuery } from "./ui";
-import { pageTargetFromRoute } from "./router";
+import { pageTargetFromRoute, current as currentRouter } from "./navigation";
 import type { PageKind } from "./types";
-import { current as currentRouter } from "./navigation";
 
 const quote = (text: string): string => `"${text.replace(/\\/g, "\\\\").replace(/"/g, "\\\"")}"`;
 

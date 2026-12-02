@@ -27,8 +27,9 @@
 // Surfaces that skipped either half showed browser autoscroll / PRIMARY-paste or plain-click-only behavior
 // instead of the contract.
 import { blockRef, node } from "../document";
-import { resolvePageTarget, type PageTarget, type PaneRouter, type Route } from "../router";
-import { focusedRouter, openRouteInOtherPane } from "../panes";
+import { resolvePageTarget, type PaneRouter } from "./router";
+import type { PageTarget, Route } from "../routeTypes";
+import { focusedRouter, openRouteInOtherPane } from "./panes";
 import { openBlockInSidebar, openPageInSidebar } from "../ui";
 import { refClickZoom } from "../copySettings";
 
@@ -130,4 +131,7 @@ function loadedBlock(id: string): OpenTarget | null {
 
 export { linkAuxClick, linkMouseDown, middleClickMouseDown, open, whereOf, type OpenTarget, type Where };
 /** The focused pane's router: the current window's, or `windowId`'s. */
-export { focusedRouter as current } from "../panes";
+export { focusedRouter as current } from "./panes";
+/** What the rest of the window reads from the router and the pane layout: routes, tabs, panes and their verbs. */
+export { type BlockTarget, type PaneRouter, type PaneSnapshot, type SerializedTab, type Tab, flushSession, installSessionPersistence, mainPaneRouter, makeQueryRoute, mintPdfViewId, pageTargetFromFeedPage, pageTargetFromRoute, pageTargetMatchesLoaded, resetTabsToJournals, resolvePageTarget, resolveRouteBlock, restoreSession, routeTitle, sameRoute, scheduleSessionSave } from "./router";
+export { type LayoutNode, adjustPaneSize, allPaneIds, closePane, createWindowLayout, currentLayoutWindowId, dropWindowLayout, feedPaneId, firstPaneId, focusPane, focusedPaneId, installWorkspaceWindowCloser, layoutHasMultiplePanes, layoutPaneIds, layoutRoot, layoutWindowIds, mainLayoutEpoch, mainRouter, moveActiveTabInDirection, moveTabToPane, moveTabToSeamSplit, moveTabToSplitPane, openPdf, openPdfNotes, openRouteInOtherPane, paneRouter, removePageTargetAcrossPanes, resetPaneLayoutToSingle, restorePaneLayout, revealOpenJournalsFeed, rewritePageTargetAcrossPanes, rewritePagesAcrossPanes, setSplitRatio, splitPane, splitPaneAtSeam, splitRootAtEdge, togglePaneMaximize, visibleLayoutNode, windowOfPane } from "./panes";

@@ -11,7 +11,7 @@ import { PageProps } from "./PageProps";
 import { PropertyRows } from "../render/PropertyRows";
 import { PageView } from "./Page";
 import { backend } from "../backend";
-import { mainPaneRouter } from "../router";
+import { mainPaneRouter } from "../navigation/router";
 
 beforeAll(() => initParser());
 afterEach(() => { closePageProps(); resetStore(); setGraphMeta(null); document.body.innerHTML = ""; });
@@ -69,7 +69,7 @@ it("filters a real page's pre-block using its own surface and graph config", asy
   const host = document.createElement("div");
   document.body.append(host);
   vi.spyOn(backend(), "getPage").mockResolvedValue(dto as PageRead);
-  mainPaneRouter.openPage("Properties", "page", { inPlace: true });
+  mainPaneRouter.openPageTarget({ name: "Properties", pageKind: "page" }, { inPlace: true });
   const dispose = render(() => <PageView />, host);
   try {
     await new Promise(resolve => setTimeout(resolve, 0));

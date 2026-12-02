@@ -161,7 +161,7 @@ async function loadHarness(
     }] }),
   }));
   vi.doMock("./assetCache", () => ({ clearAssetBlobCache: vi.fn() }));
-  vi.doMock("./router", () => ({
+  vi.doMock("./navigation/router", () => ({
     resetTabsToJournals,
     openPageTarget,
     openJournals: vi.fn(),
@@ -171,7 +171,7 @@ async function loadHarness(
     flushSession: vi.fn(async () => {}),
   }));
   const focused = { activeId: () => "tab", routeIntentRevision: () => 0, route: () => ({ kind: "journals" }), openPageTarget };
-  vi.doMock("./panes", () => ({ resetPaneLayoutToSingle: vi.fn(), removePageTargetAcrossPanes: vi.fn(), rewritePagesAcrossPanes: vi.fn(), focusedRouter: () => focused }));
+  vi.doMock("./navigation/panes", () => ({ resetPaneLayoutToSingle: vi.fn(), removePageTargetAcrossPanes: vi.fn(), rewritePagesAcrossPanes: vi.fn(), focusedRouter: () => focused }));
   vi.doMock("./journal", () => ({
     journalTitle: journal?.journalTitle ?? (() => "Jul 10th, 2026"),
     appNow: () => new Date(),
@@ -662,7 +662,7 @@ describe("default journal template graph bind", () => {
   it("still switches graph when the current session cannot be saved", async () => {
     const { loadGraphPath, api } = await loadHarness(null);
     await loadGraphPath(META.root);
-    const { flushSession } = await import("./router");
+    const { flushSession } = await import("./navigation/router");
     vi.mocked(flushSession).mockRejectedValueOnce(new Error("session disk full"));
     expect(await loadGraphPath("/tmp/another-graph")).not.toEqual({ kind: "aborted" });
     expect(api.loadGraph).toHaveBeenCalledTimes(2);

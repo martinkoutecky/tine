@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { paneRouter, resetPaneLayoutToSingle } from "../panes";
+import { paneRouter, resetPaneLayoutToSingle } from "../navigation/panes";
 import { resetStore } from "../document";
-import type { PaneSnapshot } from "../router";
+import type { PaneSnapshot } from "../navigation/router";
 import { SidebarTabs } from "./SidebarTabs";
 import { TabBar } from "./TabBar";
 import { contextMenu, setContextMenu } from "../ui";

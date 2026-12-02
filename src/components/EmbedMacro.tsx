@@ -26,8 +26,8 @@ import { readOr } from "../resourceRead";
 import { t } from "../i18n";
 import type { Span } from "../render/ast";
 import { blockRefTarget } from "../resolveBatch";
-import { PaneContext } from "../panes";
 import { open, whereOf, type OpenTarget } from "../navigation";
+import { PaneContext } from "../paneContext";
 import { editOccurrence, occurrenceEditable, removeOccurrence, createShownOccurrence, useOccurrenceOwner } from "../refOccurrence";
 
 /** `span` is the macro's UTF-8 position in its host block's raw text (`blockId`); with

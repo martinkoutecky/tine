@@ -24,7 +24,11 @@ import { browserPlatform } from "./browserPlatform";
 // listed command is remappable from config.edn.
 
 import { openSwitcher, closeSwitcher, openCommandPalette, openDevtools, toggleTheme, toggleSidebar, openSettings, toggleHelpPopup, toggleRightSidebar, toggleWideMode, toggleDocumentMode, toggleFocusMode, toggleDimInactiveBlocks, focusMode, exitFocusMode, carryDays, showBrackets, changeShowBrackets, openPdfExport, dismissMobileDrawer } from "./ui";
-import { current as currentRouter, open } from "./navigation";
+import {
+  current as currentRouter, open, pageTargetFromRoute, closePane, adjustPaneSize, focusPane, focusedPaneId,
+  layoutHasMultiplePanes, layoutPaneIds, layoutRoot, moveActiveTabInDirection, splitPane, splitPaneAtSeam,
+  splitRootAtEdge, togglePaneMaximize,
+} from "./navigation";
 import { pushToast } from "./toasts";
 import { msg, render, renderEnglish, type UiText, type Msg } from "./i18n";
 import { customCssDisabled, setCustomCssDisabled } from "./customCss";
@@ -36,9 +40,6 @@ import { zoomInOnTarget, zoomOutOneLevel } from "./zoomCommands";
 import { activeWindowId, MAIN_WINDOW_ID, onEachWindow, queryAllWindows } from "./windowRealm";
 import { DRAG_THRESHOLD_PX } from "./components/blockGestures";
 import { carryDaysBack } from "./carry";
-import {
-  pageTargetFromRoute,
-} from "./router";
 import { journalTitle, parseJournalTitle, appNow } from "./journal";
 import { undo, redo, pageVisibleOrder, visibleOrder, toggleUndoRedoMode, node as docNode, loadedPage } from "./document";
 import { hasSelection, selectionScope, clearSelection, singleSelectedId, selectBlock, paneSurface, installBindings, installDispatch, matchesCommand } from "./actions";
@@ -55,20 +56,6 @@ import { cellBlockId, handleCellSelectionKey, handleSheetPasteEvent } from "./sh
 import { enterGridEdit, openGridTarget } from "./sheet/gridEditMove";
 import { containingGridCell } from "./sheet/gridNeighbour";
 import { decodeNavIntent } from "./navProtocol";
-import {
-  closePane,
-  adjustPaneSize,
-  focusPane,
-  focusedPaneId,
-  layoutHasMultiplePanes,
-  layoutPaneIds,
-  layoutRoot,
-  moveActiveTabInDirection,
-  splitPane,
-  splitPaneAtSeam,
-  splitRootAtEdge,
-  togglePaneMaximize,
-} from "./panes";
 import {
   enterPaneSelect,
   exitPaneSelect,

@@ -37,7 +37,7 @@ try {
   await page.locator("[data-search-trigger]").waitFor({ timeout: 60000 });
   await page.waitForLoadState("networkidle");
   await page.evaluate(() => document.fonts.ready);
-  await page.evaluate(async () => { (await import("/src/router.ts")).openPage("Tine"); });
+  await page.evaluate(async () => { (await import("/src/navigation/router.ts")).openPage("Tine"); });
   const visible = () => {
     const bar = document.querySelector("header.topbar");
     const rect = bar.getBoundingClientRect();
@@ -67,7 +67,7 @@ try {
     await page.reload();
     await page.locator("[data-search-trigger]").waitFor();
     await page.waitForLoadState("networkidle");
-    await page.evaluate(async () => { (await import("/src/router.ts")).openPage("Tine"); });
+    await page.evaluate(async () => { (await import("/src/navigation/router.ts")).openPage("Tine"); });
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     results.push({ width, windowControls: true, ...await page.evaluate(visible) });
   }
@@ -75,7 +75,7 @@ try {
   await page.reload();
   await page.locator("[data-search-trigger]").waitFor();
   await page.waitForLoadState("networkidle");
-  await page.evaluate(async () => { (await import("/src/router.ts")).openPage("Tine"); });
+  await page.evaluate(async () => { (await import("/src/navigation/router.ts")).openPage("Tine"); });
   writeFileSync(`${out}/${baseline ? "before" : "after"}-default.json`, JSON.stringify(results, null, 2));
   if (!baseline) {
     assert.deepEqual(results, JSON.parse(readFileSync(`${out}/before-default.json`, "utf8")), "default bar changed");

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { PageEntry } from "./types";
 import { arrangeAllPages, DEFAULT_SORT, formatPageDay, formatUpdated, listablePages, nextSort, visibleRange } from "./allPagesList";
 import { parsePersistedSession } from "./session";
-import { routeTitle, sameRoute } from "./router";
+import { routeTitle, sameRoute } from "./navigation/router";
 
 // GH #335: the list logic of the All Pages view. Pure: no backend, no DOM.
 

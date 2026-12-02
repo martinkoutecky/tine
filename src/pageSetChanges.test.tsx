@@ -4,8 +4,8 @@ import { backend, type GraphAnswersChange, type GraphChange } from "./backend";
 import { allPageNames, allPages, installPageIndex, resetPageIndex } from "./pageIndex";
 import { applyGraphChange, applyGraphChangesBulk, resetStore } from "./document";
 import { bumpGraphEpoch } from "./graphSession";
-import { resetTabsToJournals } from "./router";
-import type { PaneRouter } from "./router";
+import { resetTabsToJournals } from "./navigation/router";
+import type { PaneRouter } from "./navigation/router";
 import type { PageInventoryEntry } from "./types";
 import { AllPages } from "./components/AllPages";
 

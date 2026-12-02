@@ -21,7 +21,7 @@ import { PageConflictResolution } from "./ConflictResolution";
 import { conflictQueue, setConflictInventory } from "../conflictQueue";
 import { setJournalConflicts } from "../ui";
 import { ConflictOverview } from "./ConflictOverview";
-import type { PaneRouter } from "../router";
+import type { PaneRouter } from "../navigation/router";
 import { resetStore } from "../document";
 import { resolutionPublication } from "./ownPublication.test.support";
 

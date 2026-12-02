@@ -2,12 +2,11 @@ import { msg, t, render, type Msg } from "../i18n";
 import { For, Show, onCleanup, onMount, type JSX } from "solid-js";
 import { backend } from "../backend";
 import { bindingOwner, readOwned, writeOwned } from "../owned";
-import type { PaneRouter } from "../router";
+import { type PaneRouter, open as openAt } from "../navigation";
 import { pushToast } from "../toasts";
 import { errorFamily } from "../errorFamily";
 import type { ConflictObject, ConflictSource, SyncConflict } from "../types";
 import { conflictQueue, refreshSyncConflicts, syncConflicts } from "../ui";
-import { open as openAt } from "../navigation";
 import { liveConflictObjects, pendingConflictCount } from "../liveConflicts";
 
 // Concord overview (og 8c): every page that needs a decision, in one place,

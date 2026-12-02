@@ -16,7 +16,7 @@ import { RightSidebar } from "./RightSidebar";
 import { clearAssetBlobCache } from "../assetCache";
 import { refreshAsset } from "../assetCache";
 import { PageView } from "./Page";
-import { mainPaneRouter } from "../router";
+import { mainPaneRouter } from "../navigation/router";
 
 // GH #346: a page's `icon::` shows wherever OG shows it. OG (og-1.0.0
 // src/main/frontend): page title (components/page.cljs:357), All pages table

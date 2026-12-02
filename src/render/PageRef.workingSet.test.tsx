@@ -32,7 +32,7 @@ it("updates a mounted alternate-date link after the canonical day's alias owner 
     expect(anchor.hasAttribute("data-missing-page")).toBe(true);
     expect(patchPageIndex(2n, { keys: ["oct 23rd, 2026"], entries: [day("Beta")] })).toEqual({ aliases: true });
     expect(anchor.hasAttribute("data-missing-page")).toBe(false);
-    current().openPage("Before");
+    current().openPageTarget({ name: "Before", pageKind: "page" });
     anchor.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
     expect(current().route()).toMatchObject({ kind: "page", name: "Beta" });
   } finally {

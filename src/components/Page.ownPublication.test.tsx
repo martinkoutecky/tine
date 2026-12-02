@@ -4,7 +4,7 @@ import { backend } from "../backend";
 import { setGraphMeta } from "../graphSession";
 import { applyGraphChangesBulk, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
-import { mainPaneRouter, resetTabsToJournals } from "../router";
+import { mainPaneRouter, resetTabsToJournals } from "../navigation/router";
 import { setConflictPolicyAlwaysAsk } from "../conflictPolicy";
 import { PageView } from "./Page";
 import "../App"; // Use the application's removal/navigation/feed handler.
@@ -12,7 +12,8 @@ import { localDayKey } from "../journal";
 import { setChangeSummaryBaseline } from "../changeSummary";
 import { Settings } from "./Settings";
 import { openSettings, closeSettings, setJournalConflicts, openPageContextMenu, closeContextMenu } from "../ui";
-import { PaneContext, paneRouter, splitPane, resetPaneLayoutToSingle } from "../panes";
+import { paneRouter, splitPane, resetPaneLayoutToSingle } from "../navigation/panes";
+import { PaneContext } from "../paneContext";
 import { ContextMenu } from "./ContextMenu";
 import { setConflictInventory } from "../conflictQueue";
 import type { PageRead, ConflictObject, SyncConflictDiff } from "../types";
@@ -38,7 +39,7 @@ it.each(["title", "menu", "split", "moved"] as const)("%s rename preserves the r
   vi.spyOn(backend(), "renameOffer").mockResolvedValue({ kind: "rename" });
   vi.spyOn(backend(), "renamePage").mockImplementation(async () => {
     moved = true;
-    if (entry === "moved") router.openPage("Elsewhere", "page");
+    if (entry === "moved") router.openPageTarget({ name: "Elsewhere", pageKind: "page" });
     await applyGraphChangesBulk({ changes: [], answers: { rev: "1", inventoryChanged: true, blockRefCounts: {},
       summary: { rev: "1", pages: ["alpha", "gamma"], blocks: [], linksTo: [], props: {}, inventoryChanged: true, full: false } } });
     return { outcome: "renamed", renamed: [{ from: "Alpha", to: "Gamma", path: before.id }], touched: [{ path: before.id!, moved: true }] };
@@ -46,7 +47,7 @@ it.each(["title", "menu", "split", "moved"] as const)("%s rename preserves the r
   loadSingle(before);
   const paneId = entry === "split" ? splitPane("main", "row")! : "main";
   const router = paneRouter(paneId);
-  router.openPage("Alpha", "page");
+  router.openPageTarget({ name: "Alpha", pageKind: "page" });
   const root = document.createElement("div"); document.body.append(root);
   const dispose = render(() => <PaneContext.Provider value={{ paneId, router }}><PageView /><ContextMenu /></PaneContext.Provider>, root);
   try {
@@ -150,7 +151,7 @@ it.each(["Settings Merge", "duplicate-journal", "sync-copy", "vcs-markers"] as c
   vi.spyOn(backend(), "getPage").mockImplementation(async () => disk);
   vi.spyOn(backend(), "getPageByPath").mockImplementation(async () => disk);
   loadSingle(before);
-  mainPaneRouter.openPage(before.name, "journal", { inPlace: true });
+  mainPaneRouter.openPageTarget({ name: before.name, pageKind: "journal" }, { inPlace: true });
   const root = document.createElement("div"); document.body.append(root);
   const dispose = render(() => <><PageView /><Settings /></>, root);
   try {

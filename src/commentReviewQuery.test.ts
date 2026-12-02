@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { buildPersistedSession, parsePersistedSession } from "./session";
-import { resetPaneLayoutToSingle } from "./panes";
+import { resetPaneLayoutToSingle } from "./navigation/panes";
 import { resetWorkspacesForTest } from "./workspaces";
 import { applySidebarSession, rightSidebar, rightSidebarOpen, setRightSidebar, sidebarItemKey, type SidebarItem, type SidebarQuery } from "./ui";
 import { openCommentReviewInSidebar, openThreadsQuery, setCommentReviewAuthor } from "./commentReviewQuery";

@@ -96,7 +96,7 @@ try {
         await page.locator("textarea.block-editor").waitFor({ state: "detached" });
       }
       await link.tap();
-      await page.waitForFunction(async () => (await import("/src/router.ts")).route().name === "Tine");
+      await page.waitForFunction(async () => (await import("/src/navigation/router.ts")).route().name === "Tine");
       // A 320px top bar (292px of content) folds Back/Forward into its "..." menu,
       // as stable does (GH #205); every wider width keeps them inline.
       const navTap = async (title, action) => {
@@ -106,9 +106,9 @@ try {
         await page.locator(`[data-topbar-overflow-action="${action}"]`).tap();
       };
       await navTap("Go back", "back");
-      await page.waitForFunction(async () => (await import("/src/router.ts")).route().kind === "journals");
+      await page.waitForFunction(async () => (await import("/src/navigation/router.ts")).route().kind === "journals");
       await navTap("Go forward", "forward");
-      await page.waitForFunction(async () => (await import("/src/router.ts")).route().name === "Tine");
+      await page.waitForFunction(async () => (await import("/src/navigation/router.ts")).route().name === "Tine");
       await page.locator(`${navRoot} [title="Toggle sidebar (t l)"]`).tap();
       await page.locator('[data-mobile-drawer-panel="left"]').waitFor();
       await page.keyboard.press("Escape");
@@ -197,12 +197,12 @@ try {
       await page.screenshot({ path: `${out}/${label}-editing-toolbar-navigation.png` });
       await page.keyboard.type(" SHOT598");
       await group.locator('[title="Go back"]').tap();
-      await page.waitForFunction(async () => (await import("/src/router.ts")).route().kind === "journals");
+      await page.waitForFunction(async () => (await import("/src/navigation/router.ts")).route().kind === "journals");
       assert.equal(await page.locator("textarea.block-editor").count(), 0, `${label}: the edit ended`);
       await ime(false);
       await page.setViewportSize({ width, height });
       await page.locator(".mobile-navigation-toolbar [title=\"Go forward\"]").tap();
-      await page.waitForFunction(async () => (await import("/src/router.ts")).route().name === "Tine");
+      await page.waitForFunction(async () => (await import("/src/navigation/router.ts")).route().name === "Tine");
       await page.locator(".main-content .ls-block .block-content").filter({ hasText: "SHOT598", visible: true }).first().waitFor();
       console.log(`${label}: the editing toolbar carries the navigation group; Back saved the typed text and left the edit`);
     }

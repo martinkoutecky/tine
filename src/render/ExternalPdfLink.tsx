@@ -2,7 +2,7 @@ import { backend } from "../backend";
 import { withFileConsent } from "../fileConsent";
 import { t } from "../i18n";
 import { bindingOwner } from "../owned";
-import { openPdf } from "../panes";
+import { openPdf } from "../navigation";
 import type { SpanDomAttrs } from "./spans";
 
 /** Only this host-generated handler can authorize the outside-file source.

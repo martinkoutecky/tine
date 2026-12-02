@@ -31,7 +31,7 @@ import { fullChangeKeyFlushCount } from "./changeKeys";
 import { toasts, setToasts } from "./toasts";
 import { journalTitle } from "./journal";
 import type { BlockDto, PageDto, PageRead } from "./types";
-import { resetPaneLayoutToSingle } from "./panes";
+import { resetPaneLayoutToSingle } from "./navigation/panes";
 
 /** Bind the window over an in-memory disk holding `initial` (by path): an
  *  Open reads it, a current submit or move writes it (recorded in `writes`), a

@@ -2069,7 +2069,7 @@ impl Store {
             let doc = self.parse_page(&path, &entry, false)?;
             return self.page_read(id, doc, PageReadSource::Disk);
         }
-        let (_writer, before_generation, id, path) = self.ready_page_writer(id)?;
+        let (_writer, before, id, path) = self.ready_page_writer(id)?;
         if let Some((doc, source)) = self.held_page(&path)? {
             return self.page_read(id, doc, source);
         }
@@ -2080,7 +2080,7 @@ impl Store {
             self.parse_page(&path, &entry, canonical)?,
             PageReadSource::Disk,
         )?;
-        if self.graph.cache_generation() != before_generation
+        if self.graph.moved_since(before)
             && !matches!(*self.load.status.lock().unwrap(), LoadStatus::Failed(_))
         {
             self.publish_observed(&read, &path, entry);

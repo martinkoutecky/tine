@@ -1,6 +1,5 @@
 import { pageRoots, setCollapsedTrees } from "./document";
-import { current as currentRouter } from "./navigation";
-import { resolveRouteBlock } from "./router";
+import { current as currentRouter, resolveRouteBlock } from "./navigation";
 import { appNow, journalTitle } from "./journal";
 
 function currentRoots(): string[] {

@@ -4,14 +4,14 @@ import { backend } from "../backend";
 import { authorizeExternalPdf, takeExternalPdfSource } from "../externalPdfSource";
 import { invalidateBinding } from "../binding";
 import { activatePdfOwnership, resetPdfOwnershipForTest } from "../pdfOwnership";
-import { makePdfRoute } from "../router";
+import { makePdfRoute } from "../navigation/router";
 import { loadLocale, showLocale } from "../i18n";
 import { PdfViewer } from "./PdfViewer";
 import { KeyedPdfViewer } from "./KeyedPdfViewer";
 import { pdfHighlightSessionCount } from "./pdfHighlightState";
 import { InlineText } from "../render/inline";
 import { initParser } from "../render/parse";
-import * as panes from "../panes";
+import * as panes from "../navigation/panes";
 import { graphMeta, setGraphMeta } from "../graphSession";
 
 const getDocument = vi.hoisted(() => vi.fn());

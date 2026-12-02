@@ -3,7 +3,7 @@ import { render } from "solid-js/web";
 import { InlineText } from "./inline";
 import { initParser } from "./parse";
 import { backend } from "../backend";
-import * as panes from "../panes";
+import * as panes from "../navigation/panes";
 import { resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { PageView } from "../components/Page";

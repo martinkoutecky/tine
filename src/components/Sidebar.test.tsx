@@ -6,11 +6,12 @@ import { setToasts, toasts, toUiText } from "../toasts";
 import { renderEnglish } from "../i18n";
 import { GraphSwitcher, Sidebar } from "./Sidebar";
 import { current as currentRouter, open } from "../navigation";
-import { mainPaneRouter, resetTabsToJournals, tabRoute, type Route } from "../router";
+import { mainPaneRouter, resetTabsToJournals, tabRoute } from "../navigation/router";
+import type { Route } from "../routeTypes";
 import { appNow, journalTitle } from "../journal";
 import { runGlobalCommand } from "../keybindings";
 import { readFileSync } from "node:fs";
-import { focusedPaneId, layoutPaneIds, paneRouter, resetPaneLayoutToSingle, restorePaneLayout } from "../panes";
+import { focusedPaneId, layoutPaneIds, paneRouter, resetPaneLayoutToSingle, restorePaneLayout } from "../navigation/panes";
 
 const viewport = vi.hoisted(() => ({ singlePane: false }));
 vi.mock("../viewportClass", async (importOriginal) => ({
@@ -21,7 +22,7 @@ vi.mock("../viewportClass", async (importOriginal) => ({
 it("GH #926: the named close icon shares the graph picker row and first-level rows share a casing class", () => {
   setFavorites([{ name: "Tine", kind: "page" }]);
   setRecentPages([{ name: "Tine", kind: "page" }]);
-  mainPaneRouter.openPage("Project", "page", { inPlace: false });
+  mainPaneRouter.openPageTarget({ name: "Project", pageKind: "page" }, { inPlace: false });
   open({ name: "Second project", pageKind: "page" }, "background");
   const close = vi.fn();
   const host = document.body.appendChild(document.createElement("div"));
@@ -43,7 +44,7 @@ it("GH #926: the named close icon shares the graph picker row and first-level ro
 });
 
 it("GH #740: Shift-click the top-left Journals entry keeps the main page and opens today in the right sidebar", () => {
-  mainPaneRouter.openPage("Project", "page", { inPlace: true });
+  mainPaneRouter.openPageTarget({ name: "Project", pageKind: "page" }, { inPlace: true });
   const before = currentRouter().route();
   const completed = vi.fn();
   const root = document.body.appendChild(document.createElement("div"));
@@ -60,7 +61,7 @@ it("GH #740: Shift-click the top-left Journals entry keeps the main page and ope
     expect(currentRouter().route()).toMatchObject({ kind: "journals" });
     expect(completed).toHaveBeenCalledOnce();
 
-    mainPaneRouter.openPage("Project", "page", { inPlace: true });
+    mainPaneRouter.openPageTarget({ name: "Project", pageKind: "page" }, { inPlace: true });
     expect(runGlobalCommand("go/journals")).toBe(true);
     expect(currentRouter().route()).toMatchObject({ kind: "journals" });
   } finally { dispose(); }

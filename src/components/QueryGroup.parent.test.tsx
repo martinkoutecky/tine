@@ -9,7 +9,7 @@ import { adoptResults, captureResultsTicket } from "../queryResultsEpoch";
 import type { BlockDto, PageDto, RefGroup } from "../types";
 import { QueryGroups } from "./QueryGroup";
 import { LiveRefGroup } from "./LiveRefGroup";
-import { mainPaneRouter } from "../router";
+import { mainPaneRouter } from "../navigation/router";
 import { expectOrderedIn } from "../testOrder.test.support";
 import { current } from "../navigation";
 
@@ -123,7 +123,7 @@ describe("query results group matches by parent (GH #619 item 1)", () => {
       const crumb = after.root.querySelector(".ref-breadcrumb")!;
       expect(crumb.textContent).not.toContain("**");
       expect(crumb.querySelector(".page-ref")?.textContent).toContain("Work");
-      mainPaneRouter.openPage("Tasks", "page");
+      mainPaneRouter.openPageTarget({ name: "Tasks", pageKind: "page" });
       (crumb.querySelector(".page-ref") as HTMLElement).click();
       expect(current().route()).toMatchObject({ name: "Work", kind: "page" });
       expect(after.root.querySelector('[data-block-id="queue"]')).toBeNull();

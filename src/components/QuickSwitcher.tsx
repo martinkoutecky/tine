@@ -8,14 +8,15 @@ import { bindingIdentity, captureBinding } from "../binding";
 import { bindingOwner, graphOwner, latestOwner, readOwned, writeOwned, type Owned } from "../owned";
 import { coalescedRead } from "../coalescedRead";
 import { switcherOpen, closeSwitcher, switcherMode, switcherEmbryo, switcherPrefill, switcherPluginBlock, recentPages, isFavorite, openPageContextMenu } from "../ui";
-import { current as currentRouter, open, type OpenTarget } from "../navigation";
+import {
+  current as currentRouter, open, type OpenTarget, closePane, focusPane, layoutPaneIds, paneRouter,
+} from "../navigation";
+import type { PageTarget } from "../routeTypes";
 import { createLongPress } from "../render/longPress";
 import { shouldOpenTextContextMenu } from "../contextMenuPolicy";
 import { graphMeta } from "../graphSession";
 import { pushToast } from "../toasts";
-import { type PageTarget } from "../router";
 import { paletteCommands } from "../keybindings";
-import { closePane, focusPane, layoutPaneIds, paneRouter } from "../panes";
 import { fuzzyScore } from "../editor/autocomplete";
 import { SEARCH_SYNTAX } from "../query";
 import { EmojiText } from "../render/emoji";

@@ -14,7 +14,7 @@ import { urlDest } from "./urlDest";
 import { filePathUrl, resolvedFilePath } from "./relativeFileLink";
 import type { Inline } from "./ast";
 import { backend } from "../backend";
-import * as panes from "../panes";
+import * as panes from "../navigation/panes";
 import * as outbound from "../components/ExternalLink";
 import * as assetCache from "../assetCache";
 import { setGraphMeta } from "../graphSession";

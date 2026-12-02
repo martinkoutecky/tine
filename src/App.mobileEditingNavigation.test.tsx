@@ -19,8 +19,8 @@ import { initParser } from "./render/parse";
 import { pageByName, resetStore } from "./document";
 import { endEdit, editingId, startEditing } from "./editorController";
 import { bindTestHost, submittedPages } from "./document/host/wiring.test.support";
-import { resetPaneLayoutToSingle } from "./panes";
-import { mainPaneRouter } from "./router";
+import { resetPaneLayoutToSingle } from "./navigation/panes";
+import { mainPaneRouter } from "./navigation/router";
 import { resetMobileNavigationAtBottomForTests } from "./navSettings";
 import { firstLoadDone, setFirstLoadDone } from "./graphSession";
 import { current } from "./navigation";
@@ -98,7 +98,7 @@ async function openTine(bottom: boolean) {
   // rendering the unrelated journal feed is not a toolbar prerequisite.
   await until(host, () => firstLoadDone() ? true : null);
   resetMobileNavigationAtBottomForTests(bottom);
-  mainPaneRouter.openPage("Tine", "page");
+  mainPaneRouter.openPageTarget({ name: "Tine", pageKind: "page" });
   expect(current().route()).toMatchObject({ kind: "page", name: "Tine" });
   const id = await until(host, () => {
     const first = pageByName("Tine")?.roots[0];

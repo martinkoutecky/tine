@@ -108,14 +108,14 @@ impl PagePlan<'_> {
             (from.as_str().to_owned(), Some(bytes.to_vec())),
             (to.as_str().to_owned(), None),
         ]);
-        let starting = self.store.graph.cache_generation();
+        let starting = self.store.graph.model_mark();
         let publication =
             self.publish_final_files(&[plan], &[], &before, false, &mut Rollback::default(), &[]);
-        if publication.changed_any && self.store.graph.cache_generation() == starting {
+        if publication.changed_any {
             let root = &self.store.graph.root;
-            self.store
-                .graph
-                .transaction_bump_generation(&[&root.join(from.as_str()), &root.join(to.as_str())]);
+            self.store.graph.publication_moved(starting, || {
+                vec![root.join(from.as_str()), root.join(to.as_str())]
+            });
         }
         self.store
             .publish_own(publication.published_own, publication.observations);
@@ -442,7 +442,7 @@ impl PagePlan<'_> {
                 parsed: None,
             };
             let before = BTreeMap::from([(id.as_str().to_owned(), None)]);
-            let starting = self.store.graph.cache_generation();
+            let starting = self.store.graph.model_mark();
             let publication = self.publish_final_files(
                 &[plan],
                 &[],
@@ -451,8 +451,10 @@ impl PagePlan<'_> {
                 &mut Rollback::default(),
                 &[],
             );
-            if publication.changed_any && self.store.graph.cache_generation() == starting {
-                self.store.graph.transaction_bump_generation(&[dst]);
+            if publication.changed_any {
+                self.store
+                    .graph
+                    .publication_moved(starting, || vec![dst.to_path_buf()]);
             }
             self.store
                 .publish_own(publication.published_own, publication.observations);

@@ -3,7 +3,7 @@ import { render } from "solid-js/web";
 import { App } from "./App";
 import "./session";
 import { installWorkspaceWindowSession } from "./session";
-import { restoreSession } from "./router";
+import { restoreSession } from "./navigation";
 import { initParser } from "./render/parse";
 import { applyTheme, applyAccent } from "./ui";
 import { pushToast } from "./toasts";

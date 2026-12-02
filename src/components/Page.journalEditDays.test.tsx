@@ -4,7 +4,7 @@ import { PageView, reloadJournalsFeedFromStart } from "./Page";
 import { backend } from "../backend";
 import { initParser } from "../render/parse";
 import { resetStore } from "../document";
-import { resetTabsToJournals } from "../router";
+import { resetTabsToJournals } from "../navigation/router";
 import { currentDayKey, journalTitle, localDayKey } from "../journal";
 import { bumpDataRev, graphEpoch, setGraphMeta } from "../graphSession";
 import { applyChangeSummary } from "../changeSummary";
