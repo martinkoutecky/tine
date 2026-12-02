@@ -8,7 +8,7 @@ import { For, Show, createResource, createSignal, type JSX } from "solid-js";
 import { resolveBlockBatched, blockRefTarget } from "../resolveBatch";
 import { changed } from "../changeKeys";
 import { readOr } from "../resourceRead";
-import { visibleBody } from "../render/block";
+import { visibleBlockExcerpt } from "../render/block";
 import { formatForPage } from "../document";
 import { openBlockRefContextMenu } from "../ui";
 import { current, linkAuxClick, linkMouseDown, open as openAt, whereOf, type Where } from "../navigation";
@@ -103,7 +103,7 @@ export function SidebarFavorites(props: {
             </div>
           );
           const kind = row.node.kind ?? itemKind(name ?? "");
-          const title = () => row.node.blockId ? (source()?.blocks[0] ? visibleBody(source()!.blocks[0].raw, formatForPage(source()!.page)).join(" ") : row.node.blockId) : name!;
+          const title = () => row.node.blockId ? (source()?.blocks[0] ? visibleBlockExcerpt(source()!.blocks[0].raw, formatForPage(source()!.page)) : row.node.blockId) : name!;
           const open = (where: Exclude<Where, "tab"> | "context", point?: { x: number; y: number }) => {
             if (!row.node.blockId) { props.open(name!, kind, where, point); return; }
             const group = source();

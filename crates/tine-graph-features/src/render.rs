@@ -749,7 +749,7 @@ fn url_dest(url: &Url) -> String {
 }
 
 /// Flatten an inline run to plain SEARCH text (mirrors lsdoc's `flatten_text` / the
-/// frontend `astText`): keep plain/code text, emphasis children, `#tag`, page-ref names,
+/// frontend `inlineLabel`): keep plain/code text, emphasis children, `#tag`, page-ref names,
 /// link labels; drop block-ref uuids, timestamps, macros, breaks (noise in an index).
 fn flatten_inlines(inlines: &[Inline], out: &mut String) {
     for s in inlines {

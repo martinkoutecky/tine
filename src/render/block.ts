@@ -3,7 +3,7 @@
 
 import type { Format } from "./ast";
 import { MARKERS, headerTokens } from "../markers";
-import { acceptedPropertyLine, pagePropertyEntries } from "../text";
+import { acceptedPropertyLine, pagePropertyEntries, splitProps, type HidePolicy } from "../text";
 import { blockRegions, parserReady } from "./parse";
 import { utf8ToUtf16Cursor } from "./utf16Cursor";
 import {
@@ -130,6 +130,23 @@ export function visibleBody(raw: string, format: Format): string[] {
   if (heading) lines[0] = lines[0].slice(heading[1].length + 1);
   while (lines.length > 1 && lines[0].trim() === "") lines.shift();
   return lines;
+}
+
+/** First nonblank authored line after applying the supplied property policy. */
+export function firstBlockSourceLine(raw: string, format: Format, hide: HidePolicy): string {
+  return splitProps(raw, hide, format).visible.trimStart().split("\n", 1)[0].trimEnd();
+}
+
+/** First visible body line, retaining inline markup. With no source format,
+ * keep the supplied text. Formats one block body. */
+export function visibleBlockLine(raw: string, format: Format | null | undefined): string {
+  return format ? visibleBody(raw, format)[0] : raw;
+}
+
+/** Visible body joined for single-line displays, retaining inline markup.
+ * With no source format, keep the supplied text. Formats one block body. */
+export function visibleBlockExcerpt(raw: string, format: Format | null | undefined): string {
+  return format ? visibleBody(raw, format).join(" ") : raw;
 }
 
 /** Whether `raw` can hold anything the block regions would remove: more than one

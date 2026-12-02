@@ -1,6 +1,6 @@
 import { formatForBlock, sourceFormatForPage } from "../document";
 import { facetsFromDto, facetsOf, type Facets } from "../render/facets";
-import { isRenderHiddenProp, visibleBody } from "../render/block";
+import { isRenderHiddenProp, visibleBlockExcerpt } from "../render/block";
 import { liveFormulaRowNode, type FormulaEvalRow } from "./formulaEval";
 import type { FieldId } from "./fields";
 import { createMemo, mapArray, type Accessor } from "solid-js";
@@ -88,7 +88,6 @@ export function rowRaw(row: FormulaEvalRow): string {
 
 /** A table row's title cell text; an empty title over children reads as an em dash. */
 export function tableRowTitle(row: FormulaEvalRow, format = sourceFormatForPage(row.page, row.kind, row.path, row.format) ?? null): string {
-  const raw = rowRaw(row);
-  const title = format ? visibleBody(raw, format).join(" ") : raw;
+  const title = visibleBlockExcerpt(rowRaw(row), format);
   return title.trim() === "" && (liveFormulaRowNode(row, "mount")?.children.length ?? row.dto?.children.length ?? 0) > 0 ? "—" : title;
 }
