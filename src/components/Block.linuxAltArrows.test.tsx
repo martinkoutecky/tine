@@ -40,8 +40,8 @@ describe.each<EditorKind>(["textarea", "cm6"])("Linux block editor (%s)", kind =
     loadSingle({ name: "Linux keys", kind: "page", title: "Linux keys", pre_block: null, blocks: [
       { id: ID, raw: "alpha beta", collapsed: false, children: [] },
     ] });
-    current().openPage("Earlier page", "page");
-    current().openPage("Linux keys", "page");
+    current().openPageTarget({ name: "Earlier page", pageKind: "page" });
+    current().openPageTarget({ name: "Linux keys", pageKind: "page" });
     startEditing(ID, 6);
     const root = document.createElement("div");
     document.body.appendChild(root);

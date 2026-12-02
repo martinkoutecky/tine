@@ -37,7 +37,7 @@ import { AllPages, hiddenFromAllPages } from "./components/AllPages";
 import { allPages } from "./pages";
 import { backlinkCountsByRow, countKey } from "./allPagesList";
 import { LinkedReferences } from "./components/LinkedReferences";
-import type { PaneRouter } from "./router";
+import type { PaneRouter } from "./navigation/router";
 import type { PageInventoryEntry, RefGroup } from "./types";
 
 vi.mock("./components/LiveRefGroup", () => ({ LiveRefGroup: () => <div class="test-ref-group" /> }));

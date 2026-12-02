@@ -97,7 +97,7 @@ describe("I-20/I-9: a block-ref follow is owned by the surface that asked", () =
     const openAt = vi.spyOn(navigation, "open").mockImplementation(() => {});
     expect(followLinkUnderCaret({ read: read(`x ((${uuid}))`, 3) })).toBe(true);
     await vi.waitFor(() => expect(finish).toBeTypeOf("function"));
-    currentRouter().openPage("Elsewhere");
+    currentRouter().openPageTarget({ name: "Elsewhere", pageKind: "page" });
     finish([{ page: "Owner", kind: "page", blocks: [] }] as never);
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(openAt).not.toHaveBeenCalled();

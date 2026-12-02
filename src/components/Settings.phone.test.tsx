@@ -4,7 +4,7 @@ import { Settings } from "./Settings";
 import { PageView } from "./Page";
 import { backend } from "../backend";
 import { closeSettings, openSettings, settingsOpen } from "../ui";
-import { mainPaneRouter, resetTabsToJournals } from "../router";
+import { mainPaneRouter, resetTabsToJournals } from "../navigation/router";
 import { resetStore } from "../document";
 import { installEdgeSwipe } from "../edgeSwipe";
 import { dismissTopTransient } from "../transientLayers";

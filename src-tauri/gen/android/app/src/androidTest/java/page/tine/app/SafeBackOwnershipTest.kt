@@ -55,7 +55,7 @@ class SafeBackOwnershipTest {
     val document = awaitAppDocument(scenario)
 
     // Exactly what the production mobile router does on every navigation
-    // (pushMobileHistoryEntry, src/router.ts). Deliberately not a loadUrl:
+    // (pushMobileHistoryEntry, src/navigation/router.ts). Deliberately not a loadUrl:
     // Tine is an SPA and never performs a second real navigation, so proving
     // ownership behind a loadUrl would prove it under conditions that never
     // occur on Martin's phone.

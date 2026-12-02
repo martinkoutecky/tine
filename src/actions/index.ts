@@ -39,9 +39,11 @@
  * Which command a key names: `installBindings(commands, overrides)` replaces the binding table and returns the global
  * dispatch list; `matchesCommand(e, id)` and `editorCommandFor(e)` match a key event against it (single chords),
  * `eventToBindingString` names an event as a binding, `shortcutBindingsConflict` compares two bindings, and
- * `isTabLikeEvent`, `isPermittedTabGesture` and `isWebviewReloadChord` classify an event. `eventToChord`, `chordEq`,
- * `isModifierKey`, `trackSuperKey` and `releaseSuperKey` serve the dispatcher's ladder in src/keybindings.ts until
- * that ladder joins this module. */
+ * `isTabLikeEvent`, `isPermittedTabGesture` and `isWebviewReloadChord` classify an event.
+ *
+ * Which handler a key or a paste goes to: `installDispatch(commands, overrides, shell)` registers the ladder on
+ * every window, with the handlers of the layers above this module handed in; `setKeybindingsSuspended` pauses
+ * it while Settings records a binding. */
 export { ownSelectionSurface, selectionScope, selectedIds, singleSelectedId, isSelected, selectBlock, clearSelection,
   extendSelectionTo, hasSelection, blankOutlineSelection, selectionClaim, moveSelection, selectBlockSubtree,
   expandBlockSelection, topSelected, selectionMarkdown, type OutlineSelectionTarget } from "./selection";
@@ -50,5 +52,5 @@ export { cycleSelectionTasks, indentSelection, outdentSelection, deleteSelection
 export { cellSel, outlinedGridSelectionId, replaceCellSelection, clearCellSelection, resetCellSelection } from "./cellSelection";
 export { cellOwner, cellIsSelected, cellIsInLegacyRange, cellIsInRange } from "./cellSelection";
 export { installBindings, matchesCommand, editorCommandFor, eventToBindingString, shortcutBindingsConflict, isTabLikeEvent,
-  isPermittedTabGesture, isWebviewReloadChord, eventToChord, chordEq, isModifierKey, trackSuperKey, releaseSuperKey,
-  type Chord } from "./keys";
+  isPermittedTabGesture, isWebviewReloadChord } from "./keys";
+export { installDispatch, setKeybindingsSuspended } from "./dispatch";

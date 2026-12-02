@@ -1,7 +1,7 @@
 import { Show, type JSX } from "solid-js";
 import { backend } from "../backend";
 import { graphOwner, readOwned } from "../owned";
-import { makeQueryRoute } from "../router";
+import { makeQueryRoute, open } from "../navigation";
 import { sourcePrintDialect, type ParsedQuery } from "../query";
 import type { PageEntry, RefGroup, QueryPublicationRequest } from "../types";
 import { openQueryExport } from "../ui";
@@ -12,7 +12,6 @@ import { ShareIcon } from "./ShareIcon";
 import { openQueryResultsCopy } from "./queryResultsCopy";
 import { queryResultsHaveCollapsed } from "./QueryCollapse";
 import { QuickShareExportActions } from "./QuickShareExportActions";
-import { open } from "../navigation";
 
 /** Graph-owned macro actions. Editing, export and folding enter the host's
  * existing guarded paths; this component introduces no writer. */

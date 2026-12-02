@@ -3,7 +3,7 @@ import path from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { VIEW_KINDS } from "./query/queryIr";
-import { normalizeQueryPresentation } from "./router";
+import { normalizeQueryPresentation } from "./queryRoutePatch";
 
 // I-12: the four query presentations are spelled once, as `VIEW_KINDS` in
 // `src/query/queryIr.ts`. `QueryPresentation`, `QueryView`, the router and session

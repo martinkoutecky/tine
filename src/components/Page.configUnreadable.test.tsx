@@ -7,7 +7,7 @@ import { graphConfigUnreadable, setGraphConfigProblem } from "../graphConfig";
 import { graphMeta, setGraphMeta } from "../graphSession";
 import { blockPageReadOnly, pageByName, resetStore, setRaw, node } from "../document";
 import { loadSingle } from "../document/workingSet";
-import { mainPaneRouter, resetTabsToJournals } from "../router";
+import { mainPaneRouter, resetTabsToJournals } from "../navigation/router";
 import { closeSettings, openSettings, setRightSidebar } from "../ui";
 import { setToasts, toasts } from "../toasts";
 import { PageView } from "./Page";
@@ -35,7 +35,7 @@ async function mount(readOnly = false, format: "md" | "org" = "md", configProble
   const read = vi.spyOn(backend(), "getPage").mockResolvedValue(page);
   vi.spyOn(backend(), "getPageByPath").mockResolvedValue(page);
   loadSingle(page);
-  mainPaneRouter.openPage(dto.name, "page", { inPlace: true });
+  mainPaneRouter.openPageTarget({ name: dto.name, pageKind: "page" }, { inPlace: true });
   const root = document.createElement("div"); document.body.append(root);
   const dispose = render(() => <><PageView /><Settings /><Toasts /></>, root);
   await vi.waitFor(() => expect(root.querySelector("h1.page-title")?.textContent).toContain(dto.name));

@@ -9,7 +9,7 @@ import type { SeenPageChanges } from "../backendTypes";
 import { initParser } from "../render/parse";
 import { resetStore, setRaw } from "../document";
 import { setGraphMeta } from "../graphSession";
-import { mainPaneRouter, resetTabsToJournals } from "../router";
+import { mainPaneRouter, resetTabsToJournals } from "../navigation/router";
 import { setToasts, toasts } from "../toasts";
 import { resetSeenForTests } from "../seen/seenState";
 import { PageView } from "./Page";

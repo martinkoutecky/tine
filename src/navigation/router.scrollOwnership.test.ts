@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from "vitest";
 import { createPaneRouter } from "./router";
-import * as documentStore from "./document";
+import * as documentStore from "../document";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -20,7 +20,7 @@ it("does not scroll a block route after its pane navigates away", () => {
   router.setScrollerElement(scroller);
   try {
     router.openPageAtBlock({ name: "Old", pageKind: "page", block: "block-1" });
-    router.openPage("New", "page");
+    router.openPageTarget({ name: "New", pageKind: "page" });
     vi.advanceTimersByTime(100);
     expect(block.scrollIntoView).not.toHaveBeenCalled();
   } finally { resolve.mockRestore(); scroller.remove(); vi.useRealTimers(); }
@@ -35,7 +35,7 @@ it("does not apply an old route's scroll restoration after navigation", () => {
   vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => { frames.push(callback); return frames.length; });
   const oldRoute = router.route();
   router.restoreScrollFor(oldRoute);
-  router.openPage("New page", "page", { inPlace: true });
+  router.openPageTarget({ name: "New page", pageKind: "page" }, { inPlace: true });
   scroller.scrollTop = 37;
   frames.shift()!(0);
   expect(scroller.scrollTop).toBe(37);

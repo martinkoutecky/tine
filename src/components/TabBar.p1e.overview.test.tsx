@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { installKeybindings } from "../keybindings";
-import { paneRouter, resetPaneLayoutToSingle, restorePaneLayout } from "../panes";
+import { paneRouter, resetPaneLayoutToSingle, restorePaneLayout } from "../navigation/panes";
 import { setPaneSel, paneSel } from "../paneSelect";
-import { type PaneSnapshot } from "../router";
+import { type PaneSnapshot } from "../navigation/router";
 import { resetStore } from "../document";
 import { clearTransientLayersForTest, registerTransientLayer } from "../transientLayers";
 import { TabBar } from "./TabBar";

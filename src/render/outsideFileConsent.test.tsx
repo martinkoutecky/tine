@@ -12,7 +12,7 @@ import { endCaptureShow } from "../captureShow";
 import { graphMeta, setGraphMeta } from "../graphSession";
 import { acquirePdfDocument } from "../components/pdfDocumentShare";
 import { ExternalPdfLink } from "./ExternalPdfLink";
-import * as panes from "../panes";
+import * as panes from "../navigation/panes";
 import bidi from "../../tests/fixtures/outside-file-ask-bidi.json";
 
 // tine#985: a file: link whose target is outside the graph asks first, naming

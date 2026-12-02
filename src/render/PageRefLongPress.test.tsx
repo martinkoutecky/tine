@@ -18,7 +18,7 @@ afterEach(() => {
   closeContextMenu();
   vi.useRealTimers();
   resetStore();
-  current().openPage("journals-marker-target", "page");
+  current().openPageTarget({ name: "journals-marker-target", pageKind: "page" });
   document.body.innerHTML = "";
 });
 
@@ -91,7 +91,7 @@ describe("page-ref long-press gesture (GH #231)", () => {
     vi.useFakeTimers();
     const { anchor, dispose } = mountRef();
     try {
-      current().openPage("Before", "page");
+      current().openPageTarget({ name: "Before", pageKind: "page" });
       anchor().dispatchEvent(touch("pointerdown", 41, 62));
       anchor().dispatchEvent(touch("pointerup", 41, 62));
       vi.advanceTimersByTime(2 * LONG_PRESS_DELAY);
@@ -110,7 +110,7 @@ describe("page-ref long-press gesture (GH #231)", () => {
     vi.useFakeTimers();
     const { anchor, dispose } = mountRef();
     try {
-      current().openPage("Before", "page");
+      current().openPageTarget({ name: "Before", pageKind: "page" });
       anchor().dispatchEvent(touch("pointerdown", 41, 62));
       anchor().dispatchEvent(touch("pointermove", 71, 62)); // 30px right: scroll intent
       vi.advanceTimersByTime(2 * LONG_PRESS_DELAY);

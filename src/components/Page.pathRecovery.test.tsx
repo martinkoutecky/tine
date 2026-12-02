@@ -3,7 +3,7 @@ import { render } from "solid-js/web";
 import { backend } from "../backend";
 import { applyGraphChange, applyGraphChangesBulk, resetStore } from "../document";
 import { initParser } from "../render/parse";
-import { mainPaneRouter, resetTabsToJournals } from "../router";
+import { mainPaneRouter, resetTabsToJournals } from "../navigation/router";
 import { setGraphMeta } from "../graphSession";
 import { setToasts } from "../toasts";
 import type { PageRead } from "../types";

@@ -4,10 +4,10 @@ import { setToasts, toasts, toUiText } from "./toasts";
 import { renderEnglish } from "./i18n";
 import { backend } from "./backend";
 import { resetStore } from "./document";
-import { resetPaneLayoutToSingle, restorePaneLayout, type LayoutNode } from "./panes";
-import { mainRouter } from "./panes";
+import { resetPaneLayoutToSingle, restorePaneLayout, type LayoutNode } from "./navigation/panes";
+import { mainRouter } from "./navigation/panes";
 import { resetWorkspacesForTest } from "./workspaces";
-import type { PaneSnapshot } from "./router";
+import type { PaneSnapshot } from "./navigation/router";
 import { applySidebarSession, favoritesSectionExpanded, recentSectionExpanded, rightSidebar, openBlockInSidebar, openPageInSidebar, recentPages, setRecentPages, setRightSidebar, setFavoritesSectionExpanded, setRecentSectionExpanded } from "./ui";
 
 const journals = (): PaneSnapshot => ({
@@ -58,13 +58,13 @@ describe("persisted split session", () => {
   it("restores pinned tabs, the last visited route, history, order and active tab", async () => {
     resetStore();
     const router = mainRouter();
-    router.openPage("Index");
+    router.openPageTarget({ name: "Index", pageKind: "page" });
     router.togglePin(router.activeId());
-    router.openPage("Tasks");
+    router.openPageTarget({ name: "Tasks", pageKind: "page" });
     router.togglePin(router.activeId());
     router.openInNewTab({ kind: "page", name: "Paralg 2026", pageKind: "page" });
     router.setActiveTab(router.tabs()[2].id);
-    router.openPage("Courses/Paralg 2026");
+    router.openPageTarget({ name: "Courses/Paralg 2026", pageKind: "page" });
     const saved = JSON.stringify(buildPersistedSession());
     const expected = router.snapshot();
     resetStore();
@@ -150,7 +150,7 @@ describe("persisted split session", () => {
     vi.spyOn(backend(), "loadSession").mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
     const initial = JSON.stringify(buildPersistedSession());
     const pending = restoreSession();
-    mainRouter().openPage("Temporary", "page");
+    mainRouter().openPageTarget({ name: "Temporary", pageKind: "page" });
     resetPaneLayoutToSingle(journals());
     setRecentPages(JSON.parse(initial).recentPages);
     expect(JSON.stringify(buildPersistedSession())).toBe(initial);

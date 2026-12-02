@@ -3,7 +3,7 @@ import { backend, type GraphAnswersChange } from "../backend";
 import { initParser } from "../render/parse";
 import { applyGraphChangesBulk } from "../document/external";
 import { ensurePageLoaded, resetStore } from "../document/workingSet";
-import { mainPaneRouter, resetTabsToJournals } from "../router";
+import { mainPaneRouter, resetTabsToJournals } from "../navigation/router";
 import type { PageRead } from "../types";
 import "../App"; // The application's removal/navigation handler.
 import { tryFreezeGraphRewrite } from "../document/graphRewriteState";
@@ -36,13 +36,13 @@ it("a publication deferred during a rewrite keeps a reader who moved to a same-n
 // read, so a reader who had already left the removed page was sent back (goBack) onto it.
 it("a missing publication target does not navigate a pane that already left it", async () => {
   ensurePageLoaded(removed);
-  mainPaneRouter.openPage("Removed", "page");
+  mainPaneRouter.openPageTarget({ name: "Removed", pageKind: "page" });
   let deliver!: (dto: PageRead | null) => void;
   const read = vi.spyOn(backend(), "getPageByPath").mockImplementationOnce(() => new Promise(resolve => { deliver = resolve; }));
   vi.spyOn(backend(), "getPage").mockResolvedValue(null);
   const pending = applyGraphChangesBulk({ changes: [], answers: publication("1", ["removed"]) });
   await vi.waitFor(() => expect(read).toHaveBeenCalledOnce());
-  mainPaneRouter.openPage("Elsewhere", "page");
+  mainPaneRouter.openPageTarget({ name: "Elsewhere", pageKind: "page" });
   deliver(null);
   await pending;
   expect(mainPaneRouter.route()).toMatchObject({ kind: "page", name: "Elsewhere" });
@@ -66,8 +66,8 @@ it("a missing publication target does not navigate a pane that moved to a same-n
 
 it("a pane still showing the missing page leaves it", async () => {
   ensurePageLoaded(removed);
-  mainPaneRouter.openPage("Before", "page");
-  mainPaneRouter.openPage("Removed", "page");
+  mainPaneRouter.openPageTarget({ name: "Before", pageKind: "page" });
+  mainPaneRouter.openPageTarget({ name: "Removed", pageKind: "page" });
   vi.spyOn(backend(), "getPageByPath").mockResolvedValue(null);
   vi.spyOn(backend(), "getPage").mockResolvedValue(null);
   await applyGraphChangesBulk({ changes: [], answers: publication("1", ["removed"]) });

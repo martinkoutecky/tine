@@ -1,5 +1,5 @@
-import type { PaneRouter, Route } from "./router";
-import type { open } from "./navigation";
+import type { PaneRouter, open } from "./navigation";
+import type { Route } from "./routeTypes";
 import type { Backend } from "./backend";
 import type { linkTarget } from "./pageIndex";
 import { ownerPath } from "./inventoryRows";

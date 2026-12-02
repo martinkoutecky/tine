@@ -7,7 +7,7 @@ import { resetSharedQueryResultsForTests } from "../queryResultCache";
 import { resetStore } from "../document";
 import { setDoc, type FeedPage, type Node as StoreNode } from "../document/model";
 import { current } from "../navigation";
-import { paneRouter, resetPaneLayoutToSingle } from "../panes";
+import { paneRouter, resetPaneLayoutToSingle } from "../navigation/panes";
 import {
   applySidebarSession,
   closeContextMenu,
@@ -169,7 +169,7 @@ describe("reference page headers follow the gesture contract (GH #207)", () => {
       });
       expect(middleDefaultPrevented(header)).toBe(true);
 
-      current().openPage("Elsewhere", "page");
+      current().openPageTarget({ name: "Elsewhere", pageKind: "page" });
       let before = tabsCount();
       auxMiddle(header);
       expect(tabsCount()).toBe(before + 1);
@@ -209,7 +209,7 @@ describe("reference page headers follow the gesture contract (GH #207)", () => {
       expect(middleDefaultPrevented(header)).toBe(true);
 
       vi.useFakeTimers();
-      current().openPage("Elsewhere", "page");
+      current().openPageTarget({ name: "Elsewhere", pageKind: "page" });
       header.dispatchEvent(touch("pointerdown"));
       vi.advanceTimersByTime(LONG_PRESS_DELAY);
       expect(contextMenu()).toMatchObject({ kind: "page", name: "Backlink Owner" });
@@ -272,7 +272,7 @@ describe("namespace links follow the gesture contract (GH #207)", () => {
         return el!;
       });
       expect(head.getAttribute("data-ref")).toBe("ns");
-      current().openPage("Elsewhere", "page");
+      current().openPageTarget({ name: "Elsewhere", pageKind: "page" });
       let before = tabsCount();
       auxMiddle(head);
       expect(tabsCount()).toBe(before + 1);
@@ -305,7 +305,7 @@ describe("namespace links follow the gesture contract (GH #207)", () => {
         expect(found.length).toBe(3);
         return found;
       });
-      current().openPage("Elsewhere", "page");
+      current().openPageTarget({ name: "Elsewhere", pageKind: "page" });
       let before = tabsCount();
       auxMiddle(links[0]);
       expect(tabsCount()).toBe(before + 1);
@@ -406,7 +406,7 @@ describe("right-sidebar item title follows the gesture contract (GH #207)", () =
     });
     vi.spyOn(backend(), "getBacklinks").mockResolvedValue([]);
     vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue([]);
-    vi.spyOn(backend(), "getBlockRefCounts").mockResolvedValue({});
+    vi.spyOn(backend(), "getBlockRefCounts").mockResolvedValue({ rev: "0", counts: {} });
     applySidebarSession({ right: true, items: [{ kind: "page", name: "Twin", pageKind: "page" }] });
     const m = mount(() => <RightSidebar />);
     try {
@@ -415,7 +415,7 @@ describe("right-sidebar item title follows the gesture contract (GH #207)", () =
         expect(el?.textContent).toContain("Twin");
         return el!;
       });
-      current().openPage("Elsewhere", "page");
+      current().openPageTarget({ name: "Elsewhere", pageKind: "page" });
       let before = tabsCount();
       auxMiddle(title);
       expect(tabsCount()).toBe(before + 1);
@@ -459,7 +459,7 @@ describe("query search-presentation rows follow the gesture contract (GH #207)",
         expect(el?.textContent).toContain("Body hit");
         return el!;
       });
-      current().openPage("Elsewhere", "page");
+      current().openPageTarget({ name: "Elsewhere", pageKind: "page" });
       let before = tabsCount();
       auxMiddle(row);
       expect(tabsCount()).toBe(before + 1);
@@ -498,7 +498,7 @@ describe("query search-presentation rows follow the gesture contract (GH #207)",
         expect(el?.textContent).toContain("Twin");
         return el!;
       });
-      current().openPage("Elsewhere", "page");
+      current().openPageTarget({ name: "Elsewhere", pageKind: "page" });
       let before = tabsCount();
       auxMiddle(row);
       expect(tabsCount()).toBe(before + 1);
@@ -601,7 +601,7 @@ describe("page title ctrl-click matches the contract (GH #207)", () => {
       pre_block: null,
       blocks: [{ id: "twin-b", raw: "Body", collapsed: false, children: [] }],
     });
-    paneRouter("main").openPage("Twin", "page", { inPlace: true });
+    paneRouter("main").openPageTarget({ name: "Twin", pageKind: "page" }, { inPlace: true });
     const m = mount(() => <PageView />);
     try {
       const title = await vi.waitFor(() => {

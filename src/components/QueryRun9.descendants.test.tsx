@@ -15,7 +15,8 @@ import { backend } from '../backend';
 import { closeDatePicker, datePicker } from '../ui';
 import { setToasts } from '../toasts';
 import type { BlockDto, QueryExecution } from '../types';
-import type { PaneRouter, QueryRoute } from '../router';
+import type { PaneRouter } from "../navigation/router";
+import type { QueryRoute } from "../routeTypes";
 
 beforeAll(initParser);
 let dispose: (() => void) | undefined;

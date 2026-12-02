@@ -6,7 +6,8 @@ import { initParser } from "../render/parse";
 import type { BlockDto } from "../types";
 import { EmbedMacro } from "./Macro";
 import { KNOBS, setKnob } from "../styleKnobs";
-import { PaneContext, focusPane, layoutPaneIds, paneRouter, resetPaneLayoutToSingle, splitPane } from "../panes";
+import { focusPane, layoutPaneIds, paneRouter, resetPaneLayoutToSingle, splitPane } from "../navigation/panes";
+import { PaneContext } from "../paneContext";
 import { rightSidebar, setRightSidebar, setRightSidebarOpen } from "../ui";
 
 // GH #439: a whole-page embed names the page it embeds, so it reads as a page and

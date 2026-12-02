@@ -8,7 +8,7 @@ import { closeSwitcher, openSwitcher, openSettings, closeSettings } from "../ui"
 import { setToasts, toasts } from "../toasts";
 import { current } from "../navigation";
 import { backend } from "../backend";
-import { layoutPaneIds, paneRouter, resetPaneLayoutToSingle, splitPane } from "../panes";
+import { layoutPaneIds, paneRouter, resetPaneLayoutToSingle, splitPane } from "../navigation/panes";
 import { resetStore, pageByName } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";

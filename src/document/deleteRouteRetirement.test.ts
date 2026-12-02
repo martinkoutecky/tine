@@ -4,7 +4,7 @@ import { initParser } from "../render/parse";
 import { backend } from "../backend";
 import { deletePage, pageByName, resetStore } from ".";
 import { loadSingle } from "./workingSet";
-import { paneRouter, removePageTargetAcrossPanes, resetPaneLayoutToSingle } from "../panes";
+import { paneRouter, removePageTargetAcrossPanes, resetPaneLayoutToSingle } from "../navigation/panes";
 import { bindTestHost } from "./host/wiring.test.support";
 import { setToasts, toasts } from "../toasts";
 import { renderEnglish } from "../i18n";

@@ -7,7 +7,7 @@ import { backend } from "../backend";
 import { node, pageByName, resetStore, outdentBlock, splitBlock, deleteBlock } from "../document";
 import { extendSelectionTo, selectedIds, selectBlock } from "../actions";
 import { editingId, endEdit, startEditing } from "../editorController";
-import { mainPaneRouter, resetTabsToJournals } from "../router";
+import { mainPaneRouter, resetTabsToJournals } from "../navigation/router";
 import { resetNearObserverForTests } from "../lazyObserve";
 import { revealOutlineBlock } from "../outlineViewport";
 import { openInPageFind, setInPageFindQuery, inPageFindMatches, closeInPageFind } from "../inpageFind";

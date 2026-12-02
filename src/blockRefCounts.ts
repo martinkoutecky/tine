@@ -1,6 +1,7 @@
 import { graphOwner, latestOwner, readOwned } from "./owned";
 import { reportUiFailure } from "./uiFailure";
-import { batch, createEffect, createRoot } from "solid-js";
+import { createEffect, createRoot } from "solid-js";
+import { seededMap, type Seed } from "./seededMap";
 import { ChangeKeyRegistry } from "./changeKeyRegistry";
 import { backend, type GraphAnswersChange } from "./backend";
 import { graphEpoch } from "./graphSession";
@@ -12,83 +13,46 @@ import { isQuickCaptureWindow } from "./windowRole";
 let applyCounts: (change: GraphAnswersChange) => void;
 let captureCounts: (ids: readonly string[]) => number | Promise<number | null | undefined>;
 
-// One initial count map per graph; native publication deltas update only their
-// targets. Reader-owned keys notify only those badges, without copying the
-// graph-sized map or retaining a second graph-sized count dictionary (I-25).
+// One seeded count map per graph (seededMap.ts); native publication deltas
+// update only their targets. Reader-owned keys notify only those badges,
+// without copying the graph-sized map (I-25).
 const countsMap = createRoot(() => {
-  let counts = new Map<string, number>();
-  const updates = new Map<string, { rev: bigint; count: number }>();
   const readers = new ChangeKeyRegistry();
-  const publish = () => { for (const id of readers.keys()) readers.advance(id); };
-  applyCounts = (change) => {
-    batch(() => {
-      if (heldEpoch !== graphEpoch()) { heldEpoch = graphEpoch(); counts.clear(); updates.clear(); ready = false; publish(); }
-      const rev = BigInt(change.rev);
-      for (const [id, count] of Object.entries(change.blockRefCounts)) {
-        if ((updates.get(id)?.rev ?? -1n) >= rev) continue;
-        updates.set(id, { rev, count });
-        const before = counts.get(id) ?? 0;
-        counts.set(id, count);
-        if (before !== count) readers.advance(id);
-      }
-    });
-  };
+  const counts = seededMap<number>((id) => {
+    if (id !== null) readers.advance(id);
+    else for (const key of readers.keys()) readers.advance(key);
+  }, false);
   const scope = {};
-  let heldEpoch = graphEpoch();
-  let ready = false;
-  type InitialCounts = { kind: "ready"; counts: Record<string, number> } | { kind: "unavailable" };
-  let initial: { epoch: number; result: Promise<InitialCounts> } | null = null;
-  const loadCounts = (epoch: number) => {
-    if (isQuickCaptureWindow()) return Promise.resolve<InitialCounts>({ kind: "unavailable" });
-    if (initial?.epoch === epoch) return initial.result;
-    const owner = latestOwner(scope, "counts", graphOwner(() => epoch === graphEpoch()));
-    const result = (async (): Promise<InitialCounts> => {
+  const load = async (): Promise<Seed<number> | null> => {
+    if (isQuickCaptureWindow()) return null;
+    const epoch = graphEpoch();
+    try {
+      const owner = latestOwner(scope, "counts", graphOwner(() => epoch === graphEpoch()));
       try {
         const result = await readOwned(owner, backend().getBlockRefCounts());
-        if (result.kind !== "current") return { kind: "unavailable" };
-        counts = new Map(Object.entries(result.value));
-        for (const [id, update] of updates) counts.set(id, update.count);
-        ready = true;
-        publish();
-        // Only in-flight readers retain the response dictionary; the live map
-        // remains the sole retained graph-sized count cache.
-        if (initial?.epoch === epoch) initial = null;
-        return { kind: "ready", counts: result.value };
+        if (result.kind !== "current") return null;
+        return { rev: BigInt(result.value.rev), rows: new Map(Object.entries(result.value.counts)) };
       } catch (error) {
         if (owner()) reportUiFailure("block-counts", error);
-        return { kind: "unavailable" };
       }
-    })();
-    initial = { epoch, result };
-    return result;
+    } catch (error) {
+      if (epoch === graphEpoch()) reportUiFailure("block-counts", error);
+    }
+    return null;
   };
+  applyCounts = (change) => { if (counts.patch(BigInt(change.rev), Object.entries(change.blockRefCounts))) void counts.seed(load); };
   captureCounts = (ids) => {
-    const epoch = graphEpoch();
-    const sum = (map: ReadonlyMap<string, number>) => ids.reduce((n, id) => n + (map.get(id) ?? 0), 0);
-    if (heldEpoch === epoch && (ready || ids.every((id) => counts.has(id)))) return sum(counts);
-    // Reuse the ONE initial map read when an edit gets there before it answers.
+    const sum = () => ids.reduce((n, id) => n + (counts.get(id) ?? 0), 0);
+    if (counts.seeded() || ids.every((id) => counts.get(id) !== undefined)) return sum();
+    // Share the ONE seed read when an edit gets there before it answers.
     // Never turn a missing cold entry into zero.
-    const known = new Map(ids.filter((id) => counts.has(id)).map((id) => [id, counts.get(id)!]));
-    return loadCounts(epoch).then((result) => result.kind === "unavailable"
-      ? sum(known) > 0 ? null : undefined
-      : ids.reduce((n, id) => n + (known.get(id) ?? result.counts[id] ?? 0), 0));
+    const known = sum();
+    return Promise.resolve(counts.seed(load)).then((ok) => ok ? sum() : known > 0 ? null : undefined);
   };
   createEffect(() => {
     if (isQuickCaptureWindow()) return;
-    const epoch = graphEpoch();
-    if (epoch !== heldEpoch) { heldEpoch = epoch; counts.clear(); updates.clear(); ready = false; publish(); }
-    void (async () => {
-      try {
-        try {
-          if (ready && heldEpoch === epoch) return;
-          await loadCounts(epoch);
-        } catch (error) {
-          if (epoch === graphEpoch()) reportUiFailure("block-counts", error);
-        }
-      } catch (error) {
-        if (epoch === graphEpoch()) reportUiFailure("block-counts", error);
-      }
-    })();
+    graphEpoch();
+    void counts.seed(load);
   });
   return (id: string) => { readers.read(id); return counts.get(id) ?? 0; };
 });

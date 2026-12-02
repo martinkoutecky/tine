@@ -167,13 +167,13 @@ try {
         await measure("sidebar", side, { needAuthored: 6 });
         await page.screenshot({ path: `${out}/${tag}-sidebar.png` });
         await page.evaluate(async () => (await import("/src/ui.ts")).closeRightSidebarSafely());
-        const pane = await page.evaluate(async () => (await import("/src/panes.ts")).splitPane(undefined, "row"));
+        const pane = await page.evaluate(async () => (await import("/src/navigation/panes.ts")).splitPane(undefined, "row"));
         if (pane) {
           const panes = page.locator(".page-blocks");
           await panes.nth(1).locator(".ls-block.authored").first().waitFor();
           await measure("split-pane", panes.nth(1), { needAuthored: 6 });
           await page.screenshot({ path: `${out}/${tag}-split.png` });
-          await page.evaluate(async () => { const p = await import("/src/panes.ts"); p.closePane(p.focusedPaneId()); });
+          await page.evaluate(async () => { const p = await import("/src/navigation/panes.ts"); p.closePane(p.focusedPaneId()); });
         } else failures.push(`${tag} split-pane: splitPane returned null`);
       }
     }

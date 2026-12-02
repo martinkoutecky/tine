@@ -8,9 +8,9 @@ import {
   paneRouter,
   resetPaneLayoutToSingle,
   splitPane,
-} from "./panes";
+} from "./navigation/panes";
 import { runGlobalCommand } from "./keybindings";
-import type { PaneSnapshot } from "./router";
+import type { PaneSnapshot } from "./navigation/router";
 import { exitPaneSelect } from "./paneSelect";
 
 // Master b653e6768 (GH #282): directional "Move tab to pane" grows the layout

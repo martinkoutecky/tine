@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { parsePersistedSession } from "./session";
-import { routeTitle, sameRoute } from "./router";
+import { routeTitle, sameRoute } from "./navigation/router";
 
 // og 8c: the Conflicts overview is an ordinary tab route: it is titled,
 // compared like Journals (one per kind), and survives a session restore.

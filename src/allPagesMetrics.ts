@@ -1,8 +1,5 @@
-/** Lazy graph-scoped All Pages metrics. Panes share one seed per metric and
- * patch final publication rows. Only an in-flight seed retains replay rows.
- * Per-target revisions (deletions included) stay O(live rows): past
- * 2 x live + 64 retained revisions the metric reseeds, so a reseed costs one
- * metric read per O(live rows) changed targets. */
+/** Lazy graph-scoped All Pages metrics: one seeded map per metric
+ * (seededMap.ts), shared by the panes, seeded while a pane holds it. */
 import { batch, createEffect, createRoot, createSignal, onCleanup } from "solid-js";
 import { backend, type GraphAnswersChange } from "./backend";
 import { graphEpoch } from "./graphSession";
@@ -10,116 +7,49 @@ import { graphOwner, readOwned } from "./owned";
 import { observePageMetricsAnswers } from "./graphAnswers";
 import { backlinkCountsByRow } from "./allPagesList";
 import { reportUiFailure } from "./uiFailure";
-
-type Rows = readonly (readonly [string, number | null])[];
-type Delta = { rev: bigint; rows: Rows | null };
+import { seededMap, type Seed } from "./seededMap";
 
 const shared = createRoot(() => {
   const [users, setUsers] = createSignal(0);
-  let epoch = graphEpoch();
-  function metric() {
-    let values = new Map<string, number>();
+  function metric<T>(read: () => Promise<T>, seed: (value: T) => Seed<number>) {
     const [version, setVersion] = createSignal(0);
-    let seedRev = -1n, attempted = false;
-    const rowRevs = new Map<string, bigint>();
-    let pending: { rows: Map<string, { rev: bigint; value: number | null }>; invalidRev: bigint } | null = null;
-    /** Apply a publication; true when the retained revisions outgrew the
-     * live rows and the metric must reseed. O(rows in the delta). */
-    const apply = (delta: Delta): boolean => {
-      if (!delta.rows || delta.rev <= seedRev) return false;
-      let changed = false;
-      for (const [key, value] of delta.rows) {
-        if (delta.rev <= (rowRevs.get(key) ?? seedRev)) continue;
-        rowRevs.set(key, delta.rev);
-        if (value === null) changed = values.delete(key) || changed;
-        else if (values.get(key) !== value) { values.set(key, value); changed = true; }
+    const map = seededMap<number>(() => setVersion(n => n + 1), true);
+    const load = async () => {
+      const epoch = graphEpoch();
+      try {
+        const result = await readOwned(graphOwner(), read());
+        if (result.kind !== "current") throw new Error("All Pages graph changed");
+        return seed(result.value);
+      } catch (error) {
+        if (epoch === graphEpoch()) reportUiFailure("page-inventory", error);
       }
-      if (changed) setVersion(n => n + 1);
-      return rowRevs.size > 2 * values.size + 64;
+      return null;
     };
     return {
-      read: () => { version(); return values as ReadonlyMap<string, number>; },
-      reset() { values.clear(); rowRevs.clear(); seedRev = -1n; attempted = false; pending = null; setVersion(n => n + 1); },
-      /** Feed a publication; true means "reseed now" (full invalidation or
-       * revision retention past its bound). */
-      delta(delta: Delta) {
-        if (pending) {
-          if (delta.rows === null) pending.invalidRev = delta.rev > pending.invalidRev ? delta.rev : pending.invalidRev;
-          else for (const [key, value] of delta.rows) {
-            if ((pending.rows.get(key)?.rev ?? -1n) < delta.rev) pending.rows.set(key, { rev: delta.rev, value });
-          }
-        }
-        else if (attempted) {
-          if ((delta.rows === null && delta.rev > seedRev) || apply(delta)) {
-            attempted = false; rowRevs.clear(); return true;
-          }
-        }
-        return false;
+      read: () => { version(); return map.all(); },
+      patch(rev: bigint, rows: readonly (readonly [string, number | null])[] | null) {
+        if (map.patch(rev, rows) && users() > 0) void map.seed(load);
       },
-      async seed(load: () => Promise<{ rev: bigint; rows: Map<string, number> }>) {
-        if (attempted) return;
-        attempted = true;
-        const binding = epoch;
-        pending = { rows: new Map(), invalidRev: -1n };
-        try {
-          let result = await load();
-          if (binding !== graphEpoch()) return;
-          // A command can capture a snapshot before the lazy native owner was
-          // armed. Retry only that cold race, while keeping the replay window.
-          while (pending && pending.invalidRev > result.rev) {
-            result = await load();
-            if (binding !== graphEpoch()) return;
-          }
-          batch(() => {
-            values = result.rows;
-            seedRev = result.rev;
-            rowRevs.clear();
-            for (const [key, update] of pending?.rows ?? []) {
-              if (update.rev <= result.rev) continue;
-              rowRevs.set(key, update.rev);
-              if (update.value === null) values.delete(key); else values.set(key, update.value);
-            }
-            pending = null;
-            setVersion(n => n + 1);
-          });
-        } catch (error) {
-          if (binding === graphEpoch()) { pending = null; attempted = false; reportUiFailure("page-inventory", error); }
-        }
-      },
+      // A pane's mount retries a failed seed.
+      seed: () => void map.seed(load, true),
+      bind: map.bind,
     };
   }
-  const modified = metric(), backlinks = metric();
-  const reset = () => {
-    if (epoch === graphEpoch()) return;
-    epoch = graphEpoch(); modified.reset(); backlinks.reset();
-  };
+  const modified = metric(() => backend().pageModified(), (value) => ({ rev: BigInt(value.rev), rows: new Map(value.modified) }));
+  const backlinks = metric(() => backend().pageBacklinkCounts(), (value) => ({ rev: BigInt(value[2]), rows: backlinkCountsByRow(value) }));
   observePageMetricsAnswers((change: GraphAnswersChange) => {
-    reset();
     const rev = BigInt(change.rev);
     batch(() => {
-      const reseedModified = modified.delta({ rev, rows: change.pageModified ?? [] });
-      const reseedCounts = backlinks.delta({ rev, rows: change.pageBacklinkCounts === undefined ? [] : change.pageBacklinkCounts });
-      if (users() > 0) {
-        if (reseedModified) void modified.seed(loadModified);
-        if (reseedCounts) void backlinks.seed(loadCounts);
-      }
+      modified.patch(rev, change.pageModified ?? []);
+      backlinks.patch(rev, change.pageBacklinkCounts === undefined ? [] : change.pageBacklinkCounts);
     });
   });
-  async function loadModified() {
-    const result = await readOwned(graphOwner(), backend().pageModified());
-    if (result.kind !== "current") throw new Error("All Pages graph changed");
-    return { rev: BigInt(result.value.rev), rows: new Map(result.value.modified) };
-  }
-  async function loadCounts() {
-    const result = await readOwned(graphOwner(), backend().pageBacklinkCounts());
-    if (result.kind !== "current") throw new Error("All Pages graph changed");
-    return { rev: BigInt(result.value[2]), rows: backlinkCountsByRow(result.value) };
-  }
   createEffect(() => {
-    reset();
+    graphEpoch();
+    modified.bind(); backlinks.bind();
     if (users() === 0) return;
-    void modified.seed(loadModified);
-    void backlinks.seed(loadCounts);
+    modified.seed();
+    backlinks.seed();
   });
   return {
     retain() { setUsers(n => n + 1); onCleanup(() => setUsers(n => n - 1)); },

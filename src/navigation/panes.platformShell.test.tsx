@@ -13,7 +13,7 @@ async function loadPanes(platform: "ios" | "desktop", width: number, height: num
   }));
   Object.defineProperty(window, "innerWidth", { configurable: true, value: width });
   Object.defineProperty(window, "innerHeight", { configurable: true, value: height });
-  const { initParser } = await import("./render/parse");
+  const { initParser } = await import("../render/parse");
   await initParser();
   const panes = await import("./panes");
   panes.resetPaneLayoutToSingle({
@@ -59,7 +59,7 @@ async function loadPanesFine(platform: "android" | "desktop", width: number) {
   }));
   Object.defineProperty(window, "innerWidth", { configurable: true, value: width });
   Object.defineProperty(window, "innerHeight", { configurable: true, value: 844 });
-  const { initParser } = await import("./render/parse");
+  const { initParser } = await import("../render/parse");
   await initParser();
   const panes = await import("./panes");
   panes.resetPaneLayoutToSingle({ tabs: [{ history: [{ kind: "journals" }], pos: 0, pinned: false }], activeIndex: 0 });

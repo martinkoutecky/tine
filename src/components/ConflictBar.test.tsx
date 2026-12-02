@@ -12,7 +12,7 @@ import { conflictedInHost, openAsLoaded, openInHost, reportConflict } from "./ho
 import { conflictReviewRequest } from "../liveConflicts";
 import { ConflictOverview } from "./ConflictOverview";
 import { ConflictQueueBadge } from "./Sidebar";
-import type { PaneRouter } from "../router";
+import type { PaneRouter } from "../navigation/router";
 
 let host: HTMLDivElement;
 let dispose: (() => void) | undefined;

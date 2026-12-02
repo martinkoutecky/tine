@@ -42,9 +42,8 @@ import { journalTitle, appNow } from "./journal";
 import { appendToJournalDay, flushPage, formatForPage, pageByName, trackAssetWrite } from "./document";
 import { assetFileName, assetMarkdown } from "./media";
 import { asOutlineBlock, captureTime, shapeShare } from "./shareShape";
-import { type BlockTarget } from "./router";
+import { type BlockTarget, open } from "./navigation";
 import type { NativeShareInbox, ShareInboxItem, SharePrepared } from "./nativeTineLinks";
-import { open } from "./navigation";
 
 /** The toast the in-app quick capture shows (App.tsx `installQuickCaptureReceiver`). */
 export const CAPTURED_TOAST = msg("share-ingest-captured");

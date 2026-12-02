@@ -23,7 +23,7 @@ const file = (id: string, raw: string): PageDto & { id: string; rev: string } =>
 it("says why a path-pinned item did not load, then loads it once the holder's edit ends", async () => {
   vi.spyOn(backend(), "getBacklinks").mockResolvedValue([]);
   vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue([]);
-  vi.spyOn(backend(), "getBlockRefCounts").mockResolvedValue({});
+  vi.spyOn(backend(), "getBlockRefCounts").mockResolvedValue({ rev: "0", counts: {} });
   const read = vi.spyOn(backend(), "getPageByPath").mockResolvedValue(file("pages/P.md", "requested text") as never);
   ensurePageLoaded(file("pages/stray.md", "stray text"));
   expect(pageByName("P")!.id).toBe("pages/stray.md");

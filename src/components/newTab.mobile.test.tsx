@@ -20,7 +20,7 @@ import { closeContextMenu, closeSwitcher, openContextMenu, openPageContextMenu, 
 import { pageByName, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { initParser } from "../render/parse";
-import { layoutPaneIds, paneRouter, resetPaneLayoutToSingle } from "../panes";
+import { layoutPaneIds, paneRouter, resetPaneLayoutToSingle } from "../navigation/panes";
 import { linkAuxClick, whereOf } from "../navigation";
 import type { BlockDto, PageDto } from "../types";
 

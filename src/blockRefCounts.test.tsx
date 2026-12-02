@@ -43,7 +43,7 @@ describe("block reference count refresh (GH #154)", () => {
   it("F2 merge uses graph counts for an unloaded page's ref and embed without reading referrers", async () => {
     await initParser();
     const uuid = "12345678-1234-4234-8234-123456789abc";
-    const getCounts = vi.spyOn(backend(), "getBlockRefCounts").mockResolvedValue({ [uuid]: 2 });
+    const getCounts = vi.spyOn(backend(), "getBlockRefCounts").mockResolvedValue({ rev: "0", counts: { [uuid]: 2 } });
     const getPage = vi.spyOn(backend(), "getPage");
     const { captureBlockReferenceCount } = await import("./blockRefCounts");
     getCounts.mockClear(); // Import may start the previous graph's initial request.
@@ -63,7 +63,7 @@ describe("block reference count refresh (GH #154)", () => {
   it.each([0, 2])("cold deletion computes %i references and offers the edit's Undo only when affected", async (count) => {
     await initParser();
     let finish!: (value: Record<string, number>) => void;
-    const getCounts = vi.spyOn(backend(), "getBlockRefCounts").mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
+    const getCounts = vi.spyOn(backend(), "getBlockRefCounts").mockImplementation(() => new Promise((resolve) => { finish = (counts) => resolve({ rev: "0", counts }); }));
     await import("./blockRefCounts");
     getCounts.mockClear(); bumpGraphEpoch(); setToasts([]);
     const durable = "12345678-1234-4234-8234-123456789abc";
@@ -86,7 +86,7 @@ describe("block reference count refresh (GH #154)", () => {
 
   it("captures a real count while the initial map is cold and shares its request", async () => {
     let finish!: (value: Record<string, number>) => void;
-    const getCounts = vi.spyOn(backend(), "getBlockRefCounts").mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
+    const getCounts = vi.spyOn(backend(), "getBlockRefCounts").mockImplementation(() => new Promise((resolve) => { finish = (counts) => resolve({ rev: "0", counts }); }));
     const { captureBlockReferenceCount } = await import("./blockRefCounts");
     getCounts.mockClear();
     bumpGraphEpoch();
@@ -101,7 +101,7 @@ describe("block reference count refresh (GH #154)", () => {
 
   it("never uses another graph's count for a pending edit", async () => {
     let finish!: (value: Record<string, number>) => void;
-    vi.spyOn(backend(), "getBlockRefCounts").mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
+    vi.spyOn(backend(), "getBlockRefCounts").mockImplementation(() => new Promise((resolve) => { finish = (counts) => resolve({ rev: "0", counts }); }));
     const { captureBlockReferenceCount } = await import("./blockRefCounts");
     bumpGraphEpoch();
     const captured = captureBlockReferenceCount(["cold"]);
@@ -115,7 +115,7 @@ describe("block reference count refresh (GH #154)", () => {
     let snapshot: Record<string, number> = {};
     const getCounts = vi
       .spyOn(backend(), "getBlockRefCounts")
-      .mockImplementation(async () => ({ ...snapshot }));
+      .mockImplementation(async () => ({ rev: "0", counts: { ...snapshot } }));
     const { blockRefCount } = await import("./blockRefCounts");
 
     bumpGraphEpoch();
@@ -161,7 +161,7 @@ describe("block reference count refresh (GH #154)", () => {
     });
     const getCounts = vi
       .spyOn(backend(), "getBlockRefCounts")
-      .mockResolvedValue({ [durable]: 2 });
+      .mockResolvedValue({ rev: "0", counts: { [durable]: 2 } });
     const { blockRefCount } = await import("./blockRefCounts");
 
     bumpGraphEpoch();

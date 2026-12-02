@@ -2,8 +2,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { QuickSwitcher } from "./QuickSwitcher";
 import { closeSwitcher, openCommandPalette, setActivePane, switcherOpen } from "../ui";
-import { focusedPaneId, resetPaneLayoutToSingle } from "../panes";
-import { type Route } from "../router";
+import { focusedPaneId, resetPaneLayoutToSingle } from "../navigation/panes";
+import type { Route } from "../routeTypes";
 import { interfaceZoom, installInterfaceZoomKeys, zoomIn, zoomOut, zoomReset } from "../zoom";
 import { current as currentRouter } from "../navigation";
 

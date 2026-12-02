@@ -1,6 +1,5 @@
 import { appNow, journalTitle } from "./journal";
-import { open, whereOf } from "./navigation";
-import { openRouteInOtherPane, revealOpenJournalsFeed } from "./panes";
+import { open, whereOf, openRouteInOtherPane, revealOpenJournalsFeed } from "./navigation";
 
 /** Park today's journal in the right sidebar: OG's `:sidebar/open-today-page`
  *  and the Journals Shift-click. Nothing is written here; a day with no file

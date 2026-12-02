@@ -13,7 +13,7 @@ import { backendReadsQueries, blockRunResult } from "../tests/queryReadingsTestk
 import { resetSharedQueryResultsForTests } from "../queryResultCache";
 import { redo, resetStore, setRaw, undo } from "../document";
 import { doc, setDoc, type FeedPage, type Node as StoreNode } from "../document/model";
-import { mainPaneRouter, resetTabsToJournals } from "../router";
+import { mainPaneRouter, resetTabsToJournals } from "../navigation/router";
 import type { PageRead } from "../types";
 import { PageView } from "./Page";
 

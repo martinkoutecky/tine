@@ -1,7 +1,7 @@
 import { For, Show, createMemo, createSignal, onCleanup, onMount, type JSX } from "solid-js";
 import { t } from "../i18n";
 import { useAllPagesMetrics } from "../allPagesMetrics";
-import type { PaneRouter } from "../router";
+import { type PaneRouter, linkAuxClick, linkMouseDown, open, whereOf } from "../navigation";
 import type { PageEntry } from "../types";
 import { allPages, pageListLabels } from "../pages";
 import { entityOpening, installPageIndex, referenceOnlyPages } from "../pageIndex";
@@ -9,7 +9,6 @@ import { hidden_from_all_pages } from "../render/wasm/lsdoc_wasm";
 import { openPageContextMenu } from "../ui";
 import { pageIcon } from "../pageIconBatch";
 import { PageIcon } from "./PageIcon";
-import { linkAuxClick, linkMouseDown, open, whereOf } from "../navigation";
 import { newResizeObserver } from "../windowRealm";
 import {
   DEFAULT_SORT,

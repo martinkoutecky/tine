@@ -4,7 +4,7 @@ import { For } from "solid-js";
 import { InPageFind } from "./InPageFind";
 import { initParser } from "../render/parse";
 import { closeInPageFind, inPageFindActiveIndex, inPageFindMatches, openInPageFind, scopedInPageFindMatchesForQuery, setInPageFindQuery, stepInPageFind } from "../inpageFind";
-import { resetPaneLayoutToSingle, paneRouter } from "../panes";
+import { resetPaneLayoutToSingle, paneRouter } from "../navigation/panes";
 import { ensurePageLoaded, loadFeed, mainPages, node, resetStore, retireFeedPages } from "../document";
 import { setDoc } from "../document/model";
 import { renderedBlockTextCallCountForTests, resetRenderedBlockTextCallCountForTests } from "../render/renderedText";

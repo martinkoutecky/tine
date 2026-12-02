@@ -5,7 +5,7 @@ import { selectBlock } from "../../src/actions";
 import { installKeybindings } from "../../src/keybindings";
 import { EditorView } from "@codemirror/view";
 import { PageView } from "../../src/components/Page";
-import { mainPaneRouter } from "../../src/router";
+import { mainPaneRouter } from "../../src/navigation/router";
 import { initParser } from "../../src/render/parse";
 import { startEditing, endEdit } from "../../src/editorController";
 import { setCm6EditorEnabled } from "../../src/editor/cm6Setting";

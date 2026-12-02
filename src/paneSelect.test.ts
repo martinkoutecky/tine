@@ -7,7 +7,7 @@ import {
   stepPaneTarget,
   type PaneTarget,
 } from "./paneSelect";
-import type { LayoutNode } from "./panes";
+import type { LayoutNode } from "./navigation/panes";
 
 const roundRect = (r: { x: number; y: number; w: number; h: number }) => ({
   x: Number(r.x.toFixed(4)),
