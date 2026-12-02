@@ -8,7 +8,7 @@ use tine_store::{Day, WholeGraph};
 use crate::verbs::{graph_load_failed, not_found, Binding};
 use crate::wire::ErrorBody;
 use crate::write::refused;
-use tine_graph_features::pages::{delete_target, RewriteBlocked};
+use tine_ops::pages::{delete_target, RewriteBlocked};
 
 /// The view a read that decides a write takes
 /// ([`tine_store::Store::plan_view`]): one stat walk of graph text, so a file another program wrote a moment ago

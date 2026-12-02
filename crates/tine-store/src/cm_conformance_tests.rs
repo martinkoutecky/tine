@@ -1,7 +1,7 @@
 //! Static conformance against K's exporter (`CM_STATIC_BRIDGE`). The parser's
 //! names, day identities, aliases, outline and occurrences are inputs; static
 //! answers and frontend fixtures come from that one model path. Operations
-//! run separately through `tine-graph-features/tests/cm_witness.rs`.
+//! run separately through `tine-ops/tests/cm_witness.rs`.
 //!
 //! `CM_REQUIRE_BRIDGE=1` makes a missing exporter fatal. `CM_REPORT` writes
 //! the full static report; `CM_REFRESH=1` refreshes the static differences and

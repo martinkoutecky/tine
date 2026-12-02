@@ -1,6 +1,6 @@
 //! The page rename commands: the rename dialog's question (`rename_offer`)
 //! and the rename itself (`rename_page`), both answered by
-//! `tine_graph_features::pages` (one planner; the window never re-derives a
+//! `tine_ops::pages` (one planner; the window never re-derives a
 //! rename rule). Split out of `commands.rs` along this seam (CM step 2
 //! batch 12, PARITY-CAMPAIGN §3).
 use super::*;
@@ -19,7 +19,7 @@ pub(crate) async fn rename_offer(
     new: String,
     expected_path: Option<String>,
     state: GraphContext<'_>,
-) -> Result<tine_graph_features::pages::RenameOffer, RewriteError> {
+) -> Result<tine_ops::pages::RenameOffer, RewriteError> {
     let slot = slot_for_context(&state)?;
     tauri::async_runtime::spawn_blocking(move || {
         window_offer(&slot.store, &old, &new, expected_path.as_deref())
@@ -33,9 +33,8 @@ fn window_offer(
     old: &str,
     new: &str,
     expected_path: Option<&str>,
-) -> Result<tine_graph_features::pages::RenameOffer, RewriteError> {
-    tine_graph_features::pages::rename_offer(store, old, new, expected_path)
-        .map_err(RewriteError::of)
+) -> Result<tine_ops::pages::RenameOffer, RewriteError> {
+    tine_ops::pages::rename_offer(store, old, new, expected_path).map_err(RewriteError::of)
 }
 
 /// Rename `old` to `new`. `merge_into`: the user confirmed a merge into that
@@ -52,7 +51,7 @@ pub(crate) async fn rename_page(
     save_first: Option<String>,
     app: tauri::AppHandle,
     state: GraphContext<'_>,
-) -> Result<tine_graph_features::pages::RenameReport, RewriteError> {
+) -> Result<tine_ops::pages::RenameReport, RewriteError> {
     let slot = slot_for_context(&state)?;
     tauri::async_runtime::spawn_blocking(move || {
         // A rename is the page host's (STEP3 §7): a revoked slot is the
@@ -66,9 +65,9 @@ pub(crate) async fn rename_page(
                 None => format!("Rename page \"{old}\" to \"{new}\""),
             },
             || {
-                use tine_graph_features::pages::RenameChoice;
+                use tine_ops::pages::RenameChoice;
                 if let Some(path) = save_first.as_deref() {
-                    tine_graph_features::pages::save_page_unchanged(
+                    tine_ops::pages::save_page_unchanged(
                         &slot.store,
                         slot.host_slot()?.running()?,
                         path,
@@ -79,7 +78,7 @@ pub(crate) async fn rename_page(
                     Some(into) => RenameChoice::MergeInto(into),
                     None => RenameChoice::Rename,
                 };
-                window_answer(tine_graph_features::pages::rename_page_as(
+                window_answer(tine_ops::pages::rename_page_as(
                     &slot.store,
                     slot.host_slot()?.running()?,
                     &old,
@@ -103,10 +102,10 @@ pub(crate) async fn rename_page(
 /// (`RenameReport::with_config_failure`). Named refusals remain typed data;
 /// ordinary I/O failures retain their existing wire messages.
 fn window_answer(
-    answer: std::io::Result<tine_graph_features::pages::RenameReport>,
-) -> Result<tine_graph_features::pages::RenameReport, RewriteError> {
+    answer: std::io::Result<tine_ops::pages::RenameReport>,
+) -> Result<tine_ops::pages::RenameReport, RewriteError> {
     answer
-        .or_else(|e| tine_graph_features::pages::RenameReport::with_config_failure(&e).ok_or(e))
+        .or_else(|e| tine_ops::pages::RenameReport::with_config_failure(&e).ok_or(e))
         .map_err(RewriteError::of)
 }
 

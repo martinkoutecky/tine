@@ -52,10 +52,10 @@ fn opens(graph: &Graph, name: &str) -> (String, bool) {
 fn rename_onto_a_free_day_spelling_makes_that_page_file_the_day() {
     for new in SPELLINGS {
         let graph = date_graph(false);
-        let offer = tine_graph_features::pages::rename_offer(&graph.store, "Foo", new, None);
+        let offer = tine_ops::pages::rename_offer(&graph.store, "Foo", new, None);
         assert_eq!(
             offer.unwrap(),
-            tine_graph_features::pages::RenameOffer::Rename,
+            tine_ops::pages::RenameOffer::Rename,
             "{new}"
         );
         let slot = graph.slot();
@@ -99,11 +99,11 @@ fn rename_onto_a_day_with_a_journal_refuses_page_exists_and_writes_nothing() {
     for new in SPELLINGS {
         let graph = date_graph(true);
         let before = files(&graph.root);
-        let offer = tine_graph_features::pages::rename_offer(&graph.store, "Foo", new, None);
+        let offer = tine_ops::pages::rename_offer(&graph.store, "Foo", new, None);
         assert!(
             matches!(
                 offer.unwrap(),
-                tine_graph_features::pages::RenameOffer::Merge { ref into, journal: true, .. }
+                tine_ops::pages::RenameOffer::Merge { ref into, journal: true, .. }
                     if into == JOURNAL
             ),
             "{new}: the app asks to merge into the journal"

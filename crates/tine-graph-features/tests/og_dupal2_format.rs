@@ -49,7 +49,7 @@ fn uppercase_org_merge_keeps_source_header_and_outline() {
     fs::write(root.path().join("pages/New.org"), "* survivor\n").unwrap();
     let store = std::sync::Arc::new(Store::open(root.path(), Default::default()).unwrap().0);
     hosted(&store, |host| {
-        tine_graph_features::pages::rename_or_merge_page(
+        tine_ops::pages::rename_or_merge_page(
             &store,
             host,
             "Old",

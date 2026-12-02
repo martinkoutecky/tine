@@ -5,9 +5,9 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 use tine_config::date::JournalDate;
 use tine_core::query::wire_parse::QueryTextDialect;
-use tine_graph_features::pages::RenameReport;
 use tine_graph_features::query_error_wire::{query_error, reference_error};
 use tine_names::{PageId, PageKind, Resolved};
+use tine_ops::pages::RenameReport;
 use tine_store::{Day, HostRead, HostReadError, InventoryScope, StoreError, WholeGraph};
 
 use crate::endpoint::busy;

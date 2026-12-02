@@ -875,7 +875,7 @@ mod tests {
     }
 
     fn rename(store: &Store, host: &PageHost, to: &str) -> Result<(), String> {
-        tine_graph_features::pages::rename_page_expected(store, host, "a", to, None)
+        tine_ops::pages::rename_page_expected(store, host, "a", to, None)
             .map_err(|error| error.to_string())
     }
 

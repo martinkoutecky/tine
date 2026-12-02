@@ -206,7 +206,7 @@ pub(crate) async fn page_delete(
             || format!("Delete page \"{name}\""),
             || {
                 with_host(&slot, |host| {
-                    tine_graph_features::pages::delete_page_expected(
+                    tine_ops::pages::delete_page_expected(
                         &slot.store,
                         host,
                         session,
@@ -244,14 +244,8 @@ pub(crate) async fn page_delete_file(
             || format!("Delete file \"{path}\""),
             || {
                 with_host(&slot, |host| {
-                    tine_graph_features::pages::delete_page_file(
-                        &slot.store,
-                        host,
-                        session,
-                        &path,
-                        &base_rev,
-                    )
-                    .map_err(|error| error.to_string())
+                    tine_ops::pages::delete_page_file(&slot.store, host, session, &path, &base_rev)
+                        .map_err(|error| error.to_string())
                 })?
             },
             || crate::seen::page_gone(&app, &slot, None, &[path.as_str()]),

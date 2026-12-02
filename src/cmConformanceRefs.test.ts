@@ -15,7 +15,7 @@
 // Batch 6 phase B retired the second check: `document/graphRewrite.ts
 // unsavedPathsFor` no longer reads references itself; it asks the rename
 // (`renameWouldChange`, the `rename_would_change` command), pinned in Rust by
-// `crates/tine-graph-features/tests/rename_would_change.rs` and in the window
+// `crates/tine-ops/tests/rename_would_change.rs` and in the window
 // by `renameStuckPage.test.ts`.
 //
 // Differences are compared with the `frontendRefs` part of

@@ -28,5 +28,5 @@ it("D05 refilling an accepted empty property preserves readable syntax", () => {
 
 // D11's alias policy for rename candidates (a bare `alias::` member is not
 // rewritten, an explicit `[[Alias]]` is) moved with the question to the rename
-// itself: `crates/tine-graph-features/tests/rename_would_change.rs`
+// itself: `crates/tine-ops/tests/rename_would_change.rs`
 // `bare_alias_members_stay` (CM step 2 batch 6).

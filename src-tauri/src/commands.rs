@@ -90,11 +90,11 @@ fn asset_handoff_target(slot: &GraphSlot, name: &str) -> Result<std::path::PathB
     tine_ops::assets::path_for_os_handoff(&slot.store, name).map_err(feature_asset_access_error)
 }
 
-fn feature_page_read_error(error: tine_graph_features::pages::PageReadError) -> String {
+fn feature_page_read_error(error: tine_ops::pages::PageReadError) -> String {
     match error {
-        tine_graph_features::pages::PageReadError::Load(error) => format!("{error:?}"),
-        tine_graph_features::pages::PageReadError::Source(reason) => reason,
-        tine_graph_features::pages::PageReadError::Store(error) => store_error(error),
+        tine_ops::pages::PageReadError::Load(error) => format!("{error:?}"),
+        tine_ops::pages::PageReadError::Source(reason) => reason,
+        tine_ops::pages::PageReadError::Store(error) => store_error(error),
     }
 }
 
@@ -1561,13 +1561,9 @@ pub(crate) async fn open_page_file(
 ) -> Result<(), String> {
     let slot = slot_for_context(&state)?;
     tauri::async_runtime::spawn_blocking(move || {
-        let target = tine_graph_features::pages::source_path_for_os_handoff(
-            &slot.store,
-            &name,
-            kind,
-            path.as_deref(),
-        )
-        .map_err(feature_page_read_error)?;
+        let target =
+            tine_ops::pages::source_path_for_os_handoff(&slot.store, &name, kind, path.as_deref())
+                .map_err(feature_page_read_error)?;
         open_page_source_with_os(&target, reveal)
     })
     .await
@@ -2153,7 +2149,7 @@ pub(crate) async fn rename_file_to_page(
             &slot.root_key,
             || format!("Rename \"{path}\" to page \"{new_name}\""),
             || {
-                tine_graph_features::pages::rename_file_to_page(
+                tine_ops::pages::rename_file_to_page(
                     &slot.store,
                     slot.host_slot()?.running()?,
                     &path,

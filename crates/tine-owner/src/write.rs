@@ -650,7 +650,7 @@ pub(crate) fn write_page_in_turn(
                     && saved.kind == tine_names::PageKind::Page
                     && !tine_core::refs::same_page(&current.doc.name, &saved.name)
                 {
-                    let follow = tine_graph_features::pages::follow_page_identity(
+                    let follow = tine_ops::pages::follow_page_identity(
                         slot.store(),
                         read.page.as_str(),
                         &current.doc.name,

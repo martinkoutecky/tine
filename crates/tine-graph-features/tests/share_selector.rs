@@ -7,8 +7,8 @@ use std::fs;
 use std::path::PathBuf;
 use std::sync::Arc;
 use tine_core::query::wire_parse::QueryTextDialect;
-use tine_graph_features::pages;
 use tine_graph_features::publish_query::{plan_query, publish_query, QueryExportRequest};
+use tine_ops::pages;
 use tine_query::macro_text::query_macro_extent;
 use tine_store::Store;
 

@@ -962,15 +962,15 @@ fn weak_graph_does_not_weaken_app_data_and_power_reverts_only_unsynced_names() {
 /// which submits one planned page operation through the same host as the
 /// app's commands (CLI slice 2, SLICE2-DESIGN §1).
 const CENSUS_CALL_SITES: &[&str] = &[
-    "crates/tine-graph-features/src/pages.rs",
-    "crates/tine-graph-features/src/pages_refusal.rs",
-    "crates/tine-graph-features/src/pages_rename_plan.rs",
+    "crates/tine-ops/src/pages.rs",
+    "crates/tine-ops/src/pages_refusal.rs",
+    "crates/tine-ops/src/pages_rename_plan.rs",
     // `pages::rename_page_as`, the rename's census-writer entry, split out
     // of pages.rs along the size-ratchet seam (`#[path]` child of `pages`).
-    "crates/tine-graph-features/src/pages_rename_offer.rs",
+    "crates/tine-ops/src/pages_rename_offer.rs",
     // `pages::delete_page_expected` and `pages::delete_page_file` (GH #978),
     // split out of pages.rs along the same seam (`#[path]` child of `pages`).
-    "crates/tine-graph-features/src/pages_delete.rs",
+    "crates/tine-ops/src/pages_delete.rs",
     "crates/tine-graph-features/src/conflicts.rs",
     "crates/tine-ops/src/journals.rs",
     "crates/tine-ops/src/pdf_graph.rs",

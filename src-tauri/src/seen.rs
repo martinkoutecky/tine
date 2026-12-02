@@ -116,7 +116,7 @@ pub(crate) fn page_renamed(
     app: &tauri::AppHandle,
     slot: &crate::state::GraphSlot,
     old: &str,
-    report: &tine_graph_features::pages::RenameReport,
+    report: &tine_ops::pages::RenameReport,
 ) {
     let moved: Vec<&str> = report
         .touched

@@ -395,7 +395,7 @@ impl BrowserGraph {
         };
         let expected = expected_path.filter(|path| !path.trim().is_empty());
         let expected = expected.as_deref();
-        let target = tine_graph_features::pages::delete_target(&self.view, name, kind, expected);
+        let target = tine_ops::pages::delete_target(&self.view, name, kind, expected);
         let stale = |message: String| {
             let refusal = serde_json::json!({ "reason": "invalid-target", "message": message });
             wire(serde_json::json!({ "refused": refusal }))

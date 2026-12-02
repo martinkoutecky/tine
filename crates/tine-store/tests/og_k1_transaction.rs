@@ -49,9 +49,8 @@ fn k1_merge_race_worker() {
     let host = PageHost::start_for_tests(&graph, Path::new(&app_data)).unwrap();
     let held = host.pause_for_tests(&[PageId::from("pages/B.md")]);
     std::thread::scope(|scope| {
-        let merge = scope.spawn(|| {
-            tine_graph_features::pages::merge_pages(&graph, &host, "pages/A.md", "pages/B.md")
-        });
+        let merge =
+            scope.spawn(|| tine_ops::pages::merge_pages(&graph, &host, "pages/A.md", "pages/B.md"));
         std::thread::sleep(Duration::from_millis(300));
         assert!(
             !merge.is_finished(),

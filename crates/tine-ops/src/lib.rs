@@ -8,7 +8,8 @@
 //! the PDF operation ([`pdf_graph`]: reads, area images, highlight saves),
 //! the Guide's graph creation and copy ([`guide`]), the journal operations ([`journals`]: today's file,
 //! the filename migration, reading and trashing one journal file) and the configured template found
-//! from files ([`templates`]),
+//! from files ([`templates`]), and page rename planning and execution, merge,
+//! deletion and file rescue ([`pages`]),
 //! which need the store (feature `store`, on by default).
 #[cfg(feature = "store")]
 pub mod assets;
@@ -22,6 +23,8 @@ pub mod graph_verification;
 pub mod guide;
 #[cfg(feature = "store")]
 pub mod journals;
+#[cfg(feature = "store")]
+pub mod pages;
 pub mod pdf;
 #[cfg(feature = "store")]
 pub mod pdf_graph;
@@ -35,3 +38,8 @@ mod test_host;
 mod test_support;
 #[cfg(test)]
 use test_host::test_host;
+#[cfg(test)]
+use tine_store as store_crate;
+#[cfg(test)]
+#[path = "../../tine-store/src/test_host_writer.rs"]
+mod test_host_writer;

@@ -93,8 +93,9 @@ unicode-normalization = "0.1"
 tine-base = { path = "../crates/tine-base", features = ["test-faults"] }
 tine-files = { path = "../crates/tine-files", features = ["test-faults"] }
 tine-store = { path = "../crates/tine-store", features = ["test-faults"] }
-# host_retirement.rs and the quick-share tests call GF test-support helpers.
+# The quick-share tests call graph-features test-support helpers.
 tine-graph-features = { path = "../crates/tine-graph-features", features = ["test-faults"] }
+tine-ops = { path = "../crates/tine-ops", features = ["test-faults"] }
 tine-owner = { path = "../crates/tine-owner", features = ["test-hooks"] }
 
 # Mobile + Windows: open http/mailto URLs via the OS — an ACTION_VIEW Intent on

@@ -88,17 +88,15 @@ fn every_tauri_page_writer_reaches_a_kind_taking_store_entry() {
     // the split never shrinks this census.
     const BACKUP: &str = include_str!("backup/restore.rs");
     const BACKUP_SNAPSHOT: &str = include_str!("backup.rs");
-    const PAGES: &str = include_str!("../../crates/tine-graph-features/src/pages.rs");
-    const PAGE_RECOVERY: &str =
-        include_str!("../../crates/tine-graph-features/src/pages_refusal.rs");
-    const RENAME_ANSWER: &str =
-        include_str!("../../crates/tine-graph-features/src/pages_rename_offer.rs");
+    const PAGES: &str = include_str!("../../crates/tine-ops/src/pages.rs");
+    const PAGE_RECOVERY: &str = include_str!("../../crates/tine-ops/src/pages_refusal.rs");
+    const RENAME_ANSWER: &str = include_str!("../../crates/tine-ops/src/pages_rename_offer.rs");
     const CONFLICTS: &str = include_str!("../../crates/tine-graph-features/src/conflicts.rs");
     const PDF: &str = include_str!("../../crates/tine-ops/src/pdf_graph.rs");
     const GUIDE: &str = include_str!("../../crates/tine-ops/src/guide.rs");
     const JOURNALS: &str = include_str!("../../crates/tine-ops/src/journals.rs");
     // The rename commands live in their own module (CM step 2 batch 12).
-    let rename_routes = [("rename_page", "tine_graph_features::pages::rename_page_as")];
+    let rename_routes = [("rename_page", "tine_ops::pages::rename_page_as")];
     let routes = [
         (
             "copy_guide_into_graph",
@@ -112,14 +110,14 @@ fn every_tauri_page_writer_reaches_a_kind_taking_store_entry() {
             "trash_journal_file",
             "tine_ops::journals::trash_journal_file",
         ),
-        ("merge_pages", "tine_graph_features::pages::merge_pages"),
+        ("merge_pages", "tine_ops::pages::merge_pages"),
         (
             "merge_duplicate_journal_day",
             "tine_graph_features::conflicts::merge_duplicate_journal_day",
         ),
         (
             "rename_file_to_page",
-            "tine_graph_features::pages::rename_file_to_page",
+            "tine_ops::pages::rename_file_to_page",
         ),
         ("write_highlights", "tine_ops::pdf_graph::write_highlights"),
     ];
@@ -211,7 +209,7 @@ fn every_tauri_page_writer_reaches_a_kind_taking_store_entry() {
         (
             CONFLICTS,
             "merge_duplicate_journal_day",
-            "crate::pages::merge_pages_checked(",
+            "tine_ops::pages::merge_pages_checked(",
         ),
         (
             CONFLICTS,
@@ -233,7 +231,7 @@ fn every_tauri_page_writer_reaches_a_kind_taking_store_entry() {
         (PDF, "annotation_steps", "tx.save_page(&kinds,"),
     ];
     for (source, name, marker) in destinations {
-        assert!(calls(body(source, name), marker), "OG-RULES Rule 8: {name} must reach a kind-taking store entry; exemplar crates/tine-graph-features/src/pages.rs");
+        assert!(calls(body(source, name), marker), "OG-RULES Rule 8: {name} must reach a kind-taking store entry; exemplar crates/tine-ops/src/pages.rs");
     }
     // The hosted branch consumes that same builder through read-only plan,
     // whose declared kinds reach PageHost::apply (the store census checks took).

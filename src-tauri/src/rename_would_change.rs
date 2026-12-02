@@ -11,12 +11,12 @@ use crate::state::{slot_for_context, GraphContext};
 pub(crate) async fn rename_would_change(
     old: String,
     new: String,
-    texts: Vec<tine_graph_features::pages::RenameProbeText>,
+    texts: Vec<tine_ops::pages::RenameProbeText>,
     state: GraphContext<'_>,
 ) -> Result<Vec<bool>, String> {
     let slot = slot_for_context(&state)?;
     tauri::async_runtime::spawn_blocking(move || {
-        tine_graph_features::pages::rename_would_change(&slot.store, &old, &new, &texts)
+        tine_ops::pages::rename_would_change(&slot.store, &old, &new, &texts)
             .map_err(|e| e.to_string())
     })
     .await

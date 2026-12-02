@@ -8,7 +8,7 @@
 //! is not a leftover line). The frozen master golden is unchanged.
 use serde::Deserialize;
 use std::{fs, path::Path};
-use tine_graph_features::pages;
+use tine_ops::pages;
 use tine_store::Store;
 
 /// Renames are the page host's (STEP3 §7): each runs through a host started

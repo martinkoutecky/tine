@@ -31,9 +31,7 @@ fn rename_does_not_read_unrelated_page_headers() {
         store.whole_graph().unwrap();
         cost_counters::reset();
         hosted(&store, |host| {
-            tine_graph_features::pages::rename_page_expected(
-                &store, host, "Name 0", "Renamed", None,
-            )
+            tine_ops::pages::rename_page_expected(&store, host, "Name 0", "Renamed", None)
         })
         .unwrap();
         let cost = cost_counters::snapshot();

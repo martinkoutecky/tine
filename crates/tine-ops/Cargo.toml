@@ -35,11 +35,13 @@ default = ["store"]
 store = ["dep:tine-store", "dep:sha2", "dep:tine-names", "dep:tine-config", "dep:tine-guide"]
 # Test-support helpers for downstream crates' tests; a shipped build never
 # enables it.
-test-faults = []
+test-faults = ["tine-base/test-faults"]
 
 [dev-dependencies]
 libc = "0.2"
 tempfile = "3"
+tine-core = { path = "../tine-core", features = ["test-counters", "test-faults"] }
+tine-ops = { path = ".", features = ["test-faults"] }
 tine-store = { path = "../tine-store", features = ["test-faults"] }
 # The sidecar tests check written EDN with the query reader.
 tine-query = { path = "../tine-query" }
