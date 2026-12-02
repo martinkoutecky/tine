@@ -731,18 +731,10 @@ pub fn journal_conflicts(store: &Store) -> io::Result<Vec<JournalConflict>> {
 /// year-less title format the title is a label of several days (CM SPEC §2.1),
 /// so a caller asking the store about the day uses this spelling.
 pub(crate) fn journal_conflict_days(store: &Store) -> io::Result<Vec<(String, JournalConflict)>> {
-    let mut groups: BTreeMap<Day, Vec<FileEntry>> = BTreeMap::new();
-    for entry in listing(store)?.0 {
-        if let Some(day) = entry.day.filter(|_| tine_store::is_graph_text(&entry.id)) {
-            groups.entry(day).or_default().push(entry);
-        }
-    }
+    let (files, _) = listing(store)?;
     let fmt = format(store);
     let mut conflicts = Vec::new();
-    for (day, entries) in groups {
-        if entries.len() < 2 {
-            continue;
-        }
+    for (day, entries) in tine_store::file_kind::journal_files_sharing_days(&files) {
         let mut journal_files = Vec::new();
         for entry in entries {
             let (preview, preview_error) = match crate::conflicts::preview(store, &entry.id) {

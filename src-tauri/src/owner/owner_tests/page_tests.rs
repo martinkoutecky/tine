@@ -475,6 +475,39 @@ fn page_delete_stale_guard_and_duplicate_identity_refuse_without_changes() {
     assert!(graph.root.join("pages/twin.md").exists());
 }
 
+/// `page delete` asks the app's delete (`pages::delete_target`) which file: a
+/// name only an alias declares names no file, and twins refuse with the app's
+/// message, files in path order. Before, the CLI deleted the alias's owner and
+/// named the twins in its own words.
+#[test]
+fn page_delete_takes_the_file_the_apps_delete_takes() {
+    let graph = Graph::new();
+    seed(
+        &graph,
+        &[
+            ("pages/owner.md", "alias:: Foo\n\n- owner\n"),
+            ("pages/zz.md", "title:: Twin\n\n- z\n"),
+            ("pages/twin.md", "- t\n"),
+        ],
+    );
+    let slot = graph.slot();
+    let alias = verb(&slot, "page.delete", json!({"name":"Foo","yes":true}));
+    assert_eq!(error_code(alias).0, "not-found");
+    assert!(graph.root.join("pages/owner.md").exists());
+    let twins = verb(&slot, "page.delete", json!({"name":"Twin","yes":true})).expect_err("twins");
+    assert_eq!(twins.code, "ambiguous");
+    assert!(
+        twins.message.starts_with("these files claim the same page"),
+        "{}",
+        twins.message
+    );
+    assert_eq!(
+        twins.detail.unwrap()["candidates"],
+        json!(["pages/twin.md", "pages/zz.md"])
+    );
+    assert!(graph.root.join("pages/twin.md").exists() && graph.root.join("pages/zz.md").exists());
+}
+
 /// A same-name twin on disk that the watcher has not published (a sync
 /// client delivered it a moment ago; here the watcher is stopped) makes the
 /// delete ambiguous: both files stay. Before, it deleted one of them.

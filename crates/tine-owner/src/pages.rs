@@ -7,7 +7,7 @@ use tine_core::model::{Format, PageDto};
 use tine_names::PageId;
 use tine_store::{EditKind, HostReadError, PageOperation};
 
-use crate::claimants::{plan_view, rename_source, resolve_write_page, Named};
+use crate::claimants::{delete_page_named, plan_view, rename_source, Named};
 use crate::handles::{block_at_mut, parse_handle, resolve_on};
 use crate::verbs::{check_uuid, parse, whole_graph, Binding};
 use crate::wire::{ok, ErrorBody};
@@ -97,11 +97,10 @@ pub(crate) fn delete_named_page(slot: &impl Binding, args: &Value) -> Result<Val
     // A delete expects the bytes it read, like a write, and its name resolves
     // after the commands ahead of it have landed (GH #842).
     let _turn = write::graph_turn(slot)?;
-    // Unlike a read's preferred claimant, a mutation must not choose among
-    // twins (`claimants::write_claimant`, CLI-DUPNAME), including one on disk the
-    // watcher has not published.
+    // The file is ops' answer, the app's delete's, in a view that also sees a
+    // twin on disk the watcher has not published.
     let planned = plan_view(slot)?;
-    let page = resolve_write_page(slot, &planned, &args.name)?;
+    let page = delete_page_named(&planned, &args.name)?;
     slot.before_write(&page)?;
     let canonical = slot
         .store()

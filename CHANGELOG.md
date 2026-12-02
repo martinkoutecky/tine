@@ -9,10 +9,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 ## [Unreleased]
 
 ### Changed
+- `tine page delete NAME` no longer deletes the page an alias names: a name only an alias declares is `not-found`. A name two files claim is refused `ambiguous` with the app's delete message, the files in path order.
 - Carrying unfinished tasks with their context keeps a journal day's page properties on the day and carries only the branches under them that hold open tasks.
 - A property value that starts or ends with a next-line character (U+0085) now keeps it, as Logseq does: a `public:: false` with a U+0085 before `false` no longer marks the page private (so publishing all pages includes it), a `title::` value led by U+0085 names the page with that character, and a `tine.exports:: true` marker with a U+0085 edge no longer marks the exports page (internal REG-PROP-VALUE-LEAD).
 - A page opened through an alias in a new tab or in the other pane is now named by the page, as a plain click already does.
 - A middle-click in All pages, Namespaces or the search workspace now opens the background tab in the active pane, as everywhere else.
+- The journal filename migration no longer refuses to rename a journal because a same-day file that is not a Markdown or Org file (an image, a .txt file) sits beside it; it follows the duplicate journal days list.
 
 ### Fixed
 - When Tine is closed by a crash or by the system while it replaces a page whose change it then recovers at the next start (Linux, Android, macOS and iOS), that start no longer adds a spurious conflict copy of the page. With git sync on, a pull interrupted this way no longer stops on diverged changes because of such a copy (internal REG-LAUNCH-DISPLACED-DRAFT).

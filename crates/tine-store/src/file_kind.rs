@@ -1,5 +1,6 @@
 //! File classes and spelling candidates shared by graph clients.
 
+use std::collections::BTreeMap;
 use std::path::Path;
 
 use tine_names::FileId;
@@ -32,6 +33,32 @@ pub(crate) fn case_only_paths(src: &Path, dst: &Path) -> bool {
 /// Whether a page or journal file identity names Logseq graph text.
 pub fn is_graph_text(file: &FileId) -> bool {
     is_graph_text_path(Path::new(file.as_str()))
+}
+
+/// A graph-text file's stem: its last path component without the extension;
+/// `None` for any other file. Pure path arithmetic.
+pub fn graph_text_file_stem(file: &FileId) -> Option<&str> {
+    if !is_graph_text(file) {
+        return None;
+    }
+    let name = file.as_str().rsplit('/').next()?;
+    name.rsplit_once('.').map(|(stem, _)| stem)
+}
+
+/// The journal files that share a day: a journals listing's graph-text
+/// entries with a day, grouped by it, keeping only days with two or more.
+/// Cost O(J log J), no I/O.
+pub fn journal_files_sharing_days(
+    files: &[crate::FileEntry],
+) -> BTreeMap<crate::Day, Vec<&crate::FileEntry>> {
+    let mut days: BTreeMap<crate::Day, Vec<&crate::FileEntry>> = BTreeMap::new();
+    for entry in files {
+        if let Some(day) = entry.day.filter(|_| is_graph_text(&entry.id)) {
+            days.entry(day).or_default().push(entry);
+        }
+    }
+    days.retain(|_, entries| entries.len() > 1);
+    days
 }
 
 /// The graph-text extensions, as Tine writes them.

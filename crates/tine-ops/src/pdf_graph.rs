@@ -12,7 +12,7 @@ use tine_names::{FileId, PageId, PageKind};
 use tine_store::{Area, Content, FileRev, Input, PageHost, SaveBase, Store, StoreError};
 
 use tine_store::io_error::{
-    after_partial, commit_retry, retry_on_conflict, store_error, why_error,
+    after_partial, commit_retry, load_error, retry_on_conflict, store_error, why_error,
 };
 
 fn asset(store: &Store, rel: &str) -> io::Result<FileId> {
@@ -134,16 +134,9 @@ fn page_id(store: &Store, name: &str) -> io::Result<(PageId, Option<(String, Fil
     if let Some(value) = b {
         return Ok((store.as_page(&org).expect("org page"), Some(value)));
     }
-    store
-        .refresh(tine_store::Depth::Stamps)
-        .map_err(|error| io::Error::other(format!("{error:?}")))?;
     // A page found by name under another file name (an encoded one: `%`,
     // `#`, ...) is written over its current text, not created.
-    match store
-        .whole_graph()
-        .map_err(|_| io::Error::other("graph unavailable"))?
-        .resolve(name, false)
-    {
+    match store.plan_view().map_err(load_error)?.resolve(name, false) {
         tine_names::Resolved::Existing { id, .. } => {
             let existing = optional(store, &id.file())?;
             Ok((id, existing))

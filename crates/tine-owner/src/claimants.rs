@@ -2,11 +2,13 @@
 
 use serde_json::json;
 use tine_config::date::JournalDate;
-use tine_names::{PageId, Resolved};
+use tine_names::{PageId, PageKind, Resolved};
 use tine_store::{Day, WholeGraph};
 
 use crate::verbs::{graph_load_failed, not_found, Binding};
 use crate::wire::ErrorBody;
+use crate::write::refused;
+use tine_graph_features::pages::{delete_target, RewriteBlocked};
 
 /// The view a read that decides a write takes
 /// ([`tine_store::Store::plan_view`]): one stat walk of graph text, so a file another program wrote a moment ago
@@ -32,7 +34,7 @@ fn write_claimant(
     graph: &WholeGraph,
     name: &str,
 ) -> Result<Option<PageId>, ErrorBody> {
-    let Ok((candidates, alias)) = claimed(slot, graph, name) else {
+    let Some((candidates, alias)) = claimed(slot, graph, name) else {
         return Ok(None);
     };
     Named::Claimed { candidates, alias }.page(name).map(Some)
@@ -47,26 +49,55 @@ pub fn rename_source(
     name: &str,
 ) -> Result<Option<PageId>, ErrorBody> {
     match claimed(slot, graph, name) {
-        Ok((candidates, false)) => Named::Claimed {
+        Some((candidates, false)) => Named::Claimed {
             candidates,
             alias: false,
         }
         .page(name)
         .map(Some),
-        Ok((_, true)) | Err(_) => Ok(None),
+        Some((_, true)) | None => Ok(None),
     }
 }
 
 /// The claimants of `name` for a write: as a page, else as a journal day.
-fn claimed(
-    slot: &impl Binding,
-    graph: &WholeGraph,
-    name: &str,
-) -> Result<(Vec<PageId>, bool), PageId> {
-    match claimants(lookup(slot, graph, name, false)) {
-        Err(_) => claimants(lookup(slot, graph, name, true)),
-        found => found,
-    }
+fn claimed(slot: &impl Binding, graph: &WholeGraph, name: &str) -> Option<(Vec<PageId>, bool)> {
+    page_else_day(|journal| claimants(lookup(slot, graph, name, journal)).ok())
+}
+
+/// What a typed name names: `find` asked as a page, then, when that finds
+/// nothing, as a journal day.
+fn page_else_day<T>(mut find: impl FnMut(bool) -> Option<T>) -> Option<T> {
+    find(false).or_else(|| find(true))
+}
+
+/// The file `page delete` takes: ops' answer, the one the app's delete asks
+/// (`pages::delete_target`), as a page, else, when nothing answers the name as
+/// a page, as a journal day. A name only an alias declares names no file.
+/// Several files claiming the name refuse `ambiguous` with ops' message and
+/// the files in `detail.candidates`.
+pub fn delete_page_named(graph: &WholeGraph, name: &str) -> Result<PageId, ErrorBody> {
+    let found = page_else_day(|journal| {
+        if matches!(graph.resolve(name, journal), Resolved::Absent { .. }) {
+            return None;
+        }
+        let kind = if journal {
+            PageKind::Journal
+        } else {
+            PageKind::Page
+        };
+        Some(delete_target(graph, name, kind, None))
+    });
+    let error = match found {
+        Some(Ok(Some(id))) => return Ok(id),
+        None | Some(Ok(None)) => return Err(not_found(format!("no page is named `{name}`"))),
+        Some(Err(error)) => error,
+    };
+    let Some(RewriteBlocked::DuplicateFiles { files }) = RewriteBlocked::of(&error) else {
+        return Err(refused("store", None, error.to_string()));
+    };
+    let mut body = ErrorBody::new("ambiguous", error.to_string(), false);
+    body.detail = Some(json!({ "admitted": false, "candidates": files }));
+    Err(body)
 }
 
 /// One lookup of `name` in `graph` for a write, counted (`op_counts`).

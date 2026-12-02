@@ -14,7 +14,7 @@ use tine_guide::{
 use tine_names::Resolved;
 use tine_store::{Area, Content, Input, OpenError, PageHost, Store, TxOutcome, Why};
 
-use tine_store::io_error::{store_error, tx_error, why_error};
+use tine_store::io_error::{load_error, store_error, tx_error, why_error};
 
 #[derive(Debug, Clone, serde::Serialize)]
 pub struct GuideCopyResult {
@@ -125,6 +125,7 @@ fn create_if_absent(
 
 /// Copy every Guide page in template order and the bundled assets in manifest
 /// (sorted) order. Each file commits independently; an existing page or asset is skipped.
+/// Each page is decided, and its file named, from a walked view ([`Store::plan_view`]).
 pub fn copy_guide_into_graph(
     store: &Store,
     host: &PageHost,
@@ -139,17 +140,11 @@ pub fn copy_guide_into_graph(
             "unknown bundled guide page",
         ));
     };
-    let config = store.config();
     let renames = guide_link_renames();
     let mut created_pages = Vec::new();
     let mut skipped_pages = Vec::new();
     for template in GUIDE_TEMPLATES {
-        store
-            .refresh(tine_store::Depth::Stamps)
-            .map_err(|error| io::Error::other(format!("{error:?}")))?;
-        let graph = store
-            .whole_graph()
-            .map_err(|error| io::Error::other(format!("{error:?}")))?;
+        let graph = store.plan_view().map_err(load_error)?;
         let name = guide_copy_page_name(template.title);
         if matches!(graph.resolve(&name, false), Resolved::Existing { .. }) {
             skipped_pages.push(name);
@@ -157,7 +152,7 @@ pub fn copy_guide_into_graph(
         }
         let rel = format!(
             "{}.md",
-            tine_names::encode_page_name(&name, config.config.file_name_format)
+            tine_names::encode_page_name(&name, graph.config().config.file_name_format)
         );
         let markdown = rewrite_bundled_guide_links(template.markdown, &renames);
         let markdown = markdown
