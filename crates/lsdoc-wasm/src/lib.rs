@@ -568,6 +568,9 @@ pub fn edit_block_regions_json(
             .map_err(|e| JsValue::from_str(&e));
     }
     let edit = match text(request, "kind").as_str() {
+        "fold" => Edit::Fold {
+            value: get(request, "value").as_bool(),
+        },
         "property" => Edit::Property {
             key: text(request, "key"),
             value: optional(request, "value"),

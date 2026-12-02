@@ -33,6 +33,42 @@ fn open(fixture: &Fixture) -> (Arc<Store>, HostWriter) {
 }
 
 #[test]
+fn folding_saves_and_reopens_without_changing_authored_rows() {
+    use tine_core::block_regions::{edit, Edit};
+
+    let _integration_guard = crate::test_transactions::integration_lock();
+    for (org, path, source, after) in [
+        (false, "pages/Fold.md", "- Parent\n  owner:: Ada\n  #+collapsed: Keep this\n  - Child\n- Sibling  \n",
+            "- Parent\n  owner:: Ada\n  collapsed:: true\n  #+collapsed: Keep this\n  - Child\n- Sibling  \n"),
+        (true, "pages/Fold.org", "* Parent\n:PROPERTIES:\n:owner: Ada\n:END:\n#+collapsed: Keep this\n** Child\n* Sibling  \n",
+            "* Parent\n:PROPERTIES:\n:owner: Ada\n:collapsed: true\n:END:\n#+collapsed: Keep this\n** Child\n* Sibling  \n"),
+    ] {
+        for nl in ["\n", "\r\n"] {
+            let fixture = Fixture::new();
+            let source = source.replace('\n', nl);
+            let after = after.replace('\n', nl);
+            fixture.write(path, &source);
+            let (store, writer) = open(&fixture);
+            let id = PageId::from(path);
+            let read = store.page(&id).unwrap();
+            assert!(!read.doc.blocks[0].collapsed);
+            writer.save(EditKind::SaveBlock, &id, SaveBase::Existing(read.rev), &read.doc).unwrap();
+            assert_eq!(fs::read_to_string(fixture.0.join(path)).unwrap(), source);
+            for (value, expected, folded) in [(Some(true), &after, true), (None, &source, false)] {
+                let read = store.page(&id).unwrap();
+                let mut doc = read.doc;
+                doc.blocks[0].raw = edit(&doc.blocks[0].raw, org, Edit::Fold { value }).unwrap();
+                doc.blocks[0].collapsed = folded;
+                writer.save(EditKind::SaveBlock, &id, SaveBase::Existing(read.rev), &doc).unwrap();
+                assert_eq!(&fs::read_to_string(fixture.0.join(path)).unwrap(), expected);
+                assert_eq!(store.page(&id).unwrap().doc.blocks[0].collapsed, folded);
+            }
+            store.close();
+        }
+    }
+}
+
+#[test]
 fn removing_last_org_drawer_entry_saves_only_the_edited_bytes() {
     use tine_core::block_regions::{parse, Edit};
 

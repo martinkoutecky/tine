@@ -13,6 +13,8 @@ pub tine_outline::block_regions::Edit::ClockOut::value: alloc::string::String
 pub tine_outline::block_regions::Edit::DrawerRow
 pub tine_outline::block_regions::Edit::DrawerRow::name: alloc::string::String
 pub tine_outline::block_regions::Edit::DrawerRow::value: alloc::string::String
+pub tine_outline::block_regions::Edit::Fold
+pub tine_outline::block_regions::Edit::Fold::value: core::option::Option<bool>
 pub tine_outline::block_regions::Edit::NormalizePlanning
 pub tine_outline::block_regions::Edit::Planning
 pub tine_outline::block_regions::Edit::Planning::value: core::option::Option<alloc::string::String>
@@ -45,13 +47,14 @@ pub tine_outline::block_regions::BlockRegions::property_regions: alloc::vec::Vec
 pub tine_outline::block_regions::BlockRegions::quarantined: bool
 impl tine_outline::block_regions::BlockRegions
 pub fn tine_outline::block_regions::BlockRegions::apply(&self, &str, bool, tine_outline::block_regions::Edit) -> core::result::Result<alloc::string::String, alloc::string::String>
-pub fn tine_outline::block_regions::BlockRegions::collapsed(&self) -> bool
 pub fn tine_outline::block_regions::BlockRegions::insert_drawer(&self, &str, bool, &str) -> core::result::Result<alloc::string::String, alloc::string::String>
 pub fn tine_outline::block_regions::BlockRegions::literal_at(&self, usize) -> bool
 pub fn tine_outline::block_regions::BlockRegions::other_spelling(&self, &str, bool, &str) -> core::option::Option<alloc::string::String>
 pub fn tine_outline::block_regions::BlockRegions::page_properties(&self) -> impl core::iter::traits::iterator::Iterator<Item = &tine_outline::block_regions::Property>
 pub fn tine_outline::block_regions::BlockRegions::property(&self, &str) -> core::option::Option<&tine_outline::block_regions::Property>
 pub fn tine_outline::block_regions::BlockRegions::reattach_org_properties(&self, &str, &str) -> core::result::Result<alloc::string::String, alloc::string::String>
+impl tine_outline::block_regions::BlockRegions
+pub fn tine_outline::block_regions::BlockRegions::collapsed(&self) -> bool
 impl tine_outline::block_regions::BlockRegions
 pub fn tine_outline::block_regions::BlockRegions::find_org_preamble_property_region(&self, &str) -> core::option::Option<tine_outline::block_regions::Range>
 pub fn tine_outline::block_regions::BlockRegions::org_page_property_spans(&self, &str) -> alloc::vec::Vec<tine_outline::block_regions::Range>

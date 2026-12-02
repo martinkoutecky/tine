@@ -53,6 +53,18 @@ fn published_fold_reads_the_editable_block_rows() {
             "x\n:PROPERTIES:\n:collapsed: true \n:END:",
             true,
         ),
+        (
+            "Markdown grouped directive",
+            false,
+            "x\nowner:: a\n#+collapsed: true",
+            false,
+        ),
+        (
+            "Org grouped directive",
+            true,
+            "x\n:PROPERTIES:\n:owner: a\n:END:\n#+collapsed: true",
+            false,
+        ),
         ("BOM", false, "x\ncollapsed:: \u{feff}true", true),
         (
             "NBSP",

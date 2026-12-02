@@ -503,6 +503,65 @@ fn swallowed_rows_leave_the_render_ast_but_not_quoted_text() {
     }
 }
 
+#[test]
+fn fold_edits_round_trip_without_rewriting_other_rows() {
+    for (org, open, true_row, false_row, insertion) in [
+        (
+            false,
+            "Parent\ncollapsed:: Keep this\n#+collapsed: false",
+            "collapsed:: true",
+            "collapsed:: false",
+            2,
+        ),
+        (
+            false,
+            "Parent\n:PROPERTIES:\n:collapsed: Keep this\n:END:",
+            "collapsed:: true",
+            "collapsed:: false",
+            1,
+        ),
+        (
+            true,
+            "Parent\n:PROPERTIES:\n:collapsed: Keep this\n:END:\n#+collapsed: true",
+            ":collapsed: true",
+            ":collapsed: false",
+            3,
+        ),
+    ] {
+        for nl in ["\n", "\r\n"] {
+            let source = open.replace('\n', nl);
+            let with_rows = |rows: &[&str]| {
+                let mut lines: Vec<_> = open.split('\n').collect();
+                lines.splice(insertion..insertion, rows.iter().copied());
+                lines.join(nl)
+            };
+            let read = |raw: &str| {
+                let mut block = tine_core::DocBlock::new(raw);
+                block.set_org(org);
+                block.collapsed()
+            };
+            let write = |raw: &str, value| {
+                parse(raw, org)
+                    .apply(raw, org, Edit::Fold { value })
+                    .unwrap()
+            };
+
+            assert!(!read(&source), "{source:?}");
+            let folded = write(&source, Some(true));
+            assert_eq!(folded, with_rows(&[true_row]));
+            assert!(read(&folded));
+            assert_eq!(write(&folded, Some(true)), folded);
+            let duplicates = with_rows(&[true_row, true_row]);
+            assert_eq!(write(&duplicates, None), source);
+            let expanded = write(&duplicates, Some(false));
+            assert_eq!(expanded, with_rows(&[false_row]));
+            assert!(!read(&expanded));
+            assert_eq!(write(&expanded, Some(false)), expanded);
+            assert_eq!(write(&expanded, Some(true)), folded);
+        }
+    }
+}
+
 /// GH #721 follow-up F1: a collapse edit moves a swallowed row to a position
 /// where the parser declares it as a property.
 #[test]
