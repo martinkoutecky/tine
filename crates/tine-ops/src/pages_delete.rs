@@ -5,10 +5,10 @@
 //! changed answers `Stale` too, and nothing is deleted.
 use std::io;
 
-use tine_names::{PageId, PageKind};
+use tine_names::{PageId, PageKind, Resolved};
 use tine_store::{Area, FileRev, PageHost, PageOperation, Store, StoreError, WholeGraph};
 
-use super::{error, existing, text_file, validate_target, RewriteBlocked};
+use super::{error, rewrite_target, text_file, RewriteBlocked};
 use tine_store::io_error::{load_error, store_error};
 use RewriteBlocked::StaleSource;
 
@@ -69,12 +69,9 @@ pub fn delete_target(
     kind: PageKind,
     expected_path: Option<&str>,
 ) -> io::Result<Option<PageId>> {
-    let ids = existing(graph.resolve(name, kind == PageKind::Journal));
-    if ids.is_empty() {
-        return Ok(None);
-    }
-    validate_target(&ids, expected_path)?;
-    Ok(ids.into_iter().next())
+    let resolved = graph.resolve(name, kind == PageKind::Journal);
+    let expected_path = expected_path.filter(|_| matches!(resolved, Resolved::Existing { .. }));
+    rewrite_target(resolved, expected_path)
 }
 
 /// Delete exactly the page file at graph-relative `path`, which the window

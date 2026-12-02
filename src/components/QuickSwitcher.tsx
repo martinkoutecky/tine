@@ -9,7 +9,7 @@ import { bindingOwner, graphOwner, latestOwner, readOwned, writeOwned, type Owne
 import { coalescedRead } from "../coalescedRead";
 import { switcherOpen, closeSwitcher, switcherMode, switcherEmbryo, switcherPrefill, switcherPluginBlock, recentPages, isFavorite, openPageContextMenu } from "../ui";
 import {
-  current as currentRouter, open, type OpenTarget, closePane, focusPane, layoutPaneIds, paneRouter,
+  current as currentRouter, makeQueryRoute, open, type OpenTarget, closePane, focusPane, layoutPaneIds, paneRouter,
 } from "../navigation";
 import type { PageTarget } from "../routeTypes";
 import { createLongPress } from "../render/longPress";
@@ -702,7 +702,7 @@ export function QuickSwitcher(): JSX.Element {
                     return;
                   }
                   focusPane(paneId);
-                  paneRouter(paneId).openQueryInNewTab(query().trim(), "search", true);
+                  open(makeQueryRoute(query().trim()), "tab", { router: paneRouter(paneId) });
                   closeSwitcher();
                 }}
               >{t("quick-switcher-open-search-tab")}</button>

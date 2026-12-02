@@ -26,7 +26,7 @@ import {
 } from "../inpageReplace";
 import { dismissTopTransient, registerTransientLayer } from "../transientLayers";
 import { onEachWindow } from "../windowRealm";
-import { paneRouter } from "../navigation";
+import { makeQueryRoute, open, paneRouter } from "../navigation";
 import { requestReferenceSearch } from "../referenceSectionState";
 
 const FIND_QUERY_DEBOUNCE_MS = 110;
@@ -195,7 +195,7 @@ export function InPageFind(): JSX.Element {
             const router = paneRouter(inPageFindPaneScopeId());
             const query = draftQuery();
             closeFind();
-            router.openQueryInNewTab(query, "search", true);
+            open(makeQueryRoute(query), "tab", { router });
           }}>{t("in-page-find-search-journals")}</button>
         </div>}</Show>
         {/* GH #935: reference panels load groups as you scroll, so Find leaves them out

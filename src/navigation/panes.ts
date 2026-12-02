@@ -1,7 +1,7 @@
 import { createSignal } from "solid-js";
 import {
   createPaneRouter, installLastTabCloseHandler, installNavigationInterceptor, mainPaneRouter, makePdfRoute,
-  resolvePageTarget, scheduleSessionSave, tabRoute, type AdoptedTab, type PaneSnapshot, type PaneRouter,
+  resolvePageTarget, reusableTab, scheduleSessionSave, tabRoute, type AdoptedTab, type PaneSnapshot, type PaneRouter,
 } from "./router";
 import type { Route, PageFollower, PageTarget, PdfRoute } from "../routeTypes";
 import { publishPdfNavigationIntent } from "../pdfNavigation";
@@ -641,10 +641,10 @@ function pdfTab(filename: string): { paneId: string; tabId: string; route: PdfRo
   // A plain open reuses a view of the file in any window; views of one PDF
   // share its highlights, so any of them is the file's editor.
   for (const paneId of allPaneIds()) {
-    for (const tab of paneRouter(paneId).tabs()) {
-      const route = tabRoute(tab);
-      if (route.kind === "pdf" && route.filename === filename) return { paneId, tabId: tab.id, route };
-    }
+    const tab = reusableTab(paneRouter(paneId).tabs(), { pdfFile: filename });
+    if (!tab) continue;
+    const route = tabRoute(tab);
+    if (route.kind === "pdf") return { paneId, tabId: tab.id, route };
   }
   return null;
 }
@@ -723,10 +723,7 @@ export function openPdfNotes(sourcePaneId: string, notesPage: string, block?: st
   const targetPaneId = nearestPane(layoutRoot(windowOfPane(sourcePaneId)), sourcePaneId);
   if (targetPaneId) {
     const router = paneRouter(targetPaneId);
-    const existing = router.tabs().find((tab) => {
-      const route = tabRoute(tab);
-      return route.kind === "page" && route.name === notesPage && route.pageKind === "page";
-    });
+    const existing = reusableTab(router.tabs(), { notesPage });
     if (existing) {
       router.setActiveTab(existing.id);
       if (block) router.openPageAtBlock({ name: notesPage, pageKind: "page", block });
