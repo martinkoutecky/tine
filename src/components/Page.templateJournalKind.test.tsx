@@ -14,7 +14,7 @@ import { createPage } from "../document/host/wiring";
 import { bindTestHost } from "../document/host/wiring.test.support";
 import { initParser } from "../render/parse";
 import { currentDayKey, journalTitle } from "../journal";
-import { mainPaneRouter, resetTabsToJournals } from "../router";
+import { mainPaneRouter, resetTabsToJournals } from "../navigation/router";
 import { graphEpoch, setGraphMeta } from "../graphSession";
 import { PageView, reloadJournalsFeedFromStart } from "./Page";
 import type { PageDto, PageRead } from "../types";

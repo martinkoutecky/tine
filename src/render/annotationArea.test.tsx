@@ -6,7 +6,7 @@ import { EmbedMacro } from "../components/EmbedMacro";
 import { RefBlocks } from "../components/RefBlocks";
 import { Block } from "../components/Block";
 import { activatePdfOwnership, resetPdfOwnershipForTest } from "../pdfOwnership";
-import { layoutPaneIds, paneRouter, resetPaneLayoutToSingle } from "../panes";
+import { layoutPaneIds, paneRouter, resetPaneLayoutToSingle } from "../navigation/panes";
 import { pdfNavigationIntent } from "../pdfNavigation";
 import { setDoc } from "../document/model";
 import { ensurePageLoaded, resetStore } from "../document";

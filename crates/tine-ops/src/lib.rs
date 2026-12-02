@@ -5,6 +5,9 @@
 //! It also holds the asset operations ([`assets`]), the graph stylesheet's
 //! creation ([`custom_css`]), graph verification ([`graph_verification`]) and
 //! the PDF operation ([`pdf_graph`]: reads, area images, highlight saves),
+//! the Guide's graph creation and copy ([`guide`]), the journal operations ([`journals`]: today's file,
+//! the filename migration, reading and trashing one journal file) and the configured template found
+//! from files ([`templates`]),
 //! which need the store (feature `store`, on by default).
 #[cfg(feature = "store")]
 pub mod assets;
@@ -12,10 +15,16 @@ pub mod assets;
 pub mod custom_css;
 #[cfg(feature = "store")]
 pub mod graph_verification;
+#[cfg(feature = "store")]
+pub mod guide;
+#[cfg(feature = "store")]
+pub mod journals;
 pub mod pdf;
 #[cfg(feature = "store")]
 pub mod pdf_graph;
 pub mod pdf_key;
+#[cfg(feature = "store")]
+pub mod templates;
 #[cfg(test)]
 mod test_host;
 #[cfg(test)]

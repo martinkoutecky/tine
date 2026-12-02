@@ -5,7 +5,7 @@ import { backend } from "../backend";
 import { initParser } from "../render/parse";
 import { resetStore } from "../document";
 import { extendFeedForScroll } from "../document";
-import { resetTabsToJournals } from "../router";
+import { resetTabsToJournals } from "../navigation/router";
 import { currentDayKey, journalTitle, localDayKey } from "../journal";
 import { graphEpoch, setGraphMeta } from "../graphSession";
 import { startEditing, endEdit } from "../editorController";

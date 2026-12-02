@@ -13,10 +13,10 @@ import {
   setInPageFindQuery,
 } from "./inpageFind";
 import { renderedBlockTextCallCountForTests, resetRenderedBlockTextCallCountForTests } from "./render/renderedText";
-import { focusPane, resetPaneLayoutToSingle, restorePaneLayout } from "./panes";
+import { focusPane, resetPaneLayoutToSingle, restorePaneLayout } from "./navigation/panes";
 import { resetStore } from "./document";
 import { setDoc } from "./document/model";
-import type { PaneSnapshot } from "./router";
+import type { PaneSnapshot } from "./navigation/router";
 import { setGraphMeta } from "./graphSession";
 
 beforeAll(async () => {

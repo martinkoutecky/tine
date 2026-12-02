@@ -83,7 +83,7 @@ try {
   await page.mouse.move(0, 0);
   await page.waitForSelector(".peek-popup", { state: "detached" });
   await page.evaluate(async () => {
-    const { openInNewTab } = await import("/src/router.ts");
+    const { openInNewTab } = await import("/src/navigation/router.ts");
     openInNewTab({ kind: "page", name: "Peek fixture", pageKind: "page" }, true);
   });
   await page.waitForSelector('.main-content .block-ref');

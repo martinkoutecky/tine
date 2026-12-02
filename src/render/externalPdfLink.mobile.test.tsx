@@ -3,7 +3,7 @@ import { render } from "solid-js/web";
 import { InlineText } from "./inline";
 import { initParser } from "./parse";
 import { backend } from "../backend";
-import * as panes from "../panes";
+import * as panes from "../navigation/panes";
 import { graphMeta, setGraphMeta } from "../graphSession";
 
 vi.mock("../nativeChrome", async (original) => ({ ...await original<typeof import("../nativeChrome")>(), isMobilePlatform: true }));

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../backend";
 import { installMobileDrawerMode } from "../mobileDrawers";
-import { resetTabsToJournals } from "../router";
+import { resetTabsToJournals } from "../navigation/router";
 import type { LoadGraphPathOutcome } from "../graph";
 import type { PageEntry, PageInventoryEntry } from "../types";
 import { withOrdinaryParent } from "../namespaceInventory.test.support";
@@ -154,14 +154,14 @@ describe("GH #161 successful left-navigation boundary", () => {
     try {
       // Positive synchronous destinations, including same-page navigation and
       // the full All pages view, close through the shared callback.
-      currentRouter().openPage("Before journals", "page");
+      currentRouter().openPageTarget({ name: "Before journals", pageKind: "page" });
       armLeft();
       let before = completion.mock.calls.length;
       dispatch(findText(root, ".nav-item", "Journals"));
       await expectCompleted(before);
       expect(currentRouter().route().kind).toBe("journals");
 
-      currentRouter().openPage("Favorite same page", "page");
+      currentRouter().openPageTarget({ name: "Favorite same page", pageKind: "page" });
       armLeft();
       before = completion.mock.calls.length;
       dispatch(findText(root, "#sidebar-favorites-list .nav-page", "Favorite same page"));

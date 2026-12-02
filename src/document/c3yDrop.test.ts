@@ -6,7 +6,7 @@ import { initParser } from "../render/parse";
 import { isDirty, loadFeed, moveBlocksRelative, resetStore } from "./index";
 import { doc } from "./model";
 import { setToasts, toasts } from "../toasts";
-import { outlineMaxDepth } from "../editor/outline";
+import { outlineMaxDepth } from "../text/outline";
 import type { BlockDto, PageDto } from "../types";
 import { answerOpensFromDocument } from "./host/documentHost.test.support";
 import { bindTestHost } from "./host/wiring.test.support";

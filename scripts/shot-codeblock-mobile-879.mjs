@@ -55,9 +55,9 @@ try {
         const doc = await import("/src/document/index.ts");
         const dto = { ...doc.emptyPage(name, "page"), blocks: [{ id: crypto.randomUUID(), raw, collapsed: false, children: [] }] };
         await doc.createPage(name, dto);
-        (await import("/src/router.ts")).openPage(name);
+        (await import("/src/navigation/router.ts")).openPage(name);
       }, { name, raw });
-      await tab.waitForFunction(async name => (await import("/src/router.ts")).route().name === name
+      await tab.waitForFunction(async name => (await import("/src/navigation/router.ts")).route().name === name
         && [...document.querySelectorAll("h1.page-title")].some(el => el.textContent.includes(name)), name);
       await tab.locator(".main-content .ls-block:visible").first().waitFor();
       return name;
@@ -130,7 +130,7 @@ try {
       await seed(raw);
       await tab.evaluate(async () => {
         const doc = await import("/src/document/index.ts");
-        const route = (await import("/src/router.ts")).route();
+        const route = (await import("/src/navigation/router.ts")).route();
         (await import("/src/editorController.ts")).startEditing(doc.pageByName(route.name).roots[0], 0);
       });
       await editor.waitFor();
@@ -152,7 +152,7 @@ try {
         const rawCaret = raw.startsWith(">") ? raw.length : raw.startsWith("|") ? raw.lastIndexOf("\n") + 3 : raw.indexOf("\n") + 1;
         await tab.evaluate(async ({ rawCaret }) => {
           const doc = await import("/src/document/index.ts");
-          const route = (await import("/src/router.ts")).route();
+          const route = (await import("/src/navigation/router.ts")).route();
           (await import("/src/editorController.ts")).startEditing(doc.pageByName(route.name).roots[0], rawCaret);
         }, { rawCaret });
         await editor.waitFor();

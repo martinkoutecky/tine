@@ -44,7 +44,7 @@ describe("single-pane start retains the saved layout", () => {
 
   it("tabs opened in the presented pane land in that pane's saved leaf only", async () => {
     const { parsePersistedSession, applyParsedSession, buildPersistedSession } = await start(true, 480, 600);
-    const { mainRouter } = await import("./panes");
+    const { mainRouter } = await import("./navigation/panes");
     const saved = { layout: split(leaf("main", "Alpha"), leaf("second", "Beta")), focusedPaneId: "main" };
     applyParsedSession(parsePersistedSession(JSON.stringify(saved))!);
     mainRouter().openInNewTab({ kind: "page", name: "Gamma", pageKind: "page" }, true);
@@ -63,7 +63,7 @@ describe("single-pane start retains the saved layout", () => {
 
   it("once the user changes the pane tree the retained layout is retired", async () => {
     const { parsePersistedSession, applyParsedSession, buildPersistedSession } = await start(true, 480, 600);
-    const { resetPaneLayoutToSingle } = await import("./panes");
+    const { resetPaneLayoutToSingle } = await import("./navigation/panes");
     const saved = { layout: split(leaf("main", "Alpha"), leaf("second", "Beta")), focusedPaneId: "main" };
     applyParsedSession(parsePersistedSession(JSON.stringify(saved))!);
     resetPaneLayoutToSingle(); // e.g. a graph switch
@@ -91,7 +91,7 @@ describe("single-pane start retains the saved layout", () => {
 
   it("widening and opening a PDF keeps the hidden pane, now and on the next launch", async () => {
     const { parsePersistedSession, applyParsedSession, buildPersistedSession } = await start(true, 480, 600);
-    const panes = await import("./panes");
+    const panes = await import("./navigation/panes");
     applyParsedSession(parsePersistedSession(JSON.stringify(savedTwoPanes))!);
     widen();
     expect(panes.openPdf("sample.pdf", "sample")).not.toBeNull();
@@ -109,7 +109,7 @@ describe("single-pane start retains the saved layout", () => {
 
   it("an app-made 'open in other pane' split keeps the hidden pane too", async () => {
     const { parsePersistedSession, applyParsedSession, buildPersistedSession } = await start(true, 480, 600);
-    const panes = await import("./panes");
+    const panes = await import("./navigation/panes");
     applyParsedSession(parsePersistedSession(JSON.stringify(savedTwoPanes))!);
     widen();
     expect(panes.openRouteInOtherPane({ kind: "page", name: "Gamma", pageKind: "page" }, "main")).not.toBeNull();
@@ -118,7 +118,7 @@ describe("single-pane start retains the saved layout", () => {
 
   it("a divider drag on the companion keeps the hidden pane", async () => {
     const { parsePersistedSession, applyParsedSession, buildPersistedSession } = await start(true, 480, 600);
-    const panes = await import("./panes");
+    const panes = await import("./navigation/panes");
     applyParsedSession(parsePersistedSession(JSON.stringify(savedTwoPanes))!);
     widen();
     panes.openPdf("sample.pdf", "sample");
@@ -129,7 +129,7 @@ describe("single-pane start retains the saved layout", () => {
   it("a user split, a close or a graph reset after the companion releases the kept panes", async () => {
     for (const act of ["split", "close", "reset"] as const) {
       const { parsePersistedSession, applyParsedSession, buildPersistedSession } = await start(true, 480, 600);
-      const panes = await import("./panes");
+      const panes = await import("./navigation/panes");
       applyParsedSession(parsePersistedSession(JSON.stringify(savedTwoPanes))!);
       widen();
       const pdfPane = panes.openPdf("sample.pdf", "sample") && panes.layoutPaneIds(panes.layoutRoot("main")).find((id) => id !== "main")!;

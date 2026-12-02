@@ -16,8 +16,8 @@ import { trailingVisibleEmptyLeaf } from "./document/tree";
 import { pageToDto } from "./document/convert";
 import { doc, setDoc } from "./document/model";
 import { editingId, startEditing, takeCaretFor } from "./editorController";
-import { exportOutline, DEFAULT_EXPORT_OPTIONS } from "./editor/exportText";
-import { splitProps, joinProps, BUILTIN_HIDE, HIDE_ALL } from "./editor/properties";
+import { exportOutline, DEFAULT_EXPORT_OPTIONS } from "./render/export/exportText";
+import { splitProps, joinProps, BUILTIN_HIDE, HIDE_ALL } from "./text/properties";
 import { setCopyStripCollapsed } from "./copySettings";
 import { backend } from "./backend";
 import { isConflicted, installAliasDraftRouteHandler, unsavedDrafts } from "./document";
@@ -31,7 +31,7 @@ import { fullChangeKeyFlushCount } from "./changeKeys";
 import { toasts, setToasts } from "./toasts";
 import { journalTitle } from "./journal";
 import type { BlockDto, PageDto, PageRead } from "./types";
-import { resetPaneLayoutToSingle } from "./panes";
+import { resetPaneLayoutToSingle } from "./navigation/panes";
 
 /** Bind the window over an in-memory disk holding `initial` (by path): an
  *  Open reads it, a current submit or move writes it (recorded in `writes`), a

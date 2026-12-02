@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { createPaneRouter, type AdoptedTab, type PaneSnapshot } from "./router";
 import { focusPane, paneRouter, resetPaneLayoutToSingle, splitPane } from "./panes";
-import { clearRecent, recentPages } from "./ui";
+import { clearRecent, recentPages } from "../ui";
 
 const page = (name: string) => ({ kind: "page" as const, name, pageKind: "page" as const });
 
@@ -17,7 +17,7 @@ describe("foreground route activation RECENT semantics (GH #170)", () => {
   it("promotes foreground navigation but not background opens, restore, or Guide routes", () => {
     const router = createPaneRouter("recent-navigation");
 
-    router.openPage("Alpha");
+    router.openPageTarget({ name: "Alpha", pageKind: "page" });
     router.openInNewTab(page("Background"), false);
     expect(recentPages().map((item) => item.name)).toEqual(["Alpha"]);
 
@@ -30,14 +30,14 @@ describe("foreground route activation RECENT semantics (GH #170)", () => {
       activeIndex: 0,
     };
     expect(router.restoreSnapshot(restored)).toBe(true);
-    router.openPage("Tine-guide/Tine Guide");
+    router.openPageTarget({ name: "Tine-guide/Tine Guide", pageKind: "page" });
     expect(recentPages()).toEqual([]);
   });
 
   it("promotes Back, Forward, and activation of an already-open tab", () => {
     const router = createPaneRouter("recent-history");
-    router.openPage("Alpha");
-    router.openPage("Beta");
+    router.openPageTarget({ name: "Alpha", pageKind: "page" });
+    router.openPageTarget({ name: "Beta", pageKind: "page" });
     const betaTab = router.activeId();
     router.openInNewTab(page("Gamma"), true);
     const gammaTab = router.activeId();
@@ -77,7 +77,7 @@ describe("foreground route activation RECENT semantics (GH #170)", () => {
   });
 
   it("promotes the page displayed by a newly focused split pane", () => {
-    paneRouter("main").openPage("Left");
+    paneRouter("main").openPageTarget({ name: "Left", pageKind: "page" });
     const right = splitPane("main", "row", {
       focusNew: false,
       snapshot: {

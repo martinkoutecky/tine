@@ -4,7 +4,7 @@ import { Show } from "solid-js";
 import { backend } from "../backend";
 import { resetStore } from "../document";
 import { setToasts, toasts } from "../toasts";
-import { resetPaneLayoutToSingle } from "../panes";
+import { resetPaneLayoutToSingle } from "../navigation/panes";
 import { buildPersistedSession } from "../session";
 import {
   activeWorkspaceId,

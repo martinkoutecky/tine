@@ -1,6 +1,6 @@
 import { insertEditorOutline, node } from "../document";
-import { BUILTIN_HIDE } from "../editor/properties";
-import type { OutlineNode } from "../editor/outline";
+import { BUILTIN_HIDE } from "../text/properties";
+import type { OutlineNode } from "../text/outline";
 import { msg } from "../i18n";
 
 /** What a multi-line paste into block `id` does when the editor's text is unchanged: the editors' own

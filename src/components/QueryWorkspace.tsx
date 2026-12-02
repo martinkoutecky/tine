@@ -37,7 +37,8 @@ import {
   displayPropertyPatch,
   queryScopedDisplayPropertyPatch,
 } from "../query";
-import type { PaneRouter, QueryPresentation, QueryRoute } from "../router";
+import { type PaneRouter, linkAuxClick, linkMouseDown, open, whereOf, type OpenTarget } from "../navigation";
+import type { QueryPresentation, QueryRoute } from "../routeTypes";
 import type {
   MatchSpan,
   PageDto,
@@ -55,7 +56,7 @@ import { QueryDisplay } from "./QueryDisplay";
 import { queryRecordColumns } from "../queryResultColumns";
 import { QueryResultsSelection } from "./QueryResultsSelection";
 import { SourceTaskCheckbox } from "./SourceTaskCheckbox";
-import { QUERY_MACRO_NAMES } from "../editor/queryMacroName";
+import { QUERY_MACRO_NAMES } from "../text";
 import { queryWorkspaceDsl } from "./queryWorkspaceDsl";
 import { PAGES_AND_BLOCKS, RESULT_KINDS_PROPERTY, type BothFamilies } from "./queryMacroSupport";
 import { bothFamilies } from "../queryTwin";
@@ -69,7 +70,6 @@ import { registerTransientLayer } from "../transientLayers";
 import { bumpPageInventoryRev } from "../graphSession";
 import { blockDtoExternalId } from "../blockIdentity";
 import { createPage, CreatePageRefusal, formatOfFile, queryWorkspacePage } from "../document";
-import { linkAuxClick, linkMouseDown, open, whereOf, type OpenTarget } from "../navigation";
 import { searchResultsOpenInThisTab } from "../navSettings";
 import { steppedResultIndex } from "../resultNavigation";
 import { openPageContextMenu } from "../ui";

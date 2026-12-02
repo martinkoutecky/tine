@@ -28,7 +28,7 @@ import { graphMeta } from "./graphSession";
 import { pushToast } from "./toasts";
 import { copyBlockLink } from "./components/blockLinkCopy";
 import { type ClipboardPayloadSlot } from "./clipboard";
-import { isPasteableUrl, wrapLink, type Edit } from "./editor/format";
+import { isPasteableUrl, wrapLink, type Edit } from "./text";
 import { activeElement, isElementTag, selectionOf } from "./windowRealm";
 import { soleBlockMacro } from "./render/parse";
 import { isAnnotationBlock } from "./editor/annotation";

@@ -13,7 +13,7 @@
  * commit before disabling projection and returning visible source, or null if
  * no code view is showing. Editors own display and caret placement. */
 import { createMemo, createSignal, type Accessor } from "solid-js";
-import { codeFences } from "./fences";
+import { codeFences } from "../text";
 import { codeBodyJoin, codeBodyProjection, type CodeBodyProjection } from "./codeFence";
 
 export function createCodeBodyEditor(visibleRaw: Accessor<string>, format: Accessor<"md" | "org">, enabled: Accessor<boolean>, source: Accessor<string> = visibleRaw) {

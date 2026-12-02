@@ -13,7 +13,7 @@ import { revealCommentMargin } from "./commentMargin";
 import { editingId, endEdit } from "./editorController";
 import { revealOutlineBlock } from "./outlineViewport";
 import { activeDocument } from "./windowRealm";
-import { focusedPaneId } from "./panes";
+import { focusedPaneId } from "./navigation";
 import { clearOnBindingInvalidated } from "./binding";
 import { resolvedCommentAnchorTop } from "./components/resolvedCommentAnchor";
 import { scrollContainer } from "./scrollContainer";

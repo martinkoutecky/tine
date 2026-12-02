@@ -2,7 +2,7 @@
 //! renames only the proposals the user confirmed (12a G3 finding 3, Rule 2 B5).
 use std::fs;
 use std::path::PathBuf;
-use tine_graph_features::journals::{self, JournalFilenameMigration};
+use tine_ops::journals::{self, JournalFilenameMigration};
 use tine_store::Store;
 
 fn fixture(label: &str, files: &[&str]) -> (PathBuf, std::sync::Arc<Store>) {

@@ -7,8 +7,8 @@ import { resetStore } from "./index";
 import { loadSingle } from "./workingSet";
 import { doc } from "./model";
 import { rawWithHeading, setSchedule } from "./edits/properties";
-import { cycleMarker, setMarker } from "../editor/marker";
-import { toggleTaskDone } from "../editor/repeat";
+import { cycleMarker, setMarker } from "../text/marker";
+import { toggleTaskDone } from "../text/repeat";
 import type { Format } from "../types";
 
 beforeAll(() => initParser());

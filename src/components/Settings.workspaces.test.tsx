@@ -6,7 +6,7 @@ import { Settings } from "./Settings";
 import * as ui from "../ui";
 import * as ws from "../workspaces";
 import { buildPersistedSession } from "../session";
-import { mainPaneRouter } from "../router";
+import { mainPaneRouter } from "../navigation/router";
 import { commandDefaults, paletteCommands, runGlobalCommand } from "../keybindings";
 import { initNavSettings, setShowWorkspaces, showWorkspaces } from "../navSettings";
 
@@ -23,7 +23,7 @@ it.each([false, true])("GH #927: Settings hides Workspaces and restores their st
   const readPreference = vi.spyOn(backend(), "getAppBool").mockImplementation(async (key, fallback) => key === "show_workspaces" ? shown : fallback);
   const savePreference = vi.spyOn(backend(), "setAppBool").mockImplementation(async (key, value) => { if (key === "show_workspaces") shown = value; });
   await ws.initializeWorkspaces();
-  mainPaneRouter.openPage("Research", "page", { inPlace: true });
+  mainPaneRouter.openPageTarget({ name: "Research", pageKind: "page" }, { inPlace: true });
   ui.setLeftSidebarOpen(true);
   const host = document.body.appendChild(document.createElement("div"));
   const settingsHost = document.body.appendChild(document.createElement("div"));

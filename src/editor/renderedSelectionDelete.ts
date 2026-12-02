@@ -14,7 +14,7 @@
 
 import { node as docNode, blockWritable, pageByName } from "../document";
 import { startEditing, editingId } from "../editorController";
-import { splitProps, BUILTIN_HIDE } from "../editor/properties";
+import { splitProps, BUILTIN_HIDE } from "../text";
 import { FOREIGN_SOURCE_ATTR, editorOffsetFromRenderedRange, rangeEndDependsOnGeneratedOutput } from "../render/spans";
 import { codeCardBodyAt } from "../components/blockGestures";
 import { isAnnotationBlock } from "./annotation";

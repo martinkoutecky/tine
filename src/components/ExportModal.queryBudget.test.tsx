@@ -2,7 +2,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { backend } from "../backend";
 import { initParser } from "../render/parse";
 import type { BlockDto, QueryExportBatch } from "../types";
-import type { ExportNode } from "../editor/exportText";
+import type { ExportNode } from "../render/export/exportText";
 import { warmExportResolutionsOwned } from "./ExportModal";
 import { graphOwner } from "../owned";
 

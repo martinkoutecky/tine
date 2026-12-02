@@ -9,7 +9,7 @@ import type { BlockDto } from "../types";
 import { blockRegions, initParser } from "../render/parse";
 import { resetStore } from "../document";
 import { setGraphMeta } from "../graphSession";
-import { mainPaneRouter, resetTabsToJournals } from "../router";
+import { mainPaneRouter, resetTabsToJournals } from "../navigation/router";
 import { resetSeenForTests } from "../seen/seenState";
 import { persistCommentMarginHidden } from "../commentMarginPref";
 import { PageView } from "./Page";

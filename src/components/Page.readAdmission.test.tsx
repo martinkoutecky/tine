@@ -4,7 +4,7 @@ import { backend } from "../backend";
 import { setGraphMeta } from "../graphSession";
 import { resetStore } from "../document";
 import { installPageContent, loadSingle } from "../document/workingSet";
-import { mainPaneRouter, resetTabsToJournals } from "../router";
+import { mainPaneRouter, resetTabsToJournals } from "../navigation/router";
 import { PageView } from "./Page";
 import type { JournalFeedPage, PageRead } from "../types";
 import { appNow, journalTitle, localDayKey } from "../journal";
@@ -72,7 +72,7 @@ it("two invalidated route answers recover the current loaded text within the inv
   const read = vi.spyOn(backend(), "getPageByPath").mockImplementation(() => pending.length < 2
     ? new Promise(resolve => pending.push(resolve)) : Promise.resolve(page("current saved text")));
   loadSingle(page("A"));
-  mainPaneRouter.openPage("Read generation", "page", { inPlace: true });
+  mainPaneRouter.openPageTarget({ name: "Read generation", pageKind: "page" }, { inPlace: true });
   const root = document.createElement("div"); document.body.append(root);
   const dispose = render(() => <PageView />, root);
   try {

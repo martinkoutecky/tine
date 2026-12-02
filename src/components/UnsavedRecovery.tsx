@@ -7,12 +7,11 @@ import { DialogActions } from "./DialogActions";
 // the draft. Copying is read-only and never acknowledges a save.
 import { For, Show, createSignal, onCleanup, onMount, type JSX } from "solid-js";
 import { flushAll, unsavedDrafts } from "../document";
-import { mainPaneRouter } from "../router";
-import { open } from "../navigation";
+import { mainPaneRouter, open } from "../navigation";
 import { writeClipboardText } from "../clipboard";
 import { closeUnsavedRecovery, unsavedRecoveryOpen } from "../unsavedRecovery";
 import { registerTransientLayer } from "../transientLayers";
-import { DEFAULT_EXPORT_OPTIONS, exportOutline, type ExportNode } from "../editor/exportText";
+import { DEFAULT_EXPORT_OPTIONS, exportOutline, type ExportNode } from "../render/export";
 import type { PageDto } from "../types";
 import "../styles/unsavedRecovery.css";
 

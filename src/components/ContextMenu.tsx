@@ -18,9 +18,8 @@ import { bindingOwner, graphOwner, ownedWhen, readOwned, writeOwned } from "../o
 import { isConflicted, pageInstanceGeneration, pageReadOnly } from "../document";
 import { graphMeta, setJournalTemplate } from "../graphSession";
 import { isGuidePageName } from "../guide";
-import { pageTargetMatchesLoaded, type PageTarget } from "../router";
-import { current as currentRouter, open } from "../navigation";
-import { removePageTargetAcrossPanes } from "../panes";
+import { pageTargetMatchesLoaded, current as currentRouter, open, removePageTargetAcrossPanes } from "../navigation";
+import type { PageTarget } from "../routeTypes";
 import "../graph"; // installs the document rename's navigation refresh handler
 import { backend } from "../backend";
 import { setPageProperty } from "../document";

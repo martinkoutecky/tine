@@ -136,10 +136,10 @@ fn browser_core_command_wires() {
             .map_err(reference_error)
             .unwrap()
     );
-    record!(
-        "get_block_ref_counts",
-        graph_read_wire::block_ref_counts(&view)
-    );
+    let mut counts = graph_read_wire::block_ref_counts(&view);
+    assert_eq!(counts.rev, String::from(view.rev()));
+    counts.rev = "0".into();
+    record!("get_block_ref_counts", counts);
     record!(
         "get_block_referrers",
         graph_read_wire::block_referrers(&view, UUID).unwrap()

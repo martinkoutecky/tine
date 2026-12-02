@@ -3,7 +3,7 @@
 // never parents, and come first) must hold after every router mutation, and a
 // session restores the tree, or flat, but is never refused.
 import { describe, expect, it, vi } from "vitest";
-import { createPaneRouter, type PaneRouter, type PaneSnapshot, type SerializedTab, type Tab } from "./router";
+import { createPaneRouter, type PaneRouter, type PaneSnapshot, type SerializedTab, type Tab } from "./navigation/router";
 import {
   moveTabOutOfGroup, moveTabSubtree, normalizeTabTree, removeTabPromoting, settleTabTree, tabDepths,
   type TreeTab,

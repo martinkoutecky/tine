@@ -41,8 +41,8 @@ export interface DocumentPort {
   dto(name: string): PageDto | null;
   /** Replace the page's text (host content, or a move's planned text). */
   install(name: string, content: Content): void;
-  /** Content holds outside the client: a block move in flight, or an open
-   * editor on a different file (today's `reloadDisposition` "skip"). */
+  /** Content holds outside the client: a block move in flight or a component
+   * draft (`textPinned`, the pin part of `reloadDisposition`'s "skip"). */
   holds(name: string): boolean;
   /** "Always ask": the host's disk text `content` waits in the external-change
    * bar instead of replacing the page's shown text (`alwaysAskHolds`). */

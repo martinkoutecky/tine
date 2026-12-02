@@ -1,9 +1,9 @@
 import { doc, formatForBlock, pageByName } from "../model";
-import { hideKeys, splitProps } from "../../editor/properties";
+import { hideKeys, splitProps } from "../../text";
 import { type ClipboardPayloadData, type ClipboardSourcePage, type ClipboardBlock, CLIPBOARD_PAYLOAD_MAX_BLOCKS, CLIPBOARD_PAYLOAD_MAX_RAW_BYTES } from "../../clipboard";
 import { pageInstanceGeneration } from "../instance";
 import { stampCutSource } from "../host/wiring";
-import { type ExportNode } from "../../editor/exportText";
+import { type ExportNode } from "../../render/export";
 import { type BlockDto } from "../../types";
 import { threadRootsOf } from "../commentThreads";
 

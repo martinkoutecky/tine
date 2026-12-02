@@ -47,8 +47,8 @@ const CLASSIFIED: Record<string, string> = {
   "src/pageIndex.ts#held": "read cache keyed by graph generation; resetPageIndex on switch; never written back",
   "src/pageIconBatch.ts#iconMap": "display cache, dropped on a new graph; never written back",
   "src/paneSelect.ts#paneSel": "pane layout target (pane ids, seams), not graph content",
-  "src/panes.ts#layouts": "per-window pane layout trees keyed by window id (pane ids, split ratios), not graph content; page routes live in the routers",
-  "src/panes.ts#focusedPanes": "focused pane id per window id, not graph content",
+  "src/navigation/panes.ts#layouts": "per-window pane layout trees keyed by window id (pane ids, split ratios), not graph content; page routes live in the routers",
+  "src/navigation/panes.ts#focusedPanes": "focused pane id per window id, not graph content",
   "src/plugins/registry.ts#registryPersistenceError": "device-local registry message",
   "src/ui.ts#pagePropsPanel": "carries its own captureBinding(); loadGraphPath closes it and writeOne refuses when !bindingCurrent (asyncOwnership guard)",
   "src/ui.ts#recentPages": "clearRecent() on a switch; navigation only",
@@ -252,7 +252,7 @@ const LEGACY_COLLECTIONS = new Set([
   "src/mediaEditorSettings.ts#commandKeys",
   "src/mediaEditorSettings.ts#commandReaders",
   "src/mock.ts#mockPluginEntries",
-  "src/panes.ts#routers",
+  "src/navigation/panes.ts#routers",
   "src/pdfNavigation.ts#intents",
   "src/pdfOwnership.ts#participants",
   "src/pdfOwnership.ts#mutations",
@@ -321,7 +321,7 @@ const CLASSIFIED_CONSUMERS: Record<string, string> = {
 
 describe("graph-scoped UI state (I-20)", () => {
   it("late route, calendar, session and reference continuations retain their owners", () => {
-    const route = readFileSync("src/router.ts", "utf8");
+    const route = readFileSync("src/navigation/router.ts", "utf8");
     expect(route).toMatch(/function openPageAtBlock[\s\S]*?const current = \(\) => stillBound\(binding\)[\s\S]*?routeIntentRevision\(\) === intent/);
     expect(route).toMatch(/const scroller = mainScroller\(\);[\s\S]*?scroller\?\.querySelector/);
     const calendar = readFileSync("src/components/CalendarJump.tsx", "utf8");

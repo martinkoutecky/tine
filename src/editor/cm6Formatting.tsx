@@ -1,9 +1,8 @@
 import { createEffect, createSignal, createUniqueId, For, onCleanup, Show, useContext } from "solid-js";
 import type { EditorView, ViewUpdate } from "@codemirror/view";
 import { essentialSelectionActions, secondarySelectionActions, type SelectionAction } from "./selectionActions";
-import { insertLink, toggleInlineFormat, type Edit, type InlineFormat } from "./format";
+import { insertLink, toggleInlineFormat, type Edit, type InlineFormat, cycleMarkerSmart } from "../text";
 import { doubleRefKind, SELECTION_WRAP, wrapSelectionEdit } from "./autopair";
-import { cycleMarkerSmart } from "./repeat";
 import { workflow } from "../ui";
 import { commentFromEditor } from "../commentActions";
 import { CaptureCtx } from "../components/Block";

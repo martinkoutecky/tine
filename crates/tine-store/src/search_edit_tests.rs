@@ -998,7 +998,7 @@ fn trash_journal_file_errors_when_trash_path_is_file_and_keeps_source() {
     std::fs::write(&journal, "- journal body\n").unwrap();
     let store = std::sync::Arc::new(Store::open(&root, Default::default()).unwrap().0);
     let host = crate::test_fixture_io::test_host(&store);
-    let err = journals::trash_journal_file(&store, &host, "2026_06_20.md")
+    let err = tine_ops::journals::trash_journal_file(&store, &host, "2026_06_20.md")
         .expect_err("trash path is blocked");
     assert_eq!(err.kind(), std::io::ErrorKind::WouldBlock, "{err}");
     assert_eq!(
@@ -1315,10 +1315,10 @@ fn migrate_renames_title_named_journal_files() {
     .unwrap();
     let store = std::sync::Arc::new(Store::open(&root, Default::default()).unwrap().0);
     let host = crate::test_fixture_io::test_host(&store);
-    let n = journals::migrate_journal_filenames(
+    let n = tine_ops::journals::migrate_journal_filenames(
         &store,
         &host,
-        &journals::journal_filename_migrations(&store).unwrap(),
+        &tine_ops::journals::journal_filename_migrations(&store).unwrap(),
     )
     .unwrap();
     assert_eq!(n.migrated, 1);

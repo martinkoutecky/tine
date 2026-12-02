@@ -401,6 +401,13 @@ export interface PageInventory {
 /** The final tuple member orders this snapshot against publication deltas. */
 export type PageBacklinkCounts = [files: [string, number][], references: [string, number][], rev: string];
 
+/** `block_ref_counts` result: referrers by durable block id, and the
+ *  publication revision the map was read at. */
+export interface BlockRefCounts {
+  rev: string;
+  counts: Record<string, number>;
+}
+
 /** `page_modified` result: `[graph-relative path, Unix seconds]` for each page
  *  file whose last-modified time the store holds. A file with no time is absent. */
 export interface PageModified {

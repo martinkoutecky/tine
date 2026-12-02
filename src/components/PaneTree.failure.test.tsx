@@ -2,8 +2,8 @@ import { afterEach, expect, it, vi } from "vitest";
 import { createResource, ErrorBoundary } from "solid-js";
 import { render } from "solid-js/web";
 import { PaneTree } from "../App";
-import { layoutRoot, resetPaneLayoutToSingle, restorePaneLayout } from "../panes";
-import { makePdfRoute, type PaneSnapshot } from "../router";
+import { layoutRoot, resetPaneLayoutToSingle, restorePaneLayout } from "../navigation/panes";
+import { makePdfRoute, type PaneSnapshot } from "../navigation/router";
 
 const { load } = vi.hoisted(() => ({ load: vi.fn() }));
 vi.mock("./PdfViewer", () => ({ KeyedPdfViewer: (props: { route: () => { filename: string } }) => {

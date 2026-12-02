@@ -10,7 +10,7 @@ import { backend } from "../backend";
 import { initParser } from "../render/parse";
 import { loadSingle } from "../document/workingSet";
 import { resetStore } from "../document";
-import { mainPaneRouter, resetTabsToJournals } from "../router";
+import { mainPaneRouter, resetTabsToJournals } from "../navigation/router";
 import { bumpPageInventoryRev } from "../graphSession";
 import { refreshPageIndex, resetPageIndex } from "../pageIndex";
 import type { AliasGroup, PageInventoryEntry } from "../types";
@@ -63,7 +63,7 @@ const names = (host: HTMLElement, selector: string) =>
   [...host.querySelectorAll(`${selector} a.page-ref`)].map((link) => link.textContent);
 
 function mountMain(name: string) {
-  mainPaneRouter.openPage(name, "page");
+  mainPaneRouter.openPageTarget({ name, pageKind: "page" });
   const host = document.createElement("div");
   document.body.append(host);
   return { host, dispose: render(() => <PageView />, host) };
@@ -90,7 +90,7 @@ it("a real page in the group opens its own file; a fileless name opens the page 
     await vi.waitFor(() => expect(link("[data-alias-group-pages]", "Beta")).toBeTruthy());
     link("[data-alias-group-pages]", "Beta").click();
     expect(current().route()).toMatchObject({ kind: "page", name: "Beta" });
-    mainPaneRouter.openPage("Gamma", "page");
+    mainPaneRouter.openPageTarget({ name: "Gamma", pageKind: "page" });
     await vi.waitFor(() => expect(link("[data-alias-names]", "al")).toBeTruthy());
     link("[data-alias-names]", "al").click();
     expect(current().route()).toMatchObject({ kind: "page", name: "Alpha" });

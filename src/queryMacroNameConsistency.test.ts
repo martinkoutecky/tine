@@ -21,7 +21,7 @@ import { describe, it, expect } from "vitest";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
-import { QUERY_MACRO_NAMES, QUERY_MACRO_SCAFFOLD } from "./editor/queryMacroName";
+import { QUERY_MACRO_NAMES, QUERY_MACRO_SCAFFOLD } from "./text/queryMacroName";
 
 const REPO = fileURLToPath(new URL("..", import.meta.url));
 const SRC = join(REPO, "src");
@@ -30,19 +30,19 @@ const RUST_CONSTANT_FILE = join(CRATES, "tine-query/src/macro_names.rs");
 
 const RULE =
   `I-12 / SPEC §7.9 (Y1) — a query macro name is spelled in ONE place per language.\n`
-  + `  TypeScript: QUERY_MACRO_NAMES in src/editor/queryMacroName.ts\n`
+  + `  TypeScript: QUERY_MACRO_NAMES in src/text/queryMacroName.ts\n`
   + `  Rust:       QUERY_MACRO_NAMES in crates/tine-query/src/macro_names.rs\n`
   + `A packet may not write a macro name its own tree cannot recognise, re-edit or\n`
   + `export — which is what happens when a new matcher spells "query" inline and the\n`
   + `{{tine-query}} half of the pair silently falls through to literal text.\n`
   + `\n`
   + `EXEMPLARS TO IMITATE (copy one of these, do not invent a third shape):\n`
-  + `  • recognising a macro by NAME:   src/editor/queryMacro.ts::isQueryMacroName\n`
+  + `  • recognising a macro by NAME:   src/text/queryMacro.ts::isQueryMacroName\n`
   + `                                   crates/tine-query/src/macro_text.rs::is_query_macro_name\n`
-  + `  • finding macros in RAW source:  src/editor/queryMacro.ts::queryMacroExtents\n`
+  + `  • finding macros in RAW source:  src/text/queryMacro.ts::queryMacroExtents\n`
   + `                                   crates/tine-query/src/macro_text.rs::query_macro_extents\n`
   + `  • WRITING a macro:               src/components/Macro.tsx::rewriteMacro (reads the authored name)\n`
-  + `                                   src/editor/queryMacroName.ts::QUERY_MACRO_SCAFFOLD (new empty macro)\n`
+  + `                                   src/text/queryMacroName.ts::QUERY_MACRO_SCAFFOLD (new empty macro)\n`
   + `\n`
   + `If your file legitimately contains a {{query …}} literal as DATA — a Guide page,\n`
   + `a sample graph, a test corpus — add it to DATA_FILES below with the reason.`;

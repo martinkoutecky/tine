@@ -3,7 +3,7 @@ import { render } from "solid-js/web";
 import { backend } from "../backend";
 import { bumpGraphEpoch } from "../graphSession";
 import { setToasts, toasts } from "../toasts";
-import { outlineMaxDepth } from "../editor/outline";
+import { outlineMaxDepth } from "../text/outline";
 import type { ConflictInventory, ConflictObject, DiffRow, SyncConflictDiff } from "../types";
 
 // og 8c: the in-page resolver for the two artifact sources (a sync tool's

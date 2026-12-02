@@ -13,5 +13,5 @@ setDoc({ byId: { selection: { id: "selection", raw: "alpha selected omega", page
   parent: null, children: [], collapsed: false } }, pages: [{ name: "QC4 selection", kind: "page",
   title: "QC4 selection", preBlock: null, roots: ["selection"], format: "md", readOnly: false, guide: false }],
   feed: [], loaded: true });
-current().openPage("QC4 selection");
+current().openPageTarget({ name: "QC4 selection", pageKind: "page" });
 render(() => <><main style="padding:100px;max-width:800px"><h1>QC4 selection</h1><Block id="selection" /></main><MobileKeyboardToolbar /></>, document.getElementById("root")!);

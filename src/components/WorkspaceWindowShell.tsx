@@ -6,16 +6,10 @@ import { TabBar } from "./TabBar";
 import { FailureBoundary } from "./FailureBoundary";
 import { WindowOverlays } from "./WindowOverlays";
 import {
-  firstPaneId,
-  layoutHasMultiplePanes,
-  layoutRoot,
-  paneRouter,
-  visibleLayoutNode,
-} from "../panes";
-import { routeTitle } from "../router";
+  firstPaneId, layoutHasMultiplePanes, layoutRoot, paneRouter, visibleLayoutNode, routeTitle, current,
+} from "../navigation";
 import { dimInactiveBlocks, documentMode, openSwitcher, wideMode } from "../ui";
 import { WindowContext, windowById } from "../windowRealm";
-import { current } from "../navigation";
 
 /**
  * A workspace window's whole UI (OG-MULTIWINDOW): its own pane tree with tabs,

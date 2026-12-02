@@ -3,10 +3,8 @@ import { node as docNode } from "./document";
 import { hasSelection, paneSurface, topSelected } from "./actions";
 import { captureHistoryEditorContext, editingId, restoreHistoryEditorContext, type HistoryEditorContext } from "./editorController";
 import { commandTargetIds } from "./blockRefActions";
-import { mainRouter, paneRouter } from "./panes";
-import { resolveRouteBlock, type PaneRouter } from "./router";
+import { mainRouter, paneRouter, resolveRouteBlock, type PaneRouter, current, open } from "./navigation";
 import { pushToast } from "./toasts";
-import { current, open } from "./navigation";
 
 // GH #799. Keyboard twins of the bullet click (zoom in) and the breadcrumb
 // (zoom out one level). They reuse the one zoom path, `open` (and the router's `zoomOut`):

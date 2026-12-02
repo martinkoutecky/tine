@@ -2,10 +2,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { PaneTree } from "../App";
 import { installKeybindings } from "../keybindings";
-import { layoutPaneIds, layoutRoot, paneRouter, resetPaneLayoutToSingle, restorePaneLayout } from "../panes";
+import { layoutPaneIds, layoutRoot, paneRouter, resetPaneLayoutToSingle, restorePaneLayout } from "../navigation/panes";
 import { resetStore } from "../document";
 import { clearTransientLayersForTest, registerTransientLayer } from "../transientLayers";
-import { tabRoute, type PaneSnapshot } from "../router";
+import { tabRoute, type PaneSnapshot } from "../navigation/router";
 import { TabBar, tabDragState } from "./TabBar";
 
 const pageSnapshot = (names: string[], activeIndex = 0): PaneSnapshot => ({

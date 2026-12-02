@@ -14,8 +14,8 @@ import { registerReplyDraft, revealCommentMargin, revealCommentMarginFor, setCom
 import { commentAndEdit, createComment } from "./commentActions";
 import { setToasts, toasts } from "./toasts";
 import { PageView } from "./components/Page";
-import { paneRouter } from "./panes";
-import { resetTabsToJournals } from "./router";
+import { paneRouter } from "./navigation/panes";
+import { resetTabsToJournals } from "./navigation/router";
 import { current } from "./navigation";
 
 const PAGE = "MarginToggle";
