@@ -1227,15 +1227,21 @@ mod tests {
         mode(0o555);
         submit(&slot, &shown, "- two\n").unwrap();
         let drafts = f.app_data.join("drafts-v2/test-graph");
-        // A draft record (`page_host/drafts.rs`), not the namespace's own files.
         let drafted = || {
             std::fs::read_dir(&drafts).is_ok_and(|entries| {
                 entries.flatten().any(|entry| {
-                    std::fs::read(entry.path()).is_ok_and(|bytes| bytes.starts_with(b"TINEDRF2"))
+                    let path = entry.path();
+                    path.extension().is_some_and(|ext| ext == "draft")
+                        && std::fs::read(path).is_ok_and(|bytes| bytes.starts_with(b"TINEDRF2"))
                 })
             })
         };
-        wait_for("the unsaved input was never drafted", drafted);
+        // A temp already has the draft magic. Wait for the host's directory sync.
+        wait_for("the unsaved input was never drafted", || {
+            f.store.diagnostics()["storage"]["draftsWritten"]
+                .as_u64()
+                .is_some_and(|count| count > 0)
+        });
         running(&slot, PageHost::crash_driver_for_tests);
         mode(0o755);
         drop(slot);
