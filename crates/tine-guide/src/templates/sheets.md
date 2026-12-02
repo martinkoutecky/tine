@@ -45,6 +45,7 @@ icon:: ▦
 	- 5. Under the hood: the block just carries `tine.view:: grid` (plus optional `tine.header:: true` for a label row and `tine.col-widths::`). You never have to type those by hand.
 - ### Editing a grid
 	- Single-click a cell to edit at the click point. Down from the grid block's text enters its top-left cell; Up from the block below enters the last block of its bottom-left cell. Enter or Right on a selected grid block also enters Edit.
+	- Use links and controls such as date chips directly in sheet cells. Click plain grid cell text to edit it, or start a range drag from the cell itself.
 	- Arrows move through text. At its edge, Left and Right continue in reading order, including from the last cell of a row to the first cell of the next row. Up and Down walk the cell's outline, then the cell above or below, keeping the caret column. Up from the top row reaches the grid block's text; Down from the bottom row reaches the block after the grid.
 	- Enter on the cell's own text creates its first child, moving text after the caret into it. Alt+Enter works too. Inside a cell's child outline, Enter splits blocks and Tab / Shift+Tab indent / outdent as on a page; children stay inside their cell. On the cell's own text, Tab / Shift+Tab move to the next / previous cell in Edit. Backspace in an empty first child, or Delete at the end of the cell's text before one, removes that empty child; blocks with text are not merged.
 	- Typing `::` in a cell leaves the caret after the colons so you can keep typing in the cell.

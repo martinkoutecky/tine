@@ -491,6 +491,42 @@ describe("SheetGrid interaction", () => {
     dispose();
   });
 
+  it("leaves a press in a nested editable control with that editor", () => {
+    loadSheetDocWithOutlineChild();
+    const { root } = mount(() => <Block id="grid" />);
+    const control = document.createElement("div");
+    control.setAttribute("contenteditable", "true");
+    control.innerHTML = "<span>Editable text</span>";
+    root.querySelector('[data-sheet-block-id="c1child"]')!.append(control);
+    const target = control.firstElementChild!;
+    const down = new MouseEvent("mousedown", { bubbles: true, cancelable: true });
+
+    target.dispatchEvent(down);
+
+    expect(down.defaultPrevented).toBe(false);
+    expect(editingId()).toBeNull();
+    expect(cellSel()).toBeNull();
+  });
+
+  it("selects and edits a grid cell on a pointer press inside an outer control", () => {
+    const { root } = setup();
+    root.setAttribute("contenteditable", "true");
+    cell(root, 0, 0).dispatchEvent(pointer("pointerdown", 10, 10));
+    window.dispatchEvent(pointer("pointerup", 10, 10));
+
+    expect(cellSel()).toMatchObject({ gridId: "grid", row: 0, col: 0 });
+    expect(editingId()).toBe("c1");
+  });
+
+  it("edits a grid cell on a double-click inside an outer control", () => {
+    const { root } = setup();
+    root.setAttribute("contenteditable", "true");
+
+    doubleClick(cell(root, 0, 0));
+
+    expect(editingId()).toBe("c1");
+  });
+
   it("empty grid placeholder creates the first row and cell and enters edit", async () => {
     loadEmptyGridDoc();
     const { root, dispose } = mount(() => <Block id="grid" />);

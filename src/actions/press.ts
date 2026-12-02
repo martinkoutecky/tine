@@ -7,10 +7,16 @@ const CONTROLS = [
   '[data-block-editor="cm6"], .block-ref, .block-controls, .embed-block, .ref-block',
   // An inert opening-text checkbox is part of the text.
   '.block-checkbox:not([aria-disabled="true"])',
-  ".block-marker, .cloze, .clock-badge, .date-chip, .hl-prefix",
+  ".block-marker, .cloze, .clock-badge, .date-chip:not([data-sheet-display-only]), .hl-prefix",
   ".inline-image-wrap, .media-embed-wrap, .embed-iframe-wrap",
   ".query-collapse, .query-title-editable, .query-page, .query-crumb, .qt-page, .query-table th",
 ].join(", ");
+const SHEET_CONTROLS = `${CONTROLS}, [contenteditable='true']`;
+
+function controlInHost(e: MouseEvent, selector: string): boolean {
+  const control = (e.target as Element | null)?.closest?.(selector);
+  return !!control && (e.currentTarget as Element).contains(control);
+}
 
 // A native scrollbar's hit target is its scroll container, not an interactive
 // DOM child, so a press on a code block's horizontal scrollbar would otherwise
@@ -52,8 +58,8 @@ export function takeTextPress(e: MouseEvent,
   // the surface before its own click could run (GH #619). `FloatingPortal`
   // severs that chain; this is the second line, ported from master 2617ff194.
   if (target && !host.contains(target)) return false;
-  const control = target?.closest?.(CONTROLS);
-  if ((control && host.contains(control)) || (surface === "grid" && sheetControlAt(target))) return false;
+  const sheet = surface === "grid" || surface === "cell" || surface === "nested-cell";
+  if (sheet ? sheetControlAt(e) : controlInHost(e, CONTROLS)) return false;
   for (let node = target; node; node = node.parentElement) {
     if (isHTMLElementNode(node) && pressIsOnHorizontalScrollbar(node, e)) return false;
     if (node === host) break;
@@ -67,9 +73,9 @@ export function takeTextPress(e: MouseEvent,
   return !inResults;
 }
 
-/** Controls that keep a sheet's pointer gesture. */
-export function sheetControlAt(target: EventTarget | null): boolean {
-  return !!(target as Element | null)?.closest?.("a, button, input, textarea, select, [contenteditable='true']");
+/** Whether a control inside the receiving sheet surface owns the gesture. */
+export function sheetControlAt(e: MouseEvent): boolean {
+  return controlInHost(e, SHEET_CONTROLS);
 }
 
 /** Sidebar form controls keep their press instead of reordering their row. */
