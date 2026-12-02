@@ -27,7 +27,7 @@ A fold edit uses the same primary rows. Expanding clears the true contributors
 and retains other same-key source bytes. An explicit expansion for a query or
 page embed retains a primary false row or writes one. A collapse can fill
 one primary false row or add a new primary row. The placement follows the
-block's source format and keeps a final quote's fold metadata parser-readable.
+block's source format.
 The edit operates on one block using its existing regions. Generic property
 edits retain their own rules for editing the authored property inventory.
 
