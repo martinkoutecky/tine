@@ -8,7 +8,7 @@ import { cellOwner, cellSel, clearCellSelection, replaceCellSelection, resetCell
 import { editingId, endEdit, prepareEditEntry, startEditing } from "../editorController";
 import { focusedEditorCommandBridge } from "../editorCommandBridge";
 import { graphOwner } from "../owned";
-import { SHEET_CELL_HIDE, splitProps } from "../editor/properties";
+import { SHEET_CELL_HIDE, splitProps } from "../text";
 import { clearOnBindingInvalidated } from "../binding";
 import { decodeNavIntent, navDirectionForKey, type NavDirection } from "../navProtocol";
 import { buildMatrix, type MatrixCell, type SheetMatrix } from "./matrix";

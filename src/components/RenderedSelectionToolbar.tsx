@@ -17,7 +17,7 @@ import { selectionActionLabel } from "./SelectionActionLabel";
 import { listen, onEachWindow, selectionOf } from "../windowRealm";
 import { trackSelectionToolbarHeight } from "./block/selectionToolbarPlacement";
 import { commentOnRenderedSelection } from "../commentActions";
-import { BUILTIN_HIDE, splitProps } from "../editor/properties";
+import { BUILTIN_HIDE, splitProps } from "../text";
 
 // GH #375 (D-20261018-LP2): on a touch-first device, text selected inside a
 // RENDERED block keeps its native selection, handles and menu; this toolbar

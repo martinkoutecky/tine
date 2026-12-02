@@ -8,8 +8,7 @@ import { t } from "../i18n";
 import { For, type JSX } from "solid-js";
 import { node as docNode, pageByName, setRaw } from "../document";
 import { literalBlockOfLine } from "../editor/literalLines";
-import { HIDE_ALL, splitProps } from "../editor/properties";
-import { toggleMarkerLabel, toggleTaskDone } from "../editor/repeat";
+import { HIDE_ALL, splitProps, toggleMarkerLabel, toggleTaskDone } from "../text";
 import type { LogbookInfo } from "../logbook";
 import { logbookWithSecondSupport, timetrackingEnabled, workflow } from "../ui";
 

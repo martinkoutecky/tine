@@ -14,7 +14,7 @@ import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount, 
 import { blockPageReadOnly, blockProperty, blockWritable, formatForBlock, insertEmptyChildBlock, pageByName, pageReadOnly, readPageProperty, readPageProperties, setBlockProperty, setPageProperty, setRaw, withUndoUnit, node as docNode, pinPageWhileDrafting } from "../document";
 import { facetsOf } from "../render/facets";
 import { observeNear, unobserveNear } from "../lazyObserve";
-import { BUILTIN_HIDE } from "../editor/properties";
+import { BUILTIN_HIDE } from "../text";
 import { isLegacyBareColumnList } from "../query";
 import { forbidsEditEntry } from "../editor/editTargets";
 import { editingId, editingOwner, prepareEditEntry, registerEditEntryGuard } from "../editorController";

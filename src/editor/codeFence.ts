@@ -1,4 +1,4 @@
-import { codeFences, type LiteralContainer } from "./fences";
+import { codeFences, type LiteralContainer } from "../text";
 import { utf8ByteToUtf16Offset } from "../render/spans";
 
 export interface CodeFenceShape {
@@ -75,7 +75,7 @@ function wrapperOf(text: string, format: "md" | "org"): LiteralContainer | null 
  *  another fence after a closed fence) is NOT code-shaped and returns null,
  *  as is anything whose info string is `calc`. A fence still being typed (no
  *  closer yet) counts as code to the end of the text. Fence syntax is lsdoc's
- *  (src/editor/fences.ts), not CommonMark's. */
+ *  (src/text/fences.ts), not CommonMark's. */
 export function codeFenceOnly(text: string, format: "md" | "org"): CodeFenceShape | null {
   const fence = wrapperOf(text, format);
   if (!fence || (fence.closed && text.slice(fence.end).trim() !== "")) return null;

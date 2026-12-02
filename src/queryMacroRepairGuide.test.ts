@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
-import { queryMacroExtent } from "./editor/queryMacro";
+import { queryMacroExtent } from "./text/queryMacro";
 
 it("Guide teaches repairing an unreadable titled query in the block text", () => {
   const guide = readFileSync("crates/tine-guide/src/templates/queries.md", "utf8");

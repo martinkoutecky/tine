@@ -1,6 +1,6 @@
 import { beforeAll, describe, it, expect } from "vitest";
 import { exportOutline, DEFAULT_EXPORT_OPTIONS, type ExportNode, type ExportOptions } from "./exportText";
-import { initParser } from "../render/parse";
+import { initParser } from "../parse";
 
 // Most tests cover SOURCE serialization (raw + regex transforms); the focused
 // rendered-mode test initializes the wasm parser here.

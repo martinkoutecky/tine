@@ -1,7 +1,7 @@
 import { msg, rawText } from "../../i18n";
 import type { PageDto } from "../../types";
 import { ordered_list_glyph, page_alias_spellings } from "../../render/wasm/lsdoc_wasm.js";
-import { scheduleParts, planningTimestamp } from "../../editor/repeat";
+import { scheduleParts, planningTimestamp, canonicalPageHeaderDraft, withoutLeadingBlankLines, isPropertiesOnly, splitPagePreamble, isPageHeaderPropertiesOnly, pageHeaderBadLine, splitProps, joinProps, BUILTIN_HIDE, hideKeys, pagePropertyEntries, pagePartsWithProperty, isEditorEmpty } from "../../text";
 import { blockRegions, editBlock, parserReady } from "../../render/parse";
 import { bumpCollapseEpochs, doc, formatForBlock, pageByName, pageReadOnly, setDoc, freshId, writeRaw, type DocState, type Node, type ReadonlyFeedPage } from "../model";
 import { facetsOf } from "../../render/facets";
@@ -9,7 +9,6 @@ import { propertyKeyNorm } from "../../render/block";
 import { pushUndo } from "../history";
 import { orgRawWithProperty } from "./identity";
 import { markDirty, noteTitleIdentityIntent, pageFrozen } from "../host/wiring";
-import { canonicalPageHeaderDraft, withoutLeadingBlankLines, isPropertiesOnly, splitPagePreamble, isPageHeaderPropertiesOnly, pageHeaderBadLine, splitProps, joinProps, BUILTIN_HIDE, hideKeys, pagePropertyEntries, pagePartsWithProperty, isEditorEmpty } from "../../editor/properties";
 import { produce } from "solid-js/store";
 import { batch } from "solid-js";
 import { type Format } from "../../types";
@@ -151,7 +150,7 @@ function pagePropertyParts(page: ReadonlyFeedPage, exclude: string | null, first
 /** Every page-property line of this loaded page as `[key, value]`, in file
  *  order with duplicates — exactly what the page header renders (Page.tsx calls
  *  this with `exclude` = a first root it shows as a block). Grammar:
- *  editor/properties.ts `pagePropertyEntries`. Reactive for loaded pages (reads
+ *  text/properties.ts `pagePropertyEntries`. Reactive for loaded pages (reads
  *  the store). A DTO preamble reads only that preamble; it
  *  never consults a similarly named loaded page. Cost O(source bytes). */
 export function pageHeaderProperties(page: ReadonlyFeedPage | Pick<PageDto, "pre_block" | "format">, exclude: string | null = null): [string, string][] {

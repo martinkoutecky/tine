@@ -1,6 +1,6 @@
 import { msg, type Msg } from "../i18n";
-import { splitProps, BUILTIN_HIDE } from "../editor/properties";
-import type { OutlineNode } from "../editor/outline";
+import { splitProps, BUILTIN_HIDE } from "../text";
+import type { OutlineNode } from "../text";
 import type { Inline, TableBlock } from "../render/ast";
 import { inlineText, parseBody } from "../render/facets";
 import { utf8ByteToUtf16Offset } from "../render/spans";

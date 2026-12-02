@@ -12,7 +12,7 @@ import { doc, setDoc, type FeedPage, type Node as StoreNode } from "../document/
 import { current as currentRouter } from "../navigation";
 import { resetPaneLayoutToSingle } from "../panes";
 import type { QueryExecution, RefGroup } from "../types";
-import { queryMacroExtent } from "../editor/queryMacro";
+import { queryMacroExtent } from "../text/queryMacro";
 import { backendReadsQueries, blockRunResult, type QueryReading } from "../tests/queryReadingsTestkit";
 import type { Query, QueryResult } from "../query/queryIr";
 import { setGraphMeta } from "../graphSession";

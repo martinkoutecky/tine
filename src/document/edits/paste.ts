@@ -1,6 +1,6 @@
 import { msg } from "../../i18n";
 import { type Format } from "../../types";
-import { splitProps, HIDE_ALL, HIDE_ID, joinProps, BUILTIN_HIDE, splitLogbook, isEditorEmpty } from "../../editor/properties";
+import { splitProps, HIDE_ALL, HIDE_ID, joinProps, BUILTIN_HIDE, splitLogbook, isEditorEmpty, offsetInLiteral } from "../../text";
 import { type ClipboardBlock, type ClipboardPayloadSlot, consumeClipboardCutGrant } from "../../clipboard";
 import { doc, Node, formatForPage, freshId, setDoc, hasLoadedIdentityCollision, loadedIdentityCollisions } from "../model";
 import { graphTransitioning } from "../../ui";
@@ -16,8 +16,7 @@ import { pushUndo } from "../history";
 import { backend } from "../../backend";
 import { pushToast } from "../../toasts";
 import { blockRegions } from "../../render/parse";
-import type { OutlineNode } from "../../editor/outline";
-import { offsetInLiteral } from "../../editor/inlineLiteral";
+import type { OutlineNode } from "../../text";
 import { bodyScopeOf } from "../commentThreads";
 
 const ID_LOOKUP_CHUNK_SIZE = 128;
