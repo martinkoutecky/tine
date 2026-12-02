@@ -3,7 +3,7 @@
 
 import type { Format } from "./ast";
 import { MARKERS, headerTokens } from "../markers";
-import { acceptedPropertyLine, pagePropertyEntries } from "../editor/properties";
+import { acceptedPropertyLine, pagePropertyEntries } from "../text";
 import { blockRegions, parserReady } from "./parse";
 import { utf8ToUtf16Cursor } from "./utf16Cursor";
 import {
@@ -41,7 +41,7 @@ export function isPropertyLine(line: string): boolean {
 }
 
 /** A page-property text's properties as `[key, value]` pairs, in file order,
- *  duplicates kept. The grammar is editor/properties.ts `pagePropertyEntries`
+ *  duplicates kept. The grammar is text/properties.ts `pagePropertyEntries`
  *  (fence-aware Markdown header; Org `#+KEY:` directives and `:PROPERTIES:`
  *  drawer lines, keys lowercased), the one answerer every page-property reader
  *  derives from. Cost O(text). */

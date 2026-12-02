@@ -16,7 +16,7 @@ import { setGraphMeta } from "../graphSession";
 import { editingId, endEdit } from "../editorController";
 import { installKeybindings } from "../keybindings";
 import { resetSharedQueryResultsForTests } from "../queryResultCache";
-import { BUILTIN_HIDE, splitProps } from "../editor/properties";
+import { BUILTIN_HIDE, splitProps } from "../text/properties";
 import { FOREIGN_SOURCE_ATTR } from "../render/spans";
 import { backendReadsQueries, blockRunResult } from "../tests/queryReadingsTestkit";
 import { editorIn, type EditorKind } from "../tests/editorDriver";

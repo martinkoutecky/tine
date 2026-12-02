@@ -23,10 +23,10 @@ it("I-12 D15: sole macro recognition belongs to standalone_macro::sole_macro", (
   expect(sole, "I-12: static export must use standalone_macro::sole_macro, not recognize HTML").toContain("standalone_macro::sole_macro");
   expect(sole).not.toContain("render_html");
 });
-it("I-12 D16: export syntax belongs to the AST visitor in editor/exportMarkup.ts", () => {
-  expect(regexes("src/editor/exportMarkup.ts"), "I-12: cleanInline parses AST spans, never regex syntax").toEqual(["/&/g", "/</g", "/>/g", '/"/g', "/'/g", "/\\t/g", "/\\r\\n?|\\n/g"]);
-  const text = readFileSync("src/editor/exportText.ts","utf8");
-  expect(callsImported("src/editor/exportText.ts", "cleanInline", "src/editor/exportMarkup"), "I-12: export text cleans inline syntax through the AST visitor").toBe(true);
+it("I-12 D16: export syntax belongs to the AST visitor in render/export/exportMarkup.ts", () => {
+  expect(regexes("src/render/export/exportMarkup.ts"), "I-12: cleanInline parses AST spans, never regex syntax").toEqual(["/&/g", "/</g", "/>/g", '/"/g', "/'/g", "/\\t/g", "/\\r\\n?|\\n/g"]);
+  const text = readFileSync("src/render/export/exportText.ts","utf8");
+  expect(callsImported("src/render/export/exportText.ts", "cleanInline", "src/render/export/exportMarkup"), "I-12: export text cleans inline syntax through the AST visitor").toBe(true);
   expect(text).not.toContain("function stripInline");
 });
 it("I-12 D17: journal format grammar belongs to native date::Format", () => {
@@ -35,14 +35,15 @@ it("I-12 D17: journal format grammar belongs to native date::Format", () => {
   expect(source).not.toMatch(/function daysInMonth|function ordinal|const MONTHS|const matchName/);
   expect(source).toContain("const parts = journalParts(name);");
 });
-it("I-12 D19: repeaters and schedule reads use parser planning.date; imitate editor/repeat.ts scheduleParts", () => {
-  expect(regexes("src/editor/repeat.ts"), "I-12: read planning.date, never regex timestamp/cookie recognition").toEqual([]);
+it("I-12 D19: repeaters and schedule reads use parser planning.date; imitate text/repeat.ts scheduleParts", () => {
+  expect(regexes("src/text/repeat.ts"), "I-12: read planning.date, never regex timestamp/cookie recognition").toEqual([]);
   const props = readFileSync("src/document/edits/properties.ts","utf8");
   const reader = props.slice(props.indexOf("export function readSchedule"),props.indexOf("/** Set or clear"));
-  expect(callsImported("src/document/edits/properties.ts", "scheduleParts", "src/editor/repeat", "readSchedule"), "I-12: schedule reads go through the parser's planning.date").toBe(true);
+  expect(callsImported("src/document/edits/properties.ts", "scheduleParts", "src/text", "readSchedule"), "I-12: schedule reads go through the parser's planning.date").toBe(true);
   expect(reader).not.toContain(".exec(");
   const picker = readFileSync("src/components/DatePicker.tsx","utf8");
-  expect(importsFrom("src/components/DatePicker.tsx", "parseRepeater", "src/editor/repeat"), "I-12: the picker imports parseRepeater from editor/repeat").toBe(true);
+  expect(importsFrom("src/components/DatePicker.tsx", "parseRepeater", "src/text"), "I-12: the picker imports parseRepeater from the text door").toBe(true);
+  expect(readFileSync("src/text/index.ts","utf8"), "I-12: the text door re-exports scheduleParts and parseRepeater from text/repeat.ts").toMatch(/^export \{(?=[^}]*\bscheduleParts\b)(?=[^}]*\bparseRepeater\b)[^}]*\} from "\.\/repeat";$/m);
   expect(picker).not.toContain("function parseRepeater");
 });
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BUILTIN_HIDE, rawOffsetToVisibleOffset } from "../editor/properties";
+import { BUILTIN_HIDE, rawOffsetToVisibleOffset } from "../text/properties";
 import {
   beyondFinalGlyph,
   literalSpanAttrs,

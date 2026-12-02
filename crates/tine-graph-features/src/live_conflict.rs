@@ -26,9 +26,8 @@ use tine_core::projection::page_dto_document;
 use tine_core::sync_diff::{self, SyncConflictDiff};
 use tine_store::{FileId, FileRev, Store};
 
-use crate::conflicts::{
-    choose_pre, dto, format, id, invalid_path, merge_refused, parse, read_text,
-};
+use crate::conflicts::{choose_pre, dto, format, id, invalid_path, merge_refused, read_text};
+use tine_store::parsed_text::parse;
 
 /// The disk revision of a missing file.
 pub const ABSENT: &str = "absent";

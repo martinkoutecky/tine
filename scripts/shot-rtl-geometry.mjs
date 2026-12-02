@@ -139,7 +139,7 @@ try {
   check(afterOrder[0] === beforeOrder[1] && afterOrder[1] === beforeOrder[0], "dropping on the physical left inserts after in the RTL strip");
 
   const exported = await page.evaluate(async () => {
-    const { exportHtml } = await import("/src/editor/exportHtml.ts");
+    const { exportHtml } = await import("/src/render/export/exportHtml.ts");
     const html = exportHtml([{ raw: "یادداشت", children: [{ raw: "English child.", children: [] }] }], { stripLinks: false, removeTags: false, removeEmphasis: false });
     const host = document.createElement("div"); host.dir = "ltr"; host.innerHTML = html; document.body.append(host);
     const dir = getComputedStyle(host.querySelector("li li")).direction; host.remove(); return { html, dir };

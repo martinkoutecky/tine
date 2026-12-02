@@ -114,7 +114,10 @@ pub fn named_template_from_files(
             Ok((text, _)) => text,
             Err(_) => return Ok(NamedTemplate::Unsettled),
         };
-        let doc = crate::conflicts::parse(&text, crate::conflicts::format(&entry.id));
+        let doc = tine_store::parsed_text::parse(
+            &text,
+            tine_core::model::Format::from_path(entry.id.as_str().as_ref()),
+        );
         let mut here = Vec::new();
         tine_core::template::templates_in_document(&doc, &mut |found_name, blocks| {
             if found_name == name {

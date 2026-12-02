@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { splitProps, BUILTIN_HIDE, HIDE_ALL, rawOffsetToVisibleOffset } from "./properties";
+import { splitProps, BUILTIN_HIDE, HIDE_ALL, rawOffsetToVisibleOffset } from "../text/properties";
 import { insertOutlineAfter, splitBlock } from "../document/edits/blocks";
 import { loadSingle, resetStore } from "../document/workingSet";
 import { doc } from "../document/model";

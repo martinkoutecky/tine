@@ -759,7 +759,7 @@ diff, for graph-wide destructive operations, for a one-shot lookup that
 missed in the checkpoint (a cold-start `tine://` link, GH #181) and for every
 command-line answer taken through the CLI's view door (`tine_owner::verbs::whole_graph`;
 `tine journal` does not use it). The public operation
-surface is 66 operations: the methods of `Store`, `Transaction` and `PagePlan` plus every
+surface is 67 operations: the methods of `Store`, `Transaction` and `PagePlan` plus every
 public function taking either. `crates/tine-store/SURFACE.txt` budgets it per
 concept and `crates/tine-store/tests/shallow_ratchet.rs` keeps this count true.
 `InventoryScope::File(PageId)` extends the existing inventory question with

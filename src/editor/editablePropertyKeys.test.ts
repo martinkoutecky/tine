@@ -5,7 +5,7 @@
 // drift on either side fails a test instead of shipping an invisible property.
 import { readFileSync } from "node:fs";
 import { beforeAll, describe, expect, it } from "vitest";
-import { acceptedPropertyLine, hideKeys, isEditablePropertyKey, pagePropertyEntries, splitProps } from "./properties";
+import { acceptedPropertyLine, hideKeys, isEditablePropertyKey, pagePropertyEntries, splitProps } from "../text/properties";
 import { initParser } from "../render/parse";
 import { facetsOf } from "../render/facets";
 

@@ -18,7 +18,7 @@ import { reportStaleAsset } from "./assetLanding";
 import { captureBinding } from "./binding";
 import { bindingOwner, readOwned, writeOwned } from "./owned";
 import { graphMeta } from "./graphSession";
-import type { OutlineNode } from "./editor/outline";
+import type { OutlineNode } from "./text";
 import { MAIN_WINDOW_ID, mainWindow, windowById } from "./windowRealm";
 
 const MAX_DROPPED_CELLS = 5000;

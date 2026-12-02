@@ -3,7 +3,7 @@ import { render } from "solid-js/web";
 import type { JSX } from "solid-js";
 import { AstBody } from "../render/body";
 import { initParser } from "../render/parse";
-import { openingSegments } from "../editor/properties";
+import { openingSegments } from "../text/properties";
 import { OpeningText } from "./OpeningText";
 import { OPENING_DRAWER_CASES, OPENING_SHAPE_CASES, expectOpeningShape, shownLines } from "../tests/openingClickCases";
 
