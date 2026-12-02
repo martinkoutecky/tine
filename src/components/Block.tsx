@@ -493,8 +493,6 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
   const navigationSurface = () =>
     surfaceKey.startsWith("ref:") || surfaceKey.startsWith("embed:") ? surfaceKey : null;
   const editSurface = () => surfaceKey.startsWith("embed:") ? surfaceKey : null;
-  // A navOnly display-list scope must never act as a merge/structural topology.
-  const structuralScope = outlineScope?.navOnly ? null : outlineScope;
   // Where this row sits: a whole-block embed's root row stands for its host (D-20261030-EMB).
   const position = (): RowHost => embedNavExit?.rowHost(props.id) ?? { id: props.id, scope: outlineScope, surface: surfaceKey };
   const setOccurrenceCollapsed = (value: boolean) => {
@@ -1331,7 +1329,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
     if (handled) e.preventDefault();
     return handled;
   };
-  const emptyCodeKeys = { id: props.id, scope: structuralScope, surface: editSurface(), code: keyMode.code };
+  const emptyCodeKeys = { id: props.id, scope: outlineScope, surface: editSurface(), code: keyMode.code };
   const outlineKeys = {
     ...keyMode, id: props.id, scope: outlineScope, surface: editSurface(), navigationSurface: navigationSurface(),
     hide: hideFn, collapse: collapseSurface, annotation: isAnnot, embedHost: () => {

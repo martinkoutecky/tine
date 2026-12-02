@@ -60,11 +60,16 @@ type OutlineKeys = KeyMode & {
   claimProtectedEdge?: boolean;
 };
 
+/** A navOnly display-list scope never acts as a merge/structural topology. */
+function structural(scope: OutlineScope | null | undefined): OutlineScope | null {
+  return scope?.navOnly ? null : scope ?? null;
+}
+
 /** Empty projected code takes the delete door instead of joining its wrapper. */
 export function deleteEmptyCodeKey(e: KeyboardEvent, raw: string, ctx: {
   id: string; scope: OutlineScope | null; surface: string | null; code(): boolean;
 }): boolean {
-  const { id, scope, surface } = ctx;
+  const { id, surface } = ctx, scope = structural(ctx.scope);
   if (e.key !== "Backspace" || !plain(e) || raw !== "" || !ctx.code()
     || node(id).children.length || bodyScopeOf(id) === undefined) return false;
   e.preventDefault();
@@ -134,7 +139,7 @@ export function outlineKeyIntent(e: KeyboardEvent, read: () => KeyBuffer, ctx: O
   if (!back && !edge) return false;
   if (edge && ctx.annotation()) return false;
   const { id, scope, surface, writers } = ctx;
-  const structuralScope = scope?.navOnly ? null : scope;
+  const structuralScope = structural(scope);
   const code = ctx.code(), calc = ctx.calc(), format = ctx.format();
   if (back) {
     const pair = pairOnBackspace(raw, start, e, autoPairing());

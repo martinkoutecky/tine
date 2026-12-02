@@ -51,7 +51,6 @@ interface StructureContext {
 export function cm6Structure(ctx: StructureContext) {
   const editSurface = () => ctx.surface.startsWith("embed:") ? ctx.surface : null;
   const navSurface = () => ctx.surface.startsWith("ref:") || ctx.surface.startsWith("embed:") ? ctx.surface : null;
-  const structuralScope = ctx.scope?.navOnly ? null : ctx.scope;
   // Where this row sits: a whole-block embed's root row stands for its host
   // (D-20261030-EMB), as the textarea's `position()` in Block.tsx.
   const position = (): { id: string; scope: OutlineScope | null; surface?: string } =>
@@ -197,7 +196,7 @@ export function cm6Structure(ctx: StructureContext) {
     if (e.key === "Enter" || e.key === "Backspace" || e.key === "Delete") {
       const read = () => ({ raw: v.state.doc.toString(), start: s.from, end: s.to });
       if (e.key === "Backspace" && plain && s.empty && v.state.doc.length === 0 && !ctx.annotation()
-        && deleteEmptyCodeKey(e, "", { id: ctx.id, scope: structuralScope, surface: editSurface(), code: keyMode.code })) return true;
+        && deleteEmptyCodeKey(e, "", { id: ctx.id, scope: ctx.scope ?? null, surface: editSurface(), code: keyMode.code })) return true;
       return outlineKeyIntent(e, read, outlineKeys(v));
     }
     if (plain && e.key === "Escape") { const selected = position(); selectBlock(selected.id, selected.scope, selected.surface); return true; }
