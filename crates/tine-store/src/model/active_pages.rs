@@ -37,7 +37,7 @@ pub(super) fn capture(
         for path in paths {
             for pages in [&old.physical_pages, physical] {
                 if let Some((entry, _)) = snapshot_page_by_rel(pages, None, path) {
-                    keys.insert(tine_core::refs::page_key(&entry.name));
+                    keys.insert(tine_names::page_key(&entry.name));
                 }
             }
         }
@@ -60,7 +60,7 @@ pub(super) fn capture(
             if let Some(&slot) = physical.positions.get(path) {
                 if let Some((entry, doc)) = physical.get(slot) {
                     if owners
-                        .get(&tine_core::refs::page_key(&entry.name))
+                        .get(&tine_names::page_key(&entry.name))
                         .is_some_and(|(winner, _)| winner == &entry.path)
                     {
                         active.set(slot, (entry.clone(), Arc::clone(doc)));

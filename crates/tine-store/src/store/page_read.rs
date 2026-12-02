@@ -201,7 +201,7 @@ impl Store {
         let Some(day) = format.parse(name) else {
             return Ok(None);
         };
-        let key = tine_core::refs::page_key(&format.title(day));
+        let key = tine_names::page_key(&format.title(day));
         if view.graph.real_page_owners().get(&key).is_some() {
             return Ok(None);
         }
@@ -276,7 +276,7 @@ impl Store {
         day: UnindexedDay,
         view: &WholeGraph,
     ) -> Result<Option<PageRead>, StoreError> {
-        let key = tine_core::refs::page_key(&view.journal_format.title(day.day));
+        let key = tine_names::page_key(&view.journal_format.title(day.day));
         if view.graph.real_page_owners().get(&key).is_some() {
             return Ok(None);
         }
@@ -432,7 +432,7 @@ impl Store {
                     .claimants
                     .get(&(
                         entry.kind == PageKind::Journal,
-                        tine_core::refs::page_key(&entry.name),
+                        tine_names::page_key(&entry.name),
                     ))
                     .is_some_and(|claimants| claimants.iter().any(|claimant| claimant.path == path))
             });

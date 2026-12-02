@@ -268,7 +268,7 @@ fn name_objects(store: &Store, names: Option<&[String]>) -> io::Result<Vec<Confl
     let mut buckets = std::collections::BTreeMap::<String, Vec<_>>::new();
     for entry in &inventory.0 {
         buckets
-            .entry(tine_core::refs::page_key(&entry.name))
+            .entry(tine_names::page_key(&entry.name))
             .or_default()
             .push(entry);
     }
@@ -294,7 +294,7 @@ fn name_objects(store: &Store, names: Option<&[String]>) -> io::Result<Vec<Confl
                 }
             };
             ConflictObject {
-                id: format!("name:{}", tine_core::refs::page_key(&winner.name)),
+                id: format!("name:{}", tine_names::page_key(&winner.name)),
                 source: ConflictSource::DuplicateName,
                 page_name: winner.name.clone(),
                 page_path: file(winner),

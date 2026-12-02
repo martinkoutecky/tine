@@ -25,7 +25,7 @@ impl WholeGraph {
 
     /// Return an owned `Corpus` of pages in this view for evaluation: every
     /// page for `None`; for `Some(name)`, the parsed pages whose Logseq
-    /// identity (`refs::page_key`) is `name`'s, ordinary pages and journals
+    /// identity (`tine_names::page_key`) is `name`'s, ordinary pages and journals
     /// alike, in page order (what filtering the whole corpus by that key
     /// gives). `active_only` selects semantic documents; false retains every
     /// physical claimant for mutation and safety checks. Cost O(P)
@@ -101,7 +101,7 @@ impl WholeGraph {
     /// See [`WholeGraph::corpus`]: the parsed pages whose `page_key` is
     /// `name`'s, in page order.
     pub(super) fn corpus_named(&self, name: &str) -> tine_core::Corpus {
-        let key = tine_core::refs::page_key(name);
+        let key = tine_names::page_key(name);
         let mut found: Vec<(usize, CorpusPage)> = Vec::new();
         for journal in [false, true] {
             let Some(claimants) = self.claimants.get(&(journal, key.clone())) else {
@@ -116,7 +116,7 @@ impl WholeGraph {
                 let Some(id) = entry.rel_path.clone() else {
                     continue;
                 };
-                if tine_core::refs::page_key(&entry.name) != key
+                if tine_names::page_key(&entry.name) != key
                     || found.iter().any(|(known, _)| *known == slot)
                 {
                     continue;
@@ -137,7 +137,7 @@ impl WholeGraph {
         {
             let scanned: Vec<_> = (self.graph.pages_in_order())
                 .filter(|(entry, _)| {
-                    entry.rel_path.is_some() && tine_core::refs::page_key(&entry.name) == key
+                    entry.rel_path.is_some() && tine_names::page_key(&entry.name) == key
                 })
                 .map(|(entry, _)| entry.rel_path_str().to_owned())
                 .collect();
@@ -209,9 +209,9 @@ mod tests {
             "Org Titled",
             "org file",
         ] {
-            let key = tine_core::refs::page_key(name);
+            let key = tine_names::page_key(name);
             let scanned: Vec<_> = (corpus.pages.iter())
-                .filter(|page| tine_core::refs::page_key(&page.name) == key)
+                .filter(|page| tine_names::page_key(&page.name) == key)
                 .map(|page| page.id.as_str().to_owned())
                 .collect();
             let keyed: Vec<_> = (view.corpus(Some(name), false).pages.into_iter())
@@ -234,14 +234,14 @@ mod tests {
         // The prefix inventory uses the same semantic owners as the active
         // corpus, including journals and duplicate physical claimants.
         for prefix in ["", "t", "Oct", "Absent", "Shown", "old", "Org", "Plain"] {
-            let key = tine_core::refs::page_key(prefix);
+            let key = tine_names::page_key(prefix);
             let mut expected: Vec<_> = active
                 .pages
                 .iter()
-                .filter(|page| tine_core::refs::page_key(&page.name).starts_with(&key))
+                .filter(|page| tine_names::page_key(&page.name).starts_with(&key))
                 .map(|page| (page.name.clone(), page.id.clone()))
                 .collect();
-            expected.sort_by_key(|(name, _)| tine_core::refs::page_key(name));
+            expected.sort_by_key(|(name, _)| tine_names::page_key(name));
             let inventory = view.inventory(InventoryScope::ActiveFilesUnder(prefix));
             let actual: Vec<_> = inventory
                 .0
@@ -298,9 +298,9 @@ mod tests {
         let view = store.whole_graph_reconciled().unwrap();
         let corpus = view.corpus(None, false);
         for name in ["Retitled", "Shown Title", "old file name"] {
-            let key = tine_core::refs::page_key(name);
+            let key = tine_names::page_key(name);
             let scanned: Vec<_> = (corpus.pages.iter())
-                .filter(|page| tine_core::refs::page_key(&page.name) == key)
+                .filter(|page| tine_names::page_key(&page.name) == key)
                 .map(|page| page.id.as_str().to_owned())
                 .collect();
             let keyed: Vec<_> = (view.corpus(Some(name), false).pages.into_iter())

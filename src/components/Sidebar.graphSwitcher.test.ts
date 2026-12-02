@@ -66,7 +66,7 @@ describe("favorite alias navigation", () => {
     vi.restoreAllMocks();
   });
 
-  it("uses the same contextual Unicode lowercase key as core refs::page_key", async () => {
+  it("uses the same contextual Unicode lowercase key as tine_names::page_key", async () => {
     expect(pageIdentityKey(" ΟΣ ")).toBe("ος");
     expect(pageIdentityKey("/Cafe\u{301}/")).toBe("café");
     await seedIndex(["ΟΣ", file("pages/ΟΣ.md")]);

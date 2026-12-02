@@ -326,7 +326,7 @@ impl Graph {
         entry: &PageEntry,
         except: Option<&Path>,
     ) -> Option<PathBuf> {
-        let claim = |e: &PageEntry| claimant_key(&(e.kind, tine_core::refs::page_key(&e.name)));
+        let claim = |e: &PageEntry| claimant_key(&(e.kind, tine_names::page_key(&e.name)));
         self.unindexed_held_keys().into_iter().find_map(|key| {
             let path = self.root.join(self.held.spellings().spelling(&key));
             if path == entry.path || except == Some(path.as_path()) {
@@ -1220,8 +1220,7 @@ impl Graph {
             Some(i) => {
                 let slot = pages.get_mut(i).unwrap();
                 if slot.0.kind != entry.kind
-                    || tine_core::refs::page_key(&slot.0.name)
-                        != tine_core::refs::page_key(&entry.name)
+                    || tine_names::page_key(&slot.0.name) != tine_names::page_key(&entry.name)
                 {
                     if let Some(index) = self.derived.cache_index.write().unwrap().as_mut() {
                         index.remove(&slot.0, i);

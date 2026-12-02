@@ -4,7 +4,6 @@ use super::persistent::Map as SharedMap;
 use super::{PageEntry, PageKind, ReadSnapshot};
 use std::collections::{BTreeMap, BTreeSet};
 use tine_config::date::{JournalDate, JournalFormat};
-use tine_core::refs;
 
 /// Transient support, never checkpointed. Both levels share unchanged tree
 /// nodes across generations. Namespace buckets retain every source so removing
@@ -115,7 +114,7 @@ impl DaySupport {
                 // The changed page's own names, not the graph-wide per-page
                 // index (whose cold build cost O(graph) on both snapshots).
                 for name in super::collect_document_referenced_names(doc, snapshot.config()) {
-                    keys.insert(refs::page_key(&name));
+                    keys.insert(tine_names::page_key(&name));
                 }
                 if entry.name.contains('/') && snapshot.file_supplies_parents(&entry.path) {
                     support.name(&format, Source::File(entry.path.clone()), &entry.name, add);
@@ -188,7 +187,7 @@ impl FilelessName {
         spelling: &str,
     ) -> Option<Self> {
         if self.day.is_some() {
-            if let Some(entry) = real.opening_entry(&refs::page_key(&self.name)) {
+            if let Some(entry) = real.opening_entry(&tine_names::page_key(&self.name)) {
                 if entry.kind == PageKind::Journal {
                     return None;
                 }
@@ -212,7 +211,7 @@ impl ReadSnapshot {
                     .alias_owner_paths(key, answer.day)
                     .is_none_or(|owners| owners.is_empty())
         };
-        let key = refs::page_key(name);
+        let key = tine_names::page_key(name);
         if !unclaimed(&key) {
             return None;
         }
@@ -236,11 +235,11 @@ impl ReadSnapshot {
             let Some(answer) = self.reference_only_row(&format, table, name) else {
                 continue;
             };
-            rows.insert(refs::page_key(&answer.name), answer);
+            rows.insert(tine_names::page_key(&answer.name), answer);
         }
         for (day, _) in support.days.iter() {
             if let Some(answer) = self.fileless_page_for_day(*day) {
-                rows.insert(refs::page_key(&answer.name), answer);
+                rows.insert(tine_names::page_key(&answer.name), answer);
             }
         }
         rows.into_values().collect()
@@ -257,7 +256,7 @@ impl ReadSnapshot {
         if answer.day.is_some() {
             return None;
         }
-        answer.namespace_parent = table.get(&refs::page_key(name)).is_none();
+        answer.namespace_parent = table.get(&tine_names::page_key(name)).is_none();
         Some(answer)
     }
 
@@ -276,7 +275,7 @@ impl ReadSnapshot {
         if let Some(day) = day(name) {
             return Some(self.fileless_page_for_day(day));
         }
-        let key = refs::page_key(name);
+        let key = tine_names::page_key(name);
         let spelling = match table.get(&key) {
             Some(refs) => Some(refs.spelling.clone()),
             None => support

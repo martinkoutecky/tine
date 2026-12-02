@@ -338,7 +338,7 @@ export type ResolvedPage =
   | { kind: "alias"; owners: string[] }
   | { kind: "absent"; id: string };
 
-/** One `page_inventory` row. `key` is core `refs::page_key(name)`; `target` is
+/** One `page_inventory` row. `key` is `tine_names::page_key(name)`; `target` is
  *  the backend's answer for that name (precedence already decided). */
 export interface PageInventoryEntry {
   key: string;

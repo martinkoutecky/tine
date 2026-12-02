@@ -121,7 +121,7 @@ pub(crate) fn link_target_in(
     name: &str,
     _declared: Option<bool>,
 ) -> LinkTarget {
-    let key = tine_core::refs::page_key(name);
+    let key = tine_names::page_key(name);
     let claimed = |journal: bool, key: String| {
         claimants
             .get(&(journal, key))
@@ -143,8 +143,8 @@ pub(crate) fn link_target_in(
     // A date in any spelling is its day, held by journal-kind files in any
     // directory; no ordinary file claims a date (CM SPEC §2.1).
     if fallback.day.is_some() {
-        if let Some(journals) = claimed(true, tine_core::refs::page_key(&fallback.name)) {
-            if let Some(entry) = owners.opening_entry(&tine_core::refs::page_key(&fallback.name)) {
+        if let Some(journals) = claimed(true, tine_names::page_key(&fallback.name)) {
+            if let Some(entry) = owners.opening_entry(&tine_names::page_key(&fallback.name)) {
                 if entry.kind == PageKind::Journal {
                     return opens(journals, true);
                 }
@@ -155,7 +155,7 @@ pub(crate) fn link_target_in(
         }
         return LinkTarget {
             name: if owners
-                .opening_entry(&tine_core::refs::page_key(&fallback.name))
+                .opening_entry(&tine_names::page_key(&fallback.name))
                 .is_some()
             {
                 name.to_owned()
@@ -197,7 +197,7 @@ fn tree_place(
     format: &JournalFormat,
     mut entry: InventoryEntry,
 ) -> InventoryEntry {
-    let own = tine_core::refs::page_key(&entry.name);
+    let own = tine_names::page_key(&entry.name);
     let mut prefixes = crate::model::namespace_parents::parent_prefixes(&entry.name).peekable();
     entry.namespace_day = entry.is_journal && prefixes.peek().is_some();
     entry.parent = prefixes
@@ -218,7 +218,7 @@ fn tree_place(
                         is_journal: fallback.day.is_some(),
                     }
                 });
-            let key = tine_core::refs::page_key(&target.name);
+            let key = tine_names::page_key(&target.name);
             let parts = |key: &str| key.split('/').count();
             let itself = target.is_journal == entry.is_journal && key == own;
             (!itself && parts(&key) < parts(&own)).then_some(target)
@@ -336,7 +336,7 @@ impl WholeGraph {
         let keys: std::collections::BTreeSet<_> = match names {
             Some(names) => names
                 .iter()
-                .map(|name| tine_core::refs::page_key(name))
+                .map(|name| tine_names::page_key(name))
                 .collect(),
             None => self
                 .claimants
@@ -429,8 +429,8 @@ impl WholeGraph {
         match scope {
             InventoryScope::ActiveFilesUnder(prefix) => {
                 let prefix = prefix.strip_suffix('/').map_or_else(
-                    || tine_core::refs::page_key(prefix),
-                    |parent| format!("{}/", tine_core::refs::page_key(parent)),
+                    || tine_names::page_key(prefix),
+                    |parent| format!("{}/", tine_names::page_key(parent)),
                 );
                 let owners = self.graph.real_page_owners();
                 let dir = &self.config.config.journals_dir;
@@ -457,7 +457,7 @@ impl WholeGraph {
                 self.list
                     .journal_days_before(before.0)
                     .filter_map(|page| {
-                        self.claimed_entries(page, tine_core::refs::page_key(&page.name))
+                        self.claimed_entries(page, tine_names::page_key(&page.name))
                             .into_iter()
                             .next()
                             // A lossy title can make several source days open
@@ -477,7 +477,7 @@ impl WholeGraph {
                     let claimants = self.all_name_claimants(&name);
                     let winner = claimants.first()?;
                     (winner.kind == PageKind::Journal && winner.rel_path.as_ref() == Some(id))
-                        .then(|| self.claimed_entries(winner, tine_core::refs::page_key(&name)))?
+                        .then(|| self.claimed_entries(winner, tine_names::page_key(&name)))?
                         .into_iter()
                         .next()
                 });
@@ -572,7 +572,7 @@ impl WholeGraph {
                     .list
                     .journal_days()
                     .filter_map(|page| {
-                        self.claimed_entries(page, tine_core::refs::page_key(&page.name))
+                        self.claimed_entries(page, tine_names::page_key(&page.name))
                             .into_iter()
                             .next()
                     })
@@ -633,18 +633,18 @@ impl WholeGraph {
             .graph
             .page_aliases_with_owners()
             .into_iter()
-            .map(|(alias, _, owner)| (tine_core::refs::page_key(&alias), alias, owner))
+            .map(|(alias, _, owner)| (tine_names::page_key(&alias), alias, owner))
             .collect();
         // Declared alias keys supplied to the shared link answerer.
         let declared: HashSet<&str> = aliases.iter().map(|(key, _, _)| key.as_str()).collect();
         let mut claimed = Vec::new();
         for page in self.list.iter() {
-            let key = tine_core::refs::page_key(&page.name);
+            let key = tine_names::page_key(&page.name);
             if !visited.insert(key.clone()) {
                 continue;
             }
             for entry in self.claimed_entries(page, key) {
-                let key = tine_core::refs::page_key(&entry.name);
+                let key = tine_names::page_key(&entry.name);
                 if !entry.is_journal {
                     page_claimed_names.insert(key.clone());
                 }
@@ -668,7 +668,7 @@ impl WholeGraph {
                 answer.name = self.journal_format.title(day);
                 answer.day = Some(day);
             }
-            let key = tine_core::refs::page_key(&answer.name);
+            let key = tine_names::page_key(&answer.name);
             if answer.day.is_some()
                 && self
                     .graph
@@ -749,7 +749,7 @@ impl WholeGraph {
         let mut entries = Vec::new();
         let mut visited = HashSet::new();
         for page in self.list.iter() {
-            let page_key = tine_core::refs::page_key(&page.name);
+            let page_key = tine_names::page_key(&page.name);
             if (page_key != key
                 && !(page_key.starts_with(&prefix)
                     && tine_core::refs::is_namespace_name(&page.name)))
@@ -922,7 +922,7 @@ impl Snapshot {
                 answer.name = self.journal_format.title(day);
                 answer.day = Some(day);
             }
-            if answer.day.is_some() && tine_core::refs::page_key(&answer.name) != key {
+            if answer.day.is_some() && tine_names::page_key(&answer.name) != key {
                 return None;
             }
             return Some(InventoryEntry {
@@ -945,7 +945,7 @@ impl Snapshot {
             // Deltas remove/add the canonical entity key, never a raw date
             // spelling. Another spelling or a namespace child can keep it
             // alive after the edited page stops referring to it.
-            if tine_core::refs::page_key(&self.journal_format.title(day)) != key {
+            if tine_names::page_key(&self.journal_format.title(day)) != key {
                 return None;
             }
             return self.graph.fileless_page_for_day(day).map(|answer| {
@@ -976,6 +976,5 @@ impl Snapshot {
 fn sort_inventory(entries: &mut [InventoryEntry]) {
     #[cfg(feature = "test-faults")]
     tine_base::cost_counters::inventory_sort();
-    entries
-        .sort_by_cached_key(|entry| (tine_core::refs::page_key(&entry.name), entry.name.clone()));
+    entries.sort_by_cached_key(|entry| (tine_names::page_key(&entry.name), entry.name.clone()));
 }

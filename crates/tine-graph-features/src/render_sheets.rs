@@ -351,7 +351,7 @@ pub fn sheet_inputs(
                     let found = sole_query_macro(block)?;
                     query_budget -= 1;
                     query_rows(graph, block, &found, Some(&page.name), false, &|name| {
-                        published.is_none_or(|keys| keys.contains(&tine_core::refs::page_key(name)))
+                        published.is_none_or(|keys| keys.contains(&tine_names::page_key(name)))
                     })
                 });
                 out.push(SheetInput {

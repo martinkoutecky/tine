@@ -167,7 +167,7 @@ impl PageFacts {
                 .into_iter()
                 .map(|(key, hasher)| (key, hasher.finish()))
                 .collect(),
-            declares: declares.then(|| tine_core::refs::page_key(&entry.name)),
+            declares: declares.then(|| tine_names::page_key(&entry.name)),
             refs: refs.into_boxed_slice(),
             pre_blocks,
         }
@@ -636,7 +636,7 @@ impl QueryIndex {
             // `page_key`; find the keys such a page key covers, in the new
             // generation and in the inherited registry (a key may have lost
             // its last row).
-            let covered = |key: &str| pending.declared.contains(&tine_core::refs::page_key(key));
+            let covered = |key: &str| pending.declared.contains(&tine_names::page_key(key));
             keys.extend(
                 self.key_pages
                     .keys()
@@ -655,7 +655,7 @@ impl QueryIndex {
         let mut patches = Vec::with_capacity(keys.len());
         for key in keys {
             let holders = self.key_pages.get(&key);
-            let declarers = self.declarers.get(&tine_core::refs::page_key(&key));
+            let declarers = self.declarers.get(&tine_names::page_key(&key));
             let paths: BTreeSet<&String> = holders
                 .into_iter()
                 .chain(declarers)

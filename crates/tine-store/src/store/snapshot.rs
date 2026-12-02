@@ -9,7 +9,7 @@ fn name_claimants<'a>(
     kind: PageKind,
 ) -> &'a [PageEntry] {
     index
-        .get(&(kind == PageKind::Journal, tine_core::refs::page_key(name)))
+        .get(&(kind == PageKind::Journal, tine_names::page_key(name)))
         .map(Vec::as_slice)
         .unwrap_or_default()
 }
@@ -188,7 +188,7 @@ impl Snapshot {
     /// its displayed name. O(claimants of that name).
     fn held_entry(&self, path: &Path) -> Option<&PageEntry> {
         let (kind, name) = self.name_by_path.get(path)?;
-        let key = (*kind == PageKind::Journal, tine_core::refs::page_key(name));
+        let key = (*kind == PageKind::Journal, tine_names::page_key(name));
         (self.claimants.get(&key)?.iter()).find(|entry| entry.path == path)
     }
 
@@ -250,7 +250,7 @@ impl Snapshot {
                 if self
                     .graph
                     .real_page_owners()
-                    .opening_entry(&tine_core::refs::page_key(&entry.name))
+                    .opening_entry(&tine_names::page_key(&entry.name))
                     .is_none()
                 {
                     pages.push((
@@ -387,7 +387,7 @@ impl Snapshot {
                 if let Some((old_kind, old_name)) = previous.name_by_path.get(&path) {
                     let old_key = (
                         *old_kind == PageKind::Journal,
-                        tine_core::refs::page_key(old_name),
+                        tine_names::page_key(old_name),
                     );
                     if let Some(bucket) = buckets.get_mut(&old_key) {
                         bucket.retain(|candidate| candidate.path != path);
@@ -402,7 +402,7 @@ impl Snapshot {
                         .insert(path.clone(), (entry.kind, entry.name.clone()));
                     let key = (
                         entry.kind == PageKind::Journal,
-                        tine_core::refs::page_key(&entry.name),
+                        tine_names::page_key(&entry.name),
                     );
                     if !buckets.contains_key(&key) {
                         buckets.insert(key.clone(), Vec::new());
@@ -416,7 +416,7 @@ impl Snapshot {
                 // A day's winner is the first claimant of its title that
                 // holds that day: a year-less title is shared by other days.
                 let day_winner = |name: &str, day: i64| {
-                    (buckets.get(&(true, tine_core::refs::page_key(name))))
+                    (buckets.get(&(true, tine_names::page_key(name))))
                         .and_then(|bucket| bucket.iter().find(|e| e.date_key == Some(day)))
                 };
                 if let Some((old, old_name)) = old_day {
@@ -464,7 +464,7 @@ impl Snapshot {
                     .into_iter()
                     .flatten()
                     .filter(|(kind, _)| *kind == PageKind::Journal)
-                    .map(|(_, name)| (true, tine_core::refs::page_key(name)))
+                    .map(|(_, name)| (true, tine_names::page_key(name)))
                     .collect::<Vec<_>>()
                 })
                 .collect()

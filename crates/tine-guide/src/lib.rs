@@ -196,7 +196,7 @@ pub fn guide_link_renames() -> HashMap<String, String> {
         .iter()
         .map(|template| {
             (
-                tine_core::refs::page_key(template.title),
+                tine_names::page_key(template.title),
                 guide_copy_page_name(template.title),
             )
         })

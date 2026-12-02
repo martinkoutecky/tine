@@ -501,7 +501,7 @@ pub(super) fn execute_pages(
                     match_class,
                     matched_text,
                     matched_alias,
-                    tie_key: tine_core::refs::page_key(&name),
+                    tie_key: tine_names::page_key(&name),
                     candidate: PageCandidate::Referenced(PageEntry {
                         name: name.into_owned(),
                         kind: PageKind::Page,

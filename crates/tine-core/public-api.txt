@@ -2031,12 +2031,10 @@ pub fn tine_core::refs::Site::eq(&self, &tine_core::refs::Site) -> bool
 impl core::fmt::Debug for tine_core::refs::Site
 pub fn tine_core::refs::Site::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for tine_core::refs::Site
-pub fn tine_core::refs::fold_file_name(&str) -> alloc::string::String
 pub fn tine_core::refs::is_namespace_name(&str) -> bool
 pub fn tine_core::refs::markdown_page_link(&str) -> core::option::Option<alloc::string::String>
 pub fn tine_core::refs::namespace_refs(&str) -> impl core::iter::traits::iterator::Iterator<Item = &str>
 pub fn tine_core::refs::normalize(&str) -> alloc::string::String
-pub fn tine_core::refs::page_key(&str) -> alloc::string::String
 pub fn tine_core::refs::pinned_site<T>(&str, core::option::Option<&tine_config::date::JournalFormat>, impl core::ops::function::FnOnce() -> core::option::Option<T>) -> core::option::Option<T>
 pub fn tine_core::refs::rename_block_raw<'f>(&str, bool, &std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>, impl core::convert::Into<tine_core::refs::RenameFormat<'f>>, core::option::Option<&mut std::collections::hash::set::HashSet<(alloc::string::String, alloc::string::String)>>) -> alloc::string::String
 pub fn tine_core::refs::rename_described_proposal<'f>(&str, bool, &std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>, impl core::convert::Into<tine_core::refs::RenameFormat<'f>>) -> core::result::Result<(tine_core::refs::RenameProposal, tine_core::doc::native::NativeDocument), tine_core::text_trace::TraceError>

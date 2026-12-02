@@ -265,7 +265,7 @@ pub fn answer_owner_verb(b: &impl Binding, request: &Request) -> Result<Value, E
         "pages" => {
             let PagesArgs { namespace } = parse(args)?;
             let graph = whole_graph(b)?;
-            let key = namespace.as_deref().map(tine_core::refs::page_key);
+            let key = namespace.as_deref().map(tine_names::page_key);
             let scope = match &key {
                 Some(key) => InventoryScope::FilesAtOrUnder(key),
                 None => InventoryScope::All,

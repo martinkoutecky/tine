@@ -101,7 +101,7 @@ impl PathMembership {
                     .map(|(entry, doc)| {
                         (
                             page_names(entry, doc, &config),
-                            Some(tine_core::refs::page_key(&entry.name)),
+                            Some(tine_names::page_key(&entry.name)),
                         )
                     })
                     .unwrap_or_default()
@@ -155,7 +155,7 @@ impl ReadSnapshot {
     pub(crate) fn tag_table_available(&self, name: &str) -> bool {
         let (keys, days) = crate::query::reference_class(self, name, false);
         keys.into_iter()
-            .chain(std::iter::once(tine_core::refs::page_key(name)))
+            .chain(std::iter::once(tine_names::page_key(name)))
             .any(|key| self.path_membership.names.contains_key(&key))
             || days
                 .iter()

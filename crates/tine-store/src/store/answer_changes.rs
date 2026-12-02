@@ -73,7 +73,7 @@ impl Snapshot {
             let answer =
                 crate::model::fileless_names::FilelessName::new(&self.journal_format, name);
             if let Some(day) = answer.day {
-                days.insert(tine_core::refs::page_key(&answer.name), day);
+                days.insert(tine_names::page_key(&answer.name), day);
             }
         };
         let mut targets = HashSet::new();
@@ -114,10 +114,10 @@ impl Snapshot {
                     aliases.extend(
                         crate::query::document_aliases(doc)
                             .iter()
-                            .map(|alias| tine_core::refs::page_key(alias)),
+                            .map(|alias| tine_names::page_key(alias)),
                     );
                     for name in crate::model::collect_document_referenced_names(doc, config) {
-                        references.insert(tine_core::refs::page_key(&name), name);
+                        references.insert(tine_names::page_key(&name), name);
                     }
                 }
                 (aliases, references)
@@ -129,7 +129,7 @@ impl Snapshot {
             }
             for doc in [before.as_deref(), after.as_deref()].into_iter().flatten() {
                 for name in crate::query::document_alias_spellings(doc) {
-                    if keys.contains(&tine_core::refs::page_key(&name)) {
+                    if keys.contains(&tine_names::page_key(&name)) {
                         remember_day(&mut days, &name);
                     }
                 }

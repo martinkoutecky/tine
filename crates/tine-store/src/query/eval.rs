@@ -565,10 +565,10 @@ pub(crate) fn eval_page(filter: &Filter, ctx: &EvalCtx) -> bool {
                     // must find `ünï/child` as every other page-name compare.
                     match (op, value.as_text(), parent.as_deref()) {
                         (CmpOp::Eq, Some(text), actual) => {
-                            actual.is_some_and(|actual| actual == refs::page_key(text))
+                            actual.is_some_and(|actual| actual == tine_names::page_key(text))
                         }
                         (CmpOp::NotEq, Some(text), actual) => {
-                            actual.is_some_and(|actual| actual != refs::page_key(text))
+                            actual.is_some_and(|actual| actual != tine_names::page_key(text))
                         }
                         _ => eval_optional_text(*op, value, parent.as_deref(), ctx),
                     }
@@ -751,10 +751,10 @@ fn eval_ref_element(pred: &Filter, name: &str, ctx: &EvalCtx) -> bool {
                     value: Value::Text { text },
                 },
         } => match ctx.ref_classes.class(text) {
-            Some(class) => class.holds(&refs::page_key(name), |key| {
+            Some(class) => class.holds(&tine_names::page_key(name), |key| {
                 ctx.cache.reference_day(key, ctx.config)
             }),
-            None => refs::page_key(name) == refs::page_key(text),
+            None => tine_names::page_key(name) == tine_names::page_key(text),
         },
         _ => eval_name_element(pred, name),
     }
@@ -805,7 +805,7 @@ fn eval_name_element(pred: &Filter, name: &str) -> bool {
                     op: CmpOp::Eq,
                     value: Value::Text { text },
                 },
-        } => refs::page_key(name) == refs::page_key(text),
+        } => tine_names::page_key(name) == tine_names::page_key(text),
         _ => false,
     }
 }
@@ -1150,10 +1150,10 @@ fn eval_optional_text(op: CmpOp, value: &Value, actual: Option<&str>, ctx: &Eval
 /// read by the graph's one date answerer ([`reference_day`]). An ordinary
 /// page named like a date keeps its own name (P2).
 fn eval_page_name(op: CmpOp, value: &Value, page_name: &str, ctx: &EvalCtx) -> bool {
-    let key = refs::page_key(page_name);
+    let key = tine_names::page_key(page_name);
     let text = value.as_text();
     let names = |text: &str| {
-        let requested = refs::page_key(text);
+        let requested = tine_names::page_key(text);
         if ctx.ref_classes.ordinary_claim(&requested) {
             return !ctx.is_journal && key == requested;
         }
@@ -1189,8 +1189,8 @@ fn eval_page_name(op: CmpOp, value: &Value, page_name: &str, ctx: &EvalCtx) -> b
 /// boundary and survives the fold, so `(namespace Proj)` does not match `Proj`.
 fn page_prefix_key(text: &str) -> String {
     match text.strip_suffix('/') {
-        Some(head) => format!("{}/", refs::page_key(head)),
-        None => refs::page_key(text),
+        Some(head) => format!("{}/", tine_names::page_key(head)),
+        None => tine_names::page_key(text),
     }
 }
 

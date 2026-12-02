@@ -212,7 +212,7 @@ impl<'a> Rename<'a> {
         days: Option<&'a tine_config::date::JournalFormat>,
         names: FileNameFormat,
     ) -> Self {
-        let pages = HashMap::from([(crate::refs::page_key(old), destination.to_owned())]);
+        let pages = HashMap::from([(tine_names::page_key(old), destination.to_owned())]);
         Self {
             destination,
             pages,
@@ -270,7 +270,7 @@ impl<'a> Rename<'a> {
     fn identity(&self, name: &str) -> Result<tine_config::date::JournalDate, String> {
         self.days
             .and_then(|days| days.parse(name))
-            .ok_or_else(|| crate::refs::page_key(name))
+            .ok_or_else(|| tine_names::page_key(name))
     }
 
     /// Lean `titlePrefix`: bytes of the title's spelling that the old name

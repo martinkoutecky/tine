@@ -852,7 +852,7 @@ impl<'a> PagePlan<'a> {
                 let keyed = |pairs: &[(String, String)]| {
                     pairs
                         .iter()
-                        .map(|(a, b)| (tine_core::refs::page_key(a), b.clone()))
+                        .map(|(a, b)| (tine_names::page_key(a), b.clone()))
                         .collect()
                 };
                 let proposal = tine_core::refs::rename_proposal(
@@ -1063,7 +1063,7 @@ impl<'a> PagePlan<'a> {
         }
         let mut keys: Vec<String> = std::iter::once(filename)
             .chain(name)
-            .map(tine_core::refs::page_key)
+            .map(tine_names::page_key)
             .filter(|key| !key.is_empty())
             .collect();
         keys.dedup();

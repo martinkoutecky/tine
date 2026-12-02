@@ -13,6 +13,8 @@ doctest = false
 [dependencies]
 tine-config = { path = "../tine-config" }
 tine-core = { path = "../tine-core" }
+# The page-name key (`page_key`).
+tine-names = { path = "../tine-names" }
 tine-query = { path = "../tine-query" }
 serde = { workspace = true }
 

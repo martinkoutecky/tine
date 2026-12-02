@@ -1,4 +1,4 @@
-//! Page-name identity shared by refs::page_key and the synchronous WASM adapter.
+//! Page-name identity shared by every native caller and the synchronous WASM adapter.
 //! O(name bytes), no I/O or failure. Rust Unicode whitespace, contextual lowercase,
 //! one slash at each boundary, then NFC; display spellings are never changed.
 

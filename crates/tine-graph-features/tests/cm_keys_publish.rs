@@ -18,8 +18,8 @@ use std::fs;
 use std::path::Path;
 
 use tine_core::query::wire_parse::QueryTextDialect;
-use tine_core::refs::page_key;
 use tine_graph_features::publish_query::{plan_query, publish_query, QueryExportRequest};
+use tine_names::page_key;
 use tine_store::Store;
 
 use tine_store as store_crate;

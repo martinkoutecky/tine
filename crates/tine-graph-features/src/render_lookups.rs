@@ -186,7 +186,7 @@ impl Lookups {
         Some(Arc::clone(&corpus.pages[*page].document))
     }
 
-    /// The first page, in corpus order, with `name`'s Logseq page identity (`refs::page_key`).
+    /// The first page, in corpus order, with `name`'s Logseq page identity (`tine_names::page_key`).
     pub(super) fn doc_named(
         &self,
         corpus: &Corpus,
@@ -202,12 +202,11 @@ impl Lookups {
             count_page_probes(corpus.pages.len());
             let mut map = HashMap::new();
             for (i, page) in corpus.pages.iter().enumerate() {
-                map.entry(tine_core::refs::page_key(&page.name))
-                    .or_insert(i);
+                map.entry(tine_names::page_key(&page.name)).or_insert(i);
             }
             map
         });
-        let page = by_name.get(&tine_core::refs::page_key(name))?;
+        let page = by_name.get(&tine_names::page_key(name))?;
         Some(Arc::clone(&corpus.pages[*page].document))
     }
 

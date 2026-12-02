@@ -386,7 +386,7 @@ fn collect_bounded(
 pub(crate) fn document_aliases(doc: &Document) -> Vec<String> {
     let mut aliases: Vec<_> = document_alias_spellings(doc)
         .into_iter()
-        .map(|alias| refs::page_key(&alias))
+        .map(|alias| tine_names::page_key(&alias))
         .collect();
     aliases.sort_unstable();
     aliases.dedup();
@@ -443,7 +443,7 @@ fn equivalent_page_names_with(
     target: &str,
     widen: impl Fn(&str) -> Vec<String>,
 ) -> (String, Vec<String>, String) {
-    let target_norm = refs::page_key(target);
+    let target_norm = tine_names::page_key(target);
     let mut component = std::collections::BTreeSet::new();
     let mut pending = vec![target_norm.clone()];
     while let Some(name) = pending.pop() {
@@ -588,7 +588,7 @@ pub(crate) fn referenced_day_keys<'a>(
         .filter(|name| {
             may_spell(name) && eval::reference_day(name, format) == Some(day.ordinal_key())
         })
-        .map(refs::page_key)
+        .map(tine_names::page_key)
         .collect()
 }
 
@@ -614,7 +614,7 @@ pub(crate) fn graph_equivalent_page_names_with(
     journal_for_day: impl Fn(JournalDate) -> Option<String>,
     referenced_for_day: impl Fn(JournalDate) -> Vec<String>,
 ) -> (String, Vec<String>, String) {
-    let target_key = refs::page_key(target);
+    let target_key = tine_names::page_key(target);
     let ordinary = |key: &str| {
         real_pages
             .opening_entry(key)
@@ -676,7 +676,7 @@ pub(crate) fn journal_spelling_keys(
 ) -> Vec<String> {
     std::iter::once(journal_name.to_string())
         .chain(format.spellings(day))
-        .map(|spelling| refs::page_key(&spelling))
+        .map(|spelling| tine_names::page_key(&spelling))
         .collect()
 }
 
@@ -722,7 +722,7 @@ fn page_property_block_with_config(
     block.uuid = format!(
         "page-property:{:?}:{}",
         entry.kind,
-        refs::page_key(&entry.name)
+        tine_names::page_key(&entry.name)
     )
     .into();
     Some(block)
@@ -741,7 +741,7 @@ pub(crate) fn pre_blocks_with_config(
 ) -> impl Iterator<Item = DocBlock> {
     let is_org = Format::from_path(&entry.path) == Format::Org;
     let (raw, prose) = tine_core::page_properties::pre_block_parts(pre, is_org);
-    let key = refs::page_key(&entry.name);
+    let key = tine_names::page_key(&entry.name);
     let mut out = Vec::with_capacity(2);
     if !raw.is_empty() {
         let mut block =
@@ -841,7 +841,7 @@ fn explicit_reference_names_where(
                         .flat_map(|reference| refs::namespace_refs(&reference.name))
                         .map(|name| {
                             if normalized {
-                                refs::page_key(name)
+                                tine_names::page_key(name)
                             } else {
                                 name.to_owned()
                             }
@@ -875,7 +875,7 @@ fn explicit_reference_names_where(
                 .flat_map(|reference| refs::namespace_refs(&reference.name))
                 .map(|name| {
                     if normalized {
-                        refs::page_key(name)
+                        tine_names::page_key(name)
                     } else {
                         name.to_owned()
                     }
@@ -1505,7 +1505,7 @@ pub(crate) fn page_affects_backlinks(
                 .filter(|name| {
                     eval::reference_day(name, journal).is_some_and(|d| days.contains(&d))
                 })
-                .map(|name| refs::page_key(&name)),
+                .map(|name| tine_names::page_key(&name)),
         );
         names_norm.sort();
         names_norm.dedup();
@@ -3304,7 +3304,7 @@ mod tests {
         let block_id = format!(
             "page-property:{:?}:{}",
             PageKind::Page,
-            refs::page_key("Source")
+            tine_names::page_key("Source")
         );
         let context = backlink_filter_context(
             &graph,

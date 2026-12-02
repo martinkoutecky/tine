@@ -14,9 +14,8 @@ use tine_core::query_plan::{
     QueryExplanation, QueryHasMore, QueryHit, TextField, TextMatchMode,
 };
 use tine_core::refs;
-use tine_core::refs::page_key;
 use tine_core::search_query::{canonical_fold, literal_fold, Matcher, Term};
-use tine_names::{PageEntry, PageKind};
+use tine_names::{page_key, PageEntry, PageKind};
 use tine_query::ir::FriendlyPageMatchScope;
 use tine_query::ir::{SortDir, ViewSettings};
 use tine_query::sort::{compare_sort_decorations, SortDecor};

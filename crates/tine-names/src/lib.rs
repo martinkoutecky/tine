@@ -12,6 +12,8 @@ mod identity;
 pub use identity::{
     compare_page_claimants, decode_page_name, encode_page_name, FileId, PageEntry, PageId, PageKind,
 };
+mod key_fold;
+pub use key_fold::{fold_file_name, page_key};
 
 /// Result of resolving a page name or journal day in one snapshot.
 #[derive(Clone, Debug, PartialEq, Eq)]

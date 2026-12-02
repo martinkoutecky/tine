@@ -50,11 +50,11 @@ pub(crate) enum Identity {
 }
 
 /// A file name folded for the collision filter
-/// ([`tine_core::refs::fold_file_name`], which asset liveness also compares
+/// ([`tine_names::fold_file_name`], which asset liveness also compares
 /// by). Coarser than any filesystem's equivalence is harmless (the filter
 /// only selects which collisions are checked); finer would not be.
 pub(crate) fn fold_leaf(leaf: &OsStr) -> String {
-    tine_core::refs::fold_file_name(&leaf.to_string_lossy())
+    tine_names::fold_file_name(&leaf.to_string_lossy())
 }
 
 /// The page host's spelling table (STEP3 §2, B1): each registered key's

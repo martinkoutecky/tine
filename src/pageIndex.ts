@@ -12,7 +12,7 @@ import { hidden_from_all_pages } from "./render/wasm/lsdoc_wasm";
 import type { PageEntry, PageInventory, PageInventoryDelta, PageInventoryEntry, PageKind, ResolvedPage } from "./types";
 
 // The frontend's ONE name answerer: the latest `page_inventory` result, keyed by
-// the backend's `refs::page_key`. It answers a name by looking up
+// the backend's `tine_names::page_key`. It answers a name by looking up
 // `pageIdentityKey(name)` and returning that entry's `target`. It decides no
 // precedence, alias or collision itself: the store already did (an existing file
 // beats a colliding alias, several alias owners are in path order, and names fold

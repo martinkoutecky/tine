@@ -29,7 +29,7 @@ pub(crate) fn eligible(name: &str) -> bool {
 }
 
 pub(crate) fn cache_identity(name: &str) -> Option<String> {
-    eligible(name).then(|| tine_core::refs::page_key(name))
+    eligible(name).then(|| tine_names::page_key(name))
 }
 
 impl Adapter {

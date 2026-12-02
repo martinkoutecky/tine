@@ -47,7 +47,7 @@ impl Snapshot {
                                 for row in snapshot.graph.reference_only_pages() {
                                     keys.insert((
                                         row.day.is_some(),
-                                        tine_core::refs::page_key(&row.name),
+                                        tine_names::page_key(&row.name),
                                     ));
                                 }
                             }
@@ -63,7 +63,7 @@ impl Snapshot {
                                     if let Some((entry, _)) = snapshot.graph.pages.get(slot) {
                                         keys.insert((
                                             entry.kind == PageKind::Journal,
-                                            tine_core::refs::page_key(&entry.name),
+                                            tine_names::page_key(&entry.name),
                                         ));
                                         for (_, key) in
                                             crate::model::namespace_parents::parent_prefixes(
