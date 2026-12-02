@@ -2,7 +2,9 @@ import { createEffect, createSignal, createUniqueId, For, onCleanup, Show, useCo
 import type { EditorView, ViewUpdate } from "@codemirror/view";
 import { essentialSelectionActions, secondarySelectionActions, type SelectionAction } from "./selectionActions";
 import { insertLink, toggleInlineFormat, type Edit, type InlineFormat, cycleMarkerSmart } from "../text";
-import { doubleRefKind, SELECTION_WRAP, wrapSelectionEdit } from "./autopair";
+import { doubleRefKind } from "./autopair";
+import { selectionWrapOnKey } from "./typingRules";
+import type { EditorOriginalKey } from "../ctrlArrowAlias";
 import { workflow } from "../ui";
 import { commentFromEditor } from "../commentActions";
 import { CaptureCtx } from "../components/Block";
@@ -82,12 +84,10 @@ export function cm6Formatting(ctx: {
       return true;
     },
   });
-  const keydown = (event: KeyboardEvent) => {
+  const keydown = (event: EditorOriginalKey, command: string | null) => {
     if (!current()) return false;
     const view = ctx.view()!, s = view.state.selection.main;
-    if (s.empty || event.ctrlKey || event.metaKey || event.isComposing || event.keyCode === 229
-      || !Object.prototype.hasOwnProperty.call(SELECTION_WRAP, event.key)) return false;
-    const edit = wrapSelectionEdit(view.state.doc.toString(), s.from, s.to, event.key);
+    const edit = selectionWrapOnKey(event, command, s.from, s.to, () => view.state.doc.toString());
     if (!edit) return false;
     apply(edit);
     if (doubleRefKind(edit.text, edit.start, edit.end)) {

@@ -7,6 +7,8 @@
 // Mod-chords (ctrl/meta/alt) are surface commands, never navigation — this
 // decoder declines them, and each surface handles its own chords itself.
 
+import { imeOwnsKey } from "./shortcutKey";
+
 export type NavDirection = "up" | "down" | "left" | "right";
 
 export type NavIntent =
@@ -43,6 +45,6 @@ export function decodeNavIntent(e: KeyboardEvent, opts?: { acceptF2?: boolean })
   if (e.key === "Enter" || (opts?.acceptF2 && e.key === "F2")) return { kind: "activate" };
   if (e.key === "Backspace") return { kind: "remove", side: "before" };
   if (e.key === "Delete") return { kind: "remove", side: "after" };
-  if (e.key.length === 1 && !e.isComposing) return { kind: "overtype", char: e.key };
+  if (e.key.length === 1 && !imeOwnsKey(e)) return { kind: "overtype", char: e.key };
   return null;
 }

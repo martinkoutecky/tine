@@ -28,7 +28,7 @@ describe.each<EditorKind>(["textarea", "cm6"])("code language source in %s", kin
   // Every opener form x format x whole/mixed is mounted once per engine; the three REPRESENTATIVE forms also take every
   // entry method, the others take one entry each, rotating so every entry meets many forms. What the form decides
   // (parse, activation caret, separator, saved bytes) is the pure owners' answer, tabled over every form in
-  // `src/editor/codeFence.test.ts`; the entry method only chooses which of those owners the editor calls.
+  // `src/editor/typingRules.test.ts`; the entry method only chooses which of those owners the editor calls.
   let rotation = 0;
   it.each(FORMATS.flatMap(format => OPENERS.flatMap(opener => [false, true].flatMap(mixed =>
     (REPRESENTATIVE.includes(opener.open) ? ENTRIES : [ENTRIES[rotation++ % ENTRIES.length]]).map(entry => ({ format, ...opener, mixed, entry }))))))(
