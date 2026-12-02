@@ -6,7 +6,7 @@ import { node, pageByName, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { editingId, endEdit } from "../editorController";
 import { installKeybindings } from "../keybindings";
-import { bindOutlineSelection, createOutlineOwner } from "../outlineSelectionTarget";
+import { bindOutlineSelection, createOutlineOwner } from "../actions";
 import { initParser } from "../render/parse";
 import { setCellSel } from "../sheet/selection";
 import { modalOpenIn } from "../transientLayers";

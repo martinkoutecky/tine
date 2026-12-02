@@ -9,7 +9,7 @@ import { blockDtoExternalId } from "../blockIdentity";
 import { nearestAncestors } from "../render/blockTrail";
 import { visibleBody } from "../render/block";
 import { CollapseSurfaceContext } from "./Block";
-import { bindOutlineSelection, createOutlineOwner } from "../outlineSelectionTarget";
+import { bindOutlineSelection, createOutlineOwner } from "../actions";
 import { hostFolded } from "./macroFold";
 import { resolveBlockBatched } from "../resolveBatch";
 import { embedBlockTarget, embedMacroArg, embedPageTarget } from "../embedTarget";

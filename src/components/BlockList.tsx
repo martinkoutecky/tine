@@ -24,7 +24,7 @@ import { observeViewportWindow } from "../viewportWindow";
 import { trackRetirementPin } from "../retirementPins";
 import { inPageFindOpen } from "../inpageFind";
 import { authorSiblingNeighbors, type AuthorNeighbors, type ListRun } from "./authorRuns";
-import { registerOutlineBlankZone } from "../outlineSelectionTarget";
+import { registerOutlineBlankZone } from "../actions";
 
 const GROUP = 24;
 const WINDOW_AT = 80;

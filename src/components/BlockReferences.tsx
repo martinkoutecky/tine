@@ -14,7 +14,7 @@ import { ReferenceDisclosure } from "./ReferenceDisclosure";
 import { createMembershipResource, groupsContainEdit } from "../resultMembership";
 import { referenceRevision } from "../referenceKeys";
 import { FIND_REFERENCES_ATTR, FIND_REFERENCES_PAGE_ATTR } from "../inpageFind";
-import { bindOutlineSelection, createOutlineOwner, registerOutlineBlankZone } from "../outlineSelectionTarget";
+import { bindOutlineSelection, createOutlineOwner, registerOutlineBlankZone } from "../actions";
 
 // Block-level "linked references": the blocks that reference THIS block (via
 // `((uuid))` / `[..](((uuid)))` / `{{embed ((uuid))}}`), grouped by page. Toggled

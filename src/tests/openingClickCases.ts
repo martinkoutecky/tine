@@ -1,7 +1,5 @@
-/** Opening text whose rendered control owns its click (review fe3946dc9 F1):
- *  a click on the control (`target`) must not promote the opening text; the
- *  opening row's edit gesture is the ordinary block predicate's
- *  (`forbidsEditEntry`). Markdown and Org, inside quote and note too. */
+/** Opening text whose rendered control owns its click. The fixture covers
+ * Markdown and Org, including controls inside a quote or a note. */
 export const OPENING_CONTROL_CASES: readonly (readonly [text: string, format: "md" | "org", target: string])[] = [
   ["Intro [label](https://example.com)", "md", "a"],
   ['Intro <a href="https://example.com">x</a>', "md", "a"],

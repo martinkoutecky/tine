@@ -1,5 +1,5 @@
 import { t } from "../i18n";
-import { isSelected, ownSelectionSurface, cellSel, cellOwner, cellIsSelected, cellIsInLegacyRange } from "../actions";
+import { isSelected, ownSelectionSurface, cellSel, cellOwner, cellIsSelected, cellIsInLegacyRange, takeBulletPress, takeTextPress } from "../actions";
 import { registerFindSheet, sheetFindChild } from "../sheet/find";
 import { sheetClickOffset, sheetCellMenu } from "../sheet/interactions";
 import { For, Match, Show, Switch, createEffect, createMemo, createSignal, onCleanup, useContext, type JSX } from "solid-js";
@@ -28,12 +28,10 @@ import {
 } from "../sheet/selection";
 import {
   beginCellPointerSelection,
-  isSheetPointerInteractive,
   sheetGridIdFromEventTarget,
 } from "../sheet/pointerSelection";
 import { setColumnWidth } from "../sheet/mutations";
 import { SHEET_CELL_HIDE, splitProps } from "../text";
-import { forbidsEditEntry } from "../editor/editTargets";
 import { editingId, editingOwner, startEditing } from "../editorController";
 import { openSheetContextMenu } from "../ui";
 import { open } from "../navigation";
@@ -386,8 +384,7 @@ function SheetGridInner(props: { id: string; depth: number }): JSX.Element {
   };
 
   const onPointerDown = (e: PointerEvent) => {
-    if (sheetGridIdFromEventTarget(e.target) !== props.id || isSheetPointerInteractive(e.target) || forbidsEditEntry(e)) return;
-    if (e.button !== 0 || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (sheetGridIdFromEventTarget(e.target) !== props.id || !takeTextPress(e, "grid")) return;
     const grid = e.currentTarget as HTMLDivElement;
     const hit = e.shiftKey ? null : hitRuling(
       grid,
@@ -709,10 +706,7 @@ function SheetGridCell(props: { gridId: string; surfaceId: string; cell: MatrixC
     return node ? blockBackgroundColor(facetsOf(node.raw, formatForBlock(id!)).properties) : undefined;
   });
   const onDoubleClick = (e: MouseEvent) => {
-    if (e.button !== 0 || e.ctrlKey || e.metaKey || e.altKey) return;
-    if (forbidsEditEntry(e)) return;
-    e.preventDefault();
-    e.stopPropagation();
+    if (!takeTextPress(e, "cell")) return;
     props.freezeColumns();
     const blockId = props.cell.blockId;
     if (!blockId) return;
@@ -822,11 +816,8 @@ function SheetBlock(props: {
   };
   const onNestedMouseDown = (e: MouseEvent) => {
     if (!props.nested || !props.cell) return;
-    if (e.button !== 0 || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return;
     if (blockPageReadOnly(props.id)) return;
-    if (forbidsEditEntry(e)) return;
-    e.preventDefault();
-    e.stopPropagation();
+    if (!takeTextPress(e, "nested-cell")) return;
     const n = node();
     if (!n) return;
     const fallback = splitProps(n.raw, SHEET_CELL_HIDE).visible.length;
@@ -843,8 +834,8 @@ function SheetBlock(props: {
               {/* The page's bullet: a block inside a cell is an ordinary child block (ADR 0031). */}
               <span
                 class="bullet-container sheet-nested-bullet"
-                onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); }}
-                onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); }}
+                onPointerDown={takeBulletPress}
+                onMouseDown={takeBulletPress}
                 onClick={(e) => { e.stopPropagation(); open(props.id); }}
               >
                 <span class="bullet" />
