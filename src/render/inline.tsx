@@ -374,7 +374,7 @@ export function PageRef(props: { name: string; alias?: JSX.Element; tag?: boolea
           e.preventDefault();
           e.stopPropagation();
           if (touchPrimary() && isLongPressContextMenu(e) && peek.hold()) return;
-          if (!isGuidePageName(targetName())) openPageContextMenu(e.clientX, e.clientY, writtenLinkTarget(targetName()));
+          if (!isGuidePageName(targetName())) openPageContextMenu(e.clientX, e.clientY, targetName());
         }}
       >
         <Show when={icon()}>

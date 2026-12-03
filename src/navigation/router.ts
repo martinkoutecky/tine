@@ -9,8 +9,8 @@ import { revealCommentMarginFor } from "../commentMargin";
 
 import { createMemo, createRoot, createSignal, type Accessor } from "solid-js";
 import { pushRecent } from "../ui";
-import { namespaceRow, ownerPath, resolvedTarget } from "../pageIndex";
-import { journalNameDayKey } from "../journal";
+import { namespaceRow, ownerPath, publishedLinkTarget, resolvedTarget } from "../pageIndex";
+import { journalParts } from "../journal";
 import { highlightPageLabel } from "../pdf";
 import { resolveBlockRef, settleBlockRef, expandAncestors, extendFeedForScroll } from "../document";
 import { backend } from "../backend";
@@ -179,7 +179,7 @@ export function routeTitle(r: Route): string {
   }
   if (r.name === `${GUIDE_DISPLAY_PREFIX}Tine Guide`) return translate("navigation-prose-guide");
   if (isGuideRouteName(r.name)) return r.name.slice(GUIDE_DISPLAY_PREFIX.length);
-  return highlightPageLabel(r.name);
+  return highlightPageLabel(r.path ? r.name : publishedLinkTarget(r.name)?.name ?? r.name);
 }
 
 /** The live store key of the block a page route zooms into, or null while it is not
@@ -213,15 +213,15 @@ export function sameRoute(a: Route, b: Route): boolean {
  * Ask the shared inventory; never equate a same-name stray with its owner. */
 function sameNavigationRoute(a: Route, b: Route): boolean {
   if (sameRoute(a, b)) return true;
-  if (a.kind !== "page" || b.kind !== "page" || a.pageKind !== b.pageKind
+  if (a.kind !== "page" || b.kind !== "page" || (a.path && b.path && a.pageKind !== b.pageKind)
     || a.block !== b.block || a.blockPos !== b.blockPos) return false;
   const physicalPath = (r: typeof a): string | undefined => {
     if (r.path) return r.path;
-    const row = namespaceRow(r.name, r.pageKind);
+    const destination = publishedLinkTarget(r.name);
+    const row = destination && namespaceRow(destination.name, destination.kind);
     if (!row) return undefined;
-    const day = journalNameDayKey(r.name);
-    return day === undefined || row.day === day && row.target.kind === "existing"
-      ? ownerPath(row.target) : undefined;
+    const day = journalParts(r.name);
+    return !day || row.day === day.key ? ownerPath(row.target) : undefined;
   };
   const path = physicalPath(a);
   return path !== undefined && path === physicalPath(b);

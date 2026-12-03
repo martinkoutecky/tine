@@ -16,6 +16,8 @@ import { setActiveLocale } from "../i18n";
 import * as keybindings from "../keybindings";
 import { changeCodeWrapping, codeWrapping } from "../codeDisplay";
 import { current as currentRouter } from "../navigation";
+import { loadBrowserCore } from "../browserCore";
+import { refreshPageIndex, resetPageIndex } from "../pageIndex";
 
 afterEach(() => {
   closeSwitcher();
@@ -319,8 +321,7 @@ describe("QuickSwitcher search syntax help", () => {
   it("opens an existing written day from a provisional Create row", async () => {
     await bindTestHost();
     const name = "2026-10-26";
-    const resolve = vi.spyOn(backend(), "resolvePage")
-      .mockResolvedValue({ kind: "existing", id: "journals/2026_10_26.md", others: [] });
+    const resolve = vi.spyOn(backend(), "resolvePage");
     const journal: PageRead = {
       name: "Oct 26th, 2026", title: "Oct 26th, 2026", kind: "journal", id: "journals/2026_10_26.md", pre_block: null, blocks: [],
     };
@@ -341,15 +342,64 @@ describe("QuickSwitcher search syntax help", () => {
       await vi.waitFor(() => expect(currentRouter().route()).toMatchObject({
         kind: "page", name: journal.name, pageKind: "journal", path: journal.id,
       }));
-      expect(resolve).toHaveBeenCalledExactlyOnceWith(name, "journal");
+      expect(resolve).not.toHaveBeenCalled();
       expect(named).toHaveBeenCalledExactlyOnceWith(name, "journal");
       expect(exactRead).not.toHaveBeenCalled();
-    } finally { dispose(); }
+    } finally { dispose(); resolve.mockRestore(); named.mockRestore(); exactRead.mockRestore(); }
   });
 
-  it("does not create or navigate to a page after its resolve finishes in another graph (I-20)", async () => {
-    let finish!: (result: { kind: "absent"; id: string }) => void;
-    const resolve = vi.spyOn(backend(), "resolvePage").mockImplementationOnce(() =>
+  it.each(
+    ["Launch Day", "Milestone", "Projects/First"].flatMap(name =>
+      (["here", "other", "new split"] as const).map(where => ({ name, where }))),
+  )(
+  "opens the journal for a provisional Create of $name in $where", async ({ name, where }) => {
+    await bindTestHost();
+    const { BrowserGraph } = await loadBrowserCore();
+    const path = "journals/2026_11_02.md";
+    const graph = new BrowserGraph([path], [new TextEncoder().encode("alias:: Launch Day, Milestone, [[Projects/First]]\n\n- Journal body")]);
+    const inventory = vi.spyOn(backend(), "pageInventory")
+      .mockResolvedValue({ ...JSON.parse(graph.page_inventory_json()), rev: "1" });
+    await refreshPageIndex();
+    const resolve = vi.spyOn(backend(), "resolvePage")
+      .mockImplementation(async (name, kind) => JSON.parse(graph.resolve_page_json(name, kind === "journal")));
+    const read = vi.spyOn(backend(), "getPage")
+      .mockImplementation(async (name, kind) => JSON.parse(graph.get_page_json(name, kind === "journal")));
+    const save = vi.spyOn(backend(), "pageSubmit");
+    const openFile = vi.spyOn(backend(), "pageOpen");
+    const search = vi.spyOn(backend(), "runGraphSearch").mockImplementation(() => new Promise(() => {}));
+    const split = where === "new split" ? splitPane("main", "row", { focusNew: false })! : undefined;
+    const root = document.body.appendChild(document.createElement("div"));
+    const dispose = render(() => <QuickSwitcher />, root);
+    try {
+      openSwitcher(split ? { mode: "embryo", paneId: split } : undefined);
+      const input = root.querySelector<HTMLInputElement>(".switcher-input")!;
+      input.value = name;
+      input.dispatchEvent(new InputEvent("input", { bubbles: true }));
+      await vi.waitFor(() => expect(root.textContent).toContain(`Create page: ${name}`));
+      input.dispatchEvent(new KeyboardEvent("keydown", {
+        key: "Enter", altKey: where === "other", bubbles: true, cancelable: true,
+      }));
+      await vi.waitFor(() => {
+        const pane = where === "here" ? "main" : layoutPaneIds().find(id => id !== "main");
+        expect(pane && paneRouter(pane).route()).toMatchObject({
+          kind: "page", name: "Nov 2nd, 2026", pageKind: "journal", path,
+        });
+      });
+      expect(read).toHaveBeenCalledExactlyOnceWith(name, "journal");
+      expect(openFile).not.toHaveBeenCalled();
+      expect(save).not.toHaveBeenCalled();
+    } finally {
+      dispose();
+      search.mockRestore(); openFile.mockRestore(); save.mockRestore(); read.mockRestore(); resolve.mockRestore();
+      inventory.mockRestore();
+      resetPageIndex();
+      graph.free();
+    }
+  });
+
+  it("does not create or navigate to a page after its named read finishes in another graph (I-20)", async () => {
+    let finish!: (result: PageRead | null) => void;
+    const read = vi.spyOn(backend(), "getPage").mockImplementationOnce(() =>
       new Promise((done) => { finish = done; })
     );
     await bindTestHost();
@@ -368,17 +418,17 @@ describe("QuickSwitcher search syntax help", () => {
     const create = [...root.querySelectorAll<HTMLElement>('.switcher-row[role="option"]')]
       .find((row) => row.textContent?.includes("Create page:"))!;
     create.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
-    await vi.waitFor(() => expect(resolve).toHaveBeenCalled());
+    await vi.waitFor(() => expect(read).toHaveBeenCalled());
     resetStore();
     resetPaneLayoutToSingle({ tabs: [{ history: [{ kind: "journals" }], pos: 0, pinned: false }], activeIndex: 0 });
-    finish({ kind: "absent", id: "pages/Brand new page.md" });
+    finish(null);
     await Promise.resolve();
     await Promise.resolve();
     expect(save).not.toHaveBeenCalled();
     expect(open).not.toHaveBeenCalled();
     expect(currentRouter().route()).toEqual({ kind: "journals" });
     dispose();
-    resolve.mockRestore();
+    read.mockRestore();
     save.mockRestore();
     open.mockRestore();
   });
@@ -960,8 +1010,6 @@ describe("QuickSwitcher search syntax help", () => {
     // phantom page whose every edit conflicted (og bench, 2026-09-27).
     await bindTestHost();
     const save = vi.spyOn(backend(), "pageSubmit");
-    const resolve = vi.spyOn(backend(), "resolvePage")
-      .mockResolvedValue({ kind: "existing", id: "pages/Bench Hub.md", others: [] });
     const existing: PageRead = {
       name: "Bench Hub", kind: "page", title: "Bench Hub", pre_block: null, id: "pages/Bench Hub.md",
       blocks: [{ id: "hub-root", raw: "hub body", collapsed: false, children: [] }],
@@ -990,7 +1038,6 @@ describe("QuickSwitcher search syntax help", () => {
       expect(toasts().some((toast) => toast.message.includes("Could not create “bench hub”"))).toBe(false);
     } finally {
       save.mockRestore();
-      resolve.mockRestore();
       named.mockRestore();
       dispose();
     }
@@ -998,11 +1045,10 @@ describe("QuickSwitcher search syntax help", () => {
 
   it("Create on an alias name opens the alias owner and writes no file (B15b, Martin 2026-09-26)", async () => {
     // The Create row shows before the 110 ms search debounce, so an alias name
-    // can reach it. v0.6.5 created `Nickname.md`; now it opens owners[0].
+    // can reach it. v0.6.5 created `Nickname.md`; now it opens the alias owner.
     await bindTestHost();
     const save = vi.spyOn(backend(), "pageSubmit");
-    const resolve = vi.spyOn(backend(), "resolvePage")
-      .mockResolvedValue({ kind: "alias", owners: ["pages/Owner.md", "pages/Z owner.md"] });
+    const resolve = vi.spyOn(backend(), "resolvePage");
     const owner: PageRead = {
       name: "Owner", kind: "page", title: "Owner", pre_block: "alias:: Nickname", id: "pages/Owner.md",
       blocks: [{ id: "owner-root", raw: "owner body", collapsed: false, children: [] }],
@@ -1027,7 +1073,7 @@ describe("QuickSwitcher search syntax help", () => {
         kind: "page", name: "Owner", pageKind: "page", path: "pages/Owner.md",
       }));
       expect(named).toHaveBeenCalledExactlyOnceWith("Nickname", "page");
-      expect(resolve).toHaveBeenCalledWith("Nickname", "page");
+      expect(resolve).not.toHaveBeenCalled();
       expect(save).not.toHaveBeenCalled();
     } finally {
       save.mockRestore();

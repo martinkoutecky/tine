@@ -7,9 +7,12 @@ import type { LoadGraphPathOutcome } from "../graph";
 import type { PageEntry, PageInventoryEntry } from "../types";
 import { withOrdinaryParent } from "../namespaceInventory.test.support";
 import { refreshPageIndex, resetPageIndex } from "../pageIndex";
-import { activeDrawer, closeContextMenu, closeSwitcher, completeActiveLeftNavigation, resetLeftSidebarSections, setFavorites, setLeftSidebarOpen, setRecentPages, setRightSidebar, setRightSidebarOpen, sidebarOpen } from "../ui";
+import { activeDrawer, closeContextMenu, closeExportModal, closeSwitcher, completeActiveLeftNavigation, exportModal, resetLeftSidebarSections, setFavorites, setLeftSidebarOpen, setRecentPages, setRightSidebar, setRightSidebarOpen, sidebarOpen } from "../ui";
 import { Sidebar, type GraphNavigationActions } from "./Sidebar";
 import { current as currentRouter } from "../navigation";
+import { ContextMenu } from "./ContextMenu";
+import { resetStore } from "../document";
+import { loadSingle } from "../document/workingSet";
 
 type MutableMedia = MediaQueryList & { matches: boolean; emit(): void };
 
@@ -65,6 +68,27 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   document.body.innerHTML = "";
+});
+
+it.each([
+  { name: "Real", kind: "page", path: "pages/Real.md", day: null },
+  { name: "Nov 2nd, 2026", kind: "journal", path: "journals/2026_11_02.md", day: 20261102 },
+] as const)("exports the loaded $kind from its alias favorite's menu", async ({ name, kind, path, day }) => {
+  vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", entries: [
+    { key: name.toLowerCase(), name, is_journal: kind === "journal", day, target: { kind: "existing", id: path, others: [] } },
+    { key: "nick", name: "Nick", is_journal: false, day: null, target: { kind: "alias", owners: [path] }, link: { name, kind } },
+  ] });
+  await refreshPageIndex();
+  loadSingle({ name, title: name, id: path, kind, pre_block: null,
+    blocks: [{ id: "favorite-owner-block", raw: "Export this block", children: [], collapsed: false }] });
+  setFavorites([{ name: "Nick", kind: "page" }]);
+  const root = document.body.appendChild(document.createElement("div"));
+  const dispose = render(() => <><Sidebar /><ContextMenu /></>, root);
+  try {
+    dispatch(findText(root, "#sidebar-favorites-list .nav-page", "Nick"), "contextmenu", { button: 2 });
+    document.querySelector<HTMLButtonElement>('[data-page-action-id="copy-export"]')!.click();
+    expect(exportModal()).toEqual({ ids: ["favorite-owner-block"] });
+  } finally { dispose(); closeExportModal(); resetStore(); }
 });
 
 describe("GH #161 successful left-navigation boundary", () => {

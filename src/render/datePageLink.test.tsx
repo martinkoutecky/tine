@@ -14,9 +14,13 @@ import type { GraphMeta, PageRead } from "../types";
 import { loadBrowserCore } from "../browserCore";
 import { setJournalFormats } from "../journal";
 import { RightSidebar } from "../components/RightSidebar";
-import { applySidebarSession } from "../ui";
+import { applySidebarSession, closeContextMenu, contextMenu } from "../ui";
+import { ContextMenu } from "../components/ContextMenu";
+import { TabBar } from "../components/TabBar";
+import { setNavReuseTabs } from "../navSettings";
 
 afterEach(() => {
+  closeContextMenu();
   applySidebarSession({ right: false, items: [] });
   setJournalFormats(null, null);
   setGraphMeta(null);
@@ -24,6 +28,106 @@ afterEach(() => {
   resetStore();
   vi.restoreAllMocks();
   document.body.replaceChildren();
+});
+
+const november = { name: "Nov 2nd, 2026", pageKind: "journal", path: "journals/2026_11_02.md" } as const;
+const sourceRoute = { kind: "page", name: "Source", pageKind: "page", path: "pages/Source.md" } as const;
+
+async function publishLinkFixtures() {
+  const { BrowserGraph } = await loadBrowserCore();
+  const graph = new BrowserGraph(
+    [november.path, "pages/Real.md"],
+    [new TextEncoder().encode("alias:: Launch Day\n\n- Journal"), new TextEncoder().encode("alias:: Nick\n\n- Page")],
+  );
+  try {
+    vi.spyOn(backend(), "pageInventory").mockResolvedValue({ ...JSON.parse(graph.page_inventory_json()), rev: "1" });
+    await refreshPageIndex();
+  } finally { graph.free(); }
+}
+
+it.each(
+  ["2026-11-02", "2026_11_02", "Launch Day"].flatMap(name =>
+    (["click", "menu"] as const).map(method => ({ name, method }))),
+)("reuses the open journal tab when following $name by $method", async ({ name, method }) => {
+  await publishLinkFixtures();
+  setNavReuseTabs(true);
+  resetPaneLayoutToSingle({ tabs: [
+    { history: [sourceRoute], pos: 0, pinned: false },
+    { history: [{ kind: "page", ...november }], pos: 0, pinned: false },
+  ], activeIndex: 0 });
+  const router = paneRouter("main");
+  const [source, journal] = router.tabs();
+  const host = document.body.appendChild(document.createElement("div"));
+  const dispose = render(() => <><PageRef name={name} /><ContextMenu /></>, host);
+  try {
+    const link = host.querySelector("a")!;
+    if (method === "menu") {
+      link.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2 }));
+      document.querySelector<HTMLButtonElement>('[data-page-action-id="open"]')!.click();
+    } else link.click();
+    expect(router.activeId()).toBe(journal.id);
+    expect(router.tabs().find(tab => tab.id === source.id)?.history).toEqual([sourceRoute]);
+  } finally { dispose(); }
+});
+
+it("does not reuse a journal tab for a link whose written day differs from its displayed day", async () => {
+  const { BrowserGraph } = await loadBrowserCore();
+  const title = "yyyy-MM-dd";
+  const file = "yyyy-dd-MM";
+  const written = "2026-11-02";
+  const graph = new BrowserGraph(
+    ["logseq/config.edn", november.path, "pages/February.md"],
+    [`{:journal/page-title-format "${title}" :journal/file-name-format "${file}"}`,
+      "- November", "alias:: 2026_02_11\n\n- February"].map(text => new TextEncoder().encode(text)),
+  );
+  setJournalFormats(title, file);
+  vi.spyOn(backend(), "pageInventory").mockResolvedValue({ ...JSON.parse(graph.page_inventory_json()), rev: "1" });
+  await refreshPageIndex();
+  setNavReuseTabs(true);
+  resetPaneLayoutToSingle({ tabs: [
+    { history: [sourceRoute], pos: 0, pinned: false },
+    { history: [{ kind: "page", ...november, name: written }], pos: 0, pinned: false },
+  ], activeIndex: 0 });
+  const router = paneRouter("main");
+  const source = router.activeId();
+  const host = document.body.appendChild(document.createElement("div"));
+  const dispose = render(() => <PageRef name={written} />, host);
+  try {
+    host.querySelector("a")!.click();
+    expect(router.activeId()).toBe(source);
+    expect(router.route()).toEqual({ kind: "page", name: written, pageKind: "journal" });
+  } finally { dispose(); graph.free(); }
+});
+
+it.each([
+  { name: "Nick", title: "Real" },
+  { name: "Launch Day", title: november.name },
+  { name: "2026_11_02", title: november.name },
+])("labels a background tab for $name with $title before reading it", async ({ name, title }) => {
+  await publishLinkFixtures();
+  resetPaneLayoutToSingle({ tabs: [{ history: [sourceRoute], pos: 0, pinned: false }], activeIndex: 0 });
+  const router = paneRouter("main");
+  const source = router.activeId();
+  const host = document.body.appendChild(document.createElement("div"));
+  const dispose = render(() => <><TabBar router={router} /><PageRef name={name} /></>, host);
+  try {
+    host.querySelector("a.page-ref")!.dispatchEvent(new MouseEvent("auxclick", { bubbles: true, cancelable: true, button: 1 }));
+    expect(router.activeId()).toBe(source);
+    const background = router.tabs().find(tab => tab.id !== source)!;
+    expect(router.tabRoute(background)).toMatchObject({ name });
+    expect(host.querySelector(`[data-tab-id="${background.id}"] .tab-title`)?.textContent).toBe(title);
+  } finally { dispose(); }
+});
+
+it.each([{}, { tag: true }, { alias: "A label" }])("offers Rename page for a written journal alias (%j)", async (props) => {
+  await publishLinkFixtures();
+  const host = document.body.appendChild(document.createElement("div"));
+  const dispose = render(() => <><PageRef name="Launch Day" {...props} /><ContextMenu /></>, host);
+  try {
+    host.querySelector("a")!.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2 }));
+    expect(document.querySelector('[data-page-action-id="rename-page"]')?.textContent).toBe("Rename page…");
+    expect(contextMenu()).toMatchObject({ name: "Launch Day" });
+  } finally { dispose(); }
 });
 
 it("GH #959: inline and list page references share bracket visibility while aliases and tags keep their labels", () => {

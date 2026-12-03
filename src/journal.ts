@@ -79,11 +79,7 @@ export function installBackendClock(read: () => Promise<BackendClock>): void {
 
 /** Stable local calendar day, also across DST changes. */
 export function localDayKey(now = appNow()): number {
-  return calendarDayKey(now.getFullYear(), now.getMonth() + 1, now.getDate());
-}
-
-function calendarDayKey(year: number, month: number, day: number): number {
-  return year * 10_000 + month * 100 + day;
+  return now.getFullYear() * 10_000 + (now.getMonth() + 1) * 100 + now.getDate();
 }
 
 /** Inverse for a valid local yyyymmdd key, returning local midnight. Invalid
@@ -205,31 +201,26 @@ export function parseJournalWith(s: string, fmt: string): JournalDateParts | nul
   return parts;
 }
 
-const parsedDays: ({file:string; title:string; input:string; parts:JournalDateParts|null} | undefined)[] = Array(64);
+type JournalDay = JournalDateParts & { readonly key: number };
+const parsedDays: ({file:string; title:string; input:string; parts:JournalDay|null} | undefined)[] = Array(64);
 let parsedDaySlot = 0;
 
 /** The graph's one date answerer, `tine_core::date::JournalFormat::parse`
  * run through wasm (the same Rust code the backend runs; D-20261102-JDL: the
  * native list, the configured file-name format included). Explicit formats,
  * for callers that are not the open graph (the browser mock). O(name), no I/O. */
-export function parseJournalDayIn(name: string, file: string, title: string): JournalDateParts | null {
+export function parseJournalDayIn(name: string, file: string, title: string): JournalDay | null {
   const cached = parsedDays.find(entry => entry?.file === file && entry.title === title && entry.input === name);
   if (cached) return cached.parts;
-  const parts = JSON.parse(journal_day_json(name, file, title)) as JournalDateParts | null;
+  const parts = JSON.parse(journal_day_json(name, file, title)) as JournalDay | null;
   if (parts) Object.freeze(parts);
   parsedDays[parsedDaySlot] = {file, title, input:name, parts};
   parsedDaySlot = (parsedDaySlot + 1) % parsedDays.length;
   return parts;
 }
 
-function journalParts(name: string): JournalDateParts | null {
+export function journalParts(name: string): JournalDay | null {
   return parseJournalDayIn(name, fileFormat, titleFormat);
-}
-
-/** A written date's graph day key, independent of the window's time zone. */
-export function journalNameDayKey(name: string): number | undefined {
-  const day = journalParts(name);
-  return day ? calendarDayKey(day.y, day.m, day.d) : undefined;
 }
 
 /** The kind of a link target the page inventory does not list (no file,

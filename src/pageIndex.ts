@@ -356,6 +356,11 @@ export function linkTarget(name: string): LinkDestination {
   return linkTargetIn(nameAnswer(pageIdentityKey(name)), name, () => journalPresentationRow(name));
 }
 
+/** A link destination for callers that can only act on a published inventory. */
+export function publishedLinkTarget(name: string): LinkDestination | undefined {
+  return inventoryAvailable() ? linkTarget(name) : undefined;
+}
+
 function journalPresentationRow(name: string): PageInventoryEntry | undefined {
   if (!/\d/.test(name)) return undefined;
   const day = parseJournalTitle(name);

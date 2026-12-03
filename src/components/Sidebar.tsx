@@ -144,7 +144,8 @@ export function Sidebar(props: {
                 targetName={(name) => linkTarget(name).name}
                 open={(name, kind, where, point) => {
                   if (where === "context") {
-                    openPageContextMenu(point?.x ?? 0, point?.y ?? 0, name, kind);
+                    const destination = linkTarget(name);
+                    openPageContextMenu(point?.x ?? 0, point?.y ?? 0, destination.name, destination.kind);
                     return;
                   }
                   open({ name, pageKind: kind }, where);

@@ -431,8 +431,7 @@ export function QuickSwitcher(): JSX.Element {
   };
 
   // `stale` means the graph changed while the page was being created: the caller
-  // must not open anything (and the user has been told). `current(null)` means the
-  // page was created (or failed and was toasted) and opens by name.
+  // must not open anything (and the user has been told).
   const createPageFile = async (name: string): Promise<Owned<PageTarget>> => {
     const binding = captureBinding();
     const owner = bindingOwner();
@@ -442,18 +441,12 @@ export function QuickSwitcher(): JSX.Element {
     };
     const target = writtenLinkTarget(name);
     try {
-      const resolution = await readOwned(owner, backend().resolvePage(name, target.pageKind));
-      if (resolution.kind === "stale") return stale();
-      const resolved = resolution.value;
       // Create means open-or-create: the Create row can be chosen before search
-      // results arrive, so any name that already resolves (a page or an alias)
+      // results arrive, so a page or alias found by the named read
       // opens its target. Only an absent name writes a file.
-      if (resolved.kind !== "absent") {
-        const read = await readOwned(owner, backend().getPage(name, target.pageKind));
-        if (read.kind === "stale") return stale();
-        if (!read.value) throw new Error("resolved page disappeared");
-        return { kind: "current", value: pageTargetFromFeedPage(read.value) };
-      }
+      const read = await readOwned(owner, backend().getPage(name, target.pageKind));
+      if (read.kind === "stale") return stale();
+      if (read.value) return { kind: "current", value: pageTargetFromFeedPage(read.value) };
       const saved = await writeOwned(owner, saveCreatedPage(name, { ...switcherPage(name), kind: target.pageKind }, { bindingGeneration: binding.backendGeneration }));
       if (saved.kind === "stale") return stale();
     } catch (error) {

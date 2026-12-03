@@ -1025,16 +1025,20 @@ fn with_journal_format<T>(
 }
 
 /// Is `name` a journal date, and which day: `tine_config::date::JournalFormat::parse`
-/// (the one list, D-20261102-JDL). `{"y","m","d"}` or null. O(name) warm.
+/// (the one list, D-20261102-JDL). `{"y","m","d","key"}` or null. O(name) warm.
 #[wasm_bindgen]
 pub fn journal_day_json(name: &str, file_format: &str, title_format: &str) -> String {
     with_journal_format(file_format, title_format, |format| {
-        serde_json::to_string(
-            &format
-                .parse(name)
-                .map(|d| serde_json::json!({"y":d.year,"m":d.month,"d":d.day})),
-        )
-        .unwrap()
+        match format.parse(name) {
+            Some(d) => format!(
+                r#"{{"y":{},"m":{},"d":{},"key":{}}}"#,
+                d.year,
+                d.month,
+                d.day,
+                d.ordinal_key()
+            ),
+            None => "null".into(),
+        }
     })
 }
 
