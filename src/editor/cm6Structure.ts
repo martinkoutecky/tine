@@ -1,12 +1,9 @@
 import { EditorSelection } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
 import {
-  beginPageHeaderEdit, blockHasFoldableBody, deleteBlock, exitMultilineBlock, indentBlock, insertOutlineAfter, insertSiblingAfterSubtree,
+  beginPageHeaderEdit, blockHasFoldableBody, insertSiblingAfterSubtree,
   moveBlockFeed, moveItem,
-  node, outdentBlock, pageByName, prevVisible, setCollapsed, withBlockMoving, type OutlineScope,
-  removeOwnNumberedList, stopOwnNumberedListOnEmptyEnter,
-  setRaw,
-  bodyNeighbor, type PendingEdit,
+  node, pageByName, prevVisible, setCollapsed, withBlockMoving, type OutlineScope, type PendingEdit,
 } from "../document";
 import { selectBlock, selectBlockSubtree } from "../actions";
 import { captureEditIntent, editingId, startEditing, type EditorSelection as CaretSelection } from "../editorController";
@@ -14,26 +11,16 @@ import { navigateJournalDown } from "./journalNavigation";
 import { isPermittedTabGesture, isTabLikeEvent } from "../actions";
 import { guardedCommands } from "./cm6Commands";
 import { noticeMoveOutOfView } from "../moveNotice";
-import { pushToast } from "../toasts";
-import { msg } from "../i18n";
-import { autoPairing, documentMode, docModeEnterForNewBlock } from "../ui";
-import { pairOnBackspace } from "./typingRules";
 import type { EditorNavigationKey } from "../ctrlArrowAlias";
-import { bodyScopeOf } from "../document";
 import { detectMacro } from "../components/Rendered";
-import { listLineAt } from "../components/blockParts";
-import { hostFolded } from "../components/macroFold";
 import { type CollapseSurfaceApi } from "../components/Block";
 import { isBlockEmbedMacro } from "../components/blockParts";
-import { isAnnotationBlock } from "./annotation";
-import { calcSource } from "./calc";
-import { caretInFence, caretInDisplayMath, caretOnOpeningFence, BUILTIN_HIDE, SHEET_CELL_HIDE, caretOnPropertyLine, isEditorEmpty, isPropertiesOnly, multilineExitTrim } from "../text";
-import { codeBodyExitTrim } from "./codeFence";
+import { BUILTIN_HIDE, SHEET_CELL_HIDE } from "../text";
 import type { SheetCellCtx } from "../sheet/context";
 import { gridNestedBlock, openGridTarget, type StructuralWriters } from "../sheet/gridEditMove";
 import { gridEntry } from "../sheet/gridNeighbour";
 import { cm6ArrowLeave } from "./cm6ArrowLeave";
-import { splitBlockInView } from "./splitBlockInView";
+import { deleteEmptyCodeKey, indentKeyIntent, outlineKeyIntent, type KeySplice } from "./keyIntent";
 
 interface StructureContext {
   cell?: SheetCellCtx | null;
@@ -64,7 +51,6 @@ interface StructureContext {
 export function cm6Structure(ctx: StructureContext) {
   const editSurface = () => ctx.surface.startsWith("embed:") ? ctx.surface : null;
   const navSurface = () => ctx.surface.startsWith("ref:") || ctx.surface.startsWith("embed:") ? ctx.surface : null;
-  const structuralScope = ctx.scope?.navOnly ? null : ctx.scope;
   // Where this row sits: a whole-block embed's root row stands for its host
   // (D-20261030-EMB), as the textarea's `position()` in Block.tsx.
   const position = (): { id: string; scope: OutlineScope | null; surface?: string } =>
@@ -97,22 +83,13 @@ export function cm6Structure(ctx: StructureContext) {
       range.setBaseAndExtent(anchor.node, anchor.offset, head.node, head.offset);
     }
   };
-  const nudge = (v: EditorView, out: boolean) => {
-    const s = selection(v), text = v.state.doc.toString();
-    const ll = ctx.code() || ctx.calc() ? null : listLineAt(text, s.start, ctx.format);
-    if (ll && (ctx.format === "org" || ll.lineStart > 0) && (!out || ll.indent.length > 0)) {
-      const removed = out ? Math.min(2, ll.indent.length) : 0;
-      const caret = out ? Math.max(ll.lineStart, s.start - removed) : s.start + 2;
-      v.dispatch({ changes: { from: ll.lineStart, to: ll.lineStart + removed, insert: out ? "" : "  " }, selection: { anchor: caret }, userEvent: "input" });
-      return true;
-    }
-    const { id, scope } = position();
-    if (out ? scope?.forceExpandedRoot === node(id)?.parent : !gridNestedBlock(ctx.id, ctx.cell) && !scope?.navOnly && scope?.roots.includes(id)) return true;
-    ctx.commit(text);
-    if (out) outdentBlock(id, s, editSurface(), ctx.id);
-    else if (indentBlock(id, s, editSurface(), ctx.id) === false) pushToast(msg("editor-block-outline-is-too-deep-to-indent"), "error");
-    return true;
-  };
+  const spliceKey = (v: EditorView, { from, to, insert, caret }: KeySplice, userEvent: "input" | "delete.backward") =>
+    v.dispatch({ changes: { from, to, insert }, selection: { anchor: caret }, userEvent });
+  const keyMode = { format: () => ctx.format, calc: ctx.calc, code: () => ctx.code() !== null };
+  const nudge = (v: EditorView, out: boolean) => indentKeyIntent(out, v.state.doc.toString(), selection(v), {
+    ...keyMode, id: ctx.id, cell: ctx.cell, surface: editSurface(), position, commit: ctx.commit,
+    splice: (edit, action) => spliceKey(v, edit, action),
+  });
   const move = (v: EditorView, dir: -1 | 1) => {
     const s = selection(v);
     const { id, scope } = position();
@@ -174,65 +151,23 @@ export function cm6Structure(ctx: StructureContext) {
     "editor/select-block-up": v => selectBlockAtEdge(v, -1),
     "editor/select-block-down": v => selectBlockAtEdge(v, 1),
   });
-  const enter = (v: EditorView) => {
-    const s = v.state.selection.main, raw = v.state.doc.toString();
-    const n = node(ctx.id);
-    const embedCollapsed = editSurface() ? hostFolded(ctx.collapse, ctx.id) : undefined;
-    const macro = ctx.embedExit ? detectMacro(node(ctx.embedExit.hostBlockId)?.raw ?? "", ctx.format) : null;
-    if (ctx.embedExit && ctx.id === ctx.embedExit.firstRoot() && isBlockEmbedMacro(macro)
-      && embedCollapsed
-      && s.empty && s.to === raw.length) {
-      const id = insertOutlineAfter(ctx.embedExit.hostBlockId, [{ raw: "", children: [] }]);
-      if (id) startEditing(id, 0);
-      return true;
-    }
-    // Highlight text and hidden metadata remain one block, even when Enter
-    // starts from a selection. Annotation ownership comes from the property
-    // session, before interpreting any projected text as code or properties.
-    if (ctx.annotation()) {
-      ctx.commit(raw);
-      const id = insertOutlineAfter(ctx.id, [{ raw: "", children: [] }]);
-      if (id) startEditing(id, 0, null, editSurface());
-      return true;
-    }
-    const page = pageByName(n.page);
-    const properties = ctx.format === "md" && page?.roots[0] === ctx.id
-      && (n.originatedFromPageHeader || (!page.preBlock && (isPropertiesOnly(raw) || (raw.endsWith("\n") && isPropertiesOnly(raw.slice(0, -1))))));
-    const fence = !ctx.code() && !ctx.calc() && caretInFence(raw, s.from, ctx.format);
-    const math = !ctx.code() && !ctx.calc() && !fence && caretInDisplayMath(raw, s.from, ctx.format);
-    const kind = ctx.calc() ? "calc" : ctx.code() ? "code" : fence ? "fence" : math ? "math" : properties ? "properties" : null;
-    if (kind && s.empty) {
-      const trimmed = kind === "code" ? codeBodyExitTrim(raw, s.from) : multilineExitTrim(raw, s.from, kind, ctx.format);
-      if (trimmed !== null) {
-        // One gesture: the kernel is asked about the sibling over the trimmed text, which is written
-        // only once it has answered, so a refused or failed insert leaves the blank line in place.
-        const id = exitMultilineBlock(ctx.id, ctx.stage(trimmed));
-        if (id) startEditing(id, 0, null, editSurface());
-        return true;
-      }
-    }
-    if (properties && caretOnPropertyLine(raw, s.from)) return softNewline(v);
-    if (ctx.code() || ctx.calc() || fence || math || caretOnOpeningFence(raw, s.from, ctx.format)) return softNewline(v);
-    if (stopOwnNumberedListOnEmptyEnter(ctx.id, raw)) {
-      v.dispatch({ selection: { anchor: 0 } });
-      return true;
-    }
-    const ll = calcSource(raw) === null ? listLineAt(raw, s.from, ctx.format) : null;
-    if (ll) {
-      const nextMarker = /\d/.test(ll.marker) ? parseInt(ll.marker) + 1 + ll.marker.replace(/\d+/, "") : ll.marker;
-      const insert = "\n" + ll.indent + nextMarker + " " + (ll.hasCheckbox ? "[ ] " : "");
-      v.dispatch({ changes: { from: s.from, insert }, selection: { anchor: s.from + insert.length }, userEvent: "input" });
-      return true;
-    }
-    // Enter over a selection is one gesture: the kernel splits the text the selection leaves, and the
-    // editor and the block lose the selected text only once it has answered. A refusal or a parser
-    // failure leaves both as they were, with the selection (og-wasm-enter-trap). In a comment Enter is
-    // a line break and Ctrl/Cmd+Enter sends (GH #891), so no reply branch here.
-    const replacement = s.empty ? undefined : ctx.deleteSelection(v, s.from, s.to);
-    if (!replacement) ctx.commit(raw);
-    splitBlockInView(ctx.id, s.from, ctx.scope, navSurface(), gridNestedBlock(ctx.id, ctx.cell) ? SHEET_CELL_HIDE : BUILTIN_HIDE, replacement, ctx.collapse, embedCollapsed);
-    return true;
-  };
+  const outlineKeys = (v: EditorView) => ({
+    ...keyMode, id: ctx.id, scope: ctx.scope, surface: editSurface(), navigationSurface: navSurface(),
+    hide: () => gridNestedBlock(ctx.id, ctx.cell) ? SHEET_CELL_HIDE : BUILTIN_HIDE, emptyHide: BUILTIN_HIDE,
+    collapse: ctx.collapse, annotation: ctx.annotation,
+    embedHost() {
+      if (!ctx.embedExit || ctx.id !== ctx.embedExit.firstRoot()) return null;
+      const host = ctx.embedExit.hostBlockId;
+      return isBlockEmbedMacro(detectMacro(node(host)?.raw ?? "", ctx.format)) ? host : null;
+    },
+    commit: ctx.commit, stage: ctx.stage, deleteSelection: (from: number, to: number) => ctx.deleteSelection(v, from, to),
+    softNewline: () => softNewline(v),
+    splice: (edit: KeySplice, action: "input" | "delete.backward") => spliceKey(v, edit, action),
+    caret(offset: number, afterMerge?: boolean) {
+      if (!afterMerge || ctx.current()) v.dispatch({ selection: { anchor: offset } });
+    },
+    writers: ctx.writers, checkCalcDraft: true, claimProtectedEdge: true,
+  });
   const vertical = (v: EditorView, forward: boolean) => {
     if (!v.state.selection.main.empty || !atEdge(v, forward)) return false;
     const s = v.state.selection.main;
@@ -257,54 +192,14 @@ export function cm6Structure(ctx: StructureContext) {
     if (!ctx.current()) return false;
     if (isTabLikeEvent(e) && !isPermittedTabGesture(e)) return false;
     const plain = !e.ctrlKey && !e.metaKey && !e.altKey;
-    if (e.key === "Enter" && plain) {
-      const newline = documentMode() && !docModeEnterForNewBlock();
-      return e.shiftKey !== newline ? softNewline(v) : enter(v);
+    const s = v.state.selection.main;
+    if (e.key === "Enter" || e.key === "Backspace" || e.key === "Delete") {
+      const read = () => ({ raw: v.state.doc.toString(), start: s.from, end: s.to });
+      if (e.key === "Backspace" && plain && s.empty && v.state.doc.length === 0 && !ctx.annotation()
+        && deleteEmptyCodeKey(e, "", { id: ctx.id, scope: ctx.scope ?? null, surface: editSurface(), code: keyMode.code })) return true;
+      return outlineKeyIntent(e, read, outlineKeys(v));
     }
-    const s = v.state.selection.main, raw = v.state.doc.toString();
-    if (plain && s.empty && ctx.annotation()
-      && (e.key === "Backspace" && s.head === 0 || e.key === "Delete" && s.head === raw.length)) return false;
     if (plain && e.key === "Escape") { const selected = position(); selectBlock(selected.id, selected.scope, selected.surface); return true; }
-    if (plain && s.empty && e.key === "Backspace") {
-      if (ctx.code() && raw === "" && !node(ctx.id).children.length && bodyScopeOf(ctx.id) !== undefined) {
-        const n = node(ctx.id);
-        const adjacent = [bodyNeighbor(ctx.id, -1, structuralScope), bodyNeighbor(ctx.id, 1, structuralScope)].find(id => id && node(id)?.page === n.page);
-        if (adjacent) { deleteBlock(ctx.id); startEditing(adjacent, 0, null, editSurface()); }
-        else setRaw(ctx.id, "", { timetracking: false });
-        return true;
-      }
-      const pair = pairOnBackspace(raw, s.head, e, autoPairing());
-      if (pair) {
-        v.dispatch({ changes: { from: 0, to: raw.length, insert: pair.text }, selection: { anchor: pair.start }, userEvent: "delete.backward" });
-        return true;
-      }
-      const ll = !ctx.code() && !ctx.calc() && calcSource(raw) === null ? listLineAt(raw, s.head, ctx.format) : null;
-      if (ll && s.head === ll.lineStart + ll.prefixLen) {
-        v.dispatch({ changes: { from: ll.lineStart, to: s.head }, selection: { anchor: ll.lineStart }, userEvent: "delete.backward" });
-        return true;
-      }
-    }
-    if (plain && s.empty && e.key === "Backspace" && s.head === 0) {
-      if (ctx.code() || ctx.calc() || bodyScopeOf(ctx.id) === undefined) return true;
-      if (calcSource(raw) !== null) return false;
-      if (removeOwnNumberedList(ctx.id)) {
-        v.dispatch({ selection: { anchor: 0 } });
-        return true;
-      }
-      if (ctx.writers.mergeWithPrev(ctx.id, structuralScope, editSurface())) return true;
-      const n = node(ctx.id), next = bodyNeighbor(ctx.id, 1, structuralScope);
-      if (isEditorEmpty(n.raw, BUILTIN_HIDE, ctx.format) && !n.children.length && next && node(next)?.page === n.page
-        && ctx.writers.deleteEmptyLeaf(ctx.id, next, editSurface())) return true;
-    }
-    if (plain && s.empty && e.key === "Delete" && s.head === raw.length) {
-      if (ctx.code() || ctx.calc() || bodyScopeOf(ctx.id) === undefined) return true;
-      if (calcSource(raw) !== null) return false;
-      const next = bodyNeighbor(ctx.id, 1, structuralScope), nextRaw = next ? node(next)?.raw ?? "" : "";
-      if (next && !isAnnotationBlock(nextRaw, ctx.format) && calcSource(nextRaw) === null && ctx.writers.mergeWithNext(ctx.id, structuralScope, editSurface())) {
-        if (ctx.current()) v.dispatch({ selection: { anchor: s.head } });
-        return true;
-      }
-    }
     if (plain && !e.shiftKey && s.empty) {
       const leave = cm6ArrowLeave(e.key, v);
       if (leave) {

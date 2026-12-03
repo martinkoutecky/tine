@@ -119,6 +119,34 @@ describe.each<EditorKind>(["textarea", "cm6"])("editor parity: %s", kind => {
     expect(node("parity").raw).toBe(raw);
   });
 
+  it.each([
+    ["Backspace", "start", "middle"],
+    ["Delete", "end", "middle"],
+    ["Backspace", "marker", "Intro\n  + [x] item"],
+    ["Backspace", "start", "logseq.order-list-type:: number"],
+  ] as const)("keeps Ctrl+%s inside the editor at the %s of %j", (key, location, raw) => {
+    const { editor } = mount(kind, raw, { neighbors: true });
+    const caret = location === "start" ? 0 : location === "end" ? raw.length : raw.indexOf("item");
+    editor.select(caret);
+    editor.keydown({ key, ctrlKey: true });
+    expect(pageByName("Parity")!.roots).toEqual(["previous", "parity", "next"]);
+    expect(node("previous").raw).toBe("previous");
+    expect(node("next").raw).toBe("next");
+    // At a list marker, CodeMirror can apply word deletion inside the block.
+    // It must not invoke the outline's list-marker removal, which removes "+ ".
+    if (location === "marker") expect(editor.value()).toContain("+");
+    else expect(node("parity").raw).toBe(raw);
+  });
+
+  it("keeps the outline intact when Alt+Enter's sibling command is rebound", () => {
+    remap("editor/new-sibling-after-subtree");
+    const { editor } = mount(kind, "first second", { neighbors: true });
+    editor.select(6);
+    editor.keydown({ key: "Enter", altKey: true });
+    expect(pageByName("Parity")!.roots).toEqual(["previous", "parity", "next"]);
+    expect(node("parity").raw).toBe("first second");
+  });
+
   it("keeps the normal typing caret after a double colon in a sheet cell", () => {
     const { editor } = mount(kind, "", { sheet: true });
     editor.type(":");
