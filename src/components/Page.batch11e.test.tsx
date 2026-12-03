@@ -192,22 +192,21 @@ describe("batch 11e page identity and journal continuity", () => {
     } finally { dispose(); clearRecent(); }
   });
 
-  it("uses the loaded file path when revisiting a pathless stale title tab", async () => {
+  it("reads a pathless tab's stale title as a name", async () => {
     const id = "pages/Physical.md";
     setDoc({ byId: { body: node("body", "Existing body", "Physical") },
       pages: [{ ...page("Physical", "page", ["body"]), id }], feed: [], loaded: true });
-    const byPath = vi.spyOn(backend(), "getPageByPath").mockResolvedValue({ name: "Effective", kind: "page",
-      title: "Effective", id, pre_block: "title:: Effective", rev: "effective-rev",
-      blocks: [{ id: "body", raw: "Existing body", children: [], collapsed: false }] });
+    const byPath = vi.spyOn(backend(), "getPageByPath");
     const byName = vi.spyOn(backend(), "getPage").mockResolvedValue(null);
     mainPaneRouter.replaceActiveRoute({ kind: "page", name: "Physical", pageKind: "page" });
     const mounted = mount(() => <PageView />);
     try {
-      await vi.waitFor(() => expect(mainPaneRouter.route()).toMatchObject({ kind: "page", name: "Effective", path: id }));
-      expect(byPath).toHaveBeenCalledWith(id);
-      expect(byName).not.toHaveBeenCalledWith("Physical", "page");
-      expect(pageByName("Physical")).toBeUndefined();
-      expect(mounted.root.textContent).toContain("Existing body");
+      await vi.waitFor(() => expect(mounted.root.querySelector(".page-blocks")).not.toBeNull());
+      expect(mainPaneRouter.route()).toMatchObject({ kind: "page", name: "Physical" });
+      expect(byName).toHaveBeenCalledExactlyOnceWith("Physical", "page");
+      expect(byPath).not.toHaveBeenCalled();
+      expect(pageByName("Physical")?.id).toBeUndefined();
+      expect(mounted.root.textContent).not.toContain("Existing body");
     } finally { mounted.dispose(); }
   });
 });

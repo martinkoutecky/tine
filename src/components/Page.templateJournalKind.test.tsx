@@ -95,7 +95,8 @@ it("a pathless route that remembered a loaded journal as a page opens it as a jo
   const file: PageRead = { name: "2026-01-03", kind: "journal", title: "2026-01-03", id: path, rev: "disk-revision",
     pre_block: null, blocks: [{ id: "held-root", raw: "Held day body", collapsed: false, children: [] }] };
   loadFeed([file]);
-  vi.spyOn(backend(), "getPageByPath").mockImplementation(async p => p === path ? file : null);
+  const namedRead = vi.spyOn(backend(), "getPage").mockResolvedValue(file);
+  const pathRead = vi.spyOn(backend(), "getPageByPath");
   // An ordinary page file with the same title is another owner; its sidebar pin stays its own.
   const twin = { kind: "page" as const, name: file.name, pageKind: "page" as const, path: "pages/2026-01-03.md" };
   setRightSidebar([twin]);
@@ -104,10 +105,11 @@ it("a pathless route that remembered a loaded journal as a page opens it as a jo
   const dispose = render(() => <PageView />, root);
   try {
     await vi.waitFor(() => expect(root.textContent).toContain("Held day body"));
-    expect(mainPaneRouter.route()).toMatchObject({ kind: "page", name: file.name, pageKind: "journal", path });
+    expect(mainPaneRouter.route()).toMatchObject({ kind: "page", name: file.name, pageKind: "journal", path: undefined });
     expect(rightSidebar()).toContainEqual(expect.objectContaining(twin));
-    // Recent reopens the journal, not an ordinary page of that name.
-    expect(recentPages()).toContainEqual({ name: file.name, kind: "journal", path });
+    expect(recentPages()).toContainEqual({ name: file.name, kind: "journal" });
     expect(recentPages().some(i => i.name === file.name && i.kind === "page" && !i.path)).toBe(false);
+    expect(namedRead.mock.calls).toEqual([[file.name, "page"], [file.name, "journal"]]);
+    expect(pathRead).not.toHaveBeenCalled();
   } finally { dispose(); setRightSidebar([]); }
 });

@@ -15,7 +15,7 @@ import { clearTransientLayersForTest, dismissTopTransient } from "../transientLa
 import { backend } from "../backend";
 import { clearClipboardPayload, peekClipboardPayload } from "../clipboard";
 import { setToasts, toasts } from "../toasts";
-import { current as currentRouter } from "../navigation";
+import { current as currentRouter, paneRouter, resetPaneLayoutToSingle, splitPane } from "../navigation";
 import { Toasts } from "./Toasts";
 import { bindTestHost } from "../document/host/wiring.test.support";
 import { conflictedInHost, openAsLoaded } from "./hostConflict.test.support";
@@ -25,6 +25,7 @@ import { commentMarginHidden, persistCommentMarginHidden } from "../commentMargi
 import { setConflictInventory } from "../conflictQueue";
 import { setBaseRev } from "../document/host/wiring";
 import { isFavorite, seedFavorites } from "../favorites";
+import { refreshPageIndex, resetPageIndex } from "../pageIndex";
 
 describe("PageMenu page-kind availability", () => {
   it("keeps rename page-only but exposes delete for pages and journals", () => {
@@ -337,7 +338,7 @@ describe("BlockMenu — convert an outline into a grid (Show children as →)", 
     dispose();
   });
 
-  it.each([true, false])("pins the page file before Delete confirmation (explicit path %s)", async (explicit) => {
+  it.each([true, false])("refuses Delete after the loaded file changes during confirmation (explicit path %s)", async (explicit) => {
     load();
     setDoc("pages", 0, "id", "pages/one.md");
     // Bound: a delete could reach the host, so the refusal is the menu's.
@@ -390,7 +391,7 @@ describe("BlockMenu — convert an outline into a grid (Show children as →)", 
     const byFile = vi.spyOn(backend(), "pageDeleteFile").mockResolvedValue("applied");
     const dispose = mount(() => <ContextMenu />);
     try {
-      openPageContextMenu(10, 10, "P", "page", true);
+      openPageContextMenu(10, 10, { name: "P", pageKind: "page", path: "pages/笔记集/P.md" }, true);
       expect(document.querySelector('[data-page-action-id="delete-page"]')).toBeNull();
       const action = document.querySelector<HTMLElement>('[data-page-action-id="delete-file"]')!;
       expect(action.textContent).toBe("Delete file “pages/笔记集/P.md”");
@@ -405,10 +406,86 @@ describe("BlockMenu — convert an outline into a grid (Show children as →)", 
       // Without a twin, the same menu deletes by name.
       setConflictInventory({ sync_conflicts: [], vcs_markers: [], queue: [] });
       load(); setDoc("pages", 0, "id", "pages/P.md");
-      openPageContextMenu(10, 10, "P", "page", true);
+      openPageContextMenu(10, 10, { name: "P", pageKind: "page", path: "pages/P.md" }, true);
       expect(document.querySelector('[data-page-action-id="delete-file"]')).toBeNull();
       expect(document.querySelector('[data-page-action-id="delete-page"]')?.textContent).toBe("Delete page");
     } finally { dispose(); setConflictInventory({ sync_conflicts: [], vcs_markers: [], queue: [] }); }
+  });
+
+  it("uses the name delete for a link menu with a writable twin loaded", async () => {
+    load();
+    const twin = "pages/x.md";
+    setDoc("pages", 0, "id", twin);
+    await bindTestHost();
+    setBaseRev("P", "rev-loaded");
+    setConflictInventory({ sync_conflicts: [], vcs_markers: [], queue: [{
+      id: "name:p", source: "duplicate-name", page_name: "P", page_path: "pages/P.md", kind: "page",
+      sides: [
+        { role: "mine", label: "pages/P.md", path: "pages/P.md", kind: "page" },
+        { role: "theirs", label: twin, path: twin, kind: "page" },
+      ], markers: [] }] });
+    vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", entries: [{
+      key: "p", name: "P", is_journal: false, day: null,
+      target: { kind: "existing", id: "pages/P.md", others: [twin] },
+    }] });
+    resetPageIndex();
+    await refreshPageIndex();
+    const confirm = vi.spyOn(backend(), "confirm").mockResolvedValue(true);
+    const byName = vi.spyOn(backend(), "pageDelete").mockResolvedValue("refused");
+    const byFile = vi.spyOn(backend(), "pageDeleteFile").mockResolvedValue("applied");
+    const dispose = mount(() => <ContextMenu />);
+    try {
+      openPageContextMenu(10, 10, "P");
+      document.querySelector<HTMLButtonElement>('[data-page-action-id^="delete-"]')!.click();
+      await vi.waitFor(() => expect(toasts().some(toast => /Delete failed/.test(toast.message))).toBe(true));
+      expect(confirm.mock.calls[0][0]).not.toContain(twin);
+      expect(byName).toHaveBeenCalledOnce();
+      expect(byFile).not.toHaveBeenCalled();
+      expect(pageByName("P")?.id).toBe(twin);
+    } finally {
+      dispose();
+      resetPageIndex();
+      setConflictInventory({ sync_conflicts: [], vcs_markers: [], queue: [] });
+    }
+  });
+
+  it("retires the deleted file from all pane and tab histories after a name-only Delete", async () => {
+    load();
+    const path = "pages/P.md";
+    setDoc("pages", 0, "id", path);
+    const host = await bindTestHost();
+    const named = { kind: "page", name: "P", pageKind: "page" } as const;
+    const exact = { ...named, path };
+    const staleTitle = { ...exact, name: "Previous title" };
+    const otherFile = { ...named, path: "pages/other.md" };
+    const home = { kind: "journals" } as const;
+    resetPaneLayoutToSingle({ activeIndex: 0, tabs: [
+      { history: [exact, home, named], pos: 1, pinned: false },
+      { history: [otherFile, staleTitle], pos: 1, pinned: false },
+    ] });
+    const main = paneRouter("main");
+    main.openInNewTab(exact, true);
+    await main.closeTab(main.activeId());
+    const right = paneRouter(splitPane("main", "row", { focusNew: false, snapshot: {
+      activeIndex: 0, tabs: [{ history: [exact], pos: 0, pinned: false }],
+    } })!);
+    expect(right.route()).toEqual(exact);
+    vi.spyOn(backend(), "confirm").mockResolvedValue(true);
+    const remove = vi.spyOn(backend(), "pageDelete").mockResolvedValue("applied");
+    const dispose = mount(() => <ContextMenu />);
+    try {
+      openPageContextMenu(10, 10, "P");
+      document.querySelector<HTMLButtonElement>('[data-page-action-id="delete-page"]')!.click();
+      await vi.waitFor(() => expect(pageByName("P")).toBeUndefined());
+      expect(remove).toHaveBeenCalledExactlyOnceWith(host.session, "P", "page", path);
+      expect(right.route()).toEqual(home);
+      expect(main.tabs().map(tab => tab.history)).toEqual([[home], [otherFile]]);
+      main.reopenClosedTab();
+      expect(main.tabs()).toHaveLength(2);
+    } finally {
+      dispose();
+      resetPaneLayoutToSingle();
+    }
   });
 
   it("GH #687: delete failure toast carries the storage refusal", async () => {
