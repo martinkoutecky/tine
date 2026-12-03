@@ -51,12 +51,16 @@ describe("async ownership guard", () => {
       /if \(pendingCapture === pending\) scheduleTimeout\(\)/,
     ]);
     check("src/components/ContextMenu.tsx", "function PageMenu(", "export function deletePageMenuLabel(", [
-      /const path = props\.path \?\? openedPage\?\.id/,
-      /deletePage\(name, kind, captured\.path/,
+      /const path = props\.path;/,
+      /const openedPath = openedPage\?\.id;/,
+      /readOwned\(owner, backend\(\)\.confirm[\s\S]*confirmed\.kind === "stale"/,
+      /pageInstanceGeneration\(name\) !== openedInstance/,
+      /pageByName\(name\)\?\.id !== openedPath/,
+      /writeOwned\(owner, deletePage\(name, kind, captured\.path/,
     ]);
     const menu = section("src/components/ContextMenu.tsx", '<Match when={m().kind === "page"}>', '<Match when={m().kind === "sheet"}>');
     expect(menu, `${RULE}: each newly opened PageMenu owns its own snapshot`).toMatch(/<Show when=\{m\(\)\} keyed>/);
-    expect(menu, `${RULE}: PageMenu must retain the opened file path; exemplar PageMenu.remove`).toMatch(/path=\{/);
+    expect(menu, `${RULE}: PageMenu retains the caller's explicit path`).toMatch(/path=\{\(page as \{ path\?: string \}\)\.path\}/);
     const inline = readFileSync("src/render/inline.tsx", "utf8");
     expect([...inline.matchAll(/const onGripDown = mediaResizeGrip\(/g)], `${RULE}: image and video use one owned gesture; exemplar mediaResizeGrip`).toHaveLength(2);
     check("src/render/inline.tsx", "function mediaResizeGrip(", "// Image embed:", [

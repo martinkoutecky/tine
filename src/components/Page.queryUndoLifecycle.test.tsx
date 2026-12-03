@@ -1,7 +1,6 @@
 import { openCalmQuery } from "../tests/calmQueryActions";
 // Ported from master src/components/Page.queryUndoLifecycle.test.tsx (7fcd4c98d,
-// 93ff682a3). og adaptations: the routed DTO is a `PageRead` (carries `id`), and
-// og re-reads a loaded page by path, so `getPageByPath` is mocked beside `getPage`.
+// 93ff682a3). The routed DTO is a `PageRead` carrying a file ID.
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../backend";
