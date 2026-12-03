@@ -48,7 +48,9 @@ export function pageTargetMatchesLoaded(
   page: { name: string; kind: PageKind; id?: string } | null | undefined,
 ): boolean {
   if (!page || page.name !== target.name || page.kind !== target.pageKind) return false;
-  return target.path === undefined || page.id === target.path;
+  if (target.path !== undefined) return page.id === target.path;
+  const owner = ownerPath(resolvedTarget(target.name, target.pageKind));
+  return owner === undefined || page.id === owner;
 }
 
 export interface Tab {

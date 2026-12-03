@@ -702,9 +702,9 @@ export function loadSingle(dto: PageDto & { id?: string }, opts: { endEdit?: boo
   return null;
 }
 
-// GH #863: a virtual day's id is a save proposal, not a file we read. Keeping
-// it pins every header gesture and the loader's cached-path fallback to a
-// nonexistent file when an external editor creates another accepted filename.
+// GH #863: a virtual day's id is a save proposal. Keeping it pins header
+// gestures to a nonexistent file when an external editor creates another
+// accepted filename.
 function feedPageOwner(dto: PageDto & { id?: string }): PageDto & { id?: string } {
   if (dto.kind !== "journal" || dto.rev !== null) return dto;
   const { id: _proposal, ...virtual } = dto;

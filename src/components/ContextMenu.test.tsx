@@ -25,6 +25,7 @@ import { commentMarginHidden, persistCommentMarginHidden } from "../commentMargi
 import { setConflictInventory } from "../conflictQueue";
 import { setBaseRev } from "../document/host/wiring";
 import { isFavorite, seedFavorites } from "../favorites";
+import { refreshPageIndex, resetPageIndex } from "../pageIndex";
 
 describe("PageMenu page-kind availability", () => {
   it("keeps rename page-only but exposes delete for pages and journals", () => {
@@ -337,7 +338,7 @@ describe("BlockMenu — convert an outline into a grid (Show children as →)", 
     dispose();
   });
 
-  it.each([true, false])("pins the page file before Delete confirmation (explicit path %s)", async (explicit) => {
+  it.each([true, false])("refuses Delete after the loaded file changes during confirmation (explicit path %s)", async (explicit) => {
     load();
     setDoc("pages", 0, "id", "pages/one.md");
     // Bound: a delete could reach the host, so the refusal is the menu's.
@@ -390,7 +391,7 @@ describe("BlockMenu — convert an outline into a grid (Show children as →)", 
     const byFile = vi.spyOn(backend(), "pageDeleteFile").mockResolvedValue("applied");
     const dispose = mount(() => <ContextMenu />);
     try {
-      openPageContextMenu(10, 10, "P", "page", true);
+      openPageContextMenu(10, 10, { name: "P", pageKind: "page", path: "pages/笔记集/P.md" }, true);
       expect(document.querySelector('[data-page-action-id="delete-page"]')).toBeNull();
       const action = document.querySelector<HTMLElement>('[data-page-action-id="delete-file"]')!;
       expect(action.textContent).toBe("Delete file “pages/笔记集/P.md”");
@@ -405,10 +406,47 @@ describe("BlockMenu — convert an outline into a grid (Show children as →)", 
       // Without a twin, the same menu deletes by name.
       setConflictInventory({ sync_conflicts: [], vcs_markers: [], queue: [] });
       load(); setDoc("pages", 0, "id", "pages/P.md");
-      openPageContextMenu(10, 10, "P", "page", true);
+      openPageContextMenu(10, 10, { name: "P", pageKind: "page", path: "pages/P.md" }, true);
       expect(document.querySelector('[data-page-action-id="delete-file"]')).toBeNull();
       expect(document.querySelector('[data-page-action-id="delete-page"]')?.textContent).toBe("Delete page");
     } finally { dispose(); setConflictInventory({ sync_conflicts: [], vcs_markers: [], queue: [] }); }
+  });
+
+  it("uses the name delete for a link menu with a writable twin loaded", async () => {
+    load();
+    const twin = "pages/x.md";
+    setDoc("pages", 0, "id", twin);
+    await bindTestHost();
+    setBaseRev("P", "rev-loaded");
+    setConflictInventory({ sync_conflicts: [], vcs_markers: [], queue: [{
+      id: "name:p", source: "duplicate-name", page_name: "P", page_path: "pages/P.md", kind: "page",
+      sides: [
+        { role: "mine", label: "pages/P.md", path: "pages/P.md", kind: "page" },
+        { role: "theirs", label: twin, path: twin, kind: "page" },
+      ], markers: [] }] });
+    vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", entries: [{
+      key: "p", name: "P", is_journal: false, day: null,
+      target: { kind: "existing", id: "pages/P.md", others: [twin] },
+    }] });
+    resetPageIndex();
+    await refreshPageIndex();
+    const confirm = vi.spyOn(backend(), "confirm").mockResolvedValue(true);
+    const byName = vi.spyOn(backend(), "pageDelete").mockResolvedValue("refused");
+    const byFile = vi.spyOn(backend(), "pageDeleteFile").mockResolvedValue("applied");
+    const dispose = mount(() => <ContextMenu />);
+    try {
+      openPageContextMenu(10, 10, "P");
+      document.querySelector<HTMLButtonElement>('[data-page-action-id^="delete-"]')!.click();
+      await vi.waitFor(() => expect(toasts().some(toast => /Delete failed/.test(toast.message))).toBe(true));
+      expect(confirm.mock.calls[0][0]).not.toContain(twin);
+      expect(byName).toHaveBeenCalledOnce();
+      expect(byFile).not.toHaveBeenCalled();
+      expect(pageByName("P")?.id).toBe(twin);
+    } finally {
+      dispose();
+      resetPageIndex();
+      setConflictInventory({ sync_conflicts: [], vcs_markers: [], queue: [] });
+    }
   });
 
   it("GH #687: delete failure toast carries the storage refusal", async () => {

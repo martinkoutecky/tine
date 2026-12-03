@@ -5,7 +5,7 @@ import { rootIsRtl } from "../render/textDirection";
 import { BlockList } from "./BlockList";
 import { CommentSurface } from "./CommentSurface";
 import { resizeSidebar, commitSidebarWidth, setLeftSidebarReserve } from "../sidebarSizing";
-import { For, Match, Show, Switch, createEffect, createSignal, createUniqueId, onCleanup, type JSX } from "solid-js";
+import { For, Match, Show, Switch, createEffect, createSignal, createUniqueId, onCleanup, untrack, type JSX } from "solid-js";
 import { rightSidebar, rightSidebarOpen, toggleRightSidebar, closeRightSidebarItem, closeOtherRightSidebarItems, collapseOtherRightSidebarItems, moveRightSidebarItem, closeAllRightSidebarItems, setRightSidebarItemCollapsed, setAllRightSidebarItemsCollapsed, rightSidebarWidth, sidebarOpen, sidebarWidth, sidebarItemKey, adoptResolvedPageName, registerRightSidebarClosePreparation, replaceSidebarBlock, type SidebarBlock, type SidebarItem, type SidebarQuery } from "../ui";
 import { replaceSidebarItem } from "../sidebarReplace";
 import { beginRowReorderDrag, rowReorderClickSuppressed, type RowDropTarget } from "./rowReorder";
@@ -18,7 +18,7 @@ import { MobileDrawerPanel, dismissDrawerAndRestore } from "./MobileDrawerShell"
 import { InlineText } from "../render/inline";
 import { visibleBody } from "../render/block";
 import { nearestAncestors } from "../render/blockTrail";
-import { linkAuxClick, linkMouseDown, open as openAt, whereOf } from "../navigation";
+import { linkAuxClick, linkMouseDown, open as openAt, pageTargetMatchesLoaded, whereOf } from "../navigation";
 import { EmojiText } from "../render/emoji";
 import { pageIcon } from "../pageIconBatch";
 import { PageIcon } from "./PageIcon";
@@ -256,8 +256,9 @@ function useEnsurePage(
     const n = name();
     const k = kind();
     const p = path();
-    const loaded = pageByName(n);
-    if (n && (!loaded || (p && loaded.id !== p))) {
+    // Admission can replace another item's slot. A slot replacement updates
+    // what that item renders without triggering a competing read.
+    if (n && !untrack(() => pageTargetMatchesLoaded({ name: n, pageKind: k, path: p }, pageByName(n)))) {
       let active = true;
       let stopWaiting: (() => void) | undefined;
       onCleanup(() => { active = false; stopWaiting?.(); });
@@ -415,11 +416,11 @@ function PageItem(props: {
     () => props.item.path,
     () => !props.collapsed,
   );
+  const target = () => ({ name: props.item.name, pageKind: props.item.pageKind, path: props.item.path });
   const page = () => {
     const loaded = pageByName(props.item.name);
-    return props.item.path && loaded?.id !== props.item.path ? undefined : loaded;
+    return pageTargetMatchesLoaded(target(), loaded) ? loaded : undefined;
   };
-  const target = () => ({ name: props.item.name, pageKind: props.item.pageKind, path: props.item.path });
   const bodyId = `rs-item-body-${createUniqueId()}`;
   return (
     <div class="rs-item" data-sidebar-surface={props.surfaceKey} data-row-index={props.row.index} classList={{ collapsed: props.collapsed, "row-drop-before": props.row.before(), "row-drop-after": props.row.after() }}>

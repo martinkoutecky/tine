@@ -69,7 +69,7 @@ it("two invalidated route answers recover the current loaded text within the inv
   const page = (text: string): PageRead => ({ name: "Read generation", title: "Read generation", kind: "page", id: "pages/Read generation.md", rev: text,
     pre_block: null, blocks: [{ id: "generation-block", raw: text, collapsed: false, children: [] }] });
   const pending: Array<(dto: PageRead) => void> = [];
-  const read = vi.spyOn(backend(), "getPageByPath").mockImplementation(() => pending.length < 2
+  const read = vi.spyOn(backend(), "getPage").mockImplementation(() => pending.length < 2
     ? new Promise(resolve => pending.push(resolve)) : Promise.resolve(page("current saved text")));
   loadSingle(page("A"));
   mainPaneRouter.openPageTarget({ name: "Read generation", pageKind: "page" }, { inPlace: true });

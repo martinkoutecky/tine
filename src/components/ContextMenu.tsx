@@ -802,10 +802,10 @@ function PageMenu(props: {
   y: number;
   close: (restoreFocus?: boolean) => void;
 }): JSX.Element {
-  // A name-only caller still pins the loaded file when the menu opens.
   const openedPage = pageByName(props.name);
   const openedInstance = pageInstanceGeneration(props.name);
-  const path = props.path ?? openedPage?.id;
+  const openedPath = openedPage?.id;
+  const path = props.path;
   const target = (): PageTarget => ({ name: props.name, pageKind: props.pageKind, ...(path ? { path } : {}) });
   const fav = () => isFavorite(props.name, props.pageKind);
   // GH #978: a file sharing its name with others is deleted as that file.
@@ -814,10 +814,15 @@ function PageMenu(props: {
     const page = pageByName(props.name);
     return !pageTargetMatchesLoaded(target(), page) || pageReadOnly(page);
   };
+  const canMutate = () => {
+    const page = pageByName(props.name);
+    // The name operation checks its claimants even when a twin holds the slot.
+    return path ? !readOnly() : page?.kind === props.pageKind && !pageReadOnly(page);
+  };
   // A link can name an alias without loading a page of that name. Renaming
   // is a name operation; Rust's planner decides the source and its offers.
   // Keep loaded read-only pages and stale pinned file targets guarded.
-  const canRenameName = () => !readOnly()
+  const canRenameName = () => canMutate()
     || (!path && !pageByName(props.name) && !isGuidePageName(props.name));
   const runFileAction = async (reveal: boolean) => {
     const owner = graphOwner();
@@ -871,7 +876,7 @@ function PageMenu(props: {
     // prompt says the unsaved changes go too.
     const confirmed = await readOwned(owner, backend().confirm(t("context-menu-ui-delete-the-file-moves-to-the-graph-s-tine", { name: file ?? name, unsaved: isConflicted(name) ? "discard" : "none" }), { okLabel: t("confirm-delete"), cancelLabel: t("confirm-cancel") }));
     if (confirmed.kind === "stale" || !confirmed.value) return;
-    if (!captured.path && (pageByName(name) !== openedPage || pageInstanceGeneration(name) !== openedInstance || pageByName(name)?.id !== path)) {
+    if (!captured.path && (pageByName(name) !== openedPage || pageInstanceGeneration(name) !== openedInstance || pageByName(name)?.id !== openedPath)) {
       pushToast(msg("context-menu-ui-this-page-target-changed-reopen-the-page-actions-menu"), "error");
       return;
     }
@@ -977,7 +982,7 @@ function PageMenu(props: {
       <Show when={canRenameName() && pageMenuAvailability(props.pageKind).rename}>
         <RenamePage name={props.name} pageKind={props.pageKind} path={path} close={props.close} />
       </Show>
-      <Show when={!readOnly() && pageMenuAvailability(props.pageKind).delete}>
+      <Show when={canMutate() && pageMenuAvailability(props.pageKind).delete}>
         <button
           type="button"
           class="ctx-item ctx-page-item danger"
