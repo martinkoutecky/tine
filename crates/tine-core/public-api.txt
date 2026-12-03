@@ -587,8 +587,6 @@ pub fn tine_core::doc::SourceMap::fmt(&self, &mut core::fmt::Formatter<'_>) -> c
 impl core::ops::deref::Deref for tine_core::doc::SourceMap
 pub type tine_core::doc::SourceMap::Target = tine_text::Layout
 pub fn tine_core::doc::SourceMap::deref(&self) -> &tine_text::Layout
-pub const tine_core::doc::DONE_MARKERS: &[&str]
-pub const tine_core::doc::MARKERS: &[&str]
 pub fn tine_core::doc::continuation_raw(&str, usize) -> &str
 pub fn tine_core::doc::is_unbulleted_heading_line(&str) -> bool
 pub fn tine_core::doc::line_convention(&str) -> &'static str

@@ -54,6 +54,11 @@ export function structuredHtmlPaste(html: string, plain: string, format: Format 
     strongDelimiter: "**",
   });
   service.use(gfm);
+  service.addRule("outlineListItem", {
+    filter: "li",
+    replacement: (content, node) =>
+      "- " + content.trim().replaceAll("\n", "\n  ") + (node.nextSibling ? "\n" : ""),
+  });
   // OG 0.10.9 html_parser.cljs:138-148 emits format-aware labelled links,
   // including URL-equals-label, and ignores the optional HTML title.
   service.addRule("formattedLink", {

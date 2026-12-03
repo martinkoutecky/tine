@@ -103,6 +103,28 @@ function __tine_raw_canonical_group_field(value) {
 }
 
 /**
+ * Pasted file text's preamble and (line, level, raw) blocks.
+ * One page-layout read. Refused input stays available for inline paste.
+ * @param {string} text
+ * @param {boolean} is_org
+ * @param {string | null} [original]
+ * @returns {string | undefined}
+ */
+function __tine_raw_clipboard_outline_json(text, is_org, original) {
+    const ptr0 = passStringToWasm0(text, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    var ptr1 = isLikeNone(original) ? 0 : passStringToWasm0(original, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    var len1 = WASM_VECTOR_LEN;
+    const ret = wasm.clipboard_outline_json(ptr0, len0, is_org, ptr1, len1);
+    let v3;
+    if (ret[0] !== 0) {
+        v3 = getStringFromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
+    }
+    return v3;
+}
+
+/**
  * The colour declarations each note `style` keeps in rendered output ("" if
  * none): the export sanitizer's rule, so app and export agree. One call per
  * sanitized fragment: `values` concatenated with their UTF-16 `lengths` in;
@@ -1382,6 +1404,26 @@ function __tine_raw_split_linkable_property(value) {
 }
 
 /**
+ * The preferred spelling of a new tag.
+ * @param {string} name
+ * @returns {string}
+ */
+function __tine_raw_tag_token(name) {
+    let deferred2_0;
+    let deferred2_1;
+    try {
+        const ptr0 = passStringToWasm0(name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.tag_token(ptr0, len0);
+        deferred2_0 = ret[0];
+        deferred2_1 = ret[1];
+        return getStringFromWasm0(ret[0], ret[1]);
+    } finally {
+        wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
+    }
+}
+
+/**
  * The checkbox a task marker draws: true checked, false empty, undefined none.
  * @param {string} marker
  * @returns {boolean | undefined}
@@ -1852,6 +1894,7 @@ export const block_may_have_logbook = __tineGuard("block_may_have_logbook", __ti
 export const block_reference_names = __tineGuard("block_reference_names", __tine_raw_block_reference_names);
 export const builtin_macro = __tineGuard("builtin_macro", __tine_raw_builtin_macro);
 export const canonical_group_field = __tineGuard("canonical_group_field", __tine_raw_canonical_group_field);
+export const clipboard_outline_json = __tineGuard("clipboard_outline_json", __tine_raw_clipboard_outline_json);
 export const color_only_styles = __tineGuard("color_only_styles", __tine_raw_color_only_styles);
 export const comment_quote = __tineGuard("comment_quote", __tine_raw_comment_quote);
 export const edit_block_regions_json = __tineGuard("edit_block_regions_json", __tine_raw_edit_block_regions_json);
@@ -1912,5 +1955,6 @@ export const search_query_json = __tineGuard("search_query_json", __tine_raw_sea
 export const search_spans_json = __tineGuard("search_spans_json", __tine_raw_search_spans_json);
 export const search_substring_spans_json = __tineGuard("search_substring_spans_json", __tine_raw_search_substring_spans_json);
 export const split_linkable_property = __tineGuard("split_linkable_property", __tine_raw_split_linkable_property);
+export const tag_token = __tineGuard("tag_token", __tine_raw_tag_token);
 export const task_checkbox_state = __tineGuard("task_checkbox_state", __tine_raw_task_checkbox_state);
 export const tine_key_aliases = __tineGuard("tine_key_aliases", __tine_raw_tine_key_aliases);

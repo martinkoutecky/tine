@@ -72,6 +72,12 @@ it("a capture to another spelling of a page's name lands in that page's file", a
   expect(pageByName("inbox")).toBeUndefined();
 });
 
+it("keeps unindented text with the captured outline block that owns it", async () => {
+  await graph({ "pages/Inbox.md": "- earlier\n" });
+  expect(await captureToPage("Inbox", "- Captured\nDetails\n- Later")).toBe(true);
+  expect(onDisk("pages/Inbox.md")).toEqual(["earlier", "Captured\nDetails", "Later"]);
+});
+
 // With journals off and no default page set, an untitled capture goes to the
 // built-in page name, by the same route as a typed title.
 it("an untitled capture with journals off lands in the page a link to the built-in name opens", async () => {

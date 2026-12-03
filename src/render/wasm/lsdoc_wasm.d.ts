@@ -35,6 +35,12 @@ export function builtin_macro(name: string): string;
 export function canonical_group_field(value: string): string | undefined;
 
 /**
+ * Pasted file text's preamble and (line, level, raw) blocks.
+ * One page-layout read. Refused input stays available for inline paste.
+ */
+export function clipboard_outline_json(text: string, is_org: boolean, original?: string | null): string | undefined;
+
+/**
  * The colour declarations each note `style` keeps in rendered output ("" if
  * none): the export sanitizer's rule, so app and export agree. One call per
  * sanitized fragment: `values` concatenated with their UTF-16 `lengths` in;
@@ -391,6 +397,11 @@ export function search_substring_spans_json(text: string, needle: string, limit:
 export function split_linkable_property(value: string): string[];
 
 /**
+ * The preferred spelling of a new tag.
+ */
+export function tag_token(name: string): string;
+
+/**
  * The checkbox a task marker draws: true checked, false empty, undefined none.
  */
 export function task_checkbox_state(marker: string): boolean | undefined;
@@ -412,6 +423,7 @@ export interface InitOutput {
     readonly block_reference_names: (a: number, b: number, c: number) => [number, number];
     readonly builtin_macro: (a: number, b: number) => [number, number];
     readonly canonical_group_field: (a: number, b: number) => [number, number];
+    readonly clipboard_outline_json: (a: number, b: number, c: number, d: number, e: number) => [number, number];
     readonly color_only_styles: (a: number, b: number, c: number, d: number, e: number, f: number, g: any) => [number, number];
     readonly comment_quote: (a: number, b: number) => [number, number, number, number];
     readonly edit_block_regions_json: (a: number, b: number, c: number, d: any, e: any) => [number, number, number, number];
@@ -472,6 +484,7 @@ export interface InitOutput {
     readonly search_spans_json: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number];
     readonly search_substring_spans_json: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number];
     readonly split_linkable_property: (a: number, b: number) => [number, number];
+    readonly tag_token: (a: number, b: number) => [number, number];
     readonly task_checkbox_state: (a: number, b: number) => number;
     readonly tine_key_aliases: () => [number, number];
     readonly __wbindgen_malloc: (a: number, b: number) => number;

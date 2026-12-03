@@ -107,5 +107,8 @@ impl core::fmt::Debug for tine_text::Slot
 pub fn tine_text::Slot::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for tine_text::Slot
 impl core::marker::StructuralPartialEq for tine_text::Slot
+pub const tine_text::DONE_MARKERS: &[&str]
+pub const tine_text::MARKERS: &[&str]
 pub fn tine_text::lf_form(&str) -> alloc::borrow::Cow<'_, str>
 pub fn tine_text::removed_indent(&[u8], usize) -> usize
+pub fn tine_text::tag_token(&str) -> alloc::string::String

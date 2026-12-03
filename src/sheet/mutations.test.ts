@@ -305,7 +305,7 @@ describe("sheet structural mutations", () => {
     expect(pageToDto("Sheet")).toEqual(before);
   });
 
-  it("pastes indented text as nested blocks under the anchor cell", () => {
+  it("pastes indented text without headers as one paragraph under the anchor cell", () => {
     const gridId = loadGrid();
     const before = pageToDto("Sheet");
 
@@ -314,12 +314,23 @@ describe("sheet structural mutations", () => {
     expect(next).toEqual({ kind: "cell", gridId, row: 0, col: 0 });
     const anchor = cellId(gridId, 0, 0)!;
     const child = doc.byId[anchor].children[0];
-    expect(doc.byId[child].raw).toBe("parent");
-    expect(doc.byId[doc.byId[child].children[0]].raw).toBe("child");
-    expect(blockSubtreeMarkdown(anchor, 0, true)).toContain("\t- child");
+    expect(doc.byId[anchor].children).toHaveLength(1);
+    expect(doc.byId[child].raw).toBe("parent\n  child");
+    expect(doc.byId[child].children).toEqual([]);
 
     undo();
     expect(pageToDto("Sheet")).toEqual(before);
+  });
+
+  it("keeps a continuation with its outline header in a sheet paste", () => {
+    const gridId = loadGrid();
+    const cell = { kind: "cell", gridId, row: 0, col: 0 } as const;
+    expect(pasteTextIntoSheetSelection(cell, "- Parent\nDetails\n  - Child")).toEqual(cell);
+    const anchor = cellId(gridId, 0, 0)!;
+    const [parent] = doc.byId[anchor].children;
+    expect(doc.byId[anchor].children).toHaveLength(1);
+    expect(doc.byId[parent].raw).toBe("Parent\nDetails");
+    expect(doc.byId[parent].children.map(id => doc.byId[id].raw)).toEqual(["Child"]);
   });
 
   it("copies a grid structurally and splats it into the selected target grid", async () => {

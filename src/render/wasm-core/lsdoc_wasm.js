@@ -2356,6 +2356,26 @@ function __tine_raw_split_linkable_property(value) {
 }
 
 /**
+ * The preferred spelling of a new tag.
+ * @param {string} name
+ * @returns {string}
+ */
+function __tine_raw_tag_token(name) {
+    let deferred2_0;
+    let deferred2_1;
+    try {
+        const ptr0 = passStringToWasm0(name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.tag_token(ptr0, len0);
+        deferred2_0 = ret[0];
+        deferred2_1 = ret[1];
+        return getStringFromWasm0(ret[0], ret[1]);
+    } finally {
+        wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
+    }
+}
+
+/**
  * The checkbox a task marker draws: true checked, false empty, undefined none.
  * @param {string} marker
  * @returns {boolean | undefined}
@@ -2952,6 +2972,7 @@ export const search_query_json = __tineGuard("search_query_json", __tine_raw_sea
 export const search_spans_json = __tineGuard("search_spans_json", __tine_raw_search_spans_json);
 export const search_substring_spans_json = __tineGuard("search_substring_spans_json", __tine_raw_search_substring_spans_json);
 export const split_linkable_property = __tineGuard("split_linkable_property", __tine_raw_split_linkable_property);
+export const tag_token = __tineGuard("tag_token", __tine_raw_tag_token);
 export const task_checkbox_state = __tineGuard("task_checkbox_state", __tine_raw_task_checkbox_state);
 export const tine_key_aliases = __tineGuard("tine_key_aliases", __tine_raw_tine_key_aliases);
 export class BrowserGraph extends __tine_raw_BrowserGraph {

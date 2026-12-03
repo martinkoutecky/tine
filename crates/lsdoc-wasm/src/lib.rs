@@ -220,6 +220,44 @@ pub fn task_checkbox_state(marker: &str) -> Option<bool> {
     tine_core::render_facets::task_checkbox_state(marker)
 }
 
+/// Pasted file text's preamble and (line, level, raw) blocks.
+/// One page-layout read. Refused input stays available for inline paste.
+#[cfg(not(feature = "core"))]
+#[wasm_bindgen]
+pub fn clipboard_outline_json(
+    text: &str,
+    is_org: bool,
+    original: Option<String>,
+) -> Option<String> {
+    let format = if is_org {
+        tine_text::Format::Org
+    } else {
+        tine_text::Format::Markdown
+    };
+    let page = tine_text::Layout::read(text, text, format).ok()?;
+    // Foreign list markers are converted at equal byte width. Copy all
+    // payloads from the original, including candidates the reader left in
+    // body text or inside literal regions.
+    let text = original.as_deref().unwrap_or(text);
+    let preamble = page
+        .slots()
+        .first()
+        .map(|slot| page.content(text, 0..slot.line));
+    let blocks: Vec<_> = page
+        .slots()
+        .iter()
+        .enumerate()
+        .map(|(index, slot)| (slot.line, slot.level, page.content(text, page.block(index))))
+        .collect();
+    serde_json::to_string(&(preamble, blocks)).ok()
+}
+
+/// The preferred spelling of a new tag.
+#[wasm_bindgen]
+pub fn tag_token(name: &str) -> String {
+    tine_text::tag_token(name)
+}
+
 use tine_outline::block_regions;
 use tine_outline::editor_text;
 

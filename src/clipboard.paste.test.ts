@@ -784,7 +784,7 @@ describe("OG-P11B literal outline insertion", () => {
     const literal = "  ```js\n  - literal\n\n    kept spaces\n  ```";
     insertOutlineAfter(HOST, parseOutline(`- parent\n${literal}\n2) second`));
     const inserted = roots("Target").slice(1);
-    expect(inserted.map(id => doc.byId[id].raw)).toEqual([`parent\n${literal}`, "second"]);
+    expect(inserted.map(id => doc.byId[id].raw)).toEqual(["parent\n```js\n- literal\n\n  kept spaces\n```", "second"]);
     expect(inserted.map(id => doc.byId[id].children)).toEqual([[], []]);
   });
 });

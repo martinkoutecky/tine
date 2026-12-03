@@ -981,6 +981,14 @@ mod rename_site_tests {
         assert_eq!(rename(code, false, "Old", "New"), code);
     }
 
+    #[test]
+    fn query_and_inline_tag_rename_keep_a_trailing_dot_in_the_name() {
+        assert_eq!(
+            rename("- #Old {{query (and #Old)}}\n", false, "Old", "New."),
+            "- #[[New.]] {{query (and #[[New.]])}}\n"
+        );
+    }
+
     /// REG-QS-RENAME-CODE-IN-DEFINITION: code is literal text, so a
     /// `{{tine-query}}` in an inline code span or a fence is no query macro
     /// and a rename leaves it, in a block's text and in a property's value

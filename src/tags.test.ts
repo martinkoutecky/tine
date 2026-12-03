@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import * as parser from "./render/parse";
 import { tagRef } from "./tags";
 
 describe("tagRef", () => {
@@ -20,5 +21,16 @@ describe("tagRef", () => {
     expect(tagRef("trail.")).toBe("#[[trail.]]"); // trailing delimiter run is stripped bare
     expect(tagRef("trail;")).toBe("#[[trail;]]");
     expect(tagRef("")).toBe("#[[]]");
+  });
+
+  it.each(["C++", "a|b", "a~b", "a+b", "🧪"])("uses the native writer's bracket spelling for %s", name => {
+    expect(tagRef(name)).toBe(`#[[${name}]]`);
+  });
+
+  it("can spell a tag while the parser is not ready", () => {
+    const readiness = vi.spyOn(parser, "parserReady").mockReturnValue(false);
+    try {
+      expect(tagRef("sheets")).toBe("#[[sheets]]");
+    } finally { readiness.mockRestore(); }
   });
 });

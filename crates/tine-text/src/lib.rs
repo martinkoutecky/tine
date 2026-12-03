@@ -20,6 +20,39 @@ pub use block::{BlockText, Positions};
 
 use std::ops::Range;
 
+/// Task-marker words recognized by the block reader, in query vocabulary order.
+pub const MARKERS: &[&str] = &[
+    "TODO",
+    "DOING",
+    "DONE",
+    "NOW",
+    "LATER",
+    "WAITING",
+    "WAIT",
+    "CANCELED",
+    "CANCELLED",
+    "STARTED",
+    "IN-PROGRESS",
+];
+
+/// Finished task markers omitted from the open-tasks query and carry-over.
+pub const DONE_MARKERS: &[&str] = &["DONE", "CANCELED", "CANCELLED"];
+
+/// Preferred spelling of an inserted tag. The rename writer additionally
+/// checks the spelling in its context and may escape it or retain brackets.
+pub fn tag_token(name: &str) -> String {
+    if !name.is_empty()
+        && !name.ends_with('.')
+        && name
+            .chars()
+            .all(|c| c.is_alphanumeric() || matches!(c, '-' | '_' | '/' | '.'))
+    {
+        format!("#{name}")
+    } else {
+        format!("#[[{name}]]")
+    }
+}
+
 /// Which outline grammar the page is read with.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Format {

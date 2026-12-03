@@ -177,12 +177,15 @@ read subscribers refresh their current query when the answer arrives. Failed
 reads cache nothing. Intentional difference from OG `6e7afa8eb`
 `handler/editor.cljs:2211-2226`: OG starts values only after choosing a property
 name. Org drawers retain OG's absence of a value trigger.
-Retained outside this door, pending native doors: the Org drawer extents used when a page-property
-removal empties a drawer (`text/properties.ts` `pagePartsWithProperty`), the outline/bullet grammar of
-pasted and copied outlines (`outline.ts`, `clipboard.ts` `outlineToHtml` cannot see a fence that
-follows a bullet marker), and the leading-ATX/list-marker grammar of a bare list-prefix line
-(`format.ts` `trimBlockTrailingSpace`). The empty-card separator fix is included. Copy projection
-preserves a final raw newline, including the seven manager-approved corpus exceptions.
+Clipboard imports take block boundaries and continuation text from the file reader. Foreign
+Markdown markers become list headers where that reader accepts them. The block parser's literal
+ranges protect plain paragraph breaks.
+Retained outside this door, pending native doors: the Org drawer extents used when
+a page-property removal empties a drawer (`text/properties.ts` `pagePartsWithProperty`), the copy
+projection (`clipboard.ts` `outlineToHtml` cannot see a fence that follows a bullet marker), and the
+leading-ATX/list-marker grammar of a bare list-prefix line (`format.ts` `trimBlockTrailingSpace`).
+The empty-card separator fix is included. Copy projection preserves a final raw newline, including
+the seven manager-approved corpus exceptions.
 
 Display-math Enter state excludes parser-owned trailing whitespace when deciding
 whether a closing delimiter is interior to a literal range (#862). Completed
