@@ -10,11 +10,11 @@ import { isQuickCaptureWindow } from "./windowRole";
 import { loadedPage, pageByName, pageHeaderProperties } from "./document";
 import { pushToast } from "./toasts";
 import { PAGE_ICON_PROPERTIES } from "./pageIconImage";
-import { linkTarget } from "./pageIndex";
+import { linkTarget, type LinkDestination } from "./pageIndex";
 
 // Inline page-icon lookups, made cheap for icon-heavy pages. Every icon property
 // requested in the same microtask tick is coalesced into ONE page_icons IPC, each
-// name is fetched at most ONCE per icon-key revision, and a batch whose
+// destination is fetched at most ONCE per icon-key revision, and a batch whose
 // answers match what is shown does NOT touch the signal, so the common case (few/no
 // icon pages, e.g. a 2000-block page of plain refs) costs one IPC and zero
 // re-renders. A publication keeps the shown icons until their fresh answer lands
@@ -25,8 +25,8 @@ import { linkTarget } from "./pageIndex";
 // edits. Unloaded names refresh on matching property publications or full
 // invalidations, in one batch per microtask.
 let cacheRev = -1;
-type IconRequest = { revision: string; path: string | undefined };
-const [iconMap, setIconMap] = createStore<Record<string, { value: string; path: string | undefined } | undefined>>({});
+type IconRequest = { revision: string; name: string; path: string | undefined };
+const [iconMap, setIconMap] = createStore<Record<string, string | undefined>>({});
 const requested = new Map<string, IconRequest>();
 let pending = new Map<string, IconRequest>();
 let scheduled = false;
@@ -47,22 +47,21 @@ function flush() {
   scheduled = false;
   if (!pending.size) return;
   const revisions = pending;
-  const batch = [...revisions.keys()];
   pending = new Map();
   // Before the window's graph is bound (a sidebar ref restored at launch)
   // page_icons refuses with no-graph/missing-graph-binding: a transient state,
   // not a failure. The binding bumps graphEpoch, which re-requests them.
   if (backend().graphBindingGeneration() === 0) {
-    batch.forEach((name) => requested.delete(name));
+    for (const key of revisions.keys()) requested.delete(key);
     return;
   }
   const batchRev = cacheRev;
   const owner = graphOwner(() => graphEpoch() === batchRev);
   const names: string[] = [];
   const files: [string, string][] = [];
-  for (const [name, { path }] of revisions) {
+  for (const [key, { name, path }] of revisions) {
     if (path === undefined) names.push(name);
-    else files.push([name, path]);
+    else files.push([key, path]);
   }
   const icons = files.length ? backend().pageIcons(names, Object.fromEntries(files)) : backend().pageIcons(names);
   void readOwned(owner, icons)
@@ -72,20 +71,16 @@ function flush() {
       // Publish only changed names. No dictionary copy or unrelated reader
       // notification when one icon arrives in a later scroll batch.
       batchUpdates(() => {
-        for (const name of batch) {
-          const request = revisions.get(name)!;
-          if (requested.get(name) !== request || changed(iconChangeKey(name)) !== request.revision) continue;
-          const value = map[name];
-          const previous = iconMap[name];
-          if (value ? value !== previous?.value || request.path !== previous.path : previous) {
-            setIconMap(name, value ? { value, path: request.path } : undefined);
-          }
+        for (const [key, request] of revisions) {
+          if (requested.get(key) !== request || changed(iconChangeKey(request.name)) !== request.revision) continue;
+          const value = map[request.path ? key : request.name];
+          if (value !== iconMap[key]) setIconMap(key, value);
         }
       });
     })
     .catch(() => {
       if (!owner()) return;
-      batch.forEach((name) => { if (requested.get(name) === revisions.get(name)) requested.delete(name); });
+      for (const [key, request] of revisions) if (requested.get(key) === request) requested.delete(key);
       pushToast(msg("page-icon-ui-could-not-load-page-icons-they-will-retry-when"), "error");
     });
 }
@@ -94,30 +89,38 @@ function flush() {
  *  lazily enqueues a batched fetch; the value fills in once the batch resolves.
  *  A window granted no graph read (Quick Capture) shows no icon for an unloaded
  *  page and does not ask. */
-export function pageIcon(name: string, path = linkTarget(name).path): string {
-  const page = loadedPage(path ? { path } : name);
+export function pageIcon(name: string, target = linkTarget(name)): string {
+  const { path } = target;
+  const page = loadedIconPage(target);
   if (page) return loadedIconProperty(page)?.value ?? "";
   if (isQuickCaptureWindow()) return "";
   ensureRev();
-  const revision = changed(iconChangeKey(name));
-  const previous = requested.get(name);
-  if (previous?.revision !== revision || previous.path !== path) {
-    const request = { revision, path };
-    requested.set(name, request);
-    pending.set(name, request);
+  // Physical paths need distinct batch keys even when their display names match.
+  const key = path ? `\0${path}` : name;
+  const lookup = path ? target.name : name;
+  const revision = changed(iconChangeKey(lookup));
+  if (requested.get(key)?.revision !== revision) {
+    const request = { revision, name: lookup, path };
+    requested.set(key, request);
+    pending.set(key, request);
     if (!scheduled) {
       scheduled = true;
       queueMicrotask(flush);
     }
   }
-  const shown = iconMap[name];
-  return shown?.path === path ? shown?.value ?? "" : "";
+  return iconMap[key] ?? "";
+}
+
+function loadedIconPage(target: LinkDestination) {
+  if (target.path) return loadedPage({ path: target.path });
+  const page = pageByName(target.name);
+  return page?.kind === target.kind && (page.kind === "page" || !page.id) ? page : undefined;
 }
 
 /** Loaded-page lookup, with the shared policy's property precedence
  *  (`tine.icon::`, then the OG-compatible `icon::`). */
-export function readPageIconProperty(name: string): string {
-  return loadedIconProperty(pageByName(name))?.value ?? "";
+export function readPageIconProperty(page: string | ReturnType<typeof pageByName>): string {
+  return loadedIconProperty(typeof page === "string" ? pageByName(page) : page)?.value ?? "";
 }
 
 /** The first nonblank value of `property`, as the native index picks it
@@ -142,6 +145,7 @@ export function pageIconPropertyInUse(name: string): string {
 
 /** Relative icon images resolve from the selected file. */
 export function pageIconOwnerPath(name: string): string {
-  return linkTarget(name).path ?? pageByName(name)?.id ?? "";
+  const target = linkTarget(name);
+  return target.path ?? loadedIconPage(target)?.id ?? "";
 }
 

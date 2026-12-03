@@ -289,10 +289,14 @@ export function PageRef(props: { name: string; alias?: JSX.Element; tag?: boolea
   // WebKitGTK paints color-emoji webfonts blank. Reactive + batched + cached per
   // graph; an icon-less graph costs one IPC and no re-render (see pageIconBatch).
   // What the link opens: the store's answer (`linkTarget`), never re-derived.
-  const link = createMemo((): LinkDestination => (isGuidePageName(targetName()) || props.file ? { name: targetName(), kind: "page" } : linkTarget(targetName())));
+  const link = createMemo((): LinkDestination => {
+    const name = targetName();
+    if (props.file) return { name, kind: "page", path: ownerPath(resolvedTarget(name, "page")) };
+    return isGuidePageName(name) ? { name, kind: "page" } : linkTarget(name);
+  });
   const kind = (): PageKind => link().kind;
-  const path = () => (props.file ? ownerPath(resolvedTarget(targetName(), "page")) : link().path);
-  const icon = () => (isGuidePageName(targetName()) ? null : pageIcon(targetName(), link().path));
+  const path = () => link().path;
+  const icon = () => (isGuidePageName(targetName()) ? null : pageIcon(targetName(), link()));
   const target = () => ({ name: link().name, pageKind: kind(), ...(path() ? { path: path() } : {}) });
   // Deliberate Martin-approved OG divergence (master fd1fd6e1c): a missing page
   // link signals a blank destination. Tags are exempt: a tag whose page has no

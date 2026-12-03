@@ -2,7 +2,7 @@
 // (`ownerPath`) and what `[[name]]` opens (`linkTargetIn`). They hold no state
 // and cache nothing: `pageIndex.ts` applies them to the app's held inventory.
 import { pageIdentityKey } from "./pageIdentity";
-import { absentLinkIsJournal, journalTitle, localDayKey, parseJournalTitle } from "./journal";
+import { journalTitle, localDayKey, parseJournalTitle } from "./journal";
 import type { PageInventoryEntry, PageKind, ResolvedPage } from "./types";
 
 /** Page-kind and journal-kind rows by `key` (the last row of a key wins, as
@@ -10,6 +10,7 @@ import type { PageInventoryEntry, PageKind, ResolvedPage } from "./types";
 export interface InventoryRowIndex {
   readonly pages: Map<string, PageInventoryEntry>;
   readonly journals: Map<string, PageInventoryEntry>;
+  readonly dayPaths: Map<number, string>;
 }
 
 /** The file a resolved name opens: the claimant order's owner for
@@ -26,24 +27,23 @@ export function ownerPath(
   return undefined;
 }
 
-/** Where a link or a named route goes: a page name and its kind. */
+/** A link or named route's name, kind and selected file when one exists. */
 export interface LinkDestination { readonly name: string; readonly kind: PageKind; readonly path?: string }
 
 /** Configured day lookup over the held typed rows; literal claims are checked first.
  *  `readKey` tracks the canonical bucket, including a currently missing row. */
-export function journalRowIn(index: InventoryRowIndex | null | undefined, name: string, readKey?: (key: string) => void): { row: PageInventoryEntry; day: number } | undefined {
+export function journalRowIn(index: InventoryRowIndex | null | undefined, name: string, readKey?: (key: string) => void) {
   if (!/\d/.test(name)) return undefined;
   const day = parseJournalTitle(name);
   if (!day) return undefined;
-  const key = pageIdentityKey(journalTitle(day));
+  const title = journalTitle(day);
+  const key = pageIdentityKey(title);
   readKey?.(key);
-  const row = index?.journals.get(key);
-  return row ? { row, day: localDayKey(day) } : undefined;
+  return { row: index?.journals.get(key), title, day: localDayKey(day) };
 }
 
-/** Use the row's Rust link answer when available. An alternate date spelling
- *  can use a row for that exact day, or let the page read resolve the written
- *  spelling. O(1) keyed lookups, with no IPC. */
+/** Read the inventory's link destination by name or by exact day. With no
+ *  selected file, the page read resolves the written spelling. O(1), no IPC. */
 export function linkTargetIn(index: InventoryRowIndex | null | undefined, name: string, readKey?: (key: string) => void): LinkDestination {
   const key = pageIdentityKey(name);
   const page = index?.pages.get(key);
@@ -53,13 +53,12 @@ export function linkTargetIn(index: InventoryRowIndex | null | undefined, name: 
   const journal = index?.journals.get(key);
   if (journal) return journal.link ?? { name: journal.name, kind: "journal", path: ownerPath(journal.target) };
   const match = journalRowIn(index, name, readKey);
-  if (match) {
-    const { row: canonical, day } = match;
-    if (canonical.day !== day) return { name, kind: "journal" };
-    if (canonical.target.kind === "existing") {
-      return { name: canonical.name, kind: "journal", path: canonical.target.id };
-    }
-    return canonical.link ?? { name: canonical.name, kind: "journal", path: ownerPath(canonical.target) };
-  }
-  return { name, kind: absentLinkIsJournal(name) ? "journal" : "page" };
+  if (!match) return { name, kind: "page" };
+  const { row, title, day } = match;
+  const path = index?.dayPaths.get(day);
+  if (path) return { name: title, kind: "journal", path };
+  if (row?.day !== day) return { name, kind: "journal" };
+  return row.target.kind === "existing"
+    ? { name: row.name, kind: "journal", path: row.target.id }
+    : row.link ?? { name: row.name, kind: "journal", path: ownerPath(row.target) };
 }

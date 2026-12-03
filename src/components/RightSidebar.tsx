@@ -18,7 +18,7 @@ import { MobileDrawerPanel, dismissDrawerAndRestore } from "./MobileDrawerShell"
 import { InlineText } from "../render/inline";
 import { visibleBody } from "../render/block";
 import { nearestAncestors } from "../render/blockTrail";
-import { linkAuxClick, linkMouseDown, open as openAt, whereOf } from "../navigation";
+import { linkAuxClick, linkMouseDown, open as openAt, pageTargetMatchesLoaded, whereOf } from "../navigation";
 import { EmojiText } from "../render/emoji";
 import { pageIcon } from "../pageIconBatch";
 import { PageIcon } from "./PageIcon";
@@ -34,6 +34,7 @@ import { endEditForSurface } from "../editorController";
 import { FailureBoundary } from "./FailureBoundary";
 import { isHTMLElementNode, mainWindow } from "../windowRealm";
 import { rightSidebarFocusRequest } from "../ui";
+import type { PageTarget } from "../routeTypes";
 import { QueryMacro } from "./Macro";
 import { openThreadsMacroBody, setCommentReviewAuthor } from "../commentReviewQuery";
 
@@ -239,25 +240,22 @@ export function RightSidebar(): JSX.Element {
 // retries once it opens. A load refused because another file holding the name
 // has unsaved work says so and re-runs once that page is replaceable, instead
 // of leaving an empty body observing nothing (GH #254 family, master 7bd793bd0).
-function useEnsurePage(
-  name: () => string,
-  kind: () => "journal" | "page",
-  path: () => string | undefined,
-  enabled: () => boolean,
-) {
+function useEnsurePage(target: () => PageTarget, enabled: () => boolean) {
   const uid = createUniqueId();
   const [loadError, setLoadError] = createSignal<string | null>(null);
   const [retry, setRetry] = createSignal(0);
+  const page = () => {
+    const requested = target();
+    const loaded = pageByName(requested.name);
+    return pageTargetMatchesLoaded(requested, loaded) ? loaded : undefined;
+  };
   createEffect(() => {
     if (!enabled()) return;
     retry();
     setLoadError(null);
     const epoch = graphEpoch();
-    const n = name();
-    const k = kind();
-    const p = path();
-    const loaded = pageByName(n);
-    if (n && (!loaded || (p && loaded.id !== p))) {
+    const { name: n, pageKind: k, path: p } = target();
+    if (n && !page()) {
       let active = true;
       let stopWaiting: (() => void) | undefined;
       onCleanup(() => { active = false; stopWaiting?.(); });
@@ -284,7 +282,7 @@ function useEnsurePage(
         });
     }
   });
-  return loadError;
+  return { page, loadError };
 }
 
 function SidebarItemView(props: {
@@ -409,17 +407,8 @@ function PageItem(props: {
   onClose: () => void;
   row: Row;
 }): JSX.Element {
-  const loadError = useEnsurePage(
-    () => props.item.name,
-    () => props.item.pageKind,
-    () => props.item.path,
-    () => !props.collapsed,
-  );
-  const page = () => {
-    const loaded = pageByName(props.item.name);
-    return props.item.path && loaded?.id !== props.item.path ? undefined : loaded;
-  };
   const target = () => ({ name: props.item.name, pageKind: props.item.pageKind, path: props.item.path });
+  const { page, loadError } = useEnsurePage(target, () => !props.collapsed);
   const bodyId = `rs-item-body-${createUniqueId()}`;
   return (
     <div class="rs-item" data-sidebar-surface={props.surfaceKey} data-row-index={props.row.index} classList={{ collapsed: props.collapsed, "row-drop-before": props.row.before(), "row-drop-after": props.row.after() }}>
@@ -434,7 +423,7 @@ function PageItem(props: {
           const where = whereOf(e);
           openAt(target(), where === "sidebar" ? "here" : where);
         }} onAuxClick={(e) => linkAuxClick(e, () => openAt(target(), "background"))}>
-          <Show when={pageIcon(props.item.name)}>{icon => <><PageIcon value={icon()} name={props.item.name} />{" "}</>}</Show><EmojiText text={props.item.name} />
+          <Show when={pageIcon(props.item.name, { name: props.item.name, kind: props.item.pageKind, path: props.item.path })}>{icon => <><PageIcon value={icon()} name={props.item.name} path={props.item.path ?? page()?.id} />{" "}</>}</Show><EmojiText text={props.item.name} />
         </a>
         <ItemActions index={props.row.index} surfaceKey={props.surfaceKey} page={props.item} collapsed={props.collapsed} onClose={props.onClose} />
       </div>
@@ -478,12 +467,7 @@ function BlockItem(props: {
   onClose: () => void;
   row: Row;
 }): JSX.Element {
-  const loadError = useEnsurePage(
-    () => props.item.page,
-    () => props.item.pageKind,
-    () => props.item.path,
-    () => !props.collapsed,
-  );
+  const { page, loadError } = useEnsurePage(() => ({ ...props.item, name: props.item.page }), () => !props.collapsed);
   // Resolve the durable sidebar identity back to the current live store node so
   // edits stay propagated even while its store key is still transient.
   const node = () => {
@@ -500,10 +484,6 @@ function BlockItem(props: {
     const { blockPos: _drop, ...rest } = item;
     replaceSidebarBlock(item as SidebarBlock, { ...rest, kind: "block", uuid: settled.uuid } as SidebarBlock);
   });
-  const pageLoaded = () => {
-    const loaded = pageByName(props.item.page);
-    return !!loaded && (!props.item.path || loaded.id === props.item.path);
-  };
   const title = () => {
     const n = node();
     return n?.page ?? props.item.page;
@@ -565,7 +545,7 @@ function BlockItem(props: {
           when={node()}
           fallback={
             <Show
-              when={pageLoaded()}
+              when={page()}
               fallback={<div id={bodyId} class="rs-item-body rs-item-loading">{loadError() ?? ""}</div>}
             >
               <div id={bodyId} class="rs-item-body rs-item-missing">{t("right-sidebar-this-block-is-no-longer-available")}</div>

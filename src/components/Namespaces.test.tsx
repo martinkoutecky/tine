@@ -76,7 +76,10 @@ async function mountNamespaces(entries: PageInventoryEntry[], icons: Record<stri
   const read = vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", entries });
   const otherCalls = spyOnEverythingElse();
   const iconRead = vi.spyOn(backend(), "pageIcons").mockImplementation(async (names, files = {}) =>
-    Object.fromEntries([...names, ...Object.keys(files)].filter((name) => name in icons).map((name) => [name, icons[name]])));
+    Object.fromEntries([
+      ...names.map(name => [name, icons[name]] as const),
+      ...Object.entries(files).map(([key, path]) => [key, icons[entries.find(entry => entry.target.kind === "existing" && entry.target.id === path)?.name ?? ""]] as const),
+    ].filter(([, icon]) => icon)));
   bumpGraphEpoch();
   const router = stubRouter();
   const host = document.createElement("div");

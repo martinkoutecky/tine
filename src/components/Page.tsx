@@ -1,6 +1,6 @@
 import { PageIcon } from "./PageIcon";
 import { readJournalFeedWindow, reportUnreadableJournals, responseMatches } from "../journalFeedRead";
-import { pageIcon } from "../pageIconBatch";
+import { readPageIconProperty } from "../pageIconBatch";
 import { Rich } from "../i18n/Rich";
 import { BlockList } from "./BlockList";
 import { t, msg } from "../i18n";
@@ -1183,7 +1183,7 @@ function PageSection(props: { page: FeedPage; routed: boolean; children?: JSX.El
               </svg>
             </Show>
             <Show
-              when={pageIcon(props.page.name, props.page.id)}
+              when={readPageIconProperty(props.page)}
             >
               {(icon) => (
                 <span
@@ -1194,7 +1194,7 @@ function PageSection(props: { page: FeedPage; routed: boolean; children?: JSX.El
                     editPageHeader();
                   }}
                 >
-                  <PageIcon value={icon()} name={props.page.name} path={props.page.id} />
+                  <PageIcon value={icon()} name={props.page.name} path={props.page.id ?? ""} />
                 </span>
               )}
             </Show>

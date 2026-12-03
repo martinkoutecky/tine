@@ -177,7 +177,7 @@ export function AllPages(props: { router: PaneRouter }): JSX.Element {
                       onAuxClick={(event) => linkAuxClick(event, () => open(targetFor(row.entry), "background"))}
                     >
                       {/* OG all-pages table: `icon::` before the name (page.cljs :td.name). */}
-                      <Show when={pageIcon(row.entry.name)}>{(icon) => <span class="all-pages-icon"><PageIcon value={icon()} name={row.entry.name} /> </span>}</Show>
+                      <Show when={pageIcon(row.entry.name, { name: row.entry.name, kind: row.entry.kind, path: row.entry.path || undefined })}>{(icon) => <span class="all-pages-icon"><PageIcon value={icon()} name={row.entry.name} path={row.entry.path || undefined} /> </span>}</Show>
                       {row.label}
                     </button>
                     <span class="all-pages-updated" role="cell">{formatUpdated(row.modified)}</span>

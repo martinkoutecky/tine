@@ -735,6 +735,7 @@ impl tine_store::store::WholeGraph
 pub fn tine_store::store::WholeGraph::inventory(&self, tine_store::InventoryScope<'_>) -> alloc::sync::Arc<tine_store::Inventory>
 pub fn tine_store::store::WholeGraph::journal_file_id(&self, tine_store::store::Day) -> core::option::Option<&tine_names::identity::PageId>
 pub fn tine_store::store::WholeGraph::publication_home_name_taken(&self, &str) -> bool
+pub fn tine_store::store::WholeGraph::shared_title_link_paths(&self, &tine_store::InventoryEntry) -> alloc::vec::Vec<(alloc::string::String, i64)>
 impl tine_store::store::WholeGraph
 pub fn tine_store::store::WholeGraph::name_owners(&self, &str) -> tine_names::NameOwners
 pub fn tine_store::store::WholeGraph::page_owner(&self, &str, tine_names::identity::PageKind) -> core::option::Option<tine_names::identity::PageId>
@@ -2068,6 +2069,7 @@ impl tine_store::store::WholeGraph
 pub fn tine_store::store::WholeGraph::inventory(&self, tine_store::InventoryScope<'_>) -> alloc::sync::Arc<tine_store::Inventory>
 pub fn tine_store::store::WholeGraph::journal_file_id(&self, tine_store::store::Day) -> core::option::Option<&tine_names::identity::PageId>
 pub fn tine_store::store::WholeGraph::publication_home_name_taken(&self, &str) -> bool
+pub fn tine_store::store::WholeGraph::shared_title_link_paths(&self, &tine_store::InventoryEntry) -> alloc::vec::Vec<(alloc::string::String, i64)>
 impl tine_store::store::WholeGraph
 pub fn tine_store::store::WholeGraph::name_owners(&self, &str) -> tine_names::NameOwners
 pub fn tine_store::store::WholeGraph::page_owner(&self, &str, tine_names::identity::PageKind) -> core::option::Option<tine_names::identity::PageId>

@@ -7,7 +7,7 @@ import { graphOwner, latestOwner, readOwned } from "./owned";
 import { graphEpoch, pageInventoryRev } from "./graphSession";
 import { isQuickCaptureWindow } from "./windowRole";
 import { pageIdentityKey } from "./pageIdentity";
-import { journalRowIn, linkTargetIn, ownerPath, type LinkDestination } from "./inventoryRows";
+import { journalRowIn, linkTargetIn, ownerPath, type InventoryRowIndex, type LinkDestination } from "./inventoryRows";
 import { hidden_from_all_pages } from "./render/wasm/lsdoc_wasm";
 import type { PageEntry, PageInventory, PageInventoryDelta, PageInventoryEntry, PageKind, ResolvedPage } from "./types";
 
@@ -26,7 +26,7 @@ import type { PageEntry, PageInventory, PageInventoryDelta, PageInventoryEntry, 
 // reference-only names (typing inside `[[…]]`, an `alias::` edit) carries
 // those entries and is patched in place with no IPC (`patchPageIndex`).
 
-interface Held {
+interface Held extends InventoryRowIndex {
   generation: number;
   rev: bigint;
   entries: Map<string, PageInventoryEntry[]>;
@@ -38,9 +38,6 @@ interface Held {
   /** The `existing` entries: the file list, which a patch never changes, so
    *  views of the files (All pages) keep their answer across patches. */
   files: PageInventoryEntry[];
-  /** Page-kind and journal-kind entries by `key`. */
-  pages: Map<string, PageInventoryEntry>;
-  journals: Map<string, PageInventoryEntry>;
   /** Display name of every physical file id. */
   nameById: Map<string, string>;
 }
@@ -81,6 +78,7 @@ function build(inventory: PageInventory, rev: bigint): Held {
   const entries = new Map<string, PageInventoryEntry[]>();
   const pages = new Map<string, PageInventoryEntry>();
   const journals = new Map<string, PageInventoryEntry>();
+  const dayPaths = new Map<number, string>();
   const nameById = new Map<string, string>();
   for (const entry of inventory.entries) {
     const bucket = entries.get(entry.key);
@@ -90,6 +88,7 @@ function build(inventory: PageInventory, rev: bigint): Held {
     // and `foo.md`); each is an `existing` target that the backend resolves to
     // the same page, so whichever is kept navigates identically.
     (entry.is_journal ? journals : pages).set(entry.key, entry);
+    if (entry.day_paths) for (const [path, day] of entry.day_paths) dayPaths.set(day, path);
     if (entry.target.kind === "existing") {
       for (const id of [entry.target.id, ...entry.target.others]) {
         if (!nameById.has(id)) nameById.set(id, entry.name);
@@ -97,7 +96,7 @@ function build(inventory: PageInventory, rev: bigint): Held {
     }
   }
   const files = inventory.entries.filter((entry) => entry.target.kind === "existing");
-  return { generation, rev, entries, order: new InventoryOrder([...entries.keys()], compareCodePoints), ordered: inventory.entries, files, pages, journals, nameById };
+  return { generation, rev, entries, order: new InventoryOrder([...entries.keys()], compareCodePoints), ordered: inventory.entries, files, pages, journals, dayPaths, nameById };
 }
 
 /** Rust's `str` order (UTF-8 bytes, i.e. code points), which the backend sorts

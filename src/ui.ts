@@ -996,31 +996,12 @@ export function openPageInSidebar(
   // the same logical page name therefore replaces that one live sidebar slot;
   // retaining both would render/save one of them through the other's identity.
   const existing = rightSidebar().findIndex((i) =>
-    i.kind === "page" && i.name === name && i.pageKind === pageKind
+    i.kind === "page" && i.name === name
   );
-  if (existing >= 0) {
-    const replaced = rightSidebar().map((item, i) =>
-      i === existing ? { ...item, name, pageKind, path, collapsed: false } : item
-    );
-    const compatible = replaced.filter((item, i) => {
-      if (i === existing) return true;
-      const sameOwnerName = item.kind === "page"
-        ? item.name === name && item.pageKind === pageKind
-        : item.page === name && item.pageKind === pageKind;
-      return !sameOwnerName || item.path === path;
-    });
-    const promoted = replaced[existing];
-    setRightSidebar([promoted, ...compatible.filter((item) => item !== promoted)]);
-    focusOpenedSidebarItem();
-    return;
-  }
-  const compatible = rightSidebar().filter((item) => {
-    const sameOwnerName = item.kind === "page"
-      ? item.name === name && item.pageKind === pageKind
-      : item.page === name && item.pageKind === pageKind;
-    return !sameOwnerName || item.path === path;
-  });
-  setRightSidebar([{ kind: "page", name, pageKind, path }, ...compatible]);
+  const compatible = rightSidebar().filter((item, i) => i !== existing &&
+    ((item.kind === "page" ? item.name : item.page) !== name
+      || (item.pageKind === pageKind && item.path === path)));
+  setRightSidebar([{ kind: "page", name, pageKind, path, ...(existing >= 0 ? { collapsed: false } : {}) }, ...compatible]);
   focusOpenedSidebarItem();
 }
 export function openBlockInSidebar(ref: {

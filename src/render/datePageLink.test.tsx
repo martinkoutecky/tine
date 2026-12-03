@@ -7,12 +7,15 @@ import { InlineText, PageRef } from "./inline";
 import { itemKind } from "../favoritesLayout";
 import type { PageInventoryEntry } from "../types";
 import { PageView } from "../components/Page";
+import { RightSidebar } from "../components/RightSidebar";
 import { resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { setGraphMeta } from "../graphSession";
 import type { GraphMeta } from "../types";
+import { setJournalFormats } from "../journal";
+import { applySidebarSession } from "../ui";
 
-afterEach(() => { setGraphMeta(null); resetPageIndex(); resetStore(); vi.restoreAllMocks(); document.body.replaceChildren(); });
+afterEach(() => { applySidebarSession({ right: false, items: [] }); setJournalFormats(null, null); setGraphMeta(null); resetPageIndex(); resetStore(); vi.restoreAllMocks(); document.body.replaceChildren(); });
 
 it("GH #959: inline and list page references share bracket visibility while aliases and tags keep their labels", () => {
   const host = document.createElement("div"); document.body.append(host);
@@ -109,5 +112,69 @@ it("a journal alias opens its declaring file when its short title names another 
     host.querySelector<HTMLElement>("a.page-ref")!.click();
     await vi.waitFor(() => expect(host.textContent).toContain("Declaring file body"));
     expect(paneRouter("main").route()).toMatchObject({ name, path: owner.id });
+  } finally { dispose(); }
+});
+
+it.each(["yy-MM-dd", "MM-dd"].flatMap(format =>
+  ["1926", "2026"].flatMap(year => ["-", "_"].map(separator => ({ format, year, separator }))),
+))("opens the exact body in both panes for $year ($format, $separator)", async ({ format, year, separator }) => {
+  setJournalFormats(format, null);
+  const name = format === "MM-dd" ? "11-02" : "26-11-02";
+  const journal = (year: string) => ({
+    id: `journals/${year}_11_02.md`, kind: "journal" as const, name, title: name, pre_block: null,
+    blocks: [{ id: year, raw: `Body written in ${year}`, collapsed: false, children: [] }],
+  });
+  const selected = journal(year);
+  const otherYear = year === "1926" ? "2026" : "1926";
+  const other = journal(otherYear);
+  const written = [year, "11", "02"].join(separator);
+  vi.spyOn(backend(), "pageInventory").mockResolvedValue({
+    rev: "1",
+    entries: [{
+      key: name, name, is_journal: true, day: Number(`${otherYear}1102`),
+      target: { kind: "existing", id: other.id, others: [selected.id] },
+      link: format === "MM-dd" ? { name, kind: "page" } : { name, kind: "journal", path: journal("2026").id },
+      day_paths: [[selected.id, Number(`${year}1102`)]],
+    }],
+  });
+  await refreshPageIndex();
+  vi.spyOn(backend(), "getPage").mockImplementation(async requested => requested === written ? selected : other);
+  const exact = vi.spyOn(backend(), "getPageByPath").mockImplementation(async path => path === selected.id ? selected : other);
+  resetPaneLayoutToSingle({ tabs: [{ history: [{ kind: "page", name, pageKind: "journal", path: other.id }], pos: 0, pinned: false }], activeIndex: 0 });
+  const host = document.createElement("div"); document.body.append(host);
+  const dispose = render(() => <><PageRef name={written} /><PageView /><RightSidebar /></>, host);
+  try {
+    const link = host.querySelector<HTMLElement>("a.page-ref")!;
+    const body = `Body written in ${year}`;
+    await vi.waitFor(() => expect(host.querySelector(".page-blocks")?.textContent).toContain(`Body written in ${otherYear}`));
+    link.dispatchEvent(new MouseEvent("click", { bubbles: true, shiftKey: true }));
+    await vi.waitFor(() => expect(host.querySelector(".rs-item-body")?.textContent).toContain(body));
+    expect(exact.mock.calls.filter(([path]) => path === selected.id)).toHaveLength(1);
+    link.click();
+    await vi.waitFor(() => expect(host.querySelector(".page-blocks")?.textContent).toContain(body));
+    expect(paneRouter("main").route()).toMatchObject({ name, path: selected.id });
+  } finally { dispose(); }
+});
+
+it.each(["notes", "11-02"])("Shift-click opens a blank ordinary %s beside a warm same-name journal", async (name) => {
+  setJournalFormats("MM-dd", null);
+  const journal = {
+    id: "journals/notes.md", name, kind: "journal" as const, title: name, pre_block: "icon:: Journal-only",
+    blocks: [{ id: "journal-content", raw: "Journal-only body", collapsed: false, children: [] }],
+  };
+  loadSingle(journal);
+  vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", entries: [
+    { key: name, name, is_journal: true, day: null, target: { kind: "existing", id: journal.id, others: [] }, link: { name, kind: "page" } },
+  ] });
+  const read = vi.spyOn(backend(), "getPage").mockResolvedValue(null);
+  await refreshPageIndex();
+  const host = document.createElement("div"); document.body.append(host);
+  const dispose = render(() => <><PageRef name={name} /><RightSidebar /></>, host);
+  try {
+    host.querySelector("a.page-ref")!.dispatchEvent(new MouseEvent("click", { bubbles: true, shiftKey: true }));
+    await vi.waitFor(() => expect(read).toHaveBeenCalledWith(name, "page"));
+    await vi.waitFor(() => expect(host.querySelector(".rs-item-body .ls-block")).not.toBeNull());
+    expect(host.querySelector(".rs-item")?.textContent).not.toContain("Journal-only");
+    expect(host.querySelector("a.page-ref")?.textContent).not.toContain("Journal-only");
   } finally { dispose(); }
 });

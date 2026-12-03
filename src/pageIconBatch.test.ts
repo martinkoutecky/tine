@@ -35,7 +35,8 @@ it("an alias resolves a relative icon image from the file the link opens", async
   vi.spyOn(backend(), "graphBindingGeneration").mockReturnValue(1);
   bumpDataRev();
   const image = "![](../../assets/logo.png)";
-  const icons = vi.spyOn(backend(), "pageIcons").mockResolvedValue({ Alias: image });
+  const icons = vi.spyOn(backend(), "pageIcons").mockImplementation(async (_, files = {}) =>
+    Object.fromEntries(Object.keys(files).map(key => [key, image])));
   vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", entries: [
     { key: "plain", name: "Plain", is_journal: false, day: null, target: { kind: "existing", id: "pages/Plain.md", others: [] } },
     { key: "owner", name: "Owner", is_journal: false, day: null, target: { kind: "existing", id: "pages/A/Owner.md", others: [] } },
@@ -45,8 +46,23 @@ it("an alias resolves a relative icon image from the file the link opens", async
   try {
     await vi.waitFor(() => expect(pageIcon("Alias")).toBe(image));
     expect(pageIconOwnerPath("Alias")).toBe("pages/A/Owner.md");
-    expect(icons).toHaveBeenCalledExactlyOnceWith([], { Alias: "pages/A/Owner.md" });
+    expect(icons).toHaveBeenCalledTimes(1);
+    expect(icons.mock.calls[0][0]).toEqual([]);
+    expect(Object.values(icons.mock.calls[0][1] ?? {})).toEqual(["pages/A/Owner.md"]);
   } finally { resetPageIndex(); }
+});
+
+it("batches two exact files with the same title and publishes both icons", async () => {
+  vi.spyOn(backend(), "graphBindingGeneration").mockReturnValue(1);
+  bumpDataRev();
+  const name = "11-02";
+  const days = [1926, 2026];
+  const icons = vi.spyOn(backend(), "pageIcons").mockImplementation(async (_, files = {}) =>
+    Object.fromEntries(Object.entries(files).map(([key, path]) => [key, path.includes("1926") ? "Earlier" : "Later"])));
+  const shown = () => days.map(year => pageIcon(name, { name, kind: "journal", path: `journals/${year}_11_02.md` }));
+  expect(shown()).toEqual(["", ""]);
+  await vi.waitFor(() => expect(shown()).toEqual(["Earlier", "Later"]));
+  expect(icons).toHaveBeenCalledTimes(1);
 });
 
 it("coalesces visible names and ignores a response from an older publication", async () => {

@@ -244,4 +244,28 @@ describe("right sidebar page item carries the page icon", () => {
     await expect.poll(() => labels(root, ".rs-item-title")).toEqual(["🏁 IconSide", "PlainSide"]);
     dispose();
   });
+
+  it("uses the pinned journal's icon in Recent and the sidebar while the same-title journal is loaded", async () => {
+    const name = "26-11-02";
+    const selected = "journals/1926_11_02.md";
+    const other = "journals/2026_11_02.md";
+    loadSingle({ ...page(name), id: other, kind: "journal", pre_block: "icon:: Other" });
+    vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", entries: [
+      { key: name, name, is_journal: true, day: 19261102, target: { kind: "existing", id: selected, others: [other] },
+        link: { name, kind: "journal", path: other } },
+    ] });
+    const icons = vi.mocked(backend().pageIcons).mockImplementation(async (_, files = {}) =>
+      Object.fromEntries(Object.entries(files).map(([key, path]) => [key, path === selected ? "Selected" : "Other"])));
+    await refreshPageIndex();
+    setRecentPages([{ name, kind: "journal", path: selected }]);
+    applySidebarSession({ right: true, items: [{ kind: "page", name, pageKind: "journal", path: selected, collapsed: true }] });
+    const root = document.createElement("div");
+    document.body.append(root);
+    const dispose = render(() => <><Sidebar /><RightSidebar /></>, root);
+    try {
+      await expect.poll(() => labels(root, "#sidebar-recent-list .nav-page-label, .rs-item-title"))
+        .toEqual([`Selected ${name}`, `Selected ${name}`]);
+      expect(icons).toHaveBeenCalledTimes(1);
+    } finally { dispose(); resetPageIndex(); }
+  });
 });

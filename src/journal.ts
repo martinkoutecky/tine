@@ -1,5 +1,5 @@
 import { createEffect, createSignal, untrack } from "solid-js";
-import { absent_link_is_journal, format_journal_date, journal_day_json, parse_journal_format_json } from "./render/wasm/lsdoc_wasm.js";
+import { format_journal_date, journal_day_json, parse_journal_format_json } from "./render/wasm/lsdoc_wasm.js";
 import { onAppReturn } from "./windowRealm";
 
 /** Journal dates and title formatting. `journalTitle` and `parseJournalTitle`
@@ -220,13 +220,6 @@ export function parseJournalDayIn(name: string, file: string, title: string): Jo
 
 function journalParts(name: string): JournalDateParts | null {
   return parseJournalDayIn(name, fileFormat, titleFormat);
-}
-
-/** The kind of a link target the page inventory does not list (no file,
- * alias or reference claims it): a journal iff the name is a date, decided by
- * the Rust rule `JournalFormat::absent_link_is_journal` through wasm. */
-export function absentLinkIsJournal(name: string): boolean {
-  return absent_link_is_journal(name, fileFormat, titleFormat);
 }
 
 /// A `[[name]]` link / quick-switch pick opens the journal (not an empty page)

@@ -12,9 +12,9 @@ import { assertAppLease, installAccountHome } from "./lib/e2e-account-home.mjs";
 
 const root = fs.mkdtempSync(join(tmpdir(), "tine-qc1-identity-"));
 const graph = `${root}/graph`;
-for (const dir of ["pages", "journals", "logseq"]) fs.mkdirSync(`${graph}/${dir}`, { recursive: true });
+for (const dir of ["pages", "journals", "logseq", "assets"]) fs.mkdirSync(`${graph}/${dir}`, { recursive: true });
 for (const dir of ["data", "config", "cache"]) fs.mkdirSync(`${root}/xdg/${dir}`, { recursive: true });
-fs.writeFileSync(`${graph}/logseq/config.edn`, "{:file/name-format :triple-lowbar}\n");
+fs.writeFileSync(`${graph}/logseq/config.edn`, '{:file/name-format :triple-lowbar :journal/page-title-format "yy-MM-dd"}\n');
 fs.writeFileSync(`${graph}/pages/Example___Namespace.md`, "- namespace body\n");
 fs.writeFileSync(`${graph}/pages/Clean___Namespace.md`, "- clean body\n");
 fs.writeFileSync(`${graph}/pages/Untouched.md`, "- sibling survives\n");
@@ -23,6 +23,12 @@ const linkDecoy = "alias:: Write target\nicon:: Decoy-icon\n\n- neighboring alia
 fs.writeFileSync(`${graph}/pages/Link Source.md`, linkSource);
 fs.writeFileSync(`${graph}/pages/Link Target.md`, "alias:: Write target\n\n- before link edit\n");
 fs.writeFileSync(`${graph}/pages/ZZ Link Decoy.md`, linkDecoy);
+fs.writeFileSync(`${graph}/pages/Journal Links.md`, "- [[2026_11_02]] [[Earlier]] [[notes]]\n");
+fs.writeFileSync(`${graph}/journals/1926_11_02.md`, "alias:: Earlier\nicon:: Earlier-icon\n\n- Earlier journal body\n");
+fs.writeFileSync(`${graph}/journals/2026_11_02.md`, "icon:: ![](../assets/mark.png)\n\n- Exact journal body\n");
+const nonDateJournal = "icon:: Journal-only-icon\n\n- Non-date journal body\n";
+fs.writeFileSync(`${graph}/journals/notes.md`, nonDateJournal);
+fs.writeFileSync(`${graph}/assets/mark.png`, Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aFOkAAAAASUVORK5CYII=", "base64"));
 // GH #978: two files claim "XX1"; the top-level file opens for the name.
 const twinKept = "tags:: 笔记\n\n- 子文件夹里的副本\n";
 fs.mkdirSync(`${graph}/pages/笔记集`);
@@ -168,11 +174,64 @@ try {
     throw new Error("An operation from the link wrote a neighboring file");
   }
   console.log("PASS edit, rename and delete from a page reached through an alias keep the same file identity");
+
+  const linkTo = name => `.page-blocks a[data-ref="${name}"]`;
+  const shift = async selector => {
+    await browser.$(selector).waitForDisplayed();
+    await browser.execute(target => document.querySelector(target).dispatchEvent(
+      new MouseEvent("click", { bubbles: true, cancelable: true, shiftKey: true })), selector);
+  };
+  const shows = (selector, text) => browser.waitUntil(async () => browser.execute(
+    (target, value) => document.querySelector(target)?.textContent.includes(value), selector, text),
+    { timeoutMsg: `${selector} did not show ${text}` });
+  await openPageByName(browser, "Journal Links");
+  await browser.$(`${linkTo("2026_11_02")} img[data-page-image-icon]`).waitForExist({
+    timeoutMsg: "The cold exact-date link did not show its file's relative image",
+  });
+  await shift(linkTo("2026_11_02"));
+  await shows(".rs-item-body", "Exact journal body");
+  await browser.$(".rs-item .rs-close").click();
+  await browser.$(linkTo("2026_11_02")).click();
+  await shows(".page-blocks", "Exact journal body");
+
+  await openPageByName(browser, "Journal Links");
+  await shift(linkTo("earlier"));
+  await shows(".rs-item-body", "Earlier journal body");
+  await shows(".rs-item-title", "Earlier-icon");
+  await browser.$(".rs-item .rs-close").click();
+  await browser.$(".nav-all-pages-open").click();
+  await browser.$(".all-pages-journals input").click();
+  await shows('.all-pages-open[title="journals/1926_11_02.md"]', "Earlier-icon");
+  await browser.$(".all-pages-filter").setValue("notes");
+  await shift('.all-pages-open[title="journals/notes.md"]');
+  await shows(".rs-item-body", "Non-date journal body");
+  await openPageByName(browser, "Journal Links");
+  await shift(linkTo("notes"));
+  await browser.waitUntil(() => browser.execute(() => {
+    const item = document.querySelector(".rs-item");
+    return !!item?.querySelector(".rs-item-body .ls-block") && !item.textContent.includes("Non-date journal body")
+      && !item.textContent.includes("Journal-only-icon");
+  }), { timeoutMsg: "The ordinary sidebar link did not show a blank page" });
+  if (fs.readFileSync(`${graph}/journals/notes.md`, "utf8") !== nonDateJournal || fs.existsSync(`${graph}/pages/notes.md`)) {
+    throw new Error("Opening the ordinary sidebar link changed graph files");
+  }
+  await browser.$(".rs-item-body .block-content").click();
+  await browser.$(editorSelector(".rs-item-body")).waitForExist();
+  await browser.keys("Ordinary sidebar note");
+  await blurEditor(browser, ".rs-item-body");
+  const ordinaryPath = `${graph}/pages/notes.md`;
+  await browser.waitUntil(() => fs.existsSync(ordinaryPath) && fs.readFileSync(ordinaryPath, "utf8").includes("- Ordinary sidebar note"),
+    { timeoutMsg: "Editing from the ordinary sidebar link did not save its own page" });
+  if (fs.readFileSync(`${graph}/journals/notes.md`, "utf8") !== nonDateJournal) {
+    throw new Error("Editing the ordinary sidebar link changed the journal");
+  }
+  console.log("PASS exact date and pinned alias keep their bodies and icons, and the warm ordinary link saves to its own file");
 } catch (error) {
   console.error(error?.stack ?? String(error));
   if (browser) {
     console.error(await browser.execute(() => ({ titles: [...document.querySelectorAll(".page-title")].map((e) => e.textContent),
       links: [...document.querySelectorAll(".page-blocks a[data-ref]")].map((e) => e.getAttribute("data-ref")),
+      files: [...document.querySelectorAll(".all-pages-open")].map((e) => e.title),
       blocks: document.querySelector(".page-blocks")?.textContent,
       messages: [...document.querySelectorAll(".toast, .conflict-bar")].map((e) => e.textContent) })));
     await browser.saveScreenshot(join(root, "failure.png")).catch(() => {});

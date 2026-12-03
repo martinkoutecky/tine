@@ -1032,14 +1032,6 @@ pub fn journal_day_json(name: &str, file_format: &str, title_format: &str) -> St
     })
 }
 
-/// The kind of a link target nothing claims: `JournalFormat::absent_link_is_journal`.
-#[wasm_bindgen]
-pub fn absent_link_is_journal(name: &str, file_format: &str, title_format: &str) -> bool {
-    with_journal_format(file_format, title_format, |format| {
-        format.absent_link_is_journal(name)
-    })
-}
-
 /// Native date formatter over explicit civil parts; same bounded format cache.
 #[wasm_bindgen]
 pub fn format_journal_date(year: i32, month: u32, day: u32, pattern: &str) -> String {

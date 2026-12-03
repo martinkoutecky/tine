@@ -1,24 +1,6 @@
 /* @ts-self-types="./lsdoc_wasm.d.ts" */
 
 /**
- * The kind of a link target nothing claims: `JournalFormat::absent_link_is_journal`.
- * @param {string} name
- * @param {string} file_format
- * @param {string} title_format
- * @returns {boolean}
- */
-function __tine_raw_absent_link_is_journal(name, file_format, title_format) {
-    const ptr0 = passStringToWasm0(name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    const len0 = WASM_VECTOR_LEN;
-    const ptr1 = passStringToWasm0(file_format, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    const len1 = WASM_VECTOR_LEN;
-    const ptr2 = passStringToWasm0(title_format, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    const len2 = WASM_VECTOR_LEN;
-    const ret = wasm.absent_link_is_journal(ptr0, len0, ptr1, len1, ptr2, len2);
-    return ret !== 0;
-}
-
-/**
  * Assets-relative link target; O(URL bytes), no parse or filesystem I/O.
  * @param {string} url
  * @returns {string | undefined}
@@ -1846,7 +1828,6 @@ function __tineHandleMethods(Handle, Raw, name) {
   }
   if (Symbol.dispose) Handle.prototype[Symbol.dispose] = Handle.prototype.free;
 }
-export const absent_link_is_journal = __tineGuard("absent_link_is_journal", __tine_raw_absent_link_is_journal);
 export const asset_rel_path = __tineGuard("asset_rel_path", __tine_raw_asset_rel_path);
 export const block_may_have_logbook = __tineGuard("block_may_have_logbook", __tine_raw_block_may_have_logbook);
 export const block_reference_names = __tineGuard("block_reference_names", __tine_raw_block_reference_names);

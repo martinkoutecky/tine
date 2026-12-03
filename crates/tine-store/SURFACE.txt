@@ -490,7 +490,7 @@ field restore::RestoreFailed.phase
 field restore::RestoreFailed.cause
 field restore::RestoreFailed.done
 
-## WholeGraph: Names (ceiling: 35)
+## WholeGraph: Names (ceiling: 36)
 # CLI export extends corpus's selection parameter to indexed block-ID candidate
 # pages. A page name cannot identify those pages; CorpusScope types that existing
 # parameter. No Store operation or WholeGraph question is added.
@@ -542,6 +542,9 @@ field store::LinkTarget.is_journal
 field store::LinkTarget.path
 # test-oracle: the conformance harnesses (tine-store, and tine-graph-features sharing them) ask the link answer for names the inventory does not list; production reads InventoryEntry.link.
 fn store::WholeGraph::link_target
+# The live inventory wire reads the exact-day paths that a shared display row
+# cannot represent. Selection uses the resolver's claimant rule per day.
+fn store::WholeGraph::shared_title_link_paths
 # Browser core slice 4: resolve gives a file or alias and a link also gives a
 # proposed day. A publication must distinguish a referenced virtual day from
 # a proposed destination to leave existing links intact. This predicate uses

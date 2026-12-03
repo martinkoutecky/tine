@@ -519,6 +519,27 @@ impl WholeGraph {
         self.list.get_day(day.0)?.rel_path.as_ref()
     }
 
+    /// Link destinations for dates grouped under another day or an ordinary
+    /// name in this inventory row. Visits the resolver's journal bucket and
+    /// reads the captured winner of each displaced day.
+    pub fn shared_title_link_paths(&self, entry: &InventoryEntry) -> Vec<(String, i64)> {
+        if !matches!(&entry.target, Resolved::Existing { others, .. } if !others.is_empty()) {
+            return Vec::new();
+        }
+        snapshot::name_claimants(&self.claimants, &entry.name, PageKind::Journal)
+            .iter()
+            .filter_map(|claimant| {
+                let day = Day(claimant.date_key?);
+                if entry.day == Some(day) {
+                    return None;
+                }
+                let path = self.journal_file_id(day)?;
+                (claimant.rel_path.as_ref() == Some(path))
+                    .then(|| (path.as_str().to_owned(), day.0))
+            })
+            .collect()
+    }
+
     /// What a `[[name]]` link opens in this view ([`link_target_in`]): the one
     /// answer; the frontend reads it from the inventory's `link` field.
     /// Production reads the same answer from the inventory's `link` field;

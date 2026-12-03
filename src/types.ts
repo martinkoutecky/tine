@@ -342,6 +342,8 @@ export type ResolvedPage =
  *  the backend's answer for that name (precedence already decided). */
 export interface PageInventoryEntry {
   key: string;
+  /** Exact destinations for other journal dates grouped under this title. */
+  day_paths?: [path: string, day: number][];
   name: string;
   is_journal: boolean;
   day: number | null;

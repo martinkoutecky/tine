@@ -152,11 +152,6 @@ export class BrowserGraph {
 }
 
 /**
- * The kind of a link target nothing claims: `JournalFormat::absent_link_is_journal`.
- */
-export function absent_link_is_journal(name: string, file_format: string, title_format: string): boolean;
-
-/**
  * Assets-relative link target; O(URL bytes), no parse or filesystem I/O.
  */
 export function asset_rel_path(url: string): string | undefined;
@@ -557,7 +552,6 @@ export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembl
 export interface InitOutput {
     readonly memory: WebAssembly.Memory;
     readonly __wbg_browsergraph_free: (a: number, b: number) => void;
-    readonly absent_link_is_journal: (a: number, b: number, c: number, d: number, e: number, f: number) => number;
     readonly asset_rel_path: (a: number, b: number) => [number, number];
     readonly block_may_have_logbook: (a: number, b: number) => number;
     readonly block_reference_names: (a: number, b: number, c: number) => [number, number];

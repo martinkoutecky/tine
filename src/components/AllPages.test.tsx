@@ -70,7 +70,10 @@ async function mountAllPages(entries = inventory(), modified: [string, number][]
   const readCounts = vi.spyOn(backend(), "pageBacklinkCounts").mockResolvedValue([backlinks, references, "1"]);
   const otherCalls = spyOnEverythingElse();
   const icons = vi.spyOn(backend(), "pageIcons").mockImplementation(async (names, files = {}) =>
-    Object.fromEntries([...names, ...Object.keys(files)].filter((name) => name === "Page 00001").map((name) => [name, "🚩"])));
+    Object.fromEntries([
+      ...names.filter(name => name === "Page 00001"),
+      ...Object.keys(files).filter(key => files[key] === "pages/Page 00001.md"),
+    ].map(key => [key, "🚩"])));
   bumpGraphEpoch();
   const router = stubRouter();
   const host = document.createElement("div");
@@ -467,6 +470,22 @@ describe("the All Pages view", () => {
     expect(currentRouter().tabs().length).toBe(before + 1);
     expect(tabRoute(currentRouter().tabs().at(-1)!)).toEqual({ kind: "page", name: "Alpha", pageKind: "page", path: "pages/Alpha.md" });
     dispose();
+  });
+
+  it("uses the listed file for the icon when the title links to a different journal", async () => {
+    const name = "26-11-02";
+    const row: PageInventoryEntry = { ...journalEntry(19261102), key: name, name,
+      target: { kind: "existing", id: "journals/1926_11_02.md", others: ["journals/2026_11_02.md"] },
+      link: { name, kind: "journal" as const, path: "journals/2026_11_02.md" } };
+    const { host, icons, dispose } = await mountAllPages([existing("Source"), row]);
+    icons.mockImplementation(async (names, files = {}) => Object.fromEntries([
+      ...names.map(key => [key, "Other"]),
+      ...Object.entries(files).map(([key, path]) => [key, path === "journals/1926_11_02.md" ? "Selected" : "Other"]),
+    ]));
+    try {
+      host.querySelector<HTMLInputElement>(".all-pages-journals input")!.click();
+      await vi.waitFor(() => expect(rowNames(host)).toContain(`Selected ${name}`));
+    } finally { dispose(); }
   });
 });
 

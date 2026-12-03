@@ -195,6 +195,30 @@ it("the browser opens on the desktop cursor's day when two journal titles match"
   }
 });
 
+it.each(["yy-MM-dd", "MM-dd"])("carries the exact file omitted by the shared %s journal title", format => {
+  const graph = open([
+    ["logseq/config.edn", `{:journal/page-title-format "${format}"}`],
+    ["journals/1926_11_02.md", "icon:: Earlier\n\n- Early body\n"],
+    ["journals/2026_11_02.md", "icon:: Later\n\n- Late body\n"],
+    ["pages/2026-11-02.org", "* duplicate claimant\n"],
+  ]);
+  try {
+    const inventory = JSON.parse(graph.page_inventory_json());
+    const title = format === "MM-dd" ? "11-02" : "26-11-02";
+    const row = inventory.entries.find((entry: { name: string }) => entry.name === title);
+    for (const year of [1926, 2026]) {
+      const day = year * 10000 + 1102;
+      const path = row.day === day ? row.target.id : row.day_paths?.find(([, candidate]: [string, number]) => candidate === day)?.[0];
+      expect(path).toBe(`journals/${year}_11_02.md`);
+      for (const separator of ["-", "_"]) {
+        const spelling = [year, "11", "02"].join(separator);
+        const read = JSON.parse(graph.get_page_json(spelling, false));
+        expect(read.id).toBe(path);
+      }
+    }
+  } finally { graph.free(); }
+});
+
 const journalMasks = JSON.parse(readFileSync("tests/fixtures/browser-core-journal-masks.json", "utf8")) as {
   name: string;
   files: [string, string][];

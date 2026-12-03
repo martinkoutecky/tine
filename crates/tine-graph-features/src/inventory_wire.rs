@@ -54,6 +54,9 @@ pub struct PageInventoryEntryWire {
     /// The common case uses the row's target directly.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub link: Option<LinkWire>,
+    /// Destinations for other exact dates grouped under this title.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub day_paths: Vec<(String, i64)>,
     /// Listed only because a listed name lies under it (`n` for `n/y`):
     /// sent only when true. The namespace views read it; none re-derives
     /// prefixes.
@@ -107,6 +110,7 @@ pub fn entry_wire(entry: &InventoryEntry) -> PageInventoryEntryWire {
             kind: if link.is_journal { "journal" } else { "page" },
             path: link.path.as_ref().map(|path| path.as_str().to_owned()),
         }),
+        day_paths: Vec::new(),
         namespace_parent: entry.namespace_parent,
         parent: entry.parent.as_ref().map(|parent| LinkWire {
             name: parent.name.clone(),
@@ -156,7 +160,10 @@ pub fn page_inventory_wire(view: &WholeGraph) -> PageInventoryWire {
     PageInventoryWire {
         rev: view.rev().into(),
         entries: (view.inventory(InventoryScope::All).0.iter())
-            .map(entry_wire)
+            .map(|entry| PageInventoryEntryWire {
+                day_paths: view.shared_title_link_paths(entry),
+                ..entry_wire(entry)
+            })
             .collect(),
         unreadable: (view.unreadable_files().iter())
             .map(|(id, reason)| format!("{}: {reason}", id.as_str()))
