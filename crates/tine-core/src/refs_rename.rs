@@ -1134,23 +1134,21 @@ pub(crate) fn og_token_spelling(token: &str, to: &str) -> String {
     } else if token.starts_with("[[") {
         format!("[[{to}]]")
     } else if token.starts_with('#') {
-        let candidate = tine_text::tag_token(to);
-        // The OG query lexer can split an inline tag such as #C++ into a
-        // page reference and a text filter. Check the entire query argument.
-        if candidate.starts_with("#[[")
-            || matches!(
-                tine_query::og::page_name_arguments(&candidate).as_slice(),
-                [(range, name)] if *range == (0..candidate.len()) && name == to
-            )
-        {
-            candidate
-        } else {
-            format!("#[[{to}]]")
-        }
+        tag_for(to)
     } else if token.starts_with('"') || to.starts_with(['#', ':', '[', '"']) || to.contains(',') {
         quote_str(to)
     } else {
         word(to)
+    }
+}
+
+/// `#to` if `to` is a bare-tag-safe name, else `#[[to]]`.
+pub(crate) fn tag_for(to: &str) -> String {
+    let bare = |c: char| c.is_alphanumeric() || matches!(c, '-' | '_' | '/' | '.');
+    if !to.is_empty() && to.chars().all(bare) {
+        format!("#{to}")
+    } else {
+        format!("#[[{to}]]")
     }
 }
 
@@ -1212,7 +1210,7 @@ pub(crate) fn headline_tag_ok(to: &str) -> bool {
 /// convention. The parser confirms the whole tag and its actual name.
 pub(crate) fn tag_spelling(to: &str, bracketed: bool, org: bool) -> Option<String> {
     if !bracketed {
-        let candidate = tine_text::tag_token(to);
+        let candidate = tag_for(to);
         if crate::refs::label::reads_reference(
             &candidate,
             org,

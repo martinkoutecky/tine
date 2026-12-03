@@ -10,10 +10,7 @@ it("the parser-only and browser core builds agree on the shared parser fixtures"
   expect(loadBrowserCore()).toBe(loaded);
   const [core] = await Promise.all([loaded, initParser()]);
   expect(core.BrowserGraph).toBeTypeOf("function");
-  const { is_bare_tag, tag_token, ...sharedParser } = parser;
-  expect(is_bare_tag).toBeTypeOf("function");
-  expect(tag_token).toBeTypeOf("function");
-  expect(Object.keys(sharedParser).sort()).toEqual(Object.keys(core).filter((name) => name !== "BrowserGraph").sort());
+  expect(Object.keys(parser).sort()).toEqual(Object.keys(core).filter((name) => name !== "BrowserGraph").sort());
 
   for (const { raw, format } of blocks) {
     const org = format === "org";

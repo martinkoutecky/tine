@@ -38,32 +38,6 @@ pub const MARKERS: &[&str] = &[
 /// Finished task markers omitted from the open-tasks query and carry-over.
 pub const DONE_MARKERS: &[&str] = &["DONE", "CANCELED", "CANCELLED"];
 
-/// Whether the inline lexer reads the spelling as one literal tag name.
-/// For an unfinished name, a final ordinary character probes whether the
-/// current tail can be internal punctuation. O(name bytes).
-pub fn is_bare_tag(name: &str, prefix: bool) -> bool {
-    let mut source = format!("#{name}");
-    if prefix {
-        source.push('x');
-    }
-    use lsdoc::ast::Inline;
-    matches!(
-        bound::parse_inline_bounded(&source, "md").as_deref(),
-        Some([Inline::Tag { children, .. }])
-            if matches!(children.as_slice(), [Inline::Plain { text, .. }] if text == &source[1..])
-    )
-}
-
-/// Preferred spelling of an inserted tag. The rename writer additionally
-/// checks the spelling in its context and may escape it or retain brackets.
-pub fn tag_token(name: &str) -> String {
-    if is_bare_tag(name, false) {
-        format!("#{name}")
-    } else {
-        format!("#[[{name}]]")
-    }
-}
-
 /// Which outline grammar the page is read with.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Format {

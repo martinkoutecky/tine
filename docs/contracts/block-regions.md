@@ -94,6 +94,9 @@ Logseq reference: `6e7afa8eb040686ff057156ee877193b581dd369`,
 `src/main/frontend/util/block_content.cljs` `has-title?`,
 `util/property.cljs` `insert-property`, and `util/text.cljs` `add-timestamp`.
 
+The task filter and supplemental state columns use the task vocabulary order from
+tine-text. Its closed-marker set supplies the query, carry and checkbox readers.
+
 Raw identity, logbook and repeater APIs require a format. Published anchors,
 block-reference targets and referrer links thread the document block's format.
 Visible-body labels and export projections also require that source format;
@@ -192,13 +195,6 @@ read subscribers refresh their current query when the answer arrives. Failed
 reads cache nothing. Intentional difference from OG `6e7afa8eb`
 `handler/editor.cljs:2211-2226`: OG starts values only after choosing a property
 name. Org drawers retain OG's absence of a value trigger.
-The task filter and supplemental state columns use the task vocabulary order from
-tine-text. Its closed-marker set also supplies the query, carry and checkbox readers.
-The tag writer and board admission use the inline parser to check whether the
-entire spelling reads as one bare name. Incomplete tag completion uses the same
-lexer with an extra name character so empty input and trailing dots or semicolons
-can remain in the query. A tag argument in an OG query rename uses brackets
-when the query parser would split the inline spelling into multiple tokens.
 Retained outside this door, pending native doors: the Org drawer extents used when a page-property
 removal empties a drawer (`text/properties.ts` `pagePartsWithProperty`), the outline/bullet grammar of
 pasted and copied outlines (`outline.ts`, `clipboard.ts` `outlineToHtml` cannot see a fence that

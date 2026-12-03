@@ -1159,31 +1159,6 @@ describe("SheetBoard", () => {
     dispose();
   });
 
-  it.each(["C++", "a|b", "a@b", "a~b", "🚀", "a&b", "a=b", "a%b", "team/foo.bar;baz", "Café"])(
-    "adds a bare board column named %s and writes its tag on drop", (tag) => {
-    loadTagBoard({ move: "Read #alpha" });
-    const { root, dispose } = mount(() => <Block id="board" />);
-    try {
-      root.querySelector<HTMLButtonElement>(".sheet-board-add-tag-ghost")!.click();
-      const input = root.querySelector<HTMLInputElement>(".sheet-board-add-tag-input")!;
-      input.value = tag;
-      input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
-      expect(root.querySelectorAll(".sheet-board-header")).toHaveLength(2);
-      expect(root.querySelector(".sheet-board-add-tag-input")).toBeNull();
-      const card = root.querySelector('[data-block-id="move"]') as HTMLElement;
-      const target = Array.from(root.querySelectorAll<HTMLElement>("[data-board-col]"))
-        .find(column => column.querySelector(".sheet-board-header")?.textContent?.includes(tag))!;
-      const previous = document.elementFromPoint;
-      try {
-        document.elementFromPoint = () => target;
-        card.dispatchEvent(pointer("pointerdown", 0, 0));
-        window.dispatchEvent(pointer("pointermove", 12, 0));
-        window.dispatchEvent(pointer("pointerup", 12, 0));
-        expect(doc.byId.move.raw).toBe(`Read #${tag}`);
-      } finally { document.elementFromPoint = previous; }
-    } finally { dispose(); }
-  });
-
   it("adds a session-only tag column and persists it when a card is moved there", async () => {
     loadTagBoard({
       move: "Read #alpha",

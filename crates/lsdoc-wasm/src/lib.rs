@@ -220,20 +220,6 @@ pub fn task_checkbox_state(marker: &str) -> Option<bool> {
     tine_core::render_facets::task_checkbox_state(marker)
 }
 
-/// Tag spelling admission for a finished name or an incomplete prefix.
-#[cfg(not(feature = "core"))]
-#[wasm_bindgen]
-pub fn is_bare_tag(name: &str, prefix: bool) -> bool {
-    tine_text::is_bare_tag(name, prefix)
-}
-
-/// The preferred spelling of a new tag.
-#[cfg(not(feature = "core"))]
-#[wasm_bindgen]
-pub fn tag_token(name: &str) -> String {
-    tine_text::tag_token(name)
-}
-
 use tine_outline::block_regions;
 use tine_outline::editor_text;
 

@@ -383,24 +383,15 @@ describe("detectTrigger", () => {
     expect(detectTrigger("email@x#y", 9)).toBeNull();
   });
 
-  it("keeps a namespace and trailing punctuation in an unfinished bare tag", () => {
-    for (const query of ["team/foo.bar.", "team/foo.bar;"]) {
-      const raw = `#${query}`;
-      expect(detectTrigger(raw, raw.length)).toEqual({
-        kind: "tag", query, start: 0, end: raw.length,
-      });
-    }
+  it("shares bare-tag hard stops without narrowing namespaces or punctuation inside names", () => {
+    const raw = "#team/foo.bar;baz";
+    expect(detectTrigger(raw, raw.length)).toEqual({
+      kind: "tag", query: "team/foo.bar;baz", start: 0, end: raw.length,
+    });
     for (const rawWithStop of ["#tag,", "#tag!", "#tag?", "#tag:", "#tag#"]) {
       expect(detectTrigger(rawWithStop, rawWithStop.length)).toBeNull();
     }
   });
-
-  it.each(["C++", "a|b", "a@b", "a~b", "🚀", "a&b", "a=b", "a%b", "team/foo.bar;baz", "Cafe\u0301"])(
-    "keeps bare-tag completion open for %s", (query) => {
-      const raw = `#${query}`;
-      expect(detectTrigger(raw, raw.length)).toEqual({ kind: "tag", query, start: 0, end: raw.length });
-    },
-  );
 
   it("detects / command trigger at block start", () => {
     const t = detectTrigger("/que", 4);

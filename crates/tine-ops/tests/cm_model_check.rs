@@ -15,6 +15,50 @@ use tine_store::Guarantee;
 const BUG: &str = tine_store::model::TEST_RENAME_WRITER_BUG_SENTINEL;
 
 #[test]
+fn tag_rename_preserves_the_surrounding_parse() {
+    let _guard = crate::integration_lock();
+    let mut failures = Vec::new();
+    for (ext, bullet, indent) in [("md", "- ", "  "), ("org", "* ", "")] {
+        for eol in ["\n", "\r\n"] {
+            let source_path = format!("pages/Old.{ext}");
+            let referrer = format!("pages/referrer.{ext}");
+            let source = format!("{bullet}Source{eol}");
+            let cases = [
+                ("a[[b", format!("{bullet}See #Old [[Other]]{eol}")),
+                ("+TITLE", format!("{bullet}#Old: value{eol}")),
+                (
+                    "+BEGIN_SRC",
+                    format!("{bullet}#Old{eol}{indent}payload{eol}{indent}#+END_SRC{eol}"),
+                ),
+                (
+                    "+begin_example",
+                    format!("{bullet}#Old{eol}{indent}payload{eol}{indent}#+end_example{eol}"),
+                ),
+            ];
+            for (name, body) in cases {
+                let (root, store) = fixture(
+                    "context-tag-spelling",
+                    &[(&source_path, &source), (&referrer, &body)],
+                );
+                let app_data = tempfile::tempdir().unwrap();
+                let host = tine_store::PageHost::start_for_tests(&store, app_data.path()).unwrap();
+                match rename_page_as(&store, &host, "Old", name, None, RenameChoice::Rename, &[]) {
+                    Ok(report) => {
+                        let actual = fs::read_to_string(root.join(&referrer)).unwrap();
+                        let expected = body.replace("#Old", &format!("#[[{name}]]"));
+                        if actual != expected || !report.site_exceptions.is_empty() {
+                            failures.push(format!("{ext} {eol:?} {name:?}: {actual:?}, expected {expected:?}; exceptions: {:?}", report.site_exceptions));
+                        }
+                    }
+                    Err(error) => failures.push(format!("{ext} {eol:?} {name:?}: {error}")),
+                }
+            }
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+#[test]
 fn macro_tags_decide_nesting_before_selecting_links() {
     let _guard = crate::integration_lock();
     let mut failures = Vec::new();

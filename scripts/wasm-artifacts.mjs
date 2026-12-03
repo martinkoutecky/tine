@@ -25,10 +25,10 @@ export const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
 // 2026-11-30, the tine-text crate: the core ceiling moved to 4,801,000 (the module
 // measures 4,800,634 with tine-text's reader, lsdoc v0.5.16).
 // 2026-12-02, the page-name key moved to the names crate: the parser ceiling moved to 1,597,630 and the core ceiling to 4,827,099 (measured 1,596,630 and 4,826,099).
-// Task vocabulary and tag spelling measure 1,596,745 parser bytes and
-// 4,826,064 browser-core bytes.
+// The shared task vocabulary measures 1,596,493 parser bytes and 4,826,449
+// browser-core bytes.
 export const wasmArtifacts = [
-  { dir: "src/render/wasm", feature: null, maxBytes: 1_597_126 },
+  { dir: "src/render/wasm", feature: null, maxBytes: 1_596_493 },
   { dir: "src/render/wasm-core", feature: "core", maxBytes: 4_826_449 },
 ];
 

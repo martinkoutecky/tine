@@ -357,19 +357,6 @@ function __tine_raw_install_panic_hook() {
 }
 
 /**
- * Tag spelling admission for a finished name or an incomplete prefix.
- * @param {string} name
- * @param {boolean} prefix
- * @returns {boolean}
- */
-function __tine_raw_is_bare_tag(name, prefix) {
-    const ptr0 = passStringToWasm0(name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    const len0 = WASM_VECTOR_LEN;
-    const ret = wasm.is_bare_tag(ptr0, len0, prefix);
-    return ret !== 0;
-}
-
-/**
  * OG's built-in reference-valued keys (`alias`, `aliases`, `tags`), any case:
  * `tine_core::query::atom::is_editable_linkable_built_in` (census Q7). The
  * frontend's fallback when the graph's `linkable_property_keys` is absent.
@@ -1395,26 +1382,6 @@ function __tine_raw_split_linkable_property(value) {
 }
 
 /**
- * The preferred spelling of a new tag.
- * @param {string} name
- * @returns {string}
- */
-function __tine_raw_tag_token(name) {
-    let deferred2_0;
-    let deferred2_1;
-    try {
-        const ptr0 = passStringToWasm0(name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-        const len0 = WASM_VECTOR_LEN;
-        const ret = wasm.tag_token(ptr0, len0);
-        deferred2_0 = ret[0];
-        deferred2_1 = ret[1];
-        return getStringFromWasm0(ret[0], ret[1]);
-    } finally {
-        wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
-    }
-}
-
-/**
  * The checkbox a task marker draws: true checked, false empty, undefined none.
  * @param {string} marker
  * @returns {boolean | undefined}
@@ -1896,7 +1863,6 @@ export const header_tokens_json = __tineGuard("header_tokens_json", __tine_raw_h
 export const hidden_from_all_pages = __tineGuard("hidden_from_all_pages", __tine_raw_hidden_from_all_pages);
 export const hide_policy_hides = __tineGuard("hide_policy_hides", __tine_raw_hide_policy_hides);
 export const install_panic_hook = __tineGuard("install_panic_hook", __tine_raw_install_panic_hook);
-export const is_bare_tag = __tineGuard("is_bare_tag", __tine_raw_is_bare_tag);
 export const is_editable_linkable_built_in = __tineGuard("is_editable_linkable_built_in", __tine_raw_is_editable_linkable_built_in);
 export const is_og_built_in_property = __tineGuard("is_og_built_in_property", __tine_raw_is_og_built_in_property);
 export const is_query_macro_name = __tineGuard("is_query_macro_name", __tine_raw_is_query_macro_name);
@@ -1946,6 +1912,5 @@ export const search_query_json = __tineGuard("search_query_json", __tine_raw_sea
 export const search_spans_json = __tineGuard("search_spans_json", __tine_raw_search_spans_json);
 export const search_substring_spans_json = __tineGuard("search_substring_spans_json", __tine_raw_search_substring_spans_json);
 export const split_linkable_property = __tineGuard("split_linkable_property", __tine_raw_split_linkable_property);
-export const tag_token = __tineGuard("tag_token", __tine_raw_tag_token);
 export const task_checkbox_state = __tineGuard("task_checkbox_state", __tine_raw_task_checkbox_state);
 export const tine_key_aliases = __tineGuard("tine_key_aliases", __tine_raw_tine_key_aliases);
