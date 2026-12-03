@@ -575,10 +575,11 @@ export function removeDeletedPageFromNavigation(targetOrName: PageTarget | strin
 }
 
 /** Recents and sidebar only: a deleted file whose name lives on keeps its favorite (GH #978). */
-export function removeDeletedFileFromNavigation(target: PageTarget): void {
+export function removeDeletedFileFromNavigation(target: PageTarget, { pathlessOnly = false } = {}): void {
   const { name, pageKind: kind } = target;
+  const matchesPath = (path: string | undefined) => target.path === path || (!pathlessOnly && target.path === undefined);
   const nextRecents = recentPages().filter((r) => !(
-    r.name === name && r.kind === kind && (target.path === undefined || r.path === target.path)
+    r.name === name && r.kind === kind && matchesPath(r.path)
   ));
   if (nextRecents.length !== recentPages().length) {
     setRecentPages(nextRecents);
@@ -588,7 +589,7 @@ export function removeDeletedFileFromNavigation(target: PageTarget): void {
     const sameLogical = item.kind === "page"
       ? item.name === name && item.pageKind === kind
       : item.page === name && item.pageKind === kind;
-    return !sameLogical || (target.path !== undefined && item.path !== target.path);
+    return !sameLogical || !matchesPath(item.path);
   });
   if (nextSidebar.length !== rightSidebar().length) setRightSidebar(nextSidebar);
 }

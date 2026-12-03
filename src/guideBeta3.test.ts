@@ -7,6 +7,7 @@ it("the Guide explains the journal title fallback and where to see it", () => {
   const journals = guide("journals-tasks-scheduling");
   expect(journals).toContain('journal title format in `config.edn` has no year, Tine uses `MMM do, yyyy`');
   expect(journals).toContain('Settings → **Journals** explains the fallback beside **Journal date format**');
+  expect(journals).toContain("Use **Go to date** to reopen the dated journal.");
   expect(journals).toContain('`[[11-02]]` opens an ordinary page');
 });
 

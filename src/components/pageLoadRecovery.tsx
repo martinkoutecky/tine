@@ -1,12 +1,27 @@
-import { createEffect, createMemo, createSignal, untrack, type Accessor, type JSX } from "solid-js";
+import { batch, createEffect, createMemo, createSignal, untrack, type Accessor, type JSX } from "solid-js";
 import { Rich } from "../i18n/Rich";
 import { t, msg } from "../i18n";
 import { changed, pageChangeKey } from "../changeKeys";
 import { graphOwner, readOwned, type Owner } from "../owned";
 import { backend } from "../backend";
-import type { Route } from "../routeTypes";
+import type { PageTarget, Route } from "../routeTypes";
 import type { PageRead, PageReadSource } from "../types";
 import { recordDiagnostic } from "../debug";
+import { emptyPage } from "../document";
+import { absentLinkIsJournal } from "../journal";
+import { removePageTargetAcrossPanes } from "../navigation";
+import { removeDeletedFileFromNavigation } from "../ui";
+
+/** Create a placeholder only after an owned read confirms absence. Retire
+ * obsolete journal names through the same navigation as deleted files. */
+export function pageForMissingTarget(target: PageTarget) {
+  if (target.path) return;
+  if (target.pageKind !== "journal" || absentLinkIsJournal(target.name)) return emptyPage(target.name, target.pageKind);
+  batch(() => {
+    removePageTargetAcrossPanes(target);
+    removeDeletedFileFromNavigation(target, { pathlessOnly: true });
+  });
+}
 
 /** Compare the exact selection once. A refusal records which comparisons failed and
  *  the read's source, never its identity operands; a matching answer records nothing.

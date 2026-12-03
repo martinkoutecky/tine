@@ -783,11 +783,10 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
   function removePageTarget(target: PageTarget) {
     const fallback: Route = { kind: "journals" };
     setTabs(tabs().map((tab) => {
-      const oldCurrent = tabRoute(tab);
       const history = tab.history.filter((r) => !targetIdentityMatches(r, target));
       if (!history.length) return { ...tab, history: [fallback], pos: 0 };
       const removedBefore = tab.history.slice(0, tab.pos + 1).filter((r) => targetIdentityMatches(r, target)).length;
-      const pos = Math.min(Math.max(0, tab.pos - removedBefore + (targetIdentityMatches(oldCurrent, target) ? 0 : 0)), history.length - 1);
+      const pos = Math.min(Math.max(0, tab.pos - removedBefore), history.length - 1);
       return { ...tab, history, pos };
     }));
     for (let i = closedTabs.length - 1; i >= 0; i--) {

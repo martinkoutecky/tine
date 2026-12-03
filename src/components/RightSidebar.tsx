@@ -23,7 +23,10 @@ import { EmojiText } from "../render/emoji";
 import { pageIcon } from "../pageIconBatch";
 import { PageIcon } from "./PageIcon";
 import { backend } from "../backend";
-import { admitRead, emptyPage, ensurePageLoaded, pageByName, pageAliasNames, pageLoadRefusalMessage, resolveBlockRef, settleBlockRef, whenPageReplaceable, formatForBlock, blockRef, blockPositionRef, node as docNode } from "../document";
+import { admitRead, ensurePageLoaded, pageByName, pageAliasNames, pageLoadRefusalMessage, resolveBlockRef, settleBlockRef, whenPageReplaceable, formatForBlock, blockRef, blockPositionRef, node as docNode } from "../document";
+import { absentLinkIsJournal } from "../journal";
+import type { PageTarget } from "../routeTypes";
+import { pageForMissingTarget } from "./pageLoadRecovery";
 import { Block, OutlineScopeContext, SurfaceContext } from "./Block";
 import { TaggedPages } from "./TaggedPages";
 import { AliasGroupHeader } from "./AliasGroup";
@@ -239,52 +242,41 @@ export function RightSidebar(): JSX.Element {
 // retries once it opens. A load refused because another file holding the name
 // has unsaved work says so and re-runs once that page is replaceable, instead
 // of leaving an empty body observing nothing (GH #254 family, master 7bd793bd0).
-function useEnsurePage(
-  name: () => string,
-  kind: () => "journal" | "page",
-  path: () => string | undefined,
-  enabled: () => boolean,
-) {
+function useEnsurePage(target: () => PageTarget, enabled: () => boolean) {
   const uid = createUniqueId();
   const [loadError, setLoadError] = createSignal<string | null>(null);
   const [retry, setRetry] = createSignal(0);
+  const page = () => {
+    const { name, pageKind, path } = target();
+    const loaded = pageByName(name);
+    if (!loaded || (path && loaded.id !== path)) return;
+    if (!path && pageKind === "journal" && (loaded.kind !== "journal" || (!loaded.id && !absentLinkIsJournal(name)))) return;
+    return loaded;
+  };
   createEffect(() => {
     if (!enabled()) return;
     retry();
     setLoadError(null);
     const epoch = graphEpoch();
-    const n = name();
-    const k = kind();
-    const p = path();
-    const loaded = pageByName(n);
-    if (n && (!loaded || (p && loaded.id !== p))) {
-      let active = true;
-      let stopWaiting: (() => void) | undefined;
-      onCleanup(() => { active = false; stopWaiting?.(); });
-      void admitRead(graphOwner(() => active && epoch === graphEpoch()), () => p ? backend().getPageByPath(p) : backend().getPage(n, k), dto => [n, ...(dto ? [dto.name] : [])], (dto) => {
-          // Drop a load that resolved after a graph switch — otherwise it would
-          // insert an old-graph page into the new graph's working set.
-          if (!active || epoch !== graphEpoch()) return;
-          // Like the main pane, a name with no file is an editable empty page.
-          // An exact file path that disappeared must not become a new page.
-          const pageDto = dto ?? (!p ? emptyPage(n, k) : null);
-          if (pageDto) {
-            // Alias-map warmup usually canonicalizes before the item is created.
-            // A restored/early mixed-case item can race it; adopt the backend's
-            // canonical page name before the exact-keyed store renders the body.
-            if (!p && k === "page" && pageDto.name !== n) adoptResolvedPageName(n, pageDto.name);
-            const refusal = ensurePageLoaded(pageDto);
-            if (!refusal) return;
-            setLoadError(pageLoadRefusalMessage(refusal));
-            stopWaiting = whenPageReplaceable(refusal.page, `sidebar:${uid}`, () => setRetry((count) => count + 1));
-          }
-        })
-        .catch(() => {
-          if (active && epoch === graphEpoch()) setLoadError("Could not load this sidebar page. Collapse and expand to retry.");
-        });
-    }
+    const { name, pageKind, path } = target();
+    if (!name || page()) return;
+    let active = true;
+    let stopWaiting: (() => void) | undefined;
+    onCleanup(() => { active = false; stopWaiting?.(); });
+    const owner = graphOwner(() => active && epoch === graphEpoch());
+    void admitRead(owner, () => path ? backend().getPageByPath(path) : backend().getPage(name, pageKind), dto => [name, ...(dto ? [dto.name] : [])], dto => {
+      const pageDto = dto ?? pageForMissingTarget({ name, pageKind, path });
+      if (!pageDto) return;
+      if (!path && pageKind === "page" && pageDto.name !== name) adoptResolvedPageName(name, pageDto.name);
+      const refusal = ensurePageLoaded(pageDto);
+      if (!refusal) return;
+      setLoadError(pageLoadRefusalMessage(refusal));
+      stopWaiting = whenPageReplaceable(refusal.page, `sidebar:${uid}`, () => setRetry(count => count + 1));
+    }).catch(() => {
+      if (owner()) setLoadError("Could not load this sidebar page. Collapse and expand to retry.");
+    });
   });
-  return loadError;
+  return { page, loadError };
 }
 
 function SidebarItemView(props: {
@@ -409,17 +401,7 @@ function PageItem(props: {
   onClose: () => void;
   row: Row;
 }): JSX.Element {
-  const loadError = useEnsurePage(
-    () => props.item.name,
-    () => props.item.pageKind,
-    () => props.item.path,
-    () => !props.collapsed,
-  );
-  const page = () => {
-    const loaded = pageByName(props.item.name);
-    return props.item.path && loaded?.id !== props.item.path ? undefined : loaded;
-  };
-  const target = () => ({ name: props.item.name, pageKind: props.item.pageKind, path: props.item.path });
+  const { page, loadError } = useEnsurePage(() => props.item, () => !props.collapsed);
   const bodyId = `rs-item-body-${createUniqueId()}`;
   return (
     <div class="rs-item" data-sidebar-surface={props.surfaceKey} data-row-index={props.row.index} classList={{ collapsed: props.collapsed, "row-drop-before": props.row.before(), "row-drop-after": props.row.after() }}>
@@ -432,8 +414,8 @@ function PageItem(props: {
           // The shift destination (right sidebar) is meaningless for a title
           // already IN the sidebar, so it keeps the ordinary navigation.
           const where = whereOf(e);
-          openAt(target(), where === "sidebar" ? "here" : where);
-        }} onAuxClick={(e) => linkAuxClick(e, () => openAt(target(), "background"))}>
+          openAt(props.item, where === "sidebar" ? "here" : where);
+        }} onAuxClick={(e) => linkAuxClick(e, () => openAt(props.item, "background"))}>
           <Show when={pageIcon(props.item.name)}>{icon => <><PageIcon value={icon()} name={props.item.name} />{" "}</>}</Show><EmojiText text={props.item.name} />
         </a>
         <ItemActions index={props.row.index} surfaceKey={props.surfaceKey} page={props.item} collapsed={props.collapsed} onClose={props.onClose} />
@@ -478,32 +460,26 @@ function BlockItem(props: {
   onClose: () => void;
   row: Row;
 }): JSX.Element {
-  const loadError = useEnsurePage(
-    () => props.item.page,
-    () => props.item.pageKind,
-    () => props.item.path,
+  const { page, loadError } = useEnsurePage(
+    () => ({ name: props.item.page, pageKind: props.item.pageKind, path: props.item.path }),
     () => !props.collapsed,
   );
   // Resolve the durable sidebar identity back to the current live store node so
   // edits stay propagated even while its store key is still transient.
   const node = () => {
-    const id = resolveBlockRef(props.item, { navigation: true });
+    const id = page() && resolveBlockRef(props.item, { navigation: true });
     return id ? docNode(id) : undefined;
   };
   // A restored item names its ID-less block by position (navigation never writes an
   // `id::`); once its page loads, swap the position for the block's live key.
   createEffect(() => {
     const item = props.item;
-    if (!item.blockPos) return;
+    if (!item.blockPos || !page()) return;
     const settled = settleBlockRef(item);
     if (!settled || settled.blockPos) return;
     const { blockPos: _drop, ...rest } = item;
     replaceSidebarBlock(item as SidebarBlock, { ...rest, kind: "block", uuid: settled.uuid } as SidebarBlock);
   });
-  const pageLoaded = () => {
-    const loaded = pageByName(props.item.page);
-    return !!loaded && (!props.item.path || loaded.id === props.item.path);
-  };
   const title = () => {
     const n = node();
     return n?.page ?? props.item.page;
@@ -565,7 +541,7 @@ function BlockItem(props: {
           when={node()}
           fallback={
             <Show
-              when={pageLoaded()}
+              when={page()}
               fallback={<div id={bodyId} class="rs-item-body rs-item-loading">{loadError() ?? ""}</div>}
             >
               <div id={bodyId} class="rs-item-body rs-item-missing">{t("right-sidebar-this-block-is-no-longer-available")}</div>
