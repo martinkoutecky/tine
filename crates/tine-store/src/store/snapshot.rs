@@ -184,7 +184,7 @@ pub(super) static TEST_PATCH_PANIC_ROOTS: std::sync::Mutex<Vec<PathBuf>> =
 impl Snapshot {
     /// The entry this generation holds for `path`: its name, its kind and
     /// the day it actually claims (CM SPEC §2.1: a `title::` may name a day
-    /// other than its file name's, and a year-less title names none), as the
+    /// other than its file name's), as the
     /// claimant index recorded it from the file's bytes. An incremental
     /// update takes the day a file held from here, never from its path or
     /// its displayed name. O(claimants of that name).
@@ -331,9 +331,7 @@ impl Snapshot {
                 if kind == ChangeKind::Modified && path.starts_with(graph.journals_path()) {
                     return None;
                 }
-                // Unchanged only if the day is too: a year-less title shows
-                // two days one name (SPEC §2.1), so kind and name do not
-                // settle it.
+                // A short-year title can be shared across centuries.
                 if kind == ChangeKind::Modified
                     && old_name
                         .is_some_and(|(kind, name)| *kind == entry.kind && *name == entry.name)
@@ -415,8 +413,7 @@ impl Snapshot {
                 }
                 let list = Arc::make_mut(&mut list);
                 list.remove_path(&path);
-                // A day's winner is the first claimant of its title that
-                // holds that day: a year-less title is shared by other days.
+                // A short-year title can be shared across centuries.
                 let day_winner = |name: &str, day: i64| {
                     (buckets.get(&(true, tine_names::page_key(name))))
                         .and_then(|bucket| bucket.iter().find(|e| e.date_key == Some(day)))

@@ -796,14 +796,13 @@ pub(crate) async fn set_preferred_format(
     Ok(())
 }
 
-/// Set `:journal/page-title-format` (e.g. "MMM do, yyyy") in config.edn,
-/// unvalidated. Renames no files: title-named journals are only proposed and
-/// applied through the journal filename commands (master e6f9b6e1ceae).
+/// Write the authored title pattern through the config transaction and return
+/// the effective setting. Journal filenames are left in place.
 #[tauri::command]
 pub(crate) async fn set_journal_title_format(
     format: String,
     state: GraphContext<'_>,
-) -> Result<Vec<String>, String> {
+) -> Result<tine_ops::config::JournalTitleSetting, String> {
     with_config_store(&state, move |store| {
         tine_ops::config::store_journal_page_title_format(store, &format)
             .map_err(|error| error.to_string())

@@ -8,7 +8,7 @@ import { applyHelperEdits, mergeContested, moveDayNotes, type AppliedEdits, type
 import { refreshRootRecovery } from "./rootRecoveryState";
 import { backend, type CustomCssChange, type GraphConfigChange } from "./backend";
 import { captureBinding, bindingCurrent } from "./binding";
-import { bindingOwner, graphOwner, readOwned, writeOwned, type Owned, type Owner } from "./owned";
+import { bindingOwner, graphOwner, latestOwner, readOwned, writeOwned, type Owned, type Owner } from "./owned";
 import { setGraphMeta, bumpGraphEpoch, bumpPageInventoryRev, graphMeta, graphEpoch } from "./graphSession";
 import { applyTaskWorkflow, setRightSidebar, seedFavorites, pruneSidebarBlocks, refreshJournalConflicts, refreshSyncConflicts, clearRecent, graphTransitioning, setGraphTransitioning, followPagesInNavigation, resetLeftSidebarSections, closePageProps, setAudioPlayer } from "./ui";
 import { dismissToast, pushToast } from "./toasts";
@@ -49,6 +49,28 @@ import { primeQuickShareGate } from "./quickShareGate";
 import { setGraphConfigProblem } from "./graphConfig";
 import { pref, setPref } from "./prefs";
 
+const journalTitleFormatScope = {};
+let journalTitleNotice: number | undefined;
+let graphConfigPublication = 0;
+
+/** Save the authored pattern and publish the effective setting returned by
+ * the current graph. The save leaves journal filenames in place. */
+export async function changeJournalTitleFormat(format: string): Promise<void> {
+  const root = graphMeta()?.root;
+  if (!root) return;
+  const publication = graphConfigPublication;
+  const owner = latestOwner(journalTitleFormatScope, "title", bindingOwner(), () =>
+    graphMeta()?.root === root && graphConfigPublication === publication);
+  try {
+    const result = await writeOwned(owner, backend().setJournalTitleFormat(format, ["rename-page"]));
+    if (result.kind === "stale") return;
+    const previous = graphMeta()!;
+    applyConfigDerivedState({ ...previous, ...result.value }, previous);
+    void refreshJournalConflicts();
+  } catch (error) {
+    pushToast(msg("ui-ui-could-not-save-journal-title-format", { value1: String(error) }), "error");
+  }
+}
 
 /** Apply the store's fresh config snapshot without reopening the graph. A
  * superseded binding or other root is ignored; matching visible favorites
@@ -64,6 +86,7 @@ export function applyGraphConfigChange(change: GraphConfigChange): void {
   const previous = graphMeta();
   if (!previous || previous.root !== change.meta.root
       || captureBinding().backendGeneration !== change.binding_generation) return;
+  graphConfigPublication++;
   applyConfigDerivedState(change.meta, previous);
   setGraphConfigProblem(change.config_problem ?? null);
 }
@@ -103,8 +126,15 @@ export function applyConfigDerivedState(meta: GraphMeta, previous: GraphMeta | n
   if (fileNameFormatMoved) setFileNameFormat(meta.file_name_format);
   setGraphMeta(meta);
   if (!previous || journalFormatsMoved || fileNameFormatMoved || previous.preferred_format !== meta.preferred_format) bumpGraphEpoch();
-  if (previous) favoritesPublished(meta.favorites ?? [], meta.favorites_page ?? null);
-  else seedFavorites(meta.favorites ?? [], meta.favorites_page ?? null);
+  if (!previous || !!previous.journal_title_format_missing_year !== !!meta.journal_title_format_missing_year) {
+    if (journalTitleNotice !== undefined) dismissToast(journalTitleNotice);
+    journalTitleNotice = meta.journal_title_format_missing_year
+      ? pushToast(msg("journal-title-format-missing-year", { format: meta.journal_page_title_format }), "warn")
+      : undefined;
+  }
+  if (!previous) seedFavorites(meta.favorites ?? [], meta.favorites_page ?? null);
+  else if (previous.favorites !== meta.favorites || previous.favorites_page !== meta.favorites_page)
+    favoritesPublished(meta.favorites ?? [], meta.favorites_page ?? null);
 }
 
 /** Load a graph by path ("" → backend uses env/CLI). Updates meta, persists a

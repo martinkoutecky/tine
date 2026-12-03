@@ -98,7 +98,20 @@ fn settings_modern_write_preserves_legacy_key_and_wins_after_reopen() {
         store.config().config.journal_page_title_format.as_deref(),
         Some("E, dd-MM-yyyy")
     );
-    config::set_journal_page_title_format(&store, "yyyy-MM-dd").unwrap();
+    let fallback =
+        serde_json::to_value(config::store_journal_page_title_format(&store, "MM-dd").unwrap())
+            .unwrap();
+    assert_eq!(fallback["journal_page_title_format"], "MMM do, yyyy");
+    assert_eq!(fallback["journal_title_format_missing_year"], true);
+    assert!(fs::read_to_string(&path)
+        .unwrap()
+        .contains(":journal/page-title-format \"MM-dd\""));
+    let corrected = serde_json::to_value(
+        config::store_journal_page_title_format(&store, "yyyy-MM-dd").unwrap(),
+    )
+    .unwrap();
+    assert_eq!(corrected["journal_page_title_format"], "yyyy-MM-dd");
+    assert_eq!(corrected["journal_title_format_missing_year"], false);
     store.close();
     let written = fs::read_to_string(&path).unwrap();
     assert!(written.contains(":date-formatter \"E, dd-MM-yyyy\""));

@@ -6,10 +6,60 @@ import { bumpDataRev, bumpGraphEpoch, graphMeta, setGraphMeta } from "../graphSe
 import { applyChangeSummary } from "../changeSummary";
 import { applyConfigDerivedState } from "../graph";
 import { backend } from "../backend";
+import { applyTemplateVars } from "../editor/templateVars";
+import { mockBackend } from "../mock";
+import { setToasts, toasts } from "../toasts";
 import { type GraphMeta } from "../types";
 import golden from "../../tests/fixtures/og-journal-formats.json";
 
 afterEach(() => { closeSettings(); setGraphMeta(null); vi.restoreAllMocks(); vi.useRealTimers(); document.body.innerHTML = ""; });
+
+it.each([
+  ["MM-dd", "[[Nov 2nd, 2026]]"],
+  ["yyyy-MM-dd", "[[2026-11-02]]"],
+])("inserts template journal links with the effective title for %s", async (format, link) => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(2026, 10, 2, 12));
+  const graph = mockBackend({ files: {
+    "logseq/config.edn": `{:journal/page-title-format "${format}"}`,
+  } });
+  const loaded = await graph.loadGraph("");
+  if (loaded.kind !== "loaded") throw new Error("expected a loaded graph");
+  try {
+    applyConfigDerivedState(loaded.meta, null);
+    expect(applyTemplateVars("<% today %>")).toBe(link);
+  } finally { setToasts([]); }
+});
+
+it("shows the native fallback once and keeps its explanation beside the journal title picker", async () => {
+  const graph = mockBackend({ files: {
+    "logseq/config.edn": '{:journal/page-title-format "MM-dd"}',
+  } });
+  const loaded = await graph.loadGraph("");
+  if (loaded.kind !== "loaded") throw new Error("expected a loaded graph");
+  setToasts([]);
+  applyConfigDerivedState(loaded.meta, null);
+  const root = document.createElement("div");
+  document.body.append(root);
+  const dispose = render(() => <Settings />, root);
+  try {
+    openSettings("journals");
+    const text = "The journal title format in config.edn has no year.";
+    const warning = () => toasts().filter((toast) => toast.message.includes(text));
+    const status = () => [...root.querySelectorAll('[role="status"]')].filter((node) => node.textContent?.includes(text));
+    await vi.waitFor(() => expect(status()).toHaveLength(1));
+    const select = status()[0].closest(".settings-field")?.querySelector("select");
+    expect(select?.value).toBe("MMM do, yyyy");
+    expect(warning()).toHaveLength(1);
+    applyConfigDerivedState({ ...loaded.meta }, graphMeta());
+    expect(warning()).toHaveLength(1);
+    applyConfigDerivedState({
+      ...loaded.meta, journal_page_title_format: "yyyy-MM-dd", journal_title_format_missing_year: false,
+    }, graphMeta());
+    expect(status()).toHaveLength(0);
+    expect(warning()).toHaveLength(0);
+  } finally { dispose(); setToasts([]); }
+});
 
 it("GX4: the sections-page note follows marker changes, full and gaps while unrelated saves do not locate again", async () => {
   bumpGraphEpoch(); let rev = 0;
@@ -64,7 +114,9 @@ it("shows backend journal pattern notes by the format picker and follows fresh c
 it("offers the OG built-ins with the current custom format first and writes a selected pattern", async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date(2024, 0, 5));
-  const saved = vi.spyOn(backend(), "setJournalTitleFormat").mockResolvedValue([]);
+  const saved = vi.spyOn(backend(), "setJournalTitleFormat").mockResolvedValue({
+    journal_page_title_format: "E, yyyy/MM/dd", journal_title_format_missing_year: false, journal_config_diagnostics: [],
+  });
   setGraphMeta({ root: "/fixture", journal_page_title_format: "EE, yyyy-MM-dd", journal_config_diagnostics: ["old pattern note"] } as GraphMeta);
   const root = document.createElement("div");
   document.body.append(root);

@@ -58,11 +58,12 @@ day extraction. A non-date journal-directory filename has no parsed day and
 falls back to the extracted effective filename name. Reading requires no rename
 history, and does not refuse a graph because a file moved outside the app.
 
-**Approved label limitation:** with title format `MM-dd`, 2026-11-02 and
-2027-11-02 can both display `11-02`. They remain distinct day identities,
-openable by their day/path handles. Typing the ambiguous, non-identifying label
-cannot select one. Textual self-opening applies when the displayed name
-identifies the file's claim. It is not a theorem for all journal labels.
+A journal title pattern without a year uses the default `MMM do, yyyy`.
+Tine shows a notice and the Journals settings explain the fallback. The
+configuration and journal files stay as written. A typed `[[11-02]]`
+is an ordinary page reference. A short-year title can still be shared
+across centuries. A day or path handle identifies the file independently
+of its display title.
 
 | Supplied boundary | Required interpretation |
 |---|---|

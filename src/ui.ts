@@ -4,7 +4,7 @@ import type { ShortcutBinding } from "./shortcutBindings";
 import { isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { reportUiFailure, reportUnreadableFiles } from "./uiFailure";
-import { graphMeta, setGraphMeta, bumpGraphEpoch } from "./graphSession";
+import { graphMeta, bumpGraphEpoch } from "./graphSession";
 import { pushToast } from "./toasts";
 import { isMobilePlatform } from "./nativeChrome";
 // Small global UI state: theme, left sidebar, and the quick-switcher modal.
@@ -15,7 +15,7 @@ import type { OwnedOccurrence } from "./refOccurrence";
 import { backend } from "./backend";
 import { setFocusFullscreen } from "./focusFullscreen";
 import { captureBinding, clearOnBindingInvalidated, graphScopedSignal } from "./binding";
-import { bindingOwner, graphOwner, latestOwner, ownedWhen, readOwned, readOwnedResource, writeOwned } from "./owned";
+import { bindingOwner, graphOwner, ownedWhen, readOwned, readOwnedResource } from "./owned";
 // Zoom is route state; these are call-time only, so the ui↔router cycle is safe.
 import { route, scheduleSessionSave, openPageTarget, resolvePageTarget } from "./routerBridge";
 import { beginConflictRefresh, conflictQueue, conflictRefreshCurrent, forgetArrivalNotice, setConflictInventory, trackArrivalNotice } from "./conflictQueue";
@@ -23,7 +23,6 @@ export { conflictQueue, settleArtifactConflict, syncConflicts, setSyncConflicts 
 import { parseBlockPos, type PageFollower, type PageTarget } from "./routeTypes";
 import { PaneContext } from "./paneContext";
 import { exitPaneSelect } from "./paneSelect";
-import { DEFAULT_TITLE_FORMAT, setJournalTitleFormat } from "./journal";
 import { clearDrawerOpener, mobileDrawerMode, captureDrawerOpener, restoreDrawerFocus, type DrawerSide } from "./mobileDrawers";
 import { forgetDeletedFavorite } from "./favorites";
 import { changeGraphSetting } from "./graphPreferences";
@@ -158,38 +157,6 @@ export function changeStartOfWeek(l: number) {
  * keep their format; failed writes roll back with a toast. */
 export function changePreferredFormat(fmt: "md" | "org") {
   changeGraphSetting("preferred_format", fmt, (next) => backend().setPreferredFormat(next), msg("toast-save-page-format-failed"));
-}
-
-const journalTitleFormatScope = {};
-/** Apply the title format to UI state immediately, then start a backend
- * config write. Journal files are never renamed here (master e6f9b6e1ceae);
- * Settings proposes renames for title-named files. Return does not confirm
- * persistence. Failure may roll UI back and toasts. */
-export function changeJournalTitleFormat(fmt: string) {
-  const next = fmt.trim() || DEFAULT_TITLE_FORMAT;
-  const m = graphMeta();
-  if (!m || m.journal_page_title_format === next) return;
-  setGraphMeta({ ...m, journal_page_title_format: next });
-  setJournalTitleFormat(next);
-  bumpGraphEpoch(); // immediate: re-render open journal titles with the new format
-  const owner = latestOwner(journalTitleFormatScope, "title", bindingOwner(), () => graphMeta()?.root === m.root && graphMeta()?.journal_page_title_format === next);
-  // Bump again once config.edn is written so the feed and the rename proposals
-  // reload against the new format rather than racing the write.
-  void writeOwned(owner, backend().setJournalTitleFormat(next, ["rename-page"]))
-    .then((result) => {
-      if (result.kind === "stale") return;
-      setGraphMeta({ ...graphMeta()!, journal_config_diagnostics: result.value });
-      bumpGraphEpoch();
-      void refreshJournalConflicts(); // the queue surfaces any day the new format reveals
-    })
-    .catch((error) => {
-      if (owner()) {
-        setGraphMeta({ ...graphMeta()!, journal_page_title_format: m.journal_page_title_format });
-        setJournalTitleFormat(m.journal_page_title_format);
-        bumpGraphEpoch();
-      }
-      pushToast(msg("ui-ui-could-not-save-journal-title-format", { value1: String(error) }), "error");
-    });
 }
 
 export function journalMigrationSkipMessage(result: import("./types").JournalMigrationResult): string | null {

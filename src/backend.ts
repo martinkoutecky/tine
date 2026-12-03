@@ -36,6 +36,7 @@ import type {
   TemplateDto,
   TrashStats,
   JournalConflict,
+  JournalTitleSetting,
   SyncConflictDiff,
   MergeDecision,
   ConflictInventory,
@@ -575,7 +576,7 @@ class TauriBackend implements Backend {
     return this.call<void>("set_preferred_format", { format });
   }
   setJournalTitleFormat(format: string) {
-    return this.call<string[]>("set_journal_title_format", { format });
+    return this.call<JournalTitleSetting>("set_journal_title_format", { format });
   }
   setDefaultJournalTemplate(name: string | null) {
     return this.call<void>("set_default_journal_template", { name });

@@ -334,7 +334,7 @@ fn parse_number(text: &str) -> Option<f64> {
 }
 
 /// The date rule: `yyyy-mm-dd`, or an 8-digit `yyyymmdd` that is a valid
-/// calendar date in 1900–2100, or a title in `journal_page_title_format` ONLY
+/// calendar date in 1900–2100, or a title in the effective title pattern ONLY
 /// (the title pattern alone, never the file pattern or the default fallback
 /// list `JournalFormat::parse` walks — B6).
 fn classify_day(text: &str, config: &ParseConfig) -> Option<i64> {
@@ -746,6 +746,17 @@ mod tests {
             classify_text("2026_09_04", AtomOrigin::Plain, &config),
             ObservedType::Text
         );
+    }
+
+    #[test]
+    fn property_dates_read_the_default_when_the_authored_title_has_no_year() {
+        let config = tine_config::Config::parse(
+            r#"{:journal/page-title-format "MM-dd" :journal/file-name-format "yyyy_MM_dd"}"#,
+        );
+        let parse = ParseConfig::from_config(&config);
+        assert_eq!(classify_day("Nov 2nd, 2026", &parse), Some(20261102));
+        assert_eq!(classify_day("11-02", &parse), None);
+        assert_eq!(classify_day("2026_11_02", &parse), None);
     }
 
     /// D2 preserves a comma-bearing journal title for date classification.

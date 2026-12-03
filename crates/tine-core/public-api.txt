@@ -919,6 +919,7 @@ pub tine_core::model::GraphMeta::guide_announced: bool
 pub tine_core::model::GraphMeta::journal_config_diagnostics: alloc::vec::Vec<alloc::string::String>
 pub tine_core::model::GraphMeta::journal_file_name_format: alloc::string::String
 pub tine_core::model::GraphMeta::journal_page_title_format: alloc::string::String
+pub tine_core::model::GraphMeta::journal_title_format_missing_year: bool
 pub tine_core::model::GraphMeta::linkable_property_keys: alloc::vec::Vec<alloc::string::String>
 pub tine_core::model::GraphMeta::linked_references_collapsed_threshold: u32
 pub tine_core::model::GraphMeta::logbook_enabled_in_all_blocks: bool
@@ -2458,6 +2459,7 @@ pub tine_core::GraphMeta::guide_announced: bool
 pub tine_core::GraphMeta::journal_config_diagnostics: alloc::vec::Vec<alloc::string::String>
 pub tine_core::GraphMeta::journal_file_name_format: alloc::string::String
 pub tine_core::GraphMeta::journal_page_title_format: alloc::string::String
+pub tine_core::GraphMeta::journal_title_format_missing_year: bool
 pub tine_core::GraphMeta::linkable_property_keys: alloc::vec::Vec<alloc::string::String>
 pub tine_core::GraphMeta::linked_references_collapsed_threshold: u32
 pub tine_core::GraphMeta::logbook_enabled_in_all_blocks: bool

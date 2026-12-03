@@ -324,11 +324,10 @@ fn an_add_to_a_day_is_saved_into_the_file_that_holds_it() {
     assert_eq!(add_to_day(&graph, "2026-11-09"), retitled);
 }
 
-/// With a year-less title format two pages files titled by one full date
-/// share the day; with the winner deleted outside the app, an add to that
-/// day is saved into the other, and the deleted file is not recreated.
+/// When the day's winning file is deleted outside the app, an add goes to
+/// its other claimant and the deleted file stays absent.
 #[test]
-fn an_add_after_a_year_less_day_winner_is_deleted_goes_to_its_twin() {
+fn an_add_after_a_day_winner_is_deleted_goes_to_its_twin() {
     // P and Q, not A and B: the standard graph already holds pages/a.md and
     // pages/b.md, and on a case-folding volume (NTFS, APFS) writing A.md
     // would overwrite a.md under its old spelling (hosted Windows, nightly
@@ -338,7 +337,7 @@ fn an_add_after_a_year_less_day_winner_is_deleted_goes_to_its_twin() {
         &[
             (
                 "logseq/config.edn",
-                "{:file/name-format :triple-lowbar :journal/page-title-format \"MM-dd\"}\n",
+                "{:file/name-format :triple-lowbar :journal/page-title-format \"yy-MM-dd\"}\n",
             ),
             ("pages/P.md", "title:: 2026-11-02\n\n- a\n"),
             ("pages/Q.md", "title:: 2026-11-02\n\n- b\n"),
@@ -357,22 +356,19 @@ fn an_add_after_a_year_less_day_winner_is_deleted_goes_to_its_twin() {
     assert!(!graph.root.join("journals/2026_11_02.md").exists());
 }
 
-/// CM leftovers item 1 (K SPEC §2.1, the year-less label limitation): with a
-/// year-less title format the same date in two years is two days, each with
-/// one file. An add to one day goes by the day, not by its shared label
-/// `11-02`: it lands in that day's file, is not refused as a name two files
-/// claim, and the other year's file is untouched.
+/// An add goes to the requested day when short-year titles are shared by
+/// two centuries.
 #[test]
-fn a_year_less_add_to_a_day_goes_by_the_day_not_its_label() {
-    let other = "journals/2025_11_02.md";
+fn a_short_year_add_to_a_day_goes_by_its_full_date() {
+    let other = "journals/1926_11_02.md";
     let graph = Graph::seeded(
         Default::default(),
         &[
             (
                 "logseq/config.edn",
-                "{:journal/page-title-format \"MM-dd\"}\n",
+                "{:journal/page-title-format \"yy-MM-dd\"}\n",
             ),
-            (other, "- last year\n"),
+            (other, "- another century\n"),
             ("journals/2026_11_02.md", "- this year\n"),
         ],
     );
@@ -385,5 +381,5 @@ fn a_year_less_add_to_a_day_goes_by_the_day_not_its_label() {
             .count(),
         1
     );
-    assert_eq!(disk(&graph, other), "- last year\n");
+    assert_eq!(disk(&graph, other), "- another century\n");
 }

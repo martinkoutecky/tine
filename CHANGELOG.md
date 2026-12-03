@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 ## [Unreleased]
 
 ### Changed
+- Journal title formats without a year use the default `MMM do, yyyy`. Tine shows a notice and explains the fallback in Journals settings.
 - When a rename is busy, Tine says “the rename did not start. Try again in a moment.” In the app, when unsaved changes stop a rename, Tine says “Save or discard them, then try the rename again.”
 - Fold state when loading blocks and applying templates now follows the same property rules as outline import, including fold rows after a final quote and whitespace around a fold value.
 - Block results from a query expression in a Search tab show the block body, with continuation lines joined and property and planning lines omitted, as in a query block's Search view.

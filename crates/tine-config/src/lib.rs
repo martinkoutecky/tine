@@ -39,6 +39,8 @@ pub struct Config {
     /// Visible diagnostics for malformed journal configuration values and
     /// journal date patterns with parts Tine does not support.
     pub journal_config_diagnostics: Vec<String>,
+    /// The authored title pattern omitted a year and the default applies.
+    pub journal_title_format_missing_year: bool,
     /// Configured journal directory, relative to the graph root.
     pub journals_dir: String,
     /// Configured ordinary-page directory, relative to the graph root.
@@ -143,9 +145,8 @@ pub struct Config {
     /// Joda tokens). `None` uses `"yyyy_MM_dd"`. The store compiles a configured
     /// format and uses it to propose names for new journal files.
     pub journal_file_name_format: Option<String>,
-    /// Journal TITLE format: nonempty `:journal/page-title-format`, then legacy
-    /// `:date-formatter`. Missing, malformed or empty strings use the next key,
-    /// then `"MMM do, yyyy"` for `None`; file naming is separate.
+    /// Effective journal title override, from `:journal/page-title-format`
+    /// or legacy `:date-formatter`. `None` uses the default title.
     pub journal_page_title_format: Option<String>,
     /// `:preferred-format` — the format ("Markdown"/"Org") for NEW pages and
     /// journals. Existing files keep their own format (decided per-file by
@@ -266,6 +267,7 @@ impl Default for Config {
             disable_scheduled_and_deadline_query: false,
             scheduled_future_days: None,
             journal_config_diagnostics: Vec::new(),
+            journal_title_format_missing_year: false,
             journals_dir: "journals".into(),
             pages_dir: "pages".into(),
             hidden: Vec::new(),
@@ -343,6 +345,7 @@ impl Config {
             macros: _,
             default_home: _,
             journal_config_diagnostics: _,
+            journal_title_format_missing_year: _,
             // Device, publication, private graph and editing settings.
             default_journal_queries: _,
             disable_scheduled_and_deadline_query: _,
@@ -446,8 +449,9 @@ impl Config {
     }
 
     /// Parse supported EDN keys independently, defaulting missing or malformed
-    /// values. A journal date pattern with parts Tine does not support keeps its
-    /// value and adds a `journal_config_diagnostics` entry (card g4czVA).
+    /// values. A journal title pattern without a year uses the default and
+    /// sets `journal_title_format_missing_year`. For patterns in use,
+    /// unsupported parts add a `journal_config_diagnostics` entry.
     pub fn parse(edn: &str) -> Config {
         Self::parse_settings(tine_base::edn::config_entries(edn))
     }
@@ -565,6 +569,11 @@ impl Config {
                     .string(key)
                     .filter(|s| !s.is_empty())
                     .map(|v| (key, v))
+            })
+            .filter(|(_, pattern)| {
+                cfg.journal_title_format_missing_year =
+                    !crate::date::Format::compile(pattern).has_year();
+                !cfg.journal_title_format_missing_year
             });
         for (key, pattern) in [
             file_format
@@ -970,6 +979,43 @@ mod tests {
             title.default_journal_queries[0].title.as_deref(),
             Some("Count 2")
         );
+    }
+
+    #[test]
+    fn configured_journal_title_without_a_year_uses_the_default() {
+        use crate::date::{JournalDate, DEFAULT_TITLE_FORMAT};
+        for source in [
+            r#"{:journal/page-title-format "MM-dd"}"#,
+            r#"{:date-formatter "dd MMM"}"#,
+            r#"{:journal/page-title-format "MM-dd-ww" :date-formatter "yyyy-MM-dd"}"#,
+            r#"{:journal/page-title-format " "}"#,
+        ] {
+            let config = Config::parse(source);
+            let format = config.journal_format();
+            assert_eq!(format.title_format(), DEFAULT_TITLE_FORMAT, "{source}");
+            assert!(config.journal_title_format_missing_year, "{source}");
+            assert!(config.journal_config_diagnostics.is_empty(), "{source}");
+            let day = JournalDate {
+                year: 2026,
+                month: 11,
+                day: 2,
+            };
+            assert_eq!(format.title(day), "Nov 2nd, 2026");
+            assert_eq!(format.parse("Nov 2nd, 2026"), Some(day));
+            assert!(!format.absent_link_is_journal("11-02"));
+        }
+        for (source, expected) in [
+            (r#"{:journal/page-title-format "yy-MM-dd"}"#, "yy-MM-dd"),
+            (
+                r#"{:journal/page-title-format "yyyy-MM-dd" :date-formatter "MM-dd"}"#,
+                "yyyy-MM-dd",
+            ),
+            (r#"{:journal/page-title-format ""}"#, DEFAULT_TITLE_FORMAT),
+        ] {
+            let config = Config::parse(source);
+            assert_eq!(config.journal_format().title_format(), expected);
+            assert!(!config.journal_title_format_missing_year, "{source}");
+        }
     }
 
     /// Card g4czVA: an unsupported journal pattern part is a visible

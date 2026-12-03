@@ -238,6 +238,10 @@ pub struct Format {
 /// cannot make an absent-day lookup allocate or stat exponentially many names.
 pub const WIDTH_RENDERINGS_MAX: usize = 16;
 impl Format {
+    pub(crate) fn has_year(&self) -> bool {
+        self.toks.iter().any(|token| matches!(token, Tok::Year(_)))
+    }
+
     pub fn compile(pat: &str) -> Format {
         let b: Vec<char> = pat.chars().collect();
         let starts = |i: usize, s: &str| -> bool {
@@ -678,10 +682,8 @@ impl JournalFormat {
     }
 
     /// A spelling that names `d` itself: the first of [`Self::spellings`]
-    /// that [`Self::parse`] reads back as `d`. A title format without a year
-    /// (`MM-dd`) renders a label that names no day (CM SPEC §2.1, the
-    /// approved label limitation), so a lookup of a known day goes by this
-    /// spelling, never by its title. The title only when no spelling reads
+    /// that [`Self::parse`] reads back as `d`. A short year may read back
+    /// as a different century. The title only when no spelling reads
     /// back (a format that misreads every fallback). O(parse list).
     pub fn identifying_spelling(&self, d: JournalDate) -> String {
         (self.spellings(d).into_iter())

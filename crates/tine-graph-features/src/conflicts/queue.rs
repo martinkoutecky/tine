@@ -41,8 +41,8 @@ fn journal_objects(store: &Store, bad: &mut Unreadable) -> io::Result<Vec<Confli
                     .map_err(|error| io::Error::other(format!("{error:?}")))?,
             ),
         };
-        // By the day, never its title: a year-less title is a label several
-        // days share, which names none of them (CM SPEC §2.1).
+        // Resolve an identifying spelling of the day. A short-year title
+        // can read back as a different century.
         if let tine_names::Resolved::Existing { id, others, .. } = view.resolve(&day_name, true) {
             if std::iter::once(&id)
                 .chain(&others)

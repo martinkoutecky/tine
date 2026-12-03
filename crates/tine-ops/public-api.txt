@@ -44,6 +44,9 @@ pub fn tine_ops::config::FavoritesAfter::fmt(&self, &mut core::fmt::Formatter<'_
 impl core::marker::StructuralPartialEq for tine_ops::config::FavoritesAfter
 impl serde_core::ser::Serialize for tine_ops::config::FavoritesAfter
 pub fn tine_ops::config::FavoritesAfter::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub struct tine_ops::config::JournalTitleSetting
+impl serde_core::ser::Serialize for tine_ops::config::JournalTitleSetting
+pub fn tine_ops::config::JournalTitleSetting::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 pub fn tine_ops::config::set_default_home_page(&tine_store::store::Store, core::option::Option<&str>) -> std::io::error::Result<()>
 pub fn tine_ops::config::set_default_journal_template(&tine_store::store::Store, core::option::Option<&str>) -> std::io::error::Result<()>
 pub fn tine_ops::config::set_doc_mode_enter_for_new_block(&tine_store::store::Store, bool) -> std::io::error::Result<()>
@@ -57,7 +60,7 @@ pub fn tine_ops::config::set_preferred_workflow(&tine_store::store::Store, &str)
 pub fn tine_ops::config::set_show_brackets(&tine_store::store::Store, bool) -> std::io::error::Result<()>
 pub fn tine_ops::config::set_start_of_week(&tine_store::store::Store, u32) -> std::io::error::Result<()>
 pub fn tine_ops::config::set_timetracking_enabled(&tine_store::store::Store, bool) -> std::io::error::Result<()>
-pub fn tine_ops::config::store_journal_page_title_format(&tine_store::store::Store, &str) -> std::io::error::Result<alloc::vec::Vec<alloc::string::String>>
+pub fn tine_ops::config::store_journal_page_title_format(&tine_store::store::Store, &str) -> std::io::error::Result<tine_ops::config::JournalTitleSetting>
 pub mod tine_ops::custom_css
 pub fn tine_ops::custom_css::ensure_custom_css(&tine_store::store::Store) -> std::io::error::Result<std::path::PathBuf>
 pub fn tine_ops::custom_css::read_graph_stylesheet(&tine_store::store::Store) -> std::io::error::Result<(alloc::string::String, core::option::Option<tine_store::store::FileRev>)>

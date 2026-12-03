@@ -1,7 +1,8 @@
 // og-G2 row #52 (master cdd0eda4b317, Harvest D): ported outcome tests (node pool).
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { bumpGraphEpoch, setGraphMeta } from "./graphSession";
-import { changeJournalTitleFormat, setGraphTransitioning } from "./ui";
+import { bumpGraphEpoch, graphEpoch, setGraphMeta } from "./graphSession";
+import { changeJournalTitleFormat } from "./graph";
+import { setGraphTransitioning } from "./ui";
 import { invalidateBinding } from "./binding";
 import { capturePluginGraphOwner, isPluginGraphOwnerCurrent } from "./plugins/ownership";
 import { backend } from "./backend";
@@ -15,12 +16,16 @@ afterEach(() => {
 });
 
 describe("O4 plugin owner survives a render-epoch repaint (master ownership.test.ts / manager.test.ts)", () => {
-  it("a display-only epoch bump (journal title format change) keeps the owner current", () => {
+  it("a display-only epoch bump (journal title format change) keeps the owner current", async () => {
     setGraphMeta({ root: "/graph-a", journal_page_title_format: "MMM do, yyyy" } as never);
-    vi.spyOn(backend(), "setJournalTitleFormat").mockImplementation(() => new Promise(() => {}) as never);
+    vi.spyOn(backend(), "setJournalTitleFormat").mockResolvedValue({
+      journal_page_title_format: "yyyy-MM-dd", journal_title_format_missing_year: false, journal_config_diagnostics: [],
+    });
     const owner = capturePluginGraphOwner()!;
     expect(isPluginGraphOwnerCurrent(owner)).toBe(true);
-    changeJournalTitleFormat("yyyy-MM-dd");
+    const before = graphEpoch();
+    await changeJournalTitleFormat("yyyy-MM-dd");
+    expect(graphEpoch()).toBeGreaterThan(before);
     expect(isPluginGraphOwnerCurrent(owner)).toBe(true);
   });
   it("a bare bumpGraphEpoch (as master's test) keeps the owner current", () => {

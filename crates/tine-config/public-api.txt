@@ -154,6 +154,7 @@ pub tine_config::Config::ignored_page_references_keywords: alloc::vec::Vec<alloc
 pub tine_config::Config::journal_config_diagnostics: alloc::vec::Vec<alloc::string::String>
 pub tine_config::Config::journal_file_name_format: core::option::Option<alloc::string::String>
 pub tine_config::Config::journal_page_title_format: core::option::Option<alloc::string::String>
+pub tine_config::Config::journal_title_format_missing_year: bool
 pub tine_config::Config::journals_dir: alloc::string::String
 pub tine_config::Config::linked_references_collapsed_threshold: u32
 pub tine_config::Config::logbook: tine_config::LogbookSettings

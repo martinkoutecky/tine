@@ -22,6 +22,11 @@ the oracle for behaviour; the mechanism here is develop's.
   before activation, refreshes it on every show, and accepts live config
   publications only for that binding generation. Its scratch document remains
   separate and never becomes a graph writer.
+- **Journal titles.** The config reader uses the default title pattern when
+  the authored title pattern has no year. Graph metadata carries the effective
+  pattern and the notice. A Settings write returns the same answer and the
+  window applies it through `applyConfigDerivedState` if its graph binding and
+  config publication still apply.
 - **Door (I-1).** Every settings write goes through
   `tine_ops::config::update`: a known store read problem returns
   the typed config failure without another file read. A writable attempt uses

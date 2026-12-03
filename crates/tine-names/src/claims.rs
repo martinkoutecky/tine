@@ -45,15 +45,9 @@ pub struct ClaimLookup<'a> {
 
 impl ClaimLookup<'_> {
     /// Whether `entry`, a claimant of [`Self::name`], holds the name looked
-    /// up. A spelling that parses to a day is held only by that day's files
-    /// (model r6 O3: "a journal holds every accepted spelling of its day"):
-    /// a title format without a year (`MM-dd`) gives two days one title, and
-    /// they remain distinct days (cm-cut6k SPEC §2.1), so the title's other
-    /// files do not hold it. A name that is no day (the shared label `10-26`
-    /// itself) asked as a page is the ordinary page of that name: "typing the
-    /// ambiguous, non-identifying label cannot select" a day (SPEC §2.1), so
-    /// no day's file holds it. Asked as a journal (the app's title handle) it
-    /// keeps every claimant of the name. O(1) per claimant.
+    /// up. A date spelling is held by its day's files, even when multiple
+    /// days have the same title. Other names match the requested page kind.
+    /// O(1) per claimant.
     pub fn holds(&self, entry: &PageEntry) -> bool {
         match self.day {
             Some(day) => entry.date_key == Some(day),
