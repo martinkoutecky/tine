@@ -6,7 +6,7 @@ import { BlockList } from "./BlockList";
 import { t, msg } from "../i18n";
 import { reportUiFailure } from "../uiFailure";
 import { For, Show, batch, createEffect, createMemo, createSignal, onCleanup, onMount, untrack, useContext, type JSX } from "solid-js";
-import { admitRead, mainPages, pageByName, loadFeed, appendFeed, emptyPage, withToday, toLoadablePage, loadRoutedPage, setFeedExtender, formatForBlock, pageAliasNames, readPageProperties, readPageProperty, setPageProperty, appendToTodayJournal, ensureEmptyBlock, insertEmptyChildBlock, promotePagePreamble, beginPageHeaderEdit, pageHeaderProperties, isBlockMoving, isDirty, isSaving, installPageIdentityNavigation, rekeyPageIdentityByPath, followPageIdentity, type FeedPage, node as docNode, feedNames, isLoaded, loadedPage, pinPageWhileDrafting } from "../document";
+import { admitRead, mainPages, pageByName, loadFeed, appendFeed, withToday, toLoadablePage, loadRoutedPage, setFeedExtender, formatForBlock, pageAliasNames, readPageProperties, readPageProperty, setPageProperty, appendToTodayJournal, ensureEmptyBlock, insertEmptyChildBlock, promotePagePreamble, beginPageHeaderEdit, pageHeaderProperties, isBlockMoving, isDirty, isSaving, installPageIdentityNavigation, rekeyPageIdentityByPath, followPageIdentity, type FeedPage, node as docNode, feedNames, isLoaded, loadedPage, pinPageWhileDrafting } from "../document";
 import {
   resolveRouteBlock, sameRoute, pageTargetFromFeedPage, pageTargetFromRoute, pageTargetMatchesLoaded,
   type PaneRouter, rewritePageTargetAcrossPanes, current as currentRouter, linkAuxClick, linkMouseDown, open,
@@ -21,7 +21,7 @@ import { QuickShareAll } from "./QuickShareAll";
 import { graphEpoch, graphMeta } from "../graphSession";
 import { graphConfigUnreadable } from "../graphConfig";
 import { changed } from "../changeKeys";
-import { PageLoadError, createPinnedPathRecovery, refusedPageOpen, routeAdoptsRead, type PinnedPathRefusal } from "./pageLoadRecovery";
+import { PageLoadError, createPinnedPathRecovery, pageForMissingTarget, refusedPageOpen, routeAdoptsRead, type PinnedPathRefusal } from "./pageLoadRecovery";
 import { EXPORTS_MARKER, JOURNAL_SECTIONS_MARKER, hasMarker } from "../tineKeys";
 import { captureBinding, clearOnBindingInvalidated, graphScopedSignal } from "../binding";
 import { createTagTableAvailabilityResource, createTagTableResource } from "../tagTable";
@@ -584,7 +584,9 @@ export function PageView(): JSX.Element {
               pathRefusal = dto ? "mismatch" : "missing";
               throw new Error("The selected physical page is no longer available at that path.");
             }
-            const refusal = loadRoutedPage(dto ? toLoadablePage(dto, dto.name) : emptyPage(r.name, r.pageKind));
+            const page = dto ? toLoadablePage(dto, dto.name) : pageForMissingTarget(r);
+            if (!page) return;
+            const refusal = loadRoutedPage(page);
             if (refusal) {
               // Ending the feed edit can leave its host close in flight: retry through the same gate (GH #863).
               cancelRetry = whenPageReplaceable(refusal.page, retryKey, () => { if (owned()) setLoadRetry(v => v + 1); });

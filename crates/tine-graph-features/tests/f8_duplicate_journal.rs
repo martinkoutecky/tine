@@ -782,48 +782,6 @@ fn the_duplicate_day_keeper_is_the_file_the_day_opens() {
     let _ = fs::remove_dir_all(&root);
 }
 
-/// CM leftovers item 1 (K SPEC §2.1, approved label limitation): under a
-/// year-less title format (`MM-dd`) the label `11-02` names no day, so the
-/// duplicate days of 2026-11-02 are found by the day, never by that label. A
-/// file of another year (`pages/2027-11-02.md`, also displayed `11-02`) and
-/// an earlier year's journal neither hide the conflict nor take the keeper.
-#[test]
-fn a_year_less_duplicate_day_is_queued_by_its_day_not_its_label() {
-    let _integration_guard = crate::integration_lock();
-    let root = crate::test_support::fresh_dir("tine-f8dj-year-less-");
-    for dir in ["pages", "journals", "logseq"] {
-        fs::create_dir_all(root.join(dir)).unwrap();
-    }
-    fs::write(
-        root.join("logseq/config.edn"),
-        "{:journal/page-title-format \"MM-dd\"}\n",
-    )
-    .unwrap();
-    fs::write(root.join("journals/2025_11_02.md"), "- last year\n").unwrap();
-    fs::write(root.join("journals/2026_11_02.md"), "- stray\n").unwrap();
-    fs::write(root.join("journals/2026-11-02.md"), "- keeper\n").unwrap();
-    fs::write(root.join("pages/2027-11-02.md"), "- next year\n").unwrap();
-    let store = open(&root);
-    store.whole_graph().unwrap();
-    let queue = conflicts::conflict_inventory(&store).unwrap().queue;
-    let object = day(&queue).expect("the 2026 duplicate day is queued");
-    assert_eq!(object.page_path, "journals/2026-11-02.md");
-    let days = tine_graph_features::journals::journal_conflicts(&store).unwrap();
-    assert_eq!(days.len(), 1, "{days:?}");
-    let canonical: Vec<_> = (days[0].files.iter())
-        .map(|file| (file.path.as_str(), file.canonical))
-        .collect();
-    assert_eq!(
-        canonical,
-        [
-            ("journals/2026-11-02.md", true),
-            ("journals/2026_11_02.md", false)
-        ],
-        "the claimant order's owner (unsigned UTF-8 paths) is the keeper"
-    );
-    let _ = fs::remove_dir_all(&root);
-}
-
 /// CM leftovers item 2 (CM-DAYFILE, K SPEC §2.1): a pages-directory file
 /// that is a day is labelled a journal wherever conflict data names its
 /// kind, as the store names it: the page handed back by a revert (and a

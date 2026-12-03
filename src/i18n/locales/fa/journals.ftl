@@ -3,6 +3,7 @@ journal-sections-explanation = این صفحه تعیین می‌کند چه چ�
 journal-sections-create-failed = صفحهٔ «{ $page }» ساخته نشد: { $error }
 journal-sections-ambiguous = چند صفحه با tine.journal-sections مشخص شده‌اند؛ از «{ $page }» استفاده می‌شود. موارد دیگر: { $others }.
 journal-config-diagnostic = config.edn: { $message }
+journal-title-format-missing-year = قالب عنوان روزنوشت در config.edn سال ندارد. Tine از { $format } استفاده می‌کند.
 journal-query-error = { $title }: { $error }
 journal-query-untitled = پرس‌وجو
 journal-agenda-title = زمان‌بندی‌شده و مهلت‌دار

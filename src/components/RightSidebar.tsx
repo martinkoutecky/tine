@@ -25,7 +25,8 @@ import { EmojiText } from "../render/emoji";
 import { pageIcon } from "../pageIconBatch";
 import { PageIcon } from "./PageIcon";
 import { backend } from "../backend";
-import { admitRead, emptyPage, ensurePageLoaded, pageByName, pageAliasNames, pageLoadRefusalMessage, resolveBlockRef, settleBlockRef, whenPageReplaceable, formatForBlock, blockRef, blockPositionRef, node as docNode } from "../document";
+import { admitRead, ensurePageLoaded, pageByName, pageAliasNames, pageLoadRefusalMessage, resolveBlockRef, settleBlockRef, whenPageReplaceable, formatForBlock, blockRef, blockPositionRef, node as docNode } from "../document";
+import { obsoleteJournalName, pageForMissingTarget } from "./pageLoadRecovery";
 import { Block, OutlineScopeContext, SurfaceContext } from "./Block";
 import { TaggedPages } from "./TaggedPages";
 import { AliasGroupHeader } from "./AliasGroup";
@@ -252,21 +253,29 @@ function useEnsurePage(
   const [loadError, setLoadError] = createSignal<string | null>(null);
   const [retry, setRetry] = createSignal(0);
   const [acceptedTarget, setAcceptedTarget] = createSignal<PageTarget>();
+  const obsoletePlaceholder = (target: PageTarget, loaded: NonNullable<ReturnType<typeof pageByName>>) =>
+    !loaded.id && obsoleteJournalName(target);
+  const target = (): PageTarget => ({ name: name(), pageKind: kind(), path: path() });
+  const page = () => {
+    const accepted = acceptedTarget();
+    const loaded = pageByName(name());
+    return accepted && loaded && pageTargetMatchesLoaded(accepted, loaded) && !obsoletePlaceholder(accepted, loaded)
+      ? loaded : undefined;
+  };
   createEffect(() => {
     if (!enabled()) return;
     retry();
     setLoadError(null);
     const epoch = graphEpoch();
-    const n = name();
-    const k = kind();
-    const p = path();
+    const selection = target();
+    const { name: n, pageKind: k, path: p } = selection;
     // Sample the slot on each ownership change. Slot displacement alone must
     // only update the body, or two expanded cards can load over each other.
     const loaded = untrack(() => pageByName(n));
-    const target = { name: n, pageKind: k, path: p };
-    const matches = () => pageTargetMatchesLoaded(target, loaded) && (!followInventory || !!p || !absentLinkIsJournal(n));
+    const matches = () => pageTargetMatchesLoaded(selection, loaded) && !!loaded && !obsoletePlaceholder(selection, loaded)
+      && (!followInventory || !!p || !absentLinkIsJournal(n));
     if (n && (followInventory && !p ? matches() : untrack(matches))) {
-      setAcceptedTarget(target);
+      setAcceptedTarget(selection);
     } else if (n) {
       setAcceptedTarget(undefined);
       let active = true;
@@ -276,15 +285,13 @@ function useEnsurePage(
           // Drop a load that resolved after a graph switch — otherwise it would
           // insert an old-graph page into the new graph's working set.
           if (!active || epoch !== graphEpoch()) return;
-          // Like the main pane, a name with no file is an editable empty page.
-          // An exact file path that disappeared must not become a new page.
-          const pageDto = dto ?? (!p ? emptyPage(n, k) : null);
+          const pageDto = dto ?? pageForMissingTarget(selection);
           if (pageDto) {
             const refusal = ensurePageLoaded(pageDto);
             if (!refusal) {
               const accepted = { name: pageDto.name, pageKind: pageDto.kind, path: p ?? dto?.id };
               setAcceptedTarget(accepted);
-              if (!p && dto && (dto.name !== n || dto.kind !== k || !pageTargetMatchesLoaded(target, dto))) {
+              if (!p && dto && (dto.name !== n || dto.kind !== k || !pageTargetMatchesLoaded(selection, dto))) {
                 followPagesInNavigation(page => !page.path && page.name === n && page.pageKind === k
                   ? accepted : null);
               }
@@ -299,7 +306,7 @@ function useEnsurePage(
         });
     }
   });
-  return { loadError, acceptedTarget };
+  return { page, loadError };
 }
 
 function SidebarItemView(props: {
@@ -424,19 +431,13 @@ function PageItem(props: {
   onClose: () => void;
   row: Row;
 }): JSX.Element {
-  const { loadError, acceptedTarget } = useEnsurePage(
+  const { page, loadError } = useEnsurePage(
     () => props.item.name,
     () => props.item.pageKind,
     () => props.item.path,
     () => !props.collapsed,
     true,
   );
-  const target = () => ({ name: props.item.name, pageKind: props.item.pageKind, path: props.item.path });
-  const page = () => {
-    const accepted = acceptedTarget();
-    const loaded = pageByName(props.item.name);
-    return accepted && pageTargetMatchesLoaded(accepted, loaded) ? loaded : undefined;
-  };
   const bodyId = `rs-item-body-${createUniqueId()}`;
   return (
     <div class="rs-item" data-sidebar-surface={props.surfaceKey} data-row-index={props.row.index} classList={{ collapsed: props.collapsed, "row-drop-before": props.row.before(), "row-drop-after": props.row.after() }}>
@@ -449,8 +450,8 @@ function PageItem(props: {
           // The shift destination (right sidebar) is meaningless for a title
           // already IN the sidebar, so it keeps the ordinary navigation.
           const where = whereOf(e);
-          openAt(target(), where === "sidebar" ? "here" : where);
-        }} onAuxClick={(e) => linkAuxClick(e, () => openAt(target(), "background"))}>
+          openAt(props.item, where === "sidebar" ? "here" : where);
+        }} onAuxClick={(e) => linkAuxClick(e, () => openAt(props.item, "background"))}>
           <Show when={pageIcon(props.item.name)}>{icon => <><PageIcon value={icon()} name={props.item.name} />{" "}</>}</Show><EmojiText text={props.item.name} />
         </a>
         <ItemActions index={props.row.index} surfaceKey={props.surfaceKey} page={props.item} collapsed={props.collapsed} onClose={props.onClose} />
@@ -495,7 +496,7 @@ function BlockItem(props: {
   onClose: () => void;
   row: Row;
 }): JSX.Element {
-  const { loadError } = useEnsurePage(
+  const { page, loadError } = useEnsurePage(
     () => props.item.page,
     () => props.item.pageKind,
     () => props.item.path,
@@ -504,23 +505,19 @@ function BlockItem(props: {
   // Resolve the durable sidebar identity back to the current live store node so
   // edits stay propagated even while its store key is still transient.
   const node = () => {
-    const id = resolveBlockRef(props.item, { navigation: true });
+    const id = page() && resolveBlockRef(props.item, { navigation: true });
     return id ? docNode(id) : undefined;
   };
   // A restored item names its ID-less block by position (navigation never writes an
   // `id::`); once its page loads, swap the position for the block's live key.
   createEffect(() => {
     const item = props.item;
-    if (!item.blockPos) return;
+    if (!item.blockPos || !page()) return;
     const settled = settleBlockRef(item);
     if (!settled || settled.blockPos) return;
     const { blockPos: _drop, ...rest } = item;
     replaceSidebarBlock(item as SidebarBlock, { ...rest, kind: "block", uuid: settled.uuid } as SidebarBlock);
   });
-  const pageLoaded = () => {
-    const loaded = pageByName(props.item.page);
-    return !!loaded && (!props.item.path || loaded.id === props.item.path);
-  };
   const title = () => {
     const n = node();
     return n?.page ?? props.item.page;
@@ -582,7 +579,7 @@ function BlockItem(props: {
           when={node()}
           fallback={
             <Show
-              when={pageLoaded()}
+              when={page()}
               fallback={<div id={bodyId} class="rs-item-body rs-item-loading">{loadError() ?? ""}</div>}
             >
               <div id={bodyId} class="rs-item-body rs-item-missing">{t("right-sidebar-this-block-is-no-longer-available")}</div>

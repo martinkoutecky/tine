@@ -16,7 +16,8 @@ import { primeQuickShareGate, quickShareOffered } from "../quickShareGate";
 import { JournalFilenamePanel } from "./JournalFilenamePanel";
 import { ConflictFileRow } from "./JournalConflictFileRow";
 import { AnnotationVisibilitySettings } from "./AnnotationVisibilitySettings";
-import { settingsOpen, closeSettings, settingsTabRequest, clearSettingsTabRequest, workflow, changeWorkflow, timetrackingEnabled, changeTimetrackingEnabled, showBrackets, changeShowBrackets, changePreferredFormat, changeJournalTitleFormat, shortcutOverrides, setShortcutOverride, resetShortcutOverride, accentColor, changeAccent, wideMode, toggleWideMode, documentMode, toggleDocumentMode, docModeEnterForNewBlock, changeDocModeEnterForNewBlock, logicalOutdenting, changeLogicalOutdenting, typographyMode, setTypographyMode, autoPairing, setAutoPairing, dimInFocus, setDimInFocus, changeStartOfWeek, carryKeepsContext, setCarryKeepsContext, carryHeader, setCarryHeader, carryDays, setCarryDays, showCarryButtons, setShowCarryButtons, agendaDaysBack, setAgendaDaysBack, agendaDaysAhead, setAgendaDaysAhead, journalConflicts, refreshJournalConflicts, refreshSyncConflicts, type SettingsTabId } from "../ui";
+import { settingsOpen, closeSettings, settingsTabRequest, clearSettingsTabRequest, workflow, changeWorkflow, timetrackingEnabled, changeTimetrackingEnabled, showBrackets, changeShowBrackets, changePreferredFormat, shortcutOverrides, setShortcutOverride, resetShortcutOverride, accentColor, changeAccent, wideMode, toggleWideMode, documentMode, toggleDocumentMode, docModeEnterForNewBlock, changeDocModeEnterForNewBlock, logicalOutdenting, changeLogicalOutdenting, typographyMode, setTypographyMode, autoPairing, setAutoPairing, dimInFocus, setDimInFocus, changeStartOfWeek, carryKeepsContext, setCarryKeepsContext, carryHeader, setCarryHeader, carryDays, setCarryDays, showCarryButtons, setShowCarryButtons, agendaDaysBack, setAgendaDaysBack, agendaDaysAhead, setAgendaDaysAhead, journalConflicts, refreshJournalConflicts, refreshSyncConflicts, type SettingsTabId } from "../ui";
+import { changeJournalTitleFormat } from "../graph";
 import { pendingConflictCount } from "../liveConflicts";
 import { graphMeta } from "../graphSession";
 import { changedAny } from "../changeKeys";
@@ -92,7 +93,7 @@ import { StyleKnobsSettings } from "./StyleKnobsSettings";
 import { backend, isTauri, type BackupInfo } from "../backend";
 import { restoreBackupFromSettings } from "../backupRestore";
 import type { JournalFile } from "../types";
-import { DEFAULT_TITLE_FORMAT, formatJournal, appNow } from "../journal";
+import { formatJournal, appNow } from "../journal";
 import {
   launcherRankingEnabled,
   pinyinMatchingEnabled,
@@ -707,13 +708,22 @@ function AppearanceTab(props: { search: string }): JSX.Element {
  *  one of the presets, so a hand-edited config.edn round-trips. */
 function DateFormatSelect(): JSX.Element {
   const today = appNow();
-  const current = () => graphMeta()?.journal_page_title_format || DEFAULT_TITLE_FORMAT;
-  const options = () => [current(), ...JOURNAL_TITLE_FORMATS.filter((format) => format !== current())];
+  const current = () => graphMeta()?.journal_page_title_format;
+  const options = () => {
+    const format = current();
+    return format === undefined ? JOURNAL_TITLE_FORMATS : [format, ...JOURNAL_TITLE_FORMATS.filter((preset) => preset !== format)];
+  };
   return (
     <select
       class="settings-select"
       value={current()}
-      onChange={(e) => changeJournalTitleFormat(e.currentTarget.value)}
+      onChange={(e) => {
+        const format = e.currentTarget.value;
+        const effective = current();
+        if (effective === undefined) return;
+        e.currentTarget.value = effective;
+        void changeJournalTitleFormat(format);
+      }}
     >
       <For each={options()}>
         {(fmt) => <option value={fmt}>{`${fmt}  —  ${formatJournal(today, fmt)}`}</option>}
@@ -938,6 +948,9 @@ function JournalsTab(props: { search: string }): JSX.Element {
         }
       >
         <DateFormatSelect />
+        <Show when={graphMeta()?.journal_title_format_missing_year && graphMeta()?.journal_page_title_format}>
+          {(format) => <div class="config-diagnostic" role="status">{t("journal-title-format-missing-year", { format: format() })}</div>}
+        </Show>
         <For each={graphMeta()?.journal_config_diagnostics ?? []}>
           {(message) => <div class="config-diagnostic" role="status">{t("journal-config-diagnostic", { message })}</div>}
         </For>

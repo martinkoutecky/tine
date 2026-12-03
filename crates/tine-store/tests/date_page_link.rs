@@ -115,14 +115,8 @@ fn day_opens(root: &std::path::Path, names: &[&str]) -> Vec<(String, String, Str
     out
 }
 
-/// Model r6 O3 ("a journal holds every accepted spelling of its day") and
-/// cm-cut6k SPEC §2.1: with title format `MM-dd`, two days may display the
-/// same label, "they remain distinct day identities", and `Dates.parse`
-/// "must not substitute an ambiguous rendered title for the day". So a
-/// spelling that parses to a day is held only by that day's journal, not by
-/// every journal sharing its rendered title; the ambiguous label `10-26`
-/// itself (which parses to no day) keeps its title lookup. A format with a
-/// year is unchanged, and two files of one day stay twins in path order.
+/// A date spelling opens its day's journal, even when the authored title
+/// pattern has no year. Two files of one day stay twins in path order.
 #[test]
 fn a_full_day_spelling_is_held_only_by_that_days_journal() {
     let _guard = super::integration_lock();
@@ -138,24 +132,20 @@ fn a_full_day_spelling_is_held_only_by_that_days_journal() {
         temp
     };
     let row = |name: &str, opens: &str| (name.to_owned(), opens.to_owned(), opens.to_owned());
-    let ambiguous = graph(
+    let fallback = graph(
         "{:journal/page-title-format \"MM-dd\"}\n",
         &["2025_10_26.md", "2026_10_26.md"],
     );
     assert_eq!(
         day_opens(
-            ambiguous.path(),
-            &["2026-10-26", "2025_10_26", "2027-10-26", "10-26"]
+            fallback.path(),
+            &["Oct 26th, 2026", "2025_10_26", "2027-10-26", "10-26"]
         ),
         [
-            row("2026-10-26", "journals/2026_10_26.md"),
+            row("Oct 26th, 2026", "journals/2026_10_26.md"),
             row("2025_10_26", "journals/2025_10_26.md"),
             row("2027-10-26", "absent"),
-            (
-                "10-26".to_owned(),
-                "journals/2025_10_26.md".to_owned(),
-                "journals/2025_10_26.md+journals/2026_10_26.md".to_owned()
-            ),
+            row("10-26", "absent"),
         ]
     );
     let with_year = graph(

@@ -40,7 +40,7 @@ fn tql(source: &str) -> Query {
 /// OG's dropped clause, for every marker the document model knows.
 #[test]
 fn explicit_task_forms_are_not_ogs_dropped_clause() {
-    for marker in crate::doc::MARKERS {
+    for marker in tine_text::MARKERS {
         let filter = og(&format!("(task {marker})")).0.filter;
         assert_eq!(
             filter,

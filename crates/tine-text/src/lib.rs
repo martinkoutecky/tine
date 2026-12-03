@@ -20,6 +20,24 @@ pub use block::{BlockText, Positions};
 
 use std::ops::Range;
 
+/// Task-marker words recognized by the block reader, in query vocabulary order.
+pub const MARKERS: &[&str] = &[
+    "TODO",
+    "DOING",
+    "DONE",
+    "NOW",
+    "LATER",
+    "WAITING",
+    "WAIT",
+    "CANCELED",
+    "CANCELLED",
+    "STARTED",
+    "IN-PROGRESS",
+];
+
+/// Finished task markers omitted from the open-tasks query and carry-over.
+pub const DONE_MARKERS: &[&str] = &["DONE", "CANCELED", "CANCELLED"];
+
 /// Which outline grammar the page is read with.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Format {

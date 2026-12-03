@@ -1336,6 +1336,7 @@ export interface MessageArgs {
   "journal-sections-explanation": {};
   "journal-slash-thatday-is-only-available-on-journal-pages": {};
   "journal-slash-the-date-was-not-inserted-because-the-graph": {};
+  "journal-title-format-missing-year": { "format": string | number };
   "journals-prose-in-progress": { "count": string | number };
   "journals-prose-task-summary": { "progress": string | number; "tasks": string | number };
   "journals-prose-tasks-today": { "count": number };

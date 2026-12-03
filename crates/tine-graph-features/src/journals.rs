@@ -727,9 +727,8 @@ pub fn journal_conflicts(store: &Store) -> io::Result<Vec<JournalConflict>> {
         .collect())
 }
 
-/// [`journal_conflicts`], each with a spelling that names its day: under a
-/// year-less title format the title is a label of several days (CM SPEC §2.1),
-/// so a caller asking the store about the day uses this spelling.
+/// [`journal_conflicts`], each with a spelling that names its day even when
+/// a short-year title is shared across centuries.
 pub(crate) fn journal_conflict_days(store: &Store) -> io::Result<Vec<(String, JournalConflict)>> {
     let (files, _) = listing(store)?;
     let fmt = format(store);
@@ -757,14 +756,11 @@ pub(crate) fn journal_conflict_days(store: &Store) -> io::Result<Vec<(String, Jo
         }
         let date = JournalDate::from_ordinal(day.0);
         let title = fmt.title(date);
-        // The file the day opens, asked by a spelling that names the day (a
-        // year-less title names none). A read error here only loses the ranking
-        // (recovery, not refusal): the listing order below still names a keeper.
+        let spelling = fmt.identifying_spelling(date);
+        // A read error only loses the ranking. The listing order below still
+        // names a keeper.
         let opened = store
-            .page_named(
-                &fmt.identifying_spelling(date),
-                tine_names::PageKind::Journal,
-            )
+            .page_named(&spelling, tine_names::PageKind::Journal)
             .ok()
             .flatten()
             .map(|read| read.id.as_str().to_owned());
@@ -786,7 +782,7 @@ pub(crate) fn journal_conflict_days(store: &Store) -> io::Result<Vec<(String, Jo
             file.canonical = opened.as_deref().map_or(i == 0, |path| path == file.path);
         }
         conflicts.push((
-            fmt.identifying_spelling(date),
+            spelling,
             JournalConflict {
                 title,
                 files: journal_files,

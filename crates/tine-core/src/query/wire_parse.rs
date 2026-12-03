@@ -118,7 +118,7 @@ pub fn bind_current_page<'a>(text: &'a str, page: &str) -> std::borrow::Cow<'a, 
 /// Tine evaluates them the same way and says so on the query, with one-click
 /// rewrites to explicit forms. Every rewrite is a complete query the caller
 /// saves through the ordinary print-and-write path; the marker lists come from
-/// the one marker source ([`crate::doc::MARKERS`] / [`crate::doc::DONE_MARKERS`]).
+/// the text owner's task vocabulary.
 /// Also carries the refusal and conversion of scheduled/deadline windows.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct OgQueryHint {
@@ -262,10 +262,10 @@ pub fn og_query_hint(query: &Query) -> Option<OgQueryHint> {
     };
     if has_bare(&query.filter, Attr::Task) {
         bare.push(BareHead::Task);
-        let open: Vec<&str> = crate::doc::MARKERS
+        let open: Vec<&str> = tine_text::MARKERS
             .iter()
             .copied()
-            .filter(|marker| !crate::doc::DONE_MARKERS.contains(marker))
+            .filter(|marker| !tine_text::DONE_MARKERS.contains(marker))
             .collect();
         rewrites.push(OgHintRewrite {
             rewrite: OgRewrite::OpenTasks,
@@ -273,7 +273,7 @@ pub fn og_query_hint(query: &Query) -> Option<OgQueryHint> {
         });
         rewrites.push(OgHintRewrite {
             rewrite: OgRewrite::AnyTask,
-            query: rewrite(Attr::Task, crate::doc::MARKERS),
+            query: rewrite(Attr::Task, tine_text::MARKERS),
         });
     }
     if has_bare(&query.filter, Attr::Priority) {

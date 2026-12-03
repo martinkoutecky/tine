@@ -92,12 +92,12 @@ fn a_cold_day_lookup_uses_the_journals_directory_that_discovered_its_claimants()
         }
         fs::write(
             root.path().join("logseq/config.edn"),
-            r#"{:journals-directory "zold" :journal/page-title-format "MM-dd"}"#,
+            r#"{:journals-directory "zold" :journal/page-title-format "yy-MM-dd"}"#,
         )
         .unwrap();
         for path in [
             "pages/2026_03_05.md",
-            "znew/2025_03_05.md",
+            "znew/1926_03_05.md",
             "znew/2026_03_05.md",
         ] {
             fs::write(root.path().join(path), format!("- {path}\n")).unwrap();

@@ -187,11 +187,8 @@ impl PageEntry {
 /// then unsigned UTF-8 graph-relative path bytes. Configured filename/date
 /// formats and a file's text do not rank valid, distinct physical paths.
 ///
-/// Name-keyed tables (`page_key` alone) can hold two identities under one
-/// key only when a year-less title format gives a day the label of an
-/// ordinary name (`MM-dd`: the page `11-02` and the day 2026-11-02, SPEC §2.1
-/// label limitation). The ordinary claim ranks first there: it is the real
-/// file of the typed name, and the label identifies no day.
+/// Name-keyed tables can hold an ordinary name and a rendered journal title
+/// under the same key. The ordinary claim ranks first in a shared bucket.
 pub fn compare_page_claimants(
     journals_dir: &str,
     a: &PageEntry,

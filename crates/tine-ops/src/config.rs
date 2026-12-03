@@ -305,12 +305,27 @@ pub fn set_journal_page_title_format(store: &Store, fmt: &str) -> io::Result<()>
     )
 }
 
-/// [`set_journal_page_title_format`], then the reloaded config's journal
-/// pattern diagnostics (D-20261020-CH3). An own write emits no external-config
-/// event, so Settings takes the fresh notes from this result.
-pub fn store_journal_page_title_format(store: &Store, fmt: &str) -> io::Result<Vec<String>> {
+/// Effective settings returned after writing an authored journal title pattern.
+#[derive(serde::Serialize)]
+pub struct JournalTitleSetting {
+    journal_page_title_format: String,
+    journal_title_format_missing_year: bool,
+    journal_config_diagnostics: Vec<String>,
+}
+
+/// Persist a journal title pattern and return the effective setting read back
+/// from the graph's config. The graph's journal files stay in place.
+pub fn store_journal_page_title_format(
+    store: &Store,
+    fmt: &str,
+) -> io::Result<JournalTitleSetting> {
     set_journal_page_title_format(store, fmt)?;
-    Ok(store.config().config.journal_config_diagnostics.clone())
+    let config = store.config();
+    Ok(JournalTitleSetting {
+        journal_page_title_format: config.journal_format().title_format().to_owned(),
+        journal_title_format_missing_year: config.journal_title_format_missing_year,
+        journal_config_diagnostics: config.journal_config_diagnostics.clone(),
+    })
 }
 
 /// Persist the new-journal default template as `:default-templates {:journals

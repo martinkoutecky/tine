@@ -1,47 +1,19 @@
-// Single source of truth for the task-marker set, its subsets, AND the one
-// leading-marker recognizer. Before this, the list was hand-copied into ~6
-// frontend spots (render chip, marker cycler, priority anchor, query builder,
-// "carry unfinished tasks", the mock) and they had drifted — e.g. the carry
-// open-task set + the query-builder set were both missing IN-PROGRESS and WAIT,
-// so carry silently skipped those tasks and the builder couldn't filter them.
-// The recognizers later drifted the same way (DUP-7, 2026-08-25 duplication
-// audit): MARKER_RE accepted a TAB after the marker and store.ts pre-trimmed
-// with Unicode `trimStart`, while text/marker.ts and render/block.ts used a
-// narrower literal-space/no-trim rule — so carry-forward and the priority
-// writers disagreed with the lsdoc-rendered checkbox. Everything now imports
-// from here.
-//
-// Backend mirror: `crates/tine-core/src/doc.rs` `MARKERS` (cross-language, so it
-// can't share this literal — `markers.test.ts` guards the two sets against drift).
-//
-// Order is prefix-safe for substring pre-filtering only (WAITING before WAIT).
 import { parserReady } from "./render/parse";
 import { header_tokens_json, task_checkbox_state, __tineReinstantiate } from "./render/wasm/lsdoc_wasm.js";
+import { TASK_MARKERS } from "./render/wasm/lsdoc_wasm_bytes";
 import { utf8ToUtf16Cursor } from "./render/utf16Cursor";
 import { reportUiFailure } from "./uiFailure";
 
-export const MARKERS = [
-  "TODO",
-  "DOING",
-  "NOW",
-  "LATER",
-  "WAITING",
-  "WAIT",
-  "STARTED",
-  "IN-PROGRESS",
-  "DONE",
-  "CANCELED",
-  "CANCELLED",
-] as const;
+export const MARKERS = TASK_MARKERS[0];
 
 /** "Closed" markers — a task in one of these is finished/dropped (not an open task,
  *  not carried forward). `done` chip styling keys off this too. */
-export const DONE_MARKERS: ReadonlySet<string> = new Set(["DONE", "CANCELED", "CANCELLED"]);
+export const DONE_MARKERS: readonly string[] = TASK_MARKERS[1];
 
 /** "Open" (unfinished) task markers = all markers minus the closed ones. Used by
  *  "carry unfinished tasks" and any open-task scan. */
 export const OPEN_MARKERS: ReadonlySet<string> = new Set(
-  MARKERS.filter((m) => !DONE_MARKERS.has(m))
+  MARKERS.filter((m) => !DONE_MARKERS.includes(m))
 );
 
 /** Where a recognized leading marker sits in the block raw. `start`/`end` are
@@ -74,7 +46,6 @@ let memo: { raw: string; format: "md" | "org"; tokens: HeaderTokens } | undefine
  * (`header_tokens_json`: the regions door's header without the regions walk, marker and priority
  * spans located inside the accepted header only), converted to UTF-16. Whatever whitespace the parser skips before the marker (U+0085 yes, U+FEFF
  * no), the literal-space rule after it, and `[#X]` placement come from the parser, not from here.
- * `MARKERS` below stays the vocabulary; nothing in the editor re-derives where a marker sits.
  * The substring test is only a cheap pre-filter that cannot reject any parser-accepted marker, so
  * ordinary blocks never reach the parser. Before the parser is ready there is no answer (null).
  * One-entry memo: a typing step reads the previous raw (hit) and the new one (one light parse).

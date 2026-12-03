@@ -22,6 +22,16 @@ the oracle for behaviour; the mechanism here is develop's.
   before activation, refreshes it on every show, and accepts live config
   publications only for that binding generation. Its scratch document remains
   separate and never becomes a graph writer.
+- **Journal titles.** The config reader uses the default title pattern when
+  the authored title pattern has no year. Graph metadata carries the effective
+  pattern and the notice. A Settings write returns the same answer and the
+  window applies it through `applyConfigDerivedState` if its graph binding and
+  config publication still apply.
+- **Saved journal views.** A pathless journal view whose owned read finds no
+  file can start an empty journal when the native date reader recognizes the
+  name. On any other confirmed miss, the deleted-target navigation path
+  removes matching pathless entries from pane histories, Recent and the right
+  sidebar. The check runs when a view loads and needs no extra graph request.
 - **Door (I-1).** Every settings write goes through
   `tine_ops::config::update`: a known store read problem returns
   the typed config failure without another file read. A writable attempt uses
@@ -206,6 +216,7 @@ lists the favorite under its old name, as OG never follows title:: edits.
 - crates/tine-store/tests/og_perf_publish.rs::an_outside_favourite_edit_rescans_nothing_but_a_hidden_edit_does
 - crates/tine-store/tests/config_live_reload.rs::an_unsafe_delivered_config_keeps_the_served_one_and_pages_stay_observed
 - crates/tine-store/tests/config_live_reload.rs::a_removed_config_keeps_its_settings_until_it_returns
+- src/components/RestoredJournalTitle.test.tsx
 - crates/tine-store/tests/config_live_reload.rs::an_undownloaded_icloud_config_opens_the_graph_read_only
 - crates/tine-graph-features/tests/config_writes.rs::every_setter_edits_the_top_level_key_never_a_nested_shadow
 - crates/tine-graph-features/tests/config_writes.rs::every_setter_leaves_a_keyword_value_that_spells_its_key_alone

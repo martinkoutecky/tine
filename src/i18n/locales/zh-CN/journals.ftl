@@ -6,6 +6,7 @@ journal-sections-create-failed = 无法创建页面“{ $page }”：{ $error }
 journal-sections-ambiguous = 多个页面标记为 tine.journal-sections，将使用“{ $page }”。其他已标记页面：{ $others }。
 
 journal-config-diagnostic = config.edn：{ $message }
+journal-title-format-missing-year = config.edn 中的日记标题格式没有年份。Tine 正在使用 { $format }。
 
 journal-query-error = { $title }：{ $error }
 

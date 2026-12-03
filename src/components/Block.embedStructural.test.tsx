@@ -1,4 +1,4 @@
-import { maybeEditorIn, focusedEditor } from "../tests/editorDriver";
+import { editorIn, focusedEditor, maybeEditorIn } from "../tests/editorDriver";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { For } from "solid-js";
 import { render } from "solid-js/web";
@@ -75,6 +75,86 @@ describe("Enter after a collapsed embed host (GH #642)", () => {
       expect(doc.byId[newId].parent).toBeNull();
       expect(editingId()).toBe(newId);
       expect(pageToDto("HostPage")!.blocks.find(b => b.id === "target")).toEqual(source);
+      undo();
+      expect(pageToDto("HostPage")).toEqual(before);
+    } finally { dispose(); }
+  });
+
+  it.each([
+    ["a Markdown host folds an Org block", "md", "org", "collapsed:: true", "Embedded Org block", false, "HostPage"],
+    ["a Markdown host follows a folded Org block", "md", "org", "label:: Markdown property", "Embedded Org block", true, "HostPage"],
+    ["an Org host keeps its own text around a folded Markdown block", "org", "md",
+      "plain:: visible\n:PROPERTIES:\n:id: 33333333-3333-4333-8333-333333333333\n:END:",
+      "Embedded Markdown block\ncollapsed:: true", true, "SourcePage"],
+  ] as const)("Enter uses the rendered row when %s", async (_, hostFormat, sourceFormat, hostRest, sourceRaw, sourceFolded, destination) => {
+    const host = leaf("host", `{{embed ((target))}}\n${hostRest}`);
+    const source = { ...leaf("target", sourceRaw, [leaf("child", "Source child")]), collapsed: sourceFolded };
+    const hostPage: PageDto = { name: "HostPage", title: "HostPage", kind: "page", pre_block: null, format: hostFormat,
+      blocks: [host, leaf("host-next", "Next host block")] };
+    const sourcePage: PageDto = { name: "SourcePage", title: "SourcePage", kind: "page", pre_block: null, format: sourceFormat,
+      blocks: [source, leaf("source-next", "Next source block")] };
+    vi.spyOn(backend(), "resolveBlocks").mockResolvedValue([{ page: sourcePage.name, kind: "page", format: sourceFormat,
+      blocks: [{ ...source, children: [] }] }]);
+    loadFeed([hostPage, sourcePage]);
+    const other = destination === "HostPage" ? "SourcePage" : "HostPage";
+    const before = pageToDto(destination), otherBefore = pageToDto(other);
+    const root = document.createElement("div");
+    document.body.appendChild(root);
+    const dispose = render(() => <For each={pageByName("HostPage")!.roots}>{id => <Block id={id} />}</For>, root);
+    try {
+      const content = await vi.waitFor(() => {
+        const element = root.querySelector('.embed-block [data-block-id="target"] > .block-main .block-content');
+        expect(element).not.toBeNull();
+        return element!;
+      });
+      expect(root.querySelector('.embed-block [data-block-id="child"]')).toBeNull();
+      mouseDownAndUp(content);
+      const editor = await vi.waitFor(() => {
+        const element = maybeEditorIn(root, "target");
+        expect(element).not.toBeNull();
+        return element!;
+      });
+      editor.select(editor.value().length, editor.value().length);
+      editor.keydown({ key: "Enter", bubbles: true, cancelable: true });
+
+      const added = editingId();
+      expect(pageByName(destination)!.roots).toEqual([before!.blocks[0].id, added, before!.blocks[1].id]);
+      expect(doc.byId[added!].raw).toBe("");
+      expect(pageToDto(destination)!.blocks.filter(b => b.id !== added)).toEqual(before!.blocks);
+      expect(pageToDto(other)).toEqual(otherBefore);
+      undo();
+      expect(pageToDto(destination)).toEqual(before);
+      expect(pageToDto(other)).toEqual(otherBefore);
+    } finally { dispose(); }
+  });
+
+  it("Enter keeps the new sibling visible when editing the inner link of a folded self-embed", async () => {
+    const id = "11111111-1111-4111-8111-111111111111";
+    const host = { ...leaf(id, `{{embed ((${id}))}}\nid:: ${id}\ncollapsed:: true`, [leaf("child", "Host child")]), collapsed: true };
+    const page: PageDto = { name: "HostPage", title: "HostPage", kind: "page", pre_block: null, blocks: [host, leaf("next", "Next host block")] };
+    vi.spyOn(backend(), "resolveBlocks").mockResolvedValue([{ page: page.name, kind: "page", blocks: [{ ...host, children: [] }] }]);
+    loadSingle(page);
+    const before = pageToDto("HostPage");
+    const root = document.createElement("div");
+    document.body.appendChild(root);
+    const dispose = render(() => <For each={pageByName("HostPage")!.roots}>{id => <Block id={id} />}</For>, root);
+    try {
+      const editLink = await vi.waitFor(() => {
+        const element = root.querySelector<HTMLButtonElement>(".embed-block .embed-block .embed-action-edit");
+        expect(element).not.toBeNull();
+        return element!;
+      });
+      editLink.click();
+      const editor = editorIn(root, id);
+      expect(editor.element.closest(".embed-block")).not.toBeNull();
+      editor.select(editor.value().length, editor.value().length);
+      editor.keydown({ key: "Enter" });
+
+      const added = editingId();
+      expect(pageByName("HostPage")!.roots).toEqual([id, added, "next"]);
+      expect(pageToDto("HostPage")!.blocks.filter(b => b.id !== added)).toEqual(before!.blocks);
+      await vi.waitFor(() => expect(focusedEditor()?.blockId).toBe(added));
+      expect(focusedEditor()!.element.closest(".embed-block")).toBeNull();
       undo();
       expect(pageToDto("HostPage")).toEqual(before);
     } finally { dispose(); }

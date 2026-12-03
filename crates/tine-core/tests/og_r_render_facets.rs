@@ -77,7 +77,7 @@ fn every_built_in_key_is_already_normalized() {
 /// The same table `src/markers.test.ts` asserts for `taskCheckboxState`.
 #[test]
 fn task_checkbox_state_covers_exactly_the_document_markers() {
-    for marker in doc::MARKERS {
+    for marker in tine_text::MARKERS {
         let expected = match *marker {
             "DONE" => Some(true),
             "CANCELED" | "CANCELLED" => None,

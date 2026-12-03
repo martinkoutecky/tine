@@ -658,7 +658,7 @@ fn selected_spelling_in_native_reference_sites() {
 }
 
 #[test]
-fn selected_spelling_identifies_a_day_with_an_ambiguous_label() {
+fn selected_spelling_identifies_a_day_under_the_default_title() {
     let _guard = crate::integration_lock();
     let (root, store) = fixture(
         "selected-day",
@@ -676,8 +676,7 @@ fn selected_spelling_identifies_a_day_with_an_ambiguous_label() {
             ),
         ],
     );
-    // The journal holds every accepted spelling of its day (O3); its title
-    // `10-26` names two days, so D is its file-stem spelling (O1).
+    // The journal holds every accepted spelling of its day (O3).
     let offer =
         serde_json::to_value(rename_offer(&store, "B", "2026-10-26", None).unwrap()).unwrap();
     assert_eq!(offer["kind"], "merge", "{offer}");
@@ -690,10 +689,10 @@ fn selected_spelling_identifies_a_day_with_an_ambiguous_label() {
     )
     .unwrap();
     let files = snapshot(&root);
-    selected_spelling_oracle("ambiguous-day", &files);
+    selected_spelling_oracle("default-day-title", &files);
     assert_eq!(
         files["pages/referrer.md"],
-        "alias:: 2026_10_26\n- [[2026_10_26]]\n- {{query (page \"2026_10_26\")}}\n"
+        "alias:: [[Oct 26th, 2026]]\n- [[Oct 26th, 2026]]\n- {{query (page \"Oct 26th, 2026\")}}\n"
     );
     assert_eq!(files["journals/2027_10_26.md"], "- 2027\n");
     selected_spelling_save(&store, &root, &files);
@@ -701,7 +700,7 @@ fn selected_spelling_identifies_a_day_with_an_ambiguous_label() {
     for year in [2026, 2027] {
         let id = tine_names::PageId::from(format!("journals/{year}_10_26.md").as_str());
         let page = fresh.page(&id).unwrap();
-        assert_eq!(page.doc.name, "10-26");
+        assert_eq!(page.doc.name, format!("Oct 26th, {year}"));
         assert_eq!(page.doc.blocks[0].raw, year.to_string());
     }
 }

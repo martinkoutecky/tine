@@ -1,0 +1,159 @@
+import { afterEach, expect, it, vi } from "vitest";
+import { render } from "solid-js/web";
+import { backend } from "../backend";
+import { flushPage, resetStore } from "../document";
+import type { PageMail } from "../document/host/protocol";
+import { bindHost } from "../document/host/wiring";
+import { applyConfigDerivedState } from "../graph";
+import { setGraphMeta } from "../graphSession";
+import { setJournalFormats } from "../journal";
+import { mockBackend } from "../mock";
+import { paneRouter, resetPaneLayoutToSingle, sameRoute } from "../navigation";
+import { PaneContext } from "../paneContext";
+import type { Route } from "../routeTypes";
+import { applyParsedSession, buildPersistedSession, parsePersistedSession } from "../session";
+import { maybeEditorIn } from "../tests/editorDriver";
+import { setToasts } from "../toasts";
+import { applySidebarSession, rightSidebar } from "../ui";
+import { SurfaceContext } from "./Block";
+import { PageView } from "./Page";
+import { RightSidebar } from "./RightSidebar";
+
+afterEach(() => {
+  applySidebarSession({ right: false, items: [] });
+  resetPaneLayoutToSingle();
+  resetStore();
+  setGraphMeta(null);
+  setJournalFormats(null, null);
+  setToasts([]);
+  vi.restoreAllMocks();
+  document.body.innerHTML = "";
+});
+
+const fixtures = [
+  { config: ':journal/page-title-format "MM-dd"', name: "11-02", ext: "md", alias: false },
+  { config: ':date-formatter "dd MMM" :preferred-format :org', name: "02 Nov", ext: "org", alias: false },
+  { config: ':journal/page-title-format "EEEE"', name: "Monday", ext: "md", alias: false },
+  { config: ':journal/page-title-format "MM-dd"', name: "11-02", ext: "md", alias: true },
+];
+let hostMail: ((mail: PageMail) => void) | undefined;
+
+const savedPane = (paneId: string, ...history: Route[]) => ({
+  kind: "pane", paneId, activeIndex: 0,
+  tabs: [{ history, pos: history.length - 1, pinned: false }],
+});
+
+function restore(raw: unknown) {
+  const parsed = parsePersistedSession(JSON.stringify(raw));
+  if (!parsed) throw new Error("Expected a valid session");
+  applyParsedSession(parsed);
+}
+
+for (const surface of ["tab", "split", "sidebar"] as const) {
+  it.each(fixtures)(`${surface} retires a restored yearless journal for $config (alias $alias)`, async ({ config, name, ext, alias }) => {
+    const datedPath = `journals/2026_11_02.${ext}`;
+    const graph = mockBackend({ files: {
+      "logseq/config.edn": `{${config}}`,
+      [datedPath]: ext === "org" ? "* Original dated entry\r\n" : "- Original dated entry\r\n",
+      "pages/Elsewhere.md": "- Previous page\n",
+      ...(alias ? { "pages/Archive.md": `alias:: ${name}\n- Ordinary alias owner\n` } : {}),
+    } });
+    const loaded = await graph.loadGraph("");
+    if (loaded.kind !== "loaded") throw new Error("Expected a loaded graph");
+    applyConfigDerivedState(loaded.meta, null);
+    const original = await graph.getPageByPath(datedPath);
+    expect(original?.blocks[0].raw).toBe("Original dated entry");
+    if (alias) expect((await graph.getPage(name, "page"))?.id).toBe("pages/Archive.md");
+
+    const read = vi.spyOn(backend(), "getPage").mockImplementation(graph.getPage);
+    vi.spyOn(backend(), "getPageByPath").mockImplementation(graph.getPageByPath);
+    vi.spyOn(backend(), "onPageMail").mockImplementation((callback) => {
+      hostMail = callback;
+      return Promise.resolve(() => {});
+    });
+    vi.spyOn(backend(), "pageWindowReloaded").mockImplementation(graph.pageWindowReloaded);
+    vi.spyOn(backend(), "pageOpen").mockImplementation(graph.pageOpen);
+    vi.spyOn(backend(), "pageClose").mockImplementation(graph.pageClose);
+    vi.spyOn(backend(), "pageSaveNow").mockImplementation(graph.pageSaveNow);
+    vi.spyOn(backend(), "pageWait").mockImplementation(graph.pageWait);
+    const submit = vi.spyOn(backend(), "pageSubmit").mockImplementation(graph.pageSubmit);
+    await bindHost();
+    if (!hostMail) throw new Error("Expected a bound page host");
+    const unsubscribe = await graph.onPageMail(hostMail);
+    const journal = { kind: "page", name, pageKind: "journal" } as const;
+    const previous = { kind: "page", name: "Elsewhere", pageKind: "page" } as const;
+    const paneId = surface === "split" ? "split-journal" : "main";
+    const main = savedPane("main", previous);
+    restore(surface === "sidebar" ? {
+      layout: main, rightSidebar: true, rightSidebarItems: [journal],
+    } : {
+      layout: surface === "split"
+        ? { kind: "split", dir: "row", children: [main, savedPane(paneId, previous, journal)] }
+        : savedPane(paneId, previous, journal),
+      focusedPaneId: paneId,
+    });
+
+    const router = paneRouter(paneId);
+    const root = document.createElement("div");
+    document.body.append(root);
+    const dispose = render(() => surface === "sidebar" ? <RightSidebar />
+      : <PaneContext.Provider value={{ paneId, router }}>
+          <SurfaceContext.Provider value={paneId === "main" ? "main" : `pane:${paneId}`}>
+            <PageView />
+          </SurfaceContext.Provider>
+        </PaneContext.Provider>, root);
+    const target = () => root.querySelector<HTMLButtonElement>(".page-trailing-block-target");
+    const retired = () => surface === "sidebar" ? rightSidebar().length === 0 : sameRoute(router.route(), previous);
+    try {
+      await vi.waitFor(() => expect(retired() || target()).toBeTruthy());
+      if (!retired()) {
+        target()?.click();
+        await vi.waitFor(() => expect(maybeEditorIn(root)).not.toBeNull());
+        const editor = maybeEditorIn(root)!;
+        editor.input("Text intended for the dated journal");
+        editor.element.blur();
+        await flushPage(name);
+      }
+    } finally { dispose(); unsubscribe(); }
+
+    const reopened = buildPersistedSession();
+    resetStore();
+    restore(reopened);
+    const proposed = `journals/${name}.${ext}`;
+    expect(await graph.getPageByPath(proposed)).toBeNull();
+    expect(await graph.getPageByPath(datedPath)).toEqual(original);
+    expect(submit).not.toHaveBeenCalled();
+    expect(read.mock.calls.filter(([target]) => target === name)).toEqual([[name, "journal"]]);
+    if (surface === "sidebar") expect(rightSidebar()).toEqual([]);
+    else {
+      expect(paneRouter(paneId).route()).toMatchObject(previous);
+      expect(paneRouter(paneId).canGoForward()).toBe(false);
+    }
+  });
+}
+
+it.each([
+  { name: "11-02", pageKind: "journal", literal: true },
+  { name: "2026-11-03", pageKind: "journal", literal: false },
+  { name: "11-02", pageKind: "page", literal: false },
+] as const)("keeps $pageKind $name editable on restore (literal file $literal)", async ({ name, pageKind, literal }) => {
+  const graph = mockBackend({ files: {
+    "logseq/config.edn": '{:journal/page-title-format "MM-dd"}',
+    ...(literal ? { "journals/11-02.md": "- Literal journal file\n" } : {}),
+  } });
+  const loaded = await graph.loadGraph("");
+  if (loaded.kind !== "loaded") throw new Error("Expected a loaded graph");
+  applyConfigDerivedState(loaded.meta, null);
+  if (!literal) expect(await graph.getPage(name, pageKind)).toBeNull();
+  vi.spyOn(backend(), "getPage").mockImplementation(graph.getPage);
+  const target = { kind: "page", name, pageKind } as const;
+  restore({ layout: savedPane("main", target) });
+  const root = document.createElement("div");
+  document.body.append(root);
+  const dispose = render(() => <PageView />, root);
+  try {
+    await vi.waitFor(() => expect(root.querySelector(".page-trailing-block-target")).not.toBeNull());
+    expect(paneRouter("main").route()).toEqual(target);
+    if (literal) expect(root.textContent).toContain("Literal journal file");
+  } finally { dispose(); }
+});

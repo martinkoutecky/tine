@@ -752,10 +752,8 @@ pub struct ConfigState {
     /// Config read error, if one occurred. A missing config is not an error,
     /// unless an iCloud placeholder stands in for it (`missing_config_problem`).
     /// Unrecognized or malformed config values may default individually and do
-    /// not set this field. Journal format strings are not validated here:
-    /// unsupported format characters become literal text, and a format that
-    /// cannot parse its own rendered title can make a new journal unresolvable
-    /// by title. Callers setting formats must verify their intended examples.
+    /// not set this field. The effective journal format and diagnostics are
+    /// part of `config`.
     pub problem: Option<crate::IoError>,
     /// Final component of the validated assets directory, for backup layout.
     pub assets_directory_name: String,
@@ -1534,8 +1532,8 @@ impl Store {
         if active_only {
             let title = self.graph.current_journal_format().title(date);
             // The day's claimants in any directory, in the one claimant order
-            // (CM SPEC §§2.1–2.2); a year-less title shares its bucket with
-            // other days, which do not hold this one. The lookup also works
+            // (CM SPEC §§2.1–2.2), filtered by day for shared short-year
+            // titles. The lookup also works
             // before Ready and after a contained load failure, without
             // waiting or reading journal bodies.
             if let Some(entry) = self.indexed_claimant(&title, PageKind::Journal, Some(day)) {

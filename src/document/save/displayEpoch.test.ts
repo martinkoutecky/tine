@@ -12,8 +12,8 @@ import { backend, type Backend } from "../../backend";
 import { initParser } from "../../render/parse";
 import { setToasts, toasts } from "../../toasts";
 import { setGraphMeta } from "../../graphSession";
-import { changeJournalTitleFormat, setTypographyMode } from "../../ui";
-import { refreshAfterRename } from "../../graph";
+import { setTypographyMode } from "../../ui";
+import { changeJournalTitleFormat, refreshAfterRename } from "../../graph";
 import { followRename } from "../graphRewrite";
 import { startEditing } from "../../editorController";
 import { flushPage, isConflicted, loadFeed, resetStore, setRaw, unsavedDrafts } from "../index";
@@ -55,11 +55,13 @@ async function heldFirstSubmit(): Promise<{ host: TestHost; submit: MockInstance
   return { host, submit, release };
 }
 
-const repaints: [string, () => void][] = [
+const repaints: [string, () => void | Promise<void>][] = [
   ["a typography toggle", () => setTypographyMode("off")],
   ["a journal-title-format change", () => {
-    vi.spyOn(backend(), "setJournalTitleFormat").mockReturnValue(new Promise(() => {}));
-    changeJournalTitleFormat("yyyy-MM-dd");
+    vi.spyOn(backend(), "setJournalTitleFormat").mockResolvedValue({
+      journal_page_title_format: "yyyy-MM-dd", journal_title_format_missing_year: false, journal_config_diagnostics: [],
+    });
+    return changeJournalTitleFormat("yyyy-MM-dd");
   }],
   ["a rename of another page", () => refreshAfterRename(followRename([{ from: "Other", to: "Renamed", path: null }]))],
 ];
@@ -74,7 +76,7 @@ for (const [label, repaint] of repaints) {
     setRaw("body", "first edit");
     const first = flushPage("Note");
     await vi.waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
-    repaint();
+    await repaint();
     release();
     expect(await first).toBe(true);
     setRaw("body", "second edit");
@@ -97,7 +99,7 @@ for (const [label, repaint] of repaints) {
     setRaw("body", "unsaved edit");
     const first = flushPage("Note");
     await vi.waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
-    repaint();
+    await repaint();
     release();
     expect(await first).toBe(false);
     expect(unsavedDrafts().map((draft) => [draft.name, draft.state])).toEqual([["Note", "Not saved"]]);

@@ -679,6 +679,9 @@ pub struct GraphMeta {
     pub scheduled_future_days: Option<i32>,
     /// Visible journal config parse diagnostics.
     pub journal_config_diagnostics: Vec<String>,
+    /// The authored title pattern omitted a year and the default applies.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub journal_title_format_missing_year: bool,
     /// Canonical graph root for identity, persistence and OS handoff.
     pub root: String,
     /// Presentable spelling, never used for graph identity or filesystem access.
@@ -856,6 +859,7 @@ impl GraphMeta {
             disable_scheduled_and_deadline_query: config.disable_scheduled_and_deadline_query,
             scheduled_future_days: config.scheduled_future_days,
             journal_config_diagnostics: config.journal_config_diagnostics.clone(),
+            journal_title_format_missing_year: config.journal_title_format_missing_year,
             preferred_workflow: match config.preferred_workflow {
                 tine_config::Workflow::Todo => "todo".into(),
                 tine_config::Workflow::Now => "now".into(),

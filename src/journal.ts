@@ -160,14 +160,14 @@ export type JournalDateParts = { readonly y: number; readonly m: number; readonl
 
 /// Set the active journal title format (from `GraphMeta.journal_page_title_format`).
 export function setJournalTitleFormat(fmt: string | undefined | null): void {
-  titleFormat = fmt && fmt.trim() ? fmt : DEFAULT_TITLE_FORMAT;
+  titleFormat = fmt || DEFAULT_TITLE_FORMAT;
 }
 
 /// Set both journal formats from GraphMeta: the title format renders titles;
 /// both feed the one date answerer (`parseJournalTitle`).
 export function setJournalFormats(title: string | undefined | null, file: string | undefined | null): void {
   setJournalTitleFormat(title);
-  fileFormat = file && file.trim() ? file : "";
+  fileFormat = file ?? "";
 }
 
 /** Native format grammar with a bounded compiled-pattern cache. O(format + title), no I/O. */

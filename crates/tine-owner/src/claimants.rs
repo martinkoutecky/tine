@@ -112,8 +112,8 @@ pub(crate) fn journal_write_page(
     graph: &WholeGraph,
     day: JournalDate,
 ) -> Result<PageId, ErrorBody> {
-    // Looked up by a spelling that names this day alone: under a year-less
-    // title format the title is a label several days share.
+    // Resolve a spelling that names this day. A short-year title can
+    // read back as a different century.
     let title = slot
         .store()
         .config()
