@@ -15,16 +15,16 @@ start of a line may have a glued body suffix; edits retain that suffix, detachin
 it onto a body line when replacing the timestamp. Mid-prose timestamps remain
 body content.
 
-Native document loads, templates and outline import fold a block when any
-primary `collapsed` row has the value `true`.
-This reads the already derived regions. Native property inventories retain the
-parser's top-level declaration order and value spellings for query and ID
-lookup, with the existing recovery for a final quote's author. The first
-normalized key match supplies the declared value.
+Document loads, templates, outline import and clipboard paste fold a block when
+any primary `collapsed` row has the value `true`. A primary `false` overrides
+an embed's source fold when there is no primary `true`. Native property
+inventories retain the parser's top-level declaration order and value
+spellings for query and ID lookup, with the existing recovery for a final
+quote's author. The first normalized key match supplies the declared value.
 
 A fold edit uses the same primary rows. Expanding clears the true contributors
 and retains other same-key source bytes. An explicit expansion for a query or
-page embed retains a primary false row or writes one. A collapse can fill
+an embed retains a primary false row or writes one. A collapse can fill
 one primary false row or add a new primary row. The placement follows the
 block's source format.
 The edit operates on one block using its existing regions. Generic property

@@ -1,6 +1,6 @@
 import { untrack } from "solid-js";
 import { graphScopedSignal } from "../../binding";
-import { blockRegions, parserReady } from "../../render/parse";
+import { blockFoldState } from "../../render/parse";
 import { doc, formatForBlock } from "../model";
 
 // GH #619 Q8: a query block has ONE fold state, the bullet's `collapsed::`, and
@@ -29,16 +29,10 @@ export function queryOptionFolds(id: string): boolean {
   return (reports()?.[id] ?? 0) > 0;
 }
 
-/** Whether the block's own source carries a `collapsed::` property, true or false. */
-export function hasExplicitCollapsed(id: string): boolean {
-  const n = doc.byId[id];
-  if (!n || !parserReady() || !n.raw.toLowerCase().includes("collapsed")) return false;
-  return blockRegions(n.raw, formatForBlock(id)).properties.some((p) => p.primary && p.key.toLowerCase() === "collapsed");
-}
-
 /** The block's stored fold: `collapsed::`, else the query's authored default. */
 export function storedFold(id: string): boolean {
   const n = doc.byId[id];
   // The text test keeps an ordinary block from subscribing to the reports.
-  return !!n && (n.collapsed || (n.raw.includes("collapsed") && queryOptionFolds(id) && !hasExplicitCollapsed(id)));
+  return !!n && (n.collapsed || (n.raw.includes("collapsed") && queryOptionFolds(id)
+    && blockFoldState(n.raw, formatForBlock(id)) === "absent"));
 }
