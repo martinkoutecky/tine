@@ -29,10 +29,6 @@ import {
   BUILTIN_HIDE,
   SHEET_CELL_HIDE,
   HIDE_ALL,
-  isEditorEmpty,
-  caretOnPropertyLine,
-  isPropertiesOnly,
-  multilineExitTrim,
 } from "../text";
 import { codeGutterStyle, LineGutter } from "../render/LineGutter";
 import { Show, Switch, Match, For, createMemo, createSignal, createContext, useContext, createUniqueId, createEffect, onMount, onCleanup, type JSX } from "solid-js";
@@ -41,12 +37,12 @@ import { reportUiFailure } from "../uiFailure";
 import { clearClipboardPayload, normalizeClipboardText, peekClipboardPayload, readClipboardText } from "../clipboard";
 import { pluginManager } from "../plugins/manager";
 import { doubleRefKind } from "../editor/autopair";
-import { codeLanguageChange, editOnTypedChar, fullWidthOnCompositionEnd, pairOnBackspace, propertyNameInputCaret, selectionWrapOnKey } from "../editor/typingRules";
+import { codeLanguageChange, editOnTypedChar, fullWidthOnCompositionEnd, propertyNameInputCaret, selectionWrapOnKey } from "../editor/typingRules";
 import { spellcheckEnabled } from "../spellcheckSettings";
 import { restoreMovedSelection, keepCaretThroughRewrite, syncTextareaToStore } from "../editor/restoreMovedSelection";
 import { navigateJournalDown } from "../editor/journalNavigation";
 import { focusMountedEditor } from "../editor/surfaceFocus";
-import { pageByName, blockPageReadOnly, blockWritable, setRaw, makeOwnNumberedList, removeOwnNumberedList, stopOwnNumberedListOnEmptyEnter, indentBlock, outdentBlock, setCollapsed, beginPageHeaderEdit, finishPageHeaderEdit, exitMultilineBlock, insertOutlineAfter, insertSiblingAfterSubtree, insertEditorOutline, outlineFits, pasteClipboardPayload, sanitizeOutlineIdsForPaste, deleteBlock, moveBlockFeed, moveItem, isBlockMoving, withBlockMoving, orderedListMarker, depthOf, blockExternalId, pinPageWhileDrafting, blockHasFoldableBody, blockHasPageEmbed, blockHasQueryBody, type OutlineScope, node as docNode } from "../document";
+import { pageByName, blockPageReadOnly, blockWritable, setRaw, makeOwnNumberedList, setCollapsed, beginPageHeaderEdit, finishPageHeaderEdit, insertSiblingAfterSubtree, insertEditorOutline, outlineFits, pasteClipboardPayload, sanitizeOutlineIdsForPaste, moveBlockFeed, moveItem, isBlockMoving, withBlockMoving, orderedListMarker, depthOf, blockExternalId, pinPageWhileDrafting, blockHasFoldableBody, blockHasPageEmbed, blockHasQueryBody, type OutlineScope, node as docNode } from "../document";
 import { selectBlock, selectBlockSubtree, isSelected, cellOwner, registerOutlineBlankZone, takeTextPress } from "../actions";
 import { pasteAsLinkEdit } from "../blockRefActions";
 import { BlockBullet } from "./BlockBullet";
@@ -82,7 +78,7 @@ import { insertYoutubeTimestamp } from "./youtubeTimestampEdit";
 import { Rendered, detectMacro } from "./Rendered";
 import { SeenRemoved, useSeenRow, useSeenThread } from "../seen/SeenHeader";
 import { CollapseAllBorder, NO_THREAD_LINES, rowDecorationClasses, rowDecorationStyle, threadLineSettings, type ThreadLineDecoration } from "./block/rowChrome";
-import { workflow, openContextMenu, openDatePicker, autoPairing, typographyMode, blockReferencesRequest, documentMode, docModeEnterForNewBlock } from "../ui";
+import { workflow, openContextMenu, openDatePicker, autoPairing, typographyMode, blockReferencesRequest } from "../ui";
 import { open } from "../navigation";
 import { ResultWriteTargetContext, liveWriteTarget } from "./queryResultIdentity";
 import { toggleViewFold, viewFoldSurface } from "./block/readOnlyFold";
@@ -113,15 +109,14 @@ import { blockNodeBinding } from "../editor/nodeBinding";
 import { commitBlockEditorExit, editorCommit } from "../editor/commitExit";
 import { editorWindowFocus } from "../editor/windowFocus";
 import { createCodeBodyEditor } from "../editor/codeBodyEditor";
-import { codeBodyExitTrim, codeBodyProjection, codeLanguageCaret, codeSourceCaret } from "../editor/codeFence";
-import { isAnnotationBlock, annotationInfo } from "../editor/annotation";
+import { codeBodyProjection, codeLanguageCaret, codeSourceCaret } from "../editor/codeFence";
+import { annotationInfo } from "../editor/annotation";
 import { inPageFindPreservesEditorBlur } from "../inpageFind";
 import { registerFocusedEditorCommandBridge, type MobileEditorCommandId } from "../editorCommandBridge";
 import { blockListProps } from "./BlockList";
 import { childrenSheetConfig } from "../sheet/childrenSheet";
 import { SheetCellContext } from "../sheet/context";
-import { appendSheetCellChild, structuralSheetPasteNode } from "../sheet/mutations";
-import { cellBlockId, cellSurfaceKey, selectCellAfterEdit, moveCellAfterEdit, selectTopRowSeamAfterEdit } from "../sheet/selection";
+import { structuralSheetPasteNode } from "../sheet/mutations";
 import { SheetGrid } from "./SheetGrid";
 import { SheetTable } from "./SheetTable";
 import { SheetBoard } from "./SheetBoard";
@@ -135,12 +130,11 @@ import { bodyNeighbor, type PendingEdit } from "../document";
 import { noticeMoveOutOfView } from "../moveNotice";
 import { captureEditorScrollAnchor } from "../editor/scrollAnchor";
 import { PRIMARY_SELECTION_GUARD_PLACEHOLDER } from "../textareaPrimarySelection";
-import { isBlockEmbedMacro, listLineAt, nearestScrollableY, resizeBlockEditor } from "./blockParts";
+import { isBlockEmbedMacro, nearestScrollableY, resizeBlockEditor } from "./blockParts";
 import { commentFromEditor } from "../commentActions";
 import { setCollapsedBlocks } from "../document";
 import { CommentMessages } from "./CommentMessages";
 import { commentKey } from "../editor/commentKeys";
-import { bodyScopeOf } from "../document";
 import { quoteInGroup } from "./CommentGroup";
 import { CommentBelowChip } from "./CommentBelowChip";
 import { AuthorChip, CommentComposer, CommentHeader, CommentQuoteHeader, MarginMarker, QuoteHighlightProvider } from "./CommentParts";
@@ -152,9 +146,8 @@ import { documentHasFocus, documentOf, isElementTag, listen, newResizeObserver, 
 import { EditorGate, cm6EditorEnabled } from "../editor";
 import { noteLayoutDirAttr } from "../noteLayoutSetting";
 import { arrowLeave, blockDirAttr } from "../render/textDirection";
-import { editsLikeOutline, gridBlocksCommand, gridEditKey, gridNestedBlock, gridOutlineScope, openGridTarget, runGridOutline, structuralWriters } from "../sheet/gridEditMove";
-import { splitBlockInView } from "../editor/splitBlockInView";
-import { sheetFaceGridId, sheetOutlineNeighbor } from "../sheet/outlineNavigation";
+import { editsLikeOutline, gridBlocksCommand, gridNestedBlock, gridOutlineScope, openGridTarget, runGridOutline, structuralWriters } from "../sheet/gridEditMove";
+import { deleteEmptyCodeKey, indentKeyIntent, outlineKeyIntent, sheetKeyIntent, type KeySplice } from "../editor/keyIntent";
 import { gridEntry } from "../sheet/gridNeighbour";
 export { applySheetViewSlashAction } from "./block/sheetViewSlash";
 
@@ -500,8 +493,6 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
   const navigationSurface = () =>
     surfaceKey.startsWith("ref:") || surfaceKey.startsWith("embed:") ? surfaceKey : null;
   const editSurface = () => surfaceKey.startsWith("embed:") ? surfaceKey : null;
-  // A navOnly display-list scope must never act as a merge/structural topology.
-  const structuralScope = outlineScope?.navOnly ? null : outlineScope;
   // Where this row sits: a whole-block embed's root row stands for its host (D-20261030-EMB).
   const position = (): RowHost => embedNavExit?.rowHost(props.id) ?? { id: props.id, scope: outlineScope, surface: surfaceKey };
   const setOccurrenceCollapsed = (value: boolean) => {
@@ -527,14 +518,6 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
   const sheetInitialRaw = sheetCell ? node()?.raw ?? "" : null;
   // Page format drives in-block list markers (`-` is an org bullet, not md).
   const pageFmt = (): "md" | "org" => (pageByName(node().page)?.format === "org" ? "org" : "md");
-  const isFirstPagePropertiesBlock = (raw: string) => {
-    const page = pageByName(node().page);
-    const propertyDraft = isPropertiesOnly(raw)
-      || (raw.endsWith("\n") && isPropertiesOnly(raw.slice(0, -1)));
-    return page?.format === "md"
-      && page.roots[0] === props.id
-      && (node().originatedFromPageHeader || (!page.preBlock && propertyDraft));
-  };
   const commentHide = commentEditorHide(node(), propertySession.facets(node().raw, pageFmt()).properties, pageFmt(), docNode);
   const isAnnot = () => annotationInfo(propertySession.facets(node().raw, pageFmt()).properties) !== null;
   const hideFn = () => (isAnnot() ? HIDE_ALL : sheetCell ? SHEET_CELL_HIDE : commentHide);
@@ -608,24 +591,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
     };
   };
 
-  // Nest/un-nest an in-block list item by ±2 leading spaces (Tab/Shift-Tab when
-  // the caret is on a `+`/`*`/ordered list line).
-  // In-block list line at the caret. A body-only code view (and a calc block) is all literal text, so it
-  // has no list lines; a raw view asks the parser which lines are literal (blockParts `listLineAt`).
-  const listLine = (text: string, caret: number) =>
-    codeShown() !== null || isCalc() ? null : listLineAt(text, caret, pageFmt());
-  const nudgeListItem = (ll: NonNullable<ReturnType<typeof listLineAt>>, delta: number) => {
-    const text = ref.value;
-    const caret = ref.selectionStart;
-    if (delta > 0) {
-      const c = caret + 2;
-      applyEdit({ text: text.slice(0, ll.lineStart) + "  " + text.slice(ll.lineStart), start: c, end: c });
-    } else {
-      const lead = Math.min(2, ll.indent.length);
-      const c = Math.max(ll.lineStart, caret - lead);
-      applyEdit({ text: text.slice(0, ll.lineStart) + text.slice(ll.lineStart + lead), start: c, end: c });
-    }
-  };
+  const keyMode = { format: pageFmt, calc: isCalc, code: () => codeShown() !== null };
 
   const completion = editorCompletions({
     id: props.id, format: pageFmt,
@@ -1264,28 +1230,17 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
       if (created) startEditing(created, 0, null, editSurface());
       return true;
     },
-    "editor/indent": (e) => {
-      e.preventDefault();
-      // First-line Markdown markers keep OG outline Tab semantics (GH #632).
-      // Later in-block list lines and Org retain their list-item nudges.
-      const ll = listLine(ref.value, ref.selectionStart);
-      if (ll && (pageFmt() === "org" || ll.lineStart > 0)) { nudgeListItem(ll, +2); return true; }
-      const { id, scope } = position();
-      if (!gridNestedBlock(props.id, sheetCell) && !scope?.navOnly && scope?.roots.includes(id)) return true;
-      const selection = { start: ref.selectionStart, end: ref.selectionEnd, direction: ref.selectionDirection, codeBodyStart: codeShown()?.open.length };
-      commit(ref.value);
-      if (indentBlock(id, selection, editSurface(), props.id) === false) pushToast(msg("editor-block-outline-is-too-deep-to-indent"), "error");
-      return true;
-    },
-    "editor/outdent": (e) => {
-      e.preventDefault();
-      const ll = listLine(ref.value, ref.selectionStart);
-      if (ll && (pageFmt() === "org" || ll.lineStart > 0) && ll.indent.length > 0) { nudgeListItem(ll, -2); return true; }
-      const { id, scope } = position();
-      if (scope?.forceExpandedRoot === docNode(id)?.parent) return true;
-      const selection = { start: ref.selectionStart, end: ref.selectionEnd, direction: ref.selectionDirection, codeBodyStart: codeShown()?.open.length };
-      commit(ref.value); outdentBlock(id, selection, editSurface(), props.id); return true;
-    },
+    "editor/indent": e => runIndentKey(e, false),
+    "editor/outdent": e => runIndentKey(e, true),
+  };
+  const spliceKey = ({ from, to, insert, caret }: KeySplice) =>
+    applyEdit({ text: ref.value.slice(0, from) + insert + ref.value.slice(to), start: caret, end: caret });
+  const indentKeys = { ...keyMode, id: props.id, cell: sheetCell, surface: editSurface(), position, commit, splice: spliceKey };
+  const runIndentKey = (e: KeyboardEvent, out: boolean) => {
+    e.preventDefault();
+    return indentKeyIntent(out, ref.value, {
+      start: ref.selectionStart, end: ref.selectionEnd, direction: ref.selectionDirection, codeBodyStart: codeShown()?.open.length,
+    }, indentKeys);
   };
   const mobileKeyEvent = { preventDefault() {} } as KeyboardEvent;
   const dispatchMobileEditorCommand = (command: MobileEditorCommandId): boolean => runGridOutline(sheetCell, () => {
@@ -1351,120 +1306,45 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
   onCleanup(unregisterFocusedEditor);
   let sheetCanceling = false;
 
-  const sheetVisibleLength = (id: string): number =>
-    splitProps(docNode(id)?.raw ?? "", SHEET_CELL_HIDE).visible.length;
-
   const handleSheetCellKey = (e: KeyboardEvent, start: number, end: number, raw: string): boolean => {
     if (!sheetCell) return false;
-    if (editsLikeOutline(sheetCell)) {
-      const leave = arrowLeave(e.key, ref, start, end, raw.length);
-      const up = e.key === "ArrowUp" && !raw.slice(0, start).includes("\n") && caretAtFirstRow(ref, start);
-      const down = e.key === "ArrowDown" && !raw.slice(start).includes("\n") && caretAtLastRow(ref, start);
-      const sourceCol = start - (raw.slice(0, start).lastIndexOf("\n") + 1);
-      const handled = gridEditKey(e, { id: props.id, cell: sheetCell, raw, start, end, commit,
-        softNewline: softNewlineCmd,
-        edge: leave ? (leave === "forward" ? "right" : "left") : up ? "up" : down ? "down" : null,
-        col: up || down ? caretColumnOnVisualRow(ref, start) ?? sourceCol : 0 });
-      if (handled) e.preventDefault();
-      return handled;
-    }
-    const plain = !e.ctrlKey && !e.metaKey && !e.altKey;
-    const commitAndSelect = () => {
-      commit(raw);
-      selectCellAfterEdit(sheetCell);
-    };
-    const commitAndMove = (dir: "up" | "down" | "left" | "right" | "tab-forward" | "tab-back") => {
-      commit(raw);
-      moveCellAfterEdit(sheetCell, dir);
-    };
-    const commitAndStartSheetEdit = (id: string, offset: number) => {
-      startEditing(id, offset, cellOwner(sheetCell));
-    };
-    const commitAndAscend = () => {
-      commit(raw);
-      const hostId = cellBlockId(sheetCell);
-      if (hostId && props.id !== hostId) {
-        const prev = sheetOutlineNeighbor(props.id, hostId, -1);
-        if (prev) commitAndStartSheetEdit(prev, sheetVisibleLength(prev));
-        else moveCellAfterEdit(sheetCell, "up");
-        return;
-      }
-      moveCellAfterEdit(sheetCell, "up");
-    };
-    const commitAndDescend = () => {
-      const nestedGridId = sheetFaceGridId(props.id);
-      commit(raw);
-      if (nestedGridId) selectTopRowSeamAfterEdit(
-        nestedGridId,
-        0,
-        sheetCell ? cellSurfaceKey(sheetCell.gridId, sheetCell.surfaceId) : undefined
-      );
-      else {
-        const hostId = cellBlockId(sheetCell);
-        const next = hostId
-          ? sheetOutlineNeighbor(props.id, hostId, 1)
-          : null;
-        if (next) commitAndStartSheetEdit(next, 0);
-        else moveCellAfterEdit(sheetCell, "down");
-      }
-    };
-    const commitAndAppendChild = () => {
-      commit(raw);
-      const hostId = cellBlockId(sheetCell) ?? props.id;
-      const childId = appendSheetCellChild(hostId);
-      if (childId) commitAndStartSheetEdit(childId, 0);
-    };
-
-    if (!e.ctrlKey && !e.metaKey && e.altKey && e.key === "Enter") {
-      e.preventDefault();
-      commitAndAppendChild();
-      return true;
-    }
-    if (plain && e.key === "Enter" && !e.shiftKey) {
-      e.preventDefault();
-      commitAndSelect();
-      return true;
-    }
-    if (isPermittedTabGesture(e)) {
-      e.preventDefault();
-      commitAndMove(e.shiftKey ? "tab-back" : "tab-forward");
-      return true;
-    }
-    if (plain && e.key === "Escape") {
-      e.preventDefault();
-      sheetCanceling = true;
-      if (sheetInitialRaw !== null && node().raw !== sheetInitialRaw) {
-        setRaw(props.id, sheetInitialRaw, { timetracking: false });
-      }
-      selectCellAfterEdit(sheetCell);
-      return true;
-    }
-    if (plain && e.key === "Backspace" && start === 0 && end === 0) {
-      e.preventDefault();
-      return true;
-    }
-    if (plain && !e.shiftKey && arrowLeave(e.key, ref, start, end, raw.length)) {
-      e.preventDefault();
-      commitAndMove(e.key === "ArrowLeft" ? "left" : "right");
-      return true;
-    }
-    if (plain && !e.shiftKey && start === end && e.key === "ArrowUp") {
-      const before = raw.slice(0, start);
-      if (!before.includes("\n") && caretAtFirstRow(ref, start)) {
-        e.preventDefault();
-        commitAndAscend();
-        return true;
-      }
-    }
-    if (plain && !e.shiftKey && start === end && e.key === "ArrowDown") {
-      const after = raw.slice(start);
-      if (!after.includes("\n") && caretAtLastRow(ref, start)) {
-        e.preventDefault();
-        commitAndDescend();
-        return true;
-      }
-    }
-    return false;
+    const grid = editsLikeOutline(sheetCell);
+    const handled = sheetKeyIntent(e, {
+      id: props.id, cell: sheetCell, grid, raw, start, end, commit, softNewline: softNewlineCmd,
+      cancel() {
+        sheetCanceling = true;
+        if (sheetInitialRaw !== null && node().raw !== sheetInitialRaw) setRaw(props.id, sheetInitialRaw, { timetracking: false });
+      },
+      edge() {
+        const leave = arrowLeave(e.key, ref, start, end, raw.length);
+        if (leave) return { move: leave === "forward" ? "right" : "left", col: 0 };
+        if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return null;
+        const before = raw.slice(0, start);
+        const up = e.key === "ArrowUp" && !before.includes("\n") && caretAtFirstRow(ref, start);
+        const down = e.key === "ArrowDown" && !raw.slice(start).includes("\n") && caretAtLastRow(ref, start);
+        if (!up && !down) return null;
+        return { move: up ? "up" : "down", col: grid ? caretColumnOnVisualRow(ref, start) ?? start - (before.lastIndexOf("\n") + 1) : 0 };
+      },
+    });
+    if (handled) e.preventDefault();
+    return handled;
+  };
+  const emptyCodeKeys = { id: props.id, scope: outlineScope, surface: editSurface(), code: keyMode.code };
+  const outlineKeys = {
+    ...keyMode, id: props.id, scope: outlineScope, surface: editSurface(), navigationSurface: navigationSurface(),
+    hide: hideFn, collapse: collapseSurface, annotation: isAnnot, embedHost: () => {
+      const row = position();
+      return row.id !== props.id ? row.id : null;
+    },
+    commit, stage, deleteSelection: deleteRange, flushDomDraft: commit, nativeCalcNewline: true,
+    softNewline() { softNewlineCmd(); return true; },
+    splice: spliceKey,
+    caret(offset: number, afterMerge?: boolean) {
+      const restore = () => { ref.setSelectionRange(offset, offset); autosize(); };
+      if (afterMerge) queueMicrotask(restore);
+      else restore();
+    },
+    writers,
   };
 
   const onKeyDown = (e: KeyboardEvent) => runGridOutline(sheetCell, () => {
@@ -1479,16 +1359,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
     const start = ref.selectionStart;
     const end = ref.selectionEnd;
     const raw = ref.value;
-    // Empty code payloads can leave their wrapper through the existing delete door.
-    if (e.key === "Backspace" && !e.ctrlKey && !e.metaKey && !e.altKey && !sheetCell && codeShown() && raw === "" && node().children.length === 0 && bodyScopeOf(props.id) !== undefined) {
-      e.preventDefault();
-      const adjacent = [bodyNeighbor(props.id, -1, structuralScope), bodyNeighbor(props.id, 1, structuralScope)].find(id => id && docNode(id)?.page === node().page);
-      if (adjacent) {
-        deleteBlock(props.id);
-        startEditing(adjacent, 0, null, editSurface());
-      } else { setRaw(props.id, "", { timetracking: false }); }
-      return;
-    }
+    if (!sheetCell && deleteEmptyCodeKey(e, raw, emptyCodeKeys)) return;
 
     if (plainPaste.keydown(original, capturePlainPaste)) return;
 
@@ -1577,187 +1448,13 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
       return;
     }
 
-    // OG maps document-mode Enter to newline and Shift+Enter to new-block before
-    // it reaches the existing new-block handler, unless its escape hatch is set
-    // (`src/main/frontend/handler/editor.cljs:2521-2533`,
-    // `src/main/frontend/state.cljs:714-717` at `6e7afa8eb`).
-    // Select between the existing mutation paths here; the structural branch
-    // below intentionally retains every current code-fence/list/etc. exception.
-    const docModeEnterForNewLine = documentMode() && !docModeEnterForNewBlock();
-    const mappedToSoftNewline =
-      e.key === "Enter" && !e.ctrlKey && !e.metaKey && !e.altKey && (
-        (!docModeEnterForNewLine && e.shiftKey) || (docModeEnterForNewLine && !e.shiftKey)
-      );
-    if (mappedToSoftNewline) {
+    try {
+      if (outlineKeyIntent(e, () => ({ raw, start, end }), outlineKeys)) { e.preventDefault(); return; }
+    } catch (error) {
       e.preventDefault();
-      softNewlineCmd();
-      return;
+      throw error;
     }
-
-    if (
-      e.key === "Enter" && !e.ctrlKey && !e.metaKey &&
-      (!e.shiftKey || (docModeEnterForNewLine && !e.altKey))
-    ) {
-      // The edited embed's fold governs both the host boundary (GH #642)
-      // and whether the split goes into the source's children (GH #1023).
-      const embedCollapsed = editSurface() ? hostFolded(collapseSurface, props.id) : undefined;
-      const foldedEmbedHost = position().id !== props.id && embedCollapsed
-        ? position().id : null;
-      if (foldedEmbedHost && start === end && end === raw.length) {
-        e.preventDefault();
-        commit(raw);
-        const newId = insertOutlineAfter(foldedEmbedHost, [{ raw: "", children: [] }]);
-        if (newId) startEditing(newId, 0);
-        return;
-      }
-      const inFence = !isAnnot() && caretInFence(raw, start, pageFmt());
-      // GH #278: a multi-line `$$ … $$` environment behaves like a fence for
-      // Enter. See caretInDisplayMath — a deliberate divergence from OG.
-      const inMath = !isAnnot() && !inFence && caretInDisplayMath(raw, start, pageFmt());
-      const inPageProperties = !isAnnot() && isFirstPagePropertiesBlock(raw);
-      // GH #412/#413: a body-only code editor has no fence lines in view, so
-      // `caretInFence` cannot see it; gate on the projection directly.
-      const inCode = !isAnnot() && codeShown() !== null;
-      // Double-Enter escape: the first Enter creates a trailing blank line; the
-      // second removes that sentinel and creates a normal sibling. Keep the text
-      // trim and structural insertion in one undo unit so one Undo restores the
-      // exact pre-exit special block and removes the sibling.
-      if ((isCalc() || inFence || inMath || inPageProperties || inCode) && start === end) {
-        const kind = isCalc() ? "calc" : inFence ? "fence" : inMath ? "math" : inCode ? "code" : "properties";
-        const trimmed = kind === "code" ? codeBodyExitTrim(raw, start) : multilineExitTrim(raw, start, kind, pageFmt());
-        if (trimmed !== null) {
-          e.preventDefault();
-          // One gesture: the kernel is asked about the sibling over the trimmed text, which is written only
-          // once it has answered, so a refused or failed insert leaves the blank line in place.
-          const newId = exitMultilineBlock(props.id, stage(trimmed));
-          if (newId) startEditing(newId, 0, null, editSurface());
-          return;
-        }
-      }
-      // A Markdown page's first properties-only bullet is OG's page-property
-      // editor. Enter after a property stays in the same textarea so the next
-      // `key:: value` pair can be typed; Enter again on the empty trailing line
-      // takes the double-Enter exit above and creates an ordinary body bullet.
-      // Use the explicit edit path instead of relying on a browser textarea's
-      // native default so the update/autosize/undo behavior is deterministic.
-      if (inPageProperties && caretOnPropertyLine(raw, start)) {
-        e.preventDefault();
-        softNewlineCmd();
-        return;
-      }
-      // In a calc block, Enter adds a new expression line (stays in the block) —
-      // let the textarea insert the newline natively, like OG.
-      if (isCalc()) return;
-      e.preventDefault();
-      // Inside a body-only code editor, Enter inserts a real newline and stays in
-      // the block (same rule as the raw-fence path below it).
-      if (inCode) {
-        softNewlineCmd();
-        return;
-      }
-      // Inside a fenced code block, Enter inserts a real newline and stays in the
-      // block instead of splitting into a new bullet (which would break the fence
-      // — GH #66). caretInFence treats a still-unterminated fence (being typed) as
-      // inside too, and returns false when the caret sits on a ``` delimiter line,
-      // so Enter on the closing fence still exits the block.
-      if (!isAnnot() && (inFence || inMath || caretOnOpeningFence(raw, start, pageFmt()))) {
-        softNewlineCmd();
-        return;
-      }
-      if (!isAnnot() && stopOwnNumberedListOnEmptyEnter(props.id, raw)) {
-        ref.setSelectionRange(0, 0);
-        autosize();
-        return;
-      }
-      // In-block list: Enter on a `+`/`*`/ordered list line CONTINUES the list
-      // (new item below, same marker/indent; a checkbox item starts a fresh `[ ]`)
-      // instead of splitting the block. To exit, Backspace the empty item down to a
-      // blank line, then Enter on that non-list line makes a new bullet.
-      const ll = !isAnnot() ? listLine(raw, start) : null;
-      if (ll) {
-        const ordered = /\d/.test(ll.marker);
-        const nextMarker = ordered ? parseInt(ll.marker) + 1 + ll.marker.replace(/\d+/, "") : ll.marker;
-        const prefix = ll.indent + nextMarker + " " + (ll.hasCheckbox ? "[ ] " : "");
-        const caret = start + 1 + prefix.length;
-        // applyEdit (not commit+startEditing) so the textarea re-autosizes — else
-        // the new line is clipped until the next keystroke.
-        applyEdit({ text: raw.slice(0, start) + "\n" + prefix + raw.slice(start), start: caret, end: caret });
-        return;
-      }
-      // Enter over a selection deletes the selection, then splits at its start, as OG does (6e7afa8eb
-      // editor.cljs `compute-fst-snd-block-text`) and as the CodeMirror editor does. It is one gesture:
-      // the kernel splits the text the selection leaves, and the editor and the block lose the selected
-      // text only once it has answered, so a refusal or a parser failure leaves both as they were.
-      // A highlight block keeps its text whole (it is never split).
-      const replacement = start === end || isAnnot() ? undefined : deleteRange(start, end);
-      if (!replacement) commit(raw); // flush current text
-      if (isAnnot()) {
-        // A highlight block isn't split (that would mangle its metadata); Enter
-        // adds a new sibling bullet below, which the user can Tab to nest as a
-        // note under the highlight.
-        const newId = insertOutlineAfter(props.id, [{ raw: "", children: [] }]);
-        if (newId) startEditing(newId, 0, null, editSurface());
-      } else {
-        splitBlockInView(props.id, start, outlineScope, navigationSurface(), hideFn(), replacement, collapseSurface, embedCollapsed);
-      }
-    } else if (e.key === "Backspace" && end === start) {
-      const pair = pairOnBackspace(raw, start, e, autoPairing());
-      if (pair) {
-        e.preventDefault();
-        applyEdit(pair);
-        return;
-      }
-      // In-block list: Backspace at the head of a list item's text removes the
-      // marker (turns it into a blank/plain line) — the way to exit the list.
-      const ll = listLine(raw, start);
-      if (ll && start === ll.lineStart + ll.prefixLen) {
-        e.preventDefault();
-        applyEdit({ text: raw.slice(0, ll.lineStart) + raw.slice(start), start: ll.lineStart, end: ll.lineStart });
-        return;
-      }
-      if (start === 0) {
-        // Never merge a highlight, calc, or body-only code block away (their
-        // structure must stay; a merge would smuggle raw wrapper bytes into the
-        // previous block's text).
-        if (isAnnot() || isCalc() || codeShown() || bodyScopeOf(props.id) === undefined) return;
-        // Own-numbered state is a block property, never an in-block `1.` marker.
-        // At offset zero OG removes only that property and preserves the text
-        // (`src/main/frontend/handler/editor.cljs:2752-2764`, 6e7afa8eb).
-        if (removeOwnNumberedList(props.id)) {
-          e.preventDefault();
-          ref.setSelectionRange(0, 0);
-          autosize();
-          return;
-        }
-        commit(raw);
-        if (writers.mergeWithPrev(props.id, structuralScope, editSurface())) {
-          e.preventDefault();
-          return;
-        }
-        const n = docNode(props.id);
-        const next = bodyNeighbor(props.id, 1, structuralScope);
-        if (n && isEditorEmpty(n.raw, hideFn(), pageFmt()) && n.children.length === 0 && next && docNode(next)?.page === n.page
-          && writers.deleteEmptyLeaf(props.id, next, editSurface())) e.preventDefault();
-      }
-    } else if (e.key === "Delete" && end === start && start === raw.length) {
-      // Delete merges with the next body block (GH #213, #891); annotations,
-      // calc and code wrappers keep their structure, as on Backspace.
-      if (isAnnot() || isCalc() || codeShown() || bodyScopeOf(props.id) === undefined) return;
-      const next = bodyNeighbor(props.id, 1, structuralScope);
-      if (next) {
-        const nextRaw = docNode(next)?.raw ?? "";
-        if (isAnnotationBlock(nextRaw, pageFmt()) || calcSource(nextRaw) !== null) return;
-        commit(raw);
-        if (writers.mergeWithNext(props.id, structuralScope, editSurface())) {
-          e.preventDefault();
-          const caretAt = start; // join point = the block's pre-merge end
-          queueMicrotask(() => {
-            ref.setSelectionRange(caretAt, caretAt);
-            autosize();
-          });
-        }
-      }
-    } else if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) {
       // GH #213: past the block's start, into the END of the previous visible
       // editor; past its end, into the START of the next. Shift keeps native
       // selection; Ctrl/Meta keep native word/line jumps. GH #823: which key that

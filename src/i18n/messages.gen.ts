@@ -650,13 +650,10 @@ export interface MessageArgs {
   "delete-reason-pending": { "name": string | number };
   "delete-reason-read-only": {};
   "delete-reason-refused": {};
-  "delete-reason-rewrite": {};
   "delete-reason-storage": { "reason": string | number };
   "delete-reason-superseded": { "name": string | number };
   "delete-reason-target": {};
   "delete-reason-uncertain": { "name": string | number };
-  "delete-reason-unsaved": { "name": string | number };
-  "delete-reason-waiting": { "name": string | number };
   "diagnostics-refresh-everything": {};
   "diagnostics-tab-a-report-also-carries-statistics-about-your-graph": {};
   "diagnostics-tab-clear-recorded-events": {};
@@ -1533,8 +1530,8 @@ export interface MessageArgs {
   "page-ui-tine-did-not-modify-the-file-try-reopening-or": {};
   "page-ui-to-today": {};
   "page-ui-unfavorite": {};
-  "page-write-busy": { "operation": string | number; "scope": string | number };
-  "page-write-unsaved": { "from": string | number; "mentions": number; "operation": string | number; "page": string | number };
+  "page-write-busy": { "operation": string | number; "page": string | number; "scope": string | number };
+  "page-write-unsaved": { "from": string | number; "location": string | number; "mentions": number; "operation": string | number; "page": string | number; "scope": string | number };
   "pages-all-column-journal-date": {};
   "pages-all-column-page": {};
   "pages-all-column-updated": {};

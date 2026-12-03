@@ -2,74 +2,33 @@ import { EditorSelection } from "@codemirror/state";
 import type { EditorNavigationKey } from "../ctrlArrowAlias";
 import type { EditorView } from "@codemirror/view";
 import { node, setRaw } from "../document";
-import { startEditing } from "../editorController";
-import { editorCommandFor, isPermittedTabGesture } from "../actions";
+import { editorCommandFor } from "../actions";
 import type { SheetCellCtx } from "../sheet/context";
-import { appendSheetCellChild } from "../sheet/mutations";
-import { cellOwner } from "../actions";
-import { cellBlockId, cellSurfaceKey, moveCellAfterEdit, selectCellAfterEdit, selectTopRowSeamAfterEdit } from "../sheet/selection";
-import { SHEET_CELL_HIDE, splitProps } from "../text";
 import { cm6ArrowLeave } from "./cm6ArrowLeave";
-import { editsLikeOutline, gridBlocksCommand, gridEditKey } from "../sheet/gridEditMove";
-import { sheetFaceGridId, sheetOutlineNeighbor } from "../sheet/outlineNavigation";
+import { editsLikeOutline, gridBlocksCommand } from "../sheet/gridEditMove";
+import { sheetKeyIntent } from "./keyIntent";
 
-/** The same sheet/outline boundary as the ordinary editor, using CM visual rows.
- * Sheet selection and mutations remain owned by the existing sheet commands. */
+/** Adapt CM's visual edge and original buffer to the shared sheet dispatcher. */
 export function cm6SheetKeys(id: string, cell: SheetCellCtx, commit: (text: string) => void) {
   const initial = node(id).raw;
-  const length = (key: string) => splitProps(node(key)?.raw ?? "", SHEET_CELL_HIDE).visible.length;
-  const open = (key: string, offset: number) => startEditing(key, offset, cellOwner(cell));
   const keydown = (e: EditorNavigationKey, v: EditorView): boolean => {
     const s = v.state.selection.main, raw = v.state.doc.toString();
-    const plain = !e.ctrlKey && !e.metaKey && !e.altKey;
-    if (editsLikeOutline(cell)) {
-      const leave = cm6ArrowLeave(e.key, v);
-      const rowStart = e.key === "ArrowUp" || e.key === "ArrowDown"
-        ? v.moveToLineBoundary(EditorSelection.cursor(s.head), false).head : 0;
-      const up = e.key === "ArrowUp" && rowStart === 0;
-      const down = e.key === "ArrowDown" && v.moveToLineBoundary(EditorSelection.cursor(s.head), true).head === raw.length;
-      return gridEditKey(e, { id, cell, raw, start: s.from, end: s.to, commit,
-        softNewline: () => v.dispatch(v.state.replaceSelection("\n"), { scrollIntoView: true, userEvent: "input" }),
-        edge: leave ? (leave === "forward" ? "right" : "left") : up ? "up" : down ? "down" : null,
-        col: s.head - rowStart });
-    }
-    if (!e.ctrlKey && !e.metaKey && e.altKey && e.key === "Enter") {
-      commit(raw);
-      const child = appendSheetCellChild(cellBlockId(cell) ?? id);
-      if (child) open(child, 0);
-      return true;
-    }
-    if (plain && e.key === "Enter" && !e.shiftKey) { commit(raw); selectCellAfterEdit(cell); return true; }
-    if (isPermittedTabGesture(e)) { commit(raw); moveCellAfterEdit(cell, e.shiftKey ? "tab-back" : "tab-forward"); return true; }
-    if (plain && e.key === "Escape") {
-      if (node(id).raw !== initial) setRaw(id, initial, { timetracking: false });
-      selectCellAfterEdit(cell);
-      return true;
-    }
-    if (plain && s.empty && e.key === "Backspace" && s.head === 0) return true;
-    if (plain && !e.shiftKey && s.empty) {
-      if (cm6ArrowLeave(e.key, v)) {
-        commit(raw); moveCellAfterEdit(cell, e.key === "ArrowLeft" ? "left" : "right"); return true;
-      }
-      if (e.key === "ArrowUp" && v.moveToLineBoundary(EditorSelection.cursor(s.head), false).head === 0) {
-        commit(raw);
-        const host = cellBlockId(cell), prev = host && id !== host ? sheetOutlineNeighbor(id, host, -1) : null;
-        if (prev) open(prev, length(prev));
-        else moveCellAfterEdit(cell, "up");
-        return true;
-      }
-      if (e.key === "ArrowDown" && v.moveToLineBoundary(EditorSelection.cursor(s.head), true).head === raw.length) {
-        const nestedGrid = sheetFaceGridId(id);
-        commit(raw);
-        if (nestedGrid) selectTopRowSeamAfterEdit(nestedGrid, 0, cellSurfaceKey(cell.gridId, cell.surfaceId));
-        else {
-          const host = cellBlockId(cell), following = host ? sheetOutlineNeighbor(id, host, 1) : null;
-          if (following) open(following, 0);
-          else moveCellAfterEdit(cell, "down");
-        }
-        return true;
-      }
-    }
+    const grid = editsLikeOutline(cell);
+    const handled = sheetKeyIntent(e, {
+      id, cell, grid, raw, start: s.from, end: s.to, commit,
+      softNewline: () => v.dispatch(v.state.replaceSelection("\n"), { scrollIntoView: true, userEvent: "input" }),
+      cancel() { if (node(id).raw !== initial) setRaw(id, initial, { timetracking: false }); },
+      edge() {
+        const leave = cm6ArrowLeave(e.key, v);
+        if (leave) return { move: leave === "forward" ? "right" : "left", col: 0 };
+        if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return null;
+        const cursor = EditorSelection.cursor(s.head), rowStart = v.moveToLineBoundary(cursor, false).head;
+        if (e.key === "ArrowUp" && rowStart === 0) return { move: "up", col: s.head - rowStart };
+        if (e.key === "ArrowDown" && v.moveToLineBoundary(cursor, true).head === raw.length) return { move: "down", col: s.head - rowStart };
+        return null;
+      },
+    });
+    if (handled || grid) return handled;
     const cmd = editorCommandFor(e);
     return !!cmd && gridBlocksCommand(id, cell, cmd);
   };

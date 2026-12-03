@@ -3,9 +3,8 @@
 // deleting keys (Backspace at the start, Delete at the end, with any modifier, in either
 // editor) used to reach the outline's merge and delete writers, which absorbed or removed a
 // source block the table or board never draws. Those writers now refuse there silently;
-// everything the keys did before the writer (the cell's own guards, a command bound to the
-// key, own-numbering removal, a pending draft's save) is unchanged, as is every other editor
-// (grid cells, list faces, the ordinary outline). Related: tine#874.
+// the cell's own guards, a command bound to the key and a pending draft's save still run
+// before the writer. Modified Backspace keeps the result's own numbering. Related: tine#874.
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import type { JSX } from "solid-js";
@@ -211,8 +210,6 @@ function datedChildrenSheet(face: Face, aChildren: Spec[] = []): void {
 
 describe.each<EditorKind>(["textarea", "cm6"])("a table or board cell's deleting keys write only its own result (%s)", kind => {
   useEditorKind(kind);
-  // CodeMirror leaves modified edge keys to its own text editing, which does nothing at an edge.
-  const modifiedReachOutline = kind === "textarea";
 
   describe("Delete at the end never absorbs a block the face does not draw", () => {
     it.each(["table", "board"] as const)("query %s on a plain host, with a writable next source block", async face => {
@@ -296,7 +293,7 @@ describe.each<EditorKind>(["textarea", "cm6"])("a table or board cell's deleting
     });
   });
 
-  describe("what the keys did before the writer is unchanged", () => {
+  describe("key behavior before the outline writer", () => {
     it.each([false, true])("plain Backspace at the start is consumed and saves nothing (Clear block on Backspace: %s)", async remapped => {
       load([["Sheet", [["host", QUERY_HOST("table")]]], ["Work", workPage()]]);
       queryOn("table", ["todo-a"]);
@@ -322,17 +319,12 @@ describe.each<EditorKind>(["textarea", "cm6"])("a table or board cell's deleting
       expect(editingId()).toBe("todo-a");
     });
 
-    it("modified Backspace on a numbered result removes only its numbering", async () => {
+    it("modified Backspace at a numbered result's start preserves its numbering and the page", async () => {
       load([["Sheet", [["host", QUERY_HOST("table")]]], ["Work", workPage("TODO Write tests\nlogseq.order-list-type:: number")]]);
       queryOn("table", ["todo-a"]);
       const root = mount("host");
       const editor = await editCell(root, "table", "todo-a", "start");
-      editor.keydown({ key: "Backspace", ctrlKey: true });
-      await Promise.resolve();
-      expect(doc.byId["todo-a"].raw).toBe(modifiedReachOutline ? "TODO Write tests" : "TODO Write tests\nlogseq.order-list-type:: number");
-      expect(doc.byId.before.raw).toBe(`Before\n${HIDDEN}`);
-      expect(doc.pages.find(p => p.name === "Work")!.roots).toEqual(["before", "todo-a", "after"]);
-      expect(editingId()).toBe("todo-a");
+      for (const [, mods] of MODIFIED) await expectNoWrite(editor, "todo-a", { key: "Backspace", ...mods });
     });
 
     it.each([true, false])("a pending draft commits on Delete only where develop's next-block preflight passes (next block: %s)", async withNext => {

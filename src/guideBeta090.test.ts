@@ -3,6 +3,10 @@ import { expect, it } from "vitest";
 
 const guide = (page: string) => readFileSync(`crates/tine-guide/src/templates/${page}.md`, "utf8");
 
+it("describes modified deletion at a block boundary", () => {
+  expect(guide("tips")).toContain("At a block boundary, **Ctrl+Backspace** and **Ctrl+Delete** keep adjacent blocks separate.");
+});
+
 it("onboarding explains mouse block-range selection from editing (GH #924)", () => {
   const tips = guide("tips");
   for (const detail of ["**Shift+click** another block's text", "leave the editor", "first and last blocks", "A selected block includes **its whole subtree**"]) expect(tips).toContain(detail);

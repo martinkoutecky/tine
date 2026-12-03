@@ -20,7 +20,7 @@ import { bumpPageInventoryRev } from "../../graphSession";
 import { installOwnPublication, noteOwnPublication, pendingDataRevision } from "../../changeKeys";
 import { noteQueryInput } from "../../querySubscription";
 import { dismissToast, pushToast } from "../../toasts";
-import { msg, renderEnglish, type UiText } from "../../i18n";
+import { msg, renderEnglish, type Msg, type UiText } from "../../i18n";
 import type { BlockDto, MergeDecision, PageDto, PageKind } from "../../types";
 import { openUnsavedRecovery } from "../../unsavedRecovery";
 import { assetWritesStarted, pendingAssetWrites } from "../assetWrites";
@@ -830,6 +830,12 @@ export function isCreateConflict(error: unknown): boolean {
 
 const DELETE_DRAIN_TIMEOUT_MS = 5_000;
 
+function deleteWithUnsavedInput(name: string) {
+  return msg("page-write-unsaved", {
+    page: name, operation: "delete", scope: "page", location: "here", mentions: 0, from: "",
+  });
+}
+
 async function drainForDelete(c: HostClient, name: string): Promise<boolean> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
@@ -850,12 +856,14 @@ async function drainForDelete(c: HostClient, name: string): Promise<boolean> {
  * its own input has published (GH #978); a twin does not refuse it. */
 export async function deletePageOnDisk(name: string, kind: PageKind, path?: string, reportFailure?: (reason: UiText) => void, file = false): Promise<boolean> {
   const c = host();
-  const conflicted = !!c?.conflicted(name);
-  if (!c || (!conflicted && !await settle(c, [name], { noConflict: true }))) {
-    const reason = c ? msg("delete-reason-unsaved", { name }) : msg("delete-reason-no-host");
+  const refuseInput = (reason: Msg): false => {
     if (reportFailure) reportFailure(reason);
     else if (c && host() === c) pushToast(reason, "error");
     return false;
+  };
+  const conflicted = !!c?.conflicted(name);
+  if (!c || (!conflicted && !await settle(c, [name], { noConflict: true }))) {
+    return refuseInput(c ? deleteWithUnsavedInput(name) : msg("delete-reason-no-host"));
   }
   const owner = bindingOwner();
   deletedPages.add(name);
@@ -868,10 +876,7 @@ export async function deletePageOnDisk(name: string, kind: PageKind, path?: stri
     const drained = (!conflicted || await drainForDelete(c, name)) && !c.retired && !c.busy(name);
     if (!drained || host() !== c || !owner()) {
       if (host() === c) untombstone(name);
-      const reason = msg("delete-reason-unsaved", { name });
-      if (reportFailure) reportFailure(reason);
-      else if (host() === c) pushToast(msg("delete-reason-unsaved", { name }), "error");
-      return false;
+      return refuseInput(deleteWithUnsavedInput(name));
     }
     // A stale delete command deleted nothing the window can count on.
     // The revision is read per attempt: the settle above published own input.
@@ -894,7 +899,7 @@ export async function deletePageOnDisk(name: string, kind: PageKind, path?: stri
   }
   if (host() === c) untombstone(name);
   const why = {
-    waiting: msg("delete-reason-waiting", { name }),
+    waiting: msg("page-write-busy", { operation: "delete", scope: "page", page: name }),
     pending: msg("delete-reason-pending", { name }),
     uncertain: msg("delete-reason-uncertain", { name }),
     superseded: msg("delete-reason-superseded", { name }),
