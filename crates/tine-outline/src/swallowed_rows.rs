@@ -94,18 +94,18 @@ fn rows(raw: &str, blocks: &[Block], positions: Positions) -> Vec<Property> {
             (value.is_empty() || value.starts_with(' '))
                 && SWALLOWED_KEYS.iter().any(|k| k.eq_ignore_ascii_case(key))
         });
-        let Some((key, value)) = row else {
+        let Some((key, _)) = row else {
             // The first ordinary row above the swallowed ones ends the run.
             break;
         };
         let ks = t.0;
-        let vs = ks + key.len() + 2;
+        let value_range = trimmed_range(raw, Range(ks + key.len() + 2, t.1));
         found.push(Property {
             key: key.to_string(),
-            value: value.trim().to_string(),
+            value: value_range.slice(raw).to_string(),
             line: *line,
             key_range: Range(ks, ks + key.len()),
-            value_range: trimmed_range(raw, Range(vs, t.1)),
+            value_range,
             region: 0,
             primary: true,
             directive: false,

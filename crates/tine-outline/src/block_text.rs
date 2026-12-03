@@ -3,9 +3,10 @@
 //! document's parse at its own offsets; and where a block's title line ends.
 
 use crate::block_regions::Range;
-use crate::editor_text::{js_trim, property_key_norm};
+use crate::editor_text::js_trim;
+use crate::property_visibility::normalized_chars;
 use lsdoc::ast::{Block, Span};
-use tine_text::{bound::trim_block_start, Format, Positions};
+use tine_text::{bound::trim_block_start, BlockText, Format, Positions};
 
 /// The text format of a block given as Org or not.
 pub fn text_format(is_org: bool) -> Format {
@@ -151,33 +152,42 @@ pub(crate) fn headline_end(raw: &str, blocks: &[Block], positions: Positions) ->
 /// The block-level list property (OG `:logseq.order-list-type`).
 pub(crate) const ORDER_LIST_KEY: &str = "logseq.order-list-type";
 
-/// The value of the block's first top-level property (every parser
-/// Properties node, in order, as the window's facets read them,
-/// `render/facets.ts`) whose key is the list key under `property_key_norm`
-/// (the window's `isOrdered` compares keys so), untrimmed.
-fn own_list_value(raw: &str, is_org: bool) -> Option<String> {
-    let key = property_key_norm(ORDER_LIST_KEY);
-    let mut read = tine_text::BlockText::titled(raw, text_format(is_org));
-    std::mem::take(read.tree_mut())
-        .into_iter()
-        .filter_map(|b| match b {
-            Block::Properties { props, .. } => Some(props),
-            _ => None,
+/// Top-level property declarations in parser order, including duplicates.
+pub fn declared_properties(text: &BlockText) -> impl Iterator<Item = (&str, &str)> {
+    text.tree()
+        .iter()
+        .flat_map(|node| match node {
+            Block::Properties { props, .. } => props.as_slice(),
+            _ => &[],
         })
-        .flatten()
-        .find(|p| property_key_norm(&p.0) == key)
-        .map(|p| p.1)
+        .map(|p| (p.0.as_str(), p.1.as_str()))
+}
+
+/// Borrow the first declared value for a normalized key. Scans only the supplied block's
+/// declarations and preserves the parser's value bytes.
+pub fn declared_property_value<'a>(
+    properties: impl Iterator<Item = (&'a str, &'a str)>,
+    key: &str,
+) -> Option<&'a str> {
+    let key = normalized_chars(key);
+    properties
+        .into_iter()
+        .find_map(|(name, value)| normalized_chars(name).eq(key.clone()).then_some(value))
 }
 
 /// The block's own list type, trimmed.
 pub(crate) fn own_list_type(raw: &str, is_org: bool) -> Option<String> {
-    own_list_value(raw, is_org).map(|v| js_trim(&v).to_string())
+    let text = BlockText::titled(raw, text_format(is_org));
+    declared_property_value(declared_properties(&text), ORDER_LIST_KEY)
+        .map(|v| js_trim(v).to_string())
 }
 
 /// The window's `isOrdered` (`edits/properties.ts`): the block's list type
 /// is `number`.
 pub(crate) fn is_ordered(raw: &str, is_org: bool) -> bool {
-    own_list_value(raw, is_org).is_some_and(|v| v.trim() == "number")
+    let text = BlockText::titled(raw, text_format(is_org));
+    declared_property_value(declared_properties(&text), ORDER_LIST_KEY)
+        .is_some_and(|v| v.trim() == "number")
 }
 
 #[cfg(test)]

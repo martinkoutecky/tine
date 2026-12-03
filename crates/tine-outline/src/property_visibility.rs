@@ -44,5 +44,12 @@ pub const FORM_MANAGED: &[&str] = &["id", "collapsed", "logseq.order-list-type"]
 /// OG lists legacy underscore spellings explicitly; Tine keeps its existing
 /// comparison contract instead, sharing normalization across all surfaces.
 pub fn normalize(key: &str) -> String {
-    key.trim().to_ascii_lowercase().replace([' ', '_'], "-")
+    normalized_chars(key).collect()
+}
+
+pub(crate) fn normalized_chars(key: &str) -> impl Iterator<Item = char> + Clone + '_ {
+    key.trim().chars().map(|ch| match ch {
+        ' ' | '_' => '-',
+        _ => ch.to_ascii_lowercase(),
+    })
 }
