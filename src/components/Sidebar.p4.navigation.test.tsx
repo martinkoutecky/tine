@@ -7,7 +7,7 @@ import type { LoadGraphPathOutcome } from "../graph";
 import type { PageEntry, PageInventoryEntry, PageRead } from "../types";
 import { withOrdinaryParent } from "../namespaceInventory.test.support";
 import { refreshPageIndex, resetPageIndex } from "../pageIndex";
-import { activeDrawer, closeContextMenu, closeExportModal, closeSwitcher, completeActiveLeftNavigation, exportModal, resetLeftSidebarSections, setFavorites, setLeftSidebarOpen, setRecentPages, setRightSidebar, setRightSidebarOpen, sidebarOpen } from "../ui";
+import { activeDrawer, closeContextMenu, contextMenu, closeExportModal, closeSwitcher, completeActiveLeftNavigation, exportModal, resetLeftSidebarSections, setFavorites, setLeftSidebarOpen, setRecentPages, setRightSidebar, setRightSidebarOpen, sidebarOpen } from "../ui";
 import { Sidebar, type GraphNavigationActions } from "./Sidebar";
 import { current as currentRouter } from "../navigation";
 import { ContextMenu } from "./ContextMenu";
@@ -78,7 +78,7 @@ afterEach(() => {
 it.each([
   { kind: "page", path: "pages/Real.md" },
   { kind: "journal", path: "journals/2026_11_02.md" },
-] as const)("opens the $kind alias owner after the favorite's file action refuses", async ({ kind, path }) => {
+] as const)("acts on the $kind alias owner the favorite's click reads, from its menu", async ({ kind, path }) => {
   const { BrowserGraph } = await loadBrowserCore();
   const graph = new BrowserGraph([path], [new TextEncoder().encode("alias:: Nick\n\n- Owner body")]);
   const owner = JSON.parse(graph.get_page_by_path_json(path)).page as PageRead;
@@ -96,9 +96,11 @@ it.each([
   try {
     const row = findText(root, "#sidebar-favorites-list .nav-page", "Nick");
     dispatch(row, "contextmenu", { button: 2 });
+    await vi.waitFor(() => expect(contextMenu()).toMatchObject({ name: owner.name, pageKind: kind }));
+    expect(read).toHaveBeenCalledWith("Nick", kind);
     document.querySelector<HTMLButtonElement>('[data-page-action-id="copy-export"]')!.click();
-    expect(exportModal()).toBeNull();
-    expect(read).not.toHaveBeenCalled();
+    expect(exportModal()).toEqual({ ids: [owner.blocks[0].id] });
+    closeExportModal();
     dispatch(row);
     await vi.waitFor(() => {
       expect(root.querySelector(".page-blocks")?.textContent).toContain("Owner body");
@@ -185,7 +187,7 @@ describe("typed journal favorite with an ordinary alias of the same name", () =>
     const dispose = render(() => <><Sidebar /><ContextMenu /></>, root);
     try {
       dispatch(favorite(root), "contextmenu", { button: 2 });
-      document.querySelector<HTMLButtonElement>('[data-page-action-id="copy-export"]')!.click();
+      (await vi.waitFor(() => document.querySelector<HTMLButtonElement>('[data-page-action-id="copy-export"]')!)).click();
       expect(exportModal()).toEqual({ ids: ["journal-favorite-block"] });
     } finally { dispose(); closeExportModal(); resetStore(); }
   });

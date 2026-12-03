@@ -27,6 +27,7 @@ import { dismissTopTransient, registerTransientLayer } from "../transientLayers"
 import { createPage as saveCreatedPage, CreatePageRefusal, switcherPage } from "../document";
 import type { QueryPageScope } from "../types";
 import { linkTarget, ownerPath } from "../pageIndex";
+import { absentLinkIsJournal } from "../journal";
 import { blockDtoExternalId } from "../blockIdentity";
 import { readOr } from "../resourceRead";
 import { ResourceFailure } from "./ResourceFailure";
@@ -439,7 +440,8 @@ export function QuickSwitcher(): JSX.Element {
       pushToast(msg("quick-switcher-the-graph-changed-before-the-page-was-created"), "warn");
       return { kind: "stale" } as const;
     };
-    const target = { name, pageKind: linkTarget(name).kind };
+    // An unclaimed name takes Rust's absent-name kind (a date is a journal), never a held row's kind.
+    const target = { name, pageKind: absentLinkIsJournal(name) ? "journal" as const : "page" as const };
     try {
       // Create can run before search settles. The ordinary resolver waits for
       // the served graph and finds aliases on both page kinds.
@@ -453,13 +455,17 @@ export function QuickSwitcher(): JSX.Element {
         if (!read.value) throw new Error("resolved page disappeared");
         return { kind: "current", value: pageTargetFromFeedPage(read.value) };
       }
-      if (target.pageKind === "journal") {
+      if (target.pageKind === "journal" || linkTarget(name).kind === "journal") {
         const read = await readOwned(owner, backend().getPage(name, "journal"));
         if (read.kind === "stale") return stale();
         if (read.value) return { kind: "current", value: pageTargetFromFeedPage(read.value) };
       }
       const saved = await writeOwned(owner, saveCreatedPage(name, { ...switcherPage(name), kind: target.pageKind }, { bindingGeneration: binding.backendGeneration }));
       if (saved.kind === "stale") return stale();
+      // Open the file just written by its path, so no held row re-kinds the route.
+      const created = await readOwned(owner, backend().getPage(name, target.pageKind));
+      if (created.kind === "stale") return stale();
+      if (created.value) return { kind: "current", value: pageTargetFromFeedPage(created.value) };
     } catch (error) {
       if (error instanceof CreatePageRefusal && error.reason === "graph-changed") return stale();
       pushToast(msg("quick-switcher-could-not-create-it-will-be-saved-on", { name: String(name), error: String(error) }), "error");

@@ -25,11 +25,10 @@ export const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
 // 2026-11-30, the tine-text crate: the core ceiling moved to 4,801,000 (the module
 // measures 4,800,634 with tine-text's reader, lsdoc v0.5.16).
 // 2026-12-02, the page-name key moved to the names crate: the parser ceiling moved to 1,597,630 and the core ceiling to 4,827,099 (measured 1,596,630 and 4,826,099).
-// Written journal alias reads and the shared PDF highlight name, over the
-// shared task vocabulary: 1,596,645 parser bytes and 4,827,196 browser-core bytes.
+// Rust's journal day key for written names: 1,596,394 parser bytes and 4,826,953 browser-core bytes (measured).
 export const wasmArtifacts = [
-  { dir: "src/render/wasm", feature: null, maxBytes: 1_596_645 },
-  { dir: "src/render/wasm-core", feature: "core", maxBytes: 4_827_196 },
+  { dir: "src/render/wasm", feature: null, maxBytes: 1_596_394 },
+  { dir: "src/render/wasm-core", feature: "core", maxBytes: 4_826_953 },
 ];
 
 /** The one size check for a vendored module, used before regeneration writes

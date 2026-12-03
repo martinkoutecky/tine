@@ -467,6 +467,49 @@ describe("QuickSwitcher search syntax help", () => {
     }
   });
 
+  it("creates a name whose journal alias is gone as an ordinary page while the held row is stale", async () => {
+    await bindTestHost();
+    const { BrowserGraph } = await loadBrowserCore();
+    const name = "Launch Day";
+    const encode = (text: string) => new TextEncoder().encode(text);
+    const journalPath = "journals/2026_11_02.md";
+    const early = new BrowserGraph([journalPath], [encode(`alias:: ${name}\n\n- Former owner`)]);
+    const graph = new BrowserGraph([journalPath], [encode("- No alias now")]);
+    const inventory = vi.spyOn(backend(), "pageInventory")
+      .mockResolvedValue({ ...JSON.parse(early.page_inventory_json()), rev: "1" });
+    await refreshPageIndex();
+    const resolve = vi.spyOn(backend(), "resolvePage").mockImplementation(async (name, kind) =>
+      JSON.parse(graph.resolve_page_json(name, kind === "journal")));
+    const save = vi.spyOn(backend(), "pageSubmit");
+    // After the save the named read finds the new ordinary file.
+    const read = vi.spyOn(backend(), "getPage").mockImplementation(async (name, kind) =>
+      save.mock.calls.length && kind === "page"
+        ? { name, title: name, kind: "page", id: `pages/${name}.md`, pre_block: null, blocks: [] }
+        : JSON.parse(graph.get_page_json(name, kind === "journal")));
+    const search = vi.spyOn(backend(), "runGraphSearch").mockImplementation(() => new Promise(() => {}));
+    const root = document.body.appendChild(document.createElement("div"));
+    const dispose = render(() => <QuickSwitcher />, root);
+    try {
+      openSwitcher();
+      const input = root.querySelector<HTMLInputElement>(".switcher-input")!;
+      input.value = name;
+      input.dispatchEvent(new InputEvent("input", { bubbles: true }));
+      await vi.waitFor(() => expect(root.textContent).toContain(`Create page: ${name}`));
+      input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+      await vi.waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+      await vi.waitFor(() => expect(paneRouter("main").route()).toMatchObject({
+        kind: "page", name, pageKind: "page", path: `pages/${name}.md`,
+      }));
+      expect(JSON.stringify(save.mock.calls[0])).not.toContain('"journal"');
+    } finally {
+      dispose();
+      search.mockRestore(); save.mockRestore(); read.mockRestore(); resolve.mockRestore(); inventory.mockRestore();
+      resetPageIndex();
+      graph.free();
+      early.free();
+    }
+  });
+
   it("does not create or navigate to a page after its resolve finishes in another graph (I-20)", async () => {
     let finish!: (result: { kind: "absent"; id: string }) => void;
     const resolve = vi.spyOn(backend(), "resolvePage").mockImplementationOnce(() =>

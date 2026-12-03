@@ -5,14 +5,16 @@ import { HomeIcon, JournalsIcon } from "./JournalsIcon";
 import { goHome, isHomeRouteName, journalsReplacementHome } from "../homePage";
 import { ReferenceDisclosure } from "./ReferenceDisclosure";
 import { current as currentRouter, linkAuxClick, linkMouseDown, open, whereOf } from "../navigation";
+import { pageTargetFromFeedPage } from "../navigation/router";
 import type { PageTarget } from "../routeTypes";
 import { openJournalsFromClick } from "../journalsNavigation";
-import { openSwitcher, recentPages, openPageContextMenu, openActionContextMenu, favoritesSectionExpanded, recentSectionExpanded, toggleFavoritesSection, toggleRecentSection } from "../ui";
+import { openPageContextMenuFollowing, openSwitcher, recentPages, openPageContextMenu, openActionContextMenu, favoritesSectionExpanded, recentSectionExpanded, toggleFavoritesSection, toggleRecentSection } from "../ui";
 import { pendingConflictCount } from "../liveConflicts";
 import { graphMeta } from "../graphSession";
 import { pushToast } from "../toasts";
 import { switchGraph, createNewGraph, loadGraphPath, authorizeGraphAccess, type LoadGraphPathOutcome } from "../graph";
 import { reportGraphOpenFailure } from "../graphOpenFailure";
+import { reportUiFailure } from "../uiFailure";
 import { backend } from "../backend";
 import { graphOwner, ownedWhen, readOwned, writeOwned } from "../owned";
 import { allPageNames, entryPageKind } from "../pageIndex";
@@ -146,7 +148,12 @@ export function Sidebar(props: {
                 }}
                 open={(name, kind, where, point) => {
                   if (where === "context") {
-                    openPageContextMenu(point?.x ?? 0, point?.y ?? 0, name, entryPageKind({ name, pageKind: kind }));
+                    // The menu acts on the page the click reads: the same named read.
+                    const pageKind = entryPageKind({ name, pageKind: kind });
+                    openPageContextMenuFollowing(point?.x ?? 0, point?.y ?? 0, { name, pageKind },
+                      readOwned(graphOwner(), backend().getPage(name, pageKind)).then(
+                        (read) => (read.kind === "current" && read.value ? pageTargetFromFeedPage(read.value) : null),
+                        (error) => { reportUiFailure("page-refresh", error); return null; }));
                     return;
                   }
                   open({ name, pageKind: kind }, where);

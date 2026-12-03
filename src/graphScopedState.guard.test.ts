@@ -308,6 +308,9 @@ const CLASSIFIED_CONSUMERS: Record<string, string> = {
     + "while its target is bound (reads null after a switch). Every action that awaits before writing captures bindingOwner() first "
     + "and applies nothing when stale (make template, rename, delete, open file, copy as Markdown)",
   "src/components/Page.tsx#contextMenu": "reads whether its own page-actions menu is open (aria state); no write",
+  "src/ui.ts#contextMenu": "openPageContextMenuFollowing retargets only the menu it opened, compared by identity (a graph switch "
+    + "closes it, so a late read finds another value and does nothing); it never writes the graph, and the menu's actions keep "
+    + "ContextMenu's guards",
   "src/render/PeekPopup.tsx#contextMenu": "reads only the page menu's opener identity to suspend hover/outside dismissal while its own menu is open; no graph write or delayed target action",
   "src/components/rowReorder.ts#contextMenu": "compares the open menu's identity with the one its own touch hold opened (GH #921), only to close that menu when the held row starts dragging and to own the release's click; never acts on the menu's target or writes the graph",
   "src/components/Block.tsx#blockReferencesRequest": "opens this block's own references panel when the request names it; no write",

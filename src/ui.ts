@@ -1210,6 +1210,16 @@ export function openPageContextMenu(
     : (isHTMLElementNode(fileActionsOrFocus) ? fileActionsOrFocus : undefined);
   setContextMenu({ x, y, kind: "page", ...target, fileActions, focusOwner: owner });
 }
+/** Opens the page menu on `target` at once, then retargets it to the page `read` names, unless the menu was closed or
+ *  replaced meanwhile (a graph switch closes it). */
+export function openPageContextMenuFollowing(x: number, y: number, target: PageTarget, read: Promise<PageTarget | null>): void {
+  openPageContextMenu(x, y, target.name, target.pageKind);
+  const opened = contextMenu();
+  void read.then((to) => {
+    if (!to || opened?.kind !== "page" || contextMenu() !== opened) return;
+    setContextMenu({ ...opened, name: to.name, pageKind: to.pageKind });
+  });
+}
 export function openBlockRefContextMenu(
   x: number, y: number, uuid: string, page: string,
   pageKind: "journal" | "page" = "page", path?: string, occurrence?: OwnedOccurrence,
