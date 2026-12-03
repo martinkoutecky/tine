@@ -70,6 +70,37 @@ it.each(
   } finally { dispose(); }
 });
 
+it.each(
+  ["2026-02-11", "2026_02_11", "Feb 11th, 2026"].flatMap(name =>
+    (["page", "journal"] as const).flatMap(kind =>
+      (["click", "menu"] as const).map(method => ({ name, kind, method })))),
+)("reuses the $kind owner of dated alias $name by $method", async ({ name, kind, method }) => {
+  const { BrowserGraph } = await loadBrowserCore();
+  const path = kind === "journal" ? november.path : "pages/Owner.md";
+  const graph = new BrowserGraph([path], [new TextEncoder().encode("alias:: 2026_02_11\n\n- Alias owner")]);
+  const owner = JSON.parse(graph.get_page_by_path_json(path)).page as PageRead;
+  vi.spyOn(backend(), "pageInventory").mockResolvedValue({ ...JSON.parse(graph.page_inventory_json()), rev: "1" });
+  await refreshPageIndex();
+  setNavReuseTabs(true);
+  resetPaneLayoutToSingle({ tabs: [
+    { history: [sourceRoute], pos: 0, pinned: false },
+    { history: [{ kind: "page", name: owner.name, pageKind: kind, path }], pos: 0, pinned: false },
+  ], activeIndex: 0 });
+  const router = paneRouter("main");
+  const [source, ownerTab] = router.tabs();
+  const host = document.body.appendChild(document.createElement("div"));
+  const dispose = render(() => <><PageRef name={name} /><ContextMenu /></>, host);
+  try {
+    const link = host.querySelector("a")!;
+    if (method === "menu") {
+      link.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2 }));
+      document.querySelector<HTMLButtonElement>('[data-page-action-id="open"]')!.click();
+    } else link.click();
+    expect(router.activeId()).toBe(ownerTab.id);
+    expect(router.tabs().find(tab => tab.id === source.id)?.history).toEqual([sourceRoute]);
+  } finally { dispose(); graph.free(); }
+});
+
 it("does not reuse a journal tab for a link whose written day differs from its displayed day", async () => {
   const { BrowserGraph } = await loadBrowserCore();
   const title = "yyyy-MM-dd";

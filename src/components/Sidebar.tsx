@@ -15,7 +15,7 @@ import { switchGraph, createNewGraph, loadGraphPath, authorizeGraphAccess, type 
 import { reportGraphOpenFailure } from "../graphOpenFailure";
 import { backend } from "../backend";
 import { graphOwner, ownedWhen, readOwned, writeOwned } from "../owned";
-import { allPageNames, linkTarget, writtenLinkTarget } from "../pageIndex";
+import { allPageNames, routeDestination, writtenLinkTarget } from "../pageIndex";
 import { SidebarTitle } from "./SidebarTitle";
 import { NamespaceTree } from "./Namespace";
 import { SidebarFavorites } from "./SidebarFavorites";
@@ -141,10 +141,10 @@ export function Sidebar(props: {
               <SidebarFavorites
                 onActiveNavigationComplete={props.onActiveNavigationComplete}
                 isActive={(name) => isActive(name)}
-                targetName={(name) => linkTarget(name).name}
+                targetName={(name, kind) => routeDestination(name, kind)?.name ?? name}
                 open={(name, kind, where, point) => {
                   if (where === "context") {
-                    const destination = linkTarget(name);
+                    const destination = routeDestination(name, kind) ?? { name, kind };
                     openPageContextMenu(point?.x ?? 0, point?.y ?? 0, destination.name, destination.kind);
                     return;
                   }

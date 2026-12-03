@@ -13,6 +13,10 @@ import { current as currentRouter } from "../navigation";
 import { ContextMenu } from "./ContextMenu";
 import { resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
+import { loadBrowserCore } from "../browserCore";
+import { resetPaneLayoutToSingle } from "../navigation/panes";
+import { setNavReuseTabs } from "../navSettings";
+import { TabBar } from "./TabBar";
 
 type MutableMedia = MediaQueryList & { matches: boolean; emit(): void };
 
@@ -89,6 +93,104 @@ it.each([
     document.querySelector<HTMLButtonElement>('[data-page-action-id="copy-export"]')!.click();
     expect(exportModal()).toEqual({ ids: ["favorite-owner-block"] });
   } finally { dispose(); closeExportModal(); resetStore(); }
+});
+
+describe("typed journal favorite with an ordinary alias of the same name", () => {
+  const journal = { kind: "page", name: "Launch Day", pageKind: "journal", path: "journals/Launch Day.md" } as const;
+  const ordinary = { kind: "page", name: "Owner", pageKind: "page", path: "pages/Owner.md" } as const;
+
+  async function publishFavorite(withJournal = true) {
+    const { BrowserGraph } = await loadBrowserCore();
+    const files = [[journal.path, "- Journal body"], [ordinary.path, "alias:: Launch Day\n\n- Ordinary body"]]
+      .slice(withJournal ? 0 : 1);
+    const graph = new BrowserGraph(
+      files.map(([path]) => path),
+      files.map(([, text]) => new TextEncoder().encode(text)),
+    );
+    try {
+      vi.spyOn(backend(), "pageInventory").mockResolvedValue({ ...JSON.parse(graph.page_inventory_json()), rev: "1" });
+      await refreshPageIndex();
+    } finally { graph.free(); }
+    setFavorites([{ name: journal.name, kind: journal.pageKind }]);
+  }
+
+  function favorite(root: ParentNode) {
+    return findText(root, "#sidebar-favorites-list .nav-page", journal.name);
+  }
+
+  it("focuses the open journal from Favorites", async () => {
+    await publishFavorite();
+    setNavReuseTabs(true);
+    resetPaneLayoutToSingle({ tabs: [
+      { history: [{ kind: "journals" }], pos: 0, pinned: false },
+      { history: [ordinary], pos: 0, pinned: false },
+      { history: [journal], pos: 0, pinned: false },
+    ], activeIndex: 0 });
+    const router = currentRouter();
+    const [source, , journalTab] = router.tabs();
+    const root = document.body.appendChild(document.createElement("div"));
+    const dispose = render(() => <Sidebar />, root);
+    try {
+      dispatch(favorite(root));
+      expect(router.activeId()).toBe(journalTab.id);
+      expect(router.tabs().find(tab => tab.id === source.id)?.history).toEqual([{ kind: "journals" }]);
+      expect(favorite(root).classList.contains("active")).toBe(true);
+      router.setActiveTab(router.tabs()[1].id);
+      expect(favorite(root).classList.contains("active")).toBe(false);
+    } finally { dispose(); }
+  });
+
+  it("never takes the ordinary alias owner for a favorite whose journal file is gone", async () => {
+    await publishFavorite(false);
+    setNavReuseTabs(true);
+    resetPaneLayoutToSingle({ tabs: [
+      { history: [{ kind: "journals" }], pos: 0, pinned: false },
+      { history: [ordinary], pos: 0, pinned: false },
+    ], activeIndex: 0 });
+    const router = currentRouter();
+    const [source, owner] = router.tabs();
+    const root = document.body.appendChild(document.createElement("div"));
+    const dispose = render(() => <><Sidebar /><TabBar router={router} /></>, root);
+    try {
+      dispatch(favorite(root), "auxclick", { button: 1 });
+      const background = router.tabs().find(tab => tab.id !== source.id && tab.id !== owner.id)!;
+      expect(root.querySelector(`[data-tab-id="${background.id}"] .tab-title`)?.textContent).toBe(journal.name);
+      dispatch(favorite(root));
+      expect(router.activeId()).not.toBe(owner.id);
+      expect(router.route()).toMatchObject({ name: journal.name, pageKind: "journal" });
+    } finally { dispose(); }
+  });
+
+  it("exports the journal from the favorite's context menu", async () => {
+    await publishFavorite();
+    for (const route of [journal, ordinary]) {
+      loadSingle({ name: route.name, title: route.name, id: route.path, kind: route.pageKind, pre_block: null,
+        blocks: [{ id: route.pageKind + "-favorite-block", raw: route.name, children: [], collapsed: false }] });
+    }
+    const root = document.body.appendChild(document.createElement("div"));
+    const dispose = render(() => <><Sidebar /><ContextMenu /></>, root);
+    try {
+      dispatch(favorite(root), "contextmenu", { button: 2 });
+      document.querySelector<HTMLButtonElement>('[data-page-action-id="copy-export"]')!.click();
+      expect(exportModal()).toEqual({ ids: ["journal-favorite-block"] });
+    } finally { dispose(); closeExportModal(); resetStore(); }
+  });
+
+  it("titles the background tab with the journal's name before reading", async () => {
+    await publishFavorite();
+    resetPaneLayoutToSingle({ tabs: [{ history: [ordinary], pos: 0, pinned: false }], activeIndex: 0 });
+    const router = currentRouter();
+    const source = router.activeId();
+    const root = document.body.appendChild(document.createElement("div"));
+    const dispose = render(() => <><Sidebar /><TabBar router={router} /></>, root);
+    try {
+      dispatch(favorite(root), "auxclick", { button: 1 });
+      expect(router.activeId()).toBe(source);
+      const background = router.tabs().find(tab => tab.id !== source)!;
+      expect(router.tabRoute(background)).toMatchObject({ name: journal.name, pageKind: "journal" });
+      expect(root.querySelector(`[data-tab-id="${background.id}"] .tab-title`)?.textContent).toBe(journal.name);
+    } finally { dispose(); }
+  });
 });
 
 describe("GH #161 successful left-navigation boundary", () => {

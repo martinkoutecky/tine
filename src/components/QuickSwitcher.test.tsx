@@ -342,7 +342,7 @@ describe("QuickSwitcher search syntax help", () => {
       await vi.waitFor(() => expect(currentRouter().route()).toMatchObject({
         kind: "page", name: journal.name, pageKind: "journal", path: journal.id,
       }));
-      expect(resolve).not.toHaveBeenCalled();
+      expect(resolve).toHaveBeenCalledExactlyOnceWith(name, "page");
       expect(named).toHaveBeenCalledExactlyOnceWith(name, "journal");
       expect(exactRead).not.toHaveBeenCalled();
     } finally { dispose(); resolve.mockRestore(); named.mockRestore(); exactRead.mockRestore(); }
@@ -364,6 +364,8 @@ describe("QuickSwitcher search syntax help", () => {
       .mockImplementation(async (name, kind) => JSON.parse(graph.resolve_page_json(name, kind === "journal")));
     const read = vi.spyOn(backend(), "getPage")
       .mockImplementation(async (name, kind) => JSON.parse(graph.get_page_json(name, kind === "journal")));
+    const exactRead = vi.spyOn(backend(), "getPageByPath")
+      .mockImplementation(async path => JSON.parse(graph.get_page_by_path_json(path)).page);
     const save = vi.spyOn(backend(), "pageSubmit");
     const openFile = vi.spyOn(backend(), "pageOpen");
     const search = vi.spyOn(backend(), "runGraphSearch").mockImplementation(() => new Promise(() => {}));
@@ -385,16 +387,120 @@ describe("QuickSwitcher search syntax help", () => {
           kind: "page", name: "Nov 2nd, 2026", pageKind: "journal", path,
         });
       });
-      expect(read).toHaveBeenCalledExactlyOnceWith(name, "journal");
+      expect(resolve).toHaveBeenCalledExactlyOnceWith(name, "page");
+      expect(exactRead).toHaveBeenCalledExactlyOnceWith(path);
+      expect(read).not.toHaveBeenCalled();
       expect(openFile).not.toHaveBeenCalled();
       expect(save).not.toHaveBeenCalled();
     } finally {
       dispose();
-      search.mockRestore(); openFile.mockRestore(); save.mockRestore(); read.mockRestore(); resolve.mockRestore();
+      search.mockRestore(); openFile.mockRestore(); save.mockRestore(); exactRead.mockRestore(); read.mockRestore(); resolve.mockRestore();
       inventory.mockRestore();
       resetPageIndex();
       graph.free();
     }
+  });
+
+  it.each(
+    (["stale journal alias", "cold date alias"] as const).flatMap(state =>
+      (["here", "other", "new split"] as const).map(where => ({ state, where }))),
+  )("opens the owner from provisional Create with a $state in $where", async ({ state, where }) => {
+    await bindTestHost();
+    const { BrowserGraph } = await loadBrowserCore();
+    const stale = state === "stale journal alias";
+    const name = stale ? "Launch Day" : "2026-02-11";
+    const path = "pages/Owner.md";
+    const encode = (text: string) => new TextEncoder().encode(text);
+    const graph = new BrowserGraph([path], [encode(`alias:: ${name}\n\n- Owner body`)]);
+    // The held inventory can still describe the former owner. A cold named
+    // journal read sees only file claims while the ordinary resolver waits.
+    const early = stale
+      ? new BrowserGraph(["journals/2026_11_02.md"], [encode(`alias:: ${name}\n\n- Former owner`)])
+      : new BrowserGraph([path], [encode("- Owner body")]);
+    let publish!: () => void;
+    const publication = new Promise<void>(resolve => { publish = resolve; });
+    const inventory = vi.spyOn(backend(), "pageInventory")
+      .mockResolvedValue({ ...JSON.parse(early.page_inventory_json()), rev: "1" });
+    if (stale) await refreshPageIndex();
+    const resolve = vi.spyOn(backend(), "resolvePage").mockImplementation(async (name, kind) => {
+      await publication;
+      return JSON.parse(graph.resolve_page_json(name, kind === "journal"));
+    });
+    const read = vi.spyOn(backend(), "getPage").mockImplementation(async (name, kind) =>
+      JSON.parse((stale ? graph : early).get_page_json(name, kind === "journal")));
+    const exactRead = vi.spyOn(backend(), "getPageByPath").mockImplementation(async path =>
+      JSON.parse(graph.get_page_by_path_json(path)).page);
+    const save = vi.spyOn(backend(), "pageSubmit");
+    const openFile = vi.spyOn(backend(), "pageOpen");
+    const search = vi.spyOn(backend(), "runGraphSearch").mockImplementation(() => new Promise(() => {}));
+    const split = where === "new split" ? splitPane("main", "row", { focusNew: false })! : undefined;
+    const root = document.body.appendChild(document.createElement("div"));
+    const dispose = render(() => <QuickSwitcher />, root);
+    try {
+      openSwitcher(split ? { mode: "embryo", paneId: split } : undefined);
+      const input = root.querySelector<HTMLInputElement>(".switcher-input")!;
+      input.value = name;
+      input.dispatchEvent(new InputEvent("input", { bubbles: true }));
+      await vi.waitFor(() => expect(root.textContent).toContain(`Create page: ${name}`));
+      input.dispatchEvent(new KeyboardEvent("keydown", {
+        key: "Enter", altKey: where === "other", bubbles: true, cancelable: true,
+      }));
+      publish();
+      await vi.waitFor(() => {
+        const pane = where === "here" ? "main" : layoutPaneIds().find(id => id !== "main");
+        expect(pane && paneRouter(pane).route()).toMatchObject({
+          kind: "page", name: "Owner", pageKind: "page", path,
+        });
+      });
+      expect(openFile).not.toHaveBeenCalled();
+      expect(save).not.toHaveBeenCalled();
+      expect(resolve).toHaveBeenCalledExactlyOnceWith(name, "page");
+      expect(exactRead).toHaveBeenCalledExactlyOnceWith(path);
+      expect(read).not.toHaveBeenCalled();
+    } finally {
+      dispose();
+      search.mockRestore(); openFile.mockRestore(); save.mockRestore(); exactRead.mockRestore(); read.mockRestore(); resolve.mockRestore();
+      inventory.mockRestore();
+      resetPageIndex();
+      graph.free();
+      early.free();
+    }
+  });
+
+  it("does not create or navigate to a page after its resolve finishes in another graph (I-20)", async () => {
+    let finish!: (result: { kind: "absent"; id: string }) => void;
+    const resolve = vi.spyOn(backend(), "resolvePage").mockImplementationOnce(() =>
+      new Promise((done) => { finish = done; })
+    );
+    await bindTestHost();
+    const save = vi.spyOn(backend(), "pageSubmit");
+    const open = vi.spyOn(backend(), "pageOpen");
+    vi.spyOn(backend(), "runGraphSearch").mockResolvedValue({
+      hits: [], diagnostics: [], explanation: { branches: [] }, cancelled: false,
+    });
+    const root = document.createElement("div"); document.body.append(root);
+    const dispose = render(() => <QuickSwitcher />, root);
+    openSwitcher();
+    const input = root.querySelector<HTMLInputElement>(".switcher-input")!;
+    input.value = "Brand new page";
+    input.dispatchEvent(new InputEvent("input", { bubbles: true }));
+    await vi.waitFor(() => expect(root.textContent).toContain("Create page: Brand new page"));
+    const create = [...root.querySelectorAll<HTMLElement>('.switcher-row[role="option"]')]
+      .find((row) => row.textContent?.includes("Create page:"))!;
+    create.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
+    await vi.waitFor(() => expect(resolve).toHaveBeenCalled());
+    resetStore();
+    resetPaneLayoutToSingle({ tabs: [{ history: [{ kind: "journals" }], pos: 0, pinned: false }], activeIndex: 0 });
+    finish({ kind: "absent", id: "pages/Brand new page.md" });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(save).not.toHaveBeenCalled();
+    expect(open).not.toHaveBeenCalled();
+    expect(currentRouter().route()).toEqual({ kind: "journals" });
+    dispose();
+    resolve.mockRestore();
+    save.mockRestore();
+    open.mockRestore();
   });
 
   it("does not create or navigate to a page after its named read finishes in another graph (I-20)", async () => {
@@ -412,9 +518,9 @@ describe("QuickSwitcher search syntax help", () => {
     const dispose = render(() => <QuickSwitcher />, root);
     openSwitcher();
     const input = root.querySelector<HTMLInputElement>(".switcher-input")!;
-    input.value = "Brand new page";
+    input.value = "2026-02-11";
     input.dispatchEvent(new InputEvent("input", { bubbles: true }));
-    await vi.waitFor(() => expect(root.textContent).toContain("Create page: Brand new page"));
+    await vi.waitFor(() => expect(root.textContent).toContain("Create page: 2026-02-11"));
     const create = [...root.querySelectorAll<HTMLElement>('.switcher-row[role="option"]')]
       .find((row) => row.textContent?.includes("Create page:"))!;
     create.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
@@ -1014,7 +1120,9 @@ describe("QuickSwitcher search syntax help", () => {
       name: "Bench Hub", kind: "page", title: "Bench Hub", pre_block: null, id: "pages/Bench Hub.md",
       blocks: [{ id: "hub-root", raw: "hub body", collapsed: false, children: [] }],
     };
-    const named = vi.spyOn(backend(), "getPage").mockResolvedValue(existing);
+    const resolve = vi.spyOn(backend(), "resolvePage")
+      .mockResolvedValue({ kind: "existing", id: existing.id, others: [] });
+    const byPath = vi.spyOn(backend(), "getPageByPath").mockResolvedValue(existing);
     const root = document.createElement("div");
     document.body.append(root);
     const dispose = render(() => <QuickSwitcher />, root);
@@ -1033,12 +1141,14 @@ describe("QuickSwitcher search syntax help", () => {
       await vi.waitFor(() => expect(currentRouter().route()).toMatchObject({
         kind: "page", name: "Bench Hub", pageKind: "page", path: "pages/Bench Hub.md",
       }));
-      expect(named).toHaveBeenCalledExactlyOnceWith("bench hub", "page");
+      expect(resolve).toHaveBeenCalledExactlyOnceWith("bench hub", "page");
+      expect(byPath).toHaveBeenCalledExactlyOnceWith(existing.id);
       expect(save).not.toHaveBeenCalled();
       expect(toasts().some((toast) => toast.message.includes("Could not create “bench hub”"))).toBe(false);
     } finally {
       save.mockRestore();
-      named.mockRestore();
+      resolve.mockRestore();
+      byPath.mockRestore();
       dispose();
     }
   });
@@ -1048,12 +1158,13 @@ describe("QuickSwitcher search syntax help", () => {
     // can reach it. v0.6.5 created `Nickname.md`; now it opens the alias owner.
     await bindTestHost();
     const save = vi.spyOn(backend(), "pageSubmit");
-    const resolve = vi.spyOn(backend(), "resolvePage");
     const owner: PageRead = {
       name: "Owner", kind: "page", title: "Owner", pre_block: "alias:: Nickname", id: "pages/Owner.md",
       blocks: [{ id: "owner-root", raw: "owner body", collapsed: false, children: [] }],
     };
-    const named = vi.spyOn(backend(), "getPage").mockResolvedValue(owner);
+    const resolve = vi.spyOn(backend(), "resolvePage")
+      .mockResolvedValue({ kind: "alias", owners: [owner.id, "pages/Z owner.md"] });
+    const byPath = vi.spyOn(backend(), "getPageByPath").mockResolvedValue(owner);
     const root = document.createElement("div");
     document.body.append(root);
     const dispose = render(() => <QuickSwitcher />, root);
@@ -1072,13 +1183,13 @@ describe("QuickSwitcher search syntax help", () => {
       await vi.waitFor(() => expect(currentRouter().route()).toMatchObject({
         kind: "page", name: "Owner", pageKind: "page", path: "pages/Owner.md",
       }));
-      expect(named).toHaveBeenCalledExactlyOnceWith("Nickname", "page");
-      expect(resolve).not.toHaveBeenCalled();
+      expect(resolve).toHaveBeenCalledExactlyOnceWith("Nickname", "page");
+      expect(byPath).toHaveBeenCalledExactlyOnceWith(owner.id);
       expect(save).not.toHaveBeenCalled();
     } finally {
       save.mockRestore();
       resolve.mockRestore();
-      named.mockRestore();
+      byPath.mockRestore();
       dispose();
     }
   });

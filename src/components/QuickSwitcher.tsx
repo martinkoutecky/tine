@@ -26,7 +26,7 @@ import { rankLauncherItems, recordLauncherActivation, pinyinMatchingEnabled } fr
 import { dismissTopTransient, registerTransientLayer } from "../transientLayers";
 import { createPage as saveCreatedPage, CreatePageRefusal, switcherPage } from "../document";
 import type { QueryPageScope } from "../types";
-import { writtenLinkTarget } from "../pageIndex";
+import { ownerPath, writtenLinkTarget } from "../pageIndex";
 import { blockDtoExternalId } from "../blockIdentity";
 import { readOr } from "../resourceRead";
 import { ResourceFailure } from "./ResourceFailure";
@@ -441,12 +441,23 @@ export function QuickSwitcher(): JSX.Element {
     };
     const target = writtenLinkTarget(name);
     try {
-      // Create means open-or-create: the Create row can be chosen before search
-      // results arrive, so a page or alias found by the named read
-      // opens its target. Only an absent name writes a file.
-      const read = await readOwned(owner, backend().getPage(name, target.pageKind));
-      if (read.kind === "stale") return stale();
-      if (read.value) return { kind: "current", value: pageTargetFromFeedPage(read.value) };
+      // Create can run before search settles. The ordinary resolver waits for
+      // the served graph and finds aliases on both page kinds.
+      const resolution = await readOwned(owner, backend().resolvePage(name, "page"));
+      if (resolution.kind === "stale") return stale();
+      if (resolution.value.kind !== "absent") {
+        const path = ownerPath(resolution.value);
+        if (!path) throw new Error("resolved page has no file");
+        const read = await readOwned(owner, backend().getPageByPath(path));
+        if (read.kind === "stale") return stale();
+        if (!read.value) throw new Error("resolved page disappeared");
+        return { kind: "current", value: pageTargetFromFeedPage(read.value) };
+      }
+      if (target.pageKind === "journal") {
+        const read = await readOwned(owner, backend().getPage(name, "journal"));
+        if (read.kind === "stale") return stale();
+        if (read.value) return { kind: "current", value: pageTargetFromFeedPage(read.value) };
+      }
       const saved = await writeOwned(owner, saveCreatedPage(name, { ...switcherPage(name), kind: target.pageKind }, { bindingGeneration: binding.backendGeneration }));
       if (saved.kind === "stale") return stale();
     } catch (error) {

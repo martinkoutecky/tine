@@ -8,7 +8,7 @@ import { graphEpoch, pageInventoryRev } from "./graphSession";
 import { isQuickCaptureWindow } from "./windowRole";
 import { pageIdentityKey } from "./pageIdentity";
 import { linkTargetIn, ownerPath, type LinkDestination } from "./inventoryRows";
-import { journalTitle, parseJournalTitle } from "./journal";
+import { journalParts, journalTitle, parseJournalTitle } from "./journal";
 import { hidden_from_all_pages } from "./render/wasm/lsdoc_wasm";
 import type { PageEntry, PageInventory, PageInventoryDelta, PageInventoryEntry, PageKind, ResolvedPage } from "./types";
 
@@ -356,9 +356,20 @@ export function linkTarget(name: string): LinkDestination {
   return linkTargetIn(nameAnswer(pageIdentityKey(name)), name, () => journalPresentationRow(name));
 }
 
-/** A link destination for callers that can only act on a published inventory. */
-export function publishedLinkTarget(name: string): LinkDestination | undefined {
-  return inventoryAvailable() ? linkTarget(name) : undefined;
+/** Before its body read, where a pathless page route goes, from the held inventory: the row of the route's own name
+ *  in its kind, else the row its written name hits (an alias, a file, or the day a date spelling shows). An alias
+ *  opens its owner; a file row whose day differs from the written date's (Rust's key) is another day's file and gives
+ *  no path. `undefined` before the first publication. O(1). */
+export function routeDestination(name: string, kind: PageKind): { name: string; kind: PageKind; path?: string } | undefined {
+  const typed = namespaceRow(name, kind);
+  const row = typed ?? namespaceRow(name);
+  if (!row) return undefined;
+  const to = row.link ?? { name: row.name, kind: row.is_journal ? "journal" : "page" };
+  // As Rust's named read: a journal-kind name that is no date reaches only a journal.
+  if (!typed && kind === "journal" && to.kind !== "journal" && !journalParts(name)) return undefined;
+  const day = row.target.kind === "existing" && row.day != null ? journalParts(name) : null;
+  const path = day && day.key !== row.day ? undefined : ownerPath(row.target);
+  return { name: to.name, kind: to.kind, ...(path ? { path } : {}) };
 }
 
 function journalPresentationRow(name: string): PageInventoryEntry | undefined {
