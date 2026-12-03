@@ -52,7 +52,13 @@ fn host_delete_waiting_uses_the_write_notice() {
 fn host_write_unsaved_names_its_blocking_page() {
     let page = PageId::from("pages/a.md");
     assert_refusal(
-        apply_refused(ApplyRefusal::Unsaved(page.clone()), &page),
+        apply_refused(
+            ApplyRefusal::Unsaved {
+                participant: page.clone(),
+                spelling: page.clone(),
+            },
+            &page,
+        ),
         "unsaved",
         Some(page.as_str()),
         &format!("“pages/a.md” has changes Tine could not save. {UNSAVED}"),

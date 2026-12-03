@@ -1,0 +1,170 @@
+import { afterEach, expect, it, vi } from "vitest";
+import { render } from "solid-js/web";
+import { backend } from "../backend";
+import { pageByName, resetStore } from "../document";
+import { endEdit, startEditing } from "../editorController";
+import { pageIdentityKey } from "../pageIdentity";
+import { mainPaneRouter, resetTabsToJournals } from "../navigation/router";
+import { refreshPageIndex, resetPageIndex } from "../pageIndex";
+import { applySidebarSession } from "../ui";
+import type { PageInventory, PageInventoryEntry, PageRead } from "../types";
+import { PageView } from "./Page";
+import { RightSidebar } from "./RightSidebar";
+
+const page = (name: string, id: string, raw: string, kind: PageRead["kind"] = "page"): PageRead => ({
+  name, title: name, id, kind, rev: id, pre_block: null,
+  blocks: [{ id: `${id}-body`, raw, collapsed: false, children: [] }],
+});
+
+const disposers: (() => void)[] = [];
+afterEach(() => {
+  for (const dispose of disposers.splice(0).reverse()) dispose();
+  endEdit("graph-switch");
+  applySidebarSession({ right: false, items: [] });
+  resetStore();
+  resetTabsToJournals();
+  resetPageIndex();
+  vi.restoreAllMocks();
+  document.body.replaceChildren();
+});
+
+async function fixture(name: string, kind: PageRead["kind"], canonicalPath: string, twinPath: string, publish = true) {
+  const canonical = page(name, canonicalPath, "Canonical body", kind);
+  const twin = page(name, twinPath, `Twin body [[${name}]]`);
+  const links = page("Links", "pages/Links.md", `Referrer [[${name}]]`);
+  const row: PageInventoryEntry = {
+    key: pageIdentityKey(name), name, is_journal: kind === "journal", day: null,
+    target: { kind: "existing", id: canonicalPath, others: [twinPath] },
+    link: { name, kind },
+  };
+  let releaseInventory!: (inventory: PageInventory) => void;
+  const inventory = new Promise<PageInventory>(resolve => { releaseInventory = resolve; });
+  const publishInventory = async () => {
+    releaseInventory({ rev: "1", entries: [row] });
+    await refreshPageIndex();
+  };
+  vi.spyOn(backend(), "pageInventory").mockReturnValue(inventory);
+  resetPageIndex();
+  if (publish) await publishInventory();
+  const namedRead = vi.spyOn(backend(), "getPage").mockImplementation(async wanted => wanted === name ? canonical : links);
+  const pathRead = vi.spyOn(backend(), "getPageByPath").mockResolvedValue(twin);
+  return { canonical, twin, links, namedRead, pathRead, publishInventory };
+}
+
+function mount(view: () => import("solid-js").JSX.Element) {
+  const host = document.createElement("div");
+  document.body.append(host);
+  disposers.push(render(view, host));
+  return host;
+}
+
+function route(page: PageRead, path?: string) {
+  mainPaneRouter.replaceActiveRoute({ kind: "page", name: page.name, pageKind: page.kind, path });
+}
+
+async function clickLink(host: HTMLElement, shiftKey = false) {
+  const link = await vi.waitFor(() => {
+    const link = host.querySelector("a.page-ref");
+    expect(link).toBeTruthy();
+    return link!;
+  });
+  link.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, shiftKey }));
+}
+
+it.each([
+  ["Foo", "page", "pages/Foo.md", "pages/x.md"],
+  ["notes", "journal", "journals/notes.md", "pages/notes.md"],
+] as const)("opens %s by name after the same pane showed its twin by path", async (name, kind, canonicalPath, twinPath) => {
+  const { twin, links, namedRead, pathRead } = await fixture(name, kind, canonicalPath, twinPath);
+  route(twin, twinPath);
+  const main = mount(() => <PageView />);
+  await vi.waitFor(() => expect(main.querySelector(".page-blocks")?.textContent).toContain("Twin body"));
+  route(links);
+  await clickLink(main);
+  await vi.waitFor(() => expect(main.querySelector(".page-blocks")?.textContent).toContain("Canonical body"));
+  expect(namedRead.mock.calls.filter(([wanted]) => wanted === name)).toEqual([[name, kind]]);
+  expect(pathRead).toHaveBeenCalledTimes(1);
+});
+
+it("Shift-click opens the canonical body in the sidebar and retires the replaced twin body", async () => {
+  const { canonical, twin, namedRead, pathRead } = await fixture("Foo", "page", "pages/Foo.md", "pages/x.md");
+  let deliver!: (page: PageRead) => void;
+  namedRead.mockImplementationOnce(() => new Promise(resolve => { deliver = resolve; }));
+  route(twin, twin.id);
+  const main = mount(() => <PageView />);
+  const sidebar = mount(() => <RightSidebar />);
+  await clickLink(main, true);
+  expect(sidebar.textContent).not.toContain("Twin body");
+  await vi.waitFor(() => expect(namedRead).toHaveBeenCalledOnce());
+  deliver(canonical);
+  await vi.waitFor(() => expect(sidebar.textContent).toContain("Canonical body"));
+  expect(sidebar.textContent).not.toContain("Twin body");
+  expect(main.querySelector(".page-blocks")).toBeNull();
+  expect(namedRead).toHaveBeenCalledOnce();
+  expect(pathRead).toHaveBeenCalledOnce();
+});
+
+it("retains a twin with an active edit and reads by name when it becomes replaceable", async () => {
+  const { twin, namedRead } = await fixture("Foo", "page", "pages/Foo.md", "pages/x.md");
+  route(twin, twin.id);
+  const main = mount(() => <PageView />);
+  const sidebar = mount(() => <RightSidebar />);
+  await vi.waitFor(() => expect(main.querySelector(".page-blocks")?.textContent).toContain("Twin body"));
+  startEditing(pageByName("Foo")!.roots[0], 0);
+  applySidebarSession({ right: true, items: [{ kind: "page", name: "Foo", pageKind: "page" }] });
+  await vi.waitFor(() => expect(sidebar.textContent).toContain("pages/x.md"));
+  expect(pageByName("Foo")?.id).toBe("pages/x.md");
+  expect(sidebar.textContent).not.toContain("Twin body");
+  endEdit("blur");
+  await vi.waitFor(() => expect(sidebar.textContent).toContain("Canonical body"));
+  expect(namedRead).toHaveBeenCalledTimes(2);
+});
+
+it.each(["an exact open", "a cold named read"] as const)("reads the canonical body when inventory arrives after a restored sidebar item shows %s", async initial => {
+  const { twin, namedRead, pathRead, publishInventory } = await fixture("Foo", "page", "pages/Foo.md", "pages/x.md", false);
+  let main: HTMLElement | undefined;
+  if (initial === "an exact open") {
+    route(twin, twin.id);
+    main = mount(() => <PageView />);
+    await vi.waitFor(() => expect(main?.querySelector(".page-blocks")?.textContent).toContain("Twin body"));
+  } else {
+    namedRead.mockResolvedValueOnce(twin);
+  }
+  applySidebarSession({ right: true, items: [{ kind: "page", name: "Foo", pageKind: "page" }] });
+  const sidebar = mount(() => <RightSidebar />);
+  await vi.waitFor(() => expect(sidebar.querySelector(".rs-item-body")?.textContent).toContain("Twin body"));
+  const readsBeforePublication = initial === "an exact open" ? 0 : 1;
+  expect(namedRead).toHaveBeenCalledTimes(readsBeforePublication);
+
+  await publishInventory();
+  await vi.waitFor(() => expect(sidebar.querySelector(".rs-item-body")?.textContent).toContain("Canonical body"));
+  expect(namedRead).toHaveBeenCalledTimes(readsBeforePublication + 1);
+  expect(namedRead).toHaveBeenLastCalledWith("Foo", "page");
+  expect(pathRead).toHaveBeenCalledTimes(1 - readsBeforePublication);
+  if (main) expect(main.querySelector(".page-blocks")).toBeNull();
+});
+
+it("reads the canonical file when the name has no loaded slot", async () => {
+  const { canonical, namedRead, pathRead } = await fixture("Foo", "page", "pages/Foo.md", "pages/x.md");
+  route(canonical);
+  const main = mount(() => <PageView />);
+  await vi.waitFor(() => expect(main.querySelector(".page-blocks")?.textContent).toContain("Canonical body"));
+  expect(namedRead).toHaveBeenCalledOnce();
+  expect(pathRead).not.toHaveBeenCalled();
+});
+
+it("does not repeatedly read distinct sidebar targets sharing one name slot", async () => {
+  const { twin, namedRead, pathRead } = await fixture("notes", "journal", "journals/notes.md", "pages/notes.md");
+  const ordinary = { kind: "page", name: "notes", pageKind: "page", path: twin.id } as const;
+  const journal = { kind: "page", name: "notes", pageKind: "journal" } as const;
+  // Hold a third read so a broken implementation cannot keep the test busy.
+  pathRead.mockResolvedValueOnce(twin).mockResolvedValueOnce(twin).mockImplementation(() => new Promise(() => {}));
+  applySidebarSession({ right: true, items: [ordinary] });
+  const sidebar = mount(() => <RightSidebar />);
+  await vi.waitFor(() => expect(sidebar.textContent).toContain("Twin body"));
+  applySidebarSession({ right: true, items: [journal, ordinary] });
+  await vi.waitFor(() => expect(sidebar.textContent).toContain("Canonical body"));
+  await Promise.resolve();
+  expect(pathRead).toHaveBeenCalledOnce();
+  expect(namedRead).toHaveBeenCalledOnce();
+});

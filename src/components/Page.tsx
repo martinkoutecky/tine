@@ -545,38 +545,30 @@ export function PageView(): JSX.Element {
             router.restoreScrollFor(r);
             return;
           }
-          // A path-pinned route (#21) loads that SPECIFIC file — the way to reach a
-          // duplicate-day stray that shares a (kind,name) with the canonical day;
-          // everything else resolves by name as before.
-          // This is a snapshot for the route request, not an effect dependency:
-          // loadRoutedPage publishes loadedPage below and must not restart us.
-          const loadedPath = r.path ? undefined : untrack(() => {
-            const cached = loadedPage(r.name);
-            return r.pageKind === "journal" && cached?.kind !== "journal" ? undefined : cached?.id;
-          });
+          // A path-pinned route can reach a duplicate-day stray (#21).
           let readSource: PageReadSource | null = null;
           const result = await admitRead(routeOwner, () => r.path
             ? backend().getPageByPath(r.path, source => { readSource = source; }).catch((error: unknown) => { pathRefusal = "unreadable"; throw error; })
-            : loadedPath ? backend().getPageByPath(loadedPath) : backend().getPage(r.name, r.pageKind), dto => [r.name, ...(dto ? [dto.name] : [])], dto => {
+            : backend().getPage(r.name, r.pageKind), dto => [r.name, ...(dto ? [dto.name] : [])], dto => {
             // A saved path can use another case spelling on a case-insensitive
             // volume, and a route can guess the wrong kind (GH #863: whether a file
             // is a journal day is the store's answer for its path). Adopt the file's
             // spelling and kind in tabs, Recent, and the route before loading it.
-            if (dto?.id && routeAdoptsRead(r, dto, r.path ?? loadedPath)) {
-              const from = { name: r.name, pageKind: r.pageKind, ...(r.path ? { path: r.path } : {}) };
+            if (r.path && dto?.id && routeAdoptsRead(r, dto)) {
+              const from = { name: r.name, pageKind: r.pageKind, path: r.path };
               const to = { name: dto.name, pageKind: dto.kind, path: dto.id };
-              // A pathless correction rewrites only pathless routes; other files' pins keep their owner.
-              if (!r.path) { followPagesInNavigation((p) => p.name === from.name && p.pageKind === from.pageKind && !p.path ? to : null); rewritePageTargetAcrossPanes(from, to); }
-              else { renamePageInNavigation(from, to); followChangedIdentity(from, to); router.rewritePageTarget(from, to); }
+              renamePageInNavigation(from, to);
+              followChangedIdentity(from, to);
+              router.rewritePageTarget(from, to);
               return;
             }
             if (dto?.id && dto.kind === r.pageKind && dto.name !== r.name
-                && dto.id === (r.path ?? loadedPath)) {
+                && dto.id === r.path) {
               if (!rekeyPageIdentityByPath(dto.id, dto.name)
                   && loadedPage(r.name)?.id === dto.id) {
                 throw new Error("The selected physical page has an active edit or conflicting identity.");
               }
-              const from = { name: r.name, pageKind: r.pageKind, ...(r.path ? { path: r.path } : {}) };
+              const from = { name: r.name, pageKind: r.pageKind, path: r.path };
               const to = { name: dto.name, pageKind: dto.kind, path: dto.id };
               renamePageInNavigation(from, to);
               followChangedIdentity(from, to);
@@ -586,6 +578,12 @@ export function PageView(): JSX.Element {
             if (r.path && refusedPageOpen("route", r, dto, readSource)) {
               pathRefusal = dto ? "mismatch" : "missing";
               throw new Error("The selected physical page is no longer available at that path.");
+            }
+            if (!r.path && dto?.id && dto.name === r.name && dto.kind !== r.pageKind) {
+              const to = { name: dto.name, pageKind: dto.kind };
+              followPagesInNavigation(p => !p.path && p.name === r.name && p.pageKind === r.pageKind ? to : null);
+              rewritePageTargetAcrossPanes(r, to);
+              return;
             }
             // Core page identity is Unicode-case-insensitive while display names
             // preserve their original spelling. Alias-map warmup normally
@@ -610,8 +608,7 @@ export function PageView(): JSX.Element {
               throw new Error("The selected file cannot replace a page with an active edit or unsaved changes.");
             return true;
           });
-          const current = loadedPage(r.name);
-          if (result.kind === "current" ? !result.value : !current || current.kind !== r.pageKind || (!!r.path && current.id !== r.path)) return;
+          if (result.kind === "current" ? !result.value : !pageTargetMatchesLoaded(r, loadedPage(r.name))) return;
         }
         if (!owned()) return;
         setLoadedRoute(r);

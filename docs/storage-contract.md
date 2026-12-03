@@ -380,9 +380,10 @@ An external recreation after the absence read is left untouched. Proof:
 `scripts/e2e-page-file-identity.mjs` menu/watcher journey.
 
 One file of several claiming a name is deleted by its graph-relative path and
-the revision the window loaded (`pages::delete_page_file`, GH #978; the page
-menu offers it for a file in the conflict queue's page name conflicts). It
-resolves no name, so claimant order and twin detection are not consulted, and
+the revision the window loaded (`pages::delete_page_file`, GH #978; a menu
+given that file's path offers it for a file in the page name conflict queue).
+A menu given only the name uses the name operation, which refuses duplicate
+claimants. Exact-file deletion skips name resolution and claimant ordering, and
 the host's deletion is bound to the bytes it read like a delete by name. Only
 that file moves to trash; the remaining claimants are not written, and the
 next published answer has one claimant fewer. Refusals: a path that is not a
@@ -2874,6 +2875,9 @@ A later refusal can leave a harmless recovery copy. A
 non-drafted driver command moves the entry under its key's path lock,
 rechecking clean input, bytes, config and the folded alias. It keeps the
 key, held page and queued requests, and moves the spelling and lock handle.
+An unsaved-input refusal carries the plan's participant ID and the held
+page's current spelling. A conflict fold uses the participant to name
+the refused side.
 A single-page rename refuses unsaved input; namespace renames keep
 their existing flush policy. Several folded entries use this same command
 in turn before the shared content operation, which repeats full admission

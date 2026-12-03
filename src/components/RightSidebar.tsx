@@ -5,7 +5,7 @@ import { rootIsRtl } from "../render/textDirection";
 import { BlockList } from "./BlockList";
 import { CommentSurface } from "./CommentSurface";
 import { resizeSidebar, commitSidebarWidth, setLeftSidebarReserve } from "../sidebarSizing";
-import { For, Match, Show, Switch, createEffect, createSignal, createUniqueId, onCleanup, type JSX } from "solid-js";
+import { For, Match, Show, Switch, createEffect, createSignal, createUniqueId, onCleanup, untrack, type JSX } from "solid-js";
 import { rightSidebar, rightSidebarOpen, toggleRightSidebar, closeRightSidebarItem, closeOtherRightSidebarItems, collapseOtherRightSidebarItems, moveRightSidebarItem, closeAllRightSidebarItems, setRightSidebarItemCollapsed, setAllRightSidebarItemsCollapsed, rightSidebarWidth, sidebarOpen, sidebarWidth, sidebarItemKey, adoptResolvedPageName, registerRightSidebarClosePreparation, replaceSidebarBlock, type SidebarBlock, type SidebarItem, type SidebarQuery } from "../ui";
 import { replaceSidebarItem } from "../sidebarReplace";
 import { beginRowReorderDrag, rowReorderClickSuppressed, type RowDropTarget } from "./rowReorder";
@@ -18,7 +18,7 @@ import { MobileDrawerPanel, dismissDrawerAndRestore } from "./MobileDrawerShell"
 import { InlineText } from "../render/inline";
 import { visibleBody } from "../render/block";
 import { nearestAncestors } from "../render/blockTrail";
-import { linkAuxClick, linkMouseDown, open as openAt, whereOf } from "../navigation";
+import { linkAuxClick, linkMouseDown, open as openAt, pageTargetMatchesLoaded, whereOf } from "../navigation";
 import { EmojiText } from "../render/emoji";
 import { pageIcon } from "../pageIconBatch";
 import { PageIcon } from "./PageIcon";
@@ -242,15 +242,26 @@ export function RightSidebar(): JSX.Element {
 // retries once it opens. A load refused because another file holding the name
 // has unsaved work says so and re-runs once that page is replaceable, instead
 // of leaving an empty body observing nothing (GH #254 family, master 7bd793bd0).
-function useEnsurePage(target: () => PageTarget, enabled: () => boolean) {
+function useEnsurePage(
+  name: () => string,
+  kind: () => "journal" | "page",
+  path: () => string | undefined,
+  enabled: () => boolean,
+  followInventory = false,
+) {
   const uid = createUniqueId();
   const [loadError, setLoadError] = createSignal<string | null>(null);
   const [retry, setRetry] = createSignal(0);
+  const target = (): PageTarget => ({ name: name(), pageKind: kind(), path: path() });
+  const obsoletePlaceholder = (target: PageTarget, loaded: NonNullable<ReturnType<typeof pageByName>>) =>
+    !target.path && target.pageKind === "journal" && !loaded.id && !absentLinkIsJournal(target.name);
   const page = () => {
-    const { name, pageKind, path } = target();
-    const loaded = pageByName(name);
-    if (!loaded || (path && loaded.id !== path)) return;
-    if (!path && pageKind === "journal" && (loaded.kind !== "journal" || (!loaded.id && !absentLinkIsJournal(name)))) return;
+    const selection = target();
+    const loaded = pageByName(selection.name);
+    if (!loaded || obsoletePlaceholder(selection, loaded)) return;
+    if (followInventory) return pageTargetMatchesLoaded(selection, loaded) ? loaded : undefined;
+    if (selection.path && loaded.id !== selection.path) return;
+    if (!selection.path && selection.pageKind === "journal" && loaded.kind !== "journal") return;
     return loaded;
   };
   createEffect(() => {
@@ -258,23 +269,36 @@ function useEnsurePage(target: () => PageTarget, enabled: () => boolean) {
     retry();
     setLoadError(null);
     const epoch = graphEpoch();
-    const { name, pageKind, path } = target();
-    if (!name || page()) return;
-    let active = true;
-    let stopWaiting: (() => void) | undefined;
-    onCleanup(() => { active = false; stopWaiting?.(); });
-    const owner = graphOwner(() => active && epoch === graphEpoch());
-    void admitRead(owner, () => path ? backend().getPageByPath(path) : backend().getPage(name, pageKind), dto => [name, ...(dto ? [dto.name] : [])], dto => {
-      const pageDto = dto ?? pageForMissingTarget({ name, pageKind, path });
-      if (!pageDto) return;
-      if (!path && pageKind === "page" && pageDto.name !== name) adoptResolvedPageName(name, pageDto.name);
-      const refusal = ensurePageLoaded(pageDto);
-      if (!refusal) return;
-      setLoadError(pageLoadRefusalMessage(refusal));
-      stopWaiting = whenPageReplaceable(refusal.page, `sidebar:${uid}`, () => setRetry(count => count + 1));
-    }).catch(() => {
-      if (owner()) setLoadError("Could not load this sidebar page. Collapse and expand to retry.");
-    });
+    const selection = target();
+    const { name: n, pageKind: k, path: p } = selection;
+    // Sample the slot on each ownership change. Slot displacement alone must
+    // only update the body, or two expanded cards can load over each other.
+    const loaded = untrack(() => pageByName(n));
+    const matches = () => pageTargetMatchesLoaded(selection, loaded) && loaded && !obsoletePlaceholder(selection, loaded);
+    if (n && !(followInventory && !p ? matches() : untrack(matches))) {
+      let active = true;
+      let stopWaiting: (() => void) | undefined;
+      onCleanup(() => { active = false; stopWaiting?.(); });
+      void admitRead(graphOwner(() => active && epoch === graphEpoch()), () => p ? backend().getPageByPath(p) : backend().getPage(n, k), dto => [n, ...(dto ? [dto.name] : [])], (dto) => {
+          // Drop a load that resolved after a graph switch — otherwise it would
+          // insert an old-graph page into the new graph's working set.
+          if (!active || epoch !== graphEpoch()) return;
+          const pageDto = dto ?? pageForMissingTarget(selection);
+          if (pageDto) {
+            // Alias-map warmup usually canonicalizes before the item is created.
+            // A restored/early mixed-case item can race it; adopt the backend's
+            // canonical page name before the exact-keyed store renders the body.
+            if (!p && k === "page" && pageDto.name !== n) adoptResolvedPageName(n, pageDto.name);
+            const refusal = ensurePageLoaded(pageDto);
+            if (!refusal) return;
+            setLoadError(pageLoadRefusalMessage(refusal));
+            stopWaiting = whenPageReplaceable(refusal.page, `sidebar:${uid}`, () => setRetry((count) => count + 1));
+          }
+        })
+        .catch(() => {
+          if (active && epoch === graphEpoch()) setLoadError("Could not load this sidebar page. Collapse and expand to retry.");
+        });
+    }
   });
   return { page, loadError };
 }
@@ -401,7 +425,13 @@ function PageItem(props: {
   onClose: () => void;
   row: Row;
 }): JSX.Element {
-  const { page, loadError } = useEnsurePage(() => props.item, () => !props.collapsed);
+  const { page, loadError } = useEnsurePage(
+    () => props.item.name,
+    () => props.item.pageKind,
+    () => props.item.path,
+    () => !props.collapsed,
+    true,
+  );
   const bodyId = `rs-item-body-${createUniqueId()}`;
   return (
     <div class="rs-item" data-sidebar-surface={props.surfaceKey} data-row-index={props.row.index} classList={{ collapsed: props.collapsed, "row-drop-before": props.row.before(), "row-drop-after": props.row.after() }}>
@@ -461,7 +491,9 @@ function BlockItem(props: {
   row: Row;
 }): JSX.Element {
   const { page, loadError } = useEnsurePage(
-    () => ({ name: props.item.page, pageKind: props.item.pageKind, path: props.item.path }),
+    () => props.item.page,
+    () => props.item.pageKind,
+    () => props.item.path,
     () => !props.collapsed,
   );
   // Resolve the durable sidebar identity back to the current live store node so

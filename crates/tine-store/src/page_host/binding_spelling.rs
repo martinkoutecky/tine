@@ -136,7 +136,7 @@ impl PageHost {
         if op.policy == Input::Flush {
             self.flush_input(&pages)?;
         }
-        let mut keys = BTreeSet::new();
+        let mut participants = BTreeMap::new();
         for page in pages {
             let (key, spelling, _, proved) =
                 self.try_identify(&page).ok_or(ApplyRefusal::Refused)?;
@@ -148,10 +148,11 @@ impl PageHost {
             }
             self.try_register(&key, &spelling)
                 .ok_or(ApplyRefusal::Refused)?;
-            if !keys.insert(key) {
+            if participants.insert(key, page).is_some() {
                 return Err(ApplyRefusal::Refused);
             }
         }
+        let keys = participants.keys().cloned().collect();
         let view = op.view.clone();
         let inputs = op.inputs.clone();
         let expected = op.pages.clone();
@@ -173,8 +174,11 @@ impl PageHost {
             if !store.view_current(&view) {
                 return Wait::Ready(Err(ApplyRefusal::Changed));
             }
-            if let Some(page) = super::retained::unsaved(host, &keys).into_values().next() {
-                return Wait::Ready(Err(ApplyRefusal::Unsaved(page)));
+            if let Some(key) = super::retained::unsaved(host, &keys).next() {
+                return Wait::Ready(Err(ApplyRefusal::Unsaved {
+                    participant: participants[key].clone(),
+                    spelling: PageId::from(host.fs.spelling(key)),
+                }));
             }
             if host.order.touches(&keys)
                 || keys.iter().any(|key| host.busy(key))
@@ -258,8 +262,11 @@ impl PageHost {
                 return Wait::Ready(Err(ApplyRefusal::Changed));
             }
             let keys = BTreeSet::from([key.clone()]);
-            if let Some(page) = super::retained::unsaved(host, &keys).into_values().next() {
-                return Wait::Ready(Err(ApplyRefusal::Unsaved(page)));
+            if super::retained::unsaved(host, &keys).next().is_some() {
+                return Wait::Ready(Err(ApplyRefusal::Unsaved {
+                    participant: src.clone(),
+                    spelling: src.clone(),
+                }));
             }
             if host.busy(&key) || host.order.touches(&keys) || host.lacks_locks(&keys) {
                 return Wait::Until(Some(

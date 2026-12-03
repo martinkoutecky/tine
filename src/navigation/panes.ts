@@ -208,8 +208,8 @@ export function rewritePagesAcrossPanes(follow: PageFollower) {
   for (const router of routers.values()) router.rewritePages(follow);
 }
 
-export function removePageTargetAcrossPanes(target: PageTarget) {
-  for (const router of routers.values()) router.removePageTarget(target);
+export function removePageTargetAcrossPanes(target: PageTarget, deletedPath?: string) {
+  for (const router of routers.values()) router.removePageTarget(target, deletedPath);
 }
 
 export function feedPaneId(windowId = currentLayoutWindowId()): string | null {

@@ -115,7 +115,12 @@ pub struct Saved {
 pub enum ApplyRefusal {
     /// A page has unsaved input (`Input::Refuse`), or its save cannot
     /// complete (`Input::Flush`: a conflict or a persistent save error).
-    Unsaved(PageId),
+    Unsaved {
+        /// The page ID of the refused operation participant.
+        participant: PageId,
+        /// The held page's current spelling for display.
+        spelling: PageId,
+    },
     /// A page no longer holds the content the operation was planned from,
     /// or could not be read: the feature replans. In-scope scenario: the
     /// window, an external editor or a sync service changed the file.
@@ -148,7 +153,7 @@ enum Admitted {
     Slot(ReplySlot),
     /// These pages have unsaved input; with `Input::Flush`, wait for their
     /// saves holding nothing, then try again.
-    Unsaved(BTreeSet<PageKey>, BTreeMap<PageKey, PageId>),
+    Unsaved(BTreeSet<PageKey>),
 }
 
 impl PageHost {
@@ -292,13 +297,6 @@ impl PageHost {
         let effects = Arc::new(effects);
         let store = self.store.clone();
         let publications = op.publications.clone();
-        let mut publication_names: BTreeMap<PageKey, Vec<PageId>> = BTreeMap::new();
-        for (page, key) in &spellings {
-            publication_names
-                .entry(key.clone())
-                .or_default()
-                .push(page.clone());
-        }
         let creations: Vec<_> = op
             .pages
             .iter()
@@ -326,8 +324,14 @@ impl PageHost {
                 )
             })
             .collect();
+        let participants = Arc::new(
+            spellings
+                .into_iter()
+                .map(|(page, key)| (key, page))
+                .collect::<BTreeMap<_, _>>(),
+        );
         let slot = loop {
-            let (effects, keys, moved) = (effects.clone(), keys.clone(), moved.clone());
+            let (effects, admission_keys, moved) = (effects.clone(), keys.clone(), moved.clone());
             let kinds = kinds.clone();
             let shared = shared.clone();
             let store = store.clone();
@@ -335,9 +339,10 @@ impl PageHost {
             let view = op.view.clone();
             let save_rules = save_rules.clone();
             let publications = publications.clone();
-            let publication_names = publication_names.clone();
+            let admission_pages = participants.clone();
             let inputs = op.inputs.clone();
             let admit = move |state: &mut HostState| {
+                let keys = &admission_keys;
                 let host = &state.progress.host;
                 if !host.alive {
                     return Wait::Ready(Err(ApplyRefusal::Refused));
@@ -351,24 +356,31 @@ impl PageHost {
                 // state, so an overlapping retry cannot admit stale work.
                 if publications.as_ref().is_some_and(|sink| {
                     let paths = sink.lock().unwrap_or_else(|p| p.into_inner());
-                    publication_names
-                        .values()
-                        .flatten()
-                        .any(|page| paths.contains(page))
+                    admission_pages.values().any(|page| paths.contains(page))
                 }) {
                     return Wait::Ready(Err(ApplyRefusal::Changed));
                 }
                 if !store.view_current(&view) {
                     return Wait::Ready(Err(ApplyRefusal::Changed));
                 }
-                let unsaved = retained::unsaved(host, &keys);
-                if !unsaved.is_empty() {
-                    return Wait::Ready(Ok(Admitted::Unsaved(keys.clone(), unsaved)));
+                {
+                    let mut unsaved = retained::unsaved(host, keys);
+                    if let Some(key) = unsaved.next() {
+                        if policy == Input::Refuse {
+                            return Wait::Ready(Err(ApplyRefusal::Unsaved {
+                                participant: admission_pages[key].clone(),
+                                spelling: PageId::from(host.fs.spelling(key)),
+                            }));
+                        }
+                        return Wait::Ready(Ok(Admitted::Unsaved(
+                            std::iter::once(key).chain(unsaved).cloned().collect(),
+                        )));
+                    }
                 }
                 // C3 is a binding pre-admission refusal (s33 stutter). Run
                 // under the same path locks, before Host::apply can record it.
                 if !creations.is_empty() {
-                    if state.progress.host.lacks_locks(&keys) {
+                    if state.progress.host.lacks_locks(keys) {
                         return Wait::Until(None);
                     }
                     if let Some(refusal) = creation_refusal(&store, &creations) {
@@ -389,7 +401,10 @@ impl PageHost {
                         host.order.watch_publications(
                             id,
                             sink,
-                            publication_names.clone(),
+                            admission_pages
+                                .iter()
+                                .map(|(key, page)| (key.clone(), vec![page.clone()]))
+                                .collect(),
                             effects
                                 .iter()
                                 .map(|(key, (bytes, _))| (key.clone(), bytes.clone()))
@@ -431,12 +446,7 @@ impl PageHost {
                 .locked_wait(Deadline::At(deadline), admit);
             match admitted {
                 Ok(Ok(Admitted::Slot(slot))) => break slot,
-                Ok(Ok(Admitted::Unsaved(keys, unsaved))) => {
-                    let pages: BTreeSet<PageKey> = unsaved.keys().cloned().collect();
-                    if policy == Input::Refuse {
-                        let page = unsaved.into_values().next().expect("unsaved");
-                        return Err(ApplyRefusal::Unsaved(page));
-                    }
+                Ok(Ok(Admitted::Unsaved(pages))) => {
                     match self.flush(&pages, &keys, deadline) {
                         // The flush waits for a save as long as it runs; the
                         // admission after it gets a whole budget again
@@ -445,9 +455,11 @@ impl PageHost {
                             deadline = tine_base::clock::Instant::now() + OPERATION_WAIT;
                             continue;
                         }
-                        Err(FlushRefusal::Unsaved(pages)) => {
-                            let page = pages.into_iter().next().expect("unsaved");
-                            return Err(ApplyRefusal::Unsaved(page));
+                        Err(FlushRefusal::Unsaved(key, spelling)) => {
+                            return Err(ApplyRefusal::Unsaved {
+                                participant: participants[&key].clone(),
+                                spelling,
+                            });
                         }
                         Err(FlushRefusal::Busy) => return Err(ApplyRefusal::Busy),
                     }
@@ -481,15 +493,15 @@ impl PageHost {
         if pages.iter().any(|page| self.store.page_spot(page).is_err()) {
             return Err(ApplyRefusal::Refused);
         }
-        let keys = self
-            .register_all(pages.to_vec())
-            .ok_or(ApplyRefusal::Refused)?;
+        let participants = self.register_all(pages).ok_or(ApplyRefusal::Refused)?;
+        let keys = participants.keys().cloned().collect();
         let deadline = tine_base::clock::Instant::now() + OPERATION_WAIT;
         self.flush(&keys, &keys, deadline)
             .map_err(|refusal| match refusal {
-                FlushRefusal::Unsaved(pages) => {
-                    ApplyRefusal::Unsaved(pages.into_iter().next().expect("unsaved"))
-                }
+                FlushRefusal::Unsaved(key, spelling) => ApplyRefusal::Unsaved {
+                    participant: participants[&key].clone(),
+                    spelling,
+                },
                 FlushRefusal::Busy => ApplyRefusal::Busy,
             })
     }

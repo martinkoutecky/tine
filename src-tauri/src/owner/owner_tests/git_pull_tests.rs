@@ -386,7 +386,10 @@ fn q_git_unsaved_input_holds_then_lands() {
     test_hook::on_host(|_| {
         Some((
             false,
-            Err(ApplyRefusal::Unsaved(PageId::from("pages/a.md"))),
+            Err(ApplyRefusal::Unsaved {
+                participant: PageId::from("pages/A.md"),
+                spelling: PageId::from("pages/a.md"),
+            }),
         ))
     });
     assert_eq!(
