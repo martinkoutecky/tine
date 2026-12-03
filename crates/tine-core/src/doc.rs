@@ -18,26 +18,6 @@ use tine_text::Format;
 pub mod native;
 mod search;
 
-/// Recognized task markers (leading keyword of a block).
-pub const MARKERS: &[&str] = &[
-    "TODO",
-    "DOING",
-    "DONE",
-    "NOW",
-    "LATER",
-    "WAITING",
-    "WAIT",
-    "CANCELED",
-    "CANCELLED",
-    "STARTED",
-    "IN-PROGRESS",
-];
-
-/// Finished task markers, left out of the query hint's **Open tasks** rewrite
-/// (`query::wire_parse::og_query_hint`, GH #422) and of carry-over.
-/// `src/markers.test.ts` checks parity with the frontend's finished-marker set.
-pub const DONE_MARKERS: &[&str] = &["DONE", "CANCELED", "CANCELLED"];
-
 /// A parsed Markdown or Org document: an optional page-property pre-block plus a forest
 /// of blocks.
 #[deny(missing_docs)]

@@ -75,7 +75,7 @@ export function facetsFromDto(d: {
   return {
     hasId: d.has_id,
     marker,
-    done: marker != null && DONE_MARKERS.has(marker),
+    done: marker != null && DONE_MARKERS.includes(marker),
     priority: p === "A" || p === "B" || p === "C" ? p : null,
     headingLevel: d.heading_level ?? headingProperty.level,
     headingAuto: headingProperty.auto,
@@ -173,7 +173,7 @@ function deriveFacets(raw: string, format: Format): Facets {
   }
   return {
     marker,
-    done: marker != null && DONE_MARKERS.has(marker),
+    done: marker != null && DONE_MARKERS.includes(marker),
     priority,
     headingLevel,
     headingAuto: headingProperty.auto,
