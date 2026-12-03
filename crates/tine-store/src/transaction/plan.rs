@@ -15,10 +15,7 @@ fn planning_lock<T>(
         if tine_base::clock::Instant::now() >= deadline {
             // One deadline mapping for every PagePlan caller, including
             // preflights that do not go through retained feature writes.
-            return Err(failed(io::Error::new(
-                io::ErrorKind::WouldBlock,
-                "Tine is still finishing another change to these pages. Try again in a moment.",
-            )));
+            return Err(failed(crate::host_write::busy(None)));
         }
         std::thread::sleep(std::time::Duration::from_millis(10));
     }

@@ -79,6 +79,8 @@ fn rename_merge_and_journal_rename_proposals_are_documented_in_the_bundled_guide
         "**Save it and rename** saves that file normally",
         "Each further file needs another click",
         "a successful save stays even if the rename cannot finish",
+        "the rename notice asks you to retry in a moment",
+        "When unsaved changes stop a rename, the notice names the page",
         "Tine's own check failed means a bug in Tine",
         "choose two different files, use matching Markdown or Org formats",
         "Some ordinary files exceed the merge writer's current capabilities",

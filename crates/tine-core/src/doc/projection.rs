@@ -43,14 +43,9 @@ impl DocBlock {
             if self.raw.contains(TEST_PROJECTION_PANIC_SENTINEL) {
                 panic!("deterministic test sentinel for a block projection panic");
             }
-            // ONE lsdoc parse of the block body yields every header facet (marker,
-            // heading level, properties, scheduled/deadline) AND the visible text —
-            // so `doc.rs`, the TS `blockView`, and lsdoc can no longer disagree
-            // about a block's grammar.
-            // ONE lsdoc parse yields AST, facets and refs; region ownership also
+            // One lsdoc parse yields AST, facets and refs; region ownership also
             // recovers an author swallowed by a final quote (GH #895).
             let (text, refs) = crate::render::parse_projection(&self.raw, self.is_org);
-            let (marker, priority, heading_level, mut properties) = header_facets(text.tree());
             let tags = tags_from_blocks(text.tree());
             let (regions, planning) =
                 crate::block_regions::from_blocks_with_planning(&self.raw, self.is_org, &text);
@@ -69,6 +64,9 @@ impl DocBlock {
                     *slot = token.value;
                 }
             }
+            let mut properties = tine_outline::block_text::declared_properties(&text)
+                .map(|(key, value)| (key.to_owned(), value.to_owned()))
+                .collect();
             crate::block_regions::extend_author_facet(&mut properties, &regions);
             let visible = regions
                 .apply(&self.raw, self.is_org, crate::block_regions::Edit::Visible)
@@ -163,9 +161,13 @@ impl DocBlock {
                 refs_norm: refs_norm.into_boxed_slice(),
                 refs_page: refs_page.into_boxed_slice(),
                 block_refs: refs.block.into_boxed_slice(),
-                marker: marker.map(String::into_boxed_str),
-                priority: priority.map(String::into_boxed_str),
-                heading_level,
+                marker: regions.header.marker.as_deref().map(Box::from),
+                priority: regions.header.priority.as_deref().map(Box::from),
+                heading_level: regions
+                    .header
+                    .heading
+                    .filter(|s| (1..=6).contains(s))
+                    .map(|s| s as u8),
                 properties: properties.into_boxed_slice(),
                 scheduled: scheduled.map(String::into_boxed_str),
                 deadline: deadline.map(String::into_boxed_str),

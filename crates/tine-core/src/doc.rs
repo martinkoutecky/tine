@@ -333,16 +333,22 @@ impl DocBlock {
     }
 
     pub fn property(&self, key: &str) -> Option<String> {
-        let key = property_key_norm(key);
-        self.projection()
-            .properties()
-            .iter()
-            .find(|(k, _)| property_key_norm(k) == key)
-            .map(|(_, v)| v.clone())
+        self.property_value(key).map(str::to_owned)
+    }
+
+    /// The first declared property value in the cached projection, borrowed by index readers.
+    pub fn property_value(&self, key: &str) -> Option<&str> {
+        let properties = self.projection().properties();
+        tine_outline::block_text::declared_property_value(
+            properties
+                .iter()
+                .map(|(key, value)| (key.as_str(), value.as_str())),
+            key,
+        )
     }
 
     pub fn collapsed(&self) -> bool {
-        self.property("collapsed").as_deref() == Some("true")
+        self.projection().regions.collapsed()
     }
 
     /// The leading task marker, if any (`TODO`, `DOING`, ...), off lsdoc's first node.
@@ -507,52 +513,6 @@ fn tags_from_blocks(blocks: &[lsdoc::ast::Block]) -> Vec<String> {
     out
 }
 
-/// Block-header facets read off lsdoc's parsed blocks — the single source of truth
-/// for a block's grammar (replaces the hand-rolled marker / heading / property
-/// scanners that could disagree with lsdoc and the TS renderer). Returns
-/// `(marker, heading_level, properties)`.
-fn header_facets(
-    blocks: &[lsdoc::ast::Block],
-) -> (
-    Option<String>,
-    Option<String>,
-    Option<u8>,
-    Vec<(String, String)>,
-) {
-    use lsdoc::ast::Block;
-    let (marker, priority, heading_level) = match blocks.first() {
-        Some(Block::Bullet {
-            marker,
-            priority,
-            size,
-            ..
-        }) => (
-            marker.clone(),
-            priority.clone(),
-            size.and_then(|s| (1..=6).contains(&s).then_some(s as u8)),
-        ),
-        Some(Block::Heading {
-            marker,
-            priority,
-            size,
-            ..
-        }) => (
-            marker.clone(),
-            priority.clone(),
-            // ATX heading level lives in `.size`; `.level` is the nesting depth.
-            size.and_then(|s| (1..=6).contains(&s).then_some(s as u8)),
-        ),
-        _ => (None, None, None),
-    };
-    let mut properties = Vec::new();
-    for b in blocks {
-        if let Block::Properties { props, .. } = b {
-            properties.extend(props.iter().map(|p| (p.0.clone(), p.1.clone())));
-        }
-    }
-    (marker, priority, heading_level, properties)
-}
-
 fn inline_is_break(i: &lsdoc::ast::Inline) -> bool {
     matches!(
         i,
@@ -647,9 +607,7 @@ pub fn strip_planning_lines(text: &mut tine_text::BlockText, raw: &str) {
     });
 }
 
-pub fn property_key_norm(key: &str) -> String {
-    key.trim().to_ascii_lowercase().replace([' ', '_'], "-")
-}
+pub use tine_outline::property_visibility::normalize as property_key_norm;
 
 /// Rewrite every line terminator to `\n`. Page text ends a line at `\r\n`,
 /// `\n` or a lone `\r`, as mldoc (`eol_chars = ['\r'; '\n']`) and lsdoc's lexer

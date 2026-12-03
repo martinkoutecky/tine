@@ -9,12 +9,12 @@ pub fn tine_store::file_kind::is_asset_sidecar(&tine_names::identity::FileId) ->
 pub fn tine_store::file_kind::is_graph_text(&tine_names::identity::FileId) -> bool
 pub fn tine_store::file_kind::journal_files_sharing_days(&[tine_store::store::FileEntry]) -> alloc::collections::btree::map::BTreeMap<tine_store::store::Day, alloc::vec::Vec<&tine_store::store::FileEntry>>
 pub mod tine_store::host_write
-pub fn tine_store::host_write::operation(&tine_store::PageHost, tine_store::Input, &[tine_names::identity::PageId], &str, &'static str, impl core::ops::function::FnMut() -> std::io::error::Result<core::option::Option<tine_store::HostOp>>) -> std::io::error::Result<()>
+pub fn tine_store::host_write::busy(core::option::Option<&'static str>) -> std::io::error::Error
+pub fn tine_store::host_write::operation(&tine_store::PageHost, tine_store::Input, &[tine_names::identity::PageId], &'static str, &'static str, impl core::ops::function::FnMut() -> std::io::error::Result<core::option::Option<tine_store::HostOp>>) -> std::io::error::Result<()>
 pub fn tine_store::host_write::pages<'a>(&tine_store::store::Store, impl core::iter::traits::collect::IntoIterator<Item = &'a tine_names::identity::FileId>) -> alloc::vec::Vec<tine_names::identity::PageId>
 pub fn tine_store::host_write::plan(tine_store::transaction::PagePlan<'_>) -> std::io::error::Result<tine_store::HostOp>
-pub fn tine_store::host_write::rename_busy() -> std::io::error::Error
 pub fn tine_store::host_write::rename_refusal(std::io::error::Error, impl core::ops::function::FnOnce(&str) -> std::io::error::Error) -> std::io::error::Error
-pub fn tine_store::host_write::rename_unsaved(&str) -> std::io::error::Error
+pub fn tine_store::host_write::rename_unsaved(alloc::string::String) -> std::io::error::Error
 pub fn tine_store::host_write::rewrite_check(&std::io::error::Error) -> core::option::Option<alloc::borrow::Cow<'_, tine_store::io_error::CheckRefused>>
 pub fn tine_store::host_write::rewrite_refusal(&std::io::error::Error) -> core::option::Option<serde_json::value::Value>
 pub fn tine_store::host_write::unsaved_page(&std::io::error::Error) -> core::option::Option<&tine_names::identity::PageId>
