@@ -15,7 +15,7 @@ import { existingBlockId, UUID_RE } from "./identity";
 import { pushUndo } from "../history";
 import { backend } from "../../backend";
 import { pushToast } from "../../toasts";
-import { blockRegions } from "../../render/parse";
+import { blockFoldState, blockRegions } from "../../render/parse";
 import type { OutlineNode } from "../../text";
 import { bodyScopeOf } from "../commentThreads";
 
@@ -124,11 +124,6 @@ function clipboardRawForTarget(
   return joinProps(parts.visible, [translated, drawers].filter(Boolean).join("\n"), targetFormat);
 }
 
-function clipboardCollapsed(block: ClipboardBlock): boolean {
-  return clipboardProperties(block.raw, block.sourceFormat)
-    .some(({ key, value }) => key.toLowerCase() === "collapsed" && value.trim().toLowerCase() === "true");
-}
-
 /** Whether any loaded block references `id` as live text: a `((id))` spelling outside literal source
  *  (a code sample that shows the spelling references nothing). A search for the one known spelling
  *  finds candidates; lsdoc, through `offsetInLiteral`, says whether a hit is literal (I-12). */
@@ -205,7 +200,7 @@ function insertClipboardBlocksSync(
       id: preserveIds && sourceIds.length === 1 ? sourceIds[0].toLowerCase()
         : preserveIds && block.key ? block.key : freshId(),
       raw: clipboardRawForTarget(block, targetFormat, preserveIds),
-      collapsed: clipboardCollapsed(block),
+      collapsed: blockFoldState(block.raw, block.sourceFormat) === "collapsed",
       children: block.children.map(prepare),
     };
   });

@@ -62,7 +62,10 @@ it.each(["A", "B"])("P1: a move the host took but cannot save refuses deletion o
   expect(remove).not.toHaveBeenCalled();
   expect(pageByName("A")).toBeTruthy();
   expect(pageByName("B")).toBeTruthy();
-  expect(toasts().some((toast) => toast.message === `Couldn't save “${name}”; the page was not deleted.`)).toBe(true);
+  expect(toasts()).toContainEqual(expect.objectContaining({
+    kind: "error",
+    message: `“${name}” has changes Tine could not save. Save or discard them, then try the delete again.`,
+  }));
 });
 
 // D-20261022-JJ6 supersedes Q-TS3: consume input only after Applied (L2-04).

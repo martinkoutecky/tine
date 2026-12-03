@@ -1,17 +1,46 @@
 use super::{newline, splice, BlockRegions, Property, Range};
 
-fn is_fold_row(p: &Property) -> bool {
-    p.primary && p.key.eq_ignore_ascii_case("collapsed")
+/// A block's primary fold rows. Authored values can be present without an override.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FoldState {
+    Absent,
+    Authored,
+    Expanded,
+    Collapsed,
+}
+
+fn fold_row(p: &Property) -> FoldState {
+    if !p.primary || !p.key.eq_ignore_ascii_case("collapsed") {
+        return FoldState::Absent;
+    }
+    match p.value.as_str() {
+        "true" => FoldState::Collapsed,
+        "false" => FoldState::Expanded,
+        _ => FoldState::Authored,
+    }
 }
 
 fn is_folded(p: &Property) -> bool {
-    is_fold_row(p) && p.value == "true"
+    fold_row(p) == FoldState::Collapsed
 }
 
 impl BlockRegions {
+    /// Reads the highest-priority fold state in one pass over this block's rows.
+    pub fn fold_state(&self) -> FoldState {
+        let mut state = FoldState::Absent;
+        for row in &self.properties {
+            state = state.max(fold_row(row));
+            if state == FoldState::Collapsed {
+                break;
+            }
+        }
+        state
+    }
+
     /// Whether any primary `collapsed` row says `true`. Scans this block's rows.
     pub fn collapsed(&self) -> bool {
-        self.properties.iter().any(is_folded)
+        self.fold_state() == FoldState::Collapsed
     }
 
     pub(super) fn set_fold(
@@ -22,7 +51,7 @@ impl BlockRegions {
     ) -> Result<String, String> {
         let rows = self.properties.iter();
         let mut folded = rows.clone().filter(|p| is_folded(p));
-        let open = |p: &Property| is_fold_row(p) && p.value == "false";
+        let open = |p: &Property| fold_row(p) == FoldState::Expanded;
         let remove = |p: &Property| (p.line, String::new());
         let (collapsed, edits, relocate) = match value {
             None => return Ok(self.remove_properties(raw, org, &is_folded)),
@@ -38,7 +67,7 @@ impl BlockRegions {
                 (false, Vec::new(), false)
             }
             Some(true) => {
-                let swallowed = if org || !rows.clone().any(is_fold_row) {
+                let swallowed = if org || !rows.clone().any(|p| fold_row(p) != FoldState::Absent) {
                     None
                 } else {
                     crate::swallowed_rows::quote_tail(raw).and_then(|tail| {

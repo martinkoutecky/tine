@@ -5,13 +5,13 @@ use serde_json::{json, Value};
 use tine_core::block_regions::{self, Edit};
 use tine_core::model::{Format, PageDto};
 use tine_names::{PageId, Resolved};
-use tine_store::{EditKind, HostReadError, PageOperation};
+use tine_store::{ApplyRefusal, EditKind, HostReadError, PageOperation};
 
 use crate::claimants::{named_rewrite_page, plan_view};
 use crate::handles::{block_at_mut, parse_handle, resolve_on};
 use crate::verbs::{check_uuid, not_found, parse, whole_graph, Binding};
 use crate::wire::{ok, ErrorBody};
-use crate::write::{self, apply_refused, refused, store_refused, Flushed, Planned};
+use crate::write::{self, apply_refused, flush_window, refused, store_refused, Planned};
 
 #[derive(Deserialize)]
 struct PageArgs {
@@ -60,30 +60,6 @@ pub(crate) fn create_named_page(slot: &impl Binding, args: &Value) -> Result<Val
     )
 }
 
-fn flush_window(slot: &impl Binding, page: Option<&str>) -> Result<(), ErrorBody> {
-    let Some(result) = slot.flush_window(page) else {
-        return Ok(());
-    };
-    match result {
-        Flushed::Saved => {}
-        Flushed::Unsaved => {
-            return Err(refused(
-                "unsaved",
-                None,
-                "the window has text it could not save; save or discard the remaining edits and try again",
-            ))
-        }
-        Flushed::NoAnswer => {
-            return Err(refused(
-                "page-busy",
-                None,
-                "the window did not save its typed text in time; check the pending edits and try again",
-            ))
-        }
-    }
-    Ok(())
-}
-
 pub(crate) fn delete_named_page(slot: &impl Binding, args: &Value) -> Result<Value, ErrorBody> {
     let args: PageArgs = parse(args)?;
     name_valid(&args.name)?;
@@ -109,7 +85,7 @@ pub(crate) fn delete_named_page(slot: &impl Binding, args: &Value) -> Result<Val
         .map_err(|e| store_refused(slot.log(), e, &page))?
         .doc
         .name;
-    flush_window(slot, Some(&canonical))?;
+    flush_window(slot, Some(&canonical), None)?;
     let read = slot.with_host(|host| {
         host.flush_input(std::slice::from_ref(&page))
             .map_err(|r| apply_refused(r, &page))?;
@@ -193,26 +169,18 @@ fn stale(detail: Value) -> ErrorBody {
 pub fn host_deleted(result: PageOperation, page: &PageId) -> Result<(), ErrorBody> {
     match result {
         PageOperation::Applied => Ok(()),
-        PageOperation::Waiting => Err(refused(
-            "page-busy",
-            Some(page),
-            "the page is busy; nothing changed",
-        )),
+        PageOperation::Waiting => Err(apply_refused(ApplyRefusal::Busy, page)),
         PageOperation::Refused => Err(refused(
             "host",
             Some(page),
             "the host refused the deletion; nothing changed",
         )),
         PageOperation::Stale => Err(stale(json!({"admitted": false, "page": page.as_str()}))),
-        PageOperation::Pending => Err(apply_refused(
-            tine_store::ApplyRefusal::Unwritten(page.clone()),
-            page,
-        )),
-        PageOperation::Superseded => Err(apply_refused(
-            tine_store::ApplyRefusal::Superseded(page.clone()),
-            page,
-        )),
-        PageOperation::Uncertain => Err(apply_refused(tine_store::ApplyRefusal::Uncertain, page)),
+        PageOperation::Pending => Err(apply_refused(ApplyRefusal::Unwritten(page.clone()), page)),
+        PageOperation::Superseded => {
+            Err(apply_refused(ApplyRefusal::Superseded(page.clone()), page))
+        }
+        PageOperation::Uncertain => Err(apply_refused(ApplyRefusal::Uncertain, page)),
     }
 }
 
@@ -243,7 +211,7 @@ pub(crate) fn rename_named_page(slot: &impl Binding, args: &Value) -> Result<Val
     // its name resolves after the commands ahead of it have landed (GH #842).
     let _turn = write::graph_turn(slot)?;
     let page = named_rewrite_page(&*plan_view(slot)?, &args.old)?;
-    flush_window(slot, None)?;
+    flush_window(slot, None, None)?;
     let (typed, new) = (args.old.trim(), args.new.trim());
     let path = page.as_ref().map(PageId::as_str);
     let notify = |old: &str, report: &tine_ops::pages::RenameReport| {

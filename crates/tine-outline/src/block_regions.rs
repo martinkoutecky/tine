@@ -25,6 +25,7 @@ mod fold;
 mod preservation;
 mod property_drawers;
 mod scan;
+pub use fold::FoldState;
 pub use scan::{top_level_render_planning, RenderPlanning};
 use scan::{visit_blocks, PlanningScan};
 

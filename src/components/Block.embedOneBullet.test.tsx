@@ -9,6 +9,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { For } from "solid-js";
 import { render } from "solid-js/web";
 import { backend } from "../backend";
+import { loadBrowserCore } from "../browserCore";
 import { editingId, endEdit } from "../editorController";
 import { installKeybindings, runGlobalCommand } from "../keybindings";
 import { initParser } from "../render/parse";
@@ -16,9 +17,10 @@ import { blockProperty, loadFeed, pageByName, resetStore, setCollapsed, undo } f
 import { selectedIds } from "../actions";
 import { doc } from "../document/model";
 import { closeContextMenu, contextMenu } from "../ui";
-import type { BlockDto, PageDto } from "../types";
+import type { BlockDto, Format, PageDto } from "../types";
 import { Block } from "./Block";
 import { ContextMenu } from "./ContextMenu";
+import { embedRootFold } from "./macroFold";
 import { useEditorKind } from "../tests/editorKind";
 import type { EditorKind } from "../tests/editorDriver";
 
@@ -56,12 +58,14 @@ const leaf = (id: string, raw: string, children: BlockDto[] = []): BlockDto => (
 const page = (name: string, blocks: BlockDto[]): PageDto => ({ name, title: name, kind: "page", pre_block: null, blocks });
 
 /** Source page with `target` > `kid` > `grandkid`; each named page holds `prev` and a host. */
-function load(hosts: Record<string, string>, sourceCollapsed = false) {
+function load(hosts: Record<string, string | BlockDto>, sourceCollapsed = false, format: Format = "md") {
   const target = { ...leaf("target", "Embedded root\nid:: target", [leaf("kid", "Embedded child", [leaf("grandkid", "Embedded grandchild")])]), collapsed: sourceCollapsed };
   if (sourceCollapsed) target.raw += "\ncollapsed:: true";
   const source = page("Source", [target]);
   loadFeed([
-    ...Object.entries(hosts).map(([name, raw]) => page(name, [leaf(`prev-${name}`, "Before"), leaf(`host-${name}`, raw)])),
+    ...Object.entries(hosts).map(([name, host]) => ({
+      ...page(name, [leaf(`prev-${name}`, "Before"), typeof host === "string" ? leaf(`host-${name}`, host) : { ...host, id: `host-${name}` }]), format,
+    })),
     source,
   ]);
   vi.spyOn(backend(), "resolveBlocks").mockImplementation(async (ids) =>
@@ -96,6 +100,16 @@ async function editRoot(root: HTMLElement) {
 
 const childVisible = async (root: HTMLElement) => (await rootRow(root)).textContent?.includes("Embedded child") ?? false;
 const tick = async () => { for (let i = 0; i < 3; i++) await new Promise((r) => setTimeout(r, 0)); };
+
+async function openHostFile(format: Format, rows: string[], nl = "\n") {
+  const { BrowserGraph } = await loadBrowserCore();
+  const path = `pages/A.${format}`;
+  const bullet = format === "md" ? "- " : "* ";
+  const indent = format === "md" ? "  " : "";
+  const text = [bullet + "{{embed ((target))}}", ...rows.map(row => indent + row), bullet + "Neighbor", ""].join(nl);
+  const graph = new BrowserGraph([path], [new TextEncoder().encode(text)], '{"editable":true}');
+  return { graph, path, read: () => JSON.parse(graph.get_page_by_path_json(path)).page as PageDto };
+}
 
 // UI-CM6-EMBED-ROOT-ACTS-ON-SOURCE: both editors (CM6 lacked the row host).
 describe.each<EditorKind>(["textarea", "cm6"])("D-20261030-EMB: the embed's one bullet stands for the host (%s editor)", (kind) => {
@@ -184,6 +198,63 @@ describe.each<EditorKind>(["textarea", "cm6"])("D-20261030-EMB: the embed's one 
 });
 
 describe("D-20261030-EMB: root fold per host page, source fold as the fallback", () => {
+  it.each((["md", "org"] as const).flatMap(format => ["\n", "\r\n"].map(nl => ({ format, nl }))))(
+    "folding the root keeps an authored collapsed value after saving and reopening ($format, $nl)", async ({ format, nl }) => {
+      const property = format === "md" ? "collapsed::" : ":collapsed:";
+      const kept = `${property} Keep this`;
+      const { graph, path, read } = await openHostFile(format, format === "md" ? [kept] : [":PROPERTIES:", kept, ":END:"], nl);
+      try {
+        for (const folded of [true, false]) {
+          const current = read();
+          load({ A: current.blocks[0] }, false, format);
+          const { root, dispose } = mount("A");
+          try {
+            expect(await childVisible(root)).toBe(folded);
+            (await rootRow(root)).querySelector<HTMLButtonElement>(":scope > .block-main .collapse-toggle")!.click();
+            const host = doc.byId["host-A"];
+            current.blocks[0] = { ...current.blocks[0], raw: host.raw, collapsed: host.collapsed };
+            const reply = JSON.parse(graph.submit_page_json(path, JSON.stringify(current), graph.version(path)));
+            expect(reply.written.text).toContain(`${kept}${nl}`);
+            expect(reply.written.text).toContain(`${property} ${folded}${nl}`);
+            expect(read().blocks[0]).toMatchObject({ raw: expect.stringContaining(kept), collapsed: folded });
+            expect(read().blocks[1].raw).toBe("Neighbor");
+            expect(await childVisible(root)).toBe(!folded);
+          } finally { dispose(); }
+        }
+      } finally { graph.free(); }
+    },
+  );
+
+  it("opening an embed with duplicate true rows leaves one explicit false", async () => {
+    const { graph, read } = await openHostFile("md", ["collapsed:: true", "collapsed:: true"]);
+    try {
+      load({ A: read().blocks[0] });
+      const { root, dispose } = mount("A");
+      try {
+        expect(await childVisible(root)).toBe(false);
+        (await rootRow(root)).querySelector<HTMLButtonElement>(":scope > .block-main .collapse-toggle")!.click();
+        expect(await childVisible(root)).toBe(true);
+        expect(doc.byId["host-A"].raw).toBe("{{embed ((target))}}\ncollapsed:: false");
+      } finally { dispose(); }
+    } finally { graph.free(); }
+  });
+
+  it.each([
+    ["false before true", "md", "collapsed:: false\ncollapsed:: true", [true, true]],
+    ["authored value before false", "org", ":PROPERTIES:\n:collapsed: Keep this\n:collapsed: false\n:END:", [false, false]],
+    ["uppercase true", "md", "collapsed:: TRUE", [false, true]],
+    ["uppercase false", "org", ":PROPERTIES:\n:collapsed: FALSE\n:END:", [false, true]],
+    ["foreign drawer true", "md", ":PROPERTIES:\n:collapsed: true\n:END:", [false, true]],
+    ["body drawer false", "org", "Body\n:PROPERTIES:\n:collapsed: false\n:END:", [false, true]],
+    ["recovered true", "md", "> quote\ncollapsed:: true", [true, true]],
+  ] as const)("reads the embed's override from primary rows: %s", async (_case, format, rows, expected) => {
+    const { graph, read } = await openHostFile(format, rows.split("\n"));
+    try {
+      load({ A: read().blocks[0] }, false, format);
+      expect([embedRootFold("host-A", false), embedRootFold("host-A", true)]).toEqual(expected);
+    } finally { graph.free(); }
+  });
+
   it("folds the same block on one page, leaves it open on another, and both survive a reload", async () => {
     load({ A: "{{embed ((target))}}", B: "{{embed ((target))}}" });
     let a = mount("A");
