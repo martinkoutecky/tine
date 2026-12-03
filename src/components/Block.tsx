@@ -1235,7 +1235,8 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
   };
   const spliceKey = ({ from, to, insert, caret }: KeySplice) =>
     applyEdit({ text: ref.value.slice(0, from) + insert + ref.value.slice(to), start: caret, end: caret });
-  const indentKeys = { ...keyMode, id: props.id, cell: sheetCell, surface: editSurface(), position, commit, splice: spliceKey };
+  const keyRow = { id: props.id, scope: outlineScope, rowHost: embedNavExit?.rowHost };
+  const indentKeys = { ...keyMode, ...keyRow, cell: sheetCell, surface: editSurface(), commit, splice: spliceKey };
   const runIndentKey = (e: KeyboardEvent, out: boolean) => {
     e.preventDefault();
     return indentKeyIntent(out, ref.value, {
@@ -1331,11 +1332,8 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
   };
   const emptyCodeKeys = { id: props.id, scope: outlineScope, surface: editSurface(), code: keyMode.code };
   const outlineKeys = {
-    ...keyMode, id: props.id, scope: outlineScope, surface: editSurface(), navigationSurface: navigationSurface(),
-    hide: hideFn, collapse: collapseSurface, annotation: isAnnot, embedHost: () => {
-      const row = position();
-      return row.id !== props.id ? row.id : null;
-    },
+    ...keyMode, ...keyRow, surface: editSurface(), navigationSurface: navigationSurface(),
+    hide: hideFn, collapse: collapseSurface, annotation: isAnnot,
     commit, stage, deleteSelection: deleteRange, flushDomDraft: commit, nativeCalcNewline: true,
     softNewline() { softNewlineCmd(); return true; },
     splice: spliceKey,

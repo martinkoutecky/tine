@@ -12,9 +12,8 @@ import { isPermittedTabGesture, isTabLikeEvent } from "../actions";
 import { guardedCommands } from "./cm6Commands";
 import { noticeMoveOutOfView } from "../moveNotice";
 import type { EditorNavigationKey } from "../ctrlArrowAlias";
-import { detectMacro } from "../components/Rendered";
 import { type CollapseSurfaceApi } from "../components/Block";
-import { isBlockEmbedMacro } from "../components/blockParts";
+import type { RowHost } from "../components/block/embedRowHost";
 import { BUILTIN_HIDE, SHEET_CELL_HIDE } from "../text";
 import type { SheetCellCtx } from "../sheet/context";
 import { gridNestedBlock, openGridTarget, type StructuralWriters } from "../sheet/gridEditMove";
@@ -40,7 +39,7 @@ interface StructureContext {
   annotation(): boolean;
   viewPrev(): string | null;
   viewNext(): string | null;
-  embedExit: { hostBlockId: string; hostSurface: string; firstRoot(): string | undefined; rowHost?(id: string): { id: string; scope: OutlineScope | null; surface?: string } | null } | null;
+  embedExit: { hostBlockId: string; hostSurface: string; firstRoot(): string | undefined; rowHost?(id: string): RowHost | null } | null;
   collapse: CollapseSurfaceApi | null;
   /** The writers this editor's deleting keys may call (`structuralWriters`). */
   writers: StructuralWriters;
@@ -86,8 +85,9 @@ export function cm6Structure(ctx: StructureContext) {
   const spliceKey = (v: EditorView, { from, to, insert, caret }: KeySplice, userEvent: "input" | "delete.backward") =>
     v.dispatch({ changes: { from, to, insert }, selection: { anchor: caret }, userEvent });
   const keyMode = { format: () => ctx.format, calc: ctx.calc, code: () => ctx.code() !== null };
+  const keyRow = { id: ctx.id, scope: ctx.scope, rowHost: ctx.embedExit?.rowHost };
   const nudge = (v: EditorView, out: boolean) => indentKeyIntent(out, v.state.doc.toString(), selection(v), {
-    ...keyMode, id: ctx.id, cell: ctx.cell, surface: editSurface(), position, commit: ctx.commit,
+    ...keyMode, ...keyRow, cell: ctx.cell, surface: editSurface(), commit: ctx.commit,
     splice: (edit, action) => spliceKey(v, edit, action),
   });
   const move = (v: EditorView, dir: -1 | 1) => {
@@ -152,14 +152,9 @@ export function cm6Structure(ctx: StructureContext) {
     "editor/select-block-down": v => selectBlockAtEdge(v, 1),
   });
   const outlineKeys = (v: EditorView) => ({
-    ...keyMode, id: ctx.id, scope: ctx.scope, surface: editSurface(), navigationSurface: navSurface(),
+    ...keyMode, ...keyRow, surface: editSurface(), navigationSurface: navSurface(),
     hide: () => gridNestedBlock(ctx.id, ctx.cell) ? SHEET_CELL_HIDE : BUILTIN_HIDE, emptyHide: BUILTIN_HIDE,
     collapse: ctx.collapse, annotation: ctx.annotation,
-    embedHost() {
-      if (!ctx.embedExit || ctx.id !== ctx.embedExit.firstRoot()) return null;
-      const host = ctx.embedExit.hostBlockId;
-      return isBlockEmbedMacro(detectMacro(node(host)?.raw ?? "", ctx.format)) ? host : null;
-    },
     commit: ctx.commit, stage: ctx.stage, deleteSelection: (from: number, to: number) => ctx.deleteSelection(v, from, to),
     softNewline: () => softNewline(v),
     splice: (edit: KeySplice, action: "input" | "delete.backward") => spliceKey(v, edit, action),
