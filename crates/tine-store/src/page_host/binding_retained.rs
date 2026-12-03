@@ -6,9 +6,8 @@ use crate::model::entry_identity::Identity;
 /// Why a host operation's input could not be saved.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(in crate::page_host) enum FlushRefusal {
-    /// These pages have unsaved input (`Input::Refuse`), or their save
-    /// cannot complete (`Input::Flush`), named by current spelling.
-    Unsaved(BTreeSet<PageId>),
+    /// A page whose save cannot complete, with its current spelling.
+    Unsaved(PageKey, PageId),
     /// A rename still finishing held one of the pages for `OPERATION_WAIT`
     /// from the caller's start (M6); nothing was admitted.
     Busy,
@@ -86,29 +85,24 @@ enum Step<R> {
 
 /// The pages among `keys` with unsaved input (Q3), including an admitted
 /// operation's pages before its draft applies (a retiring draft is not
-/// input: its page is saved), each with its current spelling.
-pub(in crate::page_host) fn unsaved<F: HostIo>(
-    host: &Host<F>,
-    keys: &BTreeSet<PageKey>,
-) -> BTreeMap<PageKey, PageId> {
-    keys.iter()
-        .filter(|key| host.holding(key).unsaved())
-        .map(|key| (key.clone(), PageId::from(host.fs.spelling(key))))
-        .collect()
+/// input: its page is saved).
+pub(in crate::page_host) fn unsaved<'a, F: HostIo>(
+    host: &'a Host<F>,
+    keys: &'a BTreeSet<PageKey>,
+) -> impl Iterator<Item = &'a PageKey> {
+    keys.iter().filter(move |key| host.holding(key).unsaved())
 }
 
 impl PageHost {
-    /// `pages`' keys, each registered; None when the host state is
-    /// poisoned.
-    pub(super) fn register_all(&self, pages: Vec<PageId>) -> Option<BTreeSet<PageKey>> {
-        pages
-            .iter()
-            .map(|page| {
-                let (key, spelling, ..) = self.try_identify(page)?;
-                self.try_register(&key, &spelling)?;
-                Some(key)
-            })
-            .collect()
+    /// Register the keys and retain the first requested page for each key.
+    pub(super) fn register_all(&self, pages: &[PageId]) -> Option<BTreeMap<PageKey, PageId>> {
+        let mut participants = BTreeMap::new();
+        for page in pages {
+            let (key, spelling, ..) = self.try_identify(page)?;
+            self.try_register(&key, &spelling)?;
+            participants.entry(key).or_insert_with(|| page.clone());
+        }
+        Some(participants)
     }
 
     /// Every save-first input wait and check (M6,
@@ -328,15 +322,15 @@ impl PageHost {
         self.bounded(deadline, move |state| {
             let progress = &state.progress;
             let host = &progress.host;
-            let stuck: BTreeSet<PageId> = pages
+            let stuck = pages
                 .iter()
                 .filter(|key| host.holding(key).in_conflict() || progress.notice(key).save_error)
-                .map(|key| PageId::from(host.fs.spelling(key)))
-                .collect();
-            if !stuck.is_empty() {
-                return Step::Done(Err(FlushRefusal::Unsaved(stuck)));
+                .map(|key| (key, PageId::from(host.fs.spelling(key))))
+                .min_by(|(_, a), (_, b)| a.cmp(b));
+            if let Some((key, spelling)) = stuck {
+                return Step::Done(Err(FlushRefusal::Unsaved(key.clone(), spelling)));
             }
-            if unsaved(host, &pages).is_empty() {
+            if unsaved(host, &pages).next().is_none() {
                 return Step::Done(Ok(()));
             }
             Step::Wait {

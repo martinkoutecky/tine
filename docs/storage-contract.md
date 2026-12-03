@@ -2874,6 +2874,9 @@ A later refusal can leave a harmless recovery copy. A
 non-drafted driver command moves the entry under its key's path lock,
 rechecking clean input, bytes, config and the folded alias. It keeps the
 key, held page and queued requests, and moves the spelling and lock handle.
+An unsaved-input refusal carries the plan's participant ID and the held
+page's current spelling. A conflict fold uses the participant to name
+the refused side.
 A single-page rename refuses unsaved input; namespace renames keep
 their existing flush policy. Several folded entries use this same command
 in turn before the shared content operation, which repeats full admission

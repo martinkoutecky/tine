@@ -752,10 +752,6 @@ fn fold_pair(
     const EXHAUSTED: &str = "conflict files changed repeatedly during merge";
     let page = store.as_page(win).ok_or_else(invalid_path)?;
     let copy = store.as_page(conf);
-    let refused = |key: &str| match copy.as_ref() {
-        Some(copy) if copy.as_str().eq_ignore_ascii_case(key) => changed("conflict copy"),
-        _ => changed("winner"),
-    };
     let fold = || {
         let pair = (win, conf);
         folded(
@@ -808,7 +804,8 @@ fn fold_pair(
         plan,
     )
     .map_err(|error| match tine_store::host_write::unsaved_page(&error) {
-        Some(page) => refused(page.as_str()),
+        Some(participant) if copy.as_ref() == Some(participant) => changed("conflict copy"),
+        Some(_) => changed("winner"),
         None => error,
     });
     // Set by a plan only for a sync copy, which is no page of the operation.

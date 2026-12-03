@@ -113,7 +113,11 @@ impl PageHost {
                 }
             }
         }
-        let keys = self.register_all(pages.to_vec()).expect("live test host");
+        let keys: BTreeSet<_> = self
+            .register_all(pages)
+            .expect("live test host")
+            .into_keys()
+            .collect();
         let paused = keys.clone();
         let _ = self.driver.shared.call(move |state| {
             state.progress.host.paused_for_tests.extend(paused);

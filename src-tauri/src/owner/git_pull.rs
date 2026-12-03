@@ -1188,12 +1188,10 @@ fn plan_rename(
     if new.blob != old.blob {
         let bytes = blob(new.blob)?;
         page_input(&new.path, &bytes)?;
-        let target = PageId::from(new.path.clone());
-        for (page, effect, _) in op.pages.iter_mut() {
-            if page.as_str().eq_ignore_ascii_case(target.as_str()) {
-                if let HostEffect::Write(_) = effect {
-                    *effect = HostEffect::Write(bytes.clone().into());
-                }
+        for (_, effect, _) in &mut op.pages {
+            if let HostEffect::Write(receiver) = effect {
+                *receiver = bytes.into();
+                break;
             }
         }
     }
@@ -1238,7 +1236,9 @@ fn host_apply(slot: &GraphSlot, op: HostOp) -> Result<(), PullOutcome> {
     #[cfg(test)]
     test_hook::after_host();
     result.map_err(|refusal| match refusal {
-        ApplyRefusal::Unsaved(page) => PullOutcome::Held(Held::Unsaved(page.as_str().to_string())),
+        ApplyRefusal::Unsaved { spelling, .. } => {
+            PullOutcome::Held(Held::Unsaved(spelling.as_str().to_string()))
+        }
         ApplyRefusal::Changed => PullOutcome::Held(Held::Changed(String::new())),
         ApplyRefusal::Busy => PullOutcome::Held(Held::Busy("pages".into())),
         other => PullOutcome::Incomplete(format!("{other:?}")),

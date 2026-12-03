@@ -94,7 +94,7 @@ impl PageHost {
             op.inputs = Some(inputs);
             op.separate_case_entries = true;
             self.apply(op).map_err(|why| match why {
-                ApplyRefusal::Unsaved(id) => RenameRefusal::Unsaved(id),
+                ApplyRefusal::Unsaved { spelling, .. } => RenameRefusal::Unsaved(spelling),
                 ApplyRefusal::Unwritten(id) => RenameRefusal::Unwritten(id),
                 ApplyRefusal::Superseded(id) => RenameRefusal::Superseded(id),
                 ApplyRefusal::DraftFailed => RenameRefusal::DraftFailed,

@@ -144,7 +144,7 @@ pub fn apply_refused(refusal: ApplyRefusal, page: &PageId) -> ErrorBody {
     };
     match refusal {
         ApplyRefusal::Changed => stale(page, "the page changed while the command ran; read it again", json!({})),
-        ApplyRefusal::Unsaved(_) => refused(
+        ApplyRefusal::Unsaved { .. } => refused(
             "unsaved",
             Some(page),
             "the page has typed changes Tine could not save; save or discard them in the app, then try again",
