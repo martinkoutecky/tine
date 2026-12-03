@@ -103,7 +103,7 @@ pub fn source_path_for_os_handoff(
         })
 }
 
-use tine_store::host_write::{rename_busy, rename_refusal};
+use tine_store::host_write::{busy, rename_refusal};
 use tine_store::io_error::{
     commit_retry, load_error, retry_on_conflict, store_error, tx_error, MergeRefused,
 };
@@ -575,7 +575,7 @@ fn multi_rename(
 ) -> io::Result<Option<RenameReport>> {
     let single = first.single(store)?.is_some();
     let input = if single { Input::Refuse } else { first.input() };
-    let before_flush = host.inputs().map_err(|_| rename_busy())?;
+    let before_flush = host.inputs().map_err(|_| busy(Some("rename")))?;
     let mut inputs = single.then(|| before_flush.clone());
     if let Some(inputs) = &inputs {
         first.include_inputs(store, inputs)?;
@@ -630,7 +630,7 @@ fn multi_rename(
             // The commit decides on the bytes `pages` read.
             if !reused {
                 inputs = if single {
-                    Some(host.inputs().map_err(|_| rename_busy())?)
+                    Some(host.inputs().map_err(|_| busy(Some("rename")))?)
                 } else {
                     None
                 };

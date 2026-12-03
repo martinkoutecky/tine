@@ -21,6 +21,7 @@
 use lsdoc::ast::{Block, HeadParts, Span};
 use serde::{Deserialize, Serialize};
 
+mod fold;
 mod preservation;
 mod property_drawers;
 mod scan;
@@ -646,6 +647,9 @@ pub const OTHER_SPELLING_ERROR: &str = "property-other-spelling:";
 #[derive(Debug, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Edit {
+    Fold {
+        value: Option<bool>,
+    },
     Property {
         key: String,
         value: Option<String>,
@@ -751,6 +755,7 @@ impl BlockRegions {
             .iter()
             .find(|p| p.key.eq_ignore_ascii_case(key))
     }
+
     pub fn literal_at(&self, at: usize) -> bool {
         self.literals.iter().any(|r| r.contains(at))
     }
@@ -919,7 +924,7 @@ impl BlockRegions {
         &self,
         raw: &str,
         org: bool,
-        remove: impl Fn(&Property) -> bool,
+        remove: &dyn Fn(&Property) -> bool,
     ) -> String {
         let mut edits: Vec<_> = self
             .properties
@@ -1121,6 +1126,7 @@ impl BlockRegions {
         }
         #[cfg(debug_assertions)]
         let (property_keys, all_properties, planning_kind, drawer_name) = match &edit {
+            Edit::Fold { .. } => (vec!["collapsed".into()], false, None, None),
             Edit::Property { key, .. } => (vec![key.to_ascii_lowercase()], false, None, None),
             Edit::Properties { values } => (
                 values.iter().map(|(k, _)| k.to_ascii_lowercase()).collect(),
@@ -1149,6 +1155,7 @@ impl BlockRegions {
             Edit::NormalizePlanning => (vec![], false, None, None),
         };
         let out = match edit {
+            Edit::Fold { value } => self.set_fold(raw, org, value)?,
             Edit::Property { key, value, exact } => {
                 if key.is_empty()
                     || key.contains(['\n', '\r', ':'])
@@ -1163,7 +1170,7 @@ impl BlockRegions {
                 }
                 if value.is_none() {
                     let own = org.then(|| self.own_org_region(raw)).flatten();
-                    self.remove_properties(raw, org, |p| {
+                    self.remove_properties(raw, org, &|p| {
                         p.key.eq_ignore_ascii_case(&key) && (!org || Some(p.region) == own)
                     })
                 } else {
@@ -1212,7 +1219,7 @@ impl BlockRegions {
                     )
                 }
             }
-            Edit::StripCopy { template } => self.remove_properties(raw, org, |p| {
+            Edit::StripCopy { template } => self.remove_properties(raw, org, &|p| {
                 p.key.eq_ignore_ascii_case("id")
                     || (template
                         && matches!(
@@ -1419,11 +1426,6 @@ pub fn block_id(raw: &str, is_org: bool) -> Option<String> {
     parse(raw, is_org).id.map(|p| p.value.trim().to_string())
 }
 
-/// Whether a block's text is collapsed: a primary `collapsed` property (key
-/// compared ASCII case-insensitively) with the value `true`.
 pub(crate) fn is_collapsed(raw: &str, is_org: bool) -> bool {
-    parse(raw, is_org)
-        .properties
-        .iter()
-        .any(|p| p.primary && p.key.eq_ignore_ascii_case("collapsed") && p.value == "true")
+    parse(raw, is_org).collapsed()
 }

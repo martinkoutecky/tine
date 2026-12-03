@@ -410,21 +410,7 @@ fn join_properties(
         if let Some(joined) = join_into_visible_group(visible, hidden, regions) {
             return Ok(joined);
         }
-        // Metadata appended after a final quote is its lazy continuation, so it goes
-        // before the quote, as the window's `joinProps` places it (GH #684, #721 F3).
-        if let Some(start) = crate::swallowed_rows::quote_tail(visible).and_then(|t| t.start) {
-            let hidden = hidden.strip_suffix('\r').unwrap_or(hidden);
-            return Ok(format!(
-                "{}{hidden}\n{}",
-                &visible[..start],
-                &visible[start..]
-            ));
-        }
-        return Ok(if visible.is_empty() {
-            hidden.to_string()
-        } else {
-            format!("{visible}\n{hidden}")
-        });
+        return Ok(markdown_property_without_group(visible, hidden));
     }
     regions.reattach_org_properties(visible, hidden)
 }
@@ -778,6 +764,39 @@ fn join_into_visible_group(visible: &str, hidden: &str, regions: &BlockRegions) 
     if hidden.is_empty() {
         return Some(visible.to_string());
     }
+    append_in_markdown_group(visible, hidden, regions, region)
+}
+
+/// Place a new Markdown fold row without regrouping any of the authored rows.
+pub(crate) fn append_markdown_property(raw: &str, row: &str, regions: &BlockRegions) -> String {
+    regions
+        .properties
+        .iter()
+        .find(|p| p.primary)
+        .and_then(|p| append_in_markdown_group(raw, row, regions, p.region))
+        .or_else(|| before_properties_drawer(raw, row, regions))
+        .unwrap_or_else(|| markdown_property_without_group(raw, row))
+}
+
+fn markdown_property_without_group(visible: &str, hidden: &str) -> String {
+    // A final quote would swallow appended metadata as its lazy continuation.
+    if let Some(start) = crate::swallowed_rows::quote_tail(visible).and_then(|t| t.start) {
+        let hidden = hidden.strip_suffix('\r').unwrap_or(hidden);
+        return format!("{}{hidden}\n{}", &visible[..start], &visible[start..]);
+    }
+    if visible.is_empty() {
+        hidden.to_string()
+    } else {
+        format!("{visible}\n{hidden}")
+    }
+}
+
+fn append_in_markdown_group(
+    visible: &str,
+    hidden: &str,
+    regions: &BlockRegions,
+    region: usize,
+) -> Option<String> {
     let last = regions
         .properties
         .iter()
@@ -1103,50 +1122,10 @@ pub(crate) fn with_list_type(raw: &str, is_org: bool, value: &str) -> Result<Str
     join_or_refuse(&visible, &property, is_org)
 }
 
-/// The window's `rawWithCollapsed(raw, false)` (`edits/properties.ts`):
-/// drop the persisted `collapsed` property.
+/// Clear the source fold when an outline operation reveals the new parent.
 pub(crate) fn raw_expanded(raw: &str, is_org: bool) -> Result<String, Refusal> {
-    if is_org {
-        let edit = block_regions::Edit::Property {
-            key: "collapsed".into(),
-            value: None,
-            exact: false,
-        };
-        return block_regions::edit(raw, true, edit).map_err(|_| Refusal::Unparseable);
-    }
-    let t = split(raw, false, &HidePolicy::Builtin);
-    let hidden = remove_property_lines(&t.hidden, "collapsed")?;
-    join_or_refuse(&t.visible, &hidden, false)
-}
-
-/// The property rows `block` without `key`:
-/// every accepted line for `key` removed, the rest byte for byte; all blank
-/// leaves nothing.
-fn remove_property_lines(block: &str, key: &str) -> Result<String, Refusal> {
-    if block.is_empty() {
-        return Ok(String::new());
-    }
-    let regions = block_regions::parse(block, false);
-    if regions.quarantined {
-        return Err(Refusal::Unparseable);
-    }
-    let mut out = Vec::new();
-    let mut start = 0;
-    for line in block.split('\n') {
-        let dropped = regions
-            .properties
-            .iter()
-            .any(|p| p.primary && p.line.0 == start && p.key.to_lowercase() == key.to_lowercase());
-        if !dropped {
-            out.push(line);
-        }
-        start += line.len() + 1;
-    }
-    Ok(if out.iter().all(|l| js_blank(l)) {
-        String::new()
-    } else {
-        out.join("\n")
-    })
+    block_regions::edit(raw, is_org, block_regions::Edit::Fold { value: None })
+        .map_err(|_| Refusal::Unparseable)
 }
 
 /// The hidden text of an empty block a pasted forest may replace: its editor

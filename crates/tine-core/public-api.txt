@@ -437,6 +437,7 @@ pub tine_core::corpus::CorpusPage::name: alloc::string::String
 impl core::clone::Clone for tine_core::corpus::CorpusPage
 pub fn tine_core::corpus::CorpusPage::clone(&self) -> tine_core::corpus::CorpusPage
 pub mod tine_core::doc
+pub use tine_core::doc::property_key_norm -> tine_outline::property_visibility::normalize
 pub mod tine_core::doc::native
 pub struct tine_core::doc::native::NativeAlias
 pub tine_core::doc::native::NativeAlias::movable: bool
@@ -523,6 +524,7 @@ pub fn tine_core::doc::DocBlock::priority(&self) -> core::option::Option<&str>
 pub fn tine_core::doc::DocBlock::projection(&self) -> &tine_core::doc::BlockProjection
 pub fn tine_core::doc::DocBlock::properties(&self) -> alloc::vec::Vec<(alloc::string::String, alloc::string::String)>
 pub fn tine_core::doc::DocBlock::property(&self, &str) -> core::option::Option<alloc::string::String>
+pub fn tine_core::doc::DocBlock::property_value(&self, &str) -> core::option::Option<&str>
 pub fn tine_core::doc::DocBlock::raw(&self) -> &str
 pub fn tine_core::doc::DocBlock::scheduled(&self) -> core::option::Option<&str>
 pub fn tine_core::doc::DocBlock::set_org(&mut self, bool)
@@ -596,7 +598,6 @@ pub fn tine_core::doc::line_terminator(&str) -> &'static str
 pub fn tine_core::doc::normalize_line_endings(&str) -> alloc::borrow::Cow<'_, str>
 pub fn tine_core::doc::parse(&str) -> tine_core::doc::Document
 pub fn tine_core::doc::parse_with_opts(&str) -> (tine_core::doc::Document, tine_core::doc::SerializeOpts)
-pub fn tine_core::doc::property_key_norm(&str) -> alloc::string::String
 pub fn tine_core::doc::serialize(&tine_core::doc::Document) -> alloc::string::String
 pub fn tine_core::doc::serialize_with(&tine_core::doc::Document, &tine_core::doc::SerializeOpts) -> alloc::string::String
 pub fn tine_core::doc::strip_planning_lines(&mut tine_text::block::BlockText, &str)
@@ -2394,6 +2395,7 @@ pub fn tine_core::doc::DocBlock::priority(&self) -> core::option::Option<&str>
 pub fn tine_core::doc::DocBlock::projection(&self) -> &tine_core::doc::BlockProjection
 pub fn tine_core::doc::DocBlock::properties(&self) -> alloc::vec::Vec<(alloc::string::String, alloc::string::String)>
 pub fn tine_core::doc::DocBlock::property(&self, &str) -> core::option::Option<alloc::string::String>
+pub fn tine_core::doc::DocBlock::property_value(&self, &str) -> core::option::Option<&str>
 pub fn tine_core::doc::DocBlock::raw(&self) -> &str
 pub fn tine_core::doc::DocBlock::scheduled(&self) -> core::option::Option<&str>
 pub fn tine_core::doc::DocBlock::set_org(&mut self, bool)

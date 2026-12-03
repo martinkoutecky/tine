@@ -638,14 +638,9 @@ export function setSchedule(
  *  property matches the collapsed state. OG stores collapse in the file as a
  *  block property, so mirroring it here makes a collapse survive a relaunch and
  *  show up collapsed in OG / the mobile app. Uses parser-owned property edits. */
-export function rawWithCollapsed(raw: string, collapsed: boolean, format: Format): string {
-  if (format === "org") return orgRawWithProperty(raw, "collapsed", collapsed ? "true" : null);
-  if (!collapsed && !raw.toLowerCase().includes("collapsed")) return raw;
-  const existing = blockRegions(raw, format).properties.some(p => p.primary && p.key.toLowerCase() === "collapsed");
-  // Change only the owned collapse row; splitting and regrouping all hidden
-  // rows moved unrelated id:: lines when collapsing a quote (GH #684).
-  if (existing) return editBlock(raw, format, { kind: "property", key: "collapsed", value: collapsed ? "true" : null });
-  return collapsed ? joinProps(raw, "collapsed:: true", format) : raw;
+export function rawWithCollapsed(raw: string, collapsed: boolean, format: Format, explicit = false): string {
+  if (!collapsed && !explicit && !raw.toLowerCase().includes("collapsed")) return raw;
+  return editBlock(raw, format, { kind: "fold", value: collapsed || explicit ? collapsed : null });
 }
 
 /** Set a block's collapsed state AND mirror it into its raw `collapsed::` so it
@@ -653,9 +648,7 @@ export function rawWithCollapsed(raw: string, collapsed: boolean, format: Format
 export function writeCollapsed(id: string, collapsed: boolean, explicit = false) {
   const n = doc.byId[id];
   if (!n || !blockWritable(id)) return;
-  const nextRaw = explicit
-    ? editBlock(n.raw, formatForBlock(id), { kind: "property", key: "collapsed", value: String(collapsed) })
-    : rawWithCollapsed(n.raw, collapsed, formatForBlock(id));
+  const nextRaw = rawWithCollapsed(n.raw, collapsed, formatForBlock(id), explicit);
   setDoc("byId", id, "collapsed", collapsed);
   if (nextRaw !== n.raw) setDoc("byId", id, "raw", nextRaw);
   bumpCollapseEpochs([id]);
@@ -710,9 +703,7 @@ export function setCollapsedTrees(roots: readonly string[], collapsed?: boolean)
   const changes = foldable.filter(id => storedFold(id) !== value).map(id => {
     const n = doc.byId[id];
     // Query/page-embed defaults require an explicit false, like a single fold.
-    const raw = blockHasPageEmbed(id) || queryOptionFolds(id)
-      ? editBlock(n.raw, formatForBlock(id), { kind: "property", key: "collapsed", value: String(value) })
-      : rawWithCollapsed(n.raw, value, formatForBlock(id));
+    const raw = rawWithCollapsed(n.raw, value, formatForBlock(id), blockHasPageEmbed(id) || queryOptionFolds(id));
     return { id, raw, page: n.page };
   });
   if (!changes.length) return;

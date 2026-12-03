@@ -786,7 +786,7 @@ fn host_write::plan
 fn host_write::pages
 # Refusal map (71 -> 74): feature refusals retain typed input and busy causes. The callers own page
 # labels and the command envelope. The store projects its rewrite checks.
-fn host_write::rename_busy
+fn host_write::busy
 fn host_write::rename_refusal
 fn host_write::rename_unsaved
 fn host_write::rewrite_check

@@ -7,7 +7,7 @@ import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { initParser } from "./render/parse";
 import { backend } from "./backend";
 import { renameOrMergePage, renameOutcomeMessage } from "./graph";
-import { renderEnglish } from "./i18n";
+import { render, renderEnglish, setActiveLocale } from "./i18n";
 import { doc, setDoc } from "./document/model";
 import { conflicts, isDirty, resetStore } from "./document";
 import { activatePageInstance } from "./document/instance";
@@ -19,9 +19,10 @@ import type { PageDto, PageRead } from "./types";
 
 beforeAll(() => initParser());
 
-afterEach(() => {
+afterEach(async () => {
   vi.restoreAllMocks();
   resetStore();
+  await setActiveLocale("en");
 });
 
 const node = (id: string, raw: string, page: string) =>
@@ -100,9 +101,16 @@ it.each(cases)("a stuck page blocks a rename only when the rename would touch it
     expect(rename).not.toHaveBeenCalled();
     const blocker = itself ? "Old" : "Other";
     expect(outcome).toEqual({ unsaved: blocker, mentions });
-    const message = renderEnglish(renameOutcomeMessage(outcome, "Old", "New")!);
+    const notice = renameOutcomeMessage(outcome, "Old", "New")!;
+    const message = renderEnglish(notice);
     expect(message).toContain(`“${blocker}”`);
-    if (mentions) expect(message).toContain("mention “Old”");
+    if (mentions) {
+      expect(message).toBe("“Other” has changes Tine could not save, and they mention “Old”. Save or discard them, then try the rename again.");
+      await setActiveLocale("zh-CN");
+      expect(render(notice)).toBe("“Other”有 Tine 无法保存的更改，且其中引用了“Old”。请先保存或放弃这些更改，再重试重命名。");
+    } else {
+      expect(message).toBe(`“${blocker}” has changes Tine could not save. Save or discard them, then try the rename again.`);
+    }
     expect(doc.byId[itself ? "old" : "other"].raw).toBe(mentions ? "draft about [[old]]" : "Other draft");
     return;
   }
