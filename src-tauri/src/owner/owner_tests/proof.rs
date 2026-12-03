@@ -475,7 +475,13 @@ fn write_transcript_corpus() {
         });
         for (name, outcome) in [
             ("changed-twice", tine_store::ApplyRefusal::Changed),
-            ("unsaved", tine_store::ApplyRefusal::Unsaved(page.clone())),
+            (
+                "unsaved",
+                tine_store::ApplyRefusal::Unsaved {
+                    participant: page.clone(),
+                    spelling: page.clone(),
+                },
+            ),
             ("page-busy", tine_store::ApplyRefusal::Busy),
             ("host", tine_store::ApplyRefusal::Refused),
             ("draft-failed", tine_store::ApplyRefusal::DraftFailed),

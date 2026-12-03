@@ -168,7 +168,7 @@ pub fn apply_refused(refusal: ApplyRefusal, page: &PageId) -> ErrorBody {
     };
     match refusal {
         ApplyRefusal::Changed => stale(page, "the page changed while the command ran; read it again", json!({})),
-        ApplyRefusal::Unsaved(blocked) => refused(
+        ApplyRefusal::Unsaved { spelling: blocked, .. } => refused(
             "unsaved",
             Some(page),
             host_write::unsaved_in_app(Some(blocked.as_str())),

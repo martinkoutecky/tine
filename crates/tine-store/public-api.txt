@@ -952,7 +952,9 @@ pub tine_store::ApplyRefusal::Refused
 pub tine_store::ApplyRefusal::SpellingIncomplete
 pub tine_store::ApplyRefusal::Superseded(tine_names::identity::PageId)
 pub tine_store::ApplyRefusal::Uncertain
-pub tine_store::ApplyRefusal::Unsaved(tine_names::identity::PageId)
+pub tine_store::ApplyRefusal::Unsaved
+pub tine_store::ApplyRefusal::Unsaved::participant: tine_names::identity::PageId
+pub tine_store::ApplyRefusal::Unsaved::spelling: tine_names::identity::PageId
 pub tine_store::ApplyRefusal::Unwritten(tine_names::identity::PageId)
 impl core::clone::Clone for tine_store::ApplyRefusal
 pub fn tine_store::ApplyRefusal::clone(&self) -> tine_store::ApplyRefusal
