@@ -19,6 +19,7 @@ import {
 import { pushToast } from "../toasts";
 import { autoPairing, documentMode, docModeEnterForNewBlock } from "../ui";
 import type { CollapseSurfaceApi } from "../components/Block";
+import type { RowHost } from "../components/block/embedRowHost";
 import { hostFolded } from "../components/macroFold";
 import { isAnnotationBlock } from "./annotation";
 import { calcSource } from "./calc";
@@ -37,16 +38,19 @@ type KeyMode = {
 
 const plain = (e: KeyboardEvent) => !e.ctrlKey && !e.metaKey && !e.altKey;
 
-type OutlineKeys = KeyMode & {
+type OutlineRow = {
   id: string;
   scope: OutlineScope | null;
+  rowHost?: (id: string) => RowHost | null;
+};
+
+type OutlineKeys = KeyMode & OutlineRow & {
   surface: string | null;
   navigationSurface: string | null;
   hide(): HidePolicy;
   emptyHide?: HidePolicy;
   collapse: CollapseSurfaceApi | null;
   annotation(): boolean;
-  embedHost(): string | null;
   commit(raw: string): void;
   stage(raw: string): PendingEdit;
   deleteSelection(start: number, end: number): PendingEdit;
@@ -83,7 +87,7 @@ export function deleteEmptyCodeKey(e: KeyboardEvent, raw: string, ctx: {
 function enterOutline({ raw, start, end }: KeyBuffer, ctx: OutlineKeys): boolean {
   const { id, scope, surface } = ctx;
   const collapsed = surface ? hostFolded(ctx.collapse, id) : undefined;
-  const host = collapsed && start === end && end === raw.length ? ctx.embedHost() : null;
+  const host = collapsed && start === end && end === raw.length ? ctx.rowHost?.(id)?.id : undefined;
   if (host || (ctx.annotation() && !(ctx.nativeCalcNewline && ctx.calc()))) {
     if (host) ctx.flushDomDraft?.(raw);
     else ctx.commit(raw);
@@ -178,9 +182,8 @@ export function outlineKeyIntent(e: KeyboardEvent, read: () => KeyBuffer, ctx: O
 }
 
 /** Tab's indent/outdent command first checks for a nudge of the local list line. */
-export function indentKeyIntent(out: boolean, raw: string, selection: EditorSelection, ctx: KeyMode & {
-  id: string; cell?: SheetCellCtx | null; surface: string | null;
-  position(): { id: string; scope: OutlineScope | null };
+export function indentKeyIntent(out: boolean, raw: string, selection: EditorSelection, ctx: KeyMode & OutlineRow & {
+  cell?: SheetCellCtx | null; surface: string | null;
   commit(raw: string): void;
   splice(edit: KeySplice, action: "input"): void;
 }): boolean {
@@ -192,7 +195,7 @@ export function indentKeyIntent(out: boolean, raw: string, selection: EditorSele
     ctx.splice({ from: line.lineStart, to: line.lineStart + removed, insert: out ? "" : "  ", caret }, "input");
     return true;
   }
-  const { id, scope } = ctx.position();
+  const { id, scope } = ctx.rowHost?.(ctx.id) ?? ctx;
   if (out ? scope?.forceExpandedRoot === node(id)?.parent : !gridNestedBlock(ctx.id, ctx.cell) && !scope?.navOnly && scope?.roots.includes(id)) return true;
   ctx.commit(raw);
   if (out) outdentBlock(id, selection, ctx.surface, ctx.id);
