@@ -209,7 +209,8 @@ export function sameRoute(a: Route, b: Route): boolean {
 }
 
 /** Reuse compares destinations, while history/session equality stays exact: a name route and a file route reach the
- *  same file when the name's only claimant is that file (GH #711); other pathless names reuse by route equality. */
+ *  same file when the name's typed row names that existing file, the one Rust's named read opens (GH #711); alias and
+ *  date names reuse by route equality. */
 function sameNavigationRoute(a: Route, b: Route): boolean {
   if (sameRoute(a, b)) return true;
   if (a.kind !== "page" || b.kind !== "page" || a.pageKind !== b.pageKind

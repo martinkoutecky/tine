@@ -18,6 +18,7 @@ import { resetPaneLayoutToSingle } from "../navigation/panes";
 import { setNavReuseTabs } from "../navSettings";
 import { TabBar } from "./TabBar";
 import { PageView } from "./Page";
+import { setJournalFormats } from "../journal";
 
 type MutableMedia = MediaQueryList & { matches: boolean; emit(): void };
 
@@ -135,6 +136,34 @@ it("still offers Rename for an unopened ordinary favorite after its menu read", 
     await vi.waitFor(() => expect(contextMenu()).toMatchObject({ name: "Real", path: "pages/Real.md" }));
     expect(document.querySelector('[data-page-action-id="rename-page"]')).not.toBeNull();
   } finally { dispose(); graph.free(); }
+});
+
+it("opens the file its click reads from a date favorite's menu under overlapping journal formats", async () => {
+  const { BrowserGraph } = await loadBrowserCore();
+  const encode = (text: string) => new TextEncoder().encode(text);
+  // yyyy-dd-MM files with yyyy-MM-dd titles: the string "2026-11-02" names one day as a title, another as a file stem.
+  const files: Array<[string, string]> = [
+    ["logseq/config.edn", '{:journal/page-title-format "yyyy-MM-dd" :journal/file-name-format "yyyy-dd-MM"}'],
+    ["journals/2026-02-11.md", "- November second"],
+    ["journals/2026-11-02.md", "- February eleventh"],
+  ];
+  const graph = new BrowserGraph(files.map(([path]) => path), files.map(([, text]) => encode(text)));
+  setJournalFormats("yyyy-MM-dd", "yyyy-dd-MM");
+  vi.spyOn(backend(), "pageInventory").mockResolvedValue({ ...JSON.parse(graph.page_inventory_json()), rev: "1" });
+  await refreshPageIndex();
+  vi.spyOn(backend(), "getPage").mockImplementation(async (name, kind) =>
+    JSON.parse(graph.get_page_json(name, kind === "journal")) as PageRead | null);
+  const clickRead = JSON.parse(graph.get_page_json("2026-11-02", true)) as PageRead;
+  setFavorites([{ name: "2026-11-02", kind: "journal" }]);
+  resetPaneLayoutToSingle({ tabs: [{ history: [{ kind: "all-pages" }], pos: 0, pinned: false }], activeIndex: 0 });
+  const root = document.body.appendChild(document.createElement("div"));
+  const dispose = render(() => <><Sidebar /><ContextMenu /></>, root);
+  try {
+    dispatch(findText(root, "#sidebar-favorites-list .nav-page", "2026-11-02"), "contextmenu", { button: 2 });
+    await vi.waitFor(() => expect(contextMenu()).toMatchObject({ path: clickRead.id }));
+    document.querySelector<HTMLButtonElement>('[data-page-action-id="open"]')!.click();
+    expect(currentRouter().route()).toMatchObject({ kind: "page", path: clickRead.id });
+  } finally { dispose(); graph.free(); setJournalFormats(null, null); }
 });
 
 describe("typed journal favorite with an ordinary alias of the same name", () => {
