@@ -8,6 +8,7 @@ import { initParser } from "./render/parse";
 import { backend } from "./backend";
 import { renameOrMergePage, renameOutcomeMessage } from "./graph";
 import { render, renderEnglish, setActiveLocale } from "./i18n";
+import { renameRefusalMessage } from "./renameRefusal";
 import { doc, setDoc } from "./document/model";
 import { conflicts, isDirty, resetStore } from "./document";
 import { activatePageInstance } from "./document/instance";
@@ -29,6 +30,16 @@ const node = (id: string, raw: string, page: string) =>
   ({ id, raw, collapsed: false, parent: null, page, children: [] as string[] });
 const page = (name: string, root: string) =>
   ({ name, id: `pages/${name}.md`, kind: "page" as const, title: name, preBlock: null, roots: [root], format: "md" as const, readOnly: false, guide: false });
+
+it.each([
+  [{ kind: "pageWriteBusy", scope: "graph" }, "Tine هنوز در حال تکمیل تغییر دیگری در گراف است، بنابراین تغییر نام آغاز نشد. کمی بعد دوباره امتحان کنید."],
+  [{ kind: "pageWriteBusy" }, "Tine هنوز در حال تکمیل تغییر دیگری در این صفحه‌ها است، بنابراین تغییر نام آغاز نشد. کمی بعد دوباره امتحان کنید."],
+  [{ kind: "pageWriteUnsaved", page: "Draft" }, "«Draft» تغییراتی دارد که Tine نتوانست ذخیره کند. آن‌ها را ذخیره یا کنار بگذارید، سپس دوباره برای تغییر نام تلاش کنید."],
+  [{ kind: "pageWriteUnsaved", page: "Draft", mention: "Old" }, "«Draft» تغییراتی دارد که Tine نتوانست ذخیره کند، و این تغییرات به «Old» اشاره دارند. آن‌ها را ذخیره یا کنار بگذارید، سپس دوباره برای تغییر نام تلاش کنید."],
+] as const)("formats a shared rename notice in Persian (%j)", async (reason, words) => {
+  await setActiveLocale("fa");
+  expect(render(renameRefusalMessage(reason)).replace(/[\u2068\u2069]/g, "")).toBe(words);
+});
 
 function graph(otherText: string) {
   setDoc({

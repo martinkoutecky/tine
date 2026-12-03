@@ -872,7 +872,7 @@
           "page": "pages/proof.md",
           "reason": "unsaved"
         },
-        "message": "the page has typed changes Tine could not save; save or discard them in the app, then try again"
+        "message": "“pages/proof.md” has changes Tine could not save. Save or discard them in the app, then try again."
       },
       "schema": "tine.cli/1"
     },
@@ -883,7 +883,7 @@
       },
       "verb": "block.edit"
     },
-    "text": "tine: refused:unsaved: the page has typed changes Tine could not save; save or discard them in the app, then try again"
+    "text": "tine: refused:unsaved: “pages/proof.md” has changes Tine could not save. Save or discard them in the app, then try again."
   },
   {
     "after": "- one\n  id:: 6512bd43-d9ca-4e3b-9f7a-1a2b3c4d5e6f\n\t- child\n- two\n- same\n- same\n",
@@ -907,7 +907,7 @@
           "page": "pages/proof.md",
           "reason": "page-busy"
         },
-        "message": "other work held the page; try again"
+        "message": "Tine is still finishing another change to these pages. Try again in a moment."
       },
       "schema": "tine.cli/1"
     },
@@ -918,7 +918,7 @@
       },
       "verb": "block.edit"
     },
-    "text": "tine: refused:page-busy: other work held the page; try again"
+    "text": "tine: refused:page-busy: Tine is still finishing another change to these pages. Try again in a moment."
   },
   {
     "after": "- one\n  id:: 6512bd43-d9ca-4e3b-9f7a-1a2b3c4d5e6f\n\t- child\n- two\n- same\n- same\n",
@@ -1998,7 +1998,7 @@
           "page": "pages/proof.org",
           "reason": "unsaved"
         },
-        "message": "the page has typed changes Tine could not save; save or discard them in the app, then try again"
+        "message": "“pages/proof.org” has changes Tine could not save. Save or discard them in the app, then try again."
       },
       "schema": "tine.cli/1"
     },
@@ -2009,7 +2009,7 @@
       },
       "verb": "block.edit"
     },
-    "text": "tine: refused:unsaved: the page has typed changes Tine could not save; save or discard them in the app, then try again"
+    "text": "tine: refused:unsaved: “pages/proof.org” has changes Tine could not save. Save or discard them in the app, then try again."
   },
   {
     "after": "* one\n:PROPERTIES:\n:id: 6512bd43-d9ca-4e3b-9f7a-1a2b3c4d5e6f\n:END:\n** child\n* two\n* same\n* same\n",
@@ -2033,7 +2033,7 @@
           "page": "pages/proof.org",
           "reason": "page-busy"
         },
-        "message": "other work held the page; try again"
+        "message": "Tine is still finishing another change to these pages. Try again in a moment."
       },
       "schema": "tine.cli/1"
     },
@@ -2044,7 +2044,7 @@
       },
       "verb": "block.edit"
     },
-    "text": "tine: refused:page-busy: other work held the page; try again"
+    "text": "tine: refused:page-busy: Tine is still finishing another change to these pages. Try again in a moment."
   },
   {
     "after": "* one\n:PROPERTIES:\n:id: 6512bd43-d9ca-4e3b-9f7a-1a2b3c4d5e6f\n:END:\n** child\n* two\n* same\n* same\n",

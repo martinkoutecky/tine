@@ -28,6 +28,12 @@ pub fn busy(operation: Option<&'static str>) -> io::Error {
     io::Error::new(io::ErrorKind::WouldBlock, FeatureRefusal::Busy(operation))
 }
 
+/// An unsaved-input diagnostic for the CLI. A graph-wide flush may have
+/// no page label. Formats the supplied label without reading the graph.
+pub fn unsaved_in_app(page: Option<&str>) -> String {
+    std::fmt::from_fn(|f| messages::unsaved_in_app(f, page)).to_string()
+}
+
 /// Unsaved input refused a rename; keep the chosen page label for the window.
 pub fn rename_unsaved(name: String) -> io::Error {
     io::Error::new(
