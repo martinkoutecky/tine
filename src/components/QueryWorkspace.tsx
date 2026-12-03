@@ -321,7 +321,7 @@ function defaultDependencies(): QueryWorkspaceDependencies {
       await imported.value.invoke<void>("close_search_workspace", { workspace, bindingGeneration });
     },
     resolvePage: (name, kind) => api.resolvePage(name, kind),
-    createPage: (page, bindingGeneration) => createPage(page.name, page, { bindingGeneration }),
+    createPage: async (page, bindingGeneration) => (await createPage(page.name, page, { bindingGeneration })).rev,
     runGraphSearch: (source, pageLimit, blockLimit, lane, explain, scope, pageMatchScope, views) =>
       api.runGraphSearch(source, pageLimit, blockLimit, lane, explain, scope, pageMatchScope, views, pinyinMatchingEnabled()),
     parseQuery: (source, dialect) => api.parseQuery(source, dialect),

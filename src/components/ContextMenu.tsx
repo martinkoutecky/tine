@@ -216,6 +216,7 @@ export function ContextMenu(): JSX.Element {
                     name={(page as { name: string }).name}
                     pageKind={(page as { pageKind: "journal" | "page" }).pageKind}
                     path={(page as { path?: string }).path}
+                    favorite={(page as { favorite?: PageTarget }).favorite}
                     fileActions={(page as { fileActions?: boolean }).fileActions ?? false}
                     x={page.x}
                     y={page.y}
@@ -797,6 +798,7 @@ function PageMenu(props: {
   name: string;
   pageKind: PageKind;
   path?: string;
+  favorite?: PageTarget;
   fileActions: boolean;
   x: number;
   y: number;
@@ -807,7 +809,8 @@ function PageMenu(props: {
   const openedPath = openedPage?.id;
   const path = props.path;
   const target = (): PageTarget => ({ name: props.name, pageKind: props.pageKind, ...(path ? { path } : {}) });
-  const fav = () => isFavorite(props.name, props.pageKind);
+  const favoriteRow = () => props.favorite ?? { name: props.name, pageKind: props.pageKind };
+  const fav = () => isFavorite(favoriteRow().name, favoriteRow().pageKind);
   // GH #978: a file sharing its name with others is deleted as that file.
   const twinFile = () => sharesPageName(path) ? path : undefined;
   const readOnly = () => {
@@ -823,7 +826,8 @@ function PageMenu(props: {
   // is a name operation; Rust's planner decides the source and its offers.
   // Keep loaded read-only pages and stale pinned file targets guarded.
   const canRenameName = () => canMutate()
-    || (!path && !pageByName(props.name) && !isGuidePageName(props.name));
+    // A favorite's path comes from a fresh named read, so its unopened page renames by name as before.
+    || ((!path || props.favorite) && !pageByName(props.name) && !isGuidePageName(props.name));
   const runFileAction = async (reveal: boolean) => {
     const owner = graphOwner();
     const name = props.name;
@@ -910,7 +914,7 @@ function PageMenu(props: {
     { id: "open-sidebar", label: msg("context-menu-ui-open-in-sidebar"), run: () => open(target(), "sidebar") },
     { id: "open-new-tab", label: msg("context-menu-ui-open-in-new-tab"), run: () => { open(target(), "background"); pushToast(msg("links-opened-in-new-tab")); } },
     ...(workspaceWindowsSupported() ? [{ id: "open-new-window", label: msg("context-menu-ui-open-in-new-window"), run: () => void openRouteInNewWindow({ ...target(), kind: "page" }) }] : []),
-    { id: "favorite-toggle", label: fav() ? msg("context-menu-ui-remove-from-favorites") : msg("context-menu-ui-add-to-favorites"), run: () => toggleFavorite(props.name, props.pageKind) },
+    { id: "favorite-toggle", label: fav() ? msg("context-menu-ui-remove-from-favorites") : msg("context-menu-ui-add-to-favorites"), run: () => toggleFavorite(favoriteRow().name, favoriteRow().pageKind) },
     ...(isFavoritesPage(props.name) && favoritesPageShown() ? [{ id: "favorites-write-config", label: msg("command-favorites-write-to-config"), run: () => void writeFavoritesToConfig() }] : []),
     ...(props.fileActions ? [{ id: "comment-visibility", label: msg(commentMarginHidden() ? "comment-show" : "comment-hide"), run: toggleCommentMargin }] : []),
     { id: "copy-as", label: msg("context-menu-ui-copy-as"), children: [

@@ -7,7 +7,7 @@ import type { LoadGraphPathOutcome } from "../graph";
 import type { PageEntry, PageInventoryEntry, PageRead } from "../types";
 import { withOrdinaryParent } from "../namespaceInventory.test.support";
 import { refreshPageIndex, resetPageIndex } from "../pageIndex";
-import { activeDrawer, closeContextMenu, contextMenu, closeExportModal, closeSwitcher, completeActiveLeftNavigation, exportModal, resetLeftSidebarSections, setFavorites, setLeftSidebarOpen, setRecentPages, setRightSidebar, setRightSidebarOpen, sidebarOpen } from "../ui";
+import { activeDrawer, closeContextMenu, contextMenu, favorites, closeExportModal, closeSwitcher, completeActiveLeftNavigation, exportModal, resetLeftSidebarSections, setFavorites, setLeftSidebarOpen, setRecentPages, setRightSidebar, setRightSidebarOpen, sidebarOpen } from "../ui";
 import { Sidebar, type GraphNavigationActions } from "./Sidebar";
 import { current as currentRouter } from "../navigation";
 import { ContextMenu } from "./ContextMenu";
@@ -101,14 +101,40 @@ it.each([
     document.querySelector<HTMLButtonElement>('[data-page-action-id="copy-export"]')!.click();
     expect(exportModal()).toEqual({ ids: [owner.blocks[0].id] });
     closeExportModal();
-    dispatch(row);
+    // Favorite membership stays on the row the menu was opened on.
+    dispatch(row, "contextmenu", { button: 2 });
+    await vi.waitFor(() => expect(contextMenu()).toMatchObject({ name: owner.name, pageKind: kind }));
+    const toggle = document.querySelector<HTMLButtonElement>('[data-page-action-id="favorite-toggle"]')!;
+    expect(toggle.textContent).toContain("Remove");
+    toggle.click();
+    expect(favorites()).toEqual([]);
+    setFavorites([{ name: "Nick", kind: "page" }]);
+    const again = findText(root, "#sidebar-favorites-list .nav-page", "Nick");
+    dispatch(again);
     await vi.waitFor(() => {
       expect(root.querySelector(".page-blocks")?.textContent).toContain("Owner body");
       expect(currentRouter().route()).toMatchObject({ name: owner.name, pageKind: kind, path });
     });
     expect(read).toHaveBeenCalledWith("Nick", kind);
-    expect(row.classList.contains("active")).toBe(false);
+    expect(again.classList.contains("active")).toBe(false);
   } finally { dispose(); graph.free(); closeExportModal(); resetStore(); }
+});
+
+it("still offers Rename for an unopened ordinary favorite after its menu read", async () => {
+  const { BrowserGraph } = await loadBrowserCore();
+  const graph = new BrowserGraph(["pages/Real.md"], [new TextEncoder().encode("- Real body")]);
+  vi.spyOn(backend(), "pageInventory").mockResolvedValue({ ...JSON.parse(graph.page_inventory_json()), rev: "1" });
+  await refreshPageIndex();
+  vi.spyOn(backend(), "getPage").mockImplementation(async (name, kind) =>
+    JSON.parse(graph.get_page_json(name, kind === "journal")) as PageRead | null);
+  setFavorites([{ name: "Real", kind: "page" }]);
+  const root = document.body.appendChild(document.createElement("div"));
+  const dispose = render(() => <><Sidebar /><ContextMenu /></>, root);
+  try {
+    dispatch(findText(root, "#sidebar-favorites-list .nav-page", "Real"), "contextmenu", { button: 2 });
+    await vi.waitFor(() => expect(contextMenu()).toMatchObject({ name: "Real", path: "pages/Real.md" }));
+    expect(document.querySelector('[data-page-action-id="rename-page"]')).not.toBeNull();
+  } finally { dispose(); graph.free(); }
 });
 
 describe("typed journal favorite with an ordinary alias of the same name", () => {

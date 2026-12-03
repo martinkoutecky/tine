@@ -784,8 +784,9 @@ export class CreatePageRefusal extends Error {
  * names the file revision the text was authored on; without it an existing
  * file is a `conflict` and nothing is written. `bindingGeneration` refuses a
  * text authored for another graph binding. */
+/** Resolves the page's file revision when known and the file the host published. */
 export async function createPage(name: string, dto: PageDto,
-  options: { baseRev?: string | null; bindingGeneration?: number } = {}): Promise<string | null> {
+  options: { baseRev?: string | null; bindingGeneration?: number } = {}): Promise<{ rev: string | null; key: string }> {
   if (graphRewriteFrozen()) throw new CreatePageRefusal("graph-rewrite");
   if (dto.name !== name) throw new CreatePageRefusal("name-mismatch");
   if (isConflicted(name)) throw new CreatePageRefusal("page-conflicted");
@@ -818,7 +819,7 @@ export async function createPage(name: string, dto: PageDto,
   // Readers follow the create's precise publication summary through the
   // host-mail data revision, as for any save (D-20261102-PERF row 3).
   bumpPageInventoryRev();
-  return baseRev.get(name) ?? null;
+  return { rev: baseRev.get(name) ?? null, key: created.key };
 }
 
 /** Whether `error` is `createPage`'s "the file exists or changed on disk". */

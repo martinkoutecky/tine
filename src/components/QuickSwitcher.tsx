@@ -462,10 +462,8 @@ export function QuickSwitcher(): JSX.Element {
       }
       const saved = await writeOwned(owner, saveCreatedPage(name, { ...switcherPage(name), kind: target.pageKind }, { bindingGeneration: binding.backendGeneration }));
       if (saved.kind === "stale") return stale();
-      // Open the file just written by its path, so no held row re-kinds the route.
-      const created = await readOwned(owner, backend().getPage(name, target.pageKind));
-      if (created.kind === "stale") return stale();
-      if (created.value) return { kind: "current", value: pageTargetFromFeedPage(created.value) };
+      // Open the file the host published by its path, so no held row re-kinds the route.
+      return { kind: "current", value: { ...target, path: saved.value.key } };
     } catch (error) {
       if (error instanceof CreatePageRefusal && error.reason === "graph-changed") return stale();
       pushToast(msg("quick-switcher-could-not-create-it-will-be-saved-on", { name: String(name), error: String(error) }), "error");

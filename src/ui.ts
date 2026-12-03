@@ -1148,6 +1148,8 @@ export type CtxTarget =
       fileActions?: boolean;
       /** Exact title-row owner for focus restoration after menu dismissal. */
       focusOwner?: HTMLElement;
+      /** The favorite row the menu was opened on, when its page actions follow a read. */
+      favorite?: PageTarget;
     }
   | { kind: "blockref"; uuid: string; page: string; pageKind: "journal" | "page"; path?: string; occurrence?: OwnedOccurrence }
   | { kind: "sheet-cell"; blockId: string; remove?: SheetCellRemoveCtx }
@@ -1210,14 +1212,17 @@ export function openPageContextMenu(
     : (isHTMLElementNode(fileActionsOrFocus) ? fileActionsOrFocus : undefined);
   setContextMenu({ x, y, kind: "page", ...target, fileActions, focusOwner: owner });
 }
-/** Opens the page menu on `target` at once, then retargets it to the page `read` names, unless the menu was closed or
- *  replaced meanwhile (a graph switch closes it). */
-export function openPageContextMenuFollowing(x: number, y: number, target: PageTarget, read: Promise<PageTarget | null>): void {
-  openPageContextMenu(x, y, target.name, target.pageKind);
+/** Opens the page menu on `target` at once, then retargets its page actions to the file `read` returns, unless the
+ *  menu was closed or replaced meanwhile (a graph switch closes it). Favorite membership stays on the `favorite` row. */
+export function openPageContextMenuFollowing(
+  x: number, y: number, target: PageTarget, favorite: PageTarget, read: Promise<PageTarget | null>,
+): void {
+  setContextMenu({ x, y, kind: "page", name: target.name, pageKind: target.pageKind, favorite });
   const opened = contextMenu();
   void read.then((to) => {
     if (!to || opened?.kind !== "page" || contextMenu() !== opened) return;
-    setContextMenu({ ...opened, name: to.name, pageKind: to.pageKind });
+    if (to.name === opened.name && to.pageKind === opened.pageKind && !to.path) return;
+    setContextMenu({ ...opened, name: to.name, pageKind: to.pageKind, ...(to.path ? { path: to.path } : {}) });
   });
 }
 export function openBlockRefContextMenu(

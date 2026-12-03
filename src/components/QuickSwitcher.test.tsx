@@ -481,11 +481,8 @@ describe("QuickSwitcher search syntax help", () => {
     const resolve = vi.spyOn(backend(), "resolvePage").mockImplementation(async (name, kind) =>
       JSON.parse(graph.resolve_page_json(name, kind === "journal")));
     const save = vi.spyOn(backend(), "pageSubmit");
-    // After the save the named read finds the new ordinary file.
     const read = vi.spyOn(backend(), "getPage").mockImplementation(async (name, kind) =>
-      save.mock.calls.length && kind === "page"
-        ? { name, title: name, kind: "page", id: `pages/${name}.md`, pre_block: null, blocks: [] }
-        : JSON.parse(graph.get_page_json(name, kind === "journal")));
+      JSON.parse(graph.get_page_json(name, kind === "journal")));
     const search = vi.spyOn(backend(), "runGraphSearch").mockImplementation(() => new Promise(() => {}));
     const root = document.body.appendChild(document.createElement("div"));
     const dispose = render(() => <QuickSwitcher />, root);

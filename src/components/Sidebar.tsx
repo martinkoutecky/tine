@@ -150,7 +150,7 @@ export function Sidebar(props: {
                   if (where === "context") {
                     // The menu acts on the page the click reads: the same named read.
                     const pageKind = entryPageKind({ name, pageKind: kind });
-                    openPageContextMenuFollowing(point?.x ?? 0, point?.y ?? 0, { name, pageKind },
+                    openPageContextMenuFollowing(point?.x ?? 0, point?.y ?? 0, { name, pageKind }, { name, pageKind: kind },
                       readOwned(graphOwner(), backend().getPage(name, pageKind)).then(
                         (read) => (read.kind === "current" && read.value ? pageTargetFromFeedPage(read.value) : null),
                         (error) => { reportUiFailure("page-refresh", error); return null; }));
