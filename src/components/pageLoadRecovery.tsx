@@ -14,9 +14,14 @@ import { removeDeletedFileFromNavigation } from "../ui";
 
 /** Create a placeholder only after an owned read confirms absence. Retire
  * obsolete journal names through the same navigation as deleted files. */
+/** A pathless journal name the current title format does not read: it never holds an editable empty page. */
+export function obsoleteJournalName(target: PageTarget): boolean {
+  return !target.path && target.pageKind === "journal" && !absentLinkIsJournal(target.name);
+}
+
 export function pageForMissingTarget(target: PageTarget) {
   if (target.path) return;
-  if (target.pageKind !== "journal" || absentLinkIsJournal(target.name)) return emptyPage(target.name, target.pageKind);
+  if (!obsoleteJournalName(target)) return emptyPage(target.name, target.pageKind);
   batch(() => {
     removePageTargetAcrossPanes(target);
     removeDeletedFileFromNavigation(target, { pathlessOnly: true });

@@ -24,9 +24,8 @@ import { pageIcon } from "../pageIconBatch";
 import { PageIcon } from "./PageIcon";
 import { backend } from "../backend";
 import { admitRead, ensurePageLoaded, pageByName, pageAliasNames, pageLoadRefusalMessage, resolveBlockRef, settleBlockRef, whenPageReplaceable, formatForBlock, blockRef, blockPositionRef, node as docNode } from "../document";
-import { absentLinkIsJournal } from "../journal";
 import type { PageTarget } from "../routeTypes";
-import { pageForMissingTarget } from "./pageLoadRecovery";
+import { obsoleteJournalName, pageForMissingTarget } from "./pageLoadRecovery";
 import { Block, OutlineScopeContext, SurfaceContext } from "./Block";
 import { TaggedPages } from "./TaggedPages";
 import { AliasGroupHeader } from "./AliasGroup";
@@ -254,7 +253,7 @@ function useEnsurePage(
   const [retry, setRetry] = createSignal(0);
   const target = (): PageTarget => ({ name: name(), pageKind: kind(), path: path() });
   const obsoletePlaceholder = (target: PageTarget, loaded: NonNullable<ReturnType<typeof pageByName>>) =>
-    !target.path && target.pageKind === "journal" && !loaded.id && !absentLinkIsJournal(target.name);
+    !loaded.id && obsoleteJournalName(target);
   const page = () => {
     const selection = target();
     const loaded = pageByName(selection.name);
