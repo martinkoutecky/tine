@@ -80,16 +80,18 @@ try {
   };
   for (let tap = 1; tap <= 5; tap++) {
     await (await outsideToggle()).click();
-    const expected = tap % 2; // taps 1, 3, 5 collapse (row present); 2, 4 expand (row removed)
+    // The row after the quote is read as the block's fold, so the block opens folded:
+    // taps 1, 3, 5 expand (row removed); 2, 4 collapse (row present).
+    const expected = (tap + 1) % 2;
     await browser.waitUntil(() => androidRows() === expected, { timeout: 15000, timeoutMsg: `tap ${tap}: expected ${expected} collapsed:: row(s), file has ${androidRows()}` });
     await browser.pause(700); // a stacking save would land here
     if (androidRows() !== expected) throw new Error(`tap ${tap}: collapsed:: rows stacked to ${androidRows()}`);
     if (await browser.execute(() => document.querySelector(".main-content").textContent.includes("collapsed::"))) throw new Error(`tap ${tap}: collapsed:: shown as text`);
-    if (tap === 1) {
-      // Follow-up F1: the first collapse moves the swallowed row before the quote, where the parser
-      // reads it, so the collapse survives a restart (a true -> true rewrite left it swallowed).
+    if (tap === 2) {
+      // Follow-up F1: a collapse writes its row before the quote, where the parser reads it,
+      // so the collapse survives a restart.
       const expectedFile = ["- Outside", "  collapsed:: true", "  > Something", "\t- Inside", ""].join(newline);
-      await browser.waitUntil(() => fs.readFileSync(androidFile, "utf8") === expectedFile, { timeout: 15000, timeoutMsg: `tap 1: the collapse row did not move before the quote: ${JSON.stringify(fs.readFileSync(androidFile, "utf8"))}` });
+      await browser.waitUntil(() => fs.readFileSync(androidFile, "utf8") === expectedFile, { timeout: 15000, timeoutMsg: `tap 2: the collapse row is not before the quote: ${JSON.stringify(fs.readFileSync(androidFile, "utf8"))}` });
     }
   }
   const androidBytes = fs.readFileSync(androidFile, "utf8");
