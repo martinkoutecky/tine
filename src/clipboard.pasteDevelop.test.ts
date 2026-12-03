@@ -395,7 +395,7 @@ async function pasteOutcomes(): Promise<Record<string, Outcome>> {
 }
 
 // ---- The test ----
-// Paste equals develop's over the family above. Develop's outcomes are recorded from develop's own code by
+// Paste compares against develop's recorded outcomes with pinned model changes. The fixture is recorded by
 // `clipboard.pasteDevelop.generate.mjs`, which runs this same file in a develop checkout with $PASTE_OUTCOMES_OUT
 // set: there it records instead of comparing.
 const RECORD = process.env.PASTE_OUTCOMES_OUT;
@@ -412,7 +412,7 @@ it.runIf(RECORD)("records paste's outcomes", async () => {
   writeFileSync(RECORD!, JSON.stringify({ labels: labelDigest(Object.keys(outcomes)), outcomes: lines }));
 }, 1_200_000);
 
-it.skipIf(RECORD)("paste's outcome is develop's on the generated family", async () => {
+it.skipIf(RECORD)("paste matches the recorded outcomes with case-sensitive fold values", async () => {
   const fixture = JSON.parse(readFileSync("src/fixtures/paste-develop-outcomes.json", "utf8")) as { develop: string; labels: string; outcomes: unknown[] };
   const outcomes = await pasteOutcomes();
   const labels = Object.keys(outcomes);
@@ -422,14 +422,22 @@ it.skipIf(RECORD)("paste's outcome is develop's on the generated family", async 
   const edge = edgeLabels();
   const byLabel = new Map(runs().map((run) => [run.label, run]));
   const differing: { label: string; develop: Outcome; here: Outcome }[] = [];
+  let caseSensitiveFolds = 0;
   const differences = labels.flatMap((label, i) => {
     const here = decodeOutcome(encodeOutcome(outcomes[label]));
     const develop = decodeOutcome(JSON.stringify(fixture.outcomes[i]));
+    if (/^(md|org) fold "TRUE" \| (copy|cut) /.test(label)) {
+      expect(develop.blocks).toHaveLength(1);
+      expect(develop.blocks[0][3]).toBe(true);
+      develop.blocks[0][3] = false;
+      caseSensitiveFolds += 1;
+    }
     const got = JSON.stringify(here), want = JSON.stringify(develop);
     if (got === want) return [];
     differing.push({ label, develop, here });
     return [`${label}\n  develop ${want}\n  here    ${got}`];
   });
+  expect(caseSensitiveFolds).toBe(14);
   // The whole list, for a diagnosis (the message shows the first 40).
   if (process.env.PASTE_DIFFERENCES_OUT) writeFileSync(process.env.PASTE_DIFFERENCES_OUT, differences.join("\n"));
   const plain = differences.filter((_, i) => !edge.has(differing[i].label));

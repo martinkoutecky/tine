@@ -458,9 +458,10 @@ pub fn parse_block_bundle_json(raw: &str, is_org: bool, untitled: bool) -> Strin
             })
     });
     format!(
-        "{{\"blocks\":{},\"regions\":{},\"render_planning\":{},\"sole_macro\":{}}}",
+        "{{\"blocks\":{},\"regions\":{},\"fold\":{},\"render_planning\":{},\"sole_macro\":{}}}",
         text.json(),
         serde_json::to_string(&regions).unwrap(),
+        serde_json::to_string(&regions.fold_state()).unwrap(),
         serde_json::to_string(&render_planning).unwrap(),
         serde_json::to_string(&sole_macro).unwrap(),
     )

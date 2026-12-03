@@ -195,6 +195,7 @@ setCollapsedBlocks  # why: D-20261030-EMB inner block/page embed folds save the 
 setCollapsedDeep
 setCollapsedDescendants
 setCollapsedTrees  # why: GH #785 batches page and selected subtree folding into one save notification per page; batch-sweep-nav
+setEmbedRootFold  # why: the embed root arrow and fold commands save the explicit fold on the occurrence's host; batch-block-embed-fold
 setFeedExtender
 setHeading
 setHeadings  # why: set the heading of the blocks a heading command acts on; batch-crate-wactions-1

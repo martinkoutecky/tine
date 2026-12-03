@@ -19,3 +19,11 @@ pub(super) fn unsaved(f: &mut fmt::Formatter<'_>, page: &str, rename: bool) -> f
         write!(f, "“{page}” has changes Tine could not save. Save or discard them, then try again.")
     }
 }
+
+#[rustfmt::skip]
+pub(super) fn unsaved_in_app(f: &mut fmt::Formatter<'_>, page: Option<&str>) -> fmt::Result {
+    match page {
+        Some(page) => write!(f, "“{page}” has changes Tine could not save. Save or discard them in the app, then try again."),
+        None => f.write_str("The window has changes Tine could not save. Save or discard them in the app, then try again."),
+    }
+}

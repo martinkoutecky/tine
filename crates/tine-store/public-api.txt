@@ -17,6 +17,7 @@ pub fn tine_store::host_write::rename_refusal(std::io::error::Error, impl core::
 pub fn tine_store::host_write::rename_unsaved(alloc::string::String) -> std::io::error::Error
 pub fn tine_store::host_write::rewrite_check(&std::io::error::Error) -> core::option::Option<alloc::borrow::Cow<'_, tine_store::io_error::CheckRefused>>
 pub fn tine_store::host_write::rewrite_refusal(&std::io::error::Error) -> core::option::Option<serde_json::value::Value>
+pub fn tine_store::host_write::unsaved_in_app(core::option::Option<&str>) -> alloc::string::String
 pub fn tine_store::host_write::unsaved_page(&std::io::error::Error) -> core::option::Option<&tine_names::identity::PageId>
 pub mod tine_store::io_error
 pub enum tine_store::io_error::IncompleteTransaction

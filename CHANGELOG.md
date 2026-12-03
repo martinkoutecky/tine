@@ -23,8 +23,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 - The journal filename migration no longer refuses to rename a journal because a same-day file that is not a Markdown or Org file (an image, a .txt file) sits beside it; it follows the duplicate journal days list.
 
 ### Fixed
-- Completing a tag and adding a tag-board column use the same bare-tag rules as the editor parser. Renaming a tag to a name ending in a dot now keeps the dot in query references (internal REG-BARE-TAG-ADMISSION).
+- Folding and unfolding a block embed with its arrow keeps an authored `collapsed` value such as `Keep this` on the block holding the embed. A copied block whose `collapsed` value is `TRUE` pastes open.
+- Renaming a tag to a name ending in a dot now keeps the dot in query references (internal REG-BARE-TAG-ADMISSION).
 - In a sheet table, pressing a date chip no longer starts a cell selection, and double-clicking a link in a field cell no longer selects the cell or opens its field editor.
+- Ctrl+Backspace and Ctrl+Delete in the classic editor keep adjacent blocks separate.
 - Modified Backspace in the classic editor follows the platform's delete behavior between paired brackets and quotes. A shortcut bound to a delimiter takes precedence over selection wrapping in both editors, and Ctrl+P/N in an outline block no longer run a command that is bound only to the Up or Down arrow key. Typing `::` in a sheet cell keeps the caret after the colons. The classic editor keeps punctuation literal when editing the raw text of a pasted calculator block.
 - In the CodeMirror editor, a primary mouse press on formatted text whose markup is hidden, such as bold, reveals its source instead of first reaching a pointer handler inside it.
 - When Tine is closed by a crash or by the system while it replaces a page whose change it then recovers at the next start (Linux, Android, macOS and iOS), that start no longer adds a spurious conflict copy of the page. With git sync on, a pull interrupted this way no longer stops on diverged changes because of such a copy (internal REG-LAUNCH-DISPLACED-DRAFT).
