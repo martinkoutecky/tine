@@ -526,6 +526,19 @@ describe("clipboard payload insertion and identity validation", () => {
     expect(doc.byId[ID2]).toBeUndefined();
   });
 
+  it.each(["md", "org"] as const)("pastes a %s TRUE property verbatim with the same open state as outline import", async (format) => {
+    await seed([page("Target", [block(HOST, "Host")], { format })]);
+    const raw = format === "md" ? "Parent\ncollapsed:: TRUE" : "Parent\n:PROPERTIES:\n:collapsed: TRUE\n:END:";
+    const children = [{ raw: "Visible child", sourceFormat: format, children: [] }];
+    await record("copy", "Parent", { blocks: [{ raw, sourceFormat: format, children }], sourcePages: [] });
+    const pasted = await paste();
+    const imported = insertOutlineAfter(HOST, [{ raw, children }]);
+
+    expect(doc.byId[imported!].collapsed).toBe(false);
+    expect(doc.byId[pasted!]).toMatchObject({ raw, collapsed: doc.byId[imported!].collapsed });
+    expect(doc.byId[doc.byId[pasted!].children[0]].raw).toBe("Visible child");
+  });
+
   it("keeps a same-format preserved raw byte-exact, including blank lines and trailing spaces", async () => {
     const exact = `first line  \n\nsecond line\t\nid:: ${ID1}`;
     await seed([page("Source", [block(ID1, exact)]), page("Target", [block(HOST, "")])]);

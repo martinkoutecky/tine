@@ -16,6 +16,7 @@ use tine_core::doc::DocBlock;
 use tine_core::editor_text::{set_text_with_policy, HidePolicy};
 use tine_core::model::{BlockDto, Format, PageDto};
 use tine_names::{PageId, Resolved};
+use tine_store::host_write;
 use tine_store::{
     ApplyRefusal, EditKind, HostExpected, HostReadError, Input, Refusal, SaveBase, StoreError,
     WholeGraph, Why,
@@ -40,6 +41,29 @@ pub enum Flushed {
     Unsaved,
     /// No answer within `FLUSH_WAIT`, or the window is gone.
     NoAnswer,
+}
+
+/// Ask the window to publish its input. True means its answer was saved.
+/// The wire page is present for block writes, and absent for page verbs.
+pub(crate) fn flush_window(
+    slot: &impl Binding,
+    name: Option<&str>,
+    page: Option<&PageId>,
+) -> Result<bool, ErrorBody> {
+    match slot.flush_window(name) {
+        None => Ok(false),
+        Some(Flushed::Saved) => Ok(true),
+        Some(Flushed::Unsaved) => Err(refused("unsaved", page, host_write::unsaved_in_app(name))),
+        Some(Flushed::NoAnswer) => Err(refused(
+            "page-busy",
+            page,
+            if page.is_some() {
+                "the window holding the page did not save its typed text in time; try again"
+            } else {
+                "the window did not save its typed text in time; check the pending edits and try again"
+            },
+        )),
+    }
 }
 
 /// The most handles a write reply lists; `more` counts the rest, so a reply
@@ -144,12 +168,12 @@ pub fn apply_refused(refusal: ApplyRefusal, page: &PageId) -> ErrorBody {
     };
     match refusal {
         ApplyRefusal::Changed => stale(page, "the page changed while the command ran; read it again", json!({})),
-        ApplyRefusal::Unsaved(_) => refused(
+        ApplyRefusal::Unsaved { spelling: blocked, .. } => refused(
             "unsaved",
             Some(page),
-            "the page has typed changes Tine could not save; save or discard them in the app, then try again",
+            host_write::unsaved_in_app(Some(blocked.as_str())),
         ),
-        ApplyRefusal::Busy => refused("page-busy", Some(page), "other work held the page; try again"),
+        ApplyRefusal::Busy => refused("page-busy", Some(page), host_write::busy(None).to_string()),
         ApplyRefusal::Refused => refused("host", Some(page), "the page host refused the write; nothing changed"),
         ApplyRefusal::DraftFailed => with_page(
             "draft-failed",
@@ -503,29 +527,9 @@ pub(crate) fn write_page_in_turn(
             .store()
             .page_of(&read.page, &bytes)
             .map_err(|error| store_refused(slot.log(), error, page))?;
-        let flushed = if std::mem::take(&mut window_pending) {
-            slot.flush_window(Some(&current.doc.name))
-        } else {
-            None
-        };
-        if let Some(flushed) = flushed {
-            match flushed {
-                Flushed::Saved => {}
-                Flushed::Unsaved => {
-                    return Err(refused(
-                        "unsaved",
-                        Some(&read.page),
-                        "the page has typed changes Tine could not save; save or discard them in the app, then try again",
-                    ))
-                }
-                Flushed::NoAnswer => {
-                    return Err(refused(
-                        "page-busy",
-                        Some(&read.page),
-                        "the window holding the page did not save its typed text in time; try again",
-                    ))
-                }
-            }
+        if std::mem::take(&mut window_pending)
+            && flush_window(slot, Some(&current.doc.name), Some(&read.page))?
+        {
             flush()?;
             continue;
         }
@@ -1084,6 +1088,8 @@ pub(crate) fn delete_block(slot: &impl Binding, args: &Value) -> Result<Value, E
 
 #[cfg(test)]
 mod tests {
+    mod page_refusal_tests;
+
     #[test]
     fn planning_busy_is_a_refusal_before_admission() {
         let message =

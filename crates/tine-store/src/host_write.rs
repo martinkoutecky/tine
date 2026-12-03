@@ -28,6 +28,12 @@ pub fn busy(operation: Option<&'static str>) -> io::Error {
     io::Error::new(io::ErrorKind::WouldBlock, FeatureRefusal::Busy(operation))
 }
 
+/// An unsaved-input diagnostic for the CLI. A graph-wide flush may have
+/// no page label. Formats the supplied label without reading the graph.
+pub fn unsaved_in_app(page: Option<&str>) -> String {
+    std::fmt::from_fn(|f| messages::unsaved_in_app(f, page)).to_string()
+}
+
 /// Unsaved input refused a rename; keep the chosen page label for the window.
 pub fn rename_unsaved(name: String) -> io::Error {
     io::Error::new(
@@ -42,7 +48,10 @@ enum FeatureRefusal {
     Replan,
     Busy(Option<&'static str>),
     PlanningBusy(String),
-    Unsaved(PageId),
+    Unsaved {
+        participant: PageId,
+        spelling: PageId,
+    },
     RenameUnsaved(String),
 }
 
@@ -52,7 +61,7 @@ impl std::fmt::Display for FeatureRefusal {
             Self::Replan => f.write_str("concurrent graph write"),
             Self::Busy(operation) => messages::busy(f, *operation),
             Self::PlanningBusy(message) => f.write_str(message),
-            Self::Unsaved(page) => messages::unsaved(f, page.as_str(), false),
+            Self::Unsaved { spelling, .. } => messages::unsaved(f, spelling.as_str(), false),
             Self::RenameUnsaved(page) => messages::unsaved(f, page, true),
         }
     }
@@ -63,11 +72,10 @@ fn feature_refusal(error: &io::Error) -> Option<&FeatureRefusal> {
     error.get_ref()?.downcast_ref()
 }
 
-/// A feature operation's unsaved input, for a caller with a reviewed version
-/// of the same file.
+/// The feature operation's own page ID for the refused participant.
 pub fn unsaved_page(error: &io::Error) -> Option<&PageId> {
     match feature_refusal(error) {
-        Some(FeatureRefusal::Unsaved(page)) => Some(page),
+        Some(FeatureRefusal::Unsaved { participant, .. }) => Some(participant),
         _ => None,
     }
 }
@@ -77,7 +85,7 @@ pub fn unsaved_page(error: &io::Error) -> Option<&PageId> {
 pub fn rename_refusal(error: io::Error, unsaved: impl FnOnce(&str) -> io::Error) -> io::Error {
     match feature_refusal(&error) {
         Some(FeatureRefusal::Busy(_) | FeatureRefusal::PlanningBusy(_)) => busy(Some("rename")),
-        Some(FeatureRefusal::Unsaved(page)) => unsaved(page.as_str()),
+        Some(FeatureRefusal::Unsaved { spelling, .. }) => unsaved(spelling.as_str()),
         _ => error,
     }
 }
@@ -176,7 +184,10 @@ fn refusal_error(refusal: ApplyRefusal, what: &'static str) -> io::Error {
                 capitalized(what)
             ),
         ),
-        ApplyRefusal::Unsaved(page) => io::Error::new(io::ErrorKind::WouldBlock, FeatureRefusal::Unsaved(page)),
+        ApplyRefusal::Unsaved { participant, spelling } => io::Error::new(
+            io::ErrorKind::WouldBlock,
+            FeatureRefusal::Unsaved { participant, spelling },
+        ),
         // Another operation, a rename or a path lock held the
         // pages past OPERATION_WAIT, or a rename held them past a flush's
         // deadline: not only a rename.
@@ -321,6 +332,24 @@ mod tests {
         assert_eq!(
             rewrite_refusal(&err),
             Some(serde_json::json!({"kind": "pageWriteUnsaved", "page": "Draft"}))
+        );
+    }
+
+    #[test]
+    fn unsaved_input_exposes_the_participant_and_displays_the_live_spelling() {
+        let participant = PageId::from("pages/Plan.md");
+        let error = refusal_error(
+            ApplyRefusal::Unsaved {
+                participant: participant.clone(),
+                spelling: PageId::from("pages/alias/Plan.md"),
+            },
+            "the merge",
+        );
+        assert_eq!(error.kind(), io::ErrorKind::WouldBlock);
+        assert_eq!(unsaved_page(&error), Some(&participant));
+        assert_eq!(
+            error.to_string(),
+            "“pages/alias/Plan.md” has changes Tine could not save. Save or discard them, then try again."
         );
     }
 }

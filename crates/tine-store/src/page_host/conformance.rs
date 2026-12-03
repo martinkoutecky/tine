@@ -1017,7 +1017,7 @@ impl<F: ConformanceIo> Driver<F> {
     fn apply_admission(&mut self, name: &str, args: &[Value]) -> Result<Disposition, ApplyRefusal> {
         let (eff, plan, moves) = apply_args(name, args);
         let keys = eff.keys().map(|&p| key(p)).collect();
-        let unsaved = binding::unsaved(&self.host, &keys);
+        let actual: BTreeSet<_> = binding::unsaved(&self.host, &keys).cloned().collect();
         // Compare the complete production admission set with the independent
         // oracle, not merely the first page selected for the public refusal.
         let expected: BTreeSet<_> = eff
@@ -1031,7 +1031,6 @@ impl<F: ConformanceIo> Driver<F> {
             })
             .map(|&p| key(p))
             .collect();
-        let actual: BTreeSet<_> = unsaved.keys().cloned().collect();
         assert!(
             expected.is_subset(&actual),
             "{name}: production omitted oracle-dirty page"
@@ -1049,8 +1048,11 @@ impl<F: ConformanceIo> Driver<F> {
                 );
             }
         }
-        if let Some(page) = unsaved.into_values().next() {
-            return Err(ApplyRefusal::Unsaved(page));
+        if let Some(key) = actual.first() {
+            return Err(ApplyRefusal::Unsaved {
+                participant: PageId::from(key.as_str()),
+                spelling: PageId::from(self.host.fs.spelling(key)),
+            });
         }
         if let Some(refusal) = self.slot_refusal(&eff, &plan) {
             return Err(refusal);

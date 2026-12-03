@@ -36,7 +36,7 @@ fn gh964_owner_write_then_typing_on_the_previous_version_preserves_both_sides() 
     assert_eq!(rev, Some(crate::FileRev::from_bytes(typed.as_bytes())));
     assert_eq!(
         live.host.flush_input(&[page.clone()]),
-        Err(ApplyRefusal::Unsaved(page))
+        Err(unsaved_at(page))
     );
     assert_eq!(live.disk(&key), cli);
     live.host.driver.shared.with_state_for_tests(|state| {
@@ -77,7 +77,7 @@ fn a_spelling_move_with_pending_input_is_refused_and_preserves_input_and_spellin
     assert_eq!(
         live.host
             .move_spelling(src.clone(), dst, key.clone(), bytes("- old\n"), None, None),
-        Err(ApplyRefusal::Unsaved(src.clone()))
+        Err(unsaved_at(src.clone()))
     );
     assert_eq!(live.host.spelling(&key), src);
     assert_eq!(live.disk(&key), "- old\n");
@@ -130,15 +130,19 @@ fn review_binding_reports_unsaved_for_settled_dirty_input() {
         )],
         Input::Refuse,
     ));
-    assert_eq!(
-        result,
-        Err(ApplyRefusal::Unsaved(PageId::from("pages/a.md")))
-    );
+    assert_eq!(result, Err(unsaved_at(PageId::from("pages/a.md"))));
     live.host.stop();
 }
 
 fn bytes(text: &str) -> Arc<[u8]> {
     Arc::from(text.as_bytes())
+}
+
+fn unsaved_at(page: PageId) -> ApplyRefusal {
+    ApplyRefusal::Unsaved {
+        participant: page.clone(),
+        spelling: page,
+    }
 }
 
 /// R6: page failures use the actual host, whose guarantee is retained input
@@ -878,7 +882,7 @@ fn a_folded_move_refuses_unsaved_input_before_any_write() {
     });
     assert_eq!(
         live.host.apply(folded_op("title:: old\n- [[old]]\n")),
-        Err(ApplyRefusal::Unsaved(PageId::from("pages/Ref.md")))
+        Err(unsaved_at(PageId::from("pages/Ref.md")))
     );
     assert_eq!(live.disk("pages/old.md"), "title:: old\n- [[old]]\n");
     assert_eq!(live.disk("pages/Ref.md"), "- [[old]]\n");
@@ -1103,7 +1107,7 @@ fn unsaved_input_refuses_or_is_saved_first() {
     refuse.policy = Input::Refuse;
     assert_eq!(
         live.host.apply(refuse),
-        Err(ApplyRefusal::Unsaved(PageId::from("pages/a.md")))
+        Err(unsaved_at(PageId::from("pages/a.md")))
     );
     assert_eq!(live.disk("pages/a.md"), "- one\n");
     std::thread::scope(|scope| {

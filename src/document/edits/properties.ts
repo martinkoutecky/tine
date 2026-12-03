@@ -83,7 +83,12 @@ const OTHER_SPELLING = "property-other-spelling:";
  * guarded save O(affected page bytes): one snapshot and store publication per
  * batch, one save notification per page. */
 export function setBlockProperty(target: string | readonly string[], key: string, value: string | null) {
-  applyBlockProperty(target, key, value, false);
+  applyBlockProperty(target, propertyRowEdit(key, value, false));
+}
+
+/** Save an embed root's explicit override on its host, with one guarded page save if the raw changes. */
+export function setEmbedRootFold(id: string, collapsed: boolean): void {
+  applyBlockProperty(id, { kind: "fold", value: collapsed });
 }
 
 /** A table or board cell's write of property `key`: {@link setBlockProperty},
@@ -91,20 +96,28 @@ export function setBlockProperty(target: string | readonly string[], key: string
  *  `other_spelling`) is refused and nothing is written, so a cell never
  *  changes a line it does not show. Same cost: one `editBlock`. */
 export function setCellProperty(id: string, key: string, value: string | null): CellPropertyWrite {
-  return applyBlockProperty(id, key, value, true);
+  return applyBlockProperty(id, propertyRowEdit(key, value, true));
 }
 
-function applyBlockProperty(target: string | readonly string[], key: string, value: string | null, exact: boolean): CellPropertyWrite {
+type BlockPropertyEdit = { kind: "property"; key: string; value: string | null; exact: boolean }
+  | { kind: "fold"; value: boolean };
+
+function propertyRowEdit(key: string, value: string | null, exact: boolean): BlockPropertyEdit {
+  return { kind: "property", key, value, exact };
+}
+
+function applyBlockProperty(target: string | readonly string[], edit: BlockPropertyEdit): CellPropertyWrite {
   const ids = typeof target === "string" ? [target] : target;
   const changes: { id: string; page: string; raw: string }[] = [];
   try {
     for (const id of ids) {
       const node = doc.byId[id];
       if (!node || !blockWritable(id)) continue;
-      const raw = editBlock(node.raw, formatForBlock(id), { kind: "property", key, value, exact });
+      const raw = editBlock(node.raw, formatForBlock(id), edit);
       if (raw !== node.raw) changes.push({ id, page: node.page, raw });
     }
   } catch (e) {
+    const exact = edit.kind === "property" && edit.exact;
     const error = String(e);
     if (exact && error.startsWith(OTHER_SPELLING)) return { ok: false, otherSpelling: error.slice(OTHER_SPELLING.length) };
     pushToast(rawText(error), "error");
@@ -112,6 +125,7 @@ function applyBlockProperty(target: string | readonly string[], key: string, val
   }
   if (!changes.length) return { ok: true };
   const pages = [...new Set(changes.map(change => change.page))];
+  const key = edit.kind === "property" ? edit.key : "collapsed";
   pushUndo(`prop:${typeof target === "string" ? target : "selection"}:${key}`, pages);
   // Raw-field writes only: a whole-state producer would republish the page index
   // and advance the global structure revision, making unrelated mounted outlines

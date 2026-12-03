@@ -422,7 +422,7 @@ export async function deletePage(
   file = false,
 ): Promise<boolean> {
   const refused = (reason: UiText) => { reportFailure?.(reason); return false; };
-  if (graphRewriteFrozen()) return refused(msg("delete-reason-rewrite"));
+  if (graphRewriteFrozen()) return refused(msg("page-write-busy", { operation: "delete", scope: "graph", page: "" }));
   const binding = captureBinding();
   const loaded = pageByName(name);
   if ((expectedPath || file) && loaded?.id !== expectedPath) return refused(msg("delete-reason-target"));

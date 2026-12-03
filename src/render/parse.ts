@@ -84,6 +84,7 @@ export interface RegionLiteralBlock {
 }
 /** The editor-state policy for a fence still being typed (named policy in `block_regions.rs`). */
 export interface RegionOpenFence { lang: string; start: number; open_end: number; delim_end: number }
+type FoldState = "absent" | "authored" | "expanded" | "collapsed";
 export interface BlockRegions {
   header: {
     marker: string | null; priority: string | null; heading: number | null;
@@ -108,6 +109,7 @@ export interface BlockRegions {
 export interface BlockIdentityFacts { raw: string; format: "md" | "org"; value: string | null }
 const soleMacroCache = new WeakMap<Block[], MacroInline | null>();
 const regionCache = new WeakMap<Block[], BlockRegions>();
+const foldStateCache = new WeakMap<BlockRegions, FoldState>();
 export interface RenderPlanning {
   kind: "Scheduled" | "Deadline";
   span_start: number;
@@ -186,9 +188,10 @@ export function parseBlock(text: string, isOrg: boolean, untitled = false): Bloc
       return quarantine(key, text);
     }
   }
-  const bundle = JSON.parse(json) as { blocks: Block[]; regions: BlockRegions; render_planning: RenderPlanning[]; sole_macro: [number, number] | null };
+  const bundle = JSON.parse(json) as { blocks: Block[]; regions: BlockRegions; fold: FoldState; render_planning: RenderPlanning[]; sole_macro: [number, number] | null };
   const at = bundle.sole_macro;
   soleMacroCache.set(bundle.blocks, at ? ((bundle.blocks[at[0]] as { inline: Inline[] }).inline[at[1]] as MacroInline) : null);
+  if (bundle.fold !== "absent") foldStateCache.set(bundle.regions, bundle.fold);
   regionCache.set(bundle.blocks, bundle.regions);
   if (bundle.render_planning.length) renderPlanningCache.set(bundle.blocks, bundle.render_planning);
   return cache.remember(key, bundle.blocks, json.length);
@@ -199,6 +202,10 @@ export function parseBlock(text: string, isOrg: boolean, untitled = false): Bloc
 export function blockRegions(raw: string, format: "md" | "org" = "md"): BlockRegions {
   if (!parserReady()) throw new Error("Structural edit refused: parser is not ready");
   return regionCache.get(parseBlock(raw, format === "org"))!;
+}
+/** Primary fold-row state from the cached Wasm block bundle. A cold read parses only this block. */
+export function blockFoldState(raw: string, format: "md" | "org"): FoldState {
+  return parserReady() ? foldStateCache.get(blockRegions(raw, format)) ?? "absent" : "absent";
 }
 /** What removing these blocks does to block references (`tine_outline::removal_refs`,
  * shared with `tine delete`): the persisted `id::`s removed, and how many of their

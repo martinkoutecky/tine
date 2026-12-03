@@ -74,7 +74,9 @@ fn review_queued_submit_refusal_is_checked_stutter() {
     assert!(d.oracle.next("opApply", &args).is_some());
     assert!(d.host.pages[&key(0)].clean());
     assert_eq!(
-        binding::unsaved(&d.host, &BTreeSet::from([key(0)])),
+        binding::unsaved(&d.host, &BTreeSet::from([key(0)]))
+            .map(|key| (key.clone(), PageId::from(d.host.fs.spelling(key))))
+            .collect::<BTreeMap<_, _>>(),
         BTreeMap::from([(key(0), PageId::from(key(0)))])
     );
     assert!(d.claims().is_empty());
@@ -119,7 +121,9 @@ fn review_pending_spelling_precedes_dirty_sibling_in_unsaved_set() {
         ]
     ));
     assert_eq!(
-        binding::unsaved(&d.host, &BTreeSet::from([key(0), key(1)])),
+        binding::unsaved(&d.host, &BTreeSet::from([key(0), key(1)]))
+            .map(|key| (key.clone(), PageId::from(d.host.fs.spelling(key))))
+            .collect::<BTreeMap<_, _>>(),
         BTreeMap::from([
             (key(0), PageId::from(key(0))),
             (key(1), PageId::from(key(1)))

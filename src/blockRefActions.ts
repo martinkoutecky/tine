@@ -13,6 +13,7 @@ import {
   pageByName,
   pasteClipboardPayload,
   setCollapsed,
+  setEmbedRootFold,
   storedFold,
   withUndoUnit,
   blockProperty,
@@ -32,7 +33,7 @@ import { isPasteableUrl, wrapLink, type Edit } from "./text";
 import { activeElement, isElementTag, selectionOf } from "./windowRealm";
 import { soleBlockMacro } from "./render/parse";
 import { isAnnotationBlock } from "./editor/annotation";
-import { embedHostSource, embedRootFold, setEmbedRootFold } from "./components/macroFold";
+import { embedHostSource, embedRootFold } from "./components/macroFold";
 
 // ---------------------------------------------------------------------------
 // Keyboard block commands (R2 B1). Each acts on the block selection when there

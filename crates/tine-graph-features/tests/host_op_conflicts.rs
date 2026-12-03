@@ -395,6 +395,150 @@ fn a_fold_with_a_host_writes_the_folded_graph() {
     }
 }
 
+#[test]
+fn a_duplicate_day_fold_attributes_unsaved_input_to_the_exact_case_twin() {
+    let _integration_guard = crate::integration_lock();
+    let root = tempfile::tempdir().unwrap();
+    for dir in ["pages", "journals", "assets", "logseq"] {
+        fs::create_dir(root.path().join(dir)).unwrap();
+    }
+    let first = "journals/2026_06_26.md";
+    let second = "journals/2026_06_26.MD";
+    fs::write(root.path().join(first), KEEPER_TEXT).unwrap();
+    match fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(root.path().join(second))
+    {
+        Ok(_) => fs::write(root.path().join(second), STRAY_TEXT).unwrap(),
+        Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
+            assert_eq!(
+                fs::read(root.path().join(second)).unwrap(),
+                KEEPER_TEXT.as_bytes()
+            );
+            return;
+        }
+        Err(error) => panic!("creating the second journal: {error}"),
+    }
+    for (index, label) in ["winner", "conflict copy"].into_iter().enumerate() {
+        assert_unsaved_duplicate_day(root.path(), index, |path| PageId::from(path), label);
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_duplicate_day_fold_attributes_unsaved_input_opened_through_an_alias() {
+    let _integration_guard = crate::integration_lock();
+    let root = graph("alias-refusal");
+    std::os::unix::fs::symlink(".", root.join("journals/alias")).unwrap();
+    assert_unsaved_duplicate_day(
+        &root,
+        1,
+        |path| PageId::from(path.replacen("journals/", "journals/alias/", 1)),
+        "conflict copy",
+    );
+    fs::remove_dir_all(root).unwrap();
+}
+
+fn assert_unsaved_duplicate_day(
+    root: &Path,
+    blocked: usize,
+    live_path: impl FnOnce(&str) -> PageId,
+    label: &str,
+) {
+    let store = open(root);
+    let app_data = tempfile::tempdir().unwrap();
+    let (tx, rx) = mpsc::channel();
+    let host = PageHost::start(
+        &store,
+        app_data.path(),
+        "fold-unsaved",
+        tine_store::DraftOwnership::Owned,
+        |_, _| {},
+        move |mail| tx.send(mail).unwrap(),
+    )
+    .unwrap();
+    let days = tine_graph_features::journals::journal_conflicts(&store).unwrap();
+    let [keeper, stray] = days[0].files.as_slice() else {
+        panic!("both files must claim one day: {days:?}");
+    };
+    assert!(keeper.canonical);
+    let (keeper, stray) = (keeper.path.as_str(), stray.path.as_str());
+    let originals = [keeper, stray].map(|path| fs::read(root.join(path)).unwrap());
+    let diff = conflicts::duplicate_journal_diff(&store, keeper, stray)
+        .unwrap()
+        .unwrap();
+    let mut decisions = HashMap::new();
+    keep_both(&diff.rows, &mut decisions);
+
+    let participant = PageId::from([keeper, stray][blocked]);
+    let page = live_path(participant.as_str());
+    let window = serde_json::to_value(host.window_reloaded()).unwrap();
+    let session = window["session"].as_u64().unwrap();
+    let id = window["nextId"].as_u64().unwrap();
+    let opened = host
+        .open(session, id, &participant, &days[0].title)
+        .unwrap();
+    let opened = serde_json::to_value(opened).unwrap();
+    let key = opened["key"].as_str().unwrap();
+    let answer = |id| loop {
+        let mail = serde_json::to_value(rx.recv_timeout(Duration::from_secs(10)).unwrap()).unwrap();
+        if mail["answer"]["id"].as_u64() == Some(id) {
+            break mail;
+        }
+    };
+    let opened = answer(id);
+    let version = opened["page"]["version"].as_u64().unwrap();
+    let mut edited = store.page(&participant).unwrap().doc;
+    edited.pre_block = Some("Unsaved input\n".into());
+    // Input typed against an earlier version stays with the host for review.
+    host.submit(
+        session,
+        id + 1,
+        key,
+        &edited,
+        version - 1,
+        None,
+        &[tine_store::EditKind::SaveBlock],
+    )
+    .unwrap();
+    assert_eq!(answer(id + 1)["answer"]["took"], true);
+    if page != participant {
+        host.respell_for_tests(key, &participant, &page);
+        assert_eq!(host.read(&participant).unwrap().page, page);
+    }
+    let error = conflicts::resolve_duplicate_journal_day(
+        &store,
+        &host,
+        keeper,
+        stray,
+        &decisions,
+        &diff.base_rev,
+        &diff.conflict_rev,
+        "union",
+    )
+    .expect_err("the fold must refuse unsaved input");
+    assert_eq!(error.kind(), std::io::ErrorKind::AlreadyExists);
+    assert_eq!(error.to_string(), format!("{label} changed on disk"));
+    assert!(host
+        .read(&page)
+        .unwrap()
+        .bytes
+        .unwrap()
+        .starts_with(b"Unsaved input"));
+    assert!(trashed(&root.join("logseq/.tine-trash")).is_empty());
+    drop(host);
+    store.close();
+    let reloaded = open(root);
+    for (path, bytes) in [keeper, stray].into_iter().zip(originals) {
+        assert_eq!(
+            reloaded.read(&PageId::from(path).file(), None).unwrap().0,
+            bytes
+        );
+    }
+    reloaded.close();
+}
+
 /// While a test pause holds the winner, the fold (with a host) starts and
 /// waits; `change` then edits the graph on disk, as an external editor or a
 /// sync service would after the review, and the pause is released.

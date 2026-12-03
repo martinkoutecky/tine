@@ -382,7 +382,11 @@ impl<F: ConformanceIo> Driver<F> {
                             || page["buf"] != page["base"])
                 });
                 let expected = if let Some(&p) = dirty {
-                    ApplyRefusal::Unsaved(PageId::from(key(p)))
+                    let page = PageId::from(key(p));
+                    ApplyRefusal::Unsaved {
+                        participant: page.clone(),
+                        spelling: page,
+                    }
                 } else if endpoints.len() != moves.len() * 2
                     || eff
                         .keys()
@@ -404,7 +408,7 @@ impl<F: ConformanceIo> Driver<F> {
                 };
                 let result = self.apply_admission(name, args);
                 self.mutate_refusal(name);
-                if matches!(result, Err(ApplyRefusal::Unsaved(_))) {
+                if matches!(result, Err(ApplyRefusal::Unsaved { .. })) {
                     // The entire observed set already passed the independent
                     // dirty-or-queued predicate, including every dirty page.
                     // Its first spelling may be pending before a dirty sibling.
@@ -465,7 +469,7 @@ impl<F: ConformanceIo> Driver<F> {
             let result = self.apply_admission(name, args);
             if let Err(refusal) = result {
                 let (eff, plan, _) = apply_args(name, args);
-                if matches!(refusal, ApplyRefusal::Unsaved(_)) {
+                if matches!(refusal, ApplyRefusal::Unsaved { .. }) {
                     // apply_admission independently checked the entire set against
                     // oracle dirty-or-pending input, including every dirty page.
                     self.queued_refusals += 1;

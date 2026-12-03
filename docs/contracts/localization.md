@@ -52,8 +52,9 @@ revisions 2 and 3).
   re-renders on a language change.
 - `page-write.ftl` also supplies the English diagnostics for Rust page-write
   busy and unsaved refusals. The catalog generator prepares their English
-  patterns for Rust. The window receives typed rename refusals and formats
-  them in the active locale.
+  patterns for Rust. The CLI uses these diagnostics for a host's busy
+  refusals and for its unsaved refusals. The window formats the busy and
+  unsaved rename and delete notices in the active locale.
 - Stored state and tables hold `Msg` (`msg(id, args)`) or `RawText`, never a
   resolved string; only reactive consumers resolve.
 - The literal ratchet (`scripts/i18n-literals.mjs`, baseline

@@ -1,7 +1,8 @@
 import { createComputed, createSignal, onCleanup, useContext } from "solid-js";
-import { blockPageReadOnly, blockProperty, blockWritable, formatForBlock, liveDtoBlock, node as docNode, reportQueryFoldOption, setBlockProperty, setCollapsed, storedFold } from "../document";
+import { blockPageReadOnly, blockWritable, formatForBlock, liveDtoBlock, node as docNode, reportQueryFoldOption, setCollapsed, storedFold } from "../document";
 import { embedBlockTarget, embedMacroArg } from "../embedTarget";
 import { resolvedBlockRefSync } from "../resolveBatch";
+import { blockFoldState } from "../render/parse";
 import { CollapseSurfaceContext, type CollapseSurfaceApi } from "./Block";
 import { readOnlyFold } from "./block/readOnlyFold";
 import { isBlockEmbedMacro } from "./blockParts";
@@ -17,13 +18,10 @@ export function hostFolded(surface: CollapseSurfaceApi | null, id: string): bool
 /** A whole-block embed root's fold: its host's `collapsed::` override, else the
  *  source's own fold (GH #360). Read by the root row's arrow and the fold commands. */
 export function embedRootFold(hostId: string, sourceFold: boolean): boolean {
-  const value = blockProperty(hostId, "collapsed")?.toLowerCase();
-  return value === "true" ? true : value === "false" ? false : sourceFold;
-}
-
-/** Fold a whole-block embed root: the host owns the choice, the source is untouched. */
-export function setEmbedRootFold(hostId: string, collapsed: boolean): void {
-  setBlockProperty(hostId, "collapsed", String(collapsed));
+  const host = docNode(hostId);
+  if (!host) return sourceFold;
+  const fold = blockFoldState(host.raw, formatForBlock(hostId));
+  return fold === "collapsed" || (fold !== "expanded" && sourceFold);
 }
 
 /** GH #1032: the source whose root row stands at whole-block embed host `hostId`
