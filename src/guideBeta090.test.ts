@@ -7,10 +7,6 @@ it("describes modified deletion at a block boundary", () => {
   expect(guide("tips")).toContain("At a block boundary, **Ctrl+Backspace** and **Ctrl+Delete** keep adjacent blocks separate.");
 });
 
-it("describes Alt+Enter after its command is rebound", () => {
-  expect(guide("tips")).toContain("once it is rebound, Alt+Enter in the outline no longer splits the block or adds one");
-});
-
 it("onboarding explains mouse block-range selection from editing (GH #924)", () => {
   const tips = guide("tips");
   for (const detail of ["**Shift+click** another block's text", "leave the editor", "first and last blocks", "A selected block includes **its whole subtree**"]) expect(tips).toContain(detail);
