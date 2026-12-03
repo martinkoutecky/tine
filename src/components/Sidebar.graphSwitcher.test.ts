@@ -1,10 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { openKnownGraph, type KnownGraphOpenDeps } from "./Sidebar";
-import { resolvePageTarget } from "../navigation/router";
 import { favorites, isFavorite, setFavorites, toggleFavorite } from "../ui";
 import { pageIdentityKey } from "../pageIdentity";
 import { backend } from "../backend";
-import { refreshPageIndex, resetPageIndex } from "../pageIndex";
+import { refreshPageIndex, resetPageIndex, writtenLinkTarget } from "../pageIndex";
 import type { PageInventoryEntry, ResolvedPage } from "../types";
 
 // Seed the one page index the way the backend would answer (ported from the
@@ -42,13 +41,9 @@ describe("known graph open gesture", () => {
 });
 
 describe("favorite alias navigation", () => {
-  // Favourites open through the door (navigation/index.ts), whose page opens apply resolvePageTarget once;
-  // the highlight and the context menu read the same function.
-  const resolved = (name: string) => resolvePageTarget({ name, pageKind: "page" });
-
-  it("resolves an alias to its canonical page", async () => {
+  it("keeps the alias for navigation and recognizes its canonical favorite", async () => {
     await seedIndex(["Canonical", file("pages/Canonical.md")], ["shortcut", { kind: "alias", owners: ["pages/Canonical.md"] }]);
-    expect(resolved("Shortcut")).toEqual({ name: "Canonical", pageKind: "page" });
+    expect(writtenLinkTarget("Shortcut")).toEqual({ name: "Shortcut", pageKind: "page" });
 
     setFavorites([{ name: "Shortcut", kind: "page" }]);
     expect(isFavorite("Canonical", "page")).toBe(true);
@@ -59,9 +54,9 @@ describe("favorite alias navigation", () => {
     vi.restoreAllMocks();
   });
 
-  it("resolves mixed-case real-page identities", async () => {
+  it("passes the user's casing through to the read", async () => {
     await seedIndex(["page1", file("pages/page1.md")]);
-    for (const name of ["Page1", "PAGE1", "pAgE1", "PaGe1"]) expect(resolved(name)).toEqual({ name: "page1", pageKind: "page" });
+    for (const name of ["Page1", "PAGE1", "pAgE1", "PaGe1"]) expect(writtenLinkTarget(name)).toEqual({ name, pageKind: "page" });
     resetPageIndex();
     vi.restoreAllMocks();
   });
@@ -70,7 +65,7 @@ describe("favorite alias navigation", () => {
     expect(pageIdentityKey(" ΟΣ ")).toBe("ος");
     expect(pageIdentityKey("/Cafe\u{301}/")).toBe("café");
     await seedIndex(["ΟΣ", file("pages/ΟΣ.md")]);
-    expect(resolved("ΟΣ")).toEqual({ name: "ΟΣ", pageKind: "page" });
+    expect(writtenLinkTarget("ΟΣ")).toEqual({ name: "ΟΣ", pageKind: "page" });
     resetPageIndex();
     vi.restoreAllMocks();
   });

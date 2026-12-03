@@ -12,7 +12,8 @@ const root = fs.mkdtempSync("/tmp/tine-qc1-identity-");
 const graph = `${root}/graph`;
 for (const dir of ["pages", "journals", "logseq"]) fs.mkdirSync(`${graph}/${dir}`, { recursive: true });
 for (const dir of ["data", "config", "cache"]) fs.mkdirSync(`${root}/xdg/${dir}`, { recursive: true });
-fs.writeFileSync(`${graph}/logseq/config.edn`, "{:file/name-format :triple-lowbar}\n");
+fs.writeFileSync(`${graph}/logseq/config.edn`,
+  '{:file/name-format :triple-lowbar :journal/file-name-format "yyyy-dd-MM" :journal/page-title-format "yyyy-MM-dd"}\n');
 fs.writeFileSync(`${graph}/pages/Example___Namespace.md`, "- namespace body\n");
 fs.writeFileSync(`${graph}/pages/Clean___Namespace.md`, "- clean body\n");
 fs.writeFileSync(`${graph}/pages/Untouched.md`, "- sibling survives\n");
@@ -30,6 +31,12 @@ fs.writeFileSync(`${graph}/pages/Name Links.md`, "- Follow [[Foo]]\n- Start [[Mi
 const retireFile = `${graph}/pages/Retire.md`;
 fs.writeFileSync(retireFile, "- Retire this file from [[Retire Link]]\n");
 fs.writeFileSync(`${graph}/pages/Retire Link.md`, "- Follow [[Retire]]\n");
+const november = `${graph}/journals/2026_11_02.md`;
+const february = `${graph}/pages/February.md`;
+const datesText = "- [[2026_11_02]]\n- [[2026-11-02]]\n";
+fs.writeFileSync(november, "- November body\n");
+fs.writeFileSync(february, "alias:: 2026_02_11\n\n- February body\n");
+fs.writeFileSync(`${graph}/pages/Date Links.md`, datesText);
 const env = { ...process.env, TINE_GRAPH: graph, XDG_DATA_HOME: `${root}/xdg/data`,
   XDG_CONFIG_HOME: `${root}/xdg/config`, XDG_CACHE_HOME: `${root}/xdg/cache`,
   WEBKIT_DISABLE_DMABUF_RENDERER: "1", LIBGL_ALWAYS_SOFTWARE: "1",
@@ -103,6 +110,50 @@ async function expectCanonical(scope) {
   await browser.waitUntil(async () => browser.execute(selector =>
     document.querySelector(selector)?.textContent.includes("Canonical body"), scope),
   { timeout: 5_000, timeoutMsg: `resolver body missing from ${scope}` });
+}
+
+async function exerciseWrittenDates() {
+  const links = async () => {
+    await openPageByName(browser, "Date Links");
+    await browser.$(`${main} a.page-ref[data-ref="2026-11-02"]`).waitForExist();
+  };
+  await links();
+  await openPageByLink(browser, "2026_11_02", { title: "2026-11-02" });
+  await browser.waitUntil(async () => (await mainBody()).includes("November body"),
+    { timeout: 5000, timeoutMsg: "the written November date did not open its journal" });
+  assert.equal(await currentPageTitle(browser), "2026-11-02");
+  await links();
+  const right = ".right-sidebar .rs-item-body";
+  const openSidebar = async () => browser.execute(selector => document.querySelector(selector).dispatchEvent(new MouseEvent("click", {
+    bubbles: true, cancelable: true, shiftKey: true,
+  })), `${main} a.page-ref[data-ref="2026-11-02"]`);
+  await openSidebar();
+  await browser.waitUntil(async () => (await browser.$(right).getText()).includes("February body"),
+    { timeout: 5000, timeoutMsg: "the date alias did not open February.md in the sidebar" });
+  const otherNotes = () => Object.fromEntries(["pages", "journals"].flatMap(area =>
+    fs.readdirSync(`${graph}/${area}`, { recursive: true })
+      .filter(relative => /\.(md|org)$/.test(relative))
+      .map(relative => `${graph}/${area}/${relative}`)
+      .filter(file => file !== february)
+      .map(file => [file, fs.readFileSync(file, "utf8")])
+  ));
+  const before = otherNotes();
+  await browser.$(`${right} .block-content`).click();
+  await browser.$(editorSelector(right)).waitForExist();
+  const end = (await editorText(browser, right)).length;
+  await selectEditor(browser, end, end, right);
+  await browser.keys(" revised");
+  await blurEditor(browser, right);
+  await browser.waitUntil(() => fs.readFileSync(february, "utf8").includes("February body revised"),
+    { timeout: 8000, timeoutMsg: "the sidebar edit was not saved to February.md" });
+  assert.equal(fs.readFileSync(november, "utf8"), "- November body\n");
+  assert.equal(fs.readFileSync(`${graph}/pages/Date Links.md`, "utf8"), datesText);
+  assert.deepEqual(otherNotes(), before);
+  await browser.$(".rs-item .rs-close").click();
+  await openPageByLink(browser, "2026-11-02", { title: "February" });
+  await browser.waitUntil(async () => (await mainBody()).includes("February body revised"),
+    { timeout: 5000, timeoutMsg: "the edit did not render after opening the alias in the main pane" });
+  console.log("PASS each written date opens its resolver's file, and the sidebar edit reopens in February.md");
 }
 
 async function exerciseNameIdentity() {
@@ -259,6 +310,7 @@ try {
   await browser.keys("Escape");
   await exerciseNameIdentity();
   await exerciseLinkDeleteRetirement();
+  await exerciseWrittenDates();
 } catch (error) {
   console.error(String(error));
   if (browser) {

@@ -1171,6 +1171,13 @@ pub fn pdf_asset_key(filename: &str, preview: bool) -> String {
         },
     )
 }
+
+/// The stored PDF highlights page name for an asset key. O(key bytes).
+#[wasm_bindgen]
+pub fn pdf_highlight_page_name(key: &str) -> String {
+    tine_ops::pdf::hls_page_name(key)
+}
+
 #[cfg(feature = "core")]
 mod browser_graph;
 #[cfg(feature = "core")]

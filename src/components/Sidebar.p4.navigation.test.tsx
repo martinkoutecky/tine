@@ -6,9 +6,8 @@ import { resetTabsToJournals } from "../navigation/router";
 import type { LoadGraphPathOutcome } from "../graph";
 import type { PageEntry, PageInventoryEntry } from "../types";
 import { withOrdinaryParent } from "../namespaceInventory.test.support";
-import { resetPageIndex } from "../pageIndex";
+import { refreshPageIndex, resetPageIndex } from "../pageIndex";
 import { activeDrawer, closeContextMenu, closeSwitcher, completeActiveLeftNavigation, resetLeftSidebarSections, setFavorites, setLeftSidebarOpen, setRecentPages, setRightSidebar, setRightSidebarOpen, sidebarOpen } from "../ui";
-import { bumpGraphEpoch } from "../graphSession";
 import { Sidebar, type GraphNavigationActions } from "./Sidebar";
 import { current as currentRouter } from "../navigation";
 
@@ -92,7 +91,7 @@ describe("GH #161 successful left-navigation boundary", () => {
     vi.spyOn(backend(), "listKnownGraphs").mockResolvedValue([
       { name: "Known graph", path: "/graphs/known" },
     ]);
-    bumpGraphEpoch();
+    await refreshPageIndex();
 
     let knownOutcome: LoadGraphPathOutcome = { kind: "aborted" };
     let pickedOutcome: LoadGraphPathOutcome = { kind: "aborted" };

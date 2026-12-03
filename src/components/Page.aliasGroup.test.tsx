@@ -48,7 +48,8 @@ async function chainGraph() {
   await refreshPageIndex();
   const page = (name: string, pre_block: string | null) => ({ id: `pages/${name}.md`, name, title: name, kind: "page" as const, pre_block, blocks: [] });
   const pages = { Alpha: page("Alpha", "alias:: al, Beta"), Beta: page("Beta", "alias:: be, Gamma"), Gamma: page("Gamma", null), Lonely: page("Lonely", null) };
-  vi.spyOn(backend(), "getPage").mockImplementation(async (name) => pages[name as keyof typeof pages] ?? null);
+  const named = { ...pages, al: pages.Alpha, be: pages.Beta };
+  vi.spyOn(backend(), "getPage").mockImplementation(async (name) => named[name as keyof typeof named] ?? null);
   vi.spyOn(backend(), "getPageByPath").mockImplementation(async (path) => Object.values(pages).find((dto) => dto.id === path) ?? null);
   for (const dto of Object.values(pages)) loadSingle(dto);
   const groups: Record<string, AliasGroup> = {
@@ -93,7 +94,8 @@ it("a real page in the group opens its own file; a fileless name opens the page 
     mainPaneRouter.openPageTarget({ name: "Gamma", pageKind: "page" });
     await vi.waitFor(() => expect(link("[data-alias-names]", "al")).toBeTruthy());
     link("[data-alias-names]", "al").click();
-    expect(current().route()).toMatchObject({ kind: "page", name: "Alpha" });
+    await vi.waitFor(() => expect(current().route()).toMatchObject({ kind: "page", name: "Alpha", path: "pages/Alpha.md" }));
+    expect(backend().getPage).toHaveBeenCalledWith("al", "page");
   } finally { dispose(); }
 });
 

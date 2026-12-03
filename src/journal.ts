@@ -79,7 +79,11 @@ export function installBackendClock(read: () => Promise<BackendClock>): void {
 
 /** Stable local calendar day, also across DST changes. */
 export function localDayKey(now = appNow()): number {
-  return now.getFullYear() * 10_000 + (now.getMonth() + 1) * 100 + now.getDate();
+  return calendarDayKey(now.getFullYear(), now.getMonth() + 1, now.getDate());
+}
+
+function calendarDayKey(year: number, month: number, day: number): number {
+  return year * 10_000 + month * 100 + day;
 }
 
 /** Inverse for a valid local yyyymmdd key, returning local midnight. Invalid
@@ -220,6 +224,12 @@ export function parseJournalDayIn(name: string, file: string, title: string): Jo
 
 function journalParts(name: string): JournalDateParts | null {
   return parseJournalDayIn(name, fileFormat, titleFormat);
+}
+
+/** A written date's graph day key, independent of the window's time zone. */
+export function journalNameDayKey(name: string): number | undefined {
+  const day = journalParts(name);
+  return day ? calendarDayKey(day.y, day.m, day.d) : undefined;
 }
 
 /** The kind of a link target the page inventory does not list (no file,

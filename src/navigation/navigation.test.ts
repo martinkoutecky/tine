@@ -6,7 +6,7 @@ import { backend } from "../backend";
 import { installPageIndex, navigationName } from "../pageIndex";
 import { resetStore } from "../document";
 import { setDoc } from "../document/model";
-import { resolvePageTarget, tabRoute } from "./router";
+import { tabRoute } from "./router";
 import type { Route } from "../routeTypes";
 import * as P from "./panes";
 import { rightSidebar, setRightSidebar } from "../ui";
@@ -26,8 +26,6 @@ const inventory = { rev: "1", entries: [
   { ...entry("Nick", { kind: "alias", owners: ["pages/twin2.md"] }), link: { name: "twin", kind: "page" } },
 ] } as PageInventory;
 
-// The table: the name a logical page name opens under (rule 1); every other name opens as given.
-const RESOLVED: Record<string, string> = { Short: "Real" };
 const PAGES: OpenTarget[] = [
   { name: "Short", pageKind: "page" },
   { name: "Real", pageKind: "page" },
@@ -61,16 +59,12 @@ function reset(split: boolean): string | null {
 /** What `open` is expected to do, from the rules alone. */
 function expected(raw: OpenTarget | string, c: Case, other: string | null) {
   const t: OpenTarget = typeof raw === "string" ? { name: "Notes", pageKind: "page", block: "k-b1", path: "pages/Notes.md" } : raw;
-  const logical = t.pageKind === "page" && !t.path && !t.name.startsWith("Tine-guide/");
-  const resolved = logical ? RESOLVED[t.name] ?? t.name : t.name;
   const at = t.path ? `@${t.path}` : "";
   const inPage = c.show === "in-page" || (c.show === "ref" && !c.zoomSetting);
-  // A page target always opens resolved; a block target keeps its name, except an in-page open, which shows
-  // the (resolved) page with the block scrolled to.
-  const route = !t.block ? `page:${resolved}${at}` : c.where === "here" && inPage ? `page:${resolved}${at}` : `page:${t.name}#${t.block}${at}`;
+  const route = !t.block || c.where === "here" && inPage ? `page:${t.name}${at}` : `page:${t.name}#${t.block}${at}`;
   const sourcePane = c.source ? other! : "main";
   const sitePane = c.router ? other! : "main";
-  if (c.where === "sidebar") return { sidebar: t.block ? `block:${t.block}@${t.name}${at}` : `page:${resolved}${at}`, focused: "main" };
+  if (c.where === "sidebar") return { sidebar: t.block ? `block:${t.block}@${t.name}${at}` : `page:${t.name}${at}`, focused: "main" };
   if (c.where === "here") return { pane: sitePane, tabs: 1, active: 0, route, focused: "main" };
   if (c.where === "tab") return { pane: sitePane, tabs: 2, active: 1, route, focused: "main" };
   if (c.where === "background") return { pane: "main", tabs: 2, active: 0, route, focused: "main" };
@@ -134,13 +128,10 @@ describe("open(target, where, opts)", () => {
     expect(failures).toEqual([]);
   });
 
-  it("opens an alias under one name, whoever resolved it first", () => {
-    const once = resolvePageTarget({ name: "Nick", pageKind: "page" });
-    expect(once.name).toBe("Twin");
-    expect(resolvePageTarget(once)).toEqual(once);
+  it("carries an alias through a case twin's inventory row", () => {
     reset(false);
     open({ name: "Nick", pageKind: "page" }, "tab");
-    expect(short(tabRoute(P.paneRouter("main").tabs()[1]))).toBe("page:Twin");
+    expect(short(tabRoute(P.paneRouter("main").tabs()[1]))).toBe("page:Nick");
   });
 
   it("passes a block target's explicit absent path to the sidebar, unpinning the old file", () => {

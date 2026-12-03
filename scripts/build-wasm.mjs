@@ -236,6 +236,13 @@ __tineHandleMethods(${n}, __tine_raw_${n}, ${JSON.stringify(n)});
     throw new Error("build-wasm: __tineReinstantiate already present in generated .d.ts; refuse to duplicate it.");
   }
   dts = dts.replace(dtsAnchor, `${dtsAnchor}\nexport function __tineReinstantiate(): void;\n`);
+  // Tab labels can render before the parser initializes. Carry the Rust
+  // prefix as a value in the generated module for synchronous display.
+  const pdfSource = readFileSync(join(root, "crates/tine-ops/src/pdf.rs"), "utf8");
+  const prefix = pdfSource.match(/^const HIGHLIGHT_PAGE_PREFIX: &str = ("[^"]+");$/m)?.[1];
+  if (!prefix) throw new Error("build-wasm: missing Rust highlight page prefix");
+  glue += `\nexport const PDF_HIGHLIGHT_PAGE_PREFIX = ${prefix};\n`;
+  dts += `\nexport const PDF_HIGHLIGHT_PAGE_PREFIX: ${prefix};\n`;
   return {
     dir,
     maxBytes,

@@ -200,10 +200,10 @@ describe("page index: the one frontend name answerer", () => {
       { ...file("ML"), link: { name: "Machine Learning", kind: "page" }, empty_alias: true },
       { ...file("2026-10-26"), link: { name: "Oct 26th, 2026", kind: "journal" } },
     ));
-    const { installPageIndex, linkTarget, navigationTarget, navigationName, resolvedTarget, ownerPath } = await load();
+    const { installPageIndex, linkTarget, writtenLinkTarget, navigationName, resolvedTarget, ownerPath } = await load();
     installPageIndex();
     await vi.waitFor(() => expect(linkTarget("ML")).toEqual({ name: "Machine Learning", kind: "page" }));
-    expect(navigationTarget("ml")).toEqual({ name: "ML", kind: "page" });
+    expect(writtenLinkTarget("ml")).toEqual({ name: "ml", pageKind: "page" });
     expect(navigationName("ML")).toBe("ML");
     expect(ownerPath(resolvedTarget("ML"))).toBe("pages/ML.md");
     const { current } = await import("./navigation");
@@ -213,9 +213,7 @@ describe("page index: the one frontend name answerer", () => {
     ui.openPageInSidebar("ML", "page");
     expect(ui.rightSidebar()[0]).toMatchObject({ kind: "page", name: "ML", pageKind: "page" });
     ui.setRightSidebar([]);
-    // A date-named page with content keeps its named route (its link moves
-    // for the day, not for an alias).
-    expect(navigationTarget("2026-10-26")).toEqual({ name: "2026-10-26", kind: "page" });
+    expect(writtenLinkTarget("2026-10-26")).toEqual({ name: "2026-10-26", pageKind: "journal" });
   });
 
   // The frontend half of the Rust `page_inventory_wire_matches_legacy_fixture`
@@ -238,14 +236,15 @@ describe("page index: the one frontend name answerer", () => {
       alias("Shared", "pages/Alpha.md", "pages/Beta.org"),
       file("Team/Child", "pages/Team%2FChild.md"),
     ));
-    const { allPages, allPageNames } = await load();
-    await vi.waitFor(() => expect(allPages()).toEqual([
+    const { allPages, allPageNames, refreshPageIndex } = await load();
+    await refreshPageIndex();
+    expect(allPages()).toEqual([
       { name: "Alpha", kind: "page", date_key: null, path: "pages/Alpha.md" },
       { name: "Alpha", kind: "page", date_key: null, path: "pages/nested/Alpha.org" },
       { name: "Beta", kind: "page", date_key: null, path: "pages/Beta.org" },
       { name: "Jun 26th, 2026", kind: "journal", date_key: 20260626, path: "journals/2026_06_26.md" },
       { name: "Team/Child", kind: "page", date_key: null, path: "pages/Team%2FChild.md" },
-    ]));
+    ]);
     expect([...allPageNames()].sort()).toEqual([
       "Alpha", "Another Ref", "Beta", "Jun 26th, 2026", "Only Linked", "Shared", "Team/Child",
     ]);
@@ -316,7 +315,7 @@ describe("page index: name-only inventory deltas", () => {
     let unrelated = 0;
     const dispose = createRoot(dispose => {
       createComputed(() => links.push(index.linkTarget("2026-10-23").name));
-      createComputed(() => routes.push(index.navigationTarget("2026-10-23").name));
+      createComputed(() => routes.push(index.writtenLinkTarget("2026-10-23").name));
       createComputed(() => namespaces.push(index.namespaceTarget("2026-10-23")!.name));
       createComputed(() => navigationNames.push(index.navigationName("2026-10-23")));
       createComputed(() => { index.linkTarget("Unrelated"); unrelated++; });
@@ -326,7 +325,7 @@ describe("page index: name-only inventory deltas", () => {
     index.patchPageIndex(2n, { keys: ["oct 23rd, 2026"], entries: [day("Beta")] });
     expect(index.linkTarget("2026-10-23").name).toBe("Beta");
     expect(links).toEqual(["Alpha", "Beta"]);
-    expect(routes).toEqual(["Alpha", "Beta"]);
+    expect(routes).toEqual(["2026-10-23"]);
     expect(namespaces).toEqual(["Oct 23rd, 2026", "Oct 23rd, 2026"]);
     expect(navigationNames).toEqual(["Alpha", "Beta"]);
     index.patchPageIndex(3n, { keys: ["oct 23rd, 2026"], entries: [] });

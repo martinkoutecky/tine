@@ -187,7 +187,7 @@
     "ML/sub": {
       "journal": [
         "journal",
-        "ml/sub"
+        "Day 2026-10-26"
       ],
       "page": [
         "journal",
@@ -235,7 +235,7 @@
       "page": "pages/owner.md"
     },
     "ML/sub": {
-      "journal": null,
+      "journal": "journals/2026_10_26.md",
       "page": "journals/2026_10_26.md"
     },
     "Oct 26th, 2026": {

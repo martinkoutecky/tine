@@ -166,7 +166,10 @@ pub fn model_input(spec: &GraphSpec) -> Value {
 }
 
 /// Tine's page for an inventory entry, as the model's (kind, key).
-fn entry_page(journal: &JournalFormat, e: &super::super::store_crate::InventoryEntry) -> Page {
+pub(super) fn entry_page(
+    journal: &JournalFormat,
+    e: &super::super::store_crate::InventoryEntry,
+) -> Page {
     if e.is_journal {
         let key = match e.day {
             Some(d) => ordinal_token(d.0),

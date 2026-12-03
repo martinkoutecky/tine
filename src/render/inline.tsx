@@ -29,12 +29,12 @@ import { copyImageFromSrc } from "../copyImage";
 import { parseBlock, parserReady } from "./parse";
 import { mime_from_path } from "./wasm/lsdoc_wasm";
 import type { Inline, MacroInline, TimestampInline, EmailValue, Block as AstBlock, Format, Span } from "./ast";
-import type { PageKind } from "../types";
 import { timestampText } from "./renderedText";
 import { EmojiText } from "./emoji";
 import { renderRawHtml, renderSanitizedHtml } from "./rawHtml";
 export { renderRawHtml, renderSanitizedHtml } from "./rawHtml";
-import { linkTarget, ownerPath, resolvedTarget, type LinkDestination } from "../pageIndex";
+import { linkTarget, ownerPath, resolvedTarget, writtenLinkTarget } from "../pageIndex";
+import type { PageTarget } from "../routeTypes";
 import { pageIdentityKey } from "../pageIdentity";
 import { pageIcon } from "../pageIconBatch";
 import { PageIcon } from "../components/PageIcon";
@@ -289,16 +289,20 @@ export function PageRef(props: { name: string; alias?: JSX.Element; tag?: boolea
   // WebKitGTK paints color-emoji webfonts blank. Reactive + batched + cached per
   // graph; an icon-less graph costs one IPC and no re-render (see pageIconBatch).
   const icon = () => (isGuidePageName(targetName()) ? null : pageIcon(targetName()));
-  // What the link opens: the store's answer (`linkTarget`), never re-derived.
-  const link = (): LinkDestination => (isGuidePageName(targetName()) || props.file ? { name: targetName(), kind: "page" } : linkTarget(targetName()));
-  const kind = (): PageKind => link().kind;
-  const path = () => (props.file ? ownerPath(resolvedTarget(targetName(), "page")) : undefined); // exact path: no redirect
-  const target = () => ({ name: link().name, pageKind: kind(), ...(path() ? { path: path() } : {}) });
+  const target = (): PageTarget => {
+    const name = targetName();
+    return props.file ? { name, pageKind: "page" as const, path: ownerPath(resolvedTarget(name, "page")) }
+      : writtenLinkTarget(name);
+  };
   // Deliberate Martin-approved OG divergence (master fd1fd6e1c): a missing page
   // link signals a blank destination. Tags are exempt: a tag whose page has no
   // file is ordinary Logseq usage, and dimming them would mark most tags in a
   // normal graph. I-12/I-25: existence comes from the page index only.
-  const missing = () => !props.tag && !isGuidePageName(targetName()) && resolvedTarget(link().name, kind())?.kind === "absent";
+  const missing = () => {
+    if (props.tag || isGuidePageName(targetName())) return false;
+    const link = linkTarget(targetName());
+    return resolvedTarget(link.name, link.kind)?.kind === "absent";
+  };
   const follow = (e: MouseEvent) => {
     if (longPress.consumeClick(e)) {
       e.preventDefault();
@@ -331,7 +335,8 @@ export function PageRef(props: { name: string; alias?: JSX.Element; tag?: boolea
       ...new Set([pageChangeKey(targetName()), pageChangeKey(previewPage() ?? targetName())]),
     ])}` : null),
     async () => {
-      const result = await readOwned(graphOwner(), backend().getPage(link().name, kind()));
+      const { name, pageKind, path } = target();
+      const result = await readOwned(graphOwner(), path ? backend().getPageByPath(path) : backend().getPage(name, pageKind));
       if (result.kind === "stale") return null;
       setPreviewPage(result.value?.name);
       return result.value;
@@ -369,7 +374,7 @@ export function PageRef(props: { name: string; alias?: JSX.Element; tag?: boolea
           e.preventDefault();
           e.stopPropagation();
           if (touchPrimary() && isLongPressContextMenu(e) && peek.hold()) return;
-          if (!isGuidePageName(targetName())) openPageContextMenu(e.clientX, e.clientY, targetName());
+          if (!isGuidePageName(targetName())) openPageContextMenu(e.clientX, e.clientY, writtenLinkTarget(targetName()));
         }}
       >
         <Show when={icon()}>

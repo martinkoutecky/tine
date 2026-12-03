@@ -152,7 +152,7 @@
     "old/sub": {
       "journal": [
         "journal",
-        "old/sub"
+        "Day 2026-10-26"
       ],
       "page": [
         "journal",
@@ -180,7 +180,7 @@
       "page": "pages/old.md"
     },
     "old/sub": {
-      "journal": null,
+      "journal": "journals/2026_10_26.md",
       "page": "journals/2026_10_26.md"
     },
     "p": {

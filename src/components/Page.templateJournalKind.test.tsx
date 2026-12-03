@@ -105,11 +105,11 @@ it("a pathless route that remembered a loaded journal as a page opens it as a jo
   const dispose = render(() => <PageView />, root);
   try {
     await vi.waitFor(() => expect(root.textContent).toContain("Held day body"));
-    expect(mainPaneRouter.route()).toMatchObject({ kind: "page", name: file.name, pageKind: "journal", path: undefined });
+    expect(mainPaneRouter.route()).toMatchObject({ kind: "page", name: file.name, pageKind: "journal", path: file.id });
     expect(rightSidebar()).toContainEqual(expect.objectContaining(twin));
-    expect(recentPages()).toContainEqual({ name: file.name, kind: "journal" });
+    expect(recentPages()).toContainEqual({ name: file.name, kind: "journal", path: file.id });
     expect(recentPages().some(i => i.name === file.name && i.kind === "page" && !i.path)).toBe(false);
-    expect(namedRead.mock.calls).toEqual([[file.name, "page"], [file.name, "journal"]]);
+    expect(namedRead.mock.calls).toEqual([[file.name, "page"]]);
     expect(pathRead).not.toHaveBeenCalled();
   } finally { dispose(); setRightSidebar([]); }
 });

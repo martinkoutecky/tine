@@ -7,6 +7,7 @@ import { setNavReuseTabs } from "../navSettings";
 import { TabBar } from "../components/TabBar";
 import { InlineText } from "./inline";
 import { createPaneRouter } from "../navigation/router";
+import { setJournalFormats } from "../journal";
 import type { Route } from "../routeTypes";
 
 beforeEach(async () => {
@@ -19,6 +20,7 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
+  setJournalFormats(null, null);
   resetPageIndex();
   vi.restoreAllMocks();
   document.body.innerHTML = "";
@@ -58,6 +60,24 @@ it("physical search/history navigation reuses a name tab", () => {
     router.openPageTarget({ name: "Target", pageKind: "page", path: "pages/Target.md" });
     expect(host.querySelector(".tab.active")?.textContent).toContain("Target");
     expect(router.tabRoute(router.tabs()[1])).toMatchObject({ name: "Source" });
+  } finally { dispose(); }
+});
+
+it.each([
+  ["yyyy_MM_dd", true],
+  ["yyyy-dd-MM", false],
+] as const)("reuses a journal tab only when the written day matches its file under %s", async (fileFormat, reuse) => {
+  const name = "2026-11-02";
+  const path = "journals/2026_11_02.md";
+  setJournalFormats("yyyy-MM-dd", fileFormat);
+  vi.mocked(backend().pageInventory).mockResolvedValue({ rev: "2", entries: [
+    { key: name, name, is_journal: true, day: 20261102, target: { kind: "existing", id: path, others: [] } },
+  ] });
+  await refreshPageIndex();
+  const { router, dispose } = setup({ kind: "page", name, pageKind: "journal", path });
+  try {
+    router.openPageTarget({ name, pageKind: "journal" });
+    expect(router.activeId()).toBe(router.tabs()[reuse ? 0 : 1].id);
   } finally { dispose(); }
 });
 

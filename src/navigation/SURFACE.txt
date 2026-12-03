@@ -47,7 +47,6 @@ paneRouter
 removePageTargetAcrossPanes
 resetPaneLayoutToSingle
 resetTabsToJournals
-resolvePageTarget
 resolveRouteBlock
 restorePaneLayout
 restoreSession

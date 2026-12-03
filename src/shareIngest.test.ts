@@ -19,7 +19,7 @@ import { resetStore, pageByName, node, appendToTodayJournal, ensurePageLoaded, f
 import { loadSingle } from "./document/workingSet";
 import { graphMeta, setGraphMeta } from "./graphSession";
 import { setToasts, toasts } from "./toasts";
-import { journalTitle, appNow } from "./journal";
+import { journalTitle, appNow, localDayKey } from "./journal";
 import { initParser } from "./render/parse";
 import { ingestShares, CAPTURED_TOAST, resetShareIngestForTests } from "./shareIngest";
 import type { NativeShareInbox, ShareInboxItem } from "./nativeTineLinks";
@@ -111,7 +111,7 @@ beforeEach(async () => {
   await bindHost();
   mainPaneRouter.resetTabsToJournals();
   vi.spyOn(api, "pageInventory").mockResolvedValue({ rev: "1", entries: [{
-    key: pageIdentityKey(day()), name: day(), is_journal: true, day: 20261016,
+    key: pageIdentityKey(day()), name: day(), is_journal: true, day: localDayKey(),
     target: { kind: "existing", id: `journals/${day()}.md`, others: [] },
   }] });
   await refreshPageIndex();

@@ -4,7 +4,7 @@ import { msg, t } from "../i18n";
 import { HomeIcon, JournalsIcon } from "./JournalsIcon";
 import { goHome, isHomeRouteName, journalsReplacementHome } from "../homePage";
 import { ReferenceDisclosure } from "./ReferenceDisclosure";
-import { resolvePageTarget, current as currentRouter, linkAuxClick, linkMouseDown, open, whereOf } from "../navigation";
+import { current as currentRouter, linkAuxClick, linkMouseDown, open, whereOf } from "../navigation";
 import type { PageTarget } from "../routeTypes";
 import { openJournalsFromClick } from "../journalsNavigation";
 import { openSwitcher, recentPages, openPageContextMenu, openActionContextMenu, favoritesSectionExpanded, recentSectionExpanded, toggleFavoritesSection, toggleRecentSection } from "../ui";
@@ -15,7 +15,7 @@ import { switchGraph, createNewGraph, loadGraphPath, authorizeGraphAccess, type 
 import { reportGraphOpenFailure } from "../graphOpenFailure";
 import { backend } from "../backend";
 import { graphOwner, ownedWhen, readOwned, writeOwned } from "../owned";
-import { allPageNames, linkTarget } from "../pageIndex";
+import { allPageNames, linkTarget, writtenLinkTarget } from "../pageIndex";
 import { SidebarTitle } from "./SidebarTitle";
 import { NamespaceTree } from "./Namespace";
 import { SidebarFavorites } from "./SidebarFavorites";
@@ -30,6 +30,7 @@ import { readOr } from "../resourceRead";
 import { CloneGraphDialog } from "./CloneGraphDialog";
 import { ResourceFailure } from "./ResourceFailure";
 import { queryAllWindows } from "../windowRealm";
+import { highlightPageLabel } from "../pdf";
 
 
 export interface GraphNavigationActions {
@@ -114,7 +115,7 @@ export function Sidebar(props: {
               classList={{ active: (() => { const r = currentRouter().route(); return r.kind === "page" && isHomeRouteName(r.name, home()); })() }}
               onClick={() => { goHome(); props.onActiveNavigationComplete?.(); }}
               onMouseDown={linkMouseDown}
-              onAuxClick={(e) => linkAuxClick(e, () => open({ name: linkTarget(home()).name, pageKind: linkTarget(home()).kind }, "background"))}
+              onAuxClick={(e) => linkAuxClick(e, () => open(writtenLinkTarget(home()), "background"))}
             >
               <HomeIcon />
               <span>{home()}</span>
@@ -140,11 +141,10 @@ export function Sidebar(props: {
               <SidebarFavorites
                 onActiveNavigationComplete={props.onActiveNavigationComplete}
                 isActive={(name) => isActive(name)}
-                targetName={(name, kind) => resolvePageTarget({ name, pageKind: kind }).name}
+                targetName={(name) => linkTarget(name).name}
                 open={(name, kind, where, point) => {
                   if (where === "context") {
-                    const target = resolvePageTarget({ name, pageKind: kind });
-                    openPageContextMenu(point?.x ?? 0, point?.y ?? 0, target.name, target.pageKind);
+                    openPageContextMenu(point?.x ?? 0, point?.y ?? 0, name, kind);
                     return;
                   }
                   open({ name, pageKind: kind }, where);
@@ -172,6 +172,7 @@ export function Sidebar(props: {
                 <For each={recentPages()}>
                   {(r) => {
                     const target = (): PageTarget => ({ name: r.name, pageKind: r.kind, ...(r.path ? { path: r.path } : {}) });
+                    const title = highlightPageLabel(r.name);
                     return (
                       <div
                         class="nav-page"
@@ -188,7 +189,7 @@ export function Sidebar(props: {
                           openPageContextMenu(e.clientX, e.clientY, target());
                         }}
                       >
-                        <SidebarTitle icon={pageIcon(r.name)} pageName={r.name} text={r.name.startsWith("hls__") ? r.name.slice(5) : r.name} fullTitle={r.name.startsWith("hls__") ? r.name.slice(5) : r.name} />
+                        <SidebarTitle icon={pageIcon(r.name)} pageName={r.name} text={title} fullTitle={title} />
                       </div>
                     );
                   }}

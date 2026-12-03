@@ -8,8 +8,7 @@
 // the frontend, and per spelling the model's answer. This test installs that
 // inventory in `pageIndex.ts` exactly as the app does (a mocked `page_inventory`
 // IPC), sets both journal formats as `graph.ts` does, and runs the click path of
-// `PageRef` (`render/inline.tsx`): `linkTarget(name)`, then the router's
-// `openPageTarget`, which routes a page-kind link to `navigationTarget(name)`.
+// `PageRef` (`render/inline.tsx`) routes the written spelling and Rust kind.
 // The page the route opens is the backend's `get_page(name, kind)`, read from
 // the case's `open` table (Rust `WholeGraph::resolve`, first alias owner).
 //
@@ -87,11 +86,8 @@ async function runCase(c: Case): Promise<string[]> {
       diffs.push(`frontend date [[${s}]]: native ${showWant(want.day)}, frontend ${showDay(day)}`);
     }
     if (conflicts.has(want.model[1])) continue;
-    // PageRef: link = linkTarget(name); openPage(link.name, link.kind) -> the
-    // router's openPageTarget: a page-kind route opens navigationTarget(name).
-    const link = index.linkTarget(s);
-    const route = link.kind === "page" ? index.navigationTarget(link.name) : link;
-    const kind = route.kind;
+    const route = index.writtenLinkTarget(s);
+    const kind = route.pageKind;
     const routed = route.name;
     const opened = c.open[routed]?.[kind];
     if (!opened) {

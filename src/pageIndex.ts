@@ -7,7 +7,8 @@ import { graphOwner, latestOwner, readOwned } from "./owned";
 import { graphEpoch, pageInventoryRev } from "./graphSession";
 import { isQuickCaptureWindow } from "./windowRole";
 import { pageIdentityKey } from "./pageIdentity";
-import { journalRowIn, linkTargetIn, ownerPath, type LinkDestination } from "./inventoryRows";
+import { linkTargetIn, ownerPath, type LinkDestination } from "./inventoryRows";
+import { journalTitle, parseJournalTitle } from "./journal";
 import { hidden_from_all_pages } from "./render/wasm/lsdoc_wasm";
 import type { PageEntry, PageInventory, PageInventoryDelta, PageInventoryEntry, PageKind, ResolvedPage } from "./types";
 
@@ -239,115 +240,105 @@ export function resetPageIndex(): void {
   });
 }
 
-let installed: {
-  allPages: () => PageEntry[] | undefined;
-  allPageNames: () => string[];
-  referenceOnlyPages: () => PageEntry[];
-} | null = null;
-
-/** Start the refresh triggers (idempotent). App calls it at mount; every view
- *  calls it too, so a view mounted without App still loads. */
-export function installPageIndex(): void {
-  ensureInstalled();
-}
-
-function ensureInstalled() {
-  if (installed) return installed;
-  installed = createRoot(() => {
-    if (!isQuickCaptureWindow()) createEffect(on([graphEpoch, pageInventoryRev], () => scheduleRefresh()));
-    // Keyed on the file list, which a patch leaves alone: All pages and the
-    // views built on it do not recompute while names are typed.
-    const files = createMemo(() => held()?.files);
-    const allPages = createMemo(() => {
-      const current = files();
-      if (!current) return undefined;
-      const rows: PageEntry[] = [];
-      for (const entry of current) {
-        if (entry.target.kind !== "existing") continue;
-        // A duplicate-day journal lists only its canonical file (v0.6.5).
-        const ids = entry.is_journal ? [entry.target.id] : [entry.target.id, ...entry.target.others];
-        for (const path of ids) {
-          rows.push({
-            name: entry.name,
-            kind: entry.is_journal ? "journal" : "page",
-            date_key: entry.day,
-            path,
-          });
-        }
+const views = createRoot(() => {
+  // Keyed on the file list, which a patch leaves alone: All pages and the
+  // views built on it do not recompute while names are typed.
+  const files = createMemo(() => held()?.files);
+  const allPages = createMemo(() => {
+    const current = files();
+    if (!current) return undefined;
+    const rows: PageEntry[] = [];
+    for (const entry of current) {
+      if (entry.target.kind !== "existing") continue;
+      // A duplicate-day journal lists only its canonical file (v0.6.5).
+      const ids = entry.is_journal ? [entry.target.id] : [entry.target.id, ...entry.target.others];
+      for (const path of ids) {
+        rows.push({
+          name: entry.name,
+          kind: entry.is_journal ? "journal" : "page",
+          date_key: entry.day,
+          path,
+        });
       }
-      return rows;
-    });
-    // Whole-answer work is lazy, even when ensureInstalled was reached only
-    // by a keyed link reader. Cache the result until the inventory changes.
-    const allPageNames = () => {
-      const current = held();
-      if (!current) return [];
-      orderedRevision();
-      if (current.names) return current.names;
-      // Physical display spellings win per page identity (`pageIdentityKey`,
-      // the store's `page_key`); alias and reference-only names then fill gaps.
-      const seen = new Set<string>();
-      const names: string[] = [];
-      const keys: string[] = [];
-      const add = (name: string) => {
-        const key = pageIdentityKey(name);
-        if (!seen.has(key)) {
-          seen.add(key);
-          names.push(name);
-          keys.push(key);
-        }
-      };
-      for (const page of allPages() ?? []) add(page.name);
-      for (const entry of orderedEntries(current)) {
-        if (entry.target.kind !== "existing") add(entry.name);
-      }
-      keysOfNames.set(names, keys);
-      return current.names = names;
-    };
-    // The reference-only pages All pages lists (D-20261102-CM4 CM-REFONLY):
-    // the backend's absent entities (a live journal may carry a safe opening
-    // spelling beside an ordinary same-title file), with
-    // their supplied kind and day, less what OG's `get-all-pages`
-    // drops (built-in pages, UUID names, drawings) by the Rust answer
-    // (`hidden_from_all_pages`; CM step 2 batches 5 and 8). A patch that
-    // leaves this list equal leaves All pages alone. O(entries).
-    const computeReferenceOnlyPages = (): PageEntry[] => {
-      const current = held();
-      if (!current) return [];
-      orderedRevision();
-      if (current.refsCurrent) return current.refs!;
-      const rows: PageEntry[] = [];
-      for (const entry of orderedEntries(current)) {
-        if (entry.target.kind !== "absent" || (entry.link && (!entry.is_journal || entry.link.kind !== "journal")) || hidden_from_all_pages(entry.name)) continue;
-        rows.push({ name: entry.name, kind: entry.is_journal ? "journal" : "page", date_key: entry.day, path: "" });
-      }
-      current.refsCurrent = true;
-      let refsAnswer = current.refs ?? [];
-      if (rows.length !== refsAnswer.length || rows.some((row, at) => row.name !== refsAnswer[at].name || row.kind !== refsAnswer[at].kind || row.date_key !== refsAnswer[at].date_key)) refsAnswer = rows;
-      return current.refs = refsAnswer;
-    };
-    // A tracked reader goes through one memo, so a patch that leaves the list
-    // equal (row by row, also across a full refresh) does not wake it: All pages keeps its rows and
-    // focus. The memo is made on the first tracked read, so a graph whose
-    // views never ask for the list never computes it.
-    const owner = getOwner();
-    let shielded: (() => PageEntry[]) | undefined;
-    const referenceOnlyPages = (): PageEntry[] => {
-      if (!getListener()) return computeReferenceOnlyPages();
-      shielded ??= runWithOwner(owner, () => createMemo(computeReferenceOnlyPages, [], {
-        equals: (a, b) => a.length === b.length && a.every((row, at) => row.name === b[at].name && row.kind === b[at].kind && row.date_key === b[at].date_key),
-      }))!;
-      return shielded();
-    };
-    return { allPages, allPageNames, referenceOnlyPages };
+    }
+    return rows;
   });
-  return installed;
+  // Whole-answer work is lazy. Cache the result until the inventory changes.
+  const allPageNames = () => {
+    const current = held();
+    if (!current) return [];
+    orderedRevision();
+    if (current.names) return current.names;
+    // Physical display spellings win per page identity (`pageIdentityKey`,
+    // the store's `page_key`); alias and reference-only names then fill gaps.
+    const seen = new Set<string>();
+    const names: string[] = [];
+    const keys: string[] = [];
+    const add = (name: string) => {
+      const key = pageIdentityKey(name);
+      if (!seen.has(key)) {
+        seen.add(key);
+        names.push(name);
+        keys.push(key);
+      }
+    };
+    for (const page of allPages() ?? []) add(page.name);
+    for (const entry of orderedEntries(current)) {
+      if (entry.target.kind !== "existing") add(entry.name);
+    }
+    keysOfNames.set(names, keys);
+    return current.names = names;
+  };
+  // The reference-only pages All pages lists (D-20261102-CM4 CM-REFONLY):
+  // the backend's absent entities (a live journal may carry a safe opening
+  // spelling beside an ordinary same-title file), with
+  // their supplied kind and day, less what OG's `get-all-pages`
+  // drops (built-in pages, UUID names, drawings) by the Rust answer
+  // (`hidden_from_all_pages`; CM step 2 batches 5 and 8). A patch that
+  // leaves this list equal leaves All pages alone. O(entries).
+  const computeReferenceOnlyPages = (): PageEntry[] => {
+    const current = held();
+    if (!current) return [];
+    orderedRevision();
+    if (current.refsCurrent) return current.refs!;
+    const rows: PageEntry[] = [];
+    for (const entry of orderedEntries(current)) {
+      if (entry.target.kind !== "absent" || (entry.link && (!entry.is_journal || entry.link.kind !== "journal")) || hidden_from_all_pages(entry.name)) continue;
+      rows.push({ name: entry.name, kind: entry.is_journal ? "journal" : "page", date_key: entry.day, path: "" });
+    }
+    current.refsCurrent = true;
+    let refsAnswer = current.refs ?? [];
+    if (rows.length !== refsAnswer.length || rows.some((row, at) => row.name !== refsAnswer[at].name || row.kind !== refsAnswer[at].kind || row.date_key !== refsAnswer[at].date_key)) refsAnswer = rows;
+    return current.refs = refsAnswer;
+  };
+  // A tracked reader goes through one memo, so a patch that leaves the list
+  // equal (row by row, also across a full refresh) does not wake it: All pages keeps its rows and
+  // focus. The memo is made on the first tracked read, so a graph whose
+  // views never ask for the list never computes it.
+  const owner = getOwner();
+  let shielded: (() => PageEntry[]) | undefined;
+  const referenceOnlyPages = (): PageEntry[] => {
+    if (!getListener()) return computeReferenceOnlyPages();
+    shielded ??= runWithOwner(owner, () => createMemo(computeReferenceOnlyPages, [], {
+      equals: (a, b) => a.length === b.length && a.every((row, at) => row.name === b[at].name && row.kind === b[at].kind && row.date_key === b[at].date_key),
+    }))!;
+    return shielded();
+  };
+  return { owner, allPages, allPageNames, referenceOnlyPages };
+});
+
+let observing = false;
+
+/** Start one refresh observer for the window's page inventory. */
+export function installPageIndex(): void {
+  if (observing || isQuickCaptureWindow()) return;
+  observing = true;
+  runWithOwner(views.owner, () => createEffect(on([graphEpoch, pageInventoryRev], scheduleRefresh)));
 }
 
 /** The backend's answer for `name`, or `undefined` before the first load and
  *  for a name the inventory does not list (neither is a file or an alias). */
 export function resolvedTarget(name: string, kind: PageKind = "page"): ResolvedPage | undefined {
-  ensureInstalled();
   if (!inventoryAvailable()) return undefined;
   const key = pageIdentityKey(name);
   const current = nameAnswer(key);
@@ -362,8 +353,15 @@ export { ownerPath, type LinkDestination } from "./inventoryRows";
  *  inventory does not list answers as an absent page of the Rust-decided
  *  kind). O(1), no IPC. */
 export function linkTarget(name: string): LinkDestination {
-  ensureInstalled();
-  return linkTargetIn(nameAnswer(pageIdentityKey(name)), name, nameAnswer);
+  return linkTargetIn(nameAnswer(pageIdentityKey(name)), name, () => journalPresentationRow(name));
+}
+
+function journalPresentationRow(name: string): PageInventoryEntry | undefined {
+  if (!/\d/.test(name)) return undefined;
+  const day = parseJournalTitle(name);
+  if (!day) return undefined;
+  const key = pageIdentityKey(journalTitle(day));
+  return nameAnswer(key)?.journals.get(key);
 }
 
 /** The inventory's typed namespace identity of `name`; with `kind`, only that
@@ -378,11 +376,11 @@ export function namespaceTarget(name: string, kind?: PageKind): LinkDestination 
  *  the namespace tree reads the store's `parent` candidate and `namespace_day`
  *  from it and derives nothing from the name. O(1). */
 export function namespaceRow(name: string, kind?: PageKind): PageInventoryEntry | undefined {
-  ensureInstalled();
+  if (!inventoryAvailable()) return undefined;
   const key = pageIdentityKey(name);
   const answer = nameAnswer(key);
   return kind ? (kind === "journal" ? answer?.journals : answer?.pages)?.get(key)
-    : answer?.pages.get(key) ?? answer?.journals.get(key) ?? journalRowIn(answer, name, nameAnswer);
+    : answer?.pages.get(key) ?? answer?.journals.get(key) ?? journalPresentationRow(name);
 }
 
 /** Typed entity navigation preserves an absent day's safe opening spelling. */
@@ -393,34 +391,26 @@ export function entityOpening(name: string, kind: PageKind): LinkDestination {
     ? entry.link : { name, kind };
 }
 
-/** A named ordinary-page route (not a link): an alias opens what the store
- *  says its link opens (the owner, of the owner's kind: a journal's alias
- *  opens the journal). A route carrying the file's path skips this lookup. */
-export function navigationTarget(name: string): LinkDestination {
-  ensureInstalled();
-  if (!inventoryAvailable()) return { name, kind: "page" };
-  const key = pageIdentityKey(name);
-  const answer = nameAnswer(key);
-  const entry = answer?.pages.get(key) ?? answer?.journals.get(key);
-  if (entry?.target.kind === "existing") {
-    const id = ownerPath(entry.target);
-    return { name: (id === undefined ? undefined : answer?.nameById.get(id)) ?? entry.name,
-      kind: entry.is_journal ? "journal" : "page" };
-  }
-  if (entry?.target.kind === "alias" && !entry.link) return { name: navigationName(name), kind: "page" };
-  return linkTargetIn(answer, name, nameAnswer);
+/** The written spelling addresses the page read. The inventory supplies the link's kind. */
+export function writtenLinkTarget(name: string): { name: string; pageKind: PageKind } {
+  return { name, pageKind: linkTargetIn(nameAnswer(pageIdentityKey(name)), name).kind };
+}
+
+/** A named external open may arrive before the first graph publication. */
+export async function writtenExternalPageTarget(name: string): Promise<ReturnType<typeof writtenLinkTarget>> {
+  if (!inventoryAvailable()) await refreshPageIndex();
+  return writtenLinkTarget(name);
 }
 
 /** The page name navigation opens for `name`: the file's own name for
  *  `existing`, the alias's owner (the store's `link`) for `alias`, else `name`
  *  unchanged. */
 export function navigationName(name: string): string {
-  ensureInstalled();
   if (!inventoryAvailable()) return name;
   const key = pageIdentityKey(name);
   const answer = nameAnswer(key);
   const entry = answer?.pages.get(key) ?? answer?.journals.get(key);
-  if (!entry) return linkTargetIn(answer, name, nameAnswer).name;
+  if (!entry) return linkTarget(name).name;
   const target = entry?.target;
   if (!target || target.kind === "absent") return name;
   if (target.kind === "alias" && entry?.link) return entry.link.name;
@@ -430,7 +420,6 @@ export function navigationName(name: string): string {
 
 /** Physical owner's display name, using the inventory's existing identity map. */
 export function pageNameForPath(path: string): string | undefined {
-  ensureInstalled();
   inventoryReset();
   namesChanged.read(`path:${path}`);
   return untrack(held)?.nameById.get(path);
@@ -438,17 +427,17 @@ export function pageNameForPath(path: string): string | undefined {
 
 /** Every physical page and journal file (`undefined` until the first load). */
 export function allPages(): PageEntry[] | undefined {
-  return ensureInstalled().allPages();
+  return views.allPages();
 }
 
 /** The reference-only pages All pages lists, path `""` (they have no file). */
 export function referenceOnlyPages(): PageEntry[] {
-  return ensureInstalled().referenceOnlyPages();
+  return views.referenceOnlyPages();
 }
 
 /** Physical, alias and reference-only page names (`[]` until loaded). */
 export function allPageNames(): string[] {
-  return ensureInstalled().allPageNames();
+  return views.allPageNames();
 }
 
 /** Whether `name` is a namespace name, as the store answers it (Logseq's

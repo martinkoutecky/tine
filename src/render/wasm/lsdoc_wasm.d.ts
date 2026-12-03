@@ -295,6 +295,11 @@ export function pdf_asset_file(path: string): string;
 export function pdf_asset_key(filename: string, preview: boolean): string;
 
 /**
+ * The stored PDF highlights page name for an asset key. O(key bytes).
+ */
+export function pdf_highlight_page_name(key: string): string;
+
+/**
  * Accepted single Markdown property line, using the native borrowed grammar.
  * O(line bytes), no parse or I/O; malformed input serializes as null.
  */
@@ -458,6 +463,7 @@ export interface InitOutput {
     readonly parse_journal_format_json: (a: number, b: number, c: number, d: number) => [number, number];
     readonly pdf_asset_file: (a: number, b: number) => [number, number];
     readonly pdf_asset_key: (a: number, b: number, c: number) => [number, number];
+    readonly pdf_highlight_page_name: (a: number, b: number) => [number, number];
     readonly property_line_json: (a: number, b: number) => [number, number];
     readonly query_edn_json: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number];
     readonly query_macro_extents_json: (a: number, b: number) => [number, number];
@@ -506,3 +512,5 @@ export function initSync(module: { module: SyncInitInput } | SyncInitInput): Ini
  * @returns {Promise<InitOutput>}
  */
 export default function __wbg_init (module_or_path?: { module_or_path: InitInput | Promise<InitInput> } | InitInput | Promise<InitInput>): Promise<InitOutput>;
+
+export const PDF_HIGHLIGHT_PAGE_PREFIX: "hls__";

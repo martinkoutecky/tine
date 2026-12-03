@@ -22,9 +22,8 @@ async function load(source: Record<string, string> = files) {
   index.installPageIndex();
   await vi.waitFor(() => expect(index.allPageNames()).toContain("Public"));
   const open = (name: string) => {
-    const link = index.linkTarget(name);
-    const route = link.kind === "page" ? index.navigationTarget(link.name) : link;
-    return api.getPage(route.name, route.kind);
+    const route = index.writtenLinkTarget(name);
+    return api.getPage(route.name, route.pageKind);
   };
   return { api, open, ...index };
 }

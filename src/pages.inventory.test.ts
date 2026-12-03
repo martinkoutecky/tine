@@ -37,6 +37,8 @@ async function loadInventory() {
   await initParser();
   const ui = await import("./graphSession");
   const pages = await import("./pages");
+  const { installPageIndex } = await import("./pageIndex");
+  installPageIndex();
   return { ...ui, ...pages };
 }
 

@@ -104,7 +104,7 @@
     "launch day": {
       "journal": [
         "journal",
-        "launch day"
+        "Day 2026-10-26"
       ],
       "page": [
         "journal",
@@ -122,7 +122,7 @@
       "page": "journals/2026_10_26.md"
     },
     "launch day": {
-      "journal": null,
+      "journal": "journals/2026_10_26.md",
       "page": "journals/2026_10_26.md"
     }
   },

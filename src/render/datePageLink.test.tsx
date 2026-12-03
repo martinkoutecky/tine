@@ -7,12 +7,24 @@ import { InlineText, PageRef } from "./inline";
 import { itemKind } from "../favoritesLayout";
 import type { PageInventoryEntry } from "../types";
 import { PageView } from "../components/Page";
-import { resetStore } from "../document";
+import { ensurePageLoaded, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { setGraphMeta } from "../graphSession";
-import type { GraphMeta } from "../types";
+import type { GraphMeta, PageRead } from "../types";
+import { loadBrowserCore } from "../browserCore";
+import { setJournalFormats } from "../journal";
+import { RightSidebar } from "../components/RightSidebar";
+import { applySidebarSession } from "../ui";
 
-afterEach(() => { setGraphMeta(null); resetPageIndex(); resetStore(); vi.restoreAllMocks(); document.body.replaceChildren(); });
+afterEach(() => {
+  applySidebarSession({ right: false, items: [] });
+  setJournalFormats(null, null);
+  setGraphMeta(null);
+  resetPageIndex();
+  resetStore();
+  vi.restoreAllMocks();
+  document.body.replaceChildren();
+});
 
 it("GH #959: inline and list page references share bracket visibility while aliases and tags keep their labels", () => {
   const host = document.createElement("div"); document.body.append(host);
@@ -52,7 +64,7 @@ it.each([
   const dispose = render(() => <InlineText text={`[[${name}]]`} />, host);
   try {
     host.querySelector<HTMLElement>(".page-ref")!.click();
-    expect(router.route()).toMatchObject({ kind: "page", name: journal ? "Oct 26th, 2026" : name, pageKind: expected });
+    expect(router.route()).toMatchObject({ kind: "page", name, pageKind: expected });
     expect(host.querySelector(".page-ref")!.hasAttribute("data-missing-page")).toBe(false);
     expect(itemKind(name)).toBe(expected);
   } finally { dispose(); }
@@ -84,4 +96,54 @@ it("a link in a loaded routed page displays the existing date page's content", a
     expect(missing).toBe(false);
     expect(paneRouter("main").route()).toMatchObject({ name, pageKind: "page" });
   } finally { dispose(); }
+});
+
+it.each([
+  { title: "yyyy-MM-dd", file: "yyyy-dd-MM", journal: "2026_11_02", alias: "2026_02_11", written: "2026-11-02", shown: "2026-11-02" },
+  { title: "yy-MM-dd", file: "yyyy_MM_dd", journal: "1926_11_02", alias: "2026_11_02", written: "2026_11_02", shown: "26-11-02" },
+  { title: "yyyy-MM", file: "yyyy_MM_dd", journal: "2026_11_02", alias: "2026_11_03", written: "2026_11_03", shown: "2026-11" },
+])("loads written dates and adopts Rust's titles in both surfaces with $title", async ({ title, file, journal, alias, written, shown }) => {
+  const { BrowserGraph } = await loadBrowserCore();
+  setJournalFormats(title, file);
+  const journalPath = `journals/${journal}.md`;
+  const ownerPath = "pages/Owner.md";
+  const files = {
+    "logseq/config.edn": `{:journal/page-title-format "${title}" :journal/file-name-format "${file}"}\n`,
+    [journalPath]: "- Journal fixture body\n",
+    [ownerPath]: `alias:: ${alias}\n\n- Alias owner body\n`,
+    "pages/Source.md": `- [[${journal}]]\n- [[${written}]]\n`,
+  };
+  const graph = new BrowserGraph(Object.keys(files), Object.values(files).map(text => new TextEncoder().encode(text)));
+  const read = (name: string, kind: "page" | "journal") => JSON.parse(graph.get_page_json(name, kind === "journal")) as PageRead | null;
+  const readPath = (path: string) => JSON.parse(graph.get_page_by_path_json(path)).page as PageRead | null;
+  vi.spyOn(backend(), "pageInventory").mockResolvedValue({ ...JSON.parse(graph.page_inventory_json()), rev: "1" });
+  await refreshPageIndex();
+  const getPage = vi.spyOn(backend(), "getPage").mockImplementation(async (name, kind) => read(name, kind));
+  const getExactPage = vi.spyOn(backend(), "getPageByPath").mockImplementation(async path => readPath(path));
+  vi.spyOn(backend(), "getBacklinks").mockResolvedValue([]);
+  vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue([]);
+  loadSingle(read("Source", "page")!);
+  expect(ensurePageLoaded(readPath(journalPath)!)).toBeNull();
+  resetPaneLayoutToSingle({ tabs: [{ history: [{ kind: "page", name: "Source", pageKind: "page" }], pos: 0, pinned: false }], activeIndex: 0 });
+  const host = document.body.appendChild(document.createElement("div"));
+  const dispose = render(() => <><PageView /><RightSidebar /></>, host);
+  const activate = async (name: string, shiftKey = false) => {
+    const selector = `.page-blocks a.page-ref[data-ref="${name}"]`;
+    await vi.waitFor(() => expect(host.querySelector(selector)).not.toBeNull());
+    host.querySelector(selector)!.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, shiftKey }));
+  };
+  try {
+    await activate(written, true);
+    await vi.waitFor(() => expect(host.querySelector(".rs-item-body")?.textContent).toContain("Alias owner body"));
+    expect(host.querySelector(".rs-item-title")?.textContent).toBe("Owner");
+    expect(getPage.mock.calls.filter(([name]) => name === written)).toHaveLength(1);
+    await activate(journal);
+    await vi.waitFor(() => expect(host.querySelector(".page-blocks")?.textContent).toContain("Journal fixture body"));
+    expect(paneRouter("main").route()).toMatchObject({ name: shown, pageKind: "journal", path: journalPath });
+    expect(getPage.mock.calls.filter(([name]) => name === journal)).toHaveLength(1);
+    expect(getExactPage).not.toHaveBeenCalled();
+  } finally {
+    dispose();
+    graph.free();
+  }
 });

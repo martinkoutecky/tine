@@ -5,7 +5,7 @@ import { Rich } from "../i18n/Rich";
 import { BlockList } from "./BlockList";
 import { t, msg } from "../i18n";
 import { reportUiFailure } from "../uiFailure";
-import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount, untrack, useContext, type JSX } from "solid-js";
+import { For, Show, batch, createEffect, createMemo, createSignal, onCleanup, onMount, untrack, useContext, type JSX } from "solid-js";
 import { admitRead, mainPages, pageByName, loadFeed, appendFeed, emptyPage, withToday, toLoadablePage, loadRoutedPage, setFeedExtender, formatForBlock, pageAliasNames, readPageProperties, readPageProperty, setPageProperty, appendToTodayJournal, ensureEmptyBlock, insertEmptyChildBlock, promotePagePreamble, beginPageHeaderEdit, pageHeaderProperties, isBlockMoving, isDirty, isSaving, installPageIdentityNavigation, rekeyPageIdentityByPath, followPageIdentity, type FeedPage, node as docNode, feedNames, isLoaded, loadedPage, pinPageWhileDrafting } from "../document";
 import {
   resolveRouteBlock, sameRoute, pageTargetFromFeedPage, pageTargetFromRoute, pageTargetMatchesLoaded,
@@ -14,7 +14,7 @@ import {
 } from "../navigation";
 import type { PageTarget } from "../routeTypes";
 import { PaneContext } from "../paneContext";
-import { isFavorite, toggleFavorite, openPageContextMenu, carryDays, showCarryButtons, contextMenu, renamePageInNavigation, followPagesInNavigation, adoptResolvedPageName } from "../ui";
+import { isFavorite, toggleFavorite, openPageContextMenu, carryDays, showCarryButtons, contextMenu, renamePageInNavigation, followPagesInNavigation } from "../ui";
 import { openShareDialog } from "../shareState";
 import { ShareIcon } from "./ShareIcon";
 import { QuickShareAll } from "./QuickShareAll";
@@ -448,6 +448,7 @@ export function PageView(): JSX.Element {
   const [loadedRoute, setLoadedRoute] = createSignal<ReturnType<PaneRouter["route"]> | null>(null);
   const [loadError, setLoadError] = createSignal<string | null>(null);
   const [loadRetry, setLoadRetry] = createSignal(0);
+  let admittedRoute: { route: ReturnType<PaneRouter["route"]>; epoch: number; tabId: string; revision: number } | undefined;
 
   // Depend on the active route BY VALUE: opening a background tab (or pinning /
   // reordering / closing another tab) mutates the `tabs` signal but not the active
@@ -475,6 +476,10 @@ export function PageView(): JSX.Element {
     const epoch = graphEpoch(); // reload when the open graph changes
     const tabId = router.activeId();
     const revision = router.routeIntentRevision();
+    const alreadyAdmitted = admittedRoute?.route === r && admittedRoute.epoch === epoch
+      && admittedRoute.tabId === tabId && admittedRoute.revision === revision;
+    admittedRoute = undefined;
+    if (alreadyAdmitted) return;
     let pathRefusal: PinnedPathRefusal | undefined; let requestLive = true;
     const owned = () => requestLive && surfaceAlive && epoch === graphEpoch()
       && router.activeId() === tabId && router.routeIntentRevision() === revision && sameRoute(currentRoute(), r);
@@ -579,27 +584,7 @@ export function PageView(): JSX.Element {
               pathRefusal = dto ? "mismatch" : "missing";
               throw new Error("The selected physical page is no longer available at that path.");
             }
-            if (!r.path && dto?.id && dto.name === r.name && dto.kind !== r.pageKind) {
-              const to = { name: dto.name, pageKind: dto.kind };
-              followPagesInNavigation(p => !p.path && p.name === r.name && p.pageKind === r.pageKind ? to : null);
-              rewritePageTargetAcrossPanes(r, to);
-              return;
-            }
-            // Core page identity is Unicode-case-insensitive while display names
-            // preserve their original spelling. Alias-map warmup normally
-            // canonicalizes before navigation; this adoption also covers an early
-            // click or restored route that raced that map. Re-route once so the
-            // exact-keyed working set, tab history, Recent, and editor all own the
-            // backend's canonical display name instead of a phantom case variant.
-            if (dto && !r.path && r.pageKind === "page" && dto.name !== r.name) {
-              adoptResolvedPageName(r.name, dto.name);
-              router.replaceActiveRoute({ ...r, name: dto.name });
-              return;
-            }
-            // null = page doesn't exist yet → start a fresh empty page. A failed
-            // read throws and is caught below, so we never overwrite a page whose
-            // load errored with empty content.
-            const refusal = loadRoutedPage(dto ? toLoadablePage(dto, r.name) : emptyPage(r.name, r.pageKind));
+            const refusal = loadRoutedPage(dto ? toLoadablePage(dto, dto.name) : emptyPage(r.name, r.pageKind));
             if (refusal) {
               // Ending the feed edit can leave its host close in flight: retry through the same gate (GH #863).
               cancelRetry = whenPageReplaceable(refusal.page, retryKey, () => { if (owned()) setLoadRetry(v => v + 1); });
@@ -607,6 +592,19 @@ export function PageView(): JSX.Element {
             }
             if (r.path && pageByName(r.name)?.id !== r.path)
               throw new Error("The selected file cannot replace a page with an active edit or unsaved changes.");
+            if (!r.path && dto && (dto.name !== r.name || dto.kind !== r.pageKind || !pageTargetMatchesLoaded(r, dto))) {
+              const target = pageTargetFromFeedPage(dto);
+              const next = { ...r, ...target };
+              admittedRoute = { route: next, epoch, tabId, revision };
+              batch(() => {
+                followPagesInNavigation(p => !p.path && p.name === r.name && p.pageKind === r.pageKind ? target : null);
+                router.replaceActiveRoute(next);
+                setLoadedRoute(next);
+                setReady(true);
+              });
+              router.restoreScrollFor(next);
+              return;
+            }
             return true;
           });
           if (result.kind === "current" ? !result.value : !pageTargetMatchesLoaded(r, loadedPage(r.name))) return;

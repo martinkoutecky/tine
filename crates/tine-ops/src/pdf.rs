@@ -446,8 +446,10 @@ pub fn legacy_asset_key(pdf_filename: &str) -> String {
     crate::pdf_key::legacy_asset_key(pdf_filename)
 }
 
+const HIGHLIGHT_PAGE_PREFIX: &str = "hls__";
+
 pub fn hls_page_name(key: &str) -> String {
-    format!("hls__{key}")
+    format!("{HIGHLIGHT_PAGE_PREFIX}{key}")
 }
 
 /// Generate a PDF pointer that resolves back to the literal asset name. O(path bytes).

@@ -130,7 +130,8 @@ export async function openPageByName(browser, name, opts = {}) {
  *  `[[ ]]` decoration), retrying the atomic find+click until the title holds. */
 export async function openPageByLink(browser, name, opts = {}) {
   const timeout = opts.timeout ?? DEFAULT_TIMEOUT_MS;
-  if ((await currentPageTitle(browser)) === nfc(name)) return;
+  const title = nfc(opts.title ?? name);
+  if ((await currentPageTitle(browser)) === title) return;
   const clickOnce = () => browser.execute((wanted) => {
     const target = wanted.trim().normalize("NFC");
     const undecorate = (text) => (text ?? "").trim().replace(/^\[\[/, "").replace(/\]\]$/, "").trim().normalize("NFC");
@@ -142,9 +143,9 @@ export async function openPageByLink(browser, name, opts = {}) {
   let found = false;
   try {
     await browser.waitUntil(async () => {
-      if ((await currentPageTitle(browser)) === nfc(name)) return true;
+      if ((await currentPageTitle(browser)) === title) return true;
       found = (await clickOnce()) || found;
-      return (await currentPageTitle(browser)) === nfc(name);
+      return (await currentPageTitle(browser)) === title;
     }, { timeout, interval: 150, timeoutMsg: "timed out" });
   } catch {
     const refs = await browser.execute(() => [...document.querySelectorAll(".page-ref")].map((node) => node.textContent?.trim() ?? ""));

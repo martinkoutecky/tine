@@ -167,8 +167,10 @@ describe("current-graph app routes (ADR 0073): quick actions, shortcuts, intents
     const api = await setup();
     vi.spyOn(api, "pageInventory").mockResolvedValue({ rev: "1", entries: [
       { key: pageIdentityKey(dto.name), name: dto.name, is_journal: false, day: null, target: { kind: "existing", id: dto.id, others: [] } }] });
+    const named = vi.spyOn(api, "getPage").mockResolvedValue(dto);
     await openTineLink({ kind: "url", url: `tine://page/${encodeURIComponent(dto.name.toLowerCase())}` });
     expect(currentRouter().route()).toMatchObject({ kind: "page", name: dto.name, path: dto.id });
+    expect(named).toHaveBeenCalledExactlyOnceWith(dto.name.toLowerCase(), "page");
   });
   it("a missing page is an error and nothing is created", async () => {
     const api = await setup(); const before = currentRouter().route(); const save = vi.spyOn(api, "pageSubmit");

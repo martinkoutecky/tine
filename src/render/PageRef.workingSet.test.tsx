@@ -34,7 +34,7 @@ it("updates a mounted alternate-date link after the canonical day's alias owner 
     expect(anchor.hasAttribute("data-missing-page")).toBe(false);
     current().openPageTarget({ name: "Before", pageKind: "page" });
     anchor.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
-    expect(current().route()).toMatchObject({ kind: "page", name: "Beta" });
+    expect(current().route()).toMatchObject({ kind: "page", name: "2026-10-23", pageKind: "journal" });
   } finally {
     dispose();
     resetPageIndex();

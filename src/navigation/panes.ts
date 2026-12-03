@@ -1,14 +1,14 @@
 import { createSignal } from "solid-js";
 import {
   createPaneRouter, installLastTabCloseHandler, installNavigationInterceptor, mainPaneRouter, makePdfRoute,
-  resolvePageTarget, reusableTab, scheduleSessionSave, tabRoute, type AdoptedTab, type PaneSnapshot, type PaneRouter,
+  reusableTab, scheduleSessionSave, tabRoute, type AdoptedTab, type PaneSnapshot, type PaneRouter,
 } from "./router";
 import type { Route, PageFollower, PageTarget, PdfRoute } from "../routeTypes";
 import { publishPdfNavigationIntent } from "../pdfNavigation";
 import { authorizeExternalPdf, type ExternalPdfRead } from "../externalPdfSource";
 import { registerPaneFocusSetter } from "../ui";
 import { setCellSel } from "../sheet/selection";
-import { pageByName, registerPaneRouteProvider, installHistoryRouteContextAdapter, loadedPage, node as docNode, feedNames, type HistoryRouteContext } from "../document";
+import { registerPaneRouteProvider, installHistoryRouteContextAdapter, loadedPage, node as docNode, feedNames, type HistoryRouteContext } from "../document";
 import { installRouterBridge } from "../routerBridge";
 import { clearSelection } from "../actions";
 import { journalTitle, appNow } from "../journal";
@@ -313,7 +313,7 @@ function routeForJournalsDuplicate(anchor: string | null): Route {
   const name =
     (selectedDay && feedNames().includes(selectedDay) ? selectedDay : undefined) ??
     (feedNames().includes(today) ? today : feedNames()[0] ?? today);
-  return { kind: "page", name, pageKind: pageByName(name)?.kind ?? "journal" };
+  return { kind: "page", name, pageKind: "journal" };
 }
 
 function splitSnapshotForNewPane(source: PaneRouter): PaneSnapshot {
@@ -630,8 +630,7 @@ export function openRouteInOtherPane(route: Route, sourcePaneId = focusedPaneId(
     }
     else router.openPageTarget(route);
   } else {
-    // A page (no block) carries the name it resolves to, as a created pane's open does.
-    router.openInNewTab(route.kind === "page" && !route.block ? { kind: "page", ...resolvePageTarget(route) } : route, true);
+    router.openInNewTab(route, true);
   }
   setFocusedPaneId(sourcePaneId);
   return target;
@@ -823,7 +822,6 @@ installRouterBridge({
   route: () => focusedRouter().route(),
   scheduleSessionSave,
   openPageTarget: (target) => focusedRouter().openPageTarget(target),
-  resolvePageTarget,
 });
 installLastTabCloseHandler((paneId) => closePane(paneId));
 installNavigationInterceptor((paneId, r) => {

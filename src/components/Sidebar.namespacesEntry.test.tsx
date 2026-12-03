@@ -1,8 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../backend";
-import { bumpGraphEpoch } from "../graphSession";
-import { resetPageIndex } from "../pageIndex";
+import { refreshPageIndex, resetPageIndex } from "../pageIndex";
 import { resetTabsToJournals } from "../navigation/router";
 import type { PageInventoryEntry } from "../types";
 import { withOrdinaryParent } from "../namespaceInventory.test.support";
@@ -36,7 +35,7 @@ describe("the sidebar Namespaces section", () => {
       // The namespace parent, as the backend lists it (CM step 2 batch 10).
       { key: "project", name: "Project", is_journal: false, day: null, namespace_parent: true, target: { kind: "absent", id: "pages/Project.md" } },
     ] });
-    bumpGraphEpoch();
+    await refreshPageIndex();
     const completion = vi.fn();
     const root = document.createElement("div");
     document.body.append(root);

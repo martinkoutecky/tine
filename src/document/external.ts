@@ -176,7 +176,7 @@ async function applyObservedChange(c: GraphChange, ui: ExternalChangeUi | undefi
   // nothing that already asked or deferred.
   if (!bypassPolicy && alwaysAskHolds(currentName, null, c)) return;
   if (pageByName(currentName) || ui?.pageOpen(c.name)) {
-    const exact = c.path && loadedName && (own || loadedName !== c.name) ? c.path : null;
+    const exact = loadedName ? c.path : undefined;
     let disappeared = false;
     const result = await admitRead(owner, () => exact ? backend().getPageByPath(exact) : backend().getPage(c.name, c.kind), dto => [currentName, ...(dto ? [dto.name] : [])], dto => {
       if (own && graphRewriteFrozen()) { deferExternalReload(currentName, c, own, ui); return; }

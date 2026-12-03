@@ -316,6 +316,37 @@ describe("QuickSwitcher search syntax help", () => {
     expect(currentRouter().route()).toMatchObject({ kind: "page", name: "Keyed" });
     dispose();
   });
+  it("opens an existing written day from a provisional Create row", async () => {
+    await bindTestHost();
+    const name = "2026-10-26";
+    const resolve = vi.spyOn(backend(), "resolvePage")
+      .mockResolvedValue({ kind: "existing", id: "journals/2026_10_26.md", others: [] });
+    const journal: PageRead = {
+      name: "Oct 26th, 2026", title: "Oct 26th, 2026", kind: "journal", id: "journals/2026_10_26.md", pre_block: null, blocks: [],
+    };
+    const named = vi.spyOn(backend(), "getPage").mockResolvedValue(journal);
+    const exactRead = vi.spyOn(backend(), "getPageByPath");
+    vi.spyOn(backend(), "runGraphSearch").mockResolvedValue({
+      hits: [], diagnostics: [], explanation: { branches: [] }, cancelled: false,
+    });
+    const root = document.body.appendChild(document.createElement("div"));
+    const dispose = render(() => <QuickSwitcher />, root);
+    try {
+      openSwitcher();
+      const input = root.querySelector<HTMLInputElement>(".switcher-input")!;
+      input.value = name;
+      input.dispatchEvent(new InputEvent("input", { bubbles: true }));
+      await vi.waitFor(() => expect(root.textContent).toContain(`Create page: ${name}`));
+      input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+      await vi.waitFor(() => expect(currentRouter().route()).toMatchObject({
+        kind: "page", name: journal.name, pageKind: "journal", path: journal.id,
+      }));
+      expect(resolve).toHaveBeenCalledExactlyOnceWith(name, "journal");
+      expect(named).toHaveBeenCalledExactlyOnceWith(name, "journal");
+      expect(exactRead).not.toHaveBeenCalled();
+    } finally { dispose(); }
+  });
+
   it("does not create or navigate to a page after its resolve finishes in another graph (I-20)", async () => {
     let finish!: (result: { kind: "absent"; id: string }) => void;
     const resolve = vi.spyOn(backend(), "resolvePage").mockImplementationOnce(() =>
@@ -935,7 +966,7 @@ describe("QuickSwitcher search syntax help", () => {
       name: "Bench Hub", kind: "page", title: "Bench Hub", pre_block: null, id: "pages/Bench Hub.md",
       blocks: [{ id: "hub-root", raw: "hub body", collapsed: false, children: [] }],
     };
-    const byPath = vi.spyOn(backend(), "getPageByPath").mockResolvedValue(existing);
+    const named = vi.spyOn(backend(), "getPage").mockResolvedValue(existing);
     const root = document.createElement("div");
     document.body.append(root);
     const dispose = render(() => <QuickSwitcher />, root);
@@ -954,12 +985,13 @@ describe("QuickSwitcher search syntax help", () => {
       await vi.waitFor(() => expect(currentRouter().route()).toMatchObject({
         kind: "page", name: "Bench Hub", pageKind: "page", path: "pages/Bench Hub.md",
       }));
+      expect(named).toHaveBeenCalledExactlyOnceWith("bench hub", "page");
       expect(save).not.toHaveBeenCalled();
       expect(toasts().some((toast) => toast.message.includes("Could not create “bench hub”"))).toBe(false);
     } finally {
       save.mockRestore();
       resolve.mockRestore();
-      byPath.mockRestore();
+      named.mockRestore();
       dispose();
     }
   });
@@ -975,7 +1007,7 @@ describe("QuickSwitcher search syntax help", () => {
       name: "Owner", kind: "page", title: "Owner", pre_block: "alias:: Nickname", id: "pages/Owner.md",
       blocks: [{ id: "owner-root", raw: "owner body", collapsed: false, children: [] }],
     };
-    const byPath = vi.spyOn(backend(), "getPageByPath").mockResolvedValue(owner);
+    const named = vi.spyOn(backend(), "getPage").mockResolvedValue(owner);
     const root = document.createElement("div");
     document.body.append(root);
     const dispose = render(() => <QuickSwitcher />, root);
@@ -994,13 +1026,13 @@ describe("QuickSwitcher search syntax help", () => {
       await vi.waitFor(() => expect(currentRouter().route()).toMatchObject({
         kind: "page", name: "Owner", pageKind: "page", path: "pages/Owner.md",
       }));
+      expect(named).toHaveBeenCalledExactlyOnceWith("Nickname", "page");
       expect(resolve).toHaveBeenCalledWith("Nickname", "page");
-      expect(byPath).toHaveBeenCalledWith("pages/Owner.md");
       expect(save).not.toHaveBeenCalled();
     } finally {
       save.mockRestore();
       resolve.mockRestore();
-      byPath.mockRestore();
+      named.mockRestore();
       dispose();
     }
   });

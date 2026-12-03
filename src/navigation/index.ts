@@ -27,7 +27,7 @@
 // Surfaces that skipped either half showed browser autoscroll / PRIMARY-paste or plain-click-only behavior
 // instead of the contract.
 import { blockRef, node } from "../document";
-import { resolvePageTarget, type PaneRouter } from "./router";
+import type { PaneRouter } from "./router";
 import type { PageTarget, Route } from "../routeTypes";
 import { focusedRouter, openRouteInOtherPane } from "./panes";
 import { openBlockInSidebar, openPageInSidebar } from "../ui";
@@ -83,8 +83,7 @@ function linkAuxClick(e: Pick<MouseEvent, "button" | "preventDefault">, openBack
 }
 
 /** Open a page, a block or a view at `where`. A string is a loaded block's id (one no longer loaded opens nothing). The target passes through with the
- *  fields the caller gives; a page target (no block) opens under the name `resolvePageTarget` gives (a
- *  fixed point, so a caller that resolved first gets the same name); a block target is never renamed. A background tab always opens in the
+ *  fields the caller gives. A background tab always opens in the
  *  focused pane, not necessarily the one holding the link (GH #87; the pane tracker in ui.ts keeps the active
  *  pane across a middle-button press). Synchronous. Opening a block in the sidebar, a tab or the other pane
  *  writes nothing: OG stamps an `id::` only when a reference is created, and an ID-less block travels by
@@ -110,7 +109,7 @@ function open(target: OpenTarget | ViewRoute | string, where: Where = "here", op
     else if (where === "here") router().openPageTarget(page);
     else if (where === "sidebar") openPageInSidebar(page);
     else if (where === "pane") openRouteInOtherPane({ kind: "page", ...page }, opts.source);
-    else router().openInNewTab({ kind: "page", ...resolvePageTarget(page) }, where === "tab");
+    else router().openInNewTab({ kind: "page", ...page }, where === "tab");
     return;
   }
   const pos = t.blockPos ? { blockPos: t.blockPos } : {};
@@ -133,5 +132,5 @@ export { linkAuxClick, linkMouseDown, middleClickMouseDown, open, whereOf, type 
 /** The focused pane's router: the current window's, or `windowId`'s. */
 export { focusedRouter as current } from "./panes";
 /** What the rest of the window reads from the router and the pane layout: routes, tabs, panes and their verbs. */
-export { type BlockTarget, type PaneRouter, type PaneSnapshot, type SerializedTab, type Tab, flushSession, installSessionPersistence, mainPaneRouter, makeQueryRoute, mintPdfViewId, pageTargetFromFeedPage, pageTargetFromRoute, pageTargetMatchesLoaded, resetTabsToJournals, resolvePageTarget, resolveRouteBlock, restoreSession, routeTitle, sameRoute, scheduleSessionSave } from "./router";
+export { type BlockTarget, type PaneRouter, type PaneSnapshot, type SerializedTab, type Tab, flushSession, installSessionPersistence, mainPaneRouter, makeQueryRoute, mintPdfViewId, pageTargetFromFeedPage, pageTargetFromRoute, pageTargetMatchesLoaded, resetTabsToJournals, resolveRouteBlock, restoreSession, routeTitle, sameRoute, scheduleSessionSave } from "./router";
 export { type LayoutNode, adjustPaneSize, allPaneIds, closePane, createWindowLayout, currentLayoutWindowId, dropWindowLayout, feedPaneId, firstPaneId, focusPane, focusedPaneId, installWorkspaceWindowCloser, layoutHasMultiplePanes, layoutPaneIds, layoutRoot, layoutWindowIds, mainLayoutEpoch, mainRouter, moveActiveTabInDirection, moveTabToPane, moveTabToSeamSplit, moveTabToSplitPane, openPdf, openPdfNotes, openRouteInOtherPane, paneRouter, removePageTargetAcrossPanes, resetPaneLayoutToSingle, restorePaneLayout, revealOpenJournalsFeed, rewritePageTargetAcrossPanes, rewritePagesAcrossPanes, setSplitRatio, splitPane, splitPaneAtSeam, splitRootAtEdge, togglePaneMaximize, visibleLayoutNode, windowOfPane } from "./panes";

@@ -9,7 +9,9 @@ import { revealCommentMarginFor } from "../commentMargin";
 
 import { createMemo, createRoot, createSignal, type Accessor } from "solid-js";
 import { pushRecent } from "../ui";
-import { navigationTarget, ownerPath, resolvedTarget } from "../pageIndex";
+import { namespaceRow, ownerPath, resolvedTarget } from "../pageIndex";
+import { journalNameDayKey } from "../journal";
+import { highlightPageLabel } from "../pdf";
 import { resolveBlockRef, settleBlockRef, expandAncestors, extendFeedForScroll } from "../document";
 import { backend } from "../backend";
 import { captureBinding, stillBound } from "../binding";
@@ -175,10 +177,9 @@ export function routeTitle(r: Route): string {
     const source = r.source.trim().replace(/\s+/g, " ");
     return source ? translate("navigation-prose-search-source", { source: source.slice(0, 36) + (source.length > 36 ? "…" : "") }) : translate("navigation-prose-search");
   }
-  if (r.name.startsWith("hls__")) return r.name.slice(5);
   if (r.name === `${GUIDE_DISPLAY_PREFIX}Tine Guide`) return translate("navigation-prose-guide");
   if (isGuideRouteName(r.name)) return r.name.slice(GUIDE_DISPLAY_PREFIX.length);
-  return r.name;
+  return highlightPageLabel(r.name);
 }
 
 /** The live store key of the block a page route zooms into, or null while it is not
@@ -216,7 +217,11 @@ function sameNavigationRoute(a: Route, b: Route): boolean {
     || a.block !== b.block || a.blockPos !== b.blockPos) return false;
   const physicalPath = (r: typeof a): string | undefined => {
     if (r.path) return r.path;
-    return ownerPath(resolvedTarget(r.name, r.pageKind));
+    const row = namespaceRow(r.name, r.pageKind);
+    if (!row) return undefined;
+    const day = journalNameDayKey(r.name);
+    return day === undefined || row.day === day && row.target.kind === "existing"
+      ? ownerPath(row.target) : undefined;
   };
   const path = physicalPath(a);
   return path !== undefined && path === physicalPath(b);
@@ -278,21 +283,6 @@ export function makeQueryRoute(
 
 function isGuideRouteName(name: string): boolean {
   return name.startsWith(GUIDE_DISPLAY_PREFIX);
-}
-
-/** The page a page target opens: a logical page name (kind page, no path, not a
- *  `Tine-guide/` page) becomes the name and kind it navigates to, so an alias
- *  opens as its page; an exact physical owner (a path) is authoritative. The one
- *  answer for a page-target open, and a fixed point (resolving its answer again
- *  gives the same); never applied to a block target.
- *  O(1) in-memory inventory lookup. */
-export function resolvePageTarget(target: PageTarget): PageTarget {
-  if (target.pageKind !== "page" || target.path || isGuideRouteName(target.name)) return target;
-  // An alias's link names its declarer, whose own entry gives the owner's spelling; one more lookup makes the
-  // answer a fixed point, so a caller that resolved first opens the same name (develop's double lookup).
-  let { name, kind } = navigationTarget(target.name);
-  if (kind === "page" && name !== target.name) ({ name, kind } = navigationTarget(name));
-  return { name, pageKind: kind };
 }
 
 /** RECENT is a graph-global MRU of pages the user actually brought to the
@@ -577,8 +567,7 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
     pushMobileHistoryEntry();
   }
 
-  function openPageTarget(target: PageTarget, opts: { inPlace?: boolean } = {}) {
-    const { name, pageKind, path } = resolvePageTarget(target);
+  function openPageTarget({ name, pageKind, path }: PageTarget, opts: { inPlace?: boolean } = {}) {
     navigate({ kind: "page", name, pageKind, ...(path ? { path } : {}) }, { sticky: !opts.inPlace });
   }
 

@@ -10,12 +10,25 @@ use tine_names::{claims::ClaimLookup, NameRead};
 struct CapturedNames<'a>(&'a WholeGraph);
 
 impl WholeGraph {
-    /// The file a name opens in this view, if any. Cost as [Self::resolve],
-    /// with no document or disk read.
+    /// The file a name opens in this view, if any. A journal link can name
+    /// its journal by an ordinary alias. At most two resolver calls and
+    /// one indexed kind check, with no document or disk read.
     pub fn page_owner(&self, name: &str, kind: PageKind) -> Option<PageId> {
-        self.resolve(name, kind == PageKind::Journal)
-            .page_owner()
-            .cloned()
+        let journal = kind == PageKind::Journal;
+        if let Some(id) = self.resolve(name, journal).page_owner() {
+            return Some(id.clone());
+        }
+        if !journal || self.journal_format.absent_link_is_journal(name) {
+            return None;
+        }
+        let resolved = self.resolve(name, false);
+        let Resolved::Alias { .. } = resolved else {
+            return None;
+        };
+        let id = resolved.page_owner()?;
+        let slot = *self.graph.pages.positions.get(id.as_str())?;
+        let (entry, _) = self.graph.pages.get(slot)?;
+        (entry.kind == PageKind::Journal).then(|| id.clone())
     }
 
     /// The inputs [`Self::resolve`] decides `name` from (as an ordinary

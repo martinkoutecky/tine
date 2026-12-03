@@ -161,8 +161,8 @@ it.each(["own", "external", "external-retitled"] as const)("a missing loaded phy
   expect(pageByName("Loaded")).toBeUndefined();
   expect(leave).toHaveBeenCalledExactlyOnceWith("Loaded");
   expect(restart).toHaveBeenCalledOnce();
-  expect(exact).toHaveBeenCalledTimes(origin !== "external" ? 1 : 0);
-  expect(named).toHaveBeenCalledTimes(origin === "external" ? 1 : 0);
+  expect(exact).toHaveBeenCalledExactlyOnceWith("journals/exact.md");
+  expect(named).not.toHaveBeenCalled();
 });
 
 it("a draft opened during a missing-owner read preserves input until release", async () => {

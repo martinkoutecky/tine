@@ -1,4 +1,4 @@
-import { pdf_asset_key } from "./render/wasm/lsdoc_wasm.js";
+import { pdf_asset_key, pdf_highlight_page_name, PDF_HIGHLIGHT_PAGE_PREFIX } from "./render/wasm/lsdoc_wasm.js";
 // PDF geometry and presentation; resource identity comes from the Rust door.
 
 import type { Highlight, Rect } from "./types";
@@ -61,7 +61,11 @@ export function assetKey(filename: string): string {
 }
 
 export function hlsPageName(filename: string): string {
-  return `hls__${assetKey(filename)}`;
+  return pdf_highlight_page_name(assetKey(filename));
+}
+
+export function highlightPageLabel(name: string): string {
+  return name.startsWith(PDF_HIGHLIGHT_PAGE_PREFIX) ? name.slice(PDF_HIGHLIGHT_PAGE_PREFIX.length) : name;
 }
 
 export const HL_COLOR_BG: Record<string, string> = {

@@ -56,7 +56,8 @@ it("a fresh read preserves an edit that has not reached the host", () => {
 
 it("a fresh read preserves a component's unsent draft and replays when its hold releases", async () => {
   loadRoutedPage(page("journal"));
-  const read = vi.spyOn(backend(), "getPage").mockResolvedValue(page("journal", true));
+  const updated = page("journal", true);
+  const read = vi.spyOn(backend(), "getPageByPath").mockResolvedValue(updated);
   const release = pinPageWhileDrafting(() => "Oct 26th, 2026");
   try {
     expect(loadRoutedPage(page("journal", true))).toBeNull();
@@ -64,5 +65,5 @@ it("a fresh read preserves a component's unsent draft and replays when its hold 
     expect(baseRevFor("Oct 26th, 2026")).toBe("before");
   } finally { release(); }
   await vi.waitFor(() => expect(shown()).toEqual(["only in iso", "only in underscore"]));
-  expect(read).toHaveBeenCalledOnce();
+  expect(read).toHaveBeenCalledExactlyOnceWith(updated.id);
 });

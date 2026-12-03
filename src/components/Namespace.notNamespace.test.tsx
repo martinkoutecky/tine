@@ -4,7 +4,7 @@
 // `../x` or `https://a.b`. The store says which names those are
 // (`not_namespace` on the inventory row, `refs::is_namespace_name`); the views
 // read it and test no spelling themselves.
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 
 const backendMock = vi.hoisted(() => {
@@ -49,6 +49,9 @@ vi.mock("../backend", () => ({ backend: () => backendMock }));
 
 import { NamespaceCrumb, NamespaceHierarchy, NamespaceTree } from "./Namespace";
 import { resetReferenceSectionState } from "../referenceSectionState";
+import { refreshPageIndex } from "../pageIndex";
+
+beforeAll(refreshPageIndex);
 
 afterEach(() => {
   resetReferenceSectionState();

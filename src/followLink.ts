@@ -21,6 +21,7 @@ import { readOwned } from "./owned";
 import { focusedSurfaceOwner } from "./focusedSurface";
 import { activeElement, isElementTag } from "./windowRealm";
 import { focusedEditorCommandBridge } from "./editorCommandBridge";
+import { writtenLinkTarget } from "./pageIndex";
 
 type CaretContext = { text: string; caret: number; format: Format };
 
@@ -100,6 +101,6 @@ function dispatch(link: NearestLink, where: "here" | "sidebar"): boolean {
   }
   // Page and tag are the same destination; OG strips the `#` and routes both
   // through the page name.
-  open({ name: link.value, pageKind: "page" }, where);
+  open(writtenLinkTarget(link.value), where);
   return true;
 }

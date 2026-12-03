@@ -70,7 +70,7 @@
     "ML": {
       "journal": [
         "journal",
-        "ml"
+        "Day 2026-10-26"
       ],
       "page": [
         "journal",
@@ -100,7 +100,7 @@
   },
   "owner": {
     "ML": {
-      "journal": null,
+      "journal": "journals/2026_10_26.md",
       "page": "journals/2026_10_26.md"
     },
     "Oct 26th, 2026": {

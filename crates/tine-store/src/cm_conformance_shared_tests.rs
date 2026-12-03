@@ -32,7 +32,7 @@ use tine_core::doc::{self, property_key_norm, DocBlock, Document};
 use tine_core::model::{page_title_from_preamble, Format, RefGroup};
 use tine_core::query::QueryRows;
 use tine_core::reference_evidence::visit_reference_targets;
-use tine_names::{decode_page_name, encode_page_name, page_key, PageId, Resolved};
+use tine_names::{decode_page_name, encode_page_name, page_key, PageId, PageKind, Resolved};
 use tine_query::ir::ExecutionContext;
 use tine_query::{parse_query_text, QueryDialect};
 
@@ -1199,8 +1199,16 @@ pub fn frontend_case(
     let open: BTreeMap<String, Value> = names
         .iter()
         .map(|n| {
-            let j = k::resolved_page(view, journal, &view.resolve(n, true), n, true);
-            let p = k::resolved_page(view, journal, &view.resolve(n, false), n, false);
+            let opened = |kind| {
+                if let Some(id) = view.page_owner(n, kind) {
+                    let entries = view.inventory(InventoryScope::File(&id));
+                    return k::entry_page(journal, &entries.0[0]);
+                }
+                let is_journal = kind == PageKind::Journal;
+                k::resolved_page(view, journal, &view.resolve(n, is_journal), n, is_journal)
+            };
+            let j = opened(PageKind::Journal);
+            let p = opened(PageKind::Page);
             (
                 n.clone(),
                 json!({"journal": [j.0, j.1], "page": [p.0, p.1]}),

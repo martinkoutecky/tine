@@ -2033,6 +2033,26 @@ function __tine_raw_pdf_asset_key(filename, preview) {
 }
 
 /**
+ * The stored PDF highlights page name for an asset key. O(key bytes).
+ * @param {string} key
+ * @returns {string}
+ */
+function __tine_raw_pdf_highlight_page_name(key) {
+    let deferred2_0;
+    let deferred2_1;
+    try {
+        const ptr0 = passStringToWasm0(key, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.pdf_highlight_page_name(ptr0, len0);
+        deferred2_0 = ret[0];
+        deferred2_1 = ret[1];
+        return getStringFromWasm0(ret[0], ret[1]);
+    } finally {
+        wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
+    }
+}
+
+/**
  * Accepted single Markdown property line, using the native borrowed grammar.
  * O(line bytes), no parse or I/O; malformed input serializes as null.
  * @param {string} line
@@ -2938,6 +2958,7 @@ export const parse_inline_json = __tineGuard("parse_inline_json", __tine_raw_par
 export const parse_journal_format_json = __tineGuard("parse_journal_format_json", __tine_raw_parse_journal_format_json);
 export const pdf_asset_file = __tineGuard("pdf_asset_file", __tine_raw_pdf_asset_file);
 export const pdf_asset_key = __tineGuard("pdf_asset_key", __tine_raw_pdf_asset_key);
+export const pdf_highlight_page_name = __tineGuard("pdf_highlight_page_name", __tine_raw_pdf_highlight_page_name);
 export const property_line_json = __tineGuard("property_line_json", __tine_raw_property_line_json);
 export const query_edn_json = __tineGuard("query_edn_json", __tine_raw_query_edn_json);
 export const query_macro_extents_json = __tineGuard("query_macro_extents_json", __tine_raw_query_macro_extents_json);
@@ -2966,3 +2987,5 @@ export class BrowserGraph extends __tine_raw_BrowserGraph {
   }
 }
 __tineHandleMethods(BrowserGraph, __tine_raw_BrowserGraph, "BrowserGraph");
+
+export const PDF_HIGHLIGHT_PAGE_PREFIX = "hls__";

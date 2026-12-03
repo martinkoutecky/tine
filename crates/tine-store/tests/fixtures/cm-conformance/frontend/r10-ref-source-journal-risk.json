@@ -153,7 +153,7 @@
     "kb/sub": {
       "journal": [
         "journal",
-        "kb/sub"
+        "Day 2026-10-26"
       ],
       "page": [
         "journal",
@@ -181,7 +181,7 @@
       "page": null
     },
     "kb/sub": {
-      "journal": null,
+      "journal": "journals/2026_10_26.md",
       "page": "journals/2026_10_26.md"
     },
     "p": {

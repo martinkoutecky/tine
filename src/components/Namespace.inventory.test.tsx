@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import type { PageInventory } from "../types";
 
@@ -42,6 +42,8 @@ import { current } from "../navigation";
 import { setJournalFormats } from "../journal";
 import { setGraphMeta } from "../graphSession";
 import type { GraphMeta } from "../types";
+
+beforeAll(refreshPageIndex);
 
 afterEach(() => {
   setGraphMeta(null);
@@ -262,7 +264,7 @@ describe("slash days in the namespace tree", () => {
     const dispose = render(() => <NamespaceCrumb name="2026-11-02/notes" />, root);
     try {
       root.querySelector<HTMLElement>(".ns-crumb-item")!.click();
-      expect(current().route()).toMatchObject({ kind: "page", name: "2026-02-11/0", pageKind: "journal" });
+      expect(current().route()).toMatchObject({ kind: "page", name: "2026-11-02", pageKind: "journal" });
     } finally { dispose(); }
   });
 

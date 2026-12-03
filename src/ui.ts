@@ -17,7 +17,7 @@ import { setFocusFullscreen } from "./focusFullscreen";
 import { captureBinding, clearOnBindingInvalidated, graphScopedSignal } from "./binding";
 import { bindingOwner, graphOwner, latestOwner, ownedWhen, readOwned, readOwnedResource, writeOwned } from "./owned";
 // Zoom is route state; these are call-time only, so the ui↔router cycle is safe.
-import { route, scheduleSessionSave, openPageTarget, resolvePageTarget } from "./routerBridge";
+import { route, scheduleSessionSave, openPageTarget } from "./routerBridge";
 import { beginConflictRefresh, conflictQueue, conflictRefreshCurrent, forgetArrivalNotice, setConflictInventory, trackArrivalNotice } from "./conflictQueue";
 export { conflictQueue, settleArtifactConflict, syncConflicts, setSyncConflicts } from "./conflictQueue";
 import { parseBlockPos, type PageFollower, type PageTarget } from "./routeTypes";
@@ -673,13 +673,6 @@ export function followPagesInNavigation(follow: PageFollower): void {
     setRightSidebar(nextSidebar);
   }
 }
-/** A load resolved the requested page name `from` to the backend's page `to`
- * (a case variant, or an alias's owner). Only the views (Recent, sidebar)
- * follow; opening a page never rewrites the favorites config (D11), and a case
- * variant is already the same favorite by `favoriteKey`. */
-export function adoptResolvedPageName(from: string, to: string): void {
-  renamePageInNavigation(from, to);
-}
 // Recently-visited pages (navigation history), newest first. Unlike Favorites,
 // Recent is graph-scoped session state and may retain one exact physical owner.
 export interface RecentItem {
@@ -987,7 +980,7 @@ export function openPageInSidebar(
   pageKind: PageKind = "page",
   path?: string,
 ) {
-  const target = resolvePageTarget(typeof targetOrName === "string" ? { name: targetOrName, pageKind, path } : targetOrName);
+  const target = typeof targetOrName === "string" ? { name: targetOrName, pageKind, path } : targetOrName;
   const { name } = target;
   pageKind = target.pageKind;
   path = target.path;

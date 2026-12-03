@@ -105,6 +105,26 @@ pub fn journal_feed_page(
 mod tests {
     use super::*;
 
+    #[test]
+    fn named_journal_read_follows_the_journals_ordinary_alias() {
+        let files = vec![
+            (
+                "journals/2000_01_01.md".to_owned(),
+                b"alias:: Launch Day\n\n- journal\n".to_vec(),
+            ),
+            (
+                "pages/Owner.md".to_owned(),
+                b"alias:: Ordinary Alias\n\n- page\n".to_vec(),
+            ),
+        ];
+        let (view, _) = WholeGraph::from_files(files, Vec::new(), true).unwrap();
+        let read = |name| get_page(PageSource::View(&view), name, PageKind::Journal).unwrap();
+        let journal = read("Launch Day").expect("the journal owns the alias");
+        assert_eq!(journal.id.as_str(), "journals/2000_01_01.md");
+        assert_eq!(journal.doc.kind, PageKind::Journal);
+        assert!(read("Ordinary Alias").is_none());
+    }
+
     /// A view's page reads are read-only when the view is (a published
     /// export) or the page is (an Org file Tine cannot round-trip); an
     /// editable browser graph's other pages read writable.

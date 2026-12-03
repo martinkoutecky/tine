@@ -1796,7 +1796,7 @@ describe("page actions entry point", () => {
       feed: [],
       loaded: true,
     });
-    vi.spyOn(backend(), "getPage").mockResolvedValue(unpinned(dto));
+    vi.spyOn(backend(), "getPage").mockImplementation(async (_name, kind) => unpinned({ ...dto, kind }));
     mainPaneRouter.openPageTarget({ name: dto.name, pageKind: "page" }, { inPlace: true });
     const { root, dispose } = mount(() => <PageView />);
     try {

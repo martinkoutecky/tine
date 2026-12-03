@@ -1,5 +1,6 @@
 import { type JSX } from "solid-js";
 import { AssetImage } from "../render/inline";
+import { highlightPageLabel } from "../pdf";
 import "./PdfAreaImage.css";
 
 /** OG: pdf/assets.cljs area-display + publishing/db.cljs get-area-block-asset-url.
@@ -14,7 +15,7 @@ export function PdfAreaImage(props: {
   stamp: string;
   onClick?: (event: MouseEvent) => void;
 }): JSX.Element {
-  const path = () => `../assets/${props.page.replace(/^hls__/, "")}/${props.hlPage}_${props.highlightId}_${props.stamp}.png`;
+  const path = () => `../assets/${highlightPageLabel(props.page)}/${props.hlPage}_${props.highlightId}_${props.stamp}.png`;
   return <span class="pdf-area-image" onMouseDown={e => e.stopPropagation()}>
     <AssetImage url={path()} alt="" onClick={e => props.onClick?.(e)} />
   </span>;

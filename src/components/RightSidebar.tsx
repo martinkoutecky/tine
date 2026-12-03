@@ -6,7 +6,9 @@ import { BlockList } from "./BlockList";
 import { CommentSurface } from "./CommentSurface";
 import { resizeSidebar, commitSidebarWidth, setLeftSidebarReserve } from "../sidebarSizing";
 import { For, Match, Show, Switch, createEffect, createSignal, createUniqueId, onCleanup, untrack, type JSX } from "solid-js";
-import { rightSidebar, rightSidebarOpen, toggleRightSidebar, closeRightSidebarItem, closeOtherRightSidebarItems, collapseOtherRightSidebarItems, moveRightSidebarItem, closeAllRightSidebarItems, setRightSidebarItemCollapsed, setAllRightSidebarItemsCollapsed, rightSidebarWidth, sidebarOpen, sidebarWidth, sidebarItemKey, adoptResolvedPageName, registerRightSidebarClosePreparation, replaceSidebarBlock, type SidebarBlock, type SidebarItem, type SidebarQuery } from "../ui";
+import { rightSidebar, rightSidebarOpen, toggleRightSidebar, closeRightSidebarItem, closeOtherRightSidebarItems, collapseOtherRightSidebarItems, moveRightSidebarItem, closeAllRightSidebarItems, setRightSidebarItemCollapsed, setAllRightSidebarItemsCollapsed, rightSidebarWidth, sidebarOpen, sidebarWidth, sidebarItemKey, followPagesInNavigation, registerRightSidebarClosePreparation, replaceSidebarBlock, type SidebarBlock, type SidebarItem, type SidebarQuery } from "../ui";
+import { absentLinkIsJournal } from "../journal";
+import type { PageTarget } from "../routeTypes";
 import { replaceSidebarItem } from "../sidebarReplace";
 import { beginRowReorderDrag, rowReorderClickSuppressed, type RowDropTarget } from "./rowReorder";
 import "../styles/rightSidebarReorder.css";
@@ -249,6 +251,7 @@ function useEnsurePage(
   const uid = createUniqueId();
   const [loadError, setLoadError] = createSignal<string | null>(null);
   const [retry, setRetry] = createSignal(0);
+  const [acceptedTarget, setAcceptedTarget] = createSignal<PageTarget>();
   createEffect(() => {
     if (!enabled()) return;
     retry();
@@ -260,8 +263,12 @@ function useEnsurePage(
     // Sample the slot on each ownership change. Slot displacement alone must
     // only update the body, or two expanded cards can load over each other.
     const loaded = untrack(() => pageByName(n));
-    const matches = () => pageTargetMatchesLoaded({ name: n, pageKind: k, path: p }, loaded);
-    if (n && !(followInventory && !p ? matches() : untrack(matches))) {
+    const target = { name: n, pageKind: k, path: p };
+    const matches = () => pageTargetMatchesLoaded(target, loaded) && (!followInventory || !!p || !absentLinkIsJournal(n));
+    if (n && (followInventory && !p ? matches() : untrack(matches))) {
+      setAcceptedTarget(target);
+    } else if (n) {
+      setAcceptedTarget(undefined);
       let active = true;
       let stopWaiting: (() => void) | undefined;
       onCleanup(() => { active = false; stopWaiting?.(); });
@@ -273,12 +280,16 @@ function useEnsurePage(
           // An exact file path that disappeared must not become a new page.
           const pageDto = dto ?? (!p ? emptyPage(n, k) : null);
           if (pageDto) {
-            // Alias-map warmup usually canonicalizes before the item is created.
-            // A restored/early mixed-case item can race it; adopt the backend's
-            // canonical page name before the exact-keyed store renders the body.
-            if (!p && k === "page" && pageDto.name !== n) adoptResolvedPageName(n, pageDto.name);
             const refusal = ensurePageLoaded(pageDto);
-            if (!refusal) return;
+            if (!refusal) {
+              const accepted = { name: pageDto.name, pageKind: pageDto.kind, path: p ?? dto?.id };
+              setAcceptedTarget(accepted);
+              if (!p && dto && (dto.name !== n || dto.kind !== k || !pageTargetMatchesLoaded(target, dto))) {
+                followPagesInNavigation(page => !page.path && page.name === n && page.pageKind === k
+                  ? accepted : null);
+              }
+              return;
+            }
             setLoadError(pageLoadRefusalMessage(refusal));
             stopWaiting = whenPageReplaceable(refusal.page, `sidebar:${uid}`, () => setRetry((count) => count + 1));
           }
@@ -288,7 +299,7 @@ function useEnsurePage(
         });
     }
   });
-  return loadError;
+  return { loadError, acceptedTarget };
 }
 
 function SidebarItemView(props: {
@@ -413,7 +424,7 @@ function PageItem(props: {
   onClose: () => void;
   row: Row;
 }): JSX.Element {
-  const loadError = useEnsurePage(
+  const { loadError, acceptedTarget } = useEnsurePage(
     () => props.item.name,
     () => props.item.pageKind,
     () => props.item.path,
@@ -422,8 +433,9 @@ function PageItem(props: {
   );
   const target = () => ({ name: props.item.name, pageKind: props.item.pageKind, path: props.item.path });
   const page = () => {
+    const accepted = acceptedTarget();
     const loaded = pageByName(props.item.name);
-    return pageTargetMatchesLoaded(target(), loaded) ? loaded : undefined;
+    return accepted && pageTargetMatchesLoaded(accepted, loaded) ? loaded : undefined;
   };
   const bodyId = `rs-item-body-${createUniqueId()}`;
   return (
@@ -483,7 +495,7 @@ function BlockItem(props: {
   onClose: () => void;
   row: Row;
 }): JSX.Element {
-  const loadError = useEnsurePage(
+  const { loadError } = useEnsurePage(
     () => props.item.page,
     () => props.item.pageKind,
     () => props.item.path,
