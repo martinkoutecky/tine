@@ -3,15 +3,14 @@ import { render } from "solid-js/web";
 import { backend } from "../backend";
 import { loadBrowserCore } from "../browserCore";
 import { Block } from "../components/Block";
-import { appendToJournalDay, appendToTodayJournal, captureToPage, flushPage, loadFeed, loadRoutedPage, resetStore } from "../document";
+import { appendToJournalDay, appendToTodayJournal, captureToPage, flushPage, loadFeed, resetStore } from "../document";
 import { bindTestHost } from "../document/host/wiring.test.support";
 import { installDiskHost } from "../diskHost.test.support";
 import { startEditing } from "../editorController";
 import { setGraphMeta } from "../graphSession";
 import { localDayKey } from "../journal";
-import { copySheetSelection, sheetSelectionText, splatStructuralSheetSelection } from "../sheet/mutations";
 import { editorIn } from "../tests/editorDriver";
-import type { BlockDto, PageDto, PageRead } from "../types";
+import type { BlockDto, PageRead } from "../types";
 
 const shape = (blocks: BlockDto[]): unknown[] => blocks.map(b => [b.raw, shape(b.children)]);
 const bytes = (value: string) => new TextEncoder().encode(value);
@@ -53,7 +52,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const literalCases = [
+const literalCases = ([
   ["dash and flush backticks", "-", "```python", "```", "", "  ", ""],
   ["plus and shallow tilde fence", "+", "~~~python", "~~~", " ", "  ", " "],
   ["star and tabbed code", "*", "```python", "```", "", "\t", ""],
@@ -62,13 +61,16 @@ const literalCases = [
   ["dash and display math", "-", "$$", "$$", "", "  ", ""],
   ["outdented payload", "-", "```python", "```", "  ", "  ", ""],
   ["native body layout", "-", "```python", "```", "  ", "  ", "  "],
-].map(([kind, marker, open, close, openerIndent, codeIndent, base]) => {
-  const literal = [openerIndent + open, base + "if ready:", base + codeIndent + "run()", openerIndent + close];
-  const raw = ["Example", "", ...literal.map(line => line.slice(base.length))];
+  ["dash and raw HTML", "-", "<div>", "</div>", "", "  ", ""],
+] as const).map(([kind, marker, open, close, openerIndent, codeIndent, payloadIndent]) => {
+  const literal = [openerIndent + open, payloadIndent + "if ready:", payloadIndent + codeIndent + "run()", openerIndent + close];
+  const raw = literal.join("\n");
+  const [opener, ...body] = literal;
+  const nesting = openerIndent ? "\t" : "";
   return {
     kind, format: "md" as const, text: [`${marker} Example`, "", ...literal, "- Next"].join("\n"), html: "",
-    file: ["- Example", "", ...raw.slice(2).map(line => "  " + line), "- Next", ""].join("\n"),
-    blocks: [[raw.join("\n"), []], ["Next", []]],
+    file: ["- Example", `${nesting}- ${opener}`, ...body.map(line => `${nesting}  ${line}`), "- Next", ""].join("\n"),
+    blocks: openerIndent ? [["Example", [[raw, []]]], ["Next", []]] : [["Example", []], [raw, []], ["Next", []]],
   };
 });
 
@@ -95,17 +97,18 @@ it.each([
     file: "* Parent ž\n** Child\n* Sibling\n", blocks: [["Parent ž", [["Child", []]]], ["Sibling", []]],
   },
   {
-    kind: "Markdown body lines", format: "md", text: "- Parent\nDetails\n- Sibling", html: "",
-    file: "- Parent\n  Details\n- Sibling\n", blocks: [["Parent\nDetails", []], ["Sibling", []]],
-  },
-  {
     kind: "Org body list", format: "org", text: "* Parent\n- List item\n* Sibling", html: "",
-    file: "* Parent\n- List item\n* Sibling\n", blocks: [["Parent\n- List item", []], ["Sibling", []]],
+    file: "* Parent\n* List item\n* Sibling\n", blocks: [["Parent", []], ["List item", []], ["Sibling", []]],
   },
   {
-    kind: "HTML with literal stars into Org", format: "org", text: "Intro\n** second\nNext",
-    html: "<ul><li>Intro<br>** second</li><li>Next</li></ul>",
-    file: "* Intro\n* ** second\n* Next\n", blocks: [["Intro", []], ["** second", []], ["Next", []]],
+    kind: "HTML paragraphs with literal stars into Org", format: "org", text: "Intro\n** second",
+    html: "<h2>Intro</h2><p>** second</p>",
+    file: "* ## Intro\n* ** second\n", blocks: [["## Intro", []], ["** second", []]],
+  },
+  {
+    kind: "HTML preamble and literal star lines into Org", format: "org", text: "Intro\n** > quote\n*** literal",
+    html: "<h2>Intro</h2><div>** &gt; quote<br>*** literal</div>",
+    file: "* ## Intro\n* ** > quote\n* *** literal\n", blocks: [["## Intro", []], ["** > quote", []], ["*** literal", []]],
   },
   ...literalCases,
 ] as const)("pastes, saves and reloads $kind", async ({ format, text, html, file, blocks }) => {
@@ -130,67 +133,51 @@ it.each([
   }
 });
 
-it.each([
-  { route: "page", prefix: "", line: "** second" },
-  { route: "page", prefix: "- ", line: "** second" },
-  { route: "today", prefix: "", line: "****\tsecond" },
-  { route: "share", prefix: "- ", line: "***" },
-] as const)("captures literal stars into Org via $route ($prefix / $line)", async ({ route, prefix, line }) => {
+const captureStarCases = [
+  ["Intro", "** second"],
+  ["- Intro", "** second"],
+  ["Intro", "****\tsecond"],
+  ["- Intro", "***"],
+  ...[["> quote"], ["```text", "```"], ["~~~text", "~~~"], ["$$", "$$"],
+    ["#+BEGIN_SRC", "#+END_SRC"], ["#+BEGIN_EXAMPLE", "#+END_EXAMPLE"],
+    ["#+BEGIN_QUOTE", "#+END_QUOTE"], ["\\begin{align}", "\\end{align}"], ["<div>", "</div>"],
+  ].map(([open, close]) => ["- Intro", `** ${open}`, "*** literal", ...(close ? [close] : [])]),
+];
+
+it.each(captureStarCases.map((lines, index) => ({
+  route: (["page", "today", "share"] as const)[index % 3], lines,
+})))("captures literal stars into Org via $route ($lines)", async ({ route, lines }) => {
   const day = String(localDayKey()).replace(/^(\d{4})(\d{2})(\d{2})$/, "$1_$2_$3");
   const path = route === "page" ? "pages/Inbox.org" : `journals/${day}.org`;
   const { graph, page, expectReload } = await openDiskPage(path, "* Earlier\n");
   try {
-    const markdown = `${prefix}Intro\n${line}`;
+    const markdown = lines.join("\n");
     const saved = route === "page" ? await captureToPage(page.name, markdown)
       : route === "today" ? await appendToTodayJournal(markdown)
       : await appendToJournalDay(page.name, markdown, async () => true);
     expect(saved).toBe(true);
-    expectReload(`* Earlier\n* Intro\n* ${line}\n`, [["Earlier", []], ["Intro", []], [line, []]]);
+    const body = lines.at(-1) === "```" ? [lines[1], lines.slice(2).join("\n")] : lines.slice(1);
+    const roots = ["Earlier", "Intro", ...body];
+    expectReload(roots.map(raw => `* ${raw}\n`).join(""), roots.map(raw => [raw, []]));
   } finally { graph.free(); }
 });
 
-it("keeps indented stars and literal source in one captured Org block", async () => {
+it("keeps indented stars and literal source in the Org capture's original grouping", async () => {
   const { graph, page, expectReload } = await openDiskPage("pages/Inbox.org", "* Earlier\n");
   const raw = "Intro\n  ** indented\n#+BEGIN_SRC\n** code\n#+END_SRC";
   try {
     expect(await captureToPage(page.name, raw)).toBe(true);
-    expectReload(`* Earlier\n* ${raw}\n`, [["Earlier", []], [raw, []]]);
+    const literal = "#+BEGIN_SRC\n** code\n#+END_SRC";
+    expectReload(`* Earlier\n* Intro\n** ** indented\n* ${literal}\n`,
+      [["Earlier", []], ["Intro", [["** indented", []]]], [literal, []]]);
   } finally { graph.free(); }
 });
 
-it("keeps a captured Org fragment before the source block's children", async () => {
+it("keeps a captured star line and its following child in Org", async () => {
   const { graph, page, expectReload } = await openDiskPage("pages/Inbox.org", "* Earlier\n");
   try {
     expect(await captureToPage(page.name, "- Parent\n** literal stars\n  - Child")).toBe(true);
-    expectReload("* Earlier\n* Parent\n** ** literal stars\n** Child\n",
-      [["Earlier", []], ["Parent", [["** literal stars", []], ["Child", []]]]]);
+    expectReload("* Earlier\n* Parent\n* ** literal stars\n** Child\n",
+      [["Earlier", []], ["Parent", []], ["** literal stars", [["Child", []]]]]);
   } finally { graph.free(); }
-});
-
-it("keeps literal stars and column positions when a Markdown sheet is pasted into Org", async () => {
-  const { graph, page, expectReload } = await openDiskPage(
-    "pages/Clipboard.org", "* Target\n:PROPERTIES:\n:tine.view: grid\n:END:\n**\n*** Old first\n*** Old second\n",
-  );
-  const sourcePath = "pages/Source.md";
-  const { BrowserGraph } = await loadBrowserCore();
-  const source = new BrowserGraph([sourcePath], [bytes("- Source\n  tine.view:: grid\n\t-\n\t\t- First\n\t\t  ** second\n\t\t- Neighbor\n")]);
-  try {
-    const sourcePage: PageDto = JSON.parse(source.get_page_by_path_json(sourcePath)).page;
-    expect(loadRoutedPage(sourcePage)).toBeNull();
-    vi.spyOn(backend(), "writeRich").mockResolvedValue();
-    const selection = {
-      kind: "range", gridId: sourcePage.blocks[0].id, anchor: { row: 0, col: 0 }, focus: { row: 0, col: 1 },
-    } as const;
-    const { text } = sheetSelectionText(selection);
-    await copySheetSelection(selection);
-    expect(splatStructuralSheetSelection({ kind: "cell", gridId: page.blocks[0].id, row: 0, col: 0 }, text))
-      .toMatchObject({ kind: "range", focus: { row: 0, col: 1 } });
-    expect(await flushPage(page.name)).toBe(true);
-    const root = "Target\n:PROPERTIES:\n:tine.view: grid\n:END:";
-    expectReload(`* ${root}\n**\n*** First\n**** ** second\n*** Neighbor\n`,
-      [[root, [["", [["First", [["** second", []]]], ["Neighbor", []]]]]]]);
-  } finally {
-    source.free();
-    graph.free();
-  }
 });

@@ -1,9 +1,8 @@
 import { parserReady } from "./render/parse";
 import { is_bare_tag, tag_token } from "./render/wasm/lsdoc_wasm.js";
 
-/** True while a user-entered prefix can still use the writer's bare spelling.
- * Empty is valid here because a lone `#` opens the tag picker. A trailing `.`
- * can become internal once the user types another character. */
+/** True while the parser can read a bare tag extended from this prefix.
+ * The picker accepts a lone `#` and punctuation that can become internal. */
 export function isBareTagPrefix(value: string): boolean {
   return parserReady() ? is_bare_tag(value, true) : value === "";
 }

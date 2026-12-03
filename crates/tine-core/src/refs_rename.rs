@@ -1134,7 +1134,19 @@ pub(crate) fn og_token_spelling(token: &str, to: &str) -> String {
     } else if token.starts_with("[[") {
         format!("[[{to}]]")
     } else if token.starts_with('#') {
-        tine_text::tag_token(to)
+        let candidate = tine_text::tag_token(to);
+        // The OG query lexer can split an inline tag such as #C++ into a
+        // page reference and a text filter. Check the entire query argument.
+        if candidate.starts_with("#[[")
+            || matches!(
+                tine_query::og::page_name_arguments(&candidate).as_slice(),
+                [(range, name)] if *range == (0..candidate.len()) && name == to
+            )
+        {
+            candidate
+        } else {
+            format!("#[[{to}]]")
+        }
     } else if token.starts_with('"') || to.starts_with(['#', ':', '[', '"']) || to.contains(',') {
         quote_str(to)
     } else {

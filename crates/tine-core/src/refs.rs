@@ -989,6 +989,32 @@ mod rename_site_tests {
         );
     }
 
+    #[test]
+    fn query_tag_rename_preserves_names_beyond_the_querys_bare_grammar() {
+        for name in [
+            "C++",
+            "a|b",
+            "a@b",
+            "a~b",
+            "🚀",
+            "a&b",
+            "a=b",
+            "a%b",
+            "team/foo.bar;baz",
+        ] {
+            assert_eq!(
+                rename(
+                    "- #Old {{query (and #Old [[Other]])}}\n",
+                    false,
+                    "Old",
+                    name
+                ),
+                format!("- #{name} {{{{query (and #[[{name}]] [[Other]])}}}}\n"),
+                "{name}",
+            );
+        }
+    }
+
     /// REG-QS-RENAME-CODE-IN-DEFINITION: code is literal text, so a
     /// `{{tine-query}}` in an inline code span or a fence is no query macro
     /// and a rename leaves it, in a block's text and in a property's value

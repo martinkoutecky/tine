@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 ## [Unreleased]
 
 ### Changed
+- The task filter and supplemental state-board columns list task markers in the same order as native queries (internal REG-TASK-MARKER-ORDER).
 - When a rename is busy, Tine says “the rename did not start. Try again in a moment.” In the app, when unsaved changes stop a rename, Tine says “Save or discard them, then try the rename again.”
 - Fold state when loading blocks and applying templates now follows the same property rules as outline import, including fold rows after a final quote and whitespace around a fold value.
 - Block results from a query expression in a Search tab show the block body, with continuation lines joined and property and planning lines omitted, as in a query block's Search view.
@@ -22,6 +23,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 - The journal filename migration no longer refuses to rename a journal because a same-day file that is not a Markdown or Org file (an image, a .txt file) sits beside it; it follows the duplicate journal days list.
 
 ### Fixed
+- Completing a tag and adding a tag-board column use the same bare-tag rules as the editor parser. Renaming a tag to a name ending in a dot now keeps the dot in query references (internal REG-BARE-TAG-ADMISSION).
 - In a sheet table, pressing a date chip no longer starts a cell selection, and double-clicking a link in a field cell no longer selects the cell or opens its field editor.
 - Modified Backspace in the classic editor follows the platform's delete behavior between paired brackets and quotes. A shortcut bound to a delimiter takes precedence over selection wrapping in both editors, and Ctrl+P/N in an outline block no longer run a command that is bound only to the Up or Down arrow key. Typing `::` in a sheet cell keeps the caret after the colons. The classic editor keeps punctuation literal when editing the raw text of a pasted calculator block.
 - In the CodeMirror editor, a primary mouse press on formatted text whose markup is hidden, such as bold, reveals its source instead of first reaching a pointer handler inside it.

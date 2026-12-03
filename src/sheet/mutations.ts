@@ -2,7 +2,7 @@ import { msg, t } from "../i18n";
 import { blockIsGridView, blockPageReadOnly, blockProperty, blockSubtreeMarkdown, deleteBlock, formatForBlock, insertEmptyChildBlock, insertOutlineChildren, outlineFits, replaceChildOrders, setRaw, pageByName, pageReadOnly, setBlockProperty, undo, withUndoUnit, node as docNode } from "../document";
 import { clipboardWriteRevision, copyRich } from "../clipboard";
 import { captureBinding, bindingCurrent } from "../binding";
-import { SHEET_CELL_HIDE, FORM_MANAGED, hideKeys, joinProps, outlineIntoOrg, splitProps, splitLogbook, parseOutline, type OutlineNode } from "../text";
+import { SHEET_CELL_HIDE, FORM_MANAGED, hideKeys, joinProps, splitProps, splitLogbook, parseOutline, type OutlineNode } from "../text";
 import { visibleBlockExcerpt } from "../render/block";
 import { pushToast } from "../toasts";
 import { serializeColAggregates, serializeColWidths, sheetConfigFromRaw } from "./config";
@@ -10,7 +10,6 @@ import type { AggregateFn } from "./aggregate";
 import { looksLikeDelimitedText, parseDelimitedText, serializeTsv } from "./tsv";
 import type { FieldId } from "./fields";
 import { invalidateMatrixDimensions } from "./matrix";
-import type { Format } from "../types";
 
 export interface SheetPoint {
   row: number;
@@ -701,14 +700,14 @@ function looksIndentedOutline(text: string): boolean {
 // host — so a paste OUTSIDE the grid surface (in a plain block editor) can
 // rebuild an actual subgrid instead of dumping the TSV text. Returns null when
 // the clipboard isn't our structural copy (caller falls through to text paste).
-export function structuralSheetPasteNode(text: string, format: Format): OutlineNode | null {
+export function structuralSheetPasteNode(text: string): OutlineNode | null {
   if (!lastSheetCopy || lastSheetCopy.fingerprint !== text) return null;
   const rows = parseOutline(lastSheetCopy.outlineMd);
   if (!rows.length) return null;
   // A single copied cell pastes as plain text, not a 1×1 "subgrid".
   const cellCount = rows.reduce((sum, row) => sum + row.children.length, 0);
   if (cellCount <= 1) return null;
-  return { raw: "tine.view:: grid", children: format === "org" ? outlineIntoOrg(rows, true) : rows };
+  return { raw: "tine.view:: grid", children: rows };
 }
 
 function cellHasVisibleTextOrChildren(id: string): boolean {
@@ -724,8 +723,7 @@ export function splatStructuralSheetSelection(
   text: string
 ): SheetMutationSelection | null | undefined {
   if (!lastSheetCopy || lastSheetCopy.fingerprint !== text) return undefined;
-  const parsed = parseOutline(lastSheetCopy.outlineMd);
-  const rows = formatForBlock(sel.gridId) === "org" ? outlineIntoOrg(parsed, true) : parsed;
+  const rows = parseOutline(lastSheetCopy.outlineMd);
   if (!rows.length) return null;
   const cellCount = rows.reduce((sum, row) => sum + row.children.length, 0);
   if (cellCount <= 1) return undefined;
@@ -804,8 +802,7 @@ export function pasteTextIntoSheetSelection(sel: SheetMutationSelection, text: s
   }
 
   if (looksIndentedOutline(text)) {
-    const parsed = parseOutline(text);
-    const nodes = formatForBlock(sel.gridId) === "org" ? outlineIntoOrg(parsed) : parsed;
+    const nodes = parseOutline(text);
     if (!nodes.length) return sel;
     const ok = withSheetUndo(sel.gridId, "sheet:paste-outline", () => {
       const id = materializeCell(sel.gridId, anchor.row, anchor.col);

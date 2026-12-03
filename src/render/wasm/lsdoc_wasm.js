@@ -103,29 +103,6 @@ function __tine_raw_canonical_group_field(value) {
 }
 
 /**
- * Pasted file text's preamble and (line, level, raw) blocks.
- * One page-layout read and, for potential Markdown literals in dash bodies,
- * a source-region read. Refused input stays available for inline paste.
- * @param {string} text
- * @param {boolean} is_org
- * @param {string | null} [original]
- * @returns {string | undefined}
- */
-function __tine_raw_clipboard_outline_json(text, is_org, original) {
-    const ptr0 = passStringToWasm0(text, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    const len0 = WASM_VECTOR_LEN;
-    var ptr1 = isLikeNone(original) ? 0 : passStringToWasm0(original, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    var len1 = WASM_VECTOR_LEN;
-    const ret = wasm.clipboard_outline_json(ptr0, len0, is_org, ptr1, len1);
-    let v3;
-    if (ret[0] !== 0) {
-        v3 = getStringFromWasm0(ret[0], ret[1]).slice();
-        wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
-    }
-    return v3;
-}
-
-/**
  * The colour declarations each note `style` keeps in rendered output ("" if
  * none): the export sanitizer's rule, so app and export agree. One call per
  * sanitized fragment: `values` concatenated with their UTF-16 `lengths` in;
@@ -708,25 +685,6 @@ function __tine_raw_ordered_list_glyph(index, depth) {
     } finally {
         wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
     }
-}
-
-/**
- * Split a Markdown-imported raw block where its body would become an Org
- * headline. Frame the title as the writer does and retain each cut line's
- * original stars. No result when the Org reader keeps the body intact.
- * @param {string} raw
- * @returns {string | undefined}
- */
-function __tine_raw_org_import_fragments_json(raw) {
-    const ptr0 = passStringToWasm0(raw, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    const len0 = WASM_VECTOR_LEN;
-    const ret = wasm.org_import_fragments_json(ptr0, len0);
-    let v2;
-    if (ret[0] !== 0) {
-        v2 = getStringFromWasm0(ret[0], ret[1]).slice();
-        wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
-    }
-    return v2;
 }
 
 /**
@@ -1927,7 +1885,6 @@ export const block_may_have_logbook = __tineGuard("block_may_have_logbook", __ti
 export const block_reference_names = __tineGuard("block_reference_names", __tine_raw_block_reference_names);
 export const builtin_macro = __tineGuard("builtin_macro", __tine_raw_builtin_macro);
 export const canonical_group_field = __tineGuard("canonical_group_field", __tine_raw_canonical_group_field);
-export const clipboard_outline_json = __tineGuard("clipboard_outline_json", __tine_raw_clipboard_outline_json);
 export const color_only_styles = __tineGuard("color_only_styles", __tine_raw_color_only_styles);
 export const comment_quote = __tineGuard("comment_quote", __tine_raw_comment_quote);
 export const edit_block_regions_json = __tineGuard("edit_block_regions_json", __tine_raw_edit_block_regions_json);
@@ -1958,7 +1915,6 @@ export const lsdoc_tag = __tineGuard("lsdoc_tag", __tine_raw_lsdoc_tag);
 export const mime_from_path = __tineGuard("mime_from_path", __tine_raw_mime_from_path);
 export const nested_reference_names = __tineGuard("nested_reference_names", __tine_raw_nested_reference_names);
 export const ordered_list_glyph = __tineGuard("ordered_list_glyph", __tine_raw_ordered_list_glyph);
-export const org_import_fragments_json = __tineGuard("org_import_fragments_json", __tine_raw_org_import_fragments_json);
 export const outline_apply_json = __tineGuard("outline_apply_json", __tine_raw_outline_apply_json);
 export const outline_max_depth = __tineGuard("outline_max_depth", __tine_raw_outline_max_depth);
 export const outline_reads_json = __tineGuard("outline_reads_json", __tine_raw_outline_reads_json);

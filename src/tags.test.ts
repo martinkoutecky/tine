@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import * as parser from "./render/parse";
+import { parse_inline_json } from "./render/wasm/lsdoc_wasm.js";
 import { tagRef } from "./tags";
 
 describe("tagRef", () => {
@@ -17,15 +18,21 @@ describe("tagRef", () => {
     expect(tagRef("why?")).toBe("#[[why?]]");
     expect(tagRef("re:search")).toBe("#[[re:search]]");
     expect(tagRef("quo'te")).toBe("#[[quo'te]]");
-    expect(tagRef("br[ack]et")).toBe("#[[br[ack]et]]");
     expect(tagRef("trail.")).toBe("#[[trail.]]"); // trailing delimiter run is stripped bare
     expect(tagRef("trail;")).toBe("#[[trail;]]");
     expect(tagRef("")).toBe("#[[]]");
   });
 
-  it.each(["C++", "a|b", "a~b", "a+b", "🧪"])("uses the native writer's bracket spelling for %s", name => {
-    expect(tagRef(name)).toBe(`#[[${name}]]`);
-  });
+  it.each(["C++", "a|b", "a~b", "a+b", "🧪", "a@b", "a&b", "a=b", "a%b", "team/foo.bar;baz", "Café", "Cafe\u0301", "br[ack]et"])(
+    "uses the inline lexer's bare spelling for %s", name => {
+      const token = tagRef(name);
+      expect(token).toBe(`#${name}`);
+      for (const org of [false, true]) {
+        expect(JSON.parse(parse_inline_json(token, org)))
+          .toMatchObject([{ k: "tag", children: [{ k: "plain", text: name }] }]);
+      }
+    },
+  );
 
   it("can spell a tag while the parser is not ready", () => {
     const readiness = vi.spyOn(parser, "parserReady").mockReturnValue(false);

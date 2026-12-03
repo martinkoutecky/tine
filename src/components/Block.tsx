@@ -2003,7 +2003,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
     // rebuilds an actual subgrid nested here, rather than dumping the flat TSV
     // text (Martin's nit). Only fires when the clipboard is exactly our own
     // sheet copy; anything else falls through to normal paste.
-    const sheetGridNode = structuralSheetPasteNode(text, pageFmt());
+    const sheetGridNode = structuralSheetPasteNode(text);
     if (sheetGridNode) {
       e.preventDefault();
       insertPastedOutline([sheetGridNode], "sheet-outline-paste", true);

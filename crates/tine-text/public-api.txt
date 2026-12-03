@@ -74,7 +74,6 @@ pub fn tine_text::Layout::offset(&self, usize) -> usize
 pub fn tine_text::Layout::payload(&self, usize) -> core::ops::range::Range<usize>
 pub fn tine_text::Layout::preamble_only(&str, tine_text::Format) -> Self
 pub fn tine_text::Layout::read(&str, &str, tine_text::Format) -> core::result::Result<Self, tine_text::Refusal>
-pub fn tine_text::Layout::read_clipboard(&str, tine_text::Format, fn(&str) -> alloc::vec::Vec<core::ops::range::Range<usize>>) -> core::result::Result<Self, tine_text::Refusal>
 pub fn tine_text::Layout::read_end(&self) -> usize
 pub fn tine_text::Layout::read_lines(&self) -> usize
 pub fn tine_text::Layout::removed(&self, usize) -> usize

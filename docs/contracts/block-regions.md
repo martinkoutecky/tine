@@ -192,23 +192,19 @@ read subscribers refresh their current query when the answer arrives. Failed
 reads cache nothing. Intentional difference from OG `6e7afa8eb`
 `handler/editor.cljs:2211-2226`: OG starts values only after choosing a property
 name. Org drawers retain OG's absence of a value trigger.
-Clipboard imports take block boundaries and continuation text from the file reader. Foreign
-Markdown markers become list headers where that reader accepts them. The block parser's literal
-ranges protect plain paragraph breaks. In a Markdown dash body, a multiline literal loses only
-the indent its lines share, capped at the body's layout column. Clipboard projection reads one
-layout and may read literal regions once when a dash body can contain a literal.
-For Markdown imported into Org, the Org outline reader identifies any continuation that would
-become a headline on save. The import keeps those stars in the title of a separate block. It
-places that block before existing children to preserve source order. In a structural sheet copy
-that block goes under the original cell, preserving column positions.
-Board column admission and incomplete tag completion use the tag writer's bare characters.
-An unfinished name can be empty or end in a dot while the user is still typing.
-Retained outside this door, pending native doors: the Org drawer extents used when
-a page-property removal empties a drawer (`text/properties.ts` `pagePartsWithProperty`), the copy
-projection (`clipboard.ts` `outlineToHtml` cannot see a fence that follows a bullet marker), and the
-leading-ATX/list-marker grammar of a bare list-prefix line (`format.ts` `trimBlockTrailingSpace`).
-The empty-card separator fix is included. Copy projection preserves a final raw newline, including
-the seven manager-approved corpus exceptions.
+The task filter and supplemental state columns use the task vocabulary order from
+tine-text. Its closed-marker set also supplies the query, carry and checkbox readers.
+The tag writer and board admission use the inline parser to check whether the
+entire spelling reads as one bare name. Incomplete tag completion uses the same
+lexer with an extra name character so empty input and trailing dots or semicolons
+can remain in the query. A tag argument in an OG query rename uses brackets
+when the query parser would split the inline spelling into multiple tokens.
+Retained outside this door, pending native doors: the Org drawer extents used when a page-property
+removal empties a drawer (`text/properties.ts` `pagePartsWithProperty`), the outline/bullet grammar of
+pasted and copied outlines (`outline.ts`, `clipboard.ts` `outlineToHtml` cannot see a fence that
+follows a bullet marker), and the leading-ATX/list-marker grammar of a bare list-prefix line
+(`format.ts` `trimBlockTrailingSpace`). The empty-card separator fix is included. Copy projection
+preserves a final raw newline, including the seven manager-approved corpus exceptions.
 
 Display-math Enter state excludes parser-owned trailing whitespace when deciding
 whether a closing delimiter is interior to a literal range (#862). Completed

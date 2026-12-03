@@ -143,7 +143,7 @@ export function cm6Clipboard(ctx: ClipboardContext) {
       return true;
     }
     if (slot && text !== "" && normalizeClipboardText(text) !== normalizeClipboardText(slot.text)) clearClipboardPayload();
-    const grid = structuralSheetPasteNode(text, ctx.format);
+    const grid = structuralSheetPasteNode(text);
     if (grid) { insertOutline(v, [grid], "sheet-outline-paste", true); return true; }
     const structured = syntaxSensitive ? null : structuredHtmlPaste(html, text, ctx.format);
     if (structured) {

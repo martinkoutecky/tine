@@ -60,14 +60,9 @@ function outlineLiteralScanners(source: string): string[] {
 }
 
 describe("OG-P11B one parser door", () => {
-  it("I-12: clipboard outlines read file blocks and use parser-owned literal ranges", () => {
+  it("I-12: outline literals belong to render/parse.ts blockRegions, never a fence/src recognizer", () => {
     const source = readFileSync("src/text/outline.ts", "utf8");
-    expect(source).toContain("parseUntitledWithRegions(framed, format)");
-    expect(source).toContain("regions.literals");
-    expect(source).toContain("readClipboardPage(source, format,");
-    const wasm = readFileSync("crates/lsdoc-wasm/src/lib.rs", "utf8");
-    expect(wasm).toContain("tine_text::Layout::read_clipboard(text, format,");
-    expect(wasm).toContain("block_regions::parse_document(source, false)");
+    expect(source).toContain("blockRegions(normalized, format).literals");
     expect(outlineLiteralScanners(source)).toEqual([]);
   });
   it("detects planted fence and src recognition in outline paste", () => {

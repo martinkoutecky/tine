@@ -16,3 +16,8 @@ it("the bundled Guide explains reference search in property values from template
   expect(guide).toContain("A pick inside a closed reference replaces through the closing brackets or parentheses when only plain text follows the caret inside it.");
   expect(guide).toContain("the pick finishes at the caret and keeps the following text");
 });
+
+it("the bundled Guide shows which names a tag-board column accepts", () => {
+  const guide = readFileSync("crates/tine-guide/src/templates/sheets.md", "utf8");
+  expect(guide).toContain("one bare tag in a block, including `C++` and emoji");
+});

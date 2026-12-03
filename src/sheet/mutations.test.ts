@@ -305,7 +305,7 @@ describe("sheet structural mutations", () => {
     expect(pageToDto("Sheet")).toEqual(before);
   });
 
-  it("pastes indented text without headers as one paragraph under the anchor cell", () => {
+  it("pastes indented text as nested blocks under the anchor cell", () => {
     const gridId = loadGrid();
     const before = pageToDto("Sheet");
 
@@ -314,23 +314,12 @@ describe("sheet structural mutations", () => {
     expect(next).toEqual({ kind: "cell", gridId, row: 0, col: 0 });
     const anchor = cellId(gridId, 0, 0)!;
     const child = doc.byId[anchor].children[0];
-    expect(doc.byId[anchor].children).toHaveLength(1);
-    expect(doc.byId[child].raw).toBe("parent\n  child");
-    expect(doc.byId[child].children).toEqual([]);
+    expect(doc.byId[child].raw).toBe("parent");
+    expect(doc.byId[doc.byId[child].children[0]].raw).toBe("child");
+    expect(blockSubtreeMarkdown(anchor, 0, true)).toContain("\t- child");
 
     undo();
     expect(pageToDto("Sheet")).toEqual(before);
-  });
-
-  it("keeps a continuation with its outline header in a sheet paste", () => {
-    const gridId = loadGrid();
-    const cell = { kind: "cell", gridId, row: 0, col: 0 } as const;
-    expect(pasteTextIntoSheetSelection(cell, "- Parent\nDetails\n  - Child")).toEqual(cell);
-    const anchor = cellId(gridId, 0, 0)!;
-    const [parent] = doc.byId[anchor].children;
-    expect(doc.byId[anchor].children).toHaveLength(1);
-    expect(doc.byId[parent].raw).toBe("Parent\nDetails");
-    expect(doc.byId[parent].children.map(id => doc.byId[id].raw)).toEqual(["Child"]);
   });
 
   it("copies a grid structurally and splats it into the selected target grid", async () => {
@@ -386,7 +375,7 @@ describe("sheet structural mutations", () => {
     const copied = { kind: "range", gridId: "src", anchor: { row: 0, col: 0 }, focus: { row: 1, col: 1 } } as const;
     const { text } = sheetSelectionText(copied);
     await copySheetSelection(copied);
-    const copiedOutline = structuralSheetPasteNode(text, "md");
+    const copiedOutline = structuralSheetPasteNode(text);
     expect(copiedOutline).not.toBeNull();
     expect(outlineDepth([copiedOutline!])).toBeGreaterThan(outlineMaxDepth() - 4);
     const before = pageToDto("Sheet");
@@ -640,20 +629,20 @@ describe("sheet structural mutations", () => {
     const { text } = sheetSelectionText(sel);
     await copySheetSelection(sel);
 
-    const node = structuralSheetPasteNode(text, "md");
+    const node = structuralSheetPasteNode(text);
     expect(node).not.toBeNull();
     expect(node!.raw).toBe("tine.view:: grid");
     expect(node!.children).toHaveLength(2); // one node per copied row
     expect(node!.children[0].children.map((c) => c.raw.split("\n")[0])).toEqual(["A", "B"]);
 
     // Not our clipboard → caller falls through to normal text paste.
-    expect(structuralSheetPasteNode("unrelated\ttext", "md")).toBeNull();
+    expect(structuralSheetPasteNode("unrelated\ttext")).toBeNull();
 
     // A single copied cell pastes as plain text, never a 1×1 "subgrid".
     const one = { kind: "cell", gridId: "src", row: 0, col: 0 } as const;
     const { text: oneText } = sheetSelectionText(one);
     await copySheetSelection(one);
-    expect(structuralSheetPasteNode(oneText, "md")).toBeNull();
+    expect(structuralSheetPasteNode(oneText)).toBeNull();
   });
 
   it("deleteRows / deleteColumns remove full lines in one undo unit", () => {

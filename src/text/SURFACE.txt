@@ -52,7 +52,6 @@ nextMarker
 offsetInLiteral
 openingSegments
 outlineDepth
-outlineIntoOrg  # why: preserves literal text in Markdown imports into Org; batch-crate-wdocument-4a
 outlineMaxDepth
 pageHeaderBadLine
 pagePartsWithProperty

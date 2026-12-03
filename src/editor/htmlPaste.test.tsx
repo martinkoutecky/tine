@@ -62,12 +62,12 @@ describe("structuredHtmlOutline", () => {
       "<blockquote><p>Quoted</p></blockquote>",
       "<pre><code>const x = 1;</code></pre>",
     ].join(""), "Heading\nA link and note.\nQuoted\nconst x = 1;");
-    expect(outline?.map((node) => node.raw)).toEqual([[
+    expect(outline?.map((node) => node.raw)).toEqual([
       "## Heading",
       "A [link](https://example.com/x) and _note_.",
       "> Quoted",
       "```\nconst x = 1;\n```",
-    ].join("\n\n")]);
+    ]);
   });
 
   it("converts a rendered table to one GFM table block", () => {

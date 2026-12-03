@@ -19,7 +19,6 @@ import { WASM_B64, LSDOC_TAG } from "./wasm/lsdoc_wasm_bytes";
 import type { Block, MacroInline, Inline } from "./ast";
 import { ParseRetention } from "./parseRetention";
 import { base64ToBytes } from "./wasmBytes";
-import { clipboard_outline_json, org_import_fragments_json } from "./wasm/lsdoc_wasm.js";
 
 // `ready` is a Solid signal so components (AstBody) reactively render once the
 // parser is loaded. In the normal flow init is awaited before mount, so it's
@@ -200,25 +199,6 @@ export function parseBlock(text: string, isOrg: boolean, untitled = false): Bloc
 export function blockRegions(raw: string, format: "md" | "org" = "md"): BlockRegions {
   if (!parserReady()) throw new Error("Structural edit refused: parser is not ready");
   return regionCache.get(parseBlock(raw, format === "org"))!;
-}
-
-/** Untitled text's nodes and source regions from the same cached parse. */
-export function parseUntitledWithRegions(raw: string, format: "md" | "org") {
-  const blocks = parseBlock(raw, format === "org", true);
-  return { blocks, regions: regionCache.get(blocks)! };
-}
-/** The native file layout's preamble and (line, level, block text) rows.
- * The LF layout may have foreign list markers converted at equal byte width. */
-export function readClipboardPage(layout: string, format: "md" | "org", original?: string): [string | null, [number, number, string][]] | null {
-  if (!parserReady()) throw new Error("Structural edit refused: parser is not ready");
-  const json = clipboard_outline_json(layout, format === "org", original);
-  return json === undefined ? null : JSON.parse(json);
-}
-/** Where one raw Markdown import would introduce Org headlines on disk.
- * The first fragment retains its title and the later fragments retain their stars. */
-export function orgImportFragments(raw: string): string[] | undefined {
-  const json = org_import_fragments_json(raw);
-  return json === undefined ? undefined : JSON.parse(json);
 }
 /** What removing these blocks does to block references (`tine_outline::removal_refs`,
  * shared with `tine delete`): the persisted `id::`s removed, and how many of their

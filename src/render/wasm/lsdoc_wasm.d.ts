@@ -35,13 +35,6 @@ export function builtin_macro(name: string): string;
 export function canonical_group_field(value: string): string | undefined;
 
 /**
- * Pasted file text's preamble and (line, level, raw) blocks.
- * One page-layout read and, for potential Markdown literals in dash bodies,
- * a source-region read. Refused input stays available for inline paste.
- */
-export function clipboard_outline_json(text: string, is_org: boolean, original?: string | null): string | undefined;
-
-/**
  * The colour declarations each note `style` keeps in rendered output ("" if
  * none): the export sanitizer's rule, so app and export agree. One call per
  * sanitized fragment: `values` concatenated with their UTF-16 `lengths` in;
@@ -201,13 +194,6 @@ export function nested_reference_names(content: string): string[];
  * Ordered-list label without surface punctuation; O(label bytes), no parse/I/O.
  */
 export function ordered_list_glyph(index: number, depth: number): string;
-
-/**
- * Split a Markdown-imported raw block where its body would become an Org
- * headline. Frame the title as the writer does and retain each cut line's
- * original stars. No result when the Org reader keeps the body intact.
- */
-export function org_import_fragments_json(raw: string): string | undefined;
 
 /**
  * Run one outline-kernel verb (`outline::apply`). `request` is
@@ -436,7 +422,6 @@ export interface InitOutput {
     readonly block_reference_names: (a: number, b: number, c: number) => [number, number];
     readonly builtin_macro: (a: number, b: number) => [number, number];
     readonly canonical_group_field: (a: number, b: number) => [number, number];
-    readonly clipboard_outline_json: (a: number, b: number, c: number, d: number, e: number) => [number, number];
     readonly color_only_styles: (a: number, b: number, c: number, d: number, e: number, f: number, g: any) => [number, number];
     readonly comment_quote: (a: number, b: number) => [number, number, number, number];
     readonly edit_block_regions_json: (a: number, b: number, c: number, d: any, e: any) => [number, number, number, number];
@@ -467,7 +452,6 @@ export interface InitOutput {
     readonly mime_from_path: (a: number, b: number) => [number, number];
     readonly nested_reference_names: (a: number, b: number) => [number, number];
     readonly ordered_list_glyph: (a: number, b: number) => [number, number];
-    readonly org_import_fragments_json: (a: number, b: number) => [number, number];
     readonly outline_apply_json: (a: number, b: number) => [number, number, number, number];
     readonly outline_max_depth: () => number;
     readonly outline_reads_json: (a: number, b: number) => [number, number, number, number];

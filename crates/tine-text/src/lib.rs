@@ -38,13 +38,20 @@ pub const MARKERS: &[&str] = &[
 /// Finished task markers omitted from the open-tasks query and carry-over.
 pub const DONE_MARKERS: &[&str] = &["DONE", "CANCELED", "CANCELLED"];
 
-/// Whether a tag name can use the preferred bare spelling. An unfinished
-/// name may be empty or end in a dot. O(name bytes), no parse or allocation.
+/// Whether the inline lexer reads the spelling as one literal tag name.
+/// For an unfinished name, a final ordinary character probes whether the
+/// current tail can be internal punctuation. O(name bytes).
 pub fn is_bare_tag(name: &str, prefix: bool) -> bool {
-    (prefix || (!name.is_empty() && !name.ends_with('.')))
-        && name
-            .chars()
-            .all(|c| c.is_alphanumeric() || matches!(c, '-' | '_' | '/' | '.'))
+    let mut source = format!("#{name}");
+    if prefix {
+        source.push('x');
+    }
+    use lsdoc::ast::Inline;
+    matches!(
+        bound::parse_inline_bounded(&source, "md").as_deref(),
+        Some([Inline::Tag { children, .. }])
+            if matches!(children.as_slice(), [Inline::Plain { text, .. }] if text == &source[1..])
+    )
 }
 
 /// Preferred spelling of an inserted tag. The rename writer additionally
@@ -131,28 +138,6 @@ struct Line {
     at: usize,
 }
 
-fn common_prefix(left: &[u8], right: &[u8]) -> usize {
-    left.iter().zip(right).take_while(|(a, b)| a == b).count()
-}
-
-fn shared_indent<'a>(text: &'a [u8], lines: &[Line], end: usize, cap: usize) -> &'a [u8] {
-    let mut shared: Option<&[u8]> = None;
-    for line in lines.iter().take_while(|line| line.start < end) {
-        let bytes = &text[line.start..line.text_end];
-        let indent = removed_indent(bytes, usize::MAX);
-        if indent == bytes.len() {
-            continue;
-        }
-        let indent = &bytes[..indent.min(cap)];
-        shared =
-            Some(&indent[..shared.map_or(indent.len(), |prefix| common_prefix(prefix, indent))]);
-        if shared == Some(&[]) {
-            break;
-        }
-    }
-    shared.unwrap_or_default()
-}
-
 /// The physical layer of one page file without its text.
 #[derive(Clone, Debug)]
 pub struct Layout {
@@ -170,30 +155,6 @@ impl Layout {
         let events =
             bound::parse_outline_bounded(lf, format == Format::Org).ok_or(Refusal::Unowned)?;
         Self::outlined(text, lf, format, &events)
-    }
-
-    /// Read LF clipboard text with the native header and continuation rules.
-    /// Where a dash body owns a multiline literal, only a physical indent
-    /// shared by its lines is layout. The literal reader supplies source
-    /// ranges in order when the clipboard can contain a dedented literal.
-    pub fn read_clipboard(
-        text: &str,
-        format: Format,
-        literal_ranges: fn(&str) -> Vec<Range<usize>>,
-    ) -> Result<Self, Refusal> {
-        let mut layout = Self::read(text, text, format)?;
-        if layout
-            .slots
-            .iter()
-            .enumerate()
-            .any(|(i, slot)| slot.dedent > 0 && layout.block(i).len() > 1)
-        {
-            let literals = literal_ranges(text);
-            if !literals.is_empty() {
-                layout.retain_literal_indent(text, &literals);
-            }
-        }
-        Ok(layout)
     }
 
     /// The page of `text` from lsdoc's outline `events` of its LF form `lf`.
@@ -315,42 +276,6 @@ impl Layout {
             }
             line.at = at;
             at += line.text_end - line.layout_end + 1;
-        }
-    }
-
-    fn retain_literal_indent(&mut self, text: &str, literals: &[Range<usize>]) {
-        let mut slots = self.slots.iter().peekable();
-        let mut literals = literals.iter().peekable();
-        let (mut dedent, mut restored) = (0, 0);
-        let (mut literal_end, mut literal_indent) = (0, &[][..]);
-        let text = text.as_bytes();
-        for i in 0..self.tail {
-            let header = slots.next_if(|s| s.line == i);
-            if let Some(slot) = header {
-                (dedent, restored) = (slot.dedent, 0);
-                literal_end = 0;
-            }
-            while let Some(range) = literals.next_if(|r| r.start < self.lines[i].end) {
-                if range.start < literal_end || dedent == 0 {
-                    continue;
-                }
-                let end = slots.peek().map_or(self.tail, |next| next.line);
-                literal_end = range.end;
-                literal_indent = shared_indent(
-                    text,
-                    &self.lines[i + usize::from(header.is_some())..end],
-                    literal_end,
-                    dedent,
-                );
-            }
-            let line = &mut self.lines[i];
-            line.at += restored;
-            if header.is_none() && line.start < literal_end {
-                let bytes = &text[line.start..line.text_end];
-                let layout_end = line.start + common_prefix(bytes, literal_indent);
-                restored += line.layout_end - layout_end;
-                line.layout_end = layout_end;
-            }
         }
     }
 

@@ -10,10 +10,9 @@ it("the parser-only and browser core builds agree on the shared parser fixtures"
   expect(loadBrowserCore()).toBe(loaded);
   const [core] = await Promise.all([loaded, initParser()]);
   expect(core.BrowserGraph).toBeTypeOf("function");
-  const { clipboard_outline_json, is_bare_tag, org_import_fragments_json, ...sharedParser } = parser;
-  for (const clipboardOrEditorExport of [clipboard_outline_json, is_bare_tag, org_import_fragments_json]) {
-    expect(clipboardOrEditorExport).toBeTypeOf("function");
-  }
+  const { is_bare_tag, tag_token, ...sharedParser } = parser;
+  expect(is_bare_tag).toBeTypeOf("function");
+  expect(tag_token).toBeTypeOf("function");
   expect(Object.keys(sharedParser).sort()).toEqual(Object.keys(core).filter((name) => name !== "BrowserGraph").sort());
 
   for (const { raw, format } of blocks) {
