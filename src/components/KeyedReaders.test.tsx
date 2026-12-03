@@ -43,7 +43,7 @@ it.each(["inline reference", "block embed", "favorite block"])("%s refreshes its
   const root = document.createElement("div"); document.body.append(root);
   dispose = render(() => reader === "inline reference" ? <InlineText text={`((${id}))`} />
     : reader === "block embed" ? <EmbedMacro body={`embed ((${id}))`} />
-    : <SidebarFavorites isActive={() => false} targetName={name => name} open={() => {}} />, root);
+    : <SidebarFavorites isActive={() => false} open={() => {}} />, root);
   await vi.waitFor(() => expect(root.textContent).toContain(text));
   read.mockClear();
   publish({ pages: ["unrelated"], blocks: ["unrelated"] });

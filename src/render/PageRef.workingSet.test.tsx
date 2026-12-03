@@ -5,7 +5,7 @@ import { backend } from "../backend";
 import { ensurePageLoaded, pageByName, resetStore, setPageProperty } from "../document";
 import * as icons from "../pageIconBatch";
 import { PageRef } from "./inline";
-import { installPageIndex, linkTarget, patchPageIndex, resetPageIndex } from "../pageIndex";
+import { linkTarget, patchPageIndex, refreshPageIndex, resetPageIndex } from "../pageIndex";
 import { current } from "../navigation";
 import type { PageInventoryEntry } from "../types";
 
@@ -22,8 +22,8 @@ it("updates a mounted alternate-date link after the canonical day's alias owner 
     { key: "alpha", name: "Alpha", is_journal: false, day: null, target: { kind: "absent", id: "pages/Alpha.md" } },
     { key: "beta", name: "Beta", is_journal: false, day: null, target: { kind: "existing", id: "pages/Beta.md", others: [] } },
   ] });
-  installPageIndex();
-  await vi.waitFor(() => expect(linkTarget("2026-10-23").name).toBe("Alpha"));
+  await refreshPageIndex();
+  expect(linkTarget("2026-10-23").name).toBe("Alpha");
   const root = document.createElement("div");
   document.body.append(root);
   const dispose = render(() => <PageRef name="2026-10-23" />, root);
@@ -34,7 +34,7 @@ it("updates a mounted alternate-date link after the canonical day's alias owner 
     expect(anchor.hasAttribute("data-missing-page")).toBe(false);
     current().openPageTarget({ name: "Before", pageKind: "page" });
     anchor.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
-    expect(current().route()).toMatchObject({ kind: "page", name: "2026-10-23", pageKind: "journal" });
+    expect(current().route()).toMatchObject({ kind: "page", name: "2026-10-23", pageKind: "page" });
   } finally {
     dispose();
     resetPageIndex();

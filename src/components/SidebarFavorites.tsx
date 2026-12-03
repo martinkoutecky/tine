@@ -57,12 +57,10 @@ function startDrag(from: number, event: PointerEvent) {
     { touchHold: true });
 }
 
-/** The favorites tree. `targetName` is used only for the active highlight;
- *  `open` receives the favorite's stored name. Click opens, shift-click opens
+/** The favorites tree. Click opens, shift-click opens
  *  in the right sidebar, middle-click opens a new tab. */
 export function SidebarFavorites(props: {
-  isActive: (name: string) => boolean;
-  targetName: (name: string, kind: PageKind) => string;
+  isActive: (name: string, kind: PageKind) => boolean;
   open: (name: string, kind: PageKind, where: Exclude<Where, "tab"> | "context", point?: { x: number; y: number }) => void;
   onActiveNavigationComplete?: () => void;
 }): JSX.Element {
@@ -116,7 +114,7 @@ export function SidebarFavorites(props: {
             else openAt(route, where);
           };
           return (
-            <div class="nav-page" data-row-index={i()} classList={{ active: name !== null && props.isActive(props.targetName(name, kind)), ...rowClass() }}
+            <div class="nav-page" data-row-index={i()} classList={{ active: name !== null && props.isActive(name, kind), ...rowClass() }}
               style={style()}
               onPointerDown={(e) => startDrag(i(), e)}
               onMouseDown={linkMouseDown}

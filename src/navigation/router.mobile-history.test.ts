@@ -33,6 +33,7 @@ function installBrowserShim(userAgent: string) {
 
 async function loadRouter() {
   vi.resetModules();
+  await (await import("../render/parse")).initParser();
   return await import("./router");
 }
 

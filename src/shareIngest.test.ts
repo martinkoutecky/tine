@@ -148,16 +148,21 @@ it("after an Android share, opens its journal and reveals the last captured bloc
   } finally { mainPaneRouter.setScrollerElement(null); scroller.remove(); }
 });
 
-it.each([true, false])("share navigation respects tab reuse = %s", async (reuse) => {
+it.each([
+  { reuse: true, exact: true, focusesJournal: true },
+  { reuse: false, exact: true, focusesJournal: false },
+  { reuse: true, exact: false, focusesJournal: false },
+])("share navigation with tab reuse $reuse and a known path $exact", async ({ reuse, exact, focusesJournal }) => {
   setNavReuseTabs(reuse);
-  mainPaneRouter.openPageTarget({ name: day(), pageKind: "journal" });
+  const path = `journals/${day()}.md`;
+  mainPaneRouter.openPageTarget({ name: day(), pageKind: "journal", ...(exact ? { path } : {}) });
   const journalTab = mainPaneRouter.activeId();
   mainPaneRouter.openInNewTab({ kind: "page", name: "Other", pageKind: "page" }, true);
   const sourceTab = mainPaneRouter.activeId();
   share("a", "navigate normally");
   await ingestShares();
-  expect(currentRouter().route()).toMatchObject({ kind: "page", name: day(), pageKind: "journal" });
-  expect(mainPaneRouter.activeId()).toBe(reuse ? journalTab : sourceTab);
+  expect(currentRouter().route()).toMatchObject({ kind: "page", name: day(), pageKind: "journal", path });
+  expect(mainPaneRouter.activeId()).toBe(focusesJournal ? journalTab : sourceTab);
   setNavReuseTabs(true);
 });
 

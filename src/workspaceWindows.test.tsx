@@ -46,9 +46,21 @@ import {
 import { closePane, layoutPaneIds, layoutRoot, layoutWindowIds, resetPaneLayoutToSingle } from "./navigation/panes";
 import { installWorkspaceWindowSession } from "./session";
 import { MAIN_WINDOW_ID, MAX_WORKSPACE_WINDOWS, mainWindow, setActiveWindowId, windowById, windowIds } from "./windowRealm";
-import { editingId, startEditing } from "./editorController";
+import { editingId, endEdit, startEditing } from "./editorController";
 import { setToasts, toasts } from "./toasts";
 import { interfaceZoom, zoomIn, zoomReset } from "./zoom";
+import { backend } from "./backend";
+import { ContextMenu } from "./components/ContextMenu";
+import { closeContextMenu } from "./ui";
+import { paneRouter } from "./navigation/panes";
+import { refreshPageIndex, resetPageIndex } from "./pageIndex";
+import { PageRef } from "./render/inline";
+import { PageView } from "./components/Page";
+import { PaneContext } from "./paneContext";
+import { loadBrowserCore } from "./browserCore";
+import { flushPage, resetStore } from "./document";
+import { bindTestHost } from "./document/host/wiring.test.support";
+import type { PageRead } from "./types";
 
 type Realm = Window & typeof globalThis;
 const frames: HTMLIFrameElement[] = [];
@@ -77,10 +89,65 @@ beforeEach(() => {
   cleanups.push(installWorkspaceWindows(installWorkspaceWindowSession));
 });
 afterEach(() => {
+  closeContextMenu();
+  resetPageIndex();
   resetWorkspaceWindowsForTest();
   while (cleanups.length) cleanups.pop()!();
   for (const frame of frames.splice(0)) frame.remove();
   vi.restoreAllMocks();
+});
+
+it("opens a journal-owned link menu target in a new window with journal kind", async () => {
+  const name = "Launch Day";
+  const path = "journals/Launch Day.md";
+  const { BrowserGraph } = await loadBrowserCore();
+  const graph = new BrowserGraph([path], [new TextEncoder().encode("- Journal to edit")], '{"editable":true}');
+  vi.spyOn(backend(), "pageInventory").mockResolvedValue({ ...JSON.parse(graph.page_inventory_json()), rev: "1" });
+  const read = vi.spyOn(backend(), "getPage").mockImplementation(async (written, kind) =>
+    JSON.parse(graph.get_page_json(written, kind === "journal")) as PageRead | null);
+  vi.spyOn(backend(), "getBacklinks").mockResolvedValue([]);
+  vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue([]);
+  await refreshPageIndex();
+  cleanups.push(installWorkspaceWindowShell((id, mount) => {
+    const paneId = layoutPaneIds(layoutRoot(id))[0];
+    return render(() => <PaneContext.Provider value={{ paneId, router: paneRouter(paneId) }}>
+      <PageView />
+    </PaneContext.Provider>, mount);
+  }));
+  const host = document.body.appendChild(document.createElement("div"));
+  const dispose = render(() => <><PageRef name={name} /><ContextMenu /></>, host);
+  try {
+    host.querySelector("a")!.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2 }));
+    document.querySelector<HTMLButtonElement>('[data-page-action-id="open-new-window"]')!.click();
+    const popup = await vi.waitFor(() => {
+      const id = layoutWindowIds().find(id => id !== MAIN_WINDOW_ID)!;
+      const popup = windowById(id);
+      expect(read).toHaveBeenCalledWith(name, "journal");
+      expect(popup?.document.querySelector(".block-content")?.textContent).toContain("Journal to edit");
+      return popup!;
+    });
+    await bindTestHost();
+    const submit = vi.spyOn(backend(), "pageSubmit");
+    const block = popup.document.querySelector<HTMLElement>(".ls-block[data-block-id]")!;
+    startEditing(block.dataset.blockId!, 0);
+    const editor = await vi.waitFor(() => {
+      const editor = maybeEditorIn(popup.document);
+      expect(editor).not.toBeNull();
+      return editor!;
+    });
+    editor.input("Journal edited in a new window");
+    editor.reportBlur();
+    expect(await flushPage(name)).toBe(true);
+    expect(submit.mock.calls.map(([, , key, dto]) => [key, dto.kind, dto.blocks[0]?.raw]))
+      .toEqual([[path, "journal", "Journal edited in a new window"]]);
+  } finally {
+    endEdit("graph-switch");
+    resetWorkspaceWindowsForTest();
+    resetStore();
+    dispose();
+    host.remove();
+    graph.free();
+  }
 });
 
 const page = (name: string) => ({ kind: "page" as const, name, pageKind: "page" as const });

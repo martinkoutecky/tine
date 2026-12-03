@@ -15,7 +15,8 @@ import { switchGraph, createNewGraph, loadGraphPath, authorizeGraphAccess, type 
 import { reportGraphOpenFailure } from "../graphOpenFailure";
 import { backend } from "../backend";
 import { graphOwner, ownedWhen, readOwned, writeOwned } from "../owned";
-import { allPageNames, routeDestination, writtenLinkTarget } from "../pageIndex";
+import { allPageNames, entryPageKind } from "../pageIndex";
+import { pageIdentityKey } from "../pageIdentity";
 import { SidebarTitle } from "./SidebarTitle";
 import { NamespaceTree } from "./Namespace";
 import { SidebarFavorites } from "./SidebarFavorites";
@@ -53,8 +54,7 @@ export function Sidebar(props: {
   const [showNs, setShowNs] = createSignal(false);
 
   // `path` disambiguates nested pages that share a basename (#21 Phase 2). It's
-  // optional: favorites / recent are keyed by name only, so they match on name
-  // regardless of which file-path variant is currently routed.
+  // optional for Recent rows that carry only a name.
   const isActive = (name: string, path?: string) => {
     const r = currentRouter().route();
     return (
@@ -115,7 +115,7 @@ export function Sidebar(props: {
               classList={{ active: (() => { const r = currentRouter().route(); return r.kind === "page" && isHomeRouteName(r.name, home()); })() }}
               onClick={() => { goHome(); props.onActiveNavigationComplete?.(); }}
               onMouseDown={linkMouseDown}
-              onAuxClick={(e) => linkAuxClick(e, () => open(writtenLinkTarget(home()), "background"))}
+              onAuxClick={(e) => linkAuxClick(e, () => open({ name: home(), pageKind: "page" }, "background"))}
             >
               <HomeIcon />
               <span>{home()}</span>
@@ -140,12 +140,13 @@ export function Sidebar(props: {
             <Show when={favoritesSectionExpanded()}>
               <SidebarFavorites
                 onActiveNavigationComplete={props.onActiveNavigationComplete}
-                isActive={(name) => isActive(name)}
-                targetName={(name, kind) => routeDestination(name, kind)?.name ?? name}
+                isActive={(name, pageKind) => {
+                  const r = currentRouter().route();
+                  return r.kind === "page" && pageIdentityKey(r.name) === pageIdentityKey(name) && r.pageKind === entryPageKind({ name, pageKind });
+                }}
                 open={(name, kind, where, point) => {
                   if (where === "context") {
-                    const destination = routeDestination(name, kind) ?? { name, kind };
-                    openPageContextMenu(point?.x ?? 0, point?.y ?? 0, destination.name, destination.kind);
+                    openPageContextMenu(point?.x ?? 0, point?.y ?? 0, name, entryPageKind({ name, pageKind: kind }));
                     return;
                   }
                   open({ name, pageKind: kind }, where);

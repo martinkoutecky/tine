@@ -11,10 +11,15 @@ import {
   localDayKey,
   localDateFromDayKey,
   localDayRolloverDelay,
+  parseJournalDayIn,
   type JournalDateParts,
 } from "./journal";
 
 const isJournalTitle = (name: string): boolean => parseJournalTitle(name) !== null;
+
+it("receives the written journal day key from the configured Rust parser", () => {
+  expect(parseJournalDayIn("2026-11-02", "yyyy-dd-MM", "yyyy-MM-dd")?.key).toBe(20260211);
+});
 
 it("inverts a valid journal day key in years below 100", () => {
   const day = localDateFromDayKey(10102);

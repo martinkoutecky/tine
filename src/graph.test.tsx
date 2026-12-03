@@ -182,7 +182,6 @@ async function loadHarness(
   vi.doMock("./pageIndex", () => ({
     resetPageIndex,
     linkTarget: (name: string) => ({ name, kind: "page" }),
-    writtenLinkTarget: (name: string) => ({ name, pageKind: "page" }),
   }));
   vi.doMock("./lsShim", () => ({ CUSTOM_CSS_STYLE_ID: "test-css", ensureLsShimStyle: vi.fn() }));
   vi.doMock("./themeGallery", () => ({ ensureThemeStyle: vi.fn() }));

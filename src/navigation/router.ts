@@ -9,7 +9,8 @@ import { revealCommentMarginFor } from "../commentMargin";
 
 import { createMemo, createRoot, createSignal, type Accessor } from "solid-js";
 import { pushRecent } from "../ui";
-import { ownerPath, resolvedTarget, routeDestination } from "../pageIndex";
+import { entryPageKind, ownerPath, ownFilePath, resolvedTarget } from "../pageIndex";
+import { GUIDE_DISPLAY_PREFIX, isGuidePageName } from "../pageIdentity";
 import { highlightPageLabel } from "../pdf";
 import { resolveBlockRef, settleBlockRef, expandAncestors, extendFeedForScroll } from "../document";
 import { backend } from "../backend";
@@ -177,8 +178,8 @@ export function routeTitle(r: Route): string {
     return source ? translate("navigation-prose-search-source", { source: source.slice(0, 36) + (source.length > 36 ? "…" : "") }) : translate("navigation-prose-search");
   }
   if (r.name === `${GUIDE_DISPLAY_PREFIX}Tine Guide`) return translate("navigation-prose-guide");
-  if (isGuideRouteName(r.name)) return r.name.slice(GUIDE_DISPLAY_PREFIX.length);
-  return highlightPageLabel(r.path ? r.name : routeDestination(r.name, r.pageKind)?.name ?? r.name);
+  if (isGuidePageName(r.name)) return r.name.slice(GUIDE_DISPLAY_PREFIX.length);
+  return highlightPageLabel(r.name);
 }
 
 /** The live store key of the block a page route zooms into, or null while it is not
@@ -207,16 +208,15 @@ export function sameRoute(a: Route, b: Route): boolean {
   );
 }
 
-/** Reuse compares destinations, while history/session equality stays exact.
- * Name routes and file routes can reach the same canonical file (GH #711).
- * Ask the shared inventory; never equate a same-name stray with its owner. */
+/** Reuse compares destinations, while history/session equality stays exact: a name route and a file route reach the
+ *  same file when the name's only claimant is that file (GH #711); other pathless names reuse by route equality. */
 function sameNavigationRoute(a: Route, b: Route): boolean {
   if (sameRoute(a, b)) return true;
-  if (a.kind !== "page" || b.kind !== "page" || (a.path && b.path && a.pageKind !== b.pageKind)
+  if (a.kind !== "page" || b.kind !== "page" || a.pageKind !== b.pageKind
     || a.block !== b.block || a.blockPos !== b.blockPos) return false;
-  const physicalPath = (r: typeof a) => r.path ?? routeDestination(r.name, r.pageKind)?.path;
-  const path = physicalPath(a);
-  return path !== undefined && path === physicalPath(b);
+  const path = (r: typeof a) => r.path ?? ownFilePath(r.name, r.pageKind);
+  const p = path(a);
+  return p !== undefined && p === path(b);
 }
 
 type ReuseTarget = Route | { pdfFile: string } | { notesPage: string };
@@ -233,7 +233,6 @@ export function reusableTab(tabs: readonly Tab[], target: ReuseTarget): Tab | un
 
 const CLOSED_CAP = 10;
 const MOBILE_HISTORY_STATE = { tineRouter: true };
-const GUIDE_DISPLAY_PREFIX = "Tine-guide/";
 let queryRouteCounter = 0;
 let pdfViewCounter = 0;
 
@@ -273,14 +272,10 @@ export function makeQueryRoute(
   };
 }
 
-function isGuideRouteName(name: string): boolean {
-  return name.startsWith(GUIDE_DISPLAY_PREFIX);
-}
-
 /** RECENT is a graph-global MRU of pages the user actually brought to the
  *  foreground, not a log of route objects that happened to be constructed. */
 function promoteRecentRoute(r: Route): void {
-  if (r.kind === "page" && !isGuideRouteName(r.name)) pushRecent(pageTargetFromRoute(r)!);
+  if (r.kind === "page" && !isGuidePageName(r.name)) pushRecent(pageTargetFromRoute(r)!);
 }
 
 let sessionPersistence = {
@@ -559,8 +554,9 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
     pushMobileHistoryEntry();
   }
 
-  function openPageTarget({ name, pageKind, path }: PageTarget, opts: { inPlace?: boolean } = {}) {
-    navigate({ kind: "page", name, pageKind, ...(path ? { path } : {}) }, { sticky: !opts.inPlace });
+  function openPageTarget(target: PageTarget, opts: { inPlace?: boolean } = {}) {
+    const { name, path } = target;
+    navigate({ kind: "page", name, pageKind: entryPageKind(target), ...(path ? { path } : {}) }, { sticky: !opts.inPlace });
   }
 
   function openRoute(r: Exclude<Route, { kind: "page" | "invalid" }>, opts: { inPlace?: boolean } = {}) {

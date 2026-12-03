@@ -20,6 +20,7 @@ import {
   type PaneDirection,
 } from "../paneSelect";
 import { graphScopedSignal } from "../binding";
+import { entryPageKind } from "../pageIndex";
 import { MAIN_WINDOW_ID, activeWindowId, setActiveWindowId, windowById, windowIdOf } from "../windowRealm";
 
 export type LayoutNode =
@@ -630,7 +631,7 @@ export function openRouteInOtherPane(route: Route, sourcePaneId = focusedPaneId(
     }
     else router.openPageTarget(route);
   } else {
-    router.openInNewTab(route, true);
+    router.openInNewTab(route.kind === "page" && !route.block ? { ...route, pageKind: entryPageKind(route) } : route, true);
   }
   setFocusedPaneId(sourcePaneId);
   return target;

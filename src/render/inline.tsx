@@ -33,7 +33,7 @@ import { timestampText } from "./renderedText";
 import { EmojiText } from "./emoji";
 import { renderRawHtml, renderSanitizedHtml } from "./rawHtml";
 export { renderRawHtml, renderSanitizedHtml } from "./rawHtml";
-import { linkTarget, ownerPath, resolvedTarget, writtenLinkTarget } from "../pageIndex";
+import { entryPageKind, linkTarget, ownerPath, resolvedTarget } from "../pageIndex";
 import type { PageTarget } from "../routeTypes";
 import { pageIdentityKey } from "../pageIdentity";
 import { pageIcon } from "../pageIconBatch";
@@ -291,8 +291,7 @@ export function PageRef(props: { name: string; alias?: JSX.Element; tag?: boolea
   const icon = () => (isGuidePageName(targetName()) ? null : pageIcon(targetName()));
   const target = (): PageTarget => {
     const name = targetName();
-    return props.file ? { name, pageKind: "page" as const, path: ownerPath(resolvedTarget(name, "page")) }
-      : writtenLinkTarget(name);
+    return { name, pageKind: "page", ...(props.file ? { path: ownerPath(resolvedTarget(name, "page")) } : {}) };
   };
   // Deliberate Martin-approved OG divergence (master fd1fd6e1c): a missing page
   // link signals a blank destination. Tags are exempt: a tag whose page has no
@@ -336,7 +335,7 @@ export function PageRef(props: { name: string; alias?: JSX.Element; tag?: boolea
     ])}` : null),
     async () => {
       const { name, pageKind, path } = target();
-      const result = await readOwned(graphOwner(), path ? backend().getPageByPath(path) : backend().getPage(name, pageKind));
+      const result = await readOwned(graphOwner(), path ? backend().getPageByPath(path) : backend().getPage(name, entryPageKind({ name, pageKind })));
       if (result.kind === "stale") return null;
       setPreviewPage(result.value?.name);
       return result.value;

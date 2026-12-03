@@ -63,10 +63,7 @@ it("physical search/history navigation reuses a name tab", () => {
   } finally { dispose(); }
 });
 
-it.each([
-  ["yyyy_MM_dd", true],
-  ["yyyy-dd-MM", false],
-] as const)("reuses a journal tab only when the written day matches its file under %s", async (fileFormat, reuse) => {
+it.each(["yyyy_MM_dd", "yyyy-dd-MM"])("leaves journal file selection to the body read under %s", async fileFormat => {
   const name = "2026-11-02";
   const path = "journals/2026_11_02.md";
   setJournalFormats("yyyy-MM-dd", fileFormat);
@@ -77,7 +74,8 @@ it.each([
   const { router, dispose } = setup({ kind: "page", name, pageKind: "journal", path });
   try {
     router.openPageTarget({ name, pageKind: "journal" });
-    expect(router.activeId()).toBe(router.tabs()[reuse ? 0 : 1].id);
+    expect(router.activeId()).toBe(router.tabs()[1].id);
+    expect(router.route()).toEqual({ kind: "page", name, pageKind: "journal" });
   } finally { dispose(); }
 });
 

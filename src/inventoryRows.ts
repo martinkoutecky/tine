@@ -26,7 +26,7 @@ export function ownerPath(
   return undefined;
 }
 
-/** Where a link or a named route goes: a page name and its kind. */
+/** The page name and kind the inventory assigns to a link. */
 export interface LinkDestination { readonly name: string; readonly kind: PageKind }
 
 /** What `[[name]]` opens over `index`. The store's answer

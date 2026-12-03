@@ -26,6 +26,7 @@ import {
   scheduleSessionSave, type PaneSnapshot,
 } from "./navigation";
 import type { Route } from "./routeTypes";
+import { entryPageKind } from "./pageIndex";
 import type { ParsedWindow, WindowGeometry, WorkspaceWindowSession } from "./session";
 import { pushToast } from "./toasts";
 import { applyZoomToWebview, interfaceZoom } from "./zoom";
@@ -139,6 +140,7 @@ export function openWorkspaceWindow(spec: OpenWorkspaceWindowSpec): string | nul
 
 /** Open `route` in a new workspace window: one pane, one tab. */
 export function openRouteInNewWindow(route: Route): string | null {
+  if (route.kind === "page" && !route.block) route = { ...route, pageKind: entryPageKind(route) };
   return openWorkspaceWindow({ snapshot: { tabs: [{ history: [route], pos: 0, pinned: false }], activeIndex: 0 } });
 }
 

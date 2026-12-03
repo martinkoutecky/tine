@@ -2,24 +2,30 @@ import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../backend";
 import { refreshPageIndex, resetPageIndex } from "../pageIndex";
-import { paneRouter, resetPaneLayoutToSingle } from "../navigation/panes";
+import { layoutPaneIds, layoutRoot, paneRouter, resetPaneLayoutToSingle, splitPane } from "../navigation/panes";
+import { open } from "../navigation";
 import { InlineText, PageRef } from "./inline";
 import { itemKind } from "../favoritesLayout";
 import type { PageInventoryEntry } from "../types";
 import { PageView } from "../components/Page";
-import { ensurePageLoaded, resetStore } from "../document";
+import { ensurePageLoaded, flushPage, node, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { setGraphMeta } from "../graphSession";
 import type { GraphMeta, PageRead } from "../types";
 import { loadBrowserCore } from "../browserCore";
 import { setJournalFormats } from "../journal";
 import { RightSidebar } from "../components/RightSidebar";
-import { applySidebarSession, closeContextMenu, contextMenu } from "../ui";
+import { applySidebarSession, closeContextMenu, contextMenu, openPageInSidebar } from "../ui";
 import { ContextMenu } from "../components/ContextMenu";
 import { TabBar } from "../components/TabBar";
 import { setNavReuseTabs } from "../navSettings";
+import { PaneContext } from "../paneContext";
+import { editingId, endEdit } from "../editorController";
+import { maybeEditorIn } from "../tests/editorDriver";
+import { bindTestHost } from "../document/host/wiring.test.support";
 
 afterEach(() => {
+  endEdit("graph-switch");
   closeContextMenu();
   applySidebarSession({ right: false, items: [] });
   setJournalFormats(null, null);
@@ -48,7 +54,7 @@ async function publishLinkFixtures() {
 it.each(
   ["2026-11-02", "2026_11_02", "Launch Day"].flatMap(name =>
     (["click", "menu"] as const).map(method => ({ name, method }))),
-)("reuses the open journal tab when following $name by $method", async ({ name, method }) => {
+)("opens the written $name by $method without reusing the journal's exact-path tab", async ({ name, method }) => {
   await publishLinkFixtures();
   setNavReuseTabs(true);
   resetPaneLayoutToSingle({ tabs: [
@@ -65,8 +71,9 @@ it.each(
       link.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2 }));
       document.querySelector<HTMLButtonElement>('[data-page-action-id="open"]')!.click();
     } else link.click();
-    expect(router.activeId()).toBe(journal.id);
-    expect(router.tabs().find(tab => tab.id === source.id)?.history).toEqual([sourceRoute]);
+    expect(router.activeId()).toBe(source.id);
+    expect(router.route()).toEqual({ kind: "page", name, pageKind: "journal" });
+    expect(router.tabRoute(journal)).toEqual({ kind: "page", ...november });
   } finally { dispose(); }
 });
 
@@ -74,7 +81,7 @@ it.each(
   ["2026-02-11", "2026_02_11", "Feb 11th, 2026"].flatMap(name =>
     (["page", "journal"] as const).flatMap(kind =>
       (["click", "menu"] as const).map(method => ({ name, kind, method })))),
-)("reuses the $kind owner of dated alias $name by $method", async ({ name, kind, method }) => {
+)("keeps the written dated alias $name to its $kind owner by $method", async ({ name, kind, method }) => {
   const { BrowserGraph } = await loadBrowserCore();
   const path = kind === "journal" ? november.path : "pages/Owner.md";
   const graph = new BrowserGraph([path], [new TextEncoder().encode("alias:: 2026_02_11\n\n- Alias owner")]);
@@ -96,8 +103,9 @@ it.each(
       link.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2 }));
       document.querySelector<HTMLButtonElement>('[data-page-action-id="open"]')!.click();
     } else link.click();
-    expect(router.activeId()).toBe(ownerTab.id);
-    expect(router.tabs().find(tab => tab.id === source.id)?.history).toEqual([sourceRoute]);
+    expect(router.activeId()).toBe(source.id);
+    expect(router.route()).toEqual({ kind: "page", name, pageKind: kind });
+    expect(router.tabRoute(ownerTab)).toMatchObject({ path });
   } finally { dispose(); graph.free(); }
 });
 
@@ -130,11 +138,7 @@ it("does not reuse a journal tab for a link whose written day differs from its d
   } finally { dispose(); graph.free(); }
 });
 
-it.each([
-  { name: "Nick", title: "Real" },
-  { name: "Launch Day", title: november.name },
-  { name: "2026_11_02", title: november.name },
-])("labels a background tab for $name with $title before reading it", async ({ name, title }) => {
+it.each(["Nick", "Launch Day", "2026_11_02"])("labels a background tab with the written %s before reading it", async name => {
   await publishLinkFixtures();
   resetPaneLayoutToSingle({ tabs: [{ history: [sourceRoute], pos: 0, pinned: false }], activeIndex: 0 });
   const router = paneRouter("main");
@@ -146,7 +150,7 @@ it.each([
     expect(router.activeId()).toBe(source);
     const background = router.tabs().find(tab => tab.id !== source)!;
     expect(router.tabRoute(background)).toMatchObject({ name });
-    expect(host.querySelector(`[data-tab-id="${background.id}"] .tab-title`)?.textContent).toBe(title);
+    expect(host.querySelector(`[data-tab-id="${background.id}"] .tab-title`)?.textContent).toBe(name);
   } finally { dispose(); }
 });
 
@@ -159,6 +163,122 @@ it.each([{}, { tag: true }, { alias: "A label" }])("offers Rename page for a wri
     expect(document.querySelector('[data-page-action-id="rename-page"]')?.textContent).toBe("Rename page…");
     expect(contextMenu()).toMatchObject({ name: "Launch Day" });
   } finally { dispose(); }
+});
+
+it.each([
+  "Open", "Open in sidebar", "Open in new tab", "labeled ref", "tag",
+  "router", "in-page block", "foreground tab", "new pane", "existing pane", "sidebar",
+  "date before inventory",
+] as const)("reads the written journal through %s", async entry => {
+  const cold = entry === "date before inventory";
+  const path = cold ? november.path : "journals/Launch Day.md";
+  const name = cold ? "2026-11-02" : "Launch Day";
+  const { BrowserGraph } = await loadBrowserCore();
+  const graph = new BrowserGraph([path], [new TextEncoder().encode("- Journal to edit")], '{"editable":true}');
+  const read = vi.spyOn(backend(), "getPage").mockImplementation(async (written, kind) =>
+    JSON.parse(graph.get_page_json(written, kind === "journal")) as PageRead | null);
+  vi.spyOn(backend(), "getBacklinks").mockResolvedValue([]);
+  vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue([]);
+  if (!cold) {
+    vi.spyOn(backend(), "pageInventory").mockResolvedValue({ ...JSON.parse(graph.page_inventory_json()), rev: "1" });
+    await refreshPageIndex();
+  }
+  resetPaneLayoutToSingle({ tabs: [{ history: [sourceRoute], pos: 0, pinned: false }], activeIndex: 0 });
+  const router = paneRouter("main");
+  const target = { name, pageKind: "page" } as const;
+  const host = document.body.appendChild(document.createElement("div"));
+  const dispose = render(() => <><PageRef name={name} tag={entry === "tag"} alias={entry === "labeled ref" ? "Label" : undefined} /><ContextMenu /></>, host);
+  const link = host.querySelector("a")!;
+  const menuId = { Open: "open", "Open in sidebar": "open-sidebar", "Open in new tab": "open-new-tab" } as const;
+  let destination = "main";
+  let disposePage: (() => void) | undefined;
+  try {
+    if (entry in menuId) {
+      link.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2 }));
+      document.querySelector<HTMLButtonElement>(`[data-page-action-id="${menuId[entry as keyof typeof menuId]}"]`)!.click();
+      if (entry === "Open in new tab") router.setActiveTab(router.tabs().at(-1)!.id);
+    } else if (entry === "tag" || entry === "labeled ref") link.click();
+    else if (entry === "sidebar") openPageInSidebar(target);
+    else if (entry === "foreground tab") open(target, "tab");
+    else if (entry === "in-page block") open({ ...target, block: "target" }, "here", { show: "in-page" });
+    else if (entry === "existing pane" || entry === "new pane") {
+      if (entry === "existing pane") splitPane("main", "row", { focusNew: false });
+      open(target, "pane");
+      destination = layoutPaneIds(layoutRoot()).find(id => id !== "main")!;
+    } else router.openPageTarget(target);
+    const pane = paneRouter(destination);
+    const sidebar = entry === "sidebar" || entry === "Open in sidebar";
+    const content = document.body.appendChild(document.createElement("div"));
+    disposePage = render(() => sidebar ? <RightSidebar />
+      : <PaneContext.Provider value={{ paneId: destination, router: pane }}><PageView /></PaneContext.Provider>, content);
+    const block = await vi.waitFor(() => {
+      expect(read).toHaveBeenCalledWith(name, "journal");
+      const body = content.querySelector<HTMLElement>(".block-content");
+      expect(body?.textContent).toContain("Journal to edit");
+      return body!;
+    });
+    expect(read.mock.calls.filter(([written]) => written === name)).toEqual([[name, "journal"]]);
+    if (["Open", "Open in sidebar", "Open in new tab", "labeled ref", "tag"].includes(entry)) {
+      const submit = vi.spyOn(backend(), "pageSubmit");
+      await bindTestHost();
+      block.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0 }));
+      block.dispatchEvent(new MouseEvent("mouseup", { bubbles: true, cancelable: true, button: 0 }));
+      block.click();
+      const editor = await vi.waitFor(() => {
+        const editor = maybeEditorIn(content);
+        expect(editor).not.toBeNull();
+        return editor!;
+      });
+      expect(editor.isReadOnly()).toBe(false);
+      const id = editor.blockId!;
+      editor.input("Journal edited");
+      editor.reportBlur();
+      expect(node(id)?.raw).toBe("Journal edited");
+      expect(await flushPage(name)).toBe(true);
+      expect(submit.mock.calls.map(([, , key, dto]) => [key, dto.kind, dto.blocks[0]?.raw]))
+        .toEqual([[path, "journal", "Journal edited"]]);
+    }
+  } finally { disposePage?.(); dispose(); graph.free(); }
+});
+
+it.each(["here", "sidebar"] as const)("offers a typing caret after a named read confirms absence in %s", async where => {
+  const name = "New note";
+  const read = vi.spyOn(backend(), "getPage").mockResolvedValue(null);
+  resetPaneLayoutToSingle();
+  open({ name, pageKind: "page" }, where);
+  const host = document.body.appendChild(document.createElement("div"));
+  const dispose = render(() => where === "here" ? <PageView /> : <RightSidebar />, host);
+  try {
+    const trailing = await vi.waitFor(() => {
+      expect(read).toHaveBeenCalledWith(name, "page");
+      const trailing = host.querySelector<HTMLButtonElement>(".page-trailing-block-target");
+      expect(trailing).not.toBeNull();
+      return trailing!;
+    });
+    trailing.click();
+    await vi.waitFor(() => expect(node(editingId()!)?.page).toBe(name));
+  } finally { dispose(); }
+});
+
+it("previews the journal a written name reads when only a journal file owns it", async () => {
+  const path = "journals/Launch Window.md";
+  const { BrowserGraph } = await loadBrowserCore();
+  const graph = new BrowserGraph([path], [new TextEncoder().encode("- Journal preview body")]);
+  vi.spyOn(backend(), "pageInventory").mockResolvedValue({ ...JSON.parse(graph.page_inventory_json()), rev: "1" });
+  await refreshPageIndex();
+  const read = vi.spyOn(backend(), "getPage").mockImplementation(async (written, kind) =>
+    JSON.parse(graph.get_page_json(written, kind === "journal")) as PageRead | null);
+  const host = document.body.appendChild(document.createElement("div"));
+  const dispose = render(() => <PageRef name="Launch Window" />, host);
+  try {
+    const link = host.querySelector("a")!;
+    link.dispatchEvent(new PointerEvent("pointerenter", { bubbles: false, pointerType: "mouse", isPrimary: true }));
+    link.dispatchEvent(new MouseEvent("mouseenter", { bubbles: false }));
+    await vi.waitFor(() => {
+      expect(document.body.querySelector(".peek-popup")?.textContent).toContain("Journal preview body");
+    }, { timeout: 5000 });
+    expect(read).toHaveBeenCalledWith("Launch Window", "journal");
+  } finally { dispose(); graph.free(); }
 });
 
 it("GH #959: inline and list page references share bracket visibility while aliases and tags keep their labels", () => {

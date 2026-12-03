@@ -109,6 +109,7 @@ describe("single-pane start retains the saved layout", () => {
 
   it("an app-made 'open in other pane' split keeps the hidden pane too", async () => {
     const { parsePersistedSession, applyParsedSession, buildPersistedSession } = await start(true, 480, 600);
+    await (await import("./render/parse")).initParser();
     const panes = await import("./navigation/panes");
     applyParsedSession(parsePersistedSession(JSON.stringify(savedTwoPanes))!);
     widen();

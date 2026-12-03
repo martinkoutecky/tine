@@ -28,6 +28,7 @@
 // instead of the contract.
 import { blockRef, node } from "../document";
 import type { PaneRouter } from "./router";
+import { entryPageKind } from "../pageIndex";
 import type { PageTarget, Route } from "../routeTypes";
 import { focusedRouter, openRouteInOtherPane } from "./panes";
 import { openBlockInSidebar, openPageInSidebar } from "../ui";
@@ -82,8 +83,9 @@ function linkAuxClick(e: Pick<MouseEvent, "button" | "preventDefault">, openBack
   return true;
 }
 
-/** Open a page, a block or a view at `where`. A string is a loaded block's id (one no longer loaded opens nothing). The target passes through with the
- *  fields the caller gives. A background tab always opens in the
+/** Open a page, a block or a view at `where`. A string is a loaded block's id (one no longer loaded opens nothing).
+ *  Page opens preserve the written name and use the link's kind for a pathless ordinary target.
+ *  A background tab always opens in the
  *  focused pane, not necessarily the one holding the link (GH #87; the pane tracker in ui.ts keeps the active
  *  pane across a middle-button press). Synchronous. Opening a block in the sidebar, a tab or the other pane
  *  writes nothing: OG stamps an `id::` only when a reference is created, and an ID-less block travels by
@@ -109,7 +111,7 @@ function open(target: OpenTarget | ViewRoute | string, where: Where = "here", op
     else if (where === "here") router().openPageTarget(page);
     else if (where === "sidebar") openPageInSidebar(page);
     else if (where === "pane") openRouteInOtherPane({ kind: "page", ...page }, opts.source);
-    else router().openInNewTab({ kind: "page", ...page }, where === "tab");
+    else router().openInNewTab({ kind: "page", ...page, pageKind: entryPageKind(page) }, where === "tab");
     return;
   }
   const pos = t.blockPos ? { blockPos: t.blockPos } : {};

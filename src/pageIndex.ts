@@ -6,9 +6,10 @@ import { backend } from "./backend";
 import { graphOwner, latestOwner, readOwned } from "./owned";
 import { graphEpoch, pageInventoryRev } from "./graphSession";
 import { isQuickCaptureWindow } from "./windowRole";
-import { pageIdentityKey } from "./pageIdentity";
+import { isGuidePageName, pageIdentityKey } from "./pageIdentity";
 import { linkTargetIn, ownerPath, type LinkDestination } from "./inventoryRows";
-import { journalParts, journalTitle, parseJournalTitle } from "./journal";
+import { journalTitle, parseJournalTitle } from "./journal";
+import type { PageTarget } from "./routeTypes";
 import { hidden_from_all_pages } from "./render/wasm/lsdoc_wasm";
 import type { PageEntry, PageInventory, PageInventoryDelta, PageInventoryEntry, PageKind, ResolvedPage } from "./types";
 
@@ -356,20 +357,19 @@ export function linkTarget(name: string): LinkDestination {
   return linkTargetIn(nameAnswer(pageIdentityKey(name)), name, () => journalPresentationRow(name));
 }
 
-/** Before its body read, where a pathless page route goes, from the held inventory: the row of the route's own name
- *  in its kind, else the row its written name hits (an alias, a file, or the day a date spelling shows). An alias
- *  opens its owner; a file row whose day differs from the written date's (Rust's key) is another day's file and gives
- *  no path. `undefined` before the first publication. O(1). */
-export function routeDestination(name: string, kind: PageKind): { name: string; kind: PageKind; path?: string } | undefined {
-  const typed = namespaceRow(name, kind);
-  const row = typed ?? namespaceRow(name);
-  if (!row) return undefined;
-  const to = row.link ?? { name: row.name, kind: row.is_journal ? "journal" : "page" };
-  // As Rust's named read: a journal-kind name that is no date reaches only a journal.
-  if (!typed && kind === "journal" && to.kind !== "journal" && !journalParts(name)) return undefined;
-  const day = row.target.kind === "existing" && row.day != null ? journalParts(name) : null;
-  const path = day && day.key !== row.day ? undefined : ownerPath(row.target);
-  return { name: to.name, kind: to.kind, ...(path ? { path } : {}) };
+/** The file a pathless route of an ordinary written name reads, as the held inventory shows it: an existing file
+ *  under that name and kind (the store's claimant order, the rule Rust's named read uses), when Rust does not read
+ *  the name as a day. For tab reuse only (GH #711). O(1). */
+export function ownFilePath(name: string, kind: PageKind): string | undefined {
+  if (isGuidePageName(name) || parseJournalTitle(name)) return undefined;
+  const target = resolvedTarget(name, kind);
+  return target?.kind === "existing" ? target.id : undefined;
+}
+
+/** Kind input for a page open. A written ordinary name uses its link kind.
+ *  Exact paths, journals and Guide pages keep their kind. O(1), no I/O. */
+export function entryPageKind({ name, pageKind, path }: PageTarget): PageKind {
+  return pageKind === "page" && !path && !isGuidePageName(name) ? linkTarget(name).kind : pageKind;
 }
 
 function journalPresentationRow(name: string): PageInventoryEntry | undefined {
@@ -407,15 +407,10 @@ export function entityOpening(name: string, kind: PageKind): LinkDestination {
     ? entry.link : { name, kind };
 }
 
-/** The written spelling addresses the page read. The inventory supplies the link's kind. */
-export function writtenLinkTarget(name: string): { name: string; pageKind: PageKind } {
-  return { name, pageKind: linkTargetIn(nameAnswer(pageIdentityKey(name)), name).kind };
-}
-
 /** A named external open may arrive before the first graph publication. */
-export async function writtenExternalPageTarget(name: string): Promise<ReturnType<typeof writtenLinkTarget>> {
+export async function writtenExternalPageTarget(name: string): Promise<PageTarget> {
   if (!inventoryAvailable()) await refreshPageIndex();
-  return writtenLinkTarget(name);
+  return { name, pageKind: linkTarget(name).kind };
 }
 
 /** The page name navigation opens for `name`: the file's own name for

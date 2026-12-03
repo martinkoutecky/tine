@@ -26,7 +26,7 @@ import { rankLauncherItems, recordLauncherActivation, pinyinMatchingEnabled } fr
 import { dismissTopTransient, registerTransientLayer } from "../transientLayers";
 import { createPage as saveCreatedPage, CreatePageRefusal, switcherPage } from "../document";
 import type { QueryPageScope } from "../types";
-import { ownerPath, writtenLinkTarget } from "../pageIndex";
+import { linkTarget, ownerPath } from "../pageIndex";
 import { blockDtoExternalId } from "../blockIdentity";
 import { readOr } from "../resourceRead";
 import { ResourceFailure } from "./ResourceFailure";
@@ -439,7 +439,7 @@ export function QuickSwitcher(): JSX.Element {
       pushToast(msg("quick-switcher-the-graph-changed-before-the-page-was-created"), "warn");
       return { kind: "stale" } as const;
     };
-    const target = writtenLinkTarget(name);
+    const target = { name, pageKind: linkTarget(name).kind };
     try {
       // Create can run before search settles. The ordinary resolver waits for
       // the served graph and finds aliases on both page kinds.

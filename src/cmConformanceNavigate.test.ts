@@ -86,9 +86,8 @@ async function runCase(c: Case): Promise<string[]> {
       diffs.push(`frontend date [[${s}]]: native ${showWant(want.day)}, frontend ${showDay(day)}`);
     }
     if (conflicts.has(want.model[1])) continue;
-    const route = index.writtenLinkTarget(s);
-    const kind = route.pageKind;
-    const routed = route.name;
+    const kind = index.entryPageKind({ name: s, pageKind: "page" });
+    const routed = s;
     const opened = c.open[routed]?.[kind];
     if (!opened) {
       diffs.push(`harness: frontend routes [[${s}]] to (${kind}, ${routed}), which the case has no answer for`);

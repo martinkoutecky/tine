@@ -4,7 +4,7 @@ import { backend } from "../backend";
 import { installMobileDrawerMode } from "../mobileDrawers";
 import { resetTabsToJournals } from "../navigation/router";
 import type { LoadGraphPathOutcome } from "../graph";
-import type { PageEntry, PageInventoryEntry } from "../types";
+import type { PageEntry, PageInventoryEntry, PageRead } from "../types";
 import { withOrdinaryParent } from "../namespaceInventory.test.support";
 import { refreshPageIndex, resetPageIndex } from "../pageIndex";
 import { activeDrawer, closeContextMenu, closeExportModal, closeSwitcher, completeActiveLeftNavigation, exportModal, resetLeftSidebarSections, setFavorites, setLeftSidebarOpen, setRecentPages, setRightSidebar, setRightSidebarOpen, sidebarOpen } from "../ui";
@@ -17,6 +17,7 @@ import { loadBrowserCore } from "../browserCore";
 import { resetPaneLayoutToSingle } from "../navigation/panes";
 import { setNavReuseTabs } from "../navSettings";
 import { TabBar } from "./TabBar";
+import { PageView } from "./Page";
 
 type MutableMedia = MediaQueryList & { matches: boolean; emit(): void };
 
@@ -75,24 +76,37 @@ afterEach(() => {
 });
 
 it.each([
-  { name: "Real", kind: "page", path: "pages/Real.md", day: null },
-  { name: "Nov 2nd, 2026", kind: "journal", path: "journals/2026_11_02.md", day: 20261102 },
-] as const)("exports the loaded $kind from its alias favorite's menu", async ({ name, kind, path, day }) => {
-  vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", entries: [
-    { key: name.toLowerCase(), name, is_journal: kind === "journal", day, target: { kind: "existing", id: path, others: [] } },
-    { key: "nick", name: "Nick", is_journal: false, day: null, target: { kind: "alias", owners: [path] }, link: { name, kind } },
-  ] });
+  { kind: "page", path: "pages/Real.md" },
+  { kind: "journal", path: "journals/2026_11_02.md" },
+] as const)("opens the $kind alias owner after the favorite's file action refuses", async ({ kind, path }) => {
+  const { BrowserGraph } = await loadBrowserCore();
+  const graph = new BrowserGraph([path], [new TextEncoder().encode("alias:: Nick\n\n- Owner body")]);
+  const owner = JSON.parse(graph.get_page_by_path_json(path)).page as PageRead;
+  vi.spyOn(backend(), "pageInventory").mockResolvedValue({ ...JSON.parse(graph.page_inventory_json()), rev: "1" });
   await refreshPageIndex();
-  loadSingle({ name, title: name, id: path, kind, pre_block: null,
-    blocks: [{ id: "favorite-owner-block", raw: "Export this block", children: [], collapsed: false }] });
+  const read = vi.spyOn(backend(), "getPage").mockImplementation(async (name, kind) =>
+    JSON.parse(graph.get_page_json(name, kind === "journal")) as PageRead | null);
+  vi.spyOn(backend(), "getBacklinks").mockResolvedValue([]);
+  vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue([]);
+  loadSingle(owner);
   setFavorites([{ name: "Nick", kind: "page" }]);
+  resetPaneLayoutToSingle({ tabs: [{ history: [{ kind: "all-pages" }], pos: 0, pinned: false }], activeIndex: 0 });
   const root = document.body.appendChild(document.createElement("div"));
-  const dispose = render(() => <><Sidebar /><ContextMenu /></>, root);
+  const dispose = render(() => <><Sidebar /><ContextMenu /><PageView /></>, root);
   try {
-    dispatch(findText(root, "#sidebar-favorites-list .nav-page", "Nick"), "contextmenu", { button: 2 });
+    const row = findText(root, "#sidebar-favorites-list .nav-page", "Nick");
+    dispatch(row, "contextmenu", { button: 2 });
     document.querySelector<HTMLButtonElement>('[data-page-action-id="copy-export"]')!.click();
-    expect(exportModal()).toEqual({ ids: ["favorite-owner-block"] });
-  } finally { dispose(); closeExportModal(); resetStore(); }
+    expect(exportModal()).toBeNull();
+    expect(read).not.toHaveBeenCalled();
+    dispatch(row);
+    await vi.waitFor(() => {
+      expect(root.querySelector(".page-blocks")?.textContent).toContain("Owner body");
+      expect(currentRouter().route()).toMatchObject({ name: owner.name, pageKind: kind, path });
+    });
+    expect(read).toHaveBeenCalledWith("Nick", kind);
+    expect(row.classList.contains("active")).toBe(false);
+  } finally { dispose(); graph.free(); closeExportModal(); resetStore(); }
 });
 
 describe("typed journal favorite with an ordinary alias of the same name", () => {
@@ -118,7 +132,7 @@ describe("typed journal favorite with an ordinary alias of the same name", () =>
     return findText(root, "#sidebar-favorites-list .nav-page", journal.name);
   }
 
-  it("focuses the open journal from Favorites", async () => {
+  it("focuses the open journal file for the typed journal favorite", async () => {
     await publishFavorite();
     setNavReuseTabs(true);
     resetPaneLayoutToSingle({ tabs: [
@@ -133,7 +147,7 @@ describe("typed journal favorite with an ordinary alias of the same name", () =>
     try {
       dispatch(favorite(root));
       expect(router.activeId()).toBe(journalTab.id);
-      expect(router.tabs().find(tab => tab.id === source.id)?.history).toEqual([{ kind: "journals" }]);
+      expect(router.tabRoute(source)).toEqual({ kind: "journals" });
       expect(favorite(root).classList.contains("active")).toBe(true);
       router.setActiveTab(router.tabs()[1].id);
       expect(favorite(root).classList.contains("active")).toBe(false);

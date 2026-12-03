@@ -100,7 +100,7 @@ it("a pathless route that remembered a loaded journal as a page opens it as a jo
   // An ordinary page file with the same title is another owner; its sidebar pin stays its own.
   const twin = { kind: "page" as const, name: file.name, pageKind: "page" as const, path: "pages/2026-01-03.md" };
   setRightSidebar([twin]);
-  mainPaneRouter.openPageTarget({ name: file.name, pageKind: "page" });
+  mainPaneRouter.replaceActiveRoute({ kind: "page", name: file.name, pageKind: "page" });
   const root = document.createElement("div"); document.body.append(root);
   const dispose = render(() => <PageView />, root);
   try {

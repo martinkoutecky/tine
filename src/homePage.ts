@@ -7,7 +7,7 @@ import { msg } from "./i18n";
 // for a missing page.
 import { backend } from "./backend";
 import { graphMeta } from "./graphSession";
-import { allPages, linkTarget, resolvedTarget, writtenLinkTarget } from "./pageIndex";
+import { allPages, linkTarget, resolvedTarget } from "./pageIndex";
 import { pageIdentityKey } from "./pageIdentity";
 import { readOwned } from "./owned";
 import { focusedSurfaceOwner } from "./focusedSurface";
@@ -74,12 +74,12 @@ export async function openConfiguredHomePage(): Promise<HomeOutcome> {
   try {
     // A journal-titled home (OG resolves any page entity) opens that journal;
     // the classifier is the one `[[links]]` and favorites use.
-    const target = writtenLinkTarget(name);
-    const read = await readOwned(owner, backend().getPage(name, target.pageKind));
+    const kind = linkTarget(name).kind;
+    const read = await readOwned(owner, backend().getPage(name, kind));
     if (read.kind === "stale") return "stale";
     if (!read.value) return "unresolved";
     const page = read.value;
-    open({ name: page.name, pageKind: page.kind, ...(page.name !== name || page.kind !== target.pageKind ? { path: page.id } : {}) },
+    open({ name: page.name, pageKind: page.kind, ...(page.name !== name || page.kind !== kind ? { path: page.id } : {}) },
       "here", { router, inPlace: true });
     return "opened";
   } catch (error) {

@@ -27,6 +27,7 @@ import { clearDrawerOpener, mobileDrawerMode, captureDrawerOpener, restoreDrawer
 import { forgetDeletedFavorite } from "./favorites";
 import { changeGraphSetting } from "./graphPreferences";
 import { pref, setPref, type PrefValue } from "./prefs";
+import { entryPageKind } from "./pageIndex";
 
 export { appearancePreference, theme, resolveTheme, applyTheme, setAppearancePreference } from "./themePreference";
 export type { ThemePreference } from "./themePreference";
@@ -950,7 +951,7 @@ export function openPageInSidebar(
 ) {
   const target = typeof targetOrName === "string" ? { name: targetOrName, pageKind, path } : targetOrName;
   const { name } = target;
-  pageKind = target.pageKind;
+  pageKind = entryPageKind(target);
   path = target.path;
   setRightSidebarOpen(true);
   // The working set is intentionally name-keyed. A duplicate physical file with

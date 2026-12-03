@@ -7,7 +7,7 @@ import { pageIdentityKey } from "../pageIdentity";
 import { pageIcon } from "../pageIconBatch";
 import { linkAuxClick, linkMouseDown, open, whereOf } from "../navigation";
 import { allPageNames } from "../pages";
-import { allPageNameKeys, entityOpening, isNamespaceName, isNamespacePage, namespaceRow, namespaceTarget, writtenLinkTarget } from "../pageIndex";
+import { allPageNameKeys, entityOpening, isNamespaceName, isNamespacePage, linkTarget, namespaceRow, namespaceTarget } from "../pageIndex";
 import { isPublishedExport } from "../publishedBackend";
 import { EmojiText } from "../render/emoji";
 import { PageReferenceLabel } from "../render/PageReferenceLabel";
@@ -48,7 +48,7 @@ export function NamespaceCrumb(props: { name: string }): JSX.Element {
         <For each={parts().slice(0, -1)}>
           {(_, i) => {
             const prefix = () => parts().slice(0, i() + 1).join("/");
-            const kind = () => isPublishedExport() ? "page" : writtenLinkTarget(prefix()).pageKind;
+            const kind = () => isPublishedExport() ? "page" : linkTarget(prefix()).kind;
             return (
               <>
                 <span class="ns-crumb-item" {...nsLink(prefix(), undefined, false, kind())}>
@@ -422,7 +422,7 @@ export function NamespaceHierarchy(props: { name: string }): JSX.Element {
                       // the row's own page (the page's tree parent, else itself).
                       const target = () => {
                         if (isPublishedExport()) return { name: full(), kind: "page" as const };
-                        if (i() < segs.length - 1) return { name: full(), kind: writtenLinkTarget(full()).pageKind };
+                        if (i() < segs.length - 1) return { name: full(), kind: linkTarget(full()).kind };
                         const parent = namespaceRow(props.name)?.parent;
                         return parent?.name === full() ? parent : namespaceTarget(full())!;
                       };

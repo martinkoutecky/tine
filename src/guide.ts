@@ -7,8 +7,9 @@ import { loadGuidePages, pageByName } from "./document";
 import { bumpPageInventoryRev, graphMeta, setGraphMeta } from "./graphSession";
 import { pushToast, setToasts, toasts } from "./toasts";
 import type { GuidePage } from "./types";
+import { GUIDE_DISPLAY_PREFIX, isGuidePageName } from "./pageIdentity";
 
-export const GUIDE_DISPLAY_PREFIX = "Tine-guide/";
+export { GUIDE_DISPLAY_PREFIX, isGuidePageName } from "./pageIdentity";
 export const GUIDE_COPY_PREFIX = "tine-guide/";
 export const GUIDE_INDEX_TITLE = "Tine Guide";
 
@@ -28,10 +29,6 @@ function key(name: string): string {
 
 export function guidePageName(title: string): string {
   return `${GUIDE_DISPLAY_PREFIX}${title}`;
-}
-
-export function isGuidePageName(name: string | undefined | null): boolean {
-  return !!name && name.startsWith(GUIDE_DISPLAY_PREFIX);
 }
 
 export function guideTitleFromName(name: string): string {
