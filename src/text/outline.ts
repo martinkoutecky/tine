@@ -1,4 +1,4 @@
-import { parseUntitledWithRegions, readClipboardPage, outlineMaxDepth as kernelOutlineMaxDepth } from "../render/parse";
+import { orgImportFragments, parseUntitledWithRegions, readClipboardPage, outlineMaxDepth as kernelOutlineMaxDepth } from "../render/parse";
 import { utf8ToUtf16Cursor } from "../render/utf16Cursor";
 import type { Format } from "../render/ast";
 
@@ -114,6 +114,28 @@ function readClipboard(text: string, format: Format, explicit: boolean): Outline
 /** Explicit outline import keeps headerless text as paragraphs. */
 export function parseOutline(text: string, format: Format = "md"): OutlineNode[] {
   return text.length > OUTLINE_MAX_SOURCE_CHARS ? [] : readClipboard(text, format, true) ?? [];
+}
+
+/** Keep Markdown import text literal when an Org save would turn body lines
+ * into headlines. Extra fragments precede existing children in the same
+ * subtree to keep text in source order. Sheet cells keep that subtree even
+ * without children so a continuation cannot shift the next column. O(imported bytes). */
+export function outlineIntoOrg(nodes: OutlineNode[], sheetRows = false): OutlineNode[] {
+  if (sheetRows) {
+    return nodes.map(row => ({ ...row, children: row.children.map(cell => {
+      const [first, ...rest] = outlineIntoOrg([cell]);
+      return rest.length ? { ...first, children: [...rest, ...first.children] } : first;
+    }) }));
+  }
+  return nodes.flatMap(node => {
+    const children = node.children.length ? outlineIntoOrg(node.children) : node.children;
+    const parts = node.raw.includes("\n*") ? orgImportFragments(node.raw) : undefined;
+    if (!parts) return children === node.children ? node : { raw: node.raw, children };
+    const [raw, ...rest] = parts;
+    const fragments = rest.map(raw => ({ raw, children: [] }));
+    return children.length ? [{ raw, children: [...fragments, ...children] }]
+      : [{ raw, children }, ...fragments];
+  });
 }
 
 /** Null lets the editor insert the unchanged clipboard as inline text. */

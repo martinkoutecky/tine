@@ -386,7 +386,7 @@ describe("sheet structural mutations", () => {
     const copied = { kind: "range", gridId: "src", anchor: { row: 0, col: 0 }, focus: { row: 1, col: 1 } } as const;
     const { text } = sheetSelectionText(copied);
     await copySheetSelection(copied);
-    const copiedOutline = structuralSheetPasteNode(text);
+    const copiedOutline = structuralSheetPasteNode(text, "md");
     expect(copiedOutline).not.toBeNull();
     expect(outlineDepth([copiedOutline!])).toBeGreaterThan(outlineMaxDepth() - 4);
     const before = pageToDto("Sheet");
@@ -640,20 +640,20 @@ describe("sheet structural mutations", () => {
     const { text } = sheetSelectionText(sel);
     await copySheetSelection(sel);
 
-    const node = structuralSheetPasteNode(text);
+    const node = structuralSheetPasteNode(text, "md");
     expect(node).not.toBeNull();
     expect(node!.raw).toBe("tine.view:: grid");
     expect(node!.children).toHaveLength(2); // one node per copied row
     expect(node!.children[0].children.map((c) => c.raw.split("\n")[0])).toEqual(["A", "B"]);
 
     // Not our clipboard → caller falls through to normal text paste.
-    expect(structuralSheetPasteNode("unrelated\ttext")).toBeNull();
+    expect(structuralSheetPasteNode("unrelated\ttext", "md")).toBeNull();
 
     // A single copied cell pastes as plain text, never a 1×1 "subgrid".
     const one = { kind: "cell", gridId: "src", row: 0, col: 0 } as const;
     const { text: oneText } = sheetSelectionText(one);
     await copySheetSelection(one);
-    expect(structuralSheetPasteNode(oneText)).toBeNull();
+    expect(structuralSheetPasteNode(oneText, "md")).toBeNull();
   });
 
   it("deleteRows / deleteColumns remove full lines in one undo unit", () => {

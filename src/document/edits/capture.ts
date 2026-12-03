@@ -1,5 +1,5 @@
 import { journalTitle, appNow } from "../../journal";
-import { outlineMaxDepth, outlineDepth, parseOutline, type OutlineNode } from "../../text";
+import { outlineMaxDepth, outlineDepth, outlineIntoOrg, parseOutline, type OutlineNode } from "../../text";
 import { type Format, type PageKind } from "../../types";
 import { bindingOwner } from "../../owned";
 import { pageByName, freshId, setDoc, formatForPage, doc } from "../model";
@@ -134,9 +134,10 @@ async function captureOutlineInto(
   const written = spelling === "typed" ? target.name : name;
   if (!pageByName(written) || !pageWritable(written)) return false;
   // A builder is spelled for the format of the page this name resolved to.
+  const format = formatForPage(written);
   const nodes = typeof built === "function"
-    ? built(formatForPage(written), pageByName(written)!.roots.map((id) => doc.byId[id]?.raw ?? ""))
-    : built;
+    ? built(format, pageByName(written)!.roots.map((id) => doc.byId[id]?.raw ?? ""))
+    : format === "org" ? outlineIntoOrg(built) : built;
   // A builder answers null when what it would add is already there: nothing to write, nothing lost.
   if (nodes === null) return true;
   if (!fits(nodes)) return false;

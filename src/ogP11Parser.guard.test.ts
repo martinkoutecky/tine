@@ -65,8 +65,9 @@ describe("OG-P11B one parser door", () => {
     expect(source).toContain("parseUntitledWithRegions(framed, format)");
     expect(source).toContain("regions.literals");
     expect(source).toContain("readClipboardPage(source, format,");
-    expect(readFileSync("crates/lsdoc-wasm/src/lib.rs", "utf8"))
-      .toContain("tine_text::Layout::read(text, text, format)");
+    const wasm = readFileSync("crates/lsdoc-wasm/src/lib.rs", "utf8");
+    expect(wasm).toContain("tine_text::Layout::read_clipboard(text, format,");
+    expect(wasm).toContain("block_regions::parse_document(source, false)");
     expect(outlineLiteralScanners(source)).toEqual([]);
   });
   it("detects planted fence and src recognition in outline paste", () => {

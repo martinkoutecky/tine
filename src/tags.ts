@@ -1,18 +1,15 @@
 import { parserReady } from "./render/parse";
-import { tag_token } from "./render/wasm/lsdoc_wasm.js";
+import { is_bare_tag, tag_token } from "./render/wasm/lsdoc_wasm.js";
 
-const TAG_HARD_STOP = /[\s#,!?'":[\]]/;
-const TAG_TRAILING_DELIM = /[.;]$/;
-
-/** True while a user-entered bare-tag prefix can still become one lsdoc tag.
- * Empty is valid here because a lone `#` opens the tag picker. Trailing `.` and
- * `;` remain possible internal characters until the user finishes the name. */
+/** True while a user-entered prefix can still use the writer's bare spelling.
+ * Empty is valid here because a lone `#` opens the tag picker. A trailing `.`
+ * can become internal once the user types another character. */
 export function isBareTagPrefix(value: string): boolean {
-  return !TAG_HARD_STOP.test(value);
+  return parserReady() ? is_bare_tag(value, true) : value === "";
 }
 
 export function isBareTagName(pageName: string): boolean {
-  return !!pageName && isBareTagPrefix(pageName) && !TAG_TRAILING_DELIM.test(pageName);
+  return parserReady() && is_bare_tag(pageName, false);
 }
 
 export function tagRef(pageName: string): string {

@@ -194,7 +194,15 @@ reads cache nothing. Intentional difference from OG `6e7afa8eb`
 name. Org drawers retain OG's absence of a value trigger.
 Clipboard imports take block boundaries and continuation text from the file reader. Foreign
 Markdown markers become list headers where that reader accepts them. The block parser's literal
-ranges protect plain paragraph breaks.
+ranges protect plain paragraph breaks. In a Markdown dash body, a multiline literal loses only
+the indent its lines share, capped at the body's layout column. Clipboard projection reads one
+layout and may read literal regions once when a dash body can contain a literal.
+For Markdown imported into Org, the Org outline reader identifies any continuation that would
+become a headline on save. The import keeps those stars in the title of a separate block. It
+places that block before existing children to preserve source order. In a structural sheet copy
+that block goes under the original cell, preserving column positions.
+Board column admission and incomplete tag completion use the tag writer's bare characters.
+An unfinished name can be empty or end in a dot while the user is still typing.
 Retained outside this door, pending native doors: the Org drawer extents used when
 a page-property removal empties a drawer (`text/properties.ts` `pagePartsWithProperty`), the copy
 projection (`clipboard.ts` `outlineToHtml` cannot see a fence that follows a bullet marker), and the

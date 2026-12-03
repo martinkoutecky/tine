@@ -19,7 +19,7 @@ import { WASM_B64, LSDOC_TAG } from "./wasm/lsdoc_wasm_bytes";
 import type { Block, MacroInline, Inline } from "./ast";
 import { ParseRetention } from "./parseRetention";
 import { base64ToBytes } from "./wasmBytes";
-import { clipboard_outline_json } from "./wasm/lsdoc_wasm.js";
+import { clipboard_outline_json, org_import_fragments_json } from "./wasm/lsdoc_wasm.js";
 
 // `ready` is a Solid signal so components (AstBody) reactively render once the
 // parser is loaded. In the normal flow init is awaited before mount, so it's
@@ -213,6 +213,12 @@ export function readClipboardPage(layout: string, format: "md" | "org", original
   if (!parserReady()) throw new Error("Structural edit refused: parser is not ready");
   const json = clipboard_outline_json(layout, format === "org", original);
   return json === undefined ? null : JSON.parse(json);
+}
+/** Where one raw Markdown import would introduce Org headlines on disk.
+ * The first fragment retains its title and the later fragments retain their stars. */
+export function orgImportFragments(raw: string): string[] | undefined {
+  const json = org_import_fragments_json(raw);
+  return json === undefined ? undefined : JSON.parse(json);
 }
 /** What removing these blocks does to block references (`tine_outline::removal_refs`,
  * shared with `tine delete`): the persisted `id::`s removed, and how many of their

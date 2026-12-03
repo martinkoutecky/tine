@@ -221,7 +221,8 @@ pub fn task_checkbox_state(marker: &str) -> Option<bool> {
 }
 
 /// Pasted file text's preamble and (line, level, raw) blocks.
-/// One page-layout read. Refused input stays available for inline paste.
+/// One page-layout read and, for potential Markdown literals in dash bodies,
+/// a source-region read. Refused input stays available for inline paste.
 #[cfg(not(feature = "core"))]
 #[wasm_bindgen]
 pub fn clipboard_outline_json(
@@ -234,7 +235,27 @@ pub fn clipboard_outline_json(
     } else {
         tine_text::Format::Markdown
     };
-    let page = tine_text::Layout::read(text, text, format).ok()?;
+    let page = tine_text::Layout::read_clipboard(text, format, |source| {
+        // Negative-only prefilter for Markdown's block-level literals. The
+        // parser decides whether the delimiters open a container and which
+        // lines it owns. Tags and property separators need no second parse.
+        if !["```", "~~~", "$$", "#+", "\\begin{", "<"]
+            .into_iter()
+            .any(|token| source.contains(token))
+        {
+            return Vec::new();
+        }
+        block_regions::parse_document(source, false)
+            .literal_blocks
+            .into_iter()
+            .map(|block| {
+                let start = block.range.0;
+                let end = start + source[start..block.range.1].trim_end().len();
+                start..end
+            })
+            .collect()
+    })
+    .ok()?;
     // Foreign list markers are converted at equal byte width. Copy all
     // payloads from the original, including candidates the reader left in
     // body text or inside literal regions.
@@ -250,6 +271,40 @@ pub fn clipboard_outline_json(
         .map(|(index, slot)| (slot.line, slot.level, page.content(text, page.block(index))))
         .collect();
     serde_json::to_string(&(preamble, blocks)).ok()
+}
+
+/// Split a Markdown-imported raw block where its body would become an Org
+/// headline. Frame the title as the writer does and retain each cut line's
+/// original stars. No result when the Org reader keeps the body intact.
+#[cfg(not(feature = "core"))]
+#[wasm_bindgen]
+pub fn org_import_fragments_json(raw: &str) -> Option<String> {
+    let framed = format!("* {raw}");
+    let headers = bound::parse_outline_bounded(&framed, true)?;
+    let mut cuts: Vec<_> = headers
+        .into_iter()
+        .map(|header| header.line.start)
+        .filter(|&start| start > 0)
+        .collect();
+    cuts.dedup();
+    if cuts.is_empty() {
+        return None;
+    }
+    let mut start = 2;
+    let mut parts = Vec::with_capacity(cuts.len() + 1);
+    for cut in cuts {
+        parts.push(&framed[start..cut - 1]);
+        start = cut;
+    }
+    parts.push(&framed[start..]);
+    serde_json::to_string(&parts).ok()
+}
+
+/// Tag spelling admission for a finished name or an incomplete prefix.
+#[cfg(not(feature = "core"))]
+#[wasm_bindgen]
+pub fn is_bare_tag(name: &str, prefix: bool) -> bool {
+    tine_text::is_bare_tag(name, prefix)
 }
 
 /// The preferred spelling of a new tag.

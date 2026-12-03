@@ -2,7 +2,7 @@ import DOMPurify from "dompurify";
 import TurndownService from "turndown";
 import { gfm } from "turndown-plugin-gfm";
 import type { Format } from "../types";
-import { parseOutline, type OutlineNode } from "../text";
+import { outlineIntoOrg, parseOutline, type OutlineNode } from "../text";
 
 export const HTML_PASTE_LIMITS = {
   inputBytes: 2 * 1024 * 1024,
@@ -119,5 +119,5 @@ export function structuredHtmlPaste(html: string, plain: string, format: Format 
   if (structural.length <= 1 && markdown === plain.trim()) return null;
   if (!structural.length) return { outline: [{ raw: markdown, children: [] }], inlineText: markdown };
   const outline = parseOutline(markdown);
-  return outline.length ? { outline, inlineText: null } : null;
+  return outline.length ? { outline: format === "org" ? outlineIntoOrg(outline) : outline, inlineText: null } : null;
 }

@@ -36,7 +36,8 @@ export function canonical_group_field(value: string): string | undefined;
 
 /**
  * Pasted file text's preamble and (line, level, raw) blocks.
- * One page-layout read. Refused input stays available for inline paste.
+ * One page-layout read and, for potential Markdown literals in dash bodies,
+ * a source-region read. Refused input stays available for inline paste.
  */
 export function clipboard_outline_json(text: string, is_org: boolean, original?: string | null): string | undefined;
 
@@ -98,6 +99,11 @@ export function hidden_from_all_pages(name: string): boolean;
 export function hide_policy_hides(policy: string, key: string, properties: string): boolean;
 
 export function install_panic_hook(): void;
+
+/**
+ * Tag spelling admission for a finished name or an incomplete prefix.
+ */
+export function is_bare_tag(name: string, prefix: boolean): boolean;
 
 /**
  * OG's built-in reference-valued keys (`alias`, `aliases`, `tags`), any case:
@@ -195,6 +201,13 @@ export function nested_reference_names(content: string): string[];
  * Ordered-list label without surface punctuation; O(label bytes), no parse/I/O.
  */
 export function ordered_list_glyph(index: number, depth: number): string;
+
+/**
+ * Split a Markdown-imported raw block where its body would become an Org
+ * headline. Frame the title as the writer does and retain each cut line's
+ * original stars. No result when the Org reader keeps the body intact.
+ */
+export function org_import_fragments_json(raw: string): string | undefined;
 
 /**
  * Run one outline-kernel verb (`outline::apply`). `request` is
@@ -435,6 +448,7 @@ export interface InitOutput {
     readonly hidden_from_all_pages: (a: number, b: number) => number;
     readonly hide_policy_hides: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];
     readonly install_panic_hook: () => void;
+    readonly is_bare_tag: (a: number, b: number, c: number) => number;
     readonly is_editable_linkable_built_in: (a: number, b: number) => number;
     readonly is_og_built_in_property: (a: number, b: number) => number;
     readonly is_query_macro_name: (a: number, b: number) => number;
@@ -453,6 +467,7 @@ export interface InitOutput {
     readonly mime_from_path: (a: number, b: number) => [number, number];
     readonly nested_reference_names: (a: number, b: number) => [number, number];
     readonly ordered_list_glyph: (a: number, b: number) => [number, number];
+    readonly org_import_fragments_json: (a: number, b: number) => [number, number];
     readonly outline_apply_json: (a: number, b: number) => [number, number, number, number];
     readonly outline_max_depth: () => number;
     readonly outline_reads_json: (a: number, b: number) => [number, number, number, number];

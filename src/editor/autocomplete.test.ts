@@ -368,7 +368,7 @@ describe("detectTrigger", () => {
     // Logseq OG 6e7afa8, frontend/handler/editor.cljs `handle-last-input` and
     // `close-autocomplete-if-outside`: the marker boundary starts hashtag search,
     // and committed text is not restricted to ASCII keyboard word characters.
-    for (const query of ["倘", "かな", "한글", "ไทย", "café", "🧠"]) {
+    for (const query of ["倘", "かな", "한글", "ไทย", "café"]) {
       const raw = `prefix #${query}`;
       expect(detectTrigger(raw, raw.length)).toEqual({
         kind: "tag",
@@ -383,15 +383,22 @@ describe("detectTrigger", () => {
     expect(detectTrigger("email@x#y", 9)).toBeNull();
   });
 
-  it("shares bare-tag hard stops without narrowing namespaces or punctuation inside names", () => {
-    const raw = "#team/foo.bar;baz";
+  it("keeps a namespace and a trailing dot in an unfinished bare tag", () => {
+    const raw = "#team/foo.bar.";
     expect(detectTrigger(raw, raw.length)).toEqual({
-      kind: "tag", query: "team/foo.bar;baz", start: 0, end: raw.length,
+      kind: "tag", query: "team/foo.bar.", start: 0, end: raw.length,
     });
     for (const rawWithStop of ["#tag,", "#tag!", "#tag?", "#tag:", "#tag#"]) {
       expect(detectTrigger(rawWithStop, rawWithStop.length)).toBeNull();
     }
   });
+
+  it.each(["C++", "a|b", "a@b", "a~b", "🚀", "🧠", "team/foo.bar;baz"])(
+    "does not open bare-tag completion for %s", (query) => {
+      const raw = `#${query}`;
+      expect(detectTrigger(raw, raw.length)).toBeNull();
+    },
+  );
 
   it("detects / command trigger at block start", () => {
     const t = detectTrigger("/que", 4);

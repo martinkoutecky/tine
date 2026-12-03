@@ -104,7 +104,8 @@ function __tine_raw_canonical_group_field(value) {
 
 /**
  * Pasted file text's preamble and (line, level, raw) blocks.
- * One page-layout read. Refused input stays available for inline paste.
+ * One page-layout read and, for potential Markdown literals in dash bodies,
+ * a source-region read. Refused input stays available for inline paste.
  * @param {string} text
  * @param {boolean} is_org
  * @param {string | null} [original]
@@ -376,6 +377,19 @@ function __tine_raw_hide_policy_hides(policy, key, properties) {
 
 function __tine_raw_install_panic_hook() {
     wasm.install_panic_hook();
+}
+
+/**
+ * Tag spelling admission for a finished name or an incomplete prefix.
+ * @param {string} name
+ * @param {boolean} prefix
+ * @returns {boolean}
+ */
+function __tine_raw_is_bare_tag(name, prefix) {
+    const ptr0 = passStringToWasm0(name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.is_bare_tag(ptr0, len0, prefix);
+    return ret !== 0;
 }
 
 /**
@@ -694,6 +708,25 @@ function __tine_raw_ordered_list_glyph(index, depth) {
     } finally {
         wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
     }
+}
+
+/**
+ * Split a Markdown-imported raw block where its body would become an Org
+ * headline. Frame the title as the writer does and retain each cut line's
+ * original stars. No result when the Org reader keeps the body intact.
+ * @param {string} raw
+ * @returns {string | undefined}
+ */
+function __tine_raw_org_import_fragments_json(raw) {
+    const ptr0 = passStringToWasm0(raw, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.org_import_fragments_json(ptr0, len0);
+    let v2;
+    if (ret[0] !== 0) {
+        v2 = getStringFromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
+    }
+    return v2;
 }
 
 /**
@@ -1906,6 +1939,7 @@ export const header_tokens_json = __tineGuard("header_tokens_json", __tine_raw_h
 export const hidden_from_all_pages = __tineGuard("hidden_from_all_pages", __tine_raw_hidden_from_all_pages);
 export const hide_policy_hides = __tineGuard("hide_policy_hides", __tine_raw_hide_policy_hides);
 export const install_panic_hook = __tineGuard("install_panic_hook", __tine_raw_install_panic_hook);
+export const is_bare_tag = __tineGuard("is_bare_tag", __tine_raw_is_bare_tag);
 export const is_editable_linkable_built_in = __tineGuard("is_editable_linkable_built_in", __tine_raw_is_editable_linkable_built_in);
 export const is_og_built_in_property = __tineGuard("is_og_built_in_property", __tine_raw_is_og_built_in_property);
 export const is_query_macro_name = __tineGuard("is_query_macro_name", __tine_raw_is_query_macro_name);
@@ -1924,6 +1958,7 @@ export const lsdoc_tag = __tineGuard("lsdoc_tag", __tine_raw_lsdoc_tag);
 export const mime_from_path = __tineGuard("mime_from_path", __tine_raw_mime_from_path);
 export const nested_reference_names = __tineGuard("nested_reference_names", __tine_raw_nested_reference_names);
 export const ordered_list_glyph = __tineGuard("ordered_list_glyph", __tine_raw_ordered_list_glyph);
+export const org_import_fragments_json = __tineGuard("org_import_fragments_json", __tine_raw_org_import_fragments_json);
 export const outline_apply_json = __tineGuard("outline_apply_json", __tine_raw_outline_apply_json);
 export const outline_max_depth = __tineGuard("outline_max_depth", __tine_raw_outline_max_depth);
 export const outline_reads_json = __tineGuard("outline_reads_json", __tine_raw_outline_reads_json);

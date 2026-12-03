@@ -1159,6 +1159,19 @@ describe("SheetBoard", () => {
     dispose();
   });
 
+  it.each(["C++", "a|b", "a@b", "a~b", "🚀"])("refuses a bare board column named %s", (tag) => {
+    loadTagBoard({ move: "Read #alpha" });
+    const { root, dispose } = mount(() => <Block id="board" />);
+    try {
+      root.querySelector<HTMLButtonElement>(".sheet-board-add-tag-ghost")!.click();
+      const input = root.querySelector<HTMLInputElement>(".sheet-board-add-tag-input")!;
+      input.value = tag;
+      input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+      expect(input.classList.contains("sheet-input-invalid")).toBe(true);
+      expect(root.querySelectorAll(".sheet-board-header")).toHaveLength(1);
+    } finally { dispose(); }
+  });
+
   it("adds a session-only tag column and persists it when a card is moved there", async () => {
     loadTagBoard({
       move: "Read #alpha",
