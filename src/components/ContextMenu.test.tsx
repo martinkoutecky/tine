@@ -15,7 +15,7 @@ import { clearTransientLayersForTest, dismissTopTransient } from "../transientLa
 import { backend } from "../backend";
 import { clearClipboardPayload, peekClipboardPayload } from "../clipboard";
 import { setToasts, toasts } from "../toasts";
-import { current as currentRouter } from "../navigation";
+import { current as currentRouter, paneRouter, resetPaneLayoutToSingle, splitPane } from "../navigation";
 import { Toasts } from "./Toasts";
 import { bindTestHost } from "../document/host/wiring.test.support";
 import { conflictedInHost, openAsLoaded } from "./hostConflict.test.support";
@@ -446,6 +446,45 @@ describe("BlockMenu — convert an outline into a grid (Show children as →)", 
       dispose();
       resetPageIndex();
       setConflictInventory({ sync_conflicts: [], vcs_markers: [], queue: [] });
+    }
+  });
+
+  it("retires the deleted file from all pane and tab histories after a name-only Delete", async () => {
+    load();
+    const path = "pages/P.md";
+    setDoc("pages", 0, "id", path);
+    const host = await bindTestHost();
+    const named = { kind: "page", name: "P", pageKind: "page" } as const;
+    const exact = { ...named, path };
+    const staleTitle = { ...exact, name: "Previous title" };
+    const otherFile = { ...named, path: "pages/other.md" };
+    const home = { kind: "journals" } as const;
+    resetPaneLayoutToSingle({ activeIndex: 0, tabs: [
+      { history: [exact, home, named], pos: 1, pinned: false },
+      { history: [otherFile, staleTitle], pos: 1, pinned: false },
+    ] });
+    const main = paneRouter("main");
+    main.openInNewTab(exact, true);
+    await main.closeTab(main.activeId());
+    const right = paneRouter(splitPane("main", "row", { focusNew: false, snapshot: {
+      activeIndex: 0, tabs: [{ history: [exact], pos: 0, pinned: false }],
+    } })!);
+    expect(right.route()).toEqual(exact);
+    vi.spyOn(backend(), "confirm").mockResolvedValue(true);
+    const remove = vi.spyOn(backend(), "pageDelete").mockResolvedValue("applied");
+    const dispose = mount(() => <ContextMenu />);
+    try {
+      openPageContextMenu(10, 10, "P");
+      document.querySelector<HTMLButtonElement>('[data-page-action-id="delete-page"]')!.click();
+      await vi.waitFor(() => expect(pageByName("P")).toBeUndefined());
+      expect(remove).toHaveBeenCalledExactlyOnceWith(host.session, "P", "page", path);
+      expect(right.route()).toEqual(home);
+      expect(main.tabs().map(tab => tab.history)).toEqual([[home], [otherFile]]);
+      main.reopenClosedTab();
+      expect(main.tabs()).toHaveLength(2);
+    } finally {
+      dispose();
+      resetPaneLayoutToSingle();
     }
   });
 

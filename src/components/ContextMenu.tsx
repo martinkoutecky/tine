@@ -886,7 +886,7 @@ function PageMenu(props: {
     // Pane routes are retired inside the durable delete, before the page leaves
     // the working set, so no pane renders a route to a purged page (GH #376).
     let failure: UiText = msg("delete-reason-refused");
-    void writeOwned(owner, deletePage(name, kind, captured.path, () => removePageTargetAcrossPanes(captured), reason => { failure = reason; }, !!file))
+    void writeOwned(owner, deletePage(name, kind, captured.path, deletedPath => removePageTargetAcrossPanes(captured, captured.path ? undefined : deletedPath), reason => { failure = reason; }, !!file))
       .then((result) => {
         if (result.kind === "stale") return;
         const ok = result.value;

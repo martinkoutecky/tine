@@ -403,7 +403,7 @@ export function forgetPage(name: string) {
  *  the page and its input. Returns whether the file was deleted; the optional
  *  `reportFailure` receives the reason already known at the refusal boundary.
  *
- *  `retireRoutes`, when given, runs synchronously once the disk delete has
+ *  `retireRoutes` receives the checked file path, if known, once the disk delete has
  *  succeeded and before the page leaves the working set, so no pane can render
  *  a route that names an already-purged page (GH #376: a black frame on
  *  Android). It must do UI-only work such as closing pane routes; if it throws,
@@ -417,7 +417,7 @@ export async function deletePage(
   name: string,
   kind: PageKind,
   expectedPath?: string,
-  retireRoutes?: () => void,
+  retireRoutes?: (path: string | undefined) => void,
   reportFailure?: (reason: UiText) => void,
   file = false,
 ): Promise<boolean> {
@@ -429,9 +429,10 @@ export async function deletePage(
   if (pageReadOnly(loaded) || loaded?.guide) return refused(msg("delete-reason-read-only"));
   // L2-04, D-20261022-JJ6: a delete consumes local input only after Applied.
   // Every other outcome leaves the conflicted draft available for recovery.
+  const path = expectedPath ?? loaded?.id ?? undefined;
   let deleted = false;
   try {
-    deleted = await deletePageOnDisk(name, kind, expectedPath ?? loaded?.id ?? undefined, reportFailure, file);
+    deleted = await deletePageOnDisk(name, kind, path, reportFailure, file);
   } catch (error) {
     // Keep the raw storage cause in both the debug log and the caller's toast.
     dbg(`page delete failed for ${name}: ${String(error)}`);
@@ -439,7 +440,7 @@ export async function deletePage(
   }
   if (!deleted || !bindingCurrent(binding)) return false;
   try {
-    retireRoutes?.();
+    retireRoutes?.(path);
   } catch (error) {
     // UI-only: a durable delete still retires the loaded page below.
     dbg(`route retirement after deleting ${name} failed: ${String(error)}`);

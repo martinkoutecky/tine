@@ -27,6 +27,9 @@ const twinText = "title:: Foo\n\n- Twin body\n";
 fs.writeFileSync(canonicalFile, "icon:: canon\n\n- Canonical body\n");
 fs.writeFileSync(twinFile, twinText);
 fs.writeFileSync(`${graph}/pages/Name Links.md`, "- Follow [[Foo]]\n- Start [[Missing]]\n");
+const retireFile = `${graph}/pages/Retire.md`;
+fs.writeFileSync(retireFile, "- Retire this file from [[Retire Link]]\n");
+fs.writeFileSync(`${graph}/pages/Retire Link.md`, "- Follow [[Retire]]\n");
 const env = { ...process.env, TINE_GRAPH: graph, XDG_DATA_HOME: `${root}/xdg/data`,
   XDG_CONFIG_HOME: `${root}/xdg/config`, XDG_CACHE_HOME: `${root}/xdg/cache`,
   WEBKIT_DISABLE_DMABUF_RENDERER: "1", LIBGL_ALWAYS_SOFTWARE: "1",
@@ -43,12 +46,36 @@ const mainBody = () => browser.execute(() => document.querySelector(".main-conte
 const action = (id) => browser.$(`[data-page-action-id="${id}"]`);
 const fooLink = ".main-content a.page-ref[data-ref='foo']";
 
-async function openNameLinkMenu() {
-  await browser.$(fooLink).waitForExist();
+async function openNameLinkMenu(link = fooLink) {
+  await browser.$(link).waitForExist();
   await browser.execute(selector => document.querySelector(selector).dispatchEvent(new MouseEvent("contextmenu", {
     bubbles: true, cancelable: true, button: 2, clientX: 300, clientY: 200,
-  })), fooLink);
+  })), link);
   await action("open").waitForExist();
+}
+
+async function exerciseLinkDeleteRetirement() {
+  await browser.$(".nav-all-pages-open").click();
+  const row = browser.$('.all-pages-open[title="pages/Retire.md"]');
+  await row.waitForExist();
+  await row.click();
+  const pinned = '[data-pane-id="main"]';
+  const ref = `${pinned} a.page-ref[data-ref='retire link']`;
+  await browser.$(ref).waitForExist();
+  await browser.execute(selector => document.querySelector(selector).dispatchEvent(new MouseEvent("click", {
+    bubbles: true, cancelable: true, altKey: true,
+  })), ref);
+  await openNameLinkMenu('.pane-leaf:not([data-pane-id="main"]) a.page-ref[data-ref="retire"]');
+  assert.equal(await browser.$(`${pinned} .page-title`).getText(), "Retire");
+  await action("delete-page").click();
+  await answerNativeDialog("yes", { env });
+  await browser.waitUntil(() => !fs.existsSync(retireFile), { timeout: 8_000, timeoutMsg: "link Delete did not remove Retire.md" });
+  await browser.waitUntil(() => browser.execute(selector => {
+    const pane = document.querySelector(selector);
+    return pane && ![...pane.querySelectorAll(".tab-title")].some(tab => tab.textContent.trim() === "Retire");
+  }, `.pane-leaf${pinned}`), { timeout: 8_000, timeoutMsg: "link Delete left an exact route to Retire.md in the other pane" });
+  assert.equal(fs.readFileSync(`${graph}/pages/Retire Link.md`, "utf8"), "- Follow [[Retire]]\n");
+  console.log("PASS link Delete retires the exact-path route in the other pane");
 }
 
 async function warmTwin() {
@@ -231,6 +258,7 @@ try {
   console.log("PASS GH #978: the page menu deletes one twin file and leaves the other byte-identical");
   await browser.keys("Escape");
   await exerciseNameIdentity();
+  await exerciseLinkDeleteRetirement();
 } catch (error) {
   console.error(String(error));
   if (browser) {

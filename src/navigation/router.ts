@@ -47,10 +47,10 @@ export function pageTargetMatchesLoaded(
   target: PageTarget,
   page: { name: string; kind: PageKind; id?: string } | null | undefined,
 ): boolean {
-  if (!page || page.name !== target.name || page.kind !== target.pageKind) return false;
-  if (target.path !== undefined) return page.id === target.path;
-  const owner = ownerPath(resolvedTarget(target.name, target.pageKind));
-  return owner === undefined || page.id === owner;
+  // Named readers follow inventory ownership even while the slot is empty.
+  const path = target.path ?? ownerPath(resolvedTarget(target.name, target.pageKind));
+  return !!page && page.name === target.name && page.kind === target.pageKind
+    && (path === undefined || page.id === path);
 }
 
 export interface Tab {
@@ -127,7 +127,7 @@ export interface PaneRouter {
   openInNewTab(r: Route, foreground?: boolean): void;
   rewritePageTarget(from: PageTarget, to: PageTarget): void;
   rewritePages(follow: PageFollower): void;
-  removePageTarget(target: PageTarget): void;
+  removePageTarget(target: PageTarget, deletedPath?: string): void;
   canGoBack(): boolean;
   canGoForward(): boolean;
   goBack(): void;
@@ -782,19 +782,20 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
     rewritePages((page) => targetIdentityMatches({ kind: "page", ...page }, from) ? to : null);
   }
 
-  function removePageTarget(target: PageTarget) {
+  function removePageTarget(target: PageTarget, deletedPath?: string) {
     const fallback: Route = { kind: "journals" };
+    const removed = (route: Route) => targetIdentityMatches(route, target)
+      || (deletedPath !== undefined && route.kind === "page" && route.path === deletedPath);
     setTabs(tabs().map((tab) => {
-      const oldCurrent = tabRoute(tab);
-      const history = tab.history.filter((r) => !targetIdentityMatches(r, target));
+      const history = tab.history.filter((r) => !removed(r));
       if (!history.length) return { ...tab, history: [fallback], pos: 0 };
-      const removedBefore = tab.history.slice(0, tab.pos + 1).filter((r) => targetIdentityMatches(r, target)).length;
-      const pos = Math.min(Math.max(0, tab.pos - removedBefore + (targetIdentityMatches(oldCurrent, target) ? 0 : 0)), history.length - 1);
+      const removedBefore = tab.history.slice(0, tab.pos + 1).filter(removed).length;
+      const pos = Math.min(Math.max(0, tab.pos - removedBefore), history.length - 1);
       return { ...tab, history, pos };
     }));
     for (let i = closedTabs.length - 1; i >= 0; i--) {
       const closed = closedTabs[i];
-      closed.history = closed.history.filter((r) => !targetIdentityMatches(r, target));
+      closed.history = closed.history.filter((r) => !removed(r));
       if (!closed.history.length) closedTabs.splice(i, 1);
       else closed.pos = Math.min(closed.pos, closed.history.length - 1);
     }

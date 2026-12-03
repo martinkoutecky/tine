@@ -244,6 +244,7 @@ function useEnsurePage(
   kind: () => "journal" | "page",
   path: () => string | undefined,
   enabled: () => boolean,
+  followInventory = false,
 ) {
   const uid = createUniqueId();
   const [loadError, setLoadError] = createSignal<string | null>(null);
@@ -256,9 +257,11 @@ function useEnsurePage(
     const n = name();
     const k = kind();
     const p = path();
-    // Admission can replace another item's slot. A slot replacement updates
-    // what that item renders without triggering a competing read.
-    if (n && !untrack(() => pageTargetMatchesLoaded({ name: n, pageKind: k, path: p }, pageByName(n)))) {
+    // Sample the slot on each ownership change. Slot displacement alone must
+    // only update the body, or two expanded cards can load over each other.
+    const loaded = untrack(() => pageByName(n));
+    const matches = () => pageTargetMatchesLoaded({ name: n, pageKind: k, path: p }, loaded);
+    if (n && !(followInventory && !p ? matches() : untrack(matches))) {
       let active = true;
       let stopWaiting: (() => void) | undefined;
       onCleanup(() => { active = false; stopWaiting?.(); });
@@ -415,6 +418,7 @@ function PageItem(props: {
     () => props.item.pageKind,
     () => props.item.path,
     () => !props.collapsed,
+    true,
   );
   const target = () => ({ name: props.item.name, pageKind: props.item.pageKind, path: props.item.path });
   const page = () => {
