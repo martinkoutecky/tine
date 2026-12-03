@@ -62,14 +62,11 @@ pub fn is_render_hidden_page_prop(key: &str, user_hidden: &[String]) -> bool {
 /// The checkbox a task marker draws: `Some(true)` checked (`DONE`),
 /// `Some(false)` an empty box (every open marker), `None` no box (`CANCELED`,
 /// `CANCELLED`, anything that is not a task marker). OG `block-checkbox`.
-/// `tests/og_r_render_facets.rs` pins the marker set to `doc::MARKERS` and the
-/// app's `taskCheckboxState` (`src/markers.ts`) tests assert the same table.
 pub fn task_checkbox_state(marker: &str) -> Option<bool> {
-    match marker {
-        "DONE" => Some(true),
-        "TODO" | "DOING" | "NOW" | "LATER" | "WAITING" | "WAIT" | "STARTED" | "IN-PROGRESS" => {
-            Some(false)
-        }
-        _ => None,
+    if marker == "DONE" {
+        Some(true)
+    } else {
+        (tine_text::MARKERS.contains(&marker) && !tine_text::DONE_MARKERS.contains(&marker))
+            .then_some(false)
     }
 }

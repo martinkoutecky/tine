@@ -6,34 +6,42 @@ import { MARKERS, OPEN_MARKERS, DONE_MARKERS, matchLeadingMarker, leadingMarker,
 import { cycleMarker, leadingMarker as leadingMarkerViaEditor, setMarker } from "./text/marker";
 import { setPriority } from "./text/format";
 import { visibleBody } from "./render/block";
+import { MARKERS as QUERY_MARKERS } from "./query/queryBuilder";
+import { buildBoardColumns } from "./sheet/boardColumns";
 
 describe("task markers (single source of truth)", () => {
-  it("matches the backend set (crates/tine-core/src/doc.rs MARKERS) — keep in sync", () => {
-    // Read the Rust source itself (I-12): a literal copied into this test could
-    // not notice doc.rs changing. This set must equal lsdoc's recognizer
-    // (lsdoc/src/parse.rs MARKERS, the mldoc/OG-faithful authority) — Tine
-    // treats exactly what OG treats as a task.
-    const source = readFileSync("crates/tine-core/src/doc.rs", "utf8");
+  it("ships the task vocabulary in the text owner's order", () => {
+    const source = readFileSync("crates/tine-text/src/lib.rs", "utf8");
     const block = /pub const MARKERS: &\[&str\] = &\[([^\]]*)\];/.exec(source)?.[1] ?? "";
     const rust = [...block.matchAll(/"([^"]+)"/g)].map((m) => m[1]);
     expect(rust.length).toBeGreaterThan(0);
-    expect([...MARKERS].sort()).toEqual(rust.sort());
+    expect([...MARKERS]).toEqual(rust);
+  });
+
+  it("offers DONE after DOING in the task filter", () => {
+    expect(QUERY_MARKERS.slice(0, 3)).toEqual(["TODO", "DOING", "DONE"]);
+  });
+
+  it("orders the additional state columns by the shared vocabulary", () => {
+    const rows = ["STARTED", "CANCELED"].map(id => ({ id, page: "Board" }));
+    const columns = buildBoardColumns(rows, "state", [], { workflow: "todo", rowKeys: row => [row.id] });
+    expect(columns.map(column => column.key)).toEqual(["TODO", "DOING", "DONE", "CANCELED", "STARTED"]);
   });
 
   it("OPEN ∪ DONE partitions MARKERS with no overlap", () => {
-    expect(OPEN_MARKERS.size + DONE_MARKERS.size).toBe(MARKERS.length);
+    expect(OPEN_MARKERS.size + DONE_MARKERS.length).toBe(MARKERS.length);
     for (const m of MARKERS) {
-      expect(OPEN_MARKERS.has(m) !== DONE_MARKERS.has(m)).toBe(true); // exactly one
+      expect(OPEN_MARKERS.has(m) !== DONE_MARKERS.includes(m)).toBe(true); // exactly one
     }
     // The drift that prompted this: IN-PROGRESS and WAIT are OPEN (carried forward).
     expect(OPEN_MARKERS.has("IN-PROGRESS")).toBe(true);
     expect(OPEN_MARKERS.has("WAIT")).toBe(true);
     expect(OPEN_MARKERS.has("STARTED")).toBe(true); // in-progress-like → carried forward
-    expect(DONE_MARKERS.has("CANCELLED")).toBe(true);
+    expect(DONE_MARKERS.includes("CANCELLED")).toBe(true);
   });
 
   it("finished markers match Rust so the query hint's Open tasks rewrite and carry-over cannot drift (GH #422)", () => {
-    const source = readFileSync("crates/tine-core/src/doc.rs", "utf8");
+    const source = readFileSync("crates/tine-text/src/lib.rs", "utf8");
     const block = /pub const DONE_MARKERS: &\[&str\] = &\[([^\]]*)\];/.exec(source)?.[1];
     expect(block).toBeDefined();
     const rust = [...block!.matchAll(/"([^"]+)"/g)].map((m) => m[1]);

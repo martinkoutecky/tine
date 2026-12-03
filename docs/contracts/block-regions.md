@@ -94,6 +94,9 @@ Logseq reference: `6e7afa8eb040686ff057156ee877193b581dd369`,
 `src/main/frontend/util/block_content.cljs` `has-title?`,
 `util/property.cljs` `insert-property`, and `util/text.cljs` `add-timestamp`.
 
+The task filter and supplemental state columns use the task vocabulary order from
+tine-text. Its closed-marker set supplies the query, carry and checkbox readers.
+
 Raw identity, logbook and repeater APIs require a format. Published anchors,
 block-reference targets and referrer links thread the document block's format.
 Visible-body labels and export projections also require that source format;

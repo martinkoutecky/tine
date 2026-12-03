@@ -9,6 +9,7 @@ import { pageByName, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { doc, freshId } from "../document/model";
 import { initParser } from "../render/parse";
+import { block_reference_names } from "../render/wasm/lsdoc_wasm.js";
 import { refreshPageIndex, resetPageIndex } from "../pageIndex";
 import type { BlockDto, PageDto, PageEntry, PageRead } from "../types";
 import { Block } from "./Block";
@@ -72,6 +73,27 @@ describe.each<EditorKind>(["textarea", "cm6"])("reference authoring (%s editor)"
     setCm6EditorEnabled(kind === "cm6"); await Promise.resolve();
   });
   afterEach(() => setCm6EditorEnabled(false));
+
+  it.each(["md", "org"] as const)("keeps the following page link when completing a tag in %s", async format => {
+    const raw = "See #a [[Other]]";
+    vi.spyOn(backend(), "quickSwitch").mockResolvedValue([entry("a[[b")]);
+    loadSingle({ ...page(raw), format });
+    startEditing("reference-authoring", 6);
+    const { root, dispose } = mount(() => (
+      <For each={pageByName("Reference authoring")?.roots ?? []}>{id => <Block id={id} />}</For>
+    ));
+    try {
+      const textarea = maybeEditorIn(root) as EditorDriver;
+      inputAt(textarea, raw, 6);
+      await vi.waitFor(() => expect(document.body.querySelector(".autocomplete .ac-label")?.textContent).toBe("#a[[b"));
+      accept(textarea);
+      await vi.waitFor(() => {
+        const completed = doc.byId["reference-authoring"].raw;
+        expect(completed).toBe("See #[[a[[b]] [[Other]]");
+        expect(new Set(block_reference_names(completed, format === "org"))).toEqual(new Set(["Other", "a[[b"]));
+      });
+    } finally { dispose(); }
+  });
 
   it("keeps native rows ahead of Pinyin at the rendered completion boundary and refreshes when disabled", async () => {
     const lookup = vi.spyOn(backend(), "quickSwitch").mockImplementation(async (_query, limit, _editor, enabled) => limit === 0 ? [] : [
