@@ -1941,7 +1941,7 @@ fn page_merge_delete_and_rescue_match_legacy_bytes() {
                 session,
                 "delete",
                 tine_names::PageKind::Page,
-                None
+                Some(page.as_str()),
             )
             .unwrap(),
             tine_store::PageOperation::Applied

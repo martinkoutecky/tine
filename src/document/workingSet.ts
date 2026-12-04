@@ -410,29 +410,34 @@ export function forgetPage(name: string) {
  *  the delete still completes and the page is still retired. It never runs when
  *  the delete is refused or fails.
  *
- *  `file`: delete exactly the loaded file `expectedPath`, one of several files
+ *  `confirmedPath` holds the target across confirmation. Null means the view
+ *  held no file. `path` is the menu or caller's route target.
+ *
+ *  `file`: delete exactly the loaded file at `path`, one of several files
  *  claiming this name (GH #978), at the revision this window holds. The name
  *  lives on in the other files, so its favorite stays. */
 export async function deletePage(
   name: string,
   kind: PageKind,
-  expectedPath?: string,
+  path?: string,
   retireRoutes?: (path: string | undefined) => void,
   reportFailure?: (reason: UiText) => void,
-  file = false,
+  confirmation?: { confirmedPath: string | null; file: boolean },
 ): Promise<boolean> {
   const refused = (reason: UiText) => { reportFailure?.(reason); return false; };
   if (graphRewriteFrozen()) return refused(msg("page-write-busy", { operation: "delete", scope: "graph", page: "" }));
   const binding = captureBinding();
   const loaded = pageByName(name);
-  if ((expectedPath || file) && loaded?.id !== expectedPath) return refused(msg("delete-reason-target"));
+  const file = confirmation?.file ?? false;
+  const heldPath = loaded?.id ?? null;
+  const checkedPath = confirmation ? confirmation.confirmedPath : path ?? heldPath;
+  if (heldPath !== checkedPath) return refused(msg("delete-reason-target"));
   if (pageReadOnly(loaded) || loaded?.guide) return refused(msg("delete-reason-read-only"));
   // L2-04, D-20261022-JJ6: a delete consumes local input only after Applied.
   // Every other outcome leaves the conflicted draft available for recovery.
-  const path = expectedPath ?? loaded?.id ?? undefined;
   let deleted = false;
   try {
-    deleted = await deletePageOnDisk(name, kind, path, reportFailure, file);
+    deleted = await deletePageOnDisk(name, kind, checkedPath, reportFailure, file);
   } catch (error) {
     // Keep the raw storage cause in both the debug log and the caller's toast.
     dbg(`page delete failed for ${name}: ${String(error)}`);
@@ -440,13 +445,13 @@ export async function deletePage(
   }
   if (!deleted || !bindingCurrent(binding)) return false;
   try {
-    retireRoutes?.(path);
+    retireRoutes?.(checkedPath ?? undefined);
   } catch (error) {
     // UI-only: a durable delete still retires the loaded page below.
     dbg(`route retirement after deleting ${name} failed: ${String(error)}`);
   }
   forgetPage(name); // success — now drop it from the working set + feed
-  const target = { name, pageKind: kind, ...(expectedPath ? { path: expectedPath } : {}) };
+  const target = { name, pageKind: kind, ...(path ? { path } : {}) };
   if (file) removeDeletedFileFromNavigation(target);
   else removeDeletedPageFromNavigation(target);
   // The delete's publication carries a precise change summary (its page, its

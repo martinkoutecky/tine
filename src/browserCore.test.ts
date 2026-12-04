@@ -508,6 +508,7 @@ it("deletes by name only the name's one claimant", () => {
     expect(JSON.parse(graph.delete_page_json("Same", false))).toMatchObject({ refused: { reason: "invalid-target" } });
     expect(JSON.parse(graph.delete_page_json("One", false, "pages/Same.md"))).toMatchObject({ refused: { reason: "invalid-target" } });
     expect(JSON.parse(graph.delete_page_json("Absent", false))).toEqual({ deleted: null });
+    expect(JSON.parse(graph.delete_page_json("One", false, null))).toMatchObject({ refused: { reason: "invalid-target" } });
     expect(JSON.parse(graph.delete_page_json("Absent", false, "pages/One.md"))).toMatchObject({ refused: { reason: "invalid-target" } });
     expect(JSON.parse(graph.delete_page_json("One", false, "pages/One.md")).deleted).toBeTruthy();
     expect(JSON.parse(graph.get_page_by_path_json("pages/One.md")).page).toBeNull();

@@ -6367,7 +6367,7 @@ mod tests {
         let id = tine_names::PageId::from("pages/Gone.md");
         assert!(store.page(&id).is_ok());
         assert_eq!(
-            delete(&store, "Gone", None).unwrap(),
+            delete(&store, "Gone", Some(id.as_str())).unwrap(),
             tine_store::PageOperation::Applied
         );
         assert!(

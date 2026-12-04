@@ -6,4 +6,4 @@ The initial name snapshot carries the binding, claims sequence and effective res
 
 The window applies a delta to its exact base. It discards older or foreign-binding messages and waits for a current snapshot after a gap. During that gap, resolution yields `Unknown`. A ready lookup uses the relevant name buckets and alias memberships with no file reads or IPC.
 
-An absent resolution proposes a path. Create rechecks through the native host and opens the file key returned by the guarded save. Rename and delete by name send the written name and any expected path to the native operation, where the ambiguity and revision guards apply.
+An absent resolution proposes a path. When **Create page** in the Quick Switcher saves a file, it opens the returned file key. Rename sends the written name and any expected path to the native operation. A confirmed delete by name sends the written name and the path held when the confirmation opened, or null for a view with no file. Native deletion refuses a new claimant for a confirmed empty view and checks ambiguity and revision before trashing a held file.

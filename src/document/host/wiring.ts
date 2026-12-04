@@ -850,11 +850,11 @@ async function drainForDelete(c: HostClient, name: string): Promise<boolean> {
  * input stays until Applied, with a native recovery copy before admission. The host
  * waits for the deletion to publish (Finding B), so only `applied` means the
  * file is gone; `pending`, `uncertain` and `superseded` keep the page and say
- * why. The backend's identity checks reject a twin or a stale `path`; the
- * rejection reaches the caller, which logs it and can report it (I-9). With
+ * why. The backend rejects twins and a change to the expected `path` (null
+ * for no file). The caller can report the rejection (I-9). With
  * `file`, the host deletes exactly `path` at the revision this window holds once
  * its own input has published (GH #978); a twin does not refuse it. */
-export async function deletePageOnDisk(name: string, kind: PageKind, path?: string, reportFailure?: (reason: UiText) => void, file = false): Promise<boolean> {
+export async function deletePageOnDisk(name: string, kind: PageKind, path: string | null, reportFailure?: (reason: UiText) => void, file = false): Promise<boolean> {
   const c = host();
   const refuseInput = (reason: Msg): false => {
     if (reportFailure) reportFailure(reason);

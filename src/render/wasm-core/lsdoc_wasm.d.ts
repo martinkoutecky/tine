@@ -25,9 +25,9 @@ export class BrowserGraph {
      * current version, resolved and deleted in this one call. Answers as
      * `delete_file_json`, or `{"deleted": null}` for a name no file claims
      * (nothing to delete, as on the desktop). Refuses (`invalid-target`) a
-     * name several files claim and an `expected_path` that is not the
-     * claimant, or that still holds a page when no file claims the name (a
-     * stale target, as on the desktop). Cost: one name resolution, then
+     * name several files claim, a claimant that differs from the expected
+     * path or its absence, or an expected path that still holds a page when
+     * no file claims the name. Cost: one name resolution, then
      * `delete_file_json`'s.
      */
     delete_page_json(name: string, journal: boolean, expected_path?: string | null): string;

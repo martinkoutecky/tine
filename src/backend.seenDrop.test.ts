@@ -32,7 +32,7 @@ it("renaming, merging, renaming a file to a page and deleting each forget the di
   await b.renamePage("Old", "New", "rename-page");
   await b.mergePages("Src", "Dst", "rename-page" as never);
   await b.renameFileToPage("pages/loose.md", "Loose Page", "rename-page");
-  await b.pageDelete(1, "Gone", "page");
+  await b.pageDelete(1, "Gone", "page", "pages/Gone.md");
   for (const name of ["Old", "Src", "Dst", "Loose", "Gone"]) expect(displayed.takeDisplayed(name), name).toBeUndefined();
   expect(displayed.takeDisplayed("Other")).toBeDefined();
 });

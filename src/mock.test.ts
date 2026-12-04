@@ -71,7 +71,7 @@ describe("mock backend", () => {
 
   it("deletes a page file with replace", async () => {
     const api = mockBackend({ search: "", files: { "pages/gone.md": "- bye\n" } });
-    expect(await api.pageDelete(1, "gone", "page")).toBe("applied");
+    expect(await api.pageDelete(1, "gone", "page", "pages/gone.md")).toBe("applied");
     expect(await api.getPage("gone", "page")).toBeNull();
   });
 
@@ -117,9 +117,9 @@ describe("mock backend", () => {
   it("refuses deleting by a name two files claim, and keeps both", async () => {
     const api = mockBackend({ search: "", files: { "pages/same.md": "- md\n", "pages/same.org": "* org\n",
       "journals/2026_06_20.md": "- md day\n", "journals/2026_06_20.org": "* org day\n" } });
-    expect(await api.pageDelete(1, "same", "page")).toBe("refused");
+    expect(await api.pageDelete(1, "same", "page", null)).toBe("refused");
     expect(await api.pageDelete(1, "same", "page", "pages/same.md")).toBe("refused");
-    expect(await api.pageDelete(1, "Jun 20th, 2026", "journal")).toBe("refused");
+    expect(await api.pageDelete(1, "Jun 20th, 2026", "journal", null)).toBe("refused");
     expect((await api.getPageByPath("pages/same.md"))?.id).toBe("pages/same.md");
     expect((await api.getPageByPath("pages/same.org"))?.id).toBe("pages/same.org");
     expect((await api.getPageByPath("journals/2026_06_20.md"))?.id).toBe("journals/2026_06_20.md");

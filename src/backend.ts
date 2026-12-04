@@ -388,7 +388,7 @@ class TauriBackend implements Backend {
   pageClose(session: number, id: number, key: string) {
     return this.call<PageRefusal | null>("page_close", { session, id, key });
   }
-  pageDelete(session: number, name: string, kind: PageKind, expectedPath?: string) {
+  pageDelete(session: number, name: string, kind: PageKind, expectedPath: string | null) {
     dropDisplayedFor({ name }); // the backend drops the page's seen record; a mark on leave would recreate it
     return this.call<PageOperation>("page_delete", { session, name, kind, expectedPath });
   }

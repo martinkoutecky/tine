@@ -141,7 +141,7 @@ fn y2_trashing_a_long_asset_and_page_keeps_a_recoverable_copy() {
         .unwrap();
     let page = PageId::from(rel.as_str());
     assert_eq!(
-        pages::delete_page_expected(&store, &host, session, &title, PageKind::Page, None)
+        pages::delete_page_expected(&store, &host, session, &title, PageKind::Page, Some(&rel))
             .expect("delete an 84-char page"),
         tine_store::PageOperation::Applied
     );

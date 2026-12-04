@@ -85,7 +85,7 @@ export function mockPageHost(graph: PageHostGraph, refusal: () => string) {
     // The core resolves and deletes in one call: only the name's one claimant,
     // so another file of the same name (a Markdown and an Org page, a day's
     // two journals) is never taken.
-    async pageDelete(_session: number, name: string, kind: "journal" | "page", expectedPath?: string) {
+    async pageDelete(_session: number, name: string, kind: "journal" | "page", expectedPath: string | null) {
       return request("refused" as const, async (s) => deleted(await s.deleteName(name, kind, expectedPath)));
     },
     async pageDeleteFile(_session: number, path: string, baseRev: string) {

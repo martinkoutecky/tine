@@ -923,7 +923,8 @@ fn delete_page_moves_to_trash_recoverable() {
         1
     );
     assert_eq!(
-        crate::test_fixture_io::delete(&store, "Doomed", PageKind::Page, None).expect("delete"),
+        crate::test_fixture_io::delete(&store, "Doomed", PageKind::Page, Some("pages/Doomed.md"))
+            .expect("delete"),
         (tine_store::PageOperation::Applied, Some(true))
     );
 
@@ -969,7 +970,8 @@ fn delete_page_errors_when_trash_path_is_file_and_keeps_page_cached() {
     // The host owes the deletion until its trash move lands; a blocked
     // trash never publishes it (STEP3 §4.4), and the page stays.
     let (deleted, published) =
-        crate::test_fixture_io::delete(&store, "Doomed", PageKind::Page, None).unwrap();
+        crate::test_fixture_io::delete(&store, "Doomed", PageKind::Page, Some("pages/Doomed.md"))
+            .unwrap();
     assert_eq!(deleted, tine_store::PageOperation::Pending);
     assert_ne!(published, Some(true), "a blocked trash must not publish");
     assert!(

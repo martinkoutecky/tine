@@ -179,7 +179,7 @@ describe("mockPageHost", () => {
   it("refuses deleting a name another file also claims", async () => {
     const { h, state, files } = host();
     state.resolved = { kind: "existing", id: "pages/p.md", others: ["pages/p.org"] };
-    expect(await h.pageDelete(1, "p", "page")).toBe("refused");
+    expect(await h.pageDelete(1, "p", "page", null)).toBe("refused");
     expect(await h.pageDelete(1, "p", "page", "pages/p.md")).toBe("refused");
     expect(files().has("pages/p.md")).toBe(true);
     state.resolved = { kind: "existing", id: "pages/p.md", others: [] };

@@ -100,7 +100,7 @@ function openSession(files: Map<string, string>, session: number) {
     deleteFile: (path: string, version: number) =>
       use(graph => "deleted" in JSON.parse(graph.delete_file_json(path, BigInt(version)))),
     /** Whether the core admitted the delete by name (the desktop's one target). */
-    deleteName: (name: string, kind: "journal" | "page", expectedPath?: string) =>
+    deleteName: (name: string, kind: "journal" | "page", expectedPath: string | null) =>
       use(graph => "deleted" in JSON.parse(graph.delete_page_json(name, kind === "journal", expectedPath))),
     /** Replace (null: delete) one file, then recapture the pages it holds. */
     write: (path: string, text: string | null) =>

@@ -430,7 +430,8 @@ fn search_cache_reflects_saves_and_deletes() {
 
     // Deleting the page removes it from the cache too.
     let (deleted, published) =
-        crate::test_fixture_io::delete(&store, "Fresh", PageKind::Page, None).unwrap();
+        crate::test_fixture_io::delete(&store, "Fresh", PageKind::Page, Some("pages/Fresh.md"))
+            .unwrap();
     assert_eq!(
         (deleted, published),
         (tine_store::PageOperation::Applied, Some(true))

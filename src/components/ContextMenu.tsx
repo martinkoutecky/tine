@@ -877,7 +877,8 @@ function PageMenu(props: {
     const name = props.name;
     const kind = props.pageKind;
     const captured = target();
-    const expectedPath = captured.path ?? namedPath();
+    const expectedPath = captured.path ?? openedPath ?? null;
+    const resolvedPath = namedPath();
     const file = twinFile(); // Only an explicitly selected physical twin uses exact-file delete.
     // Native GTK confirm — window.confirm silently returns true here, which would
     // delete the page with no prompt.
@@ -886,7 +887,7 @@ function PageMenu(props: {
     const confirmed = await readOwned(owner, backend().confirm(t("context-menu-ui-delete-the-file-moves-to-the-graph-s-tine", { name: file ?? name, unsaved: isConflicted(name) ? "discard" : "none" }), { okLabel: t("confirm-delete"), cancelLabel: t("confirm-cancel") }));
     if (confirmed.kind === "stale" || !confirmed.value) return;
     if (!captured.path && (pageByName(name) !== openedPage || pageInstanceGeneration(name) !== openedInstance
-      || pageByName(name)?.id !== openedPath || (expectedPath && expectedPath !== openedPath))) {
+      || pageByName(name)?.id !== openedPath || (resolvedPath && resolvedPath !== openedPath))) {
       pushToast(msg("context-menu-ui-this-page-target-changed-reopen-the-page-actions-menu"), "error");
       return;
     }
@@ -896,7 +897,12 @@ function PageMenu(props: {
     // Pane routes are retired inside the durable delete, before the page leaves
     // the working set, so no pane renders a route to a purged page (GH #376).
     let failure: UiText = msg("delete-reason-refused");
-    void writeOwned(owner, deletePage(name, kind, captured.path, deletedPath => removePageTargetAcrossPanes(captured, captured.path ? undefined : deletedPath), reason => { failure = reason; }, !!file))
+    void writeOwned(owner, deletePage(
+      name, kind, captured.path,
+      deletedPath => removePageTargetAcrossPanes(captured, captured.path ? undefined : deletedPath),
+      reason => { failure = reason; },
+      { file: !!file, confirmedPath: expectedPath },
+    ))
       .then((result) => {
         if (result.kind === "stale") return;
         const ok = result.value;
