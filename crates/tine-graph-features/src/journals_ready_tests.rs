@@ -601,3 +601,28 @@ fn the_feed_shows_a_day_held_by_a_date_named_pages_file_once() {
         store.close();
     }
 }
+
+#[test]
+fn a_short_year_file_leaves_the_feed_after_requiring_four_digits() {
+    for path in ["journals/26_11_02.md", "pages/26-11-02.md"] {
+        let root = tempfile::tempdir().unwrap();
+        for dir in ["journals", "pages"] {
+            std::fs::create_dir(root.path().join(dir)).unwrap();
+        }
+        std::fs::write(root.path().join(path), "- old short year\r\n").unwrap();
+        let dated = "journals/0026_11_03.md";
+        std::fs::write(root.path().join(dated), "- padded year\n").unwrap();
+        let store = Store::open(root.path(), Default::default()).unwrap().0;
+        store.stop_watcher_for_tests();
+        for wait in [false, true] {
+            let feed = feed_page_through(&store, 5, None, None, wait).unwrap();
+            let ids: Vec<_> = feed.pages.iter().map(|read| read.id.as_str()).collect();
+            assert_eq!(ids, [dated], "{path}, wait {wait}");
+        }
+        assert_eq!(
+            std::fs::read(root.path().join(path)).unwrap(),
+            b"- old short year\r\n"
+        );
+        store.close();
+    }
+}

@@ -138,6 +138,27 @@ for (const surface of ["tab", "split", "sidebar"] as const) {
   });
 }
 
+it("restores a pathless journal using the title pattern when the file pattern rejects the year", async () => {
+  const name = "02-11-26";
+  const graph = mockBackend({ files: {
+    "logseq/config.edn": '{:journal/file-name-format "yyyy-MM-dd" :journal/page-title-format "dd-MM-y"}',
+    "journals/0002-11-26.md": "- November 26 of year 2\n",
+    "journals/0026-11-02.md": "- November 2 of year 26\n",
+  } });
+  const loaded = await graph.loadGraph("");
+  if (loaded.kind !== "loaded") throw new Error("Expected a loaded graph");
+  applyConfigDerivedState(loaded.meta, null);
+  vi.spyOn(backend(), "getPage").mockImplementation(graph.getPage);
+  restore({ layout: savedPane("main", { kind: "page", name, pageKind: "journal" }) });
+  const root = document.createElement("div");
+  document.body.append(root);
+  const dispose = render(() => <PageView />, root);
+  try {
+    await vi.waitFor(() => expect(root.textContent).toContain("November 2 of year 26"));
+    expect(root.textContent).not.toContain("November 26 of year 2");
+  } finally { dispose(); }
+});
+
 it.each([
   { config: ':journal/page-title-format "yy-MM-dd"', name: "26-11-02", ext: "md", collapsed: false },
   { config: ':journal/page-title-format "yy-MM-dd"', name: "26-11-02", ext: "md", collapsed: true },

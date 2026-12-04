@@ -341,6 +341,113 @@ fn short_year_stems_read_like_other_non_date_files() {
 }
 
 #[test]
+fn a_short_year_file_and_the_padded_day_can_be_edited_separately() {
+    use std::sync::Arc;
+    use tine_core::model::{BlockDto, Format, PageDto};
+
+    let _guard = crate::integration_lock();
+    let day = Day(261102);
+    let padded = "journals/0026_11_02.md";
+    let original = "- old notes\r\n";
+    for (path, stem, kind) in [
+        ("journals/26_11_02.md", "26_11_02", PageKind::Journal),
+        ("pages/26-11-02.md", "26-11-02", PageKind::Page),
+    ] {
+        let (dir, store) = graph(&[(path, original)]);
+        let store = Arc::new(store);
+        let view = store.whole_graph().unwrap();
+        let link = view.link_target("0026-11-02");
+        let target = view.resolve(&link.name, link.is_journal);
+        let Resolved::Absent { id, .. } = target else {
+            panic!("the padded day has no file beside {path}: {target:?}");
+        };
+        assert_eq!(id.as_str(), padded);
+        assert!(!store.journal_days().contains(&day));
+        let writer = crate::test_host_writer::HostWriter::start(&store);
+        let doc = PageDto {
+            title: link.name.clone(),
+            name: link.name,
+            kind: PageKind::Journal,
+            pre_block: None,
+            blocks: vec![BlockDto {
+                id: "b1".into(),
+                raw: "new dated notes".into(),
+                ..Default::default()
+            }],
+            rev: None,
+            format: Format::Md,
+            read_only: false,
+            guide: false,
+        };
+        writer
+            .save(EditKind::CreatePage, &id, SaveBase::CreateNew, &doc)
+            .unwrap();
+        assert_eq!(fs::read_to_string(dir.path().join(path)).unwrap(), original);
+
+        let old_id = PageId::from(path);
+        let read = store.page(&old_id).unwrap();
+        let mut doc = read.doc;
+        assert_eq!((doc.kind, doc.name.as_str()), (kind, stem));
+        assert_eq!(doc.blocks[0].raw, "old notes");
+        doc.blocks[0].raw = "edited by exact path".into();
+        writer
+            .save(
+                EditKind::SaveBlock,
+                &old_id,
+                SaveBase::Existing(read.rev),
+                &doc,
+            )
+            .unwrap();
+        assert_eq!(
+            fs::read_to_string(dir.path().join(path)).unwrap(),
+            "- edited by exact path\r\n"
+        );
+        assert_eq!(
+            fs::read_to_string(dir.path().join(padded)).unwrap(),
+            "- new dated notes\n"
+        );
+        assert_eq!(store.journal_id(day, true), id);
+    }
+}
+
+#[test]
+fn the_title_pattern_supplies_a_file_claim_when_the_file_pattern_rejects_the_year() {
+    let _guard = crate::integration_lock();
+    let spelling = "02-11-26";
+    let expected_day = Day(261102);
+    let files = [
+        (
+            "logseq/config.edn",
+            r#"{:journal/file-name-format "yyyy-MM-dd" :journal/page-title-format "dd-MM-y"}"#,
+        ),
+        ("journals/0002-11-26.md", "- November 26 of year 2\n"),
+        ("journals/0026-11-02.md", "- November 2 of year 26\n"),
+        ("pages/02-11-26.md", "- claim by stem\n"),
+        ("pages/Title.md", "title:: 02-11-26\n\n- claim by title\n"),
+    ];
+    let (_dir, store) = graph(&files);
+    let view = store.whole_graph().unwrap();
+    let link = view.link_target(spelling);
+    assert!(link.is_journal);
+    assert_eq!(
+        existing(&view.resolve(&link.name, true)),
+        [
+            "journals/0026-11-02.md",
+            "pages/02-11-26.md",
+            "pages/Title.md"
+        ]
+    );
+    assert_eq!(
+        existing(&view.resolve("0002-11-26", true)),
+        ["journals/0002-11-26.md"]
+    );
+    assert_eq!(
+        store.journal_id(expected_day, true).as_str(),
+        "journals/0026-11-02.md"
+    );
+}
+
+#[test]
 fn a_short_year_authored_title_opens_as_an_ordinary_page() {
     let _guard = crate::integration_lock();
     let mut reads = Vec::new();

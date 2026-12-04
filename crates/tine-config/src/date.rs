@@ -20,6 +20,10 @@ const MONTHS: [&str; 12] = [
 ];
 const FULL_YEAR_WIDTH: usize = 4;
 
+fn is_full_year_width(digits: usize) -> bool {
+    digits == FULL_YEAR_WIDTH
+}
+
 impl JournalDate {
     /// Encode this date as `yyyymmdd` for `Day` and journal indexes.
     pub fn ordinal_key(&self) -> i64 {
@@ -38,7 +42,7 @@ impl JournalDate {
         let sep = if stem.contains('_') { '_' } else { '-' };
         let parts: Vec<&str> = stem.split(sep).collect();
         if parts.len() != 3
-            || parts[0].len() != FULL_YEAR_WIDTH
+            || !is_full_year_width(parts[0].len())
             || !parts[0].bytes().all(|byte| byte.is_ascii_digit())
         {
             return None;
@@ -418,7 +422,7 @@ impl Format {
                 Tok::Year(width) => {
                     let start = i;
                     let value = take_digits(cs, &mut i, FULL_YEAR_WIDTH)? as i32;
-                    if usize::from(*width) == FULL_YEAR_WIDTH && i - start != FULL_YEAR_WIDTH {
+                    if *width == 4 && !is_full_year_width(i - start) {
                         return None;
                     }
                     year = Some(value);
