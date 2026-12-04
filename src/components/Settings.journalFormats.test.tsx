@@ -31,9 +31,13 @@ it.each([
   } finally { setToasts([]); }
 });
 
-it("shows the native fallback once and keeps its explanation beside the journal title picker", async () => {
+it.each([
+  ['11-02', ':journal/page-title-format "MM-dd"'],
+  ['26-11-02', ':journal/page-title-format "yy-MM-dd"'],
+  ['02.11.26', ':date-formatter "dd.MM.yy"'],
+])("shows the native fallback once for %s beside the journal title picker", async (_oldTitle, source) => {
   const graph = mockBackend({ files: {
-    "logseq/config.edn": '{:journal/page-title-format "MM-dd"}',
+    "logseq/config.edn": `{${source}}`,
   } });
   const loaded = await graph.loadGraph("");
   if (loaded.kind !== "loaded") throw new Error("expected a loaded graph");
@@ -44,7 +48,7 @@ it("shows the native fallback once and keeps its explanation beside the journal 
   const dispose = render(() => <Settings />, root);
   try {
     openSettings("journals");
-    const text = "The journal title format in config.edn has no year.";
+    const text = "The journal title format in config.edn has no year or only a two-digit year.";
     const warning = () => toasts().filter((toast) => toast.message.includes(text));
     const status = () => [...root.querySelectorAll('[role="status"]')].filter((node) => node.textContent?.includes(text));
     await vi.waitFor(() => expect(status()).toHaveLength(1));

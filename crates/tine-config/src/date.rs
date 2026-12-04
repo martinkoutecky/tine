@@ -18,6 +18,7 @@ pub struct JournalDate {
 const MONTHS: [&str; 12] = [
     "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
 ];
+const FULL_YEAR_WIDTH: usize = 4;
 
 impl JournalDate {
     /// Encode this date as `yyyymmdd` for `Day` and journal indexes.
@@ -46,6 +47,16 @@ impl JournalDate {
             return None;
         }
         Some(JournalDate { year, month, day })
+    }
+
+    /// Parse written `yyyy-MM-dd` or `yyyy_MM_dd` text. The year takes
+    /// exactly four ASCII digits. Month and day keep the stem grammar.
+    pub fn from_written_stem(text: &str) -> Option<JournalDate> {
+        let year = text.split(['-', '_']).next()?;
+        if year.len() != FULL_YEAR_WIDTH || !year.bytes().all(|byte| byte.is_ascii_digit()) {
+            return None;
+        }
+        Self::from_file_stem(text)
     }
 
     /// Build from an ordinal key (`yyyymmdd`).
@@ -232,14 +243,29 @@ pub struct Format {
     toks: Vec<Tok>,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum YearFields {
+    Missing,
+    Short,
+    Full,
+}
+
 /// The most width renderings one journal pattern may contribute to
 /// [`JournalFormat::accepted_stems`] (GH #863 D3): an upper bound on the product
 /// of each numeric field's possible widths, so a pattern that repeats fields
 /// cannot make an absent-day lookup allocate or stat exponentially many names.
 pub const WIDTH_RENDERINGS_MAX: usize = 16;
 impl Format {
-    pub(crate) fn has_year(&self) -> bool {
-        self.toks.iter().any(|token| matches!(token, Tok::Year(_)))
+    pub(crate) fn year_fields(&self) -> YearFields {
+        let mut years = YearFields::Missing;
+        for token in &self.toks {
+            match token {
+                Tok::Year(2) => years = YearFields::Short,
+                Tok::Year(_) => return YearFields::Full,
+                _ => {}
+            }
+        }
+        years
     }
 
     pub fn compile(pat: &str) -> Format {
@@ -332,13 +358,17 @@ impl Format {
     }
 
     pub fn parse(&self, s: &str) -> Option<JournalDate> {
+        self.parse_text(s, true)
+    }
+
+    fn parse_text(&self, s: &str, written_name: bool) -> Option<JournalDate> {
         let mut cs = Vec::with_capacity(s.len());
         cs.extend(s.chars());
-        self.parse_chars(&cs)
+        self.parse_chars(&cs, written_name)
     }
 
     /// [`Self::format`] of `d` with each numeric field at every width
-    /// [`Self::parse`] reads (a field of up to `max` digits, zero-padded
+    /// the physical stem reader accepts (a field of up to `max` digits, zero-padded
     /// from none to `max`): `2026-11-1` beside `2026-11-01`. Names, ordinal
     /// suffixes and literals as `format` writes them. The product of each
     /// numeric field's widths: 2 for a month or day below 10, 1 for a year
@@ -394,7 +424,7 @@ impl Format {
 
     /// [`Self::parse`] over already-decoded characters, so a caller trying
     /// several formats decodes the name once.
-    fn parse_chars(&self, cs: &[char]) -> Option<JournalDate> {
+    fn parse_chars(&self, cs: &[char], written_name: bool) -> Option<JournalDate> {
         let mut i = 0usize;
         let (mut year, mut month, mut day) = (None, None, None);
         for t in &self.toks {
@@ -407,9 +437,18 @@ impl Format {
                         i += 1;
                     }
                 }
-                Tok::Year(4) => year = Some(take_digits(cs, &mut i, 4)? as i32),
                 Tok::Year(2) => year = Some(2000 + take_digits(cs, &mut i, 2)? as i32),
-                Tok::Year(_) => year = Some(take_digits(cs, &mut i, 4)? as i32),
+                Tok::Year(width) => {
+                    let start = i;
+                    let value = take_digits(cs, &mut i, FULL_YEAR_WIDTH)? as i32;
+                    if written_name
+                        && usize::from(*width) == FULL_YEAR_WIDTH
+                        && i - start != FULL_YEAR_WIDTH
+                    {
+                        return None;
+                    }
+                    year = Some(value);
+                }
                 Tok::MonthNum(_) => month = Some(take_digits(cs, &mut i, 2)? as u32),
                 Tok::MonthName(_) => {
                     let (idx, len) = match_name(cs, i, &[&MONTHS_FULL[..], &MONTHS[..]])?;
@@ -606,7 +645,7 @@ pub struct JournalFormat {
     title: Format,
     file_pat: String,
     title_pat: String,
-    parse_list: Vec<Format>,
+    parse_list: Vec<(Format, bool)>,
 }
 
 impl JournalFormat {
@@ -615,6 +654,14 @@ impl JournalFormat {
     /// ([`unsupported_tokens`] reports them).
     /// This does not validate that a format can parse the dates it renders.
     pub fn new(file_fmt: Option<&str>, title_fmt: Option<&str>) -> JournalFormat {
+        Self::with_stem_title(file_fmt, title_fmt, None)
+    }
+
+    pub(crate) fn with_stem_title(
+        file_fmt: Option<&str>,
+        title_fmt: Option<&str>,
+        stem_title: Option<&str>,
+    ) -> JournalFormat {
         let file_pat = file_fmt
             .filter(|s| !s.is_empty())
             .unwrap_or(DEFAULT_FILE_FORMAT)
@@ -629,22 +676,28 @@ impl JournalFormat {
         // configured FILE-NAME format, so `[[22-10-2026]]` under
         // `dd-MM-yyyy` is that day's journal everywhere (link, Linked
         // References, queries, Upcoming, the frontend via wasm).
-        let mut pats: Vec<String> = Vec::new();
-        for p in [
-            file_pat.as_str(),
-            title_pat.as_str(),
-            DEFAULT_TITLE_FORMAT,
-            "yyyy-MM-dd",
-            DEFAULT_FILE_FORMAT,
+        let mut pats = Vec::new();
+        for (pattern, stem_only) in [
+            (Some(file_pat.as_str()), false),
+            (stem_title, true),
+            (Some(title_pat.as_str()), false),
+            (Some(DEFAULT_TITLE_FORMAT), false),
+            (Some("yyyy-MM-dd"), false),
+            (Some(DEFAULT_FILE_FORMAT), false),
         ] {
-            if !pats.iter().any(|x| x == p) {
-                pats.push(p.to_string());
+            if let Some(pattern) = pattern {
+                if !pats.iter().any(|&(read, _)| read == pattern) {
+                    pats.push((pattern, stem_only));
+                }
             }
         }
         JournalFormat {
             file: Format::compile(&file_pat),
             title: Format::compile(&title_pat),
-            parse_list: pats.iter().map(|p| Format::compile(p)).collect(),
+            parse_list: pats
+                .into_iter()
+                .map(|(pattern, stem_only)| (Format::compile(pattern), stem_only))
+                .collect(),
             file_pat,
             title_pat,
         }
@@ -655,24 +708,46 @@ impl JournalFormat {
         Self::new(None, None)
     }
 
-    /// Parse a journal filename stem or display title to a date. Tries the
+    /// Parse a written journal name to a date. A `yyyy` year takes exactly four
+    /// digits. Tries the
     /// configured file and title formats, then `MMM do, yyyy`, `yyyy-MM-dd`,
     /// and `yyyy_MM_dd` in that order. `None` means no format matched.
     pub fn parse(&self, s: &str) -> Option<JournalDate> {
+        self.parse_name(s, true)
+    }
+
+    /// Parse the stem of a physical journal file, keeping the variable input
+    /// widths accepted for existing files. Tries the same patterns as [`Self::parse`].
+    pub fn parse_stem(&self, stem: &str) -> Option<JournalDate> {
+        self.parse_name(stem, false)
+    }
+
+    fn parse_name(&self, s: &str, written_name: bool) -> Option<JournalDate> {
         let s = s.trim();
         // One pre-sized buffer for every format tried (I-25,
         // tests/og_p10_journal_date_cost.rs).
         let mut cs = Vec::with_capacity(s.len());
         cs.extend(s.chars());
-        self.parse_list.iter().find_map(|f| f.parse_chars(&cs))
+        self.formats(written_name)
+            .find_map(|format| format.parse_chars(&cs, written_name))
+    }
+
+    fn formats(&self, written_name: bool) -> impl Iterator<Item = &Format> {
+        self.parse_list
+            .iter()
+            .filter_map(move |(format, stem_only)| (!written_name || !stem_only).then_some(format))
     }
 
     /// Every rendering of `d` in the parse list, deduplicated: the spellings
     /// of the day this format writes. Real names reached by a looser spelling
     /// (`2026-10-2`, `October 22nd, 2026`) are found by parsing them, not here.
     pub fn spellings(&self, d: JournalDate) -> Vec<String> {
+        self.render_spellings(d, true)
+    }
+
+    fn render_spellings(&self, d: JournalDate, written_name: bool) -> Vec<String> {
         let mut out: Vec<String> = Vec::with_capacity(self.parse_list.len());
-        for f in &self.parse_list {
+        for f in self.formats(written_name) {
             let s = f.format(d);
             if !out.contains(&s) {
                 out.push(s);
@@ -691,7 +766,7 @@ impl JournalFormat {
             .unwrap_or_else(|| self.title(d))
     }
 
-    /// The names [`Self::parse`] reads as `d` that differ from
+    /// The names [`Self::parse_stem`] reads as `d` that differ from
     /// [`Self::spellings`] only in numeric field width (`2026-11-1`,
     /// `2026_11_01`), spellings first, deduplicated, each checked to parse
     /// back (a two-digit year outside 2000-2099 does not): where a file of the
@@ -703,14 +778,11 @@ impl JournalFormat {
     /// Other accepted forms (a month name's other length, any ordinal
     /// suffix, another weekday, case, surrounding space) are not listed.
     pub fn accepted_stems(&self, d: JournalDate) -> Vec<String> {
-        let widths = self
-            .parse_list
-            .iter()
-            .flat_map(|f| f.renderings_by_width(d));
+        let widths = self.formats(false).flat_map(|f| f.renderings_by_width(d));
         let mut seen = std::collections::HashSet::new();
         let mut out: Vec<String> = Vec::new();
-        for s in self.spellings(d).into_iter().chain(widths) {
-            if !seen.contains(&s) && self.parse(&s) == Some(d) {
+        for s in self.render_spellings(d, false).into_iter().chain(widths) {
+            if !seen.contains(&s) && self.parse_stem(&s) == Some(d) {
                 seen.insert(s.clone());
                 out.push(s);
             }
@@ -761,7 +833,7 @@ impl JournalFormat {
         JournalDate::from_file_stem(stem).is_some()
             || self
                 .file
-                .parse(stem)
+                .parse_text(stem, false)
                 .is_some_and(|d| self.writes_stem(d, stem))
     }
 
@@ -807,6 +879,37 @@ mod fmt_tests {
             month: m,
             day,
         }
+    }
+
+    #[test]
+    fn written_full_year_fields_require_four_digits() {
+        let defaults = JournalFormat::default();
+        let custom = JournalFormat::new(Some("dd.MM.yyyy"), Some("dd/MM/yyyy"));
+        let mut actual = Vec::new();
+        let mut expected = Vec::new();
+        for year in ["6", "26", "126", "0026", "2026", "12026"] {
+            let day = (year.len() == 4).then(|| d(year.parse().unwrap(), 11, 2));
+            for (format, name) in [
+                (&defaults, format!("{year}-11-02")),
+                (&defaults, format!("{year}_11_02")),
+                (&defaults, format!("Nov 2nd, {year}")),
+                (&custom, format!("02.11.{year}")),
+                (&custom, format!("02/11/{year}")),
+            ] {
+                actual.push((name.clone(), format.parse(&name)));
+                expected.push((name, day));
+            }
+        }
+        assert_eq!(actual, expected);
+    }
+
+    #[test]
+    fn variable_year_title_still_reads_a_short_year() {
+        let config = crate::Config::parse(r#"{:journal/page-title-format "y-MM-dd"}"#);
+        assert_eq!(
+            config.journal_format().parse("26-11-02"),
+            Some(d(26, 11, 2))
+        );
     }
 
     #[test]

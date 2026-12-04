@@ -7,7 +7,7 @@ journal-sections-create-failed = Couldn't create the page "{ $page }": { $error 
 journal-sections-ambiguous = Several pages are marked tine.journal-sections; using "{ $page }". Also marked: { $others }.
 # $message (string): a config.edn diagnostic, in English from the config reader.
 journal-config-diagnostic = config.edn: { $message }
-journal-title-format-missing-year = The journal title format in config.edn has no year. Tine is using { $format }.
+journal-title-format-missing-year = The journal title format in config.edn has no year or only a two-digit year. Tine is using { $format }.
 # $title (string): the query's title; $error (string): why it failed.
 journal-query-error = { $title }: { $error }
 journal-query-untitled = Query

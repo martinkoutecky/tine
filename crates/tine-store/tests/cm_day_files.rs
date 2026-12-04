@@ -252,6 +252,103 @@ fn a_date_named_org_file_is_the_day() {
 }
 
 #[test]
+fn links_under_short_year_titles_open_their_own_day_or_an_ordinary_page() {
+    let _guard = crate::integration_lock();
+    let mut actual = Vec::new();
+    for (config, short_name) in [
+        (r#"{:journal/page-title-format "yy-MM-dd"}"#, "26-11-02"),
+        (r#"{:date-formatter "dd.MM.yy"}"#, "02.11.26"),
+    ] {
+        let links = format!("- [[1926-11-02]] [[2026-11-02]] [[{short_name}]]\n");
+        let files = [
+            ("logseq/config.edn", config),
+            ("journals/1926_11_02.md", "- 1926\n"),
+            ("journals/2026_11_02.md", "- 2026\n"),
+            ("pages/Links.md", links.as_str()),
+        ];
+        let (dir, store) = graph(&files);
+        let view = store.whole_graph().unwrap();
+        let open_day = |name| {
+            let link = view.link_target(name);
+            assert!(link.is_journal);
+            opens(&store, &link.name, PageKind::Journal)
+        };
+        let short = view.link_target(short_name);
+        actual.push((
+            open_day("1926-11-02"),
+            open_day("2026-11-02"),
+            (short.name == short_name, short.is_journal),
+        ));
+        assert_eq!(
+            bytes(dir.path(), &files),
+            files.map(|(path, text)| (path.to_owned(), text.as_bytes().to_vec()))
+        );
+    }
+    assert_eq!(
+        actual,
+        vec![
+            (
+                Some(("journals/1926_11_02.md".to_owned(), PageKind::Journal)),
+                Some(("journals/2026_11_02.md".to_owned(), PageKind::Journal)),
+                (true, false)
+            );
+            2
+        ]
+    );
+}
+
+#[test]
+fn short_year_journal_stems_keep_their_physical_day() {
+    let _guard = crate::integration_lock();
+    for (config, path, day, query) in [
+        ("{}", "journals/26_11_02.md", Day(261102), "0026-11-02"),
+        (
+            r#"{:journal/file-name-format "dd.MM.yyyy"}"#,
+            "journals/02.11.26.md",
+            Day(261102),
+            "0026-11-02",
+        ),
+        (
+            r#"{:journal/page-title-format "yy-MM-dd"}"#,
+            "journals/26-11-02.md",
+            NOV_2,
+            "2026-11-02",
+        ),
+        (
+            r#"{:date-formatter "dd.MM.yy" :preferred-format :org}"#,
+            "journals/02.11.26.org",
+            NOV_2,
+            "2026-11-02",
+        ),
+    ] {
+        let body = if path.ends_with(".org") {
+            "* journal\r\n"
+        } else {
+            "- journal\r\n"
+        };
+        let files = [("logseq/config.edn", config), (path, body)];
+        let (dir, store) = graph(&files);
+        let opened = Some((path.to_owned(), PageKind::Journal));
+        assert_eq!(opens(&store, query, PageKind::Journal), opened);
+        assert_eq!(store.journal_id(day, true).as_str(), path);
+        let view = store.whole_graph().unwrap();
+        assert_eq!(existing(&view.resolve(query, true)), [path]);
+        assert_eq!(opens(&store, query, PageKind::Journal), opened);
+        let (listed, errors) =
+            tine_store::parsed_text::area_listing(&store, tine_store::Area::Journals).unwrap();
+        assert!(errors.is_empty());
+        assert_eq!(
+            listed.iter().map(|file| file.day).collect::<Vec<_>>(),
+            [Some(day)]
+        );
+        assert_eq!(
+            bytes(dir.path(), &files),
+            files.map(|(path, text)| (path.to_owned(), text.as_bytes().to_vec()))
+        );
+    }
+}
+
+#[test]
 fn the_default_title_leaves_a_month_day_page_ordinary() {
     let _guard = crate::integration_lock();
     for day_file in ["journals/2026_11_02.md", "pages/2026-11-02.md"] {

@@ -35,6 +35,9 @@ const fixtures = [
   { config: ':date-formatter "dd MMM" :preferred-format :org', name: "02 Nov", ext: "org", alias: false },
   { config: ':journal/page-title-format "EEEE"', name: "Monday", ext: "md", alias: false },
   { config: ':journal/page-title-format "MM-dd"', name: "11-02", ext: "md", alias: true },
+  { config: ':journal/page-title-format "yy-MM-dd"', name: "26-11-02", ext: "md", alias: false },
+  { config: ':date-formatter "dd.MM.yy" :preferred-format :org', name: "02.11.26", ext: "org", alias: false },
+  { config: ':journal/page-title-format "MMM do, yyyy"', name: "26-11-02", ext: "md", alias: false },
 ];
 let hostMail: ((mail: PageMail) => void) | undefined;
 
@@ -50,7 +53,7 @@ function restore(raw: unknown) {
 }
 
 for (const surface of ["tab", "split", "sidebar"] as const) {
-  it.each(fixtures)(`${surface} retires a restored yearless journal for $config (alias $alias)`, async ({ config, name, ext, alias }) => {
+  it.each(fixtures)(`${surface} retires a restored journal with an obsolete title for $config (alias $alias)`, async ({ config, name, ext, alias }) => {
     const datedPath = `journals/2026_11_02.${ext}`;
     const graph = mockBackend({ files: {
       "logseq/config.edn": `{${config}}`,
@@ -105,8 +108,9 @@ for (const surface of ["tab", "split", "sidebar"] as const) {
     const target = () => root.querySelector<HTMLButtonElement>(".page-trailing-block-target");
     const retired = () => surface === "sidebar" ? rightSidebar().length === 0 : sameRoute(router.route(), previous);
     try {
-      await vi.waitFor(() => expect(retired() || target()).toBeTruthy());
+      await vi.waitFor(() => expect(retired() || target() || root.textContent?.includes("Original dated entry")).toBeTruthy());
       if (!retired()) {
+        expect(root.textContent).not.toContain("Original dated entry");
         target()?.click();
         await vi.waitFor(() => expect(maybeEditorIn(root)).not.toBeNull());
         const editor = maybeEditorIn(root)!;
@@ -119,8 +123,10 @@ for (const surface of ["tab", "split", "sidebar"] as const) {
     const reopened = buildPersistedSession();
     resetStore();
     restore(reopened);
-    const proposed = `journals/${name}.${ext}`;
-    expect(await graph.getPageByPath(proposed)).toBeNull();
+    expect(await graph.getPageByPath(`journals/${name}.${ext}`)).toBeNull();
+    if (name === "26-11-02") {
+      expect(await graph.getPageByPath(`journals/0026_11_02.${ext}`)).toBeNull();
+    }
     expect(await graph.getPageByPath(datedPath)).toEqual(original);
     expect(submit).not.toHaveBeenCalled();
     expect(read.mock.calls.filter(([target]) => target === name)).toEqual([[name, "journal"]]);

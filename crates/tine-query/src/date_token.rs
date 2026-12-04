@@ -43,8 +43,7 @@ pub(crate) enum DateToken {
     /// A relative token past ±[`MAX_DATE_OFFSET_YEARS`] years (or past `i64`):
     /// never resolves; parsers report it instead of answering a garbage day.
     OutOfRange,
-    /// A `yyyy_MM_dd` or `yyyy-MM-dd` stem (zero padding optional), calendar
-    /// valid.
+    /// A calendar-valid `yyyy_MM_dd` or `yyyy-MM-dd` date with a four-digit year.
     Stem(JournalDate),
     /// A journal title in the default `MMM do, yyyy` format. The OG printer
     /// writes it inside `[[ ]]`; every other shape prints bare.
@@ -69,7 +68,7 @@ impl DateToken {
             .all(|byte| byte.is_ascii_digit() || byte == b'-' || byte == b'_')
             && !t.starts_with('-')
         {
-            if let Some(date) = JournalDate::from_file_stem(t) {
+            if let Some(date) = JournalDate::from_written_stem(t) {
                 return Some(DateToken::Stem(date));
             }
         }

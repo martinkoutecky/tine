@@ -27,9 +27,10 @@ export const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
 // 2026-12-02, the page-name key moved to the names crate: the parser ceiling moved to 1,597,630 and the core ceiling to 4,827,099 (measured 1,596,630 and 4,826,099).
 // The shared task vocabulary measures 1,596,493 parser bytes and 4,826,449
 // browser-core bytes.
+// 2026-12-04, journal year widths: measured 1,596,853 parser and 4,827,584 browser-core bytes, with 1,000 bytes of headroom each.
 export const wasmArtifacts = [
-  { dir: "src/render/wasm", feature: null, maxBytes: 1_596_493 },
-  { dir: "src/render/wasm-core", feature: "core", maxBytes: 4_826_694 },
+  { dir: "src/render/wasm", feature: null, maxBytes: 1_597_853 },
+  { dir: "src/render/wasm-core", feature: "core", maxBytes: 4_828_584 },
 ];
 
 /** The one size check for a vendored module, used before regeneration writes

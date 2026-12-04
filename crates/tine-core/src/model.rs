@@ -679,7 +679,7 @@ pub struct GraphMeta {
     pub scheduled_future_days: Option<i32>,
     /// Visible journal config parse diagnostics.
     pub journal_config_diagnostics: Vec<String>,
-    /// The authored title pattern omitted a year and the default applies.
+    /// The authored title pattern has no full year and the default applies.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub journal_title_format_missing_year: bool,
     /// Canonical graph root for identity, persistence and OS handoff.

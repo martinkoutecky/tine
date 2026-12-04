@@ -4519,7 +4519,7 @@ fn count_cache_linear_scan(n: usize) {
 /// the file list names journal files by: a stem the format cannot parse names
 /// itself and claims no day.
 pub(crate) fn journal_stem_name(fmt: &JournalFormat, stem: &str) -> (String, Option<i64>) {
-    match fmt.parse(stem) {
+    match fmt.parse_stem(stem) {
         Some(d) => (fmt.title(d), Some(d.ordinal_key())),
         None => (stem.to_string(), None),
     }

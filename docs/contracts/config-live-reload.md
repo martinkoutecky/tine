@@ -23,7 +23,9 @@ the oracle for behaviour; the mechanism here is develop's.
   publications only for that binding generation. Its scratch document remains
   separate and never becomes a graph writer.
 - **Journal titles.** The config reader uses the default title pattern when
-  the authored title pattern has no year. Graph metadata carries the effective
+  the authored title pattern has no year or only two-digit years. A `yyyy` field
+  in a written date or name takes exactly four digits. Existing physical journal
+  stems keep the previous year widths. Graph metadata carries the effective
   pattern and the notice. A Settings write returns the same answer and the
   window applies it through `applyConfigDerivedState` if its graph binding and
   config publication still apply.

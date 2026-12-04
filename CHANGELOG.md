@@ -11,6 +11,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 ### Changed
 - The task filter and supplemental state-board columns list task markers in the same order as native queries (internal REG-TASK-MARKER-ORDER).
 - Journal title formats without a year use the default `MMM do, yyyy`. Tine shows a notice and explains the fallback in Journals settings. A saved journal view whose old title matches no file or date closes when opened (UI-RESTORED-JOURNAL-TITLE).
+- Journal title formats that use only two-digit years now use the same fallback, so dates in different centuries have distinct titles. In links and typed dates, `yyyy` requires four digits. Existing journal filenames keep their dates (UI-SHORT-YEAR-JOURNAL-TITLE).
 - When a rename is busy, Tine says “the rename did not start. Try again in a moment.” In the app, when unsaved changes stop a rename, Tine says “Save or discard them, then try the rename again.”
 - Fold state when loading blocks and applying templates now follows the same property rules as outline import, including fold rows after a final quote and whitespace around a fold value.
 - Block results from a query expression in a Search tab show the block body, with continuation lines joined and property and planning lines omitted, as in a query block's Search view.

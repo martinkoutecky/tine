@@ -31,6 +31,7 @@ impl Config {
             favorites_page,
             journal_file_name_format,
             journal_page_title_format,
+            journal_stem_title_format,
             preferred_format,
             file_name_format,
             enable_search_remove_accents,
@@ -66,7 +67,7 @@ impl Config {
             logbook: _,
             guide_announced: _,
         } = self;
-        let fields: [(&str, String); 15] = [
+        let fields: [(&str, String); 16] = [
             ("journals_dir", format!("{journals_dir:?}")),
             ("pages_dir", format!("{pages_dir:?}")),
             ("hidden", format!("{hidden:?}")),
@@ -99,6 +100,10 @@ impl Config {
             (
                 "journal_page_title_format",
                 format!("{journal_page_title_format:?}"),
+            ),
+            (
+                "journal_stem_title_format",
+                format!("{journal_stem_title_format:?}"),
             ),
             ("preferred_format", format!("{preferred_format:?}")),
             ("file_name_format", format!("{file_name_format:?}")),
