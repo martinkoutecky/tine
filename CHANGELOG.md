@@ -24,6 +24,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 - The journal filename migration no longer refuses to rename a journal because a same-day file that is not a Markdown or Org file (an image, a .txt file) sits beside it; it follows the duplicate journal days list.
 
 ### Fixed
+- Vacant journal days reopen from Recent and Quick Switcher. Written date links to an empty journal keep the day's controls. Deleting a favorited journal removes its favorite, and mobile shares retry on the day they first selected (internal UI-JOURNAL-RECENT-DAY, UI-JOURNAL-WRITTEN-DAY, UI-JOURNAL-DELETE-FAVORITE, UI-SHARE-DAY-AT-RETRY).
 - Calendar jumps, Today, daily templates, and capture use the selected journal day's file when several days share a title (internal UI-JOURNAL-SELECTED-DAY).
 - Templates and page actions use the journal's title when several days share it. **Open as page** keeps the selected journal day, including an empty day that hasn't been written yet. A mobile share stays pending if its original journal destination changes (internal UI-JOURNAL-HELD-FILE-ACTIONS, UI-JOURNAL-SIDEBAR-DAY-TARGET, UI-SHARE-REPLAY-DAY-TARGET).
 - After **Create page** in the Quick Switcher saves a file, the switcher opens that file.

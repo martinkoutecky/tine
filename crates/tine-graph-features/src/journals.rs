@@ -120,22 +120,13 @@ fn collect_feed_iter<T>(
 /// One feed identity and body; `doc.rev` is absent for a virtual journal day.
 pub use crate::page_read_wire::PageWire as FeedRead;
 
-fn virtual_read(id: PageId, title: String, format: tine_core::model::Format, day: Day) -> FeedRead {
-    FeedRead {
-        id,
-        day: Some(day.0),
-        proposed: Some(true),
-        doc: tine_core::model::PageDto {
-            name: title.clone(),
-            title,
-            kind: tine_names::PageKind::Journal,
-            pre_block: None,
-            blocks: Vec::new(),
-            rev: None,
-            format,
-            read_only: false,
-            guide: false,
-        },
+/// A creation proposal issued by physical day selection, serialized as `true`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DayProposal(());
+
+impl Serialize for DayProposal {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_bool(true)
     }
 }
 
@@ -154,6 +145,22 @@ impl DayDestination {
 
 /// Read the best indexed day claimant or prove a bounded creation proposal.
 pub(crate) fn select_day(source: PageSource<'_>, day: Day) -> Result<DayDestination, StoreError> {
+    let proposal = |id, title: String, format| FeedRead {
+        id,
+        day: Some(day.0),
+        proposed: Some(DayProposal(())),
+        doc: tine_core::model::PageDto {
+            name: title.clone(),
+            title,
+            kind: tine_names::PageKind::Journal,
+            pre_block: None,
+            blocks: Vec::new(),
+            rev: None,
+            format,
+            read_only: false,
+            guide: false,
+        },
+    };
     let (page, unreadable) = match source {
         PageSource::Live(store) => match store.journal_destination(day)?.into_selection().1 {
             DaySelection::File(_, Ok(read)) => (Some(read.into()), None),
@@ -165,10 +172,7 @@ pub(crate) fn select_day(source: PageSource<'_>, day: Day) -> Result<DayDestinat
                 let title = config
                     .journal_format()
                     .title(JournalDate::from_ordinal(day.0));
-                (
-                    Some(virtual_read(path, title, config.preferred_format, day)),
-                    None,
-                )
+                (Some(proposal(path, title, config.preferred_format)), None)
             }
             DaySelection::Unavailable => (None, None),
         },
@@ -182,11 +186,10 @@ pub(crate) fn select_day(source: PageSource<'_>, day: Day) -> Result<DayDestinat
                 (page, unreadable)
             } else {
                 let page = view.vacant_journal_proposal(day).map(|path| {
-                    virtual_read(
+                    proposal(
                         path,
                         view.journal_title(day),
                         view.config().preferred_format,
-                        day,
                     )
                 });
                 (page, None)
@@ -202,7 +205,7 @@ pub(crate) fn select_day(source: PageSource<'_>, day: Day) -> Result<DayDestinat
 
 fn feed_destination(destination: DayDestination, referenced: bool) -> Loaded<FeedRead> {
     match (destination.page, destination.unreadable) {
-        (Some(page), _) if page.proposed != Some(true) || referenced => Loaded::Page(page),
+        (Some(page), _) if page.proposed.is_none() || referenced => Loaded::Page(page),
         (_, Some((_, reason))) => Loaded::Unreadable(reason),
         _ => Loaded::Gone,
     }
@@ -232,7 +235,7 @@ pub fn feed_page(
 /// Late referenced days can be inserted without dropping the visible suffix.
 /// `include_references` waits via the ordinary whole-graph read; false never
 /// waits for that parse, using the available name indexes for active selection.
-/// Only returned journal bodies are read in either mode.
+/// The first reference-inclusive request also checks the referenced future days.
 pub fn feed_page_through(
     store: &Store,
     limit: usize,
@@ -296,25 +299,26 @@ pub fn feed_page_through(
     // only, so a paged feed names each one once per load.
     if before_day.is_none() {
         page.unreadable.splice(0..0, listing_unreadable);
-        // Upcoming shows references, not journal bodies: proposed identities
-        // suffice and avoid reading every future journal file on feed open.
-        page.upcoming = referenced
-            .into_iter()
-            .filter(|day| day.0 > as_of_day)
-            .map(|day| {
-                let config = store.config();
-                virtual_read(
-                    store.journal_id(day, false),
-                    config
-                        .journal_format()
-                        .title(JournalDate::from_ordinal(day.0)),
-                    config.preferred_format,
-                    day,
-                )
-            })
-            .collect();
+        page.upcoming = upcoming_days(PageSource::Live(store), &referenced, as_of_day)?;
     }
     Ok(page)
+}
+
+fn upcoming_days(
+    source: PageSource<'_>,
+    referenced: &BTreeSet<Day>,
+    as_of: i64,
+) -> io::Result<Vec<FeedRead>> {
+    let mut upcoming = Vec::new();
+    for &day in referenced.range(Day(as_of.saturating_add(1))..) {
+        if let Some(mut page) = select_day(source, day).map_err(store_error)?.page {
+            page.doc.blocks.clear();
+            page.doc.pre_block = None;
+            page.doc.rev = None;
+            upcoming.push(page);
+        }
+    }
+    Ok(upcoming)
 }
 
 /// Merge bounded file windows with the existing reference answer. No resident
@@ -466,23 +470,12 @@ pub(crate) fn feed_page_from_view(
         as_of,
         references,
     );
-    let virtual_day = |day, id| {
-        virtual_read(
-            id,
-            graph.journal_title(day),
-            graph.config().preferred_format,
-            day,
-        )
-    };
     let mut page = collect_indexed_feed(entries, limit, through, as_of, |day, _| {
         let destination = select_day(PageSource::View(graph), day).map_err(store_error)?;
         Ok(feed_destination(destination, referenced.contains(&day)))
     })?;
     if before.is_none() {
-        page.upcoming = referenced
-            .range(Day(as_of.saturating_add(1))..)
-            .map(|&day| virtual_day(day, reference_id(day)))
-            .collect();
+        page.upcoming = upcoming_days(PageSource::View(graph), &referenced, as_of)?;
     }
     Ok(page)
 }
@@ -787,7 +780,7 @@ pub(crate) fn journal_conflict_days(store: &Store) -> io::Result<Vec<(String, Jo
         let selected = select_day(PageSource::Live(store), day).map_err(store_error)?;
         let opened = selected
             .page
-            .filter(|page| page.proposed != Some(true))
+            .filter(|page| page.proposed.is_none())
             .map(|page| page.id.to_string());
         let journals_dir = store.config().config.journals_dir.clone();
         journal_files.sort_by(|a, b| {

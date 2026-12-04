@@ -807,7 +807,7 @@ function PageMenu(props: {
   };
   const fav = () => isFavorite(name, pageKind);
   // GH #978: a file sharing its name with others is deleted as that file.
-  const twinFile = () => day !== undefined ? openedPath : sharesPageName(path) ? path : undefined;
+  const twinFile = () => sharesPageName(path) ? path : undefined;
   const readOnly = () => {
     const page = livePage();
     return !pageTargetMatchesLoaded(target, page) || pageReadOnly(page);

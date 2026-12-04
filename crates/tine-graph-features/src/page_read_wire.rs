@@ -8,7 +8,7 @@ use tine_names::{PageId, PageKind};
 use tine_store::Store;
 use tine_store::{Day, PageRead, PageReadSource, StoreError, WholeGraph};
 
-use crate::journals::{self, FeedPage};
+use crate::journals::{self, DayProposal, FeedPage};
 
 #[derive(Clone, Copy)]
 pub enum PageSource<'a> {
@@ -22,7 +22,7 @@ pub struct PageWire {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub day: Option<i64>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub proposed: Option<bool>,
+    pub proposed: Option<DayProposal>,
     #[serde(flatten)]
     pub doc: PageDto,
 }
@@ -76,9 +76,7 @@ pub fn get_journal_day(source: PageSource<'_>, day: Day) -> Result<PagePathAnswe
         source: None,
         journal: Some(JournalDayRead {
             day: day.0,
-            proposed: page
-                .as_ref()
-                .is_some_and(|page| page.proposed == Some(true)),
+            proposed: page.as_ref().is_some_and(|page| page.proposed.is_some()),
             unreadable,
         }),
         page,

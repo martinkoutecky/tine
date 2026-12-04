@@ -235,6 +235,12 @@ function journalParts(name: string): JournalDateParts | null {
   return parseJournalDayIn(name, fileFormat, titleFormat);
 }
 
+/** The ordinal a written date names when the graph's name answer is unavailable. */
+export function writtenJournalDay(name: string): number | null {
+  const parts = journalParts(name);
+  return parts && calendarDayKey(parts.y, parts.m, parts.d);
+}
+
 /** The kind of a link target the page inventory does not list (no file,
  * alias or reference claims it): a journal iff the name is a date, decided by
  * the Rust rule `JournalFormat::absent_link_is_journal` through wasm. */

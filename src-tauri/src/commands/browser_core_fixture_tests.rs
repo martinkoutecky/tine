@@ -102,7 +102,7 @@ fn browser_core_command_wires() {
                     view.proposed_journal_file(tine_store::Day(today))
                 );
                 assert_eq!(proposal.day, Some(today));
-                assert_eq!(proposal.proposed, Some(true));
+                assert_eq!(serde_json::to_value(&proposal).unwrap()["proposed"], true);
                 assert!(proposal.doc.blocks.is_empty());
             }
             feed.as_of_day = recorded_day;

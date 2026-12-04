@@ -26,7 +26,7 @@ import { noteSeenAnswer, resetSeenForTests } from "../seen/seenState";
 import { commentMarginHidden, persistCommentMarginHidden } from "../commentMarginPref";
 import { setConflictInventory } from "../conflictQueue";
 import { setBaseRev } from "../document/host/wiring";
-import { isFavorite, seedFavorites } from "../favorites";
+import { isFavorite, seedFavorites, setFavorites } from "../favorites";
 import { refreshPageIndex, resetPageIndex } from "../pageIndex";
 
 describe("PageMenu page-kind availability", () => {
@@ -412,6 +412,29 @@ describe("BlockMenu — convert an outline into a grid (Show children as →)", 
       expect(document.querySelector('[data-page-action-id="delete-file"]')).toBeNull();
       expect(document.querySelector('[data-page-action-id="delete-page"]')?.textContent).toBe("Delete page");
     } finally { dispose(); setConflictInventory({ sync_conflicts: [], vcs_markers: [], queue: [] }); }
+  });
+
+  it("deletes a selected journal and removes its favorite from the page menu", async () => {
+    const name = "Nov 9th, 2026";
+    const path = "journals/2026_11_09.md";
+    const page = { name, title: name, id: path, day: 20261109, kind: "journal" as const, pre_block: null, blocks: [], rev: "loaded" };
+    const host = await bindTestHost();
+    expect(loadFeed([page])).toBe("published");
+    setFavorites([{ name, kind: "journal" }]);
+    vi.spyOn(backend(), "confirm").mockResolvedValue(true);
+    const byName = vi.spyOn(backend(), "pageDelete").mockResolvedValue("applied");
+    const byFile = vi.spyOn(backend(), "pageDeleteFile");
+    const dispose = mount(() => <ContextMenu />);
+    try {
+      expect(isFavorite(name, "journal")).toBe(true);
+      openPageContextMenu(10, 10, journalFeedDestination(page)!, true);
+      const action = document.querySelector<HTMLElement>('[data-page-action-id="delete-journal"]');
+      expect(action?.textContent).toBe("Delete journal");
+      action!.click();
+      await vi.waitFor(() => expect(byName).toHaveBeenCalledWith(host.session, name, "journal", path));
+      await vi.waitFor(() => expect(isFavorite(name, "journal")).toBe(false));
+      expect(byFile).not.toHaveBeenCalled();
+    } finally { dispose(); setFavorites([]); }
   });
 
   it("uses the name delete for a link menu with a writable twin loaded", async () => {

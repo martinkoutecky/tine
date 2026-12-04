@@ -10,8 +10,8 @@ import { msg } from "./i18n";
  * Loss-free first, then no duplicates (manager decision, review rounds 1-2).
  * Every step that touches the graph is preceded by a durable `prepared.json`,
  * and acknowledgement never rests on content equality:
- * 1. bound: the graph, journal ordinal and destination, frozen once;
- *    `{date}` uses the label captured with that day;
+ * 1. bound: the graph and ordinal are saved before the first journal read;
+ *    the file or proposal is saved once selected. `{date}` uses the frozen label;
  * 2. shaped: the item's files are imported into that graph only, once, and
  *    the shaped Markdown and asset names are recorded before any append;
  * 3. armed: inside the admitted read the append uses, the day file's
@@ -30,8 +30,9 @@ import { msg } from "./i18n";
  *
  * Runs one pass at a time, at launch (after the graph loaded), when the app
  * returns to the foreground, and when a native producer signals an arrival.
- * Cost per pass: one inbox listing plus, per item, one journal page read, two
- * or three `prepared.json` writes and one append. */
+ * Cost per pass: one inbox listing plus, per new item, one journal page read,
+ * five `prepared.json` writes and one append. A bound item resumes at its
+ * first unfinished stage. */
 import { createRoot, createEffect, on } from "solid-js";
 import { backend, isTauri } from "./backend";
 import { bindingOwner, readOwned, writeOwned } from "./owned";
@@ -41,7 +42,7 @@ import { onAppReturn } from "./windowRealm";
 import { pushToast } from "./toasts";
 import { calendarDayKey, journalTitle, appNow, localDayKey, parseJournalWith } from "./journal";
 import { admitRead, appendToJournalDay, ensurePageLoaded, flushPage, journalWorkingPage, pageByName, trackAssetWrite } from "./document";
-import { selectedJournalDay, type DayDestination } from "./dayDestination";
+import { selectedJournalDay } from "./dayDestination";
 import { assetFileName, assetMarkdown } from "./media";
 import { asOutlineBlock, captureTime, shapeShare } from "./shareShape";
 import { type BlockTarget, open } from "./navigation";
@@ -128,32 +129,33 @@ async function ingestOne(inbox: NativeShareInbox, item: ShareInboxItem, owner: (
   const mine = appended.get(item.id);
   if (prepared && mine?.durable) return acknowledge(inbox, item.id, prepared);
   const nativeOwner = bindingOwner(owner);
-  let page: PageRead;
-  let destination: DayDestination;
-  if (!prepared?.destination || prepared.ordinal === undefined) {
+  let ordinal: number;
+  if (prepared?.ordinal !== undefined) {
+    ordinal = prepared.ordinal;
+  } else {
     const now = appNow();
     const label = prepared?.day ?? journalTitle(now);
     const format = graphMeta()?.journal_page_title_format;
     const parts = prepared && format ? parseJournalWith(label, format) : null;
-    const ordinal = prepared ? parts && calendarDayKey(parts.y, parts.m, parts.d) : localDayKey(now);
-    if (ordinal === null) return "kept";
-    const read = await readOwned(nativeOwner, backend().journalDay(ordinal));
-    if (read.kind === "stale") return "stale";
-    const selected = selectedJournalDay(read.value);
-    if (!selected || (prepared?.armed && (selected.page.rev ?? null) !== prepared.armed.before)) return "kept";
-    ({ page, target: destination } = selected);
-    // 1. Bind the item to this graph and freeze its day before any graph write.
-    prepared = { graph, day: label, markdown: null, assets: [], armed: null, written: false, ...prepared,
-      ordinal, destination: { path: destination.path, proposed: destination.proposed } };
+    if (prepared && !parts) return "kept";
+    ordinal = parts ? calendarDayKey(parts.y, parts.m, parts.d) : localDayKey(now);
+    prepared = { graph, day: label, markdown: null, assets: [], armed: null, written: false, ...prepared, ordinal };
     await inbox.prepare(item.id, prepared);
     if (!owner()) return "stale";
+  }
+  const read = await readOwned(nativeOwner, backend().journalDay(ordinal));
+  if (read.kind === "stale") return "stale";
+  const selected = selectedJournalDay(read.value);
+  if (!selected) return "kept";
+  const { page, target: destination } = selected;
+  if (prepared.destination) {
+    if (destination.path !== prepared.destination.path
+      || destination.proposed !== prepared.destination.proposed) return "kept";
   } else {
-    const read = await readOwned(nativeOwner, backend().journalDay(prepared.ordinal));
-    if (read.kind === "stale") return "stale";
-    const selected = selectedJournalDay(read.value);
-    if (selected?.target.path !== prepared.destination.path
-      || selected.target.proposed !== prepared.destination.proposed) return "kept";
-    ({ page, target: destination } = selected);
+    if (prepared.armed && (page.rev ?? null) !== prepared.armed.before) return "kept";
+    prepared = { ...prepared, destination: { path: destination.path, proposed: destination.proposed } };
+    await inbox.prepare(item.id, prepared);
+    if (!owner()) return "stale";
   }
   if (prepared.markdown === null) {
     // 2. Import and shape once; recorded before any append.

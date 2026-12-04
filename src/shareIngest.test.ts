@@ -138,6 +138,35 @@ function share(id: string, text: string, extra: Partial<ShareInboxItem> = {}) {
 const shared = (text: string, raws = journal()) => raws.filter((raw) => raw.endsWith(`[[quick capture]]: ${text}`));
 const errorToasts = () => toasts().filter((toast) => toast.kind === "error");
 
+it.each(["unavailable", "unreadable", "rejected"] as const)("day_at_retry after a %s first read", async failure => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    vi.setSystemTime(new Date(2026, 10, 9, 23, 59));
+    const original = day();
+    const ordinal = localDayKey();
+    const read = vi.mocked(backend().journalDay);
+    if (failure === "rejected") read.mockRejectedValueOnce(new Error("first read failed"));
+    else read.mockResolvedValueOnce({
+      page: null,
+      journal: { day: ordinal, proposed: false,
+        unreadable: failure === "unreadable" ? ["journals/2026_11_09.md", "unreadable"] : null },
+    });
+    share("overnight", "keep this on the first day");
+    await ingestShares();
+    expect(saves).toBe(0);
+    const frozen = inbox.get("overnight")?.prepared;
+    vi.setSystemTime(new Date(2026, 10, 10, 0, 1));
+    writeFile(day(), ["next day"]);
+    await restart();
+    await ingestShares();
+    expect(journal()).toEqual(["next day"]);
+    expect(shared("keep this on the first day", journal(original))).toHaveLength(1);
+    expect(frozen).toMatchObject({ ordinal, day: original });
+    expect(frozen?.destination).toBeUndefined();
+    expect(inbox.size).toBe(0);
+  } finally { vi.useRealTimers(); }
+});
+
 it("keeps an old armed share with a month label pending", async () => {
   setGraphMeta({ ...graphMeta()!, journal_page_title_format: "yyyy-MM" });
   share("old", "keep this item", { prepared: {

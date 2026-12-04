@@ -1,17 +1,95 @@
 use super::*;
 use tine_store::io_error::store_error;
 
+#[test]
+fn feed_and_upcoming_agree_with_direct_day_selection() {
+    use crate::page_read_wire::{get_journal_day, journal_feed_page};
+
+    for late_delivery in [false, true] {
+        let root = tempfile::tempdir().unwrap();
+        for area in ["pages", "journals"] {
+            std::fs::create_dir(root.path().join(area)).unwrap();
+        }
+        let mut notes = String::new();
+        for year in [2000, 2099] {
+            for date in 1..=5 {
+                notes.push_str(&format!("- [[{year}-01-{date:02}]]\n"));
+            }
+            for (file, body) in [
+                (
+                    format!("journals/{year}_01_01.md"),
+                    "- markdown\n".to_owned(),
+                ),
+                (format!("journals/{year}_01_02.org"), "* org\n".to_owned()),
+                (
+                    format!("pages/Note-{year}.md"),
+                    format!("title:: {year}-01-03\n- titled claimant\n"),
+                ),
+            ] {
+                std::fs::write(root.path().join(file), body).unwrap();
+            }
+        }
+        std::fs::write(root.path().join("pages/Plan.md"), notes).unwrap();
+        let deliver = || {
+            for year in [2000, 2099] {
+                std::fs::write(
+                    root.path().join(format!("pages/{year}-01-04.md")),
+                    "- alternate\n",
+                )
+                .unwrap();
+            }
+        };
+        if !late_delivery {
+            deliver();
+        }
+        let store = Store::open(root.path(), Default::default()).unwrap().0;
+        store.stop_watcher_for_tests();
+        let captured = store.whole_graph().unwrap();
+        if late_delivery {
+            deliver();
+        }
+        for source in [PageSource::Live(&store), PageSource::View(&captured)] {
+            let feed = journal_feed_page(source, 32, None, None, true).unwrap();
+            for (year, rows) in [(2000, &feed.pages), (2099, &feed.upcoming)] {
+                for date in 1..=5 {
+                    let day = Day(year * 10000 + 100 + date);
+                    let direct = get_journal_day(source, day).unwrap().page.unwrap();
+                    let row = rows.iter().find(|row| row.day == Some(day.0)).unwrap();
+                    assert_eq!(
+                        (&row.id, row.proposed),
+                        (&direct.id, direct.proposed),
+                        "{day:?}"
+                    );
+                    assert_eq!(row.doc.kind, direct.doc.kind);
+                }
+            }
+            assert!(feed.upcoming.iter().all(|row| row.doc.blocks.is_empty()));
+        }
+        store.close();
+    }
+}
+
 fn virtual_day(store: &Store, day: Day) -> FeedRead {
     let config = store.config();
     let title = config
         .journal_format()
         .title(JournalDate::from_ordinal(day.0));
-    virtual_read(
-        store.journal_id(day, false),
-        title,
-        config.preferred_format,
-        day,
-    )
+    FeedRead {
+        id: store.journal_id(day, false),
+        day: Some(day.0),
+        proposed: None,
+        doc: tine_core::model::PageDto {
+            name: title.clone(),
+            title,
+            kind: tine_names::PageKind::Journal,
+            pre_block: None,
+            blocks: Vec::new(),
+            rev: None,
+            format: config.preferred_format,
+            read_only: false,
+            guide: false,
+        },
+    }
 }
 
 #[test]
@@ -113,7 +191,10 @@ fn a_missing_file_does_not_change_the_referenced_day_with_a_short_year_format() 
             ["Jan 1st, 1920"]
         );
         assert_eq!(page.pages[0].day, Some(19200101));
-        assert_eq!(page.pages[0].proposed, Some(true));
+        assert_eq!(
+            serde_json::to_value(&page.pages[0]).unwrap()["proposed"],
+            true
+        );
         assert!(page.done);
         store.close();
     }
@@ -632,7 +713,7 @@ fn a_referenced_feed_row_observes_an_alternate_delivered_after_publication() {
         panic!("expected a virtual feed row");
     };
     let after_read = snapshot();
-    assert_eq!(before.proposed, Some(true));
+    assert_eq!(serde_json::to_value(&before).unwrap()["proposed"], true);
     assert_eq!(after_read.stamps_by_path - before_read.stamps_by_path, 36);
     assert_eq!(after_read.listing_stamps - before_read.listing_stamps, 0);
     assert_eq!(after_read.full_reads - before_read.full_reads, 0);

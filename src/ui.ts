@@ -614,10 +614,8 @@ export function renamePageInNavigation(fromOrName: PageTarget | string, toOrName
  * rename's `followRename` map). O(recents² + sidebar items). */
 export function followPagesInNavigation(follow: PageFollower): void {
   const nextRecents = recentPages().reduce<RecentItem[]>((out, item) => {
-    const to = follow({ name: item.name, pageKind: item.kind, path: item.path });
-    const next = to
-      ? { name: to.name, kind: to.pageKind, ...(to.path ? { path: to.path } : {}) }
-      : item;
+    const to = follow(recentPageTarget(item));
+    const next = to ? storedRecent(to) : item;
     if (!out.some((seen) => seen.kind === next.kind && seen.name === next.name)) out.push(next);
     return out;
   }, []);
@@ -651,11 +649,24 @@ export function adoptResolvedPageName(from: string, to: string): void {
 }
 // Recently-visited pages (navigation history), newest first. Unlike Favorites,
 // Recent is graph-scoped session state and may retain one exact physical owner.
-export interface RecentItem {
-  name: string;
-  kind: PageKind;
-  path?: string;
+export type RecentItem = { name: string; kind: PageKind } & (
+  { path?: string; day?: never; proposed?: never }
+  | { path: string; day: number; proposed: boolean }
+);
+
+function storedRecent(target: PageTarget): RecentItem {
+  const { name, pageKind: kind, path, day, proposed } = target;
+  return day === undefined ? { name, kind, ...(path ? { path } : {}) }
+    : { name, kind, path, day, proposed };
 }
+
+/** Reopen the target Recent retained, including a vacant journal day. */
+export function recentPageTarget(item: RecentItem): PageTarget {
+  const { name, kind: pageKind, path, day, proposed } = item;
+  const destination = day === undefined ? undefined : restoredDayDestination(name, pageKind, path, day, proposed);
+  return destination ?? { name, pageKind, ...(path ? { path } : {}) };
+}
+
 function sanitizeRecent(value: unknown): RecentItem[] {
   if (!Array.isArray(value)) return [];
   return value.flatMap((entry): RecentItem[] => {
@@ -664,7 +675,12 @@ function sanitizeRecent(value: unknown): RecentItem[] {
     if (typeof item.name !== "string" || item.name.length > 4096) return [];
     if (item.kind !== "page" && item.kind !== "journal") return [];
     if (item.path !== undefined && (typeof item.path !== "string" || item.path.length > 4096)) return [];
-    return [{ name: item.name, kind: item.kind, ...(item.path ? { path: item.path } : {}) }];
+    if (item.path) {
+      const destination = restoredDayDestination(item.name, item.kind, item.path, item.day, item.proposed);
+      if (destination) return [storedRecent(destination)];
+      if (item.kind === "page") return [{ name: item.name, kind: item.kind, path: item.path }];
+    }
+    return [{ name: item.name, kind: item.kind }];
   }).slice(0, 20);
 }
 let legacyRecent = sanitizeRecent(pref("legacyRecent"));
@@ -687,9 +703,10 @@ export function pushRecent(name: string, kind?: PageKind): void;
 export function pushRecent(targetOrName: PageTarget | string, kind: PageKind = "page") {
   const target: RecentItem = typeof targetOrName === "string"
     ? { name: targetOrName, kind }
-    : { name: targetOrName.name, kind: targetOrName.pageKind, ...(targetOrName.path ? { path: targetOrName.path } : {}) };
+    : storedRecent(targetOrName);
   const first = recentPages()[0];
-  if (first?.name === target.name && first.kind === target.kind && first.path === target.path) return;
+  if (first?.name === target.name && first.kind === target.kind && first.path === target.path
+    && first.day === target.day && first.proposed === target.proposed) return;
   // One visually indistinguishable same-name row: the latest selected physical
   // owner replaces the previous one rather than leaving duplicate labels.
   const cur = recentPages().filter((r) => !(r.name === target.name && r.kind === target.kind));

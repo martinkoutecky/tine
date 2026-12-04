@@ -10,9 +10,13 @@ import { pageHeaderDraftProblem, rawWithCollapsed } from "./edits/properties";
 import { existingBlockId, orgRawWithProperty } from "./edits/identity";
 
 /** Wire DTO constructors live here; callers choose the intent and supply content. */
-export function emptyPage(name: string, kind: "journal" | "page", format?: Format): PageDto {
-  return { name, kind, title: name, pre_block: null, blocks: [{ id: `new-${name}`, raw: "", collapsed: false, children: [] }],
+export function emptyPage(name: string, target: { day: number }, format?: Format): PageDto & { kind: "journal"; day: number };
+export function emptyPage(name: string, target: PageDto["kind"], format?: Format): PageDto;
+export function emptyPage(name: string, target: PageDto["kind"] | { day: number }, format?: Format): PageDto & { day?: number } {
+  const content = { name, title: name, pre_block: null, blocks: [{ id: `new-${name}`, raw: "", collapsed: false, children: [] }],
     ...(format ? { format } : {}) };
+  return typeof target === "string" ? { ...content, kind: target }
+    : { ...content, kind: "journal", day: target.day };
 }
 
 /** The format of the graph text file `path` names: the store's `Format::from_path`

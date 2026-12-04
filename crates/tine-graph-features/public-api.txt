@@ -170,6 +170,18 @@ pub fn tine_graph_features::inventory_wire::page_modified_wire(&tine_store::stor
 pub fn tine_graph_features::inventory_wire::resolve_name(&tine_store::store::WholeGraph, &str, bool) -> tine_graph_features::inventory_wire::ResolvedWire
 pub type tine_graph_features::inventory_wire::PageBacklinkCounts = (alloc::vec::Vec<(alloc::string::String, usize)>, alloc::vec::Vec<(alloc::string::String, usize)>, alloc::string::String)
 pub mod tine_graph_features::journals
+pub struct tine_graph_features::journals::DayProposal(_)
+impl core::clone::Clone for tine_graph_features::journals::DayProposal
+pub fn tine_graph_features::journals::DayProposal::clone(&self) -> tine_graph_features::journals::DayProposal
+impl core::cmp::Eq for tine_graph_features::journals::DayProposal
+impl core::cmp::PartialEq for tine_graph_features::journals::DayProposal
+pub fn tine_graph_features::journals::DayProposal::eq(&self, &tine_graph_features::journals::DayProposal) -> bool
+impl core::fmt::Debug for tine_graph_features::journals::DayProposal
+pub fn tine_graph_features::journals::DayProposal::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_graph_features::journals::DayProposal
+impl core::marker::StructuralPartialEq for tine_graph_features::journals::DayProposal
+impl serde_core::ser::Serialize for tine_graph_features::journals::DayProposal
+pub fn tine_graph_features::journals::DayProposal::serialize<S: serde_core::ser::Serializer>(&self, S) -> core::result::Result<<S as serde_core::ser::Serializer>::Ok, <S as serde_core::ser::Serializer>::Error>
 pub struct tine_graph_features::journals::FeedPage<T>
 pub tine_graph_features::journals::FeedPage::as_of_day: i64
 pub tine_graph_features::journals::FeedPage::done: bool
@@ -185,7 +197,7 @@ pub struct tine_graph_features::journals::FeedRead
 pub tine_graph_features::journals::FeedRead::day: core::option::Option<i64>
 pub tine_graph_features::journals::FeedRead::doc: tine_core::model::PageDto
 pub tine_graph_features::journals::FeedRead::id: tine_names::identity::PageId
-pub tine_graph_features::journals::FeedRead::proposed: core::option::Option<bool>
+pub tine_graph_features::journals::FeedRead::proposed: core::option::Option<tine_graph_features::journals::DayProposal>
 impl core::convert::From<tine_store::store::page_read::PageRead> for tine_graph_features::page_read_wire::PageWire
 pub fn tine_graph_features::page_read_wire::PageWire::from(tine_store::store::page_read::PageRead) -> Self
 impl serde_core::ser::Serialize for tine_graph_features::page_read_wire::PageWire
@@ -216,7 +228,7 @@ pub struct tine_graph_features::page_read_wire::PageWire
 pub tine_graph_features::page_read_wire::PageWire::day: core::option::Option<i64>
 pub tine_graph_features::page_read_wire::PageWire::doc: tine_core::model::PageDto
 pub tine_graph_features::page_read_wire::PageWire::id: tine_names::identity::PageId
-pub tine_graph_features::page_read_wire::PageWire::proposed: core::option::Option<bool>
+pub tine_graph_features::page_read_wire::PageWire::proposed: core::option::Option<tine_graph_features::journals::DayProposal>
 impl core::convert::From<tine_store::store::page_read::PageRead> for tine_graph_features::page_read_wire::PageWire
 pub fn tine_graph_features::page_read_wire::PageWire::from(tine_store::store::page_read::PageRead) -> Self
 impl serde_core::ser::Serialize for tine_graph_features::page_read_wire::PageWire

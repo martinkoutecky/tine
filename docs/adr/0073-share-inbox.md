@@ -49,8 +49,8 @@ Layout, one directory per item:
   before each step that touches the graph:
   - `graph`: the canonical root of the graph the item is bound to;
   - `day`: the frozen label used for `{date}`;
-  - `ordinal`, `destination`: the selected journal ordinal and its
-    `{path, proposed}` answer from the physical day owner;
+  - `ordinal`, `destination`: the journal ordinal recorded before the first
+    journal read and its `{path, proposed}` answer once selected;
   - `markdown`, `assets`: the shaped block and the asset files imported for
     it, recorded before any append (null/empty until then);
   - `armed`: `{before}`, recorded inside the admitted read the append uses,
@@ -80,7 +80,8 @@ Ingest (src/shareIngest.ts) runs at launch, on resume and on the native
 `inboxChanged` event, one item at a time. Loss-free comes first, then no
 duplicates (losing a shared item is worse than one rare duplicate). The
 states, each durable in `prepared.json` before the next step (review round 2):
-1. bound: record the graph, selected day and its physical file or vacant proposal;
+1. bound: record the graph and selected day, then record its physical file
+   or vacant proposal once the day read succeeds;
 2. shaped: import the item's files into that graph (once; the names are
    recorded) and record the shaped block (OG transcription, src/shareShape.ts);
 3. armed: inside `writeOwned`, `appendToJournalDay(day, …)` admits the day's
@@ -95,9 +96,11 @@ Recovery never acknowledges an item on content equality:
   graph, then commit. A later edit or removal of the block is the user's;
 - recorded graph is not the bound one: keep the item silently until that
   graph is bound (no toast, no import, no write into another graph);
-- an unwritten item re-asks the day owner. It appends to the same concrete
-  path or the same still-vacant proposal. A changed answer keeps the item
-  pending. A legacy record can resume once its label identifies a day and
+- an unwritten item re-asks the day owner for the recorded ordinal. If its
+  first read failed, it records the first available destination on retry.
+  Once the destination is recorded, it appends to the same concrete path
+  or the same still-vacant proposal. A changed answer keeps the item pending.
+  A legacy record can resume once its label identifies a day and
   its recorded arming revision, if any, agrees.
 - within one process, the block ids from the item's append identify its
   pending flush. A successful flush authorizes writing the marker and
@@ -144,8 +147,8 @@ Every refusal keeps the item; none refuses to open the graph.
 ## Unit cost
 Per share: one item directory with `item.json` (71 bytes of envelope plus
 the text/title/URL; a 5-character text share is 86 bytes), the resource files
-at their original size, and one `prepared.json` rewritten up to four times
-(bound, shaped, armed, written). The ordinal and destination add 84 bytes
+at their original size, and five normal writes to one `prepared.json`
+(day, destination, shaped, armed, written). The ordinal and destination add 84 bytes
 for an existing `journals/2026_11_09.md` in compact JSON, with the same
 overhead on a one-block or a 60-block journal. The inbox has 2 + resources
 files, all removed after
