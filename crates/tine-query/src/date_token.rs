@@ -68,7 +68,7 @@ impl DateToken {
             .all(|byte| byte.is_ascii_digit() || byte == b'-' || byte == b'_')
             && !t.starts_with('-')
         {
-            if let Some(date) = JournalDate::from_written_stem(t) {
+            if let Some(date) = JournalDate::from_file_stem(t) {
                 return Some(DateToken::Stem(date));
             }
         }

@@ -500,7 +500,7 @@ pub fn journal_day(b: &impl Binding, date: Option<&str>) -> Result<JournalDate, 
     if date == "today" {
         return Ok(JournalDate::today());
     }
-    JournalDate::from_written_stem(date)
+    JournalDate::from_file_stem(date)
         .or_else(|| b.store().config().journal_format().parse(date))
         .ok_or_else(|| {
             ErrorBody::new(

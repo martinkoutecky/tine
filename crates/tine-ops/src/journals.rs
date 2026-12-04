@@ -61,7 +61,7 @@ fn migration_target(entry: &FileEntry, fmt: &JournalFormat) -> Option<String> {
     if fmt.is_canonical_stem(source_stem) {
         return None;
     }
-    let date = fmt.parse_file_claim(source_stem)?;
+    let date = fmt.parse(source_stem)?;
     let wanted = fmt.file_stem(date);
     let ext = entry.rel.rsplit_once('.')?.1;
     let target = format!("{wanted}.{ext}");

@@ -298,92 +298,52 @@ fn links_under_short_year_titles_open_their_own_day_or_an_ordinary_page() {
 }
 
 #[test]
-fn short_year_journal_stems_keep_their_physical_day() {
+fn short_year_stems_read_like_other_non_date_files() {
     let _guard = crate::integration_lock();
-    for (config, path, day, query) in [
-        ("{}", "journals/26_11_02.md", Day(261102), "0026-11-02"),
-        (
-            r#"{:journal/file-name-format "dd.MM.yyyy"}"#,
-            "journals/02.11.26.md",
-            Day(261102),
-            "0026-11-02",
-        ),
-        (
-            r#"{:journal/page-title-format "yy-MM-dd"}"#,
-            "journals/26-11-02.md",
-            NOV_2,
-            "2026-11-02",
-        ),
-        (
-            r#"{:date-formatter "dd.MM.yy" :preferred-format :org}"#,
-            "journals/02.11.26.org",
-            NOV_2,
-            "2026-11-02",
-        ),
-    ] {
-        let body = if path.ends_with(".org") {
-            "* journal\r\n"
-        } else {
-            "- journal\r\n"
-        };
-        let files = [("logseq/config.edn", config), (path, body)];
-        let (dir, store) = graph(&files);
-        let opened = Some((path.to_owned(), PageKind::Journal));
-        assert_eq!(opens(&store, query, PageKind::Journal), opened);
-        assert_eq!(store.journal_id(day, true).as_str(), path);
-        let view = store.whole_graph().unwrap();
-        assert_eq!(existing(&view.resolve(query, true)), [path]);
-        assert_eq!(opens(&store, query, PageKind::Journal), opened);
-        let (listed, errors) =
-            tine_store::parsed_text::area_listing(&store, tine_store::Area::Journals).unwrap();
-        assert!(errors.is_empty());
-        assert_eq!(
-            listed.iter().map(|file| file.day).collect::<Vec<_>>(),
-            [Some(day)]
-        );
-        assert_eq!(
-            bytes(dir.path(), &files),
-            files.map(|(path, text)| (path.to_owned(), text.as_bytes().to_vec()))
-        );
-    }
-}
-
-#[test]
-fn short_year_pages_stems_keep_their_physical_day() {
-    let _guard = crate::integration_lock();
-    for (year, padded, day) in [
-        ("6", "0006", 61102),
-        ("26", "0026", 261102),
-        ("126", "0126", 1261102),
-    ] {
+    let mut classified = Vec::new();
+    for (year, padded) in [("6", "0006"), ("26", "0026"), ("126", "0126")] {
         for separator in ["-", "_"] {
             for (ext, body) in [("md", "- notes\r\n"), ("org", "* notes\n")] {
-                let path = format!("pages/{year}{separator}11{separator}02.{ext}");
-                let files = [(path.as_str(), body)];
-                let (dir, store) = graph(&files);
-                let before = bytes(dir.path(), &files);
-                let written = format!("{padded}-11-02");
-                let expected = Some((path.clone(), PageKind::Journal));
-                assert_eq!(
-                    opens(&store, &written, PageKind::Journal),
-                    expected,
-                    "{path}"
-                );
-                let view = store.whole_graph().unwrap();
-                assert_eq!(existing(&view.resolve(&written, true)), [path.clone()]);
-                assert_eq!(store.journal_id(Day(day), false).as_str(), path);
-                let read = store.page(&PageId::from(path.as_str())).unwrap();
-                assert_eq!(read.doc.kind, PageKind::Journal, "{path}");
-                assert_eq!(read.doc.blocks[0].raw, "notes", "{path}");
-                assert_eq!(bytes(dir.path(), &files), before);
+                for (folder, area) in [
+                    ("journals", tine_store::Area::Journals),
+                    ("pages", tine_store::Area::Pages),
+                ] {
+                    let stem = format!("{year}{separator}11{separator}02");
+                    let path = format!("{folder}/{stem}.{ext}");
+                    let control = format!("{folder}/undated.{ext}");
+                    let files = [(path.as_str(), body), (control.as_str(), body)];
+                    let (dir, store) = graph(&files);
+                    let before = bytes(dir.path(), &files);
+                    let view = store.whole_graph().unwrap();
+                    let read = store.page(&PageId::from(path.as_str())).unwrap();
+                    let control = store.page(&PageId::from(control.as_str())).unwrap();
+                    let (listed, errors) =
+                        tine_store::parsed_text::area_listing(&store, area).unwrap();
+                    assert!(errors.is_empty());
+                    let row = listed.iter().find(|row| row.id.as_str() == path).unwrap();
+                    assert_eq!(read.doc.blocks[0].raw, "notes");
+                    assert_eq!(bytes(dir.path(), &files), before);
+                    if read.doc.name != stem
+                        || read.doc.kind != control.doc.kind
+                        || row.day.is_some()
+                        || !matches!(
+                            view.resolve(&format!("{padded}-11-02"), true),
+                            Resolved::Absent { .. }
+                        )
+                    {
+                        classified.push((path, read.doc.name, read.doc.kind, row.day));
+                    }
+                }
             }
         }
     }
+    assert!(classified.is_empty(), "short-year claims: {classified:?}");
 }
 
 #[test]
-fn a_short_year_authored_title_keeps_its_physical_day() {
+fn a_short_year_authored_title_opens_as_an_ordinary_page() {
     let _guard = crate::integration_lock();
+    let mut reads = Vec::new();
     for (path, body) in [
         ("pages/meeting.md", "title:: Nov 2nd, 26\r\n\r\n- notes\r\n"),
         ("pages/meeting.org", "#+TITLE: Nov 2nd, 26\n\n* notes\n"),
@@ -391,24 +351,34 @@ fn a_short_year_authored_title_keeps_its_physical_day() {
         let files = [(path, body)];
         let (dir, store) = graph(&files);
         let before = bytes(dir.path(), &files);
-        assert_eq!(
-            opens(&store, "Nov 2nd, 0026", PageKind::Journal),
-            Some((path.to_owned(), PageKind::Journal))
-        );
         let view = store.whole_graph().unwrap();
-        assert_eq!(existing(&view.resolve("Nov 2nd, 0026", true)), [path]);
-        assert_eq!(store.journal_id(Day(261102), false).as_str(), path);
-        assert_eq!(opens(&store, "Nov 2nd, 26", PageKind::Page), None);
+        let exact = store.page(&PageId::from(path)).unwrap();
+        reads.push((
+            exact.doc.name,
+            exact.doc.kind,
+            opens(&store, "Nov 2nd, 26", PageKind::Page),
+            matches!(view.resolve("Nov 2nd, 0026", true), Resolved::Absent { .. }),
+        ));
+        assert_eq!(exact.doc.blocks[0].raw, "notes");
         assert_eq!(bytes(dir.path(), &files), before);
     }
+    assert_eq!(
+        reads,
+        ["pages/meeting.md", "pages/meeting.org"].map(|path| (
+            "Nov 2nd, 26".to_owned(),
+            PageKind::Page,
+            Some((path.to_owned(), PageKind::Page)),
+            true,
+        ))
+    );
 }
 
 #[test]
-fn a_short_ordinary_link_cannot_create_over_a_date_file() {
+fn a_short_year_link_opens_the_existing_ordinary_page() {
     let _guard = crate::integration_lock();
     let path = "pages/26-11-02.md";
     let files = [
-        (path, "- dated notes\r\n"),
+        (path, "- original notes\r\n"),
         ("pages/Links.md", "- [[26-11-02]]\n"),
     ];
     let (dir, store) = graph(&files);
@@ -417,21 +387,146 @@ fn a_short_ordinary_link_cannot_create_over_a_date_file() {
     let link = view.link_target("26-11-02");
     assert_eq!(link.name, "26-11-02");
     assert!(!link.is_journal);
-    assert_eq!(opens(&store, &link.name, PageKind::Page), None);
-    let Resolved::Absent { id, .. } = view.resolve(&link.name, false) else {
-        panic!("expected a new ordinary page");
-    };
-    assert_eq!(id.as_str(), path);
-    let mut doc = store.page(&id).unwrap().doc;
-    doc.name = link.name.clone();
-    doc.title = link.name;
-    doc.kind = PageKind::Page;
-    doc.blocks[0].raw = "ordinary page text".into();
-    let store = std::sync::Arc::new(store);
-    let writer = crate::test_host_writer::HostWriter::start(&store);
-    let saved = writer.save(EditKind::CreatePage, &id, SaveBase::CreateNew, &doc);
-    assert!(saved.is_err(), "{saved:?}");
+    let opened = store.page_named(&link.name, PageKind::Page).unwrap();
     assert_eq!(bytes(dir.path(), &files), before);
+    let opened = opened.expect("the linked page opens");
+    assert_eq!(opened.id.as_str(), path);
+    assert_eq!(opened.doc.kind, PageKind::Page);
+    assert_eq!(opened.doc.blocks[0].raw, "original notes");
+}
+
+#[test]
+fn configured_file_names_use_their_own_year_field() {
+    let _guard = crate::integration_lock();
+    let path = "journals/02.11.26.org";
+    let mut actual = Vec::new();
+    for (pattern, query) in [("dd.MM.yyyy", "0026-11-02"), ("dd.MM.yy", "2026-11-02")] {
+        let config = format!(r#"{{:journal/file-name-format "{pattern}" :preferred-format :org}}"#);
+        let files = [("logseq/config.edn", config.as_str()), (path, "* notes\n")];
+        let (dir, store) = graph(&files);
+        let before = bytes(dir.path(), &files);
+        let view = store.whole_graph().unwrap();
+        actual.push((
+            opens(&store, query, PageKind::Journal),
+            matches!(view.resolve(query, true), Resolved::Absent { .. }),
+        ));
+        assert_eq!(
+            store.page(&PageId::from(path)).unwrap().doc.blocks[0].raw,
+            "notes"
+        );
+        assert_eq!(bytes(dir.path(), &files), before);
+    }
+    assert_eq!(
+        actual,
+        [
+            (None, true),
+            (Some((path.to_owned(), PageKind::Journal)), false)
+        ]
+    );
+}
+
+#[test]
+fn a_short_year_link_reopens_the_page_it_created() {
+    use tine_core::model::{BlockDto, Format, PageDto};
+    let _guard = crate::integration_lock();
+    let mut missed = Vec::new();
+    for (format, config, name, stem, ext) in [
+        (Format::Md, "{}", "26-11-02", "26-11-02", "md"),
+        (
+            Format::Org,
+            "{:preferred-format :org}",
+            "26-11-02",
+            "26-11-02",
+            "org",
+        ),
+        (
+            Format::Md,
+            r#"{:date-formatter "dd.MM.yy"}"#,
+            "02.11.26",
+            "02%2E11%2E26",
+            "md",
+        ),
+        (
+            Format::Org,
+            r#"{:date-formatter "dd.MM.yy" :preferred-format :org}"#,
+            "02.11.26",
+            "02%2E11%2E26",
+            "org",
+        ),
+    ] {
+        let path = format!("pages/{stem}.{ext}");
+        let links = if format == Format::Org {
+            format!("* [[{name}]]\n")
+        } else {
+            format!("- [[{name}]]\n")
+        };
+        let links_path = format!("pages/Links.{ext}");
+        let files = [
+            ("logseq/config.edn", config),
+            (links_path.as_str(), links.as_str()),
+        ];
+        let (dir, store) = graph(&files);
+        let before = bytes(dir.path(), &files);
+        let store = std::sync::Arc::new(store);
+        let view = store.whole_graph().unwrap();
+        let link = view.link_target(name);
+        assert_eq!(link.name, name);
+        assert!(!link.is_journal);
+        let Resolved::Absent { id, .. } = view.resolve(&link.name, link.is_journal) else {
+            panic!("expected an uncreated page for {name}");
+        };
+        assert_eq!(id.as_str(), path);
+        let doc = PageDto {
+            name: link.name.clone(),
+            kind: PageKind::Page,
+            title: link.name,
+            pre_block: None,
+            blocks: vec![BlockDto {
+                id: "b1".into(),
+                raw: "new notes".into(),
+                ..Default::default()
+            }],
+            rev: None,
+            format,
+            read_only: false,
+            guide: false,
+        };
+        let writer = crate::test_host_writer::HostWriter::start(&store);
+        writer
+            .save(EditKind::CreatePage, &id, SaveBase::CreateNew, &doc)
+            .unwrap();
+        drop(writer);
+        drop(view);
+        store.close();
+        assert_eq!(bytes(dir.path(), &files), before);
+        let marker = if format == Format::Org { "*" } else { "-" };
+        assert_eq!(
+            fs::read_to_string(dir.path().join(&path)).unwrap(),
+            format!("{marker} new notes\n")
+        );
+        assert_eq!(
+            fs::read_dir(dir.path().join("journals")).unwrap().count(),
+            0
+        );
+
+        let reopened = Store::open(dir.path(), Default::default()).unwrap().0;
+        let view = reopened.whole_graph().unwrap();
+        let link = view.link_target(name);
+        let opened = reopened.page_named(&link.name, PageKind::Page).unwrap();
+        if link.is_journal
+            || !opened.is_some_and(|read| {
+                read.id == id
+                    && read.doc.kind == PageKind::Page
+                    && read.doc.blocks[0].raw == "new notes"
+            })
+        {
+            missed.push((path, link, reopened.page(&id).unwrap().doc.kind));
+        }
+    }
+    assert!(
+        missed.is_empty(),
+        "links that did not reopen their own saved page: {missed:?}"
+    );
 }
 
 #[test]

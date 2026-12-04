@@ -24,8 +24,8 @@ the oracle for behaviour; the mechanism here is develop's.
   separate and never becomes a graph writer.
 - **Journal titles.** The config reader uses the default title pattern when
   the authored title pattern has no year or only two-digit years. A `yyyy` field
-  in a written date or name takes exactly four digits. A graph file's own
-  claim, made by its stem or authored title, keeps the previous year widths.
+  takes exactly four digits in links, typed dates, file stems and authored
+  titles. They use the effective formats and the usual fallbacks.
   Graph metadata carries the effective pattern and the notice. A Settings
   write returns the same answer. The window applies it through
   `applyConfigDerivedState` if its graph binding and config publication still
@@ -35,8 +35,8 @@ the oracle for behaviour; the mechanism here is develop's.
   name. On any other confirmed miss, the deleted-target navigation path
   removes matching pathless entries from pane histories, Recent and the right
   sidebar. The check runs when a view loads and needs no extra graph request.
-  An exact-path journal view saved under a refused title displays the current
-  title returned by the file read.
+  An exact-path journal view displays the current title and kind returned by
+  the file read after a title refusal or a change in the file's day claim.
 - **Door (I-1).** Every settings write goes through
   `tine_ops::config::update`: a known store read problem returns
   the typed config failure without another file read. A writable attempt uses
@@ -222,6 +222,7 @@ lists the favorite under its old name, as OG never follows title:: edits.
 - crates/tine-store/tests/config_live_reload.rs::an_unsafe_delivered_config_keeps_the_served_one_and_pages_stay_observed
 - crates/tine-store/tests/config_live_reload.rs::a_removed_config_keeps_its_settings_until_it_returns
 - src/components/RestoredJournalTitle.test.tsx
+- crates/tine-store/tests/cm_day_files.rs::a_short_year_link_reopens_the_page_it_created
 - crates/tine-store/tests/config_live_reload.rs::an_undownloaded_icloud_config_opens_the_graph_read_only
 - crates/tine-graph-features/tests/config_writes.rs::every_setter_edits_the_top_level_key_never_a_nested_shadow
 - crates/tine-graph-features/tests/config_writes.rs::every_setter_leaves_a_keyword_value_that_spells_its_key_alone

@@ -12,7 +12,7 @@ use tine_config::date::JournalFormat;
 /// instead (the store's `journal_stem_name`). The one rule every listing, path
 /// read and build names such a file by. O(name).
 pub fn page_file_claim(format: &JournalFormat, name: String) -> (String, PageKind, Option<i64>) {
-    match format.parse_file_claim(&name) {
+    match format.parse(&name) {
         Some(day) => (
             format.title(day),
             PageKind::Journal,

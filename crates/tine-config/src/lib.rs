@@ -148,8 +148,6 @@ pub struct Config {
     /// Effective journal title override, from `:journal/page-title-format`
     /// or legacy `:date-formatter`. `None` uses the default title.
     pub journal_page_title_format: Option<String>,
-    // A refused short title can still be the stem of an existing journal.
-    journal_stem_title_format: Option<String>,
     /// `:preferred-format` — the format ("Markdown"/"Org") for NEW pages and
     /// journals. Existing files keep their own format (decided per-file by
     /// extension). Default markdown.
@@ -297,7 +295,6 @@ impl Default for Config {
             quick_capture_redirect_page: false,
             journal_file_name_format: None,
             journal_page_title_format: None,
-            journal_stem_title_format: None,
             preferred_format: tine_base::format::Format::Md,
             file_name_format: FileNameFormat::Legacy,
             macros: HashMap::new(),
@@ -342,7 +339,6 @@ impl Config {
             property_pages_excludelist,
             journal_file_name_format,
             journal_page_title_format,
-            journal_stem_title_format,
             preferred_format,
             file_name_format,
             // Filtered, replaced, or derived from the retained entries.
@@ -394,11 +390,7 @@ impl Config {
             ),
             (
                 ":journal/page-title-format",
-                journal_page_title_format
-                    .as_ref()
-                    .or(journal_stem_title_format.as_ref())
-                    .cloned()
-                    .map(Edn::Str),
+                journal_page_title_format.clone().map(Edn::Str),
             ),
             (
                 ":journal/file-name-format",
@@ -450,10 +442,9 @@ impl Config {
     /// The graph's journal date answerer: the one place config patterns
     /// become a [`crate::date::JournalFormat`] (I-12, CM step 2).
     pub fn journal_format(&self) -> crate::date::JournalFormat {
-        crate::date::JournalFormat::with_stem_title(
+        crate::date::JournalFormat::new(
             self.journal_file_name_format.as_deref(),
             self.journal_page_title_format.as_deref(),
-            self.journal_stem_title_format.as_deref(),
         )
     }
 
@@ -580,12 +571,8 @@ impl Config {
                     .map(|v| (key, v))
             });
         if let Some((_, pattern)) = &title_format {
-            use crate::date::YearFields;
-            let years = crate::date::Format::compile(pattern).year_fields();
-            cfg.journal_title_format_missing_year = years != YearFields::Full;
-            if years == YearFields::Short {
-                cfg.journal_stem_title_format = Some(pattern.clone());
-            }
+            cfg.journal_title_format_missing_year =
+                !crate::date::Format::compile(pattern).has_full_year();
         }
         let title_format = title_format.filter(|_| !cfg.journal_title_format_missing_year);
         for (key, pattern) in [

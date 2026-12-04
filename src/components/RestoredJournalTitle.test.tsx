@@ -177,6 +177,46 @@ it.each([
   } finally { dispose(); }
 });
 
+it.each(["tab", "split", "sidebar"] as const)("restores a %s pinned to a short-year file under its read identity", async (surface) => {
+  const path = "pages/26-11-02.md";
+  const body = "Original notes from the short-year file";
+  const graph = mockBackend({ files: { [path]: `- ${body}\r\n` } });
+  const loaded = await graph.loadGraph("");
+  if (loaded.kind !== "loaded") throw new Error("Expected a loaded graph");
+  applyConfigDerivedState(loaded.meta, null);
+  vi.spyOn(backend(), "getPageByPath").mockImplementation(graph.getPageByPath);
+  const saved = { kind: "page", name: "Nov 2nd, 0026", pageKind: "journal", path } as const;
+  const expected = { name: "26-11-02", pageKind: "page", path };
+  const main = savedPane("main", { kind: "journals" });
+  const paneId = surface === "split" ? "split-journal" : "main";
+  restore(surface === "sidebar" ? {
+    layout: main, rightSidebar: true, rightSidebarItems: [saved],
+  } : {
+    layout: surface === "split"
+      ? { kind: "split", dir: "row", children: [main, savedPane(paneId, saved)] }
+      : savedPane(paneId, saved),
+    focusedPaneId: paneId,
+  });
+  const router = paneRouter(paneId);
+  const root = document.createElement("div");
+  document.body.append(root);
+  const dispose = render(() => surface === "sidebar" ? <RightSidebar />
+    : <PaneContext.Provider value={{ paneId, router }}>
+        <SurfaceContext.Provider value={paneId === "main" ? "main" : `pane:${paneId}`}>
+          <PageView />
+        </SurfaceContext.Provider>
+      </PaneContext.Provider>, root);
+  try {
+    await vi.waitFor(() => expect(root.textContent).toContain(body));
+    if (surface === "sidebar") {
+      expect(root.querySelector(".rs-item-title")?.textContent).toBe(expected.name);
+      expect(rightSidebar()[0]).toMatchObject(expected);
+    } else {
+      expect(router.route()).toMatchObject(expected);
+    }
+  } finally { dispose(); }
+});
+
 it.each([
   { name: "11-02", pageKind: "journal", literal: true },
   { name: "2026-11-03", pageKind: "journal", literal: false },

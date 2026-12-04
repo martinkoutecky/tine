@@ -359,7 +359,7 @@ fn iso_day(text: &str) -> Option<i64> {
     if text.len() != 10 || text.contains('_') {
         return None;
     }
-    JournalDate::from_written_stem(text).map(|day| day.ordinal_key())
+    JournalDate::from_file_stem(text).map(|day| day.ordinal_key())
 }
 
 fn compact_day(text: &str) -> Option<i64> {

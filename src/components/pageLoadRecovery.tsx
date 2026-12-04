@@ -47,11 +47,12 @@ export function refusedPageOpen(stage: "route" | "probe", r: Extract<Route, { ki
 
 /** Whether a route opens a read under the read's identity instead of refusing it:
  * the same file in another case spelling, or the same file and name with the
- * store's kind (GH #863). */
+ * store's kind (GH #863). A saved journal can reopen at the same path as an
+ * ordinary page under its ordinary name. */
 function routeAdoptsRead(r: PageTarget, dto: PageRead | null): boolean {
   const path = r.path;
   return !!(path && dto?.id && dto.id.toLowerCase() === path.toLowerCase()
-    && (dto.id !== path || (dto.name === r.name && dto.kind !== r.pageKind)));
+    && (dto.id !== path || (dto.kind !== r.pageKind && (dto.name === r.name || r.pageKind === "journal"))));
 }
 
 /** Handle a changed identity from an exact-file read. A sidebar can admit the

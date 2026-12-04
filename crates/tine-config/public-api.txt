@@ -34,7 +34,6 @@ pub fn tine_config::date::JournalDate::from_days(i64) -> tine_config::date::Jour
 pub fn tine_config::date::JournalDate::from_file_stem(&str) -> core::option::Option<tine_config::date::JournalDate>
 pub fn tine_config::date::JournalDate::from_ordinal(i64) -> tine_config::date::JournalDate
 pub fn tine_config::date::JournalDate::from_title(&str) -> core::option::Option<tine_config::date::JournalDate>
-pub fn tine_config::date::JournalDate::from_written_stem(&str) -> core::option::Option<tine_config::date::JournalDate>
 pub fn tine_config::date::JournalDate::local_utc_offset_now() -> (i32, i64)
 pub fn tine_config::date::JournalDate::ordinal_key(&self) -> i64
 pub fn tine_config::date::JournalDate::title(&self) -> alloc::string::String
@@ -67,7 +66,6 @@ pub fn tine_config::date::JournalFormat::is_canonical_stem(&self, &str) -> bool
 pub fn tine_config::date::JournalFormat::may_spell_day(&str, tine_config::date::JournalDate) -> bool
 pub fn tine_config::date::JournalFormat::new(core::option::Option<&str>, core::option::Option<&str>) -> tine_config::date::JournalFormat
 pub fn tine_config::date::JournalFormat::parse(&self, &str) -> core::option::Option<tine_config::date::JournalDate>
-pub fn tine_config::date::JournalFormat::parse_file_claim(&self, &str) -> core::option::Option<tine_config::date::JournalDate>
 pub fn tine_config::date::JournalFormat::spellings(&self, tine_config::date::JournalDate) -> alloc::vec::Vec<alloc::string::String>
 pub fn tine_config::date::JournalFormat::title(&self, tine_config::date::JournalDate) -> alloc::string::String
 pub fn tine_config::date::JournalFormat::title_format(&self) -> &str

@@ -1686,9 +1686,9 @@ fn a_config_edit_while_closed_rebuilds_only_for_a_setting_the_build_reads() {
             true,
         ),
         (
-            "journal_stem_title_format",
+            "refused_journal_page_title_format",
             format!("{BASE} :journal/page-title-format \"yy-MM-dd\""),
-            true,
+            false,
         ),
         (
             "preferred_format",
