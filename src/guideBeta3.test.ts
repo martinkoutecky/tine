@@ -9,7 +9,7 @@ it("the Guide explains the journal title fallback and where to see it", () => {
   expect(journals).toContain("A `yyyy` field requires four digits in links, typed dates, filenames and page titles");
   expect(journals).toContain('Settings → **Journals** explains the fallback beside **Journal date format**');
   expect(journals).toContain("Use **Go to date** to reopen the dated journal.");
-  expect(journals).toContain("`[[11-02]]` and `[[26-11-02]]` open ordinary pages");
+  expect(journals).toContain("With the default formats, `journals/26-11-02.md` opens as an undated journal.");
 });
 
 it("the Guide explains whole-subtree selection and the keyboard's first selection step (GH #941)", () => {

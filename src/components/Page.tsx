@@ -14,14 +14,14 @@ import {
 } from "../navigation";
 import type { PageTarget } from "../routeTypes";
 import { PaneContext } from "../paneContext";
-import { isFavorite, toggleFavorite, openPageContextMenu, carryDays, showCarryButtons, contextMenu, renamePageInNavigation, followPagesInNavigation, adoptResolvedPageName } from "../ui";
+import { isFavorite, toggleFavorite, openPageContextMenu, carryDays, showCarryButtons, contextMenu, renamePageInNavigation } from "../ui";
 import { openShareDialog } from "../shareState";
 import { ShareIcon } from "./ShareIcon";
 import { QuickShareAll } from "./QuickShareAll";
 import { graphEpoch, graphMeta } from "../graphSession";
 import { graphConfigUnreadable } from "../graphConfig";
 import { changed } from "../changeKeys";
-import { PageLoadError, adoptPinnedPageRead, createPinnedPathRecovery, pageForMissingTarget, refusedPageOpen, type PinnedPathRefusal } from "./pageLoadRecovery";
+import { PageLoadError, adoptPageRead, createPinnedPathRecovery, pageForMissingTarget, refusedPageOpen, type PinnedPathRefusal } from "./pageLoadRecovery";
 import { EXPORTS_MARKER, JOURNAL_SECTIONS_MARKER, hasMarker } from "../tineKeys";
 import { captureBinding, clearOnBindingInvalidated, graphScopedSignal } from "../binding";
 import { createTagTableAvailabilityResource, createTagTableResource } from "../tagTable";
@@ -550,31 +550,15 @@ export function PageView(): JSX.Element {
           const result = await admitRead(routeOwner, () => r.path
             ? backend().getPageByPath(r.path, source => { readSource = source; }).catch((error: unknown) => { pathRefusal = "unreadable"; throw error; })
             : backend().getPage(r.name, r.pageKind), dto => [r.name, ...(dto ? [dto.name] : [])], dto => {
-            if (dto && adoptPinnedPageRead(r, dto, (from, to, changedName) => {
-              followChangedIdentity(from, to);
-              if (changedName) rewritePageTargetAcrossPanes(from, to);
+            if (dto && adoptPageRead(r, dto, (from, to, changedName) => {
+              if (to.pageKind === "page") followChangedIdentity(from, to);
+              if (!from.path && changedName) router.replaceActiveRoute({ ...r, ...to });
+              else if (!from.path || changedName) rewritePageTargetAcrossPanes(from, to);
               else router.rewritePageTarget(from, to);
             })) return;
             if (r.path && refusedPageOpen("route", r, dto, readSource)) {
               pathRefusal = dto ? "mismatch" : "missing";
               throw new Error("The selected physical page is no longer available at that path.");
-            }
-            if (!r.path && dto?.id && dto.name === r.name && dto.kind !== r.pageKind) {
-              const to = { name: dto.name, pageKind: dto.kind };
-              followPagesInNavigation(p => !p.path && p.name === r.name && p.pageKind === r.pageKind ? to : null);
-              rewritePageTargetAcrossPanes(r, to);
-              return;
-            }
-            // Core page identity is Unicode-case-insensitive while display names
-            // preserve their original spelling. Alias-map warmup normally
-            // canonicalizes before navigation; this adoption also covers an early
-            // click or restored route that raced that map. Re-route once so the
-            // exact-keyed working set, tab history, Recent, and editor all own the
-            // backend's canonical display name instead of a phantom case variant.
-            if (dto && !r.path && r.pageKind === "page" && dto.name !== r.name) {
-              adoptResolvedPageName(r.name, dto.name);
-              router.replaceActiveRoute({ ...r, name: dto.name });
-              return;
             }
             const page = dto ? toLoadablePage(dto, r.name) : pageForMissingTarget(r);
             if (!page) return;

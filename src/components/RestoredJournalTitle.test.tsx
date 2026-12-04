@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../backend";
-import { flushPage, resetStore } from "../document";
+import { flushPage, loadedPage, resetStore } from "../document";
 import type { PageMail } from "../document/host/protocol";
 import { bindHost } from "../document/host/wiring";
 import { applyConfigDerivedState } from "../graph";
@@ -158,6 +158,70 @@ it("restores a pathless journal using the title pattern when the file pattern re
     expect(root.textContent).not.toContain("November 26 of year 2");
   } finally { dispose(); }
 });
+
+const pathlessTitles = [
+  { file: "yy-MM-dd", title: "yy-MM-dd", name: "26-11-02", path: "journals/26-11-02.md", year: "2026" },
+  { file: "yy_MM_dd", title: "yy_MM_dd", name: "26_11_02", path: "journals/26_11_02.md", year: "2026" },
+  { file: "dd.MM.yy", title: "dd.MM.yy", name: "02.11.26", path: "journals/02.11.26.org", year: "2026" },
+  { file: "y-MM-dd", title: "yy-MM-dd", name: "26-11-02", path: "journals/26-11-02.md", year: "0026" },
+];
+
+for (const surface of ["tab", "split", "sidebar", "collapsed sidebar"] as const) {
+  it.each(pathlessTitles)(`restores a pathless ${surface} under the read title (file $file, title $title)`, async ({ file, title, name, path, year }) => {
+    const org = path.endsWith(".org");
+    const body = "Original dated entry from the restored file";
+    const graph = mockBackend({ files: {
+      "logseq/config.edn": `{:journal/file-name-format "${file}" :journal/page-title-format "${title}"${org ? " :preferred-format :org" : ""}}`,
+      [path]: `${org ? "*" : "-"} ${body}\r\n`,
+    } });
+    const loaded = await graph.loadGraph("");
+    if (loaded.kind !== "loaded") throw new Error("Expected a loaded graph");
+    applyConfigDerivedState(loaded.meta, null);
+    const currentName = `Nov 2nd, ${year}`;
+    expect(await graph.getPage(name, "journal")).toMatchObject({ id: path, name: currentName, kind: "journal" });
+    const read = vi.spyOn(backend(), "getPage").mockImplementation(graph.getPage);
+    const exact = vi.spyOn(backend(), "getPageByPath").mockImplementation(graph.getPageByPath);
+    const saved = { kind: "page", name, pageKind: "journal" } as const;
+    const main = savedPane("main", { kind: "journals" });
+    const paneId = surface === "split" ? "split-journal" : "main";
+    const collapsed = surface === "collapsed sidebar";
+    const sidebar = collapsed || surface === "sidebar";
+    restore(sidebar ? {
+      layout: main, rightSidebar: true, rightSidebarItems: [{ ...saved, collapsed }],
+    } : {
+      layout: surface === "split"
+        ? { kind: "split", dir: "row", children: [main, savedPane(paneId, saved)] }
+        : savedPane(paneId, saved),
+      focusedPaneId: paneId,
+    });
+
+    const router = paneRouter(paneId);
+    const root = document.createElement("div");
+    document.body.append(root);
+    const dispose = render(() => sidebar ? <RightSidebar />
+      : <PaneContext.Provider value={{ paneId, router }}>
+          <SurfaceContext.Provider value={paneId === "main" ? "main" : `pane:${paneId}`}>
+            <PageView />
+          </SurfaceContext.Provider>
+        </PaneContext.Provider>, root);
+    try {
+      if (collapsed) {
+        expect(read).not.toHaveBeenCalled();
+        expect(exact).not.toHaveBeenCalled();
+        root.querySelector<HTMLButtonElement>("[data-right-sidebar-item-toggle]")!.click();
+      }
+      await vi.waitFor(() => {
+        expect(root.textContent).toContain(body);
+        const target = sidebar ? rightSidebar()[0] : router.route();
+        expect(target).toMatchObject({ name: currentName, pageKind: "journal" });
+        expect(loadedPage(currentName)?.id).toBe(path);
+        if (sidebar) expect(root.querySelector(".rs-item-title")?.textContent).toBe(currentName);
+      });
+      expect(read.mock.calls).toEqual(sidebar ? [[name, "journal"]] : [[name, "journal"], [currentName, "journal"]]);
+      expect(exact).not.toHaveBeenCalled();
+    } finally { dispose(); }
+  });
+}
 
 it.each([
   { config: ':journal/page-title-format "yy-MM-dd"', name: "26-11-02", ext: "md", collapsed: false },

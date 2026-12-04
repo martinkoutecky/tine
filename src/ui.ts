@@ -641,13 +641,6 @@ export function followPagesInNavigation(follow: PageFollower): void {
     setRightSidebar(nextSidebar);
   }
 }
-/** A load resolved the requested page name `from` to the backend's page `to`
- * (a case variant, or an alias's owner). Only the views (Recent, sidebar)
- * follow; opening a page never rewrites the favorites config (D11), and a case
- * variant is already the same favorite by `favoriteKey`. */
-export function adoptResolvedPageName(from: string, to: string): void {
-  renamePageInNavigation(from, to);
-}
 // Recently-visited pages (navigation history), newest first. Unlike Favorites,
 // Recent is graph-scoped session state and may retain one exact physical owner.
 export interface RecentItem {

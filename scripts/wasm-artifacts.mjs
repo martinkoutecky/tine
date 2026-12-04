@@ -4,10 +4,9 @@ import { fileURLToPath } from "node:url";
 
 export const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
 
-// Fixed size ceilings, about 0.5% above the committed modules (1,551,997 and
-// 4,631,781 bytes on 2026-11-22): wasm-opt's output differs by a few hundred
-// bytes between hosts (CI, F-Droid), and every build path applies the same
-// ceiling. Growth past one is a decision, not an automatic raise.
+// Fixed ceilings of 1,597,853 parser bytes and 4,828,584 browser-core bytes.
+// Every build path applies them. Wasm-opt output can vary by a few hundred
+// bytes between hosts (CI, F-Droid).
 // 2026-11-23, browser core slice 5a: the core ceiling moved to 4,768,000 for the
 // mock's edit API (measured: submit through the one page serializer 54.7k,
 // file replace 36.1k, five shared answers 20.3k; tine-agents

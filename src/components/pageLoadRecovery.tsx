@@ -10,7 +10,7 @@ import { recordDiagnostic } from "../debug";
 import { emptyPage, loadedPage, rekeyPageIdentityByPath } from "../document";
 import { absentLinkIsJournal } from "../journal";
 import { removePageTargetAcrossPanes } from "../navigation";
-import { removeDeletedFileFromNavigation, renamePageInNavigation } from "../ui";
+import { followPagesInNavigation, removeDeletedFileFromNavigation, renamePageInNavigation } from "../ui";
 
 /** Create a placeholder only after an owned read confirms absence. Retire
  * obsolete journal names through the same navigation as deleted files. */
@@ -45,35 +45,38 @@ export function refusedPageOpen(stage: "route" | "probe", r: Extract<Route, { ki
   return true;
 }
 
-/** Whether a route opens a read under the read's identity instead of refusing it:
- * the same file in another case spelling, or the same file and name with the
- * store's kind (GH #863). A saved journal can reopen at the same path as an
- * ordinary page under its ordinary name. */
-function routeAdoptsRead(r: PageTarget, dto: PageRead | null): boolean {
+/** A missing-file probe may retry on a path case correction or a recovered kind (GH #863). */
+function probeRecoveredPath(r: PageTarget, dto: PageRead | null): boolean {
   const path = r.path;
   return !!(path && dto?.id && dto.id.toLowerCase() === path.toLowerCase()
     && (dto.id !== path || (dto.kind !== r.pageKind && (dto.name === r.name || r.pageKind === "journal"))));
 }
 
-/** Handle a changed identity from an exact-file read. A sidebar can admit the
- * read in the same batch so its updated card already has the body. Routed
- * panes rerun under the updated target. Work is bounded by the working set
- * and navigation state. Throws if an existing live copy cannot be rekeyed. */
-export function adoptPinnedPageRead(
+/** Follow the identity returned by a named read or a read of the selected file.
+ * The sidebar can admit the body in the same batch. Routed panes reload under
+ * the updated target. Work is bounded by the working set and navigation state.
+ * Throws if a live copy of a renamed file cannot be rekeyed. */
+export function adoptPageRead(
   target: PageTarget,
   dto: PageRead,
   rewrite: (from: PageTarget, to: PageTarget, changedName: boolean) => void,
   admit?: () => boolean,
 ): boolean {
-  const changedName = !!target.path && dto.id === target.path && dto.kind === target.pageKind && dto.name !== target.name;
-  if (!changedName && !routeAdoptsRead(target, dto)) return false;
-  const next = { name: dto.name, pageKind: dto.kind, path: dto.id };
+  const { path } = target;
+  if (path && dto.id?.toLowerCase() !== path.toLowerCase()) return false;
+  const changedName = dto.name !== target.name;
+  const pageKind = dto.id ? dto.kind : target.pageKind;
+  const changedKind = pageKind !== target.pageKind;
+  const next = { name: dto.name, pageKind, path: path ? dto.id : undefined };
+  if (!changedName && !changedKind && next.path === path) return false;
   batch(() => {
-    if (changedName && !rekeyPageIdentityByPath(dto.id, dto.name) && loadedPage(target.name)?.id === dto.id) {
+    if (changedName && !changedKind && path && dto.id === path
+      && !rekeyPageIdentityByPath(dto.id, dto.name) && loadedPage(target.name)?.id === dto.id) {
       throw new Error("The selected physical page has an active edit or conflicting identity.");
     }
     if (admit && !admit()) return;
-    renamePageInNavigation(target, next);
+    if (path) renamePageInNavigation(target, next);
+    else followPagesInNavigation(page => !page.path && page.name === target.name && page.pageKind === target.pageKind ? next : null);
     rewrite(target, next, changedName);
   });
   return true;
@@ -146,7 +149,7 @@ export function createPinnedPathRecovery(route: Accessor<Route>, retry: () => vo
           const result = await readOwned(owner, backend().getPageByPath(path, value => { source = value; }));
           if (result.kind === "stale") return;
           const dto = result.value;
-          if (refusal === "unreadable" || routeAdoptsRead(r, dto) || !refusedPageOpen("probe", r, dto, source, seen)) {
+          if (refusal === "unreadable" || probeRecoveredPath(r, dto) || !refusedPageOpen("probe", r, dto, source, seen)) {
             retry();
             return;
           }

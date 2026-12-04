@@ -35,8 +35,9 @@ the oracle for behaviour; the mechanism here is develop's.
   name. On any other confirmed miss, the deleted-target navigation path
   removes matching pathless entries from pane histories, Recent and the right
   sidebar. The check runs when a view loads and needs no extra graph request.
-  An exact-path journal view displays the current title and kind returned by
-  the file read after a title refusal or a change in the file's day claim.
+  When a saved journal view's read finds a file, the tab, split pane or sidebar
+  displays the returned title, kind and body. This applies to reads by saved
+  name as well as reads by exact path.
 - **Door (I-1).** Every settings write goes through
   `tine_ops::config::update`: a known store read problem returns
   the typed config failure without another file read. A writable attempt uses
