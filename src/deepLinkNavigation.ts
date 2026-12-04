@@ -13,9 +13,9 @@ import { graphMeta } from "./graphSession";
 import { focusedPaneId, current as currentRouter, open } from "./navigation";
 import { pushToast } from "./toasts";
 import { parseTineLink, parseAppRoute, type AppRoute } from "./deepLinks";
-import { admitPageFile, captureEmptyPage, pageByName, reportPageLoadRefusal } from "./document";
+import { admitJournalDay, pageByName } from "./document";
 import { hasTextCaret, paneSurface } from "./actions";
-import { journalTitle, appNow } from "./journal";
+import { localDayKey } from "./journal";
 import { openSwitcher } from "./ui";
 import { platformKind } from "./nativeChrome";
 import { activeElement, nextFrame } from "./windowRealm";
@@ -116,7 +116,6 @@ async function openAppRoute(app: AppRoute, current: () => boolean): Promise<void
     await showKeyboardForFocusedInput(current);
     return;
   }
-  const today = journalTitle(appNow());
   if (app.route === "page") {
     // The one frontend name answerer (pageIndex.ts); a cold launch waits for it.
     const fileId = () => (["page", "journal"] as const).map((kind) => resolvedTarget(app.page, kind))
@@ -131,15 +130,23 @@ async function openAppRoute(app: AppRoute, current: () => boolean): Promise<void
     open({ name: read.value.name, pageKind: read.value.kind, path: read.value.id }, "tab", { router });
     return;
   }
-  open({ name: today, pageKind: "journal" }, "here", { router });
+  const day = localDayKey();
+  const admitted = await admitJournalDay(day, owner);
+  if (!admitted?.file || !owner()) return;
+  const page = pageByName(admitted.name);
+  if (!page) return;
+  open({ name: page.fileName ?? page.name, pageKind: page.kind, path: admitted.file, day, proposed: !page.id }, "here", { router });
   if (app.route === "today") return;
   // Quick capture: the same "continue writing below" as the page's trailing
   // target, in the pane that shows the journal.
-  const admitted = await admitPageFile(today, "journal", owner, captureEmptyPage(today, "journal"));
-  if (admitted.kind === "refused") reportPageLoadRefusal(admitted.refusal, "Nothing was opened for writing.");
-  if (admitted.kind !== "admitted" || !owner()) return;
   const pane = focusedPaneId();
-  if (focusPageTrailing(pageByName(today), paneSurface(pane))) await showKeyboardForFocusedInput(current);
+  for (let frame = 0; frame < ROUTE_FOCUS_FRAMES && owner(); frame++) {
+    if (focusPageTrailing(pageByName(admitted.name), paneSurface(pane))) {
+      await showKeyboardForFocusedInput(current);
+      break;
+    }
+    await nextFrame();
+  }
 }
 
 const ROUTE_FOCUS_FRAMES = 60;

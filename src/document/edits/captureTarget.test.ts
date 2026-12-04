@@ -2,8 +2,8 @@
 // admits a capture's destination resolves the name through the graph's one
 // resolver (any spelling of a page's name, an alias, a date spelling of a
 // journal day) and loads that page under its own name. A capture to a name the
-// user typed must land in that page; a computed name (today's journal, the
-// exports page) keeps writing to the page of that exact name. Each case runs
+// user typed must land in that page. Today's journal uses the captured day,
+// and the exports page keeps its configured name. Each case runs
 // over the browser core (the graph's resolver) and a fake disk, and checks the
 // files as the user would find them.
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
@@ -13,9 +13,8 @@ import { graphReads } from "../../graphForwards";
 import { openMockGraph } from "../../mockGraph";
 import { installDiskHost } from "../../diskHost.test.support";
 import { bindTestHost } from "../host/wiring.test.support";
-import { appNow, journalTitle } from "../../journal";
-import { withToday } from "../convert";
-import { appendQueryBlock, appendToJournalDay, appendToTodayJournal, captureToPage, installAliasDraftRouteHandler, loadFeed, pageByName, resetStore } from "../index";
+import { appNow, journalTitle, localDayKey } from "../../journal";
+import { appendQueryBlock, appendToTodayJournal, captureToPage, installAliasDraftRouteHandler, loadFeed, pageByName, resetStore } from "../index";
 import { doc } from "../model";
 import { loadSingle } from "../workingSet";
 import { captureDestination, QUICK_CAPTURE_PAGE } from "../../quickCaptureConfig";
@@ -40,6 +39,11 @@ async function graph(files: Record<string, string>) {
   const current = (page: PageRead | null) => page && disk.has(page.id) ? structuredClone(disk.get(page.id)!) as PageRead : page;
   const api = backend();
   vi.spyOn(api, "getPage").mockImplementation(async (name, kind) => current(await reads.getPage(name, kind)));
+  vi.spyOn(api, "journalDay").mockImplementation(async day => {
+    const answer = await reads.journalDay(day);
+    const page = current(answer.page);
+    return { ...answer, page: page && { ...page, day } };
+  });
   vi.spyOn(api, "resolvePage").mockImplementation(reads.resolvePage);
   vi.spyOn(api, "getPageByPath").mockImplementation(async (path, source) => current(await reads.getPageByPath(path, source)));
   // A bound graph's window has a page open (the app captures only after the graph loaded).
@@ -127,26 +131,57 @@ it("a quick-share definition is not written when another file claims the exports
 const today = () => journalTitle(appNow());
 const aliasOfToday = () => ({ "pages/Meeting.md": `alias:: [[${today()}]]\n\n- agenda\n` });
 
-it("an untitled capture with today's journal shown goes to the page whose alias is today, through the alias landing", async () => {
+it("an untitled capture with today's journal shown keeps the physical day despite an alias", async () => {
   await graph(aliasOfToday());
   installAliasDraftRouteHandler(() => {});
-  expect(loadFeed(withToday([]))).toBe("published");
-  await appendToTodayJournal("- note for today");
-  // The landing moves the whole draft, the feed's empty block for today included.
-  await vi.waitFor(() => expect(onDisk("pages/Meeting.md")).toEqual(["agenda", "", "note for today"]));
-  expect([...disk.keys()]).toEqual(["pages/Meeting.md"]);
+  const { page } = await backend().journalDay(localDayKey());
+  expect(page).not.toBeNull();
+  expect(loadFeed([page!])).toBe("published");
+  expect(await appendToTodayJournal("- note for today")).toBe(true);
+  expect(onDisk("pages/Meeting.md")).toEqual(["agenda"]);
+  expect(onDisk(page!.id)).toContain("note for today");
+  expect([...disk.keys()]).toEqual(["pages/Meeting.md", page!.id]);
 });
 
-it("an untitled capture or a share into today is refused, text kept, when only an alias declares today and its journal is not shown", async () => {
+it("an untitled capture creates the selected day when only an alias declares it", async () => {
   await graph(aliasOfToday());
   const before = structuredClone(disk.get("pages/Meeting.md"));
-  expect(await appendToTodayJournal("- kept in the window")).toBe(false);
-  const arm = vi.fn(async () => true);
-  expect(await appendToJournalDay(today(), "- kept in the inbox", arm)).toBe(false);
-  expect(arm).not.toHaveBeenCalled();
-  expect(writes).toEqual([]);
+  const { page } = await backend().journalDay(localDayKey());
+  expect(page).not.toBeNull();
+  expect(await appendToTodayJournal("- captured on today's day")).toBe(true);
+  expect(writes).toEqual([page!.id]);
   expect(disk.get("pages/Meeting.md")).toEqual(before);
-  expect(JSON.stringify(doc.byId)).not.toMatch(/kept in the/);
+  expect(onDisk(page!.id)).toEqual(["captured on today's day"]);
+});
+
+it("keeps the selected ordinal through a delayed capture when two days share a title", async () => {
+  const earlier = "journals/2026_11_03.md";
+  const selected = "journals/2026_11_09.md";
+  await graph({
+    "logseq/config.edn": '{:journal/page-title-format "yyyy-MM"}',
+    [earlier]: "- November 3\n",
+    [selected]: "- November 9\n",
+  });
+  const first = await backend().journalDay(20261103);
+  const second = await backend().journalDay(20261109);
+  expect(first.page?.title).toBe(second.page?.title);
+  expect(loadFeed([first.page!, second.page!])).toBe("published");
+  const read = vi.mocked(backend().journalDay);
+  const readDay = read.getMockImplementation()!;
+  let release!: () => void;
+  const pause = new Promise<void>(resolve => { release = resolve; });
+  read.mockImplementationOnce(async day => { await pause; return readDay(day); });
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    vi.setSystemTime(new Date(2026, 10, 9, 23, 59));
+    const append = appendToTodayJournal("- selected before midnight");
+    vi.setSystemTime(new Date(2026, 10, 10, 0, 1));
+    release();
+    expect(await append).toBe(true);
+  } finally { vi.useRealTimers(); }
+  expect(onDisk(earlier)).toEqual(["November 3"]);
+  expect(onDisk(selected)).toEqual(["November 9", "selected before midnight"]);
+  expect(writes).toEqual([selected]);
 });
 
 // Setup check: the fake disk reads what the core parsed.

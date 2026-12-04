@@ -8,6 +8,7 @@ use tine_config::date::{JournalDate, JournalFormat};
 use tine_core::model::{JournalConflict, JournalFile};
 use tine_names::PageId;
 use tine_store::io_error::store_error;
+use tine_store::store::JournalDestination;
 use tine_store::{Area, Day, FileEntry, InventoryScope, Store, StoreError, WholeGraph};
 
 /// A day-based page of the journal feed. The cursor records the last examined
@@ -15,6 +16,9 @@ use tine_store::{Area, Day, FileEntry, InventoryScope, Store, StoreError, WholeG
 #[derive(Serialize)]
 pub struct FeedPage<T> {
     pub pages: Vec<T>,
+    /// Today's physical read or editable proposal when outside the feed window.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub today: Option<T>,
     /// Referenced future days, nearest first, first request only.
     pub upcoming: Vec<T>,
     pub next_before_day: Option<i64>,
@@ -70,6 +74,7 @@ fn collect_feed_iter<T>(
         let done = candidates.peek().is_none();
         return Ok(FeedPage {
             pages: Vec::new(),
+            today: None,
             upcoming: Vec::new(),
             next_before_day: None,
             done,
@@ -100,6 +105,7 @@ fn collect_feed_iter<T>(
     let done = candidates.peek().is_none();
     Ok(FeedPage {
         pages: out,
+        today: None,
         upcoming: Vec::new(),
         next_before_day: if done { None } else { last_examined },
         done,
@@ -117,14 +123,26 @@ fn feed_read(read: tine_store::PageRead) -> FeedRead {
 }
 
 fn virtual_day(store: &Store, day: Day) -> FeedRead {
-    let config = store.config();
-    let title = format(store).title(JournalDate::from_ordinal(day.0));
-    virtual_read(store.journal_id(day, true), title, config.preferred_format)
+    proposed_feed_day(store, day, store.journal_id(day, false))
 }
 
-fn virtual_read(id: PageId, title: String, format: tine_core::model::Format) -> FeedRead {
+fn proposed_feed_day(store: &Store, day: Day, id: PageId) -> FeedRead {
+    let config = store.config();
+    let title = config
+        .journal_format()
+        .title(JournalDate::from_ordinal(day.0));
+    virtual_read(id, title, config.preferred_format).for_day(day)
+}
+
+pub(crate) fn virtual_read(
+    id: PageId,
+    title: String,
+    format: tine_core::model::Format,
+) -> FeedRead {
     FeedRead {
         id,
+        day: None,
+        proposed: Some(true),
         doc: tine_core::model::PageDto {
             name: title.clone(),
             title,
@@ -141,13 +159,34 @@ fn virtual_read(id: PageId, title: String, format: tine_core::model::Format) -> 
 
 fn load_feed_read(
     store: &Store,
+    day: Day,
     id: &PageId,
     referenced: impl FnOnce() -> Option<Day>,
 ) -> io::Result<Loaded<FeedRead>> {
     Ok(match store.page(id) {
-        Ok(read) => Loaded::Page(feed_read(read)),
-        Err(StoreError::NotFound(_)) => {
-            referenced().map_or(Loaded::Gone, |day| Loaded::Page(virtual_day(store, day)))
+        Ok(read) if read.day == Some(day.0) => Loaded::Page(feed_read(read).for_day(day)),
+        Ok(_) | Err(StoreError::NotFound(_)) => {
+            let referenced = referenced();
+            let day = referenced.unwrap_or(day);
+            match store.journal_destination(day).map_err(store_error)? {
+                JournalDestination::File(_, Ok(read)) => Loaded::Page(feed_read(read).for_day(day)),
+                JournalDestination::File(_, Err(StoreError::NotFound(_)))
+                    if referenced.is_some() =>
+                {
+                    Loaded::Page(virtual_day(store, day))
+                }
+                JournalDestination::File(_, Err(StoreError::NotFound(_))) => Loaded::Gone,
+                JournalDestination::File(_, Err(StoreError::Closed)) => {
+                    return Err(store_error(StoreError::Closed));
+                }
+                JournalDestination::File(_, Err(error)) => {
+                    Loaded::Unreadable(store_error(error).to_string())
+                }
+                JournalDestination::Proposed(id) if referenced.is_some() => {
+                    Loaded::Page(proposed_feed_day(store, day, id))
+                }
+                _ => Loaded::Gone,
+            }
         }
         Err(StoreError::Closed) => return Err(store_error(StoreError::Closed)),
         Err(error) => Loaded::Unreadable(store_error(error).to_string()),
@@ -163,8 +202,8 @@ fn load_feed_read(
 /// O(R log D). J is journal files plus the days files outside the journals
 /// directory hold (`Store::journal_days`), R reference names, D referenced dates.
 /// No reference-content scan or graph file write.
-/// Before a name index exists, active selection also discovers ordinary
-/// preambles once per invalidation (O(P)); it does not wait for graph parsing.
+/// A missing candidate can check bounded accepted paths without waiting for
+/// graph parsing.
 #[cfg(any(test, feature = "test-faults"))]
 pub fn feed_page(
     store: &Store,
@@ -215,9 +254,8 @@ pub fn feed_page_through(
         .unwrap_or_default();
     let mut days: BTreeMap<_, _> = entries.into_iter().collect();
     for day in referenced.iter().filter(|day| day.0 <= as_of_day) {
-        if let Some(id) = active_journal_id(store, *day) {
-            days.entry(*day).or_insert(id);
-        }
+        days.entry(*day)
+            .or_insert_with(|| store.journal_id(*day, false));
     }
     let by_id: BTreeMap<_, _> = days.iter().map(|(day, id)| (id.clone(), *day)).collect();
     let entries: Vec<_> = days.into_iter().rev().collect();
@@ -232,7 +270,7 @@ pub fn feed_page_through(
         )
     });
     let mut page = collect_feed_page(entries, limit, before_day, as_of_day, |id| {
-        load_feed_read(store, id, || {
+        load_feed_read(store, by_id[id], id, || {
             let day = by_id[id];
             referenced.contains(&day).then_some(day)
         })
@@ -247,7 +285,6 @@ pub fn feed_page_through(
         page.upcoming = referenced
             .into_iter()
             .filter(|day| day.0 > as_of_day)
-            .filter(|day| active_journal_id(store, *day).is_some())
             .map(|day| virtual_day(store, day))
             .collect();
     }
@@ -267,14 +304,14 @@ fn indexed_feed_page(
 ) -> io::Result<FeedPage<FeedRead>> {
     let referenced = indexed_reference_days(graph);
     let references =
-        indexed_reference_entries(&referenced, as_of, |day| active_journal_id(store, day));
+        indexed_reference_entries(&referenced, as_of, |day| Some(store.journal_id(day, false)));
     let by_id: BTreeMap<_, _> = references
         .iter()
         .map(|(day, id)| (id.clone(), *day))
         .collect();
     let entries = indexed_feed_entries(graph, limit, before, as_of, references);
-    collect_indexed_feed(entries, limit, through, as_of, |_, id| {
-        load_feed_read(store, id, || {
+    collect_indexed_feed(entries, limit, through, as_of, |day, id| {
+        load_feed_read(store, day, id, || {
             if referenced.is_empty() {
                 return None;
             }
@@ -422,18 +459,18 @@ pub(crate) fn feed_page_from_view(
         as_of,
         references,
     );
-    let config = graph.config();
-    let format = std::cell::OnceCell::new();
-    let virtual_day = |day: Day, id| {
-        let title = format
-            .get_or_init(|| config.journal_format())
-            .title(JournalDate::from_ordinal(day.0));
-        virtual_read(id, title, config.preferred_format)
+    let virtual_day = |day, id| {
+        virtual_read(
+            id,
+            graph.journal_title(day),
+            graph.config().preferred_format,
+        )
+        .for_day(day)
     };
     let mut page = collect_indexed_feed(entries, limit, through, as_of, |day, id| {
         if let Some(owner) = graph.journal_file_id(day) {
             if let Some(page) = FeedRead::from_view(graph, owner.clone()) {
-                return Ok(Loaded::Page(page));
+                return Ok(Loaded::Page(page.for_day(day)));
             }
             if let Some(reason) = graph.unreadable_file_reason(owner.as_str()) {
                 return Ok(Loaded::Unreadable(reason.to_owned()));
@@ -695,17 +732,9 @@ fn feed_days_through(store: &Store, cutoff: Day) -> io::Result<(Vec<(Day, PageId
     let days = days
         .into_keys()
         .rev()
-        .filter_map(|day| active_journal_id(store, day).map(|id| (day, id)))
+        .map(|day| (day, store.journal_id(day, false)))
         .collect();
     Ok((days, unreadable))
-}
-
-/// A physical journal (or its proposed path) belongs in the feed only when
-/// it is also the opening file. An ordinary owner masks the entire journal
-/// day, including reference-only insertion; it is not an empty virtual day.
-fn active_journal_id(store: &Store, day: Day) -> Option<PageId> {
-    let active = store.journal_id(day, true);
-    (active == store.journal_id(day, false)).then_some(active)
 }
 
 /// Duplicate-day files with first-line previews, the keeper first. The keeper
@@ -759,11 +788,10 @@ pub(crate) fn journal_conflict_days(store: &Store) -> io::Result<Vec<(String, Jo
         let spelling = fmt.identifying_spelling(date);
         // A read error only loses the ranking. The listing order below still
         // names a keeper.
-        let opened = store
-            .page_named(&spelling, tine_names::PageKind::Journal)
-            .ok()
-            .flatten()
-            .map(|read| read.id.as_str().to_owned());
+        let opened = match store.journal_destination(day) {
+            Ok(tine_store::store::JournalDestination::File(path, _)) => Some(path.to_string()),
+            _ => None,
+        };
         let journals_dir = store.config().config.journals_dir.clone();
         journal_files.sort_by(|a, b| {
             let opens = |file: &JournalFile| opened.as_deref() == Some(file.path.as_str());
@@ -785,6 +813,7 @@ pub(crate) fn journal_conflict_days(store: &Store) -> io::Result<Vec<(String, Jo
             spelling,
             JournalConflict {
                 title,
+                day: day.0,
                 files: journal_files,
             },
         ));

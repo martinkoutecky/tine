@@ -6,7 +6,6 @@ import { trimBlockTrailingSpace, BLOCK_SCOPED_PROPERTY_KEYS, canonicalPageHeader
 import { blockRegions } from "../render/parse";
 import { utf8ByteLength } from "../render/spans";
 import { page_file_format } from "../render/wasm/lsdoc_wasm.js";
-import { journalTitle, appNow } from "../journal";
 import { pageHeaderDraftProblem, rawWithCollapsed } from "./edits/properties";
 import { existingBlockId, orgRawWithProperty } from "./edits/identity";
 
@@ -31,17 +30,8 @@ export function inFileFormat(dto: PageDto, path: string): PageDto {
   return { ...dto, format: formatOfFile(path) };
 }
 
-export function withToday(js: PageDto[]): PageDto[] {
-  const title = journalTitle(appNow());
-  return js.some((p) => p.name === title) ? js : [emptyPage(title, "journal"), ...js];
-}
-
-export function toLoadablePage(dto: PageDto, name: string): PageDto {
+export function toLoadablePage<T extends PageDto>(dto: T, name: string): T {
   return dto.blocks.length ? dto : { ...dto, blocks: [{ id: `new-${name}`, raw: "", collapsed: false, children: [] }] };
-}
-
-export function carryTodayPage(name: string): PageDto {
-  return emptyPage(name, "journal");
 }
 
 export function captureScratchPage(name: string, blockId: string): PageDto {
@@ -190,7 +180,9 @@ function flatten(
 
 const sameKeys = (a: readonly string[], b: readonly string[]): boolean => a.length === b.length && a.every((id, i) => id === b[i]);
 
-export function toFeedPage(dto: PageDto & { id?: string }, byId: Record<string, Node>, retain = false): FeedPage {
+export type WorkingPage = PageDto & { id?: string; day?: number; proposed?: boolean; proposalPath?: string; fileName?: string };
+
+export function toFeedPage(dto: WorkingPage, byId: Record<string, Node>, retain = false): FeedPage {
   const roots = flatten(dto.blocks, null, dto.name, byId, dto.format ?? "md", retain);
   return {
     name: dto.name,
@@ -202,6 +194,9 @@ export function toFeedPage(dto: PageDto & { id?: string }, byId: Record<string, 
     readOnly: dto.read_only ?? false,
     guide: dto.guide ?? false,
     id: dto.id,
+    day: dto.day,
+    proposalPath: dto.proposalPath,
+    fileName: dto.fileName,
   };
 }
 
@@ -209,7 +204,7 @@ export function toFeedPage(dto: PageDto & { id?: string }, byId: Record<string, 
  * Only changed nodes are replaced; vanished keys are removed after the new tree
  * exists. Runtime keys remain the backend's current structural identities.
  * O(old + new page blocks), no I/O and no changes to save/conflict admission. */
-export function reconcileLoadedPage(dto: PageDto & { id?: string }, state: DocState): void {
+export function reconcileLoadedPage(dto: WorkingPage, state: DocState): void {
   const page = state.pages.find(p => p.name === dto.name)!;
   const old = new Set<string>();
   const collect = (id: string) => { old.add(id); state.byId[id]?.children.forEach(collect); };
@@ -328,7 +323,7 @@ export function pageToDto(pageName: string): PageDto | null {
     blocks = [];
   }
   return {
-    name: p.name,
+    name: p.fileName ?? p.name,
     kind: p.kind,
     title: p.title,
     pre_block: preBlock,

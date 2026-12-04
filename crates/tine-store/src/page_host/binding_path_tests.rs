@@ -751,3 +751,66 @@ fn an_external_edit_that_panics_a_held_pages_projection_mails_it_unreadable() {
         shows(mail, "- edited outside\n")
     });
 }
+#[test]
+fn a_day_proposal_preserves_an_unobserved_title_only_claimant() {
+    use crate::store::JournalDestination;
+    let live = Live::build(&[], false, crate::WatchMode::Notify);
+    deaf(&live);
+    let day = crate::Day(20261110);
+    let original = "pages/Planning.md";
+    let delivered = b"title:: 2026-11-10\n\n- synced day\n";
+    deliver(&live, original, delivered);
+    let JournalDestination::Proposed(proposal) = live.store.journal_destination(day).unwrap()
+    else {
+        panic!("a bounded observation cannot see the unindexed title-only claimant");
+    };
+    assert_eq!(proposal.as_str(), "journals/2026_11_10.md");
+    let request = live.id();
+    let key = live
+        .host
+        .open_journal_proposal(live.host.session(), request, &proposal, day)
+        .unwrap()
+        .key;
+    let opened = live.answer(&key, request).page.unwrap();
+    assert_eq!(opened.disk, Some(DiskToken::NoFile));
+    let request = live
+        .submit(&key, "- new note\n", opened.version, None)
+        .unwrap();
+    live.answer(&key, request);
+    live.until_indexed(&key, "- new note\n");
+    assert_eq!(fs::read(live.root.join(original)).unwrap(), delivered);
+    assert_eq!(
+        fs::read_to_string(live.root.join(&key)).unwrap(),
+        "- new note\n"
+    );
+    let original_read = live.store.page(&PageId::from(original)).unwrap();
+    assert_eq!(original_read.doc.kind, tine_names::PageKind::Journal);
+    let JournalDestination::File(opened, Ok(read)) = live.store.journal_destination(day).unwrap()
+    else {
+        panic!("the journal-directory file owns November 10");
+    };
+    assert_eq!(opened.as_str(), key);
+    assert_eq!(read.doc.blocks[0].raw, "new note");
+}
+
+#[test]
+fn a_day_proposal_checks_an_alternate_delivered_before_host_admission() {
+    use crate::store::JournalDestination;
+    let live = Live::build(&[], false, crate::WatchMode::Notify);
+    deaf(&live);
+    let day = crate::Day(20261109);
+    let JournalDestination::Proposed(proposal) = live.store.journal_destination(day).unwrap()
+    else {
+        panic!("November 9 is vacant");
+    };
+    let alternate = "pages/2026-11-09.md";
+    let bytes = b"- block from the other device\n";
+    deliver(&live, alternate, bytes);
+    assert!(matches!(
+        live.host
+            .open_journal_proposal(live.host.session(), live.id(), &proposal, day),
+        Err(PageRefusal::Failed { .. })
+    ));
+    assert_eq!(fs::read(live.root.join(alternate)).unwrap(), bytes);
+    assert!(!live.root.join(proposal.as_str()).exists());
+}

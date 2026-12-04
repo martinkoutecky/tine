@@ -996,51 +996,6 @@ impl<'a> PagePlan<'a> {
         self.check_page_claim(file, None, source, ClaimStage::Transaction { absent })
     }
 
-    /// The one name/day claim guard. An absent destination claims its filename; a move
-    /// exempts its source; a create also checks unreadable owners. Only a non-move
-    /// transaction create uses live discovery when its name memo is cold. At most one
-    /// preamble read per unindexed held key.
-    fn check_page_claim(
-        &self,
-        file: &FileId,
-        name: Option<&str>,
-        source: Option<&FileId>,
-        stage: ClaimStage,
-    ) -> Result<(), Why> {
-        if matches!(stage, ClaimStage::Transaction { .. }) && !self.page(file) {
-            return Ok(());
-        }
-        let path = self.path(file)?;
-        let graph = &self.store.graph;
-        let text = match stage {
-            ClaimStage::Transaction { absent: false } => None,
-            _ => Some(""),
-        };
-        let Some(entry) = graph.entry_for_path_in(&path, text) else {
-            return Ok(());
-        };
-        let source = source.map(|source| graph.root.join(source.as_str()));
-        let claimant = match stage {
-            ClaimStage::Transaction { .. } if source.is_none() => {
-                graph.find_entry(&entry.name, entry.kind)
-            }
-            _ => self.store.indexed_claimant(&entry.name, entry.kind, None),
-        };
-        let twin = claimant
-            .map(|existing| existing.path)
-            .filter(|existing| *existing != path && source.as_ref() != Some(existing))
-            .or_else(|| graph.unindexed_held_claimant(&entry, source.as_deref()));
-        if let Some(twin) = twin {
-            return Err(Why::Refused(Refusal::Twin {
-                existing: PageId::from(graph.rel_path(&twin)),
-            }));
-        }
-        if source.is_none() && entry.kind == tine_names::PageKind::Page {
-            self.unreadable_owner(file, &entry.name, name)?;
-        }
-        Ok(())
-    }
-
     /// Refusal R-CREATE-UNREADABLE-OWNER (docs/storage-contract.md; master
     /// 69e0a885ddf9 + 69525c055f0b, GH #543). Threat scenario: sync delivery,
     /// an interrupted external write or malformed imported Markdown/Org leaves

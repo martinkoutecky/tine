@@ -206,6 +206,8 @@ function validRoute(r: unknown, seenViewIds: Set<string>): Route | null {
   return {
     kind: "page", name: o.name, pageKind: o.pageKind,
     ...(o.path ? { path: o.path } : {}),
+    ...(o.path && typeof o.day === "number" && Number.isSafeInteger(o.day)
+      ? { day: o.day, proposed: o.proposed === true } : {}),
     ...(o.block ? { block: o.block } : {}),
     ...(o.block && blockPos ? { blockPos } : {}),
   };

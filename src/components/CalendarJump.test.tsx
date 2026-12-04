@@ -11,10 +11,12 @@ import { bumpGraphEpoch, bumpDataRev } from "../graphSession";
 import { applyChangeSummary } from "../changeSummary";
 import { applySidebarSession, rightSidebar } from "../ui";
 import { mainPaneRouter } from "../navigation/router";
-import { appNow, journalTitle } from "../journal";
+import { appNow, journalTitle, localDayKey } from "../journal";
+import { resetStore } from "../document";
 import { current } from "../navigation";
 
 afterEach(() => {
+  resetStore();
   applySidebarSession({ right: false, items: [] });
   clearTransientLayersForTest();
   vi.restoreAllMocks();
@@ -42,6 +44,9 @@ function lowerSentinel(id: string) {
 
 describe("CalendarJump transient ownership", () => {
   it.each(["day", "today", "trigger"])("GH #740: Shift-click %s opens the journal in the sidebar and leaves the route alone", async (target) => {
+    const now = appNow(), day = localDayKey(now), name = journalTitle(now), path = "journals/calendar-today.md";
+    vi.spyOn(backend(), "journalDay").mockResolvedValue({ page: { name, title: name, id: path, day,
+      kind: "journal", rev: "disk", pre_block: null, blocks: [] }, journal: { day, proposed: false, unreadable: null } });
     mainPaneRouter.openPageTarget({ name: "Calendar host", pageKind: "page" });
     const before = current().route();
     const { root, dispose } = mountCalendar();
@@ -50,7 +55,7 @@ describe("CalendarJump transient ownership", () => {
       if (target !== "trigger") trigger.click();
       const button = target === "trigger" ? trigger : root.querySelector<HTMLButtonElement>(target === "today" ? ".dp-today" : ".dp-cell.today")!;
       button.dispatchEvent(new MouseEvent("click", { bubbles: true, shiftKey: true }));
-      expect(rightSidebar()).toContainEqual(expect.objectContaining({ kind: "page", name: journalTitle(appNow()), pageKind: "journal" }));
+      await vi.waitFor(() => expect(rightSidebar()).toContainEqual(expect.objectContaining({ kind: "page", name, pageKind: "journal", day, path })));
       expect(current().route()).toEqual(before);
       expect(root.querySelector(".calendar-jump-pop")).toBeNull();
     } finally { dispose(); }

@@ -15,6 +15,7 @@ favorites-block-action = برگزیدن بلوک
 favorites-block-remove-action = حذف بلوک از برگزیده‌ها
 references-linked = ارجاع‌های پیوندی
 journals-upcoming = در پیش رو
+journal-selection-unavailable = یادداشت روز انتخاب‌شده دیگر در دسترس نیست.
 references-unlinked = ارجاع‌های بدون پیوند
 references-loading = در حال بارگذاری…
 references-count-stale = شمارش شاید قدیمی باشد

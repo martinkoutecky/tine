@@ -16,14 +16,14 @@ import { backend } from "./backend";
 import { bindTestHost } from "./document/host/wiring.test.support";
 import { installDiskHost, type FakeDisk } from "./diskHost.test.support";
 import { resetStore, pageByName, node, appendToTodayJournal, ensurePageLoaded, flushPage, setRaw } from "./document";
-import { loadSingle } from "./document/workingSet";
+import { loadFeed, loadSingle } from "./document/workingSet";
 import { graphMeta, setGraphMeta } from "./graphSession";
 import { setToasts, toasts } from "./toasts";
-import { journalTitle, appNow } from "./journal";
+import { journalTitle, appNow, localDateFromDayKey, localDayKey } from "./journal";
 import { initParser } from "./render/parse";
 import { ingestShares, CAPTURED_TOAST, resetShareIngestForTests } from "./shareIngest";
 import type { NativeShareInbox, ShareInboxItem } from "./nativeTineLinks";
-import type { PageDto } from "./types";
+import type { PageDto, PageRead } from "./types";
 import { current as currentRouter } from "./navigation";
 
 beforeAll(initParser);
@@ -68,10 +68,11 @@ function fakeInbox(): NativeShareInbox {
 /** A bound graph's store (the app ingests only after the graph loaded). */
 const bindStore = () => loadSingle({ name: "Other", kind: "page", title: "Other", id: "pages/Other.md", pre_block: null, blocks: [] });
 const bindGraph = (root: string) =>
-  setGraphMeta({ root, pages_dir: "pages", journals_dir: "journals", assets_dir: "assets", preferred_format: "md" } as any);
+  setGraphMeta({ root, pages_dir: "pages", journals_dir: "journals", assets_dir: "assets", preferred_format: "md",
+    journal_page_title_format: "MMM do, yyyy" } as any);
 /** The "disk" as the page host sees it: journal `name` lives at `journals/<name>.md`. */
 const disk: FakeDisk = {
-  read: (_key, name) => dto(name),
+  read: (path, name) => dto(path.startsWith("journals/") ? path.slice("journals/".length, -".md".length) : name),
   write: (_key, page) => {
     if (saveFails) throw new Error("disk full");
     saves++;
@@ -102,6 +103,16 @@ beforeEach(async () => {
   const api = backend();
   api.tineLinks = { identity: vi.fn(), scanKnownGraphs: vi.fn(), take: vi.fn(async () => []), handoff: vi.fn(), subscribe: vi.fn(), inbox: fakeInbox() };
   vi.spyOn(api, "getPage").mockImplementation(async (name) => dto(name) as any);
+  vi.spyOn(api, "getPageByPath").mockImplementation(async path => dto(path.slice("journals/".length, -".md".length)) as PageRead | null);
+  vi.spyOn(api, "journalDay").mockImplementation(async ordinal => {
+    const name = journalTitle(localDateFromDayKey(ordinal));
+    const page = dto(name) as PageRead | null;
+    return {
+      page: page ? { ...page, day: ordinal } : { name, title: name, id: `journals/${name}.md`, day: ordinal, rev: null, proposed: true,
+        kind: "journal", pre_block: null, blocks: [] },
+      journal: { day: ordinal, proposed: !page, unreadable: null },
+    };
+  });
   vi.spyOn(api, "resolvePage").mockImplementation(async (name) =>
     files.has(key(name)) ? { kind: "existing", id: `journals/${name}.md`, others: [] } : { kind: "absent", id: `journals/${name}.md` });
   vi.spyOn(api, "importAsset").mockImplementation(async (_path, name) => {
@@ -126,6 +137,18 @@ function share(id: string, text: string, extra: Partial<ShareInboxItem> = {}) {
 
 const shared = (text: string, raws = journal()) => raws.filter((raw) => raw.endsWith(`[[quick capture]]: ${text}`));
 const errorToasts = () => toasts().filter((toast) => toast.kind === "error");
+
+it("keeps an old armed share with a month label pending", async () => {
+  setGraphMeta({ ...graphMeta()!, journal_page_title_format: "yyyy-MM" });
+  share("old", "keep this item", { prepared: {
+    day: "2026-11", graph: "/g", markdown: "- keep this item", assets: [],
+    armed: { before: "r1" }, written: false,
+  } });
+  await ingestShares();
+  expect(inbox.has("old")).toBe(true);
+  expect(saves).toBe(0);
+  expect(backend().journalDay).not.toHaveBeenCalledWith(localDayKey());
+});
 
 it("after an Android share, opens its journal and reveals the last captured block in the batch", async () => {
   share("a", "first capture");
@@ -486,7 +509,8 @@ it("a share stops when another file of the day replaced the journal while arming
 
 it("a share into a day with no file lands in the file the day gets while arming", async () => {
   // The user typed into today's empty journal; its save creates the file while the share arms.
-  expect(loadSingle({ name: day(), kind: "journal", title: day(), pre_block: null, blocks: [{ id: "typed", raw: "", collapsed: false, children: [] }] })).toBeNull();
+  const answer = await backend().journalDay(localDayKey());
+  expect(loadFeed([{ ...answer.page!, blocks: [{ id: "typed", raw: "", collapsed: false, children: [] }] }])).toBe("published");
   setRaw("typed", "typed today");
   share("a", "after typing");
   whileArming(async () => {

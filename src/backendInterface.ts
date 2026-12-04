@@ -135,6 +135,8 @@ export interface Backend {
   /** Journal date-keys (yyyymmdd) whose page has real content. */
   journalContentDays(): Promise<number[]>;
   getPage(name: string, kind: "journal" | "page"): Promise<import("./types").PageRead | null>;
+  /** One ordinal lookup and body read, with bounded path observation on a miss. */
+  journalDay(day: number): Promise<import("./types").JournalDayAnswer>;
   resolvePage(name: string, kind: "journal" | "page"): Promise<import("./types").ResolvedPage>;
   /** The page header's alias group of `name` (D-20261019-AL1/AL2): its other
    *  names with no file of their own, and the other names a file claims.
@@ -150,7 +152,7 @@ export interface Backend {
   /** A null `path` (no file yet) is resolved with `resolve_page` inside the
    * ordered lane, so the open keeps its place among the window's requests; an
    * alias name is refused client side (`alias`) without a command. */
-  pageOpen(session: number, id: number, page: { name: string; kind: "journal" | "page"; path: string | null }):
+  pageOpen(session: number, id: number, page: { name: string; kind: "journal" | "page"; path: string | null; proposalDay?: number }):
     Promise<{ key: string; baselineEntry: boolean } | PageRefusal>;
   pageSubmit(session: number, id: number, key: string, dto: PageDto, version: number, resolve: DiskToken | null,
     kinds: EditKinds): Promise<PageRefusal | null>;

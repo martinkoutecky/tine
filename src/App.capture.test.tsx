@@ -6,7 +6,7 @@ import { resetStore, pageByName, indentBlock } from "./document";
 import { installDiskHost } from "./diskHost.test.support";
 import { doc } from "./document/model";
 import { answerOpensFromDocument } from "./document/host/documentHost.test.support";
-import { journalTitle, appNow } from "./journal";
+import { journalTitle, appNow, localDayKey } from "./journal";
 import { bindTestHost, submittedPages } from "./document/host/wiring.test.support";
 import { mainPaneRouter } from "./navigation/router";
 import { setGraphMeta } from "./graphSession";
@@ -35,6 +35,10 @@ it.each(["Destination", ""])("L9-08: retries a landed capture without inserting 
   loadSingle(page);
   answerOpensFromDocument(await bindTestHost());
   vi.spyOn(backend(), "getPage").mockResolvedValue(page);
+  if (!title) {
+    const day = localDayKey();
+    vi.spyOn(backend(), "journalDay").mockResolvedValue({ page: { ...page, day }, journal: { day, proposed: false, unreadable: null } });
+  }
   const wait = vi.spyOn(backend(), "pageWait").mockResolvedValue(false);
   const dispose = await installQuickCaptureReceiver();
   const payload = { id: `retry-landed-${title}`, target: "main", bindingGeneration: 11, title, text: "- captured thought" };
@@ -46,6 +50,29 @@ it.each(["Destination", ""])("L9-08: retries a landed capture without inserting 
   expect(h.ack).toHaveBeenLastCalledWith("capture", "quick-capture-ack", { id: payload.id, ok: true });
   expect(pageByName(name)!.roots.map(id => doc.byId[id].raw).filter(raw => raw === "captured thought")).toHaveLength(1);
   dispose();
+});
+
+it("keeps the original day's file when a capture read is retried after midnight", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(2026, 10, 9, 23, 59));
+  vi.spyOn(backend(), "graphBindingGeneration").mockReturnValue(11);
+  const day = 20261109, name = "2026-11", path = "journals/2026_11_09.md";
+  const page = { name, title: name, id: path, day, kind: "journal" as const, rev: "before", pre_block: null, blocks: [] };
+  loadSingle(page);
+  answerOpensFromDocument(await bindTestHost());
+  const read = vi.spyOn(backend(), "journalDay").mockRejectedValueOnce(new Error("unavailable"))
+    .mockResolvedValue({ page, journal: { day, proposed: false, unreadable: null } });
+  const dispose = await installQuickCaptureReceiver();
+  try {
+    const payload = { id: "capture-across-midnight", target: "main", bindingGeneration: 11, title: "", text: "- retained day" };
+    await h.receive!({ payload });
+    expect(h.ack).toHaveBeenLastCalledWith("capture", "quick-capture-ack", { id: payload.id, ok: false });
+    vi.setSystemTime(new Date(2026, 10, 10, 0, 1));
+    await h.receive!({ payload });
+    expect(read.mock.calls).toEqual([[day], [day]]);
+    expect(h.ack).toHaveBeenLastCalledWith("capture", "quick-capture-ack", { id: payload.id, ok: true });
+    expect(pageByName(name)?.roots.map(id => doc.byId[id].raw)).toContain("retained day");
+  } finally { dispose(); vi.useRealTimers(); }
 });
 
 it("F1: a reinstalled receiver does not insert a pending capture a second time", async () => {

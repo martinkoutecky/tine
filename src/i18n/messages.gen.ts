@@ -1334,6 +1334,7 @@ export interface MessageArgs {
   "journal-sections-create-failed": { "error": string | number; "page": string | number };
   "journal-sections-customize": {};
   "journal-sections-explanation": {};
+  "journal-selection-unavailable": {};
   "journal-slash-thatday-is-only-available-on-journal-pages": {};
   "journal-slash-the-date-was-not-inserted-because-the-graph": {};
   "journal-title-format-missing-year": { "format": string | number };

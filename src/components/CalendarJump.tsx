@@ -1,7 +1,7 @@
 import { t } from "../i18n";
 import { stepMonth } from "./primitives";
 import { For, Show, createEffect, createMemo, createSignal, createUniqueId, onCleanup, onMount, type JSX } from "solid-js";
-import { journalTitle, appNow } from "../journal";
+import { calendarDayKey, localDayKey, appNow } from "../journal";
 import { graphEpoch } from "../graphSession";
 import { changed } from "../changeKeys";
 import { firstDayOfWeek } from "../ui";
@@ -9,7 +9,7 @@ import { backend } from "../backend";
 import { graphOwner, readOwned } from "../owned";
 import { registerTransientLayer } from "../transientLayers";
 import { readOr } from "../resourceRead";
-import { open as openAt } from "../navigation";
+import { openJournalDay } from "../journalsNavigation";
 import { createGraphResource } from "../graphResource";
 import { ToolbarActionIcon } from "./ToolbarActionIcon";
 
@@ -60,9 +60,8 @@ export function CalendarJump(props: { onOpenReady?: (open: () => void) => void; 
   const step = (delta: number) => setView(stepMonth(view(), delta));
   // OG container.cljs sidebar-nav -> route/sidebar-journals!: Shift opens
   // today's journal beside the current page. The grid applies it to its day.
-  const pickDate = (date: Date, event: MouseEvent) => {
-    const name = journalTitle(date);
-    openAt({ name, pageKind: "journal" }, event.shiftKey ? "sidebar" : "here");
+  const pickDate = (day: number, event: MouseEvent) => {
+    void openJournalDay(day, event.shiftKey ? "sidebar" : "here");
     setOpen(false);
   };
   const isToday = (d: number) =>
@@ -84,7 +83,7 @@ export function CalendarJump(props: { onOpenReady?: (open: () => void) => void; 
   const contentDays = () => readOr(contentDaysResource, undefined, "journal content days");
   const haveContent = createMemo(() => new Set(contentDays()?.epoch === graphEpoch() ? contentDays()?.days : []));
   const hasContent = (d: number) =>
-    haveContent().has(view().y * 10000 + (view().m + 1) * 100 + d);
+    haveContent().has(calendarDayKey(view().y, view().m + 1, d));
 
   createEffect(() => {
     if (!open()) return;
@@ -104,7 +103,7 @@ export function CalendarJump(props: { onOpenReady?: (open: () => void) => void; 
 
   return (
     <>
-      <button ref={trigger} data-toolbar-action={props.triggerStyle ? "calendar" : undefined} style={props.triggerStyle} class={`icon-btn ${props.triggerClass ?? ""}`} title={t("calendar-jump-go-to-date")} onClick={(event) => event.shiftKey ? pickDate(appNow(), event) : toggle()}>
+      <button ref={trigger} data-toolbar-action={props.triggerStyle ? "calendar" : undefined} style={props.triggerStyle} class={`icon-btn ${props.triggerClass ?? ""}`} title={t("calendar-jump-go-to-date")} onClick={(event) => event.shiftKey ? pickDate(localDayKey(), event) : toggle()}>
         <ToolbarActionIcon id="calendar" />
       </button>
       <Show when={open()}>
@@ -126,7 +125,7 @@ export function CalendarJump(props: { onOpenReady?: (open: () => void) => void; 
                       class="dp-cell"
                       classList={{ today: isToday(d!), "has-content": hasContent(d!) }}
                       title={hasContent(d!) ? t("calendar-jump-has-an-entry") : t("calendar-jump-empty")}
-                      onClick={(event) => pickDate(new Date(view().y, view().m, d!), event)}
+                      onClick={(event) => pickDate(calendarDayKey(view().y, view().m + 1, d!), event)}
                     >
                       {d}
                     </button>
@@ -135,7 +134,7 @@ export function CalendarJump(props: { onOpenReady?: (open: () => void) => void; 
               </For>
             </div>
             <div class="dp-foot">
-              <button class="dp-today" onClick={(event) => pickDate(today(), event)}>{t("calendar-jump-today")}</button>
+              <button class="dp-today" onClick={(event) => pickDate(localDayKey(today()), event)}>{t("calendar-jump-today")}</button>
             </div>
           </div>
         </div>

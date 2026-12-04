@@ -29,7 +29,7 @@ import { pushToast } from "../toasts";
 import { conflictQueue, journalConflicts, refreshJournalConflicts, refreshSyncConflicts, settleArtifactConflict } from "../ui";
 import { open } from "../navigation";
 import { ConflictFileRow } from "./JournalConflictFileRow";
-import { applyLiveResolution, conflictReason, flushPage, isConflicted, isDirty, isSaving, liveConflictDraft, node } from "../document";
+import { applyLiveResolution, conflictReason, flushPage, isConflicted, isDirty, isSaving, liveConflictDraft, loadedPageByPath, node } from "../document";
 import { editingId } from "../editorController";
 import { readOr } from "../resourceRead";
 import {
@@ -311,6 +311,7 @@ export function PageConflictResolution(props: { conflict: ConflictObject }): JSX
     // the <Show> that owns `props.conflict`.
     const c = conflict();
     const { source, id, page_name: pageName, page_path: pagePath } = c;
+    const slot = c.kind === "journal" && pagePath ? loadedPageByPath(pagePath)?.name : pageName;
     const copy = c.sides.find((s) => s.role === "theirs")?.path ?? null;
     const live = c.live;
     const reviewed = read()?.draft, reviewedGeneration = read()?.generation ?? null;
@@ -322,8 +323,8 @@ export function PageConflictResolution(props: { conflict: ConflictObject }): JSX
     };
     // The page's own pending edits are saved first, then the comparison is
     // re-read against them: a resolution never lands over unseen edits.
-    const saveThenReview = async (message: Msg) => {
-      const saved = await writeOwned(owner, flushPage(pageName));
+    const saveThenReview = async (heldSlot: string, message: Msg) => {
+      const saved = await writeOwned(owner, flushPage(heldSlot));
       if (saved.kind === "current" && owner()) refresh(message);
     };
     setBusy(true);
@@ -349,12 +350,12 @@ export function PageConflictResolution(props: { conflict: ConflictObject }): JSX
       // The open editor must not autosave its pre-merge text over the result.
       // Pending edits are saved first; the guarded write below then refuses
       // (`conflict`) if they changed the file the user reviewed.
-      if (isConflicted(pageName)) {
+      if (slot && isConflicted(slot)) {
         pushToast(msg("conflict-resolution-resolve-this-page-s-save-conflict-first-then"), "info");
         return;
       }
-      if (isDirty(pageName) || isSaving(pageName)) {
-        await saveThenReview(msg("conflict-resolution-latest-saved"));
+      if (slot && (isDirty(slot) || isSaving(slot))) {
+        await saveThenReview(slot, msg("conflict-resolution-latest-saved"));
         return;
       }
       // A duplicate day reaches the same guarded two-file fold through its own
@@ -411,9 +412,10 @@ export function PageConflictResolution(props: { conflict: ConflictObject }): JSX
 
   // The day's files for the direct per-file actions, from the inventory the
   // graph already refreshes; the SAME rows Settings renders.
-  const dayFiles = () => conflict().source === "duplicate-journal"
-    ? journalConflicts().find((day) => day.title === conflict().page_name)?.files ?? []
-    : [];
+  const dayConflict = () => conflict().source === "duplicate-journal"
+    ? journalConflicts().find(day => day.files.some(file => file.path === conflict().page_path))
+    : undefined;
+  const dayFiles = () => dayConflict()?.files ?? [];
   if (conflict().source === "duplicate-journal") void refreshJournalConflicts();
   const reconcileFile = async (op: () => Promise<Owned<void>>, ok: Msg) => {
     const owner = bindingOwner(() => mounted);
@@ -481,7 +483,7 @@ export function PageConflictResolution(props: { conflict: ConflictObject }): JSX
             <ConflictFileRow
               file={file}
               parentLayerId="page-conflict"
-              onOpen={() => open({ name: conflict().page_name, pageKind: "journal", path: file.path })}
+              onOpen={() => open({ name: dayConflict()?.title ?? conflict().page_name, pageKind: "journal", path: file.path, day: dayConflict()?.day })}
               onRename={(name) => void reconcileFile(() => writeOwned(bindingOwner(() => mounted), backend().renameFileToPage(file.path, name, "rename-page")), msg("conflict-resolution-file-renamed", { old: file.name, name }))}
               onTrash={() => void trashDayFile(file.name)}
             />

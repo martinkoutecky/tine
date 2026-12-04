@@ -197,14 +197,36 @@ describe("carry chooses source days and persists through host moves", () => {
   const date = (offset: number) => { const d = new Date(); d.setDate(d.getDate() - offset); return d; };
   const title = (offset: number) => journalTitle(date(offset));
   const key = (d: Date) => d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
+  const withDay = (day: number, found: PageRead | null, proposed = false) => ({
+    page: found && { ...found, day, ...(proposed ? { rev: null } : {}) },
+    journal: { day, proposed, unreadable: null },
+  });
+
+  it("moves a task between the exact November files sharing a title", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 10, 9, 12));
+    const name = "2026-11";
+    const donor = { ...page(name, [block("TODO November 3")]), id: "journals/2026_11_03.md", day: 20261103 };
+    const receiver = { ...page(name, [block("November 9 notes")]), id: "pages/2026_11_09.md", day: 20261109 };
+    loadFeed([donor, receiver]);
+    vi.spyOn(backend(), "journalDay").mockImplementation(async day => withDay(day, day === receiver.day ? receiver : donor));
+    try {
+      const disk = await bindDisk([donor, receiver]);
+      await carryDay(donor.day);
+      expect(disk.spies.move).toHaveBeenCalledOnce();
+      expect(disk.files.get(donor.id)?.blocks.map(item => item.raw)).not.toContain("TODO November 3");
+      expect(disk.files.get(receiver.id)?.blocks.map(item => item.raw)).toEqual(["November 9 notes", "TODO November 3"]);
+    } finally { vi.useRealTimers(); }
+  });
 
   it("carryDaysBack skips absent days and moves every touched day into today", async () => {
     const today = title(0), yesterday = title(1), third = title(3);
     const todayPage = page(today, [block("today note")]);
     loadFeed([todayPage]);
     const sources = new Map([[yesterday, page(yesterday, [block("TODO yesterday")])], [third, page(third, [block("TODO third")])]]);
-    vi.spyOn(backend(), "getPage").mockImplementation(async (name) =>
-      structuredClone(name === today ? todayPage : sources.get(name) ?? null));
+    vi.spyOn(backend(), "journalDay").mockImplementation(async day =>
+      withDay(day, day === key(date(0)) ? todayPage : day === key(date(1)) ? sources.get(yesterday)!
+        : day === key(date(3)) ? sources.get(third)! : null));
     const disk = await bindDisk([todayPage, ...sources.values()]);
     const gate = disk.holdNextMove();
     const carrying = carryDaysBack(3);
@@ -231,8 +253,8 @@ describe("carry chooses source days and persists through host moves", () => {
     const recentPage = page(recent, [block("TODO recent")]), oldPage = page(old, [block("TODO old")]);
     loadFeed([todayPage]);
     vi.spyOn(backend(), "journalContentDays").mockResolvedValue([key(date(5)), key(date(2)), key(date(0))]);
-    vi.spyOn(backend(), "getPage").mockImplementation(async (name) =>
-      structuredClone(name === today ? todayPage : name === recent ? recentPage : name === old ? oldPage : null));
+    vi.spyOn(backend(), "journalDay").mockImplementation(async day =>
+      withDay(day, day === key(date(0)) ? todayPage : day === key(date(2)) ? recentPage : oldPage));
     const disk = await bindDisk([todayPage, recentPage, oldPage]);
     await carryPrevDay();
     expect(raws(today)).toContain("TODO recent");
@@ -247,10 +269,10 @@ describe("carry chooses source days and persists through host moves", () => {
     const today = title(0), source = title(1);
     const pages = [page(today, []), page(source, [block("TODO safe")])];
     loadFeed(pages);
-    vi.spyOn(backend(), "getPage").mockImplementation(async (name) => structuredClone(pages.find((p) => p.name === name) ?? null));
+    vi.spyOn(backend(), "journalDay").mockImplementation(async day => withDay(day, pages[day === key(date(0)) ? 0 : 1]));
     const disk = await bindDisk(pages);
     disk.holdNextMove(() => disk.changeOnDisk(today)).resolve();
-    await carryDay(source);
+    await carryDay(key(date(1)));
     expect(disk.saved(today)).not.toContain("TODO safe");
     expect(raws(today)).toContain("TODO safe");
     expect(isConflicted(today)).toBe(true);
@@ -262,10 +284,10 @@ describe("carry chooses source days and persists through host moves", () => {
     const today = title(0), source = title(1);
     const pages = [page(today, []), page(source, [block("TODO stays")])];
     loadFeed(pages);
-    vi.spyOn(backend(), "getPage").mockImplementation(async (name) => structuredClone(pages.find((p) => p.name === name) ?? null));
+    vi.spyOn(backend(), "journalDay").mockImplementation(async day => withDay(day, pages[day === key(date(0)) ? 0 : 1]));
     const disk = await bindDisk(pages);
     disk.spies.move.mockResolvedValueOnce({ reason: "failed", message: "host stopped" });
-    await carryDay(source);
+    await carryDay(key(date(1)));
     expect(disk.writes).toEqual([]);
     expect(raws(source)).toContain("TODO stays");
     expect(raws(today)).not.toContain("TODO stays");
@@ -276,11 +298,11 @@ describe("carry chooses source days and persists through host moves", () => {
   it("a carry onto a today with no file yet writes today's file with the task", async () => {
     const today = title(0), source = title(1);
     const sourcePage = page(source, [block("TODO first")]);
-    vi.spyOn(backend(), "getPage").mockImplementation(async (name) => structuredClone(name === source ? sourcePage : null));
-    vi.spyOn(backend(), "resolvePage").mockImplementation(async (name) => ({ kind: "absent", id: `journals/${name}.md` }));
+    vi.spyOn(backend(), "journalDay").mockImplementation(async day =>
+      day === key(date(0)) ? withDay(day, page(today, []), true) : withDay(day, sourcePage));
     loadFeed([sourcePage]);
     const disk = await bindDisk([sourcePage]);
-    await carryDay(source);
+    await carryDay(key(date(1)));
     expect(await flushAll()).toBe(true);
     expect(raws(today)).toContain("TODO first");
     expect(disk.writes.map(([path]) => path)).toContain(`journals/${today}.md`);

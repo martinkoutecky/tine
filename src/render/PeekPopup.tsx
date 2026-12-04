@@ -87,6 +87,8 @@ export function PeekPopup(props: {
   page?: string;
   pageKind?: "journal" | "page";
   path?: string;
+  day?: number;
+  proposed?: boolean;
   blockId?: string;
   properties?: [string, string][];
   format?: "md" | "org";
@@ -142,7 +144,8 @@ export function PeekPopup(props: {
   });
   const openSource = (block?: string) => {
     if (!props.page) return;
-    open({ name: props.page, pageKind: props.pageKind ?? "page", block }, "tab");
+    open({ name: props.page, pageKind: props.pageKind ?? "page", block,
+      ...(props.day !== undefined ? { path: props.path, day: props.day, proposed: props.proposed } : {}) }, "tab");
     props.onDismiss();
   };
 
@@ -295,7 +298,10 @@ export function PeekPopup(props: {
                   const rect = event.currentTarget.getBoundingClientRect();
                   const page = props.page!;
                   const kind = props.pageKind ?? "page";
-                  openPageContextMenu(rect.left, rect.bottom, page, kind, false, event.currentTarget);
+                  if (props.day !== undefined) {
+                    openPageContextMenu(rect.left, rect.bottom, { name: page, pageKind: kind, path: props.path,
+                      day: props.day, proposed: props.proposed }, false, event.currentTarget);
+                  } else openPageContextMenu(rect.left, rect.bottom, page, kind, false, event.currentTarget);
                 }}>…</button>
             </Show>
           </div>

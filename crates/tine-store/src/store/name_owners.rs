@@ -79,4 +79,9 @@ impl WholeGraph {
         let day = JournalDate::from_ordinal(day.0);
         tine_names::proposed_day_file(&self.config.config, &self.journal_format, day)
     }
+
+    /// The display title for a journal ordinal under this publication's format.
+    pub fn journal_title(&self, day: Day) -> String {
+        self.journal_format.title(JournalDate::from_ordinal(day.0))
+    }
 }

@@ -951,6 +951,7 @@ pub fn tine_core::model::GraphMeta::serialize<__S>(&self, __S) -> core::result::
 impl<'de> serde_core::de::Deserialize<'de> for tine_core::model::GraphMeta
 pub fn tine_core::model::GraphMeta::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub struct tine_core::model::JournalConflict
+pub tine_core::model::JournalConflict::day: i64
 pub tine_core::model::JournalConflict::files: alloc::vec::Vec<tine_core::model::JournalFile>
 pub tine_core::model::JournalConflict::title: alloc::string::String
 impl core::clone::Clone for tine_core::model::JournalConflict

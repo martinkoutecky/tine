@@ -773,7 +773,7 @@ export function zoomedBlock(): string | null {
 // working set and renders the same editable <Block> the main view uses, so an
 // edit in the sidebar is an edit to the one underlying node and shows up
 // everywhere (OG's single-source-of-truth model, kept lazy).
-export interface SidebarPage {
+export interface SidebarPage extends PageTarget {
   kind: "page";
   name: string;
   pageKind: "journal" | "page";
@@ -806,7 +806,7 @@ export interface HistorySidebarContext {
 export function sidebarItemKey(item: SidebarItem): string {
   if (item.kind === "query") return sidebarQueryKey(item);
   return item.kind === "page"
-    ? `page:${item.pageKind}:${item.name}`
+    ? item.day === undefined ? `page:${item.pageKind}:${item.name}` : `page-file:${item.path}`
     : `block:${item.uuid}`;
 }
 
@@ -819,7 +819,8 @@ function sameSidebarItems(left: readonly SidebarItem[], right: readonly SidebarI
     const other = right[index];
     if (!other || item.kind !== other.kind || item.collapsed !== other.collapsed) return false;
     if (item.kind === "page" && other.kind === "page") {
-      return item.name === other.name && item.pageKind === other.pageKind && item.path === other.path;
+      return item.name === other.name && item.pageKind === other.pageKind && item.path === other.path &&
+        item.day === other.day && item.proposed === other.proposed;
     }
     if (item.kind === "query") return other.kind === "query" && sameSidebarQuery(item, other);
     return item.kind === "block" && other.kind === "block"
@@ -838,7 +839,8 @@ function validSidebarItem(i: unknown): i is SidebarItem {
   const o = i as Record<string, unknown>;
   if (o.collapsed !== undefined && typeof o.collapsed !== "boolean") return false;
   if (o.path !== undefined && typeof o.path !== "string") return false;
-  if (o.kind === "page") return typeof o.name === "string";
+  if (o.kind === "page") return typeof o.name === "string" &&
+    (o.day === undefined || (typeof o.path === "string" && Number.isSafeInteger(o.day)));
   if (o.kind === "block") {
     return typeof o.uuid === "string" && typeof o.page === "string"
       && (o.blockPos === undefined || parseBlockPos(o.blockPos) !== null);
@@ -960,6 +962,12 @@ export function openPageInSidebar(
   pageKind = target.pageKind;
   path = target.path;
   setRightSidebarOpen(true);
+  if (target.day !== undefined && path) {
+    const items = rightSidebar().filter(item => item.kind !== "page" || item.path !== path);
+    setRightSidebar([{ kind: "page", ...target }, ...items]);
+    focusOpenedSidebarItem();
+    return;
+  }
   // The working set is intentionally name-keyed. A duplicate physical file with
   // the same logical page name therefore replaces that one live sidebar slot;
   // retaining both would render/save one of them through the other's identity.

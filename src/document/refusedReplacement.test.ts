@@ -12,11 +12,11 @@ import { appendFeed, appendToTodayJournal, ensurePageLoaded, loadFeed, pageByNam
 import { publishOwnPage } from "./ownPublication.test.support";
 import { baseRevFor } from "./host/wiring";
 import { registerPaneRouteProvider } from "./workingSet";
-import { doc } from "./model";
+import { doc, loadedPageByPath } from "./model";
 import { editingId, endEdit, startEditing } from "../editorController";
-import { journalTitle, appNow } from "../journal";
+import { journalTitle, appNow, localDayKey } from "../journal";
 import { setToasts, toasts } from "../toasts";
-import type { BlockDto, PageDto, PageKind } from "../types";
+import type { BlockDto, JournalDayAnswer, PageDto, PageKind, PageRead } from "../types";
 import { answerOpensFromDocument } from "./host/documentHost.test.support";
 import { bindTestHost, mailPage, type TestHost } from "./host/wiring.test.support";
 
@@ -26,7 +26,10 @@ const file = (name: string, id: string, raws: string[], kind: PageKind = "journa
   id, name, title: name, kind, pre_block: null, rev: `rev-${++serial}`, blocks: raws.map(block),
 });
 const raws = (name: string) => pageByName(name)?.roots.map((id) => doc.byId[id].raw) ?? [];
-const refusalToast = () => toasts().find((toast) => toast.kind === "error" && toast.message.includes("pages/stray.md"));
+const dayAnswer = (page: PageRead): JournalDayAnswer => ({
+  page: { ...page, day: localDayKey() },
+  journal: { day: localDayKey(), proposed: false, unreadable: null },
+});
 
 let unpin: (() => void) | null = null;
 let host: TestHost;
@@ -84,33 +87,35 @@ describe.each(holds)("feed publication follows installation (slot held by %s)", 
     expect(doc.feed).toEqual(["Sep 2nd, 2026"]);
   });
 
-  it("restoring today after a delete does not publish a stray holding today's name", () => {
+  it("restoring today after a delete does not publish a stray holding today's name", async () => {
     const today = journalTitle(appNow());
-    expect(loadFeed([file("Aug 31st, 2026", "journals/2026_08_31.md", ["older"])])).toBe("published");
+    const older = file("Aug 31st, 2026", "journals/2026_08_31.md", ["older"]);
+    const actual = file(today, "journals/today.md", ["today"]);
+    expect(loadFeed([older])).toBe("published");
     strayHolding(today, hold);
-    const restored = restoreTodayJournalInFeed();
-    expect(doc.feed).toEqual(["Aug 31st, 2026"]);
-    expect(restored).toMatchObject({ page: today, holder: "pages/stray.md" });
+    vi.spyOn(backend(), "journalDay").mockResolvedValue(dayAnswer(actual));
+    expect(await restoreTodayJournalInFeed(() => true)).toBeNull();
+    expect(doc.feed.map(slot => pageByName(slot)?.id)).toEqual([actual.id, older.id]);
+    expect(pageByName(today)?.id).toBe("pages/stray.md");
   });
 });
 
 describe("capture never lands in a second file holding the destination's name", () => {
-  it("stops when a stray took the slot while today's file was being read", async () => {
+  it("keeps the capture in today's file when a stray opens during the day read", async () => {
     const today = journalTitle(appNow());
     loadFeed([file("Aug 31st, 2026", "journals/2026_08_31.md", ["older"])]);
     expect(doc.feed).toEqual(["Aug 31st, 2026"]);
-    let finish!: (page: PageDto) => void;
+    let finish!: (answer: JournalDayAnswer) => void;
     const requested = file(today, "journals/today.md", []);
-    vi.spyOn(backend(), "getPage").mockImplementationOnce(() => new Promise((resolve) => { finish = resolve as never; })).mockResolvedValue(requested);
+    vi.spyOn(backend(), "journalDay").mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; })).mockResolvedValue(dayAnswer(requested));
     const save = vi.spyOn(backend(), "pageSubmit");
     const capturing = appendToTodayJournal("- captured thought");
     await vi.waitFor(() => expect(finish).toBeTypeOf("function"));
     strayHolding(today, holds[0][1]);
-    finish(requested);
-    expect(await capturing).toBe(false);
-    expect(JSON.stringify(save.mock.calls)).not.toContain("captured thought");
+    finish(dayAnswer(requested));
+    expect(await capturing).toBe(true);
+    expect(save.mock.calls.some(([, , path, text]) => path === requested.id && JSON.stringify(text).includes("captured thought"))).toBe(true);
     expect(raws(today)).toEqual(["stray text"]);
-    expect(refusalToast()?.message).toContain("journals/today.md");
   });
 
   it("captures into today's real file when a second file holding the name has no unsaved input", async () => {
@@ -118,30 +123,28 @@ describe("capture never lands in a second file holding the destination's name", 
     loadFeed([file("Aug 31st, 2026", "journals/2026_08_31.md", ["older"])]);
     expect(doc.feed).toEqual(["Aug 31st, 2026"]);
     install(file(today, "pages/stray.md", ["stray text"]));
-    vi.spyOn(backend(), "getPage").mockResolvedValue(file(today, "journals/today.md", ["morning"]) as never);
+    vi.spyOn(backend(), "journalDay").mockResolvedValue(dayAnswer(file(today, "journals/today.md", ["morning"])));
     const save = vi.spyOn(backend(), "pageSubmit");
     expect(await appendToTodayJournal("- captured thought")).toBe(true);
-    expect(pageByName(today)!.id).toBe("journals/today.md");
-    expect(raws(today)).toEqual(["morning", "captured thought"]);
+    expect(pageByName(today)!.id).toBe("pages/stray.md");
+    expect(raws(loadedPageByPath("journals/today.md")!.name)).toEqual(["morning", "captured thought"]);
     const written = save.mock.calls;
     expect(written.some((entry) => JSON.stringify(entry).includes("captured thought") && JSON.stringify(entry).includes("journals/today.md"))).toBe(true);
     expect(JSON.stringify(written)).not.toContain("pages/stray.md");
   });
 
-  it.each(holds)("refuses when a second file holding today's name has %s, capturing nothing", async (_label, hold) => {
+  it.each(holds)("captures into the day file while its namesake has %s", async (_label, hold) => {
     const today = journalTitle(appNow());
     loadFeed([file("Aug 31st, 2026", "journals/2026_08_31.md", ["older"])]);
     expect(doc.feed).toEqual(["Aug 31st, 2026"]);
     strayHolding(today, hold);
-    vi.spyOn(backend(), "getPage").mockResolvedValue(file(today, "journals/today.md", []) as never);
+    vi.spyOn(backend(), "journalDay").mockResolvedValue(dayAnswer(file(today, "journals/today.md", [])));
     const save = vi.spyOn(backend(), "pageSubmit");
-    expect(await appendToTodayJournal("- captured thought")).toBe(false);
-    expect(JSON.stringify(save.mock.calls)).not.toContain("captured thought");
+    expect(await appendToTodayJournal("- captured thought")).toBe(true);
+    expect(save.mock.calls.some(([, , path, text]) => path === "journals/today.md" && JSON.stringify(text).includes("captured thought"))).toBe(true);
     expect(pageByName(today)!.id).toBe("pages/stray.md");
-    expect(JSON.stringify(doc.byId)).not.toContain("captured thought");
-    const toast = refusalToast()?.message;
-    expect(toast).toContain("journals/today.md");
-    expect(toast).toContain("Nothing was captured into it.");
+    expect(raws(today)).not.toContain("captured thought");
+    expect(raws(loadedPageByPath("journals/today.md")!.name)).toEqual(["captured thought"]);
   });
 });
 

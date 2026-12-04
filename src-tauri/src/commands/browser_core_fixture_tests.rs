@@ -95,6 +95,16 @@ fn browser_core_command_wires() {
             let mut feed =
                 page_read_wire::journal_feed_page(source(), 1, before, None, true).unwrap();
             assert_eq!(feed.as_of_day, today);
+            if before.is_none() {
+                let proposal = feed.today.take().expect("Today is outside the window");
+                assert_eq!(
+                    proposal.id,
+                    view.proposed_journal_file(tine_store::Day(today))
+                );
+                assert_eq!(proposal.day, Some(today));
+                assert_eq!(proposal.proposed, Some(true));
+                assert!(proposal.doc.blocks.is_empty());
+            }
             feed.as_of_day = recorded_day;
             serde_json::to_string(&feed).unwrap()
         };

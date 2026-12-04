@@ -1,14 +1,14 @@
 import { backend } from "./backend";
-import { appendToTodayJournal, captureToPage, flushPage, watchCapture } from "./document";
+import { appendToTodayJournal, captureToPage, flushPage, node, pageByName, watchCapture } from "./document";
 import { bindingOwner, ownedWhen, readOwned, readOwnedResource, writeOwned, type WriteOwner } from "./owned";
 import { pushToast } from "./toasts";
 import { msg } from "./i18n";
 import { graphMeta } from "./graphSession";
-import { appNow, journalTitle } from "./journal";
-import { current as currentRouter, open } from "./navigation";
+import { appNow, journalTitle, localDayKey } from "./journal";
+import { current as currentRouter, open, pageTargetFromFeedPage } from "./navigation";
 import { captureTime } from "./shareShape";
 import {
-  captureDestination, destinationName, shouldRedirect, templateOutline,
+  captureDestination, shouldRedirect, templateOutline,
   type QuickCaptureOptions,
 } from "./quickCaptureConfig";
 import type { QuickCaptureAbandon, QuickCaptureAck, QuickCaptureRequest } from "./quickCaptureAck";
@@ -31,8 +31,9 @@ export async function installQuickCaptureReceiver(live: WriteOwner = ownedWhen((
   // after the graph or listener that acquired the claim has retired.
   const receiptOwner = ownedWhen(() => true);
   const inFlight = new Map<string, Promise<boolean>>();
+  const selectedAt = new Map<string, Date>();
   // Pending insertions are retained independently of the completed-id cap.
-  const landed = new Map<string, { name: string; owner: WriteOwner; watch: ReturnType<typeof watchCapture> }>();
+  const landed = new Map<string, { name: string; ids: string[]; owner: WriteOwner; watch: ReturnType<typeof watchCapture> }>();
   // Retries whose page settled without the proof above.
   const unproved = new Set<string>();
   const uncertain = new Set<string>();
@@ -81,7 +82,7 @@ export async function installQuickCaptureReceiver(live: WriteOwner = ownedWhen((
     if (!id || e.payload.target !== windowLabel) return;
     await inFlight.get(id);
     landed.get(id)?.watch?.release();
-    for (const kept of [landed, unproved, uncertain, unconfirmed]) kept.delete(id);
+    for (const kept of [selectedAt, landed, unproved, uncertain, unconfirmed]) kept.delete(id);
   }), (unlisten) => unlisten());
   if (abandonment.kind !== "current") return () => {};
   const registration = await readOwnedResource(owner, listen<QuickCaptureRequest & { bindingGeneration: number }>("quick-capture", async (e) => {
@@ -122,14 +123,18 @@ export async function installQuickCaptureReceiver(live: WriteOwner = ownedWhen((
       textTemplate: meta?.quick_capture_template_text,
       enableJournals: meta?.enable_journals,
     };
-    const destination = captureDestination(e.payload?.title, options);
-    const todayTitle = journalTitle(appNow());
+    const selected = id ? selectedAt.get(id) : undefined;
+    const destination = selected ? { kind: "journal" as const } : captureDestination(e.payload?.title, options);
+    const now = selected ?? appNow();
+    if (id && destination.kind === "journal") selectedAt.set(id, now);
+    const today = localDayKey(now);
     const title = destination.kind === "page" ? destination.name : "";
     const shape = (nodes: Parameters<typeof templateOutline>[0]) => templateOutline(nodes, options, {
-      time: captureTime(appNow()), date: todayTitle, format: meta?.preferred_format ?? "md",
+      time: captureTime(now), date: journalTitle(now), format: meta?.preferred_format ?? "md",
     });
     const save = async () => {
       let ok = false;
+      let writtenIds: string[] | undefined;
       let newClaim = false;
       const forgetUninserted = async (): Promise<boolean | undefined> => {
         if (id && newClaim && !landed.has(id)) {
@@ -140,6 +145,7 @@ export async function installQuickCaptureReceiver(live: WriteOwner = ownedWhen((
       };
       try {
         const prior = id ? landed.get(id) : undefined;
+        writtenIds = prior?.ids;
         // Native process memory outlives this listener/WebView. A claim precedes
         // insertion, so a reload at any await cannot authorize a second insert.
         // Legacy idless deliveries are one-shot inserts, as before; they have
@@ -161,7 +167,8 @@ export async function installQuickCaptureReceiver(live: WriteOwner = ownedWhen((
           }
         }
         const inserted = (name: string, ids: string[]) => {
-          if (id) landed.set(id, { name, owner: saveOwner, watch: watchCapture(name, ids) });
+          writtenIds = ids;
+          if (id) landed.set(id, { name, ids, owner: saveOwner, watch: watchCapture(name, ids) });
         };
         // The barrier says the page is settled now; only the watch says a save
         // held this capture (Use disk settles the page without it).
@@ -174,7 +181,7 @@ export async function installQuickCaptureReceiver(live: WriteOwner = ownedWhen((
         };
         const result = await writeOwned(saveOwner, prior
           ? retried(prior)
-          : destination.kind === "page" ? captureToPage(destination.name, text, inserted, shape) : appendToTodayJournal(text, inserted, shape));
+          : destination.kind === "page" ? captureToPage(destination.name, text, inserted, shape) : appendToTodayJournal(text, inserted, shape, today));
         ok = result.kind === "current" && result.value;
         if (ok && id) {
           const remembered = await writeOwned(saveOwner, backend().captureReceipt(id, "saved", e.payload.bindingGeneration));
@@ -196,9 +203,11 @@ export async function installQuickCaptureReceiver(live: WriteOwner = ownedWhen((
         else pushToast(msg("app-captured-to-today-s-journal"), "info");
         if (ok) {
           const shown = currentRouter().route();
-          const name = destinationName(destination, todayTitle);
-          if (shouldRedirect(options, name, shown.kind === "page" ? shown.name : null)) {
-            open({ name, pageKind: destination.kind === "journal" ? "journal" : "page" });
+          const writtenSlot = writtenIds?.[0] ? node(writtenIds[0])?.page : undefined;
+          const written = writtenSlot ? pageByName(writtenSlot) : undefined;
+          const shownPath = shown.kind === "page" ? shown.path ?? pageByName(shown.name)?.id : undefined;
+          if (written?.id && shouldRedirect(options, written.id, shownPath)) {
+            open(pageTargetFromFeedPage(written));
           }
         }
       }
@@ -210,6 +219,7 @@ export async function installQuickCaptureReceiver(live: WriteOwner = ownedWhen((
     if (id) {
       inFlight.delete(id);
       if (ok) {
+        selectedAt.delete(id);
         landed.get(id)?.watch?.release();
         landed.delete(id);
         rememberCompleted(id, ok);

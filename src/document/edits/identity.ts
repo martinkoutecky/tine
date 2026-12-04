@@ -1,5 +1,5 @@
 import { type BlockDto, type Format, type PageKind } from "../../types";
-import { authoredBlockClaims, doc, formatForBlock, pageByName, setDoc } from "../model";
+import { authoredBlockClaims, doc, formatForBlock, loadedPageByPath, pageByName, setDoc } from "../model";
 import { captureBinding, bindingCurrent } from "../../binding";
 import { bindingOwner } from "../../owned";
 import { admitRead } from "../readAdmission";
@@ -78,7 +78,8 @@ function positionOf(roots: readonly string[], target: string): number[] | null {
  * `locator` is for a caller that read `ref.uuid` as a runtime key and nothing
  * else: only the live node under that key, on the ref's page, matches. */
 export function resolveBlockRef(ref: LoadedBlockRef, opts: { navigation?: boolean; locator?: boolean } = {}): string | null {
-  const owner = pageByName(ref.page);
+  const exact = ref.path ? loadedPageByPath(ref.path) : undefined;
+  const owner = exact?.day !== undefined ? exact : pageByName(ref.page);
   if (
     !owner
     || owner.kind !== ref.pageKind
@@ -90,7 +91,7 @@ export function resolveBlockRef(ref: LoadedBlockRef, opts: { navigation?: boolea
     // authored id): that key names the block it was read from, even when another
     // block's authored id happens to equal it (runtime keys are position-derived).
     const runtime = doc.byId[ref.uuid];
-    return runtime && runtime.page === ref.page ? ref.uuid : null;
+    return runtime && runtime.page === owner.name ? ref.uuid : null;
   }
 
   if (ref.blockPos) {
@@ -98,16 +99,16 @@ export function resolveBlockRef(ref: LoadedBlockRef, opts: { navigation?: boolea
     // only an ID-less block can have been saved by position.
     const id = blockAtPosition(owner.roots, ref.blockPos);
     const node = id ? doc.byId[id] : undefined;
-    return id && node && node.page === ref.page && existingBlockId(node.raw, formatForBlock(id)) === null ? id : null;
+    return id && node && node.page === owner.name && existingBlockId(node.raw, formatForBlock(id)) === null ? id : null;
   }
 
-  const claims = authoredBlockClaims(ref.page, ref.uuid);
+  const claims = authoredBlockClaims(owner.name, ref.uuid);
   // A second authored claimant is ambiguous. Never guess, and never rewrite
   // either block merely because a route exposed the conflict.
   if (claims?.size) return claims.size === 1 ? claims.values().next().value! : null;
 
   const runtime = doc.byId[ref.uuid];
-  if (!runtime || runtime.page !== ref.page) return null;
+  if (!runtime || runtime.page !== owner.name) return null;
   return opts.navigation || existingBlockId(runtime.raw, formatForBlock(ref.uuid)) === null ? ref.uuid : null;
 }
 

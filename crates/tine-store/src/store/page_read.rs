@@ -32,6 +32,8 @@ pub struct PageRead {
     /// Exact disk path identity. A case-alias request on a case-insensitive
     /// volume returns the file's disk spelling.
     pub id: PageId,
+    /// The physical day this file claims.
+    pub day: Option<i64>,
     /// Parsed document, retaining its intrinsic Org round-trip flag separately
     /// from the graph's config restriction in `read_only`.
     pub doc: PageDto,
@@ -45,7 +47,190 @@ pub struct PageRead {
     pub source: PageReadSource,
 }
 
+/// A physical day read or a vacant path for its first edit.
+pub enum JournalDestination {
+    /// The claimant and its revision-bearing read or path-local error.
+    File(PageId, Result<PageRead, StoreError>),
+    /// A vacant creation path subject to admission checks.
+    Proposed(PageId),
+    /// The intended creation path is occupied without a claimant for this day.
+    Unavailable,
+}
+
+enum DayPath {
+    File(PageId),
+    Proposed(PageId),
+    Unavailable,
+}
+
 impl Store {
+    /// Read one physical page. `NotFound` alone means absence and permits an
+    /// empty editable page; unsafe, parse, size, I/O and closed-store errors
+    /// must surface as failures. From Ready on, every call holds the writer
+    /// lock, even a miss. A new external file publishes `Origin::External`/`Created`; a changed
+    /// known file publishes `Modified`. Equal bytes do not publish again.
+    /// A readable duplicate-day stray is returned but never published or
+    /// added to graph-wide answers. Missing files do not wait for initial
+    /// parsing; present files remain directly readable after a failed initial
+    /// parse, with publication deferred until successful `refresh()`.
+    /// An accessible path below an unreadable directory is read directly.
+    /// Observed edits may wait for parsing, another writer, restore or site
+    /// publication. Case aliases return the file's actual disk spelling.
+    /// Canonicality is answered from the published name index while it
+    /// describes the current cache generation, so a read opens no other file
+    /// (GH #623 BR3: rebuilding the live name index read every page preamble
+    /// under the writer, ~2.8 s on Windows, and queued every other open
+    /// behind it); a journal, or a stale publication, still asks the live
+    /// index. Before Ready (initial parse, or a launch checkpoint served
+    /// while the launch diff runs) a read takes no writer and publishes
+    /// nothing: it parses the file directly, the revision comes from the
+    /// same bytes, and the load or launch diff takes the file in, so a page
+    /// opens in parse time whatever the graph is doing. Target parse costs
+    /// O(bytes + blocks); publication adds O(P) metadata. Reads write no
+    /// page bytes. A page a page host holds (A-H1, A-V4) is read through its
+    /// owner, the page's only index writer: the read reads no bytes of the
+    /// file and installs nothing from it. It compares the file's stamp, from
+    /// the metadata the target check already reads, with the stamp of the
+    /// owner's last indexed observation, by the watcher's Stamps-depth rule
+    /// (time, size, identity, change time; a racy, missing or retry stamp
+    /// never matches). On a match it answers the bytes the owner last
+    /// published, and no file on both sides answers `NotFound`, a fresh
+    /// absence. On a mismatch it hands the key to the owner as a watcher
+    /// notification does, releases the writer and waits at most
+    /// `OPERATION_WAIT` for that observation to be indexed, found unchanged
+    /// or fail, then answers the owner's published bytes; a failed
+    /// observation answers its read error, never `NotFound`. At the bound,
+    /// or once the host has ended, it reads again without asking. Before the
+    /// owner's first publication it parses the file without publishing it.
+    /// An unchanged held page costs one map lookup over today's read; a
+    /// changed one, or one whose stamp no owner read confirmed since an own
+    /// save or a same-bytes replacement, the owner's one read, after which
+    /// it is unchanged. Never on the page host driver's thread. A write
+    /// parses the bytes its revision guards with [`Store::page_of`] instead.
+    pub fn page(&self, id: &PageId) -> Result<PageRead, StoreError> {
+        if matches!(*self.load.status.lock().unwrap(), LoadStatus::Loading) {
+            if self.is_closed() {
+                return Err(StoreError::Closed);
+            }
+            let (id, path) = self.page_spot(id)?;
+            if let Some((doc, source)) = self.held_page(&path)? {
+                let day = self.known_file_day(&path);
+                return self.page_read(id, doc, source, day);
+            }
+            let entry = self.page_entry(&id, &path)?;
+            let doc = self.parse_page(&path, &entry, false)?;
+            return self.page_read(id, doc, PageReadSource::Disk, entry.date_key);
+        }
+        let (_writer, before, id, path) = self.ready_page_writer(id)?;
+        if let Some((doc, source)) = self.held_page(&path)? {
+            let day = self.known_file_day(&path);
+            return self.page_read(id, doc, source, day);
+        }
+        let entry = self.page_entry(&id, &path)?;
+        let canonical = self.canonical_claim(&entry);
+        let read = self.page_read(
+            id,
+            self.parse_page(&path, &entry, canonical)?,
+            PageReadSource::Disk,
+            entry.date_key,
+        )?;
+        if self.graph.moved_since(before)
+            && !matches!(*self.load.status.lock().unwrap(), LoadStatus::Failed(_))
+        {
+            self.publish_observed(&read, &path, entry);
+        }
+        Ok(read)
+    }
+
+    pub(crate) fn indexed_journal_file(&self, day: Day) -> Option<PageId> {
+        self.journal_ids.lock().unwrap().get(&day).cloned()
+    }
+
+    /// Select a physical journal by ordinal. A hit reads its selected body;
+    /// a miss observes only the day's accepted paths before proposing a file.
+    pub fn journal_destination(&self, day: Day) -> Result<JournalDestination, StoreError> {
+        Ok(match self.journal_day_path(day)? {
+            DayPath::File(id) => JournalDestination::File(id.clone(), self.page(&id)),
+            DayPath::Proposed(id) => JournalDestination::Proposed(id),
+            DayPath::Unavailable => JournalDestination::Unavailable,
+        })
+    }
+
+    /// Validate a proposal under the host's writer, without reading the body
+    /// or following a new claimant on behalf of an editor that chose this path.
+    pub(crate) fn journal_proposal_is_current(
+        &self,
+        day: Day,
+        id: &PageId,
+    ) -> Result<bool, StoreError> {
+        Ok(matches!(self.journal_day_path(day)?, DayPath::Proposed(path) if path == *id))
+    }
+
+    fn journal_day_path(&self, day: Day) -> Result<DayPath, StoreError> {
+        if self.is_closed() {
+            return Err(StoreError::Closed);
+        }
+        if let Some(id) = self.indexed_journal_file(day) {
+            return Ok(DayPath::File(id));
+        }
+        let date = JournalDate::from_ordinal(day.0);
+        let config = self.config();
+        let format = config.journal_format();
+        let proposal = tine_names::proposed_day_file(&config.config, &format, date);
+        let files = self.observe_day_paths(
+            date,
+            &format,
+            &[&config.config.journals_dir, &config.config.pages_dir],
+        )?;
+        let published = self.indexed_journal_file(day);
+        let entries = files.into_iter().filter_map(|(id, _)| {
+            let (_, path) = self.page_spot(&id).ok()?;
+            self.graph
+                .entry_for_path(&path)
+                .filter(|entry| entry.date_key == Some(day.0))
+        });
+        let discovered = entries
+            .min_by(|a, b| tine_names::compare_page_claimants(&config.config.journals_dir, a, b))
+            .and_then(|entry| entry.rel_path);
+        if let Some(id) = published.or(discovered) {
+            return Ok(DayPath::File(id));
+        }
+        if self.move_occupant(&proposal.file())?.is_some() {
+            return Ok(DayPath::Unavailable);
+        }
+        Ok(DayPath::Proposed(proposal))
+    }
+
+    fn observe_day_paths(
+        &self,
+        day: JournalDate,
+        format: &tine_config::date::JournalFormat,
+        directories: &[&str],
+    ) -> Result<Vec<(PageId, Option<crate::watch::Stamp>)>, StoreError> {
+        let mut paths = Vec::new();
+        for stem in format.accepted_stems(day) {
+            if stem.contains(['/', '\\']) {
+                continue;
+            }
+            for directory in directories {
+                for extension in crate::file_kind::GRAPH_TEXT_EXTENSIONS {
+                    let id = PageId::from(format!("{directory}/{stem}.{extension}").as_str());
+                    let path = self.graph.root.join(id.as_str());
+                    #[cfg(feature = "test-faults")]
+                    tine_base::cost_counters::stamp_by_path();
+                    match fs::symlink_metadata(&path) {
+                        Ok(metadata) => {
+                            paths.push((id, crate::watch::stamp_from_metadata(&metadata)))
+                        }
+                        Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
+                        Err(error) => return Err(StoreError::Io(error.into())),
+                    }
+                }
+            }
+        }
+        Ok(paths)
+    }
+
     /// The validated page file `id` names: its disk spelling, path and
     /// listing entry. Refuses a symlinked page or one outside the areas.
     pub(super) fn page_target(
@@ -222,29 +407,15 @@ impl Store {
         let mut held = Vec::new();
         let mut unheld = Vec::new();
         let mut fresh = HashSet::new();
-        for stem in format.accepted_stems(day) {
-            if stem.contains(['/', '\\']) {
-                continue;
-            }
-            for extension in crate::file_kind::GRAPH_TEXT_EXTENSIONS {
-                let id = PageId::from(format!("{directory}/{stem}.{extension}").as_str());
-                let path = self.graph.root.join(id.as_str());
-                #[cfg(feature = "test-faults")]
-                tine_base::cost_counters::stamp_by_path();
-                let now = match fs::symlink_metadata(&path) {
-                    Ok(metadata) => crate::watch::stamp_from_metadata(&metadata),
-                    Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
-                    Err(error) => return Err(StoreError::Io(error.into())),
-                };
-                let disk = matches!(self.graph.source(&path), crate::model::Source::Disk);
-                if disk && !self.watch.unchanged_since_observed(&path, now.as_ref()) {
+        for (id, now) in self.observe_day_paths(day, format, &[&directory])? {
+            let path = self.graph.root.join(id.as_str());
+            if matches!(self.graph.source(&path), crate::model::Source::Disk) {
+                if !self.watch.unchanged_since_observed(&path, now.as_ref()) {
                     fresh.insert(path);
                 }
-                if disk {
-                    unheld.push(id)
-                } else {
-                    held.push(id)
-                }
+                unheld.push(id);
+            } else {
+                held.push(id);
             }
         }
         if held.is_empty() && unheld.is_empty() {
@@ -335,6 +506,7 @@ impl Store {
         id: PageId,
         doc: PageDto,
         source: PageReadSource,
+        day: Option<i64>,
     ) -> Result<PageRead, StoreError> {
         let rev = FileRev(doc.rev.clone().ok_or(StoreError::NotFound(source))?);
         let read_only = if self.config().problem.is_some() {
@@ -345,6 +517,7 @@ impl Store {
         };
         Ok(PageRead {
             id,
+            day,
             doc,
             rev,
             read_only,
@@ -388,7 +561,7 @@ impl Store {
         (self.graph.page_entry_in(&path, Some("")))
             .ok_or_else(|| StoreError::InvalidTarget(id.as_str().to_owned()))?;
         let doc = page_dto(|| self.graph.page_dto_for_bytes(&path, bytes))?;
-        self.page_read(id, doc, PageReadSource::Disk)
+        self.page_read(id, doc, PageReadSource::Disk, None)
     }
 
     /// Stage a byte-exact copy of `old`, the bytes of a conflicted page file

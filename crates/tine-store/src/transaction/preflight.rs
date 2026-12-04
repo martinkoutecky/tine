@@ -555,6 +555,57 @@ fn refuse_marker_rewrite(old: &[u8], new: &[u8], format: Format) -> Result<(), W
 /// preflight composes them; the page host runs each where its precondition
 /// holds, so none is added and none runs where it did not before.
 impl PagePlan<'_> {
+    /// The one name/day claim guard. An absent destination claims its filename; a move
+    /// exempts its source; a create also checks unreadable owners. Only a non-move
+    /// transaction create uses live discovery when its name memo is cold. At most one
+    /// preamble read per unindexed held key.
+    pub(super) fn check_page_claim(
+        &self,
+        file: &FileId,
+        name: Option<&str>,
+        source: Option<&FileId>,
+        stage: ClaimStage,
+    ) -> Result<(), Why> {
+        if matches!(stage, ClaimStage::Transaction { .. }) && !self.page(file) {
+            return Ok(());
+        }
+        let path = self.path(file)?;
+        let graph = &self.store.graph;
+        let text = match stage {
+            ClaimStage::Transaction { absent: false } => None,
+            _ => Some(""),
+        };
+        let Some(entry) = graph.entry_for_path_in(&path, text) else {
+            return Ok(());
+        };
+        let source = source.map(|source| graph.root.join(source.as_str()));
+        let claimant_path = match (stage, entry.date_key) {
+            (ClaimStage::HostSave, Some(day)) => self
+                .store
+                .indexed_journal_file(crate::Day(day))
+                .map(|id| graph.root.join(id.as_str())),
+            (ClaimStage::Transaction { .. }, _) if source.is_none() => graph
+                .find_entry(&entry.name, entry.kind)
+                .map(|existing| existing.path),
+            _ => self
+                .store
+                .indexed_claimant(&entry.name, entry.kind, None)
+                .map(|existing| existing.path),
+        };
+        let twin = claimant_path
+            .filter(|existing| *existing != path && source.as_ref() != Some(existing))
+            .or_else(|| graph.unindexed_held_claimant(&entry, source.as_deref()));
+        if let Some(twin) = twin {
+            return Err(Why::Refused(Refusal::Twin {
+                existing: PageId::from(graph.rel_path(&twin)),
+            }));
+        }
+        if source.is_none() && entry.kind == tine_names::PageKind::Page {
+            self.unreadable_owner(file, &entry.name, name)?;
+        }
+        Ok(())
+    }
+
     /// Every page save, whatever its base: Guide-ephemeral, page target and
     /// nesting depth.
     pub(crate) fn page_save_target(&self, file: &FileId, doc: &PageDto) -> Result<(), Why> {

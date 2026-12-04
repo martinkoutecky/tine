@@ -43,7 +43,8 @@ it("a delayed empty feed cannot replace today's newly saved text with its synthe
   if (opened.kind === "focused_existing") throw new Error("missing graph");
   setGraphMeta({ ...opened.meta, root: "/synthetic-empty-feed-generation" });
   const name = journalTitle(appNow());
-  const saved: PageRead = { name, title: name, kind: "journal", id: "journals/today.md", rev: "B", pre_block: null,
+  const day = localDayKey();
+  const saved: PageRead = { name, title: name, kind: "journal", id: "journals/today.md", day, rev: "B", pre_block: null,
     blocks: [{ id: "saved-today", raw: "today saved while feed was pending", collapsed: false, children: [] }] };
   const response = (pages: PageRead[]): JournalFeedPage => ({ pages, next_before_day: null, done: true,
     as_of_day: localDayKey(), references_pending: false });
@@ -55,8 +56,8 @@ it("a delayed empty feed cannot replace today's newly saved text with its synthe
   const dispose = render(() => <PageView />, root);
   try {
     await vi.waitFor(() => expect(read).toHaveBeenCalledOnce());
-    installPageContent(name, saved);
-    deliver(response([]));
+    installPageContent(name, saved, saved.id);
+    deliver({ ...response([]), today: { ...saved, rev: null, proposed: true, blocks: [] } });
     await vi.waitFor(() => expect(root.querySelector(".page-blocks")?.textContent).toContain(saved.blocks[0].raw));
     expect(read).toHaveBeenCalledTimes(2);
   } finally { dispose(); }

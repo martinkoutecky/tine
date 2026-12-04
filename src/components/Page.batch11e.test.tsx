@@ -95,7 +95,11 @@ describe("batch 11e page identity and journal continuity", () => {
     setGraphMeta({ root: "/tmp/template-read-failure", default_journal_template: "Daily" } as GraphMeta);
     setDoc({ byId: { old: node("old", "Old feed", "Yesterday") }, pages: [page("Yesterday", "journal", ["old"])], feed: ["Yesterday"] });
     const failure = new Error("template page unreadable");
-    const dayRead = vi.spyOn(backend(), "getPage").mockRejectedValueOnce(failure).mockResolvedValue(null);
+    const day = localDay();
+    const dayRead = vi.spyOn(backend(), "journalDay").mockRejectedValueOnce(failure).mockResolvedValue({
+      page: { ...journalDto("Today"), blocks: [], id: "journals/today.md", day, proposed: true },
+      journal: { day, proposed: true, unreadable: null },
+    });
     vi.spyOn(backend(), "listTemplates").mockResolvedValue([]);
     const feedRead = vi.spyOn(backend(), "journalFeedPage").mockResolvedValue(feedResponse([journalDto("Today", "New feed")]));
     const owner = { graphEpoch: graphEpoch(), isLive: () => true };

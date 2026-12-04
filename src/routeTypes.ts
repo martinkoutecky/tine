@@ -5,6 +5,10 @@ export interface PageTarget {
   name: string;
   pageKind: PageKind;
   path?: string;
+  /** Ordinal selected by a physical journal open. */
+  day?: number;
+  /** The selected path is a vacant proposal for the ordinal. */
+  proposed?: boolean;
 }
 
 /** A named rename can guard a file while its initiating route remains pathless. */

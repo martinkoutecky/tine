@@ -96,6 +96,12 @@ pub(crate) struct Prepared {
     pub graph: String,
     /// The journal title the append targets, frozen once.
     pub day: String,
+    /// Physical day selected before importing assets or appending.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ordinal: Option<i64>,
+    /// The chosen file or vacant proposal.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub destination: Option<DayDestination>,
     /// The shaped outline Markdown, asset links resolved; `None` while the
     /// item's files are being imported.
     pub markdown: Option<String>,
@@ -105,6 +111,13 @@ pub(crate) struct Prepared {
     pub armed: Option<Armed>,
     /// The append reached disk: recovery only commits.
     pub written: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct DayDestination {
+    pub path: String,
+    pub proposed: bool,
 }
 
 /// The journal as the append found it.
@@ -572,6 +585,11 @@ mod tests {
         let prepared = Prepared {
             graph: "/g".into(),
             day: "Oct 10th, 2026".into(),
+            ordinal: Some(20261010),
+            destination: Some(DayDestination {
+                path: "journals/2026_10_10.md".into(),
+                proposed: true,
+            }),
             markdown: Some("- t".into()),
             assets: vec!["p_1.png".into()],
             armed: Some(Armed { before: None }),

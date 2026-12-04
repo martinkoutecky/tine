@@ -1,3 +1,4 @@
+AdmittedPage  # why: creation and grouped journal moves retain the admitted file path and its working-set slot; batch-crate-names-R2d
 CreatePageRefusal
 DiskToken  # why: backend wire type of the page host protocol; batch-og-s3b
 DraftStatus  # why: graph open reports crash-draft storage status; batch-og-s3b
@@ -17,7 +18,8 @@ PublishedNeed  # why: backend wire type of the page host protocol; batch-og-s3b
 PublishedRevision  # why: actual host publication evidence returned by the existing wait; batch-fix-964-dev-r3
 UnsavedState  # why: the state label each unsaved page shows in that panel (GH #540); batch20b
 Unsettled  # why: a refused graph switch names what it refused for, stuck pages or develop's reasons (tine#1041); batch-fix-1041
-admitPageFile  # why: capture and carry load the file their write must land in, refusing a second file; batchJ1
+admitJournalDay  # why: day-valued writes carry their physical file or checked proposal through the page host; batch-crate-names-R2d
+admitPageFile  # why: named capture admits the file resolved for the written name; batchJ1
 admitRead  # why: all asynchronous working-set admissions compare captured local generations; each retry requires a newer relevant generation; batch-feed-admission-1114
 appendFeed
 appendQueryBlock  # why: the share dialog appends a definition block to the exports page through the single capture writer; batch-share-dialog-ui
@@ -48,7 +50,6 @@ canIndentBlock  # why: the swipe indent cue asks the kernel indent verb instead 
 captureEmptyPage  # why: the tine://capture route admits today's journal exactly as the capture append does (ADR 0073); batchNativeIntegrations
 captureScratchPage
 captureToPage
-carryTodayPage
 carryUnfinished
 childIds
 collapseEpochOf  # why: query bulk-fold requests reject stale source collapse generations (GH #792); batch21c
@@ -116,14 +117,17 @@ isConflicted
 isDirty
 isLoaded
 isSaving
+journalFeedTarget  # why: a retired feed slot can recover its path and ordinal without retaining its body; batch-crate-names-R2d
 journalSectionsPage  # why: seeded sections page DTO uses the canonical guarded-create boundary (GH #605); batchSections
 journalTemplatePage
+journalWorkingPage  # why: feed, route and capture reads share one exact working-set admission; batch-crate-names-R2d
 liveConflictDraft  # why: the in-page resolver reviews a disk-changed editor draft with the revision it was edited from (og 8e); batch21a
 liveDtoBlock  # why: an embed row and the fold commands share one source identity check (GH #1032); batch-fix-1032-embed-fold
 loadFeed
 loadGuidePages
 loadRoutedPage  # why: route can be first graph load; arm saves without enabling capture scratch persistence; batch06d
 loadedPage
+loadedPageByPath  # why: day routes find their held file in constant time without reopening its title; batch-crate-names-R2d
 mainPages
 makeOwnNumberedList
 markDirty
@@ -146,6 +150,7 @@ outdentRoots  # why: outdent the subtree roots the block selection supplies, wit
 outlineFits  # why: one placement cap shared by editor paste and structural sheet paste; batch15b-followup
 pageAliasNames  # why: the page header alias list is the store answer through wasm (census Q7); batch-cm-keys
 pageByName
+pageFromJournalDay  # why: the window carries a day read's path-local error or editable proposal through its page display; batch-crate-names-R2d
 pageHeaderProperties  # why: one answerer for the rendered page header and the properties panel (Rule 3); batch14q5-followup
 pageInstanceGeneration  # why: shown query results stay live while their source page instance is unchanged; batch-query-epoch-flicker
 pageLoadRefusalMessage  # why: a surface shows why its page did not load inline; batchJ1
@@ -228,5 +233,4 @@ visibleOrder
 watchCapture  # why: a retried Quick Capture acknowledges only what a save of Tine's own is known to have written; batch-fix-capture-landed-witness
 whenPageReplaceable  # why: a refused load retries once the holder is replaceable; batchJ1
 withBlockMoving
-withToday
 withUndoUnit

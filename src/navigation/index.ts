@@ -26,8 +26,8 @@
 // default-suppression a gesture needs BEFORE the click finishes) and `linkAuxClick` (the completed middle-click).
 // Surfaces that skipped either half showed browser autoscroll / PRIMARY-paste or plain-click-only behavior
 // instead of the contract.
-import { blockRef, node } from "../document";
-import { resolvePageTarget, type PaneRouter } from "./router";
+import { blockRef, node, pageByName } from "../document";
+import { pageTargetFromFeedPage, resolvePageTarget, type PaneRouter } from "./router";
 import type { PageTarget, Route } from "../routeTypes";
 import { focusedRouter, openRouteInOtherPane } from "./panes";
 import { openBlockInSidebar, openPageInSidebar } from "../ui";
@@ -103,7 +103,7 @@ function open(target: OpenTarget | ViewRoute | string, where: Where = "here", op
   const t = typeof target === "string" ? loadedBlock(target) : target;
   if (!t) return;
   // An explicit `path: undefined` passes through: the sidebar merge reads it as "unpin the old file".
-  const at = "path" in t ? { path: t.path } : {};
+  const at = { ...("path" in t ? { path: t.path } : {}), ...(t.day === undefined ? {} : { day: t.day, proposed: t.proposed }) };
   if (!t.block) {
     const page = { name: t.name, pageKind: t.pageKind, ...at };
     if (where === "here" && opts.inPlace) router().openPageTarget(page, { inPlace: true });
@@ -126,6 +126,8 @@ function open(target: OpenTarget | ViewRoute | string, where: Where = "here", op
 function loadedBlock(id: string): OpenTarget | null {
   if (!node(id)) return null;
   const ref = blockRef(id);
+  const page = pageByName(ref.page);
+  if (page?.day !== undefined) return { ...pageTargetFromFeedPage(page), block: ref.uuid };
   return { name: ref.page, pageKind: ref.pageKind, block: ref.uuid, ...(ref.path ? { path: ref.path } : {}) };
 }
 

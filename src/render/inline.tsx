@@ -16,6 +16,7 @@ import { For, Show, createEffect, createRenderEffect, createMemo, createResource
 import { Dynamic } from "solid-js/web";
 import { assetRelPath, extOf, mediaKind } from "../media";
 import { linkAuxClick, linkMouseDown, open, whereOf } from "../navigation";
+import { openJournalDay } from "../journalsNavigation";
 import { PaneContext } from "../paneContext";
 import { editOccurrence, occurrenceEditable, removeOccurrence, createShownOccurrence, useOccurrenceOwner } from "../refOccurrence";
 import { openPageContextMenu, openBlockRefContextMenu, openLightbox, setAudioPlayer } from "../ui";
@@ -62,7 +63,7 @@ import { isMobilePlatform } from "../nativeChrome";
 import { touchPrimary } from "../inputCapability";
 import { blockRefTarget, resolveBlockBatched } from "../resolveBatch";
 import { SourceTaskCheckbox } from "../components/SourceTaskCheckbox";
-import { blockRef, setRaw, flushPage, formatForPage, formatForBlock, isBlockRefUuid, node as docNode, pageHeaderProperties } from "../document";
+import { blockRef, setRaw, flushPage, formatForPage, formatForBlock, isBlockRefUuid, node as docNode, pageFromJournalDay, pageHeaderProperties } from "../document";
 import { builtin_macro } from "./wasm/lsdoc_wasm.js";
 import { QueryMacro, EmbedMacro, VideoMacro, TweetMacro, YoutubeTimestamp, ClozeMacro, ZoteroMacro } from "../components/Macro";
 import { NamespaceMacro } from "../components/Namespace";
@@ -278,7 +279,7 @@ const PEEK_BLOCK_CAP = 50;
 
 // A `[[page]]` / `#tag` anchor — shared by page_ref links, bare refs, and #tags.
 // `file`: carry the physical claimant path for the alias group's Related pages row (R13-C4).
-export function PageRef(props: { name: string; alias?: JSX.Element; tag?: boolean; blockId?: string; spanAttrs?: SpanDomAttrs; file?: boolean }): JSX.Element {
+export function PageRef(props: { name: string; alias?: JSX.Element; tag?: boolean; blockId?: string; spanAttrs?: SpanDomAttrs; file?: boolean; day?: number }): JSX.Element {
   const pane = useContext(PaneContext);
   const insidePeek = useContext(PeekContext);
   let anchorEl: HTMLAnchorElement | undefined;
@@ -298,7 +299,7 @@ export function PageRef(props: { name: string; alias?: JSX.Element; tag?: boolea
   // link signals a blank destination. Tags are exempt: a tag whose page has no
   // file is ordinary Logseq usage, and dimming them would mark most tags in a
   // normal graph. I-12/I-25: existence comes from the page index only.
-  const missing = () => !props.tag && !isGuidePageName(targetName()) && resolvedTarget(link().name, kind())?.kind === "absent";
+  const missing = () => props.day === undefined && !props.tag && !isGuidePageName(targetName()) && resolvedTarget(link().name, kind())?.kind === "absent";
   const follow = (e: MouseEvent) => {
     if (longPress.consumeClick(e)) {
       e.preventDefault();
@@ -308,7 +309,8 @@ export function PageRef(props: { name: string; alias?: JSX.Element; tag?: boolea
     e.stopPropagation();
     // Shared modified-click contract (navigation/index.ts, GH #283/#438); a guide link's Shift opens here.
     const where = whereOf(e);
-    open(target(), where === "sidebar" && isGuidePageName(targetName()) ? "here" : where, { source: pane?.paneId });
+    if (props.day !== undefined) void openJournalDay(props.day, where, pane?.router);
+    else open(target(), where === "sidebar" && isGuidePageName(targetName()) ? "here" : where, { source: pane?.paneId });
   };
 
   // Hover peek (GH #40): after a short dwell, fetch the target page and show its
@@ -331,6 +333,10 @@ export function PageRef(props: { name: string; alias?: JSX.Element; tag?: boolea
       ...new Set([pageChangeKey(targetName()), pageChangeKey(previewPage() ?? targetName())]),
     ])}` : null),
     async () => {
+      if (props.day !== undefined) {
+        const answer = await readOwned(graphOwner(() => peek.open()), backend().journalDay(props.day));
+        return answer.kind === "current" ? pageFromJournalDay(answer.value) : null;
+      }
       const result = await readOwned(graphOwner(), backend().getPage(link().name, kind()));
       if (result.kind === "stale") return null;
       setPreviewPage(result.value?.name);
@@ -362,14 +368,25 @@ export function PageRef(props: { name: string; alias?: JSX.Element; tag?: boolea
         onPointerCancel={longPress.onPointerCancel}
         onAuxClick={(e) => {
           if (e.button === 1) e.stopPropagation();
-          linkAuxClick(e, () => open(target(), "background"));
+          linkAuxClick(e, () => {
+            if (props.day !== undefined) void openJournalDay(props.day, "background", pane?.router);
+            else open(target(), "background");
+          });
         }}
         onContextMenu={(e) => {
           if (!shouldOpenTextContextMenu(e)) return;
           e.preventDefault();
           e.stopPropagation();
           if (touchPrimary() && isLongPressContextMenu(e) && peek.hold()) return;
-          if (!isGuidePageName(targetName())) openPageContextMenu(e.clientX, e.clientY, targetName());
+          const { clientX: x, clientY: y } = e;
+          const day = props.day;
+          if (day !== undefined) {
+            void readOwned(graphOwner(() => anchorEl?.isConnected === true), backend().journalDay(day)).then(answer => {
+              if (answer.kind === "stale") return;
+              const page = pageFromJournalDay(answer.value);
+              if (page) openPageContextMenu(x, y, { name: page.name, pageKind: page.kind, day, path: page.id, proposed: answer.value.journal.proposed });
+            }).catch(error => reportLinkOpenFailure(props.name, error));
+          } else if (!isGuidePageName(targetName())) openPageContextMenu(x, y, targetName());
         }}
       >
         <Show when={icon()}>
@@ -391,6 +408,8 @@ export function PageRef(props: { name: string; alias?: JSX.Element; tag?: boolea
           page={preview()!.name}
           path={preview()!.id}
           pageKind={preview()!.kind}
+          day={props.day}
+          proposed={preview()!.proposed}
           properties={pageHeaderProperties(preview()!)}
           format={preview()!.format}
           truncatedCount={() => capped().truncated}

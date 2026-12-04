@@ -164,7 +164,12 @@ it("the browser core's read wires match the pinned desktop answers", () => {
         const now = new Date();
         const as_of_day = now.getFullYear() * 10000 + (now.getMonth() + 1) * 100 + now.getDate();
         const feed = JSON.parse(expected);
-        expect.soft(answer, name).toBe(JSON.stringify({ ...feed, pages: feed.pages.map(viewPage), as_of_day }));
+        const { today, ...window } = JSON.parse(answer);
+        if (name === "journal_feed_page") expect.soft(today).toMatchObject({
+          day: as_of_day, proposed: true, blocks: [],
+        });
+        else expect.soft(today).toBeUndefined();
+        expect.soft(JSON.stringify(window), name).toBe(JSON.stringify({ ...feed, pages: feed.pages.map(viewPage), as_of_day }));
       } else {
         expect.soft(answer, name).toBe(expected);
       }
@@ -244,9 +249,10 @@ it("the browser opens on the desktop cursor's day when two journal titles match"
     ["pages/2000-01-02.md", "- Jan 2\n"],
   ]);
   try {
-    const first = graph.journal_feed_page_json(10, null, true, null);
-    expect(first).toBe(graph.journal_feed_page_json(10, 20000103n, true, null));
-    expect(JSON.parse(first).pages).toMatchObject([
+    const { today, ...first } = JSON.parse(graph.journal_feed_page_json(10, null, true, null));
+    expect(today).toMatchObject({ day: first.as_of_day, proposed: true, blocks: [] });
+    expect(JSON.stringify(first)).toBe(graph.journal_feed_page_json(10, 20000103n, true, null));
+    expect(first.pages).toMatchObject([
       { id: "pages/2000-01-01.md", blocks: [{ raw: "Jan 1" }] },
     ]);
   } finally {

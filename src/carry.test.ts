@@ -1,12 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 import { backend } from "./backend";
 import { carryDay } from "./carry";
-import { journalTitle } from "./journal";
+import { journalTitle, localDayKey } from "./journal";
 import { ensurePageLoaded, pageByName, resetStore, setRaw } from "./document";
 import { initParser } from "./render/parse";
 import { loadSingle } from "./document/workingSet";
 import { doc } from "./document/model";
-import type { PageRead } from "./types";
+import type { JournalDayAnswer, PageRead } from "./types";
+import { loadedPageByPath } from "./document/model";
 import { setToasts, toasts } from "./toasts";
 import { flushAll } from "./document/host/wiring";
 import { bindTestHost } from "./document/host/wiring.test.support";
@@ -31,34 +32,41 @@ function diskOf(files: Record<string, PageDto>) {
   };
 }
 
+function dayRead(day: number, page: PageRead | null, proposed = false): JournalDayAnswer {
+  return { page: page && { ...page, day }, journal: { day, proposed, unreadable: null } };
+}
+
 describe("carry binding", () => {
   it("reports a source-day read failure through the carry action", async () => {
     resetStore();
     setToasts([]);
     loadSingle({ name: journalTitle(new Date()), kind: "journal", title: "Today", pre_block: null, blocks: [] });
     // Today's own read (the carry destination check) succeeds; only the source day fails.
-    const read = vi.spyOn(backend(), "getPage").mockImplementation(async (name) => {
-      if (name === journalTitle(new Date())) return null;
+    const read = vi.spyOn(backend(), "journalDay").mockImplementation(async day => {
+      if (day === localDayKey()) {
+        const name = journalTitle(new Date());
+        return dayRead(day, { name, title: name, id: "journals/today.md", kind: "journal", pre_block: null, blocks: [], rev: null }, true);
+      }
       throw new Error("source unreadable");
     });
-    await expect(carryDay("Sep 25th, 2026")).resolves.toBeUndefined();
+    await expect(carryDay(20260925)).resolves.toBeUndefined();
     expect(toasts().some((toast) => toast.kind === "error" && toast.message.includes("source unreadable"))).toBe(true);
     read.mockRestore();
   });
   it("does not load or write an old day when today's read finishes after a graph switch (I-20)", async () => {
     resetStore();
-    let finish!: (page: PageRead | null) => void;
-    const read = vi.spyOn(backend(), "getPage").mockImplementationOnce(() =>
+    let finish!: (answer: JournalDayAnswer) => void;
+    const read = vi.spyOn(backend(), "journalDay").mockImplementationOnce(() =>
       new Promise((resolve) => { finish = resolve; })
     );
-    const carrying = carryDay("2026-09-25");
-    await vi.waitFor(() => expect(read).toHaveBeenCalledWith(journalTitle(new Date()), "journal"));
+    const carrying = carryDay(20260925);
+    await vi.waitFor(() => expect(read).toHaveBeenCalledWith(localDayKey()));
     resetStore();
     loadSingle({ name: "New graph", kind: "page", title: "New graph", pre_block: null, blocks: [] });
     // The new graph's window is bound, so any write the old carry started would reach the host.
     await bindTestHost();
     const writes = spyPageWrites();
-    finish({ name: journalTitle(new Date()), kind: "journal", title: "Today", id: "journals/old.md", pre_block: null, blocks: [] });
+    finish(dayRead(localDayKey(), { name: journalTitle(new Date()), kind: "journal", title: "Today", id: "journals/old.md", pre_block: null, blocks: [] }));
     await carrying;
     expect(doc.feed).toEqual(["New graph"]);
     expect(pageByName(journalTitle(new Date()))).toBeUndefined();
@@ -73,7 +81,7 @@ describe("carry binding", () => {
   // tasks into that file with a success toast while the canonical journal the
   // feed shows for today never received them. With unsaved input in it, carry
   // refuses (replacing it would discard that input).
-  it("refuses to carry while a second file holding today's name has unsaved input, and says so", async () => {
+  it("carries into the selected day while a same-title draft saves to its own file", async () => {
     await initParser();
     resetStore();
     setToasts([]);
@@ -91,16 +99,16 @@ describe("carry binding", () => {
     ensurePageLoaded(sourceDto);
     installDiskHost(await bindTestHost(), disk);
     setRaw(pageByName(today)!.roots[0], "stray edited");
-    vi.spyOn(backend(), "getPage").mockImplementation(async (name) => (name === today ? structuredClone(canonical) : null) as never);
+    vi.spyOn(backend(), "journalDay").mockImplementation(async day => dayRead(day, day === localDayKey() ? canonical : sourceDto));
 
-    await carryDay(source);
+    await carryDay(localDayKey(y));
     expect(await flushAll()).toBe(true);
 
     // The unsaved input itself is written, to its own file; the tasks reach no file.
     expect(writes.some(([path, dto]) => path === `pages/${today}.md` && JSON.stringify(dto).includes("stray edited"))).toBe(true);
-    expect(JSON.stringify(writes)).not.toContain("TODO carry me");
-    expect(pageByName(source)!.roots.map((id) => doc.byId[id].raw)).toEqual(["TODO carry me"]);
-    expect(toasts().some((toast) => toast.kind === "error" && toast.message.includes(`pages/${today}.md`))).toBe(true);
+    expect(writes.some(([path, dto]) => path === canonical.id && JSON.stringify(dto).includes("TODO carry me"))).toBe(true);
+    expect(pageByName(source)!.roots.map((id) => doc.byId[id].raw)).not.toContain("TODO carry me");
+    expect(toasts().some((toast) => toast.kind === "error")).toBe(false);
     expect(pageByName(today)!.id).toBe(`pages/${today}.md`);
     expect(pageByName(today)!.roots.map((id) => doc.byId[id].raw)).toEqual(["stray edited"]);
     vi.restoreAllMocks();
@@ -127,17 +135,17 @@ describe("carry binding", () => {
     loadSingle(stray);
     ensurePageLoaded(sourceDto);
     installDiskHost(await bindTestHost(), disk);
-    vi.spyOn(backend(), "getPage").mockImplementation(async (name) => (name === today ? structuredClone(canonical) : null) as never);
+    vi.spyOn(backend(), "journalDay").mockImplementation(async day => dayRead(day, day === localDayKey() ? canonical : sourceDto));
     vi.spyOn(backend(), "journalFeedPage").mockResolvedValue({ pages: [], next_before_day: null, done: true, as_of_day: 0 } as never);
 
-    await carryDay(source);
+    await carryDay(localDayKey(y));
     expect(await flushAll()).toBe(true);
     const written = (path: string) => writes.filter(([at]) => at === path).map(([, dto]) => dto);
     expect(written("journals/canonical.md").some((dto) => JSON.stringify(dto).includes("TODO carry me"))).toBe(true);
     expect(JSON.stringify(written(`pages/${today}.md`))).not.toContain("TODO carry me");
     // The source file no longer holds the carried task.
     expect(JSON.stringify(written("journals/source.md").at(-1))).not.toContain("TODO carry me");
-    const todayRaws = pageByName(today)!.roots.map((id) => doc.byId[id].raw);
+    const todayRaws = loadedPageByPath(canonical.id)!.roots.map((id) => doc.byId[id].raw);
     expect(todayRaws.filter((raw) => raw.includes("TODO carry me"))).toHaveLength(1);
     expect(todayRaws).toContain("morning");
     vi.restoreAllMocks();

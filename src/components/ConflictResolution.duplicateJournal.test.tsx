@@ -24,6 +24,7 @@ import { ConflictOverview } from "./ConflictOverview";
 import type { PaneRouter } from "../navigation/router";
 import { resetStore } from "../document";
 import { resolutionPublication } from "./ownPublication.test.support";
+import { current as currentRouter } from "../navigation";
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 const settle = async () => { for (let i = 0; i < 6; i++) await tick(); };
@@ -90,6 +91,24 @@ afterEach(() => {
 });
 
 describe("a duplicate journal day resolves at the page (master 9dc54e4a7)", () => {
+  it("opens the selected file of a day whose title is shared by another day", async () => {
+    const title = "2026-11", earlier = "journals/2026_11_03.md";
+    const keeper = "journals/2026_11_09.md", alternate = "pages/2026-11-09.md";
+    vi.mocked(backend().listJournalConflicts).mockResolvedValue([
+      { title, day: 20261103, files: [{ ...inventory[0].files[0], path: earlier }] },
+      { title, day: 20261109, files: [
+        { ...inventory[0].files[0], path: keeper },
+        { ...inventory[0].files[1], path: alternate },
+      ] },
+    ]);
+    vi.spyOn(backend(), "duplicateJournalDiff").mockResolvedValue(disjoint);
+    const { host, dispose } = mount({ ...day, page_name: title, page_path: keeper });
+    try {
+      await vi.waitFor(() => expect(host.querySelector(`[data-journal-conflict="${alternate}"]`)).not.toBeNull());
+      button(host.querySelector(`[data-journal-conflict="${alternate}"]`)!, "Open").click();
+      expect(currentRouter().route()).toMatchObject({ name: title, day: 20261109, path: alternate });
+    } finally { dispose(); }
+  });
   it("names both files as the sides and offers row choices: Merge is implicit", async () => {
     const diffCall = vi.spyOn(backend(), "duplicateJournalDiff").mockResolvedValue(disjoint);
     const sync = vi.spyOn(backend(), "syncConflictDiff");

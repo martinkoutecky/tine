@@ -864,6 +864,8 @@ describe("BlockMenu — convert an outline into a grid (Show children as →)", 
     setDoc("pages", 0, "name", "2000-01-01");
     setDoc("pages", 0, "title", "2000-01-01");
     setDoc("pages", 0, "kind", "journal");
+    setDoc("pages", 0, "id", "journals/2000_01_01.md");
+    setDoc("pages", 0, "day", 20000101);
     openPageContextMenu(10, 10, "2000-01-01", "journal", true);
     expect(ids()).toEqual([
       "open", "open-sidebar", "open-new-tab", "favorite-toggle", "comment-visibility",

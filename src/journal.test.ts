@@ -11,10 +11,17 @@ import {
   localDayKey,
   localDateFromDayKey,
   localDayRolloverDelay,
+  shiftJournalDay,
   type JournalDateParts,
 } from "./journal";
 
 const isJournalTitle = (name: string): boolean => parseJournalTitle(name) !== null;
+
+it("shifts ordinals across a skipped local date and month boundary", () => {
+  expect(shiftJournalDay(19930820, 1)).toBe(19930821);
+  expect(shiftJournalDay(19930821, 1)).toBe(19930822);
+  expect(shiftJournalDay(20260301, -1)).toBe(20260228);
+});
 
 it("inverts a valid journal day key in years below 100", () => {
   const day = localDateFromDayKey(10102);

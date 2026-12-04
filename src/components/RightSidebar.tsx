@@ -24,6 +24,8 @@ import { pageIcon } from "../pageIconBatch";
 import { PageIcon } from "./PageIcon";
 import { backend } from "../backend";
 import { admitRead, ensurePageLoaded, pageByName, pageAliasNames, pageLoadRefusalMessage, resolveBlockRef, settleBlockRef, whenPageReplaceable, formatForBlock, blockRef, blockPositionRef, node as docNode } from "../document";
+import { journalWorkingPage, loadedPageByPath } from "../document";
+import { readJournalTarget } from "../journalsNavigation";
 import type { PageTarget } from "../routeTypes";
 import { obsoleteJournalName, pageForMissingTarget } from "./pageLoadRecovery";
 import { Block, OutlineScopeContext, SurfaceContext } from "./Block";
@@ -247,16 +249,20 @@ function useEnsurePage(
   path: () => string | undefined,
   enabled: () => boolean,
   followInventory = false,
+  journalTarget?: () => PageTarget,
 ) {
   const uid = createUniqueId();
   const [loadError, setLoadError] = createSignal<string | null>(null);
   const [retry, setRetry] = createSignal(0);
-  const target = (): PageTarget => ({ name: name(), pageKind: kind(), path: path() });
+  const target = (): PageTarget => journalTarget?.() ?? { name: name(), pageKind: kind(), path: path() };
+  const loadedFor = (selection: PageTarget) => selection.day !== undefined && selection.path
+    ? loadedPageByPath(selection.path) : pageByName(selection.name);
   const obsoletePlaceholder = (target: PageTarget, loaded: NonNullable<ReturnType<typeof pageByName>>) =>
     !loaded.id && obsoleteJournalName(target);
   const page = () => {
     const selection = target();
-    const loaded = pageByName(selection.name);
+    const loaded = loadedFor(selection);
+    if (selection.day !== undefined) return pageTargetMatchesLoaded(selection, loaded) ? loaded : undefined;
     if (!loaded || obsoletePlaceholder(selection, loaded)) return;
     if (followInventory) return pageTargetMatchesLoaded(selection, loaded) ? loaded : undefined;
     if (selection.path && loaded.id !== selection.path) return;
@@ -272,17 +278,21 @@ function useEnsurePage(
     const { name: n, pageKind: k, path: p } = selection;
     // Sample the slot on each ownership change. Slot displacement alone must
     // only update the body, or two expanded cards can load over each other.
-    const loaded = untrack(() => pageByName(n));
+    const loaded = untrack(() => loadedFor(selection));
     const matches = () => pageTargetMatchesLoaded(selection, loaded) && loaded && !obsoletePlaceholder(selection, loaded);
     if (n && !(followInventory && !p ? matches() : untrack(matches))) {
       let active = true;
       let stopWaiting: (() => void) | undefined;
       onCleanup(() => { active = false; stopWaiting?.(); });
-      void admitRead(graphOwner(() => active && epoch === graphEpoch()), () => p ? backend().getPageByPath(p) : backend().getPage(n, k), dto => [n, ...(dto ? [dto.name] : [])], (dto) => {
+      const owner = graphOwner(() => active && epoch === graphEpoch());
+      void admitRead(owner, () => selection.day !== undefined ? readJournalTarget(selection, owner)
+        : p ? backend().getPageByPath(p) : backend().getPage(n, k), dto => selection.day !== undefined && dto
+          ? [journalWorkingPage(dto).name] : [n, ...(dto ? [dto.name] : [])], (dto) => {
           // Drop a load that resolved after a graph switch — otherwise it would
           // insert an old-graph page into the new graph's working set.
           if (!active || epoch !== graphEpoch()) return;
-          const pageDto = dto ?? pageForMissingTarget(selection);
+          if (selection.day !== undefined && !dto) throw new Error("Journal day is unavailable.");
+          const pageDto = selection.day !== undefined && dto ? journalWorkingPage(dto) : dto ?? pageForMissingTarget(selection);
           if (pageDto) {
             // Alias-map warmup usually canonicalizes before the item is created.
             // A restored/early mixed-case item can race it; adopt the backend's
@@ -417,7 +427,7 @@ function ItemActions(props: { index: number; surfaceKey: string; page?: { name: 
 }
 
 function PageItem(props: {
-  item: { name: string; pageKind: "journal" | "page"; path?: string };
+  item: PageTarget;
   surfaceKey: string;
   collapsed: boolean;
   onToggle: (control: HTMLButtonElement) => void;
@@ -430,6 +440,7 @@ function PageItem(props: {
     () => props.item.path,
     () => !props.collapsed,
     true,
+    () => props.item,
   );
   const bodyId = `rs-item-body-${createUniqueId()}`;
   return (

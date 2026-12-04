@@ -33,6 +33,7 @@ function host(refuse = false, hold = false) {
       get retired() { return retired; },
       read: () => Promise.reject(new Error("no reads")),
       page: (path) => use(() => ({ page: files.get(path) ?? null, version: version(path) })),
+      journalDay: day => use(() => ({ page: null, journal: { day, proposed: false, unreadable: null } })),
       resolve: () => use(() => state.resolved),
       submit: (key, dto) => use(() => {
         submits.push([session, version(key)]);

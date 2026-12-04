@@ -35,18 +35,23 @@ export interface BlockTarget extends PageTarget {
 
 export function pageTargetFromRoute(route: Route): PageTarget | null {
   return route.kind === "page"
-    ? { name: route.name, pageKind: route.pageKind, ...(route.path ? { path: route.path } : {}) }
+    ? { name: route.name, pageKind: route.pageKind, ...(route.path ? { path: route.path } : {}),
+      ...(route.day === undefined ? {} : { day: route.day, proposed: route.proposed }) }
     : null;
 }
 
-export function pageTargetFromFeedPage(page: { name: string; kind: PageKind; id?: string }): PageTarget {
-  return { name: page.name, pageKind: page.kind, ...(page.id ? { path: page.id } : {}) };
+export function pageTargetFromFeedPage(page: { name: string; fileName?: string; kind: PageKind; id?: string; day?: number; proposalPath?: string }): PageTarget {
+  const path = page.id ?? page.proposalPath;
+  return { name: page.fileName ?? page.name, pageKind: page.kind, ...(path ? { path } : {}),
+    ...(page.day === undefined ? {} : { day: page.day, proposed: page.id === undefined }) };
 }
 
 export function pageTargetMatchesLoaded(
   target: PageTarget,
-  page: { name: string; kind: PageKind; id?: string } | null | undefined,
+  page: { name: string; kind: PageKind; id?: string; day?: number; proposalPath?: string } | null | undefined,
 ): boolean {
+  if (target.day !== undefined) return !!page && target.path !== undefined && (page.id === target.path ||
+    (target.proposed === true && page.proposalPath === target.path && page.day === target.day));
   // Named readers follow inventory ownership even while the slot is empty.
   const path = target.path ?? ownerPath(resolvedTarget(target.name, target.pageKind));
   return !!page && page.name === target.name && page.kind === target.pageKind
@@ -204,6 +209,7 @@ export function sameRoute(a: Route, b: Route): boolean {
   const bb = b as typeof a;
   return (
     a.name === bb.name && a.pageKind === bb.pageKind && a.block === bb.block && a.path === bb.path
+    && a.day === bb.day && a.proposed === bb.proposed
   );
 }
 
@@ -212,8 +218,11 @@ export function sameRoute(a: Route, b: Route): boolean {
  * Ask the shared inventory; never equate a same-name stray with its owner. */
 function sameNavigationRoute(a: Route, b: Route): boolean {
   if (sameRoute(a, b)) return true;
-  if (a.kind !== "page" || b.kind !== "page" || a.pageKind !== b.pageKind
-    || a.block !== b.block || a.blockPos !== b.blockPos) return false;
+  if (a.kind !== "page" || b.kind !== "page" || a.block !== b.block || a.blockPos !== b.blockPos) return false;
+  if ((a.day !== undefined || b.day !== undefined) && a.path && b.path) {
+    return a.path === b.path && (!(a.proposed || b.proposed) || a.day === b.day);
+  }
+  if (a.pageKind !== b.pageKind) return false;
   const physicalPath = (r: typeof a): string | undefined => {
     if (r.path) return r.path;
     return ownerPath(resolvedTarget(r.name, r.pageKind));
@@ -578,8 +587,9 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
   }
 
   function openPageTarget(target: PageTarget, opts: { inPlace?: boolean } = {}) {
-    const { name, pageKind, path } = resolvePageTarget(target);
-    navigate({ kind: "page", name, pageKind, ...(path ? { path } : {}) }, { sticky: !opts.inPlace });
+    const { name, pageKind, path, day, proposed } = resolvePageTarget(target);
+    navigate({ kind: "page", name, pageKind, ...(path ? { path } : {}), ...(day === undefined ? {} : { day, proposed }) },
+      { sticky: !opts.inPlace });
   }
 
   function openRoute(r: Exclude<Route, { kind: "page" | "invalid" }>, opts: { inPlace?: boolean } = {}) {
@@ -694,7 +704,7 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
    *  an `id::` only when a reference is created, so an ID-less block is named by its runtime key here and by its
    *  position path in the saved session (blockPositionRef, GH #623). */
   function zoomToBlock(target: BlockTarget) {
-    navigate({ kind: "page", name: target.name, pageKind: target.pageKind, block: target.block, ...(target.path ? { path: target.path } : {}) });
+    navigate({ kind: "page", ...target });
   }
 
   /** Open a page and scroll the given block into view (block search results jump

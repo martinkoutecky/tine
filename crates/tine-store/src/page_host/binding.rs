@@ -993,11 +993,34 @@ impl PageHost {
         page: &PageId,
         name: &str,
     ) -> Result<Opened, PageRefusal> {
+        self.open_file(session, id, page, name, None)
+    }
+
+    /// Open an admitted physical file, or revalidate a day proposal under the
+    /// same writer that establishes host custody of its vacant path.
+    pub fn open_journal_proposal(
+        &self,
+        session: u64,
+        id: u64,
+        page: &PageId,
+        day: crate::Day,
+    ) -> Result<Opened, PageRefusal> {
+        self.open_file(session, id, page, "", Some(day))
+    }
+
+    fn open_file(
+        &self,
+        session: u64,
+        id: u64,
+        page: &PageId,
+        name: &str,
+        proposal: Option<crate::Day>,
+    ) -> Result<Opened, PageRefusal> {
         // A host that ended admits nothing.
         let Some((key, spelling, held, baseline_entry)) = self.try_identify(page) else {
             return Err(PageRefusal::NotAdmitted);
         };
-        if !held {
+        if !held && proposal.is_none() {
             self.store
                 .page_plan(None)
                 .page_open_checks(&spelling.file(), name)?;
@@ -1016,6 +1039,18 @@ impl PageHost {
             .driver
             .shared
             .admission_writer(&self.store.writer, move |state| {
+                if let Some(day) = proposal {
+                    if !store
+                        .journal_proposal_is_current(day, &spelling)
+                        .map_err(|error| PageRefusal::Failed {
+                            message: crate::io_error::store_error(error).to_string(),
+                        })?
+                    {
+                        return Err(PageRefusal::Failed {
+                            message: "Journal destination changed before editing.".into(),
+                        });
+                    }
+                }
                 store.watch.hold_current(held.clone());
                 let admitted = admit(state, session, request, vec![]);
                 if admitted.is_err() && !state.book.owned().contains(&held) {

@@ -6,7 +6,7 @@ import { backend } from "../backend";
 import { initParser } from "../render/parse";
 import { resetStore, flushAll, appendFeed, pageByName, extendFeedForScroll, feedNames } from "../document";
 import { resetTabsToJournals } from "../navigation/router";
-import { currentDayKey, journalTitle } from "../journal";
+import { currentDayKey, journalTitle, localDayKey } from "../journal";
 import { resetReferenceSectionState } from "../referenceSectionState";
 import { setGraphMeta, bumpDataRev } from "../graphSession";
 import { startEditing, endEdit } from "../editorController";
@@ -92,11 +92,11 @@ it("GF4: bodies render while references load, then late days preserve the focuse
 });
 
 it("GF4: completion covers days appended during loading, then retires with its route", async () => {
-  const makeDay = (name: string): PageRead => ({ id: `journals/${name}.md`, name, title: name, kind: "journal", pre_block: null, blocks: [] });
-  const current = makeDay(journalTitle(new Date()));
-  const old = makeDay("Jan 3rd, 2000");
-  const older = makeDay("Jan 1st, 2000");
-  const late = makeDay("Jan 2nd, 2000");
+  const makeDay = (name: string, day?: number): PageRead => ({ id: `journals/${name}.md`, name, title: name, day, kind: "journal", pre_block: null, blocks: [] });
+  const current = makeDay(journalTitle(new Date()), currentDayKey());
+  const old = makeDay("Jan 3rd, 2000", 20000103);
+  const older = makeDay("Jan 1st, 2000", 20000101);
+  const late = makeDay("Jan 2nd, 2000", 20000102);
   const response = (pages: PageRead[], pending = false): JournalFeedPage => ({ pages, references_pending: pending, as_of_day: currentDayKey(), done: true, next_before_day: null });
   const completions: ((value: JournalFeedPage) => void)[] = [];
   const read = vi.spyOn(backend(), "journalFeedPage").mockResolvedValueOnce(response([current, old], true))
@@ -140,10 +140,16 @@ it("GF4: a remaining Journals surface owns the merge when the surface that start
 
 it.each(["before pagination", "after pagination", "between pagination pages"])("GF4: completion %s leaves every referenced day reachable", async order => {
   vi.stubGlobal("IntersectionObserver", class { observe() {} unobserve() {} disconnect() {} });
-  const date = (day: number) => journalTitle(new Date(2000, 0, day));
+  const ordinals = new Map<string, number>();
+  const date = (day: number) => {
+    const instant = new Date(2000, 0, day), name = journalTitle(instant);
+    ordinals.set(name, localDayKey(instant));
+    return name;
+  };
   const today = journalTitle(new Date());
+  ordinals.set(today, currentDayKey());
   const response = (names: string[], cursor: number | null, pending = false): JournalFeedPage => ({
-    pages: names.map(name => ({ id: `journals/${name}.md`, name, title: name, kind: "journal", pre_block: null, blocks: [] })),
+    pages: names.map(name => ({ id: `journals/${name}.md`, name, title: name, day: ordinals.get(name), kind: "journal", pre_block: null, blocks: [] })),
     references_pending: pending, as_of_day: currentDayKey(), next_before_day: cursor, done: cursor === null,
   });
   const completions: ((value: JournalFeedPage) => void)[] = [];
@@ -335,11 +341,15 @@ it("GH #710: fileless mentions render without writes and Upcoming is opt-in, kee
     observe(target: Element) { if (target.classList.contains("journal-linked-references")) this.callback([{ target, isIntersecting: true } as IntersectionObserverEntry], this as unknown as IntersectionObserver); }
     unobserve() {} disconnect() {}
   });
-  const day = (name: string): PageRead => ({ id: `journals/${name}.md`, name, title: name, kind: "journal", pre_block: null, blocks: [], rev: null });
+  const day = (name: string, day: number): PageRead => ({ id: `journals/${name}.md`, name, title: name, day, proposed: true, kind: "journal", pre_block: null, blocks: [], rev: null });
   const today = journalTitle(new Date());
-  const past = day("Jan 3rd, 2000");
-  const future = day("Jan 3rd, 2099");
-  const feed = vi.spyOn(backend(), "journalFeedPage").mockResolvedValue({ pages: [past], upcoming: [future], as_of_day: currentDayKey(), next_before_day: null, done: true } as JournalFeedPage);
+  const todayPage = day(today, currentDayKey());
+  const past = day("Jan 3rd, 2000", 20000103);
+  const future = day("Jan 3rd, 2099", 20990103);
+  const feed = vi.spyOn(backend(), "journalFeedPage").mockResolvedValue({ pages: [past], today: todayPage, upcoming: [future], as_of_day: currentDayKey(), next_before_day: null, done: true } as JournalFeedPage);
+  vi.spyOn(backend(), "journalDay").mockImplementation(async ordinal => ({
+    page: ordinal === future.day ? future : todayPage, journal: { day: ordinal, proposed: true, unreadable: null },
+  }));
   vi.spyOn(backend(), "getBacklinks").mockImplementation(async name => name === today ? [] : [{ page: "Planning", kind: "page", blocks: [{ id: `mention-${name}`, raw: `Remember [[${name}]]`, children: [], collapsed: false }] }]);
   const save = vi.spyOn(backend(), "pageSubmit");
   const locate = vi.spyOn(backend(), "queryRun").mockResolvedValue({ anchor: "page", pages: [] } as never);
@@ -363,16 +373,17 @@ it("GH #710: fileless mentions render without writes and Upcoming is opt-in, kee
     entry.open = true; entry.dispatchEvent(new Event("toggle"));
     await vi.waitFor(() => expect(entry.querySelector(".references-count")?.textContent).toBe("1"));
     expect(entry.querySelector(".ref-collapse.collapsed")).not.toBeNull();
-    expect(entry.querySelector("a")).not.toBeNull();
+    entry.querySelector("a")!.click();
+    await vi.waitFor(() => expect(currentRouter().route()).toMatchObject({ day: future.day, path: future.id, proposed: true }));
     // A direct today route also has the opted-in section, independently of
     // the Journals route's cached feed metadata.
-    currentRouter().openPageTarget({ name: today, pageKind: "journal" });
+    currentRouter().openPageTarget({ name: today, pageKind: "journal", path: todayPage.id, day: todayPage.day, proposed: true });
     await vi.waitFor(() => expect(host.querySelectorAll(".page-section")).toHaveLength(1));
     await vi.waitFor(() => expect(host.querySelector(".journal-upcoming")).not.toBeNull());
     resetTabsToJournals();
     await flushAll();
     expect(save).not.toHaveBeenCalled();
-    feed.mockResolvedValue({ pages: [], upcoming: [], as_of_day: currentDayKey(), next_before_day: null, done: true } as JournalFeedPage);
+    feed.mockResolvedValue({ pages: [], today: todayPage, upcoming: [], as_of_day: currentDayKey(), next_before_day: null, done: true } as JournalFeedPage);
     bumpDataRev();
     await vi.waitFor(() => expect(host.querySelectorAll(".page-section")).toHaveLength(1));
     expect(host.querySelector(".journal-upcoming")).toBeNull();

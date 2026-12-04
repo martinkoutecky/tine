@@ -33,17 +33,19 @@ import { msg } from "./i18n";
  * or three `prepared.json` writes and one append. */
 import { createRoot, createEffect, on } from "solid-js";
 import { backend, isTauri } from "./backend";
-import { bindingOwner, writeOwned } from "./owned";
+import { bindingOwner, readOwned, writeOwned } from "./owned";
 import { clearOnBindingInvalidated } from "./binding";
 import { graphMeta } from "./graphSession";
 import { onAppReturn } from "./windowRealm";
 import { pushToast } from "./toasts";
-import { journalTitle, appNow } from "./journal";
-import { appendToJournalDay, flushPage, formatForPage, pageByName, trackAssetWrite } from "./document";
+import { calendarDayKey, journalTitle, appNow, localDayKey, parseJournalWith } from "./journal";
+import { admitRead, appendToJournalDay, ensurePageLoaded, flushPage, journalWorkingPage, pageByName, pageFromJournalDay, trackAssetWrite } from "./document";
 import { assetFileName, assetMarkdown } from "./media";
 import { asOutlineBlock, captureTime, shapeShare } from "./shareShape";
 import { type BlockTarget, open } from "./navigation";
 import type { NativeShareInbox, ShareInboxItem, SharePrepared } from "./nativeTineLinks";
+import type { PageRead } from "./types";
+import { readJournalTarget } from "./journalsNavigation";
 
 /** The toast the in-app quick capture shows (App.tsx `installQuickCaptureReceiver`). */
 export const CAPTURED_TOAST = msg("share-ingest-captured");
@@ -55,7 +57,7 @@ type Outcome = "done" | "kept" | "elsewhere" | "stale";
 /** This process's appends per item, for the bound graph only (cleared when
  *  the binding goes): the day, the root block ids, and whether the flush
  *  reached disk. */
-const appended = new Map<string, { day: string; ids: string[]; durable: boolean }>();
+const appended = new Map<string, { slot: string; path: string; ids: string[]; durable: boolean }>();
 clearOnBindingInvalidated(() => appended.clear());
 
 /** A process restart forgets `appended` (tests that simulate one). */
@@ -64,8 +66,10 @@ export function resetShareIngestForTests(): void {
 }
 
 /** The item's blocks from this process's append, still in the store on `day`. */
-function stillInStore(entry: { day: string; ids: string[] }): boolean {
-  const roots = pageByName(entry.day)?.roots ?? [];
+function stillInStore(entry: { slot: string; path: string; ids: string[] }): boolean {
+  const page = pageByName(entry.slot);
+  if ((page?.id ?? page?.proposalPath) !== entry.path) return false;
+  const roots = page?.roots ?? [];
   return entry.ids.length > 0 && entry.ids.every((id) => roots.includes(id));
 }
 
@@ -75,10 +79,10 @@ function basename(path: string): string {
 
 /** Import the item's files into the bound graph and shape its block (OG
  * transcription in shareShape.ts). */
-async function shape(item: ShareInboxItem, day: string, live: () => boolean): Promise<{ markdown: string | null; assets: string[] } | "stale"> {
+async function shape(item: ShareInboxItem, day: string, page: PageRead, live: () => boolean): Promise<{ markdown: string | null; assets: string[] } | "stale"> {
   const owner = bindingOwner(live);
-  const format = formatForPage(day);
-  const pagePath = pageByName(day)?.id;
+  const format = page.format ?? "md";
+  const pagePath = page.id;
   const names: string[] = [];
   const links: string[] = [];
   for (const resource of item.resources) {
@@ -111,23 +115,45 @@ async function ingestOne(inbox: NativeShareInbox, item: ShareInboxItem, owner: (
     // Its block reached disk before this record did: flush whatever of that
     // day is still pending here (in its own graph only), then acknowledge.
     // A later edit or removal of the block is the user's (never re-appended).
-    if (prepared.graph === graph) {
-      const flushed = await saveDay(owner, prepared.day);
+    const mine = appended.get(item.id);
+    if (prepared.graph === graph && mine && stillInStore(mine)) {
+      const flushed = await saveDay(owner, mine.slot);
       if (flushed !== "done") return flushed;
     }
     await inbox.commit(item.id);
     return "done";
   }
   if (prepared && prepared.graph !== graph) return "elsewhere";
-  if (!prepared) {
+  const nativeOwner = bindingOwner(owner);
+  let page: PageRead;
+  if (!prepared?.destination || prepared.ordinal === undefined) {
+    const now = appNow();
+    const label = prepared?.day ?? journalTitle(now);
+    const format = graphMeta()?.journal_page_title_format;
+    const parts = prepared && format ? parseJournalWith(label, format) : null;
+    const ordinal = prepared ? parts && calendarDayKey(parts.y, parts.m, parts.d) : localDayKey(now);
+    if (ordinal === null) return "kept";
+    const read = await readOwned(nativeOwner, backend().journalDay(ordinal));
+    if (read.kind === "stale") return "stale";
+    const selected = pageFromJournalDay(read.value);
+    if (!selected || (prepared?.armed && (selected.rev ?? null) !== prepared.armed.before)) return "kept";
+    page = selected;
     // 1. Bind the item to this graph and freeze its day before any graph write.
-    prepared = { graph, day: journalTitle(appNow()), markdown: null, assets: [], armed: null, written: false };
+    prepared = { graph, day: label, markdown: null, assets: [], armed: null, written: false, ...prepared,
+      ordinal, destination: { path: selected.id, proposed: read.value.journal.proposed } };
     await inbox.prepare(item.id, prepared);
     if (!owner()) return "stale";
+  } else {
+    const read = await readOwned(nativeOwner, readJournalTarget({
+      name: prepared.day, pageKind: "journal", day: prepared.ordinal, ...prepared.destination,
+    }, nativeOwner));
+    if (read.kind === "stale") return "stale";
+    if (!read.value) return "kept";
+    page = read.value;
   }
   if (prepared.markdown === null) {
     // 2. Import and shape once; recorded before any append.
-    const shaped = await shape(item, prepared.day, owner);
+    const shaped = await shape(item, prepared.day, page, owner);
     if (shaped === "stale") return "stale";
     // Nothing to write (a template that drops every field): keep the item.
     if (shaped.markdown === null) return "kept";
@@ -139,11 +165,11 @@ async function ingestOne(inbox: NativeShareInbox, item: ShareInboxItem, owner: (
   const markdown = prepared.markdown;
   if (markdown === null) return "kept";
   const mine = appended.get(item.id);
-  if (mine && mine.day === record.day) {
+  if (mine && mine.path === page.id) {
     if (mine.durable) return acknowledge(inbox, item.id, record);
     if (stillInStore(mine)) {
       // The earlier flush failed; these blocks are ours: save them, no copy.
-      const saved = await saveDay(owner, record.day);
+      const saved = await saveDay(owner, mine.slot);
       if (saved !== "done") return saved;
       mine.durable = true;
       return acknowledge(inbox, item.id, record);
@@ -151,9 +177,13 @@ async function ingestOne(inbox: NativeShareInbox, item: ShareInboxItem, owner: (
   }
   appended.delete(item.id);
   // 3. Arm inside the admitted read, then append into exactly the recorded day.
+  const input = journalWorkingPage(page);
+  const admission = await admitRead(nativeOwner, () => Promise.resolve(input), dto => [dto.name], dto => ensurePageLoaded(dto, true));
+  if (admission.kind === "stale") return "stale";
+  if (admission.value) return "kept";
   let armed = record;
-  const entry = { day: record.day, ids: [] as string[], durable: false };
-  const written = await writeOwned(owner, appendToJournalDay(record.day, markdown, async (before) => {
+  const entry = { slot: input.name, path: page.id, ids: [] as string[], durable: false };
+  const written = await writeOwned(owner, appendToJournalDay({ name: entry.slot, file: entry.path }, markdown, async (before) => {
     armed = { ...record, armed: { before } };
     await inbox.prepare(item.id, armed);
     return true;
@@ -166,7 +196,7 @@ async function ingestOne(inbox: NativeShareInbox, item: ShareInboxItem, owner: (
   entry.durable = true;
   await acknowledge(inbox, item.id, armed);
   return reveal && entry.ids.length
-    ? { name: entry.day, pageKind: "journal", block: entry.ids[0], path: pageByName(entry.day)?.id }
+    ? { name: page.name, pageKind: "journal", block: entry.ids[0], path: page.id, day: record.ordinal }
     : "done";
 }
 

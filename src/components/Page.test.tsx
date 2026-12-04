@@ -11,17 +11,17 @@ import { invalidateBinding } from "../binding";
 import { initParser } from "../render/parse";
 import { installExternalChangeUiHandler, pageByName, readPageProperty, resetStore, resolveBlockRef, setRaw, extendFeedForScroll, flushPage, isDirty, undo, redo, moveBlockFeed, moveBlocksRelative, finishPageHeaderEdit, indentBlock } from "../document";
 import { selectedIds, deleteSelection, indentSelection, selectBlock } from "../actions";
-import { installKeybindings } from "../keybindings";
+import { goAdjacentJournal, installKeybindings } from "../keybindings";
 import { setBlockMoving } from "../document/edits/moves";
 import { pageToDto } from "../document/convert";
 import { type FeedPage, type Node as StoreNode } from "../document/model";
 import { doc, setDoc } from "../document/model";
 import { loadSingle, pinPageWhileDrafting, reloadPageIfStillSafe } from "../document/workingSet";
 import { editingId, editingOwner, activeSurface, endEdit, startEditing } from "../editorController";
-import { journalTitle, localDayKey, resyncCurrentDayForTest, setBackendClock, setCurrentDayKeyForTest } from "../journal";
-import type { JournalFeedPage, PageDto, PageRead, RefGroup } from "../types";
+import { journalTitle, localDayKey, parseJournalTitle, resyncCurrentDayForTest, setBackendClock, setCurrentDayKeyForTest } from "../journal";
+import type { JournalDayAnswer, JournalFeedPage, PageDto, PageRead, RefGroup } from "../types";
 import { TagPageTable, TagTableToggle } from "./Page";
-import { PageView, reloadJournalsFeedFromStart, withToday } from "./Page";
+import { PageView, reloadJournalsFeedFromStart } from "./Page";
 import { mainPaneRouter, resetTabsToJournals, tabRoute } from "../navigation/router";
 import { bindTestHost, submittedPages } from "../document/host/wiring.test.support";
 import { isSaving } from "../document/host/wiring";
@@ -36,6 +36,8 @@ import { captureBlockReferenceCount } from "../blockRefCounts";
 import { favorites, isFavorite, seedFavorites } from "../favorites";
 import type { GraphMeta } from "../types";
 import { current as currentRouter, open } from "../navigation";
+import { CalendarJump } from "./CalendarJump";
+import { openJournalDay } from "../journalsNavigation";
 
 beforeAll(async () => {
   await initParser();
@@ -92,10 +94,12 @@ function localDay() {
   return now.getFullYear() * 10_000 + (now.getMonth() + 1) * 100 + now.getDate();
 }
 
-function journalDto(name: string, raw = name): PageDto {
+function journalDto(name: string, raw = name): PageDto & { day?: number } {
+  const date = parseJournalTitle(name);
   return {
     name, kind: "journal", title: name, pre_block: null,
     blocks: [{ id: `${name}-id`, raw, collapsed: false, children: [] }],
+    ...(date ? { day: localDayKey(date) } : {}),
   };
 }
 
@@ -107,7 +111,12 @@ function unpinned(dto: PageDto): PageRead {
 }
 
 function feedResponse(pages: PageDto[], patch: Partial<JournalFeedPage> = {}): JournalFeedPage {
-  return { pages: pages.map(unpinned), next_before_day: null, done: true, as_of_day: localDay(), ...patch };
+  const day = localDay();
+  const name = journalTitle(new Date());
+  const today = pages.some(page => unpinned(page).day === day || page.name === name)
+    ? undefined : { name, title: name, kind: "journal" as const, id: `journals/${day}.md`, day,
+      proposed: true, rev: null, pre_block: null, blocks: [] };
+  return { pages: pages.map(unpinned), today, next_before_day: null, done: true, as_of_day: day, ...patch };
 }
 
 describe("F2 merge hidden rows on routed pages and journals", () => {
@@ -180,6 +189,47 @@ it.each([
 });
 
 describe("Journals feed generation lifecycle", () => {
+  it("keeps distinct day targets when November's journals share a title", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 10, 9, 12));
+    resyncCurrentDayForTest();
+    const makeDay = (day: number, path: string, raw: string): PageRead => ({
+      id: path, day, name: "2026-11", title: "2026-11", kind: "journal", pre_block: null, rev: raw,
+      blocks: [{ id: `block-${day}`, raw, children: [], collapsed: false }],
+    });
+    const earlier = makeDay(20261103, "journals/2026_11_03.md", "November 3 body");
+    const today = makeDay(20261109, "pages/2026_11_09.md", "November 9 body");
+    const yesterday = makeDay(20261108, "journals/2026_11_08.md", "November 8 body");
+    const byDay = new Map([earlier, today, yesterday].map(page => [page.day, page]));
+    const feed = vi.spyOn(backend(), "journalFeedPage").mockResolvedValue(feedResponse([today, earlier], { today: undefined }));
+    vi.spyOn(backend(), "journalDay").mockImplementation(async day => ({
+      page: byDay.get(day) ?? null, journal: { day, proposed: false, unreadable: null },
+    }));
+    vi.spyOn(backend(), "journalContentDays").mockResolvedValue([20261103, 20261109]);
+    const mounted = mount(() => <><CalendarJump /><PageView /></>);
+    try {
+      await vi.waitFor(() => expect(mounted.root.querySelectorAll("h1.journal-title")).toHaveLength(2));
+      const todayRow = mounted.root.querySelector(".journal-today")?.closest(".page-section");
+      expect(todayRow?.textContent).toContain("November 9 body");
+      expect(todayRow?.textContent).not.toContain("November 3 body");
+      const updated = makeDay(20261103, earlier.id, "November 3 after reload");
+      feed.mockResolvedValue(feedResponse([today, updated], { today: undefined }));
+      await reloadJournalsFeedFromStart({ graphEpoch: graphEpoch(), isLive: () => true });
+      await vi.waitFor(() => expect(mounted.root.textContent).toContain("November 3 after reload"));
+
+      await openJournalDay(20261109);
+      expect(currentRouter().route()).toMatchObject({ day: 20261109, path: today.id });
+      goAdjacentJournal(-1);
+      await vi.waitFor(() => expect(currentRouter().route()).toMatchObject({ day: 20261108, path: yesterday.id }));
+      goAdjacentJournal(1);
+      await vi.waitFor(() => expect(currentRouter().route()).toMatchObject({ day: 20261109, path: today.id }));
+
+      mounted.root.querySelector<HTMLButtonElement>("button.icon-btn")!.click();
+      [...mounted.root.querySelectorAll<HTMLButtonElement>("button.dp-cell")].find(button => button.textContent?.trim() === "3")!.click();
+      await vi.waitFor(() => expect(currentRouter().route()).toMatchObject({ day: 20261103, path: earlier.id }));
+    } finally { mounted.dispose(); }
+  });
+
   it("refreshes directly routed Upcoming for day evidence, full and gaps only", async () => {
     bumpGraphEpoch();
     let rev = 0;
@@ -887,30 +937,36 @@ describe("Journals feed generation lifecycle", () => {
     }
   });
 
-  it("keeps a returned real today DTO and only creates a placeholder when absent", () => {
-    const today = journalTitle(new Date());
-    const real = journalDto(today, "real today content");
-    expect(withToday([real])[0]).toBe(real);
-    const missing = withToday([journalDto("older")]);
-    expect(missing[0].name).toBe(today);
-    expect(missing[0].blocks[0].raw).toBe("");
-  });
 });
 
 describe("tag-page table", () => {
-  it("toggles a query-sourced table and adds new rows to today's journal", async () => {
+  it("toggles a query-sourced table and reveals the added row in the journal selected before midnight", async () => {
     // The host read the journal the window shows (the mock graph has no such day).
     openAsLoaded(await bindTestHost());
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 10, 9, 23, 59));
     const todayName = journalTitle(new Date());
+    const tomorrowName = journalTitle(new Date(2026, 10, 10));
+    const todayId = "journals/today.md";
+    const todayDay = localDayKey();
+    const answer: JournalDayAnswer = {
+      page: { ...journalDto(todayName, "existing"), id: todayId, day: todayDay,
+        blocks: [{ id: "existing", raw: "existing", collapsed: false, children: [] }] },
+      journal: { day: todayDay, proposed: false, unreadable: null },
+    };
+    let deliver!: (answer: JournalDayAnswer) => void;
+    const readDay = vi.spyOn(backend(), "journalDay").mockImplementation(() => new Promise(resolve => { deliver = resolve; }));
     setDoc({
       byId: {
         existing: node("existing", "existing", todayName),
+        tomorrow: node("tomorrow", "tomorrow's own note", tomorrowName),
         row: node("row", "TODO Tagged row #Tag\nowner:: Martin", "Source"),
       },
       pages: [
         page("Tag", "page", []),
         page("Source", "page", ["row"]),
-        page(todayName, "journal", ["existing"]),
+        { ...page(todayName, "journal", ["existing"]), id: todayId, day: todayDay },
+        { ...page(tomorrowName, "journal", ["tomorrow"]), id: "journals/tomorrow.md", day: 20261110 },
       ],
       feed: ["Tag"],
       loaded: true,
@@ -964,13 +1020,15 @@ describe("tag-page table", () => {
     expect(root.textContent).toContain("Martin");
 
     (root.querySelector(".sheet-add-row-ghost") as HTMLButtonElement).click();
-    await flushMicrotasks();
-    await flushMicrotasks();
+    await vi.waitFor(() => expect(readDay).toHaveBeenCalledWith(todayDay));
+    vi.setSystemTime(new Date(2026, 10, 10, 0, 1));
+    deliver(answer);
 
-    const today = pageByName(todayName)!;
-    const newId = today.roots[today.roots.length - 1];
+    await vi.waitFor(() => expect(pageByName(todayName)?.roots).toHaveLength(2));
+    const newId = pageByName(todayName)!.roots.at(-1)!;
     expect(doc.byId[newId].raw).toMatch(/^#Tag\s*$/);
     await vi.waitFor(() => expect(editingId()).toBe(newId));
+    expect(pageByName(tomorrowName)?.roots).toEqual(["tomorrow"]);
 
     dispose();
   });

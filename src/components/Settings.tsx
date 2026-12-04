@@ -1275,12 +1275,8 @@ function JournalConflictsPanel(): JSX.Element {
     if (confirmed.kind === "stale" || !confirmed.value) return;
     await writeOwned(owner, reconcile(() => backend().trashJournalFile(name, "delete-page"), msg("settings-ui-moved-to-trash", { name })));
   };
-  const openFileRow = (file: JournalFile, title: string) => {
-    open({ name: title, pageKind: "journal", path: file.path });
-    closeSettings();
-  };
-  const openDay = (title: string) => {
-    open({ name: title, pageKind: "journal" });
+  const openFileRow = (file: JournalFile, title: string, day: number | undefined) => {
+    open({ name: title, pageKind: "journal", path: file.path, day });
     closeSettings();
   };
   return (
@@ -1292,14 +1288,14 @@ function JournalConflictsPanel(): JSX.Element {
           const canonical = c.files.find((f) => f.canonical);
           return (
             <div class="settings-block">
-              <button class="settings-asset-name" onClick={() => openDay(c.title)}>
+              <button class="settings-asset-name" onClick={() => { if (canonical) openFileRow(canonical, c.title, c.day); }}>
                 {c.title} →
               </button>
               <For each={c.files}>
                 {(f) => (
                   <ConflictFileRow
                     file={f}
-                    onOpen={() => openFileRow(f, c.title)}
+                    onOpen={() => openFileRow(f, c.title, c.day)}
                     onMerge={!f.canonical && canonical ? () => void reconcile(
                       (file) => backend().mergeDuplicateJournalDay(canonical.path, f.path, ["insert-blocks", "delete-page"], file),
                       msg("settings-journal-file-merged", { name: f.name, canonical: canonical.name }),

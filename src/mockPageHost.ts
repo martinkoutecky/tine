@@ -1,6 +1,7 @@
 import type { PageMail, PageRefusal, PublishedNeed, PublishedRevision } from "./document";
 import { RetiredGraph, type MockGraph, type MockGraphSession } from "./mockGraph";
 import type { PageDto } from "./types";
+import type { Backend } from "./backendInterface";
 
 /** The graph a mock page host writes: the browser core's memory graph (`mockGraph.ts`). */
 export type PageHostGraph = Pick<MockGraph, "current" | "reset">;
@@ -49,10 +50,14 @@ export function mockPageHost(graph: PageHostGraph, refusal: () => string) {
   const deleted = (ok: boolean) => ok ? "applied" as const : "refused" as const;
   return {
     async pageWindowReloaded() { graph.reset(); return { session: graph.current().session, nextId }; },
-    async pageOpen(_session: number, id: number, page: { name: string; kind: "journal" | "page"; path: string | null }) {
+    async pageOpen(_session: number, id: number, page: Parameters<Backend["pageOpen"]>[2]) {
       admit(id);
       return request(NOT_ADMITTED, async (s) => {
         let path = page.path;
+        if (page.proposalDay !== undefined) {
+          const answer = await s.journalDay(page.proposalDay);
+          if (!answer.journal.proposed || answer.page?.id !== path) return NOT_ADMITTED;
+        }
         if (path === null) {
           const resolved = await s.resolve(page.name, page.kind);
           if (resolved.kind === "alias") return { reason: "alias" as const, owners: resolved.owners };

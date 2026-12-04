@@ -47,6 +47,10 @@ export interface FeedPage {
   guide: boolean;
   /** Concrete file identity returned by the backend; absent until first save. */
   id?: string;
+  day?: number;
+  proposalPath?: string;
+  /** Effective name when the working-set key is reserved for an exact handle. */
+  fileName?: string;
 }
 
 export interface DocState {
@@ -405,7 +409,8 @@ function publishPageIndex(): void {
       record.key ??= pageIdentityKey(page.name);
       names.set(record.key, page.name);
     }
-    if (page.id) paths.set(page.id, page.name);
+    const path = page.id ?? page.proposalPath;
+    if (path) paths.set(path, page.name);
   });
   pagePositions = positions;
   pageNamesByKey = names;
@@ -463,6 +468,12 @@ export function loadedPageByPath(path: string): ReadonlyFeedPage | undefined {
 export function setPageId(name: string, id: string): void {
   const i = pagePositions[`page:${name}`];
   if (i !== undefined) setDoc("pages", i, "id", id);
+}
+
+/** Attach the day handle to the already loaded copy of this exact file. */
+export function setPageDay(name: string, day: number, fileName: string | undefined, proposalPath: string | undefined): void {
+  const i = pagePositions[`page:${name}`];
+  if (i !== undefined) setDoc("pages", i, { day, fileName, proposalPath });
 }
 
 /** Set loaded page `name`'s kind when it holds file `id` and differs. O(1). */

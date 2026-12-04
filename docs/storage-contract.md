@@ -771,12 +771,20 @@ diff, for graph-wide destructive operations, for a one-shot lookup that
 missed in the checkpoint (a cold-start `tine://` link, GH #181) and for every
 command-line answer taken through the CLI's view door (`tine_owner::verbs::whole_graph`;
 `tine journal` does not use it). The public operation
-surface is 67 operations: the methods of `Store`, `Transaction` and `PagePlan` plus every
+surface is 68 operations: the methods of `Store`, `Transaction` and `PagePlan` plus every
 public function taking either. `crates/tine-store/SURFACE.txt` budgets it per
 concept and `crates/tine-store/tests/shallow_ratchet.rs` keeps this count true.
 `InventoryScope::File(PageId)` extends the existing inventory question with
 one file's name in the captured view (O(log P + C) for C name claimants,
 no file reads or new index).
+
+A journal day read selects its indexed physical claimant by ordinal and reads
+only that body. An index miss observes the accepted filename alternatives in
+the configured pages and journals areas. An unreadable claimant retains its
+path and error. The host checks a creation proposal's ordinal and vacancy
+again before taking custody, then uses its ordinary guarded save. An
+unindexed `title::` claimant at another filename can surface as a same-day
+conflict after publication.
 `WholeGraph::template_names()` lists names in the same page/preorder order as
 `templates()`, including duplicates, in O(T + name bytes). Publication derives
 a sparse tree of template-bearing page slots through the core template visitor

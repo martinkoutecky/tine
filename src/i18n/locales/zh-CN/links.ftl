@@ -31,6 +31,7 @@ favorites-block-remove-action = 取消收藏块
 references-linked = 链接引用
 
 journals-upcoming = 即将到来
+journal-selection-unavailable = 所选日期的日记已不可用。
 
 references-unlinked = 未链接引用
 

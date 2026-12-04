@@ -164,8 +164,8 @@ async function applyObservedChange(c: GraphChange, ui: ExternalChangeUi | undefi
     if (c.kind === "journal" && ui?.journalsOpen) {
       // Another file holding today's name keeps it out of the feed (og J1);
       // the restart below retries once that holder is replaceable.
-      const refused = restoreTodayJournalInFeed();
-      if (refused) reportPageLoadRefusal(refused);
+      const refused = await restoreTodayJournalInFeed(owner);
+      if (refused && owner()) reportPageLoadRefusal(refused);
       restartJournalFeed();
     }
     return;
@@ -176,12 +176,18 @@ async function applyObservedChange(c: GraphChange, ui: ExternalChangeUi | undefi
   // nothing that already asked or deferred.
   if (!bypassPolicy && alwaysAskHolds(currentName, null, c)) return;
   if (pageByName(currentName) || ui?.pageOpen(c.name)) {
-    const exact = c.path && loadedName && (own || loadedName !== c.name) ? c.path : null;
+    const exact = c.path && loadedName && (loaded?.day !== undefined || own || loadedName !== c.name) ? c.path : null;
     let disappeared = false;
     const result = await admitRead(owner, () => exact ? backend().getPageByPath(exact) : backend().getPage(c.name, c.kind), dto => [currentName, ...(dto ? [dto.name] : [])], dto => {
       if (own && graphRewriteFrozen()) { deferExternalReload(currentName, c, own, ui); return; }
       if (!dto) { disappeared = !!loaded?.id; return; }
       if (exact && dto.id !== exact) return;
+      if (loaded?.day !== undefined) {
+        if (!reloadPageIfStillSafe(currentName, toLoadablePage({ ...dto, name: currentName, fileName: dto.name, day: dto.day }, currentName))) {
+          deferExternalReload(currentName, c, own, ui);
+        }
+        return;
+      }
       if (exact && dto.name !== currentName && !rekeyPageIdentityByPath(exact, dto.name)) return;
       if (!reloadPageIfStillSafe(dto.name, toLoadablePage(dto, dto.name))) deferExternalReload(currentName, c, own, ui);
     });

@@ -27,6 +27,7 @@ export type BaselineRev = { kind: "file"; rev: string } | { kind: "no-file" } | 
 export interface PageFacts {
   instance: number;
   path: string | null;
+  proposalDay?: number;
   kind: PageKind;
   format: Format;
   rev: BaselineRev;
@@ -891,7 +892,8 @@ export class HostClient {
     page.refusal = null;
     const id = this.nextId++;
     page.phase = { kind: "sending", id, request: "open", editSeq: page.sentSeq, instance: facts?.instance ?? null };
-    void this.host.open(this.session, id, { name: page.name, kind: facts?.kind ?? page.hint ?? "page", path: facts?.path ?? null })
+    void this.host.open(this.session, id, { name: page.name, kind: facts?.kind ?? page.hint ?? "page", path: facts?.path ?? null,
+      ...(facts?.proposalDay === undefined ? {} : { proposalDay: facts.proposalDay }) })
       .then((reply) => {
       if (this.pages.get(page.name) !== page || page.phase.kind !== "sending" || page.phase.id !== id) return;
       if ("reason" in reply) { this.admitted(page, id, reply); return; }

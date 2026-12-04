@@ -601,3 +601,36 @@ fn the_feed_shows_a_day_held_by_a_date_named_pages_file_once() {
         store.close();
     }
 }
+
+#[test]
+fn a_referenced_feed_row_observes_an_alternate_delivered_after_publication() {
+    use tine_base::cost_counters::snapshot;
+
+    let root = tempfile::tempdir().unwrap();
+    for dir in ["journals", "pages", "logseq"] {
+        std::fs::create_dir(root.path().join(dir)).unwrap();
+    }
+    let store = Store::open(root.path(), Default::default()).unwrap().0;
+    store.stop_watcher_for_tests();
+    store.whole_graph().unwrap();
+    let day = Day(20261109);
+    let proposed = store.journal_id(day, false);
+    let before_read = snapshot();
+    let Loaded::Page(before) = load_feed_read(&store, day, &proposed, || Some(day)).unwrap() else {
+        panic!("expected a virtual feed row");
+    };
+    let after_read = snapshot();
+    assert_eq!(before.proposed, Some(true));
+    assert_eq!(after_read.stamps_by_path - before_read.stamps_by_path, 36);
+    assert_eq!(after_read.listing_stamps - before_read.listing_stamps, 0);
+    assert_eq!(after_read.full_reads - before_read.full_reads, 0);
+    let alternate = "pages/2026-11-09.md";
+    std::fs::write(root.path().join(alternate), "- delivered day\n").unwrap();
+    let Loaded::Page(after) = load_feed_read(&store, day, &proposed, || Some(day)).unwrap() else {
+        panic!("expected the delivered journal");
+    };
+    assert_eq!(after.id.as_str(), alternate);
+    assert_eq!(after.day, Some(day.0));
+    assert_eq!(after.proposed, None);
+    assert_eq!(after.doc.blocks[0].raw, "delivered day");
+}

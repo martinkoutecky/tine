@@ -89,6 +89,7 @@ function openSession(files: Map<string, string>, session: number) {
     /** The page at `path` (null: none) and the core's version of the file, read together. */
     page: (path: string) => use(graph => ({ page: JSON.parse(graph.get_page_by_path_json(path)).page as PageRead | null,
       version: Number(graph.version(path)) })),
+    journalDay: (day: number) => use(graph => JSON.parse(graph.get_page_by_path_json("", BigInt(day))) as import("./types").JournalDayAnswer),
     resolve: (name: string, kind: "journal" | "page") =>
       use(graph => JSON.parse(graph.resolve_page_json(name, kind === "journal")) as ResolvedPage),
     /** Submit at the file's current version: its new version, or the desktop host's refusal. */

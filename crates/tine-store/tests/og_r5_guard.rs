@@ -41,7 +41,23 @@ fn move_twin_checks_use_the_published_name_answerer() {
         .split("fn disk_twin(")
         .next()
         .unwrap();
-    assert!(twin.contains("self.store.indexed_claimant(&entry.name, entry.kind, None)"),
+    assert!(
+        twin.contains(
+            "self.check_page_claim(file, None, source, ClaimStage::Transaction { absent })"
+        ),
+        "I-12/I-25: a move uses the shared claim check"
+    );
+    let preflight = include_str!("../src/transaction/preflight.rs");
+    let claim: String = preflight
+        .split("fn check_page_claim(")
+        .nth(1)
+        .unwrap()
+        .split("fn page_save_target(")
+        .next()
+        .unwrap()
+        .split_whitespace()
+        .collect();
+    assert!(claim.contains("_=>self.store.indexed_claimant(&entry.name,entry.kind,None)"),
         "I-12/I-25: a move consults the published identity index; exemplar store/snapshot.rs indexed_claimant");
     let snapshot = include_str!("../src/store/snapshot.rs");
     assert!(

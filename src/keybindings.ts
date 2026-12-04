@@ -8,7 +8,7 @@ import { changeCodeWrapping, codeWrapping } from "./codeDisplay";
 import { openWorkspaceCreation } from "./workspaceCreation";
 import { showWorkspaces } from "./navSettings";
 import { adjustSidebarWidth } from "./sidebarSizing";
-import { openTodayInSidebar } from "./journalsNavigation";
+import { openJournalDay, openTodayInSidebar } from "./journalsNavigation";
 import { openCssEditor, openCssInDefaultApp } from "./cssEditor";
 import { isMobilePlatform } from "./nativeChrome";
 import { openWorkspaceWindow, workspaceWindowsSupported } from "./workspaceWindows";
@@ -39,8 +39,8 @@ import { zoomReset } from "./zoom";
 import { zoomInOnTarget, zoomOutOneLevel } from "./zoomCommands";
 import { activeWindowId, MAIN_WINDOW_ID, onEachWindow, queryAllWindows } from "./windowRealm";
 import { carryDaysBack } from "./carry";
-import { journalTitle, parseJournalTitle, appNow } from "./journal";
-import { undo, redo, pageVisibleOrder, visibleOrder, toggleUndoRedoMode, node as docNode, loadedPage } from "./document";
+import { localDayKey, shiftJournalDay } from "./journal";
+import { undo, redo, pageByName, pageVisibleOrder, visibleOrder, toggleUndoRedoMode, node as docNode, loadedPage, loadedPageByPath } from "./document";
 import { hasSelection, selectionScope, clearSelection, singleSelectedId, selectBlock, paneSurface, installBindings, installDispatch, matchesCommand } from "./actions";
 import { editingId, startEditing } from "./editorController";
 import { openRenderedSelectionInEditor, releaseHeldHandoffKey, swallowHeldHandoffRepeat } from "./editor/renderedSelectionDelete";
@@ -80,10 +80,9 @@ import { bindPluginBlockSnapshot, capturePluginGraphOwner, isPluginGraphOwnerCur
  * the page loader owns any read error. No page is written here. */
 export function goAdjacentJournal(dir: 1 | -1): void {
   const current = currentRouter().route();
-  const anchor = current.kind === "page" && current.pageKind === "journal"
-    ? parseJournalTitle(current.name) ?? appNow()
-    : appNow();
-  open({ name: journalTitle(new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate() + dir)), pageKind: "journal" });
+  const day = current.kind === "page" && current.pageKind === "journal"
+    ? current.day ?? (current.path ? loadedPageByPath(current.path) : pageByName(current.name))?.day : undefined;
+  void openJournalDay(shiftJournalDay(day ?? localDayKey(), dir));
 }
 function pluginFocusedBlock(): OwnedPluginBlockSnapshot | undefined {
   const owner = capturePluginGraphOwner();
