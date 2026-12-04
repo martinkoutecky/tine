@@ -116,14 +116,17 @@ isConflicted
 isDirty
 isLoaded
 isSaving
+journalFeedTarget  # why: a feed slot retains the ordinal and path after releasing its body; batch-crate-names-R2d1
 journalSectionsPage  # why: seeded sections page DTO uses the canonical guarded-create boundary (GH #605); batchSections
 journalTemplatePage
+journalWorkingPage  # why: feed, route and template reads use one admission of the selected day; batch-crate-names-R2d1
 liveConflictDraft  # why: the in-page resolver reviews a disk-changed editor draft with the revision it was edited from (og 8e); batch21a
 liveDtoBlock  # why: an embed row and the fold commands share one source identity check (GH #1032); batch-fix-1032-embed-fold
 loadFeed
 loadGuidePages
 loadRoutedPage  # why: route can be first graph load; arm saves without enabling capture scratch persistence; batch06d
 loadedPage
+loadedPageByPath  # why: day routes find their held file without looking up its title; batch-crate-names-R2d1
 mainPages
 makeOwnNumberedList
 markDirty
@@ -228,5 +231,4 @@ visibleOrder
 watchCapture  # why: a retried Quick Capture acknowledges only what a save of Tine's own is known to have written; batch-fix-capture-landed-witness
 whenPageReplaceable  # why: a refused load retries once the holder is replaceable; batchJ1
 withBlockMoving
-withToday
 withUndoUnit

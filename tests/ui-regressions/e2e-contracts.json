@@ -1355,6 +1355,7 @@
     "scripts/e2e-journal-format.mjs": {
       "contracts": [
         { "class": "core-operation", "userOutcome": "Custom journal filename and title formats load and render the corresponding journal feed entries.", "blocking": true },
+        { "class": "exact-safety-interoperability", "userOutcome": "With swapped journal formats, Today's template fills the selected November file and leaves the February file or its vacancy unchanged.", "blocking": true, "authority": "Physical-day selection, names step R2d" },
         { "class": "exact-safety-interoperability", "userOutcome": "A title-named journal file is never renamed by opening the graph; Backups & recovery lists the exact rename, declining the native confirmation changes nothing, and accepting renames it with identical bytes after a snapshot that keeps the original name.", "blocking": true, "authority": "og batch 11 journal filename proposals (master e6f9b6e1ceae: open proposes, never renames)" },
         { "class": "stateful-ux", "userOutcome": "Opening the app on a graph shows no journal-feed failure when nothing failed: a feed read the window makes before its graph is bound is not reported as an error.", "blocking": true, "authority": "og 12e P2 (false startup toast; master shows none)" }
       ],

@@ -18,10 +18,10 @@ import { type FeedPage, type Node as StoreNode } from "../document/model";
 import { doc, setDoc } from "../document/model";
 import { loadSingle, pinPageWhileDrafting, reloadPageIfStillSafe } from "../document/workingSet";
 import { editingId, editingOwner, activeSurface, endEdit, startEditing } from "../editorController";
-import { journalTitle, localDayKey, resyncCurrentDayForTest, setBackendClock, setCurrentDayKeyForTest } from "../journal";
+import { journalTitle, localDayKey, parseJournalTitle, resyncCurrentDayForTest, setBackendClock, setCurrentDayKeyForTest } from "../journal";
 import type { JournalFeedPage, PageDto, PageRead, RefGroup } from "../types";
 import { TagPageTable, TagTableToggle } from "./Page";
-import { PageView, reloadJournalsFeedFromStart, withToday } from "./Page";
+import { PageView, reloadJournalsFeedFromStart } from "./Page";
 import { mainPaneRouter, resetTabsToJournals, tabRoute } from "../navigation/router";
 import { bindTestHost, submittedPages } from "../document/host/wiring.test.support";
 import { isSaving } from "../document/host/wiring";
@@ -92,10 +92,12 @@ function localDay() {
   return now.getFullYear() * 10_000 + (now.getMonth() + 1) * 100 + now.getDate();
 }
 
-function journalDto(name: string, raw = name): PageDto {
+function journalDto(name: string, raw = name): PageDto & { day?: number } {
+  const date = parseJournalTitle(name);
   return {
     name, kind: "journal", title: name, pre_block: null,
     blocks: [{ id: `${name}-id`, raw, collapsed: false, children: [] }],
+    ...(date ? { day: localDayKey(date) } : {}),
   };
 }
 
@@ -107,7 +109,12 @@ function unpinned(dto: PageDto): PageRead {
 }
 
 function feedResponse(pages: PageDto[], patch: Partial<JournalFeedPage> = {}): JournalFeedPage {
-  return { pages: pages.map(unpinned), next_before_day: null, done: true, as_of_day: localDay(), ...patch };
+  const day = localDay();
+  const name = journalTitle(new Date());
+  const today = pages.some(page => unpinned(page).day === day || page.name === name)
+    ? undefined : { name, title: name, kind: "journal" as const, id: `journals/${day}.md`, day,
+      proposed: true, rev: null, pre_block: null, blocks: [] };
+  return { pages: pages.map(unpinned), today, next_before_day: null, done: true, as_of_day: day, ...patch };
 }
 
 describe("F2 merge hidden rows on routed pages and journals", () => {
@@ -887,13 +894,18 @@ describe("Journals feed generation lifecycle", () => {
     }
   });
 
-  it("keeps a returned real today DTO and only creates a placeholder when absent", () => {
+  it("keeps the owner's real Today or loads its blank proposal", async () => {
     const today = journalTitle(new Date());
-    const real = journalDto(today, "real today content");
-    expect(withToday([real])[0]).toBe(real);
-    const missing = withToday([journalDto("older")]);
-    expect(missing[0].name).toBe(today);
-    expect(missing[0].blocks[0].raw).toBe("");
+    const real = { ...journalDto(today, "real today content"), id: "journals/today.md", rev: "real" };
+    const feed = vi.spyOn(backend(), "journalFeedPage").mockResolvedValue(feedResponse([real]));
+    const owner = { graphEpoch: graphEpoch(), isLive: () => true };
+    await reloadJournalsFeedFromStart(owner);
+    expect(pageByName(today)?.id).toBe(real.id);
+    expect(doc.byId[pageByName(today)!.roots[0]].raw).toBe("real today content");
+    feed.mockResolvedValue(feedResponse([journalDto("older")]));
+    await reloadJournalsFeedFromStart(owner);
+    expect(doc.feed[0]).toBe(today);
+    expect(doc.byId[pageByName(today)!.roots[0]].raw).toBe("");
   });
 });
 

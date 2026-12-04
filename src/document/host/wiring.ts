@@ -134,7 +134,8 @@ const documentPort: DocumentPort = {
     const known = baseRev.get(name);
     const rev: BaselineRev = !page.id || known === null ? { kind: "no-file" }
       : known === undefined ? { kind: "unknown" } : { kind: "file", rev: known };
-    return { instance, path: page.id ?? null, kind: page.kind, format: page.format ?? "md", rev };
+    return { instance, path: page.id ?? page.proposalPath ?? null, proposalDay: !page.id && page.proposalPath ? page.day : undefined,
+      kind: page.kind, format: page.format ?? "md", rev };
   },
   dto: (name) => speculation.get(name) ?? pageToDto(name),
   install(name, content) {

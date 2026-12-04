@@ -39,7 +39,7 @@ export class BrowserGraph {
     get_backlinks_json(name: string): string;
     get_block_ref_counts_json(): string;
     get_block_referrers_json(uuid: string): string;
-    get_page_by_path_json(path: string): string;
+    get_page_by_path_json(path: string, day?: bigint | null): string;
     get_page_json(name: string, journal: boolean): string;
     get_unlinked_refs_json(name: string): string;
     /**
@@ -584,7 +584,7 @@ export interface InitOutput {
     readonly browsergraph_get_backlinks_json: (a: number, b: number, c: number) => [number, number, number, number];
     readonly browsergraph_get_block_ref_counts_json: (a: number) => [number, number, number, number];
     readonly browsergraph_get_block_referrers_json: (a: number, b: number, c: number) => [number, number, number, number];
-    readonly browsergraph_get_page_by_path_json: (a: number, b: number, c: number) => [number, number, number, number];
+    readonly browsergraph_get_page_by_path_json: (a: number, b: number, c: number, d: number, e: bigint) => [number, number, number, number];
     readonly browsergraph_get_page_json: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly browsergraph_get_unlinked_refs_json: (a: number, b: number, c: number) => [number, number, number, number];
     readonly browsergraph_graph_meta_json: (a: number) => [number, number, number, number];

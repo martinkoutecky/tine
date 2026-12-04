@@ -1,16 +1,20 @@
 import type { PageKind } from "./types";
 import type { FriendlyPageMatchScope, ViewKind, QueryDisplayDraft } from "./query";
+import type { DayDestination } from "./dayDestination";
 
-export interface PageTarget {
+export interface NamedPageTarget {
   name: string;
   pageKind: PageKind;
   path?: string;
+  day?: never;
+  proposed?: never;
 }
 
+/** A written or exact-file request, or a selected journal with its ordinal and proposal state. */
+export type PageTarget = NamedPageTarget | DayDestination;
+
 /** A named rename can guard a file while its initiating route remains pathless. */
-export interface RenameTarget extends PageTarget {
-  expectedPath?: string;
-}
+export type RenameTarget = PageTarget & { expectedPath?: string };
 
 /** Where a page now lives, for a view that showed `page`; null when it is not
  *  the page that moved. A rename's one answer for views of a moved page. */
@@ -70,7 +74,6 @@ export type Route =
   | (PageTarget & {
     kind: "page";
     block?: string;
-    path?: string;
     /** Sibling-index path to `block`, saved in a session for an ID-less block (navigation
      * never writes an `id::`); resolved by position on restore, then settled into `block`. */
     blockPos?: number[];

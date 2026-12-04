@@ -148,7 +148,7 @@ export interface HostPort {
    * (`resolve_page`) and sends that, never null (REVIEW-3b-P1). The reply says
    * whether the path names the opened entry under the host's page identity
    * (A-H2/Q4). */
-  open(session: number, id: number, page: { name: string; kind: PageKind; path: string | null }):
+  open(session: number, id: number, page: { name: string; kind: PageKind; path: string | null; proposalDay?: number }):
     Promise<{ key: string; baselineEntry: boolean } | PageRefusal>;
   submit(session: number, id: number, key: string, dto: PageDto, version: number,
     resolve: DiskToken | null, kinds: EditKinds): Promise<PageRefusal | null>;

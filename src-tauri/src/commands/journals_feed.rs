@@ -1,7 +1,19 @@
 //! Journals feed bridge: file-backed bodies and virtual referenced days.
 use super::*;
-
 use tine_graph_features::journals::FeedPage;
+use tine_graph_features::page_read_wire::{get_journal_day, PagePathAnswer};
+
+#[tauri::command]
+pub(crate) async fn journal_day(
+    day: i64,
+    state: GraphContext<'_>,
+) -> Result<PagePathAnswer, String> {
+    let slot = slot_for_context(&state)?;
+    crate::state::off_ui(move || {
+        get_journal_day(PageSource::Live(&slot.store), tine_store::Day(day)).map_err(store_error)
+    })
+    .await
+}
 
 /// Feed-only pagination by ordinal day. Viewing virtual days writes no files.
 #[tauri::command]

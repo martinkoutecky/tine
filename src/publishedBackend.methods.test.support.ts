@@ -36,6 +36,7 @@ export const PUBLISHED_ANSWERED_METHODS = [
   "getPageByPath",
   "journalFeedPage",
   "journalContentDays",
+  "journalDay",
   "pageIcons",
   "getBacklinks",
   "getBacklinkFilterContext",

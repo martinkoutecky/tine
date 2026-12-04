@@ -27,6 +27,7 @@ export function graphReads(graphRead: GraphRead) {
     resolvePage: (name, kind) => read("resolve_page_json", name, kind === "journal"),
     pageAliasGroup: name => read("page_alias_group_json", name),
     getPage: (name, kind) => read("get_page_json", name, kind === "journal"),
+    journalDay: day => read("get_page_by_path_json", "", BigInt(day)),
     async getPageByPath(path, source) {
       const answer = await read<{ page: PageRead | null; source: PageReadSource | null }>("get_page_by_path_json", path);
       source?.(answer.source);

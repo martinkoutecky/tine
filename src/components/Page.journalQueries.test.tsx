@@ -80,7 +80,7 @@ it.each(["config diagnostic", "Sections lookup error", "Sections read error", "p
     vi.spyOn(backend(), "getPageByPath").mockImplementation(async path => path === source.id ? source : null);
   }
   vi.spyOn(backend(), "journalFeedPage").mockResolvedValue({ pages: [{
-    id: "journals/today.md", name: today, title: today, kind: "journal", pre_block: null, blocks: [body],
+    id: "journals/today.md", name: today, title: today, day: currentDayKey(), kind: "journal", pre_block: null, blocks: [body],
   }], as_of_day: currentDayKey(), next_before_day: null, done: true });
   const write = vi.spyOn(backend(), "writeRich").mockResolvedValue(undefined);
   const cuts = vi.spyOn(cut, "cutBlocks");
@@ -145,7 +145,7 @@ it.each(journalSurfaces.flatMap(surface => removalKeys.map(action => ({ ...surfa
     vi.spyOn(backend(), "getPage").mockImplementation(async name => [sections, source].find(page => page.name === name) ?? null);
     vi.spyOn(backend(), "getPageByPath").mockImplementation(async path => [source, otherSource].find(page => page.id === path) ?? null);
     vi.spyOn(backend(), "journalFeedPage").mockResolvedValue({ pages: [{
-      id: "journals/today.md", name: today, title: today, kind: "journal", pre_block: null, blocks: [body],
+      id: "journals/today.md", name: today, title: today, day: currentDayKey(), kind: "journal", pre_block: null, blocks: [body],
     }], as_of_day: currentDayKey(), next_before_day: null, done: true });
     const submit = vi.spyOn(backend(), "pageSubmit");
     const write = vi.spyOn(backend(), "writeRich").mockResolvedValue(undefined);
@@ -219,7 +219,7 @@ it.each(journalSurfaces.flatMap(surface => removalKeys.map(action => ({ ...surfa
 it("renders independent configured queries before today's agenda and applies a live config edit", async () => {
   const today = journalTitle(appNow());
   const pages: PageRead[] = [today, "Sep 20th, 2026"].map((name, i) => ({
-    id: `journals/jq-${i}.md`, name, title: name, kind: "journal", pre_block: null,
+    id: `journals/jq-${i}.md`, name, title: name, day: i === 0 ? currentDayKey() : 20260920, kind: "journal", pre_block: null,
     blocks: [{ id: `jq-${i}`, raw: `Body ${i}`, collapsed: false, children: [] }],
   }));
   vi.spyOn(backend(), "journalFeedPage").mockResolvedValue({ pages, as_of_day: currentDayKey(), next_before_day: null, done: true });
@@ -256,7 +256,7 @@ it("keeps supported simple and advanced results usable beside an unsupported que
     [unsupported]: { form: unsupported, kind: "advanced" },
   });
   vi.spyOn(backend(), "journalFeedPage").mockResolvedValue({ pages: [{
-    id: "journals/today.md", name: today, title: today, kind: "journal", pre_block: null, blocks: [],
+    id: "journals/today.md", name: today, title: today, day: currentDayKey(), kind: "journal", pre_block: null, blocks: [],
   }], as_of_day: currentDayKey(), next_before_day: null, done: true });
   const run = vi.spyOn(backend(), "queryRun").mockImplementation(async query => {
     const source = "original" in query.source ? query.source.original : "";
@@ -312,7 +312,7 @@ it("hides a default journal query with no results, as OG does, but keeps a refus
     [unsupported]: { form: unsupported, kind: "advanced" },
   });
   vi.spyOn(backend(), "journalFeedPage").mockResolvedValue({ pages: [{
-    id: "journals/today.md", name: today, title: today, kind: "journal", pre_block: null, blocks: [],
+    id: "journals/today.md", name: today, title: today, day: currentDayKey(), kind: "journal", pre_block: null, blocks: [],
   }], as_of_day: currentDayKey(), next_before_day: null, done: true });
   vi.spyOn(backend(), "queryRun").mockImplementation(async query => {
     const source = "original" in query.source ? query.source.original : "";

@@ -14,7 +14,7 @@ import { openMockGraph } from "../../mockGraph";
 import { installDiskHost } from "../../diskHost.test.support";
 import { bindTestHost } from "../host/wiring.test.support";
 import { appNow, journalTitle } from "../../journal";
-import { withToday } from "../convert";
+import { emptyPage } from "../convert";
 import { appendQueryBlock, appendToJournalDay, appendToTodayJournal, captureToPage, installAliasDraftRouteHandler, loadFeed, pageByName, resetStore } from "../index";
 import { doc } from "../model";
 import { loadSingle } from "../workingSet";
@@ -130,7 +130,7 @@ const aliasOfToday = () => ({ "pages/Meeting.md": `alias:: [[${today()}]]\n\n- a
 it("an untitled capture with today's journal shown goes to the page whose alias is today, through the alias landing", async () => {
   await graph(aliasOfToday());
   installAliasDraftRouteHandler(() => {});
-  expect(loadFeed(withToday([]))).toBe("published");
+  expect(loadFeed([emptyPage(today(), "journal")])).toBe("published");
   await appendToTodayJournal("- note for today");
   // The landing moves the whole draft, the feed's empty block for today included.
   await vi.waitFor(() => expect(onDisk("pages/Meeting.md")).toEqual(["agenda", "", "note for today"]));

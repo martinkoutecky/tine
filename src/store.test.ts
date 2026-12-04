@@ -29,7 +29,7 @@ import { favorites, recentPages, setFavorites, setRecentPages, rightSidebar, set
 import { pageInventoryRev, setGraphMeta } from "./graphSession";
 import { fullChangeKeyFlushCount } from "./changeKeys";
 import { toasts, setToasts } from "./toasts";
-import { journalTitle } from "./journal";
+import { journalTitle, localDayKey } from "./journal";
 import type { BlockDto, PageDto, PageRead } from "./types";
 import { resetPaneLayoutToSingle } from "./navigation/panes";
 
@@ -2595,6 +2595,11 @@ describe("save engine (persistence)", () => {
 
   it("restores today's empty journal at the top of the feed after deleting today in place (#17)", async () => {
     const today = journalTitle(new Date());
+    const day = localDayKey();
+    vi.spyOn(backend(), "journalDay").mockResolvedValue({
+      page: { name: today, title: today, kind: "journal", id: `journals/${today}.md`, day,
+        proposed: true, rev: null, pre_block: null, blocks: [] }, journal: { day, proposed: true, unreadable: null },
+    });
     loadFeed([
       { name: today, kind: "journal", title: today, pre_block: null, blocks: [blk("today content")] },
       { name: "Older", kind: "journal", title: "Older", pre_block: null, blocks: [blk("older")] },
@@ -2602,7 +2607,7 @@ describe("save engine (persistence)", () => {
 
     expect(await deletePage(today, "journal")).toBe(true);
     expect(doc.feed).toEqual(["Older"]); // deletePage alone drops today from the feed
-    restoreTodayJournalInFeed(); // ContextMenu re-runs this on the journals feed
+    await restoreTodayJournalInFeed(() => true); // ContextMenu re-runs this on the journals feed
 
     expect(doc.feed).toEqual([today, "Older"]); // today back on top…
     const page = pageByName(today)!;
@@ -2622,12 +2627,12 @@ describe("save engine (persistence)", () => {
   it("keeps today untouched when an OLDER day is deleted from the feed (#17 no-op)", async () => {
     const today = journalTitle(new Date());
     loadFeed([
-      { name: today, kind: "journal", title: today, pre_block: null, blocks: [blk("today content")] },
+      { name: today, kind: "journal", title: today, day: localDayKey(), pre_block: null, blocks: [blk("today content")] },
       { name: "Older", kind: "journal", title: "Older", pre_block: null, blocks: [blk("older")] },
     ]);
 
     expect(await deletePage("Older", "journal")).toBe(true);
-    restoreTodayJournalInFeed(); // called on every journals-feed delete; must not disturb today
+    await restoreTodayJournalInFeed(() => true); // called on every journals-feed delete; must not disturb today
 
     expect(doc.feed).toEqual([today]); // today's real content still there, not replaced
     expect(doc.byId[pageByName(today)!.roots[0]].raw).toBe("today content");

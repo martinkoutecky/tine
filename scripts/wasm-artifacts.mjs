@@ -30,7 +30,8 @@ export const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
 export const wasmArtifacts = [
   // 2026-12-04: NameIndex builds measured 1,693,772 and 4,905,463 bytes.
   { dir: "src/render/wasm", feature: null, maxBytes: 1_694_772 },
-  { dir: "src/render/wasm-core", feature: "core", maxBytes: 4_906_463 },
+  // 2026-12-04: The journal day selector measured 4,912,786 bytes. Ceiling 4,913,786.
+  { dir: "src/render/wasm-core", feature: "core", maxBytes: 4_913_786 },
 ];
 
 /** The one size check for a vendored module, used before regeneration writes

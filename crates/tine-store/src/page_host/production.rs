@@ -21,6 +21,7 @@ use tine_files::directory_durability::{self as durability, DirectoryWitness};
 pub(super) struct ProductionIo {
     pub(super) store: std::sync::Weak<crate::Store>,
     creation_rules: BTreeMap<String, guard::Creation>,
+    pub(super) day_proposals: BTreeMap<String, crate::store::DayProposal>,
     graph: PathBuf,
     root_binding: std::sync::Arc<tine_files::root_binding::RootBinding>,
     drafts: PathBuf,
@@ -141,6 +142,7 @@ impl ProductionIo {
         let mut io = Self {
             store: Default::default(),
             creation_rules: BTreeMap::new(),
+            day_proposals: BTreeMap::new(),
             graph: graph.to_path_buf(),
             root_binding,
             drafts,
@@ -1060,6 +1062,7 @@ impl HostIo for ProductionIo {
         match result {
             Ok(witness) => {
                 self.creation_rules.remove(page);
+                self.day_proposals.remove(page);
                 if let Some(Some((_, after))) = self.publications.get(page) {
                     self.durable_pages.insert(page.into(), after.clone());
                 }
@@ -1105,6 +1108,10 @@ impl HostIo for ProductionIo {
 
     fn release_durable(&mut self, page: &str) {
         self.durable_pages.remove(page);
+    }
+
+    fn release_admission(&mut self, page: &str) {
+        self.day_proposals.remove(page);
     }
 
     fn page_twin(&mut self, page: &str) -> IoResult<Option<String>> {

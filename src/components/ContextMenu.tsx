@@ -903,18 +903,16 @@ function PageMenu(props: {
       reason => { failure = reason; },
       { file: !!file, confirmedPath: expectedPath },
     ))
-      .then((result) => {
+      .then(async (result) => {
         if (result.kind === "stale") return;
         const ok = result.value;
         if (!ok) {
           pushToast(msg("delete-failed", { reason: renderUiText(failure) }), "error");
           return;
         }
-        // Deleted a day IN the journals feed (in place, no navigation) → the feed
-        // loader's withToday didn't re-run, so restore today's empty placeholder
-        // here if it was the one deleted (#17). No-op for an older day.
         if (kind === "journal") {
-          const refused = restoreTodayJournalInFeed();
+          const refused = await restoreTodayJournalInFeed(owner);
+          if (!owner()) return;
           if (refused) reportPageLoadRefusal(refused);
         }
         pushToast(msg("context-menu-ui-deleted", { name: file ?? name }), "success");

@@ -432,8 +432,8 @@ fn unchanged_save_recovery_cost_is_one_page_and_no_graph_walk() {
             counts.files_written,
             counts.fsyncs
         ),
-        // The edit save's comparison is the publication's bounded read.
-        (4, 2, 2, 5)
+        // Publication derives the page identity from the bytes already read.
+        (4, 1, 2, 5)
     );
 }
 

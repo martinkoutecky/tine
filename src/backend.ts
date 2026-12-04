@@ -347,6 +347,9 @@ class TauriBackend implements Backend {
   getPage(name: string, kind: "journal" | "page") {
     return this.call<import("./types").PageRead | null>("get_page", { name, kind });
   }
+  journalDay(day: number) {
+    return this.call<import("./types").JournalDayAnswer>("journal_day", { day });
+  }
   resolvePage(name: string, kind: "journal" | "page") {
     return this.call<import("./types").ResolvedPage>("resolve_page", { name, kind });
   }
@@ -356,7 +359,7 @@ class TauriBackend implements Backend {
   pageWindowReloaded() {
     return this.call<{ session: number; nextId: number }>("page_window_reloaded");
   }
-  pageOpen(session: number, id: number, page: { name: string; kind: "journal" | "page"; path: string | null }) {
+  pageOpen(session: number, id: number, page: Parameters<Backend["pageOpen"]>[2]) {
     const generation = this.bindingGeneration;
     type Reply = { key: string; baselineEntry: boolean } | PageRefusal;
     // PERF-FIXES D3: opens issued back to back (a carry-over's sources) share
@@ -369,7 +372,7 @@ class TauriBackend implements Backend {
       }));
       const sent = items.flatMap(({ id, page }, i) => {
         const path = paths[i];
-        return typeof path === "string" ? [{ id, path, name: page.name }] : [];
+        return typeof path === "string" ? [{ id, path, name: page.name, proposal_day: page.proposalDay }] : [];
       });
       const answers = sent.length ? await this.issue<Reply[]>("page_open", { session, pages: sent }, generation) : [];
       let next = 0;
