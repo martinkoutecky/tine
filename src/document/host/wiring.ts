@@ -780,12 +780,12 @@ export class CreatePageRefusal extends Error {
 }
 
 /** Write a newly authored page through the host and wait until it is published;
- * resolves the published file's revision when the host named it. `baseRev`
+ * returns the host's exact file key and its published revision when held. `baseRev`
  * names the file revision the text was authored on; without it an existing
  * file is a `conflict` and nothing is written. `bindingGeneration` refuses a
  * text authored for another graph binding. */
 export async function createPage(name: string, dto: PageDto,
-  options: { baseRev?: string | null; bindingGeneration?: number } = {}): Promise<string | null> {
+  options: { baseRev?: string | null; bindingGeneration?: number } = {}): Promise<{ key: string; rev: string | null }> {
   if (graphRewriteFrozen()) throw new CreatePageRefusal("graph-rewrite");
   if (dto.name !== name) throw new CreatePageRefusal("name-mismatch");
   if (isConflicted(name)) throw new CreatePageRefusal("page-conflicted");
@@ -818,7 +818,7 @@ export async function createPage(name: string, dto: PageDto,
   // Readers follow the create's precise publication summary through the
   // host-mail data revision, as for any save (D-20261102-PERF row 3).
   bumpPageInventoryRev();
-  return baseRev.get(name) ?? null;
+  return { key: created.key, rev: baseRev.get(name) ?? null };
 }
 
 /** Whether `error` is `createPage`'s "the file exists or changed on disk". */

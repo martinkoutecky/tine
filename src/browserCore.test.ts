@@ -1,9 +1,68 @@
 import { readFileSync } from "node:fs";
 import { beforeAll, expect, it } from "vitest";
 import { loadBrowserCore } from "./browserCore";
+import { initParser } from "./render/parse";
+import { NameIndex } from "./render/wasm/lsdoc_wasm";
 
 let core: Awaited<ReturnType<typeof loadBrowserCore>>;
 beforeAll(async () => { core = await loadBrowserCore(); });
+
+it("the parser resolves the same publication as browser core, through deltas and resets", async () => {
+  await initParser();
+  const graph = editable([
+    ["logseq/config.edn", '{:journal/page-title-format "yyyy-MM"}'],
+    ["pages/A.md", "alias:: Nick, 2026-11-02\n\n- first\n"],
+    ["pages/B.md", "alias:: 2026-11-09\n\n- second\n"],
+    ["pages/z.md", "title:: Shared\nalias:: Solo\n\n- owner\n"],
+    ["journals/journal-only.md", "- journal\n"],
+    ["journals/2026_11_03.md", "- november third\n"],
+  ]);
+  const index = new NameIndex(1n);
+  const subjects = ["Nick", "Solo", "Shared", "journal-only", "2026-11", "2026-11-02", "2026-11-03", "2026-11-04", "2026-11-09", "Ref only"];
+  try {
+    expect(JSON.parse(index.resolve("Nick", false))).toEqual({ kind: "unknown" });
+    expect(index.load(graph.name_snapshot_json(1n))).toBe(1);
+    const compare = () => {
+      const fresh = new NameIndex(1n);
+      try {
+        expect(fresh.load(graph.name_snapshot_json(1n))).toBe(1);
+        for (const name of subjects) {
+          for (const journal of [false, true]) {
+            const answer = JSON.parse(index.resolve(name, journal));
+            const { destination: _destination, day: _day, ...opening } = answer;
+            expect(opening).toEqual(JSON.parse(graph.resolve_page_json(name, journal)));
+            expect(answer).toEqual(JSON.parse(fresh.resolve(name, journal)));
+          }
+        }
+      } finally {
+        fresh.free();
+      }
+    };
+    compare();
+    expect(JSON.parse(index.resolve("2026-11-03", true))).toMatchObject({
+      kind: "existing", day: 20261103,
+      destination: { path: "journals/2026_11_03.md", title: "2026-11", kind: "journal", day: 20261103 },
+    });
+    for (const [path, content] of [
+      ["pages/B.md", "- alias removed\n"],
+      ["pages/a.md", "title:: SHARED\n\n- newly active twin\n"],
+      ["pages/a.md", null],
+      ["pages/B.md", "- [[Ref only]]\n"],
+      ["logseq/config.edn", '{:preferred-format :org :journal/page-title-format "yyyy-MM-dd"}'],
+    ] as const) {
+      const { answers } = JSON.parse(graph.replace_files([path], [content === null ? null : encode(content)]));
+      if (content === "- [[Ref only]]\n") expect(answers.nameDelta).toBeUndefined();
+      if (answers.nameDelta && index.apply(answers.nameDelta) === 2) {
+        expect(JSON.parse(index.resolve("Nick", false))).toEqual({ kind: "unknown" });
+        expect(index.load(graph.name_snapshot_json(1n))).toBe(1);
+      }
+      compare();
+    }
+  } finally {
+    index.free();
+    graph.free();
+  }
+});
 
 // The browser core (D-20261122-WEX) answers as the desktop app's store: the
 // same graph gives the rows src-tauri's discovery test pins from this fixture.

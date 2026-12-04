@@ -506,15 +506,13 @@ impl Snapshot {
             day: Some(tine_config::date::JournalDate::today().ordinal_key()),
             ..Default::default()
         };
-        // Build this existing lazy owner at initial publication (or rebuild),
-        // so later edits inherit its per-page patch instead of doing a cold walk.
-        self.graph.alias_edges();
         let Some(old) = old else {
             summary.full = true;
             dirty_query_plans(query_targets);
             return summary;
         };
-        summary.full |= old.answers.2.day != summary.day || self.unreadable != old.unreadable;
+        summary.full |= old.answers.2.day != summary.day
+            || self.names.unreadable() != old.names.unreadable();
         for name in self.graph.path_reference_membership_changes(&old.graph) {
             for graph in [&old.graph, &self.graph] {
                 summary

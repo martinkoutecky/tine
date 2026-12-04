@@ -447,6 +447,11 @@ fn publication_event_payloads(
     change: &Change,
 ) -> Vec<(&'static str, serde_json::Value)> {
     let mut answers = serde_json::to_value(change).expect("Change answer serialization");
+    if let Some(delta) = change.name_delta(binding_generation) {
+        answers["nameDelta"] = serde_json::Value::String(
+            serde_json::to_string(&delta).expect("name delta serialization"),
+        );
+    }
     // A name-only inventory change carries its entries, so the window patches
     // its name maps instead of refetching the inventory (cost-model audit
     // 2026-11-02, row 1). Absent: the window refetches as before.

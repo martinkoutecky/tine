@@ -287,6 +287,7 @@ type Answers = (
     change_summary::ChangeSummary,
     Option<Arc<InventoryDelta>>,
     page_metrics::MetricDelta,
+    Option<name_publication::NameChange>,
 );
 
 impl Change {
@@ -377,9 +378,9 @@ struct Snapshot {
     config: ConfigState,
     journal_format: Arc<JournalFormat>,
     list: Arc<EntryList>,
-    claimants: Arc<SharedMap<(bool, String), Vec<PageEntry>>>,
-    name_by_path: Arc<SharedMap<PathBuf, (PageKind, String)>>,
-    unreadable: Arc<Vec<(FileId, String)>>,
+    names: tine_names::NameClaims,
+    names_sequence: u64,
+    from_checkpoint: bool,
     answers: Answers,
     /// This publication only folded or unfolded blocks (GH #623 item 3).
     folds_only: bool,
@@ -405,6 +406,7 @@ pub(crate) use first_view::{contain_index_publication, journal_ids_from_entries}
 mod fold_save_tests;
 mod inventory;
 mod memory;
+mod name_publication;
 #[cfg(test)]
 mod memory_edit_tests;
 #[cfg(test)]
@@ -2208,11 +2210,9 @@ impl WholeGraph {
         WholeGraph {
             graph: Arc::clone(&snapshot.graph),
             rev: snapshot.rev,
-            unreadable: Arc::clone(&snapshot.unreadable),
             config: snapshot.config.clone(),
             journal_format: snapshot.journal_format.clone(),
             list: Arc::clone(&snapshot.list),
-            claimants: Arc::clone(&snapshot.claimants),
             _snapshot: snapshot,
             memory: None,
         }
@@ -2768,11 +2768,9 @@ pub struct WholeGraph {
     _snapshot: Arc<Snapshot>,
     pub(crate) graph: Arc<ReadSnapshot>,
     rev: GraphRev,
-    unreadable: Arc<Vec<(FileId, String)>>,
     pub(crate) config: ConfigState,
     journal_format: Arc<JournalFormat>,
     pub(crate) list: Arc<EntryList>,
-    claimants: Arc<SharedMap<(bool, String), Vec<PageEntry>>>,
     /// The graph a view built from files reads ([`WholeGraph::from_files`]),
     /// which [`WholeGraph::replace_files`] edits; `None` for every other view.
     memory: Option<memory::MemoryGraph>,
@@ -2804,7 +2802,7 @@ impl WholeGraph {
     /// its last published pages remain in the view until access returns; no
     /// `Removed` event is inferred from a failed listing. Cost O(1).
     pub fn unreadable_files(&self) -> &[(FileId, String)] {
-        &self.unreadable
+        self._snapshot.names.unreadable()
     }
 
     /// The effective config this view was built under, and the problem it was

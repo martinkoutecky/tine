@@ -439,6 +439,28 @@ class __tine_raw_BrowserGraph {
         }
     }
     /**
+     * @param {bigint} binding
+     * @returns {string}
+     */
+    name_snapshot_json(binding) {
+        let deferred2_0;
+        let deferred2_1;
+        try {
+            const ret = wasm.browsergraph_name_snapshot_json(this.__wbg_ptr, binding);
+            var ptr1 = ret[0];
+            var len1 = ret[1];
+            if (ret[3]) {
+                ptr1 = 0; len1 = 0;
+                throw takeFromExternrefTable0(ret[2]);
+            }
+            deferred2_0 = ptr1;
+            deferred2_1 = len1;
+            return getStringFromWasm0(ptr1, len1);
+        } finally {
+            wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
+        }
+    }
+    /**
      * `files[i]` holds the bytes of the graph-relative `paths[i]`,
      * `logseq/config.edn` among them. Options: `share` (a quick share's
      * admission), `times`, a modification time in Unix seconds per path
@@ -971,6 +993,82 @@ class __tine_raw_BrowserGraph {
         const len0 = WASM_VECTOR_LEN;
         const ret = wasm.browsergraph_version(this.__wbg_ptr, ptr0, len0);
         return BigInt.asUintN(64, ret);
+    }
+}
+
+/**
+ * One bound window's read-only copy of the captured name inputs.
+ */
+class __tine_raw_NameIndex {
+    __destroy_into_raw() {
+        const ptr = this.__wbg_ptr;
+        this.__wbg_ptr = 0;
+        NameIndexFinalization.unregister(this);
+        return ptr;
+    }
+    free() {
+        const ptr = this.__destroy_into_raw();
+        wasm.__wbg_nameindex_free(ptr, 0);
+    }
+    /**
+     * @param {string} delta
+     * @returns {number}
+     */
+    apply(delta) {
+        const ptr0 = passStringToWasm0(delta, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.nameindex_apply(this.__wbg_ptr, ptr0, len0);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return ret[0];
+    }
+    /**
+     * @param {string} snapshot
+     * @returns {number}
+     */
+    load(snapshot) {
+        const ptr0 = passStringToWasm0(snapshot, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.nameindex_load(this.__wbg_ptr, ptr0, len0);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return ret[0];
+    }
+    /**
+     * @param {bigint} binding
+     */
+    constructor(binding) {
+        const ret = wasm.nameindex_new(binding);
+        this.__wbg_ptr = ret;
+        NameIndexFinalization.register(this, { ptr: this.__wbg_ptr, generation: __tineGeneration }, this);
+        return this;
+    }
+    /**
+     * @param {string} name
+     * @param {boolean} journal
+     * @returns {string}
+     */
+    resolve(name, journal) {
+        let deferred3_0;
+        let deferred3_1;
+        try {
+            const ptr0 = passStringToWasm0(name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            const len0 = WASM_VECTOR_LEN;
+            const ret = wasm.nameindex_resolve(this.__wbg_ptr, ptr0, len0, journal);
+            var ptr2 = ret[0];
+            var len2 = ret[1];
+            if (ret[3]) {
+                ptr2 = 0; len2 = 0;
+                throw takeFromExternrefTable0(ret[2]);
+            }
+            deferred3_0 = ptr2;
+            deferred3_1 = len2;
+            return getStringFromWasm0(ptr2, len2);
+        } finally {
+            wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+        }
     }
 }
 
@@ -2562,6 +2660,9 @@ function __wbg_get_imports() {
 const BrowserGraphFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry((held) => { if (held.generation === __tineGeneration) wasm.__wbg_browsergraph_free(held.ptr, 1); });
+const NameIndexFinalization = (typeof FinalizationRegistry === 'undefined')
+    ? { register: () => {}, unregister: () => {} }
+    : new FinalizationRegistry((held) => { if (held.generation === __tineGeneration) wasm.__wbg_nameindex_free(held.ptr, 1); });
 
 function addToExternrefTable0(obj) {
     const idx = wasm.__externref_table_alloc();
@@ -2966,3 +3067,15 @@ export class BrowserGraph extends __tine_raw_BrowserGraph {
   }
 }
 __tineHandleMethods(BrowserGraph, __tine_raw_BrowserGraph, "BrowserGraph");
+export class NameIndex extends __tine_raw_NameIndex {
+  constructor(...args) {
+    __tineCalls++;
+    try {
+      super(...args);
+    } catch (e) {
+      throw __tineFail("NameIndex", e, args);
+    }
+    this.__tineGeneration = __tineGeneration;
+  }
+}
+__tineHandleMethods(NameIndex, __tine_raw_NameIndex, "NameIndex");

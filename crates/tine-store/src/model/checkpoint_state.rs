@@ -279,7 +279,7 @@ impl Graph {
             .collect();
         let list = Arc::new(EntryList::from_parts(list));
         // Rebind local paths omitted by PageEntry's wire representation.
-        let real_page_names = Arc::new(crate::query::RealPageNames::capture(
+        let real_page_names = Arc::new(crate::query::capture_real_page_names(
             None,
             &physical_pages,
             &[],

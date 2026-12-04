@@ -7,6 +7,11 @@ export interface PageTarget {
   path?: string;
 }
 
+/** A named rename can guard a file while its initiating route remains pathless. */
+export interface RenameTarget extends PageTarget {
+  expectedPath?: string;
+}
+
 /** Where a page now lives, for a view that showed `page`; null when it is not
  *  the page that moved. A rename's one answer for views of a moved page. */
 export type PageFollower = (page: PageTarget) => PageTarget | null;

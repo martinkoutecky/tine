@@ -14,5 +14,6 @@ pub mod format;
 pub mod graph_paths;
 pub mod latency;
 pub mod media_mime;
+pub mod persistent;
 /// Pure policy of the browser module's panic hook (lsdoc-wasm).
 pub mod wasm_panic_report;

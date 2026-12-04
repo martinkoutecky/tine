@@ -9,6 +9,16 @@ pub fn tine_names::claims::ClaimLookup<'_>::holds(&self, &tine_names::PageEntry)
 pub fn tine_names::claims::claim_lookup<'a>(&tine_config::date::JournalFormat, &'a str, tine_names::PageKind) -> tine_names::claims::ClaimLookup<'a>
 pub fn tine_names::claims::page_file_claim(&tine_config::date::JournalFormat, alloc::string::String) -> (alloc::string::String, tine_names::PageKind, core::option::Option<i64>)
 pub fn tine_names::claims::set_page_file_claim(&tine_config::date::JournalFormat, &mut tine_names::PageEntry, alloc::string::String)
+pub enum tine_names::Install
+pub tine_names::Install::Applied
+pub tine_names::Install::Ignored
+pub tine_names::Install::SnapshotRequired
+impl core::cmp::Eq for tine_names::Install
+impl core::cmp::PartialEq for tine_names::Install
+pub fn tine_names::Install::eq(&self, &tine_names::Install) -> bool
+impl core::fmt::Debug for tine_names::Install
+pub fn tine_names::Install::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_names::Install
 pub enum tine_names::PageKind
 pub tine_names::PageKind::Journal
 pub tine_names::PageKind::Page
@@ -49,6 +59,45 @@ pub fn tine_names::Resolved::eq(&self, &tine_names::Resolved) -> bool
 impl core::fmt::Debug for tine_names::Resolved
 pub fn tine_names::Resolved::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for tine_names::Resolved
+pub enum tine_names::ResolvedWire
+pub tine_names::ResolvedWire::Absent
+pub tine_names::ResolvedWire::Absent::day: core::option::Option<i64>
+pub tine_names::ResolvedWire::Absent::id: tine_names::PageId
+pub tine_names::ResolvedWire::Alias
+pub tine_names::ResolvedWire::Alias::day: core::option::Option<i64>
+pub tine_names::ResolvedWire::Alias::destination: core::option::Option<tine_names::name_publication::NameDestination>
+pub tine_names::ResolvedWire::Alias::owners: alloc::vec::Vec<tine_names::PageId>
+pub tine_names::ResolvedWire::Existing
+pub tine_names::ResolvedWire::Existing::day: core::option::Option<i64>
+pub tine_names::ResolvedWire::Existing::destination: core::option::Option<tine_names::name_publication::NameDestination>
+pub tine_names::ResolvedWire::Existing::id: tine_names::PageId
+pub tine_names::ResolvedWire::Existing::others: alloc::vec::Vec<tine_names::PageId>
+pub tine_names::ResolvedWire::Unknown
+impl core::cmp::Eq for tine_names::ResolvedWire
+impl core::cmp::PartialEq for tine_names::ResolvedWire
+pub fn tine_names::ResolvedWire::eq(&self, &tine_names::ResolvedWire) -> bool
+impl core::fmt::Debug for tine_names::ResolvedWire
+pub fn tine_names::ResolvedWire::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_names::ResolvedWire
+impl serde_core::ser::Serialize for tine_names::ResolvedWire
+pub fn tine_names::ResolvedWire::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub struct tine_names::AliasClaims
+impl tine_names::AliasClaims
+pub fn tine_names::AliasClaims::alias_declarers(&self, &str, core::option::Option<tine_config::date::JournalDate>, impl core::ops::function::FnOnce(&str) -> core::option::Option<tine_config::date::JournalDate>, impl core::ops::function::Fn(&str) -> bool) -> alloc::vec::Vec<tine_names::PageId>
+pub fn tine_names::AliasClaims::apply_dates(&mut self, &[(alloc::string::String, i64)], bool)
+pub fn tine_names::AliasClaims::apply_owner(&mut self, &str, &std::path::Path, &str, bool)
+pub fn tine_names::AliasClaims::date(&self, &str) -> core::option::Option<i64>
+pub fn tine_names::AliasClaims::date_names(&self, tine_config::date::JournalDate) -> impl core::iter::traits::iterator::Iterator<Item = &alloc::string::String>
+pub fn tine_names::AliasClaims::from_owners(tine_base::persistent::Map<alloc::string::String, tine_base::persistent::Map<std::path::PathBuf, (alloc::string::String, u32)>>) -> Self
+pub fn tine_names::AliasClaims::keys_from(&self, &str) -> impl core::iter::traits::iterator::Iterator<Item = &alloc::string::String>
+pub fn tine_names::AliasClaims::literal_owner_path(&self, &str) -> core::option::Option<&alloc::string::String>
+pub fn tine_names::AliasClaims::literal_owner_paths(&self, &str) -> core::option::Option<alloc::vec::Vec<alloc::string::String>>
+pub fn tine_names::AliasClaims::owner_files(&self, &str) -> impl core::iter::traits::iterator::Iterator<Item = &std::path::PathBuf>
+pub fn tine_names::AliasClaims::owner_rows(&self) -> impl core::iter::traits::iterator::Iterator<Item = (&alloc::string::String, &tine_base::persistent::Map<std::path::PathBuf, (alloc::string::String, u32)>)>
+impl core::clone::Clone for tine_names::AliasClaims
+pub fn tine_names::AliasClaims::clone(&self) -> tine_names::AliasClaims
+impl core::default::Default for tine_names::AliasClaims
+pub fn tine_names::AliasClaims::default() -> tine_names::AliasClaims
 pub struct tine_names::FileId(_)
 impl tine_names::FileId
 pub fn tine_names::FileId::as_str(&self) -> &str
@@ -68,6 +117,60 @@ impl serde_core::ser::Serialize for tine_names::FileId
 pub fn tine_names::FileId::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for tine_names::FileId
 pub fn tine_names::FileId::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_names::NameClaims
+impl tine_names::NameClaims
+pub fn tine_names::NameClaims::alias_declarers(&self, &str, core::option::Option<tine_config::date::JournalDate>) -> alloc::vec::Vec<tine_names::PageId>
+pub fn tine_names::NameClaims::both_buckets(&self, &str) -> alloc::vec::Vec<tine_names::PageEntry>
+pub fn tine_names::NameClaims::bucket(&self, &str, tine_names::PageKind) -> &[tine_names::PageEntry]
+pub fn tine_names::NameClaims::claimant_at(&self, &std::path::Path) -> core::option::Option<&tine_names::PageEntry>
+pub fn tine_names::NameClaims::claimants(&self) -> &alloc::sync::Arc<tine_names::ClaimantMap>
+pub fn tine_names::NameClaims::config(&self) -> &tine_config::Config
+pub fn tine_names::NameClaims::empty(tine_config::Config) -> Self
+pub fn tine_names::NameClaims::journal_format(&self) -> &tine_config::date::JournalFormat
+pub fn tine_names::NameClaims::name_by_path(&self) -> &alloc::sync::Arc<tine_names::ClaimantPaths>
+pub fn tine_names::NameClaims::new(std::path::PathBuf, alloc::sync::Arc<tine_config::Config>, alloc::sync::Arc<tine_config::date::JournalFormat>, alloc::sync::Arc<tine_names::ClaimantMap>, alloc::sync::Arc<tine_names::ClaimantPaths>, tine_names::RealPageOwners, tine_names::AliasClaims, alloc::sync::Arc<alloc::vec::Vec<(tine_names::FileId, alloc::string::String)>>) -> Self
+pub fn tine_names::NameClaims::unreadable(&self) -> &alloc::sync::Arc<alloc::vec::Vec<(tine_names::FileId, alloc::string::String)>>
+impl tine_names::NameClaims
+pub fn tine_names::NameClaims::resolve_wire(&self, &str, bool) -> tine_names::ResolvedWire
+pub fn tine_names::NameClaims::snapshot(&self, u64, u64) -> tine_names::NameSnapshot
+impl core::clone::Clone for tine_names::NameClaims
+pub fn tine_names::NameClaims::clone(&self) -> tine_names::NameClaims
+pub struct tine_names::NameDelta
+impl tine_names::NameDelta
+pub fn tine_names::NameDelta::new(u64, u64, u64, core::option::Option<alloc::sync::Arc<tine_names::NameEdits>>) -> Self
+impl serde_core::ser::Serialize for tine_names::NameDelta
+pub fn tine_names::NameDelta::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_names::NameDelta
+pub fn tine_names::NameDelta::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_names::NameEdits
+impl tine_names::NameEdits
+pub fn tine_names::NameEdits::alias_date(&mut self, &tine_names::NameClaims, &tine_names::NameClaims, alloc::string::String)
+pub fn tine_names::NameEdits::alias_day(&mut self, &tine_names::NameClaims, &tine_names::NameClaims, i64, alloc::string::String)
+pub fn tine_names::NameEdits::alias_owner(&mut self, &tine_names::NameClaims, &tine_names::NameClaims, alloc::string::String, &std::path::Path, &str)
+pub fn tine_names::NameEdits::diagnostics(&mut self, &tine_names::NameClaims, &tine_names::NameClaims)
+pub fn tine_names::NameEdits::is_empty(&self) -> bool
+pub fn tine_names::NameEdits::ordinary(&mut self, &tine_names::NameClaims, &tine_names::NameClaims, alloc::collections::btree::set::BTreeSet<alloc::string::String>)
+pub fn tine_names::NameEdits::physical(&mut self, &tine_names::NameClaims, &tine_names::NameClaims, &std::path::Path)
+impl core::clone::Clone for tine_names::NameEdits
+pub fn tine_names::NameEdits::clone(&self) -> tine_names::NameEdits
+impl core::cmp::Eq for tine_names::NameEdits
+impl core::cmp::PartialEq for tine_names::NameEdits
+pub fn tine_names::NameEdits::eq(&self, &tine_names::NameEdits) -> bool
+impl core::default::Default for tine_names::NameEdits
+pub fn tine_names::NameEdits::default() -> tine_names::NameEdits
+impl core::fmt::Debug for tine_names::NameEdits
+pub fn tine_names::NameEdits::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_names::NameEdits
+impl serde_core::ser::Serialize for tine_names::NameEdits
+pub fn tine_names::NameEdits::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_names::NameEdits
+pub fn tine_names::NameEdits::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_names::NameIndex
+impl tine_names::NameIndex
+pub fn tine_names::NameIndex::apply(&mut self, tine_names::NameDelta) -> tine_names::Install
+pub fn tine_names::NameIndex::load(&mut self, tine_names::NameSnapshot) -> tine_names::Install
+pub fn tine_names::NameIndex::new(u64) -> Self
+pub fn tine_names::NameIndex::resolve(&self, &str, bool) -> tine_names::ResolvedWire
 pub struct tine_names::NameOwners
 pub tine_names::NameOwners::claimants: alloc::vec::Vec<tine_names::PageEntry>
 pub tine_names::NameOwners::declarers: alloc::vec::Vec<tine_names::PageId>
@@ -79,6 +182,11 @@ impl core::clone::Clone for tine_names::NameOwners
 pub fn tine_names::NameOwners::clone(&self) -> tine_names::NameOwners
 impl core::fmt::Debug for tine_names::NameOwners
 pub fn tine_names::NameOwners::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct tine_names::NameSnapshot
+impl serde_core::ser::Serialize for tine_names::NameSnapshot
+pub fn tine_names::NameSnapshot::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_names::NameSnapshot
+pub fn tine_names::NameSnapshot::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub struct tine_names::PageEntry
 pub tine_names::PageEntry::date_key: core::option::Option<i64>
 pub tine_names::PageEntry::kind: tine_names::PageKind
@@ -141,18 +249,41 @@ impl serde_core::ser::Serialize for tine_names::PageId
 pub fn tine_names::PageId::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for tine_names::PageId
 pub fn tine_names::PageId::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
-pub trait tine_names::NameRead
-pub fn tine_names::NameRead::alias_declarers(&self, &str, core::option::Option<tine_config::date::JournalDate>) -> alloc::vec::Vec<tine_names::PageId>
-pub fn tine_names::NameRead::both_name_buckets(&self, &str) -> alloc::vec::Vec<tine_names::PageEntry>
-pub fn tine_names::NameRead::name_bucket(&self, &tine_names::claims::ClaimLookup<'_>) -> alloc::vec::Vec<tine_names::PageEntry>
-pub fn tine_names::claimants(&impl tine_names::NameRead, &tine_names::claims::ClaimLookup<'_>) -> alloc::vec::Vec<tine_names::PageEntry>
+pub struct tine_names::RealPageNames
+impl tine_names::RealPageNames
+pub fn tine_names::RealPageNames::claims_from<'a>(&'a self, &str) -> impl core::iter::traits::iterator::Iterator<Item = (&'a alloc::string::String, &'a std::path::PathBuf, &'a alloc::string::String)> + 'a
+pub fn tine_names::RealPageNames::new() -> Self
+pub fn tine_names::RealPageNames::owners(&self, &str) -> impl core::iter::traits::iterator::Iterator<Item = (&std::path::PathBuf, &alloc::string::String)>
+pub fn tine_names::RealPageNames::paths(&self, &str) -> impl core::iter::traits::iterator::Iterator<Item = &std::path::PathBuf>
+pub fn tine_names::RealPageNames::update(&mut self, &tine_names::PageEntry, bool)
+impl core::clone::Clone for tine_names::RealPageNames
+pub fn tine_names::RealPageNames::clone(&self) -> tine_names::RealPageNames
+impl core::default::Default for tine_names::RealPageNames
+pub fn tine_names::RealPageNames::default() -> tine_names::RealPageNames
+impl serde_core::ser::Serialize for tine_names::RealPageNames
+pub fn tine_names::RealPageNames::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_names::RealPageNames
+pub fn tine_names::RealPageNames::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_names::RealPageOwners
+impl tine_names::RealPageOwners
+pub fn tine_names::RealPageOwners::empty() -> Self
+pub fn tine_names::RealPageOwners::get(&self, &str) -> core::option::Option<(&std::path::PathBuf, &alloc::string::String)>
+pub fn tine_names::RealPageOwners::is_ordinary(&self, &str) -> bool
+pub fn tine_names::RealPageOwners::new(alloc::sync::Arc<tine_names::RealPageNames>, &str) -> Self
+pub fn tine_names::RealPageOwners::opening_entry(&self, &str) -> core::option::Option<&tine_names::PageEntry>
+pub fn tine_names::RealPageOwners::under<'a>(&'a self, &'a str) -> impl core::iter::traits::iterator::Iterator<Item = &'a tine_names::PageEntry> + 'a
+impl core::clone::Clone for tine_names::RealPageOwners
+pub fn tine_names::RealPageOwners::clone(&self) -> tine_names::RealPageOwners
+pub fn tine_names::claimants(&tine_names::NameClaims, &tine_names::claims::ClaimLookup<'_>) -> alloc::vec::Vec<tine_names::PageEntry>
 pub fn tine_names::compare_page_claimants(&str, &tine_names::PageEntry, &tine_names::PageEntry) -> core::cmp::Ordering
 pub fn tine_names::decode_page_name(&str, tine_config::FileNameFormat) -> alloc::string::String
 pub fn tine_names::encode_page_name(&str, tine_config::FileNameFormat) -> alloc::string::String
 pub fn tine_names::fold_file_name(&str) -> alloc::string::String
-pub fn tine_names::opening_file(&impl tine_names::NameRead, &str, &tine_names::claims::ClaimLookup<'_>) -> core::option::Option<tine_names::PageId>
+pub fn tine_names::opening_file(&str, &tine_names::claims::ClaimLookup<'_>, impl core::ops::function::Fn(&str, tine_names::PageKind) -> alloc::vec::Vec<tine_names::PageEntry>) -> core::option::Option<tine_names::PageId>
 pub fn tine_names::page_key(&str) -> alloc::string::String
 pub fn tine_names::proposed_day_file(&tine_config::Config, &tine_config::date::JournalFormat, tine_config::date::JournalDate) -> tine_names::PageId
 pub fn tine_names::proposed_file(&tine_config::Config, &tine_config::date::JournalFormat, &str, bool) -> tine_names::PageId
 pub fn tine_names::proposed_page_leaf(&tine_config::Config, &str, tine_base::format::Format) -> alloc::string::String
-pub fn tine_names::resolve_name(&impl tine_names::NameRead, &tine_config::Config, &tine_config::date::JournalFormat, &str, bool) -> tine_names::Resolved
+pub fn tine_names::resolve_name(&tine_names::NameClaims, &str, bool) -> tine_names::Resolved
+pub type tine_names::ClaimantMap = tine_base::persistent::Map<(bool, alloc::string::String), alloc::vec::Vec<tine_names::PageEntry>>
+pub type tine_names::ClaimantPaths = tine_base::persistent::Map<std::path::PathBuf, (tine_names::PageKind, alloc::string::String)>

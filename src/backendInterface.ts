@@ -126,6 +126,7 @@ export interface Backend {
    *  `pageIndex.ts` holds the full inventory; `store.ts` separately indexes
    *  loaded pages in its working set. */
   pageInventory(): Promise<import("./types").PageInventory>;
+  nameSnapshot?(): Promise<string>;
   /** Last-modified time of every page file, read once when the All pages view
    *  opens: times the store already holds (no stat, nothing persisted). */
   pageModified(): Promise<import("./types").PageModified>;

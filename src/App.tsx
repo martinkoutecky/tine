@@ -49,6 +49,7 @@ import { installBlockSelectionDrag } from "./blockDrag";
 import { applyCustomCssChange, applyGraphConfigChange, loadGraphPath } from "./graph";
 import { pref } from "./prefs";
 import { installPageIndex, linkTarget } from "./pageIndex";
+import { installNameIndex } from "./nameIndex";
 import { t, msg } from "./i18n";
 import { scheduleAutomaticUpdateCheck, setUpdateExitGuard } from "./update";
 import { flushCssEditor } from "./cssEditor";
@@ -1049,6 +1050,7 @@ export function App(): JSX.Element {
   // (dataRev: an alias:: edit must not leave navigation on the old page), and on
   // create/delete/rename (pageInventoryRev); one IPC per trigger tick.
   installPageIndex();
+  installNameIndex();
 
   // (Re)install keybindings whenever config or the user's local overrides change
   // (precedence: defaults < config.edn :shortcuts < Settings overrides). We also

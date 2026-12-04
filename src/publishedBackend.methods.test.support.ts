@@ -24,6 +24,7 @@ export function testPublishedBackend(files: Record<string, string>, name = "Publ
  *  `Backend` method to be in exactly one. */
 export const PUBLISHED_ANSWERED_METHODS = [
   "pageInventory",
+  "nameSnapshot",
   "pageModified",
   "pageBacklinkCounts",
   "resolvePage",

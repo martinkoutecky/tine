@@ -38,6 +38,20 @@ it("declining the merge writes nothing", async () => {
   expect(rename).not.toHaveBeenCalled();
 });
 
+it("guards a named rename through confirmation with its originally resolved file", async () => {
+  const asked = offer({ kind: "merge", into: "pages/New.md", name: "New", journal: false });
+  vi.spyOn(backend(), "confirm").mockResolvedValue(true);
+  const renamed = vi.spyOn(backend(), "renamePage").mockResolvedValue({
+    outcome: "merged", renamed: [{ from: "Old", to: "New", path: "pages/Source.md" }], touched: [],
+  });
+  const result = await renameOrMergePage("Old", "New", {
+    name: "Old", pageKind: "page", expectedPath: "pages/Source.md",
+  });
+  expect(result).toBe("merged");
+  expect(asked).toHaveBeenCalledWith("Old", "New", "pages/Source.md");
+  expect(renamed).toHaveBeenCalledWith("Old", "New", "rename-page", "pages/Source.md", "pages/New.md", []);
+});
+
 it("renames without asking when the backend's plan is a plain rename", async () => {
   offer({ kind: "rename" });
   const confirm = vi.spyOn(backend(), "confirm");

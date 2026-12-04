@@ -57,6 +57,7 @@ export class BrowserGraph {
      * named `name`.
      */
     list_templates_json(name?: string | null): string;
+    name_snapshot_json(binding: bigint): string;
     /**
      * `files[i]` holds the bytes of the graph-relative `paths[i]`,
      * `logseq/config.edn` among them. Options: `share` (a quick share's
@@ -149,6 +150,18 @@ export class BrowserGraph {
      * preview's host names its revisions from this answer.
      */
     version(key: string): bigint;
+}
+
+/**
+ * One bound window's read-only copy of the captured name inputs.
+ */
+export class NameIndex {
+    free(): void;
+    [Symbol.dispose](): void;
+    apply(delta: string): number;
+    load(snapshot: string): number;
+    constructor(binding: bigint);
+    resolve(name: string, journal: boolean): string;
 }
 
 /**
@@ -557,6 +570,7 @@ export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembl
 export interface InitOutput {
     readonly memory: WebAssembly.Memory;
     readonly __wbg_browsergraph_free: (a: number, b: number) => void;
+    readonly __wbg_nameindex_free: (a: number, b: number) => void;
     readonly absent_link_is_journal: (a: number, b: number, c: number, d: number, e: number, f: number) => number;
     readonly asset_rel_path: (a: number, b: number) => [number, number];
     readonly block_may_have_logbook: (a: number, b: number) => number;
@@ -578,6 +592,7 @@ export interface InitOutput {
     readonly browsergraph_journal_feed_page_json: (a: number, b: number, c: number, d: bigint, e: number, f: number, g: bigint) => [number, number, number, number];
     readonly browsergraph_list_template_names_json: (a: number) => [number, number, number, number];
     readonly browsergraph_list_templates_json: (a: number, b: number, c: number) => [number, number, number, number];
+    readonly browsergraph_name_snapshot_json: (a: number, b: bigint) => [number, number, number, number];
     readonly browsergraph_new: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];
     readonly browsergraph_page_alias_group_json: (a: number, b: number, c: number) => [number, number, number, number];
     readonly browsergraph_page_backlink_counts_json: (a: number) => [number, number, number, number];
@@ -627,6 +642,10 @@ export interface InitOutput {
     readonly logbook_info_json: (a: number, b: number, c: number) => [number, number];
     readonly lsdoc_tag: () => [number, number];
     readonly mime_from_path: (a: number, b: number) => [number, number];
+    readonly nameindex_apply: (a: number, b: number, c: number) => [number, number, number];
+    readonly nameindex_load: (a: number, b: number, c: number) => [number, number, number];
+    readonly nameindex_new: (a: bigint) => number;
+    readonly nameindex_resolve: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly nested_reference_names: (a: number, b: number) => [number, number];
     readonly ordered_list_glyph: (a: number, b: number) => [number, number];
     readonly outline_apply_json: (a: number, b: number) => [number, number, number, number];

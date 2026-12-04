@@ -5,9 +5,6 @@
 //! dropped declarations) patches a [`WholeGraph::name_owners`] answer and
 //! asks the same rule, so it cannot disagree with the resolver.
 use super::*;
-use tine_names::{claims::ClaimLookup, NameRead};
-
-struct CapturedNames<'a>(&'a WholeGraph);
 
 impl WholeGraph {
     /// The file a name opens in this view, if any. Cost as [Self::resolve],
@@ -35,9 +32,9 @@ impl WholeGraph {
             }
             None => vec![tine_names::page_key(name)],
         };
-        let read = CapturedNames(self);
+        let read = &self._snapshot.names;
         NameOwners {
-            claimants: tine_names::claimants(&read, &lookup),
+            claimants: tine_names::claimants(read, &lookup),
             declarers: read.alias_declarers(name, day),
             spellings,
             journals_dir: self.config.config.journals_dir.clone(),
@@ -66,13 +63,7 @@ impl WholeGraph {
     /// O(1) indexed lookup after the snapshot's one-time O(all aliases)
     /// alias-key build when no real file wins.
     pub fn resolve(&self, name: &str, is_journal: bool) -> Resolved {
-        tine_names::resolve_name(
-            &CapturedNames(self),
-            &self.config.config,
-            &self.journal_format,
-            name,
-            is_journal,
-        )
+        tine_names::resolve_name(&self._snapshot.names, name, is_journal)
     }
 
     /// The file a new page `name` is created as ([`Self::resolve`]'s absent
@@ -87,23 +78,5 @@ impl WholeGraph {
     pub fn proposed_journal_file(&self, day: Day) -> PageId {
         let day = JournalDate::from_ordinal(day.0);
         tine_names::proposed_day_file(&self.config.config, &self.journal_format, day)
-    }
-}
-
-impl NameRead for CapturedNames<'_> {
-    fn name_bucket(&self, lookup: &ClaimLookup<'_>) -> Vec<PageEntry> {
-        self.0.name_claimants(&lookup.name, lookup.kind)
-    }
-
-    fn both_name_buckets(&self, name: &str) -> Vec<PageEntry> {
-        self.0.all_name_claimants(name)
-    }
-
-    fn alias_declarers(&self, name: &str, day: Option<JournalDate>) -> Vec<PageId> {
-        self.0
-            .graph
-            .alias_owner_paths(&tine_names::page_key(name), day)
-            .map(|paths| paths.into_iter().map(PageId::from).collect())
-            .unwrap_or_default()
     }
 }

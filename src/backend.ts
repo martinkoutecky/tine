@@ -329,6 +329,9 @@ class TauriBackend implements Backend {
   pageInventory() {
     return this.call<import("./types").PageInventory>("page_inventory");
   }
+  nameSnapshot() {
+    return this.call<string>("name_snapshot");
+  }
   pageModified() {
     return this.call<import("./types").PageModified>("page_modified");
   }

@@ -1,25 +1,6 @@
 //! Store page identity and validated OS path handoff.
 
 use super::*;
-use tine_names::{claims::ClaimLookup, NameRead};
-
-impl NameRead for crate::model::Graph {
-    fn name_bucket(&self, lookup: &ClaimLookup<'_>) -> Vec<PageEntry> {
-        // A day named only by a title needs the pages preamble listing.
-        // Its dated rows belong to the journal bucket even when they are
-        // discovered by the pages walk.
-        match lookup.day {
-            Some(_) => self.both_name_buckets(&lookup.name),
-            None => self.find_claimants(&lookup.name, lookup.kind),
-        }
-    }
-
-    fn both_name_buckets(&self, name: &str) -> Vec<PageEntry> {
-        let mut entries = self.find_claimants(name, PageKind::Page);
-        entries.extend(self.find_claimants(name, PageKind::Journal));
-        entries
-    }
-}
 
 // File ids are slash-separated, already validated lexical paths. Test the
 // component boundary without allocating a directory prefix on every read.
@@ -52,7 +33,9 @@ impl Store {
         // The ready view's lookup rule, without reclassifying the file.
         let lookup = claims::claim_lookup(&self.graph.current_journal_format(), name, kind);
         let config = self.graph.current_config();
-        let id = tine_names::opening_file(self.graph.as_ref(), &config.journals_dir, &lookup);
+        let id = tine_names::opening_file(&config.journals_dir, &lookup, |name, kind| {
+            self.graph.find_claimants(name, kind)
+        });
         match id.map(|id| self.page(&id)).transpose() {
             Err(StoreError::NotFound(_)) => Ok(None),
             result => result,

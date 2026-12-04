@@ -6,6 +6,7 @@
 //! path used, which `src/render/ast.ts` already mirrors 1:1.
 
 use wasm_bindgen::prelude::*;
+mod name_index;
 
 // Panic = abort, so a Rust panic is a bare wasm `unreachable` trap whose message is
 // otherwise lost (the og "Unreachable code should not be executed (evaluating

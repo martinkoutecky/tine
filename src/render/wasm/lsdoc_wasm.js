@@ -1,6 +1,82 @@
 /* @ts-self-types="./lsdoc_wasm.d.ts" */
 
 /**
+ * One bound window's read-only copy of the captured name inputs.
+ */
+class __tine_raw_NameIndex {
+    __destroy_into_raw() {
+        const ptr = this.__wbg_ptr;
+        this.__wbg_ptr = 0;
+        NameIndexFinalization.unregister(this);
+        return ptr;
+    }
+    free() {
+        const ptr = this.__destroy_into_raw();
+        wasm.__wbg_nameindex_free(ptr, 0);
+    }
+    /**
+     * @param {string} delta
+     * @returns {number}
+     */
+    apply(delta) {
+        const ptr0 = passStringToWasm0(delta, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.nameindex_apply(this.__wbg_ptr, ptr0, len0);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return ret[0];
+    }
+    /**
+     * @param {string} snapshot
+     * @returns {number}
+     */
+    load(snapshot) {
+        const ptr0 = passStringToWasm0(snapshot, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.nameindex_load(this.__wbg_ptr, ptr0, len0);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return ret[0];
+    }
+    /**
+     * @param {bigint} binding
+     */
+    constructor(binding) {
+        const ret = wasm.nameindex_new(binding);
+        this.__wbg_ptr = ret;
+        NameIndexFinalization.register(this, { ptr: this.__wbg_ptr, generation: __tineGeneration }, this);
+        return this;
+    }
+    /**
+     * @param {string} name
+     * @param {boolean} journal
+     * @returns {string}
+     */
+    resolve(name, journal) {
+        let deferred3_0;
+        let deferred3_1;
+        try {
+            const ptr0 = passStringToWasm0(name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            const len0 = WASM_VECTOR_LEN;
+            const ret = wasm.nameindex_resolve(this.__wbg_ptr, ptr0, len0, journal);
+            var ptr2 = ret[0];
+            var len2 = ret[1];
+            if (ret[3]) {
+                ptr2 = 0; len2 = 0;
+                throw takeFromExternrefTable0(ret[2]);
+            }
+            deferred3_0 = ptr2;
+            deferred3_1 = len2;
+            return getStringFromWasm0(ptr2, len2);
+        } finally {
+            wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+        }
+    }
+}
+
+/**
  * The kind of a link target nothing claims: `JournalFormat::absent_link_is_journal`.
  * @param {string} name
  * @param {string} file_format
@@ -1523,6 +1599,10 @@ function __wbg_get_imports() {
     };
 }
 
+const NameIndexFinalization = (typeof FinalizationRegistry === 'undefined')
+    ? { register: () => {}, unregister: () => {} }
+    : new FinalizationRegistry((held) => { if (held.generation === __tineGeneration) wasm.__wbg_nameindex_free(held.ptr, 1); });
+
 function addToExternrefTable0(obj) {
     const idx = wasm.__externref_table_alloc();
     wasm.__wbindgen_externrefs.set(idx, obj);
@@ -1914,3 +1994,15 @@ export const search_substring_spans_json = __tineGuard("search_substring_spans_j
 export const split_linkable_property = __tineGuard("split_linkable_property", __tine_raw_split_linkable_property);
 export const task_checkbox_state = __tineGuard("task_checkbox_state", __tine_raw_task_checkbox_state);
 export const tine_key_aliases = __tineGuard("tine_key_aliases", __tine_raw_tine_key_aliases);
+export class NameIndex extends __tine_raw_NameIndex {
+  constructor(...args) {
+    __tineCalls++;
+    try {
+      super(...args);
+    } catch (e) {
+      throw __tineFail("NameIndex", e, args);
+    }
+    this.__tineGeneration = __tineGeneration;
+  }
+}
+__tineHandleMethods(NameIndex, __tine_raw_NameIndex, "NameIndex");

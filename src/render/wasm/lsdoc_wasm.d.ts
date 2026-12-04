@@ -2,6 +2,18 @@
 /* eslint-disable */
 
 /**
+ * One bound window's read-only copy of the captured name inputs.
+ */
+export class NameIndex {
+    free(): void;
+    [Symbol.dispose](): void;
+    apply(delta: string): number;
+    load(snapshot: string): number;
+    constructor(binding: bigint);
+    resolve(name: string, journal: boolean): string;
+}
+
+/**
  * The kind of a link target nothing claims: `JournalFormat::absent_link_is_journal`.
  */
 export function absent_link_is_journal(name: string, file_format: string, title_format: string): boolean;
@@ -406,6 +418,7 @@ export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembl
 
 export interface InitOutput {
     readonly memory: WebAssembly.Memory;
+    readonly __wbg_nameindex_free: (a: number, b: number) => void;
     readonly absent_link_is_journal: (a: number, b: number, c: number, d: number, e: number, f: number) => number;
     readonly asset_rel_path: (a: number, b: number) => [number, number];
     readonly block_may_have_logbook: (a: number, b: number) => number;
@@ -439,6 +452,10 @@ export interface InitOutput {
     readonly logbook_info_json: (a: number, b: number, c: number) => [number, number];
     readonly lsdoc_tag: () => [number, number];
     readonly mime_from_path: (a: number, b: number) => [number, number];
+    readonly nameindex_apply: (a: number, b: number, c: number) => [number, number, number];
+    readonly nameindex_load: (a: number, b: number, c: number) => [number, number, number];
+    readonly nameindex_new: (a: bigint) => number;
+    readonly nameindex_resolve: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly nested_reference_names: (a: number, b: number) => [number, number];
     readonly ordered_list_glyph: (a: number, b: number) => [number, number];
     readonly outline_apply_json: (a: number, b: number) => [number, number, number, number];

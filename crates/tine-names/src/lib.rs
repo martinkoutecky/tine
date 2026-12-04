@@ -1,10 +1,17 @@
 //! Which file a page name or a journal day opens: the answer ([`Resolved`]),
 //! the one owner rule ([`NameOwners::opens`]), the claim lookup
 //! ([`claims`]), the selection of a name's claimants ([`claimants`]) and the
-//! file an absent name is created as ([`proposed_file`]). The index that
-//! holds the claimant and declarer lists stays with its owner, which passes
-//! them in; only the constructors here build an answer from them.
+//! file an absent name is created as ([`proposed_file`]). [`NameClaims`]
+//! holds the resolver's physical and semantic inputs in a captured view.
 pub mod claims;
+mod alias_claims;
+pub use alias_claims::AliasClaims;
+mod real_page_names;
+pub use real_page_names::{RealPageNames, RealPageOwners};
+mod name_claims;
+pub use name_claims::{ClaimantMap, ClaimantPaths, NameClaims};
+mod name_publication;
+pub use name_publication::{Install, NameDelta, NameEdits, NameIndex, NameSnapshot, ResolvedWire};
 
 use claims::{claim_lookup, ClaimLookup};
 use tine_base::format::Format;
@@ -133,26 +140,40 @@ fn owner<'a>(dir: &str, claimants: &'a [PageEntry], declarers: &'a [PageId]) -> 
 }
 
 /// Read access to a name's stored claimants and alias declarations.
-pub trait NameRead {
+trait NameRead {
     /// The bucket for a classified name, including any rows sharing its label.
     /// Exact-day rows come in the claimant order of the reader's discovery.
     fn name_bucket(&self, lookup: &ClaimLookup<'_>) -> Vec<PageEntry>;
     /// The two kinds' buckets for a non-day name, in the reader's claimant order.
     fn both_name_buckets(&self, name: &str) -> Vec<PageEntry>;
-    /// Alias owners for the written name or its exact day. File listings have no aliases.
-    fn alias_declarers(&self, _name: &str, _day: Option<JournalDate>) -> Vec<PageId> {
-        Vec::new()
+}
+
+impl NameRead for NameClaims {
+    fn name_bucket(&self, lookup: &ClaimLookup<'_>) -> Vec<PageEntry> {
+        self.bucket(&lookup.name, lookup.kind).to_vec()
+    }
+
+    fn both_name_buckets(&self, name: &str) -> Vec<PageEntry> {
+        self.both_buckets(name)
     }
 }
 
 /// Real files holding this lookup. The index supplies buckets, and each
 /// candidate is checked once per bucket read. No graph-wide selection.
-pub fn claimants(read: &impl NameRead, lookup: &ClaimLookup<'_>) -> Vec<PageEntry> {
-    let mut entries = read.name_bucket(lookup);
+pub fn claimants(read: &NameClaims, lookup: &ClaimLookup<'_>) -> Vec<PageEntry> {
+    select_claimants(lookup, || read.name_bucket(lookup), || read.both_name_buckets(&lookup.name))
+}
+
+fn select_claimants(
+    lookup: &ClaimLookup<'_>,
+    typed: impl FnOnce() -> Vec<PageEntry>,
+    both: impl FnOnce() -> Vec<PageEntry>,
+) -> Vec<PageEntry> {
+    let mut entries = typed();
     entries.retain(|entry| lookup.holds(entry));
     if !entries.is_empty() && lookup.day.is_none() {
         // A name that is no day is one identity across both kinds.
-        entries = read.both_name_buckets(&lookup.name);
+        entries = both();
         entries.retain(|entry| lookup.holds(entry));
     }
     entries
@@ -161,8 +182,21 @@ pub fn claimants(read: &impl NameRead, lookup: &ClaimLookup<'_>) -> Vec<PageEntr
 /// The real file that opens a classified name in a listing. Cost linear in
 /// its candidate buckets, plus the listing's own discovery cost. `dir` ranks
 /// combined non-day buckets. An exact day uses its discovery order.
-pub fn opening_file(read: &impl NameRead, dir: &str, lookup: &ClaimLookup<'_>) -> Option<PageId> {
-    let entries = claimants(read, lookup);
+pub fn opening_file(
+    dir: &str,
+    lookup: &ClaimLookup<'_>,
+    discover: impl Fn(&str, PageKind) -> Vec<PageEntry>,
+) -> Option<PageId> {
+    let both = || {
+        let mut entries = discover(&lookup.name, PageKind::Page);
+        entries.extend(discover(&lookup.name, PageKind::Journal));
+        entries
+    };
+    let entries = if lookup.day.is_some() {
+        select_claimants(lookup, both, Vec::new)
+    } else {
+        select_claimants(lookup, || discover(&lookup.name, lookup.kind), both)
+    };
     match lookup.day {
         Some(_) => entries.into_iter().next()?.rel_path,
         None => owner(dir, &entries, &[]).cloned(),
@@ -172,20 +206,30 @@ pub fn opening_file(read: &impl NameRead, dir: &str, lookup: &ClaimLookup<'_>) -
 /// Resolve one name from claimants, aliases, or its proposed file. Cost
 /// linear in the candidate buckets plus ordering alias paths when needed.
 pub fn resolve_name(
-    read: &impl NameRead,
-    config: &Config,
-    format: &JournalFormat,
+    read: &NameClaims,
     name: &str,
     is_journal: bool,
 ) -> Resolved {
-    let lookup = claim_lookup(format, name, requested_kind(is_journal));
+    let lookup = claim_lookup(read.journal_format(), name, requested_kind(is_journal));
+    resolve_lookup(read, lookup, name, is_journal)
+}
+
+fn resolve_lookup(
+    read: &NameClaims,
+    lookup: ClaimLookup<'_>,
+    name: &str,
+    is_journal: bool,
+) -> Resolved {
+    let config = read.config();
+    let format = read.journal_format();
     if let Some(found) = Resolved::claimed(&config.journals_dir, &claimants(read, &lookup)) {
         return found;
     }
     if !is_journal || lookup.day.is_some() {
         let day = lookup.day.map(JournalDate::from_ordinal);
-        if let Some(found) = Resolved::declared(read.alias_declarers(name, day)) {
-            return found;
+        let owners = read.alias_declarers(name, day);
+        if !owners.is_empty() {
+            return Resolved::Alias { owners };
         }
     }
     Resolved::Absent {

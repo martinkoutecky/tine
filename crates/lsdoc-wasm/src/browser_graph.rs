@@ -89,6 +89,10 @@ impl BrowserGraph {
         wire(inventory::page_inventory_wire(&self.view))
     }
 
+    pub fn name_snapshot_json(&self, binding: u64) -> Result<String, JsValue> {
+        wire(self.view.name_snapshot(binding))
+    }
+
     pub fn page_modified_json(&self) -> Result<String, JsValue> {
         wire(inventory::page_modified_wire(&self.view))
     }
@@ -483,7 +487,12 @@ impl BrowserGraph {
             .map(|(id, kind, page, name)| GraphChange::of(id, kind, page, name))
             .collect();
         Published {
-            answers: change,
+            answers: BrowserAnswers {
+                changes: change,
+                name_delta: change.name_delta(1).map(|name_delta| {
+                    serde_json::to_string(&name_delta).expect("name delta serialization")
+                }),
+            },
             pages,
         }
     }
@@ -491,8 +500,16 @@ impl BrowserGraph {
 
 #[derive(Serialize)]
 struct Published<'a> {
-    answers: &'a Change,
+    answers: BrowserAnswers<'a>,
     pages: Vec<GraphChange>,
+}
+
+#[derive(Serialize)]
+struct BrowserAnswers<'a> {
+    #[serde(flatten)]
+    changes: &'a Change,
+    #[serde(rename = "nameDelta", skip_serializing_if = "Option::is_none")]
+    name_delta: Option<String>,
 }
 
 #[derive(Default, Deserialize)]

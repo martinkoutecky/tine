@@ -633,7 +633,7 @@ describe("QuickSwitcher search syntax help", () => {
     loadSingle(JSON.parse(canonicalBytes) as PageRead);
 
     const getPage = vi.spyOn(backend(), "getPage").mockResolvedValue(null);
-    vi.spyOn(backend(), "getPageByPath").mockImplementation(async (path) => {
+    const getPageByPath = vi.spyOn(backend(), "getPageByPath").mockImplementation(async (path) => {
       const bytes = disk.get(path);
       return bytes ? JSON.parse(bytes) as PageRead : null;
     });
@@ -690,6 +690,7 @@ describe("QuickSwitcher search syntax help", () => {
     expect(disk.get(canonicalPath)).toBe(canonicalBytes);
     expect(canonical.blocks[0].raw).toBe("canonical sibling bytes");
     dispose();
+    getPageByPath.mockRestore();
     submits.mockRestore();
     deletes.mockRestore();
   });
@@ -697,7 +698,7 @@ describe("QuickSwitcher search syntax help", () => {
   it("retains one noncanonical path through current alternate and background page/block activation", async () => {
     const path = "pages/duplicates/Twin.md";
     loadSingle({ id: "pages/Current.md", name: "Current", kind: "page", title: "Current", pre_block: null, blocks: [] });
-    vi.spyOn(backend(), "getPageByPath").mockResolvedValue({
+    const getPageByPath = vi.spyOn(backend(), "getPageByPath").mockResolvedValue({
       id: path, name: "Twin", kind: "page", title: "Twin", pre_block: null,
       blocks: [{ id: "exact-runtime-block", raw: "owned needle\nid:: exact-authored-block", collapsed: false, children: [] }],
     });
@@ -776,6 +777,7 @@ describe("QuickSwitcher search syntax help", () => {
         kind: "page", name: "Twin", pageKind: "page", block: "exact-authored-block", path,
       }));
     } finally {
+      getPageByPath.mockRestore();
       dispose();
     }
   });
@@ -890,6 +892,9 @@ describe("QuickSwitcher search syntax help", () => {
       expect([key, resolve, kinds]).toEqual(["pages/Fresh canonical page.md", null, ["create-page"]]);
       expect(submittedPages(save)[0].name).toBe("Fresh canonical page");
       await vi.waitFor(() => expect(pageInventoryRev()).toBeGreaterThan(before));
+      await vi.waitFor(() => expect(currentRouter().route()).toEqual({
+        kind: "page", name: "Fresh canonical page", pageKind: "page", path: key,
+      }));
     } finally {
       save.mockRestore();
       dispose();

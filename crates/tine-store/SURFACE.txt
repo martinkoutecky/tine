@@ -85,7 +85,7 @@ struct link_identity::LinkInspection
 field link_identity::LinkInspection.identity
 field link_identity::LinkInspection.target_possible
 
-## Freshness (ceiling: 34)
+## Freshness (ceiling: 35)
 # GX4 S2 explicitly requires mounted unlinked targets in the publication host.
 # Store::subscribe owns the one dispatch stream, not the changing set of views;
 # adding a subscribe parameter cannot register/release targets after dispatch
@@ -126,6 +126,9 @@ fn store::Change::pages
 # take a parameter for it: a later view answers a later revision, not this
 # publication's. The answer reuses `Inventory`; no type is added.
 fn store::Change::inventory_delta
+# Display inventory deltas describe listed rows. Name deltas carry changed
+# resolver inputs even when the display has no delta, at their own sequence.
+fn store::Change::name_delta
 fn store::Subscription::recv
 # test-oracle: tests drain the change feed without blocking; production waits with `recv`.
 fn store::Subscription::try_recv
@@ -490,7 +493,7 @@ field restore::RestoreFailed.phase
 field restore::RestoreFailed.cause
 field restore::RestoreFailed.done
 
-## WholeGraph: Names (ceiling: 34)
+## WholeGraph: Names (ceiling: 35)
 # CLI export extends corpus's selection parameter to indexed block-ID candidate
 # pages. A page name cannot identify those pages; CorpusScope types that existing
 # parameter. No Store operation or WholeGraph question is added.
@@ -556,6 +559,9 @@ fn store::WholeGraph::inventory
 fn store::WholeGraph::corpus
 fn store::WholeGraph::journal_content_days
 fn store::WholeGraph::resolve
+# A single resolve answers one name. A window bind or gap needs all the held
+# inputs to the resolver, including hidden contenders and effective config.
+fn store::WholeGraph::name_snapshot
 # CM helpers r4 (merge review 88a0ab211 finding 1; 26 -> 32): the rename
 # dialog asks which links open another page after a planned request. `resolve`
 # answers only the current view and returns no declarers when a file claims the

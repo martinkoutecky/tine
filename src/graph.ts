@@ -20,7 +20,7 @@ import {
   resetTabsToJournals, restoreSession, flushSession, resetPaneLayoutToSingle, removePageTargetAcrossPanes,
   rewritePagesAcrossPanes, open,
 } from "./navigation";
-import type { PageFollower, PageTarget } from "./routeTypes";
+import type { PageFollower, PageTarget, RenameTarget } from "./routeTypes";
 import { journalTitle, localDayKey, setJournalFormats, appNow } from "./journal";
 import { setFileNameFormat } from "./render/pageRefs";
 import { applyTemplateVars, prepareTemplateVars } from "./editor/templateVars";
@@ -554,13 +554,14 @@ export type RenameOutcome = Exclude<Awaited<ReturnType<typeof renamePageOnDisk>>
  *  click adds one ordinary exact-file save before repeating that same request
  *  (helper edits included). */
 export async function renameOrMergePage(
-  from: string, to: string, target?: PageTarget, onRefreshed?: (owner: Owner) => void,
+  from: string, to: string, target?: RenameTarget, onRefreshed?: (owner: Owner) => void,
   onRecovered?: (outcome: "renamed" | "merged") => void,
 ): Promise<RenameOutcome> {
   const owner = bindingOwner();
+  const expected = target?.path ?? target?.expectedPath;
   let asked: Owned<RenameOffer>;
   try {
-    asked = await readOwned(owner, backend().renameOffer(from, to, target?.path));
+    asked = await readOwned(owner, backend().renameOffer(from, to, expected));
   } catch (error) {
     if (!owner() || showRewriteRefusal(error)) return "cancelled";
     throw error;
@@ -586,7 +587,9 @@ export async function renameOrMergePage(
       if (!merged || "refused" in merged || !owner()) return "cancelled";
       const kept = merged.kept;
       // The renamed file may be one merged into the kept one.
-      const next = target?.path && target.path !== kept && offer.files.includes(target.path) ? { ...target, path: kept } : target;
+      const next = target && expected && expected !== kept && offer.files.includes(expected)
+        ? { ...target, ...(target.path ? { path: kept } : { expectedPath: kept }) }
+        : target;
       return renameOrMergePage(from, to, next, onRefreshed, onRecovered);
     }
     case "merge": {

@@ -102,7 +102,6 @@ mod workspace_windows;
 mod youtube_identity;
 use backup::{delete_old_backups, get_backup_keep, list_backups, restore_backup, set_backup_keep};
 use capture_asset::{capture_import_asset, capture_save_asset};
-use commands::block_reference_counts::block_ref_counts;
 use commands::{
     apply_journal_filename_migrations, asset_trash_stats, block_referrers, capture_quick_switch,
     close_graph_window, copy_guide_into_graph, detect_media_editor, edit_asset_external,
@@ -1088,6 +1087,7 @@ pub fn run() {
             android_media::cancel_recording,
             android_system_bars::set_system_bar_appearance,
             page_inventory,
+            commands::discovery::name_snapshot,
             page_modified,
             page_backlinks::page_backlink_counts,
             journal_feed_page,
@@ -1104,7 +1104,7 @@ pub fn run() {
             get_unlinked_refs,
             register_unlinked_reference,
             register_query_subscription,
-            block_ref_counts,
+            commands::block_reference_counts::block_ref_counts,
             block_referrers,
             rename_offer,
             rename_page,

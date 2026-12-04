@@ -445,6 +445,8 @@ pub tine_store::store::Change::watch: core::option::Option<tine_store::store::Wa
 impl tine_store::store::Change
 pub fn tine_store::store::Change::inventory_delta(&self) -> (bool, core::option::Option<(&[alloc::string::String], &tine_store::Inventory)>)
 pub fn tine_store::store::Change::pages(&self) -> impl core::iter::traits::iterator::Iterator<Item = (&tine_names::identity::FileId, tine_store::store::ChangeKind, tine_names::identity::PageKind, &str)>
+impl tine_store::store::Change
+pub fn tine_store::store::Change::name_delta(&self, u64) -> core::option::Option<tine_names::name_publication::NameDelta>
 impl core::clone::Clone for tine_store::store::Change
 pub fn tine_store::store::Change::clone(&self) -> tine_store::store::Change
 impl core::cmp::Eq for tine_store::store::Change
@@ -741,6 +743,8 @@ pub fn tine_store::store::WholeGraph::page_owner(&self, &str, tine_names::identi
 pub fn tine_store::store::WholeGraph::proposed_file(&self, &str, bool) -> tine_names::identity::PageId
 pub fn tine_store::store::WholeGraph::proposed_journal_file(&self, tine_store::store::Day) -> tine_names::identity::PageId
 pub fn tine_store::store::WholeGraph::resolve(&self, &str, bool) -> tine_names::Resolved
+impl tine_store::store::WholeGraph
+pub fn tine_store::store::WholeGraph::name_snapshot(&self, u64) -> tine_names::name_publication::NameSnapshot
 impl tine_store::store::WholeGraph
 pub fn tine_store::store::WholeGraph::page_backlink_counts(&self) -> (alloc::vec::Vec<(alloc::string::String, usize)>, alloc::vec::Vec<(alloc::string::String, usize)>)
 impl tine_store::store::WholeGraph
@@ -1539,6 +1543,8 @@ pub tine_store::Change::watch: core::option::Option<tine_store::store::WatchBatc
 impl tine_store::store::Change
 pub fn tine_store::store::Change::inventory_delta(&self) -> (bool, core::option::Option<(&[alloc::string::String], &tine_store::Inventory)>)
 pub fn tine_store::store::Change::pages(&self) -> impl core::iter::traits::iterator::Iterator<Item = (&tine_names::identity::FileId, tine_store::store::ChangeKind, tine_names::identity::PageKind, &str)>
+impl tine_store::store::Change
+pub fn tine_store::store::Change::name_delta(&self, u64) -> core::option::Option<tine_names::name_publication::NameDelta>
 impl core::clone::Clone for tine_store::store::Change
 pub fn tine_store::store::Change::clone(&self) -> tine_store::store::Change
 impl core::cmp::Eq for tine_store::store::Change
@@ -2075,6 +2081,8 @@ pub fn tine_store::store::WholeGraph::page_owner(&self, &str, tine_names::identi
 pub fn tine_store::store::WholeGraph::proposed_file(&self, &str, bool) -> tine_names::identity::PageId
 pub fn tine_store::store::WholeGraph::proposed_journal_file(&self, tine_store::store::Day) -> tine_names::identity::PageId
 pub fn tine_store::store::WholeGraph::resolve(&self, &str, bool) -> tine_names::Resolved
+impl tine_store::store::WholeGraph
+pub fn tine_store::store::WholeGraph::name_snapshot(&self, u64) -> tine_names::name_publication::NameSnapshot
 impl tine_store::store::WholeGraph
 pub fn tine_store::store::WholeGraph::page_backlink_counts(&self) -> (alloc::vec::Vec<(alloc::string::String, usize)>, alloc::vec::Vec<(alloc::string::String, usize)>)
 impl tine_store::store::WholeGraph

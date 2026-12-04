@@ -28,8 +28,9 @@ export const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
 // The shared task vocabulary measures 1,596,493 parser bytes and 4,826,449
 // browser-core bytes.
 export const wasmArtifacts = [
-  { dir: "src/render/wasm", feature: null, maxBytes: 1_596_493 },
-  { dir: "src/render/wasm-core", feature: "core", maxBytes: 4_826_694 },
+  // 2026-12-04: NameIndex builds measured 1,693,772 and 4,905,463 bytes.
+  { dir: "src/render/wasm", feature: null, maxBytes: 1_694_772 },
+  { dir: "src/render/wasm-core", feature: "core", maxBytes: 4_906_463 },
 ];
 
 /** The one size check for a vendored module, used before regeneration writes

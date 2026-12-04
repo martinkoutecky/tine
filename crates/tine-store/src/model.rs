@@ -932,7 +932,7 @@ impl ReadSnapshot {
         #[cfg(feature = "test-faults")]
         let capture_started = tine_base::clock::Instant::now();
         let physical_pages = pages;
-        let real_page_names = Arc::new(crate::query::RealPageNames::capture(
+        let real_page_names = Arc::new(crate::query::capture_real_page_names(
             old.map(|old| (old.real_page_names.as_ref(), old.physical_pages.as_ref())),
             &physical_pages,
             changed_paths,
@@ -2585,7 +2585,7 @@ fn prune_result_cache<T>(
 /// Effective-name claimants keyed `(is journal, page key)`, each bucket in
 /// claimant order: the published snapshot's index and the claimant memo
 /// share one persistent map.
-pub(crate) type ClaimantMap = SharedMap<(bool, String), Vec<PageEntry>>;
+pub(crate) use tine_names::ClaimantMap;
 
 pub(crate) fn claimant_key((kind, key): &(PageKind, String)) -> (bool, String) {
     (*kind == PageKind::Journal, key.clone())

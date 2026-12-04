@@ -339,7 +339,7 @@ impl WholeGraph {
                 .map(|name| tine_names::page_key(name))
                 .collect(),
             None => self
-                .claimants
+                ._snapshot.names.claimants()
                 .iter()
                 .map(|((_, key), _)| key.clone())
                 .collect(),
@@ -596,7 +596,7 @@ impl WholeGraph {
     #[cfg(any(test, feature = "test-faults"))]
     pub fn link_target(&self, name: &str) -> LinkTarget {
         link_target_in(
-            &self.claimants,
+            self._snapshot.names.claimants(),
             &self.graph,
             &self.journal_format,
             name,
@@ -612,7 +612,7 @@ impl WholeGraph {
             return true;
         }
         let target = link_target_in(
-            &self.claimants,
+            self._snapshot.names.claimants(),
             &self.graph,
             &self.journal_format,
             name,
@@ -725,7 +725,7 @@ impl WholeGraph {
             .chain(entries.into_iter().map(|entry| (entry, None)))
             .map(|(entry, declared)| {
                 with_link(
-                    &self.claimants,
+                    self._snapshot.names.claimants(),
                     &self.graph,
                     &self.journal_format,
                     entry,
@@ -876,7 +876,7 @@ impl Snapshot {
         day: Option<JournalDate>,
     ) -> Option<InventoryEntry> {
         let entry = with_link(
-            &self.claimants,
+            self.names.claimants(),
             &self.graph,
             &self.journal_format,
             self.bare_entry(table, key, day)?,
@@ -893,7 +893,7 @@ impl Snapshot {
         day: Option<JournalDate>,
     ) -> Option<InventoryEntry> {
         let claimed = |journal: bool| {
-            self.claimants
+            self.names.claimants()
                 .get(&(journal, key.to_owned()))
                 .is_some_and(|claimants| claimants.iter().any(|c| c.rel_path.is_some()))
         };
