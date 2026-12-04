@@ -90,9 +90,15 @@ impl crate::model::ReadSnapshot {
         let owners: Vec<_> = self
             .alias_relation()
             .claims()
-            .alias_declarers(key, day, |key| self.config().journal_format().parse(key), |name| {
-                real.get_or_init(|| self.real_page_owners()).is_ordinary(name)
-            })
+            .alias_declarers(
+                key,
+                day,
+                |key| self.config().journal_format().parse(key),
+                |name| {
+                    real.get_or_init(|| self.real_page_owners())
+                        .is_ordinary(name)
+                },
+            )
             .into_iter()
             .map(String::from)
             .collect();
@@ -311,7 +317,10 @@ impl AliasRelation {
             neighbors: sets(neighbors),
             originals: sets(originals),
             claims: AliasClaims::from_owners(
-                owners.into_iter().map(|(key, paths)| (key, paths.into_iter().collect())).collect(),
+                owners
+                    .into_iter()
+                    .map(|(key, paths)| (key, paths.into_iter().collect()))
+                    .collect(),
             ),
         };
         for (_, row) in &page_rows {

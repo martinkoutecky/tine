@@ -13,16 +13,26 @@ pub struct AliasClaims {
 
 impl AliasClaims {
     pub fn from_owners(owners: Map<String, Map<PathBuf, (String, u32)>>) -> Self {
-        Self { owners, ..Self::default() }
+        Self {
+            owners,
+            ..Self::default()
+        }
     }
 
     /// Apply one declaration, retaining repeated spellings and the native
     /// owner path order used by the alias checkpoint.
     pub fn apply_owner(&mut self, key: &str, path: &Path, relative: &str, add: bool) {
         let key = page_key(key);
-        let count = self.owners.get(&key)
-            .and_then(|owners| owners.get(path)).map_or(0, |(_, count)| *count);
-        let count = if add { count + 1 } else { count.saturating_sub(1) };
+        let count = self
+            .owners
+            .get(&key)
+            .and_then(|owners| owners.get(path))
+            .map_or(0, |(_, count)| *count);
+        let count = if add {
+            count + 1
+        } else {
+            count.saturating_sub(1)
+        };
         self.set_owner_at(key, path, relative.to_owned(), count);
     }
 
@@ -63,8 +73,17 @@ impl AliasClaims {
     /// can differ from a fresh build when a shared title loses a declaration.
     pub fn apply_dates(&mut self, dates: &[(String, i64)], add: bool) {
         for (key, day) in dates {
-            let count = self.by_day.get(day).and_then(|keys| keys.get(key)).copied().unwrap_or(0);
-            let count = if add { count + 1 } else { count.saturating_sub(1) };
+            let count = self
+                .by_day
+                .get(day)
+                .and_then(|keys| keys.get(key))
+                .copied()
+                .unwrap_or(0);
+            let count = if add {
+                count + 1
+            } else {
+                count.saturating_sub(1)
+            };
             self.set_day(*day, key.clone(), count);
 
             let count = self.dates.get(key).map_or(0, |(_, count)| *count);
@@ -134,11 +153,11 @@ impl AliasClaims {
     ) -> Vec<PageId> {
         let day = (key.bytes().any(|byte| byte.is_ascii_digit())
             && (day.is_some() || !ordinary(key)))
-            .then(|| {
-                day.or_else(|| self.date(key).map(JournalDate::from_ordinal))
-                    .or_else(|| parse(key))
-            })
-            .flatten();
+        .then(|| {
+            day.or_else(|| self.date(key).map(JournalDate::from_ordinal))
+                .or_else(|| parse(key))
+        })
+        .flatten();
         let mut owners: Vec<&String> = match day {
             Some(day) => self
                 .date_names(day)
@@ -149,6 +168,9 @@ impl AliasClaims {
         };
         owners.sort_unstable();
         owners.dedup();
-        owners.into_iter().map(|path| PageId::from(path.as_str())).collect()
+        owners
+            .into_iter()
+            .map(|path| PageId::from(path.as_str()))
+            .collect()
     }
 }

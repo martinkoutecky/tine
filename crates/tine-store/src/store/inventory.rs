@@ -339,7 +339,9 @@ impl WholeGraph {
                 .map(|name| tine_names::page_key(name))
                 .collect(),
             None => self
-                ._snapshot.names.claimants()
+                ._snapshot
+                .names
+                .claimants()
                 .iter()
                 .map(|((_, key), _)| key.clone())
                 .collect(),
@@ -893,7 +895,8 @@ impl Snapshot {
         day: Option<JournalDate>,
     ) -> Option<InventoryEntry> {
         let claimed = |journal: bool| {
-            self.names.claimants()
+            self.names
+                .claimants()
                 .get(&(journal, key.to_owned()))
                 .is_some_and(|claimants| claimants.iter().any(|c| c.rel_path.is_some()))
         };

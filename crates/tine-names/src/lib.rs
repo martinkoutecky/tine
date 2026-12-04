@@ -3,8 +3,8 @@
 //! ([`claims`]), the selection of a name's claimants ([`claimants`]) and the
 //! file an absent name is created as ([`proposed_file`]). [`NameClaims`]
 //! holds the resolver's physical and semantic inputs in a captured view.
-pub mod claims;
 mod alias_claims;
+pub mod claims;
 pub use alias_claims::AliasClaims;
 mod real_page_names;
 pub use real_page_names::{RealPageNames, RealPageOwners};
@@ -161,7 +161,11 @@ impl NameRead for NameClaims {
 /// Real files holding this lookup. The index supplies buckets, and each
 /// candidate is checked once per bucket read. No graph-wide selection.
 pub fn claimants(read: &NameClaims, lookup: &ClaimLookup<'_>) -> Vec<PageEntry> {
-    select_claimants(lookup, || read.name_bucket(lookup), || read.both_name_buckets(&lookup.name))
+    select_claimants(
+        lookup,
+        || read.name_bucket(lookup),
+        || read.both_name_buckets(&lookup.name),
+    )
 }
 
 fn select_claimants(
@@ -205,11 +209,7 @@ pub fn opening_file(
 
 /// Resolve one name from claimants, aliases, or its proposed file. Cost
 /// linear in the candidate buckets plus ordering alias paths when needed.
-pub fn resolve_name(
-    read: &NameClaims,
-    name: &str,
-    is_journal: bool,
-) -> Resolved {
+pub fn resolve_name(read: &NameClaims, name: &str, is_journal: bool) -> Resolved {
     let lookup = claim_lookup(read.journal_format(), name, requested_kind(is_journal));
     resolve_lookup(read, lookup, name, is_journal)
 }

@@ -627,7 +627,14 @@ impl ChangeFeed {
         let (inventory, delta, counts, _) = snapshot.answer_changes(None, &[], true);
         let summary = snapshot.change_summary(None, &[], true, inventory, None, None, &[], &[]);
         let metrics = snapshot.metric_changes(None, &[], &[]);
-        snapshot.answers = (inventory, counts, summary, delta, metrics, Some((0, 1, None)));
+        snapshot.answers = (
+            inventory,
+            counts,
+            summary,
+            delta,
+            metrics,
+            Some((0, 1, None)),
+        );
         let change = Change {
             graph_rev: snapshot.rev,
             origin: Origin::External,

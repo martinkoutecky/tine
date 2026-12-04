@@ -34,12 +34,21 @@ impl Snapshot {
                 let before_name = parsed_name(&old.graph, rel);
                 let after_name = parsed_name(&self.graph, rel);
                 if before_name != after_name {
-                    ordinary.extend([before_name, after_name].into_iter().flatten().map(page_key));
+                    ordinary.extend(
+                        [before_name, after_name]
+                            .into_iter()
+                            .flatten()
+                            .map(page_key),
+                    );
                 }
-                if Arc::ptr_eq(before, after) { continue; }
+                if Arc::ptr_eq(before, after) {
+                    continue;
+                }
                 let path = graph.root.join(rel);
                 let (was, now) = (before.row(&path), after.row(&path));
-                if was == now { continue; }
+                if was == now {
+                    continue;
+                }
                 let mut keys = BTreeSet::new();
                 for row in [was, now].into_iter().flatten() {
                     let (owner_keys, edges) = row.claim_inputs();
@@ -60,7 +69,9 @@ impl Snapshot {
             }
         }
         edits.diagnostics(&old.names, &self.names);
-        if edits.is_empty() { return None; }
+        if edits.is_empty() {
+            return None;
+        }
         self.names_sequence += 1;
         Some((from, self.names_sequence, Some(Arc::new(edits))))
     }
@@ -75,7 +86,9 @@ fn parsed_name<'a>(graph: &'a ReadSnapshot, rel: &str) -> Option<&'a str> {
 impl WholeGraph {
     /// Full captured name inputs for a binding. Cost O(files and declarations).
     pub fn name_snapshot(&self, binding: u64) -> NameSnapshot {
-        self._snapshot.names.snapshot(binding, self._snapshot.names_sequence)
+        self._snapshot
+            .names
+            .snapshot(binding, self._snapshot.names_sequence)
     }
 }
 
@@ -94,9 +107,15 @@ mod tests {
 
     fn graph(files: &[(&str, &[u8])]) -> WholeGraph {
         WholeGraph::from_files(
-            files.iter().map(|(path, bytes)| (path.to_string(), bytes.to_vec())).collect(),
-            Vec::new(), true,
-        ).unwrap().0
+            files
+                .iter()
+                .map(|(path, bytes)| (path.to_string(), bytes.to_vec()))
+                .collect(),
+            Vec::new(),
+            true,
+        )
+        .unwrap()
+        .0
     }
 
     fn snapshot(view: &WholeGraph) -> NameSnapshot {
@@ -110,10 +129,29 @@ mod tests {
     #[test]
     fn published_name_inputs_match_the_held_resolver_after_edits() {
         let probes = [
-            "Alpha", "alpha", "journal-only", "Nick", "Shared", "Solo", "Missing", "Ref only",
-            "Team", "Team/Child", "Actual Title", "old-stem", "2026_11_02", "2026-11-02",
-            "2026-11-03", "2026-11-09", "2026-11-04", "2026-11", "2026-11-3",
-            "Nov 3rd, 2026", "Café", "Cafe\u{301}", "/Café/",
+            "Alpha",
+            "alpha",
+            "journal-only",
+            "Nick",
+            "Shared",
+            "Solo",
+            "Missing",
+            "Ref only",
+            "Team",
+            "Team/Child",
+            "Actual Title",
+            "old-stem",
+            "2026_11_02",
+            "2026-11-02",
+            "2026-11-03",
+            "2026-11-09",
+            "2026-11-04",
+            "2026-11",
+            "2026-11-3",
+            "Nov 3rd, 2026",
+            "Café",
+            "Cafe\u{301}",
+            "/Café/",
         ];
         let verify = |view: &WholeGraph, index: &NameIndex| {
             let mut fresh = NameIndex::new(7);
@@ -122,7 +160,11 @@ mod tests {
                 for journal in [false, true] {
                     let native = resolve(view, name, journal);
                     assert_eq!(index.resolve(name, journal), native, "{name}/{journal}");
-                    assert_eq!(fresh.resolve(name, journal), native, "fresh {name}/{journal}");
+                    assert_eq!(
+                        fresh.resolve(name, journal),
+                        native,
+                        "fresh {name}/{journal}"
+                    );
                 }
             }
         };
@@ -134,7 +176,9 @@ mod tests {
             ("yyyy-dd-MM", "yyyy_MM_dd"),
             ("yyyy-MM-dd", "yyyy-dd-MM"),
         ] {
-            let config = format!("{{:journal/page-title-format \"{title}\" :journal/file-name-format \"{file}\"}}");
+            let config = format!(
+                "{{:journal/page-title-format \"{title}\" :journal/file-name-format \"{file}\"}}"
+            );
             let mut view = graph(&[
                 ("logseq/config.edn", config.as_bytes()),
                 ("pages/Alpha.md", b"- alpha"),
@@ -170,27 +214,48 @@ mod tests {
                     2 => vec![("pages/a.md", None)],
                     3 => vec![("pages/Team%2FChild.md", Some("- [[Brand new]]"))],
                     4 => vec![("journals/2026_11_04.md", Some("- repaired"))],
-                    5 => vec![("logseq/config.edn", Some("{:preferred-format :org :journal/page-title-format \"yyyy-MM\"}"))],
+                    5 => vec![(
+                        "logseq/config.edn",
+                        Some("{:preferred-format :org :journal/page-title-format \"yyyy-MM\"}"),
+                    )],
                     _ => match random % 6 {
                         0 | 1 => {
-                            let next = if alpha_path == "pages/Alpha.md" { "pages/other.md" } else { "pages/Alpha.md" };
+                            let next = if alpha_path == "pages/Alpha.md" {
+                                "pages/other.md"
+                            } else {
+                                "pages/Alpha.md"
+                            };
                             let before = std::mem::replace(&mut alpha_path, next);
                             vec![(before, None), (next, Some("title:: Alpha\n\n- renamed"))]
                         }
                         2 => vec![("pages/A.md", Some("alias:: Nick, 2026-11-09\n\n- aliases"))],
-                        3 => vec![("pages/A.md", Some("alias:: Solo, 2026-11-02\n\n- different aliases"))],
+                        3 => vec![(
+                            "pages/A.md",
+                            Some("alias:: Solo, 2026-11-02\n\n- different aliases"),
+                        )],
                         4 => vec![("pages/2026-11.md", Some("title:: 2026-11-09\n\n- journal"))],
                         _ => vec![("pages/2026-11.md", Some("- ordinary"))],
                     },
                 };
-                let change = view.replace_files(delta.into_iter().map(|(path, body)| {
-                    (path.to_owned(), body.map(|text| text.as_bytes().to_vec()))
-                }).collect()).unwrap();
-                if round == 3 { assert!(change.name_delta(7).is_none()); }
+                let change = view
+                    .replace_files(
+                        delta
+                            .into_iter()
+                            .map(|(path, body)| {
+                                (path.to_owned(), body.map(|text| text.as_bytes().to_vec()))
+                            })
+                            .collect(),
+                    )
+                    .unwrap();
+                if round == 3 {
+                    assert!(change.name_delta(7).is_none());
+                }
                 if let Some(delta) = change.name_delta(7) {
                     let bytes = serde_json::to_vec(&delta).unwrap();
                     match index.apply(serde_json::from_slice(&bytes).unwrap()) {
-                        Install::SnapshotRequired => assert_eq!(index.load(snapshot(&view)), Install::Applied),
+                        Install::SnapshotRequired => {
+                            assert_eq!(index.load(snapshot(&view)), Install::Applied)
+                        }
                         Install::Applied => {}
                         Install::Ignored => panic!("a new delta must advance claims"),
                     }
@@ -207,7 +272,10 @@ mod tests {
     #[test]
     fn a_retitle_delta_preserves_the_held_ordinary_alias_mask() {
         let files: [(&str, &[u8]); 4] = [
-            ("logseq/config.edn", b"{:journal/page-title-format \"yyyy-MM\"}"),
+            (
+                "logseq/config.edn",
+                b"{:journal/page-title-format \"yyyy-MM\"}",
+            ),
             ("pages/A.md", b"alias:: 2026-11\n\n- first"),
             ("pages/B.md", b"alias:: 2026-11-02\n\n- second"),
             ("pages/2026-11.md", b"title:: 2026-11-09\n\n- journal"),
@@ -215,11 +283,19 @@ mod tests {
         let mut view = graph(&files);
         let mut index = NameIndex::new(7);
         assert_eq!(index.load(snapshot(&view)), Install::Applied);
-        let change = view.replace_files(vec![("pages/2026-11.md".into(), Some(b"- ordinary".to_vec()))]).unwrap();
+        let change = view
+            .replace_files(vec![(
+                "pages/2026-11.md".into(),
+                Some(b"- ordinary".to_vec()),
+            )])
+            .unwrap();
         assert_eq!(index.apply(change.name_delta(7).unwrap()), Install::Applied);
         let window = index.resolve("2026-11-02", false);
         assert_eq!(window, resolve(&view, "2026-11-02", false));
-        assert_eq!(serde_json::to_value(window).unwrap()["owners"], serde_json::json!(["pages/A.md", "pages/B.md"]));
+        assert_eq!(
+            serde_json::to_value(window).unwrap()["owners"],
+            serde_json::json!(["pages/A.md", "pages/B.md"])
+        );
         let mut rebuilt = files;
         rebuilt[3].1 = b"- ordinary";
         assert_eq!(
@@ -234,11 +310,20 @@ mod tests {
         let mut index = NameIndex::new(7);
         assert_eq!(index.resolve("Nick", false), ResolvedWire::Unknown);
         assert_eq!(index.load(snapshot(&view)), Install::Applied);
-        view.replace_files(vec![("pages/A.md".into(), Some(b"alias:: Nick\n\n- a".to_vec()))]).unwrap();
+        view.replace_files(vec![(
+            "pages/A.md".into(),
+            Some(b"alias:: Nick\n\n- a".to_vec()),
+        )])
+        .unwrap();
         let stale = snapshot(&view);
-        let change = view.replace_files(vec![("pages/B.md".into(), Some(b"- b".to_vec()))]).unwrap();
+        let change = view
+            .replace_files(vec![("pages/B.md".into(), Some(b"- b".to_vec()))])
+            .unwrap();
         assert_eq!(index.apply(change.name_delta(8).unwrap()), Install::Ignored);
-        assert_eq!(index.apply(change.name_delta(7).unwrap()), Install::SnapshotRequired);
+        assert_eq!(
+            index.apply(change.name_delta(7).unwrap()),
+            Install::SnapshotRequired
+        );
         assert_eq!(index.resolve("Nick", false), ResolvedWire::Unknown);
         assert_eq!(index.load(stale), Install::Ignored);
         assert_eq!(index.load(snapshot(&view)), Install::Applied);

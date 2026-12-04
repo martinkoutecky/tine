@@ -511,8 +511,8 @@ impl Snapshot {
             dirty_query_plans(query_targets);
             return summary;
         };
-        summary.full |= old.answers.2.day != summary.day
-            || self.names.unreadable() != old.names.unreadable();
+        summary.full |=
+            old.answers.2.day != summary.day || self.names.unreadable() != old.names.unreadable();
         for name in self.graph.path_reference_membership_changes(&old.graph) {
             for graph in [&old.graph, &self.graph] {
                 summary

@@ -16,7 +16,9 @@ impl Store {
     ) -> Option<PageEntry> {
         let holds = |entry: &PageEntry| day.is_none_or(|day| entry.date_key == Some(day.0));
         if let Some(snapshot) = self.changes.snapshot.read().unwrap().as_ref() {
-            return snapshot.names.bucket(name, kind)
+            return snapshot
+                .names
+                .bucket(name, kind)
                 .iter()
                 .find(|entry| holds(entry))
                 .cloned();
@@ -593,7 +595,13 @@ impl Snapshot {
             &targets.queries,
         );
         let metrics = snapshot.metric_changes(old, &changed_paths, &moved);
-        let claims = snapshot.name_changes(graph, old, &named_paths, &changed_paths, config_changed || rebuild);
+        let claims = snapshot.name_changes(
+            graph,
+            old,
+            &named_paths,
+            &changed_paths,
+            config_changed || rebuild,
+        );
         snapshot.answers = (inventory, counts, summary, delta, metrics, claims);
         snapshot
     }

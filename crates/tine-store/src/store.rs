@@ -406,13 +406,13 @@ pub(crate) use first_view::{contain_index_publication, journal_ids_from_entries}
 mod fold_save_tests;
 mod inventory;
 mod memory;
-mod name_publication;
 #[cfg(test)]
 mod memory_edit_tests;
 #[cfg(test)]
 pub(crate) mod memory_owner_tests;
 #[cfg(test)]
 mod memory_replace_tests;
+mod name_publication;
 mod query_request;
 #[cfg(test)]
 mod subgraph_tests;

@@ -1,8 +1,8 @@
 //! Structurally shared collections for captured pages and listing rows.
+use super::{Document, PageEntry};
 use std::sync::Arc;
 use tine_base::persistent::Iter;
 pub(crate) use tine_base::persistent::Map;
-use super::{Document, PageEntry};
 pub(crate) type Page = (PageEntry, Arc<Document>);
 /// Stable slots retain the original iteration order through deletion. New
 /// pages append; removed slots disappear without shifting any survivor/index.

@@ -104,7 +104,12 @@ impl WholeGraph {
         let key = tine_names::page_key(name);
         let mut found: Vec<(usize, CorpusPage)> = Vec::new();
         for journal in [false, true] {
-            let Some(claimants) = self._snapshot.names.claimants().get(&(journal, key.clone())) else {
+            let Some(claimants) = self
+                ._snapshot
+                .names
+                .claimants()
+                .get(&(journal, key.clone()))
+            else {
                 continue;
             };
             for claimant in claimants {

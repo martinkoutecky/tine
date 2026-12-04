@@ -1,5 +1,5 @@
 //! Real page-name claimants used by publication and reference queries.
-use crate::{page_key, compare_page_claimants, PageEntry, PageKind};
+use crate::{compare_page_claimants, page_key, PageEntry, PageKind};
 use tine_base::persistent::Map;
 
 /// Every physical claimant of each real page name, shared by snapshot
@@ -10,10 +10,7 @@ use tine_base::persistent::Map;
 /// owns the name: [`RealPageOwners::get`] asks the claimant order.
 #[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct RealPageNames {
-    claimants: Map<
-        String,
-        Map<std::path::PathBuf, PageEntry>,
-    >,
+    claimants: Map<String, Map<std::path::PathBuf, PageEntry>>,
 }
 
 /// The real-name table with what ranks its twins: the owner of a normalized
@@ -48,7 +45,8 @@ impl RealPageOwners {
         self.opening_claimant(bucket.iter().map(|(_, entry)| entry))
     }
     pub fn is_ordinary(&self, key: &str) -> bool {
-        self.opening_entry(key).is_some_and(|entry| entry.kind == PageKind::Page)
+        self.opening_entry(key)
+            .is_some_and(|entry| entry.kind == PageKind::Page)
     }
     pub(crate) fn ordinary_keys(&self) -> impl Iterator<Item = &String> {
         self.names.claimants.iter().filter_map(|(key, bucket)| {

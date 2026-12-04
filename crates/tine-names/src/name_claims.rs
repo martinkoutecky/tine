@@ -1,8 +1,14 @@
-use crate::{compare_page_claimants, page_key, AliasClaims, FileId, PageEntry, PageKind, RealPageNames, RealPageOwners};
+use crate::{
+    compare_page_claimants, page_key, AliasClaims, FileId, PageEntry, PageKind, RealPageNames,
+    RealPageOwners,
+};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use tine_base::persistent::Map;
-use tine_config::{date::{JournalDate, JournalFormat}, Config};
+use tine_config::{
+    date::{JournalDate, JournalFormat},
+    Config,
+};
 
 /// Discovered physical file claims, ordered within each typed name bucket.
 pub type ClaimantMap = Map<(bool, String), Vec<PageEntry>>;
@@ -39,15 +45,30 @@ impl NameClaims {
         aliases: AliasClaims,
         unreadable: Arc<Vec<(FileId, String)>>,
     ) -> Self {
-        Self { root, config, format, claimants, paths, ordinary: OrdinaryClaims::Parsed(real_names), aliases, unreadable }
+        Self {
+            root,
+            config,
+            format,
+            claimants,
+            paths,
+            ordinary: OrdinaryClaims::Parsed(real_names),
+            aliases,
+            unreadable,
+        }
     }
 
     pub fn empty(config: Config) -> Self {
         let format = Arc::new(config.journal_format());
         let real_names = RealPageOwners::new(Arc::new(RealPageNames::new()), &config.journals_dir);
         Self::new(
-            PathBuf::new(), Arc::new(config), format, Arc::default(), Arc::default(), real_names,
-            AliasClaims::default(), Arc::default(),
+            PathBuf::new(),
+            Arc::new(config),
+            format,
+            Arc::default(),
+            Arc::default(),
+            real_names,
+            AliasClaims::default(),
+            Arc::default(),
         )
     }
 
@@ -69,7 +90,9 @@ impl NameClaims {
 
     pub fn claimant_at(&self, path: &Path) -> Option<&PageEntry> {
         let (kind, name) = self.paths.get(path)?;
-        self.bucket(name, *kind).iter().find(|entry| entry.path == path)
+        self.bucket(name, *kind)
+            .iter()
+            .find(|entry| entry.path == path)
     }
 
     pub fn bucket(&self, name: &str, kind: PageKind) -> &[PageEntry] {
@@ -89,9 +112,12 @@ impl NameClaims {
     }
 
     pub fn alias_declarers(&self, name: &str, day: Option<JournalDate>) -> Vec<crate::PageId> {
-        self.aliases.alias_declarers(&page_key(name), day, |key| self.format.parse(key), |key| {
-            self.is_ordinary(key)
-        })
+        self.aliases.alias_declarers(
+            &page_key(name),
+            day,
+            |key| self.format.parse(key),
+            |key| self.is_ordinary(key),
+        )
     }
 
     pub(crate) fn is_ordinary(&self, key: &str) -> bool {

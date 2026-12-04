@@ -429,7 +429,8 @@ impl Store {
             .as_ref()
             .is_some_and(|snapshot| {
                 snapshot
-                    .names.claimants()
+                    .names
+                    .claimants()
                     .get(&(
                         entry.kind == PageKind::Journal,
                         tine_names::page_key(&entry.name),

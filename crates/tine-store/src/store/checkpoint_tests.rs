@@ -2308,7 +2308,8 @@ fn a_warm_launch_rebuilds_claimant_paths_and_an_edited_day_stays_readable() {
     );
     assert!(store.graph.unreadable_pages().is_empty());
     let day_claimants: Vec<_> = snapshot
-        .names.claimants()
+        .names
+        .claimants()
         .iter()
         .flat_map(|(_, entries)| entries.iter())
         .filter(|entry| entry.rel_path_str() == day)
