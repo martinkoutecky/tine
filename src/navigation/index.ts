@@ -102,13 +102,10 @@ function open(target: OpenTarget | ViewRoute | string, where: Where = "here", op
   }
   const t = typeof target === "string" ? loadedBlock(target) : target;
   if (!t) return;
-  // An explicit `path: undefined` passes through: the sidebar merge reads it as "unpin the old file".
-  const held = t.day === undefined && t.block && t.path ? loadedPageByPath(t.path) : undefined;
-  const day = t.day ?? held?.day;
-  const proposed = t.proposed ?? (held?.day !== undefined ? held.id === undefined : undefined);
-  const at = { ...("path" in t ? { path: t.path } : {}), ...(day === undefined ? {} : { day, proposed }) };
-  if (!t.block) {
-    const page = { name: t.name, pageKind: t.pageKind, ...at };
+  const { block: locator, blockPos, ...targetPage } = t;
+  const held = t.day === undefined && locator && t.path ? loadedPageByPath(t.path) : undefined;
+  const page = held?.day === undefined ? targetPage : pageTargetFromFeedPage(held);
+  if (!locator) {
     if (where === "here" && opts.inPlace) router().openPageTarget(page, { inPlace: true });
     else if (where === "here") router().openPageTarget(page);
     else if (where === "sidebar") openPageInSidebar(page);
@@ -116,10 +113,10 @@ function open(target: OpenTarget | ViewRoute | string, where: Where = "here", op
     else router().openInNewTab({ kind: "page", ...resolvePageTarget(page) }, where === "tab");
     return;
   }
-  const pos = t.blockPos ? { blockPos: t.blockPos } : {};
-  const block = { name: t.name, pageKind: t.pageKind, block: t.block, ...at };
+  const pos = blockPos ? { blockPos } : {};
+  const block = { ...page, block: locator };
   const inPage = () => (opts.show === "ref" ? !refClickZoom() : opts.show === "in-page");
-  if (where === "sidebar") openBlockInSidebar({ uuid: t.block, page: t.name, pageKind: t.pageKind, ...at, ...pos });
+  if (where === "sidebar") openBlockInSidebar({ uuid: locator, page: page.name, pageKind: page.pageKind, ...("path" in page ? { path: page.path } : {}), ...pos });
   else if (where === "here" && inPage()) router().openPageAtBlock(block);
   else if (where === "here") router().zoomToBlock(block);
   else if (where === "pane") openRouteInOtherPane({ kind: "page", ...block, ...pos }, opts.source);

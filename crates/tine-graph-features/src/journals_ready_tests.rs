@@ -1,6 +1,19 @@
 use super::*;
 use tine_store::io_error::store_error;
 
+fn virtual_day(store: &Store, day: Day) -> FeedRead {
+    let config = store.config();
+    let title = config
+        .journal_format()
+        .title(JournalDate::from_ordinal(day.0));
+    virtual_read(
+        store.journal_id(day, false),
+        title,
+        config.preferred_format,
+        day,
+    )
+}
+
 #[test]
 fn captured_feed_looks_up_only_the_missing_owners_diagnostic() {
     use tine_base::cost_counters::unreadable_path_probes;
@@ -61,21 +74,17 @@ fn an_unreadable_config_does_not_mark_a_markdown_journal_read_only_in_the_feed()
     store.close();
 }
 
-/// REG-JOURNAL-STEP-WINDOW: the file's own day comes from its name,
-/// so a body that failed to read at load (invalid UTF-8) keeps it too.
+/// A reference to the earlier century keeps its own day when its proposed
+/// filename also spells the later century. A deleted indexed claimant does
+/// not turn into a proposal for that later day.
 #[test]
-fn a_missing_file_keeps_the_full_unions_virtual_identity_with_a_short_year_format() {
-    for (references, expected, body) in [
-        ("- [[1920-01-01]]\n", None, &b"- body\n"[..]),
-        ("- [[1920-01-01]]\n", None, &b"- \xff\xfe body\n"[..]),
+fn a_missing_file_does_not_change_the_referenced_day_with_a_short_year_format() {
+    for (references, body) in [
+        ("- [[1920-01-01]]\n", &b"- body\n"[..]),
+        ("- [[1920-01-01]]\n", &b"- \xff\xfe body\n"[..]),
+        ("- [[1920-01-01]] [[2020-01-01]]\n", &b"- body\n"[..]),
         (
             "- [[1920-01-01]] [[2020-01-01]]\n",
-            Some("Jan 1st, 2020"),
-            &b"- body\n"[..],
-        ),
-        (
-            "- [[1920-01-01]] [[2020-01-01]]\n",
-            Some("Jan 1st, 2020"),
             &b"- \xff\xfe body\n"[..],
         ),
     ] {
@@ -101,8 +110,10 @@ fn a_missing_file_keeps_the_full_unions_virtual_identity_with_a_short_year_forma
                 .iter()
                 .map(|p| p.doc.title.as_str())
                 .collect::<Vec<_>>(),
-            expected.into_iter().collect::<Vec<_>>()
+            ["Jan 1st, 1920"]
         );
+        assert_eq!(page.pages[0].day, Some(19200101));
+        assert_eq!(page.pages[0].proposed, Some(true));
         assert!(page.done);
         store.close();
     }
@@ -268,7 +279,7 @@ fn gf4_ready_feed_matches_legacy_days_bodies_and_cursors() {
             as_of_day,
             |id| {
                 Ok(match store.page(id) {
-                    Ok(read) => Loaded::Page(feed_read(read)),
+                    Ok(read) => Loaded::Page(read.into()),
                     Err(StoreError::NotFound(_)) if referenced.contains(&by_id[id]) => {
                         Loaded::Page(virtual_day(&store, by_id[id]))
                     }
@@ -386,7 +397,7 @@ fn scroll_steps_page_from_the_day_index_and_match_the_listing() {
                 as_of_day,
                 |id| {
                     Ok(match store.page(id) {
-                        Ok(read) => Loaded::Page(feed_read(read)),
+                        Ok(read) => Loaded::Page(read.into()),
                         Err(StoreError::NotFound(_)) => Loaded::Gone,
                         Err(error) => Loaded::Unreadable(store_error(error).to_string()),
                     })
@@ -480,7 +491,7 @@ fn realistic_graph_scroll_steps() {
             as_of_day,
             |id| {
                 Ok(match store.page(id) {
-                    Ok(read) => Loaded::Page(feed_read(read)),
+                    Ok(read) => Loaded::Page(FeedRead::from(read)),
                     Err(StoreError::NotFound(_)) => Loaded::Gone,
                     Err(error) => Loaded::Unreadable(store_error(error).to_string()),
                 })
@@ -614,9 +625,10 @@ fn a_referenced_feed_row_observes_an_alternate_delivered_after_publication() {
     store.stop_watcher_for_tests();
     store.whole_graph().unwrap();
     let day = Day(20261109);
-    let proposed = store.journal_id(day, false);
     let before_read = snapshot();
-    let Loaded::Page(before) = load_feed_read(&store, day, &proposed, || Some(day)).unwrap() else {
+    let Loaded::Page(before) =
+        feed_destination(select_day(PageSource::Live(&store), day).unwrap(), true)
+    else {
         panic!("expected a virtual feed row");
     };
     let after_read = snapshot();
@@ -626,7 +638,9 @@ fn a_referenced_feed_row_observes_an_alternate_delivered_after_publication() {
     assert_eq!(after_read.full_reads - before_read.full_reads, 0);
     let alternate = "pages/2026-11-09.md";
     std::fs::write(root.path().join(alternate), "- delivered day\n").unwrap();
-    let Loaded::Page(after) = load_feed_read(&store, day, &proposed, || Some(day)).unwrap() else {
+    let Loaded::Page(after) =
+        feed_destination(select_day(PageSource::Live(&store), day).unwrap(), true)
+    else {
         panic!("expected the delivered journal");
     };
     assert_eq!(after.id.as_str(), alternate);

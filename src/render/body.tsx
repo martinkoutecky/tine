@@ -14,7 +14,7 @@ import type { Block as AstBlock, Inline as AstInline, ListItem as AstListItem, F
 import { hiccupToHtml } from "./hiccup";
 import { coarseSpanAttrs, utf8ByteToUtf16Offset, type SpanDomAttrs } from "./spans";
 import { evalCalc } from "../editor/calc";
-import { toggleListItemAtIndex, formatForBlock, pageByName, node as docNode } from "../document";
+import { toggleListItemAtIndex, formatForBlock, node as docNode } from "../document";
 import { PropertyRows } from "./PropertyRows";
 import { isPropertyLine } from "./block";
 import { TableV2, tableV2Options, type TableV2Options } from "./tableV2";
@@ -444,7 +444,7 @@ function renderBody(raw: string, format: Format, blockId?: string, headingLevel?
   const beginQuery = inPeek ? null : inspectBeginQuery(raw, format, blocks);
   if (beginQuery) {
     const slot = blockId ? docNode(blockId)?.page : undefined;
-    return <BeginQuery match={beginQuery} currentPage={slot === undefined ? undefined : pageByName(slot)?.fileName ?? slot} findHost={blockId} />;
+    return <BeginQuery match={beginQuery} currentPage={slot} findHost={blockId} />;
   }
   return <BodySourceContext.Provider value={{ raw, codeEditAction }}>
         {renderBlocks(blocks, blockId, headingLevel, macroExpansion, format, tableV2Options(properties))}

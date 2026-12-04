@@ -1,3 +1,4 @@
+import { loadedDayDestination } from "../dayDestination";
 import { t as translate } from "../i18n";
 import { revealOutlineBlock } from "../outlineViewport";
 import { revealCommentMarginFor } from "../commentMargin";
@@ -29,28 +30,24 @@ import {
 } from "../tabTree";
 
 /** One logical page plus its optional concrete graph-relative file owner. */
-export interface BlockTarget extends PageTarget {
-  block: string;
-}
+
+export type BlockTarget = PageTarget & { block: string };
 
 export function pageTargetFromRoute(route: Route): PageTarget | null {
-  return route.kind === "page"
-    ? { name: route.name, pageKind: route.pageKind, ...(route.path ? { path: route.path } : {}),
-      ...(route.day === undefined ? {} : { day: route.day, proposed: route.proposed }) }
-    : null;
+  if (route.kind !== "page") return null;
+  const { kind: _kind, block: _block, blockPos: _blockPos, ...target } = route;
+  return target;
 }
 
-export function pageTargetFromFeedPage(page: { name: string; fileName?: string; kind: PageKind; id?: string; day?: number; proposalPath?: string }): PageTarget {
-  const path = page.id ?? page.proposalPath;
-  return { name: page.fileName ?? page.name, pageKind: page.kind, ...(path ? { path } : {}),
-    ...(page.day === undefined ? {} : { day: page.day, proposed: page.id === undefined }) };
+export function pageTargetFromFeedPage(page: { name: string; kind: PageKind; id?: string; day?: number; proposalPath?: string }): PageTarget {
+  return loadedDayDestination(page) ?? { name: page.name, pageKind: page.kind, ...(page.id ? { path: page.id } : {}) };
 }
 
 export function pageTargetMatchesLoaded(
   target: PageTarget,
   page: { name: string; kind: PageKind; id?: string; day?: number; proposalPath?: string } | null | undefined,
 ): boolean {
-  if (target.day !== undefined) return !!page && target.path !== undefined && (page.id === target.path ||
+  if (target.day !== undefined) return !!page && page.day === target.day && (page.id === target.path ||
     (target.proposed === true && page.proposalPath === target.path && page.day === target.day));
   // Named readers follow inventory ownership even while the slot is empty.
   const path = target.path ?? ownerPath(resolvedTarget(target.name, target.pageKind));
@@ -220,7 +217,7 @@ function sameNavigationRoute(a: Route, b: Route): boolean {
   if (sameRoute(a, b)) return true;
   if (a.kind !== "page" || b.kind !== "page" || a.block !== b.block || a.blockPos !== b.blockPos) return false;
   if ((a.day !== undefined || b.day !== undefined) && a.path && b.path) {
-    return a.path === b.path && (!(a.proposed || b.proposed) || a.day === b.day);
+    return a.path === b.path && (a.day === undefined || b.day === undefined || a.day === b.day);
   }
   if (a.pageKind !== b.pageKind) return false;
   const physicalPath = (r: typeof a): string | undefined => {
@@ -587,9 +584,7 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
   }
 
   function openPageTarget(target: PageTarget, opts: { inPlace?: boolean } = {}) {
-    const { name, pageKind, path, day, proposed } = resolvePageTarget(target);
-    navigate({ kind: "page", name, pageKind, ...(path ? { path } : {}), ...(day === undefined ? {} : { day, proposed }) },
-      { sticky: !opts.inPlace });
+    navigate({ kind: "page", ...resolvePageTarget(target) }, { sticky: !opts.inPlace });
   }
 
   function openRoute(r: Exclude<Route, { kind: "page" | "invalid" }>, opts: { inPlace?: boolean } = {}) {
@@ -720,7 +715,8 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
     // placeholder) - a heavy target (table/image) then lands at its true height
     // instead of growing after the scroll. See AstBody / docs/adr (P1 lazy body).
     renderedBlocks.add(liveId() ?? target.block);
-    openPageTarget(target);
+    const { block: _block, ...page } = target;
+    openPageTarget(page);
     const binding = captureBinding();
     const tabId = activeId();
     const intent = routeIntentRevision();
@@ -781,7 +777,7 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
     const rewrite = (r: Route): Route => {
       if (r.kind !== "page") return r;
       const to = follow(r);
-      return to ? { ...r, name: to.name, pageKind: to.pageKind, path: to.path } : r;
+      return to ? { kind: "page", path: undefined, ...to, block: r.block, blockPos: r.blockPos } : r;
     };
     setTabs(tabs().map((tab) => ({ ...tab, history: tab.history.map(rewrite) })));
     for (const closed of closedTabs) closed.history = closed.history.map(rewrite);

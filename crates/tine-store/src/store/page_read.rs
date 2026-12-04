@@ -47,13 +47,32 @@ pub struct PageRead {
     pub source: PageReadSource,
 }
 
-/// A physical day read or a vacant path for its first edit.
-pub enum JournalDestination {
+/// A selection produced by the physical day owner.
+pub struct DayDestination {
+    day: Day,
+    selection: DaySelection,
+}
+
+/// A vacant path selected for the ordinal retained by a creating host.
+pub(crate) struct DayProposal {
+    day: Day,
+    path: PageId,
+}
+
+impl DayDestination {
+    /// The ordinal asked of the owner and the answer it found.
+    pub fn into_selection(self) -> (Day, DaySelection) {
+        (self.day, self.selection)
+    }
+}
+
+/// The result of examining the selected physical claim or proposed path.
+pub enum DaySelection {
     /// The claimant and its revision-bearing read or path-local error.
     File(PageId, Result<PageRead, StoreError>),
     /// A vacant creation path subject to admission checks.
     Proposed(PageId),
-    /// The intended creation path is occupied without a claimant for this day.
+    /// The selected claim is stale or the intended creation path is occupied.
     Unavailable,
 }
 
@@ -113,27 +132,21 @@ impl Store {
                 return Err(StoreError::Closed);
             }
             let (id, path) = self.page_spot(id)?;
-            if let Some((doc, source)) = self.held_page(&path)? {
-                let day = self.known_file_day(&path);
+            if let Some(((doc, day), source)) = self.held_page(&path)? {
                 return self.page_read(id, doc, source, day);
             }
             let entry = self.page_entry(&id, &path)?;
-            let doc = self.parse_page(&path, &entry, false)?;
-            return self.page_read(id, doc, PageReadSource::Disk, entry.date_key);
+            let (doc, day) = self.parse_page(&path, &entry, false)?;
+            return self.page_read(id, doc, PageReadSource::Disk, day);
         }
         let (_writer, before, id, path) = self.ready_page_writer(id)?;
-        if let Some((doc, source)) = self.held_page(&path)? {
-            let day = self.known_file_day(&path);
+        if let Some(((doc, day), source)) = self.held_page(&path)? {
             return self.page_read(id, doc, source, day);
         }
         let entry = self.page_entry(&id, &path)?;
         let canonical = self.canonical_claim(&entry);
-        let read = self.page_read(
-            id,
-            self.parse_page(&path, &entry, canonical)?,
-            PageReadSource::Disk,
-            entry.date_key,
-        )?;
+        let (doc, day) = self.parse_page(&path, &entry, canonical)?;
+        let read = self.page_read(id, doc, PageReadSource::Disk, day)?;
         if self.graph.moved_since(before)
             && !matches!(*self.load.status.lock().unwrap(), LoadStatus::Failed(_))
         {
@@ -148,22 +161,46 @@ impl Store {
 
     /// Select a physical journal by ordinal. A hit reads its selected body;
     /// a miss observes only the day's accepted paths before proposing a file.
-    pub fn journal_destination(&self, day: Day) -> Result<JournalDestination, StoreError> {
-        Ok(match self.journal_day_path(day)? {
-            DayPath::File(id) => JournalDestination::File(id.clone(), self.page(&id)),
-            DayPath::Proposed(id) => JournalDestination::Proposed(id),
-            DayPath::Unavailable => JournalDestination::Unavailable,
-        })
+    pub fn journal_destination(&self, day: Day) -> Result<DayDestination, StoreError> {
+        let selection = match self.journal_day_path(day)? {
+            DayPath::File(id) => match self.page(&id) {
+                Ok(read) if read.day == Some(day.0) => {
+                    DaySelection::File(read.id.clone(), Ok(read))
+                }
+                Ok(_) | Err(StoreError::NotFound(_)) => DaySelection::Unavailable,
+                Err(StoreError::Closed) => return Err(StoreError::Closed),
+                Err(error) => DaySelection::File(id, Err(error)),
+            },
+            DayPath::Proposed(id) => DaySelection::Proposed(id),
+            DayPath::Unavailable => DaySelection::Unavailable,
+        };
+        Ok(DayDestination { day, selection })
     }
 
-    /// Validate a proposal under the host's writer, without reading the body
-    /// or following a new claimant on behalf of an editor that chose this path.
-    pub(crate) fn journal_proposal_is_current(
+    /// Validate the requested proposal under the host's writer before custody.
+    pub(crate) fn admit_journal_proposal(
         &self,
         day: Day,
         id: &PageId,
-    ) -> Result<bool, StoreError> {
-        Ok(matches!(self.journal_day_path(day)?, DayPath::Proposed(path) if path == *id))
+    ) -> Result<Option<DayProposal>, StoreError> {
+        Ok(match self.journal_day_path(day)? {
+            DayPath::Proposed(path) if path == *id => Some(DayProposal { day, path }),
+            _ => None,
+        })
+    }
+
+    /// Revalidate a held proposal before its first save, without a body read.
+    /// A concrete claimant prevents creation whether readable or unavailable.
+    pub(crate) fn check_journal_create(
+        &self,
+        proposal: &DayProposal,
+        id: &PageId,
+    ) -> Result<Option<PageId>, StoreError> {
+        match self.journal_day_path(proposal.day)? {
+            DayPath::Proposed(path) if path == proposal.path && path == *id => Ok(None),
+            DayPath::File(path) if path != *id => Ok(Some(path)),
+            _ => Err(StoreError::InvalidTarget(id.to_string())),
+        }
     }
 
     fn journal_day_path(&self, day: Day) -> Result<DayPath, StoreError> {
@@ -478,11 +515,11 @@ impl Store {
     pub(super) fn held_page(
         &self,
         path: &Path,
-    ) -> Result<Option<(PageDto, PageReadSource)>, StoreError> {
+    ) -> Result<Option<((PageDto, Option<i64>), PageReadSource)>, StoreError> {
         let (read, source) = match self.graph.source(path) {
             crate::model::Source::Disk => return Ok(None),
             crate::model::Source::Held(bytes) => (
-                page_dto(|| self.graph.page_dto_for_bytes(path, &bytes)),
+                page_dto(|| self.graph.page_dto_and_day(path, &bytes)),
                 PageReadSource::HeldBytes,
             ),
             crate::model::Source::HeldAbsent => {
@@ -532,7 +569,7 @@ impl Store {
         path: &Path,
         entry: &PageEntry,
         canonical: bool,
-    ) -> Result<PageDto, StoreError> {
+    ) -> Result<(PageDto, Option<i64>), StoreError> {
         page_dto(|| {
             #[cfg(test)]
             if fs::read_to_string(path)
@@ -541,7 +578,7 @@ impl Store {
                 panic!("deterministic test page parser panic");
             }
             if canonical {
-                self.graph.load_page(entry).map(Some)
+                self.graph.load_observed_page(entry).map(Some)
             } else {
                 self.graph.load_by_validated_path(path)
             }
@@ -560,8 +597,8 @@ impl Store {
         let (id, path) = self.page_spot(id)?;
         (self.graph.page_entry_in(&path, Some("")))
             .ok_or_else(|| StoreError::InvalidTarget(id.as_str().to_owned()))?;
-        let doc = page_dto(|| self.graph.page_dto_for_bytes(&path, bytes))?;
-        self.page_read(id, doc, PageReadSource::Disk, None)
+        let (doc, day) = page_dto(|| self.graph.page_dto_and_day(&path, bytes))?;
+        self.page_read(id, doc, PageReadSource::Disk, day)
     }
 
     /// Stage a byte-exact copy of `old`, the bytes of a conflicted page file
@@ -631,9 +668,7 @@ impl Store {
 
 /// One page's DTO from `parse`, with lsdoc's deliberate panics and the
 /// read's errors mapped to the store's.
-fn page_dto(
-    parse: impl FnOnce() -> std::io::Result<Option<PageDto>>,
-) -> Result<PageDto, StoreError> {
+fn page_dto<T>(parse: impl FnOnce() -> std::io::Result<Option<T>>) -> Result<T, StoreError> {
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(parse))
         .map_err(|panic| {
             let reason = panic

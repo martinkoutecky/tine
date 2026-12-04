@@ -4,16 +4,6 @@ use crate::model::derived::Named;
 use std::collections::HashSet;
 
 impl Store {
-    pub(super) fn known_file_day(&self, path: &Path) -> Option<i64> {
-        self.changes
-            .snapshot
-            .read()
-            .unwrap()
-            .as_ref()?
-            .held_entry(path)?
-            .date_key
-    }
-
     /// Use the latest published identity index for a move or a creating host save.
     /// Before the first publication, live discovery still supplies the index;
     /// never wait for the load worker while holding the transaction writer lock.

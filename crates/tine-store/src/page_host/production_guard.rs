@@ -61,6 +61,15 @@ impl ProductionIo {
         };
         let target = self.page_path(page);
         self.check_path(&target)?;
+        if let Some(proposal) = self.day_proposals.get(page) {
+            return store
+                .check_journal_create(
+                    proposal,
+                    &tine_names::PageId::from(self.spellings.spelling(page)),
+                )
+                .map(|occupant| occupant.map(|id| id.to_string()))
+                .map_err(|error| failure(crate::io_error::store_error(error)));
+        }
         let file = tine_names::FileId::from(self.spellings.spelling(page));
         let source = source.map(|source| tine_names::FileId::from(source.to_owned()));
         // A retained raw create or binary rescue keeps opaque bytes, as its

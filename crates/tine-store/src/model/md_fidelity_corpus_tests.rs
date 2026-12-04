@@ -298,7 +298,7 @@ fn md_fidelity_corpus() {
             if content.contains(EDIT) || content.contains(NEW) {
                 continue;
             }
-            let Ok(Some(dto)) = graph.load_by_validated_path(&path) else {
+            let Ok(Some((dto, _))) = graph.load_by_validated_path(&path) else {
                 continue;
             };
             let is_org = Format::from_path(&path) == Format::Org;

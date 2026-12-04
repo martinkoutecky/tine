@@ -6,7 +6,7 @@ import { BlockList } from "./BlockList";
 import { t, msg } from "../i18n";
 import { reportUiFailure } from "../uiFailure";
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount, untrack, useContext, type JSX } from "solid-js";
-import { admitRead, mainPages, pageByName, loadFeed, appendFeed, toLoadablePage, loadRoutedPage, setFeedExtender, formatForBlock, pageAliasNames, readPageProperties, readPageProperty, setPageProperty, appendToTodayJournal, ensureEmptyBlock, insertEmptyChildBlock, promotePagePreamble, beginPageHeaderEdit, pageHeaderProperties, isBlockMoving, isDirty, isSaving, installPageIdentityNavigation, rekeyPageIdentityByPath, followPageIdentity, type FeedPage, node as docNode, feedNames, isLoaded, loadedPage, pinPageWhileDrafting, journalWorkingPage, journalFeedTarget } from "../document";
+import { admitRead, mainPages, pageByName, loadFeed, appendFeed, toLoadablePage, loadRoutedPage, setFeedExtender, formatForBlock, pageAliasNames, readPageProperties, readPageProperty, setPageProperty, appendToTodayJournal, ensureEmptyBlock, insertEmptyChildBlock, promotePagePreamble, beginPageHeaderEdit, pageHeaderProperties, isBlockMoving, isDirty, isSaving, installPageIdentityNavigation, rekeyPageIdentityByPath, followPageIdentity, type FeedPage, node as docNode, feedNames, isLoaded, loadedPage, pinPageWhileDrafting, journalFeedTarget } from "../document";
 import {
   resolveRouteBlock, sameRoute, pageTargetFromFeedPage, pageTargetFromRoute, pageTargetMatchesLoaded,
   type PaneRouter, rewritePageTargetAcrossPanes, current as currentRouter, linkAuxClick, linkMouseDown, open,
@@ -272,7 +272,7 @@ async function runJournalFeedRestart(owner: JournalsFeedOwner, retried: boolean,
     let retryDay = false;
     const result = await admitRead(requestOwner, () => mergeReferences
       ? backend().journalFeedPage(FEED_PAGE, null, false, oldestFeedDay())
-      : backend().journalFeedPage(FEED_PAGE, null), response => feedMembers(response).map(page => journalWorkingPage(page).name), response => {
+      : backend().journalFeedPage(FEED_PAGE, null), response => feedMembers(response).map(page => page.name), response => {
       reportUnreadableJournals(response);
       if (!responseMatches(browserDay, response)) {
         recordFeedReason("day-mismatch");
@@ -352,7 +352,7 @@ async function completeJournalFeed(owner: JournalsFeedOwner, generation: number,
   const live = () => generation === feedGeneration && !!currentOwner() && journalAsOfDay === day && localDayKey() === day;
   const names = feedNames();
   try {
-    await admitRead(graphOwner(live), () => backend().journalFeedPage(FEED_PAGE, null, true, oldestFeedDay()), response => feedMembers(response).map(page => journalWorkingPage(page).name), response => {
+    await admitRead(graphOwner(live), () => backend().journalFeedPage(FEED_PAGE, null, true, oldestFeedDay()), response => feedMembers(response).map(page => page.name), response => {
       if (names !== feedNames()) { void completeJournalFeed(owner, generation, day); return; }
       const publicationOwner = currentOwner();
       if (!publicationOwner) return;
@@ -536,10 +536,9 @@ export function PageView(): JSX.Element {
         } else if (r.day !== undefined) {
           const held = r.path ? loadedPageByPath(r.path) : undefined;
           if (!pageTargetMatchesLoaded(r, held)) {
-            const result = await admitRead(routeOwner, () => readJournalTarget(r, routeOwner), dto => dto ? [journalWorkingPage(dto).name] : [], dto => {
+            const result = await admitRead(routeOwner, () => readJournalTarget(r, routeOwner), dto => dto ? [dto.name] : [], dto => {
               if (!dto) throw new Error(t("journal-selection-unavailable"));
-              const input = journalWorkingPage(dto);
-              const refusal = loadRoutedPage(toLoadablePage(input, input.name));
+              const refusal = loadRoutedPage(toLoadablePage(dto, dto.name));
               if (refusal) {
                 cancelRetry = whenPageReplaceable(refusal.page, retryKey, () => { if (owned()) setLoadRetry(v => v + 1); });
                 throw new Error(pageLoadRefusalMessage(refusal));
@@ -802,9 +801,9 @@ export function PageView(): JSX.Element {
   const renderDay = (p: FeedPage) => <PageSection page={p} routed={currentRoute().kind === "page"}>
     {/* OG page/today-queries and journal: queries precede agenda. */}
     <Show when={p.day === currentDayKey()}>
-      <TodaySections today={p.fileName ?? p.name} upcoming={<UpcomingSection feed={currentRoute().kind === "journals"} />} />
+      <TodaySections today={p.name} upcoming={<UpcomingSection feed={currentRoute().kind === "journals"} />} />
     </Show>
-    <Show when={currentRoute().kind === "journals"}><JournalLinkedReferences name={p.fileName ?? p.name} /></Show>
+    <Show when={currentRoute().kind === "journals"}><JournalLinkedReferences name={p.name} /></Show>
   </PageSection>;
 
   return (
@@ -846,7 +845,7 @@ export function PageView(): JSX.Element {
               fallback={
                 <Show when={!pagesToRender()[0].guide}>
                   <FailureBoundary region="Linked References">
-                    <LinkedReferences name={pagesToRender()[0].fileName ?? pagesToRender()[0].name} />
+                    <LinkedReferences name={pagesToRender()[0].name} />
                   </FailureBoundary>
                 </Show>
               }
@@ -855,7 +854,7 @@ export function PageView(): JSX.Element {
             </Show>
             <Show when={!pagesToRender()[0].guide}>
               <FailureBoundary region="Unlinked References">
-                <UnlinkedReferences name={pagesToRender()[0].fileName ?? pagesToRender()[0].name} />
+                <UnlinkedReferences name={pagesToRender()[0].name} />
               </FailureBoundary>
             </Show>
           </Show>

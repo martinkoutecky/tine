@@ -28,6 +28,7 @@ export function mockPageHost(graph: PageHostGraph, refusal: () => string) {
   let nextId = 1;
   const NOT_ADMITTED: PageRefusal = { reason: "not-admitted" };
   const revision = (s: MockGraphSession, version: number) => `preview-${s.session}-${version}`;
+  const dayProposals = new Map<string, number>();
   /** Run a request of session `s`; `outcome` once a reload retired `s`. */
   const request = <T>(outcome: T, run: (s: MockGraphSession) => Promise<T>) =>
     run(graph.current()).catch((error: unknown) => { if (error instanceof RetiredGraph) return outcome; throw error; });
@@ -49,7 +50,7 @@ export function mockPageHost(graph: PageHostGraph, refusal: () => string) {
   const admit = (id: number) => { nextId = Math.max(nextId, id + 1); };
   const deleted = (ok: boolean) => ok ? "applied" as const : "refused" as const;
   return {
-    async pageWindowReloaded() { graph.reset(); return { session: graph.current().session, nextId }; },
+    async pageWindowReloaded() { graph.reset(); dayProposals.clear(); return { session: graph.current().session, nextId }; },
     async pageOpen(_session: number, id: number, page: Parameters<Backend["pageOpen"]>[2]) {
       admit(id);
       return request(NOT_ADMITTED, async (s) => {
@@ -63,14 +64,17 @@ export function mockPageHost(graph: PageHostGraph, refusal: () => string) {
           if (resolved.kind === "alias") return { reason: "alias" as const, owners: resolved.owners };
           path = resolved.id;
         }
-        return await send(s, path, await view(s, path), id) ? { key: path, baselineEntry: true } : NOT_ADMITTED;
+        if (!await send(s, path, await view(s, path), id)) return NOT_ADMITTED;
+        if (page.proposalDay !== undefined) dayProposals.set(path, page.proposalDay);
+        return { key: path, baselineEntry: true };
       });
     },
     async pageSubmit(_session: number, id: number, key: string, dto: PageDto) {
       admit(id);
       return request(NOT_ADMITTED, async (s) => {
-        const took = await s.submit(key, dto);
+        const took = await s.submit(key, dto, dayProposals.get(key));
         if ("refused" in took) return took.refused;
+        if (!s.retired) dayProposals.delete(key);
         const rev = revision(s, took.version);
         return await send(s, key, { version: took.version, conflict: false, risk: false, text: { kind: "unchanged", rev } }, id, true)
           ? null : NOT_ADMITTED;
@@ -86,7 +90,7 @@ export function mockPageHost(graph: PageHostGraph, refusal: () => string) {
       return request(NOT_ADMITTED, async (s) => await send(s, key, await view(s, key), id) ? null : NOT_ADMITTED);
     },
     // A close is never answered (model upClose), as on the native host.
-    async pageClose(_session: number, id: number) { admit(id); return null; },
+    async pageClose(_session: number, id: number, key: string) { admit(id); dayProposals.delete(key); return null; },
     // The core resolves and deletes in one call: only the name's one claimant,
     // so another file of the same name (a Markdown and an Org page, a day's
     // two journals) is never taken.

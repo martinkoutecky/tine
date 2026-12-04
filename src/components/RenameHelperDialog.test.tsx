@@ -63,7 +63,7 @@ it("moves the notes from the selected journal when two days have the same title"
     files.set(key, { ...saved, id: key, rev: "r2" });
     return "r2";
   } });
-  expect(loadFeed([earlier, selected])).toBe("published");
+  expect(loadFeed([selected, earlier])).toBe("published");
   expect(ensurePageLoaded(receiver)).toBeNull();
   vi.spyOn(backend(), "getPage").mockImplementation(async title => title === name ? earlier : receiver);
   vi.spyOn(backend(), "resolvePage").mockResolvedValue({ kind: "existing", id: receiver.id, others: [] });

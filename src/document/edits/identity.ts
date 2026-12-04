@@ -176,7 +176,7 @@ export function blockRef(id: string): LoadedBlockRef {
   const path = owner?.id ?? owner?.proposalPath;
   return {
     uuid: blockExternalId(id) ?? n.id,
-    page: owner?.fileName ?? n.page,
+    page: n.page,
     pageKind: owner?.kind ?? "page",
     ...(path ? { path } : {}),
   };

@@ -9,7 +9,7 @@ import { backend } from "../backend";
 import { PUBLISHED_META_NAME } from "../publishedBackend";
 import { invalidateBinding } from "../binding";
 import { initParser } from "../render/parse";
-import { installExternalChangeUiHandler, pageByName, readPageProperty, resetStore, blockRef, resolveBlockRef, setRaw, extendFeedForScroll, flushPage, isDirty, undo, redo, moveBlockFeed, moveBlocksRelative, finishPageHeaderEdit, indentBlock } from "../document";
+import { installExternalChangeUiHandler, pageByName, readPageProperty, resetStore, blockRef, resolveBlockRef, setRaw, ensurePageLoaded, extendFeedForScroll, flushPage, isDirty, undo, redo, moveBlockFeed, moveBlocksRelative, finishPageHeaderEdit, indentBlock } from "../document";
 import { selectedIds, deleteSelection, indentSelection, selectBlock } from "../actions";
 import { goAdjacentJournal, installKeybindings } from "../keybindings";
 import { setBlockMoving } from "../document/edits/moves";
@@ -189,7 +189,7 @@ it.each([
 });
 
 describe("Journals feed generation lifecycle", () => {
-  it("keeps distinct day targets when November's journals share a title", async () => {
+  it("selects the physical day and admits one title slot when November's journals share a title", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(2026, 10, 9, 12));
     resyncCurrentDayForTest();
@@ -208,18 +208,20 @@ describe("Journals feed generation lifecycle", () => {
     vi.spyOn(backend(), "journalContentDays").mockResolvedValue([20261103, 20261109]);
     const mounted = mount(() => <><CalendarJump /><PageView /></>);
     try {
-      await vi.waitFor(() => expect(mounted.root.querySelectorAll("h1.journal-title")).toHaveLength(2));
+      await vi.waitFor(() => expect(mounted.root.querySelectorAll("h1.journal-title")).toHaveLength(1));
       const todayRow = mounted.root.querySelector(".journal-today")?.closest(".page-section");
       expect(todayRow?.textContent).toContain("November 9 body");
       expect(todayRow?.textContent).not.toContain("November 3 body");
-      const updated = makeDay(20261103, earlier.id, "November 3 after reload");
-      feed.mockResolvedValue(feedResponse([today, updated], { today: undefined }));
+      const updated = makeDay(20261109, today.id, "November 9 after reload");
+      byDay.set(updated.day, updated);
+      feed.mockResolvedValue(feedResponse([updated, earlier], { today: undefined }));
       await reloadJournalsFeedFromStart({ graphEpoch: graphEpoch(), isLive: () => true });
-      await vi.waitFor(() => expect(mounted.root.textContent).toContain("November 3 after reload"));
+      await vi.waitFor(() => expect(mounted.root.textContent).toContain("November 9 after reload"));
 
       await openJournalDay(20261109);
       expect(currentRouter().route()).toMatchObject({ day: 20261109, path: today.id });
-      // November 3 was admitted to a second slot when the feed already held November 9.
+      await openJournalDay(20261103);
+      expect(currentRouter().route()).toMatchObject({ day: 20261103, path: earlier.id });
       expect(blockRef("block-20261103")).toMatchObject({ page: "2026-11", path: earlier.id });
       open("block-20261103");
       const crumb = await vi.waitFor(() => {
@@ -238,6 +240,7 @@ describe("Journals feed generation lifecycle", () => {
       mounted.root.querySelector<HTMLButtonElement>("button.icon-btn")!.click();
       [...mounted.root.querySelectorAll<HTMLButtonElement>("button.dp-cell")].find(button => button.textContent?.trim() === "3")!.click();
       await vi.waitFor(() => expect(currentRouter().route()).toMatchObject({ day: 20261103, path: earlier.id }));
+      await vi.waitFor(() => expect(mounted.root.textContent).toContain("November 3 body"));
     } finally { mounted.dispose(); }
   });
 
@@ -961,7 +964,7 @@ describe("tag-page table", () => {
     const todayId = "journals/today.md";
     const todayDay = localDayKey();
     const answer: JournalDayAnswer = {
-      page: { ...journalDto(todayName, "existing"), id: todayId, day: todayDay,
+      page: { ...journalDto(todayName, "existing"), id: todayId, day: todayDay, rev: "selected-file",
         blocks: [{ id: "existing", raw: "existing", collapsed: false, children: [] }] },
       journal: { day: todayDay, proposed: false, unreadable: null },
     };
@@ -969,19 +972,18 @@ describe("tag-page table", () => {
     const readDay = vi.spyOn(backend(), "journalDay").mockImplementation(() => new Promise(resolve => { deliver = resolve; }));
     setDoc({
       byId: {
-        existing: node("existing", "existing", todayName),
         tomorrow: node("tomorrow", "tomorrow's own note", tomorrowName),
         row: node("row", "TODO Tagged row #Tag\nowner:: Martin", "Source"),
       },
       pages: [
         page("Tag", "page", []),
         page("Source", "page", ["row"]),
-        { ...page(todayName, "journal", ["existing"]), id: todayId, day: todayDay },
         { ...page(tomorrowName, "journal", ["tomorrow"]), id: "journals/tomorrow.md", day: 20261110 },
       ],
       feed: ["Tag"],
       loaded: true,
     });
+    expect(ensurePageLoaded(answer.page!)).toBeNull();
     const groups: RefGroup[] = [
       {
         page: "Source",

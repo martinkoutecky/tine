@@ -202,7 +202,7 @@ describe("carry chooses source days and persists through host moves", () => {
     journal: { day, proposed, unreadable: null },
   });
 
-  it("moves a task between the exact November files sharing a title", async () => {
+  it("keeps both files when a carry would need two holders of the same title slot", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(2026, 10, 9, 12));
     const name = "2026-11";
@@ -213,9 +213,9 @@ describe("carry chooses source days and persists through host moves", () => {
     try {
       const disk = await bindDisk([donor, receiver]);
       await carryDay(donor.day);
-      expect(disk.spies.move).toHaveBeenCalledOnce();
-      expect(disk.files.get(donor.id)?.blocks.map(item => item.raw)).not.toContain("TODO November 3");
-      expect(disk.files.get(receiver.id)?.blocks.map(item => item.raw)).toEqual(["November 9 notes", "TODO November 3"]);
+      expect(disk.spies.move).not.toHaveBeenCalled();
+      expect(disk.files.get(donor.id)?.blocks.map(item => item.raw)).toEqual(["TODO November 3"]);
+      expect(disk.files.get(receiver.id)?.blocks.map(item => item.raw)).toEqual(["November 9 notes"]);
     } finally { vi.useRealTimers(); }
   });
 

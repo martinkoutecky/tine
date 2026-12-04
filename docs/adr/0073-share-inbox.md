@@ -133,7 +133,7 @@ Every refusal keeps the item; none refuses to open the graph.
 | `prepared.json` undecodable or over 4 MiB | disk error (the write is atomic) | moved aside likewise; re-preparing could duplicate a landed append |
 | `.tmp-<id>/` older than 24 h | producer crashed mid-write; the user saw no confirmation | swept |
 | item bound to another graph (`prepared.graph`) | honest graph switch between a write and its commit | kept silently; ingested when that graph is bound again |
-| The selected day's claimant changed, its proposal became occupied, or a legacy label cannot identify a destination | external edit, sync delivery, another writer or a non-identifying journal format | item stays pending, graph files stay as they are |
+| The selected day's claimant changed, its proposal became occupied, the admitted revision moved while recording the append, or a legacy label cannot identify a destination | external edit, sync delivery, another writer or a non-identifying journal format | item stays pending and the append writes nothing |
 | Android share whose stream is not a `content:` URI, or one Tine's own package provides | another app (malformed or hostile) asks the exported share target to copy a file only Tine can read | whole share refused, user told |
 | Android share with a malformed `EXTRA_STREAM` (another Parcelable, null entry, unparcel failure) | malformed input from another app | whole share refused, user told; no crash |
 | share with more than 32 files, a file over 64 MiB, an unreadable file or a non-image file (both platforms); iOS: a second different web link or an unsupported attachment | provider error; content Tine does not store | whole share refused, user told; never saved in part |

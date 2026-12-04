@@ -1,3 +1,4 @@
+import { journalFeedDestination } from "../dayDestination";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import type { JSX } from "solid-js";
@@ -925,12 +926,12 @@ describe("BlockMenu — convert an outline into a grid (Show children as →)", 
     const path = "journals/2026_11_09.md";
     const page = { name, title: name, kind: "journal" as const, pre_block: null, rev: "disk", blocks: [] };
     expect(loadFeed([
-      { ...page, day: 20261103, id: "journals/2026_11_03.md" },
       { ...page, day: 20261109, id: path },
+      { ...page, day: 20261103, id: "journals/2026_11_03.md" },
     ])).toBe("published");
     const dispose = mount(() => <><ContextMenu /><PageProps /></>);
     try {
-      openPageContextMenu(10, 10, { name, pageKind: "journal", path, day: 20261109 }, true);
+      openPageContextMenu(10, 10, journalFeedDestination({ ...page, id: path, day: 20261109 })!, true);
       document.querySelector<HTMLButtonElement>(`[data-page-action-id="${action}"]`)!.click();
       if (action === "share") expect(shareTarget()).toEqual({ page: name });
       else if (action === "export-pdf") expect(pdfExportPage()).toBe(name);

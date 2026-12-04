@@ -222,6 +222,10 @@ pub tine_store::store::CorpusScope::BlockIdCandidates(&'a str)
 pub tine_store::store::CorpusScope::Page(core::option::Option<&'a str>)
 impl<'a> core::convert::From<core::option::Option<&'a str>> for tine_store::store::CorpusScope<'a>
 pub fn tine_store::store::CorpusScope<'a>::from(core::option::Option<&'a str>) -> Self
+pub enum tine_store::store::DaySelection
+pub tine_store::store::DaySelection::File(tine_names::identity::PageId, core::result::Result<tine_store::PageRead, tine_store::store::StoreError>)
+pub tine_store::store::DaySelection::Proposed(tine_names::identity::PageId)
+pub tine_store::store::DaySelection::Unavailable
 pub enum tine_store::store::Depth
 pub tine_store::store::Depth::Bytes
 pub tine_store::store::Depth::Rebuild
@@ -291,10 +295,6 @@ pub fn tine_store::store::IrRequest<'a>::clone(&self) -> tine_store::store::IrRe
 impl<'a> core::fmt::Debug for tine_store::store::IrRequest<'a>
 pub fn tine_store::store::IrRequest<'a>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl<'a> core::marker::Copy for tine_store::store::IrRequest<'a>
-pub enum tine_store::store::JournalDestination
-pub tine_store::store::JournalDestination::File(tine_names::identity::PageId, core::result::Result<tine_store::PageRead, tine_store::store::StoreError>)
-pub tine_store::store::JournalDestination::Proposed(tine_names::identity::PageId)
-pub tine_store::store::JournalDestination::Unavailable
 pub enum tine_store::store::LoadError
 pub tine_store::store::LoadError::Closed
 pub tine_store::store::LoadError::Failed
@@ -493,6 +493,9 @@ impl serde_core::ser::Serialize for tine_store::store::Day
 pub fn tine_store::store::Day::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for tine_store::store::Day
 pub fn tine_store::store::Day::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_store::store::DayDestination
+impl tine_store::store::DayDestination
+pub fn tine_store::store::DayDestination::into_selection(self) -> (tine_store::store::Day, tine_store::store::DaySelection)
 pub struct tine_store::store::FileEntry
 pub tine_store::store::FileEntry::area: tine_store::store::Area
 pub tine_store::store::FileEntry::day: core::option::Option<tine_store::store::Day>
@@ -660,7 +663,7 @@ pub fn tine_store::store::Store::record_draft_namespace_adoption(&self, tine_sto
 impl tine_store::store::Store
 pub fn tine_store::store::Store::ensure_link_identity(&self) -> core::result::Result<alloc::string::String, alloc::string::String>
 impl tine_store::store::Store
-pub fn tine_store::store::Store::journal_destination(&self, tine_store::store::Day) -> core::result::Result<tine_store::store::JournalDestination, tine_store::store::StoreError>
+pub fn tine_store::store::Store::journal_destination(&self, tine_store::store::Day) -> core::result::Result<tine_store::store::DayDestination, tine_store::store::StoreError>
 pub fn tine_store::store::Store::page(&self, &tine_names::identity::PageId) -> core::result::Result<tine_store::PageRead, tine_store::store::StoreError>
 pub fn tine_store::store::Store::page_of(&self, &tine_names::identity::PageId, &[u8]) -> core::result::Result<tine_store::PageRead, tine_store::store::StoreError>
 pub fn tine_store::store::Store::stage_marker_copy(&self, &tine_names::identity::FileId, &[u8]) -> core::result::Result<tine_names::identity::FileId, tine_store::transaction::Why>
@@ -751,6 +754,7 @@ pub fn tine_store::store::WholeGraph::page_owner(&self, &str, tine_names::identi
 pub fn tine_store::store::WholeGraph::proposed_file(&self, &str, bool) -> tine_names::identity::PageId
 pub fn tine_store::store::WholeGraph::proposed_journal_file(&self, tine_store::store::Day) -> tine_names::identity::PageId
 pub fn tine_store::store::WholeGraph::resolve(&self, &str, bool) -> tine_names::Resolved
+pub fn tine_store::store::WholeGraph::vacant_journal_proposal(&self, tine_store::store::Day) -> core::option::Option<tine_names::identity::PageId>
 impl tine_store::store::WholeGraph
 pub fn tine_store::store::WholeGraph::name_snapshot(&self, u64) -> tine_names::name_publication::NameSnapshot
 impl tine_store::store::WholeGraph
@@ -1992,7 +1996,7 @@ pub fn tine_store::store::Store::record_draft_namespace_adoption(&self, tine_sto
 impl tine_store::store::Store
 pub fn tine_store::store::Store::ensure_link_identity(&self) -> core::result::Result<alloc::string::String, alloc::string::String>
 impl tine_store::store::Store
-pub fn tine_store::store::Store::journal_destination(&self, tine_store::store::Day) -> core::result::Result<tine_store::store::JournalDestination, tine_store::store::StoreError>
+pub fn tine_store::store::Store::journal_destination(&self, tine_store::store::Day) -> core::result::Result<tine_store::store::DayDestination, tine_store::store::StoreError>
 pub fn tine_store::store::Store::page(&self, &tine_names::identity::PageId) -> core::result::Result<tine_store::PageRead, tine_store::store::StoreError>
 pub fn tine_store::store::Store::page_of(&self, &tine_names::identity::PageId, &[u8]) -> core::result::Result<tine_store::PageRead, tine_store::store::StoreError>
 pub fn tine_store::store::Store::stage_marker_copy(&self, &tine_names::identity::FileId, &[u8]) -> core::result::Result<tine_names::identity::FileId, tine_store::transaction::Why>
@@ -2094,6 +2098,7 @@ pub fn tine_store::store::WholeGraph::page_owner(&self, &str, tine_names::identi
 pub fn tine_store::store::WholeGraph::proposed_file(&self, &str, bool) -> tine_names::identity::PageId
 pub fn tine_store::store::WholeGraph::proposed_journal_file(&self, tine_store::store::Day) -> tine_names::identity::PageId
 pub fn tine_store::store::WholeGraph::resolve(&self, &str, bool) -> tine_names::Resolved
+pub fn tine_store::store::WholeGraph::vacant_journal_proposal(&self, tine_store::store::Day) -> core::option::Option<tine_names::identity::PageId>
 impl tine_store::store::WholeGraph
 pub fn tine_store::store::WholeGraph::name_snapshot(&self, u64) -> tine_names::name_publication::NameSnapshot
 impl tine_store::store::WholeGraph

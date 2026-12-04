@@ -49,8 +49,6 @@ export interface FeedPage {
   id?: string;
   day?: number;
   proposalPath?: string;
-  /** Effective name when the working-set key is reserved for an exact handle. */
-  fileName?: string;
 }
 
 export interface DocState {
@@ -471,9 +469,9 @@ export function setPageId(name: string, id: string): void {
 }
 
 /** Attach the day handle to the already loaded copy of this exact file. */
-export function setPageDay(name: string, day: number, fileName: string | undefined, proposalPath: string | undefined): void {
+export function setPageDay(name: string, day: number, proposalPath: string | undefined): void {
   const i = pagePositions[`page:${name}`];
-  if (i !== undefined) setDoc("pages", i, { day, fileName, proposalPath });
+  if (i !== undefined) setDoc("pages", i, { day, proposalPath });
 }
 
 /** Set loaded page `name`'s kind when it holds file `id` and differs. O(1). */

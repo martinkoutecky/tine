@@ -87,7 +87,7 @@ describe("mockPageHost", () => {
     const { h, mail } = host();
     await h.pageOpen(1, 1, { name: "p", kind: "page", path: "pages/p.md" });
     await h.pageSubmit(1, 2, "pages/p.md", page("edited") as PageDto);
-    await h.pageClose(1, 3);
+    await h.pageClose(1, 3, "pages/p.md");
     await h.pageOpen(1, 4, { name: "p", kind: "page", path: "pages/p.md" });
     await flush();
     expect(openText(mail.find((m) => m.answer?.id === 1))).toBe("original");

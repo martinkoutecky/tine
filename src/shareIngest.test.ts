@@ -151,7 +151,7 @@ it("keeps an old armed share with a month label pending", async () => {
 });
 
 it.each(["retitled", "replaced", "proposal occupied", "displaced", "same claimant", "still vacant"] as const)(
-  "replays a prepared share only when the day destination still agrees (%s)", async state => {
+  "replayNoReask leaves a prepared share pending unless selection still agrees (%s)", async state => {
     const ordinal = 20261109;
     const path = "journals/2026-11-09.md";
     const alternate = "journals/2026-11-09.org";
@@ -549,7 +549,7 @@ it("a share stops when another file of the day replaced the journal while arming
   expect(inbox.size).toBe(0);
 });
 
-it("a share into a day with no file lands in the file the day gets while arming", async () => {
+it("keeps a share pending when another edit creates its proposed file while arming", async () => {
   // The user typed into today's empty journal; its save creates the file while the share arms.
   const answer = await backend().journalDay(localDayKey());
   expect(loadFeed([{ ...answer.page!, blocks: [{ id: "typed", raw: "", collapsed: false, children: [] }] }])).toBe("published");
@@ -561,6 +561,9 @@ it("a share into a day with no file lands in the file the day gets while arming"
   });
   await ingestShares();
   expect(journal()[0]).toBe("typed today");
-  expect(shared("after typing")).toHaveLength(1);
-  expect(inbox.size).toBe(0);
+  expect(shared("after typing")).toHaveLength(0);
+  expect(inbox.has("a")).toBe(true);
+  await ingestShares();
+  expect(journal()).toEqual(["typed today"]);
+  expect(inbox.has("a")).toBe(true);
 });

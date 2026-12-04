@@ -94,7 +94,7 @@ it.each([false, true])("routes slash-template insertion through the current file
       disk.set(key, { ...disk.get(key)!, blocks: saved.blocks, rev: "saved" });
       return "saved";
     } }).open;
-    expect(loadFeed([...disk.values()])).toBe("published");
+    expect(loadFeed([disk.get(November9)!, disk.get(November3)!])).toBe("published");
   } else loadSingle(page);
   const slot = doc.byId.host.page;
   startEditing("host", "/Daily".length);

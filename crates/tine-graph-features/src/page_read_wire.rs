@@ -5,7 +5,6 @@
 use serde::Serialize;
 use tine_core::model::PageDto;
 use tine_names::{PageId, PageKind};
-#[cfg(not(target_arch = "wasm32"))]
 use tine_store::Store;
 use tine_store::{Day, PageRead, PageReadSource, StoreError, WholeGraph};
 
@@ -13,7 +12,6 @@ use crate::journals::{self, FeedPage};
 
 #[derive(Clone, Copy)]
 pub enum PageSource<'a> {
-    #[cfg(not(target_arch = "wasm32"))]
     Live(&'a Store),
     View(&'a WholeGraph),
 }
@@ -54,11 +52,6 @@ impl PageWire {
             proposed: None,
         })
     }
-
-    pub(crate) fn for_day(mut self, day: Day) -> Self {
-        self.day = Some(day.0);
-        self
-    }
 }
 
 #[derive(Serialize)]
@@ -78,69 +71,17 @@ pub struct JournalDayRead {
 
 /// Read a physical journal day and retain its ordinal through a first edit.
 pub fn get_journal_day(source: PageSource<'_>, day: Day) -> Result<PagePathAnswer, StoreError> {
-    let answer = |page: Option<PageWire>, proposed, unreadable| PagePathAnswer {
-        page: page.map(|page| page.for_day(day)),
+    let (day, page, unreadable) = journals::select_day(source, day)?.into_parts();
+    Ok(PagePathAnswer {
         source: None,
         journal: Some(JournalDayRead {
             day: day.0,
-            proposed,
+            proposed: page
+                .as_ref()
+                .is_some_and(|page| page.proposed == Some(true)),
             unreadable,
         }),
-    };
-    let proposal = |path, title, format| {
-        answer(
-            Some(journals::virtual_read(path, title, format)),
-            true,
-            None,
-        )
-    };
-    Ok(match source {
-        #[cfg(not(target_arch = "wasm32"))]
-        PageSource::Live(store) => {
-            use tine_store::store::JournalDestination;
-            match store.journal_destination(day)? {
-                JournalDestination::File(_, Ok(read)) => answer(Some(read.into()), false, None),
-                JournalDestination::File(path, Err(reason)) => answer(
-                    None,
-                    false,
-                    Some((path, tine_store::io_error::store_error(reason).to_string())),
-                ),
-                JournalDestination::Proposed(path) => {
-                    let config = store.config();
-                    let title = config
-                        .journal_format()
-                        .title(tine_config::date::JournalDate::from_ordinal(day.0));
-                    proposal(path, title, config.preferred_format)
-                }
-                JournalDestination::Unavailable => answer(None, false, None),
-            }
-        }
-        PageSource::View(view) => {
-            let Some(id) = view.journal_file_id(day) else {
-                let proposed = view.proposed_journal_file(day);
-                return Ok(
-                    if view.file_day(&proposed).is_some()
-                        || view.unreadable_file_reason(proposed.as_str()).is_some()
-                    {
-                        answer(None, false, None)
-                    } else {
-                        proposal(
-                            proposed,
-                            view.journal_title(day),
-                            view.config().preferred_format,
-                        )
-                    },
-                );
-            };
-            let page = PageWire::from_view(view, id.clone());
-            let unreadable = page.is_none().then(|| {
-                let reason = view
-                    .unreadable_file_reason(id.as_str())
-                    .unwrap_or("file unavailable");
-                (id.clone(), reason.to_owned())
-            });
-            answer(page, false, unreadable)
-        }
+        page,
     })
 }
 
@@ -152,7 +93,6 @@ pub fn get_page(
     kind: PageKind,
 ) -> Result<Option<PageWire>, StoreError> {
     match source {
-        #[cfg(not(target_arch = "wasm32"))]
         PageSource::Live(store) => Ok(store.page_named(name, kind)?.map(PageWire::from)),
         PageSource::View(view) => Ok(view
             .page_owner(name, kind)
@@ -164,7 +104,6 @@ pub fn get_page(
 /// source. The view needs one indexed lookup and O(page bytes + blocks).
 pub fn get_page_by_path(source: PageSource<'_>, id: PageId) -> Result<PagePathAnswer, StoreError> {
     let (page, source) = match source {
-        #[cfg(not(target_arch = "wasm32"))]
         PageSource::Live(store) => match store.page(&id) {
             Ok(read) => {
                 let source = read.source;
@@ -193,7 +132,6 @@ pub fn journal_feed_page(
     include_references: bool,
 ) -> std::io::Result<FeedPage<PageWire>> {
     let mut feed = match source {
-        #[cfg(not(target_arch = "wasm32"))]
         PageSource::Live(store) => {
             journals::feed_page_through(store, limit, before, through, include_references)
         }
@@ -257,7 +195,7 @@ mod tests {
     }
 
     #[test]
-    fn ordinal_selects_the_physical_file_when_its_title_names_another_day() {
+    fn title_round_trip() {
         let files = vec![
             ("logseq/config.edn".to_owned(), br#"{:journal/file-name-format "yyyy-dd-MM" :journal/page-title-format "yyyy-MM-dd"}"#.to_vec()),
             ("journals/2026-02-11.md".to_owned(), b"- November\n".to_vec()),
@@ -279,6 +217,73 @@ mod tests {
         assert!(day.journal.unwrap().proposed);
         let page = day.page.expect("November 3 has a proposal");
         assert_eq!(page.id.as_str(), "journals/2026-03-11.md");
+    }
+
+    #[test]
+    fn wire_substitutes_day() {
+        use std::fs;
+
+        for after in ["title:: 2026-11-10\n\n- retitled\n", "- no date\n"] {
+            for feed in [false, true] {
+                let root = tempfile::tempdir().unwrap();
+                fs::create_dir(root.path().join("pages")).unwrap();
+                let path = root.path().join("pages/Notes.md");
+                fs::write(&path, "title:: 2026-11-09\n\n- original\n").unwrap();
+                let store = Store::open(root.path(), Default::default()).unwrap().0;
+                store.stop_watcher_for_tests();
+                store.whole_graph().unwrap();
+                fs::write(&path, after).unwrap();
+
+                let day = Day(20261109);
+                let source = PageSource::Live(&store);
+                if feed {
+                    let answer = journal_feed_page(source, 2, Some(20261110), None, true).unwrap();
+                    assert!(answer.pages.is_empty());
+                } else {
+                    let answer = get_journal_day(source, day).unwrap();
+                    assert!(answer.page.is_none());
+                    assert!(!answer.journal.unwrap().proposed);
+                }
+                let actual = get_page_by_path(source, PageId::from("pages/Notes.md"))
+                    .unwrap()
+                    .page
+                    .unwrap();
+                assert_eq!(actual.day, after.starts_with("title::").then_some(20261110));
+                assert_eq!(fs::read_to_string(path).unwrap(), after);
+                store.close();
+            }
+        }
+    }
+
+    #[test]
+    fn virtual_on_missing() {
+        use std::fs;
+
+        let root = tempfile::tempdir().unwrap();
+        fs::create_dir(root.path().join("journals")).unwrap();
+        fs::create_dir(root.path().join("pages")).unwrap();
+        let missing = root.path().join("journals/2026_11_09.md");
+        let alternate = root.path().join("pages/2026-11-09.md");
+        fs::write(&missing, "- indexed claimant\n").unwrap();
+        fs::write(root.path().join("pages/Plan.md"), "- [[2026-11-09]]\n").unwrap();
+        let store = Store::open(root.path(), Default::default()).unwrap().0;
+        store.stop_watcher_for_tests();
+        store.whole_graph().unwrap();
+        fs::remove_file(&missing).unwrap();
+        fs::write(&alternate, "- delivered alternate\n").unwrap();
+
+        let source = PageSource::Live(&store);
+        let answer = get_journal_day(source, Day(20261109)).unwrap();
+        assert!(answer.page.is_none());
+        assert!(!answer.journal.unwrap().proposed);
+        let feed = journal_feed_page(source, 2, Some(20261110), None, true).unwrap();
+        assert!(feed.pages.is_empty());
+        assert!(!missing.exists());
+        assert_eq!(
+            fs::read_to_string(alternate).unwrap(),
+            "- delivered alternate\n"
+        );
+        store.close();
     }
 
     /// A view's page reads are read-only when the view is (a published

@@ -1,3 +1,4 @@
+import { restoredDayDestination } from "./dayDestination";
 import { msg, t, renderEnglish } from "./i18n";
 import { reportUiFailure } from "./uiFailure";
 import { backend } from "./backend";
@@ -203,11 +204,9 @@ function validRoute(r: unknown, seenViewIds: Set<string>): Route | null {
   if (o.block !== undefined && (typeof o.block !== "string" || o.block.length > 4096)) return null;
   const blockPos = parseBlockPos(o.blockPos);
   if (o.blockPos !== undefined && !blockPos) return null;
+  const day = o.path ? restoredDayDestination(o.name, o.pageKind, o.path, o.day, o.proposed) : undefined;
   return {
-    kind: "page", name: o.name, pageKind: o.pageKind,
-    ...(o.path ? { path: o.path } : {}),
-    ...(o.path && typeof o.day === "number" && Number.isSafeInteger(o.day)
-      ? { day: o.day, proposed: o.proposed === true } : {}),
+    kind: "page", ...(day ?? { name: o.name, pageKind: o.pageKind, ...(o.path ? { path: o.path } : {}) }),
     ...(o.block ? { block: o.block } : {}),
     ...(o.block && blockPos ? { blockPos } : {}),
   };

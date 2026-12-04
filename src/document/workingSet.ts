@@ -1,4 +1,5 @@
-import { type PageDto, type BlockDto, type JournalDayAnswer, type PageKind, type PageRead } from "../types";
+import { type PageDto, type BlockDto, type PageKind, type PageRead } from "../types";
+import { journalFeedDestination, loadedDayDestination, selectedJournalDay, type DayDestination } from "../dayDestination";
 import { activatePageInstance, pageInstanceGenerations, retirePageInstance } from "./instance";
 import { baseRevFor, deletePageOnDisk, forgetSaveState, hostBlocksReload, hostHolds, isConflicted, pageFrozen, rekeyPage, releaseHolds, setBaseRev, unsettledPages, untombstone } from "./host/wiring";
 import { clearCollapseEpochs, doc, hydrateWorkingSet, setDoc, setPageKind, setPageDay, writeWholePages, pageByName, loadedPageByPath, pageReadOnly, type ReadonlyFeedPage } from "./model";
@@ -97,6 +98,7 @@ function upsertPage(dto: WorkingPage) {
   // external change (content differs) still reloads + invalidates (data-safety #42).
   if (existing && pageContentMatches(dto, existing)) {
     adoptFileKind(dto);
+    adoptPageDay(dto, existing);
     setBaseRev(dto.name, dto.rev ?? null);
     return;
   }
@@ -146,6 +148,13 @@ function adoptFileKind(dto: PageDto & { id?: string }): void {
   if (typeof dto.rev === "string" && dto.id) setPageKind(dto.name, dto.id, dto.kind);
 }
 
+/** Record the day owner's address on the loaded copy of the same file. */
+function adoptPageDay(dto: WorkingPage, existing: ReadonlyFeedPage): void {
+  if (dto.day !== undefined && (existing.day !== dto.day || existing.proposalPath !== dto.proposalPath)) {
+    setPageDay(dto.name, dto.day, dto.proposalPath);
+  }
+}
+
 function dtoHasSameEditor(dto: PageDto, id: string): boolean {
   const current = doc.byId[id];
   if (current.originatedFromPageHeader || (dto.format ?? "md") !== pageByName(dto.name)?.format) return false;
@@ -170,10 +179,10 @@ function hostPageText(name: string, dto: PageDto | null, path?: string | null): 
   // created page is (ORG-CREATED-FORMAT): on an Org graph the host resolves a
   // new page to `.org`, so its first edits must be spelled as Org.
   const file = page?.id ?? path ?? null;
-  const text = dto ?? emptyPage(page?.fileName ?? name, page?.kind ?? "page", file ? formatOfFile(file) : page?.format);
+  const text = dto ?? emptyPage(name, page?.kind ?? "page", file ? formatOfFile(file) : page?.format);
   return { ...text, name, kind: dto?.kind ?? page?.kind ?? text.kind, title: page?.title ?? text.title,
     id: page?.id ?? (dto ? path ?? undefined : undefined), rev: dto ? dto.rev : null,
-    day: page?.day, proposalPath: page?.proposalPath, fileName: page?.fileName === undefined ? undefined : text.name };
+    day: page?.day, proposalPath: page?.proposalPath };
 }
 
 type CarriedEditor = { context: ReturnType<typeof captureHistoryEditorContext>; ownId: string | null; path: number[] };
@@ -272,10 +281,12 @@ export interface PageLoadRefusal {
 /** The one answer to "may `dto` take its name slot": null when the slot is
  * empty, already holds the same file, or holds another file that is safe to
  * replace. O(loaded pages). */
-function slotRefusal(dto: PageDto & { id?: string }): PageLoadRefusal | null {
+function slotRefusal(dto: WorkingPage): PageLoadRefusal | null {
   const existing = pageByName(dto.name);
-  if (!existing || (existing.id ?? "") === (dto.id ?? "") || reloadDisposition(dto.name) === "reload") return null;
-  return { page: dto.name, holder: existing.id ?? null, requested: dto.id ?? null, reason: "unsaved-work" };
+  const requested = dto.id ?? dto.proposalPath ?? null;
+  const holder = existing?.id ?? existing?.proposalPath ?? null;
+  if (!existing || (holder === requested && existing.id === dto.id) || reloadDisposition(dto.name) === "reload") return null;
+  return { page: dto.name, holder, requested, reason: "unsaved-work" };
 }
 
 /** Say why a page could not be loaded or written. Pure; O(1). */
@@ -308,10 +319,8 @@ export function reportPageLoadRefusal(refusal: PageLoadRefusal, after?: string):
  *  O(loaded pages + page blocks). */
 export function ensurePageLoaded(dto: WorkingPage, write = false): PageLoadRefusal | null {
   const existing = doc.pages.find((p) => p.name === dto.name);
-  if (existing && (existing.id ?? "") === (dto.id ?? "")) {
-    if (dto.day !== undefined && (existing.day !== dto.day || existing.fileName !== dto.fileName || existing.proposalPath !== dto.proposalPath)) {
-      setPageDay(dto.name, dto.day, dto.fileName, dto.proposalPath);
-    }
+  if (existing && existing.id === dto.id && (dto.id || existing.proposalPath === dto.proposalPath)) {
+    adoptPageDay(dto, existing);
     // Same file does not mean same content: a merge can publish while this
     // window holds only a loaded copy. Reuse the feed's guarded replacement
     // and deferred replay; unchanged revisions need no body comparison.
@@ -330,44 +339,30 @@ export function ensurePageLoaded(dto: WorkingPage, write = false): PageLoadRefus
   return null;
 }
 
-/** Reserve the working-set slot by file handle. Reuse an existing live copy
- * of the file, including a legacy named view that already holds this path. */
-export function journalWorkingPage(page: PageRead, proposed = page.proposed === true): WorkingPage {
-  const held = loadedPageByPath(page.id);
-  const exactSlot = `\0${page.id}`;
-  const feedSlot = feedTargets.get(page.name);
-  const titleTaken = pageByName(page.name) || (feedSlot && feedSlot.path !== page.id);
-  const name = held?.name ?? (titleTaken || feedTargets.has(exactSlot) ? exactSlot : page.name);
+/** Prepare the selected day for admission into the file's title slot. */
+export function journalWorkingPage(page: PageRead, target: DayDestination): WorkingPage {
   return {
-    ...page, name, fileName: page.name, id: proposed ? held?.id : page.id,
-    proposalPath: proposed && !held?.id ? page.id : undefined,
+    ...page, id: target.proposed ? undefined : target.path,
+    proposalPath: target.proposed ? target.path : undefined,
   };
-}
-
-export function pageFromJournalDay(answer: JournalDayAnswer): PageRead | null {
-  if (answer.journal.unreadable) {
-    const [path, reason] = answer.journal.unreadable;
-    throw new Error(`${path}: ${reason}`);
-  }
-  return answer.page;
 }
 
 /** Admit the exact read or proposal selected for a day, through the same
  * working set and host as other edits. An unreadable day rejects the read. */
-export async function admitJournalDay(day: number, owner: Owner, allowProposal = true): Promise<AdmittedPage | null> {
+export async function admitJournalDay(day: number, owner: Owner, allowProposal = true): Promise<AdmittedJournalDay | null> {
   const result = await admitRead(ownedWhen(owner), () => backend().journalDay(day), answer => {
-    const page = pageFromJournalDay(answer);
-    return page ? [journalWorkingPage(page, answer.journal.proposed).name] : [];
+    const selected = selectedJournalDay(answer);
+    return selected ? [selected.target.name] : [];
   }, answer => {
-    const page = pageFromJournalDay(answer);
-    if (!page || (!allowProposal && answer.journal.proposed)) return null;
-    const input = journalWorkingPage(page, answer.journal.proposed);
+    const selected = selectedJournalDay(answer);
+    if (!selected || (!allowProposal && selected.target.proposed)) return null;
+    const input = journalWorkingPage(selected.page, selected.target);
     const refusal = ensurePageLoaded(input, true);
     if (refusal) {
       reportPageLoadRefusal(refusal);
       return null;
     }
-    return { name: input.name, file: page.id };
+    return { name: input.name, file: selected.target.path, target: selected.target, revision: selected.page.rev ?? null };
   });
   return result.kind === "current" ? result.value : null;
 }
@@ -393,6 +388,16 @@ export async function admitPageFile(name: string, kind: PageKind, owner: Owner, 
 
 /** Where an admitted write lands: the name slot and the file it holds (null: no file yet). */
 export interface AdmittedPage { readonly name: string; readonly file: string | null }
+export interface AdmittedJournalDay extends AdmittedPage {
+  readonly target: DayDestination;
+  readonly revision: string | null;
+}
+
+/** Whether the slot still holds the selected file and its admitted revision. */
+export function journalAdmissionCurrent({ name, file, revision }: Pick<AdmittedJournalDay, "name" | "file" | "revision">): boolean {
+  const page = pageByName(name);
+  return (page?.id ?? page?.proposalPath) === file && baseRevFor(name) === revision;
+}
 export type PageAdmission = { readonly kind: "stale" } | { readonly kind: "refused"; readonly refusal: PageLoadRefusal }
   | { readonly kind: "admitted"; readonly target: AdmittedPage };
 
@@ -761,31 +766,30 @@ export function loadSingle(dto: PageDto & { id?: string }, opts: { endEdit?: boo
 // gestures to a nonexistent file when an external editor creates another
 // accepted filename.
 function feedPageOwner(dto: WorkingPage): WorkingPage {
-  if (dto.id && dto.day !== undefined) {
-    const page = journalWorkingPage({ ...dto, id: dto.id });
-    return toLoadablePage(page, page.name);
+  if (dto.id) {
+    const read = { ...dto, id: dto.id };
+    const target = journalFeedDestination(read);
+    if (target) return toLoadablePage(journalWorkingPage(read, target), target.name);
   }
   if (dto.kind !== "journal" || dto.rev !== null) return dto;
   const { id: _proposal, ...virtual } = dto;
   return virtual;
 }
 
-const feedTargets = new Map<string, PageTarget>();
+const feedTargets = new Map<string, DayDestination>();
 clearOnBindingInvalidated(() => feedTargets.clear());
 
 /** Feed handles retained after the viewport releases a day's document body. */
-export function journalFeedTarget(slot: string): PageTarget | undefined {
+export function journalFeedTarget(slot: string): DayDestination | undefined {
   const page = pageByName(slot);
-  if (!page || page.day === undefined) return feedTargets.get(slot);
-  return { name: page.fileName ?? page.name, pageKind: page.kind, day: page.day,
-    path: page.id ?? page.proposalPath, proposed: !page.id };
+  const live = page && loadedDayDestination(page);
+  const target = feedTargets.get(slot);
+  return !target || (target.path === live?.path && target.day === live.day) ? live : target;
 }
 
 function rememberFeedTarget(page: WorkingPage): void {
-  if (page.day !== undefined) feedTargets.set(page.name, {
-    name: page.fileName ?? page.name, pageKind: page.kind, day: page.day,
-    path: page.id ?? page.proposalPath, proposed: !page.id,
-  });
+  const target = loadedDayDestination(page);
+  if (target) feedTargets.set(page.name, target);
 }
 
 /** Load the journals feed as the main view. Normal refresh replaces safe pages;
@@ -804,13 +808,16 @@ export function loadFeed(dtos: WorkingPage[], opts: { endEdit?: boolean; preserv
   if (opts.isRequestLive?.() === false) return "stale";
   const incoming: string[] = [];
   const prepared: WorkingPage[] = [];
+  const seen = new Set<string>();
   for (const input of dtos) {
     const d = feedPageOwner(input);
+    if (seen.has(d.name)) continue;
+    seen.add(d.name);
     incoming.push(d.name);
     prepared.push(d);
     // A calendar rollover adds the new day while keeping every mounted older
     // feed page, including its editor and any unsaved text, as the same object.
-    if (opts.preserveExisting && doc.feed.includes(d.name)) continue;
+    if (opts.preserveExisting && doc.feed.includes(d.name) && journalFeedTarget(d.name)?.day === d.day) continue;
     const refusal = opts.preserveExisting ? ensurePageLoaded(d) : upsertUnlessDirty(d);
     if (refusal) return refusal;
   }
@@ -818,7 +825,7 @@ export function loadFeed(dtos: WorkingPage[], opts: { endEdit?: boolean; preserv
   if (!opts.preserveExisting) feedTargets.clear();
   for (const page of prepared) rememberFeedTarget(page);
   const names = opts.preserveExisting
-    ? [...incoming, ...doc.feed.filter((name) => !incoming.includes(name))]
+    ? [...incoming, ...doc.feed.filter((name) => !seen.has(name))]
     : incoming;
   if (opts.mergeByDay) names.sort((a, b) => (feedTargets.get(b)?.day ?? 0) - (feedTargets.get(a)?.day ?? 0));
   setDoc("feed", names);
@@ -853,12 +860,12 @@ export async function restoreTodayJournalInFeed(owner: Owner): Promise<PageLoadR
   const day = localDayKey();
   if (doc.feed[0] !== undefined && journalFeedTarget(doc.feed[0])?.day === day) return null;
   const result = await admitRead(ownedWhen(owner), () => backend().journalDay(day), answer => {
-    const page = pageFromJournalDay(answer);
-    return page ? [journalWorkingPage(page).name] : [];
+    const selected = selectedJournalDay(answer);
+    return selected ? [selected.target.name] : [];
   }, answer => {
-    const page = pageFromJournalDay(answer);
-    if (!page) return null;
-    const input = journalWorkingPage(page);
+    const selected = selectedJournalDay(answer);
+    if (!selected) return null;
+    const input = journalWorkingPage(selected.page, selected.target);
     if (doc.feed.includes(input.name)) return null;
     const refusal = ensurePageLoaded(toLoadablePage(input, input.name));
     if (!refusal) {

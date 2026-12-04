@@ -40,7 +40,8 @@ import { graphMeta } from "./graphSession";
 import { onAppReturn } from "./windowRealm";
 import { pushToast } from "./toasts";
 import { calendarDayKey, journalTitle, appNow, localDayKey, parseJournalWith } from "./journal";
-import { admitRead, appendToJournalDay, ensurePageLoaded, flushPage, journalWorkingPage, pageByName, pageFromJournalDay, trackAssetWrite } from "./document";
+import { admitRead, appendToJournalDay, ensurePageLoaded, flushPage, journalWorkingPage, pageByName, trackAssetWrite } from "./document";
+import { selectedJournalDay, type DayDestination } from "./dayDestination";
 import { assetFileName, assetMarkdown } from "./media";
 import { asOutlineBlock, captureTime, shapeShare } from "./shareShape";
 import { type BlockTarget, open } from "./navigation";
@@ -128,6 +129,7 @@ async function ingestOne(inbox: NativeShareInbox, item: ShareInboxItem, owner: (
   if (prepared && mine?.durable) return acknowledge(inbox, item.id, prepared);
   const nativeOwner = bindingOwner(owner);
   let page: PageRead;
+  let destination: DayDestination;
   if (!prepared?.destination || prepared.ordinal === undefined) {
     const now = appNow();
     const label = prepared?.day ?? journalTitle(now);
@@ -137,21 +139,21 @@ async function ingestOne(inbox: NativeShareInbox, item: ShareInboxItem, owner: (
     if (ordinal === null) return "kept";
     const read = await readOwned(nativeOwner, backend().journalDay(ordinal));
     if (read.kind === "stale") return "stale";
-    const selected = pageFromJournalDay(read.value);
-    if (!selected || (prepared?.armed && (selected.rev ?? null) !== prepared.armed.before)) return "kept";
-    page = selected;
+    const selected = selectedJournalDay(read.value);
+    if (!selected || (prepared?.armed && (selected.page.rev ?? null) !== prepared.armed.before)) return "kept";
+    ({ page, target: destination } = selected);
     // 1. Bind the item to this graph and freeze its day before any graph write.
     prepared = { graph, day: label, markdown: null, assets: [], armed: null, written: false, ...prepared,
-      ordinal, destination: { path: selected.id, proposed: read.value.journal.proposed } };
+      ordinal, destination: { path: destination.path, proposed: destination.proposed } };
     await inbox.prepare(item.id, prepared);
     if (!owner()) return "stale";
   } else {
     const read = await readOwned(nativeOwner, backend().journalDay(prepared.ordinal));
     if (read.kind === "stale") return "stale";
-    const selected = pageFromJournalDay(read.value);
-    if (selected?.id !== prepared.destination.path
-      || read.value.journal.proposed !== prepared.destination.proposed) return "kept";
-    page = selected;
+    const selected = selectedJournalDay(read.value);
+    if (selected?.target.path !== prepared.destination.path
+      || selected.target.proposed !== prepared.destination.proposed) return "kept";
+    ({ page, target: destination } = selected);
   }
   if (prepared.markdown === null) {
     // 2. Import and shape once; recorded before any append.
@@ -175,13 +177,13 @@ async function ingestOne(inbox: NativeShareInbox, item: ShareInboxItem, owner: (
   }
   appended.delete(item.id);
   // 3. Arm inside the admitted read, then append into exactly the recorded day.
-  const input = journalWorkingPage(page);
+  const input = journalWorkingPage(page, destination);
   const admission = await admitRead(nativeOwner, () => Promise.resolve(input), dto => [dto.name], dto => ensurePageLoaded(dto, true));
   if (admission.kind === "stale") return "stale";
   if (admission.value) return "kept";
   let armed = record;
   const entry = { slot: input.name, path: page.id, ids: [] as string[], durable: false };
-  const written = await writeOwned(owner, appendToJournalDay({ name: entry.slot, file: entry.path }, markdown, async (before) => {
+  const written = await writeOwned(owner, appendToJournalDay({ name: entry.slot, file: entry.path, target: destination, revision: page.rev ?? null }, markdown, async (before) => {
     armed = { ...record, armed: { before } };
     await inbox.prepare(item.id, armed);
     return true;
@@ -194,7 +196,7 @@ async function ingestOne(inbox: NativeShareInbox, item: ShareInboxItem, owner: (
   entry.durable = true;
   await acknowledge(inbox, item.id, armed);
   return reveal && entry.ids.length
-    ? { name: page.name, pageKind: "journal", block: entry.ids[0], path: page.id, day: record.ordinal }
+    ? { ...destination, block: entry.ids[0] }
     : "done";
 }
 

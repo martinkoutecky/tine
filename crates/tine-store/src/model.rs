@@ -3335,13 +3335,6 @@ impl Graph {
         Ok(None)
     }
 
-    /// A page DTO from the cache ONLY if the cache is already built — never
-    /// triggers a (synchronous, whole-graph) build. `None` on a cold cache or a
-    /// page not yet cached, so latency-path callers can parse just one file.
-    fn peek_cached_page(&self, entry: &PageEntry) -> Option<PageDto> {
-        self.with_cached(&entry.path, |row| row.map(|(e, d)| page_dto(e, d)))?
-    }
-
     /// Read and validate the current page file on every call, then reconcile a
     /// warm cache before returning its DTO. A cold cache or miss parses only this
     /// page and does not warm the whole cache. Missing files are evicted;
@@ -3349,6 +3342,13 @@ impl Graph {
     /// Reconciliation may mutate cache state and report a parser error. Cost at
     /// least O(page bytes), plus cache reconciliation on a warm cache.
     pub(crate) fn load_page(&self, entry: &PageEntry) -> io::Result<PageDto> {
+        self.load_observed_page(entry).map(|(doc, _)| doc)
+    }
+
+    pub(crate) fn load_observed_page(
+        &self,
+        entry: &PageEntry,
+    ) -> io::Result<(PageDto, Option<i64>)> {
         // Reconcile any external change into the cache FIRST. Otherwise a stale
         // cache (an edit the 3s watcher hasn't folded in yet) would be served as
         // the editor's content while the rev below reflects the NEW disk bytes —
@@ -3391,31 +3391,46 @@ impl Graph {
         // benign: id:: ref targets are stable, and live-ref views fall back to a
         // read-only render for an unmatched uuid, never losing edits.)
         if cache_ready {
-            if let Some(mut dto) = self.peek_cached_page(entry) {
+            if let Some((mut dto, day)) = self
+                .with_cached(&entry.path, |row| {
+                    row.map(|(entry, document)| (page_dto(entry, document), entry.date_key))
+                })
+                .flatten()
+            {
                 dto.read_only = read_only_org(&entry.path, &content);
                 dto.rev = Some(content_rev(&content));
-                return Ok(dto);
+                return Ok((dto, day));
             }
         }
         // Cache miss: parse the bytes we already read (propagate the original read
         // error if it failed).
-        Ok(Self::dto_of(entry, &content))
+        let entry = self
+            .page_entry_in(&entry.path, Some(&content))
+            .ok_or_else(|| {
+                io::Error::new(
+                    io::ErrorKind::InvalidInput,
+                    "page path is no longer eligible",
+                )
+            })?;
+        Ok((Self::dto_of(&entry, &content), entry.date_key))
     }
 
     /// Directly read the caller-selected file, including a duplicate-day stray;
     /// missing/invalid paths return None and read failures propagate.
     /// Parse a path whose graph-relative identity was validated by the caller.
     /// Store page reads use this for lexical page symlinks as well as strays.
-    pub(crate) fn load_by_validated_path(&self, abs: &Path) -> io::Result<Option<PageDto>> {
-        let Some(entry) = self.entry_for_path(&abs) else {
-            return Ok(None);
-        };
+    pub(crate) fn load_by_validated_path(
+        &self,
+        abs: &Path,
+    ) -> io::Result<Option<(PageDto, Option<i64>)>> {
         let content = match self.read_parse_input(&abs) {
             Ok(c) => c,
             Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(None),
             Err(e) => return Err(e),
         };
-        Ok(Some(Self::dto_of(&entry, &content)))
+        Ok(self
+            .entry_for_path_in(abs, Some(&content))
+            .map(|entry| (Self::dto_of(&entry, &content), entry.date_key)))
     }
 
     /// The DTO of `bytes` as the page file at `abs`, as a read of that file
@@ -3426,6 +3441,15 @@ impl Graph {
         abs: &Path,
         bytes: &[u8],
     ) -> io::Result<Option<PageDto>> {
+        self.page_dto_and_day(abs, bytes)
+            .map(|read| read.map(|(doc, _)| doc))
+    }
+
+    pub(crate) fn page_dto_and_day(
+        &self,
+        abs: &Path,
+        bytes: &[u8],
+    ) -> io::Result<Option<(PageDto, Option<i64>)>> {
         validate_parse_bytes_for_path(bytes, abs)?;
         let content = std::str::from_utf8(bytes)
             .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
@@ -3438,7 +3462,7 @@ impl Graph {
         // other guard, and a parser or projection panic must reach it as an
         // unreadable page, never unwind through its driver (merge review F1).
         std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            Self::dto_of(&entry, content)
+            (Self::dto_of(&entry, content), entry.date_key)
         }))
         .map(Some)
         .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, ParserPanicked))

@@ -180,7 +180,7 @@ function flatten(
 
 const sameKeys = (a: readonly string[], b: readonly string[]): boolean => a.length === b.length && a.every((id, i) => id === b[i]);
 
-export type WorkingPage = PageDto & { id?: string; day?: number; proposed?: boolean; proposalPath?: string; fileName?: string };
+export type WorkingPage = PageDto & { id?: string; day?: number; proposed?: boolean; proposalPath?: string };
 
 export function toFeedPage(dto: WorkingPage, byId: Record<string, Node>, retain = false): FeedPage {
   const roots = flatten(dto.blocks, null, dto.name, byId, dto.format ?? "md", retain);
@@ -196,7 +196,6 @@ export function toFeedPage(dto: WorkingPage, byId: Record<string, Node>, retain 
     id: dto.id,
     day: dto.day,
     proposalPath: dto.proposalPath,
-    fileName: dto.fileName,
   };
 }
 
@@ -323,7 +322,7 @@ export function pageToDto(pageName: string): PageDto | null {
     blocks = [];
   }
   return {
-    name: p.fileName ?? p.name,
+    name: p.name,
     kind: p.kind,
     title: p.title,
     pre_block: preBlock,

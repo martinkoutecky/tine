@@ -1,3 +1,4 @@
+import { restoredDayDestination } from "./dayDestination";
 import { msg } from "./i18n";
 import { configUnreadableText, errorFamily } from "./errorFamily";
 import type { ShortcutBinding } from "./shortcutBindings";
@@ -536,7 +537,7 @@ export interface SidebarSessionState {
 
 export function applySidebarSession(s: SidebarSessionState) {
   if (typeof s.left === "boolean") setSidebarOpen((roomyLeftOpen = s.left) && !mobileDrawerMode());
-  const items = Array.isArray(s.items) ? s.items.filter(validSidebarItem) : undefined;
+  const items = Array.isArray(s.items) ? s.items.flatMap(restoreSidebarItem) : undefined;
   // Session application can replace the mounted collection before it changes
   // the open signal. Prepare the old surfaces first, while their textarea blur
   // handlers and controller ownership are still live.
@@ -628,9 +629,9 @@ export function followPagesInNavigation(follow: PageFollower): void {
   const seenSidebar = new Set<string>();
   const nextSidebar: SidebarItem[] = [];
   for (const item of rightSidebar()) {
-    const to = follow({ name: item.kind === "page" ? item.name : item.page, pageKind: item.pageKind, path: item.path });
+    const to = follow(item.kind === "page" ? item : { name: item.page, pageKind: item.pageKind, path: item.path });
     const next: SidebarItem = !to ? item : item.kind === "page"
-      ? { ...item, name: to.name, pageKind: to.pageKind, path: to.path }
+      ? { kind: "page", ...to, collapsed: item.collapsed }
       : { ...item, page: to.name, pageKind: to.pageKind, path: to.path };
     const key = sidebarItemKey(next);
     if (seenSidebar.has(key)) continue;
@@ -773,14 +774,10 @@ export function zoomedBlock(): string | null {
 // working set and renders the same editable <Block> the main view uses, so an
 // edit in the sidebar is an edit to the one underlying node and shows up
 // everywhere (OG's single-source-of-truth model, kept lazy).
-export interface SidebarPage extends PageTarget {
+export type SidebarPage = PageTarget & {
   kind: "page";
-  name: string;
-  pageKind: "journal" | "page";
-  /** Exact graph-relative owner. Absent on legacy entries, which resolve by name. */
-  path?: string;
   collapsed?: boolean;
-}
+};
 export interface SidebarBlock {
   kind: "block";
   uuid: string; // stable block id — the live handle into the store
@@ -848,7 +845,13 @@ function validSidebarItem(i: unknown): i is SidebarItem {
   if (o.kind === "query") return validSidebarQuery(o);
   return false;
 }
-const [rightSidebar, setRightSidebarRaw] = createSignal(pref("rightSidebarItems").filter(validSidebarItem));
+function restoreSidebarItem(value: unknown): SidebarItem[] {
+  if (!validSidebarItem(value)) return [];
+  if (value.kind !== "page" || value.day === undefined) return [value];
+  const target = restoredDayDestination(value.name, value.pageKind, value.path, value.day, value.proposed);
+  return target ? [{ kind: "page", ...target, collapsed: value.collapsed }] : [];
+}
+const [rightSidebar, setRightSidebarRaw] = createSignal(pref("rightSidebarItems").flatMap(restoreSidebarItem));
 export { rightSidebar };
 export const [rightSidebarFocusRequest, setRightSidebarFocusRequest] = graphScopedSignal<{ key: string }>();
 function focusOpenedSidebarItem() {
@@ -962,12 +965,6 @@ export function openPageInSidebar(
   pageKind = target.pageKind;
   path = target.path;
   setRightSidebarOpen(true);
-  if (target.day !== undefined && path) {
-    const items = rightSidebar().filter(item => item.kind !== "page" || item.path !== path);
-    setRightSidebar([{ kind: "page", ...target }, ...items]);
-    focusOpenedSidebarItem();
-    return;
-  }
   // The working set is intentionally name-keyed. A duplicate physical file with
   // the same logical page name therefore replaces that one live sidebar slot;
   // retaining both would render/save one of them through the other's identity.
@@ -976,7 +973,7 @@ export function openPageInSidebar(
   );
   if (existing >= 0) {
     const replaced = rightSidebar().map((item, i) =>
-      i === existing ? { ...item, name, pageKind, path, collapsed: false } : item
+      i === existing ? { kind: "page" as const, ...target, collapsed: false } : item
     );
     const compatible = replaced.filter((item, i) => {
       if (i === existing) return true;
@@ -996,7 +993,7 @@ export function openPageInSidebar(
       : item.page === name && item.pageKind === pageKind;
     return !sameOwnerName || item.path === path;
   });
-  setRightSidebar([{ kind: "page", name, pageKind, path }, ...compatible]);
+  setRightSidebar([{ kind: "page", ...target }, ...compatible]);
   focusOpenedSidebarItem();
 }
 export function openBlockInSidebar(ref: {

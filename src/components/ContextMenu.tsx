@@ -797,7 +797,7 @@ function PageMenu(props: {
   const livePage = () => day !== undefined && path ? loadedPageByPath(path) : pageByName(name);
   const openedPage = livePage();
   const slot = openedPage?.name ?? name;
-  const fileName = openedPage?.fileName ?? name;
+  const fileName = openedPage?.name ?? name;
   const openedInstance = pageInstanceGeneration(slot);
   const openedPath = openedPage?.id;
   const named = createNamedResolution(() => path ? undefined : target);
@@ -948,7 +948,7 @@ function PageMenu(props: {
     // Carry a past day's unfinished tasks to today (journal days only, not today).
     ...(!readOnly() && pageKind === "journal" && (path || openedPath) && openedPage?.day !== localDayKey()
       ? [{ id: "carry-unfinished", label: msg("context-menu-ui-carry-unfinished-tasks-today"), run: () => void carryDay(
-          day !== undefined ? target : { ...target, path: path ?? openedPath, day: openedPage?.day }) }]
+          day !== undefined ? target : { ...target, path: path ?? openedPath }) }]
       : []),
   ];
   return (

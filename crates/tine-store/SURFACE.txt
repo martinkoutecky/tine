@@ -188,11 +188,13 @@ fn store::Store::path_for_os_handoff
 struct store::Day
 struct store::FileRev
 
-## Reads (ceiling: 31)
+## Reads (ceiling: 33)
 # Day opens accept an ordinal. Store::page needs a path and always answers
 # bytes or a read error. The day read can also prove a vacant proposal or
 # report an occupied destination when no file claims the selected ordinal.
-enum store::JournalDestination
+struct store::DayDestination
+fn store::DayDestination::into_selection
+enum store::DaySelection
 fn store::Store::journal_destination
 field store::PageRead.day
 # Audit L8-03: the orphan-asset inventory moved from WholeGraph::referenced_assets
@@ -499,7 +501,7 @@ field restore::RestoreFailed.phase
 field restore::RestoreFailed.cause
 field restore::RestoreFailed.done
 
-## WholeGraph: Names (ceiling: 37)
+## WholeGraph: Names (ceiling: 38)
 # A physical file supplies its ordinal to navigation without projecting its
 # body or parsing its title. The parsed format also gives a virtual day's label.
 fn store::WholeGraph::file_day
@@ -522,6 +524,7 @@ fn store::WholeGraph::journal_file_id
 # A fileless reference needs a proposed identity from the typed day, which
 # a name-based proposal cannot retain under a lossy filename or title format.
 fn store::WholeGraph::proposed_journal_file
+fn store::WholeGraph::vacant_journal_proposal
 field store::InventoryEntry.name
 field store::InventoryEntry.target
 field store::InventoryEntry.is_journal
@@ -845,4 +848,4 @@ use store::inventory::{Inventory,InventoryEntry,InventoryScope,LinkTarget}
 use store::plan_view::PlanView
 # GH #863: PageRead moved beside its producer in store/page_read.rs with its
 # source enum (size ratchet seam, as hB9Zjw); the same items, re-exported by store.
-use store::page_read::{JournalDestination,PageRead,PageReadSource}
+use store::page_read::{DayDestination,DaySelection,PageRead,PageReadSource}

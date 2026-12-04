@@ -80,6 +80,22 @@ impl WholeGraph {
         tine_names::proposed_day_file(&self.config.config, &self.journal_format, day)
     }
 
+    /// Path this captured day can create. A round-tripping journal filename
+    /// is vacant when its day has no indexed claimant. A lossy filename can
+    /// instead be occupied by another day, including an unreadable file.
+    pub fn vacant_journal_proposal(&self, day: Day) -> Option<PageId> {
+        if self.journal_file_id(day).is_some() {
+            return None;
+        }
+        let path = self.proposed_journal_file(day);
+        let stem = std::path::Path::new(path.as_str()).file_stem()?.to_str()?;
+        let parsed = self.journal_format.parse(stem).map(|d| d.ordinal_key());
+        (parsed == Some(day.0)
+            || (self.graph.parsed_page(path.as_str()).is_none()
+                && self.unreadable_file_reason(path.as_str()).is_none()))
+        .then_some(path)
+    }
+
     /// The display title for a journal ordinal under this publication's format.
     pub fn journal_title(&self, day: Day) -> String {
         self.journal_format.title(JournalDate::from_ordinal(day.0))

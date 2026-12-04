@@ -26,7 +26,6 @@ export type BaselineRev = { kind: "file"; rev: string } | { kind: "no-file" } | 
  * the bytes the installed text came from (a loader read or host content). */
 export interface PageFacts {
   instance: number;
-  fileName?: string;
   path: string | null;
   proposalDay?: number;
   kind: PageKind;
@@ -893,7 +892,7 @@ export class HostClient {
     page.refusal = null;
     const id = this.nextId++;
     page.phase = { kind: "sending", id, request: "open", editSeq: page.sentSeq, instance: facts?.instance ?? null };
-    void this.host.open(this.session, id, { name: facts?.fileName ?? page.name, kind: facts?.kind ?? page.hint ?? "page", path: facts?.path ?? null,
+    void this.host.open(this.session, id, { name: page.name, kind: facts?.kind ?? page.hint ?? "page", path: facts?.path ?? null,
       ...(facts?.proposalDay === undefined ? {} : { proposalDay: facts.proposalDay }) })
       .then((reply) => {
       if (this.pages.get(page.name) !== page || page.phase.kind !== "sending" || page.phase.id !== id) return;

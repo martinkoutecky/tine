@@ -182,12 +182,6 @@ async function applyObservedChange(c: GraphChange, ui: ExternalChangeUi | undefi
       if (own && graphRewriteFrozen()) { deferExternalReload(currentName, c, own, ui); return; }
       if (!dto) { disappeared = !!loaded?.id; return; }
       if (exact && dto.id !== exact) return;
-      if (loaded?.day !== undefined) {
-        if (!reloadPageIfStillSafe(currentName, toLoadablePage({ ...dto, name: currentName, fileName: dto.name, day: dto.day }, currentName))) {
-          deferExternalReload(currentName, c, own, ui);
-        }
-        return;
-      }
       if (exact && dto.name !== currentName && !rekeyPageIdentityByPath(exact, dto.name)) return;
       if (!reloadPageIfStillSafe(dto.name, toLoadablePage(dto, dto.name))) deferExternalReload(currentName, c, own, ui);
     });

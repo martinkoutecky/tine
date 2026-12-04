@@ -88,7 +88,7 @@ function scopeWritable(scope: PropsPanelScope): boolean {
 }
 
 function scopeLabel(scope: PropsPanelScope): { title: string; subject: string } {
-  if (scope.kind === "page") return { title: t("page-props-page-properties"), subject: pageByName(scope.name)?.fileName ?? scope.name };
+  if (scope.kind === "page") return { title: t("page-props-page-properties"), subject: scope.name };
   const first = (node(scope.id)?.raw ?? "").split("\n")[0]?.trim() ?? "";
   return { title: t("page-props-block-properties"), subject: first.length > 48 ? `${first.slice(0, 48)}…` : first };
 }

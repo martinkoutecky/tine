@@ -26,8 +26,8 @@ it.each([
   };
   if (day !== null) {
     expect(loadFeed([
-      { ...page, id: `journals/${day - 6}.md`, day: day - 6, rev: "earlier", blocks: [] },
       { ...page, id: `journals/${day}.md`, day, rev: "later" },
+      { ...page, id: `journals/${day - 6}.md`, day: day - 6, rev: "earlier", blocks: [] },
     ])).toBe("published");
   } else loadSingle(page);
   const slot = doc.byId["thatday-host"].page;

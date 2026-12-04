@@ -1,6 +1,6 @@
 import { msg } from "./i18n";
 import { backend } from "./backend";
-import { admitRead, ensurePageLoaded, loadedPageByPath, pageByName, reportPageLoadRefusal } from "./document";
+import { admitRead, ensurePageLoaded, pageByName, reportPageLoadRefusal } from "./document";
 import { graphOwner } from "./owned";
 import { pushToast } from "./toasts";
 import type { PageKind } from "./types";
@@ -21,8 +21,7 @@ export interface SourcePage {
  * O(page blocks) to admit it. A graph switch during the read resolves false. */
 export async function loadSourcePage(source: SourcePage, notDone: string): Promise<boolean> {
   const exact = () => {
-    const held = source.path ? loadedPageByPath(source.path) : undefined;
-    const loaded = held?.day !== undefined ? held : pageByName(source.page);
+    const loaded = pageByName(source.page);
     return !!loaded && loaded.kind === source.pageKind && (source.path === undefined || (loaded.id ?? loaded.proposalPath) === source.path);
   };
   if (exact()) return true;

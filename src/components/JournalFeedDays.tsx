@@ -1,5 +1,6 @@
+import { pageTargetMatchesLoaded } from "../navigation";
 import { For, Show, createEffect, createSignal, onCleanup, onMount, untrack, type JSX } from "solid-js";
-import { admitRead, feedNames, mainPages, pageByName, retireFeedPages, ensurePageLoaded, toLoadablePage, journalFeedTarget, journalWorkingPage, reportPageLoadRefusal, isDirty, isSaving, isConflicted, type FeedPage } from "../document";
+import { admitRead, feedNames, mainPages, pageByName, retireFeedPages, ensurePageLoaded, toLoadablePage, journalFeedTarget, reportPageLoadRefusal, isDirty, isSaving, isConflicted, type FeedPage } from "../document";
 import { readJournalTarget } from "../journalsNavigation";
 import { topSelected } from "../actions";
 import { editingId } from "../editorController";
@@ -114,7 +115,11 @@ function JournalDay(props: { name: string; children: (page: FeedPage) => JSX.Ele
   const [reserve, setReserve] = createSignal(false);
   const [failed, setFailed] = createSignal(false);
   let resize: ResizeObserver | null | undefined;
-  const page = () => pageByName(props.name);
+  const page = () => {
+    const loaded = pageByName(props.name);
+    const target = journalFeedTarget(props.name);
+    return target && !pageTargetMatchesLoaded(target, loaded) ? undefined : loaded;
+  };
   const releaseReserveIfFilled = () => {
     const body = el.firstElementChild;
     if (!body || !page() || !reserve()) return;
@@ -135,7 +140,7 @@ function JournalDay(props: { name: string; children: (page: FeedPage) => JSX.Ele
       await admitRead(owner, () => readJournalTarget(target, owner), () => [props.name], dto => {
         if (!dto) throw new Error("The selected journal file is no longer available.");
         const anchor = captureReadingViewport(el.parentElement!);
-        const refusal = ensurePageLoaded(toLoadablePage({ ...journalWorkingPage(dto), name: props.name }, props.name));
+        const refusal = ensurePageLoaded(toLoadablePage(dto, dto.name));
         anchor?.restore();
         requestFrame(el, () => { anchor?.restore(); anchor?.release(); });
         if (refusal) { reportPageLoadRefusal(refusal); setFailed(true); }

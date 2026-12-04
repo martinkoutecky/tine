@@ -8,7 +8,7 @@ import { initParser } from "../render/parse";
 import { loadedPageByPath, resetStore } from "../document";
 import { loadFeed, loadSingle } from "../document/workingSet";
 import type { PageDto, PageRead } from "../types";
-import { applySidebarSession, rightSidebar, setRightSidebar } from "../ui";
+import { applySidebarSession, rightSidebar, setRightSidebar, setRightSidebarItemCollapsed } from "../ui";
 import { RightSidebar } from "./RightSidebar";
 import { current, resetTabsToJournals } from "../navigation";
 import { openJournalsFromClick } from "../journalsNavigation";
@@ -164,9 +164,11 @@ describe("right sidebar per-item menu (GH #462)", () => {
         await vi.waitFor(() => expect(rightSidebar()[0]).toMatchObject({ name, path, day, proposed }));
         const held = loadedPageByPath(path);
         expect(held).toBeDefined();
+        setRightSidebarItemCollapsed(0, true);
         openMenu(root, 0);
         choose("open-as-page");
         expect(current().route()).toMatchObject({ name, path, day, proposed });
+        expect(current().route()).not.toHaveProperty("collapsed");
         await vi.waitFor(() => {
           const target = root.querySelector<HTMLButtonElement>("main .page-trailing-block-target");
           expect(target).toBeTruthy();

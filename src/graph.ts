@@ -1,6 +1,7 @@
 // Opening / switching the active graph from the UI (native folder picker),
 // persisting the choice so it reopens next launch.
 
+import { selectedJournalDay } from "./dayDestination";
 import { closeAllWorkspaceWindows } from "./workspaceWindows";
 import { renameRefusalMessage, showRenameNotice, showRewriteRefusal } from "./renameRefusal";
 import { askAliasDialog } from "./renameAliasDialog";
@@ -13,7 +14,7 @@ import { setGraphMeta, bumpGraphEpoch, bumpPageInventoryRev, graphMeta, graphEpo
 import { applyTaskWorkflow, setRightSidebar, seedFavorites, pruneSidebarBlocks, refreshJournalConflicts, refreshSyncConflicts, clearRecent, graphTransitioning, setGraphTransitioning, followPagesInNavigation, resetLeftSidebarSections, closePageProps, setAudioPlayer } from "./ui";
 import { dismissToast, pushToast } from "./toasts";
 import { restartTine } from "./update";
-import { bindHost, resetStore, flushAllUnsettled, createPage, journalTemplatePage, demoJournalPage, installRenameRefreshHandler, renamePageOnDisk, favoritesArrangementPage, favoritesArrangementBlocks, tryFreezeGraphRewrite, ensurePageLoaded, journalWorkingPage, pageFromJournalDay } from "./document";
+import { bindHost, resetStore, flushAllUnsettled, createPage, journalTemplatePage, demoJournalPage, installRenameRefreshHandler, renamePageOnDisk, favoritesArrangementPage, favoritesArrangementBlocks, tryFreezeGraphRewrite, ensurePageLoaded, journalWorkingPage } from "./document";
 import { favoritesPublished, installFavoritesPageDoor } from "./favorites";
 import { clearAssetBlobCache } from "./assetCache";
 import {
@@ -730,8 +731,9 @@ export async function ensureJournalTemplateForDay(
     try {
       const page = await readOwned(graphOwner(), backend().journalDay(owner.day));
       if (page.kind === "stale" || !templateOwnerCurrent(owner)) return "stale";
-      const existing = pageFromJournalDay(page.value);
-      if (!existing) return "deferred";
+      const selected = selectedJournalDay(page.value);
+      if (!selected) return "deferred";
+      const existing = selected.page;
       if (journalHasContent(existing.blocks)) return "ready";
       // The named lookup: the template graph-wide discovery picks, answered
       // from the files when they settle it, so an empty today need not wait
@@ -742,7 +744,7 @@ export async function ensureJournalTemplateForDay(
       if (!tmpl) return "ready";
       await prepareTemplateVars();
       if (!templateOwnerCurrent(owner)) return "stale";
-      const input = journalWorkingPage(existing, page.value.journal.proposed);
+      const input = journalWorkingPage(existing, selected.target);
       if (!canWrite(input.name)) return "deferred";
       const resolve = (b: BlockDto): BlockDto => ({
         id: "", raw: applyTemplateVars(b.raw, existing.title), collapsed: b.collapsed,
@@ -1013,9 +1015,10 @@ async function seedTodayJournal(): Promise<void> {
   try {
     const page = await readOwned(owner, backend().journalDay(localDayKey()));
     if (page.kind === "stale") return;
-    const existing = pageFromJournalDay(page.value);
-    if (!existing || journalHasContent(existing.blocks)) return;
-    const input = journalWorkingPage(existing, page.value.journal.proposed);
+    const selected = selectedJournalDay(page.value);
+    if (!selected || journalHasContent(selected.page.blocks)) return;
+    const existing = selected.page;
+    const input = journalWorkingPage(existing, selected.target);
     if (ensurePageLoaded(input, true)) return;
     await createPage(input.name, { ...demoJournalPage(existing.title), name: existing.name }, {
       baseRev: existing.rev ?? null,

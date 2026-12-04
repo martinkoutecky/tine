@@ -25,7 +25,7 @@ export function runJournalSlash(
   }
   const date = action !== "thatday" ? appNow()
     : page?.kind !== "journal" ? null
-    : parseJournalTitle(page.fileName ?? page.name);
+    : parseJournalTitle(page.name);
   if (date && (action === "tomorrow" || action === "yesterday")) date.setDate(date.getDate() + (action === "tomorrow" ? 1 : -1));
   replaceTrigger(date ? pageInsert(journalTitle(date)) : "");
   if (!date) pushToast(msg("journal-slash-thatday-is-only-available-on-journal-pages"), "info");

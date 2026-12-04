@@ -369,6 +369,16 @@ claim opens its first declarer by relative path (AL2/CI4,
 Icons follow the winning ordinary claimant, including absence of an icon;
 page-slot allocation and config rebuild order cannot change the answer.
 
+An explicit journal day selects the published physical claimant in the
+journals directory or pages directory. The claimant's bytes supply its day
+and save revision. A selected file that disappeared or now claims another
+day is unavailable. The feed and a direct day open use the same selection.
+With no indexed claimant the live store checks the bounded set of accepted
+filenames. A still-vacant proposal reaches the page host with its ordinal.
+Before a first save the host checks the same proposal again and leaves the
+edit in its custody if a claimant has arrived. An unindexed title-only claim
+at an unrelated filename may form a same-day conflict. Its bytes stay intact.
+
 Page and journal deletion is idempotent after external removal (GH #620).
 When the supplied displayed path no longer claims the requested name, deletion
 succeeds without writing only if the refreshed inventory has no file claimant

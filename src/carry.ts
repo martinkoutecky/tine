@@ -1,5 +1,5 @@
 import { backend } from "./backend";
-import { admitJournalDay, admitRead, carryUnfinished, ensurePageLoaded, flushPage, journalWorkingPage, reportPageLoadRefusal, pageByName, type AdmittedPage } from "./document";
+import { admitJournalDay, admitRead, carryUnfinished, ensurePageLoaded, flushPage, journalAdmissionCurrent, reportPageLoadRefusal } from "./document";
 import { msg } from "./i18n";
 import { localDayKey, shiftJournalDay } from "./journal";
 import { open } from "./navigation";
@@ -8,27 +8,23 @@ import type { PageTarget } from "./routeTypes";
 import { pushToast } from "./toasts";
 import { carryKeepsContext, carryHeaderText } from "./ui";
 
+type CarryFile = { name: string; file: string | null; revision: string | null };
+
 /** Load the selected source without following a journal title or changing
  * the file selected by the page menu. A virtual day has nothing to carry. */
-async function selectedSource(target: PageTarget, owner: Owner): Promise<AdmittedPage | null> {
+async function selectedSource(target: PageTarget, owner: Owner): Promise<CarryFile | null> {
   if (!target.path || target.proposed) return null;
   const result = await admitRead(ownedWhen(owner), () => backend().getPageByPath(target.path!), page =>
-    page ? [journalWorkingPage(page).name] : [], page => {
-    if (!page) return null;
-    const input = journalWorkingPage({ ...page, day: target.day });
-    const refusal = ensurePageLoaded(input, true);
+    page ? [page.name] : [], page => {
+    if (!page || page.id !== target.path || (target.day !== undefined && page.day !== target.day)) return null;
+    const refusal = ensurePageLoaded(page, true);
     if (refusal) {
       reportPageLoadRefusal(refusal, "Nothing was carried.");
       return null;
     }
-    return { name: input.name, file: page.id };
+    return { name: page.name, file: page.id, revision: page.rev ?? null };
   });
   return result.kind === "current" ? result.value : null;
-}
-
-function stillHolds(target: AdmittedPage): boolean {
-  const page = pageByName(target.name);
-  return (page?.id ?? page?.proposalPath) === target.file;
 }
 
 /** Carry runs as one grouped host move. The selected receiver and sources
@@ -37,11 +33,11 @@ async function carry(today: number, sources: readonly (number | PageTarget)[], o
   try {
     const receiver = await admitJournalDay(today, owner);
     if (!receiver || !owner()) return;
-    const admitted = await Promise.all(sources.map(source => typeof source === "number"
+    const admitted = await Promise.all(sources.map<Promise<CarryFile | null>>(source => typeof source === "number"
       ? admitJournalDay(source, owner, false)
       : selectedSource(source, owner)));
-    const files = admitted.filter((source): source is AdmittedPage => source !== null);
-    if (!owner() || !stillHolds(receiver) || files.some(source => !stillHolds(source))) return;
+    const files = admitted.filter((source): source is CarryFile => source !== null);
+    if (!owner() || !journalAdmissionCurrent(receiver) || files.some(source => !journalAdmissionCurrent(source))) return;
     const moved = carryUnfinished(receiver.name, files.map(source => source.name), carryKeepsContext(), carryHeaderText());
     if (!(await moved.persisted) || !owner()) return;
     if (!(await flushPage(receiver.name)) || !owner()) {

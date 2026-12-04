@@ -81,7 +81,7 @@ describe("carry binding", () => {
   // tasks into that file with a success toast while the canonical journal the
   // feed shows for today never received them. With unsaved input in it, carry
   // refuses (replacing it would discard that input).
-  it("carries into the selected day while a same-title draft saves to its own file", async () => {
+  it("refuses to carry while a second file holding today's name has unsaved input, and says so", async () => {
     await initParser();
     resetStore();
     setToasts([]);
@@ -106,9 +106,9 @@ describe("carry binding", () => {
 
     // The unsaved input itself is written, to its own file; the tasks reach no file.
     expect(writes.some(([path, dto]) => path === `pages/${today}.md` && JSON.stringify(dto).includes("stray edited"))).toBe(true);
-    expect(writes.some(([path, dto]) => path === canonical.id && JSON.stringify(dto).includes("TODO carry me"))).toBe(true);
-    expect(pageByName(source)!.roots.map((id) => doc.byId[id].raw)).not.toContain("TODO carry me");
-    expect(toasts().some((toast) => toast.kind === "error")).toBe(false);
+    expect(JSON.stringify(writes)).not.toContain("TODO carry me");
+    expect(pageByName(source)!.roots.map((id) => doc.byId[id].raw)).toEqual(["TODO carry me"]);
+    expect(toasts().some((toast) => toast.kind === "error" && toast.message.includes(`pages/${today}.md`))).toBe(true);
     expect(pageByName(today)!.id).toBe(`pages/${today}.md`);
     expect(pageByName(today)!.roots.map((id) => doc.byId[id].raw)).toEqual(["stray edited"]);
     vi.restoreAllMocks();

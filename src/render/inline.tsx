@@ -1,3 +1,4 @@
+import { journalFeedDestination, selectedJournalDay } from "../dayDestination";
 import { msg, t } from "../i18n";
 import { isRtlContext } from "./textDirection";
 import { createPeekBridge } from "./peekBridge";
@@ -63,7 +64,7 @@ import { isMobilePlatform } from "../nativeChrome";
 import { touchPrimary } from "../inputCapability";
 import { blockRefTarget, resolveBlockBatched } from "../resolveBatch";
 import { SourceTaskCheckbox } from "../components/SourceTaskCheckbox";
-import { blockRef, setRaw, flushPage, formatForPage, formatForBlock, isBlockRefUuid, node as docNode, pageFromJournalDay, pageHeaderProperties } from "../document";
+import { blockRef, setRaw, flushPage, formatForPage, formatForBlock, isBlockRefUuid, node as docNode, pageHeaderProperties } from "../document";
 import { builtin_macro } from "./wasm/lsdoc_wasm.js";
 import { QueryMacro, EmbedMacro, VideoMacro, TweetMacro, YoutubeTimestamp, ClozeMacro, ZoteroMacro } from "../components/Macro";
 import { NamespaceMacro } from "../components/Namespace";
@@ -335,7 +336,7 @@ export function PageRef(props: { name: string; alias?: JSX.Element; tag?: boolea
     async () => {
       if (props.day !== undefined) {
         const answer = await readOwned(graphOwner(() => peek.open()), backend().journalDay(props.day));
-        return answer.kind === "current" ? pageFromJournalDay(answer.value) : null;
+        return answer.kind === "current" ? selectedJournalDay(answer.value)?.page ?? null : null;
       }
       const result = await readOwned(graphOwner(), backend().getPage(link().name, kind()));
       if (result.kind === "stale") return null;
@@ -383,8 +384,8 @@ export function PageRef(props: { name: string; alias?: JSX.Element; tag?: boolea
           if (day !== undefined) {
             void readOwned(graphOwner(() => anchorEl?.isConnected === true), backend().journalDay(day)).then(answer => {
               if (answer.kind === "stale") return;
-              const page = pageFromJournalDay(answer.value);
-              if (page) openPageContextMenu(x, y, { name: page.name, pageKind: page.kind, day, path: page.id, proposed: answer.value.journal.proposed });
+              const selected = selectedJournalDay(answer.value);
+              if (selected) openPageContextMenu(x, y, selected.target);
             }).catch(error => reportLinkOpenFailure(props.name, error));
           } else if (!isGuidePageName(targetName())) openPageContextMenu(x, y, targetName());
         }}
@@ -408,8 +409,7 @@ export function PageRef(props: { name: string; alias?: JSX.Element; tag?: boolea
           page={preview()!.name}
           path={preview()!.id}
           pageKind={preview()!.kind}
-          day={props.day}
-          proposed={preview()!.proposed}
+          dayTarget={props.day === undefined ? undefined : journalFeedDestination(preview()!)}
           properties={pageHeaderProperties(preview()!)}
           format={preview()!.format}
           truncatedCount={() => capped().truncated}

@@ -1,3 +1,4 @@
+import { restoredDayDestination } from "./dayDestination";
 import { createRequire } from "node:module";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -56,7 +57,7 @@ it("offers the journal navigation hotstrings and steps from the current journal 
   expect(defaults["go/home"]).toBe("g h");
   expect(defaults["go/journal-next"]).toBe("g n");
   expect(defaults["go/journal-prev"]).toBe("g p");
-  currentRouter().openPageTarget({ name: "2026", pageKind: "journal", path: "journals/2026_07_31.md", day: 20260731 });
+  currentRouter().openPageTarget(restoredDayDestination("2026", "journal", "journals/2026_07_31.md", 20260731, false)!);
   vi.spyOn(backend(), "journalDay").mockImplementation(async day => ({
     page: { name: "2026", title: "2026", kind: "journal", day,
       id: day === 20260801 ? "journals/2026_08_01.md" : "journals/2026_07_31.md", pre_block: null, blocks: [] },

@@ -1,3 +1,4 @@
+import { journalFeedDestination } from "../dayDestination";
 import { editorIn, maybeEditorIn } from "../tests/editorDriver";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
@@ -377,7 +378,7 @@ it("GH #710: fileless mentions render without writes and Upcoming is opt-in, kee
     await vi.waitFor(() => expect(currentRouter().route()).toMatchObject({ day: future.day, path: future.id, proposed: true }));
     // A direct today route also has the opted-in section, independently of
     // the Journals route's cached feed metadata.
-    currentRouter().openPageTarget({ name: today, pageKind: "journal", path: todayPage.id, day: todayPage.day, proposed: true });
+    currentRouter().openPageTarget(journalFeedDestination(todayPage)!);
     await vi.waitFor(() => expect(host.querySelectorAll(".page-section")).toHaveLength(1));
     await vi.waitFor(() => expect(host.querySelector(".journal-upcoming")).not.toBeNull());
     resetTabsToJournals();

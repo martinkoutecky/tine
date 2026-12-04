@@ -3,13 +3,13 @@ import { outlineMaxDepth, outlineDepth, parseOutline, type OutlineNode } from ".
 import { type Format, type PageKind } from "../../types";
 import { bindingOwner, type Owner } from "../../owned";
 import { pageByName, freshId, setDoc, formatForPage, doc } from "../model";
-import { admitJournalDay, admitPageFile, reportPageLoadRefusal, type AdmittedPage } from "../workingSet";
+import { admitJournalDay, admitPageFile, journalAdmissionCurrent, reportPageLoadRefusal, type AdmittedJournalDay, type AdmittedPage } from "../workingSet";
 import { captureEmptyPage, queryBlockRaw } from "../convert";
 import { pageWritable } from "./properties";
 import { insertOutlineAfter, deleteBlock } from "./blocks";
 import { withUndoUnit } from "../history";
 import { produce } from "solid-js/store";
-import { markDirty, flushPage, baseRevFor } from "../host/wiring";
+import { markDirty, flushPage } from "../host/wiring";
 
 /** Append a quick-capture (Logseq outline markdown, as produced by the capture
  *  window's editor — usually one bullet, but templates/multi-line paste can make
@@ -38,27 +38,18 @@ export async function appendToTodayJournal(
  *  and before anything is inserted, with the revision the loaded copy is based
  *  on (`null` when the day has no file yet); it may await (the share inbox
  *  persists its recovery record there) and returns false to stop without
- *  writing. If the revision moved while it awaited, it is asked again, so what
- *  it recorded is what the insertion followed. `inserted` receives the new
+ *  writing. A changed revision leaves the share pending for a new selection.
+ *  `inserted` receives the new
  *  root block ids as soon as they are in the store, before the flush. True
  *  only once the appended block reached disk (ADR 0073). */
 export async function appendToJournalDay(
-  target: AdmittedPage,
+  target: AdmittedJournalDay,
   markdown: string,
   arm: (before: string | null) => Promise<boolean>,
   inserted?: (ids: string[]) => void,
 ): Promise<boolean> {
   return captureOutlineInto(async () => target, parseOutline(markdown), inserted, async () => {
-    let before = baseRevFor(target.name);
-    for (let attempt = 0; before !== undefined && attempt < 3; attempt++) {
-      const page = pageByName(target.name);
-      if ((page?.id ?? page?.proposalPath) !== target.file) return false;
-      if (!(await arm(before))) return false;
-      const now = baseRevFor(target.name);
-      if (now === before) return true;
-      before = now;
-    }
-    return false;
+    return journalAdmissionCurrent(target) && await arm(target.revision);
   });
 }
 
@@ -115,7 +106,7 @@ async function namedCaptureTarget(name: string, kind: PageKind, owner: Owner, ty
 /** Append outline nodes to an admitted page and flush immediately. `inserted`
  *  gets the new roots and their working-set slot. Returns whether it landed. */
 async function captureOutlineInto(
-  admit: (owner: Owner) => Promise<AdmittedPage | null>,
+  admit: (owner: Owner) => Promise<AdmittedPage | AdmittedJournalDay | null>,
   built: OutlineNode[] | ((format: Format, roots: readonly string[]) => OutlineNode[] | null),
   inserted?: (ids: string[], page: string) => void,
   gate?: () => Promise<boolean>,
@@ -144,6 +135,7 @@ async function captureOutlineInto(
   // duplicate day) while the gate awaited. A slot that had no file and got its
   // own since is still the target.
   if (target.file !== null && (page.id ?? page.proposalPath) !== target.file) return false;
+  if ("target" in target && (page.day !== target.target.day || !journalAdmissionCurrent(target))) return false;
   const prior = new Set(page.roots);
   if (page.roots.length) {
     // Append after the last top-level block (end of the page).

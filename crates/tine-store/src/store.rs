@@ -436,7 +436,8 @@ mod plan_view;
 pub use plan_view::PlanView;
 #[cfg(test)]
 mod panic_isolation_tests;
-pub use page_read::{JournalDestination, PageRead, PageReadSource};
+pub(crate) use page_read::DayProposal;
+pub use page_read::{DayDestination, DaySelection, PageRead, PageReadSource};
 mod scan_entry;
 mod snapshot;
 pub(crate) use snapshot::PublishedObservations;

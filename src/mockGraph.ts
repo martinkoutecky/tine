@@ -93,7 +93,11 @@ function openSession(files: Map<string, string>, session: number) {
     resolve: (name: string, kind: "journal" | "page") =>
       use(graph => JSON.parse(graph.resolve_page_json(name, kind === "journal")) as ResolvedPage),
     /** Submit at the file's current version: its new version, or the desktop host's refusal. */
-    submit: (key: string, dto: PageDto) => use((graph): { version: number } | { refused: PageRefusal } => {
+    submit: (key: string, dto: PageDto, proposalDay?: number) => use((graph): { version: number } | { refused: PageRefusal } => {
+      if (proposalDay !== undefined) {
+        const answer = JSON.parse(graph.get_page_by_path_json("", BigInt(proposalDay))) as import("./types").JournalDayAnswer;
+        if (!answer.journal.proposed || answer.page?.id !== key) return { refused: { reason: "not-admitted" } };
+      }
       const answer = JSON.parse(graph.submit_page_json(key, JSON.stringify(dto), graph.version(key)));
       return "written" in answer ? { version: answer.written.version } : answer;
     }),

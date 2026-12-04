@@ -135,7 +135,7 @@ async function openAppRoute(app: AppRoute, current: () => boolean): Promise<void
   if (!admitted?.file || !owner()) return;
   const page = pageByName(admitted.name);
   if (!page) return;
-  open({ name: page.fileName ?? page.name, pageKind: page.kind, path: admitted.file, day, proposed: !page.id }, "here", { router });
+  open(admitted.target, "here", { router });
   if (app.route === "today") return;
   // Quick capture: the same "continue writing below" as the page's trailing
   // target, in the pane that shows the journal.

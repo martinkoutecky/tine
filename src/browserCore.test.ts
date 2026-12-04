@@ -304,12 +304,16 @@ it.each([
     if (physical) files.push([id, ext === "md" ? "- physical\n" : "* physical\n"]);
     const graph = open(files);
     try {
-      const older = { id, title: oldDay, blocks: [] };
-      const newer = { id, title: newDay, blocks: physical && dated ? [{ raw: "physical" }] : [] };
+      const older = { id, title: oldDay, blocks: [], proposed: true };
+      const newer = { id, title: newDay, blocks: physical ? [{ raw: "physical" }] : [] };
       const first = JSON.parse(graph.journal_feed_page_json(2, null, true, null));
-      expect.soft(first.pages).toMatchObject([newer, older]);
+      expect.soft(first.pages).toMatchObject(physical ? dated ? [newer] : [] : [{ ...newer, proposed: true }, older]);
       const cursor = JSON.parse(graph.journal_feed_page_json(2, before, true, null));
-      expect.soft(cursor.pages).toMatchObject([older]);
+      expect.soft(cursor.pages).toMatchObject(physical ? [] : [older]);
+      const direct = JSON.parse(graph.get_page_by_path_json("", before - 1n));
+      if (physical) expect(direct.page).toBeNull();
+      else expect(direct.page).toMatchObject(older);
+      expect(direct.journal.proposed).toBe(!physical);
     } finally {
       graph.free();
     }

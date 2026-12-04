@@ -18,7 +18,7 @@ import { createQuerySubscription } from "../querySubscription";
 import { ReferenceDisclosure } from "./ReferenceDisclosure";
 import { createMembershipResource, groupsContainEdit } from "../resultMembership";
 import { bindingOwner, advanceRevision, graphOwner, latestOwner, readOwned, revisionOwner, writeOwned, type Owned } from "../owned";
-import { blockProperty, blockWritable, formatForBlock, graphRewriteFrozen, pageByName, setBlockProperty, setRaw, sourceFormatForPage, undo, undoTopTag, withUndoUnit, node as docNode } from "../document";
+import { blockProperty, blockWritable, formatForBlock, graphRewriteFrozen, setBlockProperty, setRaw, sourceFormatForPage, undo, undoTopTag, withUndoUnit, node as docNode } from "../document";
 import { createQueryFold } from "./macroFold";
 export { EmbedMacro } from "./EmbedMacro";
 import { QueryGroups } from "./QueryGroup";
@@ -334,7 +334,7 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
   // other query runs bound to the page the query block is on.
   const executionContext = (): ExecutionContext | undefined => {
     const slot = props.blockId ? docNode(props.blockId)?.page : undefined;
-    const source = props.currentPage ?? (slot === undefined ? undefined : pageByName(slot)?.fileName ?? slot);
+    const source = props.currentPage ?? slot;
     const page = reading()?.current_page_input
       ? queryCurrentPage()
       : source;

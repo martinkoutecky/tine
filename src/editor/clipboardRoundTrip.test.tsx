@@ -1,3 +1,4 @@
+import { admitJournalDay } from "../document";
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../backend";
@@ -159,7 +160,7 @@ it.each(captureStarCases.map((lines, index) => ({
     const markdown = lines.join("\n");
     const saved = route === "page" ? await captureToPage(page.name, markdown)
       : route === "today" ? await appendToTodayJournal(markdown)
-      : await appendToJournalDay({ name: page.name, file: path }, markdown, async () => true);
+      : await appendToJournalDay((await admitJournalDay(localDayKey(), () => true))!, markdown, async () => true);
     expect(saved).toBe(true);
     const body = lines.at(-1) === "```" ? [lines[1], lines.slice(2).join("\n")] : lines.slice(1);
     const roots = ["Earlier", "Intro", ...body];

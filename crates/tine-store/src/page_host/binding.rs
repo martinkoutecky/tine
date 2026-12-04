@@ -649,6 +649,7 @@ impl Book {
             .map(|(_, retry)| retry.publication.clone());
         delivery.publications.splice(0..0, due.collect::<Vec<_>>());
         for key in self.evictable(&progress.host, &delivery.publications) {
+            progress.host.fs.release_admission(&key);
             self.owned.remove(&key);
             self.orphans.remove(&key);
             self.index.remove(&key);
@@ -1039,20 +1040,32 @@ impl PageHost {
             .driver
             .shared
             .admission_writer(&self.store.writer, move |state| {
-                if let Some(day) = proposal {
-                    if !store
-                        .journal_proposal_is_current(day, &spelling)
-                        .map_err(|error| PageRefusal::Failed {
-                            message: crate::io_error::store_error(error).to_string(),
-                        })?
-                    {
-                        return Err(PageRefusal::Failed {
-                            message: "Journal destination changed before editing.".into(),
-                        });
-                    }
-                }
+                let proposal = if let Some(day) = proposal {
+                    Some(
+                        store
+                            .admit_journal_proposal(day, &spelling)
+                            .map_err(|error| PageRefusal::Failed {
+                                message: crate::io_error::store_error(error).to_string(),
+                            })?
+                            .ok_or_else(|| PageRefusal::Failed {
+                                message: "Journal destination changed before editing.".into(),
+                            })?,
+                    )
+                } else {
+                    None
+                };
                 store.watch.hold_current(held.clone());
                 let admitted = admit(state, session, request, vec![]);
+                if admitted.is_ok() {
+                    if let Some(proposal) = proposal {
+                        state
+                            .progress
+                            .host
+                            .fs
+                            .day_proposals
+                            .insert(held.clone(), proposal);
+                    }
+                }
                 if admitted.is_err() && !state.book.owned().contains(&held) {
                     store.watch.release_hold(&held);
                 }

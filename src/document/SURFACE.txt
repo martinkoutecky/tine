@@ -117,6 +117,7 @@ isConflicted
 isDirty
 isLoaded
 isSaving
+journalAdmissionCurrent  # why: carry and capture keep the selected file and its revision at insertion; batch-crate-names-R2d
 journalFeedTarget  # why: a retired feed slot can recover its path and ordinal without retaining its body; batch-crate-names-R2d
 journalSectionsPage  # why: seeded sections page DTO uses the canonical guarded-create boundary (GH #605); batchSections
 journalTemplatePage
@@ -150,7 +151,6 @@ outdentRoots  # why: outdent the subtree roots the block selection supplies, wit
 outlineFits  # why: one placement cap shared by editor paste and structural sheet paste; batch15b-followup
 pageAliasNames  # why: the page header alias list is the store answer through wasm (census Q7); batch-cm-keys
 pageByName
-pageFromJournalDay  # why: the window carries a day read's path-local error or editable proposal through its page display; batch-crate-names-R2d
 pageHeaderProperties  # why: one answerer for the rendered page header and the properties panel (Rule 3); batch14q5-followup
 pageInstanceGeneration  # why: shown query results stay live while their source page instance is unchanged; batch-query-epoch-flicker
 pageLoadRefusalMessage  # why: a surface shows why its page did not load inline; batchJ1

@@ -134,7 +134,7 @@ const documentPort: DocumentPort = {
     const known = baseRev.get(name);
     const rev: BaselineRev = !page.id || known === null ? { kind: "no-file" }
       : known === undefined ? { kind: "unknown" } : { kind: "file", rev: known };
-    return { instance, fileName: page.fileName, path: page.id ?? page.proposalPath ?? null, proposalDay: page.id ? undefined : page.day,
+    return { instance, path: page.id ?? page.proposalPath ?? null, proposalDay: page.id ? undefined : page.day,
       kind: page.kind, format: page.format ?? "md", rev };
   },
   dto: (name) => speculation.get(name) ?? pageToDto(name),
@@ -788,7 +788,7 @@ export class CreatePageRefusal extends Error {
 export async function createPage(name: string, dto: PageDto,
   options: { baseRev?: string | null; bindingGeneration?: number } = {}): Promise<{ key: string; rev: string | null }> {
   if (graphRewriteFrozen()) throw new CreatePageRefusal("graph-rewrite");
-  if (dto.name !== (pageByName(name)?.fileName ?? name)) throw new CreatePageRefusal("name-mismatch");
+  if (dto.name !== name) throw new CreatePageRefusal("name-mismatch");
   if (isConflicted(name)) throw new CreatePageRefusal("page-conflicted");
   if (isDirty(name)) throw new CreatePageRefusal("page-dirty");
   if (isSaving(name)) throw new CreatePageRefusal("page-saving");
