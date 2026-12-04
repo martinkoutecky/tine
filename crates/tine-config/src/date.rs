@@ -716,10 +716,11 @@ impl JournalFormat {
         self.parse_name(s, true)
     }
 
-    /// Parse the stem of a physical journal file, keeping the variable input
-    /// widths accepted for existing files. Tries the same patterns as [`Self::parse`].
-    pub fn parse_stem(&self, stem: &str) -> Option<JournalDate> {
-        self.parse_name(stem, false)
+    /// Parse a graph file's own date claim from its stem or authored title.
+    /// Keeps the variable year widths and configured patterns accepted for
+    /// existing files. Cost O(name length), no I/O.
+    pub fn parse_file_claim(&self, name: &str) -> Option<JournalDate> {
+        self.parse_name(name, false)
     }
 
     fn parse_name(&self, s: &str, written_name: bool) -> Option<JournalDate> {
@@ -766,7 +767,7 @@ impl JournalFormat {
             .unwrap_or_else(|| self.title(d))
     }
 
-    /// The names [`Self::parse_stem`] reads as `d` that differ from
+    /// The names [`Self::parse_file_claim`] reads as `d` that differ from
     /// [`Self::spellings`] only in numeric field width (`2026-11-1`,
     /// `2026_11_01`), spellings first, deduplicated, each checked to parse
     /// back (a two-digit year outside 2000-2099 does not): where a file of the
@@ -782,7 +783,7 @@ impl JournalFormat {
         let mut seen = std::collections::HashSet::new();
         let mut out: Vec<String> = Vec::new();
         for s in self.render_spellings(d, false).into_iter().chain(widths) {
-            if !seen.contains(&s) && self.parse_stem(&s) == Some(d) {
+            if !seen.contains(&s) && self.parse_file_claim(&s) == Some(d) {
                 seen.insert(s.clone());
                 out.push(s);
             }

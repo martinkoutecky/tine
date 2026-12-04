@@ -18,14 +18,14 @@ import { MobileDrawerPanel, dismissDrawerAndRestore } from "./MobileDrawerShell"
 import { InlineText } from "../render/inline";
 import { visibleBody } from "../render/block";
 import { nearestAncestors } from "../render/blockTrail";
-import { linkAuxClick, linkMouseDown, open as openAt, pageTargetMatchesLoaded, whereOf } from "../navigation";
+import { linkAuxClick, linkMouseDown, open as openAt, pageTargetMatchesLoaded, rewritePageTargetAcrossPanes, whereOf } from "../navigation";
 import { EmojiText } from "../render/emoji";
 import { pageIcon } from "../pageIconBatch";
 import { PageIcon } from "./PageIcon";
 import { backend } from "../backend";
 import { admitRead, ensurePageLoaded, pageByName, pageAliasNames, pageLoadRefusalMessage, resolveBlockRef, settleBlockRef, whenPageReplaceable, formatForBlock, blockRef, blockPositionRef, node as docNode } from "../document";
 import type { PageTarget } from "../routeTypes";
-import { obsoleteJournalName, pageForMissingTarget } from "./pageLoadRecovery";
+import { adoptPinnedPageRead, obsoleteJournalName, pageForMissingTarget } from "./pageLoadRecovery";
 import { Block, OutlineScopeContext, SurfaceContext } from "./Block";
 import { TaggedPages } from "./TaggedPages";
 import { AliasGroupHeader } from "./AliasGroup";
@@ -283,16 +283,18 @@ function useEnsurePage(
           // insert an old-graph page into the new graph's working set.
           if (!active || epoch !== graphEpoch()) return;
           const pageDto = dto ?? pageForMissingTarget(selection);
-          if (pageDto) {
-            // Alias-map warmup usually canonicalizes before the item is created.
-            // A restored/early mixed-case item can race it; adopt the backend's
-            // canonical page name before the exact-keyed store renders the body.
-            if (!p && k === "page" && pageDto.name !== n) adoptResolvedPageName(n, pageDto.name);
+          if (!pageDto) return;
+          const admit = () => {
             const refusal = ensurePageLoaded(pageDto);
-            if (!refusal) return;
+            if (!refusal) return true;
             setLoadError(pageLoadRefusalMessage(refusal));
             stopWaiting = whenPageReplaceable(refusal.page, `sidebar:${uid}`, () => setRetry((count) => count + 1));
-          }
+            return false;
+          };
+          if (dto && adoptPinnedPageRead(selection, dto, rewritePageTargetAcrossPanes, admit)) return;
+          // A restored/early mixed-case item can race alias-map warmup.
+          if (!p && k === "page" && pageDto.name !== n) adoptResolvedPageName(n, pageDto.name);
+          return admit();
         })
         .catch(() => {
           if (active && epoch === graphEpoch()) setLoadError("Could not load this sidebar page. Collapse and expand to retry.");

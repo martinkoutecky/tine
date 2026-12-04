@@ -24,16 +24,19 @@ the oracle for behaviour; the mechanism here is develop's.
   separate and never becomes a graph writer.
 - **Journal titles.** The config reader uses the default title pattern when
   the authored title pattern has no year or only two-digit years. A `yyyy` field
-  in a written date or name takes exactly four digits. Existing physical journal
-  stems keep the previous year widths. Graph metadata carries the effective
-  pattern and the notice. A Settings write returns the same answer and the
-  window applies it through `applyConfigDerivedState` if its graph binding and
-  config publication still apply.
+  in a written date or name takes exactly four digits. A graph file's own
+  claim, made by its stem or authored title, keeps the previous year widths.
+  Graph metadata carries the effective pattern and the notice. A Settings
+  write returns the same answer. The window applies it through
+  `applyConfigDerivedState` if its graph binding and config publication still
+  apply.
 - **Saved journal views.** A pathless journal view whose owned read finds no
   file can start an empty journal when the native date reader recognizes the
   name. On any other confirmed miss, the deleted-target navigation path
   removes matching pathless entries from pane histories, Recent and the right
   sidebar. The check runs when a view loads and needs no extra graph request.
+  An exact-path journal view saved under a refused title displays the current
+  title returned by the file read.
 - **Door (I-1).** Every settings write goes through
   `tine_ops::config::update`: a known store read problem returns
   the typed config failure without another file read. A writable attempt uses

@@ -7,10 +7,10 @@ import { backend } from "../backend";
 import type { PageTarget, Route } from "../routeTypes";
 import type { PageRead, PageReadSource } from "../types";
 import { recordDiagnostic } from "../debug";
-import { emptyPage } from "../document";
+import { emptyPage, loadedPage, rekeyPageIdentityByPath } from "../document";
 import { absentLinkIsJournal } from "../journal";
 import { removePageTargetAcrossPanes } from "../navigation";
-import { removeDeletedFileFromNavigation } from "../ui";
+import { removeDeletedFileFromNavigation, renamePageInNavigation } from "../ui";
 
 /** Create a placeholder only after an owned read confirms absence. Retire
  * obsolete journal names through the same navigation as deleted files. */
@@ -48,10 +48,34 @@ export function refusedPageOpen(stage: "route" | "probe", r: Extract<Route, { ki
 /** Whether a route opens a read under the read's identity instead of refusing it:
  * the same file in another case spelling, or the same file and name with the
  * store's kind (GH #863). */
-export function routeAdoptsRead(r: Extract<Route, { kind: "page" }>, dto: PageRead | null): boolean {
+function routeAdoptsRead(r: PageTarget, dto: PageRead | null): boolean {
   const path = r.path;
   return !!(path && dto?.id && dto.id.toLowerCase() === path.toLowerCase()
     && (dto.id !== path || (dto.name === r.name && dto.kind !== r.pageKind)));
+}
+
+/** Handle a changed identity from an exact-file read. A sidebar can admit the
+ * read in the same batch so its updated card already has the body. Routed
+ * panes rerun under the updated target. Work is bounded by the working set
+ * and navigation state. Throws if an existing live copy cannot be rekeyed. */
+export function adoptPinnedPageRead(
+  target: PageTarget,
+  dto: PageRead,
+  rewrite: (from: PageTarget, to: PageTarget, changedName: boolean) => void,
+  admit?: () => boolean,
+): boolean {
+  const changedName = !!target.path && dto.id === target.path && dto.kind === target.pageKind && dto.name !== target.name;
+  if (!changedName && !routeAdoptsRead(target, dto)) return false;
+  const next = { name: dto.name, pageKind: dto.kind, path: dto.id };
+  batch(() => {
+    if (changedName && !rekeyPageIdentityByPath(dto.id, dto.name) && loadedPage(target.name)?.id === dto.id) {
+      throw new Error("The selected physical page has an active edit or conflicting identity.");
+    }
+    if (admit && !admit()) return;
+    renamePageInNavigation(target, next);
+    rewrite(target, next, changedName);
+  });
+  return true;
 }
 
 /** The refusal a routed page shows in place of its content when it could not be opened. */

@@ -1956,7 +1956,7 @@ impl Store {
                                                 store
                                                     .graph
                                                     .current_journal_format()
-                                                    .parse_stem(stem)
+                                                    .parse_file_claim(stem)
                                             })
                                             .map(|date| Day(date.ordinal_key()))
                                     } else {

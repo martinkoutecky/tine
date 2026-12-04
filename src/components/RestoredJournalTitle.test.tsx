@@ -139,6 +139,45 @@ for (const surface of ["tab", "split", "sidebar"] as const) {
 }
 
 it.each([
+  { config: ':journal/page-title-format "yy-MM-dd"', name: "26-11-02", ext: "md", collapsed: false },
+  { config: ':journal/page-title-format "yy-MM-dd"', name: "26-11-02", ext: "md", collapsed: true },
+  { config: ':date-formatter "dd.MM.yy" :preferred-format :org', name: "02.11.26", ext: "org", collapsed: false },
+  { config: ':date-formatter "dd.MM.yy" :preferred-format :org', name: "02.11.26", ext: "org", collapsed: true },
+])("restores an exact sidebar journal saved as $name (collapsed $collapsed)", async ({ config, name, ext, collapsed }) => {
+  const path = `journals/2026_11_02.${ext}`;
+  const graph = mockBackend({ files: {
+    "logseq/config.edn": `{${config}}`,
+    [path]: ext === "org" ? "* Original dated entry\r\n" : "- Original dated entry\r\n",
+  } });
+  const loaded = await graph.loadGraph("");
+  if (loaded.kind !== "loaded") throw new Error("Expected a loaded graph");
+  applyConfigDerivedState(loaded.meta, null);
+  const original = await graph.getPageByPath(path);
+  expect(original?.blocks[0].raw).toBe("Original dated entry");
+  const read = vi.spyOn(backend(), "getPageByPath").mockImplementation(graph.getPageByPath);
+  const named = vi.spyOn(backend(), "getPage").mockImplementation(graph.getPage);
+  const item = { kind: "page", name, pageKind: "journal", path, collapsed } as const;
+  restore({ layout: savedPane("main", { kind: "journals" }), rightSidebar: true, rightSidebarItems: [item] });
+
+  const root = document.createElement("div");
+  document.body.append(root);
+  const dispose = render(() => <RightSidebar />, root);
+  try {
+    if (collapsed) {
+      expect(read).not.toHaveBeenCalled();
+      expect(root.textContent).not.toContain("Original dated entry");
+      root.querySelector<HTMLButtonElement>("[data-right-sidebar-item-toggle]")!.click();
+    }
+    await vi.waitFor(() => expect(root.textContent).toContain("Original dated entry"));
+    expect(root.querySelector(".rs-item-title")?.textContent).toBe("Nov 2nd, 2026");
+    expect(rightSidebar()[0]).toMatchObject({ name: "Nov 2nd, 2026", path, pageKind: "journal" });
+    expect(read.mock.calls.map(([requested]) => requested)).toEqual([path]);
+    expect(named).not.toHaveBeenCalled();
+    expect(await graph.getPageByPath(path)).toEqual(original);
+  } finally { dispose(); }
+});
+
+it.each([
   { name: "11-02", pageKind: "journal", literal: true },
   { name: "2026-11-03", pageKind: "journal", literal: false },
   { name: "11-02", pageKind: "page", literal: false },

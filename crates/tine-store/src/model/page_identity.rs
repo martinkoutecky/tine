@@ -734,7 +734,11 @@ pub(crate) fn journal_listing_covers(
         || path
             .file_stem()
             .and_then(|stem| stem.to_str())
-            .is_some_and(|stem| format.parse(&decode_page_name(stem, name_format)).is_some())
+            .is_some_and(|stem| {
+                format
+                    .parse_file_claim(&decode_page_name(stem, name_format))
+                    .is_some()
+            })
 }
 
 fn list_pages(

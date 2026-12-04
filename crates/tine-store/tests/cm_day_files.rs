@@ -10,7 +10,7 @@ use std::fs;
 use std::path::Path;
 
 use tine_names::{PageId, PageKind, Resolved};
-use tine_store::{Day, InventoryScope, Store};
+use tine_store::{Day, EditKind, InventoryScope, SaveBase, Store};
 
 const NOV_2: Day = Day(20261102);
 
@@ -346,6 +346,92 @@ fn short_year_journal_stems_keep_their_physical_day() {
             files.map(|(path, text)| (path.to_owned(), text.as_bytes().to_vec()))
         );
     }
+}
+
+#[test]
+fn short_year_pages_stems_keep_their_physical_day() {
+    let _guard = crate::integration_lock();
+    for (year, padded, day) in [
+        ("6", "0006", 61102),
+        ("26", "0026", 261102),
+        ("126", "0126", 1261102),
+    ] {
+        for separator in ["-", "_"] {
+            for (ext, body) in [("md", "- notes\r\n"), ("org", "* notes\n")] {
+                let path = format!("pages/{year}{separator}11{separator}02.{ext}");
+                let files = [(path.as_str(), body)];
+                let (dir, store) = graph(&files);
+                let before = bytes(dir.path(), &files);
+                let written = format!("{padded}-11-02");
+                let expected = Some((path.clone(), PageKind::Journal));
+                assert_eq!(
+                    opens(&store, &written, PageKind::Journal),
+                    expected,
+                    "{path}"
+                );
+                let view = store.whole_graph().unwrap();
+                assert_eq!(existing(&view.resolve(&written, true)), [path.clone()]);
+                assert_eq!(store.journal_id(Day(day), false).as_str(), path);
+                let read = store.page(&PageId::from(path.as_str())).unwrap();
+                assert_eq!(read.doc.kind, PageKind::Journal, "{path}");
+                assert_eq!(read.doc.blocks[0].raw, "notes", "{path}");
+                assert_eq!(bytes(dir.path(), &files), before);
+            }
+        }
+    }
+}
+
+#[test]
+fn a_short_year_authored_title_keeps_its_physical_day() {
+    let _guard = crate::integration_lock();
+    for (path, body) in [
+        ("pages/meeting.md", "title:: Nov 2nd, 26\r\n\r\n- notes\r\n"),
+        ("pages/meeting.org", "#+TITLE: Nov 2nd, 26\n\n* notes\n"),
+    ] {
+        let files = [(path, body)];
+        let (dir, store) = graph(&files);
+        let before = bytes(dir.path(), &files);
+        assert_eq!(
+            opens(&store, "Nov 2nd, 0026", PageKind::Journal),
+            Some((path.to_owned(), PageKind::Journal))
+        );
+        let view = store.whole_graph().unwrap();
+        assert_eq!(existing(&view.resolve("Nov 2nd, 0026", true)), [path]);
+        assert_eq!(store.journal_id(Day(261102), false).as_str(), path);
+        assert_eq!(opens(&store, "Nov 2nd, 26", PageKind::Page), None);
+        assert_eq!(bytes(dir.path(), &files), before);
+    }
+}
+
+#[test]
+fn a_short_ordinary_link_cannot_create_over_a_date_file() {
+    let _guard = crate::integration_lock();
+    let path = "pages/26-11-02.md";
+    let files = [
+        (path, "- dated notes\r\n"),
+        ("pages/Links.md", "- [[26-11-02]]\n"),
+    ];
+    let (dir, store) = graph(&files);
+    let before = bytes(dir.path(), &files);
+    let view = store.whole_graph().unwrap();
+    let link = view.link_target("26-11-02");
+    assert_eq!(link.name, "26-11-02");
+    assert!(!link.is_journal);
+    assert_eq!(opens(&store, &link.name, PageKind::Page), None);
+    let Resolved::Absent { id, .. } = view.resolve(&link.name, false) else {
+        panic!("expected a new ordinary page");
+    };
+    assert_eq!(id.as_str(), path);
+    let mut doc = store.page(&id).unwrap().doc;
+    doc.name = link.name.clone();
+    doc.title = link.name;
+    doc.kind = PageKind::Page;
+    doc.blocks[0].raw = "ordinary page text".into();
+    let store = std::sync::Arc::new(store);
+    let writer = crate::test_host_writer::HostWriter::start(&store);
+    let saved = writer.save(EditKind::CreatePage, &id, SaveBase::CreateNew, &doc);
+    assert!(saved.is_err(), "{saved:?}");
+    assert_eq!(bytes(dir.path(), &files), before);
 }
 
 #[test]
