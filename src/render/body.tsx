@@ -14,7 +14,7 @@ import type { Block as AstBlock, Inline as AstInline, ListItem as AstListItem, F
 import { hiccupToHtml } from "./hiccup";
 import { coarseSpanAttrs, utf8ByteToUtf16Offset, type SpanDomAttrs } from "./spans";
 import { evalCalc } from "../editor/calc";
-import { toggleListItemAtIndex, formatForBlock, node as docNode } from "../document";
+import { toggleListItemAtIndex, formatForBlock, pageByName, node as docNode } from "../document";
 import { PropertyRows } from "./PropertyRows";
 import { isPropertyLine } from "./block";
 import { TableV2, tableV2Options, type TableV2Options } from "./tableV2";
@@ -442,9 +442,11 @@ function renderBody(raw: string, format: Format, blockId?: string, headingLevel?
   const blocks = bodyBlocks(parsed, raw);
   // A hover preview never mounts a live query (GH #735; same rule as inline query macros).
   const beginQuery = inPeek ? null : inspectBeginQuery(raw, format, blocks);
-  return beginQuery
-    ? <BeginQuery match={beginQuery} currentPage={blockId ? docNode(blockId)?.page : undefined} findHost={blockId} />
-    : <BodySourceContext.Provider value={{ raw, codeEditAction }}>
+  if (beginQuery) {
+    const slot = blockId ? docNode(blockId)?.page : undefined;
+    return <BeginQuery match={beginQuery} currentPage={slot === undefined ? undefined : pageByName(slot)?.fileName ?? slot} findHost={blockId} />;
+  }
+  return <BodySourceContext.Provider value={{ raw, codeEditAction }}>
         {renderBlocks(blocks, blockId, headingLevel, macroExpansion, format, tableV2Options(properties))}
       </BodySourceContext.Provider>;
 }

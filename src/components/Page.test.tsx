@@ -9,7 +9,7 @@ import { backend } from "../backend";
 import { PUBLISHED_META_NAME } from "../publishedBackend";
 import { invalidateBinding } from "../binding";
 import { initParser } from "../render/parse";
-import { installExternalChangeUiHandler, pageByName, readPageProperty, resetStore, resolveBlockRef, setRaw, extendFeedForScroll, flushPage, isDirty, undo, redo, moveBlockFeed, moveBlocksRelative, finishPageHeaderEdit, indentBlock } from "../document";
+import { installExternalChangeUiHandler, pageByName, readPageProperty, resetStore, blockRef, resolveBlockRef, setRaw, extendFeedForScroll, flushPage, isDirty, undo, redo, moveBlockFeed, moveBlocksRelative, finishPageHeaderEdit, indentBlock } from "../document";
 import { selectedIds, deleteSelection, indentSelection, selectBlock } from "../actions";
 import { goAdjacentJournal, installKeybindings } from "../keybindings";
 import { setBlockMoving } from "../document/edits/moves";
@@ -219,6 +219,17 @@ describe("Journals feed generation lifecycle", () => {
 
       await openJournalDay(20261109);
       expect(currentRouter().route()).toMatchObject({ day: 20261109, path: today.id });
+      // November 3 was admitted to a second slot when the feed already held November 9.
+      expect(blockRef("block-20261103")).toMatchObject({ page: "2026-11", path: earlier.id });
+      open("block-20261103");
+      const crumb = await vi.waitFor(() => {
+        const link = mounted.root.querySelector<HTMLAnchorElement>(".zoom-breadcrumb .crumb-page")!;
+        expect(link?.textContent?.trim()).toBe("2026-11");
+        return link;
+      });
+      crumb.click();
+      expect(currentRouter().route()).toMatchObject({ day: 20261103, path: earlier.id });
+      await openJournalDay(20261109);
       goAdjacentJournal(-1);
       await vi.waitFor(() => expect(currentRouter().route()).toMatchObject({ day: 20261108, path: yesterday.id }));
       goAdjacentJournal(1);

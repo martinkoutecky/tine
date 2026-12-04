@@ -15,11 +15,17 @@ import { pushToast } from "./toasts";
  * handles persistence and any save failure. */
 export function runJournalSlash(
   action: "today" | "thatday" | "tomorrow" | "yesterday",
-  pageName: string,
+  pageSlot: string,
   replaceTrigger: (text: string) => void,
 ): void {
-  const page = pageByName(pageName);
-  const date = action === "thatday" ? page?.kind === "journal" ? parseJournalTitle(page.name) : null : appNow();
+  const page = action === "thatday" ? pageByName(pageSlot) : undefined;
+  if (page?.kind === "journal" && page.day !== undefined) {
+    replaceTrigger(pageInsert(journalTitle(page.day)));
+    return;
+  }
+  const date = action !== "thatday" ? appNow()
+    : page?.kind !== "journal" ? null
+    : parseJournalTitle(page.fileName ?? page.name);
   if (date && (action === "tomorrow" || action === "yesterday")) date.setDate(date.getDate() + (action === "tomorrow" ? 1 : -1));
   replaceTrigger(date ? pageInsert(journalTitle(date)) : "");
   if (!date) pushToast(msg("journal-slash-thatday-is-only-available-on-journal-pages"), "info");

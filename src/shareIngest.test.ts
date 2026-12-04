@@ -150,6 +150,45 @@ it("keeps an old armed share with a month label pending", async () => {
   expect(backend().journalDay).not.toHaveBeenCalledWith(localDayKey());
 });
 
+it.each(["retitled", "replaced", "proposal occupied", "displaced", "same claimant", "still vacant"] as const)(
+  "replays a prepared share only when the day destination still agrees (%s)", async state => {
+    const ordinal = 20261109;
+    const path = "journals/2026-11-09.md";
+    const alternate = "journals/2026-11-09.org";
+    const displaced = state === "displaced";
+    const changedDay = state === "retitled" || state === "replaced";
+    const vacant = state === "still vacant";
+    if (!vacant) writeFile("2026-11-09", [`${state} file bytes`]);
+    const page: PageRead = { ...(dto("2026-11-09") ?? {
+      name: "2026-11-09", title: "2026-11-09", kind: "journal", pre_block: null, rev: null, blocks: [],
+    }), id: path, day: changedDay ? 20261110 : ordinal, proposed: vacant,
+      ...(changedDay ? { name: "2026-11-10", title: "2026-11-10", pre_block: "title:: 2026-11-10" } : {}) };
+    const retitled = state === "retitled";
+    const current = retitled
+      ? { ...page, id: "journals/2026_11_09.md", day: ordinal, rev: null, proposed: true, blocks: [] }
+      : changedDay ? null : displaced ? { ...page, id: alternate, format: "org" as const } : page;
+    vi.mocked(backend().getPageByPath).mockResolvedValue(page);
+    vi.mocked(backend().journalDay).mockResolvedValue({
+      page: current, journal: { day: ordinal, proposed: vacant || retitled, unreadable: null },
+    });
+    share("pending", "shared block", { prepared: {
+      day: "2026-11", graph: "/g", ordinal, destination: { path, proposed: vacant || state === "proposal occupied" },
+      markdown: "- shared block", assets: [], armed: null, written: false,
+    } });
+    const before = [...files];
+    await ingestShares();
+    expect(backend().journalDay).toHaveBeenCalledExactlyOnceWith(ordinal);
+    if (state === "same claimant" || vacant) {
+      expect(journal("2026-11-09")).toEqual(vacant ? ["shared block"] : ["same claimant file bytes", "shared block"]);
+      expect(inbox.has("pending")).toBe(false);
+    } else {
+      expect([...files]).toEqual(before);
+      expect(inbox.get("pending")?.prepared?.markdown).toBe("- shared block");
+      expect(saves).toBe(0);
+    }
+  },
+);
+
 it("after an Android share, opens its journal and reveals the last captured block in the batch", async () => {
   share("a", "first capture");
   share("b", "last capture");
@@ -211,7 +250,7 @@ it("does not navigate if the graph changes during the final acknowledgement", as
 
 it("the mobile Guide explains the share landing and preserves in-app capture context", () => {
   const guide = readFileSync("crates/tine-guide/src/templates/platforms-and-mobile.md", "utf8");
-  for (const outcome of ["reveals the shared block", "last item in the batch", "Retries leave your current page open", "In-app quick capture keeps the page you are editing open"]) {
+  for (const outcome of ["reveals the shared block", "last item in the batch", "Retries leave your current page open", "In-app quick capture keeps the page you are editing open", "the share stays pending"]) {
     expect(guide).toContain(outcome);
   }
 });
@@ -308,7 +347,8 @@ function crashBeforeWritten() {
   };
 }
 
-it("the one duplicate window: a crash after the journal flush and before `written` appends again", async () => {
+it.each([false, true])("replay after a flush before the written marker (existing file: %s)", async existing => {
+  if (existing) writeFile(day(), []);
   share("a", "maybe twice");
   crashBeforeWritten();
   await ingestShares();
@@ -316,8 +356,8 @@ it("the one duplicate window: a crash after the journal flush and before `writte
   expect(inbox.get("a")?.prepared?.written).toBe(false);
   await restart();
   await ingestShares();
-  expect(shared("maybe twice")).toHaveLength(2);
-  expect(inbox.size).toBe(0);
+  expect(shared("maybe twice")).toHaveLength(existing ? 2 : 1);
+  expect(inbox.has("a")).toBe(!existing);
 });
 
 it("round2: acknowledgement rests on this process's own durable flush, never on what the live store shows", async () => {
@@ -349,6 +389,7 @@ it("round2: acknowledgement rests on this process's own durable flush, never on 
 });
 
 it("round2: an equal capture after arming must not consume a separate share", async () => {
+  writeFile(day(), []);
   share("a", "two operations");
   const apiInbox = backend().tineLinks!.inbox!;
   const prepare = apiInbox.prepare;
@@ -357,7 +398,7 @@ it("round2: an equal capture after arming must not consume a separate share", as
     if (prepared.armed) { apiInbox.prepare = prepare; throw new Error("killed after durable arm, before insert"); }
   };
   await ingestShares();
-  expect(inbox.get("a")?.prepared?.armed).toEqual({ before: null });
+  expect(inbox.get("a")?.prepared?.armed).toEqual({ before: "r1" });
   expect(journal()).toHaveLength(0);
   await restart();
   // A different writer's capture, byte-for-byte equal, after our arm.
@@ -368,6 +409,7 @@ it("round2: an equal capture after arming must not consume a separate share", as
 });
 
 it("review: a different writer's identical capture must not consume a pending share", async () => {
+  writeFile(day(), []);
   share("a", "same words");
   const apiInbox = backend().tineLinks!.inbox!;
   const prepare = apiInbox.prepare;

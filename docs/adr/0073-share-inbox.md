@@ -44,12 +44,13 @@ Layout, one directory per item:
   they report success, so a partial item is never visible and a confirmed
   one survives power loss (Android `ShareIntake.kt` `InboxWriter`, iOS
   `ShareInbox.swift`, `F_FULLFSYNC`).
-- `<id>/prepared.json`: `{graph, day, markdown, assets, armed, written}`, written by
+- `<id>/prepared.json`: `{graph, day, ordinal, destination, markdown, assets, armed, written}`, written by
   the app through `device_io::atomic_write` (src-tauri/src/share_inbox.rs)
   before each step that touches the graph:
   - `graph`: the canonical root of the graph the item is bound to;
-  - `day`: the journal day the item lands in, frozen when it is bound
-    (`{date}` is this day);
+  - `day`: the frozen label used for `{date}`;
+  - `ordinal`, `destination`: the selected journal ordinal and its
+    `{path, proposed}` answer from the physical day owner;
   - `markdown`, `assets`: the shaped block and the asset files imported for
     it, recorded before any append (null/empty until then);
   - `armed`: `{before}`, recorded inside the admitted read the append uses,
@@ -79,7 +80,7 @@ Ingest (src/shareIngest.ts) runs at launch, on resume and on the native
 `inboxChanged` event, one item at a time. Loss-free comes first, then no
 duplicates (losing a shared item is worse than one rare duplicate). The
 states, each durable in `prepared.json` before the next step (review round 2):
-1. bound: record `{graph, day}` for the bound graph and today;
+1. bound: record the graph, selected day and its physical file or vacant proposal;
 2. shaped: import the item's files into that graph (once; the names are
    recorded) and record the shaped block (OG transcription, src/shareShape.ts);
 3. armed: inside `writeOwned`, `appendToJournalDay(day, …)` admits the day's
@@ -94,11 +95,13 @@ Recovery never acknowledges an item on content equality:
   graph, then commit. A later edit or removal of the block is the user's;
 - recorded graph is not the bound one: keep the item silently until that
   graph is bound (no toast, no import, no write into another graph);
-- anything else (bound, shaped or armed, whatever the revision is now):
-  append. Within one process, the block ids the item's own append put in
-  the store are remembered (identity, not content): a failed flush is
-  retried on those blocks rather than appending a copy, and a flush that
-  succeeded is marked `written` even if writing that marker failed.
+- an unwritten item re-asks the day owner. It appends to the same concrete
+  path or the same still-vacant proposal. A changed answer keeps the item
+  pending. A legacy record can resume once its label identifies a day and
+  its recorded arming revision, if any, agrees.
+- within one process, the block ids from the item's append identify its
+  pending flush. A successful flush authorizes writing the marker and
+  acknowledging the item without another append.
 A failed write keeps the item and shows an error toast.
 
 Producers save a share whole or refuse it with a message: at most 32 files,
@@ -130,6 +133,7 @@ Every refusal keeps the item; none refuses to open the graph.
 | `prepared.json` undecodable or over 4 MiB | disk error (the write is atomic) | moved aside likewise; re-preparing could duplicate a landed append |
 | `.tmp-<id>/` older than 24 h | producer crashed mid-write; the user saw no confirmation | swept |
 | item bound to another graph (`prepared.graph`) | honest graph switch between a write and its commit | kept silently; ingested when that graph is bound again |
+| The selected day's claimant changed, its proposal became occupied, or a legacy label cannot identify a destination | external edit, sync delivery, another writer or a non-identifying journal format | item stays pending, graph files stay as they are |
 | Android share whose stream is not a `content:` URI, or one Tine's own package provides | another app (malformed or hostile) asks the exported share target to copy a file only Tine can read | whole share refused, user told |
 | Android share with a malformed `EXTRA_STREAM` (another Parcelable, null entry, unparcel failure) | malformed input from another app | whole share refused, user told; no crash |
 | share with more than 32 files, a file over 64 MiB, an unreadable file or a non-image file (both platforms); iOS: a second different web link or an unsupported attachment | provider error; content Tine does not store | whole share refused, user told; never saved in part |
@@ -141,10 +145,10 @@ Every refusal keeps the item; none refuses to open the graph.
 Per share: one item directory with `item.json` (71 bytes of envelope plus
 the text/title/URL; a 5-character text share is 86 bytes), the resource files
 at their original size, and one `prepared.json` rewritten up to four times
-(bound, shaped, armed, written; 78 bytes of envelope plus the graph root,
-the day title, the shaped Markdown, asset names and the recorded revision;
-a written record for a 36-character block with a 35-character root and day
-`Oct 10th, 2026` is 171 bytes), i.e. 2 + resources files, all removed after
+(bound, shaped, armed, written). The ordinal and destination add 84 bytes
+for an existing `journals/2026_11_09.md` in compact JSON, with the same
+overhead on a one-block or a 60-block journal. The inbox has 2 + resources
+files, all removed after
 ingest, plus one empty `.committed-<id>` tombstone (0 bytes, one file) kept
 30 days, and on Android one `.receiving-<id>` marker (the summary, at most
 about 64 bytes) that exists only while a share is copied. The graph
@@ -159,10 +163,11 @@ the round-2 record.
 
 ## Consequences
 Nothing can lose an item. What can duplicate one:
-- the one ingest window: the app is killed (or `prepared.json` cannot be
-  written) after the journal flush reached disk and before `written` did.
-  The next process appends the item again. This includes a failed flush
-  whose block the editor's autosave later wrote before the process ended;
+- an append to an existing claimant can repeat when the app is killed
+  after the journal flush reached disk and before `written` did. This
+  includes a failed flush whose block autosave later wrote before exit.
+  If the append created a recorded proposal, replay sees an occupied
+  path and keeps the item pending;
 - Android: a share intent the system relaunches from Recents after its
   Activity finished, or after a reboot, comes back without its stamped
   occurrence id (the saved state is gone) and is published again; one whose

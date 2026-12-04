@@ -83,7 +83,7 @@ export function resolveBlockRef(ref: LoadedBlockRef, opts: { navigation?: boolea
   if (
     !owner
     || owner.kind !== ref.pageKind
-    || (ref.path !== undefined && owner.id !== ref.path)
+    || (ref.path !== undefined && (owner.id ?? owner.proposalPath) !== ref.path)
   ) return null;
 
   if (opts.locator) {
@@ -173,11 +173,12 @@ export async function ensureBlockId(id: string): Promise<string | null> {
 export function blockRef(id: string): LoadedBlockRef {
   const n = doc.byId[id];
   const owner = pageByName(n.page);
+  const path = owner?.id ?? owner?.proposalPath;
   return {
     uuid: blockExternalId(id) ?? n.id,
-    page: n.page,
+    page: owner?.fileName ?? n.page,
     pageKind: owner?.kind ?? "page",
-    ...(owner?.id ? { path: owner.id } : {}),
+    ...(path ? { path } : {}),
   };
 }
 
@@ -225,7 +226,7 @@ export function blockPositionRef<T extends LoadedBlockRef>(ref: T): T {
   if (!id || !node) return ref;
   const authored = existingBlockId(node.raw, formatForBlock(id));
   if (authored !== null) return authored === ref.uuid ? ref : { ...ref, uuid: authored };
-  const owner = pageByName(ref.page);
+  const owner = pageByName(node.page);
   const pos = owner ? positionOf(owner.roots, id) : null;
   return pos ? { ...ref, blockPos: pos } : ref;
 }

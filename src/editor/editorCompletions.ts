@@ -4,7 +4,7 @@ import { propertyCompletionSession } from "./propertyCompletionSession";
 import { acceptBlockRefPick, blockPickItems } from "./blockRefPick";
 import { applyCompletion, completionReplacementEnd, withRefCompletionSpace, detectTrigger, pageInsert, tagInsert, orderAcItems, COMMANDS, advancedBlockInsertion, filterAdvancedBlockCommands, commandScore, codeLanguageItems, fuzzyScore, aliasOfLabel, propertyKeyFold, type Trigger } from "./autocomplete";
 import { getTemplates, templateToOutline, type AcItem } from "./completionItems";
-import { node, insertEditorOutline, setHeading, withUndoUnit, type PendingEdit } from "../document";
+import { node, pageByName, insertEditorOutline, setHeading, withUndoUnit, type PendingEdit } from "../document";
 import { editingId, editingOwner, editingSurface, startEditing, endEdit } from "../editorController";
 import { pinyinMatchingEnabled } from "../launcherRanking";
 import { graphEpoch } from "../graphSession";
@@ -262,7 +262,8 @@ export function editorCompletions(props: CompletionAdapter) {
       return;
     }
     completionOriginalRaw ??= node(props.id).raw;
-    const editor = { pageName: node(props.id).page, blockId: props.id, originalRaw: completionOriginalRaw };
+    const slot = node(props.id).page;
+    const editor = { pageName: pageByName(slot)?.fileName ?? slot, blockId: props.id, originalRaw: completionOriginalRaw };
     if (!props.quickSwitch && !completionLease) {
       completionLease = { ...editor, session: crypto.randomUUID() };
     }
@@ -375,7 +376,9 @@ export function editorCompletions(props: CompletionAdapter) {
       // One gesture: the trigger's removal and the template's outline are written together, once the
       // kernel has answered; a refusal or a parser failure leaves the trigger in the editor and the
       // block (og-enter-family-1109, HONP4). A block the removal leaves empty is replaced by the template.
-      const nodes = item.templateNodes.map(n => templateToOutline(n, node(props.id).page));
+      const slot = node(props.id).page;
+      const pageName = pageByName(slot)?.fileName ?? slot;
+      const nodes = item.templateNodes.map(n => templateToOutline(n, pageName));
       closeAc();
       const tooDeep = msg("editor-block-outline-is-too-deep-to-insert");
       const last = insertEditorOutline(props.id, nodes, props.stageDelete(t.start, t.end), `template:${props.id}`, { tooDeep, refused: tooDeep });

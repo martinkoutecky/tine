@@ -2,6 +2,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import type { JSX } from "solid-js";
 import { ContextMenu, deletePageMenuLabel, pageMenuAvailability } from "./ContextMenu";
+import { PageProps } from "./PageProps";
 import { initParser } from "../render/parse";
 import { blockProperty, pageByName, readPageProperty, resetStore, setPageProperty } from "../document";
 import { expandBlockSelection, extendSelectionTo, selectBlock, selectedIds } from "../actions";
@@ -9,7 +10,7 @@ import { editingId, endEdit } from "../editorController";
 import { type Node as StoreNode } from "../document/model";
 import type { RenameDone } from "../types";
 import { doc, setDoc } from "../document/model";
-import { closeContextMenu, closeExportModal, closePageProps, exportModal, openContextMenu, openPageContextMenu, pagePropsPanel } from "../ui";
+import { closeContextMenu, closeExportModal, closePageProps, closePdfExport, exportModal, openContextMenu, openPageContextMenu, pagePropsPanel, pdfExportPage } from "../ui";
 import { closeShareDialog, shareTarget } from "../shareState";
 import { clearTransientLayersForTest, dismissTopTransient } from "../transientLayers";
 import { backend } from "../backend";
@@ -19,7 +20,7 @@ import { current as currentRouter, paneRouter, resetPaneLayoutToSingle, splitPan
 import { Toasts } from "./Toasts";
 import { bindTestHost } from "../document/host/wiring.test.support";
 import { conflictedInHost, openAsLoaded } from "./hostConflict.test.support";
-import { reloadPage } from "../document/workingSet";
+import { loadFeed, reloadPage } from "../document/workingSet";
 import { noteSeenAnswer, resetSeenForTests } from "../seen/seenState";
 import { commentMarginHidden, persistCommentMarginHidden } from "../commentMarginPref";
 import { setConflictInventory } from "../conflictQueue";
@@ -917,6 +918,24 @@ describe("BlockMenu — convert an outline into a grid (Show children as →)", 
     expect(shareTarget()).toEqual({ page: "P" });
     closeShareDialog();
     dispose();
+  });
+
+  it.each(["share", "export-pdf", "page-properties"])("uses the second same-title journal's title for %s", action => {
+    const name = "2026-11";
+    const path = "journals/2026_11_09.md";
+    const page = { name, title: name, kind: "journal" as const, pre_block: null, rev: "disk", blocks: [] };
+    expect(loadFeed([
+      { ...page, day: 20261103, id: "journals/2026_11_03.md" },
+      { ...page, day: 20261109, id: path },
+    ])).toBe("published");
+    const dispose = mount(() => <><ContextMenu /><PageProps /></>);
+    try {
+      openPageContextMenu(10, 10, { name, pageKind: "journal", path, day: 20261109 }, true);
+      document.querySelector<HTMLButtonElement>(`[data-page-action-id="${action}"]`)!.click();
+      if (action === "share") expect(shareTarget()).toEqual({ page: name });
+      else if (action === "export-pdf") expect(pdfExportPage()).toBe(name);
+      else expect(document.querySelector(".pp-page")?.textContent).toBe(name);
+    } finally { closeShareDialog(); closePdfExport(); closePageProps(); dispose(); }
   });
 
   it("does NOT offer it on a childless bullet (nothing to lay out)", () => {

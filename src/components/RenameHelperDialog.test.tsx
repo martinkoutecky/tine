@@ -2,7 +2,10 @@ import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../backend";
 import { renameOrMergePage } from "../graph";
-import { resetStore } from "../document";
+import { ensurePageLoaded, resetStore } from "../document";
+import { loadFeed } from "../document/workingSet";
+import { bindTestHost } from "../document/host/wiring.test.support";
+import { installDiskHost } from "../diskHost.test.support";
 import { initParser } from "../render/parse";
 import { RenameHelperDialog } from "./RenameHelperDialog";
 import type { ContestedOffer, DayMoveOffer, PageRead } from "../types";
@@ -45,6 +48,36 @@ it("the day move says where the notes go, what stays on the day and which links 
   expect(await done).toBe("cancelled");
   expect(dialog()).toBeNull();
   expect(move).not.toHaveBeenCalled();
+});
+
+it("moves the notes from the selected journal when two days have the same title", async () => {
+  const name = "2026-11";
+  const selected = { ...day, day: 20261118, name, title: name };
+  const earlier = { ...selected, id: "journals/2026_11_17.md", day: 20261117,
+    blocks: [{ ...selected.blocks[0], id: "earlier", raw: "earlier note" }] };
+  const receiver: PageRead = { name: "Trip", title: "Trip", kind: "page", id: "pages/Trip.md", rev: "r1",
+    pre_block: null, blocks: [{ ...selected.blocks[0], id: "trip", raw: "trip note" }] };
+  const files = new Map<string, PageRead>([earlier, selected, receiver].map(file => [file.id, file]));
+  const host = await bindTestHost();
+  installDiskHost(host, { read: key => files.get(key) ?? null, write: (key, saved) => {
+    files.set(key, { ...saved, id: key, rev: "r2" });
+    return "r2";
+  } });
+  expect(loadFeed([earlier, selected])).toBe("published");
+  expect(ensurePageLoaded(receiver)).toBeNull();
+  vi.spyOn(backend(), "getPage").mockImplementation(async title => title === name ? earlier : receiver);
+  vi.spyOn(backend(), "resolvePage").mockResolvedValue({ kind: "existing", id: receiver.id, others: [] });
+  vi.spyOn(backend(), "renameOffer").mockResolvedValue(dayMove({
+    day: { name, path: selected.id, journal: true, aliases: [] },
+    into: { name: receiver.name, path: receiver.id, journal: false, aliases: [] },
+  }));
+  const done = renameOrMergePage(name, receiver.name, { name, pageKind: "journal", path: selected.id });
+  await vi.waitFor(() => expect(dialog()).not.toBeNull());
+  dialog()!.querySelector<HTMLButtonElement>('[data-choice="move"]')!.click();
+  expect(await done).toEqual({ moved: "Trip", kind: "page" });
+  expect(files.get(earlier.id)).toEqual(earlier);
+  expect(files.get(selected.id)?.blocks.map(block => block.raw)).toEqual(["Moved to [[Trip]]"]);
+  expect(files.get(receiver.id)?.blocks.map(block => block.raw)).toEqual(["trip note", "day note"]);
 });
 
 it("into an existing page, the button names the merge, and the own-alias case names the links that follow", async () => {

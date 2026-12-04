@@ -10,8 +10,8 @@ import { msg } from "./i18n";
  * Loss-free first, then no duplicates (manager decision, review rounds 1-2).
  * Every step that touches the graph is preceded by a durable `prepared.json`,
  * and acknowledgement never rests on content equality:
- * 1. bound: the graph (its root) and the journal day, frozen once; `{date}`
- *    is that day;
+ * 1. bound: the graph, journal ordinal and destination, frozen once;
+ *    `{date}` uses the label captured with that day;
  * 2. shaped: the item's files are imported into that graph only, once, and
  *    the shaped Markdown and asset names are recorded before any append;
  * 3. armed: inside the admitted read the append uses, the day file's
@@ -19,9 +19,10 @@ import { msg } from "./i18n";
  *    further await;
  * 4. written: set as soon as the append reached disk, before the commit.
  * Recovery acts only in the recorded graph (another graph keeps the item
- * silently), except that a `written` item is only committed. Anything not
- * `written` is appended (again). The one duplicate window: a crash after the
- * journal flush and before `written` reached disk. Nothing can be lost.
+ * silently). Replay appends only when the day owner confirms the recorded
+ * file or vacant proposal. A `written` item is only committed. A crash after
+ * the journal flush and before `written` reached disk can duplicate an
+ * append to an existing file.
  * Within one process, `appended` remembers the blocks an item's append put
  * in the store, by block id (never by content): a failed flush is retried on
  * those same blocks instead of appending a second copy, and a flush that
@@ -45,7 +46,6 @@ import { asOutlineBlock, captureTime, shapeShare } from "./shareShape";
 import { type BlockTarget, open } from "./navigation";
 import type { NativeShareInbox, ShareInboxItem, SharePrepared } from "./nativeTineLinks";
 import type { PageRead } from "./types";
-import { readJournalTarget } from "./journalsNavigation";
 
 /** The toast the in-app quick capture shows (App.tsx `installQuickCaptureReceiver`). */
 export const CAPTURED_TOAST = msg("share-ingest-captured");
@@ -124,6 +124,8 @@ async function ingestOne(inbox: NativeShareInbox, item: ShareInboxItem, owner: (
     return "done";
   }
   if (prepared && prepared.graph !== graph) return "elsewhere";
+  const mine = appended.get(item.id);
+  if (prepared && mine?.durable) return acknowledge(inbox, item.id, prepared);
   const nativeOwner = bindingOwner(owner);
   let page: PageRead;
   if (!prepared?.destination || prepared.ordinal === undefined) {
@@ -144,12 +146,12 @@ async function ingestOne(inbox: NativeShareInbox, item: ShareInboxItem, owner: (
     await inbox.prepare(item.id, prepared);
     if (!owner()) return "stale";
   } else {
-    const read = await readOwned(nativeOwner, readJournalTarget({
-      name: prepared.day, pageKind: "journal", day: prepared.ordinal, ...prepared.destination,
-    }, nativeOwner));
+    const read = await readOwned(nativeOwner, backend().journalDay(prepared.ordinal));
     if (read.kind === "stale") return "stale";
-    if (!read.value) return "kept";
-    page = read.value;
+    const selected = pageFromJournalDay(read.value);
+    if (selected?.id !== prepared.destination.path
+      || read.value.journal.proposed !== prepared.destination.proposed) return "kept";
+    page = selected;
   }
   if (prepared.markdown === null) {
     // 2. Import and shape once; recorded before any append.
@@ -164,16 +166,12 @@ async function ingestOne(inbox: NativeShareInbox, item: ShareInboxItem, owner: (
   const record = prepared;
   const markdown = prepared.markdown;
   if (markdown === null) return "kept";
-  const mine = appended.get(item.id);
-  if (mine && mine.path === page.id) {
-    if (mine.durable) return acknowledge(inbox, item.id, record);
-    if (stillInStore(mine)) {
-      // The earlier flush failed; these blocks are ours: save them, no copy.
-      const saved = await saveDay(owner, mine.slot);
-      if (saved !== "done") return saved;
-      mine.durable = true;
-      return acknowledge(inbox, item.id, record);
-    }
+  if (mine && mine.path === page.id && stillInStore(mine)) {
+    // The earlier flush failed; these blocks are ours: save them, no copy.
+    const saved = await saveDay(owner, mine.slot);
+    if (saved !== "done") return saved;
+    mine.durable = true;
+    return acknowledge(inbox, item.id, record);
   }
   appended.delete(item.id);
   // 3. Arm inside the admitted read, then append into exactly the recorded day.

@@ -933,13 +933,12 @@ function ZoomedView(props: { id: string }): JSX.Element {
     }
     return out;
   };
-  const pageName = () => docNode(props.id)?.page ?? "";
+  const page = () => pageByName(docNode(props.id)?.page ?? "");
   // GH #845: zooming into a comment (a link, a search result) shows a hidden margin.
   createEffect(() => revealCommentMarginFor(props.id));
-  const pageKind = () => loadedPage(pageName())?.kind ?? "page";
   const pageTarget = () => {
-    const owner = pageByName(pageName());
-    return owner ? pageTargetFromFeedPage(owner) : { name: pageName(), pageKind: pageKind() };
+    const owner = page();
+    return owner ? pageTargetFromFeedPage(owner) : { name: "", pageKind: "page" as const };
   };
   const crumb = (id: string) => visibleBody(docNode(id).raw, formatForBlock(id))[0] || "…";
   const editSurface = () => paneSurface(pane.paneId);
@@ -947,7 +946,7 @@ function ZoomedView(props: { id: string }): JSX.Element {
   const owner = createOutlineOwner({ surface: editSurface(), scope });
   const focusTrailing = () => {
     const root = docNode(props.id);
-    if (!root || pageReadOnly(pageByName(root.page)) || pageByName(root.page)?.guide) return;
+    if (!root || pageReadOnly(page()) || page()?.guide) return;
     // GH #158: always append a fresh child (never reuse the trailing empty leaf), so
     // the affordance can always add a new last block even when the current last one
     // is an empty, possibly deeper-nested, bullet.
@@ -964,7 +963,7 @@ function ZoomedView(props: { id: string }): JSX.Element {
           onClick={(e) => open(pageTarget(), whereOf(e), { router })}
           onAuxClick={(e) => linkAuxClick(e, () => open(pageTarget(), "background"))}
         >
-          {pageName()}
+          {pageTarget().name}
         </a>
         <For each={ancestors()}>
           {(aid) => (
@@ -987,10 +986,10 @@ function ZoomedView(props: { id: string }): JSX.Element {
             when collapsed on the parent page, without mutating collapsed::.
             Descendants still honor their own individual collapse state. */}
         <OutlineScopeContext.Provider value={scope}><OutlineBlankOwner.Provider value={owner}>
-          <CommentSurface main page={pageByName(pageName())} roots={[props.id]}><Block id={props.id} forceExpanded /></CommentSurface>
+          <CommentSurface main page={page()} roots={[props.id]}><Block id={props.id} forceExpanded /></CommentSurface>
         </OutlineBlankOwner.Provider></OutlineScopeContext.Provider>
       </div>
-      <Show when={!pageReadOnly(pageByName(pageName())) && !pageByName(pageName())?.guide}>
+      <Show when={!pageReadOnly(page()) && !page()?.guide}>
         <TrailingBlockTarget onActivate={focusTrailing} />
       </Show>
     </div>
@@ -1078,14 +1077,14 @@ function PageSection(props: { page: FeedPage; routed: boolean; children?: JSX.El
     // the typed page instead (D-20261111-CMDF; `renameOrMergePage`).
     renameSubmitted = false;
     renameCancelled = false;
-    setNewName(props.page.name);
+    setNewName(pageTarget().name);
     setRenaming(true);
   };
   const commitRename = async () => {
     if (renameSubmitted || renameCancelled || renameInFlight) return;
     const next = newName().trim();
-    const from = props.page.name;
     const target = pageTarget();
+    const from = target.name;
     const route = router.route();
     const binding = captureBinding();
     const root = graphMeta()?.root;
@@ -1138,9 +1137,9 @@ function PageSection(props: { page: FeedPage; routed: boolean; children?: JSX.El
   const isTodayJournal = () => props.page.kind === "journal"
     && props.page.day === currentDayKey();
   return (
-    <div class="page-section" data-page-name={props.page.name} ref={el => bindOutlineSelection(el, owner, props.routed)}>
+    <div class="page-section" data-page-name={pageTarget().name} ref={el => bindOutlineSelection(el, owner, props.routed)}>
       <Show when={props.page.kind === "page"}>
-        <NamespaceCrumb name={props.page.name} />
+        <NamespaceCrumb name={pageTarget().name} />
       </Show>
       <div class="page-title-row" classList={{ "journal-today": isTodayJournal() }}>
         <div class="page-title-main">
@@ -1199,7 +1198,7 @@ function PageSection(props: { page: FeedPage; routed: boolean; children?: JSX.El
                     editPageHeader();
                   }}
                 >
-                  <PageIcon value={icon()} name={props.page.name} />
+                  <PageIcon value={icon()} name={pageTarget().name} />
                 </span>
               )}
             </Show>
@@ -1229,7 +1228,7 @@ function PageSection(props: { page: FeedPage; routed: boolean; children?: JSX.El
               data-page-share
               title={t("share-page-title-button")}
               aria-label={t("share-page-title-button")}
-              onClick={() => openShareDialog({ page: props.page.name })}
+              onClick={() => openShareDialog({ page: pageTarget().name })}
             >
               <ShareIcon class="share-icon" />
             </button>

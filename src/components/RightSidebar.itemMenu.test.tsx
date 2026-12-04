@@ -5,12 +5,15 @@ import { render } from "solid-js/web";
 import { backend } from "../backend";
 import { endEdit } from "../editorController";
 import { initParser } from "../render/parse";
-import { resetStore } from "../document";
-import { loadSingle } from "../document/workingSet";
-import type { PageDto } from "../types";
+import { loadedPageByPath, resetStore } from "../document";
+import { loadFeed, loadSingle } from "../document/workingSet";
+import type { PageDto, PageRead } from "../types";
 import { applySidebarSession, rightSidebar, setRightSidebar } from "../ui";
 import { RightSidebar } from "./RightSidebar";
-import { current } from "../navigation";
+import { current, resetTabsToJournals } from "../navigation";
+import { openJournalsFromClick } from "../journalsNavigation";
+import { CalendarJump } from "./CalendarJump";
+import { PageView } from "./Page";
 
 const page: PageDto = {
   name: "Item menu test",
@@ -29,6 +32,8 @@ afterEach(() => {
   setRightSidebar([]);
   applySidebarSession({ right: false, items: [] });
   resetStore();
+  resetTabsToJournals();
+  vi.useRealTimers();
   document.body.innerHTML = "";
   localStorage.clear();
   vi.restoreAllMocks();
@@ -125,4 +130,50 @@ describe("right sidebar per-item menu (GH #462)", () => {
       expect(root.querySelector("[data-right-sidebar-item-actions]")).toBeNull();
     } finally { dispose(); }
   });
+
+  it.each(["vacant Today", "vacant calendar day", "shared-title journal"] as const)(
+    "opens the sidebar's %s as the same editable page", async selection => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date(2026, 10, 9, 12));
+      const proposed = selection !== "shared-title journal";
+      const day = selection === "vacant calendar day" ? 20261112 : 20261109;
+      const path = `journals/${day}.md`;
+      const name = "2026-11";
+      const journal: PageRead = { name, title: name, id: path, day, proposed, kind: "journal",
+        pre_block: null, rev: proposed ? null : "disk",
+        blocks: proposed ? [] : [{ id: "november-nine", raw: "November 9 body", collapsed: false, children: [] }] };
+      loadSingle(page);
+      expect(loadFeed([{ ...journal, id: "journals/20261103.md", day: 20261103, proposed: false, rev: "earlier", blocks: [] }]))
+        .toBe("published");
+      current().openPageTarget({ name: page.name, pageKind: "page" }, { inPlace: true });
+      vi.spyOn(backend(), "journalDay").mockResolvedValue({ page: journal, journal: { day, proposed, unreadable: null } });
+      vi.spyOn(backend(), "getPageByPath").mockResolvedValue(proposed ? null : journal);
+      vi.spyOn(backend(), "journalContentDays").mockResolvedValue([]);
+      const root = document.body.appendChild(document.createElement("div"));
+      const dispose = render(() => (<>
+        <button data-journals onClick={openJournalsFromClick}>Journals</button>
+        <CalendarJump /><RightSidebar /><main><PageView /></main>
+      </>), root);
+      try {
+        const shift = new MouseEvent("click", { bubbles: true, shiftKey: true });
+        if (selection === "vacant calendar day") {
+          root.querySelector<HTMLButtonElement>('button[title="Go to date"]')!.click();
+          [...root.querySelectorAll<HTMLButtonElement>(".dp-cell")]
+            .find(button => button.textContent?.trim() === "12")!.dispatchEvent(shift);
+        } else root.querySelector<HTMLButtonElement>("[data-journals]")!.dispatchEvent(shift);
+        await vi.waitFor(() => expect(rightSidebar()[0]).toMatchObject({ name, path, day, proposed }));
+        const held = loadedPageByPath(path);
+        expect(held).toBeDefined();
+        openMenu(root, 0);
+        choose("open-as-page");
+        expect(current().route()).toMatchObject({ name, path, day, proposed });
+        await vi.waitFor(() => {
+          const target = root.querySelector<HTMLButtonElement>("main .page-trailing-block-target");
+          expect(target).toBeTruthy();
+          expect(loadedPageByPath(path)).toBe(held);
+        });
+        if (!proposed) expect(root.querySelector("main")?.textContent).toContain("November 9 body");
+      } finally { dispose(); }
+    },
+  );
 });

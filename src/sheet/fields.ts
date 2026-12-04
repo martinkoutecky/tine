@@ -1,5 +1,5 @@
 import { msg, t } from "../i18n";
-import { formatForBlock, setRaw, setCellProperty, setSchedule, blockPageReadOnly, withUndoUnit, node as docNode } from "../document";
+import { formatForBlock, pageByName, setRaw, setCellProperty, setSchedule, blockPageReadOnly, withUndoUnit, node as docNode } from "../document";
 import { facetsFromDto, facetsOf, parseBody, tagIdentityKey, type Facets } from "../render/facets";
 import { inlineLabel } from "../render/inlineLabel";
 import { isRenderHiddenProp } from "../render/block";
@@ -241,7 +241,8 @@ export function readField(id: string, field: FieldId): FieldValue | null {
   const n = docNode(id);
   const f = facetsForBlock(id);
   if (!n || !f) return null;
-  return fieldValueFromFacets(f, field, n.page);
+  const page = field === "page" ? pageByName(n.page)?.fileName ?? n.page : n.page;
+  return fieldValueFromFacets(f, field, page);
 }
 
 

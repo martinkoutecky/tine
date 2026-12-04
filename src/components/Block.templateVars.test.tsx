@@ -5,8 +5,10 @@ import { render } from "solid-js/web";
 import { backend } from "../backend";
 import { startEditing } from "../editorController";
 import { initParser } from "../render/parse";
-import { pageByName, resetStore } from "../document";
-import { loadSingle } from "../document/workingSet";
+import { flushPage, pageByName, resetStore } from "../document";
+import { loadFeed, loadSingle } from "../document/workingSet";
+import { bindTestHost } from "../document/host/wiring.test.support";
+import { installDiskHost } from "../diskHost.test.support";
 import { doc } from "../document/model";
 import type { GraphMeta, PageDto } from "../types";
 import { bumpGraphEpoch, bumpDataRev, setGraphMeta } from "../graphSession";
@@ -66,7 +68,7 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-it("routes slash-template insertion through applyTemplateVars with the current page", async () => {
+it.each([false, true])("routes slash-template insertion through the current file title (same title: %s)", async twin => {
   vi.spyOn(backend(), "listTemplates").mockResolvedValue([{
     name: "Daily",
     page: "Templates",
@@ -74,17 +76,33 @@ it("routes slash-template insertion through applyTemplateVars with the current p
     blocks: [{ id: "template", raw: "on <% current page %>", collapsed: false, children: [] }],
   }]);
   setGraphMeta(META);
+  const name = twin ? "2026-11" : "Shared";
   const page: PageDto = {
-    name: "Shared", kind: "page", title: "Shared", pre_block: null,
+    name, kind: twin ? "journal" : "page", title: name, pre_block: null,
     blocks: [{ id: "host", raw: "/Daily", collapsed: false, children: [] }],
   };
-  loadSingle(page);
+  const November3 = "journals/2026_11_03.md";
+  const November9 = "journals/2026_11_09.md";
+  const disk = new Map([
+    [November3, { ...page, id: November3, day: 20261103, rev: "earlier", blocks: [] }],
+    [November9, { ...page, id: November9, day: 20261109, rev: "later" }],
+  ]);
+  let openFile: ReturnType<typeof installDiskHost>["open"] | undefined;
+  if (twin) {
+    const host = await bindTestHost();
+    openFile = installDiskHost(host, { read: key => disk.get(key) ?? null, write: (key, saved) => {
+      disk.set(key, { ...disk.get(key)!, blocks: saved.blocks, rev: "saved" });
+      return "saved";
+    } }).open;
+    expect(loadFeed([...disk.values()])).toBe("published");
+  } else loadSingle(page);
+  const slot = doc.byId.host.page;
   startEditing("host", "/Daily".length);
 
   const root = document.createElement("div");
   document.body.append(root);
   const dispose = render(() => (
-    <For each={pageByName("Shared")?.roots ?? []}>{(id) => <Block id={id} />}</For>
+    <For each={pageByName(slot)?.roots ?? []}>{(id) => <Block id={id} />}</For>
   ), root);
   try {
     const textarea = editorIn(root);
@@ -96,7 +114,13 @@ it("routes slash-template insertion through applyTemplateVars with the current p
     textarea.keydown({
       key: "Enter", code: "Enter", bubbles: true, cancelable: true,
     });
-    await vi.waitFor(() => expect(Object.values(doc.byId).map((block) => block.raw)).toContain("on [[Shared]]"));
+    await vi.waitFor(() => expect(Object.values(doc.byId).map((block) => block.raw)).toContain(`on [[${name}]]`));
+    if (twin) {
+      expect(await flushPage(slot)).toBe(true);
+      expect(openFile).toHaveBeenCalledWith(expect.any(Number), expect.any(Number), expect.objectContaining({ name, path: November9 }));
+      expect(disk.get(November9)?.blocks.map(block => block.raw)).toEqual(["on [[2026-11]]"]);
+      expect(disk.get(November3)?.blocks).toEqual([]);
+    }
   } finally {
     dispose();
   }

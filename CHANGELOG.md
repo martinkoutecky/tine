@@ -25,6 +25,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 
 ### Fixed
 - Calendar jumps, Today, daily templates, and capture use the selected journal day's file when several days share a title (internal UI-JOURNAL-SELECTED-DAY).
+- Templates and page actions use the journal's title when several days share it. **Open as page** keeps the selected journal day, including an empty day that hasn't been written yet. A mobile share stays pending if its original journal destination changes (internal UI-JOURNAL-HELD-FILE-ACTIONS, UI-JOURNAL-SIDEBAR-DAY-TARGET, UI-SHARE-REPLAY-DAY-TARGET).
 - After **Create page** in the Quick Switcher saves a file, the switcher opens that file.
 - Confirming Delete on a page or journal with no file keeps a file created for that name while the dialog was open (internal UI-PAGE-IDENTITY-EMPTY-DELETE-CONFIRMATION).
 - Folding and unfolding a block embed with its arrow keeps an authored `collapsed` value such as `Keep this` on the block holding the embed. A copied block whose `collapsed` value is `TRUE` pastes open.

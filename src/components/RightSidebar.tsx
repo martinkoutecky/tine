@@ -255,8 +255,10 @@ function useEnsurePage(
   const [loadError, setLoadError] = createSignal<string | null>(null);
   const [retry, setRetry] = createSignal(0);
   const target = (): PageTarget => journalTarget?.() ?? { name: name(), pageKind: kind(), path: path() };
-  const loadedFor = (selection: PageTarget) => selection.day !== undefined && selection.path
-    ? loadedPageByPath(selection.path) : pageByName(selection.name);
+  const loadedFor = (selection: PageTarget) => {
+    const exact = selection.path ? loadedPageByPath(selection.path) : undefined;
+    return selection.day !== undefined || exact?.day !== undefined ? exact : pageByName(selection.name);
+  };
   const obsoletePlaceholder = (target: PageTarget, loaded: NonNullable<ReturnType<typeof pageByName>>) =>
     !loaded.id && obsoleteJournalName(target);
   const page = () => {
@@ -265,7 +267,7 @@ function useEnsurePage(
     if (selection.day !== undefined) return pageTargetMatchesLoaded(selection, loaded) ? loaded : undefined;
     if (!loaded || obsoletePlaceholder(selection, loaded)) return;
     if (followInventory) return pageTargetMatchesLoaded(selection, loaded) ? loaded : undefined;
-    if (selection.path && loaded.id !== selection.path) return;
+    if (selection.path && (loaded.id ?? loaded.proposalPath) !== selection.path) return;
     if (!selection.path && selection.pageKind === "journal" && loaded.kind !== "journal") return;
     return loaded;
   };
@@ -279,7 +281,9 @@ function useEnsurePage(
     // Sample the slot on each ownership change. Slot displacement alone must
     // only update the body, or two expanded cards can load over each other.
     const loaded = untrack(() => loadedFor(selection));
-    const matches = () => pageTargetMatchesLoaded(selection, loaded) && loaded && !obsoletePlaceholder(selection, loaded);
+    const matches = () => (pageTargetMatchesLoaded(selection, loaded)
+      || (loaded?.day !== undefined && p !== undefined && p === (loaded.id ?? loaded.proposalPath)))
+      && loaded && !obsoletePlaceholder(selection, loaded);
     if (n && !(followInventory && !p ? matches() : untrack(matches))) {
       let active = true;
       let stopWaiting: (() => void) | undefined;
@@ -341,7 +345,7 @@ function SidebarItemView(props: {
  * Item toggles and header bulk actions retain the other operations.
  * The menu floats out of the item (the
  * item clips its overflow) and closes on an outside press or Escape. */
-function ItemActions(props: { index: number; surfaceKey: string; page?: { name: string; pageKind: "journal" | "page"; path?: string }; collapsed: boolean; onClose: () => void }): JSX.Element {
+function ItemActions(props: { index: number; surfaceKey: string; page?: PageTarget; collapsed: boolean; onClose: () => void }): JSX.Element {
   const [open, setOpen] = createSignal(false);
   const [pos, setPos] = createSignal({ top: 0, right: 0 });
   const menuId = `rs-item-menu-${createUniqueId()}`;
@@ -417,7 +421,7 @@ function ItemActions(props: { index: number; surfaceKey: string; page?: { name: 
               <button type="button" role="menuitem" data-right-sidebar-item-action="collapse-others" onClick={run(() => { prepareOthers(); collapseOtherRightSidebarItems(props.index); })}>{t("right-sidebar-collapse-others")}</button>
             </Show>
             <Show when={props.page}>
-              {(p) => <button type="button" role="menuitem" data-right-sidebar-item-action="open-as-page" onClick={run(() => openAt({ name: p().name, pageKind: p().pageKind, path: p().path }))}>{t("right-sidebar-open-as-page")}</button>}
+              {(p) => <button type="button" role="menuitem" data-right-sidebar-item-action="open-as-page" onClick={run(() => openAt(p()))}>{t("right-sidebar-open-as-page")}</button>}
             </Show>
           </div>
         </FloatingPortal>
@@ -523,8 +527,8 @@ function BlockItem(props: {
     replaceSidebarBlock(item as SidebarBlock, { ...rest, kind: "block", uuid: settled.uuid } as SidebarBlock);
   });
   const title = () => {
-    const n = node();
-    return n?.page ?? props.item.page;
+    const loaded = page();
+    return loaded?.fileName ?? loaded?.name ?? props.item.page;
   };
   // GH #640, OG `breadcrumb` (block.cljs) as the sidebar uses it: the page, then
   // the block's ancestors (not the block itself), at most the nearest three after
@@ -554,7 +558,7 @@ function BlockItem(props: {
             block: props.item.uuid,
             path: props.item.path,
           }, "here", { show: "in-page" })}
-          title={t("right-sidebar-on", { page: String(props.item.page) })}
+          title={t("right-sidebar-on", { page: title() })}
         >
           {title()}
         </a>

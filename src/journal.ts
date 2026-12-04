@@ -191,9 +191,10 @@ export function localCalendarDate(y: number, m: number, d: number): Date | null 
   return date.getFullYear() === y && date.getMonth() === m && date.getDate() === d ? date : null;
 }
 
-/// The journal page title for a date, in the graph's configured title format.
-export function journalTitle(d: Date): string {
-  return formatJournal(d, titleFormat);
+/// The journal page title for a local date or a calendar ordinal.
+export function journalTitle(date: Date | number): string {
+  if (typeof date !== "number") return formatJournal(date, titleFormat);
+  return format_journal_date(Math.floor(date / 10_000), Math.floor((date % 10_000) / 100), date % 100, titleFormat);
 }
 
 /// Try to parse `s` as a date in pattern `fmt` (the inverse of formatJournal, for

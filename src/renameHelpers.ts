@@ -1,5 +1,5 @@
 import { backend } from "./backend";
-import { admitPageFile, admitRead, dayMovePlan, emptyPage, ensurePageLoaded, flushPage, formatOfFile, moveDayBlocks, pageByName, pinPageNearViewport, readPageProperty, reportPageLoadRefusal, setPageProperty } from "./document";
+import { admitPageFile, admitRead, dayMovePlan, emptyPage, ensurePageLoaded, flushPage, formatOfFile, loadedPageByPath, moveDayBlocks, pageByName, pinPageNearViewport, readPageProperty, reportPageLoadRefusal, setPageProperty } from "./document";
 import { msg } from "./i18n";
 import { bindingOwner, readOwned, writeOwned, type Owner } from "./owned";
 import { askContested, askDayMove } from "./renameHelperDialogs";
@@ -124,17 +124,22 @@ async function admit(owner: Owner, name: string, kind: PageKind, at: string | nu
  *  and one two-page operation. */
 export async function moveDayNotes(day: string, offer: DayMoveOffer): Promise<{ moved: string; kind: PageKind } | "again" | null> {
   const owner = bindingOwner();
-  if (!(await admit(owner, day, "journal", offer.day.path)) || !owner()) return null;
-  if (!dayMovePlan(day).blocks.length) {
+  const path = offer.day.path;
+  if (!path) return null;
+  const held = loadedPageByPath(path);
+  const slot = held?.name ?? day;
+  if (!held && !(await admit(owner, day, "journal", path))) return null;
+  if (!owner() || pageByName(slot)?.id !== path) return null;
+  if (!dayMovePlan(slot).blocks.length) {
     pushToast(msg("rename-day-nothing", { day }), "info");
     return null;
   }
-  if (!(await askDayMove(day, offer.name, offer)) || !owner()) return null;
+  if (!(await askDayMove(day, offer.name, offer)) || !owner() || pageByName(slot)?.id !== path) return null;
   // The retained header is decided here, before the alias release can empty it.
-  const header = dayMovePlan(day).header;
+  const header = dayMovePlan(slot).header;
   let applied: AppliedEdits | null = null;
   if (offer.release) {
-    const made = await applyHelperEdits([{ ...offer.release, header }]);
+    const made = await applyHelperEdits([{ ...offer.release, page: slot, header }]);
     if ("refused" in made) {
       if (!owner()) return null;
       if (made.refused === "unrestored") pushToast(msg("rename-helper-not-restored", { pages: day }), "error");
@@ -155,13 +160,14 @@ export async function moveDayNotes(day: string, offer: DayMoveOffer): Promise<{ 
     const at = await readOwned(owner, backend().resolvePage(name, kind));
     if (at.kind === "stale" || !owner()) { await putBack(); return null; }
     if ((at.value.kind === "existing" ? at.value.id : null) !== (offer.into?.path ?? null)) { await putBack(); return "again"; }
-    const from = pageByName(day), to = pageByName(name);
-    if (!from || !to || (from.format ?? "md") !== (to.format ?? "md")) {
+    const from = pageByName(slot), to = pageByName(name);
+    if (from?.id !== path || !to) { await putBack(); return null; }
+    if ((from.format ?? "md") !== (to.format ?? "md")) {
       await putBack();
       if (owner()) pushToast(msg("rename-refused-different-formats", { source: offer.day.path ?? day, target: offer.into?.path ?? name }), "error");
       return null;
     }
-    const moved = moveDayBlocks(day, name, `Moved to [[${name}]]`, header, offer.release ?? undefined);
+    const moved = moveDayBlocks(slot, name, `Moved to [[${name}]]`, header, offer.release ?? undefined);
     if (!moved.moved || !(await moved.persisted)) {
       await putBack();
       if (!moved.moved && owner()) pushToast(msg("rename-day-not-moved", { day }), "error");
