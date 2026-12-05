@@ -2,6 +2,7 @@
 // sections page when one is marked `tine.journal-sections:: true`, else
 // config.edn `:default-queries` followed by the built-in agenda.
 // Policy: src/journalSections.ts.
+import { filePage, writtenPage } from "../routeTypes";
 import { For, Match, Show, Switch, createResource, createSignal, type JSX } from "solid-js";
 import { backend } from "../backend";
 import { bindingCurrent, captureBinding } from "../binding";
@@ -61,7 +62,7 @@ export function JournalSectionsHeader(): JSX.Element {
     const owner = graphOwner();
     try {
       await ensureGuidePagesLoaded();
-      if (owner()) open({ name: guidePageName("Reference/Journals, tasks, and scheduling"), pageKind: "page" }, "sidebar");
+      if (owner()) open(writtenPage(guidePageName("Reference/Journals, tasks, and scheduling")), "sidebar");
     } catch (error) {
       if (owner()) pushToast(t("guide-couldn-t-open-the-guide", { error: String(error) }), "error");
     }
@@ -93,17 +94,18 @@ export async function customizeTodaySections(): Promise<void> {
   const agenda = `{{${macroNameForDialect(false)} ${agendaTql()}}}`;
   for (let n = 1; n < 100; n += 1) {
     const name = n === 1 ? DEFAULT_JOURNAL_SECTIONS_PAGE : `${DEFAULT_JOURNAL_SECTIONS_PAGE} ${n}`;
+    let path: string;
     try {
       const existing = await readOwned(owner, backend().getPage(name, "page"));
       if (existing.kind === "stale") return;
       if (existing.value) continue;
-      await createPage(name, seedSectionsPage(name, format, agenda), { bindingGeneration: binding.backendGeneration });
+      ({ key: path } = await createPage(name, seedSectionsPage(name, format, agenda), { bindingGeneration: binding.backendGeneration }));
     } catch (error) {
       if (bindingCurrent(binding) && errorFamily(error) === "conflict") continue;
       pushToast(t("journal-sections-create-failed", { page: name, error: String(error) }), "error");
       return;
     }
-    if (bindingCurrent(binding)) open({ name, pageKind: "page" });
+    if (bindingCurrent(binding)) open(filePage(name, "page", path));
     return;
   }
 }

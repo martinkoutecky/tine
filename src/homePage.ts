@@ -8,7 +8,8 @@ import { msg } from "./i18n";
 import { backend } from "./backend";
 import { graphMeta } from "./graphSession";
 import { allPages, ownerPath, resolvedTarget } from "./pageIndex";
-import { namedTarget, resolveName } from "./nameIndex";
+import { resolveName } from "./nameIndex";
+import { filePage, namedTarget } from "./routeTypes";
 import { pageIdentityKey } from "./pageIdentity";
 import { readOwned } from "./owned";
 import { focusedSurfaceOwner } from "./focusedSurface";
@@ -79,7 +80,7 @@ export async function openConfiguredHomePage(): Promise<HomeOutcome> {
     const read = await readOwned(owner, target.path ? backend().getPageByPath(target.path) : backend().getPage(name, target.pageKind));
     if (read.kind === "stale") return "stale";
     if (!read.value) return "unresolved";
-    open({ name: read.value.name, pageKind: read.value.kind, path: read.value.id }, "here", { router, inPlace: true });
+    open(filePage(read.value.name, read.value.kind, read.value.id), "here", { router, inPlace: true });
     return "opened";
   } catch (error) {
     if (!owner()) return "stale";

@@ -1,3 +1,4 @@
+import { testPageTarget } from "../tests/pageTarget.test.support";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../backend";
@@ -79,7 +80,7 @@ describe("CalendarJump transient ownership", () => {
   });
 
   it.each(["day", "today", "trigger"])("GH #740: Shift-click %s opens the journal in the sidebar and leaves the route alone", async (target) => {
-    mainPaneRouter.openPageTarget({ name: "Calendar host", pageKind: "page" });
+    mainPaneRouter.openPageTarget(testPageTarget({ name: "Calendar host", pageKind: "page" }));
     const before = current().route();
     vi.spyOn(backend(), "journalDay").mockResolvedValue(journalSelection(localDayKey(), true));
     const { root, dispose } = mountCalendar();

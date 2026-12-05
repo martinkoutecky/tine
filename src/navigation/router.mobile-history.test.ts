@@ -1,3 +1,4 @@
+import { testPageTarget } from "../tests/pageTarget.test.support";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const ANDROID_UA =
@@ -46,7 +47,7 @@ describe("mobile History API bridge", () => {
     const { history } = installBrowserShim(DESKTOP_UA);
     const router = await loadRouter();
 
-    router.mainPaneRouter.openPageTarget({ name: "Desktop Page", pageKind: "page" });
+    router.mainPaneRouter.openPageTarget(testPageTarget({ name: "Desktop Page", pageKind: "page" }));
     router.mainPaneRouter.goBack();
 
     expect(history.pushState).not.toHaveBeenCalled();
@@ -58,8 +59,8 @@ describe("mobile History API bridge", () => {
     const { history, windowShim } = installBrowserShim(ANDROID_UA);
     const router = await loadRouter();
 
-    router.mainPaneRouter.openPageTarget({ name: "Page A", pageKind: "page" });
-    router.mainPaneRouter.openPageTarget({ name: "Page B", pageKind: "page" });
+    router.mainPaneRouter.openPageTarget(testPageTarget({ name: "Page A", pageKind: "page" }));
+    router.mainPaneRouter.openPageTarget(testPageTarget({ name: "Page B", pageKind: "page" }));
 
     expect(history.pushState).toHaveBeenCalledTimes(2);
     expect(history.pushState).toHaveBeenLastCalledWith(
@@ -76,8 +77,8 @@ describe("mobile History API bridge", () => {
     const router = await loadRouter();
     const left = router.createPaneRouter("left");
     const right = router.createPaneRouter("right");
-    left.openPageTarget({ name: "Left page", pageKind: "page" });
-    right.openPageTarget({ name: "Right page", pageKind: "page" });
+    left.openPageTarget(testPageTarget({ name: "Left page", pageKind: "page" }));
+    right.openPageTarget(testPageTarget({ name: "Right page", pageKind: "page" }));
     history.back();
     expect(right.route()).toEqual({ kind: "journals" });
     expect(left.route().kind).toBe("page");
@@ -90,8 +91,8 @@ describe("mobile History API bridge", () => {
     const router = await loadRouter();
     const left = router.createPaneRouter("left");
     const right = router.createPaneRouter("right");
-    left.openPageTarget({ name: "Left page", pageKind: "page" });
-    right.openPageTarget({ name: "Right page", pageKind: "page" });
+    left.openPageTarget(testPageTarget({ name: "Left page", pageKind: "page" }));
+    right.openPageTarget(testPageTarget({ name: "Right page", pageKind: "page" }));
     left.goBack();
     expect(left.route()).toEqual({ kind: "journals" });
     expect(right.route().kind).toBe("page");
@@ -102,8 +103,8 @@ describe("mobile History API bridge", () => {
     const router = await loadRouter();
     const left = router.createPaneRouter("left");
     const closed = router.createPaneRouter("closed");
-    left.openPageTarget({ name: "Left page", pageKind: "page" });
-    closed.openPageTarget({ name: "Closed page", pageKind: "page" });
+    left.openPageTarget(testPageTarget({ name: "Left page", pageKind: "page" }));
+    closed.openPageTarget(testPageTarget({ name: "Closed page", pageKind: "page" }));
     closed.retireMobileHistory();
     history.back();
     expect(closed.route().kind).toBe("page");
@@ -114,8 +115,8 @@ describe("mobile History API bridge", () => {
     const { history } = installBrowserShim(ANDROID_UA);
     const router = await loadRouter();
 
-    router.mainPaneRouter.openPageTarget({ name: "Page A", pageKind: "page" });
-    router.mainPaneRouter.openPageTarget({ name: "Page A", pageKind: "page" });
+    router.mainPaneRouter.openPageTarget(testPageTarget({ name: "Page A", pageKind: "page" }));
+    router.mainPaneRouter.openPageTarget(testPageTarget({ name: "Page A", pageKind: "page" }));
 
     expect(history.pushState).toHaveBeenCalledTimes(1);
   });
@@ -123,8 +124,8 @@ describe("mobile History API bridge", () => {
   it("lets popstate drive router back without pushing or double-popping", async () => {
     const { history } = installBrowserShim(ANDROID_UA);
     const router = await loadRouter();
-    router.mainPaneRouter.openPageTarget({ name: "Page A", pageKind: "page" });
-    router.mainPaneRouter.openPageTarget({ name: "Page B", pageKind: "page" });
+    router.mainPaneRouter.openPageTarget(testPageTarget({ name: "Page A", pageKind: "page" }));
+    router.mainPaneRouter.openPageTarget(testPageTarget({ name: "Page B", pageKind: "page" }));
 
     router.mainPaneRouter.goBack();
 

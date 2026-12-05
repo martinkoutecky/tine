@@ -5,6 +5,7 @@
 // kind "page" and the fresh disk read (kind "journal") was refused as
 // "no longer available at that path" until an external edit changed the bytes.
 
+import { testPageTarget } from "../tests/pageTarget.test.support";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../backend";
@@ -80,7 +81,7 @@ it("a route that guessed the wrong kind for a file opens it as the file's kind",
   const file: PageRead = { name: "2026-01-02", kind: "journal", title: "2026-01-02", id: path, rev: "disk-revision",
     pre_block: null, blocks: [{ id: "disk-root", raw: "Day body", collapsed: false, children: [] }] };
   vi.spyOn(backend(), "getPageByPath").mockImplementation(async p => p === path ? file : null);
-  mainPaneRouter.openPageTarget({ name: file.name, pageKind: "page", path });
+  mainPaneRouter.openPageTarget(testPageTarget({ name: file.name, pageKind: "page", path }));
   const root = document.createElement("div"); document.body.append(root);
   const dispose = render(() => <PageView />, root);
   try {

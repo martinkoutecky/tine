@@ -1,7 +1,12 @@
 import type { PageKind } from "./types";
 import type { FriendlyPageMatchScope, ViewKind, QueryDisplayDraft } from "./query";
-import type { DayDestination } from "./dayDestination";
-import { openingAnswer, type Target } from "./nameIndex";
+import { resolveName, type Target } from "./nameIndex";
+import { localDayKey, parseJournalTitle } from "./journal";
+import { parserReady } from "./render/parse";
+
+declare const pageTarget: unique symbol;
+declare const selectedDay: unique symbol;
+export const openingAnswer = Symbol("opening answer");
 
 type AbsentOpening = Extract<Target, { kind: "absent" }>;
 type JournalOpening = (AbsentOpening & { day: number }) | { kind: "cold"; day: number };
@@ -19,20 +24,68 @@ interface NamedPageLocation {
 export type NamedPageTarget = NamedPageLocation & (
   { pageKind: "page" } | { path: string } |
   { [openingAnswer]: JournalOpening }
-);
+) & { readonly [pageTarget]: true };
 export type PageTarget = NamedPageTarget | DayDestination;
+export type DayDestination = {
+  readonly [selectedDay]: true;
+  readonly name: string;
+  readonly pageKind: PageKind;
+  readonly path: string;
+  readonly day: number;
+  readonly proposed: boolean;
+};
 
 /** A held or saved view can still carry a legacy journal title. */
 export type PageLocation = NamedPageLocation | PageTarget;
 
-/** Use the file when one is known, or open the written name. */
-export function pageOpenTarget(location: PageLocation): PageTarget {
-  return carriesOpening(location) ? location : { ...location, pageKind: "page" };
+/** Text entered by the user or written in the graph. */
+export function writtenPage(name: string): NamedPageTarget {
+  return { name, pageKind: "page" } as NamedPageTarget;
 }
 
-function carriesOpening(location: PageLocation): location is PageTarget {
-  return location.pageKind === "page" || !!location.path ||
-    (openingAnswer in location && location[openingAnswer]?.day != null);
+export function filePage(name: string, pageKind: PageKind, path: string): NamedPageTarget & { path: string } {
+  return { name, pageKind, path } as NamedPageTarget & { path: string };
+}
+
+export function dayPage(name: string, pageKind: PageKind, path: string, day: number, proposed: boolean): DayDestination {
+  return { name, pageKind, path, day, proposed } as DayDestination;
+}
+
+/** Transport a written opening and the proposal that belongs to it. */
+export function namedTarget(name: string): NamedPageTarget {
+  const answer = resolveName(name);
+  if (answer.kind === "unknown") {
+    const date = parserReady() && parseJournalTitle(name);
+    return date ? journalOpening(name, localDayKey(date)) : writtenPage(name);
+  }
+  if (answer.kind === "absent") return {
+    name, pageKind: answer.day === null ? "page" : "journal", [openingAnswer]: answer,
+  } as NamedPageTarget;
+  const destination = answer.destination;
+  return destination ? filePage(destination.title, destination.kind, destination.path) : writtenPage(name);
+}
+
+function journalOpening(name: string, day: number): NamedPageTarget {
+  return { name, pageKind: "journal", [openingAnswer]: { kind: "cold", day } } as NamedPageTarget;
+}
+
+/** Decode the page part of a tab or sidebar row from the existing session format. */
+export function decodeSavedPage({ name, pageKind, path }: NamedPageLocation): NamedPageTarget | undefined {
+  if (path) return filePage(name, pageKind, path);
+  if (pageKind === "page") return writtenPage(name);
+  const date = parserReady() && parseJournalTitle(name);
+  return date ? journalOpening(name, localDayKey(date)) : undefined;
+}
+
+/** Reuse the opening of a route that already has a destination. */
+export function targetOfRoute(location: PageLocation): PageTarget | undefined {
+  if (location.day !== undefined) {
+    return dayPage(location.name, location.pageKind, location.path, location.day, location.proposed);
+  }
+  const { name, pageKind, path, [openingAnswer]: answer } = location;
+  if (path) return filePage(name, pageKind, path);
+  if (answer) return { name, pageKind, [openingAnswer]: answer } as NamedPageTarget;
+  return decodeSavedPage({ name, pageKind });
 }
 
 /** A named rename can guard a file while its initiating route remains pathless. */

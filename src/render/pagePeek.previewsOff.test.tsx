@@ -1,3 +1,4 @@
+import { testPageTarget } from "../tests/pageTarget.test.support";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../backend";
@@ -133,7 +134,7 @@ describe("GH #824: touch hold on a page link or tag", () => {
   it.each(["[[Tine]]", "#Tine"])("%s: off → the hold opens the page context menu, previews nothing and does not navigate", async (raw) => {
     touch.primary = true;
     meta(false);
-    current().openPageTarget({ name: "Before", pageKind: "page" });
+    current().openPageTarget(testPageTarget({ name: "Before", pageKind: "page" }));
     const { root, dispose } = mount(raw);
     try {
       const link = root.querySelector("a")!;

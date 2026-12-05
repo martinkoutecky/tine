@@ -48,7 +48,7 @@ import { installFileDrop } from "./filedrop";
 import { installBlockSelectionDrag } from "./blockDrag";
 import { applyCustomCssChange, applyGraphConfigChange, loadGraphPath } from "./graph";
 import { pref } from "./prefs";
-import { installPageIndex, linkTarget } from "./pageIndex";
+import { installPageIndex } from "./pageIndex";
 import { installNameIndex } from "./nameIndex";
 import { t, msg } from "./i18n";
 import { scheduleAutomaticUpdateCheck, setUpdateExitGuard } from "./update";
@@ -61,7 +61,7 @@ import {
   visibleLayoutNode, paneRouter, openPdf, openPdfNotes, layoutPaneIds, allPaneIds, setSplitRatio,
   type LayoutNode,
 } from "./navigation";
-import type { PdfRoute, QueryRoute } from "./routeTypes";
+import { writtenPage, type PdfRoute, type QueryRoute } from "./routeTypes";
 import { PaneContext } from "./paneContext";
 import { openJournalsFromClick } from "./journalsNavigation";
 import { theme, toggleTheme, sidebarOpen, toggleSidebar, rightSidebarOpen, toggleRightSidebar, openSwitcher, sidebarWidth, openSettings, settingsOpen, welcomeOpen, closeWelcome, shortcutOverrides, wideMode, documentMode, focusMode, dimInactiveBlocks, exitFocusMode, installPaneTracker, refreshSyncConflicts, graphTransitioning, setGraphTransitioning, activeDrawer, completeActiveLeftNavigation, dismissMobileDrawer, setLeftSidebarOpen } from "./ui";
@@ -69,7 +69,7 @@ import { openShareDialog } from "./shareState";
 import { graphMeta, firstLoadDone, setFirstLoadDone, graphEpoch, setStartupOpenFailure } from "./graphSession";
 import { applyGraphChange, installAliasDraftRouteHandler, installExternalChangeUiHandler } from "./document";
 
-installAliasDraftRouteHandler(name => open({ name, pageKind: "page" }));
+installAliasDraftRouteHandler(name => open(writtenPage(name)));
 import { pushToast } from "./toasts";
 import { RootRecoveryNotice } from "./components/RootRecoveryNotice";
 import { OwnerProtectionNotice } from "./components/OwnerProtectionNotice";
@@ -748,7 +748,7 @@ export function App(): JSX.Element {
         if (!hash) break;
         try {
           const current = focusedSurfaceOwner(() => alive && hash === window.location.hash);
-          await openPublishedPermalink(hash, currentRouter(), backend(), linkTarget, open, current);
+          await openPublishedPermalink(hash, currentRouter(), backend(), open, current);
         } catch { console.error("published permalink unavailable"); }
         if (hash === window.location.hash) break;
       }
@@ -769,8 +769,12 @@ export function App(): JSX.Element {
     if (!isPublishedExport() || !firstLoadDone() || !graphMeta()) return;
     const panes = layoutPaneIds(layoutRoot(MAIN_WINDOW_ID));
     const router = paneRouter(panes[0] ?? focusedPaneId(MAIN_WINDOW_ID));
-    const target = publishedPermalinkForWorkspace(panes.length, router.tabs().length, router.route());
-    if (target !== undefined) replacePublishedPermalink(target);
+    const hash = window.location.hash;
+    let active = true;
+    onCleanup(() => { active = false; });
+    void publishedPermalinkForWorkspace(panes.length, router.tabs().length, router.route()).then(target => {
+      if (active && hash === window.location.hash && target !== undefined) replacePublishedPermalink(target);
+    }).catch(() => console.error("published permalink unavailable"));
   });
   onMount(() => {
     if (!isPublishedExport()) return;
@@ -780,7 +784,7 @@ export function App(): JSX.Element {
       const id = ++request;
       const hash = window.location.hash;
       const current = focusedSurfaceOwner(() => id === request && hash === window.location.hash);
-      void openPublishedPermalink(hash, currentRouter(), backend(), linkTarget, open, current)
+      void openPublishedPermalink(hash, currentRouter(), backend(), open, current)
         .catch(() => console.error("published permalink unavailable"));
     };
     window.addEventListener("hashchange", onHash);

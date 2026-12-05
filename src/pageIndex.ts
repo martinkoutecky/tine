@@ -8,7 +8,7 @@ import { graphEpoch, pageInventoryRev } from "./graphSession";
 import { isQuickCaptureWindow } from "./windowRole";
 import { pageIdentityKey } from "./pageIdentity";
 import type { LinkDestination } from "./inventoryRows";
-import { namedTarget } from "./nameIndex";
+import { namedTarget } from "./routeTypes";
 import { hidden_from_all_pages } from "./render/wasm/lsdoc_wasm";
 import type { PageEntry, PageInventory, PageInventoryDelta, PageInventoryEntry, PageKind, ResolvedPage } from "./types";
 

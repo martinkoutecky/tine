@@ -12,7 +12,7 @@ import {
   type PaneRouter, rewritePageTargetAcrossPanes, current as currentRouter, linkAuxClick, linkMouseDown, open,
   whereOf,
 } from "../navigation";
-import { pageOpenTarget, type PageLocation } from "../routeTypes";
+import { filePage, writtenPage, type PageLocation } from "../routeTypes";
 import { PaneContext } from "../paneContext";
 import { isFavorite, toggleFavorite, openPageContextMenu, carryDays, showCarryButtons, contextMenu, renamePageInNavigation, followPagesInNavigation, adoptResolvedPageName } from "../ui";
 import { openShareDialog } from "../shareState";
@@ -949,7 +949,7 @@ function ZoomedView(props: { id: string }): JSX.Element {
   createEffect(() => revealCommentMarginFor(props.id));
   const pageTarget = () => {
     const owner = pageByName(pageName());
-    return pageDay(owner) ?? (owner ? pageOpenTarget(pageTargetFromFeedPage(owner)) : { name: pageName(), pageKind: "page" as const });
+    return pageDay(owner) ?? (owner?.id ? filePage(owner.name, owner.kind, owner.id) : writtenPage(pageName()));
   };
   const crumb = (id: string) => visibleBody(docNode(id).raw, formatForBlock(id))[0] || "…";
   const editSurface = () => paneSurface(pane.paneId);
@@ -1021,7 +1021,8 @@ function PageSection(props: { page: FeedPage; routed: boolean; children?: JSX.El
   let renameCancelled = false;
   let pageActionsTrigger: HTMLButtonElement | undefined;
   const pageTarget = () => pageTargetFromFeedPage(props.page);
-  const openTarget = () => pageDay(props.page) ?? pageOpenTarget(pageTarget());
+  const openTarget = () => pageDay(props.page) ?? (props.page.id
+    ? filePage(props.page.name, props.page.kind, props.page.id) : writtenPage(props.page.name));
   const pageActionsOpen = () => {
     const menu = contextMenu();
     return menu?.kind === "page"
@@ -1123,11 +1124,11 @@ function PageSection(props: { page: FeedPage; routed: boolean; children?: JSX.El
     renameInFlight = true;
     try {
       const outcome = await renameOrMergePage(from, next, target, () => {
-        if (stillOnRenameTab()) open({ name: next, pageKind: "page" }, "here", { router });
+        if (stillOnRenameTab()) open(writtenPage(next), "here", { router });
       });
       if (outcome === "cancelled") return;
       if (typeof outcome === "object" && "moved" in outcome) {
-        if (stillOnRenameTab()) open({ name: outcome.moved, pageKind: outcome.kind, path: outcome.path }, "here", { router });
+        if (stillOnRenameTab()) open(filePage(outcome.moved, outcome.kind, outcome.path), "here", { router });
         return;
       }
       const message = renameOutcomeMessage(outcome, from, next);

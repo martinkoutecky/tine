@@ -1,3 +1,4 @@
+import { testPageTarget } from "../tests/pageTarget.test.support";
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../backend";
@@ -73,7 +74,7 @@ it("two invalidated route answers recover the current loaded text within the inv
   const read = vi.spyOn(backend(), "getPage").mockImplementation(() => pending.length < 2
     ? new Promise(resolve => pending.push(resolve)) : Promise.resolve(page("current saved text")));
   loadSingle(page("A"));
-  mainPaneRouter.openPageTarget({ name: "Read generation", pageKind: "page" }, { inPlace: true });
+  mainPaneRouter.openPageTarget(testPageTarget({ name: "Read generation", pageKind: "page" }), { inPlace: true });
   const root = document.createElement("div"); document.body.append(root);
   const dispose = render(() => <PageView />, root);
   try {

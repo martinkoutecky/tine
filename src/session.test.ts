@@ -1,3 +1,4 @@
+import { testPageTarget } from "./tests/pageTarget.test.support";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { buildPersistedSession, flushSession, hasRestoredSession, parsePersistedSession, restoreSession, scheduleSessionSave, type PersistedSession } from "./session";
 import { setToasts, toasts, toUiText } from "./toasts";
@@ -58,13 +59,13 @@ describe("persisted split session", () => {
   it("restores pinned tabs, the last visited route, history, order and active tab", async () => {
     resetStore();
     const router = mainRouter();
-    router.openPageTarget({ name: "Index", pageKind: "page" });
+    router.openPageTarget(testPageTarget({ name: "Index", pageKind: "page" }));
     router.togglePin(router.activeId());
-    router.openPageTarget({ name: "Tasks", pageKind: "page" });
+    router.openPageTarget(testPageTarget({ name: "Tasks", pageKind: "page" }));
     router.togglePin(router.activeId());
     router.openInNewTab({ kind: "page", name: "Paralg 2026", pageKind: "page" });
     router.setActiveTab(router.tabs()[2].id);
-    router.openPageTarget({ name: "Courses/Paralg 2026", pageKind: "page" });
+    router.openPageTarget(testPageTarget({ name: "Courses/Paralg 2026", pageKind: "page" }));
     const saved = JSON.stringify(buildPersistedSession());
     const expected = router.snapshot();
     resetStore();
@@ -150,7 +151,7 @@ describe("persisted split session", () => {
     vi.spyOn(backend(), "loadSession").mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
     const initial = JSON.stringify(buildPersistedSession());
     const pending = restoreSession();
-    mainRouter().openPageTarget({ name: "Temporary", pageKind: "page" });
+    mainRouter().openPageTarget(testPageTarget({ name: "Temporary", pageKind: "page" }));
     resetPaneLayoutToSingle(journals());
     setRecentPages(JSON.parse(initial).recentPages);
     expect(JSON.stringify(buildPersistedSession())).toBe(initial);
@@ -414,7 +415,7 @@ describe("persisted split session", () => {
       { kind: "block", uuid: "canonical-block", page: "Twin", pageKind: "page", path: "pages/Twin.md" },
     ]);
 
-    openPageInSidebar("Twin", "page", "pages/duplicates/Twin.md");
+    openPageInSidebar(testPageTarget({ name: "Twin", pageKind: "page", path: "pages/duplicates/Twin.md" }));
     expect(rightSidebar()).toEqual([
       { kind: "page", name: "Twin", pageKind: "page", path: "pages/duplicates/Twin.md", collapsed: false },
     ]);

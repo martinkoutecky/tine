@@ -10,7 +10,6 @@ import { revealCommentMarginFor } from "../commentMargin";
 import { createMemo, createRoot, createSignal, type Accessor } from "solid-js";
 import { pushRecent } from "../ui";
 import { ownerPath, resolvedTarget } from "../pageIndex";
-import { namedTarget, openingAnswer } from "../nameIndex";
 import { resolveBlockRef, settleBlockRef, expandAncestors, extendFeedForScroll } from "../document";
 import { backend } from "../backend";
 import { captureBinding, stillBound } from "../binding";
@@ -21,7 +20,7 @@ import { isMobilePlatform } from "../nativeChrome";
 import type { PageKind } from "../types";
 import { retirePdfNavigationIntent } from "../pdfNavigation";
 import { applyQueryRoutePatch, type QueryRoutePatch } from "../queryRoutePatch";
-import { pageOpenTarget, type PageFollower, type PageLocation, type PageTarget, type Route, type QueryPresentation, type QueryRoute, type PdfRoute } from "../routeTypes";
+import { namedTarget, openingAnswer, targetOfRoute, type PageFollower, type PageLocation, type PageTarget, type Route, type QueryPresentation, type QueryRoute, type PdfRoute } from "../routeTypes";
 import { mainWindow } from "../windowRealm";
 import { captureScrollAnchor, pursueScroll, type ScrollAnchor } from "../routeScrollAnchor";
 import {
@@ -33,10 +32,9 @@ import {
 
 export type BlockTarget = PageLocation & { block: string; blockPos?: number[] };
 
-export function pageTargetFromRoute(route: Route): PageLocation | null {
+export function pageTargetFromRoute(route: Route): PageTarget | null {
   if (route.kind !== "page") return null;
-  const { kind: _kind, block: _block, blockPos: _blockPos, ...target } = route;
-  return target;
+  return targetOfRoute(route) ?? null;
 }
 
 export function pageTargetFromFeedPage(page: { name: string; kind: PageKind; id?: string }): PageLocation {
@@ -289,7 +287,7 @@ function isGuideRouteName(name: string): boolean {
 /** Resolve a written route once. Exact files, day routes and Guide routes
  *  already carry their destination. */
 export function resolvePageTarget(target: PageTarget): PageTarget {
-  if (target.path || (openingAnswer in target && target[openingAnswer]?.kind === "absent") || isGuideRouteName(target.name)) return target;
+  if (target.path || (openingAnswer in target && target[openingAnswer]) || isGuideRouteName(target.name)) return target;
   return namedTarget(target.name);
 }
 
@@ -297,8 +295,8 @@ export function resolvePageTarget(target: PageTarget): PageTarget {
  *  foreground, not a log of route objects that happened to be constructed. */
 function promoteRecentRoute(r: Route): void {
   if (r.kind !== "page" || isGuideRouteName(r.name)) return;
-  const { name, pageKind, path, proposed } = r;
-  pushRecent({ name, pageKind, ...(path && !proposed ? { path } : {}) });
+  const target = targetOfRoute(r);
+  if (target) pushRecent(target);
 }
 
 let sessionPersistence = {
@@ -684,7 +682,10 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
   /** Zoom out: stay on the current page, drop the block. (No-op off a page.) */
   function zoomOut() {
     const r = route();
-    if (r.kind === "page") navigate({ kind: "page", ...pageTargetFromRoute(r)! });
+    if (r.kind === "page") {
+      const target = pageTargetFromRoute(r);
+      if (target) navigate({ kind: "page", ...target });
+    }
   }
 
   /** Zoom the active tab into a block named by its page target, loaded or not (GH #708). Zoom is part of the
@@ -710,7 +711,9 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
     // instead of growing after the scroll. See AstBody / docs/adr (P1 lazy body).
     renderedBlocks.add(liveId() ?? target.block);
     const { block: _block, ...page } = target;
-    openPageTarget(pageOpenTarget(page));
+    const destination = targetOfRoute(page);
+    if (!destination) return;
+    openPageTarget(destination);
     const binding = captureBinding();
     const tabId = activeId();
     const intent = routeIntentRevision();

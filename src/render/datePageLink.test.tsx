@@ -12,7 +12,7 @@ import { loadSingle } from "../document/workingSet";
 import { setGraphMeta } from "../graphSession";
 import type { GraphMeta } from "../types";
 import { publishNames } from "../tests/namePublication.test.support";
-import { openingAnswer } from "../nameIndex";
+import { openingAnswer } from "../routeTypes";
 
 afterEach(() => { setGraphMeta(null); resetPageIndex(); resetStore(); vi.restoreAllMocks(); document.body.replaceChildren(); });
 
@@ -38,7 +38,9 @@ it.each([
   const publication = await publishNames(journal ? { [path]: "- Journal body\n" } : {}, name);
   const entries: PageInventoryEntry[] = [{
     key: name.toLowerCase(), name, is_journal: false, day: null,
-    target: { kind: "existing", id: "pages/imported.md", others: [] },
+    target: journal
+      ? { kind: "existing", id: "pages/imported.md", others: [] }
+      : { kind: "absent", id: path },
     ...(journal ? { link: { name: "Oct 26th, 2026", kind: "journal" as const } } : {}),
   }];
   if (journal) entries.push({

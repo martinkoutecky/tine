@@ -1,3 +1,4 @@
+import { filePage } from "./routeTypes";
 import { backend } from "./backend";
 import { appendToTodayJournal, captureToPage, flushPage, node, pageByName, watchCapture } from "./document";
 import { bindingOwner, ownedWhen, readOwned, readOwnedResource, writeOwned, type WriteOwner } from "./owned";
@@ -215,7 +216,7 @@ export async function installQuickCaptureReceiver(live: WriteOwner = ownedWhen((
           const shown = currentRouter().route();
           const shownPath = shown.kind === "page" ? shown.path ?? pageByName(shown.name)?.id : undefined;
           if (written?.path && shouldRedirect(options, written.path, shownPath)) {
-            open({ ...written, path: written.path });
+            open(filePage(written.name, written.pageKind, written.path));
           }
         }
       }

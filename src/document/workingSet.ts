@@ -14,7 +14,7 @@ import { backend } from "../backend";
 import { removeDeletedFileFromNavigation, removeDeletedPageFromNavigation, rightSidebar } from "../ui";
 import { bumpPageInventoryRev } from "../graphSession";
 import { type Route } from "../routeTypes";
-import { type PageTarget } from "../routeTypes";
+import { type PageLocation } from "../routeTypes";
 import { captureHistoryEditorContext, editingId, endEdit, restoreHistoryEditorContext, startEditing } from "../editorController";
 import { existingBlockId } from "../blockIdentity";
 import { clearSeededFacets } from "../render/facets";
@@ -33,9 +33,9 @@ import { conflictPolicyAlwaysAsk, holdExternalChange } from "../conflictPolicy";
 import type { GraphChange } from "../backend";
 import type { Content } from "./host/client";
 
-let publishIdentityNavigation: ((from: PageTarget, to: PageTarget) => void) | null = null;
+let publishIdentityNavigation: ((from: PageLocation, to: PageLocation) => void) | null = null;
 /** The UI installs the exact-path route, tab, Recent and sidebar rewrite. */
-export function installPageIdentityNavigation(handler: (from: PageTarget, to: PageTarget) => void): void {
+export function installPageIdentityNavigation(handler: (from: PageLocation, to: PageLocation) => void): void {
   publishIdentityNavigation = handler;
 }
 
@@ -50,8 +50,8 @@ export function rekeyPageIdentityByPath(id: string, newName: string, ownSaved = 
   const oldName = old.name;
   if (doc.pages.some((page) => page.name === newName && page.id !== id)) return false;
   if (isConflicted(old.name) || (!ownSaved && reloadDisposition(old.name) !== "reload")) return false;
-  const from: PageTarget = { name: oldName, pageKind: old.kind, path: id };
-  const to: PageTarget = { name: newName, pageKind: old.kind, path: id };
+  const from: PageLocation = { name: oldName, pageKind: old.kind, path: id };
+  const to: PageLocation = { name: newName, pageKind: old.kind, path: id };
   if (!publishIdentityNavigation) return false;
   publishIdentityNavigation(from, to);
   invalidatePageRead(oldName);

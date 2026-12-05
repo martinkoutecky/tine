@@ -1,3 +1,4 @@
+import { testPageTarget } from "./tests/pageTarget.test.support";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { App } from "./App";
@@ -35,7 +36,7 @@ describe("topbar workspace placement", () => {
     setFirstLoadDone(false);
     dispose = render(() => <App />, host);
     await vi.waitFor(() => expect(firstLoadDone()).toBe(true));
-    mainPaneRouter.openPageTarget({ name: "Project", pageKind: "page" }, { inPlace: true });
+    mainPaneRouter.openPageTarget(testPageTarget({ name: "Project", pageKind: "page" }), { inPlace: true });
     const before = mainPaneRouter.route();
     if (surface === "overflow") host.querySelector<HTMLButtonElement>("[data-topbar-overflow-trigger]")!.click();
     const journals = host.querySelector<HTMLElement>(surface === "button"
@@ -103,7 +104,7 @@ describe("topbar workspace placement", () => {
     setFirstLoadDone(false);
     dispose = render(() => <App />, host);
     await vi.waitFor(() => expect(firstLoadDone()).toBe(true));
-    mainPaneRouter.openPageTarget({ name: "Project", pageKind: "page" }, { inPlace: true });
+    mainPaneRouter.openPageTarget(testPageTarget({ name: "Project", pageKind: "page" }), { inPlace: true });
     const before = mainPaneRouter.route();
     if (surface === "overflow") host.querySelector<HTMLButtonElement>("[data-topbar-overflow-trigger]")!.click();
     host.querySelector<HTMLElement>(surface === "button"
@@ -168,7 +169,7 @@ describe("topbar workspace placement", () => {
       });
       expect(button.disabled, "the journals feed is not a page").toBe(true);
 
-      mainPaneRouter.openPageTarget({ name: "Project", pageKind: "page" }, { inPlace: true });
+      mainPaneRouter.openPageTarget(testPageTarget({ name: "Project", pageKind: "page" }), { inPlace: true });
       await vi.waitFor(() => expect(button.disabled).toBe(false));
       button.click();
       expect(shareTarget()).toEqual({ page: "Project" });

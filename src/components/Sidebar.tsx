@@ -4,10 +4,10 @@ import { msg, t } from "../i18n";
 import { HomeIcon, JournalsIcon } from "./JournalsIcon";
 import { goHome, isHomeRouteName, journalsReplacementHome } from "../homePage";
 import { ReferenceDisclosure } from "./ReferenceDisclosure";
-import { resolvePageTarget, current as currentRouter, linkAuxClick, linkMouseDown, open, whereOf } from "../navigation";
-import { pageOpenTarget } from "../routeTypes";
-import { openJournalsFromClick } from "../journalsNavigation";
-import { openSwitcher, recentPages, openPageContextMenu, openActionContextMenu, favoritesSectionExpanded, recentSectionExpanded, toggleFavoritesSection, toggleRecentSection } from "../ui";
+import { resolvePageTarget, current as currentRouter, linkAuxClick, linkMouseDown, open, whereOf, type Where } from "../navigation";
+import { filePage, writtenPage } from "../routeTypes";
+import { openJournalDay, openJournalsFromClick } from "../journalsNavigation";
+import { openSwitcher, recentPages, recentDay, openPageContextMenu, openActionContextMenu, favoritesSectionExpanded, recentSectionExpanded, toggleFavoritesSection, toggleRecentSection, type RecentItem } from "../ui";
 import { pendingConflictCount } from "../liveConflicts";
 import { graphMeta } from "../graphSession";
 import { pushToast } from "../toasts";
@@ -25,6 +25,13 @@ import type { PageKind } from "../types";
 import { registerTransientLayer } from "../transientLayers";
 import { writeClipboardText } from "../clipboard";
 import { canRevealInFileManager } from "../nativeChrome";
+
+function openRecentPage(row: RecentItem, where: Where) {
+  const day = row[recentDay];
+  if (row.path) open(filePage(row.name, row.kind, row.path), where);
+  else if (day !== undefined) void openJournalDay(day, where);
+  else if (row.kind === "page") open(writtenPage(row.name), where);
+}
 import { graphRowMenuActions } from "./graphRowMenu";
 import { readOr } from "../resourceRead";
 import { CloneGraphDialog } from "./CloneGraphDialog";
@@ -114,7 +121,7 @@ export function Sidebar(props: {
               classList={{ active: (() => { const r = currentRouter().route(); return r.kind === "page" && isHomeRouteName(r.name, home()); })() }}
               onClick={() => { goHome(); props.onActiveNavigationComplete?.(); }}
               onMouseDown={linkMouseDown}
-              onAuxClick={(e) => linkAuxClick(e, () => open({ name: home(), pageKind: "page" }, "background"))}
+              onAuxClick={(e) => linkAuxClick(e, () => open(writtenPage(home()), "background"))}
             >
               <HomeIcon />
               <span>{home()}</span>
@@ -140,14 +147,14 @@ export function Sidebar(props: {
               <SidebarFavorites
                 onActiveNavigationComplete={props.onActiveNavigationComplete}
                 isActive={(name) => isActive(name)}
-                targetName={(name) => resolvePageTarget({ name, pageKind: "page" }).name}
+                targetName={(name) => resolvePageTarget(writtenPage(name)).name}
                 open={(name, _kind, where, point) => {
                   if (where === "context") {
-                    const target = resolvePageTarget({ name, pageKind: "page" });
+                    const target = resolvePageTarget(writtenPage(name));
                     openPageContextMenu(point?.x ?? 0, point?.y ?? 0, target.name, target.pageKind);
                     return;
                   }
-                  open({ name, pageKind: "page" }, where);
+                  open(writtenPage(name), where);
                   if (where === "here") props.onActiveNavigationComplete?.();
                 }}
               />
@@ -179,10 +186,10 @@ export function Sidebar(props: {
                         onMouseDown={shiftGuard}
                         onClick={(e) => {
                           const where = whereOf(e);
-                          open(pageOpenTarget(target()), where);
+                          openRecentPage(r, where);
                           if (where === "here") props.onActiveNavigationComplete?.();
                         }}
-                        onAuxClick={(e) => linkAuxClick(e, () => open(pageOpenTarget(target()), "background"))}
+                        onAuxClick={(e) => linkAuxClick(e, () => openRecentPage(r, "background"))}
                         onContextMenu={(e) => {
                           e.preventDefault();
                           openPageContextMenu(e.clientX, e.clientY, target());

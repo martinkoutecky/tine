@@ -1,3 +1,4 @@
+import { testPageTarget } from "../tests/pageTarget.test.support";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 // The keymap reads the platform once, when it loads: be Linux from the start.
@@ -40,8 +41,8 @@ describe.each<EditorKind>(["textarea", "cm6"])("Linux block editor (%s)", kind =
     loadSingle({ name: "Linux keys", kind: "page", title: "Linux keys", pre_block: null, blocks: [
       { id: ID, raw: "alpha beta", collapsed: false, children: [] },
     ] });
-    current().openPageTarget({ name: "Earlier page", pageKind: "page" });
-    current().openPageTarget({ name: "Linux keys", pageKind: "page" });
+    current().openPageTarget(testPageTarget({ name: "Earlier page", pageKind: "page" }));
+    current().openPageTarget(testPageTarget({ name: "Linux keys", pageKind: "page" }));
     startEditing(ID, 6);
     const root = document.createElement("div");
     document.body.appendChild(root);

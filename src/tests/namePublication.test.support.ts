@@ -1,11 +1,11 @@
 import { createRoot } from "solid-js";
 import { expect, vi } from "vitest";
-import { backend, type Backend } from "../backend";
+import { backend, type Backend, type GraphAnswersChange } from "../backend";
 import { invalidateBinding } from "../binding";
 import { loadBrowserCore } from "../browserCore";
 import { applyNameDelta, installNameIndex, resolveName } from "../nameIndex";
 import { setGraphMeta } from "../graphSession";
-import type { GraphMeta } from "../types";
+import type { GraphMeta, PageInventory } from "../types";
 
 export async function publishNames(files: Record<string, string>, name: string) {
   const { BrowserGraph } = await loadBrowserCore();
@@ -21,10 +21,11 @@ export async function publishNames(files: Record<string, string>, name: string) 
   });
   await vi.waitFor(() => expect(resolveName(name).kind).not.toBe("unknown"));
   return {
+    inventory: (): PageInventory => JSON.parse(graph.page_inventory_json()),
     replace(changes: Record<string, string | null>) {
-      const { answers } = JSON.parse(graph.replace_files(Object.keys(changes), Object.values(changes).map(text => text === null ? null : encode(text))));
+      const { answers } = JSON.parse(graph.replace_files(Object.keys(changes), Object.values(changes).map(text => text === null ? null : encode(text)))) as { answers: GraphAnswersChange };
       expect(typeof answers.nameDelta).toBe("string");
-      applyNameDelta(answers.nameDelta);
+      applyNameDelta(answers.nameDelta!);
     },
     close() {
       dispose();

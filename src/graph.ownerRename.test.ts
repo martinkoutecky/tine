@@ -1,3 +1,4 @@
+import { testPageTarget } from "./tests/pageTarget.test.support";
 import { afterEach, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -104,7 +105,7 @@ it("renames Foo to Foo/bar once from the app's rename dialog, which reopens the 
   vi.spyOn(backend(), "renamePage").mockResolvedValueOnce(fooReport);
   // As the page title's dialog does (Page.tsx): reopen the new name in its pane.
   expect(await renamePageOnDisk("Foo", "Foo/bar", { name: "Foo", pageKind: "page", path: "pages/Foo.md" }, undefined,
-    () => paneRouter("main").openPageTarget({ name: "Foo/bar", pageKind: "page" }))).toBe("renamed");
+    () => paneRouter("main").openPageTarget(testPageTarget({ name: "Foo/bar", pageKind: "page" })))).toBe("renamed");
   expectFooOnceMoved();
 });
 

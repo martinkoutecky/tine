@@ -1,5 +1,4 @@
 import { requestAppQuit } from "./appQuit";
-import { pageOpenTarget } from "./routeTypes";
 import { bindingAlternatives, type ShortcutBinding } from "./shortcutBindings";
 import { installMouseHistory } from "./mouseHistory";
 import { setCurrentPageCollapsed, toggleCurrentPageCollapsed } from "./pageCollapse";
@@ -193,7 +192,7 @@ function seenRoutedPage(): string | null {
 
 /** The page menu's "Open in sidebar" for the focused pane's page. */
 function openCurrentPageInSidebar(): void {
-  const target = pageTargetFromRoute(currentRouter().route()); if (target) open(pageOpenTarget(target), "sidebar");
+  const target = pageTargetFromRoute(currentRouter().route()); if (target) open(target, "sidebar");
 }
 
 function firstVisibleBlockInFocusedPane(): string | null {

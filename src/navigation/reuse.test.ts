@@ -1,3 +1,4 @@
+import { testPageTarget } from "../tests/pageTarget.test.support";
 import { beforeEach, expect, it, vi } from "vitest";
 import { setNavReuseTabs } from "../navSettings";
 import { flushSession, restoreSession, scheduleSessionSave } from "../session";
@@ -5,7 +6,7 @@ import type { Route } from "../routeTypes";
 import { current, focusedPaneId, open, paneRouter, resetPaneLayoutToSingle, splitPane } from ".";
 import { installSessionPersistence, tabRoute } from "./router";
 
-const page = (name: string) => ({ kind: "page", name, pageKind: "page" } as const);
+const page = (name: string) => ({ kind: "page" as const, ...testPageTarget({ name, pageKind: "page" }) });
 const source = page("Source");
 const target = page("Target");
 const tab = (history: Route[], pos = 0) => ({ history, pos, pinned: false });

@@ -155,14 +155,14 @@ describe("the Namespaces view", () => {
       const rows = [...host.querySelectorAll<HTMLElement>(".ns-view-open")];
       const project = rows.find((el) => el.title === "Project")!;
       project.click();
-      expect(router.openPageTarget).toHaveBeenCalledWith({ name: "Project", pageKind: "page" });
+      expect(router.openPageTarget).toHaveBeenCalledWith({ name: "Project", pageKind: "page", path: "pages/Project.md" });
       const notes = rows.find((el) => el.title === "Project/Notes")!;
       // A background tab opens in the focused pane, whichever pane the view is in (GH #87).
       const before = current().tabs().length;
       notes.dispatchEvent(new MouseEvent("click", { bubbles: true, ctrlKey: true }));
       expect(router.openInNewTab).not.toHaveBeenCalled();
       expect(current().tabs().length).toBe(before + 1);
-      expect(tabRoute(current().tabs().at(-1)!)).toEqual({ kind: "page", name: "Project/Notes", pageKind: "page" });
+      expect(tabRoute(current().tabs().at(-1)!)).toEqual({ kind: "page", name: "Project/Notes", pageKind: "page", path: "pages/Project___Notes.md" });
     } finally { dispose(); }
   });
 
@@ -184,7 +184,7 @@ describe("the Namespaces view", () => {
       row.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, clientX: 3, clientY: 4 }));
       expect(contextMenu()).toMatchObject({ kind: "page", name: "2026/11/02", pageKind: "journal" });
       host.querySelector<HTMLElement>(".ns-view-open")!.click();
-      expect(router.openPageTarget).toHaveBeenCalledWith({ name: "2026/11/02", pageKind: "journal" });
+      expect(router.openPageTarget).toHaveBeenCalledWith({ name: "2026/11/02", pageKind: "journal", path: "journals/2026_11_02.md" });
     } finally { dispose(); }
   });
 

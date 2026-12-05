@@ -1,3 +1,4 @@
+import { testPageTarget } from "../tests/pageTarget.test.support";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { backend } from "../backend";
 import { paletteCommands } from "../keybindings";
@@ -28,7 +29,7 @@ it("Mark whole graph seen needs no page; Mark page seen needs a routed page with
   router.resetTabsToJournals();
   expect(ids()).toEqual(["seen/mark-graph"]);
   loadSingle({ name: "Notes", kind: "page", title: "Notes", pre_block: null, blocks: [], format: "md", id: "pages/Notes.md" } as never);
-  current().openPageTarget({ name: "Notes", pageKind: "page" });
+  current().openPageTarget(testPageTarget({ name: "Notes", pageKind: "page" }));
   expect(ids()).toEqual(["seen/mark-page", "seen/mark-graph"]);
   const mark = vi.spyOn(backend(), "markPageSeen").mockResolvedValue(undefined);
   const markGraph = vi.spyOn(backend(), "markGraphSeen").mockResolvedValue(undefined);

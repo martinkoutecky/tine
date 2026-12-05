@@ -10,7 +10,7 @@ import { setJournalFormats } from "../journal";
 import { mockBackend } from "../mock";
 import { paneRouter, resetPaneLayoutToSingle, sameRoute } from "../navigation";
 import { PaneContext } from "../paneContext";
-import type { Route } from "../routeTypes";
+import { openingAnswer, type Route } from "../routeTypes";
 import { applyParsedSession, buildPersistedSession, parsePersistedSession } from "../session";
 import { maybeEditorIn } from "../tests/editorDriver";
 import { setToasts } from "../toasts";
@@ -123,7 +123,7 @@ for (const surface of ["tab", "split", "sidebar"] as const) {
     expect(await graph.getPageByPath(proposed)).toBeNull();
     expect(await graph.getPageByPath(datedPath)).toEqual(original);
     expect(submit).not.toHaveBeenCalled();
-    expect(read.mock.calls.filter(([target]) => target === name)).toEqual([[name, "journal"]]);
+    expect(read.mock.calls.filter(([target]) => target === name)).toEqual([]);
     if (surface === "sidebar") expect(rightSidebar()).toEqual([]);
     else {
       expect(paneRouter(paneId).route()).toMatchObject(previous);
@@ -146,14 +146,17 @@ it.each([
   applyConfigDerivedState(loaded.meta, null);
   if (!literal) expect(await graph.getPage(name, pageKind)).toBeNull();
   vi.spyOn(backend(), "getPage").mockImplementation(graph.getPage);
-  const target = { kind: "page", name, pageKind } as const;
+  vi.spyOn(backend(), "getPageByPath").mockImplementation(graph.getPageByPath);
+  const target = { kind: "page", name, pageKind, ...(literal ? { path: "journals/11-02.md" } : {}) } as const;
   restore({ layout: savedPane("main", target) });
   const root = document.createElement("div");
   document.body.append(root);
   const dispose = render(() => <PageView />, root);
   try {
     await vi.waitFor(() => expect(root.querySelector(".page-trailing-block-target")).not.toBeNull());
-    expect(paneRouter("main").route()).toEqual(target);
+    expect(paneRouter("main").route()).toEqual(pageKind === "journal" && !literal
+      ? { ...target, [openingAnswer]: { kind: "cold", day: 20261103 } }
+      : target);
     if (literal) expect(root.textContent).toContain("Literal journal file");
   } finally { dispose(); }
 });

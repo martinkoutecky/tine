@@ -1,3 +1,4 @@
+import { testPageTarget } from "../tests/pageTarget.test.support";
 import { afterEach, expect, it, vi } from "vitest";
 
 // The keymap reads the platform once, when it loads. An iPad that reports
@@ -19,8 +20,8 @@ afterEach(() => {
 // GH #1040 changes the Mac keyboard convention only.
 it("on an iPad reporting iPad, Option+Left in a text field goes Back, as before", () => {
   dispose = installKeybindings();
-  current().openPageTarget({ name: "Earlier page", pageKind: "page" });
-  current().openPageTarget({ name: "iPad keys", pageKind: "page" });
+  current().openPageTarget(testPageTarget({ name: "Earlier page", pageKind: "page" }));
+  current().openPageTarget(testPageTarget({ name: "iPad keys", pageKind: "page" }));
   const input = document.createElement("input");
   document.body.appendChild(input);
   input.focus();

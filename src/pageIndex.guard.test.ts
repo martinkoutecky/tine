@@ -148,7 +148,7 @@ describe("page index guard (Rule 3: one answerer, frontend included)", () => {
 
 it("I-12/I-25: link existence uses the published name answer, never a second batch/cache", () => {
   const inline = readFileSync("src/render/inline.tsx", "utf8");
-  expect(inline).toContain('const answer = resolveName(name);');
-  expect(inline).toContain('answer.kind === "absent"');
+  expect(inline).toContain('resolvedTarget(name)?.kind === "absent"');
+  expect(inline).not.toContain("resolveName(");
   expect(nameAnswererViolations("src/render/inline.tsx", "backend().pageExistsBatch(names); backend().pageInventory();")).toHaveLength(2);
 });

@@ -1,3 +1,4 @@
+import { filePage } from "../routeTypes";
 import { msg, t, type Msg } from "../i18n";
 import { showRewriteRefusal } from "../renameRefusal";
 // Concord in-page resolver (og family 8c): resolve a conflict AT the page.
@@ -481,7 +482,7 @@ export function PageConflictResolution(props: { conflict: ConflictObject }): JSX
             <ConflictFileRow
               file={file}
               parentLayerId="page-conflict"
-              onOpen={() => open({ name: conflict().page_name, pageKind: "journal", path: file.path })}
+              onOpen={() => open(filePage(conflict().page_name, "journal", file.path))}
               onRename={(name) => void reconcileFile(() => writeOwned(bindingOwner(() => mounted), backend().renameFileToPage(file.path, name, "rename-page")), msg("conflict-resolution-file-renamed", { old: file.name, name }))}
               onTrash={() => void trashDayFile(file.name)}
             />

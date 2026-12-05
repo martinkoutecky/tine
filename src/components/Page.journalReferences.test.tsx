@@ -1,3 +1,4 @@
+import { testPageTarget } from "../tests/pageTarget.test.support";
 import { journalFeedDestination } from "../dayDestination";
 import { editorIn, maybeEditorIn } from "../tests/editorDriver";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
@@ -111,7 +112,7 @@ it("GF4: completion covers days appended during loading, then retires with its r
     await vi.waitFor(() => expect(completions).toHaveLength(2));
     expect(read.mock.calls.at(-1)).toEqual([3, null, true, 20000101]);
     vi.spyOn(backend(), "getPage").mockResolvedValue({ ...makeDay("Elsewhere"), kind: "page", id: "pages/Elsewhere.md" });
-    currentRouter().openPageTarget({ name: "Elsewhere", pageKind: "page" });
+    currentRouter().openPageTarget(testPageTarget({ name: "Elsewhere", pageKind: "page" }));
     await vi.waitFor(() => expect(host.querySelector("h1.page-title")?.textContent).toContain("Elsewhere"));
     completions[1](response([current, old, late, older]));
     await new Promise(resolve => setTimeout(resolve, 0));
@@ -222,7 +223,7 @@ it.each([true, false])("GF4: navigation retires pending completion and paginatio
     await vi.waitFor(() => expect(pending).toHaveLength(1));
     const more = extendFeedForScroll();
     await vi.waitFor(() => expect(pending).toHaveLength(2));
-    currentRouter().openPageTarget({ name: "Elsewhere", pageKind: "page" });
+    currentRouter().openPageTarget(testPageTarget({ name: "Elsewhere", pageKind: "page" }));
     await vi.waitFor(() => expect(host.querySelector("h1.page-title")?.textContent).toContain("Elsewhere"));
     for (const index of completionFirst ? [0, 1] : [1, 0]) {
       pending[index]({ pages: [late], as_of_day: currentDayKey(), done: true, next_before_day: null });

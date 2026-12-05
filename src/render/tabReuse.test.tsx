@@ -1,3 +1,4 @@
+import { testPageTarget } from "../tests/pageTarget.test.support";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../backend";
@@ -42,7 +43,7 @@ it.each(["page", "journal"] as const)("plain %s names reuse the canonical physic
   const { router, host, dispose } = setup({ kind: "page", name: "Target", pageKind: kind, path });
   try {
     if (kind === "page") host.querySelector<HTMLElement>(".page-ref")!.click();
-    else router.openPageTarget({ name: "Target", pageKind: "page" });
+    else router.openPageTarget(testPageTarget({ name: "Target", pageKind: "page" }));
     expect(host.querySelector(".tab.active")?.textContent).toContain("Target");
     expect(router.tabs().map((t) => router.tabRoute(t))).toMatchObject([{ name: "Target" }, { name: "Source" }]);
   } finally { dispose(); publication.close(); }
@@ -51,7 +52,7 @@ it.each(["page", "journal"] as const)("plain %s names reuse the canonical physic
 it("physical search/history navigation reuses a name tab", () => {
   const { router, host, dispose } = setup({ kind: "page", name: "Target", pageKind: "page" });
   try {
-    router.openPageTarget({ name: "Target", pageKind: "page", path: "pages/Target.md" });
+    router.openPageTarget(testPageTarget({ name: "Target", pageKind: "page", path: "pages/Target.md" }));
     expect(host.querySelector(".tab.active")?.textContent).toContain("Target");
     expect(router.tabRoute(router.tabs()[1])).toMatchObject({ name: "Source" });
   } finally { dispose(); }
@@ -75,8 +76,8 @@ it("OFF and explicit in-place keep navigation in the source tab", () => {
     host.querySelector<HTMLElement>(".page-ref")!.click();
     expect(router.activeId()).toBe(router.tabs()[1].id);
     setNavReuseTabs(true);
-    router.openPageTarget({ name: "Source", pageKind: "page" }, { inPlace: true });
-    router.openPageTarget({ name: "Target", pageKind: "page" }, { inPlace: true });
+    router.openPageTarget(testPageTarget({ name: "Source", pageKind: "page" }), { inPlace: true });
+    router.openPageTarget(testPageTarget({ name: "Target", pageKind: "page" }), { inPlace: true });
     expect(router.activeId()).toBe(router.tabs()[1].id);
   } finally { dispose(); }
 });
@@ -95,10 +96,10 @@ it("reuses within the destination pane without activating a matching tab in anot
   const { router: main, dispose } = setup({ kind: "page", name: "Target", pageKind: "page", path: "pages/Target.md" });
   const other = createPaneRouter("reuse-other");
   try {
-    other.openPageTarget({ name: "Target", pageKind: "page", path: "pages/Target.md" });
+    other.openPageTarget(testPageTarget({ name: "Target", pageKind: "page", path: "pages/Target.md" }));
     const targetId = other.activeId();
     other.openInNewTab({ kind: "page", name: "Other source", pageKind: "page" }, true);
-    other.openPageTarget({ name: "Target", pageKind: "page" });
+    other.openPageTarget(testPageTarget({ name: "Target", pageKind: "page" }));
     expect(other.activeId()).toBe(targetId);
     expect(other.tabRoute(other.tabs()[1])).toMatchObject({ name: "Other source" });
     expect(main.route()).toMatchObject({ name: "Source" });

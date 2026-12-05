@@ -20,7 +20,7 @@ import { bindingOwner, graphOwner, ownedWhen, readOwned, readOwnedResource } fro
 import { route, scheduleSessionSave, openPageTarget, resolvePageTarget } from "./routerBridge";
 import { beginConflictRefresh, conflictQueue, conflictRefreshCurrent, forgetArrivalNotice, setConflictInventory, trackArrivalNotice } from "./conflictQueue";
 export { conflictQueue, settleArtifactConflict, syncConflicts, setSyncConflicts } from "./conflictQueue";
-import { pageOpenTarget, parseBlockPos, type PageFollower, type PageLocation, type PageTarget } from "./routeTypes";
+import { decodeSavedPage, filePage, openingAnswer, parseBlockPos, type PageFollower, type PageLocation, type PageTarget } from "./routeTypes";
 import { sidebarDay } from "./dayDestination";
 import { PaneContext } from "./paneContext";
 import { exitPaneSelect } from "./paneSelect";
@@ -214,7 +214,7 @@ export async function refreshSyncConflicts(notify: "new" | false = false): Promi
       const toastId = pushToast(
         msg("ui-sync-conflicts", { count: arrived.length }),
         "info",
-        { sticky: true, action: { label: msg("ui-review"), run: () => openPageTarget({ name: first.page_name, pageKind: first.kind, path: first.page_path }) },
+        { sticky: true, action: { label: msg("ui-review"), run: () => openPageTarget(filePage(first.page_name, first.kind, first.page_path)) },
           onDismiss: () => forgetArrivalNotice(toastId) }
       );
       trackArrivalNotice(toastId, arrived.map((conflict) => conflict.id));
@@ -537,7 +537,10 @@ export interface SidebarSessionState {
 
 export function applySidebarSession(s: SidebarSessionState) {
   if (typeof s.left === "boolean") setSidebarOpen((roomyLeftOpen = s.left) && !mobileDrawerMode());
-  const items = Array.isArray(s.items) ? s.items.filter(validSidebarItem) : undefined;
+  const items = Array.isArray(s.items) ? s.items.filter(validSidebarItem).flatMap<SidebarItem>(item => {
+    const target = item.kind === "page" ? decodeSavedPage(item) : undefined;
+    return item.kind !== "page" ? [item] : target ? [{ ...item, ...target }] : [];
+  }) : undefined;
   // Session application can replace the mounted collection before it changes
   // the open signal. Prepare the old surfaces first, while their textarea blur
   // handlers and controller ownership are still live.
@@ -655,7 +658,9 @@ export interface RecentItem {
   name: string;
   kind: PageKind;
   path?: string;
+  [recentDay]?: number;
 }
+export const recentDay = Symbol("recent journal day");
 function sanitizeRecent(value: unknown): RecentItem[] {
   if (!Array.isArray(value)) return [];
   return value.flatMap((entry): RecentItem[] => {
@@ -664,13 +669,17 @@ function sanitizeRecent(value: unknown): RecentItem[] {
     if (typeof item.name !== "string" || item.name.length > 4096) return [];
     if (item.kind !== "page" && item.kind !== "journal") return [];
     if (item.path !== undefined && (typeof item.path !== "string" || item.path.length > 4096)) return [];
-    return [{ name: item.name, kind: item.kind, ...(item.path ? { path: item.path } : {}) }];
+    const target = decodeSavedPage({ name: item.name, pageKind: item.kind, path: item.path as string | undefined });
+    if (!target) return [];
+    const day = target[openingAnswer]?.day;
+    return [{ name: item.name, kind: item.kind, ...(item.path ? { path: item.path } : {}),
+      ...(day == null ? {} : { [recentDay]: day }) }];
   }).slice(0, 20);
 }
-let legacyRecent = sanitizeRecent(pref("legacyRecent"));
+let legacyRecent = pref("legacyRecent");
 export const [recentPages, setRecentPages] = createSignal<RecentItem[]>([]);
 export function legacyRecentPages(): RecentItem[] {
-  return legacyRecent.map((item) => ({ ...item }));
+  return sanitizeRecent(legacyRecent);
 }
 export function clearLegacyRecentSource() {
   legacyRecent = [];
@@ -682,20 +691,22 @@ export { sanitizeRecent };
 export function clearRecent() {
   setRecentPages([]);
 }
-export function pushRecent(target: PageLocation): void;
-export function pushRecent(name: string, kind?: PageKind): void;
-export function pushRecent(targetOrName: PageLocation | string, kind: PageKind = "page") {
-  const target: RecentItem = typeof targetOrName === "string"
-    ? { name: targetOrName, kind }
-    : { name: targetOrName.name, kind: targetOrName.pageKind, ...(targetOrName.path ? { path: targetOrName.path } : {}) };
+export function pushRecent(page: PageTarget) {
+  const target = recentDestination(page);
   const first = recentPages()[0];
-  if (first?.name === target.name && first.kind === target.kind && first.path === target.path) return;
+  if (first?.name === target.name && first.kind === target.kind && first.path === target.path && first[recentDay] === target[recentDay]) return;
   // One visually indistinguishable same-name row: the latest selected physical
   // owner replaces the previous one rather than leaving duplicate labels.
   const cur = recentPages().filter((r) => !(r.name === target.name && r.kind === target.kind));
   const next = [target, ...cur].slice(0, 20);
   setRecentPages(next);
   scheduleSessionSave();
+}
+
+function recentDestination(target: PageTarget): RecentItem {
+  const { name, pageKind: kind, path, day, proposed } = target;
+  const ordinal = day ?? (openingAnswer in target ? target[openingAnswer]?.day : undefined);
+  return { name, kind, ...(path && !proposed ? { path } : ordinal == null ? {} : { [recentDay]: ordinal }) };
 }
 
 // User keyboard-shortcut overrides set from the Settings modal. Persisted
@@ -950,18 +961,12 @@ export function restoreHistorySidebarContext(context: HistorySidebarContext) {
   setRightSidebarOpen(context.open);
 }
 
-export function openPageInSidebar(target: PageTarget): void;
-export function openPageInSidebar(name: string, pageKind?: PageKind, path?: string): void;
-export function openPageInSidebar(
-  targetOrName: PageTarget | string,
-  pageKind: PageKind = "page",
-  path?: string,
-) {
-  const target = resolvePageTarget(typeof targetOrName === "string" ? pageOpenTarget({ name: targetOrName, pageKind, path }) : targetOrName);
-  const { name } = target;
-  pageKind = target.pageKind;
-  path = target.proposed ? undefined : target.path;
-  const selection = target.proposed ? { [sidebarDay]: target } : {};
+export function openPageInSidebar(opening: PageTarget) {
+  const target = resolvePageTarget(opening);
+  const { name, pageKind } = target;
+  const path = target.proposed ? undefined : target.path;
+  const selection = target.proposed ? { [sidebarDay]: target }
+    : openingAnswer in target ? { [openingAnswer]: target[openingAnswer] } : {};
   setRightSidebarOpen(true);
   // The working set is intentionally name-keyed. A duplicate physical file with
   // the same logical page name therefore replaces that one live sidebar slot;

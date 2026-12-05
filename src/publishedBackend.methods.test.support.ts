@@ -25,6 +25,7 @@ export function testPublishedBackend(files: Record<string, string>, name = "Publ
 export const PUBLISHED_ANSWERED_METHODS = [
   "pageInventory",
   "nameSnapshot",
+  "publishedJournalSpelling",
   "pageModified",
   "pageBacklinkCounts",
   "resolvePage",

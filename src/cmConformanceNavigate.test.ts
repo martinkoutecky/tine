@@ -70,7 +70,8 @@ async function runCase(name: string, c: Case): Promise<string[]> {
   const index = await import("./pageIndex");
   const { testPublishedBackend } = await import("./publishedBackend.methods.test.support");
   const names = await import("./nameIndex");
-  const { installNameIndex, namedTarget, resolveName } = names;
+  const { installNameIndex, resolveName } = names;
+  const targets = await import("./routeTypes");
   const { invalidateBinding } = await import("./binding");
   const { setGraphMeta } = await import("./graphSession");
   const { pageIdentityKey } = await import("./pageIdentity");
@@ -105,7 +106,7 @@ async function runCase(name: string, c: Case): Promise<string[]> {
       diffs.push(`frontend date [[${s}]]: native ${showWant(want.day)}, frontend ${showDay(day)}`);
     }
     if (conflicts.has(want.model[1])) continue;
-    const route = namedTarget(s);
+    const route = targets.namedTarget(s);
     const kind = route.pageKind;
     const routed = route.name;
     const file = route.path ? await api.getPageByPath(route.path) : null;
@@ -113,7 +114,7 @@ async function runCase(name: string, c: Case): Promise<string[]> {
       diffs.push(`harness: frontend routes [[${s}]] to (${kind}, ${routed}), which the case has no answer for`);
       continue;
     }
-    const ordinal = file?.day ?? route[names.openingAnswer]?.day;
+    const ordinal = file?.day ?? route[targets.openingAnswer]?.day;
     const digits = ordinal == null ? null : String(ordinal).padStart(8, "0");
     const opened: Page = digits
       ? ["journal", `Day ${digits.slice(0, 4)}-${digits.slice(4, 6)}-${digits.slice(6)}`]
@@ -148,7 +149,7 @@ async function runCase(name: string, c: Case): Promise<string[]> {
     }
     const want = at.page;
     if (!want || index.resolvedTarget(name, "page")?.kind === "absent") continue;
-    const named = namedTarget(name);
+    const named = targets.namedTarget(name);
     const file = await api.getPageByPath(want);
     if (named.path !== want || named.name !== file?.name) {
       diffs.push(`frontend owner namedTarget [[${name}]]: backend opens ${want} (${file?.name}), frontend opens ${named.path} (${named.name})`);

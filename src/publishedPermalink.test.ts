@@ -1,7 +1,5 @@
 import { expect, it, vi } from "vitest";
-import {
-  openPublishedPermalink, publishedPermalinkForWorkspace, publishedPermalinkHash, setQuickSharePrefix,
-} from "./publishedPermalink";
+import { publishedPermalinkHash } from "./publishedPermalink";
 import { createPaneRouter } from "./navigation/router";
 import { open as openTarget } from "./navigation";
 
@@ -21,15 +19,16 @@ async function fixture(files: Record<string, string>) {
   setGraphMeta(loaded.meta);
   installNameIndex();
   await vi.waitFor(() => expect(resolveName("Unlisted").kind).toBe("absent"));
-  const { installPageIndex, allPages, linkTarget } = await import("./pageIndex");
+  const { installPageIndex, allPages } = await import("./pageIndex");
   installPageIndex();
   await vi.waitFor(() => expect(allPages()).toBeDefined());
+  const { openPublishedPermalink, publishedPermalinkForWorkspace, setQuickSharePrefix } = await import("./publishedPermalink");
   const router = createPaneRouter();
   const openHash = (hash: string, paneRouter = router, current = () => true) =>
-    openPublishedPermalink(hash, paneRouter, api, linkTarget, openTarget, current);
+    openPublishedPermalink(hash, paneRouter, api, openTarget, current);
   const open = (target: Parameters<typeof publishedPermalinkHash>[0], current = () => true) =>
     openHash(publishedPermalinkHash(target), router, current);
-  return { router, open, openHash };
+  return { router, open, openHash, publishedPermalinkForWorkspace, setQuickSharePrefix };
 }
 
 it.each([" /CAFÉ/ ", "/Résumé/"])("opens a page permalink with the link's canonical owner: %s", async page => {
@@ -41,7 +40,7 @@ it.each([" /CAFÉ/ ", "/Résumé/"])("opens a page permalink with the link's can
 it.each([null, "tine-fixture/0123456789abcdef0123/key"])(
   "opens and reopens alias and date permalinks (share prefix: %s)",
   async prefix => {
-    const { openHash } = await fixture({
+    const { openHash, publishedPermalinkForWorkspace, setQuickSharePrefix } = await fixture({
       "pages/Alpha.md": "alias:: Shared, Empty\n\n- First owner\n",
       "pages/Z.md": "alias:: Shared\n\n- Second owner\n",
       "pages/Empty.md": "",
@@ -63,7 +62,7 @@ it.each([null, "tine-fixture/0123456789abcdef0123/key"])(
         const opened = await openHash(hash({ kind: "page", page }));
         expect(opened).toMatchObject({ status: "opened", route: { kind: "page", path } });
         if (opened.status !== "opened") throw new Error(`Could not open ${page}`);
-        const written = publishedPermalinkForWorkspace(1, 1, opened.route);
+        const written = await publishedPermalinkForWorkspace(1, 1, opened.route);
         expect(written).toMatchObject({ kind: "page" });
         if (!written) throw new Error(`No workspace permalink for ${page}`);
         expect(await openHash(hash(written), createPaneRouter())).toMatchObject({

@@ -18,13 +18,13 @@ import { MobileDrawerPanel, dismissDrawerAndRestore } from "./MobileDrawerShell"
 import { InlineText } from "../render/inline";
 import { visibleBody } from "../render/block";
 import { nearestAncestors } from "../render/blockTrail";
-import { linkAuxClick, linkMouseDown, open as openAt, pageTargetMatchesLoaded, whereOf } from "../navigation";
+import { linkAuxClick, linkMouseDown, open as openAt, pageTargetMatchesLoaded, whereOf, type Where } from "../navigation";
 import { EmojiText } from "../render/emoji";
 import { pageIcon } from "../pageIconBatch";
 import { PageIcon } from "./PageIcon";
 import { backend } from "../backend";
 import { admitRead, ensurePageLoaded, pageByName, pageAliasNames, pageLoadRefusalMessage, resolveBlockRef, settleBlockRef, whenPageReplaceable, formatForBlock, blockRef, blockPositionRef, node as docNode } from "../document";
-import { pageOpenTarget, type PageLocation } from "../routeTypes";
+import { targetOfRoute, type PageLocation } from "../routeTypes";
 import { sidebarDay } from "../dayDestination";
 import { readJournalTarget } from "../journalsNavigation";
 import { pageForMissingTarget, retireInvalidJournal } from "./pageLoadRecovery";
@@ -412,13 +412,18 @@ function ItemActions(props: { index: number; surfaceKey: string; page?: Extract<
               <button type="button" role="menuitem" data-right-sidebar-item-action="collapse-others" onClick={run(() => { prepareOthers(); collapseOtherRightSidebarItems(props.index); })}>{t("right-sidebar-collapse-others")}</button>
             </Show>
             <Show when={props.page}>
-              {(p) => <button type="button" role="menuitem" data-right-sidebar-item-action="open-as-page" onClick={run(() => openAt(pageOpenTarget(p().path ? p() : p()[sidebarDay] ?? p())))}>{t("right-sidebar-open-as-page")}</button>}
+              {(p) => <button type="button" role="menuitem" data-right-sidebar-item-action="open-as-page" onClick={run(() => openSidebarPage(p(), "here"))}>{t("right-sidebar-open-as-page")}</button>}
             </Show>
           </div>
         </FloatingPortal>
       </Show>
     </div>
   );
+}
+
+function openSidebarPage(item: Extract<SidebarItem, { kind: "page" }>, where: Where) {
+  const target = targetOfRoute(item.path ? item : item[sidebarDay] ?? item);
+  if (target) openAt(target, where);
 }
 
 function PageItem(props: {
@@ -447,8 +452,8 @@ function PageItem(props: {
           // The shift destination (right sidebar) is meaningless for a title
           // already IN the sidebar, so it keeps the ordinary navigation.
           const where = whereOf(e);
-          openAt(pageOpenTarget(target()), where === "sidebar" ? "here" : where);
-        }} onAuxClick={(e) => linkAuxClick(e, () => openAt(pageOpenTarget(target()), "background"))}>
+          openSidebarPage(props.item, where === "sidebar" ? "here" : where);
+        }} onAuxClick={(e) => linkAuxClick(e, () => openSidebarPage(props.item, "background"))}>
           <Show when={pageIcon(props.item.name)}>{icon => <><PageIcon value={icon()} name={props.item.name} />{" "}</>}</Show><EmojiText text={props.item.name} />
         </a>
         <ItemActions index={props.row.index} surfaceKey={props.surfaceKey} page={props.item} collapsed={props.collapsed} onClose={props.onClose} />

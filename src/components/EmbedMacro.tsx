@@ -20,7 +20,7 @@ import { InlineText, PageRef } from "../render/inline";
 import { styleKnobValues } from "../styleKnobs";
 import { PeekContext } from "../render/PeekPopup";
 import { RefBlocks } from "./RefBlocks";
-import type { PageKind } from "../types";
+import { filePage, writtenPage } from "../routeTypes";
 import { LinkDepthContext, LinkDepthWarning, MAX_DEPTH_OF_LINKS } from "./linkDepth";
 import { readOr } from "../resourceRead";
 import { t } from "../i18n";
@@ -80,7 +80,7 @@ export function EmbedMacro(props: { body: string; blockId?: string; span?: Span 
       if (result.kind === "stale") return null;
       const p = result.value ?? resolveGuidePageDto(pageName);
       setAnsweredPage(p?.name);
-      return p ? { page: p.name, kind: "page" as PageKind, path: result.value?.id, format: p.format, blocks: p.blocks, embedId: undefined } : null;
+      return p ? { page: p.name, kind: p.kind, path: result.value?.id, format: p.format, blocks: p.blocks, embedId: undefined } : null;
     }
     return null;
   }, (value, id) => !!value && blocksContainEdit(value.blocks, id), () => true, false,
@@ -101,7 +101,7 @@ export function EmbedMacro(props: { body: string; blockId?: string; span?: Span 
     if (!e) return null;
     const uuid = blockTarget();
     const ref = uuid ? blockRefTarget(uuid, e) : null;
-    return ref ? { name: ref.page, pageKind: ref.pageKind, block: ref.uuid, path: ref.path } : { name: e.page, pageKind: "page" };
+    return ref ? { name: ref.page, pageKind: ref.pageKind, block: ref.uuid, path: ref.path } : e.path ? filePage(e.page, e.kind, e.path) : writtenPage(e.page);
   };
   const sourceTrail = () => {
     const e = embedded();
@@ -152,7 +152,7 @@ export function EmbedMacro(props: { body: string; blockId?: string; span?: Span 
       </Show>
       {/* GH #439: a page embed names its page (OG block.cljs `page-embed` header). */}
       <Show when={pageTarget() && (selfPageEmbed() || embedded() || foldedPageBody())}>
-        <PageEmbedHeader name={embedded()?.page ?? pageTarget()!} blockId={props.blockId} />
+        <PageEmbedHeader name={embedded()?.page ?? pageTarget()!} exact={embedded()?.path ? { path: embedded()!.path!, kind: embedded()!.kind } : undefined} blockId={props.blockId} />
       </Show>
       <Show when={!selfPageEmbed() && !foldedPageBody()}>
         <Show when={embedded()} fallback={<div class="embed-missing">{`{{${props.body}}}`}</div>}>
@@ -162,7 +162,7 @@ export function EmbedMacro(props: { body: string; blockId?: string; span?: Span 
                 row carries no trail, so it is read from the loaded source. */}
             <div class="embed-source-breadcrumb">
               {/* OG breadcrumb names the page via page-cp: no link brackets. */}
-              <PageRef name={embedded()!.page} alias={embedded()!.page} />
+              <PageRef name={embedded()!.page} alias={embedded()!.page} exact={embedded()!.path ? { path: embedded()!.path!, kind: embedded()!.kind } : undefined} />
               <Show when={sourceTrail()?.more || (!sourceTrail() && (embedded()!.blocks[0]?.breadcrumb?.length ?? 0) > 3)}><span class="ref-crumb-sep">›</span><span class="ref-crumb">…</span></Show>
               <Show when={sourceTrail()} fallback={
                 <For each={(embedded()!.blocks[0]?.breadcrumb ?? []).slice(-3)}>{(label) => <><span class="ref-crumb-sep">›</span><span class="ref-crumb"><InlineText text={label} /></span></>}</For>

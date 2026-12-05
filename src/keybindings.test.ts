@@ -1,3 +1,4 @@
+import { testPageTarget } from "./tests/pageTarget.test.support";
 import { createRequire } from "node:module";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -342,7 +343,7 @@ describe("mouse side-button navigation (#156)", () => {
     const unregister = registerWindow("workspace-history", popup as unknown as Window);
     try {
       await vi.waitFor(() => expect(nativeHistory.listener).toBeDefined());
-      for (let i = 0; i <= 7; i++) currentRouter().openPageTarget({ name: `Popup history ${i}`, pageKind: "page" });
+      for (let i = 0; i <= 7; i++) currentRouter().openPageTarget(testPageTarget({ name: `Popup history ${i}`, pageKind: "page" }));
       currentRouter().goBack();
       for (const direction of ["back", "forward"] as const) {
         for (let i = 0; i < 6; i++) {
@@ -379,7 +380,7 @@ describe("mouse side-button navigation (#156)", () => {
     const dispose = installKeybindings();
     try {
       await vi.waitFor(() => expect(nativeHistory.listener).toBeDefined());
-      for (let i = 0; i <= 7; i++) currentRouter().openPageTarget({ name: `History ${i}`, pageKind: "page" });
+      for (let i = 0; i <= 7; i++) currentRouter().openPageTarget(testPageTarget({ name: `History ${i}`, pageKind: "page" }));
       currentRouter().goBack();
       const step = (direction: "back" | "forward", keyboard: boolean) => {
         if (keyboard) {
@@ -423,7 +424,7 @@ describe("mouse side-button navigation (#156)", () => {
     const dispose = installKeybindings();
     try {
       await vi.waitFor(() => expect(nativeHistory.listener).toBeDefined());
-      for (let i = 0; i <= 3; i++) currentRouter().openPageTarget({ name: `Gesture ${i}`, pageKind: "page" });
+      for (let i = 0; i <= 3; i++) currentRouter().openPageTarget(testPageTarget({ name: `Gesture ${i}`, pageKind: "page" }));
       const back = () => { nativeHistory.listener?.({ payload: { direction: "back", target: "main" } }); return currentRouter().route(); };
       const at = (i: number) => ({ kind: "page", name: `Gesture ${i}` });
       fake.dispatchMouse("mousedown", 0, 1);
@@ -474,7 +475,7 @@ describe("mouse side-button navigation (#156)", () => {
     const dispose = installKeybindings();
     try {
       await vi.waitFor(() => expect(nativeHistory.listener).toBeDefined());
-      for (let i = 0; i <= 2; i++) currentRouter().openPageTarget({ name: `Custom UA ${i}`, pageKind: "page" });
+      for (let i = 0; i <= 2; i++) currentRouter().openPageTarget(testPageTarget({ name: `Custom UA ${i}`, pageKind: "page" }));
       fake.dispatchMouse("mousedown", 3, 8);
       fake.dispatchMouse("mouseup", 3);
       fake.dispatchAuxClick(3);
@@ -491,7 +492,7 @@ describe("mouse side-button navigation (#156)", () => {
     const dispose = installKeybindings();
     try {
       await vi.waitFor(() => expect(nativeHistory.listener).toBeDefined());
-      for (let i = 0; i <= 3; i++) currentRouter().openPageTarget({ name: `Gesture ${i}`, pageKind: "page" });
+      for (let i = 0; i <= 3; i++) currentRouter().openPageTarget(testPageTarget({ name: `Gesture ${i}`, pageKind: "page" }));
       const nativeBack = () => nativeHistory.listener?.({ payload: { direction: "back", target: "main" } });
       const release = () => {
         fake.dispatchMouse("mouseup", 3);
@@ -1325,15 +1326,15 @@ describe("g h opens the graph home page (config.edn :default-home)", () => {
     const dispose = installKeybindings();
     resetPaneLayoutToSingle(pageSnapshot("Source"));
     pressGH(fake);
-    currentRouter().openPageTarget({ name: "User Chose This", pageKind: "page" }, { inPlace: true });
+    currentRouter().openPageTarget(testPageTarget({ name: "User Chose This", pageKind: "page" }), { inPlace: true });
     finish(homePage);
     await settle();
     expect(paneRouter("main").route()).toMatchObject({ kind: "page", name: "User Chose This" });
 
     resetPaneLayoutToSingle(pageSnapshot("Source"));
     pressGH(fake);
-    currentRouter().openPageTarget({ name: "Elsewhere", pageKind: "page" }, { inPlace: true });
-    currentRouter().openPageTarget({ name: "Source", pageKind: "page" }, { inPlace: true }); // A→B→A: an equal route, a newer intent
+    currentRouter().openPageTarget(testPageTarget({ name: "Elsewhere", pageKind: "page" }), { inPlace: true });
+    currentRouter().openPageTarget(testPageTarget({ name: "Source", pageKind: "page" }), { inPlace: true }); // A→B→A: an equal route, a newer intent
     finish(homePage);
     await settle();
     expect(paneRouter("main").route()).toMatchObject({ kind: "page", name: "Source" });
@@ -1607,7 +1608,7 @@ describe("open in right sidebar commands (GH #928)", () => {
     paletteCommands().find((c) => c.id === "sidebar/open-current-page")!.run();
     const viaCommand = rightSidebar();
     reset();
-    openPageInSidebar({ name: "Notes", pageKind: "page", path: "pages/Notes.md" }); // the menu's call
+    openPageInSidebar(testPageTarget({ name: "Notes", pageKind: "page", path: "pages/Notes.md" })); // the menu's call
     expect(viaCommand).toEqual(rightSidebar());
     expect(viaCommand).toMatchObject([{ kind: "page", name: "Notes", pageKind: "page", path: "pages/Notes.md" }]);
   });

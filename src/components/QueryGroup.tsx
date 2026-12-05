@@ -4,7 +4,7 @@ import { reservedGroupHeight } from "../reservedGroupHeight";
 import { preserveAboveViewport } from "../scrollContainer";
 import type { RefGroup, PageKind } from "../types";
 import { openPageContextMenu } from "../ui";
-import { pageOpenTarget } from "../routeTypes";
+import { filePage, writtenPage } from "../routeTypes";
 import { linkAuxClick, linkMouseDown, open, whereOf } from "../navigation";
 import { shouldOpenTextContextMenu } from "../contextMenuPolicy";
 import { observeNear, unobserveNear } from "../lazyObserve";
@@ -122,6 +122,7 @@ function MountedQueryGroup(props: QueryGroupProps & { selectionOwner: ReturnType
   const kind = (): PageKind => props.group()?.kind ?? "page";
   const page = () => props.group()?.page ?? "";
   const target = () => ({ name: page(), pageKind: kind(), ...(props.group()?.path ? { path: props.group()!.path } : {}) });
+  const openTarget = () => { const { name, pageKind, path } = target(); return path ? filePage(name, pageKind, path) : writtenPage(name); };
   return (
     <Show when={props.group()}>
       {(g) => (
@@ -132,12 +133,12 @@ function MountedQueryGroup(props: QueryGroupProps & { selectionOwner: ReturnType
             class={props.flat ? "query-crumb" : "query-page"}
             onClick={(e) => {
               e.stopPropagation();
-              open(pageOpenTarget(target()), whereOf(e));
+              open(openTarget(), whereOf(e));
             }}
             onMouseDown={linkMouseDown}
             onAuxClick={(e) => {
               e.stopPropagation();
-              linkAuxClick(e, () => open(pageOpenTarget(target()), "background"));
+              linkAuxClick(e, () => open(openTarget(), "background"));
             }}
             onContextMenu={(e) => {
               if (!shouldOpenTextContextMenu(e.target)) return;

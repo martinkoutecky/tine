@@ -1,3 +1,4 @@
+import { writtenPage } from "../routeTypes";
 import { For, Show, onCleanup, type JSX } from "solid-js";
 import { backend } from "../backend";
 import { setJournalTemplate, graphMeta } from "../graphSession";
@@ -32,7 +33,7 @@ export function JournalTemplateField(): JSX.Element {
       const result = await readOwned(owner, backend().listTemplates(name));
       if (result.kind === "stale") return;
       const template = result.value[0];
-      if (template) { open({ name: template.page, pageKind: "page" }); closeSettings(); }
+      if (template) { open(writtenPage(template.page)); closeSettings(); }
       // The definition left the graph after the list was read: show it missing.
       else void refetch();
     } catch (error) { if (owner()) reportUiFailure("template-read", error); }

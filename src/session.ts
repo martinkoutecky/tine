@@ -2,7 +2,7 @@ import { msg, t, renderEnglish } from "./i18n";
 import { reportUiFailure } from "./uiFailure";
 import { backend } from "./backend";
 import { normalizeFriendlyPageMatchScope, normalizeQueryDisplayDraft } from "./query";
-import { parseBlockPos, type QueryRoute } from "./routeTypes";
+import { decodeSavedPage, parseBlockPos, type QueryRoute } from "./routeTypes";
 import { blockPositionRef } from "./document";
 import { bindingOwner, readOwned, writeOwned, type WriteOwner } from "./owned";
 import { dismissToast, pushToastUnique } from "./toasts";
@@ -203,12 +203,12 @@ function validRoute(r: unknown, seenViewIds: Set<string>): Route | null {
   if (o.block !== undefined && (typeof o.block !== "string" || o.block.length > 4096)) return null;
   const blockPos = parseBlockPos(o.blockPos);
   if (o.blockPos !== undefined && !blockPos) return null;
-  return {
-    kind: "page", name: o.name, pageKind: o.pageKind,
-    ...(o.path ? { path: o.path } : {}),
+  const target = decodeSavedPage({ name: o.name, pageKind: o.pageKind, path: o.path as string | undefined });
+  return target ? {
+    kind: "page", ...target,
     ...(o.block ? { block: o.block } : {}),
     ...(o.block && blockPos ? { blockPos } : {}),
-  };
+  } : null;
 }
 
 /** A saved tab's parent link (GH #704): an index of an EARLIER tab of the same

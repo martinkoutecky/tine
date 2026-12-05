@@ -1,3 +1,4 @@
+import { testPageTarget } from "../tests/pageTarget.test.support";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { type JSX } from "solid-js";
 import { render } from "solid-js/web";
@@ -123,7 +124,7 @@ describe("query results group matches by parent (GH #619 item 1)", () => {
       const crumb = after.root.querySelector(".ref-breadcrumb")!;
       expect(crumb.textContent).not.toContain("**");
       expect(crumb.querySelector(".page-ref")?.textContent).toContain("Work");
-      mainPaneRouter.openPageTarget({ name: "Tasks", pageKind: "page" });
+      mainPaneRouter.openPageTarget(testPageTarget({ name: "Tasks", pageKind: "page" }));
       (crumb.querySelector(".page-ref") as HTMLElement).click();
       expect(current().route()).toMatchObject({ name: "Work", kind: "page" });
       expect(after.root.querySelector('[data-block-id="queue"]')).toBeNull();

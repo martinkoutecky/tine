@@ -1,3 +1,4 @@
+import { filePage, writtenPage } from "../routeTypes";
 import { PageIcon } from "./PageIcon";
 import { t } from "../i18n";
 import { For, Show, createComputed, createMemo, createSignal, type JSX } from "solid-js";
@@ -7,10 +8,10 @@ import { pageIdentityKey } from "../pageIdentity";
 import { localDayKey, parseJournalTitle } from "../journal";
 import { resolveName } from "../nameIndex";
 import { pageIcon } from "../pageIconBatch";
-import { linkAuxClick, linkMouseDown, open, whereOf, type Where } from "../navigation";
+import { linkAuxClick, linkMouseDown, open, whereOf, type PaneRouter, type Where } from "../navigation";
 import { openJournalDay } from "../journalsNavigation";
 import { allPageNames } from "../pages";
-import { allPageNameKeys, entityOpening, isNamespaceName, isNamespacePage, namespaceRow, namespaceTarget, ownerPath } from "../pageIndex";
+import { allPageNameKeys, entityOpening, isNamespaceName, isNamespacePage, namespaceRow, namespaceTarget } from "../pageIndex";
 import { isPublishedExport } from "../publishedBackend";
 import { EmojiText } from "../render/emoji";
 import { PageReferenceLabel } from "../render/PageReferenceLabel";
@@ -22,30 +23,27 @@ import { shouldOpenTextContextMenu } from "../contextMenuPolicy";
 // ancestor namespaces (shown above the title) and a list of direct child pages
 // (shown below the page). Mirrors OG's hierarchy component.
 
-/** Breadcrumb of ancestor namespaces, e.g. for "a/b/c" → a › b (clickable). */
-/** The shared modified-click contract (navigation/index.ts) for a namespace segment:
- *  Shift → right sidebar (GH #63), Ctrl/Cmd or middle → background tab
- *  (GH #283), Alt → other pane (GH #438). `stop` keeps a row's own click
- *  handler from also firing. */
-export function nsLink(name: string, after?: () => void, stop = false, kind: PageKind = "page") {
-  const navigate = (where: Where) => {
-    const row = namespaceRow(name, kind);
-    if (row?.day != null && kind === "journal") {
-      const path = row.target.kind === "existing" ? ownerPath(row.target) : undefined;
-      if (path) open({ name: row.name, pageKind: kind, path }, where);
-      else void openJournalDay(row.day, where);
-    } else open({ name, pageKind: "page" }, where);
-  };
+export function openNamespaceRow(name: string, kind: PageKind | undefined, where: Where, router?: PaneRouter) {
+  const row = kind ? namespaceRow(name, kind) : undefined;
+  if (row?.target.kind === "existing") {
+    open(filePage(row.name, row.is_journal ? "journal" : "page", row.target.id), where, { router });
+  } else if (row?.day != null) {
+    void openJournalDay(row.day, where, router);
+  } else open(writtenPage(name), where, { router });
+}
+
+/** Apply the shared link gestures to a namespace row or written breadcrumb. */
+function nsLink(name: string, after?: () => void, stop = false, kind?: PageKind) {
   return {
     "data-ref": pageIdentityKey(name),
     onMouseDown: linkMouseDown,
     onClick: (e: MouseEvent) => {
       if (stop) e.stopPropagation();
       const where = whereOf(e);
-      navigate(where);
+      openNamespaceRow(name, kind, where);
       if (where === "here") after?.();
     },
-    onAuxClick: (e: MouseEvent) => linkAuxClick(e, () => navigate("background")),
+    onAuxClick: (e: MouseEvent) => linkAuxClick(e, () => openNamespaceRow(name, kind, "background")),
   };
 }
 
@@ -218,7 +216,7 @@ function NsNodeView(props: {
         </Show>
         <span
           class="ns-node-label"
-          {...nsLink(props.node.full, props.onActiveNavigationComplete, false, props.node.kind)}
+          {...nsLink(props.node.full, props.onActiveNavigationComplete, false, props.node.kind ?? "page")}
           onContextMenu={(e) => {
             if (!shouldOpenTextContextMenu(e.target)) return;
             const target = nsNodeTarget(props.node);
@@ -289,7 +287,7 @@ function NsMacroNode(props: { node: NsNode; depth: number }): JSX.Element {
             <PageIcon value={pageIcon(props.node.full)} name={props.node.full} />
           </span>
         </Show>
-        <a class="page-ref" {...nsLink(props.node.full, undefined, true, props.node.kind)}>
+        <a class="page-ref" {...nsLink(props.node.full, undefined, true, props.node.kind ?? "page")}>
           <EmojiText text={props.node.seg} />
         </a>
       </div>
@@ -349,7 +347,7 @@ export function NamespaceMacro(props: { root: string }): JSX.Element {
                   <PageIcon value={iconOf(root.full)!} name={root.full} />
                 </span>
               </Show>
-              <a class="page-ref" {...nsLink(root.full, undefined, true, root.kind)}>
+              <a class="page-ref" {...nsLink(root.full, undefined, true, root.kind ?? "page")}>
                 <EmojiText text={root.full} />
               </a>
             </div>
@@ -437,8 +435,7 @@ export function NamespaceHierarchy(props: { name: string }): JSX.Element {
                       // A prefix opens what its link opens; the last segment is
                       // the row's own page (the page's tree parent, else itself).
                       const target = () => {
-                        if (isPublishedExport()) return { name: full(), kind: "page" as const };
-                        if (i() < segs.length - 1) return { name: full(), kind: "page" as const };
+                        if (isPublishedExport() || i() < segs.length - 1) return { name: full() };
                         const parent = namespaceRow(props.name)?.parent;
                         return parent?.name === full() ? parent : namespaceTarget(full())!;
                       };

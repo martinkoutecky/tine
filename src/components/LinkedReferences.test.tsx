@@ -1,3 +1,4 @@
+import { testPageTarget } from "../tests/pageTarget.test.support";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { createSignal } from "solid-js";
@@ -522,7 +523,7 @@ describe("Linked References page header long-press (GH #207)", () => {
       await tick(); await tick();
       const header = root.querySelector<HTMLButtonElement>(".reference-page")!;
       expect(header.textContent).toBe("Backlink Owner");
-      currentRouter().openPageTarget({ name: "Elsewhere", pageKind: "page" });
+      currentRouter().openPageTarget(testPageTarget({ name: "Elsewhere", pageKind: "page" }));
       vi.useFakeTimers();
       const touch = (type: string) => new PointerEvent(type, {
         bubbles: true, cancelable: true, pointerType: "touch", isPrimary: true, pointerId: 7, clientX: 20, clientY: 30,

@@ -1,3 +1,4 @@
+import { testPageTarget } from "../tests/pageTarget.test.support";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { startEditing } from "../editorController";
 import { current } from "../navigation";
@@ -242,7 +243,7 @@ describe("I-20: a mention jump belongs to the surface the click opened", () => {
     vi.useFakeTimers();
     click();
     vi.advanceTimersByTime(20);
-    current().openPageTarget({ name: "Somewhere else", pageKind: "page" });
+    current().openPageTarget(testPageTarget({ name: "Somewhere else", pageKind: "page" }));
     vi.advanceTimersByTime(500);
     expect(startEditing).not.toHaveBeenCalled();
   });

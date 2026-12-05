@@ -15,7 +15,7 @@ const h = vi.hoisted(() => ({
   lookupFails: false,
   toasts: [] as string[],
   created: [] as PageDto[],
-  opened: [] as string[],
+  opened: [] as { name: string; path?: string }[],
   sidebar: [] as string[],
   getPageWait: null as Promise<void> | null,
   createWait: null as Promise<void> | null,
@@ -51,8 +51,10 @@ vi.mock("./Rendered", () => ({
   },
 }));
 vi.mock("../navigation", () => ({
-  open: (target: { name: string }, where: string) => (where === "sidebar" ? h.sidebar : h.opened).push(target.name),
-  current: () => ({ openPage: (name: string) => { h.opened.push(name); } }),
+  open: (target: { name: string; path?: string }, where: string) => {
+    if (where === "sidebar") h.sidebar.push(target.name);
+    else h.opened.push(target);
+  },
 }));
 vi.mock("../ui", () => ({
   agendaQuery: () => "query (agenda)",
@@ -63,7 +65,12 @@ vi.mock("../guide", () => ({
   guidePageName: (title: string) => `Tine-guide/${title}`,
 }));
 vi.mock("../document", () => ({
-  createPage: async (name: string, dto: PageDto) => { h.created.push(dto); await h.createWait; h.pages.set(name, dto); return null; },
+  createPage: async (name: string, dto: PageDto) => {
+    h.created.push(dto);
+    await h.createWait;
+    h.pages.set(name, dto);
+    return { key: `pages/${name}.md`, rev: null };
+  },
   journalSectionsPage: (name: string, marker: string, blocks: BlockDto[]): PageDto => ({ name, kind: "page", title: name, pre_block: marker, blocks }),
 }));
 vi.mock("../toasts", () => ({ pushToast: (text: string) => h.toasts.push(text) }));
@@ -263,7 +270,7 @@ describe("today's sections (GH #605)", () => {
     release();
     await pending;
     expect(h.created).toHaveLength(1);
-    expect(h.opened).toEqual(["Journal sections"]);
+    expect(h.opened).toEqual([expect.objectContaining({ name: "Journal sections", path: "pages/Journal sections.md" })]);
   });
 
   it("saved query edits refresh the sections without remounting, and deletion restores config", async () => {
@@ -343,7 +350,7 @@ describe("today's sections (GH #605)", () => {
     expect(h.created.map((p) => p.name)).toEqual(["Journal sections 2"]);
     expect(h.created[0].pre_block).toBe("tine.journal-sections:: true");
     expect(h.created[0].blocks.slice(1).map((b) => b.raw)).toEqual(["#+BEGIN_QUERY\n{:query (task NOW)}\n#+END_QUERY", "{{tine-query agenda tql}}"]);
-    expect(h.opened).toEqual(["Journal sections 2"]);
+    expect(h.opened).toEqual([expect.objectContaining({ name: "Journal sections 2", path: "pages/Journal sections 2.md" })]);
   });
 
   it("Customize in an Org graph writes the Org marker and omits a disabled agenda", async () => {

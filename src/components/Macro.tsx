@@ -73,7 +73,7 @@ import { QueryPrintRefusedError } from "../backend";
 import { readLatestOr, readOr } from "../resourceRead";
 import { createAnswerDay } from "../journal";
 import { current as currentRouter, linkAuxClick, linkMouseDown, open, whereOf } from "../navigation";
-import { pageOpenTarget } from "../routeTypes";
+import { filePage, writtenPage } from "../routeTypes";
 import { pushToast, pushToastUnique } from "../toasts";
 import {
   boundedFeature, cellText, withoutHostBlock, PAGES_AND_BLOCKS, RESULT_KINDS_PROPERTY,
@@ -1325,9 +1325,9 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
                                 type="button"
                                 class="query-search-page"
                                 onMouseDown={linkMouseDown}
-                                onClick={(e) => open({ name: hit.page.name, pageKind: hit.page.kind, path: hit.page.path }, whereOf(e))}
+                                onClick={(e) => open(filePage(hit.page.name, hit.page.kind, hit.page.path), whereOf(e))}
                                 onAuxClick={(e) => linkAuxClick(e, () =>
-                                  open({ name: hit.page.name, pageKind: hit.page.kind, path: hit.page.path }, "background"))}
+                                  open(filePage(hit.page.name, hit.page.kind, hit.page.path), "background"))}
                               >
                                 <span class="switcher-kind">{hit.page.kind}</span>
                                 <span>{hit.display_text}</span>
@@ -1346,8 +1346,8 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
                                 }}
                                 onAuxClick={(e) => linkAuxClick(e, () => {
                                   const bh = blockHit();
-                                  const page = { name: bh.page, pageKind: bh.kind, path: bh.path };
-                                  open(bh.block.page_preamble ? pageOpenTarget(page) : { ...page, block: blockDtoExternalId(bh.block) }, "background");
+                                  const page = bh.path ? filePage(bh.page, bh.kind, bh.path) : writtenPage(bh.page);
+                                  open(bh.block.page_preamble ? page : { ...page, block: blockDtoExternalId(bh.block) }, "background");
                                 })}
                               >
                                 <QueryResultTask row={{ id: blockHit().block.id, page: blockHit().page, kind: blockHit().kind,

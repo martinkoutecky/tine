@@ -1,3 +1,4 @@
+import { writtenPage } from "./routeTypes";
 import { msg } from "./i18n";
 // GH #274: open the link at the caret without reaching for the mouse.
 //
@@ -100,6 +101,6 @@ function dispatch(link: NearestLink, where: "here" | "sidebar"): boolean {
   }
   // Page and tag are the same destination; OG strips the `#` and routes both
   // through the page name.
-  open({ name: link.value, pageKind: "page" }, where);
+  open(writtenPage(link.value), where);
   return true;
 }

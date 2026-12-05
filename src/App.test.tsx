@@ -1,4 +1,5 @@
 import type { PageDto, PageRead } from "./types";
+import { testPageTarget } from "./tests/pageTarget.test.support";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import * as tauriCore from "@tauri-apps/api/core";
 import { setToasts, toasts } from "./toasts";
@@ -85,7 +86,7 @@ it("ends a routed page blank selection when keyboard focus moves to the sidebar"
   try {
     await vi.waitFor(() => expect(firstLoadDone()).toBe(true));
     paneRouter("main").replaceActiveRoute({ kind: "page", name: body.name, pageKind: "page" });
-    openPageInSidebar(sidebar.name, sidebar.kind, sidebar.id);
+    openPageInSidebar(testPageTarget({ name: sidebar.name, pageKind: sidebar.kind, path: sidebar.id }));
     const find = (selector: string) => vi.waitFor(() => {
       const element = host.querySelector<HTMLElement>(selector);
       expect(element).not.toBeNull();

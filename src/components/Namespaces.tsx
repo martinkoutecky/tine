@@ -1,6 +1,6 @@
 import { For, Show, createMemo, createSignal, onCleanup, onMount, type JSX } from "solid-js";
 import { t } from "../i18n";
-import { type PaneRouter, linkAuxClick, linkMouseDown, open as openAt, whereOf } from "../navigation";
+import { type PaneRouter, linkAuxClick, linkMouseDown, whereOf } from "../navigation";
 import { allPageNames, allPages } from "../pages";
 import { installPageIndex } from "../pageIndex";
 import { openPageContextMenu } from "../ui";
@@ -8,7 +8,7 @@ import { pageIcon } from "../pageIconBatch";
 import { PageIcon } from "./PageIcon";
 import { ReferenceDisclosure } from "./ReferenceDisclosure";
 import { newResizeObserver } from "../windowRealm";
-import { namespaceTreeFor, nsNodeTarget } from "./Namespace";
+import { namespaceTreeFor, nsNodeTarget, openNamespaceRow } from "./Namespace";
 import { visibleRange } from "../allPagesList";
 import {
   allExpanded,
@@ -71,9 +71,6 @@ export function Namespaces(props: { router: PaneRouter }): JSX.Element {
     if (!next.delete(full)) next.add(full);
     setExpanded(next);
   };
-
-  const openRow = (name: string, event: MouseEvent) =>
-    openAt({ name, pageKind: "page" }, whereOf(event), { router: props.router });
 
   return (
     <div class="all-pages ns-view">
@@ -148,8 +145,8 @@ export function Namespaces(props: { router: PaneRouter }): JSX.Element {
                           type="button"
                           class="all-pages-open ns-view-open"
                           title={name()}
-                          onClick={(event) => openRow(target().name, event)}
-                          onAuxClick={(event) => linkAuxClick(event, () => openAt({ name: target().name, pageKind: "page" }, "background"))}
+                          onClick={(event) => openNamespaceRow(name(), entry().node.kind ?? "page", whereOf(event), props.router)}
+                          onAuxClick={(event) => linkAuxClick(event, () => openNamespaceRow(name(), entry().node.kind ?? "page", "background", props.router))}
                         >
                           <Show when={pageIcon(name())}>{(icon) => <span class="all-pages-icon"><PageIcon value={icon()} name={name()} /> </span>}</Show>
                           <Show when={filtering() && pathPrefix(entry())}>

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { testPageTarget } from "./tests/pageTarget.test.support";
 import { msg, renderEnglish } from "./i18n";
 import { readFileSync } from "node:fs";
 import { mainPaneRouter } from "./navigation/router";
@@ -155,7 +156,7 @@ beforeEach(async () => {
     target: { kind: "existing", id: `journals/${day()}.md`, others: [] },
   }] });
   await refreshPageIndex();
-  mainPaneRouter.openPageTarget({ name: "Other", pageKind: "page" });
+  mainPaneRouter.openPageTarget(testPageTarget({ name: "Other", pageKind: "page" }));
 });
 
 afterEach(() => { resetStore(); resetPageIndex(); setGraphMeta(null); setToasts([]); delete backend().tineLinks; vi.restoreAllMocks(); });

@@ -1,3 +1,4 @@
+import { testPageTarget } from "../tests/pageTarget.test.support";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import type { JSX } from "solid-js";
@@ -18,7 +19,7 @@ afterEach(() => {
   closeContextMenu();
   vi.useRealTimers();
   resetStore();
-  current().openPageTarget({ name: "journals-marker-target", pageKind: "page" });
+  current().openPageTarget(testPageTarget({ name: "journals-marker-target", pageKind: "page" }));
   document.body.innerHTML = "";
 });
 
@@ -91,7 +92,7 @@ describe("page-ref long-press gesture (GH #231)", () => {
     vi.useFakeTimers();
     const { anchor, dispose } = mountRef();
     try {
-      current().openPageTarget({ name: "Before", pageKind: "page" });
+      current().openPageTarget(testPageTarget({ name: "Before", pageKind: "page" }));
       anchor().dispatchEvent(touch("pointerdown", 41, 62));
       anchor().dispatchEvent(touch("pointerup", 41, 62));
       vi.advanceTimersByTime(2 * LONG_PRESS_DELAY);
@@ -110,7 +111,7 @@ describe("page-ref long-press gesture (GH #231)", () => {
     vi.useFakeTimers();
     const { anchor, dispose } = mountRef();
     try {
-      current().openPageTarget({ name: "Before", pageKind: "page" });
+      current().openPageTarget(testPageTarget({ name: "Before", pageKind: "page" }));
       anchor().dispatchEvent(touch("pointerdown", 41, 62));
       anchor().dispatchEvent(touch("pointermove", 71, 62)); // 30px right: scroll intent
       vi.advanceTimersByTime(2 * LONG_PRESS_DELAY);

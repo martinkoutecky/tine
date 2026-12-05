@@ -36,8 +36,8 @@ import { EmojiText } from "./emoji";
 import { renderRawHtml, renderSanitizedHtml } from "./rawHtml";
 export { renderRawHtml, renderSanitizedHtml } from "./rawHtml";
 import { ownerPath, resolvedTarget } from "../pageIndex";
-import { namedTarget, resolveName } from "../nameIndex";
-import type { NamedPageTarget } from "../routeTypes";
+import type { PageKind } from "../types";
+import { filePage, namedTarget, writtenPage, type NamedPageTarget } from "../routeTypes";
 import { pageIdentityKey } from "../pageIdentity";
 import { pageIcon } from "../pageIconBatch";
 import { PageIcon } from "../components/PageIcon";
@@ -281,7 +281,7 @@ const PEEK_BLOCK_CAP = 50;
 
 // A `[[page]]` / `#tag` anchor — shared by page_ref links, bare refs, and #tags.
 // `file`: carry the physical claimant path for the alias group's Related pages row (R13-C4).
-export function PageRef(props: { name: string; alias?: JSX.Element; tag?: boolean; blockId?: string; spanAttrs?: SpanDomAttrs; file?: boolean; day?: number }): JSX.Element {
+export function PageRef(props: { name: string; alias?: JSX.Element; tag?: boolean; blockId?: string; spanAttrs?: SpanDomAttrs; file?: boolean; exact?: { path: string; kind: PageKind }; day?: number }): JSX.Element {
   const pane = useContext(PaneContext);
   const insidePeek = useContext(PeekContext);
   let anchorEl: HTMLAnchorElement | undefined;
@@ -294,8 +294,10 @@ export function PageRef(props: { name: string; alias?: JSX.Element; tag?: boolea
   const icon = () => (isGuidePageName(targetName()) ? null : pageIcon(targetName()));
   const target = (): NamedPageTarget => {
     const name = targetName();
-    if (isGuidePageName(name)) return { name, pageKind: "page" };
-    if (props.file) return { name, pageKind: "page", path: ownerPath(resolvedTarget(name)) };
+    if (props.exact) return filePage(props.name, props.exact.kind, props.exact.path);
+    if (isGuidePageName(name)) return writtenPage(name);
+    const path = props.file && ownerPath(resolvedTarget(name));
+    if (path) return filePage(name, "page", path);
     return namedTarget(name);
   };
   // Deliberate Martin-approved OG divergence (master fd1fd6e1c): a missing page
@@ -304,9 +306,8 @@ export function PageRef(props: { name: string; alias?: JSX.Element; tag?: boolea
   // normal graph. I-12/I-25: existence comes from the page index only.
   const missing = () => {
     const name = targetName();
-    if (props.day !== undefined || props.tag || isGuidePageName(name)) return false;
-    const answer = resolveName(name);
-    return answer.kind === "absent" || (answer.kind === "unknown" && resolvedTarget(name)?.kind === "absent");
+    if (props.exact || props.day !== undefined || props.tag || isGuidePageName(name)) return false;
+    return resolvedTarget(name)?.kind === "absent";
   };
   const follow = (e: MouseEvent) => {
     if (longPress.consumeClick(e)) {

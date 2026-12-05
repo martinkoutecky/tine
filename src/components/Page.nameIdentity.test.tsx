@@ -160,17 +160,17 @@ it("reads the canonical file when the name has no loaded slot", async () => {
 });
 
 it("does not repeatedly read distinct sidebar targets sharing one name slot", async () => {
-  const { twin, namedRead, pathRead } = await fixture("notes", "journal", "journals/notes.md", "pages/notes.md");
+  const { canonical, twin, namedRead, pathRead } = await fixture("notes", "journal", "journals/notes.md", "pages/notes.md");
   const ordinary = { kind: "page", name: "notes", pageKind: "page", path: twin.id } as const;
-  const journal = { kind: "page", name: "notes", pageKind: "journal" } as const;
+  const journal = { kind: "page", name: "notes", pageKind: "journal", path: canonical.id } as const;
   // Hold a third read so a broken implementation cannot keep the test busy.
-  pathRead.mockResolvedValueOnce(twin).mockResolvedValueOnce(twin).mockImplementation(() => new Promise(() => {}));
+  pathRead.mockResolvedValueOnce(twin).mockResolvedValueOnce(canonical).mockImplementation(() => new Promise(() => {}));
   applySidebarSession({ right: true, items: [ordinary] });
   const sidebar = mount(() => <RightSidebar />);
   await vi.waitFor(() => expect(sidebar.textContent).toContain("Twin body"));
   applySidebarSession({ right: true, items: [journal, ordinary] });
   await vi.waitFor(() => expect(sidebar.textContent).toContain("Canonical body"));
   await Promise.resolve();
-  expect(pathRead).toHaveBeenCalledOnce();
-  expect(namedRead).toHaveBeenCalledOnce();
+  expect(pathRead.mock.calls.map(([path]) => path)).toEqual([twin.id, canonical.id]);
+  expect(namedRead).not.toHaveBeenCalled();
 });

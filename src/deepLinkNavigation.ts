@@ -1,3 +1,4 @@
+import { filePage } from "./routeTypes";
 import { msg } from "./i18n";
 /** External navigation over the existing backend, graph-switch and pane route
  * doors. Scans only on explicit opening and never writes; Copy link (which may
@@ -99,7 +100,7 @@ export async function openTineLink(delivery: LinkDelivery, alive: () => boolean 
       const found = blocks.value[0];
       if (!found || found.page !== page.name) throw new Error("The Tine link block moved or no longer exists; open the link again");
     }
-    const destination = { name: page.name, pageKind: page.kind, path: page.id };
+    const destination = filePage(page.name, page.kind, page.id);
     open(target.block ? { ...destination, block: target.block } : destination, "tab");
   } catch (error) {
     if (alive()) pushToast(msg("deep-link-navigation-couldn-t-open-tine-link", { error: String(error) }), "error");
@@ -125,7 +126,7 @@ async function openAppRoute(app: AppRoute, current: () => boolean): Promise<void
       : answer.kind === "unknown" ? await readOwned(owner, backend().getPage(app.page, "page")) : null;
     if (read?.kind === "stale") return;
     if (!read?.value?.id || read.value.proposed) throw new Error(`the page "${app.page}" doesn't exist in the open graph`);
-    open({ name: read.value.name, pageKind: read.value.kind, path: read.value.id }, "tab", { router });
+    open(filePage(read.value.name, read.value.kind, read.value.id), "tab", { router });
     return;
   }
   const selected = await openJournalDay(localDayKey(), "here", router, undefined, owner);

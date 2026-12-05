@@ -20,7 +20,7 @@ import { isConflicted, pageInstanceGeneration, pageReadOnly } from "../document"
 import { graphMeta, setJournalTemplate } from "../graphSession";
 import { isGuidePageName } from "../guide";
 import { pageTargetMatchesLoaded, current as currentRouter, open, removePageTargetAcrossPanes } from "../navigation";
-import { pageOpenTarget, type PageLocation } from "../routeTypes";
+import { filePage, writtenPage, type PageLocation } from "../routeTypes";
 import "../graph"; // installs the document rename's navigation refresh handler
 import { backend } from "../backend";
 import { setPageProperty } from "../document";
@@ -810,6 +810,7 @@ function PageMenu(props: {
   const openedPath = openedPage?.id;
   const path = props.path;
   const target = (): PageLocation => ({ name: props.name, pageKind: props.pageKind, ...(path ? { path } : {}) });
+  const openTarget = () => path ? filePage(props.name, props.pageKind, path) : writtenPage(props.name);
   const named = createNamedResolution(() => path ? undefined : target());
   const namedPath = () => {
     const answer = named();
@@ -927,9 +928,9 @@ function PageMenu(props: {
       .catch(error => { if (owner()) pushToast(msg("delete-failed", { reason: String(error) }), "error"); });
   };
   const items: MenuAction[] = [
-    { id: "open", label: msg("context-menu-ui-open"), run: () => open(pageOpenTarget(target())) },
-    { id: "open-sidebar", label: msg("context-menu-ui-open-in-sidebar"), run: () => open(pageOpenTarget(target()), "sidebar") },
-    { id: "open-new-tab", label: msg("context-menu-ui-open-in-new-tab"), run: () => { open(pageOpenTarget(target()), "background"); pushToast(msg("links-opened-in-new-tab")); } },
+    { id: "open", label: msg("context-menu-ui-open"), run: () => open(openTarget()) },
+    { id: "open-sidebar", label: msg("context-menu-ui-open-in-sidebar"), run: () => open(openTarget(), "sidebar") },
+    { id: "open-new-tab", label: msg("context-menu-ui-open-in-new-tab"), run: () => { open(openTarget(), "background"); pushToast(msg("links-opened-in-new-tab")); } },
     ...(workspaceWindowsSupported() ? [{ id: "open-new-window", label: msg("context-menu-ui-open-in-new-window"), run: () => void openRouteInNewWindow({ ...target(), kind: "page" }) }] : []),
     { id: "favorite-toggle", label: fav() ? msg("context-menu-ui-remove-from-favorites") : msg("context-menu-ui-add-to-favorites"), run: () => toggleFavorite(props.name, props.pageKind) },
     ...(isFavoritesPage(props.name) && favoritesPageShown() ? [{ id: "favorites-write-config", label: msg("command-favorites-write-to-config"), run: () => void writeFavoritesToConfig() }] : []),
@@ -1119,7 +1120,7 @@ function RenamePage(props: {
     if (!next || next === from) return;
     const finished = (merged: boolean) => {
       if (!current()) return;
-      open({ name: next, pageKind: "page" });
+      open(writtenPage(next));
       pushToast(msg("context-menu-rename-success", { outcome: merged ? "merged" : "renamed", next }), "success");
     };
     try {
@@ -1127,7 +1128,7 @@ function RenamePage(props: {
       const renamed = await renameOrMergePage(from, next, target, (refreshed) => { current = ownedWhen(refreshed, live); }, (done) => finished(done === "merged"));
       if (renamed === "cancelled") return;
       if (typeof renamed === "object" && "moved" in renamed) {
-        if (current()) open({ name: renamed.moved, pageKind: renamed.kind, path: renamed.path }, "here", { router });
+        if (current()) open(filePage(renamed.moved, renamed.kind, renamed.path), "here", { router });
         return;
       }
       const message = renameOutcomeMessage(renamed, from, next);

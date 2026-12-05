@@ -1,6 +1,7 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { InPageFind } from "./components/InPageFind";
+import { testPageTarget } from "./tests/pageTarget.test.support";
 import {
   clearInPageFindRenderedTextCacheForTests,
   closeInPageFind,
@@ -114,7 +115,7 @@ describe("in-page find DOM scoping", () => {
     restorePaneLayout({ kind: "split", dir: "row", ratio: 0.5, children: [
       { kind: "pane", paneId: "main" }, { kind: "pane", paneId: "pane-2" } ] },
       new Map([["main", pageSnapshot("Main")], ["pane-2", pageSnapshot("Split")]]), "pane-2");
-    openPageInSidebar("Side", "page");
+    openPageInSidebar(testPageTarget({ name: "Side", pageKind: "page" }));
     const sidebar = `sidebar:${sidebarItemKey(rightSidebar()[0])}`;
     document.body.innerHTML = `<div data-pane-id="main"><div class="ls-block" data-block-id="Main"><div class="block-content">needle</div></div></div>
       <div data-pane-id="pane-2"><div class="ls-block" data-block-id="Split"><div class="block-content">needle</div></div></div>

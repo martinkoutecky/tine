@@ -1,3 +1,4 @@
+import { testPageTarget } from "../tests/pageTarget.test.support";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 // The keymap reads the platform once, when it loads: be a Mac from the start.
@@ -49,9 +50,9 @@ const optionRight = { key: "ArrowRight", code: "ArrowRight", altKey: true };
 
 /** History on both sides of "Mac keys", so Back and Forward each have somewhere to go. */
 function visitPages() {
-  current().openPageTarget({ name: "Earlier page", pageKind: "page" });
-  current().openPageTarget({ name: "Mac keys", pageKind: "page" });
-  current().openPageTarget({ name: "Later page", pageKind: "page" });
+  current().openPageTarget(testPageTarget({ name: "Earlier page", pageKind: "page" }));
+  current().openPageTarget(testPageTarget({ name: "Mac keys", pageKind: "page" }));
+  current().openPageTarget(testPageTarget({ name: "Later page", pageKind: "page" }));
   current().goBack();
 }
 

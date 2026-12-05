@@ -1,8 +1,7 @@
 import type { PaneRouter, open } from "./navigation";
 import type { Route } from "./routeTypes";
 import type { Backend } from "./backend";
-import type { linkTarget } from "./pageIndex";
-import { ownerPath } from "./inventoryRows";
+import { backend } from "./backend";
 
 export type PublishedPermalinkTarget =
   | { kind: "page"; page: string }
@@ -68,8 +67,7 @@ export type OpenPublishedPermalinkResult =
 export async function openPublishedPermalink(
   hash: string,
   router: PaneRouter,
-  reads: Pick<Backend, "resolvePage" | "resolveBlock">,
-  pageLink: typeof linkTarget,
+  reads: Pick<Backend, "resolveBlock">,
   go: typeof open,
   current: () => boolean,
 ): Promise<OpenPublishedPermalinkResult> {
@@ -83,27 +81,33 @@ export async function openPublishedPermalink(
     if (!group) return { status: "missing" };
     go({ name: group.page, pageKind: group.kind, path: group.path, block: target.block }, "here", { router, show: "in-page" });
   } else {
-    const link = pageLink(target.page);
-    const path = ownerPath(await reads.resolvePage(link.name, link.kind));
+    const [{ publishedName }, { filePage }] = await Promise.all([import("./nameIndex"), import("./routeTypes")]);
+    const answer = await publishedName(target.page);
     if (!current()) return { status: "ignored" };
-    if (!path) return { status: "missing" };
-    go({ name: link.name, pageKind: link.kind, path }, "here", { router });
+    const file = answer.kind === "existing" || answer.kind === "alias" ? answer.destination : null;
+    if (!file) return { status: "missing" };
+    go(filePage(file.title, file.kind, file.path), "here", { router });
   }
   return { status: "opened", target, route: router.route() };
 }
 
 /** `undefined` means the workspace is ambiguous and the existing address must
  *  stay untouched. `null` means it is unambiguous but is not showing a page. */
-export function publishedPermalinkForWorkspace(
+export async function publishedPermalinkForWorkspace(
   paneCount: number,
   tabCount: number,
   route: Route,
   revealedBlock?: string,
-): PublishedPermalinkTarget | null | undefined {
+  reads: Pick<Backend, "publishedJournalSpelling"> = backend(),
+): Promise<PublishedPermalinkTarget | null | undefined> {
   if (paneCount !== 1 || tabCount !== 1) return undefined;
   if (route.kind !== "page") return null;
   const block = route.block ?? revealedBlock;
-  return block ? { kind: "block", block } : { kind: "page", page: route.name };
+  if (block) return { kind: "block", block };
+  const daySpelling = route.pageKind === "journal" && route.path
+    ? await reads.publishedJournalSpelling?.(route.path)
+    : undefined;
+  return { kind: "page", page: daySpelling ?? route.name };
 }
 
 /** Replace the displayed fragment without adding a browser-history entry. */

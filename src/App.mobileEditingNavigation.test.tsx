@@ -1,3 +1,4 @@
+import { testPageTarget } from "./tests/pageTarget.test.support";
 import { maybeEditorIn } from "./tests/editorDriver";
 import { afterEach, beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 import { render } from "solid-js/web";
@@ -98,7 +99,7 @@ async function openTine(bottom: boolean) {
   // rendering the unrelated journal feed is not a toolbar prerequisite.
   await until(host, () => firstLoadDone() ? true : null);
   resetMobileNavigationAtBottomForTests(bottom);
-  mainPaneRouter.openPageTarget({ name: "Tine", pageKind: "page" });
+  mainPaneRouter.openPageTarget(testPageTarget({ name: "Tine", pageKind: "page" }));
   expect(current().route()).toMatchObject({ kind: "page", name: "Tine" });
   const id = await until(host, () => {
     const first = pageByName("Tine")?.roots[0];

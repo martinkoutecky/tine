@@ -7,7 +7,7 @@ import { DialogActions } from "./DialogActions";
 // the draft. Copying is read-only and never acknowledges a save.
 import { For, Show, createSignal, onCleanup, onMount, type JSX } from "solid-js";
 import { flushAll, unsavedDrafts } from "../document";
-import { pageOpenTarget } from "../routeTypes";
+import { filePage, writtenPage } from "../routeTypes";
 import { mainPaneRouter, open } from "../navigation";
 import { writeClipboardText } from "../clipboard";
 import { closeUnsavedRecovery, unsavedRecoveryOpen } from "../unsavedRecovery";
@@ -91,7 +91,7 @@ function RecoveryPanel(): JSX.Element {
         <button class="settings-btn" type="button" onClick={() => {
           const kind = entry.page?.kind ?? "page";
           closeUnsavedRecovery();
-          open(pageOpenTarget({ name: entry.name, pageKind: kind, path: entry.path ?? undefined }), "here", { router: mainPaneRouter, inPlace: true });
+          open(entry.path ? filePage(entry.name, kind, entry.path) : writtenPage(entry.name), "here", { router: mainPaneRouter, inPlace: true });
         }}>{entry.state === "Conflict" ? t("unsaved-recovery-open-page-to-resolve-the-conflict") : t("unsaved-recovery-open-page")}</button>
         <Show when={entry.page} fallback={<p>{t("unsaved-recovery-no-page-draft-is-available-in-this-window")}</p>}>
           {(page) => <RecoveryDraft page={page()} />}

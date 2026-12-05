@@ -4,7 +4,7 @@ import { For, Match, Switch, type JSX } from "solid-js";
 import { openPageContextMenu } from "../ui";
 import { shouldOpenTextContextMenu } from "../contextMenuPolicy";
 import { InlineText } from "../render/inline";
-import { pageOpenTarget } from "../routeTypes";
+import { filePage, writtenPage } from "../routeTypes";
 import { linkAuxClick, linkMouseDown, open, whereOf } from "../navigation";
 import { cellText, type Row } from "./queryMacroSupport";
 
@@ -47,12 +47,12 @@ export function QueryLegacyTable(props: {
                       class="qt-page"
                       onClick={(e) => {
                         e.stopPropagation();
-                        open(pageOpenTarget({ name: r.page, pageKind: r.kind, path: r.path }), whereOf(e));
+                        open(r.path ? filePage(r.page, r.kind, r.path) : writtenPage(r.page), whereOf(e));
                       }}
                       onMouseDown={linkMouseDown}
                       onAuxClick={(e) => {
                         e.stopPropagation();
-                        linkAuxClick(e, () => open(pageOpenTarget({ name: r.page, pageKind: r.kind, path: r.path }), "background"));
+                        linkAuxClick(e, () => open(r.path ? filePage(r.page, r.kind, r.path) : writtenPage(r.page), "background"));
                       }}
                       onContextMenu={(e) => {
                         if (!shouldOpenTextContextMenu(e.target)) return;

@@ -105,6 +105,13 @@ impl BrowserGraph {
         wire(inventory::resolve_name(&self.view, name))
     }
 
+    pub fn journal_spelling_json(&self, path: &str) -> Result<String, JsValue> {
+        let day = self.view.resolve_target(tine_names::Request::File(&PageId::from(path)))
+            .and_then(|target| target.identity().day());
+        wire(day.map(|day| self.view.config().config.journal_format()
+            .identifying_spelling(tine_config::date::JournalDate::from_ordinal(day))))
+    }
+
     pub fn page_alias_group_json(&self, name: &str) -> Result<String, JsValue> {
         wire(inventory::alias_group_wire(&self.view, name))
     }

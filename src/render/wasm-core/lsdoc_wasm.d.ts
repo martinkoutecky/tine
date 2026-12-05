@@ -48,6 +48,7 @@ export class BrowserGraph {
     graph_meta_json(): string;
     journal_content_days_json(): string;
     journal_feed_page_json(limit: number, before_day: bigint | null | undefined, wait_for_references: boolean, through_day?: bigint | null): string;
+    journal_spelling_json(path: string): string;
     /**
      * The desktop `list_template_names` answer.
      */
@@ -584,6 +585,7 @@ export interface InitOutput {
     readonly browsergraph_graph_meta_json: (a: number) => [number, number, number, number];
     readonly browsergraph_journal_content_days_json: (a: number) => [number, number, number, number];
     readonly browsergraph_journal_feed_page_json: (a: number, b: number, c: number, d: bigint, e: number, f: number, g: bigint) => [number, number, number, number];
+    readonly browsergraph_journal_spelling_json: (a: number, b: number, c: number) => [number, number, number, number];
     readonly browsergraph_list_template_names_json: (a: number) => [number, number, number, number];
     readonly browsergraph_list_templates_json: (a: number, b: number, c: number) => [number, number, number, number];
     readonly browsergraph_name_snapshot_json: (a: number, b: bigint) => [number, number, number, number];

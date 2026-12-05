@@ -1,3 +1,4 @@
+import { writtenPage } from "./routeTypes";
 import { msg } from "./i18n";
 import { backend } from "./backend";
 import { bindingOwner, graphOwner, readOwned, writeOwned, type Owner, type WriteOwner } from "./owned";
@@ -88,7 +89,7 @@ export async function openGuide(title = GUIDE_INDEX_TITLE, block?: string): Prom
   try {
     await ensureGuidePagesLoaded(true);
     if (!owner()) return;
-    const destination = { name: guidePageName(title), pageKind: "page" as const };
+    const destination = writtenPage(guidePageName(title));
     open(block ? { ...destination, block } : destination, "tab");
   } catch (e) {
     if (graphWhenAsked()) pushToast(msg("guide-couldn-t-open-the-guide", { error: String(e) }), "error");
@@ -115,7 +116,7 @@ export async function copyGuideIntoGraph(pageName: string): Promise<void> {
       msg("guide-copy-result", { created: result.created ? 1 : 0 }),
       "success"
     );
-    if (surface()) open({ name: result.name, pageKind: "page" });
+    if (surface()) open(writtenPage(result.name));
   } catch (e) {
     pushToast(msg("guide-couldn-t-copy-the-guide-into-your-graph", { error: String(e) }), "error");
   }

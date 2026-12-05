@@ -4,6 +4,7 @@
 // host's ordinary save. UI-INPAGE-FIND-REPLACE-208.
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { initParser } from "./render/parse";
+import { testPageTarget } from "./tests/pageTarget.test.support";
 import { backend, type GraphChange } from "./backend";
 import { applyGraphChange, ensurePageLoaded, flushPage, isConflicted, pageByName, resetStore, undo } from "./document";
 import { doc } from "./document/model";
@@ -109,7 +110,7 @@ describe("replace through the find panel's state", () => {
   it("replace all edits only the find pane's page, as one undo step", () => {
     ensurePageLoaded(pageDto("Notes", [block("foo one", [block("two foo foo")]), block("nothing")]));
     ensurePageLoaded(pageDto("Side", [block("foo in the sidebar")]));
-    openPageInSidebar("Side", "page");
+    openPageInSidebar(testPageTarget({ name: "Side", pageKind: "page" }));
     findOn("Notes", "foo");
     expect(replaceAllInPageFindMatches("bar")).toEqual({ replaced: 3, skipped: 0 });
     expect(raws("Notes")).toEqual(["bar one", "two bar bar", "nothing"]);

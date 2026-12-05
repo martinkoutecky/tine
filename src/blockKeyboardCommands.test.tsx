@@ -1,3 +1,4 @@
+import { testPageTarget } from "./tests/pageTarget.test.support";
 import { maybeEditorIn } from "./tests/editorDriver";
 // R2 lane B1: keyboard block commands (GH #576, #448, #379, #634, #525, #633,
 // #513). Each assertion is the user outcome (clipboard text, tree shape, search
@@ -322,7 +323,7 @@ describe("collapse / expand one level (GH #525)", () => {
   it("GH #696: page scope advances past open roots and stops when everything is expanded", () => {
     loadSingle({ name: "P", kind: "page", title: "P", format: "md", pre_block: null,
       blocks: [block(A, "Parent", [block(C1, "Child", [block(G1, "Leaf")], true)]), block(B, "Leaf")] });
-    current().openPageTarget({ name: "P", pageKind: "page" });
+    current().openPageTarget(testPageTarget({ name: "P", pageKind: "page" }));
     run("editor/expand-children");
     expect(doc.byId[C1].collapsed).toBe(false);
     run("editor/expand-children");
@@ -367,7 +368,7 @@ describe("collapse / expand one level (GH #525)", () => {
 
   it("with nothing selected, works on the page's top-level blocks", () => {
     loadTree();
-    current().openPageTarget({ name: "P", pageKind: "page" });
+    current().openPageTarget(testPageTarget({ name: "P", pageKind: "page" }));
     run("editor/collapse-children");
     expect(doc.byId[A].collapsed).toBe(true);
     expect(doc.byId[B].collapsed).toBe(false); // B has no children: nothing to fold
@@ -609,7 +610,7 @@ describe("Remove author (GH #918)", () => {
     loadSingle({ name: "P", kind: "page", title: "P", format: "md", pre_block: null,
       blocks: [authorBlock(A, raw(A), [authorBlock(C1, raw(C1), [authorBlock(G1, raw(G1))]), block(C2, "Unauthored\nkeep:: child")], true),
         { ...block(B, "Outside\ntine.author:: Other"), properties: [["tine.author", "Other"]] }] });
-    current().openPageTarget({ name: "P", pageKind: "page" });
+    current().openPageTarget(testPageTarget({ name: "P", pageKind: "page" }));
     selectBlock(A);
     const dispose = installKeybindings({ "editor/remove-author": "alt+shift+u" });
     try {

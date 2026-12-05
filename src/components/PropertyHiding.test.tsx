@@ -1,3 +1,4 @@
+import { testPageTarget } from "../tests/pageTarget.test.support";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { initParser } from "../render/parse";
@@ -69,7 +70,7 @@ it("filters a real page's pre-block using its own surface and graph config", asy
   const host = document.createElement("div");
   document.body.append(host);
   vi.spyOn(backend(), "getPage").mockResolvedValue(dto as PageRead);
-  mainPaneRouter.openPageTarget({ name: "Properties", pageKind: "page" }, { inPlace: true });
+  mainPaneRouter.openPageTarget(testPageTarget({ name: "Properties", pageKind: "page" }), { inPlace: true });
   const dispose = render(() => <PageView />, host);
   try {
     await new Promise(resolve => setTimeout(resolve, 0));

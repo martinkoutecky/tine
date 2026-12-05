@@ -1,3 +1,4 @@
+import { testPageTarget } from "../tests/pageTarget.test.support";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../backend";
@@ -23,8 +24,8 @@ vi.mock("../viewportClass", async (importOriginal) => ({
 it("GH #926: the named close icon shares the graph picker row and first-level rows share a casing class", () => {
   setFavorites([{ name: "Tine", kind: "page" }]);
   setRecentPages([{ name: "Tine", kind: "page" }]);
-  mainPaneRouter.openPageTarget({ name: "Project", pageKind: "page" }, { inPlace: false });
-  open({ name: "Second project", pageKind: "page" }, "background");
+  mainPaneRouter.openPageTarget(testPageTarget({ name: "Project", pageKind: "page" }), { inPlace: false });
+  open(testPageTarget({ name: "Second project", pageKind: "page" }), "background");
   const close = vi.fn();
   const host = document.body.appendChild(document.createElement("div"));
   const dispose = render(() => <Sidebar onClose={close} />, host);
@@ -46,7 +47,7 @@ it("GH #926: the named close icon shares the graph picker row and first-level ro
 
 it("GH #740: Shift-click the top-left Journals entry keeps the main page and opens today in the right sidebar", async () => {
   vi.spyOn(backend(), "journalDay").mockResolvedValue(journalSelection(localDayKey(), true));
-  mainPaneRouter.openPageTarget({ name: "Project", pageKind: "page" }, { inPlace: true });
+  mainPaneRouter.openPageTarget(testPageTarget({ name: "Project", pageKind: "page" }), { inPlace: true });
   const before = currentRouter().route();
   const completed = vi.fn();
   const root = document.body.appendChild(document.createElement("div"));
@@ -63,7 +64,7 @@ it("GH #740: Shift-click the top-left Journals entry keeps the main page and ope
     expect(currentRouter().route()).toMatchObject({ kind: "journals" });
     expect(completed).toHaveBeenCalledOnce();
 
-    mainPaneRouter.openPageTarget({ name: "Project", pageKind: "page" }, { inPlace: true });
+    mainPaneRouter.openPageTarget(testPageTarget({ name: "Project", pageKind: "page" }), { inPlace: true });
     expect(runGlobalCommand("go/journals")).toBe(true);
     expect(currentRouter().route()).toMatchObject({ kind: "journals" });
   } finally { dispose(); }

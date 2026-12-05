@@ -1,3 +1,4 @@
+import { testPageTarget } from "../tests/pageTarget.test.support";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { AstBody } from "./body";
@@ -23,7 +24,7 @@ function pointer(element: Element, type: string, x = 40) {
 }
 
 it.each(["[[Tine]]", "#Tine"])("GH #655: holding %s keeps preview and page actions reachable through the shared menu", async (raw) => {
-  vi.useFakeTimers(); current().openPageTarget({ name: "Before", pageKind: "page" });
+  vi.useFakeTimers(); current().openPageTarget(testPageTarget({ name: "Before", pageKind: "page" }));
   vi.spyOn(backend(), "getAppString").mockResolvedValue("1e30");
   initHoverPreviewSettings();
   await vi.advanceTimersByTimeAsync(0);
@@ -67,7 +68,7 @@ it.each(["[[Tine]]", "#Tine"])("GH #655: holding %s keeps preview and page actio
 });
 
 it.each(["[[Tine]]", "#Tine"])("mobile hold previews %s, release stays here, outside tap dismisses, next tap navigates", async (raw) => {
-  vi.useFakeTimers(); current().openPageTarget({ name: "Before", pageKind: "page" });
+  vi.useFakeTimers(); current().openPageTarget(testPageTarget({ name: "Before", pageKind: "page" }));
   const host = document.createElement("div"); document.body.append(host);
   const dispose = render(() => <AstBody raw={raw} />, host);
   try {

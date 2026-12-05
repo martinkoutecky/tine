@@ -1,3 +1,4 @@
+import { filePage, writtenPage } from "../routeTypes";
 import { For, Show, children, createContext, createEffect, createSignal, createUniqueId, onCleanup, onMount, type JSX } from "solid-js";
 import { open } from "../navigation";
 import { t } from "../i18n";
@@ -142,7 +143,8 @@ export function PeekPopup(props: {
   });
   const openSource = (block?: string) => {
     if (!props.page) return;
-    open(block ? { name: props.page, pageKind: props.pageKind ?? "page", block } : { name: props.page, pageKind: "page" }, "tab");
+    const target = props.path ? filePage(props.page, props.pageKind ?? "page", props.path) : writtenPage(props.page);
+    open(block ? { ...target, block } : target, "tab");
     props.onDismiss();
   };
 

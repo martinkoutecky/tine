@@ -1,3 +1,4 @@
+import { testPageTarget } from "./tests/pageTarget.test.support";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { followLinkUnderCaret, openLinkUnderCaretInSidebar } from "./followLink";
 import { current as currentRouter } from "./navigation";
@@ -97,7 +98,7 @@ describe("I-20/I-9: a block-ref follow is owned by the surface that asked", () =
     const openAt = vi.spyOn(navigation, "open").mockImplementation(() => {});
     expect(followLinkUnderCaret({ read: read(`x ((${uuid}))`, 3) })).toBe(true);
     await vi.waitFor(() => expect(finish).toBeTypeOf("function"));
-    currentRouter().openPageTarget({ name: "Elsewhere", pageKind: "page" });
+    currentRouter().openPageTarget(testPageTarget({ name: "Elsewhere", pageKind: "page" }));
     finish([{ page: "Owner", kind: "page", blocks: [] }] as never);
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(openAt).not.toHaveBeenCalled();

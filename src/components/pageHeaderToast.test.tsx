@@ -1,3 +1,4 @@
+import { testPageTarget } from "../tests/pageTarget.test.support";
 import { editorIn, maybeEditorIn, type EditorDriver } from "../tests/editorDriver";
 // GH #210 (Dieterbe, 0.8.0-beta.3), in the rendered page: a table block whose
 // view is chosen before its title is typed is the first bullet of a page with no
@@ -47,7 +48,7 @@ it("typing the title of a table block that is a page's first bullet toasts nothi
   vi.spyOn(backend(), "resolvePage").mockResolvedValue({ kind: "absent", id: "pages/Table first.md" });
   openAsLoaded(await bindTestHost());
   const save = vi.spyOn(backend(), "pageSubmit");
-  mainPaneRouter.openPageTarget({ name: dto.name, pageKind: "page" }, { inPlace: true });
+  mainPaneRouter.openPageTarget(testPageTarget({ name: dto.name, pageKind: "page" }), { inPlace: true });
   const { root, dispose } = mount(() => <PageView />);
   try {
     await tick(); await tick();
@@ -94,7 +95,7 @@ for (const pre of [
     vi.spyOn(backend(), "resolvePage").mockResolvedValue({ kind: "absent", id: "pages/Hl.md" });
     openAsLoaded(await bindTestHost());
     const save = vi.spyOn(backend(), "pageSubmit");
-    mainPaneRouter.openPageTarget({ name: dto.name, pageKind: "page" }, { inPlace: true });
+    mainPaneRouter.openPageTarget(testPageTarget({ name: dto.name, pageKind: "page" }), { inPlace: true });
     const { root, dispose } = mount(() => <PageView />);
     try {
       await tick(); await tick();

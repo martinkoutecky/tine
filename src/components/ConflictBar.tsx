@@ -1,3 +1,4 @@
+import { filePage } from "../routeTypes";
 import { Rich } from "../i18n/Rich";
 import { t, msg } from "../i18n";
 import { For, Show, type JSX } from "solid-js";
@@ -33,7 +34,7 @@ export function ConflictBar(): JSX.Element {
                   if (!c) return;
                   // Opens the page when it is not the current one (a no-op when it
                   // is), then brings its resolver into view (GH #858).
-                  open({ name: c.page_name, pageKind: c.kind, path: c.page_path });
+                  open(filePage(c.page_name, c.kind, c.page_path));
                   requestConflictReview(c.page_path);
                 }}>{t("conflict-bar-review")}</button>
                 </span>

@@ -4,16 +4,13 @@ import { bindingCurrent, captureBinding, clearOnBindingInvalidated, type Binding
 import { graphEpoch, graphMeta } from "./graphSession";
 import { bindingOwner, readOwned } from "./owned";
 import type { PageKind } from "./types";
-import { localDayKey, parseJournalTitle } from "./journal";
 import { parserReady } from "./render/parse";
 import { NameIndex } from "./render/wasm/lsdoc_wasm";
-import type { NamedPageTarget } from "./routeTypes";
 
 type Destination = { path: string; title: string; kind: PageKind; day: number | null; diagnostic?: string };
 declare const identityBrand: unique symbol;
 declare const targetBrand: unique symbol;
 type Identity = { readonly [identityBrand]: true };
-export const openingAnswer = Symbol("opening answer");
 export type Target = ({ kind: "existing"; id: string; others: string[]; destination: Destination | null }
   | { kind: "alias"; owners: string[]; destination: Destination | null }
   | { kind: "absent"; id: string }) & { readonly [targetBrand]: true; identity: Identity; day: number | null };
@@ -26,7 +23,7 @@ const SNAPSHOT_REQUIRED = 2;
 interface BoundIndex {
   binding: Binding;
   index: NameIndex;
-  loading: boolean;
+  loading?: Promise<void>;
   recovery: number;
 }
 let held: BoundIndex | undefined;
@@ -42,17 +39,16 @@ clearOnBindingInvalidated(clear);
 function requestSnapshot(state: BoundIndex) {
   const api = backend();
   if (state.loading || !api.nameSnapshot) return;
-  state.loading = true;
   const recovery = state.recovery;
   const owner = bindingOwner(() => held === state);
-  void readOwned(owner, api.nameSnapshot()).then(snapshot => {
+  state.loading = readOwned(owner, api.nameSnapshot()).then(snapshot => {
     if (snapshot.kind === "stale") return;
-    state.loading = false;
+    state.loading = undefined;
     const result = state.index.load(snapshot.value);
     if (result === APPLIED) changed(value => value + 1);
     else if (recovery !== state.recovery) requestSnapshot(state);
   }).catch(() => {
-    state.loading = false;
+    state.loading = undefined;
     if (held === state && bindingCurrent(state.binding)) console.warn("Name claims snapshot unavailable");
   });
 }
@@ -64,7 +60,7 @@ export function installNameIndex() {
     if (held && bindingCurrent(held.binding)) return;
     if (held) clear();
     const binding = captureBinding();
-    held = { binding, index: new NameIndex(BigInt(binding.backendGeneration)), loading: false, recovery: 0 };
+    held = { binding, index: new NameIndex(BigInt(binding.backendGeneration)), recovery: 0 };
     requestSnapshot(held);
   });
 }
@@ -82,7 +78,7 @@ export function applyNameDelta(wire: string) {
   } catch {
     clear();
     const binding = captureBinding();
-    held = { binding, index: new NameIndex(BigInt(binding.backendGeneration)), loading: false, recovery: 0 };
+    held = { binding, index: new NameIndex(BigInt(binding.backendGeneration)), recovery: 0 };
     requestSnapshot(held);
   }
 }
@@ -98,19 +94,9 @@ export function resolveName(name: string): NameAnswer {
   }
 }
 
-/** Transport the opening as an exact file or the original spelling and proposal. */
-export function namedTarget(name: string): NamedPageTarget {
-  const answer = resolveName(name);
-  if (answer.kind === "unknown") {
-    const date = parserReady() && parseJournalTitle(name);
-    return date ? { name, pageKind: "journal", [openingAnswer]: { kind: "cold", day: localDayKey(date) } } : { name, pageKind: "page" };
-  }
-  if (answer.kind === "absent") return answer.day === null ? { name, pageKind: "page", [openingAnswer]: answer }
-    : { name, pageKind: "journal", [openingAnswer]: { ...answer, day: answer.day } };
-  const destination = answer.destination;
-  return destination
-    ? { name: destination.title, pageKind: destination.kind, path: destination.path }
-    : { name, pageKind: "page" };
+export async function publishedName(name: string): Promise<NameAnswer> {
+  await held?.loading;
+  return resolveName(name);
 }
 
 export function createNamedResolution(target: Accessor<{ name: string } | undefined>) {

@@ -1,6 +1,7 @@
 // D-20261019-AL1/AL2 (card hB9Zjw): the page header tells the names an alias
 // group has (no file of their own) from the other real pages in the group,
 // and each opens the right page.
+import { testPageTarget } from "../tests/pageTarget.test.support";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { PageView } from "./Page";
@@ -64,7 +65,7 @@ const names = (host: HTMLElement, selector: string) =>
   [...host.querySelectorAll(`${selector} a.page-ref`)].map((link) => link.textContent);
 
 function mountMain(name: string) {
-  mainPaneRouter.openPageTarget({ name, pageKind: "page" });
+  mainPaneRouter.openPageTarget(testPageTarget({ name, pageKind: "page" }));
   const host = document.createElement("div");
   document.body.append(host);
   return { host, dispose: render(() => <PageView />, host) };
@@ -96,7 +97,7 @@ it("a real page in the group opens its own file; a fileless name opens the page 
     await vi.waitFor(() => expect(link("[data-alias-group-pages]", "Beta")).toBeTruthy());
     link("[data-alias-group-pages]", "Beta").click();
     expect(current().route()).toMatchObject({ kind: "page", name: "Beta", path: "pages/Beta.md" });
-    mainPaneRouter.openPageTarget({ name: "Gamma", pageKind: "page" });
+    mainPaneRouter.openPageTarget(testPageTarget({ name: "Gamma", pageKind: "page" }));
     await vi.waitFor(() => expect(link("[data-alias-names]", "al")).toBeTruthy());
     link("[data-alias-names]", "al").click();
     expect(current().route()).toMatchObject({ kind: "page", name: "Alpha", path: "pages/Alpha.md" });

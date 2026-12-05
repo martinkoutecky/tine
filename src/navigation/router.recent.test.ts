@@ -1,3 +1,4 @@
+import { testPageTarget } from "../tests/pageTarget.test.support";
 import { beforeEach, describe, expect, it } from "vitest";
 import { createPaneRouter, type AdoptedTab, type PaneSnapshot } from "./router";
 import { focusPane, paneRouter, resetPaneLayoutToSingle, splitPane } from "./panes";
@@ -17,7 +18,7 @@ describe("foreground route activation RECENT semantics (GH #170)", () => {
   it("promotes foreground navigation but not background opens, restore, or Guide routes", () => {
     const router = createPaneRouter("recent-navigation");
 
-    router.openPageTarget({ name: "Alpha", pageKind: "page" });
+    router.openPageTarget(testPageTarget({ name: "Alpha", pageKind: "page" }));
     router.openInNewTab(page("Background"), false);
     expect(recentPages().map((item) => item.name)).toEqual(["Alpha"]);
 
@@ -30,14 +31,14 @@ describe("foreground route activation RECENT semantics (GH #170)", () => {
       activeIndex: 0,
     };
     expect(router.restoreSnapshot(restored)).toBe(true);
-    router.openPageTarget({ name: "Tine-guide/Tine Guide", pageKind: "page" });
+    router.openPageTarget(testPageTarget({ name: "Tine-guide/Tine Guide", pageKind: "page" }));
     expect(recentPages()).toEqual([]);
   });
 
   it("promotes Back, Forward, and activation of an already-open tab", () => {
     const router = createPaneRouter("recent-history");
-    router.openPageTarget({ name: "Alpha", pageKind: "page" });
-    router.openPageTarget({ name: "Beta", pageKind: "page" });
+    router.openPageTarget(testPageTarget({ name: "Alpha", pageKind: "page" }));
+    router.openPageTarget(testPageTarget({ name: "Beta", pageKind: "page" }));
     const betaTab = router.activeId();
     router.openInNewTab(page("Gamma"), true);
     const gammaTab = router.activeId();
@@ -77,7 +78,7 @@ describe("foreground route activation RECENT semantics (GH #170)", () => {
   });
 
   it("promotes the page displayed by a newly focused split pane", () => {
-    paneRouter("main").openPageTarget({ name: "Left", pageKind: "page" });
+    paneRouter("main").openPageTarget(testPageTarget({ name: "Left", pageKind: "page" }));
     const right = splitPane("main", "row", {
       focusNew: false,
       snapshot: {
@@ -95,8 +96,8 @@ describe("foreground route activation RECENT semantics (GH #170)", () => {
 
   it("retains the latest exact owner for an indistinguishable same-name Recent row", () => {
     const router = createPaneRouter("recent-exact-owner");
-    router.openPageTarget({ name: "Twin", pageKind: "page", path: "pages/client-a/Twin.md" });
-    router.openPageTarget({ name: "Twin", pageKind: "page", path: "pages/client-b/Twin.md" });
+    router.openPageTarget(testPageTarget({ name: "Twin", pageKind: "page", path: "pages/client-a/Twin.md" }));
+    router.openPageTarget(testPageTarget({ name: "Twin", pageKind: "page", path: "pages/client-b/Twin.md" }));
 
     expect(recentPages()).toEqual([{
       name: "Twin",

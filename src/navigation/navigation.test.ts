@@ -1,17 +1,18 @@
 // The door's contract over generated inputs: every target kind × every destination × the pane options. Each case
 // starts from one pane (or two, main focused) showing "Start", runs `open` once, and checks the opened route's
 // name and fields, where it landed (pane, tab, active or not, sidebar item) and which pane is focused afterwards.
+import { testPageTarget } from "../tests/pageTarget.test.support";
 import { afterAll, beforeAll, beforeEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 import { backend } from "../backend";
 import { installPageIndex } from "../pageIndex";
-import { installNameIndex, namedTarget } from "../nameIndex";
+import { installNameIndex } from "../nameIndex";
 import { setGraphMeta } from "../graphSession";
 import { loadBrowserCore } from "../browserCore";
 import { initParser } from "../render/parse";
 import { resetStore } from "../document";
 import { setDoc } from "../document/model";
 import { resolvePageTarget, tabRoute } from "./router";
-import { pageOpenTarget, type PageTarget, type Route } from "../routeTypes";
+import { namedTarget, type PageTarget, type Route } from "../routeTypes";
 import * as P from "./panes";
 import { rightSidebar, setRightSidebar } from "../ui";
 import { setNavReuseTabs } from "../navSettings";
@@ -36,12 +37,12 @@ const RESOLVED: Record<string, { name: string; path: string }> = {
   Real: { name: "Real", path: "pages/Real.md" },
 };
 const PAGES: OpenTarget[] = [
-  { name: "Short", pageKind: "page" },
-  { name: "Real", pageKind: "page" },
-  { name: "Short", pageKind: "page", path: "pages/Real.md" },
-  { name: "Tine-guide/X", pageKind: "page" },
-  { name: "Dec 1st, 2026", pageKind: "page" },
-  pageOpenTarget({ name: "Dec 1st, 2026", pageKind: "journal", path: "journals/2026_12_01.md" }),
+  testPageTarget({ name: "Short", pageKind: "page" }),
+  testPageTarget({ name: "Real", pageKind: "page" }),
+  testPageTarget({ name: "Short", pageKind: "page", path: "pages/Real.md" }),
+  testPageTarget({ name: "Tine-guide/X", pageKind: "page" }),
+  testPageTarget({ name: "Dec 1st, 2026", pageKind: "page" }),
+  testPageTarget({ name: "Dec 1st, 2026", pageKind: "journal", path: "journals/2026_12_01.md" }),
 ];
 const LOADED = "k-b1"; // a loaded block's id, on "Notes" (pages/Notes.md)
 const TARGETS: (OpenTarget | string)[] = [...PAGES, ...PAGES.map((p) => ({ ...p, block: "b1" })), LOADED];
@@ -160,11 +161,11 @@ describe("open(target, where, opts)", () => {
   });
 
   it("opens an alias under one name, whoever resolved it first", () => {
-    const once = resolvePageTarget({ name: "Nick", pageKind: "page" });
+    const once = resolvePageTarget(testPageTarget({ name: "Nick", pageKind: "page" }));
     expect(once).toEqual({ name: "Twin", pageKind: "page", path: "pages/Twin.md" });
     expect(resolvePageTarget(once)).toEqual(once);
     reset(false);
-    open({ name: "Nick", pageKind: "page" }, "tab");
+    open(testPageTarget({ name: "Nick", pageKind: "page" }), "tab");
     expect(short(tabRoute(P.paneRouter("main").tabs()[1]))).toBe("page:Twin@pages/Twin.md");
   });
 

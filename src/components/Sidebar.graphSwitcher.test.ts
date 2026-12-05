@@ -1,3 +1,4 @@
+import { testPageTarget } from "../tests/pageTarget.test.support";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createRoot } from "solid-js";
 import { openKnownGraph, type KnownGraphOpenDeps } from "./Sidebar";
@@ -58,7 +59,7 @@ describe("known graph open gesture", () => {
 describe("favorite alias navigation", () => {
   // Favourites open through the door (navigation/index.ts), whose page opens apply resolvePageTarget once;
   // the highlight and the context menu read the same function.
-  const resolved = (name: string) => resolvePageTarget({ name, pageKind: "page" });
+  const resolved = (name: string) => resolvePageTarget(testPageTarget({ name, pageKind: "page" }));
 
   it("resolves an alias to its canonical page", async () => {
     await seedIndex({ "pages/Canonical.md": "alias:: Shortcut\n\n- Body\n" }, "Canonical");

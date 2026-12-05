@@ -1,3 +1,4 @@
+import { testPageTarget } from "./tests/pageTarget.test.support";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { commandDefaults, paletteCommands, runGlobalCommand } from "./keybindings";
 import { loadSingle } from "./document/workingSet";
@@ -34,7 +35,7 @@ it("lists Zoom in on block and Zoom out one level as unbound commands in the pal
 
 it("zooms into the selected block and out one level at a time, down to the page, then stops", () => {
   load();
-  current().openPageTarget({ name: "Zoomy", pageKind: "page" });
+  current().openPageTarget(testPageTarget({ name: "Zoomy", pageKind: "page" }));
   selectBlock("deep");
   expect(runGlobalCommand("editor/zoom-in")).toBe(true);
   expect(zoomedKey()).toBe("deep");
@@ -55,7 +56,7 @@ it("zooms into the selected block and out one level at a time, down to the page,
 it("zooms into the block being edited and keeps the caret in it", () => {
   vi.useFakeTimers();
   load();
-  current().openPageTarget({ name: "Zoomy", pageKind: "page" });
+  current().openPageTarget(testPageTarget({ name: "Zoomy", pageKind: "page" }));
   startEditing("mid", 2, null, "main");
   expect(zoomInOnTarget()).toBe(true);
   expect(zoomedKey()).toBe("mid");
@@ -70,16 +71,16 @@ it("zooms into the block being edited and keeps the caret in it", () => {
 
 it("without a target, Zoom in toasts and does not navigate", () => {
   load();
-  current().openPageTarget({ name: "Zoomy", pageKind: "page" });
+  current().openPageTarget(testPageTarget({ name: "Zoomy", pageKind: "page" }));
   expect(zoomInOnTarget()).toBe(false);
   expect(zoomedKey()).toBeNull();
 });
 
 it("acts on the pane that holds the block, not on a bystander pane (routed page, split view)", () => {
   load();
-  current().openPageTarget({ name: "Zoomy", pageKind: "page" });
+  current().openPageTarget(testPageTarget({ name: "Zoomy", pageKind: "page" }));
   const right = splitRootAtEdge("right")!;
-  paneRouter(right).openPageTarget({ name: "Zoomy", pageKind: "page" });
+  paneRouter(right).openPageTarget(testPageTarget({ name: "Zoomy", pageKind: "page" }));
   focusPane(right);
   selectBlock("deep");
   runGlobalCommand("editor/zoom-in");
@@ -92,7 +93,7 @@ it("acts on the pane that holds the block, not on a bystander pane (routed page,
 
 it("a block edited in the right sidebar zooms the focused pane, like its bullet", () => {
   load();
-  current().openPageTarget({ name: "Zoomy", pageKind: "page" });
+  current().openPageTarget(testPageTarget({ name: "Zoomy", pageKind: "page" }));
   startEditing("deeper", 0, null, "sidebar:test");
   runGlobalCommand("editor/zoom-in");
   expect(zoomedKey()).toBe("deeper");

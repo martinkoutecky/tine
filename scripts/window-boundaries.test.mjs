@@ -10,6 +10,52 @@ import { fileURLToPath } from "node:url";
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const cli = path.join(root, "node_modules/dependency-cruiser/bin/dependency-cruiser.mjs");
 
+test("written page targets have audited producers", () => {
+  const files = ["src", "scripts/harness"].flatMap(dir =>
+    fs.readdirSync(path.join(root, dir), { withFileTypes: true, recursive: true })
+      .filter(file => file.isFile() && /\.tsx?$/.test(file.name) && !file.name.includes(".test."))
+      .map(file => path.relative(root, path.join(file.parentPath, file.name)).split(path.sep).join("/"))
+  );
+  assert.deepEqual(files.filter(file =>
+    /\bwrittenPage\b/.test(fs.readFileSync(path.join(root, file), "utf8"))
+  ).sort(), [
+    "scripts/harness/calm-query.tsx",
+    "scripts/harness/qc4-editor.tsx",
+    "scripts/harness/query-breadcrumbs.tsx",
+    "scripts/harness/query-results.tsx",
+    "src/App.tsx",
+    "src/components/AllPages.tsx",
+    "src/components/BlockReferences.tsx",
+    "src/components/ContextMenu.tsx",
+    "src/components/EmbedMacro.tsx",
+    "src/components/JournalTemplateField.tsx",
+    "src/components/LinkedReferences.tsx",
+    "src/components/Macro.tsx",
+    "src/components/Namespace.tsx",
+    "src/components/Page.tsx",
+    "src/components/QueryGroup.tsx",
+    "src/components/QueryLegacyTable.tsx",
+    "src/components/QueryResultParts.tsx",
+    "src/components/QueryResultTask.tsx",
+    "src/components/QueryWorkspace.tsx",
+    "src/components/QuickSwitcher.tsx",
+    "src/components/RefBlocks.tsx",
+    "src/components/Settings.tsx",
+    "src/components/Sidebar.tsx",
+    "src/components/SidebarFavorites.tsx",
+    "src/components/TodaySections.tsx",
+    "src/components/UnsavedRecovery.tsx",
+    "src/components/pdfViewerView.tsx",
+    "src/followLink.ts",
+    "src/graph.ts",
+    "src/guide.ts",
+    "src/navigation/panes.ts",
+    "src/render/PeekPopup.tsx",
+    "src/render/inline.tsx",
+    "src/routeTypes.ts",
+  ]);
+});
+
 function violations(files) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "window-boundaries-"));
   try {

@@ -1,21 +1,8 @@
 import type { JournalDayAnswer, PageDto, PageKind, PageRead } from "./types";
+import { dayPage, type DayDestination } from "./routeTypes";
+export type { DayDestination } from "./routeTypes";
 
-declare const selectedDay: unique symbol;
 export const sidebarDay = Symbol("sidebar day");
-
-/** A journal route holds the owner's exact file or creation proposal. */
-export type DayDestination = {
-  readonly [selectedDay]: true;
-  readonly name: string;
-  readonly pageKind: PageKind;
-  readonly path: string;
-  readonly day: number;
-  readonly proposed: boolean;
-};
-
-function destination(name: string, pageKind: PageKind, path: string, day: number, proposed: boolean): DayDestination {
-  return { name, pageKind, path, day, proposed } as DayDestination;
-}
 
 /** Use the day and path carried by a fileless written date. */
 export function withJournalProposal(page: PageDto, day: number, path: string) {
@@ -30,13 +17,13 @@ export function selectedJournalDay(answer: JournalDayAnswer) {
   }
   const page = answer.page;
   if (!page || page.day !== answer.journal.day) return null;
-  return { page, target: destination(page.name, page.kind, page.id, page.day, answer.journal.proposed) };
+  return { page, target: dayPage(page.name, page.kind, page.id, page.day, answer.journal.proposed) };
 }
 
 /** Decode a feed row produced by the day owner. */
 export function journalFeedDestination(page: PageRead): DayDestination | undefined {
   if (page.day === undefined) return undefined;
-  return destination(page.name, page.kind, page.id, page.day, page.proposed === true);
+  return dayPage(page.name, page.kind, page.id, page.day, page.proposed === true);
 }
 
 type LoadedDay = { name: string; kind: PageKind; day?: number; id?: string; proposalPath?: string };
@@ -45,7 +32,7 @@ type LoadedDay = { name: string; kind: PageKind; day?: number; id?: string; prop
 export function loadedDayDestination(page: LoadedDay): DayDestination | undefined {
   const path = page.id ?? page.proposalPath;
   if (!path || page.day === undefined) return undefined;
-  return destination(page.name, page.kind, path, page.day, page.id === undefined);
+  return dayPage(page.name, page.kind, path, page.day, page.id === undefined);
 }
 
 /** Check the held slot and path in O(1), including after a proposal's first save. */

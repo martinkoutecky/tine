@@ -5,7 +5,7 @@ import { recordFacets } from "../sheet/tableFields";
 import type { FormulaEvalRow } from "../sheet/formulaEval";
 import { SourceTaskCheckbox } from "./SourceTaskCheckbox";
 import { open, whereOf } from "../navigation";
-import { pageOpenTarget } from "../routeTypes";
+import { filePage, writtenPage } from "../routeTypes";
 
 export function queryResultTarget(row: FormulaEvalRow) {
   return { uuid: row.dto ? blockDtoExternalId(row.dto) : blockExternalId(row.id) ?? row.id,
@@ -16,8 +16,8 @@ export function queryResultTarget(row: FormulaEvalRow) {
 export function openQueryResult(row: FormulaEvalRow, event: Pick<MouseEvent, "shiftKey" | "ctrlKey" | "metaKey" | "altKey" | "stopPropagation">): void {
   event.stopPropagation();
   const target = queryResultTarget(row);
-  const page = { name: target.page, pageKind: target.pageKind, path: target.path };
-  open(row.dto?.page_preamble ? pageOpenTarget(page) : { ...page, block: target.uuid },
+  const page = target.path ? filePage(target.page, target.pageKind, target.path) : writtenPage(target.page);
+  open(row.dto?.page_preamble ? page : { ...page, block: target.uuid },
     whereOf(event), { show: "in-page" });
 }
 
