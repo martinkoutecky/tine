@@ -813,6 +813,13 @@ function PageMenu(props: {
     const answer = named();
     return answer.kind === "existing" ? answer.id : undefined;
   };
+  // A loaded claimant can reach the native ambiguity check even if opening
+  // the name would show a different file.
+  const namedTargetMatches = (heldPath: string | undefined) => {
+    const answer = named();
+    return answer.kind !== "existing" || answer.id === heldPath
+      || (heldPath !== undefined && answer.others.includes(heldPath));
+  };
   const fav = () => isFavorite(props.name, props.pageKind);
   // GH #978: a file sharing its name with others is deleted as that file.
   const twinFile = () => sharesPageName(path) ? path : undefined;
@@ -821,11 +828,9 @@ function PageMenu(props: {
     return !pageTargetMatchesLoaded(target(), page) || pageReadOnly(page);
   };
   const canMutate = () => {
-    const page = pageByName(props.name);
-    // The name operation checks its claimants even when a twin holds the slot.
     if (path) return !readOnly();
-    const expected = namedPath();
-    return page?.kind === props.pageKind && !pageReadOnly(page) && (expected === undefined || page.id === expected);
+    const page = pageByName(props.name);
+    return page?.kind === props.pageKind && !pageReadOnly(page) && namedTargetMatches(page.id);
   };
   // A link can name an alias without loading a page of that name. Renaming
   // is a name operation; Rust's planner decides the source and its offers.
@@ -878,7 +883,7 @@ function PageMenu(props: {
     const kind = props.pageKind;
     const captured = target();
     const expectedPath = captured.path ?? openedPath ?? null;
-    const resolvedPath = namedPath();
+    const matchesName = namedTargetMatches(openedPath);
     const file = twinFile(); // Only an explicitly selected physical twin uses exact-file delete.
     // Native GTK confirm — window.confirm silently returns true here, which would
     // delete the page with no prompt.
@@ -887,7 +892,7 @@ function PageMenu(props: {
     const confirmed = await readOwned(owner, backend().confirm(t("context-menu-ui-delete-the-file-moves-to-the-graph-s-tine", { name: file ?? name, unsaved: isConflicted(name) ? "discard" : "none" }), { okLabel: t("confirm-delete"), cancelLabel: t("confirm-cancel") }));
     if (confirmed.kind === "stale" || !confirmed.value) return;
     if (!captured.path && (pageByName(name) !== openedPage || pageInstanceGeneration(name) !== openedInstance
-      || pageByName(name)?.id !== openedPath || (resolvedPath && resolvedPath !== openedPath))) {
+      || pageByName(name)?.id !== openedPath || !matchesName)) {
       pushToast(msg("context-menu-ui-this-page-target-changed-reopen-the-page-actions-menu"), "error");
       return;
     }
