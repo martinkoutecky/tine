@@ -10,6 +10,7 @@ import { fileURLToPath } from "node:url";
 import { allowsLocalDirtyBuild, buildInputState, normalizedBuildInputState } from "./build-e2e-inputs.mjs";
 import { windowsWebviewProfileSnapshot } from "./e2e-capabilities.mjs";
 import { privateSessionLaunch } from "./lib/e2e-session-bus.mjs";
+import { privateIbusEnvironment } from "./lib/e2e-ibus-fixture.mjs";
 import { accountHomeFixture } from "./lib/e2e-account-home.mjs";
 import { defaultClassicEditorProfile } from "./lib/e2e-classic-profile.mjs";
 import { BY_NAME, selectScenarios } from "./lib/e2e-scenario-selection.mjs";
@@ -571,7 +572,7 @@ async function runScenario([id, script, extraEnv], contractEntry) {
     }
     if (id === "ref-body-bench") env.REF_BENCH_OUT = fs.mkdtempSync(path.join(dir, "benchmark-"));
     const inlinePreedit = id === "linux-inline-preedit";
-    if (inlinePreedit) env.TINE_IME_OUT = fs.mkdtempSync(path.join(dir, "ime-"));
+    if (inlinePreedit) Object.assign(env, privateIbusEnvironment(fs.mkdtempSync(path.join(dir, "ime-"))));
     if (process.platform === "linux") env.TINE_APP = privateTempAppLauncher(dir, app);
     const nativeLinux = process.platform === "linux" && id !== "selection-wrap" && id !== "wayland-app-id";
     const owner = process.platform === "linux" && id !== "selection-wrap"
@@ -583,10 +584,7 @@ async function runScenario([id, script, extraEnv], contractEntry) {
     // inside one scenario still share the bus, preserving the multigraph and
     // Quick Capture handoff coverage.
     const command = nativeLinux ? "xvfb-run" : process.execPath;
-    const journey = path.join(root, script);
-    const session = !nativeLinux ? null : inlinePreedit
-      ? privateSessionLaunch(path.join(root, "scripts/lib/e2e-ibus-fixture.mjs"), [journey], env)
-      : privateSessionLaunch(journey, [], env);
+    const session = nativeLinux ? privateSessionLaunch(path.join(root, script), [], env) : null;
     const args = nativeLinux
       // Xvfb must wrap the private bus: D-Bus-activated GTK portal services need
       // DISPLAY in the activation environment for auxiliary-window behavior.
