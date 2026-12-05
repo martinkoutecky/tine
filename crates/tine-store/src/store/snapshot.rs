@@ -4,6 +4,39 @@ use crate::model::derived::Named;
 use std::collections::HashSet;
 
 impl Store {
+    /// The listed journal day is a feed candidate when its title's winning
+    /// claimant holds that day. Two published name-bucket lookups and one
+    /// day-index lookup. The provisional feed before the first publication
+    /// uses the journal names discovered at open, as the first listing does.
+    pub fn journal_feed_file(&self, day: Day) -> Option<PageId> {
+        let title = self
+            .graph
+            .current_journal_format()
+            .title(JournalDate::from_ordinal(day.0));
+        let holds_day =
+            |winner: &PageEntry| winner.kind == PageKind::Journal && winner.date_key == Some(day.0);
+
+        let snapshot = self.changes.snapshot.read().unwrap().clone();
+        let active = if let Some(snapshot) = snapshot {
+            snapshot
+                .names
+                .bucket(&title, PageKind::Page)
+                .first()
+                .into_iter()
+                .chain(snapshot.names.bucket(&title, PageKind::Journal).first())
+                .min_by(|a, b| {
+                    tine_names::compare_page_claimants(&snapshot.config.config.journals_dir, a, b)
+                })
+                .is_none_or(holds_day)
+        } else {
+            self.graph
+                .find_claimants(&title, PageKind::Journal)
+                .first()
+                .is_none_or(holds_day)
+        };
+        active.then(|| self.journal_id(day, false))
+    }
+
     /// Use the latest published identity index for a move or a creating host save.
     /// Before the first publication, live discovery still supplies the index;
     /// never wait for the load worker while holding the transaction writer lock.

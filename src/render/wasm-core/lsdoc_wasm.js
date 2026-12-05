@@ -251,15 +251,16 @@ class __tine_raw_BrowserGraph {
     }
     /**
      * @param {string} path
+     * @param {bigint | null} [day]
      * @returns {string}
      */
-    get_page_by_path_json(path) {
+    get_page_by_path_json(path, day) {
         let deferred3_0;
         let deferred3_1;
         try {
             const ptr0 = passStringToWasm0(path, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
             const len0 = WASM_VECTOR_LEN;
-            const ret = wasm.browsergraph_get_page_by_path_json(this.__wbg_ptr, ptr0, len0);
+            const ret = wasm.browsergraph_get_page_by_path_json(this.__wbg_ptr, ptr0, len0, !isLikeNone(day), isLikeNone(day) ? BigInt(0) : day);
             var ptr2 = ret[0];
             var len2 = ret[1];
             if (ret[3]) {

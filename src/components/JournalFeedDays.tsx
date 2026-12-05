@@ -1,6 +1,7 @@
+import { pageTargetMatchesLoaded } from "../navigation";
 import { For, Show, createEffect, createSignal, onCleanup, onMount, untrack, type JSX } from "solid-js";
-import { backend } from "../backend";
-import { admitRead, feedNames, mainPages, pageByName, retireFeedPages, ensurePageLoaded, toLoadablePage, emptyPage, reportPageLoadRefusal, isDirty, isSaving, isConflicted, type FeedPage } from "../document";
+import { admitRead, feedNames, mainPages, pageByName, retireFeedPages, ensurePageLoaded, toLoadablePage, journalFeedTarget, reportPageLoadRefusal, isDirty, isSaving, isConflicted, type FeedPage } from "../document";
+import { readJournalTarget } from "../journalsNavigation";
 import { topSelected } from "../actions";
 import { editingId } from "../editorController";
 import { graphOwner } from "../owned";
@@ -109,13 +110,16 @@ function JournalDay(props: { name: string; children: (page: FeedPage) => JSX.Ele
   let el!: HTMLDivElement;
   let live = true;
   let inFlight = false;
-  let path: string | undefined;
   const [near, setNear] = createSignal(false);
   const [height, setHeight] = createSignal(heights.get(props.name) ?? 0);
   const [reserve, setReserve] = createSignal(false);
   const [failed, setFailed] = createSignal(false);
   let resize: ResizeObserver | null | undefined;
-  const page = () => pageByName(props.name);
+  const page = () => {
+    const loaded = pageByName(props.name);
+    const target = journalFeedTarget(props.name);
+    return target && !pageTargetMatchesLoaded(target, loaded) ? undefined : loaded;
+  };
   const releaseReserveIfFilled = () => {
     const body = el.firstElementChild;
     if (!body || !page() || !reserve()) return;
@@ -128,11 +132,15 @@ function JournalDay(props: { name: string; children: (page: FeedPage) => JSX.Ele
   };
   const reload = async () => {
     if (inFlight || page()) return;
+    const target = journalFeedTarget(props.name);
+    if (!target) return;
     inFlight = true; setFailed(false);
     try {
-      await admitRead(graphOwner(() => live), () => path ? backend().getPageByPath(path) : backend().getPage(props.name, "journal"), dto => [props.name, ...(dto ? [dto.name] : [])], dto => {
+      const owner = graphOwner(() => live);
+      await admitRead(owner, () => readJournalTarget(target, owner), () => [props.name], dto => {
+        if (!dto) throw new Error("The selected journal file is no longer available.");
         const anchor = captureReadingViewport(el.parentElement!);
-        const refusal = ensurePageLoaded(toLoadablePage(dto ?? emptyPage(props.name, "journal"), props.name));
+        const refusal = ensurePageLoaded(toLoadablePage(dto, dto.name));
         anchor?.restore();
         requestFrame(el, () => { anchor?.restore(); anchor?.release(); });
         if (refusal) { reportPageLoadRefusal(refusal); setFailed(true); }
@@ -143,8 +151,7 @@ function JournalDay(props: { name: string; children: (page: FeedPage) => JSX.Ele
   };
   createEffect(() => {
     const loaded = page();
-    if (loaded) path = loaded.id;
-    else setReserve(true);
+    if (!loaded) setReserve(true);
     if (near() && !loaded && !failed()) void untrack(reload);
   });
   // Today's async sections can briefly be shorter during remount. Keep the

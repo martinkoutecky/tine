@@ -170,19 +170,34 @@ pub fn tine_graph_features::inventory_wire::page_modified_wire(&tine_store::stor
 pub fn tine_graph_features::inventory_wire::resolve_name(&tine_store::store::WholeGraph, &str, bool) -> tine_graph_features::inventory_wire::ResolvedWire
 pub type tine_graph_features::inventory_wire::PageBacklinkCounts = (alloc::vec::Vec<(alloc::string::String, usize)>, alloc::vec::Vec<(alloc::string::String, usize)>, alloc::string::String)
 pub mod tine_graph_features::journals
+pub struct tine_graph_features::journals::DayProposal(_)
+impl core::clone::Clone for tine_graph_features::journals::DayProposal
+pub fn tine_graph_features::journals::DayProposal::clone(&self) -> tine_graph_features::journals::DayProposal
+impl core::cmp::Eq for tine_graph_features::journals::DayProposal
+impl core::cmp::PartialEq for tine_graph_features::journals::DayProposal
+pub fn tine_graph_features::journals::DayProposal::eq(&self, &tine_graph_features::journals::DayProposal) -> bool
+impl core::fmt::Debug for tine_graph_features::journals::DayProposal
+pub fn tine_graph_features::journals::DayProposal::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_graph_features::journals::DayProposal
+impl core::marker::StructuralPartialEq for tine_graph_features::journals::DayProposal
+impl serde_core::ser::Serialize for tine_graph_features::journals::DayProposal
+pub fn tine_graph_features::journals::DayProposal::serialize<S: serde_core::ser::Serializer>(&self, S) -> core::result::Result<<S as serde_core::ser::Serializer>::Ok, <S as serde_core::ser::Serializer>::Error>
 pub struct tine_graph_features::journals::FeedPage<T>
 pub tine_graph_features::journals::FeedPage::as_of_day: i64
 pub tine_graph_features::journals::FeedPage::done: bool
 pub tine_graph_features::journals::FeedPage::next_before_day: core::option::Option<i64>
 pub tine_graph_features::journals::FeedPage::pages: alloc::vec::Vec<T>
 pub tine_graph_features::journals::FeedPage::references_pending: bool
+pub tine_graph_features::journals::FeedPage::today: core::option::Option<T>
 pub tine_graph_features::journals::FeedPage::unreadable: alloc::vec::Vec<alloc::string::String>
 pub tine_graph_features::journals::FeedPage::upcoming: alloc::vec::Vec<T>
 impl<T> serde_core::ser::Serialize for tine_graph_features::journals::FeedPage<T> where T: serde_core::ser::Serialize
 pub fn tine_graph_features::journals::FeedPage<T>::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 pub struct tine_graph_features::journals::FeedRead
+pub tine_graph_features::journals::FeedRead::day: core::option::Option<i64>
 pub tine_graph_features::journals::FeedRead::doc: tine_core::model::PageDto
 pub tine_graph_features::journals::FeedRead::id: tine_names::identity::PageId
+pub tine_graph_features::journals::FeedRead::proposed: core::option::Option<tine_graph_features::journals::DayProposal>
 impl core::convert::From<tine_store::store::page_read::PageRead> for tine_graph_features::page_read_wire::PageWire
 pub fn tine_graph_features::page_read_wire::PageWire::from(tine_store::store::page_read::PageRead) -> Self
 impl serde_core::ser::Serialize for tine_graph_features::page_read_wire::PageWire
@@ -197,18 +212,28 @@ pub mod tine_graph_features::page_read_wire
 pub enum tine_graph_features::page_read_wire::PageSource<'a>
 pub tine_graph_features::page_read_wire::PageSource::Live(&'a tine_store::store::Store)
 pub tine_graph_features::page_read_wire::PageSource::View(&'a tine_store::store::WholeGraph)
+impl<'a> core::clone::Clone for tine_graph_features::page_read_wire::PageSource<'a>
+pub fn tine_graph_features::page_read_wire::PageSource<'a>::clone(&self) -> tine_graph_features::page_read_wire::PageSource<'a>
+impl<'a> core::marker::Copy for tine_graph_features::page_read_wire::PageSource<'a>
+pub struct tine_graph_features::page_read_wire::JournalDayRead
+impl serde_core::ser::Serialize for tine_graph_features::page_read_wire::JournalDayRead
+pub fn tine_graph_features::page_read_wire::JournalDayRead::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 pub struct tine_graph_features::page_read_wire::PagePathAnswer
+pub tine_graph_features::page_read_wire::PagePathAnswer::journal: core::option::Option<tine_graph_features::page_read_wire::JournalDayRead>
 pub tine_graph_features::page_read_wire::PagePathAnswer::page: core::option::Option<tine_graph_features::page_read_wire::PageWire>
 pub tine_graph_features::page_read_wire::PagePathAnswer::source: core::option::Option<tine_store::store::page_read::PageReadSource>
 impl serde_core::ser::Serialize for tine_graph_features::page_read_wire::PagePathAnswer
 pub fn tine_graph_features::page_read_wire::PagePathAnswer::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 pub struct tine_graph_features::page_read_wire::PageWire
+pub tine_graph_features::page_read_wire::PageWire::day: core::option::Option<i64>
 pub tine_graph_features::page_read_wire::PageWire::doc: tine_core::model::PageDto
 pub tine_graph_features::page_read_wire::PageWire::id: tine_names::identity::PageId
+pub tine_graph_features::page_read_wire::PageWire::proposed: core::option::Option<tine_graph_features::journals::DayProposal>
 impl core::convert::From<tine_store::store::page_read::PageRead> for tine_graph_features::page_read_wire::PageWire
 pub fn tine_graph_features::page_read_wire::PageWire::from(tine_store::store::page_read::PageRead) -> Self
 impl serde_core::ser::Serialize for tine_graph_features::page_read_wire::PageWire
 pub fn tine_graph_features::page_read_wire::PageWire::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub fn tine_graph_features::page_read_wire::get_journal_day(tine_graph_features::page_read_wire::PageSource<'_>, tine_store::store::Day) -> core::result::Result<tine_graph_features::page_read_wire::PagePathAnswer, tine_store::store::StoreError>
 pub fn tine_graph_features::page_read_wire::get_page(tine_graph_features::page_read_wire::PageSource<'_>, &str, tine_names::identity::PageKind) -> core::result::Result<core::option::Option<tine_graph_features::page_read_wire::PageWire>, tine_store::store::StoreError>
 pub fn tine_graph_features::page_read_wire::get_page_by_path(tine_graph_features::page_read_wire::PageSource<'_>, tine_names::identity::PageId) -> core::result::Result<tine_graph_features::page_read_wire::PagePathAnswer, tine_store::store::StoreError>
 pub fn tine_graph_features::page_read_wire::journal_feed_page(tine_graph_features::page_read_wire::PageSource<'_>, usize, core::option::Option<i64>, core::option::Option<i64>, bool) -> std::io::error::Result<tine_graph_features::journals::FeedPage<tine_graph_features::page_read_wire::PageWire>>

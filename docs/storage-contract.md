@@ -265,14 +265,19 @@ claims the same name through `title::`. Editing a title rekeys the published
 name without moving the file. New page filenames use a reversible, injective
 Windows-safe codec; existing noncanonical paths remain pinned.
 
-Virtual journal feed days have no physical owner: a feed DTO with `rev: null`
-may carry a proposed filename, which the frontend discards before working-set
-admission. Initial, reference-completion and paginated feed reads share this
-rule. Header actions and zoom breadcrumbs resolve that logical day when opened,
-so an external creation under another accepted filename is opened even while
-editing defers a feed refresh (GH #863). A successful first save supplies the
-concrete owner. File-backed feed days retain their exact path; duplicate-day,
-dirty-owner and conflict guards remain in force.
+The feed and an explicit journal-day open select the physical claimant by
+ordinal. A body read returns the day from the same observation as the save
+revision. A vanished claimant or one whose bytes now claim another day is
+unavailable until the next publication. Upcoming rows use the indexed claim
+and check its path once without reading its body. A row can retain its vacant
+proposal while the watcher takes in a file delivered under another filename.
+
+On an index miss the live store checks the bounded set of accepted filenames
+in the journals and pages directories. A vacant proposal reaches the page
+host with its ordinal. The host checks it again before taking custody and
+before its first guarded save. A title-only claim at an arbitrary path can
+arrive before the watcher discovers it and form a same-day conflict. Each
+file keeps its bytes.
 Likewise, installing a host no-file response uses its proposed path only to
 choose the editor format, and adopts no new physical owner. An existing owner
 survives a no-file response after external deletion.
@@ -771,8 +776,8 @@ diff, for graph-wide destructive operations, for a one-shot lookup that
 missed in the checkpoint (a cold-start `tine://` link, GH #181) and for every
 command-line answer taken through the CLI's view door (`tine_owner::verbs::whole_graph`;
 `tine journal` does not use it). The public operation
-surface is 67 operations: the methods of `Store`, `Transaction` and `PagePlan` plus every
-public function taking either. `crates/tine-store/SURFACE.txt` budgets it per
+surface is 69 operations. It includes the methods of `Store`, `Transaction` and `PagePlan`
+and the public functions that take them. `crates/tine-store/SURFACE.txt` budgets it per
 concept and `crates/tine-store/tests/shallow_ratchet.rs` keeps this count true.
 `InventoryScope::File(PageId)` extends the existing inventory question with
 one file's name in the captured view (O(log P + C) for C name claimants,
@@ -792,18 +797,12 @@ measured).
 `InventoryScope::JournalFilesBefore { before, limit }` lists the journal days
 files claim in the captured view from the existing day index, as a bounded window
 strictly below the cursor in descending day order, without sorting: O(log J)
-to seek, then O(log P + C²) per examined day for the existing slot lookup and
-claimant spelling deduplication (P page entries, C same-name claimants). Days
-masked by ordinary owners are examined and skipped. The Journals feed merges these windows with referenced
+to seek, then O(log P) per examined day for the existing slot lookup (P page
+entries). The Journals feed merges these windows with referenced
 days and continues past missing or unreadable bodies until the requested count
 is filled. Referenced days retain the existing O(R log D + date-name alias
-lookups) enumeration; there is no new resident or persisted index. Virtual
-fallback keeps the full union's greatest day per file identity, including
-short-year filenames shared by different centuries. A missing body recovers
-its captured physical day through `InventoryScope::JournalFile`, which names the
-file by its filename stem as the file list does, so a body that failed to read
-at load keeps its day (O(log P + C²), no parse or disk access); reference
-identity includes days outside the cursor window. The first page still lists
+lookups) enumeration. Each candidate retains its ordinal through day selection,
+including days that share a proposed filename under a short-year format. The first page still lists
 the journals directory, which reports unreadable entries and shows files
 no publication has named yet. A journal file written outside the watcher reaches
 later steps by the ordinary rescan (focus return, poll, `refresh`).

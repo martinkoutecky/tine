@@ -121,10 +121,14 @@ impl BrowserGraph {
         )
     }
 
-    pub fn get_page_by_path_json(&self, path: &str) -> Result<String, JsValue> {
+    pub fn get_page_by_path_json(&self, path: &str, day: Option<i64>) -> Result<String, JsValue> {
+        let source = PageSource::View(&self.view);
         wire(
-            page_read_wire::get_page_by_path(PageSource::View(&self.view), PageId::from(path))
-                .map_err(|error| js_error(format!("{error:?}")))?,
+            match day {
+                Some(day) => page_read_wire::get_journal_day(source, tine_store::Day(day)),
+                None => page_read_wire::get_page_by_path(source, PageId::from(path)),
+            }
+            .map_err(|error| js_error(format!("{error:?}")))?,
         )
     }
 

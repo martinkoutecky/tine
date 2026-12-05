@@ -8,8 +8,8 @@ import { PageView, reloadJournalsFeedFromStart } from "./Page";
 import { resetTabsToJournals, restoreSession } from "../navigation/router";
 import { graphEpoch, setGraphMeta } from "../graphSession";
 import { toasts, setToasts } from "../toasts";
-import { localDayKey } from "../journal";
-import type { GraphMeta } from "../types";
+import { appNow, journalTitle, localDayKey } from "../journal";
+import type { GraphMeta, JournalFeedPage } from "../types";
 import { ensureJournalTemplateForDay, type JournalTemplateEnsureResult } from "../graph";
 
 vi.mock("../graph", async (original) => ({
@@ -41,6 +41,12 @@ function mount(node: () => JSX.Element): { root: HTMLDivElement; dispose: () => 
   return { root, dispose: render(node, root) };
 }
 
+function emptyTodayFeed(): JournalFeedPage {
+  const day = localDayKey(), name = journalTitle(appNow());
+  return { pages: [], next_before_day: null, done: true, as_of_day: day,
+    today: { id: "journals/today.md", name, title: name, day, proposed: true, kind: "journal", pre_block: null, blocks: [] } };
+}
+
 describe("journal feed read failures (GH #385, master d6024bac3aad)", () => {
   it("transfers pending template work to the replacement startup surface (GH #671)", async () => {
     setGraphMeta({ root: "/private/graph", default_journal_template: "Private template" } as GraphMeta);
@@ -53,9 +59,7 @@ describe("journal feed read failures (GH #385, master d6024bac3aad)", () => {
       canWrite ??= guard;
       return pending;
     });
-    const read = vi.spyOn(backend(), "journalFeedPage").mockResolvedValue({
-      pages: [], next_before_day: null, done: true, as_of_day: localDayKey(),
-    });
+    const read = vi.spyOn(backend(), "journalFeedPage").mockResolvedValue(emptyTodayFeed());
     const first = mount(() => <PageView />);
     await vi.waitFor(() => expect(canWrite).toBeDefined());
     first.dispose();
@@ -83,7 +87,7 @@ describe("journal feed read failures (GH #385, master d6024bac3aad)", () => {
     const replacement = mount(() => <PageView />);
     try {
       await Promise.resolve();
-      resolveFeed({ pages: [], next_before_day: null, done: true, as_of_day: localDayKey() });
+      resolveFeed(emptyTodayFeed());
       await vi.waitFor(() => expect(replacement.root.querySelector(".journal-title")).not.toBeNull());
       expect(replacement.root.textContent).not.toContain("Journal feed read failed");
       expect(read).toHaveBeenCalledTimes(1);
@@ -163,9 +167,7 @@ describe("journal feed read failures (GH #385, master d6024bac3aad)", () => {
 
   it("a failed session read leaves the initial journal feed available (GH #671)", async () => {
     vi.spyOn(backend(), "loadSession").mockRejectedValue(new Error("no app-data dir"));
-    vi.spyOn(backend(), "journalFeedPage").mockResolvedValue({
-      pages: [], next_before_day: null, done: true, as_of_day: localDayKey(),
-    });
+    vi.spyOn(backend(), "journalFeedPage").mockResolvedValue(emptyTodayFeed());
     const mounted = mount(() => <PageView />);
     try {
       await restoreSession();

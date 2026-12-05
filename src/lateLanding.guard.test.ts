@@ -153,7 +153,7 @@ const NON_DURABLE_BACKEND_METHODS = new Set([
   "graphBindingGeneration", "inspectGraphAccess", "loadGraph", "openGraphWindow", "startupGraphPath",
   "captureTarget", "bindCaptureGraph", "captureReceipt", "listKnownGraphs", "revealKnownGraph", "appPlatform", "listInstalledPlugins",
   "readPluginEntry", "verifyPluginRegistry", "loadPluginRegistryCache", "defaultGraphParent", "suggestGraphName",
-  "closeGraphWindow", "trayApply", "openDevtools", "pageInventory", "nameSnapshot", "pageModified", "pageBacklinkCounts", "journalFeedPage", "journalContentDays",
+  "closeGraphWindow", "trayApply", "openDevtools", "pageInventory", "nameSnapshot", "pageModified", "pageBacklinkCounts", "journalDay", "journalFeedPage", "journalContentDays",
   "getPage", "resolvePage", "pageAliasGroup", "renameWouldChange", "renameOffer",
   // The page host's reads and controls: opening a page takes custody and writes
   // nothing; the mail and graph-open events, the publication barrier and debt

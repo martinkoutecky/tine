@@ -15,6 +15,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import fs from "node:fs";
 import path from "node:path";
 import { answerNativeDialog } from "./lib/e2e-native-dialog.mjs";
+import { openJournals } from "./lib/e2e-navigation.mjs";
 import { FEED_LOAD_FAILURE, watchErrorToasts } from "./lib/e2e-toasts.mjs";
 import { findZips, zipEntry } from "./lib/e2e-zip.mjs";
 
@@ -176,4 +177,69 @@ try {
 } finally {
   try { await browser?.deleteSession(); } catch {}
   try { process.kill(-td.pid, "SIGKILL"); } catch {}
+}
+
+// Nov 2's rendered title parses as February 11 under the filename format.
+// Test both an empty February file and a vacant February path.
+async function swappedTemplateCase(februaryExists) {
+  const trial = fs.mkdtempSync(path.join(TMP, "swapped-"));
+  const graph = path.join(trial, "graph");
+  for (const dir of ["journals", "pages", "logseq"]) fs.mkdirSync(path.join(graph, dir), { recursive: true });
+  fs.writeFileSync(path.join(graph, "logseq/config.edn"),
+    '{:tine/guide-announced? true :journal/file-name-format "yyyy-dd-MM" :journal/page-title-format "yyyy-MM-dd" :default-templates {:journals "Daily"}}\n');
+  const sentinel = "template for the selected November day";
+  fs.writeFileSync(path.join(graph, "pages/Templates.md"),
+    `- Daily\n  template:: Daily\n  template-including-parent:: false\n  - ${sentinel}\n`);
+  const november = path.join(graph, "journals/2026-02-11.md");
+  const february = path.join(graph, "journals/2026-11-02.md");
+  fs.writeFileSync(november, "");
+  if (februaryExists) fs.writeFileSync(february, "");
+  const faketime = [process.env.E2E_LIBFAKETIME, "/usr/lib/x86_64-linux-gnu/faketime/libfaketime.so.1",
+    "/usr/lib64/faketime/libfaketime.so.1"].find(file => file && fs.existsSync(file));
+  if (!faketime) throw new Error("Set E2E_LIBFAKETIME to libfaketime.so.1 for the swapped-format Today journey.");
+  const frozen = {
+    ...env, TINE_GRAPH: graph, TZ: "UTC", FAKETIME: "@2026-11-02 12:00:00",
+    FAKETIME_DONT_FAKE_MONOTONIC: "1", FAKETIME_DONT_FAKE_STAT: "1",
+    LD_PRELOAD: [faketime, env.LD_PRELOAD].filter(Boolean).join(":"),
+    XDG_DATA_HOME: path.join(trial, "data"), XDG_CONFIG_HOME: path.join(trial, "config"),
+    XDG_CACHE_HOME: path.join(trial, "cache"),
+  };
+  for (const dir of [frozen.XDG_DATA_HOME, frozen.XDG_CONFIG_HOME, frozen.XDG_CACHE_HOME]) fs.mkdirSync(dir);
+  const log = fs.openSync(path.join(ARTIFACTS, `swapped-template-${februaryExists}.log`), "w");
+  const driver = spawn(TD, ["--port", String(DRIVER_PORT), "--native-port", String(NATIVE_PORT),
+    "--native-driver", process.env.WEBKIT_DRIVER || "/usr/bin/WebKitWebDriver"], {
+    env: frozen, stdio: ["ignore", log, log], detached: true,
+  });
+  let session;
+  try {
+    session = await remote({ hostname: "127.0.0.1", port: DRIVER_PORT, path: "/", logLevel: "error",
+      capabilities: { browserName: "wry", "wdio:enforceWebDriverClassic": true, "tauri:options": { application: APP } } });
+    await openJournals(session);
+    await session.waitUntil(() => fs.readFileSync(november, "utf8").includes(sentinel), {
+      timeout: 15_000, timeoutMsg: "Today's template did not land in November's file",
+    });
+    if (fs.existsSync(february) !== februaryExists || (februaryExists && fs.readFileSync(february, "utf8") !== ""))
+      throw new Error("Today's template changed February's file or its vacancy");
+    await session.waitUntil(() => session.execute(needle =>
+      document.querySelector(".main-content")?.innerText.includes(needle), sentinel), {
+      timeout: 15_000, timeoutMsg: "Journals did not show the applied template",
+    });
+    console.log(`PASS: Today's template landed in November and preserved February's ${februaryExists ? "bytes" : "vacancy"}`);
+  } catch (error) {
+    console.log("Swapped format file contents:", JSON.stringify({
+      november: fs.readFileSync(november, "utf8"),
+      february: fs.existsSync(february) ? fs.readFileSync(february, "utf8") : null,
+    }));
+    await session?.saveScreenshot(path.join(ARTIFACTS, `swapped-template-${februaryExists}.png`)).catch(() => {});
+    throw error;
+  } finally {
+    try { await session?.deleteSession(); } catch {}
+    try { process.kill(-driver.pid, "SIGKILL"); } catch {}
+    fs.closeSync(log);
+  }
+}
+
+if (!process.exitCode) {
+  await swappedTemplateCase(true);
+  await swappedTemplateCase(false);
 }

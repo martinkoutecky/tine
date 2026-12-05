@@ -14,9 +14,9 @@ import { baseRevFor } from "./host/wiring";
 import { registerPaneRouteProvider } from "./workingSet";
 import { doc } from "./model";
 import { editingId, endEdit, startEditing } from "../editorController";
-import { journalTitle, appNow } from "../journal";
+import { journalTitle, appNow, localDayKey } from "../journal";
 import { setToasts, toasts } from "../toasts";
-import type { BlockDto, PageDto, PageKind } from "../types";
+import type { BlockDto, JournalDayAnswer, PageDto, PageKind, PageRead } from "../types";
 import { answerOpensFromDocument } from "./host/documentHost.test.support";
 import { bindTestHost, mailPage, type TestHost } from "./host/wiring.test.support";
 
@@ -27,6 +27,10 @@ const file = (name: string, id: string, raws: string[], kind: PageKind = "journa
 });
 const raws = (name: string) => pageByName(name)?.roots.map((id) => doc.byId[id].raw) ?? [];
 const refusalToast = () => toasts().find((toast) => toast.kind === "error" && toast.message.includes("pages/stray.md"));
+const dayAnswer = (page: PageRead): JournalDayAnswer => ({
+  page: { ...page, day: localDayKey() },
+  journal: { day: localDayKey(), proposed: false, unreadable: null },
+});
 
 let unpin: (() => void) | null = null;
 let host: TestHost;
@@ -84,13 +88,16 @@ describe.each(holds)("feed publication follows installation (slot held by %s)", 
     expect(doc.feed).toEqual(["Sep 2nd, 2026"]);
   });
 
-  it("restoring today after a delete does not publish a stray holding today's name", () => {
+  it("restoring today after a delete does not publish a stray holding today's name", async () => {
     const today = journalTitle(appNow());
-    expect(loadFeed([file("Aug 31st, 2026", "journals/2026_08_31.md", ["older"])])).toBe("published");
+    const older = file("Aug 31st, 2026", "journals/2026_08_31.md", ["older"]);
+    const actual = file(today, "journals/today.md", ["today"]);
+    expect(loadFeed([older])).toBe("published");
     strayHolding(today, hold);
-    const restored = restoreTodayJournalInFeed();
-    expect(doc.feed).toEqual(["Aug 31st, 2026"]);
-    expect(restored).toMatchObject({ page: today, holder: "pages/stray.md" });
+    vi.spyOn(backend(), "journalDay").mockResolvedValue(dayAnswer(actual));
+    expect(await restoreTodayJournalInFeed(() => true)).toMatchObject({ holder: "pages/stray.md", requested: actual.id });
+    expect(doc.feed.map(slot => pageByName(slot)?.id)).toEqual([older.id]);
+    expect(pageByName(today)?.id).toBe("pages/stray.md");
   });
 });
 

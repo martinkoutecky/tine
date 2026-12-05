@@ -188,7 +188,16 @@ fn store::Store::path_for_os_handoff
 struct store::Day
 struct store::FileRev
 
-## Reads (ceiling: 28)
+## Reads (ceiling: 34)
+# Day opens accept an ordinal. Store::page needs a path and always answers
+# bytes or a read error. The day read can also prove a vacant proposal or
+# report an occupied destination when no file claims the selected ordinal.
+struct store::DayDestination
+enum store::DayDepth
+fn store::DayDestination::into_selection
+enum store::DaySelection
+fn store::Store::journal_destination
+field store::PageRead.day
 # Audit L8-03: the orphan-asset inventory moved from WholeGraph::referenced_assets
 # (parsed pages only, cannot read set-aside duplicate-day files or fail on an
 # unreadable one) to the store, which can; the WholeGraph question left the surface.
@@ -431,7 +440,7 @@ fn store::Store::record_draft_namespace_adoption
 # append stream that exists before and without any Store.
 fn store::Store::diagnostics
 
-## Listing (ceiling: 17)
+## Listing (ceiling: 18)
 enum store::Area
 field store::FileEntry.area
 field store::FileEntry.id
@@ -444,6 +453,10 @@ field store::FileMeta.mtime
 field store::Listing.files
 field store::Listing.unreadable
 fn store::Store::scan_area
+# The first journal feed request reads before a WholeGraph is available.
+# `scan_area` lists physical files, including losing title claimants, so the
+# feed checks each candidate against the store's name indexes.
+fn store::Store::journal_feed_file
 # Ops step 6 (15 -> 16): `parsed_text::area_listing`, one area's listing with each unreadable entry worded
 # `dir/name: reason`, moved here from tine-graph-features' conflicts unchanged; `Store::scan_area` answers
 # the raw listing, and a parameter cannot add the wording conflicts and the journal operations report.
@@ -493,7 +506,11 @@ field restore::RestoreFailed.phase
 field restore::RestoreFailed.cause
 field restore::RestoreFailed.done
 
-## WholeGraph: Names (ceiling: 35)
+## WholeGraph: Names (ceiling: 38)
+# A physical file supplies its ordinal to navigation without projecting its
+# body or parsing its title. The parsed format also gives a virtual day's label.
+fn store::WholeGraph::file_day
+fn store::WholeGraph::journal_title
 # CLI export extends corpus's selection parameter to indexed block-ID candidate
 # pages. A page name cannot identify those pages; CorpusScope types that existing
 # parameter. No Store operation or WholeGraph question is added.
@@ -512,6 +529,7 @@ fn store::WholeGraph::journal_file_id
 # A fileless reference needs a proposed identity from the typed day, which
 # a name-based proposal cannot retain under a lossy filename or title format.
 fn store::WholeGraph::proposed_journal_file
+fn store::WholeGraph::vacant_journal_proposal
 field store::InventoryEntry.name
 field store::InventoryEntry.target
 field store::InventoryEntry.is_journal
@@ -652,7 +670,11 @@ fn store::WholeGraph::page_icons
 fn store::WholeGraph::property_facets
 fn store::WholeGraph::templates
 
-## Page host (ceiling: 75)
+## Page host (ceiling: 76)
+# Open admits a physical file that appeared after the caller's read. A journal
+# proposal requires the selected ordinal and vacancy under the writer and
+# must refuse that arrival before taking custody.
+fn page_host::PageHost::open_journal_proposal
 # GH #1041 (64 -> 65): `wait_departure`, the barrier a window waits at when it
 # leaves this graph for another (src-tauri page_commands.rs). `wait_published`
 # cannot answer it with a parameter and keep its own promise: its `Applied`
@@ -831,4 +853,4 @@ use store::inventory::{Inventory,InventoryEntry,InventoryScope,LinkTarget}
 use store::plan_view::PlanView
 # GH #863: PageRead moved beside its producer in store/page_read.rs with its
 # source enum (size ratchet seam, as hB9Zjw); the same items, re-exported by store.
-use store::page_read::{PageRead,PageReadSource}
+use store::page_read::{DayDepth,DayDestination,DaySelection,PageRead,PageReadSource}

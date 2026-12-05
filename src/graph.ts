@@ -1,6 +1,7 @@
 // Opening / switching the active graph from the UI (native folder picker),
 // persisting the choice so it reopens next launch.
 
+import { selectedJournalDay } from "./dayDestination";
 import { closeAllWorkspaceWindows } from "./workspaceWindows";
 import { renameRefusalMessage, showRenameNotice, showRewriteRefusal } from "./renameRefusal";
 import { askAliasDialog } from "./renameAliasDialog";
@@ -13,7 +14,7 @@ import { setGraphMeta, bumpGraphEpoch, bumpPageInventoryRev, graphMeta, graphEpo
 import { applyTaskWorkflow, setRightSidebar, seedFavorites, pruneSidebarBlocks, refreshJournalConflicts, refreshSyncConflicts, clearRecent, graphTransitioning, setGraphTransitioning, followPagesInNavigation, resetLeftSidebarSections, closePageProps, setAudioPlayer } from "./ui";
 import { dismissToast, pushToast } from "./toasts";
 import { restartTine } from "./update";
-import { bindHost, resetStore, flushAllUnsettled, createPage, journalTemplatePage, demoJournalPage, installRenameRefreshHandler, renamePageOnDisk, favoritesArrangementPage, favoritesArrangementBlocks, tryFreezeGraphRewrite } from "./document";
+import { bindHost, resetStore, flushAllUnsettled, createPage, journalTemplatePage, demoJournalPage, installRenameRefreshHandler, renamePageOnDisk, favoritesArrangementPage, favoritesArrangementBlocks, tryFreezeGraphRewrite, ensurePageLoaded, journalWorkingPage } from "./document";
 import { favoritesPublished, installFavoritesPageDoor } from "./favorites";
 import { clearAssetBlobCache } from "./assetCache";
 import {
@@ -21,7 +22,7 @@ import {
   rewritePagesAcrossPanes, open,
 } from "./navigation";
 import type { PageFollower, PageTarget, RenameTarget } from "./routeTypes";
-import { journalTitle, localDayKey, setJournalFormats, appNow } from "./journal";
+import { localDayKey, setJournalFormats } from "./journal";
 import { setFileNameFormat } from "./render/pageRefs";
 import { applyTemplateVars, prepareTemplateVars } from "./editor/templateVars";
 import { resetPageIndex } from "./pageIndex";
@@ -686,7 +687,7 @@ export function renameOutcomeMessage(outcome: RenameOutcome, from: string, to: s
 
 export type JournalTemplateEnsureResult = "ready" | "deferred" | "stale" | { kind: "error"; error: unknown };
 
-type JournalTemplateOwner = { root: string; epoch: number; day: number; title: string; template: string };
+type JournalTemplateOwner = { root: string; epoch: number; day: number; template: string };
 let journalTemplateFlight: { owner: JournalTemplateOwner; promise: Promise<JournalTemplateEnsureResult> } | null = null;
 
 function templateOwnerCurrent(owner: JournalTemplateOwner): boolean {
@@ -696,11 +697,10 @@ function templateOwnerCurrent(owner: JournalTemplateOwner): boolean {
 }
 
 /** Ensure a configured template is present before the feed reads this local day.
- * Reads today's page and the backend template inventory; cost is O(templates in
- * graph + blocks in the chosen template + page save). Concurrent refreshes
+ * Reads the admitted ordinal and the named template; concurrent refreshes
  * share a flight. `ready` means no template, existing content, absent named
  * template, or a successful guarded write; it does not prove insertion.
- * `deferred` means a write guard refused or an alias conflicted; `error`
+ * `deferred` means the day was unavailable or a write guard refused. `error`
  * carries a read/write failure for the feed's route error/toast policy.
  * `stale` means the graph, template or local day changed, possibly after a
  * successful save. The named template lookup reads the graph's files (one
@@ -709,13 +709,13 @@ function templateOwnerCurrent(owner: JournalTemplateOwner): boolean {
  * The write uses the document's edit-kind and base-revision door. */
 export async function ensureJournalTemplateForDay(
   date: Date,
-  canWrite: () => boolean = () => true,
+  canWrite: (slot?: string) => boolean = () => true,
 ): Promise<JournalTemplateEnsureResult> {
   const meta = graphMeta();
   const template = meta?.default_journal_template;
   if (!meta || !template) return "ready";
   const owner: JournalTemplateOwner = {
-    root: meta.root, epoch: graphEpoch(), day: localDayKey(date), title: journalTitle(date), template,
+    root: meta.root, epoch: graphEpoch(), day: localDayKey(date), template,
   };
   if (!templateOwnerCurrent(owner)) return "stale";
   try { if (!canWrite()) return "deferred"; }
@@ -729,10 +729,12 @@ export async function ensureJournalTemplateForDay(
   const binding = captureBinding();
   const promise = (async (): Promise<JournalTemplateEnsureResult> => {
     try {
-      const page = await readOwned(graphOwner(), backend().getPage(owner.title, "journal"));
+      const page = await readOwned(graphOwner(), backend().journalDay(owner.day));
       if (page.kind === "stale" || !templateOwnerCurrent(owner)) return "stale";
-      const existing = page.value;
-      if (existing && journalHasContent(existing.blocks)) return "ready";
+      const selected = selectedJournalDay(page.value);
+      if (!selected) return "deferred";
+      const existing = selected.page;
+      if (journalHasContent(existing.blocks)) return "ready";
       // The named lookup: the template graph-wide discovery picks, answered
       // from the files when they settle it, so an empty today need not wait
       // for the whole graph (BqbeQ).
@@ -742,20 +744,17 @@ export async function ensureJournalTemplateForDay(
       if (!tmpl) return "ready";
       await prepareTemplateVars();
       if (!templateOwnerCurrent(owner)) return "stale";
-      if (!canWrite()) return "deferred";
+      const input = journalWorkingPage(existing, selected.target);
+      if (!canWrite(input.name)) return "deferred";
       const resolve = (b: BlockDto): BlockDto => ({
-        id: "", raw: applyTemplateVars(b.raw, owner.title), collapsed: b.collapsed,
+        id: "", raw: applyTemplateVars(b.raw, existing.title), collapsed: b.collapsed,
         children: b.children.map(resolve),
       });
-      // An unclaimed journal day resolves without the graph-wide parse
-      // (BqbeQ, `absent_journal_id`); the alias refusal stays the backstop.
-      const resolution = existing?.id ? null : await readOwned(graphOwner(), backend().resolvePage(owner.title, "journal"));
-      if (resolution?.kind === "stale" || !templateOwnerCurrent(owner)) return "stale";
-      if (!canWrite()) return "deferred";
-      const resolved = resolution?.value ?? null;
-      if (resolved?.kind === "alias") return "deferred";
-      await createPage(owner.title, journalTemplatePage(owner.title, tmpl.blocks.map(resolve), existing), {
-        baseRev: existing?.rev ?? null,
+      if (ensurePageLoaded(input, true)) return "deferred";
+      const prepared = journalTemplatePage(existing.title, tmpl.blocks.map(resolve), existing);
+      if (!templateOwnerCurrent(owner)) return "stale";
+      await createPage(input.name, { ...prepared, name: existing.name }, {
+        baseRev: existing.rev ?? null,
         bindingGeneration: binding.backendGeneration,
       });
       return templateOwnerCurrent(owner) ? "ready" : "stale";
@@ -1016,17 +1015,15 @@ async function seedTodayJournal(): Promise<void> {
   const binding = captureBinding();
   const owner = bindingOwner();
   try {
-    const title = journalTitle(appNow());
-    const page = await readOwned(owner, backend().getPage(title, "journal"));
+    const page = await readOwned(owner, backend().journalDay(localDayKey()));
     if (page.kind === "stale") return;
-    const existing = page.value;
-    if (existing && journalHasContent(existing.blocks)) return;
-    const resolution = existing?.id ? null : await readOwned(owner, backend().resolvePage(title, "journal"));
-    if (resolution?.kind === "stale") return;
-    const resolved = resolution?.value ?? null;
-    if (resolved?.kind === "alias") throw new Error("conflict: journal alias");
-    await createPage(title, demoJournalPage(title), {
-      baseRev: null,
+    const selected = selectedJournalDay(page.value);
+    if (!selected || journalHasContent(selected.page.blocks)) return;
+    const existing = selected.page;
+    const input = journalWorkingPage(existing, selected.target);
+    if (ensurePageLoaded(input, true)) return;
+    await createPage(input.name, { ...demoJournalPage(existing.title), name: existing.name }, {
+      baseRev: existing.rev ?? null,
       bindingGeneration: binding.backendGeneration,
     });
   } catch {

@@ -33,6 +33,7 @@ function host(refuse = false, hold = false) {
       get retired() { return retired; },
       read: () => Promise.reject(new Error("no reads")),
       page: (path) => use(() => ({ page: files.get(path) ?? null, version: version(path) })),
+      journalDay: day => use(() => ({ page: null, journal: { day, proposed: false, unreadable: null } })),
       resolve: () => use(() => state.resolved),
       submit: (key, dto) => use(() => {
         submits.push([session, version(key)]);
@@ -86,7 +87,7 @@ describe("mockPageHost", () => {
     const { h, mail } = host();
     await h.pageOpen(1, 1, { name: "p", kind: "page", path: "pages/p.md" });
     await h.pageSubmit(1, 2, "pages/p.md", page("edited") as PageDto);
-    await h.pageClose(1, 3);
+    await h.pageClose(1, 3, "pages/p.md");
     await h.pageOpen(1, 4, { name: "p", kind: "page", path: "pages/p.md" });
     await flush();
     expect(openText(mail.find((m) => m.answer?.id === 1))).toBe("original");

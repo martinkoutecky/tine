@@ -2,6 +2,225 @@ use super::*;
 use tine_store::io_error::store_error;
 
 #[test]
+fn native_feed_matches_browser_cursor_membership() {
+    let masks: Vec<serde_json::Value> = serde_json::from_str(include_str!(
+        "../../../tests/fixtures/browser-core-journal-masks.json"
+    ))
+    .unwrap();
+    for mask in masks {
+        let mut files: Vec<(String, String)> =
+            serde_json::from_value(mask["files"].clone()).unwrap();
+        files.extend([
+            ("pages/Z.md".into(), "title:: 2000_01_01\n- masked\n".into()),
+            ("journals/1999_12_31.md".into(), "- visible\n".into()),
+            ("pages/Plan.md".into(), "- [[2000-01-01]]\n".into()),
+        ]);
+        let expected = mask["referenced_cursor_rows"]
+            .as_array()
+            .map(|rows| rows.iter().map(|row| row.as_str().unwrap()).collect());
+        check_native_feed_membership(&files, &["journals/1999_12_31.md"], expected);
+    }
+    check_native_feed_membership(
+        &[
+            (
+                "logseq/config.edn".into(),
+                "{:journal/page-title-format \"yyyy\"}".into(),
+            ),
+            ("pages/2000-01-01.md".into(), "- Jan 1\n".into()),
+            ("pages/2000-01-02.md".into(), "- Jan 2\n".into()),
+        ],
+        &["pages/2000-01-01.md"],
+        None,
+    );
+}
+
+fn check_native_feed_membership(
+    files: &[(String, String)],
+    saved: &[&str],
+    referenced: Option<Vec<&str>>,
+) {
+    let root = tempfile::tempdir().unwrap();
+    for (name, body) in files {
+        let path = root.path().join(name);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, body).unwrap();
+    }
+    let store = Store::open(root.path(), Default::default()).unwrap().0;
+    store.stop_watcher_for_tests();
+    let graph = store.whole_graph().unwrap();
+    for before in [None, Some(20000103)] {
+        for references in [false, true] {
+            let expected = if references {
+                referenced.as_deref().unwrap_or(saved)
+            } else {
+                saved
+            };
+            let live = feed_page_through(&store, 10, before, None, references).unwrap();
+            let captured = feed_page_from_view(&graph, 10, before, None, references).unwrap();
+            for (source, feed) in [("live", live), ("captured", captured)] {
+                let rows: Vec<_> = feed.pages.iter().map(|page| page.id.as_str()).collect();
+                assert_eq!(
+                    rows, expected,
+                    "source={source} files={files:?} before={before:?} references={references}"
+                );
+                assert!(feed.done);
+            }
+        }
+    }
+    store.close();
+}
+
+#[test]
+fn feed_and_upcoming_agree_with_direct_day_selection() {
+    use crate::page_read_wire::{get_journal_day, journal_feed_page};
+
+    for late_delivery in [false, true] {
+        let root = tempfile::tempdir().unwrap();
+        for area in ["pages", "journals", "logseq"] {
+            std::fs::create_dir(root.path().join(area)).unwrap();
+        }
+        std::fs::write(
+            root.path().join("logseq/config.edn"),
+            "{:journal/page-title-format \"yyyy-MM\"}\n",
+        )
+        .unwrap();
+        let mut notes = String::new();
+        for year in [2000, 2099] {
+            for date in 1..=5 {
+                notes.push_str(&format!("- [[{year}-01-{date:02}]]\n"));
+            }
+            for (file, body) in [
+                (
+                    format!("journals/{year}_01_01.md"),
+                    "- markdown\n".to_owned(),
+                ),
+                (format!("journals/{year}_01_02.org"), "* org\n".to_owned()),
+                (
+                    format!("pages/Note-{year}.md"),
+                    format!("title:: {year}-01-03\n- titled claimant\n"),
+                ),
+            ] {
+                std::fs::write(root.path().join(file), body).unwrap();
+            }
+        }
+        std::fs::write(root.path().join("pages/Plan.md"), notes).unwrap();
+        let deliver = || {
+            for year in [2000, 2099] {
+                std::fs::write(
+                    root.path().join(format!("pages/{year}-01-04.md")),
+                    "- alternate\n",
+                )
+                .unwrap();
+            }
+        };
+        if !late_delivery {
+            deliver();
+        }
+        let store = Store::open(root.path(), Default::default()).unwrap().0;
+        store.stop_watcher_for_tests();
+        let captured = store.whole_graph().unwrap();
+        if late_delivery {
+            deliver();
+        }
+        for source in [PageSource::Live(&store), PageSource::View(&captured)] {
+            let feed = journal_feed_page(source, 32, None, None, true).unwrap();
+            for (year, rows) in [(2000, &feed.pages), (2099, &feed.upcoming)] {
+                for date in 1..=5 {
+                    let day = Day(year * 10000 + 100 + date);
+                    let direct = get_journal_day(source, day).unwrap().page.unwrap();
+                    let row = rows.iter().find(|row| row.day == Some(day.0)).unwrap();
+                    if late_delivery
+                        && matches!(source, PageSource::Live(_))
+                        && year == 2099
+                        && date == 4
+                    {
+                        assert!(row.proposed.is_some());
+                        assert!(direct.proposed.is_none());
+                        assert_eq!(direct.id.as_str(), "pages/2099-01-04.md");
+                        continue;
+                    }
+                    assert_eq!(
+                        (&row.id, row.proposed),
+                        (&direct.id, direct.proposed),
+                        "{day:?}"
+                    );
+                    assert_eq!(row.doc.kind, direct.doc.kind);
+                }
+            }
+            assert!(feed.upcoming.iter().all(|row| row.doc.blocks.is_empty()));
+        }
+        store.close();
+    }
+}
+
+#[test]
+fn upcoming_claim_rows_read_no_future_bodies() {
+    use tine_base::cost_counters::snapshot;
+
+    let root = tempfile::tempdir().unwrap();
+    for dir in ["pages", "journals"] {
+        std::fs::create_dir(root.path().join(dir)).unwrap();
+    }
+    let mut references = String::new();
+    for date in 1..=24 {
+        references.push_str(&format!("- [[2099-01-{date:02}]]\n"));
+        let path = root.path().join(format!("journals/2099_01_{date:02}.md"));
+        std::fs::write(&path, "- future body\n").unwrap();
+        let old = std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_600_000_000);
+        std::fs::File::open(path)
+            .unwrap()
+            .set_times(std::fs::FileTimes::new().set_modified(old))
+            .unwrap();
+    }
+    references.push_str("- [[2099-01-25]]\n");
+    std::fs::write(root.path().join("pages/Plan.md"), references).unwrap();
+    let store = Store::open(root.path(), Default::default()).unwrap().0;
+    store.stop_watcher_for_tests();
+    let view = store.whole_graph().unwrap();
+    let referenced = indexed_reference_days(&view);
+    // A pages file delivered against this publication's missing claim would
+    // require a preamble read to decide its day. The row can keep the proposal
+    // until the watcher publishes the file.
+    std::fs::write(root.path().join("pages/2099-01-25.md"), "- delivered\n").unwrap();
+    let before = snapshot();
+    let rows = upcoming_days(PageSource::Live(&store), &referenced, 20261102).unwrap();
+    let after = snapshot();
+    assert_eq!(rows.len(), 25);
+    assert!(rows.last().unwrap().proposed.is_some());
+    assert!(rows
+        .iter()
+        .all(|row| row.doc.blocks.is_empty() && row.doc.rev.is_none()));
+    assert_eq!(after.full_reads - before.full_reads, 0);
+    assert_eq!(after.preamble_reads - before.preamble_reads, 0);
+    assert_eq!(after.parses - before.parses, 0);
+    assert_eq!(after.stamps_by_path - before.stamps_by_path, 24);
+    store.close();
+}
+
+fn virtual_day(store: &Store, day: Day) -> FeedRead {
+    let config = store.config();
+    let title = config
+        .journal_format()
+        .title(JournalDate::from_ordinal(day.0));
+    FeedRead {
+        id: store.journal_id(day, false),
+        day: Some(day.0),
+        proposed: None,
+        doc: tine_core::model::PageDto {
+            name: title.clone(),
+            title,
+            kind: tine_names::PageKind::Journal,
+            pre_block: None,
+            blocks: Vec::new(),
+            rev: None,
+            format: config.preferred_format,
+            read_only: false,
+            guide: false,
+        },
+    }
+}
+
+#[test]
 fn captured_feed_looks_up_only_the_missing_owners_diagnostic() {
     use tine_base::cost_counters::unreadable_path_probes;
 
@@ -61,21 +280,17 @@ fn an_unreadable_config_does_not_mark_a_markdown_journal_read_only_in_the_feed()
     store.close();
 }
 
-/// REG-JOURNAL-STEP-WINDOW: the file's own day comes from its name,
-/// so a body that failed to read at load (invalid UTF-8) keeps it too.
+/// A reference to the earlier century keeps its own day when its proposed
+/// filename also spells the later century. A deleted indexed claimant does
+/// not turn into a proposal for that later day.
 #[test]
-fn a_missing_file_keeps_the_full_unions_virtual_identity_with_a_short_year_format() {
-    for (references, expected, body) in [
-        ("- [[1920-01-01]]\n", None, &b"- body\n"[..]),
-        ("- [[1920-01-01]]\n", None, &b"- \xff\xfe body\n"[..]),
+fn a_missing_file_does_not_change_the_referenced_day_with_a_short_year_format() {
+    for (references, body) in [
+        ("- [[1920-01-01]]\n", &b"- body\n"[..]),
+        ("- [[1920-01-01]]\n", &b"- \xff\xfe body\n"[..]),
+        ("- [[1920-01-01]] [[2020-01-01]]\n", &b"- body\n"[..]),
         (
             "- [[1920-01-01]] [[2020-01-01]]\n",
-            Some("Jan 1st, 2020"),
-            &b"- body\n"[..],
-        ),
-        (
-            "- [[1920-01-01]] [[2020-01-01]]\n",
-            Some("Jan 1st, 2020"),
             &b"- \xff\xfe body\n"[..],
         ),
     ] {
@@ -101,7 +316,12 @@ fn a_missing_file_keeps_the_full_unions_virtual_identity_with_a_short_year_forma
                 .iter()
                 .map(|p| p.doc.title.as_str())
                 .collect::<Vec<_>>(),
-            expected.into_iter().collect::<Vec<_>>()
+            ["Jan 1st, 1920"]
+        );
+        assert_eq!(page.pages[0].day, Some(19200101));
+        assert_eq!(
+            serde_json::to_value(&page.pages[0]).unwrap()["proposed"],
+            true
         );
         assert!(page.done);
         store.close();
@@ -120,7 +340,8 @@ fn bounded_day_inventory_matches_full_inventory_for_colliding_titles() {
             format!("{{:journal/page-title-format \"{title_format}\"}}\n"),
         )
         .unwrap();
-        for day in [19990101, 19991231, 20000101, 20000102, 20000201] {
+        let days = [19990101, 19991231, 20000101, 20000102, 20000201];
+        for day in days {
             let date = JournalDate::from_ordinal(day);
             std::fs::write(
                 root.path()
@@ -132,7 +353,24 @@ fn bounded_day_inventory_matches_full_inventory_for_colliding_titles() {
         let store = Store::open(root.path(), Default::default()).unwrap().0;
         store.stop_watcher_for_tests();
         let graph = store.whole_graph().unwrap();
-        let full = indexed_days_through(&graph, Day(20010101));
+        for day in days {
+            let stem = JournalDate::from_ordinal(day).file_stem();
+            assert_eq!(
+                graph.journal_file_id(Day(day)),
+                Some(&PageId::from(format!("journals/{stem}.md")))
+            );
+        }
+        let full: BTreeMap<_, _> = graph
+            .inventory(InventoryScope::JournalFiles)
+            .0
+            .iter()
+            .filter_map(|entry| {
+                let tine_names::Resolved::Existing { id, .. } = &entry.target else {
+                    return None;
+                };
+                entry.is_journal.then_some((entry.day?, id.clone()))
+            })
+            .collect();
         for before in [19990101, 20000101, 20000102, 20010101] {
             for limit in [0, 1, 3, 10] {
                 let actual: Vec<_> = graph
@@ -150,10 +388,10 @@ fn bounded_day_inventory_matches_full_inventory_for_colliding_titles() {
                     })
                     .collect();
                 let expected: Vec<_> = full
-                    .iter()
-                    .filter(|(day, _)| day.0 < before)
+                    .range(..Day(before))
+                    .rev()
                     .take(limit)
-                    .cloned()
+                    .map(|(&day, id)| (day, id.clone()))
                     .collect();
                 assert_eq!(
                     actual, expected,
@@ -268,7 +506,7 @@ fn gf4_ready_feed_matches_legacy_days_bodies_and_cursors() {
             as_of_day,
             |id| {
                 Ok(match store.page(id) {
-                    Ok(read) => Loaded::Page(feed_read(read)),
+                    Ok(read) => Loaded::Page(read.into()),
                     Err(StoreError::NotFound(_)) if referenced.contains(&by_id[id]) => {
                         Loaded::Page(virtual_day(&store, by_id[id]))
                     }
@@ -386,7 +624,7 @@ fn scroll_steps_page_from_the_day_index_and_match_the_listing() {
                 as_of_day,
                 |id| {
                     Ok(match store.page(id) {
-                        Ok(read) => Loaded::Page(feed_read(read)),
+                        Ok(read) => Loaded::Page(read.into()),
                         Err(StoreError::NotFound(_)) => Loaded::Gone,
                         Err(error) => Loaded::Unreadable(store_error(error).to_string()),
                     })
@@ -480,7 +718,7 @@ fn realistic_graph_scroll_steps() {
             as_of_day,
             |id| {
                 Ok(match store.page(id) {
-                    Ok(read) => Loaded::Page(feed_read(read)),
+                    Ok(read) => Loaded::Page(FeedRead::from(read)),
                     Err(StoreError::NotFound(_)) => Loaded::Gone,
                     Err(error) => Loaded::Unreadable(store_error(error).to_string()),
                 })

@@ -421,7 +421,7 @@ mod tests {
     fn page_reads_ask_the_seam_before_reading_the_file() {
         let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
         let read = |file: &str| std::fs::read_to_string(src.join(file)).unwrap();
-        let (store, page_read) = (read("store.rs"), read("store/page_read.rs"));
+        let page_read = read("store/page_read.rs");
         // Every body the read runs before the seam (GH #863 added the
         // owner's observation; `page_spot` delegates to `page_spot_observed`).
         let before = [
@@ -433,14 +433,14 @@ mod tests {
         .map(|signature| body(&page_read, signature))
         .join("\n");
         let found = bypasses(
-            "store.rs `Store::page`",
-            body(&store, "pub fn page(&self, id: &PageId)"),
+            "store/page_read.rs `Store::page`",
+            body(&page_read, "pub fn page(&self, id: &PageId)"),
             &before,
         );
         assert!(
             found.is_empty(),
             "A-H1: a page read reaches page content before the held-page seam: {found:?}. \
-             Exemplar store.rs Store::page (page_spot, then held_page, then the file)"
+             Exemplar store/page_read.rs Store::page (page_spot, then held_page, then the file)"
         );
     }
 
