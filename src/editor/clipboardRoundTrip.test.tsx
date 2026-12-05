@@ -1,10 +1,10 @@
-import { admitJournalDay } from "../document";
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../backend";
 import { loadBrowserCore } from "../browserCore";
 import { Block } from "../components/Block";
-import { appendToJournalDay, appendToTodayJournal, captureToPage, flushPage, loadFeed, resetStore } from "../document";
+import { appendToSelectedJournalDay, appendToTodayJournal, captureToPage, flushPage, loadFeed, resetStore } from "../document";
+import { admitJournalDay } from "../document/workingSet";
 import { bindTestHost } from "../document/host/wiring.test.support";
 import { installDiskHost } from "../diskHost.test.support";
 import { startEditing } from "../editorController";
@@ -160,7 +160,7 @@ it.each(captureStarCases.map((lines, index) => ({
     const markdown = lines.join("\n");
     const saved = route === "page" ? await captureToPage(page.name, markdown)
       : route === "today" ? await appendToTodayJournal(markdown)
-      : await appendToJournalDay((await admitJournalDay(localDayKey(), () => true, "Nothing was captured into it."))!, markdown, async () => true);
+      : await appendToSelectedJournalDay((await admitJournalDay(localDayKey(), () => true, "Nothing was captured into it."))!, markdown, async () => true);
     expect(saved).toBe(true);
     const body = lines.at(-1) === "```" ? [lines[1], lines.slice(2).join("\n")] : lines.slice(1);
     const roots = ["Earlier", "Intro", ...body];

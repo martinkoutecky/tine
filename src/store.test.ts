@@ -1277,7 +1277,7 @@ describe("carry unfinished tasks → today", () => {
     ]);
     loadFeed([today, older]);
     await bindTestHost();
-    const moved = carryUnfinished(TODAY, ["Older"], true, null).moved;
+    const moved = carryUnfinished(["Older"], true, null).moved;
     expect(moved).toBe(2);
     expect(raws(TODAY)).toEqual(["TODO A", "note D"]); // empty placeholder dropped
     expect(raws("Older")).toEqual(["DONE B", "note C"]);
@@ -1292,7 +1292,7 @@ describe("carry unfinished tasks → today", () => {
     loadFeed([today, older]);
     const disk = await bindMemoryDisk();
     try {
-      const { moved, persisted } = carryUnfinished(TODAY, ["Older"], true, null);
+      const { moved, persisted } = carryUnfinished(["Older"], true, null);
       expect(moved).toBe(2);
       expect(raws("Older")).toEqual(["alias:: d"]);
       const header = pageByName("Older")!.roots[0];
@@ -1310,7 +1310,7 @@ describe("carry unfinished tasks → today", () => {
     const older = journal("Older", [blk("note D", [blk("TODO D1", [blk("DONE D1a")])])]);
     loadFeed([today, older]);
     await bindTestHost();
-    const moved = carryUnfinished(TODAY, ["Older"], false, null).moved;
+    const moved = carryUnfinished(["Older"], false, null).moved;
     expect(moved).toBe(1);
     expect(raws(TODAY)).toEqual(["existing", "TODO D1"]); // pulled out; note D stays
     expect(raws("Older")).toEqual(["note D"]);
@@ -1324,7 +1324,7 @@ describe("carry unfinished tasks → today", () => {
     const d2 = journal("D2", [blk("TODO from-d2")]);
     loadFeed([today, d1, d2]);
     await bindTestHost();
-    carryUnfinished(TODAY, ["D1", "D2"], true, "Carried over");
+    carryUnfinished(["D1", "D2"], true, "Carried over");
     expect(raws(TODAY)).toEqual(["Carried over", "TODO from-d1", "TODO from-d2"]);
   });
 
@@ -1332,7 +1332,7 @@ describe("carry unfinished tasks → today", () => {
     const today = journal(TODAY, [blk("")]);
     const older = journal("Older", [blk("DONE x"), blk("just a note")]);
     loadFeed([today, older]);
-    expect(carryUnfinished(TODAY, ["Older"], true, null).moved).toBe(0);
+    expect(carryUnfinished(["Older"], true, null).moved).toBe(0);
     expect(raws("Older")).toEqual(["DONE x", "just a note"]);
   });
 
@@ -1350,7 +1350,7 @@ describe("carry unfinished tasks → today", () => {
     ]);
     loadFeed([today, older]);
     await bindTestHost();
-    expect(carryUnfinished(TODAY, ["Older"], false, null).moved).toBe(3);
+    expect(carryUnfinished(["Older"], false, null).moved).toBe(3);
     expect(raws("Older")).toEqual(["DONE something else", "", "DONE another thing"]);
   });
 
@@ -1359,7 +1359,7 @@ describe("carry unfinished tasks → today", () => {
     const older = journal("Older", [blk("", [blk("TODO a")])]);
     loadFeed([today, older]);
     await bindTestHost();
-    carryUnfinished(TODAY, ["Older"], false, null);
+    carryUnfinished(["Older"], false, null);
     expect(raws("Older")).toEqual([""]); // the empty parent stays — it had no task marker
   });
 });

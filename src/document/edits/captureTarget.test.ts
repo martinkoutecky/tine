@@ -14,7 +14,8 @@ import { openMockGraph } from "../../mockGraph";
 import { installDiskHost } from "../../diskHost.test.support";
 import { bindTestHost } from "../host/wiring.test.support";
 import { appNow, journalTitle, localDayKey } from "../../journal";
-import { admitJournalDay, appendQueryBlock, appendToJournalDay, appendToTodayJournal, captureToPage, installAliasDraftRouteHandler, loadFeed, pageByName, resetStore } from "../index";
+import { appendQueryBlock, appendToSelectedJournalDay, appendToTodayJournal, captureToPage, installAliasDraftRouteHandler, loadFeed, pageByName, resetStore } from "../index";
+import { admitJournalDay } from "../workingSet";
 import { doc } from "../model";
 import { loadSingle } from "../workingSet";
 import { captureDestination, QUICK_CAPTURE_PAGE } from "../../quickCaptureConfig";
@@ -153,7 +154,7 @@ it.each(["capture", "share"])("%s creates the selected day when only an alias de
     const admitted = await admitJournalDay(localDayKey(), () => true, "Nothing was captured into it.");
     expect(admitted?.target.path).toBe(page!.id);
     const arm = vi.fn(async () => true);
-    expect(await appendToJournalDay(admitted!, text, arm)).toBe(true);
+    expect(await appendToSelectedJournalDay(admitted!, text, arm)).toBe(true);
     expect(arm).toHaveBeenCalledExactlyOnceWith(null);
   } else {
     expect(await appendToTodayJournal(text)).toBe(true);

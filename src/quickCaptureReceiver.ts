@@ -32,7 +32,7 @@ export async function installQuickCaptureReceiver(live: WriteOwner = ownedWhen((
   // after the graph or listener that acquired the claim has retired.
   const receiptOwner = ownedWhen(() => true);
   const inFlight = new Map<string, Promise<boolean>>();
-  const selectedAt = new Map<string, Date>();
+  const selectedDays = new Map<string, { day: number; at: Date }>();
   // Pending insertions are retained independently of the completed-id cap.
   const landed = new Map<string, { name: string; id: string | undefined; file: PageTarget | undefined; owner: WriteOwner; watch: ReturnType<typeof watchCapture> }>();
   // Retries whose page settled without the proof above.
@@ -83,7 +83,7 @@ export async function installQuickCaptureReceiver(live: WriteOwner = ownedWhen((
     if (!id || e.payload.target !== windowLabel) return;
     await inFlight.get(id);
     landed.get(id)?.watch?.release();
-    for (const kept of [selectedAt, landed, unproved, uncertain, unconfirmed]) kept.delete(id);
+    for (const kept of [selectedDays, landed, unproved, uncertain, unconfirmed]) kept.delete(id);
   }), (unlisten) => unlisten());
   if (abandonment.kind !== "current") return () => {};
   const registration = await readOwnedResource(owner, listen<QuickCaptureRequest & { bindingGeneration: number }>("quick-capture", async (e) => {
@@ -124,11 +124,11 @@ export async function installQuickCaptureReceiver(live: WriteOwner = ownedWhen((
       textTemplate: meta?.quick_capture_template_text,
       enableJournals: meta?.enable_journals,
     };
-    const selected = id ? selectedAt.get(id) : undefined;
+    const selected = id ? selectedDays.get(id) : undefined;
     const destination = selected ? { kind: "journal" as const } : captureDestination(e.payload?.title, options);
-    const now = selected ?? appNow();
-    if (id && destination.kind === "journal") selectedAt.set(id, now);
-    const today = localDayKey(now);
+    const now = selected?.at ?? appNow();
+    const today = selected?.day ?? localDayKey(now);
+    if (id && destination.kind === "journal" && !selected) selectedDays.set(id, { day: today, at: now });
     const title = destination.kind === "page" ? destination.name : "";
     const shape = (nodes: Parameters<typeof templateOutline>[0]) => templateOutline(nodes, options, {
       time: captureTime(now), date: journalTitle(now), format: meta?.preferred_format ?? "md",
@@ -227,7 +227,7 @@ export async function installQuickCaptureReceiver(live: WriteOwner = ownedWhen((
     if (id) {
       inFlight.delete(id);
       if (ok) {
-        selectedAt.delete(id);
+        selectedDays.delete(id);
         landed.get(id)?.watch?.release();
         landed.delete(id);
         rememberCompleted(id, ok);

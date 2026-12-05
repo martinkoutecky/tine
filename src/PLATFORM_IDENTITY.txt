@@ -68,7 +68,7 @@ src/plugins/manager.ts platformKind x1  # why: native-api; plugin manifests decl
 src/plugins/startup.ts platform-literal x1  # why: native-api; plugin host initialisation differs on iOS (ADR 0052)
 src/plugins/startup.ts platformKind x1  # why: native-api; plugin host initialisation differs on iOS (ADR 0052)
 src/render/inline.tsx isMobilePlatform x2  # why: native-api; external media editor launches a desktop program; outside PDF filesystem access is desktop-only (GH #732)
-src/shareIngest.ts platform-literal x1  # why: host-event; share source (Android intent vs iOS extension) is a host event
+src/shareIngest.ts platform-literal x2  # why: host-event; new share intake reveals Android intents, and the same check remains in the legacy replay body
 src/shareShape.ts platform-literal x1  # why: host-event; share source (Android intent vs iOS extension) is a host event
 src/systemBars.ts appPlatform x1  # why: native-api; Android system-bar colouring
 src/systemBars.ts platform-literal x1  # why: native-api; Android system-bar colouring

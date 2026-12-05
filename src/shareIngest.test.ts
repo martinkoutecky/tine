@@ -19,7 +19,7 @@ import { resetStore, pageByName, node, appendToTodayJournal, ensurePageLoaded, f
 import { loadFeed, loadSingle } from "./document/workingSet";
 import { graphMeta, setGraphMeta } from "./graphSession";
 import { setToasts, toasts } from "./toasts";
-import { journalTitle, appNow, localDateFromDayKey, localDayKey, parseJournalDayIn, calendarDayKey } from "./journal";
+import { journalTitle, appNow, localDateFromDayKey, localDayKey } from "./journal";
 import { initParser } from "./render/parse";
 import { ingestShares, CAPTURED_TOAST, resetShareIngestForTests } from "./shareIngest";
 import type { NativeShareInbox, ShareInboxItem } from "./nativeTineLinks";
@@ -165,65 +165,6 @@ it.each(["unavailable", "unreadable", "rejected"] as const)("day_at_retry after 
     expect(frozen?.destination).toBeUndefined();
     expect(inbox.size).toBe(0);
   } finally { vi.useRealTimers(); }
-});
-
-it("keeps an old armed share with a month label pending", async () => {
-  setGraphMeta({ ...graphMeta()!, journal_page_title_format: "yyyy-MM" });
-  share("old", "keep this item", { prepared: {
-    day: "2026-11", graph: "/g", markdown: "- keep this item", assets: [],
-    armed: { before: "r1" }, written: false,
-  } });
-  await ingestShares();
-  expect(inbox.has("old")).toBe(true);
-  expect(saves).toBe(0);
-  expect(backend().journalDay).not.toHaveBeenCalledWith(localDayKey());
-});
-
-it.each([
-  ["bound", "yyyy-dd-MM", "yyyy-MM-dd", "same"],
-  ["shaped", "yyyy-dd-MM", "yyyy-MM-dd", "same"],
-  ["armed", "yyyy-dd-MM", "yyyy-MM-dd", "same"],
-  ["armed", "dd.MM.yyyy", "yyyy_MM_dd", "same"],
-  ["shaped", "yyyy-dd-MM", "yyyy-MM-dd", "duplicate"],
-  ["shaped", "yyyy-dd-MM", "yyyy-MM-dd", "different"],
-  ["shaped", "yyyy-dd-MM", "yyyy-MM-dd", "absent"],
-] as const)("legacy_label_current_format (%s, title %s, filename %s, named answer %s)", async (stage, title, filename, match) => {
-  const label = "2026-11-02";
-  const february = "2026-02-11";
-  const novemberDay = 20261102;
-  const filenames = new Map([[novemberDay, label], [20260211, february]]);
-  setGraphMeta({ ...graphMeta()!, journal_page_title_format: "yyyy-MM-dd", journal_file_name_format: filename });
-  // Matching byte revisions cannot tell the two physical days apart.
-  writeFile(label, ["same text"]);
-  writeFile(february, ["same text"]);
-  share("old", "legacy share", { prepared: {
-    graph: "/g", day: label, markdown: stage === "bound" ? null : "- legacy share", assets: [],
-    armed: stage === "armed" ? { before: "r1" } : null, written: false,
-  } });
-  const old = inbox.get("old")!.prepared;
-  setGraphMeta({ ...graphMeta()!, journal_page_title_format: title });
-  vi.mocked(backend().resolvePage).mockImplementation(async (name) => {
-    const parts = parseJournalDayIn(name, filename, title);
-    const file = parts && filenames.get(calendarDayKey(parts.y, parts.m, parts.d));
-    if (!file || match === "absent") return { kind: "absent", id: `journals/${name}.md` };
-    return { kind: "existing", id: `journals/${match === "different" ? february : file}.md`,
-      others: match === "duplicate" ? [`pages/${file}.org`] : [] };
-  });
-  vi.mocked(backend().journalDay).mockImplementation(async ordinal => ({
-    page: { ...dto(filenames.get(ordinal)!)!, id: `journals/${filenames.get(ordinal)}.md`, day: ordinal },
-    journal: { day: ordinal, proposed: false, unreadable: null },
-  }));
-
-  await ingestShares();
-  expect(journal(february)).toEqual(["same text"]);
-  if (match === "same") {
-    expect(journal(label)).toEqual(["same text", expect.stringMatching(/legacy share$/)]);
-    expect(inbox.has("old")).toBe(false);
-  } else {
-    expect(journal(label)).toEqual(["same text"]);
-    expect(inbox.get("old")?.prepared).toEqual(old);
-    expect(errorToasts()).toHaveLength(1);
-  }
 });
 
 it.each(["retitled", "replaced", "proposal occupied", "displaced", "same claimant", "still vacant"] as const)(

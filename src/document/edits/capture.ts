@@ -9,7 +9,7 @@ import { pageWritable } from "./properties";
 import { insertOutlineAfter, deleteBlock } from "./blocks";
 import { withUndoUnit } from "../history";
 import { produce } from "solid-js/store";
-import { markDirty, flushPage } from "../host/wiring";
+import { markDirty, flushPage, baseRevFor } from "../host/wiring";
 
 /** Append a quick-capture (Logseq outline markdown, as produced by the capture
  *  window's editor — usually one bullet, but templates/multi-line paste can make
@@ -42,7 +42,7 @@ export async function appendToTodayJournal(
  *  `inserted` receives the new
  *  root block ids as soon as they are in the store, before the flush. True
  *  only once the appended block reached disk (ADR 0073). */
-export async function appendToJournalDay(
+export async function appendToSelectedJournalDay(
   target: AdmittedJournalDay,
   markdown: string,
   arm: (before: string | null) => Promise<boolean>,
@@ -50,6 +50,25 @@ export async function appendToJournalDay(
 ): Promise<boolean> {
   return captureOutlineInto(async () => target, parseOutline(markdown), inserted, async () => {
     return journalAdmissionCurrent(target) && await arm(target.revision);
+  });
+}
+
+/** Replay an inbox record whose destination is a journal label. */
+export async function appendToJournalDay(
+  day: string,
+  markdown: string,
+  arm: (before: string | null) => Promise<boolean>,
+  inserted?: (ids: string[]) => void,
+): Promise<boolean> {
+  return captureOutlineInto(owner => namedCaptureTarget(day, "journal", owner, false), parseOutline(markdown), inserted, async () => {
+    let before = baseRevFor(day);
+    for (let attempt = 0; before !== undefined && attempt < 3; attempt++) {
+      if (!(await arm(before))) return false;
+      const now = baseRevFor(day);
+      if (now === before) return true;
+      before = now;
+    }
+    return false;
   });
 }
 
@@ -100,7 +119,8 @@ async function namedCaptureTarget(name: string, kind: PageKind, owner: Owner, ty
     reportPageLoadRefusal(admitted.refusal, "Nothing was captured into it.");
     return null;
   }
-  return typed || admitted.target.name === name ? admitted.target : null;
+  // Computed names still address their own slot after named admission.
+  return typed || admitted.target.name === name ? admitted.target : { name, file: null };
 }
 
 /** Append outline nodes to an admitted page and flush immediately. `inserted`
@@ -132,10 +152,9 @@ async function captureOutlineInto(
   if (!page || !pageWritable(written)) return false;
   // The slot admission loaded with a file must still hold that file: a clean
   // slot can be replaced by another file of the name (a path-pinned open of a
-  // duplicate day) while the gate awaited. A slot that had no file and got its
-  // own since is still the target.
-  if (target.file !== null && (page.id ?? page.proposalPath) !== target.file) return false;
-  if ("target" in target && !journalAdmissionCurrent(target)) return false;
+  // duplicate day) while the gate awaited. Named writes can use a slot that
+  // was empty and got its own file during the gate.
+  if ("target" in target ? !journalAdmissionCurrent(target) : target.file !== null && (page.id || null) !== target.file) return false;
   const prior = new Set(page.roots);
   if (page.roots.length) {
     // Append after the last top-level block (end of the page).

@@ -17,13 +17,13 @@ PublishedNeed  # why: backend wire type of the page host protocol; batch-og-s3b
 PublishedRevision  # why: actual host publication evidence returned by the existing wait; batch-fix-964-dev-r3
 UnsavedState  # why: the state label each unsaved page shows in that panel (GH #540); batch20b
 Unsettled  # why: a refused graph switch names what it refused for, stuck pages or develop's reasons (tine#1041); batch-fix-1041
-admitJournalDay  # why: carry admits each selected day for a write through the page host; batch-crate-names-R2d2
-admitPageFile  # why: named writes admit the file resolved for the written name; batchJ1
+admitPageFile  # why: capture and carry load the file their write must land in, refusing a second file; batchJ1
 admitRead  # why: all asynchronous working-set admissions compare captured local generations; each retry requires a newer relevant generation; batch-feed-admission-1114
 admitSelectedJournalDay  # why: share replay admits the same day read that matched its durable record; batch-crate-names-R2d2
 appendFeed
 appendQueryBlock  # why: the share dialog appends a definition block to the exports page through the single capture writer; batch-share-dialog-ui
-appendToJournalDay  # why: the share inbox appends into the exact day it recorded and records its recovery state inside the admitted read (ADR 0073); batchNativeIntegrations
+appendToJournalDay  # why: replay for inbox records that store a journal label (ADR 0073); batchNativeIntegrations
+appendToSelectedJournalDay  # why: the share inbox appends to the selected journal and records the admitted revision (ADR 0073); batch-crate-names-R2d2
 appendToTodayJournal
 applyGraphChange
 applyGraphChangesBulk  # why: a checkout-sized watcher batch (graph-changed-bulk) is applied once (family 10); batch22a
@@ -47,9 +47,10 @@ bodyNeighbor  # why: GH #891: editors and embed exits share navigation that omit
 bodyScopeOf  # why: dated margin replies are messages with outline bodies (MC5/MC6, #891); batch-mc-messages-1111
 buildClipboardPayload
 canIndentBlock  # why: the swipe indent cue asks the kernel indent verb instead of restating its depth rule (outline kernel twin 14); batch-outline-kernel
-captureEmptyPage  # why: named capture and property edits seed an empty document before admission; batchNativeIntegrations
+captureEmptyPage  # why: the tine://capture route admits today's journal exactly as the capture append does (ADR 0073); batchNativeIntegrations
 captureScratchPage
 captureToPage
+carryTodayPage
 carryUnfinished
 childIds
 collapseEpochOf  # why: query bulk-fold requests reject stale source collapse generations (GH #792); batch21c
@@ -117,7 +118,6 @@ isConflicted
 isDirty
 isLoaded
 isSaving
-journalAdmissionCurrent  # why: carry checks that each selected file and revision still holds its slot before moving blocks; batch-crate-names-R2d2
 journalFeedTarget  # why: a feed slot retains the ordinal and path after releasing its body; batch-crate-names-R2d1
 journalSectionsPage  # why: seeded sections page DTO uses the canonical guarded-create boundary (GH #605); batchSections
 journalTemplatePage

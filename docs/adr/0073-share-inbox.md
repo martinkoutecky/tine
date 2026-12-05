@@ -101,10 +101,6 @@ Recovery never acknowledges an item on content equality:
   first read failed, it records the first available destination on retry.
   Once the destination is recorded, it appends to the same concrete path
   or the same still-vacant proposal. A changed answer keeps the item pending.
-  A legacy label uses the named resolver's filename-first interpretation.
-  The share resumes when the name resolves to one existing file, the day
-  owner selects that same file, and the recorded arming revision, if any,
-  agrees. Pending legacy records keep their label until these checks pass.
 - within one process, the block ids from the item's append identify its
   pending flush. A successful flush authorizes writing the marker and
   acknowledging the item without another append.
@@ -139,7 +135,7 @@ Every refusal keeps the item; none refuses to open the graph.
 | `prepared.json` undecodable or over 4 MiB | disk error (the write is atomic) | moved aside likewise; re-preparing could duplicate a landed append |
 | `.tmp-<id>/` older than 24 h | producer crashed mid-write; the user saw no confirmation | swept |
 | item bound to another graph (`prepared.graph`) | honest graph switch between a write and its commit | kept silently; ingested when that graph is bound again |
-| The selected day's claimant changed, its proposal became occupied, the admitted revision moved while recording the append, or a legacy label cannot identify a destination | external edit, sync delivery, another writer or a non-identifying journal format | item stays pending and the append writes nothing |
+| The selected day's claimant changed, its proposal became occupied, or the admitted revision moved while recording the append | external edit, sync delivery or another writer | item stays pending and the append writes nothing |
 | Android share whose stream is not a `content:` URI, or one Tine's own package provides | another app (malformed or hostile) asks the exported share target to copy a file only Tine can read | whole share refused, user told |
 | Android share with a malformed `EXTRA_STREAM` (another Parcelable, null entry, unparcel failure) | malformed input from another app | whole share refused, user told; no crash |
 | share with more than 32 files, a file over 64 MiB, an unreadable file or a non-image file (both platforms); iOS: a second different web link or an unsupported attachment | provider error; content Tine does not store | whole share refused, user told; never saved in part |
@@ -184,7 +180,7 @@ Nothing can lose an item. What can duplicate one:
 Other effects:
 - an item bound to a graph the user no longer opens waits in the inbox
   until that graph is opened again; it is not moved to the current graph;
-- an item that waits lands on its frozen day, not on the day it is retried;
+- after the app stores the ordinal, retries select that day;
 - Android: a share delivered to a running Activity (`onNewIntent`) whose
   process dies mid-copy is not redelivered by the system and is not saved;
   the next start reports it from its `.receiving-<id>` marker, naming it;

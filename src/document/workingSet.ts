@@ -348,19 +348,17 @@ export function journalWorkingPage(page: PageRead, target: DayDestination): Work
 }
 
 /** Admit the exact read or proposal selected for a day, through the same
- * working set and host as other edits. An unreadable day rejects the read.
- * A carry source skips proposals and leaves the receiver's title slot alone. */
-export async function admitJournalDay(day: number, owner: Owner, after: string, carryReceiver?: string): Promise<AdmittedJournalDay | null> {
+ * working set and host as other edits. An unreadable day rejects the read. */
+export async function admitJournalDay(day: number, owner: Owner, after: string): Promise<AdmittedJournalDay | null> {
   const result = await admitRead(ownedWhen(owner), async () => selectedJournalDay(await backend().journalDay(day)),
     selected => selected ? [selected.target.name] : [],
-    selected => selected ? admitSelectedJournalDay(selected, after, carryReceiver) : null);
+    selected => selected ? admitSelectedJournalDay(selected, after) : null);
   return result.kind === "current" ? result.value : null;
 }
 
 /** Install the day owner's held read for a write, preserving its revision or
- * proposal. A carry source cannot use a proposal or take the receiver's slot. */
-export function admitSelectedJournalDay({ page, target }: NonNullable<ReturnType<typeof selectedJournalDay>>, after: string, carryReceiver?: string): AdmittedJournalDay | null {
-  if (carryReceiver !== undefined && (target.proposed || page.name === carryReceiver)) return null;
+ * proposal. */
+export function admitSelectedJournalDay({ page, target }: NonNullable<ReturnType<typeof selectedJournalDay>>, after: string): AdmittedJournalDay | null {
   const input = journalWorkingPage(page, target);
   const refusal = ensurePageLoaded(input, true);
   if (refusal) {
@@ -370,7 +368,8 @@ export function admitSelectedJournalDay({ page, target }: NonNullable<ReturnType
   return { name: input.name, file: target.path, target, revision: page.rev ?? null };
 }
 
-/** Load the file a written name resolves to for a named write. One page read. The slot takes
+/** Load the file `name` resolves to as the page holding `name`, for a write
+ * that must land in that file (capture, carry). One page read. The slot takes
  * that file (or `absent` when the page has no file yet) through
  * `ensurePageLoaded`, so another file holding the name is replaced when it has
  * no uncommitted input and refused (`"unsaved-work"`) when it has: the write
