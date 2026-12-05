@@ -1,16 +1,38 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { App } from "./App";
+import { backend } from "./backend";
 import { setLeftSidebarOpen } from "./ui";
 import { closeShareDialog, shareTarget } from "./shareState";
 import { mainPaneRouter, resetTabsToJournals, tabRoute } from "./navigation/router";
 import type { Route } from "./routeTypes";
 import { applySidebarSession, rightSidebar } from "./ui";
-import { appNow, journalTitle } from "./journal";
+import { appNow, journalTitle, localDayKey } from "./journal";
 import { saveToolbarChoice } from "./toolbarChoice";
 import { layoutPaneIds, paneRouter, resetPaneLayoutToSingle } from "./navigation/panes";
+import { firstLoadDone, setFirstLoadDone } from "./graphSession";
 
 let dispose = () => {};
+
+function mockToday() {
+  const now = appNow(), day = localDayKey(now), name = journalTitle(now), path = "journals/topbar-today.md";
+  vi.spyOn(backend(), "journalDay").mockResolvedValue({ page: { name, title: name, id: path, day,
+    kind: "journal", rev: "disk", pre_block: null, blocks: [] }, journal: { day, proposed: false, unreadable: null } });
+  return { kind: "page", name, pageKind: "journal", day, path };
+}
+
+async function loadProject(host: HTMLElement) {
+  const api = backend();
+  const read = api.getPage.bind(api);
+  vi.spyOn(api, "getPage").mockImplementation(async (name, kind) => name === "Project"
+    ? { id: "pages/Project.md", name, title: name, kind: "page", rev: "disk", pre_block: null, blocks: [] }
+    : read(name, kind));
+  setFirstLoadDone(false);
+  dispose = render(() => <App />, host);
+  await vi.waitFor(() => expect(firstLoadDone()).toBe(true));
+  mainPaneRouter.openPageTarget({ name: "Project", pageKind: "page" }, { inPlace: true });
+  return mainPaneRouter.route();
+}
 
 afterEach(() => {
   dispose();
@@ -26,17 +48,16 @@ afterEach(() => {
 
 describe("topbar workspace placement", () => {
   it.each(["button", "overflow"])("GH #740: Shift-click Journals in the %s opens today beside the current page", async (surface) => {
+    const target = mockToday();
     const host = document.body.appendChild(document.createElement("div"));
     if (surface === "overflow") saveToolbarChoice({ bar: ["settings"], menu: ["journals", "calendar", "share", "theme", "right-sidebar", "workspaces"] });
-    mainPaneRouter.openPageTarget({ name: "Project", pageKind: "page" }, { inPlace: true });
-    const before = mainPaneRouter.route();
-    dispose = render(() => <App />, host);
+    const before = await loadProject(host);
     if (surface === "overflow") host.querySelector<HTMLButtonElement>("[data-topbar-overflow-trigger]")!.click();
     const journals = host.querySelector<HTMLElement>(surface === "button"
       ? 'header.topbar button[title="Journals"]'
       : '[data-topbar-overflow-action="journals"]')!;
     journals.dispatchEvent(new MouseEvent("click", { bubbles: true, shiftKey: true }));
-    expect(rightSidebar()).toContainEqual(expect.objectContaining({ kind: "page", name: journalTitle(appNow()), pageKind: "journal" }));
+    await vi.waitFor(() => expect(rightSidebar()).toContainEqual(expect.objectContaining(target)));
     expect(mainPaneRouter.route()).toEqual(before);
 
     // The ordinary click/tap still opens the multi-day feed.
@@ -91,17 +112,16 @@ describe("topbar workspace placement", () => {
   });
 
   it.each(["button", "overflow"])("GH #1050: Shift+Alt-click Journals in the %s still opens today beside the page", async (surface) => {
+    const target = mockToday();
     const host = document.body.appendChild(document.createElement("div"));
     if (surface === "overflow") saveToolbarChoice({ bar: ["settings"], menu: ["journals", "calendar", "share", "theme", "right-sidebar", "workspaces"] });
-    mainPaneRouter.openPageTarget({ name: "Project", pageKind: "page" }, { inPlace: true });
-    const before = mainPaneRouter.route();
-    dispose = render(() => <App />, host);
+    const before = await loadProject(host);
     if (surface === "overflow") host.querySelector<HTMLButtonElement>("[data-topbar-overflow-trigger]")!.click();
     host.querySelector<HTMLElement>(surface === "button"
       ? 'header.topbar button[title="Journals"]'
       : '[data-topbar-overflow-action="journals"]')!
       .dispatchEvent(new MouseEvent("click", { bubbles: true, shiftKey: true, altKey: true }));
-    expect(rightSidebar()).toContainEqual(expect.objectContaining({ kind: "page", name: journalTitle(appNow()), pageKind: "journal" }));
+    await vi.waitFor(() => expect(rightSidebar()).toContainEqual(expect.objectContaining(target)));
     expect(mainPaneRouter.route()).toEqual(before);
     expect(layoutPaneIds()).toEqual(["main"]);
   });

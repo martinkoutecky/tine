@@ -1,3 +1,4 @@
+import { loadedDayDestination } from "../dayDestination";
 import { t as translate } from "../i18n";
 import { revealOutlineBlock } from "../outlineViewport";
 import { revealCommentMarginFor } from "../commentMargin";
@@ -38,8 +39,8 @@ export function pageTargetFromRoute(route: Route): PageTarget | null {
   return target;
 }
 
-export function pageTargetFromFeedPage(page: { name: string; kind: PageKind; id?: string }): PageTarget {
-  return { name: page.name, pageKind: page.kind, ...(page.id ? { path: page.id } : {}) };
+export function pageTargetFromFeedPage(page: { name: string; kind: PageKind; id?: string; day?: number; proposalPath?: string }): PageTarget {
+  return loadedDayDestination(page) ?? { name: page.name, pageKind: page.kind, ...(page.id ? { path: page.id } : {}) };
 }
 
 export function pageTargetMatchesLoaded(
@@ -303,9 +304,7 @@ export function resolvePageTarget(target: PageTarget): PageTarget {
 /** RECENT is a graph-global MRU of pages the user actually brought to the
  *  foreground, not a log of route objects that happened to be constructed. */
 function promoteRecentRoute(r: Route): void {
-  if (r.kind !== "page" || isGuideRouteName(r.name)) return;
-  const { name, pageKind, path, proposed } = r;
-  pushRecent({ name, pageKind, ...(path && !proposed ? { path } : {}) });
+  if (r.kind === "page" && !isGuideRouteName(r.name)) pushRecent(pageTargetFromRoute(r)!);
 }
 
 let sessionPersistence = {
@@ -558,6 +557,20 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
     if (opts.sticky && navReuseTabs()) {
       const existing = reusableTab(tabs(), r);
       if (existing) {
+        const held = tabRoute(existing);
+        if (r.kind === "page" && r.day !== undefined && !sameRoute(held, r)) {
+          const history = [...existing.history];
+          history[existing.pos] = r;
+          const scroll = scrollByRoute.get(held);
+          if (scroll !== undefined) scrollByRoute.set(r, scroll);
+          const anchor = anchorByRoute.get(held);
+          if (anchor) anchorByRoute.set(r, anchor);
+          setTabs(tabs().map(tab => tab === existing ? { ...tab, history } : tab));
+          if (existing.id === active.id) {
+            activateCurrentRoute();
+            persist();
+          }
+        }
         if (existing.id !== active.id) {
           setActiveTab(existing.id);
           pushMobileHistoryEntry();

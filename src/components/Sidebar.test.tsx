@@ -8,7 +8,7 @@ import { GraphSwitcher, Sidebar } from "./Sidebar";
 import { current as currentRouter, open } from "../navigation";
 import { mainPaneRouter, resetTabsToJournals, tabRoute } from "../navigation/router";
 import type { Route } from "../routeTypes";
-import { appNow, journalTitle } from "../journal";
+import { appNow, journalTitle, localDayKey } from "../journal";
 import { runGlobalCommand } from "../keybindings";
 import { readFileSync } from "node:fs";
 import { focusedPaneId, layoutPaneIds, paneRouter, resetPaneLayoutToSingle, restorePaneLayout } from "../navigation/panes";
@@ -43,7 +43,10 @@ it("GH #926: the named close icon shares the graph picker row and first-level ro
   } finally { dispose(); }
 });
 
-it("GH #740: Shift-click the top-left Journals entry keeps the main page and opens today in the right sidebar", () => {
+it("GH #740: Shift-click the top-left Journals entry keeps the main page and opens today in the right sidebar", async () => {
+  const now = appNow(), day = localDayKey(now), name = journalTitle(now), path = "journals/sidebar-today.md";
+  vi.spyOn(backend(), "journalDay").mockResolvedValue({ page: { name, title: name, id: path, day,
+    kind: "journal", rev: "disk", pre_block: null, blocks: [] }, journal: { day, proposed: false, unreadable: null } });
   mainPaneRouter.openPageTarget({ name: "Project", pageKind: "page" }, { inPlace: true });
   const before = currentRouter().route();
   const completed = vi.fn();
@@ -52,7 +55,7 @@ it("GH #740: Shift-click the top-left Journals entry keeps the main page and ope
   try {
     const journals = [...root.querySelectorAll<HTMLElement>(".nav-item")].find(el => el.textContent === "Journals")!;
     journals.dispatchEvent(new MouseEvent("click", { bubbles: true, shiftKey: true }));
-    expect(rightSidebar()).toContainEqual(expect.objectContaining({ kind: "page", name: journalTitle(appNow()), pageKind: "journal" }));
+    await vi.waitFor(() => expect(rightSidebar()).toContainEqual(expect.objectContaining({ kind: "page", name, pageKind: "journal", day, path })));
     expect(currentRouter().route()).toEqual(before);
     expect(completed).not.toHaveBeenCalled();
 

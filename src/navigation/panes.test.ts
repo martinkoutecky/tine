@@ -27,7 +27,7 @@ import { setDoc } from "../document/model";
 import { setCellSel } from "../sheet/selection";
 import type { PaneSnapshot } from "./router";
 import { clearRecent, recentPages } from "../ui";
-import { journalTitle } from "../journal";
+import { journalTitle, localDayKey } from "../journal";
 import { exitPaneSelect, rememberBlockSelectionForPaneReturn } from "../paneSelect";
 import { pdfNavigationIntent, resetPdfNavigationForTest } from "../pdfNavigation";
 import { invalidateBinding } from "../binding";
@@ -130,13 +130,14 @@ describe("PDF workspace routes", () => {
   });
 });
 
-function setJournalFeed(entries: { name: string; blockId?: string }[]) {
+function setJournalFeed(entries: { name: string; blockId?: string; day?: number }[]) {
   setDoc({
     byId: Object.fromEntries(entries.flatMap(({ name, blockId }) => blockId ? [[blockId, {
       id: blockId, raw: "Journal block", collapsed: false, parent: null, page: name, children: [],
     }]] : [])),
-    pages: entries.map(({ name, blockId }) => ({
+    pages: entries.map(({ name, blockId, day = 20261109 }) => ({
       name, kind: "journal" as const, title: name, preBlock: null,
+      id: `journals/${name}.md`, day,
       roots: blockId ? [blockId] : [], format: "md" as const, readOnly: false, guide: false,
     })),
     feed: entries.map(({ name }) => name),
@@ -170,7 +171,7 @@ describe("pane layout mutations", () => {
     expect(adjustPaneSize(other, "width", false)).toBe(true);
     expect(layoutRoot()).toMatchObject({ kind: "split", ratio: 0.5 });
   });
-  it("redirects a journals split to the selected feed day's plain, unpinned page", () => {
+  it("opens the selected feed day's exact file in the new unpinned tab", () => {
     setJournalFeed([{ name: "Selected journal day", blockId: "selected-feed-block" }]);
     resetPaneLayoutToSingle({
       tabs: [{
@@ -189,7 +190,8 @@ describe("pane layout mutations", () => {
     const tab = paneRouter(split).snapshot().tabs[0];
 
     expect(tab).toEqual({
-      history: [{ kind: "page", name: "Selected journal day", pageKind: "journal" }],
+      history: [{ kind: "page", name: "Selected journal day", pageKind: "journal", day: 20261109,
+        path: "journals/Selected journal day.md", proposed: false }],
       pos: 0,
       pinned: false,
     });
@@ -197,7 +199,7 @@ describe("pane layout mutations", () => {
 
   it("falls back to today's visible journal, then the first visible feed day", () => {
     const today = journalTitle(new Date());
-    setJournalFeed([{ name: "Older journal day" }, { name: today }]);
+    setJournalFeed([{ name: "Older journal day" }, { name: today, day: localDayKey() }]);
     resetPaneLayoutToSingle({
       tabs: [{ history: [{ kind: "journals" }], pos: 0, pinned: true }],
       activeIndex: 0,
@@ -205,7 +207,7 @@ describe("pane layout mutations", () => {
 
     const todaySplit = splitPane("main", "row")!;
     expect(paneRouter(todaySplit).snapshot().tabs[0]).toEqual({
-      history: [{ kind: "page", name: today, pageKind: "journal" }],
+      history: [{ kind: "page", name: today, pageKind: "journal", day: localDayKey(), path: `journals/${today}.md`, proposed: false }],
       pos: 0,
       pinned: false,
     });
@@ -218,7 +220,8 @@ describe("pane layout mutations", () => {
 
     const firstVisibleSplit = splitPane("main", "row")!;
     expect(paneRouter(firstVisibleSplit).snapshot().tabs[0]).toEqual({
-      history: [{ kind: "page", name: "First visible feed day", pageKind: "journal" }],
+      history: [{ kind: "page", name: "First visible feed day", pageKind: "journal", day: 20261109,
+        path: "journals/First visible feed day.md", proposed: false }],
       pos: 0,
       pinned: false,
     });

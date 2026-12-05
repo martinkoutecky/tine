@@ -6,7 +6,8 @@ import type { PageMail } from "../document/host/protocol";
 import { bindHost } from "../document/host/wiring";
 import { applyConfigDerivedState } from "../graph";
 import { setGraphMeta } from "../graphSession";
-import { setJournalFormats } from "../journal";
+import { journalTitle, localDateFromDayKey, resyncCurrentDayForTest, setJournalFormats } from "../journal";
+import { goAdjacentJournal } from "../keybindings";
 import { mockBackend } from "../mock";
 import { paneRouter, resetPaneLayoutToSingle, sameRoute } from "../navigation";
 import { PaneContext } from "../paneContext";
@@ -14,10 +15,13 @@ import type { Route } from "../routeTypes";
 import { applyParsedSession, buildPersistedSession, parsePersistedSession } from "../session";
 import { maybeEditorIn } from "../tests/editorDriver";
 import { setToasts } from "../toasts";
-import { applySidebarSession, rightSidebar } from "../ui";
+import { applySidebarSession, closeSwitcher, openSwitcher, rightSidebar, setRecentPages, setShowCarryButtons, showCarryButtons } from "../ui";
 import { SurfaceContext } from "./Block";
 import { PageView } from "./Page";
 import { RightSidebar } from "./RightSidebar";
+import { CalendarJump } from "./CalendarJump";
+import { QuickSwitcher } from "./QuickSwitcher";
+import { Sidebar } from "./Sidebar";
 
 afterEach(() => {
   applySidebarSession({ right: false, items: [] });
@@ -25,9 +29,130 @@ afterEach(() => {
   resetStore();
   setGraphMeta(null);
   setJournalFormats(null, null);
+  setRecentPages([]);
+  closeSwitcher();
+  vi.useRealTimers();
+  resyncCurrentDayForTest();
   setToasts([]);
   vi.restoreAllMocks();
   document.body.innerHTML = "";
+});
+
+function mockVacantDays() {
+  vi.spyOn(backend(), "journalContentDays").mockResolvedValue([]);
+  vi.spyOn(backend(), "getPageByPath").mockResolvedValue(null);
+  return vi.spyOn(backend(), "journalDay").mockImplementation(async day => {
+    const name = journalTitle(localDateFromDayKey(day));
+    return {
+      page: { name, title: name, id: `journals/${day}.md`, day, kind: "journal", proposed: true, rev: null, pre_block: null, blocks: [] },
+      journal: { day, proposed: true, unreadable: null },
+    };
+  });
+}
+
+it("a written date link to a vacant day keeps Today controls and adjacent navigation", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(2026, 10, 9, 12));
+  resyncCurrentDayForTest();
+  const carry = showCarryButtons();
+  setShowCarryButtons(true);
+  const graph = mockBackend({ files: {
+    "pages/Links.md": "- [[2026-11-09]] [[2026-11-03]]\n",
+  } });
+  const loaded = await graph.loadGraph("");
+  if (loaded.kind !== "loaded") throw new Error("Expected a loaded graph");
+  applyConfigDerivedState(loaded.meta, null);
+  vi.spyOn(backend(), "getPage").mockImplementation(graph.getPage);
+  const ask = mockVacantDays();
+  const links = { kind: "page", name: "Links", pageKind: "page" } as const;
+  const router = paneRouter("main");
+  restore({ layout: savedPane("main", links) });
+  const root = document.body.appendChild(document.createElement("div"));
+  const dispose = render(() => <PageView />, root);
+  const clickLink = async (label: string) => {
+    const ref = await vi.waitFor(() => {
+      const found = [...root.querySelectorAll<HTMLElement>(".page-ref")].find(el => el.textContent?.includes(label));
+      expect(found).toBeDefined();
+      return found!;
+    });
+    ref.click();
+  };
+  try {
+    await clickLink("2026-11-09");
+    await vi.waitFor(() => {
+      expect(root.querySelector(".today-sections-customize")).toBeTruthy();
+      expect(root.querySelector(".carry-btn-prev")).toBeTruthy();
+      expect(root.querySelector(".page-trailing-block-target")).toBeTruthy();
+    });
+    goAdjacentJournal(1);
+    await vi.waitFor(() => expect(router.route()).toMatchObject({ day: 20261110 }));
+    router.openPageTarget(links, { inPlace: true });
+    await clickLink("2026-11-03");
+    await vi.waitFor(() => expect(root.querySelector(".carry-btn-push")).toBeTruthy());
+    goAdjacentJournal(-1);
+    await vi.waitFor(() => expect(router.route()).toMatchObject({ day: 20261102 }));
+    expect(ask).toHaveBeenLastCalledWith(20261102);
+  } finally { dispose(); setShowCarryButtons(carry); }
+});
+
+it.each(["Recent", "Quick Switcher"])("reopens a vacant calendar day from %s before and after session restore", async source => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(2026, 10, 9, 12));
+  resyncCurrentDayForTest();
+  vi.spyOn(backend(), "getPage").mockResolvedValue(null);
+  mockVacantDays();
+  const other = { kind: "page", name: "Elsewhere", pageKind: "page" } as const;
+  const router = paneRouter("main");
+  const day = 20261112;
+  const path = "journals/20261112.md";
+  const name = journalTitle(localDateFromDayKey(day));
+  restore({ layout: savedPane("main", other) });
+  const root = document.body.appendChild(document.createElement("div"));
+  const dispose = render(() => <><CalendarJump /><Sidebar /><QuickSwitcher /><main><PageView /></main></>, root);
+  const assertEditable = () => vi.waitFor(() => {
+    expect(router.route()).toMatchObject({ day, path, proposed: true });
+    expect(root.querySelector(`main .page-section[data-page-name="${name}"] .page-trailing-block-target`)).toBeTruthy();
+  });
+  try {
+    root.querySelector<HTMLButtonElement>('button[title="Go to date"]')!.click();
+    [...root.querySelectorAll<HTMLButtonElement>(".dp-cell")]
+      .find(button => button.textContent?.trim() === "12")!.click();
+    await assertEditable();
+    for (const restart of [false, true]) {
+      router.openPageTarget(other, { inPlace: true });
+      if (restart) {
+        const saved = buildPersistedSession();
+        resetStore();
+        setRecentPages([]);
+        restore(saved);
+      }
+      if (source === "Quick Switcher") openSwitcher();
+      const selector = source === "Recent" ? "#sidebar-recent-list .nav-page" : ".switcher-row";
+      const row = [...root.querySelectorAll<HTMLElement>(selector)].find(el => el.textContent?.includes(name));
+      expect(row).toBeDefined();
+      if (source === "Recent") row!.click();
+      else row!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0 }));
+      await assertEditable();
+    }
+  } finally { dispose(); }
+});
+
+it("reopens a legacy journal Recent entry by its written name", async () => {
+  const name = "2026-11-12";
+  const other = { kind: "page", name: "Elsewhere", pageKind: "page" } as const;
+  const read = vi.spyOn(backend(), "getPage").mockResolvedValue(null);
+  restore({
+    layout: savedPane("main", other),
+    recentPages: [{ name, kind: "journal", path: "journals/previous-proposal.md" }],
+  });
+  const root = document.body.appendChild(document.createElement("div"));
+  const dispose = render(() => <><Sidebar /><PageView /></>, root);
+  try {
+    root.querySelector<HTMLElement>("#sidebar-recent-list .nav-page")!.click();
+    await vi.waitFor(() => expect(read).toHaveBeenCalledWith(name, "journal"));
+    expect(paneRouter("main").route()).toMatchObject({ name, pageKind: "journal" });
+    expect(paneRouter("main").route()).not.toHaveProperty("path");
+  } finally { dispose(); }
 });
 
 const fixtures = [

@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { backend } from "./backend";
 import { openJournalsFromClick } from "./journalsNavigation";
 import { focusedPaneId, layoutPaneIds, paneRouter, resetPaneLayoutToSingle, restorePaneLayout } from "./navigation/panes";
 import { tabRoute } from "./navigation/router";
 import type { Route } from "./routeTypes";
 import { applySidebarSession, rightSidebar } from "./ui";
-import { appNow, journalTitle } from "./journal";
+import { appNow, journalTitle, localDayKey } from "./journal";
 
 const viewport = vi.hoisted(() => ({ singlePane: false }));
 vi.mock("./viewportClass", async (importOriginal) => ({
@@ -108,10 +109,15 @@ describe("with no feed open", () => {
 });
 
 it.each([["Shift+Alt", { shiftKey: true, altKey: true }], ["Shift+Ctrl", { shiftKey: true, ctrlKey: true }]] as const)(
-  "%s-click still opens today in the right sidebar and leaves the panes alone", (_name, init) => {
+  "%s-click still opens today in the right sidebar and leaves the panes alone", async (_name, init) => {
     layout([project], [other]);
-    click(init);
-    expect(rightSidebar()).toContainEqual(expect.objectContaining({ kind: "page", name: journalTitle(appNow()), pageKind: "journal" }));
+    const now = appNow(), day = localDayKey(now), name = journalTitle(now), path = "journals/sidebar-day.md";
+    const read = vi.spyOn(backend(), "journalDay").mockResolvedValue({ page: { name, title: name, id: path, day,
+      kind: "journal", rev: "disk", pre_block: null, blocks: [] }, journal: { day, proposed: false, unreadable: null } });
+    try {
+      click(init);
+      await vi.waitFor(() => expect(rightSidebar()).toContainEqual(expect.objectContaining({ kind: "page", name, pageKind: "journal", day, path })));
+    } finally { read.mockRestore(); }
     expect(paneRouter("main").tabs().map(tabRoute)).toEqual([project]);
     expect(paneRouter("pane-2").tabs().map(tabRoute)).toEqual([other]);
     expect(feedTabs()).toHaveLength(0);

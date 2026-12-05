@@ -509,6 +509,7 @@ export interface JournalFile {
  *  one), surfaced so the user can reconcile them. */
 export interface JournalConflict {
   title: string;
+  day: number;
   files: JournalFile[];
 }
 

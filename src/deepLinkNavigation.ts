@@ -1,4 +1,4 @@
-import { msg } from "./i18n";
+import { msg, t } from "./i18n";
 /** External navigation over the existing backend, graph-switch and pane route
  * doors. Scans only on explicit opening and never writes; Copy link (which may
  * stamp identity) lives in components/blockLinkCopy.ts with the other reference creators.
@@ -13,9 +13,10 @@ import { graphMeta } from "./graphSession";
 import { focusedPaneId, current as currentRouter, open } from "./navigation";
 import { pushToast } from "./toasts";
 import { parseTineLink, parseAppRoute, type AppRoute } from "./deepLinks";
-import { admitPageFile, captureEmptyPage, pageByName, reportPageLoadRefusal } from "./document";
+import { loadedPageByPath, reportPageLoadRefusal } from "./document";
+import { admitJournalNavigation } from "./journalsNavigation";
 import { hasTextCaret, paneSurface } from "./actions";
-import { journalTitle, appNow } from "./journal";
+import { localDayKey } from "./journal";
 import { openSwitcher } from "./ui";
 import { platformKind } from "./nativeChrome";
 import { activeElement, nextFrame } from "./windowRealm";
@@ -116,7 +117,6 @@ async function openAppRoute(app: AppRoute, current: () => boolean): Promise<void
     await showKeyboardForFocusedInput(current);
     return;
   }
-  const today = journalTitle(appNow());
   if (app.route === "page") {
     // The one frontend name answerer (pageIndex.ts); a cold launch waits for it.
     const fileId = () => (["page", "journal"] as const).map((kind) => resolvedTarget(app.page, kind))
@@ -131,15 +131,26 @@ async function openAppRoute(app: AppRoute, current: () => boolean): Promise<void
     open({ name: read.value.name, pageKind: read.value.kind, path: read.value.id }, "tab", { router });
     return;
   }
-  open({ name: today, pageKind: "journal" }, "here", { router });
-  if (app.route === "today") return;
+  const pane = focusedPaneId();
+  const revision = router.routeIntentRevision();
+  const capture = app.route === "capture";
+  const selected = await admitJournalNavigation(localDayKey(),
+    ownedWhen(() => current() && router.routeIntentRevision() === revision), capture);
+  if (selected.kind === "stale" || !current() || router.routeIntentRevision() !== revision) return;
+  const admitted = selected.value;
+  if (admitted.kind === "unavailable") throw new Error(t("journal-selection-unavailable"));
+  if (admitted.kind === "refused") {
+    reportPageLoadRefusal(admitted.refusal, capture ? "Nothing was opened for writing." : undefined);
+    return;
+  }
+  open(admitted.target, "here", { router });
+  if (!capture) return;
   // Quick capture: the same "continue writing below" as the page's trailing
   // target, in the pane that shows the journal.
-  const admitted = await admitPageFile(today, "journal", owner, captureEmptyPage(today, "journal"));
-  if (admitted.kind === "refused") reportPageLoadRefusal(admitted.refusal, "Nothing was opened for writing.");
-  if (admitted.kind !== "admitted" || !owner()) return;
-  const pane = focusedPaneId();
-  if (focusPageTrailing(pageByName(today), paneSurface(pane))) await showKeyboardForFocusedInput(current);
+  if (focusPageTrailing(loadedPageByPath(admitted.target.path), paneSurface(pane))) {
+    const opened = router.routeIntentRevision();
+    await showKeyboardForFocusedInput(() => current() && router.routeIntentRevision() === opened);
+  }
 }
 
 const ROUTE_FOCUS_FRAMES = 60;

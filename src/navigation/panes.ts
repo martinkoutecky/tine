@@ -8,10 +8,10 @@ import { publishPdfNavigationIntent } from "../pdfNavigation";
 import { authorizeExternalPdf, type ExternalPdfRead } from "../externalPdfSource";
 import { registerPaneFocusSetter } from "../ui";
 import { setCellSel } from "../sheet/selection";
-import { pageByName, registerPaneRouteProvider, installHistoryRouteContextAdapter, loadedPage, node as docNode, feedNames, type HistoryRouteContext } from "../document";
+import { journalFeedTarget, registerPaneRouteProvider, installHistoryRouteContextAdapter, loadedPage, node as docNode, feedNames, type HistoryRouteContext } from "../document";
 import { installRouterBridge } from "../routerBridge";
 import { clearSelection } from "../actions";
-import { journalTitle, appNow } from "../journal";
+import { localDayKey } from "../journal";
 import { isSinglePaneShell, pdfTakesOverPane } from "../viewportClass";
 import {
   nearestPane,
@@ -309,11 +309,12 @@ export function closeLayoutPane(
 
 function routeForJournalsDuplicate(anchor: string | null): Route {
   const selectedDay = anchor ? docNode(anchor)?.page : undefined;
-  const today = journalTitle(appNow());
-  const name =
-    (selectedDay && feedNames().includes(selectedDay) ? selectedDay : undefined) ??
-    (feedNames().includes(today) ? today : feedNames()[0] ?? today);
-  return { kind: "page", name, pageKind: pageByName(name)?.kind ?? "journal" };
+  const day = localDayKey();
+  const slots = feedNames();
+  const slot = (selectedDay && slots.includes(selectedDay) ? selectedDay : undefined)
+    ?? slots.find(name => journalFeedTarget(name)?.day === day) ?? slots[0];
+  const target = slot ? journalFeedTarget(slot) : undefined;
+  return target ? { kind: "page", ...target } : { kind: "journals" };
 }
 
 function splitSnapshotForNewPane(source: PaneRouter): PaneSnapshot {

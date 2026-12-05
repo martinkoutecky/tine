@@ -24,6 +24,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 - The journal filename migration no longer refuses to rename a journal because a same-day file that is not a Markdown or Org file (an image, a .txt file) sits beside it; it follows the duplicate journal days list.
 
 ### Fixed
+- Go to date, adjacent journal shortcuts, and duplicate-day conflicts open the selected date's file even when several dates share a title. Recent and Quick Switcher remember vacant dates across restarts, and a journal opened in the sidebar can be opened as an editable page (internal UI-JOURNAL-SHARED-TITLE, UI-JOURNAL-RECENT-DAY, UI-JOURNAL-SIDEBAR-DAY-TARGET).
 - Today and daily templates use the selected day's file when journal title and filename formats overlap (internal UI-JOURNAL-SELECTED-DAY).
 - After **Create page** in the Quick Switcher saves a file, the switcher opens that file.
 - Confirming Delete on a page or journal with no file keeps a file created for that name while the dialog was open (internal UI-PAGE-IDENTITY-EMPTY-DELETE-CONFIRMATION).

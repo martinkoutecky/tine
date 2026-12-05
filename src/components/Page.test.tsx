@@ -9,9 +9,9 @@ import { backend } from "../backend";
 import { PUBLISHED_META_NAME } from "../publishedBackend";
 import { invalidateBinding } from "../binding";
 import { initParser } from "../render/parse";
-import { installExternalChangeUiHandler, pageByName, readPageProperty, resetStore, resolveBlockRef, setRaw, extendFeedForScroll, flushPage, isDirty, undo, redo, moveBlockFeed, moveBlocksRelative, finishPageHeaderEdit, indentBlock } from "../document";
+import { installExternalChangeUiHandler, pageByName, readPageProperty, resetStore, blockRef, resolveBlockRef, setRaw, extendFeedForScroll, flushPage, isDirty, undo, redo, moveBlockFeed, moveBlocksRelative, finishPageHeaderEdit, indentBlock } from "../document";
 import { selectedIds, deleteSelection, indentSelection, selectBlock } from "../actions";
-import { installKeybindings } from "../keybindings";
+import { goAdjacentJournal, installKeybindings } from "../keybindings";
 import { setBlockMoving } from "../document/edits/moves";
 import { pageToDto } from "../document/convert";
 import { type FeedPage, type Node as StoreNode } from "../document/model";
@@ -36,6 +36,8 @@ import { captureBlockReferenceCount } from "../blockRefCounts";
 import { favorites, isFavorite, seedFavorites } from "../favorites";
 import type { GraphMeta } from "../types";
 import { current as currentRouter, open } from "../navigation";
+import { CalendarJump } from "./CalendarJump";
+import { openJournalDay } from "../journalsNavigation";
 
 beforeAll(async () => {
   await initParser();
@@ -187,6 +189,61 @@ it.each([
 });
 
 describe("Journals feed generation lifecycle", () => {
+  it("selects the physical day and admits one title slot when November's journals share a title", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 10, 9, 12));
+    resyncCurrentDayForTest();
+    const makeDay = (day: number, path: string, raw: string): PageRead => ({
+      id: path, day, name: "2026-11", title: "2026-11", kind: "journal", pre_block: null, rev: raw,
+      blocks: [{ id: `block-${day}`, raw, children: [], collapsed: false }],
+    });
+    const earlier = makeDay(20261103, "journals/2026_11_03.md", "November 3 body");
+    const today = makeDay(20261109, "pages/2026_11_09.md", "November 9 body");
+    const yesterday = makeDay(20261108, "journals/2026_11_08.md", "November 8 body");
+    const byDay = new Map([earlier, today, yesterday].map(page => [page.day, page]));
+    const feed = vi.spyOn(backend(), "journalFeedPage").mockResolvedValue(feedResponse([today, earlier], { today: undefined }));
+    vi.spyOn(backend(), "journalDay").mockImplementation(async day => ({
+      page: byDay.get(day) ?? null, journal: { day, proposed: false, unreadable: null },
+    }));
+    vi.spyOn(backend(), "journalContentDays").mockResolvedValue([20261103, 20261109]);
+    const mounted = mount(() => <><CalendarJump /><PageView /></>);
+    try {
+      await vi.waitFor(() => expect(mounted.root.querySelectorAll("h1.journal-title")).toHaveLength(1));
+      const todayRow = mounted.root.querySelector(".journal-today")?.closest(".page-section");
+      expect(todayRow?.textContent).toContain("November 9 body");
+      expect(todayRow?.textContent).not.toContain("November 3 body");
+      const updated = makeDay(20261109, today.id, "November 9 after reload");
+      byDay.set(updated.day, updated);
+      feed.mockResolvedValue(feedResponse([updated, earlier], { today: undefined }));
+      await reloadJournalsFeedFromStart({ graphEpoch: graphEpoch(), isLive: () => true });
+      await vi.waitFor(() => expect(mounted.root.textContent).toContain("November 9 after reload"));
+
+      await openJournalDay(20261109);
+      expect(currentRouter().route()).toMatchObject({ day: 20261109, path: today.id });
+      await openJournalDay(20261103);
+      expect(currentRouter().route()).toMatchObject({ day: 20261103, path: earlier.id });
+      expect(blockRef("block-20261103")).toMatchObject({ page: "2026-11", path: earlier.id });
+      open("block-20261103");
+      const crumb = await vi.waitFor(() => {
+        const link = mounted.root.querySelector<HTMLAnchorElement>(".zoom-breadcrumb .crumb-page")!;
+        expect(link?.textContent?.trim()).toBe("2026-11");
+        return link;
+      });
+      crumb.click();
+      expect(currentRouter().route()).toMatchObject({ day: 20261103, path: earlier.id });
+      await openJournalDay(20261109);
+      goAdjacentJournal(-1);
+      await vi.waitFor(() => expect(currentRouter().route()).toMatchObject({ day: 20261108, path: yesterday.id }));
+      goAdjacentJournal(1);
+      await vi.waitFor(() => expect(currentRouter().route()).toMatchObject({ day: 20261109, path: today.id }));
+
+      mounted.root.querySelector<HTMLButtonElement>("button.icon-btn")!.click();
+      [...mounted.root.querySelectorAll<HTMLButtonElement>("button.dp-cell")].find(button => button.textContent?.trim() === "3")!.click();
+      await vi.waitFor(() => expect(currentRouter().route()).toMatchObject({ day: 20261103, path: earlier.id }));
+      await vi.waitFor(() => expect(mounted.root.textContent).toContain("November 3 body"));
+    } finally { mounted.dispose(); }
+  });
+
   it("refreshes directly routed Upcoming for day evidence, full and gaps only", async () => {
     bumpGraphEpoch();
     let rev = 0;
@@ -910,19 +967,27 @@ describe("Journals feed generation lifecycle", () => {
 });
 
 describe("tag-page table", () => {
-  it("toggles a query-sourced table and adds new rows to today's journal", async () => {
+  it("toggles a query-sourced table and reveals the saved row across midnight", async () => {
     // The host read the journal the window shows (the mock graph has no such day).
     openAsLoaded(await bindTestHost());
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 10, 9, 23, 59));
     const todayName = journalTitle(new Date());
+    const tomorrowName = journalTitle(new Date(2026, 10, 10));
+    let finishRead!: (value: PageRead | null) => void;
+    const read = vi.spyOn(backend(), "getPage").mockImplementation(() =>
+      new Promise(resolve => { finishRead = resolve; }));
     setDoc({
       byId: {
         existing: node("existing", "existing", todayName),
+        tomorrow: node("tomorrow", "Tomorrow's content", tomorrowName),
         row: node("row", "TODO Tagged row #Tag\nowner:: Martin", "Source"),
       },
       pages: [
         page("Tag", "page", []),
         page("Source", "page", ["row"]),
         page(todayName, "journal", ["existing"]),
+        page(tomorrowName, "journal", ["tomorrow"]),
       ],
       feed: ["Tag"],
       loaded: true,
@@ -976,13 +1041,17 @@ describe("tag-page table", () => {
     expect(root.textContent).toContain("Martin");
 
     (root.querySelector(".sheet-add-row-ghost") as HTMLButtonElement).click();
-    await flushMicrotasks();
-    await flushMicrotasks();
+    await vi.waitFor(() => expect(read).toHaveBeenCalledWith(todayName, "journal"));
+    vi.setSystemTime(new Date(2026, 10, 10, 0, 1));
+    finishRead({ name: todayName, title: todayName, kind: "journal", id: "journals/today.md",
+      rev: "selected-file", day: 20261109, pre_block: null,
+      blocks: [{ id: "existing", raw: "existing", collapsed: false, children: [] }] });
 
-    const today = pageByName(todayName)!;
-    const newId = today.roots[today.roots.length - 1];
+    await vi.waitFor(() => expect(pageByName(todayName)?.roots).toHaveLength(2));
+    const newId = pageByName(todayName)!.roots.at(-1)!;
     expect(doc.byId[newId].raw).toMatch(/^#Tag\s*$/);
     await vi.waitFor(() => expect(editingId()).toBe(newId));
+    expect(pageByName(tomorrowName)?.roots).toEqual(["tomorrow"]);
 
     dispose();
   });

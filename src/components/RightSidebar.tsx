@@ -5,7 +5,7 @@ import { rootIsRtl } from "../render/textDirection";
 import { BlockList } from "./BlockList";
 import { CommentSurface } from "./CommentSurface";
 import { resizeSidebar, commitSidebarWidth, setLeftSidebarReserve } from "../sidebarSizing";
-import { For, Match, Show, Switch, createEffect, createSignal, createUniqueId, onCleanup, untrack, type JSX } from "solid-js";
+import { For, Match, Show, Switch, createEffect, createMemo, createSignal, createUniqueId, onCleanup, untrack, type JSX } from "solid-js";
 import { rightSidebar, rightSidebarOpen, toggleRightSidebar, closeRightSidebarItem, closeOtherRightSidebarItems, collapseOtherRightSidebarItems, moveRightSidebarItem, closeAllRightSidebarItems, setRightSidebarItemCollapsed, setAllRightSidebarItemsCollapsed, rightSidebarWidth, sidebarOpen, sidebarWidth, sidebarItemKey, adoptResolvedPageName, registerRightSidebarClosePreparation, replaceSidebarBlock, type SidebarBlock, type SidebarItem, type SidebarQuery } from "../ui";
 import { replaceSidebarItem } from "../sidebarReplace";
 import { beginRowReorderDrag, rowReorderClickSuppressed, type RowDropTarget } from "./rowReorder";
@@ -24,6 +24,8 @@ import { pageIcon } from "../pageIconBatch";
 import { PageIcon } from "./PageIcon";
 import { backend } from "../backend";
 import { admitRead, ensurePageLoaded, pageByName, pageAliasNames, pageLoadRefusalMessage, resolveBlockRef, settleBlockRef, whenPageReplaceable, formatForBlock, blockRef, blockPositionRef, node as docNode } from "../document";
+import { loadedPageByPath } from "../document";
+import { readJournalTarget } from "../journalsNavigation";
 import type { PageTarget } from "../routeTypes";
 import { obsoleteJournalName, pageForMissingTarget } from "./pageLoadRecovery";
 import { Block, OutlineScopeContext, SurfaceContext } from "./Block";
@@ -247,19 +249,25 @@ function useEnsurePage(
   path: () => string | undefined,
   enabled: () => boolean,
   followInventory = false,
+  journalTarget?: () => PageTarget,
 ) {
   const uid = createUniqueId();
   const [loadError, setLoadError] = createSignal<string | null>(null);
   const [retry, setRetry] = createSignal(0);
-  const target = (): PageTarget => ({ name: name(), pageKind: kind(), path: path() });
+  const target = (): PageTarget => journalTarget?.() ?? { name: name(), pageKind: kind(), path: path() };
+  const loadedFor = (selection: PageTarget) => {
+    const exact = selection.path ? loadedPageByPath(selection.path) : undefined;
+    return selection.day !== undefined || exact?.day !== undefined ? exact : pageByName(selection.name);
+  };
   const obsoletePlaceholder = (target: PageTarget, loaded: NonNullable<ReturnType<typeof pageByName>>) =>
     !loaded.id && obsoleteJournalName(target);
   const page = () => {
     const selection = target();
-    const loaded = pageByName(selection.name);
+    const loaded = loadedFor(selection);
+    if (selection.day !== undefined) return pageTargetMatchesLoaded(selection, loaded) ? loaded : undefined;
     if (!loaded || obsoletePlaceholder(selection, loaded)) return;
     if (followInventory) return pageTargetMatchesLoaded(selection, loaded) ? loaded : undefined;
-    if (selection.path && loaded.id !== selection.path) return;
+    if (selection.path && (loaded.id ?? loaded.proposalPath) !== selection.path) return;
     if (!selection.path && selection.pageKind === "journal" && loaded.kind !== "journal") return;
     return loaded;
   };
@@ -272,16 +280,23 @@ function useEnsurePage(
     const { name: n, pageKind: k, path: p } = selection;
     // Sample the slot on each ownership change. Slot displacement alone must
     // only update the body, or two expanded cards can load over each other.
-    const loaded = untrack(() => pageByName(n));
-    const matches = () => pageTargetMatchesLoaded(selection, loaded) && loaded && !obsoletePlaceholder(selection, loaded);
+    const loaded = untrack(() => loadedFor(selection));
+    const matches = () => pageTargetMatchesLoaded(selection, loaded)
+      && loaded && !obsoletePlaceholder(selection, loaded);
     if (n && !(followInventory && !p ? matches() : untrack(matches))) {
       let active = true;
       let stopWaiting: (() => void) | undefined;
       onCleanup(() => { active = false; stopWaiting?.(); });
-      void admitRead(graphOwner(() => active && epoch === graphEpoch()), () => p ? backend().getPageByPath(p) : backend().getPage(n, k), dto => [n, ...(dto ? [dto.name] : [])], (dto) => {
+      const owner = graphOwner(() => active && epoch === graphEpoch());
+      void admitRead(owner, async () => selection.day !== undefined ? readJournalTarget(selection, owner)
+        : p ? backend().getPageByPath(p) : backend().getPage(n, k), dto => [n, ...(dto ? [dto.name] : [])], (dto) => {
           // Drop a load that resolved after a graph switch — otherwise it would
           // insert an old-graph page into the new graph's working set.
           if (!active || epoch !== graphEpoch()) return;
+          if (selection.day !== undefined && !dto) {
+            setLoadError(t("journal-selection-unavailable"));
+            return;
+          }
           const pageDto = dto ?? pageForMissingTarget(selection);
           if (pageDto) {
             // Alias-map warmup usually canonicalizes before the item is created.
@@ -331,7 +346,7 @@ function SidebarItemView(props: {
  * Item toggles and header bulk actions retain the other operations.
  * The menu floats out of the item (the
  * item clips its overflow) and closes on an outside press or Escape. */
-function ItemActions(props: { index: number; surfaceKey: string; page?: { name: string; pageKind: "journal" | "page"; path?: string }; collapsed: boolean; onClose: () => void }): JSX.Element {
+function ItemActions(props: { index: number; surfaceKey: string; page?: PageTarget; collapsed: boolean; onClose: () => void }): JSX.Element {
   const [open, setOpen] = createSignal(false);
   const [pos, setPos] = createSignal({ top: 0, right: 0 });
   const menuId = `rs-item-menu-${createUniqueId()}`;
@@ -407,7 +422,7 @@ function ItemActions(props: { index: number; surfaceKey: string; page?: { name: 
               <button type="button" role="menuitem" data-right-sidebar-item-action="collapse-others" onClick={run(() => { prepareOthers(); collapseOtherRightSidebarItems(props.index); })}>{t("right-sidebar-collapse-others")}</button>
             </Show>
             <Show when={props.page}>
-              {(p) => <button type="button" role="menuitem" data-right-sidebar-item-action="open-as-page" onClick={run(() => openAt({ name: p().name, pageKind: p().pageKind, path: p().path }))}>{t("right-sidebar-open-as-page")}</button>}
+              {(p) => <button type="button" role="menuitem" data-right-sidebar-item-action="open-as-page" onClick={run(() => openAt(p()))}>{t("right-sidebar-open-as-page")}</button>}
             </Show>
           </div>
         </FloatingPortal>
@@ -417,19 +432,24 @@ function ItemActions(props: { index: number; surfaceKey: string; page?: { name: 
 }
 
 function PageItem(props: {
-  item: { name: string; pageKind: "journal" | "page"; path?: string };
+  item: Extract<SidebarItem, { kind: "page" }>;
   surfaceKey: string;
   collapsed: boolean;
   onToggle: (control: HTMLButtonElement) => void;
   onClose: () => void;
   row: Row;
 }): JSX.Element {
+  const target = createMemo(() => {
+    const { kind: _kind, collapsed: _collapsed, ...address } = props.item;
+    return address;
+  });
   const { page, loadError } = useEnsurePage(
     () => props.item.name,
     () => props.item.pageKind,
     () => props.item.path,
     () => !props.collapsed,
     true,
+    target,
   );
   const bodyId = `rs-item-body-${createUniqueId()}`;
   return (
@@ -443,11 +463,11 @@ function PageItem(props: {
           // The shift destination (right sidebar) is meaningless for a title
           // already IN the sidebar, so it keeps the ordinary navigation.
           const where = whereOf(e);
-          openAt(props.item, where === "sidebar" ? "here" : where);
-        }} onAuxClick={(e) => linkAuxClick(e, () => openAt(props.item, "background"))}>
+          openAt(target(), where === "sidebar" ? "here" : where);
+        }} onAuxClick={(e) => linkAuxClick(e, () => openAt(target(), "background"))}>
           <Show when={pageIcon(props.item.name)}>{icon => <><PageIcon value={icon()} name={props.item.name} />{" "}</>}</Show><EmojiText text={props.item.name} />
         </a>
-        <ItemActions index={props.row.index} surfaceKey={props.surfaceKey} page={props.item} collapsed={props.collapsed} onClose={props.onClose} />
+        <ItemActions index={props.row.index} surfaceKey={props.surfaceKey} page={target()} collapsed={props.collapsed} onClose={props.onClose} />
       </div>
       <Show when={!props.collapsed}>
         <Show when={page()} fallback={<div id={bodyId} class="rs-item-body rs-item-loading">{loadError() ?? ""}</div>}>

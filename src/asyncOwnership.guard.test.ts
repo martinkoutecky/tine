@@ -51,17 +51,17 @@ describe("async ownership guard", () => {
       /if \(pendingCapture === pending\) scheduleTimeout\(\)/,
     ]);
     check("src/components/ContextMenu.tsx", "function PageMenu(", "export function deletePageMenuLabel(", [
-      /const path = props\.path;/,
+      /const \{ name, pageKind, path, day \} = target;/,
       /const openedPath = openedPage\?\.id;/,
-      /const expectedPath = captured\.path \?\? openedPath \?\? null;[\s\S]*const resolvedPath = namedPath\(\);[\s\S]*readOwned\(owner, backend\(\)\.confirm[\s\S]*confirmed\.kind === "stale"/,
-      /pageInstanceGeneration\(name\) !== openedInstance/,
-      /pageByName\(name\)\?\.id !== openedPath/,
+      /const expectedPath = target\.proposed \? openedPath \?\? null : path \?\? openedPath \?\? null;[\s\S]*const resolvedPath = namedPath\(\);[\s\S]*readOwned\(owner, backend\(\)\.confirm[\s\S]*confirmed\.kind === "stale"/,
+      /pageInstanceGeneration\(slot\) !== openedInstance/,
+      /pageByName\(slot\)\?\.id !== openedPath/,
       /resolvedPath && resolvedPath !== openedPath/,
-      /writeOwned\(owner, deletePage\(\s*name, kind, captured\.path,[\s\S]*confirmedPath: expectedPath/,
+      /writeOwned\(owner, deletePage\(\s*slot, pageKind, path,[\s\S]*confirmedPath: expectedPath/,
     ]);
     const menu = section("src/components/ContextMenu.tsx", '<Match when={m().kind === "page"}>', '<Match when={m().kind === "sheet"}>');
     expect(menu, `${RULE}: each newly opened PageMenu owns its own snapshot`).toMatch(/<Show when=\{m\(\)\} keyed>/);
-    expect(menu, `${RULE}: PageMenu retains the caller's explicit path`).toMatch(/path=\{\(page as \{ path\?: string \}\)\.path\}/);
+    expect(menu, `${RULE}: PageMenu retains the caller's full target`).toMatch(/menu=\{page as Extract<CtxTarget, \{ kind: "page" \}>/);
     const inline = readFileSync("src/render/inline.tsx", "utf8");
     expect([...inline.matchAll(/const onGripDown = mediaResizeGrip\(/g)], `${RULE}: image and video use one owned gesture; exemplar mediaResizeGrip`).toHaveLength(2);
     check("src/render/inline.tsx", "function mediaResizeGrip(", "// Image embed:", [

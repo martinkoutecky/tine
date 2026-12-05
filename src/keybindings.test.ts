@@ -1,3 +1,4 @@
+import { restoredDayDestination } from "./dayDestination";
 import { createRequire } from "node:module";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -28,7 +29,7 @@ import { applySidebarSession, openPageInSidebar, rightSidebar, rightSidebarOpen,
 import { makePdfRoute } from "./navigation/router";
 import { bumpGraphEpoch, setGraphMeta } from "./graphSession";
 import { closePane, focusedPaneId, focusPane, layoutPaneIds, layoutRoot, paneRouter, resetPaneLayoutToSingle, splitRootAtEdge } from "./navigation/panes";
-import { appNow, journalTitle } from "./journal";
+import { appNow, journalTitle, localDayKey } from "./journal";
 import { clearTransientLayersForTest, registerTransientLayer } from "./transientLayers";
 import { exitPaneSelect, paneSel } from "./paneSelect";
 import { resetStore, setRaw, undo } from "./document";
@@ -51,16 +52,22 @@ const pluginGraphMeta: GraphMeta = {
   logbook_enabled_in_timestamped_blocks: false, logbook_enabled_in_all_blocks: false, guide_announced: true, mobile_gestures_disabled_in_block_with_tags: [],
 };
 
-it("offers the journal navigation hotstrings and steps from the current journal day", () => {
+it("offers the journal navigation hotstrings and steps from the current journal day", async () => {
   const defaults = Object.fromEntries(commandDefaults().map((command) => [command.id, command.binding]));
   expect(defaults["go/home"]).toBe("g h");
   expect(defaults["go/journal-next"]).toBe("g n");
   expect(defaults["go/journal-prev"]).toBe("g p");
-  currentRouter().openPageTarget({ name: "Jul 31st, 2026", pageKind: "journal" });
+  currentRouter().openPageTarget(restoredDayDestination("2026", "journal", "journals/2026_07_31.md", 20260731, false)!);
+  vi.spyOn(backend(), "journalDay").mockImplementation(async day => ({
+    page: { name: "2026", title: "2026", kind: "journal", day,
+      id: day === 20260801 ? "journals/2026_08_01.md" : "journals/2026_07_31.md", pre_block: null, blocks: [] },
+    journal: { day, proposed: false, unreadable: null },
+  }));
   goAdjacentJournal(1);
-  expect(currentRouter().route()).toMatchObject({ kind: "page", name: "Aug 1st, 2026", pageKind: "journal" });
+  await vi.waitFor(() => expect(currentRouter().route()).toMatchObject({ kind: "page", day: 20260801, path: "journals/2026_08_01.md" }));
   goAdjacentJournal(-1);
-  expect(currentRouter().route()).toMatchObject({ kind: "page", name: "Jul 31st, 2026", pageKind: "journal" });
+  await vi.waitFor(() => expect(currentRouter().route()).toMatchObject({ kind: "page", day: 20260731, path: "journals/2026_07_31.md" }));
+  vi.restoreAllMocks();
 });
 
 it("keeps unbound commands in the palette and offers reset zoom and pane controls", () => {
@@ -1579,13 +1586,17 @@ describe("open in right sidebar commands (GH #928)", () => {
     expect(rows.find((c) => c.id === "sidebar/open-today")).toMatchObject({ english: "Open today's journal in right sidebar", binding: "", scope: "global" });
   });
 
-  it("open today's journal in the sidebar even though that day has no file or loaded page yet", () => {
+  it("open today's journal in the sidebar even though that day has no file or loaded page yet", async () => {
     reset();
+    const saved = await backend().journalDay(localDayKey());
     paletteCommands().find((c) => c.id === "sidebar/open-today")!.run();
-    expect(rightSidebarOpen()).toBe(true);
-    expect(rightSidebar()).toEqual([{ kind: "page", name: journalTitle(appNow()), pageKind: "journal", path: undefined }]);
+    await vi.waitFor(() => expect(rightSidebarOpen()).toBe(true));
+    expect(rightSidebar()).toEqual([{ kind: "page", name: journalTitle(appNow()), pageKind: "journal",
+      path: saved.page?.id, day: localDayKey(), proposed: true }]);
     // Again: the same slot comes to the top, it is not duplicated.
+    const first = rightSidebar()[0];
     paletteCommands().find((c) => c.id === "sidebar/open-today")!.run();
+    await vi.waitFor(() => expect(rightSidebar()[0]).not.toBe(first));
     expect(rightSidebar()).toHaveLength(1);
   });
 
@@ -1621,7 +1632,7 @@ describe("open in right sidebar commands (GH #928)", () => {
     expect(paletteCommands().some((c) => c.id === "sidebar/open-current-page")).toBe(true);
   });
 
-  it("can be bound to a key from config.edn and then fire on it, while editing too", () => {
+  it("can be bound to a key from config.edn and then fire on it, while editing too", async () => {
     reset();
     resetPaneLayoutToSingle(pageSnapshot("Notes"));
     const fake = installFakeWindow();
@@ -1634,7 +1645,7 @@ describe("open in right sidebar commands (GH #928)", () => {
     expect(press("D", "KeyD")).toBe(true);
     expect(rightSidebar()).toMatchObject([{ name: "Notes", pageKind: "page" }]);
     expect(press("J", "KeyJ")).toBe(true);
-    expect(rightSidebar()).toMatchObject([{ name: journalTitle(appNow()), pageKind: "journal" }, { name: "Notes" }]);
+    await vi.waitFor(() => expect(rightSidebar()).toMatchObject([{ name: journalTitle(appNow()), pageKind: "journal" }, { name: "Notes" }]));
     dispose();
   });
 

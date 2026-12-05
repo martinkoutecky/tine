@@ -52,7 +52,7 @@ import { NamespaceCrumb, NamespaceHierarchy } from "./Namespace";
 import { visibleBody, isRenderHiddenPageProp } from "../render/block";
 import { InlineText, PageRef } from "../render/inline";
 import { EmojiText } from "../render/emoji";
-import { currentDayKey, localDayKey, appNow, journalTitle, localDateFromDayKey } from "../journal";
+import { currentDayKey, localDayKey, appNow } from "../journal";
 import { editingId, endEditForSurface, startEditing } from "../editorController";
 import type { JournalFeedPage, PageRead, PageReadSource } from "../types";
 import { tagRef } from "../tags";
@@ -118,12 +118,6 @@ const oldestFeedDay = () => {
   return name ? journalFeedTarget(name)?.day ?? null : null;
 };
 const feedMembers = (response: JournalFeedPage) => response.today ? [response.today, ...response.pages] : response.pages;
-function isTodayPage(page: FeedPage): boolean {
-  const today = currentDayKey();
-  return page.day === undefined
-    ? page.kind === "journal" && page.name === journalTitle(localDateFromDayKey(today))
-    : page.day === today;
-}
 const feedOwners = {};
 const [upcomingFeed, setUpcomingFeed] = graphScopedSignal<{ epoch: number; pages: PageRead[] }>();
 const upcomingDays = () => upcomingFeed()?.epoch === graphEpoch() ? upcomingFeed()!.pages : [];
@@ -806,7 +800,7 @@ export function PageView(): JSX.Element {
   };
   const renderDay = (p: FeedPage) => <PageSection page={p} routed={currentRoute().kind === "page"}>
     {/* OG page/today-queries and journal: queries precede agenda. */}
-    <Show when={isTodayPage(p)}>
+    <Show when={p.day === currentDayKey()}>
       <TodaySections today={p.name} upcoming={<UpcomingSection feed={currentRoute().kind === "journals"} />} />
     </Show>
     <Show when={currentRoute().kind === "journals"}><JournalLinkedReferences name={p.name} /></Show>
@@ -1139,7 +1133,8 @@ function PageSection(props: { page: FeedPage; routed: boolean; children?: JSX.El
   // Theme API 0.2 (master 1488588b8): the editorial header and the compact
   // task summary apply to today's journal only. og marks the title row, not
   // the section (whose opening tag the I-20 async-ownership guard anchors on).
-  const isTodayJournal = () => isTodayPage(props.page);
+  const isTodayJournal = () => props.page.kind === "journal"
+    && props.page.day === currentDayKey();
   return (
     <div class="page-section" data-page-name={pageTarget().name} ref={el => bindOutlineSelection(el, owner, props.routed)}>
       <Show when={props.page.kind === "page"}>
@@ -1406,10 +1401,9 @@ export function TagPageTable(props: { pageName: string }): JSX.Element {
   // failure row because an empty table would claim "no tagged blocks".
   const answer = () => readOr(groupsResource, undefined, "tag table");
   const addRow = async () => {
-    const ok = await appendToTodayJournal(`${tagRef(props.pageName)} `);
+    let id: string | undefined;
+    const ok = await appendToTodayJournal(`${tagRef(props.pageName)} `, (_slot, roots) => { id = roots.at(-1); });
     if (!ok) return;
-    const today = pageByName(journalTitle(appNow()));
-    const id = today?.roots[today.roots.length - 1];
     if (id && docNode(id)) startEditing(id, docNode(id).raw.length);
   };
   return (
@@ -1438,7 +1432,7 @@ export function TagPageTable(props: { pageName: string }): JSX.Element {
  * validated. */
 export function CarryActions(props: { page: FeedPage }): JSX.Element {
   const isJournal = () => props.page.kind === "journal";
-  const isToday = () => isJournal() && props.page.name === journalTitle(localDateFromDayKey(currentDayKey()));
+  const isToday = () => props.page.day === currentDayKey();
   return (
     <Show when={isJournal() && showCarryButtons()}>
       <div class="page-carry-actions">

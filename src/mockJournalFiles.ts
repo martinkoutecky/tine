@@ -17,6 +17,7 @@ export function mockJournalFiles(): Pick<Backend, "listJournalConflicts"> {
       return [
         {
           title: "Friday, 26-06-2026",
+          day: 20260626,
           files: [
             { name: "2026_06_26.org", path: "journals/2026_06_26.org", preview: "Tried out the Org demo graph in Tine today", canonical: true },
             { name: "Friday, 26-06-2026.org", path: "journals/Friday, 26-06-2026.org", preview: "something something", canonical: false },

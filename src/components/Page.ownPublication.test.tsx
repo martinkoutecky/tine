@@ -85,7 +85,7 @@ it.each(["route", "feed"] as const)("Settings Merge replaces the visible stray's
   vi.spyOn(backend(), "getPageByPath").mockImplementation(async path => path === stray.id ? merged ? null : stray : keeper);
   vi.spyOn(backend(), "journalFeedPage").mockImplementation(async () => ({ pages: [merged ? keeper : stray],
     next_before_day: null, done: true, as_of_day: localDayKey(), references_pending: false }));
-  vi.spyOn(backend(), "listJournalConflicts").mockImplementation(async () => merged ? [] : [{ title: name, files: [
+  vi.spyOn(backend(), "listJournalConflicts").mockImplementation(async () => merged ? [] : [{ title: name, day: 20261026, files: [
     { name: "2026-10-26.md", path: keeper.id, canonical: true, preview: "keeper" },
     { name: "2026_10_26.md", path: stray.id, canonical: false, preview: "stray" },
   ] }]);
@@ -144,7 +144,7 @@ it.each(["Settings Merge", "duplicate-journal", "sync-copy", "vcs-markers"] as c
   vi.spyOn(backend(), "resolveVcsMarkerConflict").mockImplementation(publish);
   vi.spyOn(backend(), "mergeDuplicateJournalDay").mockImplementation(publish);
   vi.spyOn(backend(), "conflictInventory").mockImplementation(() => new Promise(() => {}));
-  vi.spyOn(backend(), "listJournalConflicts").mockResolvedValue([{ title: before.name, files: [
+  vi.spyOn(backend(), "listJournalConflicts").mockResolvedValue([{ title: before.name, day: 20261026, files: [
     { name: "2026-10-26.md", path: before.id, canonical: true, preview: "keeper" },
     { name: "2026_10_26.md", path: "journals/2026_10_26.md", canonical: false, preview: "copy" },
   ] }]);

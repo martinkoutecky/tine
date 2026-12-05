@@ -10,7 +10,7 @@ import { boardGroupField as groupFieldForToken, formulaReferenceName } from "../
 import { openRouteInNewWindow, workspaceWindowsSupported } from "../workspaceWindows";
 import { reportUiFailure } from "../uiFailure";
 import { For, Show, Switch, Match, createEffect, createSignal, onCleanup, type JSX } from "solid-js";
-import { contextMenu, closeContextMenu, isFavorite, toggleFavorite, openPageProps, openBlockProps, openExportModal, openPdfExport, openFormulaEditor, type ContextMenuAction, type SheetCellRemoveCtx } from "../ui";
+import { contextMenu, closeContextMenu, isFavorite, toggleFavorite, openPageProps, openBlockProps, openExportModal, openPdfExport, openFormulaEditor, type ContextMenuAction, type CtxTarget, type SheetCellRemoveCtx } from "../ui";
 import { openShareDialog } from "../shareState";
 import { isMobilePlatform } from "../nativeChrome";
 import { touchPrimary } from "../inputCapability";
@@ -20,10 +20,9 @@ import { isConflicted, pageInstanceGeneration, pageReadOnly } from "../document"
 import { graphMeta, setJournalTemplate } from "../graphSession";
 import { isGuidePageName } from "../guide";
 import { pageTargetMatchesLoaded, current as currentRouter, open, removePageTargetAcrossPanes } from "../navigation";
-import type { PageTarget } from "../routeTypes";
 import "../graph"; // installs the document rename's navigation refresh handler
 import { backend } from "../backend";
-import { setPageProperty } from "../document";
+import { loadedPageByPath, setPageProperty } from "../document";
 import { carryDay } from "../carry";
 import { sharesPageName } from "../conflictQueue";
 import { journalTitle, appNow } from "../journal";
@@ -214,12 +213,7 @@ export function ContextMenu(): JSX.Element {
               <Match when={m().kind === "page"}>
                 <Show when={m()} keyed>
                   {(page) => <PageMenu
-                    name={(page as { name: string }).name}
-                    pageKind={(page as { pageKind: "journal" | "page" }).pageKind}
-                    path={(page as { path?: string }).path}
-                    fileActions={(page as { fileActions?: boolean }).fileActions ?? false}
-                    x={page.x}
-                    y={page.y}
+                    menu={page as Extract<CtxTarget, { kind: "page" }> & { x: number; y: number }}
                     close={close}
                   />}
                 </Show>
@@ -795,50 +789,44 @@ function MakeTemplate(props: { id: string; close: () => void }): JSX.Element {
 }
 
 function PageMenu(props: {
-  name: string;
-  pageKind: PageKind;
-  path?: string;
-  fileActions: boolean;
-  x: number;
-  y: number;
+  menu: Extract<CtxTarget, { kind: "page" }> & { x: number; y: number };
   close: (restoreFocus?: boolean) => void;
 }): JSX.Element {
-  const openedPage = pageByName(props.name);
-  const openedInstance = pageInstanceGeneration(props.name);
+  const { kind: _menuKind, focusOwner: _focusOwner, fileActions, x, y, ...target } = props.menu;
+  const { name, pageKind, path, day } = target;
+  const livePage = () => day !== undefined && path ? loadedPageByPath(path) : pageByName(name);
+  const openedPage = livePage();
+  const slot = openedPage?.name ?? name;
+  const openedInstance = pageInstanceGeneration(slot);
   const openedPath = openedPage?.id;
-  const path = props.path;
-  const target = (): PageTarget => ({ name: props.name, pageKind: props.pageKind, ...(path ? { path } : {}) });
-  const named = createNamedResolution(() => path ? undefined : target());
+  const named = createNamedResolution(() => path ? undefined : target);
   const namedPath = () => {
     const answer = named();
     return answer.kind === "existing" ? answer.id : undefined;
   };
-  const fav = () => isFavorite(props.name, props.pageKind);
+  const fav = () => isFavorite(name, pageKind);
   // GH #978: a file sharing its name with others is deleted as that file.
   const twinFile = () => sharesPageName(path) ? path : undefined;
   const readOnly = () => {
-    const page = pageByName(props.name);
-    return !pageTargetMatchesLoaded(target(), page) || pageReadOnly(page);
+    const page = livePage();
+    return !pageTargetMatchesLoaded(target, page) || pageReadOnly(page);
   };
   const canMutate = () => {
-    const page = pageByName(props.name);
+    const page = livePage();
     // The name operation checks its claimants even when a twin holds the slot.
     if (path) return !readOnly();
     const expected = namedPath();
-    return page?.kind === props.pageKind && !pageReadOnly(page) && (expected === undefined || page.id === expected);
+    return page?.kind === pageKind && !pageReadOnly(page) && (expected === undefined || page.id === expected);
   };
   // A link can name an alias without loading a page of that name. Renaming
   // is a name operation; Rust's planner decides the source and its offers.
   // Keep loaded read-only pages and stale pinned file targets guarded.
   const canRenameName = () => canMutate()
-    || (!path && !pageByName(props.name) && !isGuidePageName(props.name));
+    || (!path && !pageByName(name) && !isGuidePageName(name));
   const runFileAction = async (reveal: boolean) => {
     const owner = graphOwner();
-    const name = props.name;
-    const kind = props.pageKind;
-    const captured = target();
-    const page = pageByName(name);
-    if (!pageTargetMatchesLoaded(captured, page) || page!.guide) {
+    const page = livePage();
+    if (!pageTargetMatchesLoaded(target, page) || page!.guide) {
       pushToast(msg("context-menu-ui-this-page-target-changed-reopen-the-page-actions-menu"), "error");
       return;
     }
@@ -846,19 +834,19 @@ function PageMenu(props: {
     // conflict is) but its file is opened as it stands: opening or revealing
     // changes nothing on disk and is the recovery path a stuck conflict needs
     // (og I1d, master 6f8531344, GH #490).
-    let conflicted = isConflicted(name);
-    if (!conflicted && !pageReadOnly(page) && !(await flushPage(name))) {
+    let conflicted = isConflicted(slot);
+    if (!conflicted && !pageReadOnly(page) && !(await flushPage(slot))) {
       if (owner()) pushToast(msg("context-menu-ui-couldn-t-save-its-on-disk-file-was-not", { name: name }), "error");
       return;
     }
     if (!owner()) return;
-    conflicted = conflicted || isConflicted(name);
+    conflicted = conflicted || isConflicted(slot);
     try {
-      if (!pageTargetMatchesLoaded(captured, pageByName(name))) {
+      if (!pageTargetMatchesLoaded(target, pageByName(slot))) {
         pushToast(msg("context-menu-ui-this-page-target-changed-reopen-the-page-actions-menu"), "error");
         return;
       }
-      const opened = await readOwned(owner, backend().openPageFile(name, kind, captured.path ?? page!.id, reveal));
+      const opened = await readOwned(owner, backend().openPageFile(name, pageKind, path ?? page!.id, reveal));
       if (opened.kind !== "stale" && conflicted) {
         pushToast(msg("context-menu-ui-has-an-unresolved-save-conflict-this-is-the-file", { name: name }), "info");
       }
@@ -871,23 +859,17 @@ function PageMenu(props: {
   };
   const remove = async () => {
     const owner = bindingOwner();
-    // Snapshot props BEFORE any await/close: the menu's <Show> disposes this
-    // component the instant props.close() runs, after which reading props.* warns
-    // "stale read from <Show>".
-    const name = props.name;
-    const kind = props.pageKind;
-    const captured = target();
-    const expectedPath = captured.path ?? openedPath ?? null;
+    const expectedPath = target.proposed ? openedPath ?? null : path ?? openedPath ?? null;
     const resolvedPath = namedPath();
     const file = twinFile(); // Only an explicitly selected physical twin uses exact-file delete.
     // Native GTK confirm — window.confirm silently returns true here, which would
     // delete the page with no prompt.
     // A conflicted page is deleted through its conflict (master parity): the
     // prompt says the unsaved changes go too.
-    const confirmed = await readOwned(owner, backend().confirm(t("context-menu-ui-delete-the-file-moves-to-the-graph-s-tine", { name: file ?? name, unsaved: isConflicted(name) ? "discard" : "none" }), { okLabel: t("confirm-delete"), cancelLabel: t("confirm-cancel") }));
+    const confirmed = await readOwned(owner, backend().confirm(t("context-menu-ui-delete-the-file-moves-to-the-graph-s-tine", { name: file ?? name, unsaved: isConflicted(slot) ? "discard" : "none" }), { okLabel: t("confirm-delete"), cancelLabel: t("confirm-cancel") }));
     if (confirmed.kind === "stale" || !confirmed.value) return;
-    if (!captured.path && (pageByName(name) !== openedPage || pageInstanceGeneration(name) !== openedInstance
-      || pageByName(name)?.id !== openedPath || (resolvedPath && resolvedPath !== openedPath))) {
+    if ((!path || target.proposed) && (pageByName(slot) !== openedPage || pageInstanceGeneration(slot) !== openedInstance
+      || pageByName(slot)?.id !== openedPath || (resolvedPath && resolvedPath !== openedPath))) {
       pushToast(msg("context-menu-ui-this-page-target-changed-reopen-the-page-actions-menu"), "error");
       return;
     }
@@ -898,8 +880,8 @@ function PageMenu(props: {
     // the working set, so no pane renders a route to a purged page (GH #376).
     let failure: UiText = msg("delete-reason-refused");
     void writeOwned(owner, deletePage(
-      name, kind, captured.path,
-      deletedPath => removePageTargetAcrossPanes(captured, captured.path ? undefined : deletedPath),
+      slot, pageKind, path,
+      deletedPath => removePageTargetAcrossPanes(target, path ? undefined : deletedPath),
       reason => { failure = reason; },
       { file: !!file, confirmedPath: expectedPath },
     ))
@@ -910,7 +892,8 @@ function PageMenu(props: {
           pushToast(msg("delete-failed", { reason: renderUiText(failure) }), "error");
           return;
         }
-        if (kind === "journal") {
+        // Restore the selected day at the top after an in-place deletion (#17).
+        if (pageKind === "journal") {
           const refused = await restoreTodayJournalInFeed(owner);
           if (!owner()) return;
           if (refused) reportPageLoadRefusal(refused);
@@ -920,25 +903,25 @@ function PageMenu(props: {
       .catch(error => { if (owner()) pushToast(msg("delete-failed", { reason: String(error) }), "error"); });
   };
   const items: MenuAction[] = [
-    { id: "open", label: msg("context-menu-ui-open"), run: () => open(target()) },
-    { id: "open-sidebar", label: msg("context-menu-ui-open-in-sidebar"), run: () => open(target(), "sidebar") },
-    { id: "open-new-tab", label: msg("context-menu-ui-open-in-new-tab"), run: () => { open(target(), "background"); pushToast(msg("links-opened-in-new-tab")); } },
-    ...(workspaceWindowsSupported() ? [{ id: "open-new-window", label: msg("context-menu-ui-open-in-new-window"), run: () => void openRouteInNewWindow({ ...target(), kind: "page" }) }] : []),
-    { id: "favorite-toggle", label: fav() ? msg("context-menu-ui-remove-from-favorites") : msg("context-menu-ui-add-to-favorites"), run: () => toggleFavorite(props.name, props.pageKind) },
-    ...(isFavoritesPage(props.name) && favoritesPageShown() ? [{ id: "favorites-write-config", label: msg("command-favorites-write-to-config"), run: () => void writeFavoritesToConfig() }] : []),
-    ...(props.fileActions ? [{ id: "comment-visibility", label: msg(commentMarginHidden() ? "comment-show" : "comment-hide"), run: toggleCommentMargin }] : []),
+    { id: "open", label: msg("context-menu-ui-open"), run: () => open(target) },
+    { id: "open-sidebar", label: msg("context-menu-ui-open-in-sidebar"), run: () => open(target, "sidebar") },
+    { id: "open-new-tab", label: msg("context-menu-ui-open-in-new-tab"), run: () => { open(target, "background"); pushToast(msg("links-opened-in-new-tab")); } },
+    ...(workspaceWindowsSupported() ? [{ id: "open-new-window", label: msg("context-menu-ui-open-in-new-window"), run: () => void openRouteInNewWindow({ ...target, kind: "page" }) }] : []),
+    { id: "favorite-toggle", label: fav() ? msg("context-menu-ui-remove-from-favorites") : msg("context-menu-ui-add-to-favorites"), run: () => toggleFavorite(name, pageKind) },
+    ...(isFavoritesPage(name) && favoritesPageShown() ? [{ id: "favorites-write-config", label: msg("command-favorites-write-to-config"), run: () => void writeFavoritesToConfig() }] : []),
+    ...(fileActions ? [{ id: "comment-visibility", label: msg(commentMarginHidden() ? "comment-show" : "comment-hide"), run: toggleCommentMargin }] : []),
     { id: "copy-as", label: msg("context-menu-ui-copy-as"), children: [
-      { id: "copy-page-ref", label: msg("context-menu-ui-copy-page-ref"), run: () => reportCopy(writeClipboardText(`[[${props.name}]]`), msg("context-menu-ui-copied-page-ref")) },
+      { id: "copy-page-ref", label: msg("context-menu-ui-copy-page-ref"), run: () => reportCopy(writeClipboardText(`[[${name}]]`), msg("context-menu-ui-copied-page-ref")) },
       // GH #418: the page-level counterpart of "Copy block embed"; Logseq spells a page embed {{embed [[PAGE]]}}.
-      { id: "copy-page-embed", label: msg("context-menu-ui-copy-page-embed"), run: () => reportCopy(writeClipboardText(`{{embed [[${props.name}]]}}`), msg("context-menu-ui-copied-page-embed")) },
-      { id: "copy-link", label: msg("context-menu-ui-copy-link"), run: () => void copyTineLink({ page: props.name }) },
+      { id: "copy-page-embed", label: msg("context-menu-ui-copy-page-embed"), run: () => reportCopy(writeClipboardText(`{{embed [[${name}]]}}`), msg("context-menu-ui-copied-page-embed")) },
+      { id: "copy-link", label: msg("context-menu-ui-copy-link"), run: () => void copyTineLink({ page: name }) },
     ] },
     {
       id: "copy-export",
       label: msg("context-menu-ui-copy-export-as"),
       run: () => {
-        const page = pageByName(props.name);
-        if (!pageTargetMatchesLoaded(target(), page)) {
+        const page = livePage();
+        if (!pageTargetMatchesLoaded(target, page)) {
           pushToast(msg("context-menu-ui-this-page-target-changed-reopen-the-page-actions-menu"), "error");
           return;
         }
@@ -948,23 +931,23 @@ function PageMenu(props: {
         openExportModal([...page!.roots]);
       },
     },
-    ...(!pageByName(props.name)?.guide ? [{ id: "share", label: msg("context-menu-ui-share"), run: () => openShareDialog({ page: props.name }) }] : []),
-    ...(!isMobilePlatform ? [{ id: "export-pdf", label: msg("context-menu-ui-export-to-pdf"), run: () => openPdfExport(props.name) }] : []),
-    ...(props.fileActions && !pageByName(props.name)?.guide
+    ...(!livePage()?.guide ? [{ id: "share", label: msg("context-menu-ui-share"), run: () => openShareDialog({ page: name }) }] : []),
+    ...(!isMobilePlatform ? [{ id: "export-pdf", label: msg("context-menu-ui-export-to-pdf"), run: () => openPdfExport(name) }] : []),
+    ...(fileActions && !livePage()?.guide
       ? [
           { id: "show-in-folder", label: msg("context-menu-ui-show-in-folder"), run: () => void runFileAction(true) },
           { id: "open-default-app", label: msg("context-menu-ui-open-with-default-app"), run: () => void runFileAction(false) },
         ]
       : []),
     // "Changed since you last looked" (ADR 0079): only where a git read answered for this graph.
-    ...(seenAvailable() === true && seenIdentityOf(props.name) ? [{ id: "seen-mark", label: msg("seen-mark-page"), run: () => void markPageSeenNow(props.name) }] : []),
+    ...(seenAvailable() === true && seenIdentityOf(slot) ? [{ id: "seen-mark", label: msg("seen-mark-page"), run: () => void markPageSeenNow(slot) }] : []),
     // GH #338: a touch-first device has no Mod+F. The page header's menu opens
     // Find, whose bar holds the replace row (GH #208).
-    ...(props.fileActions && touchPrimary() ? [{ id: "find-in-page", label: msg("context-menu-ui-find-in-page"), run: () => openInPageFind() }] : []),
-    ...(!readOnly() ? [{ id: "page-properties", label: msg("context-menu-ui-page-properties"), run: () => openPageProps(props.name, props.x, props.y) }] : []),
+    ...(fileActions && touchPrimary() ? [{ id: "find-in-page", label: msg("context-menu-ui-find-in-page"), run: () => openInPageFind() }] : []),
+    ...(!readOnly() ? [{ id: "page-properties", label: msg("context-menu-ui-page-properties"), run: () => openPageProps(slot, x, y) }] : []),
     // Carry a past day's unfinished tasks to today (journal days only, not today).
-    ...(!readOnly() && props.pageKind === "journal" && props.name !== journalTitle(appNow())
-      ? [{ id: "carry-unfinished", label: msg("context-menu-ui-carry-unfinished-tasks-today"), run: () => void carryDay(props.name) }]
+    ...(!readOnly() && pageKind === "journal" && name !== journalTitle(appNow())
+      ? [{ id: "carry-unfinished", label: msg("context-menu-ui-carry-unfinished-tasks-today"), run: () => void carryDay(name) }]
       : []),
   ];
   return (
@@ -986,26 +969,26 @@ function PageMenu(props: {
           </button>
           }>{children => <CopyAsSubmenu items={children()} page close={() => props.close(false)} />}</Show>
           <Show when={it.id === "page-properties" && !openedPage?.guide}>
-            <PageIconMenu name={props.name} close={props.close} />
+            <PageIconMenu name={slot} close={props.close} />
           </Show>
           </>
         )}
       </For>
       {/* Rename is page-only. It expands into an inline input (like MakeTemplate)
           because window.prompt is a silent no-op in WebKitGTK. */}
-      <Show when={canRenameName() && pageMenuAvailability(props.pageKind).rename}>
-        <RenamePage name={props.name} pageKind={props.pageKind} path={path} expectedPath={namedPath()} close={props.close} />
+      <Show when={canRenameName() && pageMenuAvailability(pageKind).rename}>
+        <RenamePage name={name} pageKind={pageKind} path={path} expectedPath={namedPath()} close={props.close} />
       </Show>
-      <Show when={canMutate() && pageMenuAvailability(props.pageKind).delete}>
+      <Show when={canMutate() && pageMenuAvailability(pageKind).delete}>
         <button
           type="button"
           class="ctx-item ctx-page-item danger"
           role="menuitem"
           tabIndex={-1}
-          data-page-action-id={twinFile() ? "delete-file" : props.pageKind === "journal" ? "delete-journal" : "delete-page"}
+          data-page-action-id={twinFile() ? "delete-file" : pageKind === "journal" ? "delete-journal" : "delete-page"}
           onClick={() => { void remove(); props.close(false); }}
         >
-          {twinFile() ? t("context-menu-delete-file-label", { path: twinFile()! }) : deletePageMenuLabel(props.pageKind)}
+          {twinFile() ? t("context-menu-delete-file-label", { path: twinFile()! }) : deletePageMenuLabel(pageKind)}
         </button>
       </Show>
     </>

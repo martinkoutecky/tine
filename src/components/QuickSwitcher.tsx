@@ -7,7 +7,7 @@ import { backend } from "../backend";
 import { bindingIdentity, captureBinding } from "../binding";
 import { bindingOwner, graphOwner, latestOwner, readOwned, writeOwned, type Owned } from "../owned";
 import { coalescedRead } from "../coalescedRead";
-import { switcherOpen, closeSwitcher, switcherMode, switcherEmbryo, switcherPrefill, switcherPluginBlock, recentPages, isFavorite, openPageContextMenu } from "../ui";
+import { switcherOpen, closeSwitcher, switcherMode, switcherEmbryo, switcherPrefill, switcherPluginBlock, recentPages, recentPageTarget, isFavorite, openPageContextMenu } from "../ui";
 import {
   current as currentRouter, makeQueryRoute, open, type OpenTarget, closePane, focusPane, layoutPaneIds, paneRouter,
 } from "../navigation";
@@ -36,7 +36,7 @@ import { createGraphResource } from "../graphResource";
 
 // One selectable result row.
 type Item =
-  | { t: "page"; name: string; pageKind: PageKind; path?: string; spans?: MatchSpan[]; matchedAlias?: string; adaptiveClass: ObjectiveMatchClass; adaptiveIdentity: string; adaptiveFavorite: boolean }
+  | { t: "page"; target: PageTarget; spans?: MatchSpan[]; matchedAlias?: string; adaptiveClass: ObjectiveMatchClass; adaptiveIdentity: string; adaptiveFavorite: boolean }
   | { t: "create"; name: string }
   | { t: "command"; label: string; binding: string; run: () => void }
   | { t: "block"; page: string; pageKind: PageKind; path?: string; blockId: string; pageHeader?: boolean; isComment?: boolean; text: string; crumb: string[]; spans: MatchSpan[]; adaptiveClass: ObjectiveMatchClass; adaptiveIdentity: string; adaptiveFavorite: boolean };
@@ -203,9 +203,7 @@ export function QuickSwitcher(): JSX.Element {
       if (currentPageOnly() || contentOnly()) return out;
       const recents: Item[] = recentPages().map((r) => ({
         t: "page",
-        name: r.name,
-        pageKind: r.kind,
-        path: r.path,
+        target: recentPageTarget(r),
         adaptiveClass: "exact",
         adaptiveIdentity: `page:${r.kind}:${r.path || r.name.toLocaleLowerCase()}`,
         adaptiveFavorite: isFavorite(r.name, r.kind),
@@ -220,9 +218,7 @@ export function QuickSwitcher(): JSX.Element {
       .filter((hit) => hit.entity === "page")
       .map((hit) => ({
         t: "page",
-        name: hit.page.name,
-        pageKind: hit.page.kind,
-        path: hit.page.path,
+        target: { name: hit.page.name, pageKind: hit.page.kind, path: hit.page.path },
         spans: hit.evidence.flatMap((evidence) => evidence.spans),
         matchedAlias: hit.matched_alias ?? undefined,
         adaptiveClass: hit.match_class ?? "substring",
@@ -368,7 +364,7 @@ export function QuickSwitcher(): JSX.Element {
   };
 
   const hitTarget = (it: Extract<Item, { t: "page" | "block" }>): OpenTarget => it.t === "page"
-    ? { name: it.name, pageKind: it.pageKind, path: it.path }
+    ? it.target
     : { name: it.page, pageKind: it.pageKind, path: it.path, block: it.pageHeader ? undefined : it.blockId };
 
   const recordChoice = (it: Item) => {
@@ -650,11 +646,7 @@ export function QuickSwitcher(): JSX.Element {
                             if (it.t !== "page" || !shouldOpenTextContextMenu(e)) return;
                             e.preventDefault();
                             e.stopPropagation();
-                            openPageContextMenu(e.clientX, e.clientY, {
-                              name: it.name,
-                              pageKind: it.pageKind,
-                              ...(it.path ? { path: it.path } : {}),
-                            });
+                            openPageContextMenu(e.clientX, e.clientY, it.target);
                           }}
                         >
                           <Row item={it} />
@@ -748,8 +740,8 @@ function Row(props: { item: Item }): JSX.Element {
     case "page":
       return (
         <>
-          <span class="switcher-kind">{it.pageKind === "journal" ? t("quick-switcher-journal") : t("quick-switcher-page")}</span>
-          <span class="switcher-name"><EmojiText text={it.name} /></span>
+          <span class="switcher-kind">{it.target.pageKind === "journal" ? t("quick-switcher-journal") : t("quick-switcher-page")}</span>
+          <span class="switcher-name"><EmojiText text={it.target.name} /></span>
           {/* GH #353: why did "Research Hub" match "book"? Keep the matched
               alias as display context; navigation still targets the owner. */}
           <Show when={it.matchedAlias}><span class="switcher-alias">{t("quick-switcher-alias", { alias: it.matchedAlias! })}</span></Show>

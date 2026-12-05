@@ -470,7 +470,7 @@ describe("graph-scoped UI state (I-20)", () => {
     // Their Merge/Rename/Trash actions send graph-relative paths to whichever
     // graph is open at the click; a list surviving a switch (or a failed
     // refresh) would act on the same-named file of the new graph.
-    setJournalConflicts([{ title: "Jun 26th, 2026", files: [{ name: "a.md", path: "journals/a.md", preview: "", canonical: false }] }]);
+    setJournalConflicts([{ title: "Jun 26th, 2026", day: 20260626, files: [{ name: "a.md", path: "journals/a.md", preview: "", canonical: false }] }]);
     setSyncConflicts([{ path: "pages/a.sync-conflict-1.md", base_name: "a", base_path: "pages/a.md", kind: "page" } as SyncConflict]);
     resetStore();
     expect(journalConflicts()).toEqual([]);

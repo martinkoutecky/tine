@@ -588,6 +588,7 @@ pub struct JournalFile {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct JournalConflict {
     pub title: String,
+    pub day: i64,
     pub files: Vec<JournalFile>,
 }
 

@@ -5,9 +5,8 @@ import { HomeIcon, JournalsIcon } from "./JournalsIcon";
 import { goHome, isHomeRouteName, journalsReplacementHome } from "../homePage";
 import { ReferenceDisclosure } from "./ReferenceDisclosure";
 import { resolvePageTarget, current as currentRouter, linkAuxClick, linkMouseDown, open, whereOf } from "../navigation";
-import type { PageTarget } from "../routeTypes";
 import { openJournalsFromClick } from "../journalsNavigation";
-import { openSwitcher, recentPages, openPageContextMenu, openActionContextMenu, favoritesSectionExpanded, recentSectionExpanded, toggleFavoritesSection, toggleRecentSection } from "../ui";
+import { openSwitcher, recentPages, recentPageTarget, openPageContextMenu, openActionContextMenu, favoritesSectionExpanded, recentSectionExpanded, toggleFavoritesSection, toggleRecentSection } from "../ui";
 import { pendingConflictCount } from "../liveConflicts";
 import { graphMeta } from "../graphSession";
 import { pushToast } from "../toasts";
@@ -171,21 +170,21 @@ export function Sidebar(props: {
               <div id="sidebar-recent-list">
                 <For each={recentPages()}>
                   {(r) => {
-                    const target = (): PageTarget => ({ name: r.name, pageKind: r.kind, ...(r.path ? { path: r.path } : {}) });
+                    const target = recentPageTarget(r);
                     return (
                       <div
                         class="nav-page"
-                        classList={{ active: isActive(target().name, target().path) }}
+                        classList={{ active: isActive(target.name, target.path) }}
                         onMouseDown={shiftGuard}
                         onClick={(e) => {
                           const where = whereOf(e);
-                          open(target(), where);
+                          open(target, where);
                           if (where === "here") props.onActiveNavigationComplete?.();
                         }}
-                        onAuxClick={(e) => linkAuxClick(e, () => open(target(), "background"))}
+                        onAuxClick={(e) => linkAuxClick(e, () => open(target, "background"))}
                         onContextMenu={(e) => {
                           e.preventDefault();
-                          openPageContextMenu(e.clientX, e.clientY, target());
+                          openPageContextMenu(e.clientX, e.clientY, target);
                         }}
                       >
                         <SidebarTitle icon={pageIcon(r.name)} pageName={r.name} text={r.name.startsWith("hls__") ? r.name.slice(5) : r.name} fullTitle={r.name.startsWith("hls__") ? r.name.slice(5) : r.name} />

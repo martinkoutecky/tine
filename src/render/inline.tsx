@@ -310,7 +310,7 @@ export function PageRef(props: { name: string; alias?: JSX.Element; tag?: boolea
     e.stopPropagation();
     // Shared modified-click contract (navigation/index.ts, GH #283/#438); a guide link's Shift opens here.
     const where = whereOf(e);
-    if (props.day !== undefined && where !== "sidebar") void openJournalDay(props.day, where, pane?.router, pane?.paneId);
+    if (props.day !== undefined) void openJournalDay(props.day, where, pane?.router, pane?.paneId);
     else open(target(), where === "sidebar" && isGuidePageName(targetName()) ? "here" : where, { source: pane?.paneId });
   };
 

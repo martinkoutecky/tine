@@ -9,7 +9,7 @@ import { ContextMenu } from "./components/ContextMenu";
 import { openPageContextMenu, openContextMenu, closeContextMenu, setSwitcherOpen, switcherOpen, switcherPrefill } from "./ui";
 import { pageIdentityKey } from "./pageIdentity";
 import { resetPageIndex } from "./pageIndex";
-import { journalTitle, appNow } from "./journal";
+import { journalTitle, appNow, localDayKey } from "./journal";
 import { editingId } from "./editorController";
 import { initParser } from "./render/parse";
 import { loadSingle } from "./document/workingSet";
@@ -150,10 +150,17 @@ describe("GH #181 literal menu and navigation boundaries", () => {
 describe("current-graph app routes (ADR 0073): quick actions, shortcuts, intents, Spotlight", () => {
   afterEach(() => resetPageIndex());
   const today = () => journalTitle(appNow());
+  function mockToday(api: ReturnType<typeof backend>, blocks: typeof dto.blocks = []) {
+    const day = localDayKey(appNow());
+    vi.spyOn(api, "journalDay").mockResolvedValue({ page: { name: today(), kind: "journal", title: today(),
+      id: "journals/today.md", rev: "r", day, pre_block: null, blocks }, journal: { day, proposed: false, unreadable: null } });
+    return { kind: "page", name: today(), pageKind: "journal", path: "journals/today.md", day };
+  }
   it("today opens today's journal without writing", async () => {
     const api = await setup(); const save = vi.spyOn(api, "pageSubmit");
+    const target = mockToday(api);
     await openTineLink({ kind: "url", url: "tine://today" });
-    expect(currentRouter().route()).toMatchObject({ kind: "page", name: today(), pageKind: "journal" });
+    expect(currentRouter().route()).toMatchObject(target);
     expect(save).not.toHaveBeenCalled();
     expect(api.tineLinks!.scanKnownGraphs).not.toHaveBeenCalled();
   });
@@ -180,10 +187,9 @@ describe("current-graph app routes (ADR 0073): quick actions, shortcuts, intents
   });
   it("capture opens today's journal and starts editing an empty bottom block, writing nothing yet", async () => {
     const api = await setup(); const save = vi.spyOn(api, "pageSubmit");
-    vi.spyOn(api, "getPage").mockResolvedValue({ name: today(), kind: "journal", title: today(), id: "journals/today.md", rev: "r", pre_block: null,
-      blocks: [{ id: "j1", raw: "first", collapsed: false, children: [] }] } as any);
+    const target = mockToday(api, [{ id: "j1", raw: "first", collapsed: false, children: [] }]);
     await openTineLink({ kind: "url", url: "tine://capture" });
-    expect(currentRouter().route()).toMatchObject({ kind: "page", name: today(), pageKind: "journal" });
+    expect(currentRouter().route()).toMatchObject(target);
     const roots = pageByName(today())!.roots;
     expect(roots).toHaveLength(2);
     expect(editingId()).toBe(roots[1]);

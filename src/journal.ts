@@ -79,7 +79,19 @@ export function installBackendClock(read: () => Promise<BackendClock>): void {
 
 /** Stable local calendar day, also across DST changes. */
 export function localDayKey(now = appNow()): number {
-  return now.getFullYear() * 10_000 + (now.getMonth() + 1) * 100 + now.getDate();
+  return calendarDayKey(now.getFullYear(), now.getMonth() + 1, now.getDate());
+}
+
+/** Encode a calendar selection without constructing a local instant. */
+export function calendarDayKey(year: number, month: number, day: number): number {
+  return year * 10_000 + month * 100 + day;
+}
+
+/** Shift a journal ordinal by calendar days, including skipped local dates. */
+export function shiftJournalDay(day: number, offset: number): number {
+  const date = new Date(0);
+  date.setUTCFullYear(Math.floor(day / 10_000), Math.floor((day % 10_000) / 100) - 1, day % 100 + offset);
+  return calendarDayKey(date.getUTCFullYear(), date.getUTCMonth() + 1, date.getUTCDate());
 }
 
 /** Inverse for a valid local yyyymmdd key, returning local midnight. Invalid
@@ -220,6 +232,12 @@ export function parseJournalDayIn(name: string, file: string, title: string): Jo
 
 function journalParts(name: string): JournalDateParts | null {
   return parseJournalDayIn(name, fileFormat, titleFormat);
+}
+
+/** The ordinal a written date names when the graph's name answer is unavailable. */
+export function writtenJournalDay(name: string): number | null {
+  const parts = journalParts(name);
+  return parts && calendarDayKey(parts.y, parts.m, parts.d);
 }
 
 /** The kind of a link target the page inventory does not list (no file,

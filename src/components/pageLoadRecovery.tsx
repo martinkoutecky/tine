@@ -8,7 +8,7 @@ import type { PageTarget, Route } from "../routeTypes";
 import type { PageRead, PageReadSource } from "../types";
 import { recordDiagnostic } from "../debug";
 import { emptyPage } from "../document";
-import { absentLinkIsJournal } from "../journal";
+import { writtenJournalDay } from "../journal";
 import { resolveName } from "../nameIndex";
 import { removePageTargetAcrossPanes } from "../navigation";
 import { removeDeletedFileFromNavigation } from "../ui";
@@ -17,14 +17,19 @@ import { removeDeletedFileFromNavigation } from "../ui";
  * obsolete journal names through the same navigation as deleted files. */
 /** A pathless journal name the current title format does not read: it never holds an editable empty page. */
 export function obsoleteJournalName(target: PageTarget): boolean {
-  if (target.path || target.pageKind !== "journal") return false;
+  return !target.path && target.pageKind === "journal" && journalNameDay(target) === null;
+}
+
+function journalNameDay(target: PageTarget): number | null {
   const resolved = resolveName(target.name, target.pageKind);
-  return resolved.kind === "unknown" ? !absentLinkIsJournal(target.name) : resolved.day === null;
+  return resolved.kind === "unknown" ? writtenJournalDay(target.name) : resolved.day;
 }
 
 export function pageForMissingTarget(target: PageTarget) {
   if (target.path) return;
-  if (!obsoleteJournalName(target)) return emptyPage(target.name, target.pageKind);
+  if (target.pageKind === "page") return emptyPage(target.name, "page");
+  const day = journalNameDay(target);
+  if (day !== null) return emptyPage(target.name, { day });
   batch(() => {
     removePageTargetAcrossPanes(target);
     removeDeletedFileFromNavigation(target, { pathlessOnly: true });

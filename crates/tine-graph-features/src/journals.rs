@@ -735,7 +735,7 @@ fn active_journal_id(store: &Store, day: Day) -> Option<PageId> {
 /// never hides the day, I-22); listing entries that cannot be read at all are
 /// named by the conflict inventory and the journal feed. A failed area scan or
 /// a closed store is an error. Cost O(J log J + bytes of duplicate files), plus
-/// one page read per duplicate day.
+/// one bounded claim lookup per duplicate day.
 pub fn journal_conflicts(store: &Store) -> io::Result<Vec<JournalConflict>> {
     Ok(journal_conflict_days(store)?
         .into_iter()
@@ -773,16 +773,21 @@ pub(crate) fn journal_conflict_days(store: &Store) -> io::Result<Vec<(String, Jo
         let date = JournalDate::from_ordinal(day.0);
         let title = fmt.title(date);
         let spelling = fmt.identifying_spelling(date);
-        // A read error only loses the ranking. The listing order below still
-        // names a keeper.
-        let opened = store
-            .page_named(&spelling, tine_names::PageKind::Journal)
+        // A failed claim leaves the listing order to name the keeper.
+        let opened = select_day(PageSource::Live(store), day, DayDepth::Claim)
             .ok()
-            .flatten()
-            .map(|read| read.id.as_str().to_owned());
+            .and_then(|selected| selected.page)
+            .filter(|page| {
+                page.proposed.is_none()
+                    && journal_files
+                        .iter()
+                        .any(|file| file.path == page.id.as_str())
+            })
+            .map(|page| page.id);
         let journals_dir = store.config().config.journals_dir.clone();
         journal_files.sort_by(|a, b| {
-            let opens = |file: &JournalFile| opened.as_deref() == Some(file.path.as_str());
+            let opens =
+                |file: &JournalFile| opened.as_ref().is_some_and(|id| id.as_str() == file.path);
             let claimant = |file: &JournalFile| tine_names::PageEntry {
                 name: title.clone(),
                 kind: tine_names::PageKind::Journal,
@@ -795,12 +800,15 @@ pub(crate) fn journal_conflict_days(store: &Store) -> io::Result<Vec<(String, Jo
             })
         });
         for (i, file) in journal_files.iter_mut().enumerate() {
-            file.canonical = opened.as_deref().map_or(i == 0, |path| path == file.path);
+            file.canonical = opened
+                .as_ref()
+                .map_or(i == 0, |id| id.as_str() == file.path);
         }
         conflicts.push((
             spelling,
             JournalConflict {
                 title,
+                day: day.0,
                 files: journal_files,
             },
         ));

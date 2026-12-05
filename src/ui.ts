@@ -1,3 +1,4 @@
+import { restoredDayDestination } from "./dayDestination";
 import { msg } from "./i18n";
 import { configUnreadableText, errorFamily } from "./errorFamily";
 import type { ShortcutBinding } from "./shortcutBindings";
@@ -536,7 +537,7 @@ export interface SidebarSessionState {
 
 export function applySidebarSession(s: SidebarSessionState) {
   if (typeof s.left === "boolean") setSidebarOpen((roomyLeftOpen = s.left) && !mobileDrawerMode());
-  const items = Array.isArray(s.items) ? s.items.filter(validSidebarItem) : undefined;
+  const items = Array.isArray(s.items) ? s.items.flatMap(restoreSidebarItem) : undefined;
   // Session application can replace the mounted collection before it changes
   // the open signal. Prepare the old surfaces first, while their textarea blur
   // handlers and controller ownership are still live.
@@ -613,10 +614,8 @@ export function renamePageInNavigation(fromOrName: PageTarget | string, toOrName
  * rename's `followRename` map). O(recents² + sidebar items). */
 export function followPagesInNavigation(follow: PageFollower): void {
   const nextRecents = recentPages().reduce<RecentItem[]>((out, item) => {
-    const to = follow({ name: item.name, pageKind: item.kind, path: item.path });
-    const next = to
-      ? { name: to.name, kind: to.pageKind, ...(to.path ? { path: to.path } : {}) }
-      : item;
+    const to = follow(recentPageTarget(item));
+    const next = to ? storedRecent(to) : item;
     if (!out.some((seen) => seen.kind === next.kind && seen.name === next.name)) out.push(next);
     return out;
   }, []);
@@ -628,9 +627,9 @@ export function followPagesInNavigation(follow: PageFollower): void {
   const seenSidebar = new Set<string>();
   const nextSidebar: SidebarItem[] = [];
   for (const item of rightSidebar()) {
-    const to = follow({ name: item.kind === "page" ? item.name : item.page, pageKind: item.pageKind, path: item.path });
+    const to = follow(item.kind === "page" ? item : { name: item.page, pageKind: item.pageKind, path: item.path });
     const next: SidebarItem = !to ? item : item.kind === "page"
-      ? { ...item, name: to.name, pageKind: to.pageKind, path: to.path }
+      ? { kind: "page", ...to, collapsed: item.collapsed }
       : { ...item, page: to.name, pageKind: to.pageKind, path: to.path };
     const key = sidebarItemKey(next);
     if (seenSidebar.has(key)) continue;
@@ -650,11 +649,24 @@ export function adoptResolvedPageName(from: string, to: string): void {
 }
 // Recently-visited pages (navigation history), newest first. Unlike Favorites,
 // Recent is graph-scoped session state and may retain one exact physical owner.
-export interface RecentItem {
-  name: string;
-  kind: PageKind;
-  path?: string;
+export type RecentItem = { name: string; kind: PageKind } & (
+  { path?: string; day?: never; proposed?: never }
+  | { path: string; day: number; proposed: boolean }
+);
+
+function storedRecent(target: PageTarget): RecentItem {
+  const { name, pageKind: kind, path, day, proposed } = target;
+  return day === undefined ? { name, kind, ...(path ? { path } : {}) }
+    : { name, kind, path, day, proposed };
 }
+
+/** Reopen the target Recent retained, including a vacant journal day. */
+export function recentPageTarget(item: RecentItem): PageTarget {
+  const { name, kind: pageKind, path, day, proposed } = item;
+  const destination = day === undefined ? undefined : restoredDayDestination(name, pageKind, path, day, proposed);
+  return destination ?? { name, pageKind, ...(path ? { path } : {}) };
+}
+
 function sanitizeRecent(value: unknown): RecentItem[] {
   if (!Array.isArray(value)) return [];
   return value.flatMap((entry): RecentItem[] => {
@@ -663,7 +675,12 @@ function sanitizeRecent(value: unknown): RecentItem[] {
     if (typeof item.name !== "string" || item.name.length > 4096) return [];
     if (item.kind !== "page" && item.kind !== "journal") return [];
     if (item.path !== undefined && (typeof item.path !== "string" || item.path.length > 4096)) return [];
-    return [{ name: item.name, kind: item.kind, ...(item.path ? { path: item.path } : {}) }];
+    if (item.path) {
+      const destination = restoredDayDestination(item.name, item.kind, item.path, item.day, item.proposed);
+      if (destination) return [storedRecent(destination)];
+      if (item.kind === "page") return [{ name: item.name, kind: item.kind, path: item.path }];
+    }
+    return [{ name: item.name, kind: item.kind }];
   }).slice(0, 20);
 }
 let legacyRecent = sanitizeRecent(pref("legacyRecent"));
@@ -686,9 +703,10 @@ export function pushRecent(name: string, kind?: PageKind): void;
 export function pushRecent(targetOrName: PageTarget | string, kind: PageKind = "page") {
   const target: RecentItem = typeof targetOrName === "string"
     ? { name: targetOrName, kind }
-    : { name: targetOrName.name, kind: targetOrName.pageKind, ...(targetOrName.path ? { path: targetOrName.path } : {}) };
+    : storedRecent(targetOrName);
   const first = recentPages()[0];
-  if (first?.name === target.name && first.kind === target.kind && first.path === target.path) return;
+  if (first?.name === target.name && first.kind === target.kind && first.path === target.path
+    && first.day === target.day && first.proposed === target.proposed) return;
   // One visually indistinguishable same-name row: the latest selected physical
   // owner replaces the previous one rather than leaving duplicate labels.
   const cur = recentPages().filter((r) => !(r.name === target.name && r.kind === target.kind));
@@ -773,14 +791,10 @@ export function zoomedBlock(): string | null {
 // working set and renders the same editable <Block> the main view uses, so an
 // edit in the sidebar is an edit to the one underlying node and shows up
 // everywhere (OG's single-source-of-truth model, kept lazy).
-export interface SidebarPage {
+export type SidebarPage = PageTarget & {
   kind: "page";
-  name: string;
-  pageKind: "journal" | "page";
-  /** Exact graph-relative owner. Absent on legacy entries, which resolve by name. */
-  path?: string;
   collapsed?: boolean;
-}
+};
 export interface SidebarBlock {
   kind: "block";
   uuid: string; // stable block id — the live handle into the store
@@ -806,7 +820,7 @@ export interface HistorySidebarContext {
 export function sidebarItemKey(item: SidebarItem): string {
   if (item.kind === "query") return sidebarQueryKey(item);
   return item.kind === "page"
-    ? `page:${item.pageKind}:${item.name}`
+    ? item.day === undefined ? `page:${item.pageKind}:${item.name}` : `page-file:${item.path}`
     : `block:${item.uuid}`;
 }
 
@@ -819,7 +833,8 @@ function sameSidebarItems(left: readonly SidebarItem[], right: readonly SidebarI
     const other = right[index];
     if (!other || item.kind !== other.kind || item.collapsed !== other.collapsed) return false;
     if (item.kind === "page" && other.kind === "page") {
-      return item.name === other.name && item.pageKind === other.pageKind && item.path === other.path;
+      return item.name === other.name && item.pageKind === other.pageKind && item.path === other.path &&
+        item.day === other.day && item.proposed === other.proposed;
     }
     if (item.kind === "query") return other.kind === "query" && sameSidebarQuery(item, other);
     return item.kind === "block" && other.kind === "block"
@@ -838,7 +853,8 @@ function validSidebarItem(i: unknown): i is SidebarItem {
   const o = i as Record<string, unknown>;
   if (o.collapsed !== undefined && typeof o.collapsed !== "boolean") return false;
   if (o.path !== undefined && typeof o.path !== "string") return false;
-  if (o.kind === "page") return typeof o.name === "string";
+  if (o.kind === "page") return typeof o.name === "string" &&
+    (o.day === undefined || (typeof o.path === "string" && Number.isSafeInteger(o.day)));
   if (o.kind === "block") {
     return typeof o.uuid === "string" && typeof o.page === "string"
       && (o.blockPos === undefined || parseBlockPos(o.blockPos) !== null);
@@ -846,7 +862,13 @@ function validSidebarItem(i: unknown): i is SidebarItem {
   if (o.kind === "query") return validSidebarQuery(o);
   return false;
 }
-const [rightSidebar, setRightSidebarRaw] = createSignal(pref("rightSidebarItems").filter(validSidebarItem));
+function restoreSidebarItem(value: unknown): SidebarItem[] {
+  if (!validSidebarItem(value)) return [];
+  if (value.kind !== "page" || value.day === undefined) return [value];
+  const target = restoredDayDestination(value.name, value.pageKind, value.path, value.day, value.proposed);
+  return target ? [{ kind: "page", ...target, collapsed: value.collapsed }] : [];
+}
+const [rightSidebar, setRightSidebarRaw] = createSignal(pref("rightSidebarItems").flatMap(restoreSidebarItem));
 export { rightSidebar };
 export const [rightSidebarFocusRequest, setRightSidebarFocusRequest] = graphScopedSignal<{ key: string }>();
 function focusOpenedSidebarItem() {
@@ -968,7 +990,7 @@ export function openPageInSidebar(
   );
   if (existing >= 0) {
     const replaced = rightSidebar().map((item, i) =>
-      i === existing ? { ...item, name, pageKind, path, collapsed: false } : item
+      i === existing ? { kind: "page" as const, ...target, collapsed: false } : item
     );
     const compatible = replaced.filter((item, i) => {
       if (i === existing) return true;
@@ -988,7 +1010,7 @@ export function openPageInSidebar(
       : item.page === name && item.pageKind === pageKind;
     return !sameOwnerName || item.path === path;
   });
-  setRightSidebar([{ kind: "page", name, pageKind, path }, ...compatible]);
+  setRightSidebar([{ kind: "page", ...target }, ...compatible]);
   focusOpenedSidebarItem();
 }
 export function openBlockInSidebar(ref: {
@@ -1146,15 +1168,12 @@ export type SheetCellRemoveCtx = { rowId?: string; gridId?: string; col?: number
 
 export type CtxTarget =
   | { kind: "block"; blockId: string }
-  | {
+  | (PageTarget & {
       kind: "page";
-      name: string;
-      pageKind: "journal" | "page";
-      path?: string;
       fileActions?: boolean;
       /** Exact title-row owner for focus restoration after menu dismissal. */
       focusOwner?: HTMLElement;
-    }
+    })
   | { kind: "blockref"; uuid: string; page: string; pageKind: "journal" | "page"; path?: string; occurrence?: OwnedOccurrence }
   | { kind: "sheet-cell"; blockId: string; remove?: SheetCellRemoveCtx }
   | {

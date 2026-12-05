@@ -28,6 +28,7 @@ import { bindingOwner, graphOwner, readOwned, writeOwned, type Owned } from "../
 import { pushToast } from "../toasts";
 import { conflictQueue, journalConflicts, refreshJournalConflicts, refreshSyncConflicts, settleArtifactConflict } from "../ui";
 import { open } from "../navigation";
+import { journalConflictDestination } from "../dayDestination";
 import { ConflictFileRow } from "./JournalConflictFileRow";
 import { applyLiveResolution, conflictReason, flushPage, isConflicted, isDirty, isSaving, liveConflictDraft, node } from "../document";
 import { editingId } from "../editorController";
@@ -411,9 +412,10 @@ export function PageConflictResolution(props: { conflict: ConflictObject }): JSX
 
   // The day's files for the direct per-file actions, from the inventory the
   // graph already refreshes; the SAME rows Settings renders.
-  const dayFiles = () => conflict().source === "duplicate-journal"
-    ? journalConflicts().find((day) => day.title === conflict().page_name)?.files ?? []
-    : [];
+  const dayConflict = () => conflict().source === "duplicate-journal"
+    ? journalConflicts().find(day => day.files.some(file => file.path === conflict().page_path))
+    : undefined;
+  const dayFiles = () => dayConflict()?.files ?? [];
   if (conflict().source === "duplicate-journal") void refreshJournalConflicts();
   const reconcileFile = async (op: () => Promise<Owned<void>>, ok: Msg) => {
     const owner = bindingOwner(() => mounted);
@@ -481,7 +483,10 @@ export function PageConflictResolution(props: { conflict: ConflictObject }): JSX
             <ConflictFileRow
               file={file}
               parentLayerId="page-conflict"
-              onOpen={() => open({ name: conflict().page_name, pageKind: "journal", path: file.path })}
+              onOpen={() => {
+                const day = dayConflict();
+                if (day) open(journalConflictDestination(day, file));
+              }}
               onRename={(name) => void reconcileFile(() => writeOwned(bindingOwner(() => mounted), backend().renameFileToPage(file.path, name, "rename-page")), msg("conflict-resolution-file-renamed", { old: file.name, name }))}
               onTrash={() => void trashDayFile(file.name)}
             />

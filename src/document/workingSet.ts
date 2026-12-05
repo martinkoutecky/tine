@@ -377,8 +377,8 @@ export type PageAdmission = { readonly kind: "stale" } | { readonly kind: "refus
  * has unsaved work; the route must not present that file as the requested one.
  * Cost O(loaded pages + page blocks + cached sheet dimensions), plus evicted
  * page blocks if the working set exceeds its cap. */
-export function loadRoutedPage(dto: WorkingPage): PageLoadRefusal | null {
-  const refusal = ensurePageLoaded(dto);
+export function loadRoutedPage(dto: WorkingPage, forWrite = false): PageLoadRefusal | null {
+  const refusal = ensurePageLoaded(dto, forWrite);
   if (refusal) return refusal;
   setDoc("loaded", true);
   return null;

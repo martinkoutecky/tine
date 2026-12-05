@@ -5,6 +5,7 @@ import { closeSettings, graphTransitioning, openSettings, setGraphTransitioning 
 import { setToasts, toasts } from "../toasts";
 import { resetStore } from "../document";
 import { setJournalConflicts } from "../ui";
+import { current, resetTabsToJournals } from "../navigation";
 
 const controls = vi.hoisted(() => ({ flush: vi.fn(), load: vi.fn() }));
 vi.mock("../document", async (importOriginal) => ({
@@ -93,7 +94,7 @@ it("does not clear a newer graph transition when an old restore finishes", async
 it("does not trash a duplicate journal after its confirmation outlives the graph", async () => {
   vi.spyOn(backend(), "getBackupKeep").mockResolvedValue(12);
   vi.spyOn(backend(), "listBackups").mockResolvedValue([]);
-  const conflicts = [{ title: "Day", files: [
+  const conflicts = [{ title: "Day", day: 20260722, files: [
     { name: "2026_07_22.md", path: "journals/2026_07_22.md", preview: "main", canonical: true },
     { name: "Day.md", path: "journals/Day.md", preview: "stray", canonical: false },
   ] }];
@@ -117,10 +118,43 @@ it("does not trash a duplicate journal after its confirmation outlives the graph
   } finally { dispose(); setJournalConflicts([]); }
 });
 
+it("opens the selected conflict day when another row has the same title", async () => {
+  const name = "2026-11";
+  const selected = {
+    day: 20261109, title: name, files: [
+      { name: "2026_11_09.md", path: "journals/2026_11_09.md", preview: "November 9", canonical: true },
+      { name: "2026-11-09.md", path: "journals/2026-11-09.md", preview: "Duplicate", canonical: false },
+    ],
+  };
+  const path = selected.files[0].path;
+  const earlier = { day: 20261103, title: name, files: [
+    { ...selected.files[0], name: "2026_11_03.md", path: "journals/2026_11_03.md" },
+  ] };
+  vi.spyOn(backend(), "listJournalConflicts").mockResolvedValue([earlier, selected]);
+  const read = vi.spyOn(backend(), "journalDay").mockResolvedValue({
+    page: { name, title: name, id: path, day: selected.day, kind: "journal", rev: "loaded", pre_block: null, blocks: [] },
+    journal: { day: selected.day, proposed: false, unreadable: null },
+  });
+  const root = document.body.appendChild(document.createElement("div"));
+  const dispose = render(() => <Settings />, root);
+  try {
+    openSettings("backups");
+    const heading = await vi.waitFor(() => {
+      const row = root.querySelector(`[data-journal-conflict="${path}"]`)?.closest(".settings-block");
+      const button = row?.querySelector<HTMLButtonElement>(".settings-asset-name");
+      expect(button).toBeDefined();
+      return button!;
+    });
+    heading.click();
+    await vi.waitFor(() => expect(current().route()).toMatchObject({ name, path, day: selected.day }));
+    expect(read.mock.calls).toEqual([[selected.day]]);
+  } finally { dispose(); resetStore(); resetTabsToJournals(); }
+});
+
 it("merges a duplicate day's stray through the keeper check and shows its refusal as the review does", async () => {
   vi.spyOn(backend(), "getBackupKeep").mockResolvedValue(12);
   vi.spyOn(backend(), "listBackups").mockResolvedValue([]);
-  const conflicts = [{ title: "Day", files: [
+  const conflicts = [{ title: "Day", day: 20260722, files: [
     { name: "2026_07_22.md", path: "journals/2026_07_22.md", preview: "main", canonical: true },
     { name: "Day.md", path: "journals/Day.md", preview: "stray", canonical: false },
   ] }];

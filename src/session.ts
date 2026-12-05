@@ -1,3 +1,4 @@
+import { restoredDayDestination } from "./dayDestination";
 import { msg, t, renderEnglish } from "./i18n";
 import { reportUiFailure } from "./uiFailure";
 import { backend } from "./backend";
@@ -203,9 +204,9 @@ function validRoute(r: unknown, seenViewIds: Set<string>): Route | null {
   if (o.block !== undefined && (typeof o.block !== "string" || o.block.length > 4096)) return null;
   const blockPos = parseBlockPos(o.blockPos);
   if (o.blockPos !== undefined && !blockPos) return null;
+  const day = o.path ? restoredDayDestination(o.name, o.pageKind, o.path, o.day, o.proposed) : undefined;
   return {
-    kind: "page", name: o.name, pageKind: o.pageKind,
-    ...(o.path ? { path: o.path } : {}),
+    kind: "page", ...(day ?? { name: o.name, pageKind: o.pageKind, ...(o.path ? { path: o.path } : {}) }),
     ...(o.block ? { block: o.block } : {}),
     ...(o.block && blockPos ? { blockPos } : {}),
   };
@@ -356,10 +357,6 @@ function parseLayoutNode(
  * (its runtime key is only a locator and may denote another block after a
  * restart); navigation never writes an `id::` to make it durable. */
 function persistedRoute(r: Route): Route {
-  if (r.kind === "page" && r.day !== undefined) {
-    const { day: _day, proposed, path, ...route } = r;
-    r = proposed ? route : { ...route, path };
-  }
   if (r.kind !== "page" || !r.block) return r;
   const ref = blockPositionRef({
     uuid: r.block, page: r.name, pageKind: r.pageKind,

@@ -26,8 +26,8 @@
 // default-suppression a gesture needs BEFORE the click finishes) and `linkAuxClick` (the completed middle-click).
 // Surfaces that skipped either half showed browser autoscroll / PRIMARY-paste or plain-click-only behavior
 // instead of the contract.
-import { blockRef, node } from "../document";
-import { resolvePageTarget, type PaneRouter } from "./router";
+import { blockRef, loadedPageByPath, node, pageByName } from "../document";
+import { pageTargetFromFeedPage, resolvePageTarget, type PaneRouter } from "./router";
 import type { PageTarget, Route } from "../routeTypes";
 import { focusedRouter, openRouteInOtherPane } from "./panes";
 import { openBlockInSidebar, openPageInSidebar } from "../ui";
@@ -102,7 +102,9 @@ function open(target: OpenTarget | ViewRoute | string, where: Where = "here", op
   }
   const t = typeof target === "string" ? loadedBlock(target) : target;
   if (!t) return;
-  const { block: locator, blockPos, ...page } = t;
+  const { block: locator, blockPos, ...targetPage } = t;
+  const held = t.day === undefined && locator && t.path ? loadedPageByPath(t.path) : undefined;
+  const page = held?.day === undefined ? targetPage : pageTargetFromFeedPage(held);
   if (!locator) {
     if (where === "here" && opts.inPlace) router().openPageTarget(page, { inPlace: true });
     else if (where === "here") router().openPageTarget(page);
@@ -122,8 +124,11 @@ function open(target: OpenTarget | ViewRoute | string, where: Where = "here", op
 }
 
 function loadedBlock(id: string): OpenTarget | null {
-  if (!node(id)) return null;
+  const block = node(id);
+  if (!block) return null;
   const ref = blockRef(id);
+  const page = pageByName(block.page);
+  if (page?.day !== undefined) return { ...pageTargetFromFeedPage(page), block: ref.uuid };
   return { name: ref.page, pageKind: ref.pageKind, block: ref.uuid, ...(ref.path ? { path: ref.path } : {}) };
 }
 
