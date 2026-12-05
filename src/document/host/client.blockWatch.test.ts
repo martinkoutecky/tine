@@ -20,7 +20,7 @@ async function sendAndTake(ctx: Ctx, text: string, version: number): Promise<voi
 
 /** The host's wait answers that its own save wrote `version`. */
 async function ownSave(ctx: Ctx, version: number): Promise<void> {
-  ctx.host.onWait = () => [{ key: KEY, version, rev: `r${version}` }];
+  ctx.host.onWait = () => [{ key: KEY, path: KEY, version, rev: `r${version}` }];
   expect(await ctx.client.published([{ key: KEY, version: 1 }])).toBe(true);
 }
 
@@ -107,7 +107,7 @@ it("a released watch and a retired client prove nothing afterwards", async () =>
   const watch = gone.client.watchBlocks("P", ["P-1"])!;
   await sendAndTake(gone, "ab", 4);
   gone.client.retire();
-  gone.host.onWait = () => [{ key: KEY, version: 4, rev: "r4" }];
+  gone.host.onWait = () => [{ key: KEY, path: KEY, version: 4, rev: "r4" }];
   expect(await gone.client.published([{ key: KEY, version: 4 }])).toBe(false);
   expect(watch.proved).toBe(false);
 });

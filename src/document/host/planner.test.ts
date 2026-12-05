@@ -26,11 +26,11 @@ describe("§8 planned sequences", () => {
   it("drains every endpoint, then runs each move on the versions the previous step left", async () => {
     vi.useFakeTimers();
     try {
-      const { host, doc, client } = await carry();
+      const { host, doc, client, counter } = await carry();
       doc.type("A", "a typed");
       client.noteEdit("A", "save-block");
       const outcome = await runSequence(client, ["A", "C", "B"], plan, ["move-blocks"]);
-      expect(outcome).toEqual({ ok: true, completed: 2 });
+      expect(outcome).toEqual({ ok: true, completed: 2, receiver: { key: "pages/B.md", version: counter.version() } });
       const submit = host.last("submit");
       const moves = host.calls.filter((call) => call.cmd === "move");
       expect(textOf(submit.dto)).toBe("a typed");

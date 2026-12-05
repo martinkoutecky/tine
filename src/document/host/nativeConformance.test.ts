@@ -347,7 +347,7 @@ it("seeded real window custody and native-publication mirrors equal a cold windo
       client.sendNow(name); await step(choose(2)); await settled([name], choose(2));
 
       // An empty real planner sequence still freezes, opens and drains its endpoints.
-      expect(await runSequence(client, [name], () => [], ["save-block"])).toEqual({ ok: true, completed: 0 });
+      expect(await runSequence(client, [name], () => [], ["save-block"])).toEqual({ ok: true, completed: 0, receiver: null });
       hit("planner-drain");
 
       // Close with publication debt: withholding the native witness must retain

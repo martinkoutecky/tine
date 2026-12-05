@@ -178,7 +178,7 @@ it("this window's save publication leaves its result ticket valid and its reader
     applyGraphAnswers(queryAnswers("1")); bumpDataRev(true);
     ensurePageLoaded(page("Edited", ["before"]));
     const submit = vi.spyOn(backend(), "pageSubmit").mockResolvedValue(null);
-    vi.spyOn(backend(), "pageWait").mockImplementation(async (_session, needs) => needs.map(need => ({ ...need, rev: "saved" })));
+    vi.spyOn(backend(), "pageWait").mockImplementation(async (_session, needs) => needs.map(need => ({ ...need, path: need.key, rev: "saved" })));
     setRaw(pageByName("Edited")!.roots[0], "after");
     const saving = flushPage("Edited");
     await vi.advanceTimersByTimeAsync(0);

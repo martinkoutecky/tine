@@ -256,7 +256,7 @@ describe("a crash at any write boundary of a day move loses no note on reopen", 
     offer(made);
     const done = renameOrMergePage(DAY, made.name, target);
     await answer();
-    expect(await done).toEqual({ moved: made.name, kind: "page" });
+    expect(await done).toEqual({ moved: made.name, kind: "page", path: made.path });
     expect(await flushAll()).toBe(true);
     // The alias save (own alias only), then the host move: receiver, then day.
     expect(states).toHaveLength(made.release ? 4 : 3);

@@ -1119,7 +1119,7 @@ function PageSection(props: { page: FeedPage; routed: boolean; children?: JSX.El
       });
       if (outcome === "cancelled") return;
       if (typeof outcome === "object" && "moved" in outcome) {
-        if (stillOnRenameTab()) open({ name: outcome.moved, pageKind: outcome.kind }, "here", { router });
+        if (stillOnRenameTab()) open({ name: outcome.moved, pageKind: outcome.kind, path: outcome.path }, "here", { router });
         return;
       }
       const message = renameOutcomeMessage(outcome, from, next);

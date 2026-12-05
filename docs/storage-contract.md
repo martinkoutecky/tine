@@ -68,7 +68,9 @@ Live conflict review uses the revision the editor loaded or last proved
 published as its disk ancestor. A host acknowledgment takes custody of input;
 it does not advance that ancestor before publication. The existing publication
 wait returns the host's actual own-publication revision and version, including
-when a newer save covers a skipped version. Overlapping replies install that
+when a newer save covers a skipped version. Each receipt carries the key's
+current graph-relative path at that check. After a journal move, navigation waits
+for the receiver's accepted version and opens that path. Overlapping replies install that
 evidence on the same loaded instance without regressing an installed disk
 revision, including reloads whose parsed content is identical. A new disk token in
 the host's mail (one that differs from the previous mail's) that names a taken

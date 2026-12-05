@@ -130,8 +130,8 @@ impl PageHost {
     /// the driver whether the session is still current and the host alive,
     /// with a new `bound` of its own. No test holds that second wait, so the
     /// call's whole length is not promised to be `bound`.
-    /// On success, also returns the actual indexed own revision/version for each
-    /// need that has one, captured with the publication check. On `Refused`,
+    /// Success returns the indexed own revision, version and current path for each
+    /// need that has an own publication, captured with the publication check. On `Refused`,
     /// also returns the files of the needed keys whose own state refused
     /// (the third part): each key's current spelling, read from the host's
     /// table in the step that refused, sorted and without duplicates (a key
@@ -199,6 +199,7 @@ impl PageHost {
                                 let (_, version, rev) = state.book.index.get(key)?;
                                 (*version > 0).then(|| PublishedRevision {
                                     key: key.clone(),
+                                    path: state.progress.host.fs.spelling(key),
                                     version: *version,
                                     rev: rev.clone(),
                                 })

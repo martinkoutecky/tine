@@ -3,7 +3,7 @@ import { doc, pageByName, setDoc } from "../model";
 import { pageHeaderRoot, pagePropertyEdit, pageWritable, readPageProperty } from "./properties";
 import { pushUndo } from "../history";
 import { produce } from "solid-js/store";
-import { refuseConflictedMove } from "../host/wiring";
+import { refuseConflictedMove, type TransferResult } from "../host/wiring";
 import { applyOutlineChange, markOutlineDirty, noteOutlineRefusal, outlineChange } from "../kernel";
 
 // ---------------------------------------------------------------------------
@@ -64,7 +64,7 @@ export function carryUnfinished(
   }
   pushUndo("carry", [today, ...sources]);
   applyOutlineChange(change);
-  return { moved: keys.length, persisted: markOutlineDirty(change) };
+  return { moved: keys.length, persisted: markOutlineDirty(change).then(Boolean) };
 }
 
 // ---------------------------------------------------------------------------
@@ -102,10 +102,11 @@ export type PropertyPutBack = { key: string; before: string; after: string | nul
  *  operation, a refused one is restored (carry's `persistTransfer`), the
  *  put-back with it. A page with no file gets it from that operation. Both
  *  pages must be loaded and writable; an empty placeholder block of `page` is
- *  dropped. `persisted`: the host applied it. O(blocks of both pages): each
+ *  dropped. `persisted`: the host applied it and returned the receiving file
+ *  version. O(blocks of both pages): each
  *  parent's moved children are detached once. */
-export function moveDayBlocks(day: string, page: string, stub: string, header?: string | null, putBack?: PropertyPutBack): { moved: number; persisted: Promise<boolean> } {
-  const none = { moved: 0, persisted: Promise.resolve(false) };
+export function moveDayBlocks(day: string, page: string, stub: string, header?: string | null, putBack?: PropertyPutBack): { moved: number; persisted: Promise<TransferResult> } {
+  const none = { moved: 0, persisted: Promise.resolve(false as const) };
   const plan = dayMovePlan(day, header);
   const ids = plan.blocks;
   if (day === page || !ids.length || !pageWritable(day) || !pageWritable(page)) return none;
