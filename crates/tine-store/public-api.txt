@@ -675,6 +675,8 @@ pub fn tine_store::store::Store::page(&self, &tine_names::identity::PageId) -> c
 pub fn tine_store::store::Store::page_of(&self, &tine_names::identity::PageId, &[u8]) -> core::result::Result<tine_store::PageRead, tine_store::store::StoreError>
 pub fn tine_store::store::Store::stage_marker_copy(&self, &tine_names::identity::FileId, &[u8]) -> core::result::Result<tine_names::identity::FileId, tine_store::transaction::Why>
 impl tine_store::store::Store
+pub fn tine_store::store::Store::journal_feed_file(&self, tine_store::store::Day) -> core::option::Option<tine_names::identity::PageId>
+impl tine_store::store::Store
 pub fn tine_store::store::Store::page_plan(&self, core::option::Option<tine_outline::edit_kind::EditKind>) -> tine_store::transaction::PagePlan<'_>
 impl tine_store::store::Store
 pub fn tine_store::store::Store::plan_view(&self) -> core::result::Result<tine_store::PlanView, tine_store::store::LoadError>
@@ -2007,6 +2009,8 @@ pub fn tine_store::store::Store::journal_destination(&self, tine_store::store::D
 pub fn tine_store::store::Store::page(&self, &tine_names::identity::PageId) -> core::result::Result<tine_store::PageRead, tine_store::store::StoreError>
 pub fn tine_store::store::Store::page_of(&self, &tine_names::identity::PageId, &[u8]) -> core::result::Result<tine_store::PageRead, tine_store::store::StoreError>
 pub fn tine_store::store::Store::stage_marker_copy(&self, &tine_names::identity::FileId, &[u8]) -> core::result::Result<tine_names::identity::FileId, tine_store::transaction::Why>
+impl tine_store::store::Store
+pub fn tine_store::store::Store::journal_feed_file(&self, tine_store::store::Day) -> core::option::Option<tine_names::identity::PageId>
 impl tine_store::store::Store
 pub fn tine_store::store::Store::page_plan(&self, core::option::Option<tine_outline::edit_kind::EditKind>) -> tine_store::transaction::PagePlan<'_>
 impl tine_store::store::Store

@@ -2,6 +2,75 @@ use super::*;
 use tine_store::io_error::store_error;
 
 #[test]
+fn native_feed_matches_browser_cursor_membership() {
+    let masks: Vec<serde_json::Value> = serde_json::from_str(include_str!(
+        "../../../tests/fixtures/browser-core-journal-masks.json"
+    ))
+    .unwrap();
+    for mask in masks {
+        let mut files: Vec<(String, String)> =
+            serde_json::from_value(mask["files"].clone()).unwrap();
+        files.extend([
+            ("pages/Z.md".into(), "title:: 2000_01_01\n- masked\n".into()),
+            ("journals/1999_12_31.md".into(), "- visible\n".into()),
+            ("pages/Plan.md".into(), "- [[2000-01-01]]\n".into()),
+        ]);
+        let expected = mask["referenced_cursor_rows"]
+            .as_array()
+            .map(|rows| rows.iter().map(|row| row.as_str().unwrap()).collect());
+        check_native_feed_membership(&files, &["journals/1999_12_31.md"], expected);
+    }
+    check_native_feed_membership(
+        &[
+            (
+                "logseq/config.edn".into(),
+                "{:journal/page-title-format \"yyyy\"}".into(),
+            ),
+            ("pages/2000-01-01.md".into(), "- Jan 1\n".into()),
+            ("pages/2000-01-02.md".into(), "- Jan 2\n".into()),
+        ],
+        &["pages/2000-01-01.md"],
+        None,
+    );
+}
+
+fn check_native_feed_membership(
+    files: &[(String, String)],
+    saved: &[&str],
+    referenced: Option<Vec<&str>>,
+) {
+    let root = tempfile::tempdir().unwrap();
+    for (name, body) in files {
+        let path = root.path().join(name);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, body).unwrap();
+    }
+    let store = Store::open(root.path(), Default::default()).unwrap().0;
+    store.stop_watcher_for_tests();
+    let graph = store.whole_graph().unwrap();
+    for before in [None, Some(20000103)] {
+        for references in [false, true] {
+            let expected = if references {
+                referenced.as_deref().unwrap_or(saved)
+            } else {
+                saved
+            };
+            let live = feed_page_through(&store, 10, before, None, references).unwrap();
+            let captured = feed_page_from_view(&graph, 10, before, None, references).unwrap();
+            for (source, feed) in [("live", live), ("captured", captured)] {
+                let rows: Vec<_> = feed.pages.iter().map(|page| page.id.as_str()).collect();
+                assert_eq!(
+                    rows, expected,
+                    "source={source} files={files:?} before={before:?} references={references}"
+                );
+                assert!(feed.done);
+            }
+        }
+    }
+    store.close();
+}
+
+#[test]
 fn feed_and_upcoming_agree_with_direct_day_selection() {
     use crate::page_read_wire::{get_journal_day, journal_feed_page};
 
@@ -260,7 +329,7 @@ fn a_missing_file_does_not_change_the_referenced_day_with_a_short_year_format() 
 }
 
 #[test]
-fn bounded_day_inventory_keeps_physical_days_with_colliding_titles() {
+fn bounded_day_inventory_matches_full_inventory_for_colliding_titles() {
     for title_format in ["yyyy", "yyyy-MM", "EEEE, dd.MM.yyyy"] {
         let root = tempfile::tempdir().unwrap();
         for dir in ["journals", "logseq"] {
@@ -284,6 +353,24 @@ fn bounded_day_inventory_keeps_physical_days_with_colliding_titles() {
         let store = Store::open(root.path(), Default::default()).unwrap().0;
         store.stop_watcher_for_tests();
         let graph = store.whole_graph().unwrap();
+        for day in days {
+            let stem = JournalDate::from_ordinal(day).file_stem();
+            assert_eq!(
+                graph.journal_file_id(Day(day)),
+                Some(&PageId::from(format!("journals/{stem}.md")))
+            );
+        }
+        let full: BTreeMap<_, _> = graph
+            .inventory(InventoryScope::JournalFiles)
+            .0
+            .iter()
+            .filter_map(|entry| {
+                let tine_names::Resolved::Existing { id, .. } = &entry.target else {
+                    return None;
+                };
+                entry.is_journal.then_some((entry.day?, id.clone()))
+            })
+            .collect();
         for before in [19990101, 20000101, 20000102, 20010101] {
             for limit in [0, 1, 3, 10] {
                 let actual: Vec<_> = graph
@@ -300,15 +387,11 @@ fn bounded_day_inventory_keeps_physical_days_with_colliding_titles() {
                         (entry.day.unwrap(), id.clone())
                     })
                     .collect();
-                let expected: Vec<_> = days
-                    .into_iter()
+                let expected: Vec<_> = full
+                    .range(..Day(before))
                     .rev()
-                    .filter(|&day| day < before)
                     .take(limit)
-                    .map(|day| {
-                        let stem = JournalDate::from_ordinal(day).file_stem();
-                        (Day(day), PageId::from(format!("journals/{stem}.md")))
-                    })
+                    .map(|(&day, id)| (day, id.clone()))
                     .collect();
                 assert_eq!(
                     actual, expected,

@@ -693,7 +693,7 @@ let journalTemplateFlight: { owner: JournalTemplateOwner; promise: Promise<Journ
 function templateOwnerCurrent(owner: JournalTemplateOwner): boolean {
   const meta = graphMeta();
   return !!meta && meta.root === owner.root && meta.default_journal_template === owner.template
-    && graphEpoch() === owner.epoch;
+    && graphEpoch() === owner.epoch && localDayKey() === owner.day;
 }
 
 /** Ensure a configured template is present before the feed reads this local day.
@@ -702,7 +702,7 @@ function templateOwnerCurrent(owner: JournalTemplateOwner): boolean {
  * template, or a successful guarded write; it does not prove insertion.
  * `deferred` means the day was unavailable or a write guard refused. `error`
  * carries a read/write failure for the feed's route error/toast policy.
- * `stale` means the graph or template changed, possibly after a
+ * `stale` means the graph, template or local day changed, possibly after a
  * successful save. The named template lookup reads the graph's files (one
  * read per page file, a parse of those mentioning `template`) when the graph
  * is still loading; the day read, expansion and save add their own cost.
@@ -751,7 +751,9 @@ export async function ensureJournalTemplateForDay(
         children: b.children.map(resolve),
       });
       if (ensurePageLoaded(input, true)) return "deferred";
-      await createPage(input.name, { ...journalTemplatePage(existing.title, tmpl.blocks.map(resolve), existing), name: existing.name }, {
+      const prepared = journalTemplatePage(existing.title, tmpl.blocks.map(resolve), existing);
+      if (!templateOwnerCurrent(owner)) return "stale";
+      await createPage(input.name, { ...prepared, name: existing.name }, {
         baseRev: existing.rev ?? null,
         bindingGeneration: binding.backendGeneration,
       });

@@ -90,6 +90,7 @@ async function loadHarness(
   const resetAt: number[] = [];
   const applyTemplateVars = vi.fn((raw: string, _currentPage?: string) => raw);
   const prepareTemplateVars = vi.fn(async () => {});
+  const localDayKey = vi.fn((_date?: Date) => templateDay);
   const openPageTarget = vi.fn();
   const drainPdfWork = vi.fn(async () => {
     events.push("drain-pdf");
@@ -188,7 +189,7 @@ async function loadHarness(
   vi.doMock("./journal", () => ({
     journalTitle: journal?.journalTitle ?? (() => "Jul 10th, 2026"),
     appNow: () => new Date(),
-    localDayKey: () => templateDay,
+    localDayKey,
     setJournalFormats: journal ? (title: string | null | undefined) => journal.setJournalTitleFormat(title) : vi.fn(),
   }));
   vi.doMock("./editor/templateVars", () => ({ applyTemplateVars, prepareTemplateVars }));
@@ -207,7 +208,7 @@ async function loadHarness(
   return {
     loadGraphPath, switchGraph, createNewGraph, chooseNewGraphParent, refreshAfterRename, ensureJournalTemplateForDay, applyGraphConfigChange, api, createPage, events, resetPageIndex, resetAt,
     drainPdfWork, retirePdfOwnership, activatePdfOwnership, resetTabsToJournals, flushAll, resetStore, resetFrozen, isFrozen, tryFreezeGraphRewrite,
-    applyTemplateVars, prepareTemplateVars, openPageTarget, closeAllWorkspaceWindows,
+    applyTemplateVars, prepareTemplateVars, localDayKey, openPageTarget, closeAllWorkspaceWindows,
   };
 }
 
@@ -591,6 +592,59 @@ describe("default journal template graph bind", () => {
     expect(await Promise.all([first, second])).toEqual(["ready", "ready"]);
     expect(api.journalDay).toHaveBeenCalledTimes(1); // graph bind reads none; one shared refresh
     expect(createPage).toHaveBeenCalledTimes(1);
+  });
+  describe.each(["existing journal", "creation proposal"] as const)("%s", (destination) => {
+    it.each([
+      ["before the day read", 0, 0, 0],
+      ["during the day read", 1, 0, 0],
+      ["during the template read", 1, 1, 0],
+      ["during variable preparation", 1, 1, 1],
+      ["during variable expansion", 1, 1, 1],
+    ] as const)("template_across_midnight %s", async (phase, dayReads, templateReads, preparations) => {
+      const existing = destination === "existing journal"
+        ? { ...templateJournal(null).page!, rev: "rev-1" }
+        : null;
+      const harness = await loadHarness(existing);
+      const { api, loadGraphPath, ensureJournalTemplateForDay, createPage, prepareTemplateVars, applyTemplateVars } = harness;
+      await loadGraphPath(META.root);
+      const calendar = await vi.importActual<typeof import("./journal")>("./journal");
+      harness.localDayKey.mockImplementation(calendar.localDayKey);
+
+      const beforeMidnight = new Date(2026, 6, 10, 23, 59, 59);
+      const midnight = new Date(2026, 6, 11);
+      const rollOver = () => vi.setSystemTime(midnight);
+      vi.useFakeTimers({ toFake: ["Date"] });
+      try {
+        vi.setSystemTime(beforeMidnight);
+        const [template] = await api.listTemplates();
+        api.listTemplates.mockClear();
+        if (phase === "before the day read") rollOver();
+        if (phase === "during the day read") api.journalDay.mockImplementationOnce(async () => {
+          rollOver();
+          return templateJournal(existing);
+        });
+        if (phase === "during the template read") api.listTemplates.mockImplementationOnce(async () => {
+          rollOver();
+          return [template];
+        });
+        if (phase === "during variable preparation") prepareTemplateVars.mockImplementationOnce(async () => {
+          rollOver();
+        });
+        if (phase === "during variable expansion") applyTemplateVars.mockImplementationOnce(raw => {
+          rollOver();
+          return raw;
+        });
+
+        const result = await ensureJournalTemplateForDay(beforeMidnight);
+        expect(createPage).not.toHaveBeenCalled();
+        expect(result).toBe("stale");
+        expect(api.journalDay.mock.calls).toEqual(dayReads ? [[templateDay]] : []);
+        expect(api.listTemplates).toHaveBeenCalledTimes(templateReads);
+        expect(prepareTemplateVars).toHaveBeenCalledTimes(preparations);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
   });
   // OG-C5 L12-S1: opening Journals must never replace text the user wrote with the
   // template. `memo:: keep` is ordinary prose in an Org heading, and a root `id::`

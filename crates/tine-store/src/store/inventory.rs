@@ -319,7 +319,7 @@ pub enum InventoryScope<'a> {
     #[cfg(any(test, feature = "test-faults"))]
     JournalFiles,
     /// At most `limit` file-claimed days strictly before `before`, newest first.
-    /// The indexed physical claimant for each day, even when titles coincide.
+    /// Same identities as `JournalFiles`; bounded traversal of its existing index.
     JournalFilesBefore {
         /// Exclusive upper day boundary.
         before: Day,
@@ -413,8 +413,11 @@ impl WholeGraph {
     ///
     /// [`InventoryScope::JournalFilesBefore`] lists at most `limit` file-claimed
     /// days below an exclusive cursor, in descending order, from the existing
-    /// day index. The day tree seek costs O(log J), then O(log P) per
-    /// candidate for the selected slot. No new index or disk access.
+    /// day index (duplicate-day strays are `others`, as in `All`). The day
+    /// tree seek costs O(log J); selected slots and claimant buckets use their
+    /// existing tree lookups and claimant spelling deduplication
+    /// (O(log P + C²) per candidate, C same-name claimants).
+    /// Masked days must be examined and skipped. No new index or disk access.
     ///
     /// [`InventoryScope::JournalFile`] names the file by its filename stem, as
     /// the file list does (so a file that failed to read keeps its day), then
@@ -456,21 +459,14 @@ impl WholeGraph {
                 self.list
                     .journal_days_before(before.0)
                     .filter_map(|page| {
-                        Some(InventoryEntry {
-                            name: page.name.clone(),
-                            target: Resolved::claimed(
-                                &self.config.config.journals_dir,
-                                std::slice::from_ref(page),
-                            )?,
-                            is_journal: true,
-                            day: Some(Day(page.date_key?)),
-                            link: None,
-                            namespace_parent: false,
-                            parent: None,
-                            namespace_day: false,
-                            empty_alias: false,
-                        })
+                        self.claimed_entries(page, tine_names::page_key(&page.name))
+                            .into_iter()
+                            .next()
+                            // A lossy title can make several source days open
+                            // one winner day. Emit it at its own indexed day.
+                            .filter(|entry| entry.day == page.date_key.map(Day))
                     })
+                    .filter(|entry| entry.is_journal)
                     .take(limit)
                     .collect(),
             )),

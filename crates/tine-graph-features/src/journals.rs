@@ -277,8 +277,9 @@ pub fn feed_page_through(
         .unwrap_or_default();
     let mut days: BTreeMap<_, _> = entries.into_iter().collect();
     for day in referenced.iter().filter(|day| day.0 <= as_of_day) {
-        days.entry(*day)
-            .or_insert_with(|| store.journal_id(*day, false));
+        if let Some(id) = active_journal_id(store, *day) {
+            days.entry(*day).or_insert(id);
+        }
     }
     let limit = through_day.map_or(limit, |through| {
         limit.max(
@@ -340,7 +341,7 @@ fn indexed_feed_page(
 ) -> io::Result<FeedPage<FeedRead>> {
     let referenced = indexed_reference_days(graph);
     let references =
-        indexed_reference_entries(&referenced, as_of, |day| Some(store.journal_id(day, false)));
+        indexed_reference_entries(&referenced, as_of, |day| active_journal_id(store, day));
     let entries = indexed_feed_entries(graph, limit, before, as_of, references);
     collect_indexed_feed(entries, limit, through, as_of, |day, _| {
         let destination =
@@ -681,8 +682,8 @@ pub(crate) fn journal_listings() -> usize {
 
 /// Dated journal ids newest first, once per day, through `cutoff`. Future days
 /// stay addressable as pages. Listing entries that cannot be read are skipped.
-/// Cost O(J log J), plus initial ordinary preamble discovery before a name
-/// index exists (see `Store::journal_id`).
+/// Cost O(J log J), plus one title membership check per listed day (see
+/// `Store::journal_feed_file`).
 #[cfg(any(test, feature = "test-faults"))]
 pub fn feed_journals_desc_through(store: &Store, cutoff: Day) -> io::Result<Vec<(Day, PageId)>> {
     Ok(feed_days_through(store, cutoff)?.0)
@@ -711,9 +712,16 @@ fn feed_days_through(store: &Store, cutoff: Day) -> io::Result<(Vec<(Day, PageId
     let days = days
         .into_keys()
         .rev()
-        .map(|day| (day, store.journal_id(day, false)))
+        .filter_map(|day| store.journal_feed_file(day).map(|id| (day, id)))
         .collect();
     Ok((days, unreadable))
+}
+
+/// A referenced date can contribute a row when the live name and day indexes
+/// agree on its candidate. The selected destination is read separately.
+fn active_journal_id(store: &Store, day: Day) -> Option<PageId> {
+    let active = store.journal_id(day, true);
+    (active == store.journal_id(day, false)).then_some(active)
 }
 
 /// Duplicate-day files with first-line previews, the keeper first. The keeper

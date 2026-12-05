@@ -440,7 +440,7 @@ fn store::Store::record_draft_namespace_adoption
 # append stream that exists before and without any Store.
 fn store::Store::diagnostics
 
-## Listing (ceiling: 17)
+## Listing (ceiling: 18)
 enum store::Area
 field store::FileEntry.area
 field store::FileEntry.id
@@ -453,6 +453,10 @@ field store::FileMeta.mtime
 field store::Listing.files
 field store::Listing.unreadable
 fn store::Store::scan_area
+# The first journal feed request reads before a WholeGraph is available.
+# `scan_area` lists physical files, including losing title claimants, so the
+# feed checks each candidate against the store's name indexes.
+fn store::Store::journal_feed_file
 # Ops step 6 (15 -> 16): `parsed_text::area_listing`, one area's listing with each unreadable entry worded
 # `dir/name: reason`, moved here from tine-graph-features' conflicts unchanged; `Store::scan_area` answers
 # the raw listing, and a parameter cannot add the wording conflicts and the journal operations report.
