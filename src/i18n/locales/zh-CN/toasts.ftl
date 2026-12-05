@@ -48,6 +48,10 @@ carry-could-not-read-journal-days-for-carry = 无法读取任务延续所需的�
 carry-no-previous-day-with-content-to-carry-from = 此前没有可延续任务的非空日记
 
 carry-could-not-carry-tasks = 无法延续任务：{ $error }
+carry-nothing-moved = 未延续任何任务。
+carry-receiver-unavailable = 无法延续到日记 { $page }，任务已保留在原处。
+carry-shared-journal-title = 两天的日记均使用标题 { $page }，任务已保留在原处。
+carry-cancelled = 任务延续已中断，未移动任何任务。
 
 code-display-could-not-load-code-wrapping = 无法加载代码换行设置：{ $error }
 
