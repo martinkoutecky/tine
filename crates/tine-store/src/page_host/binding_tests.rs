@@ -1167,6 +1167,7 @@ fn q2_a_block_reference_barrier_needs_the_id_in_the_published_bytes() {
             PageOperation::Applied,
             vec![PublishedRevision {
                 key: key.clone(),
+                path: key.clone(),
                 version: v3,
                 rev: Some(FileRev::from_bytes(b"- target\n- more\n")),
             }],
@@ -1201,6 +1202,7 @@ fn q2_a_block_reference_barrier_needs_the_id_in_the_published_bytes() {
             .1,
         vec![PublishedRevision {
             key: key.clone(),
+            path: key.clone(),
             version: v4,
             rev: Some(FileRev::from_bytes(stamped.as_bytes()))
         }],
@@ -2402,6 +2404,7 @@ fn wait_published_reports_a_conflicted_text_only_when_keep_mine_wrote_it() {
         written,
         vec![PublishedRevision {
             key: "pages/a.md".into(),
+            path: "pages/a.md".into(),
             version: kept,
             rev: Some(FileRev::from_bytes(b"- one\n- captured\n")),
         }],

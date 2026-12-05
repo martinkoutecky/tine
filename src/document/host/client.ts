@@ -16,7 +16,7 @@ import { cutSourceMatches } from "../cutSource";
 import { inFileFormat } from "../convert";
 import {
   STALE_VERSION, type DiskToken, type HostPort, type MailNotice, type MailPage, type OwedPage, type PageMail,
-  type PageRefusal, type PublishedNeed,
+  type PageRefusal, type PublicationRefused, type PublishedNeed, type PublishedRevision,
 } from "./protocol";
 
 /** What the installed text's bytes were: a file revision, a proved absence, or unknown. */
@@ -672,7 +672,7 @@ export class HostClient {
 
   /** Whether every need published under this session (`publication`). */
   async published(needs: readonly PublishedNeed[]): Promise<boolean> {
-    return await this.publication(needs) === true;
+    return Array.isArray(await this.hostWait(needs, false));
   }
 
   /** True once every need published under this session: asks again while each
@@ -681,8 +681,18 @@ export class HostClient {
    * session or the client's retirement (which settles a pending wait at once,
    * R3). A true answer, whoever asked it (a close, a barrier, the data
    * revision), discharges the publication debt it covers (J6). */
-  publication(needs: readonly PublishedNeed[]): Promise<true | readonly string[]> {
-    return this.hostWait(needs, false);
+  async publication(needs: readonly PublishedNeed[]): Promise<true | readonly string[]> {
+    const answer = await this.hostWait(needs, false);
+    return Array.isArray(answer) ? true : answer.refused;
+  }
+
+  /** Current path of the file whose accepted version has published. Null on
+   * refusal, retirement or a publication that leaves no file. */
+  async publishedPath(need: PublishedNeed): Promise<string | null> {
+    const answer = await this.hostWait([need], false);
+    if (!Array.isArray(answer)) return null;
+    const file = answer.find(({ key, version }) => key === need.key && version >= need.version);
+    return file?.rev == null ? null : file.path;
   }
 
   /** `publication`'s answer for a window leaving this graph for another
@@ -690,11 +700,12 @@ export class HostClient {
    * page no window has worked on, left to the exact draft the next launch recovers.
    * It is not a publication answer: it marks nothing waited, settles no
    * pending revision and discharges no debt. */
-  departure(needs: readonly PublishedNeed[]): Promise<true | readonly string[]> {
-    return this.hostWait(needs, true);
+  async departure(needs: readonly PublishedNeed[]): Promise<true | readonly string[]> {
+    const answer = await this.hostWait(needs, true);
+    return Array.isArray(answer) ? true : answer.refused;
   }
 
-  private async hostWait(needs: readonly PublishedNeed[], departure: boolean): Promise<true | readonly string[]> {
+  private async hostWait(needs: readonly PublishedNeed[], departure: boolean): Promise<PublishedRevision[] | PublicationRefused> {
     const session = this.session;
     const covered = new Map(needs.map(({ key, version }) => {
       const page = this.byKey.get(key);
@@ -702,11 +713,10 @@ export class HostClient {
     }));
     while (!this.retired) {
       const result = await Promise.race([this.host.waitPublished(session, needs, departure), this.retirement]);
-      if (this.retired || this.session !== session) return [];
+      if (this.retired || this.session !== session) return { refused: [] };
       if (result === null) continue;
-      if (!result) return [];
-      if ("refused" in result) return result.refused;
-      if (departure) return true;
+      if (!result) return { refused: [] };
+      if ("refused" in result || departure) return result;
       for (const [key, { version, page }] of covered) {
         if (page && this.byKey.get(key) === page) {
           page.waited = Math.max(page.waited ?? version, version);
@@ -723,9 +733,9 @@ export class HostClient {
         if (page && base) this.proved(page, base.instance, version, rev);
       }
       this.onChange();
-      return true;
+      return result;
     }
-    return [];
+    return { refused: [] };
   }
 
   /** The host's publication debt under this session; false (unknown) after a

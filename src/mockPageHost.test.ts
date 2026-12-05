@@ -104,7 +104,7 @@ describe("mockPageHost", () => {
     const took = mail.find((m) => m.answer?.id === 2)?.page?.text;
     const rev = took?.kind === "unchanged" ? took.rev : undefined;
     expect(rev).toBeTruthy();
-    expect(await h.pageWait(1, [{ key: "pages/p.md", version: 3 }])).toEqual([{ key: "pages/p.md", version: 3, rev }]);
+    expect(await h.pageWait(1, [{ key: "pages/p.md", version: 3 }])).toEqual([{ key: "pages/p.md", path: "pages/p.md", version: 3, rev }]);
     expect(await h.pageWait(1, [{ key: "pages/p.md", version: 4 }])).toEqual([]);
   });
 

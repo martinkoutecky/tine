@@ -10,7 +10,7 @@ import type { PageDto } from "../types";
 import type { OutlineNode } from "../text";
 import { outlineApply, outlineReads } from "../render/parse";
 import { graphRewriteFrozen } from "./graphRewriteState";
-import { capturePages, markDirty, pageFrozen, persistTransfer } from "./host/wiring";
+import { capturePages, markDirty, pageFrozen, persistTransfer, type TransferResult } from "./host/wiring";
 import { doc, keySource, keysUsed, pageByName, pageReadOnly, setDoc, writeRaw } from "./model";
 import { msg } from "../i18n";
 import { pushToastUnique } from "../toasts";
@@ -258,11 +258,11 @@ export function applyOutlineChange(change: OutlineChange): void {
 /** Save an applied change (DESIGN §6 step 6): each changed page is marked
  *  dirty with its kinds, and blocks that moved between pages go through one
  *  `persistTransfer` (I-3, STEP3 §8), which also marks the other pages. */
-export function markOutlineDirty(change: OutlineChange): Promise<boolean> {
+export function markOutlineDirty(change: OutlineChange): Promise<TransferResult> {
   const changed = change.pages.filter((p) => p.kinds.length);
   if (!change.transfers.length) {
     for (const p of changed) markDirty(p.name, p.kinds as unknown as EditKinds);
-    return Promise.resolve(true);
+    return Promise.resolve({ receiver: null });
   }
   const before = transferBefore.get(change);
   if (!before) throw new Error("Outline transfer saved without its applied change");

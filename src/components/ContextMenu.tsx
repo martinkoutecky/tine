@@ -1120,7 +1120,7 @@ function RenamePage(props: {
       const renamed = await renameOrMergePage(from, next, target, (refreshed) => { current = ownedWhen(refreshed, live); }, (done) => finished(done === "merged"));
       if (renamed === "cancelled") return;
       if (typeof renamed === "object" && "moved" in renamed) {
-        if (current()) open({ name: renamed.moved, pageKind: renamed.kind });
+        if (current()) open({ name: renamed.moved, pageKind: renamed.kind, path: renamed.path }, "here", { router });
         return;
       }
       const message = renameOutcomeMessage(renamed, from, next);

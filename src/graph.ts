@@ -5,7 +5,7 @@ import { selectedJournalDay } from "./dayDestination";
 import { closeAllWorkspaceWindows } from "./workspaceWindows";
 import { renameRefusalMessage, showRenameNotice, showRewriteRefusal } from "./renameRefusal";
 import { askAliasDialog } from "./renameAliasDialog";
-import { applyHelperEdits, mergeContested, moveDayNotes, type AppliedEdits, type HelperEdit } from "./renameHelpers";
+import { applyHelperEdits, mergeContested, moveDayNotes, type AppliedEdits, type HelperEdit, type MovedDayNotes } from "./renameHelpers";
 import { refreshRootRecovery } from "./rootRecoveryState";
 import { backend, type CustomCssChange, type GraphConfigChange } from "./backend";
 import { captureBinding, bindingCurrent } from "./binding";
@@ -30,7 +30,7 @@ import { setChangeSummaryBaseline } from "./changeSummary";
 import { applyCustomCss, customCssVersion } from "./customCss";
 import { flushCssEditor, loadGlobalCss, checkCssEditorDisk, retireGraphCssEditor } from "./cssEditor";
 import { isMobile, platformKind } from "./platform";
-import type { BlockDto, GraphMeta, PageKind, RenameOffer, RenameRefusal, TagUnion } from "./types";
+import type { BlockDto, GraphMeta, RenameOffer, RenameRefusal, TagUnion } from "./types";
 import type { DraftStatus, Unsettled } from "./document";
 import { maybeShowGuideAnnouncement } from "./guide";
 import { endEdit } from "./editorController";
@@ -513,7 +513,7 @@ installRenameRefreshHandler(refreshAfterRename);
 installFavoritesPageDoor({ createPage, favoritesArrangementPage, favoritesArrangementBlocks });
 
 export type RenameOutcome = Exclude<Awaited<ReturnType<typeof renamePageOnDisk>>, "stale"> | "cancelled" | { refused: RenameRefusal }
-  | { moved: string; kind: PageKind };
+  | MovedDayNotes;
 
 /** Rename a page, asking first what the backend's rename planner says the
  *  rename needs (`rename_offer`; the window never re-derives it, M-Q6):
@@ -531,7 +531,7 @@ export type RenameOutcome = Exclude<Awaited<ReturnType<typeof renamePageOnDisk>>
  *    removes the alias from the declaring pages first.
  *  - `from` is a day (O0/O2): the day-move dialog offers to move its notes to
  *    `to` instead (`moveDayNotes`, D-20261111-CMDF): `{ moved }` names the
- *    page that received them; when the receiving file changed while the
+ *    page that received them and its published file path; when that file changed while the
  *    dialog was open, this same rename is asked again.
  *  - several files claim a touched name: the contested dialog offers the file
  *    merge into the file the user keeps (`mergeContested`, D-20261019-M2(6)),

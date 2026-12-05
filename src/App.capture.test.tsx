@@ -41,7 +41,7 @@ it.each(["Destination", ""])("L9-08: retries a landed capture without inserting 
   await h.receive!({ payload });
   expect(h.ack).toHaveBeenLastCalledWith("capture", "quick-capture-ack", { id: payload.id, ok: false, landed: true });
   // The host's own save wrote the version it took: its wait says so.
-  wait.mockImplementation(async (_session, needs) => needs.map(({ key, version }) => ({ key, version, rev: "after" })));
+  wait.mockImplementation(async (_session, needs) => needs.map(({ key, version }) => ({ key, path: key, version, rev: "after" })));
   await h.receive!({ payload });
   expect(h.ack).toHaveBeenLastCalledWith("capture", "quick-capture-ack", { id: payload.id, ok: true });
   expect(pageByName(name)!.roots.map(id => doc.byId[id].raw).filter(raw => raw === "captured thought")).toHaveLength(1);

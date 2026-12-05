@@ -107,7 +107,7 @@ export function mockPageHost(graph: PageHostGraph, refusal: () => string) {
         const published: PublishedRevision[] = [];
         for (const { key, version: needed } of needs) {
           const { page, version } = await s.page(key);
-          if (version >= needed) published.push({ key, version, rev: page ? revision(s, version) : null });
+          if (version >= needed) published.push({ key, path: key, version, rev: page ? revision(s, version) : null });
         }
         return published;
       });

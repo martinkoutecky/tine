@@ -9,7 +9,7 @@ import { answerOpensFromDocument } from "../host/documentHost.test.support";
 import { bindTestHost, mailPage } from "../host/wiring.test.support";
 
 const KEY = "pages/Note.md";
-type Proof = { key: string; version: number; rev: string | null }[];
+type Proof = { key: string; path: string; version: number; rev: string | null }[];
 
 beforeEach(() => resetStore());
 afterEach(() => { resetStore(); vi.restoreAllMocks(); });
@@ -39,7 +39,7 @@ async function submissions(count: number) {
     await vi.waitFor(() => expect(waits.some(wait => wait.version === i + 4)).toBe(true));
   }
   return { host, flushes, finish(version: number, publishedVersion: number) {
-    const proof = [{ key: KEY, version: publishedVersion, rev: `disk-${publishedVersion - 3}` }];
+    const proof = [{ key: KEY, path: KEY, version: publishedVersion, rev: `disk-${publishedVersion - 3}` }];
     results.set(version, proof);
     for (const wait of waits.filter(wait => wait.version === version)) wait.finish(proof);
   } };
