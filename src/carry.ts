@@ -1,5 +1,5 @@
 import { backend } from "./backend";
-import { admitJournalDay, admitRead, admitSelectedJournalDay, carryUnfinished, ensurePageLoaded, flushPage, journalAdmissionCurrent, pageByName, pageInstanceGeneration, refuseConflictedMove, reportPageLoadRefusal } from "./document";
+import { admitJournalDay, admitRead, admitSelectedJournalDay, carryUnfinished, ensurePageLoaded, flushPage, journalAdmissionCurrent, pageByName, pageInstanceGeneration, pinPageNearViewport, refuseConflictedMove, reportPageLoadRefusal } from "./document";
 import type { DayDestination } from "./dayDestination";
 import { msg } from "./i18n";
 import { isJournalToday, localDayKey, shiftJournalDay } from "./journal";
@@ -14,22 +14,23 @@ const carryRefused = "Nothing was carried.";
 
 /** Load the selected source without following a journal title or changing
  * the file selected by the page menu. A virtual day has nothing to carry. */
-async function selectedSource(target: DayDestination, owner: Owner): Promise<CarryFile | null> {
+async function selectedSource(target: DayDestination, owner: Owner, receiver: string): Promise<CarryFile | null> {
   const { path } = target;
   if (target.proposed) return null;
   const result = await admitRead(ownedWhen(owner), () => backend().getPageByPath(path), page =>
     page ? [page.name] : [], page => page?.id === path && page.day === target.day
-      ? admitSelectedJournalDay({ page, target }, carryRefused)
+      ? admitSelectedJournalDay({ page, target }, carryRefused, receiver)
       : null);
   return result.kind === "current" ? result.value : null;
 }
 
 /** A journal without an ordinal still uses its named working-set slot. */
-async function namedSource(name: string, owner: Owner): Promise<CarryFile | null> {
+async function namedSource(name: string, owner: Owner, receiver: string): Promise<CarryFile | null> {
+  if (name === receiver) return null;
   if (pageByName(name)) return { name, generation: pageInstanceGeneration(name) };
   const result = await admitRead(ownedWhen(owner), () => backend().getPage(name, "journal"), page =>
     page ? [name, page.name] : [name], page => {
-    if (!page) return null;
+    if (!page || page.name === receiver) return null;
     const refusal = ensurePageLoaded(page);
     if (refusal) {
       reportPageLoadRefusal(refusal, carryRefused);
@@ -40,22 +41,24 @@ async function namedSource(name: string, owner: Owner): Promise<CarryFile | null
   return result.kind === "current" ? result.value : null;
 }
 
-/** Carry runs as one grouped host move. The selected receiver and sources
- * remain exact while their file revisions are admitted and flushed. */
+/** Carry runs as one grouped host move with the selected receiver and the
+ * sources that still hold their admitted slots. */
 async function carry(today: number, sources: readonly CarrySource[], owner: Owner, skipMissing: boolean): Promise<void> {
   try {
     const receiver = await admitJournalDay(today, owner, carryRefused);
     if (!receiver || !owner()) return;
+    // Admitting sources can fill the working set, even when Today is offscreen.
+    const unpin = pinPageNearViewport(() => owner() ? receiver.name : null);
     const admitted = await Promise.all(sources.map(source => {
-      if (typeof source === "number") return admitJournalDay(source, owner, carryRefused, false);
-      if (typeof source === "string") return namedSource(source, owner);
-      return selectedSource(source, owner);
-    }));
-    const files = admitted.filter((source): source is CarryFile => source !== null);
+      if (typeof source === "number") return admitJournalDay(source, owner, carryRefused, receiver.name);
+      if (typeof source === "string") return namedSource(source, owner, receiver.name);
+      return selectedSource(source, owner, receiver.name);
+    })).finally(unpin);
+    if (!owner() || !journalAdmissionCurrent(receiver)) return;
+    const files = admitted.filter((source): source is CarryFile => source !== null && ("generation" in source
+      ? pageInstanceGeneration(source.name) === source.generation
+      : journalAdmissionCurrent(source)));
     if (!skipMissing && files.length !== sources.length) return;
-    if (!owner() || !journalAdmissionCurrent(receiver) || files.some(source => "generation" in source
-      ? !pageByName(source.name) || pageInstanceGeneration(source.name) !== source.generation
-      : !journalAdmissionCurrent(source))) return;
     const slots = files.map(source => source.name);
     if (refuseConflictedMove([receiver.name, ...slots])) return;
     const moved = carryUnfinished(receiver.name, slots, carryKeepsContext(), carryHeaderText());

@@ -40,7 +40,7 @@ import { clearOnBindingInvalidated } from "./binding";
 import { graphMeta } from "./graphSession";
 import { onAppReturn } from "./windowRealm";
 import { pushToast } from "./toasts";
-import { calendarDayKey, journalTitle, appNow, localDayKey, parseJournalWith } from "./journal";
+import { calendarDayKey, journalTitle, appNow, localDayKey, parseJournalDayIn } from "./journal";
 import { admitRead, admitSelectedJournalDay, appendToJournalDay, flushPage, pageByName, trackAssetWrite } from "./document";
 import { loadedDayDestination, selectedJournalDay } from "./dayDestination";
 import { assetFileName, assetMarkdown } from "./media";
@@ -107,8 +107,9 @@ async function shape(item: ShareInboxItem, day: string, page: PageRead, live: ()
 }
 
 async function ingestOne(inbox: NativeShareInbox, item: ShareInboxItem, owner: () => boolean): Promise<Outcome | BlockTarget> {
-  const graph = graphMeta()?.root;
-  if (!graph) return "stale";
+  const meta = graphMeta();
+  if (!meta?.root) return "stale";
+  const graph = meta.root;
   // Android's share Activity brings Tine forward. iOS shares/App Intents
   // save without opening it. Recovery is deliberately silent navigation-wise.
   const reveal = item.source === "android" && !item.prepared;
@@ -130,30 +131,38 @@ async function ingestOne(inbox: NativeShareInbox, item: ShareInboxItem, owner: (
   if (prepared && mine?.durable) return acknowledge(inbox, item.id, prepared);
   const nativeOwner = bindingOwner(owner);
   let ordinal: number;
-  if (prepared?.ordinal !== undefined) {
-    ordinal = prepared.ordinal;
-  } else {
+  let legacyPath: string | undefined;
+  if (!prepared) {
     const now = appNow();
-    const label = prepared?.day ?? journalTitle(now);
-    const format = graphMeta()?.journal_page_title_format;
-    const parts = prepared && format ? parseJournalWith(label, format) : null;
-    if (prepared && !parts) return "kept";
-    ordinal = parts ? calendarDayKey(parts.y, parts.m, parts.d) : localDayKey(now);
-    prepared = { graph, day: label, markdown: null, assets: [], armed: null, written: false, ...prepared, ordinal };
+    ordinal = localDayKey(now);
+    prepared = { graph, day: journalTitle(now), markdown: null, assets: [], armed: null, written: false, ordinal };
     await inbox.prepare(item.id, prepared);
     if (!owner()) return "stale";
+  } else if (prepared.ordinal !== undefined) {
+    ordinal = prepared.ordinal;
+  } else {
+    // Older records held only the written label. Require the named resolver's
+    // unique file to agree with the physical day before upgrading the record.
+    const parts = parseJournalDayIn(prepared.day, meta.journal_file_name_format ?? "", meta.journal_page_title_format);
+    if (!parts) return "kept";
+    const named = await readOwned(nativeOwner, backend().resolvePage(prepared.day, "journal"));
+    if (named.kind === "stale") return "stale";
+    if (named.value.kind !== "existing" || named.value.others.length > 0) return "kept";
+    legacyPath = named.value.id;
+    ordinal = calendarDayKey(parts.y, parts.m, parts.d);
   }
   const read = await readOwned(nativeOwner, backend().journalDay(ordinal));
   if (read.kind === "stale") return "stale";
   const selected = selectedJournalDay(read.value);
   if (!selected) return "kept";
   const { page, target: destination } = selected;
+  if (legacyPath !== undefined && (destination.proposed || destination.path !== legacyPath)) return "kept";
   if (prepared.destination) {
     if (destination.path !== prepared.destination.path
       || destination.proposed !== prepared.destination.proposed) return "kept";
   } else {
     if (prepared.armed && (page.rev ?? null) !== prepared.armed.before) return "kept";
-    prepared = { ...prepared, destination: { path: destination.path, proposed: destination.proposed } };
+    prepared = { ...prepared, ordinal, destination: { path: destination.path, proposed: destination.proposed } };
     await inbox.prepare(item.id, prepared);
     if (!owner()) return "stale";
   }

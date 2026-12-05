@@ -25,7 +25,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 
 ### Fixed
 - Today and daily templates use the selected day's file when journal title and filename formats overlap (internal UI-JOURNAL-SELECTED-DAY).
-- Quick Capture and Carry use the journal selected when the action begins. A mobile share keeps its original day across retries and stays pending if its selected file or creation destination changes (internal UI-SHARE-DAY-AT-RETRY, UI-SHARE-REPLAY-DAY-TARGET).
+- When the graph window retries the same Quick Capture, it keeps the journal day it already selected. Carry keeps its journal day across midnight. A mobile share keeps its journal day once its inbox record is stored and stays pending if its selected file or creation destination changes (internal UI-SHARE-DAY-AT-RETRY, UI-SHARE-REPLAY-DAY-TARGET).
 - After **Create page** in the Quick Switcher saves a file, the switcher opens that file.
 - Confirming Delete on a page or journal with no file keeps a file created for that name while the dialog was open (internal UI-PAGE-IDENTITY-EMPTY-DELETE-CONFIRMATION).
 - Folding and unfolding a block embed with its arrow keeps an authored `collapsed` value such as `Keep this` on the block holding the embed. A copied block whose `collapsed` value is `TRUE` pastes open.

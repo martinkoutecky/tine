@@ -348,18 +348,19 @@ export function journalWorkingPage(page: PageRead, target: DayDestination): Work
 }
 
 /** Admit the exact read or proposal selected for a day, through the same
- * working set and host as other edits. An unreadable day rejects the read. */
-export async function admitJournalDay(day: number, owner: Owner, after: string, allowProposal = true): Promise<AdmittedJournalDay | null> {
+ * working set and host as other edits. An unreadable day rejects the read.
+ * A carry source skips proposals and leaves the receiver's title slot alone. */
+export async function admitJournalDay(day: number, owner: Owner, after: string, carryReceiver?: string): Promise<AdmittedJournalDay | null> {
   const result = await admitRead(ownedWhen(owner), async () => selectedJournalDay(await backend().journalDay(day)),
-    selected => selected ? [selected.target.name] : [], selected => {
-      if (!selected || (!allowProposal && selected.target.proposed)) return null;
-      return admitSelectedJournalDay(selected, after);
-    });
+    selected => selected ? [selected.target.name] : [],
+    selected => selected ? admitSelectedJournalDay(selected, after, carryReceiver) : null);
   return result.kind === "current" ? result.value : null;
 }
 
-/** Install the day owner's held read for a write, preserving its revision or proposal. */
-export function admitSelectedJournalDay({ page, target }: NonNullable<ReturnType<typeof selectedJournalDay>>, after: string): AdmittedJournalDay | null {
+/** Install the day owner's held read for a write, preserving its revision or
+ * proposal. A carry source cannot use a proposal or take the receiver's slot. */
+export function admitSelectedJournalDay({ page, target }: NonNullable<ReturnType<typeof selectedJournalDay>>, after: string, carryReceiver?: string): AdmittedJournalDay | null {
+  if (carryReceiver !== undefined && (target.proposed || page.name === carryReceiver)) return null;
   const input = journalWorkingPage(page, target);
   const refusal = ensurePageLoaded(input, true);
   if (refusal) {

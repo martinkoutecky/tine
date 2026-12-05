@@ -15,6 +15,8 @@ const OWNER_READER = "src/inventoryRows.ts";
 // `resolvePage` answers ONE name for a save that has no file id yet (B15b): the
 // journal seed/template, QuickSwitcher Create, query materialize and the day
 // move's check that its destination is the confirmed file (renameHelpers.ts).
+// Legacy share replay checks its one stored label against the selected day
+// before upgrading the record or writing to the graph.
 // (A working-set page's first save resolves inside the `page_open` port, STEP3
 // §3.1.) A published permalink also resolves one explicit name while its
 // inventory loads. These calls never feed a name map.
@@ -24,6 +26,7 @@ const DIRECT_RESOLVE = new Set([
   "src/components/QuickSwitcher.tsx",
   "src/components/QueryWorkspace.tsx",
   "src/publishedPermalink.ts",
+  "src/shareIngest.ts",
 ]);
 // Backends that implement `page_open` (which resolves a page with no file yet),
 // including the test-only page-host fakes that stand in for the native port.
@@ -128,6 +131,7 @@ describe("page index guard (Rule 3: one answerer, frontend included)", () => {
       'await Promise.all(names.map((n) => backend().resolvePage(n, "page")));';
     expect(nameAnswererViolations("src/document/save/engine.ts", loop)).toHaveLength(2);
     expect(nameAnswererViolations("src/publishedPermalink.ts", loop)).toHaveLength(2);
+    expect(nameAnswererViolations("src/shareIngest.ts", loop)).toHaveLength(2);
     expect(nameAnswererViolations("src/publishedPermalink.ts", 'await backend().resolvePage(name, "page");')).toEqual([]);
     expect(nameAnswererViolations("src/pageIndex.ts", "await backend().pageInventory();")).toEqual([]);
   });

@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { backend } from "./backend";
 import { carryDay, carryDaysBack, carryPrevDay } from "./carry";
-import { journalTitle } from "./journal";
-import { resetStore, loadFeed, pageByName, setRaw, moveBlocksRelative, moveBlockFeed, moveItem, promotePagePreamble, persistBlockRefTarget, ensureBlockId, markDirty, flushPage, flushAll, isDirty, deletePage, undo } from "./document";
+import { journalTitle, shiftJournalDay } from "./journal";
+import { resetStore, loadFeed, pageByName, ensurePageLoaded, setRaw, moveBlocksRelative, moveBlockFeed, moveItem, promotePagePreamble, persistBlockRefTarget, ensureBlockId, markDirty, flushPage, flushAll, isDirty, deletePage, undo } from "./document";
 import { moveSelectionItems, selectBlock, extendSelectionTo, selectedIds, outdentSelection } from "./actions";
 import { forgetPage } from "./document/workingSet";
 import { loadSingle } from "./document/workingSet";
@@ -13,6 +13,7 @@ import { unpublishedPages } from "./document/host/wiring";
 import { bindTestHost } from "./document/host/wiring.test.support";
 import { installDiskHost } from "./diskHost.test.support";
 import { toasts, setToasts } from "./toasts";
+import { msg, renderEnglish } from "./i18n";
 import type { BlockDto, PageDto, PageRead } from "./types";
 
 let serial = 0;
@@ -246,6 +247,42 @@ describe("carry chooses source days and persists through host moves", () => {
     expect(disk.saved(yesterday)).not.toContain("TODO yesterday");
     expect(disk.saved(third)).not.toContain("TODO third");
   });
+
+  it.each(["source title replaced", "receiver title shared", "source evicted"] as const)(
+    "carryDaysBack moves available tasks after a slot loss (%s)", async unavailable => {
+      const today = key(date(0));
+      const receiver = page("Today", [block("today note")]);
+      const skipped = { ...page(unavailable === "receiver title shared" ? receiver.name : "Prior", [block("TODO keep here")]),
+        id: "journals/prior.md" };
+      const independent = page("Independent", [block("TODO move this")]);
+      const files = [receiver, skipped, independent];
+      const days = new Map([[today, receiver], [shiftJournalDay(today, -1), skipped], [shiftJournalDay(today, -2), independent]]);
+      loadSingle(page("Other", [], "page"));
+      const readIndependent = deferred<ReturnType<typeof withDay>>();
+      vi.spyOn(backend(), "journalDay").mockImplementation(async day =>
+        day === shiftJournalDay(today, -2) ? readIndependent.promise : withDay(day, days.get(day) ?? null));
+      const disk = await bindDisk(files);
+      const carrying = carryDaysBack(2);
+      if (unavailable !== "receiver title shared") {
+        await vi.waitFor(() => expect(pageByName(skipped.name)?.id).toBe(skipped.id));
+      }
+      if (unavailable === "source title replaced") {
+        expect(ensurePageLoaded({ ...page(skipped.name, [block("TODO leave this too")]), id: "journals/other-prior.md" })).toBeNull();
+      }
+      if (unavailable === "source evicted") {
+        for (let i = 0; i < 80; i++) expect(ensurePageLoaded(page(`Other ${i}`, [], "page"))).toBeNull();
+        expect(pageByName(skipped.name)).toBeUndefined();
+      }
+      readIndependent.resolve(withDay(shiftJournalDay(today, -2), independent));
+      await carrying;
+
+      const saved = (file: PageRead) => disk.files.get(file.id)?.blocks.map(item => item.raw);
+      expect(saved(receiver)).toEqual(["today note", "TODO move this"]);
+      expect(saved(skipped)).toEqual(["TODO keep here"]);
+      expect(saved(independent)).toEqual([]);
+      expect(toasts().map(toast => toast.message)).toContain(renderEnglish(msg("carry-result", { count: 1 })));
+    },
+  );
 
   it("carryPrevDay selects the latest content day before today", async () => {
     const today = title(0), recent = title(2), old = title(5);

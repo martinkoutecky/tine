@@ -101,8 +101,10 @@ Recovery never acknowledges an item on content equality:
   first read failed, it records the first available destination on retry.
   Once the destination is recorded, it appends to the same concrete path
   or the same still-vacant proposal. A changed answer keeps the item pending.
-  A legacy record can resume once its label identifies a day and
-  its recorded arming revision, if any, agrees.
+  A legacy label uses the named resolver's filename-first interpretation.
+  The share resumes when the name resolves to one existing file, the day
+  owner selects that same file, and the recorded arming revision, if any,
+  agrees. Pending legacy records keep their label until these checks pass.
 - within one process, the block ids from the item's append identify its
   pending flush. A successful flush authorizes writing the marker and
   acknowledging the item without another append.
