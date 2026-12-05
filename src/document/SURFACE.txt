@@ -50,7 +50,6 @@ canIndentBlock  # why: the swipe indent cue asks the kernel indent verb instead 
 captureEmptyPage  # why: the tine://capture route admits today's journal exactly as the capture append does (ADR 0073); batchNativeIntegrations
 captureScratchPage
 captureToPage
-carryTodayPage
 carryUnfinished
 childIds
 collapseEpochOf  # why: query bulk-fold requests reject stale source collapse generations (GH #792); batch21c
@@ -128,6 +127,7 @@ liveDtoBlock  # why: an embed row and the fold commands share one source identit
 loadFeed
 loadGuidePages
 loadRoutedPage  # why: route can be first graph load; arm saves without enabling capture scratch persistence; batch06d
+loadedJournalDestinations  # why: carry holds warm journal files without a body read or access to the working-set container; batch-crate-names-R2d4
 loadedPage
 loadedPageByPath  # why: day routes find their held file without looking up its title; batch-crate-names-R2d1
 mainPages

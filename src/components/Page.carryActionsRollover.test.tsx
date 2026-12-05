@@ -1,7 +1,7 @@
 import { afterEach, expect, it } from "vitest";
 import { render } from "solid-js/web";
 import { resetStore, type FeedPage } from "../document";
-import { journalTitle, localDayKey, setCurrentDayKeyForTest } from "../journal";
+import { currentDayKey, journalTitle, localDayKey, setCurrentDayKeyForTest } from "../journal";
 import { CarryActions } from "./Page";
 
 afterEach(() => {
@@ -12,8 +12,7 @@ afterEach(() => {
 
 it("swaps a mounted journal's carry buttons when the local day changes", () => {
   const name = journalTitle(new Date());
-  const day = localDayKey();
-  setCurrentDayKeyForTest(day);
+  const day = currentDayKey();
   const page: FeedPage = { name, day, kind: "journal", title: name, preBlock: null, roots: [], format: "md", readOnly: false, guide: false };
   const host = document.createElement("div");
   document.body.append(host);

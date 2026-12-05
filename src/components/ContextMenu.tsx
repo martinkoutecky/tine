@@ -25,7 +25,8 @@ import { backend } from "../backend";
 import { loadedPageByPath, setPageProperty } from "../document";
 import { carryDay } from "../carry";
 import { sharesPageName } from "../conflictQueue";
-import { journalTitle, appNow } from "../journal";
+import { currentDayKey } from "../journal";
+import { loadedDayDestination } from "../dayDestination";
 import { BLOCK_COLOR_NAMES, BLOCK_COLOR_SWATCH } from "../blockColors";
 import { blockSubtreeMarkdown, deleteBlock, withUndoUnit, setBlockProperty, toggleBlockProperty, toggleOwnNumberedList, blockProperty, blockWritable, setCollapsedTrees, flushPage, deletePage, restoreTodayJournalInFeed, reportPageLoadRefusal, blockPageReadOnly, pageByName, buildClipboardPayload, insertOutlineBefore, blockExternalId, node as docNode } from "../document";
 import { deleteSelection, headingTargets, selectionClaim, selectionMarkdown, setSelectionHeading, selectedIds, cellSel, cellOwner } from "../actions";
@@ -798,6 +799,7 @@ function PageMenu(props: {
   const openedPage = livePage();
   const slot = openedPage?.name ?? name;
   const openedInstance = pageInstanceGeneration(slot);
+  const carrySource = openedPage && loadedDayDestination(openedPage);
   const openedPath = openedPage?.id;
   const named = createNamedResolution(() => path ? undefined : target);
   const namedPath = () => {
@@ -951,8 +953,8 @@ function PageMenu(props: {
     ...(fileActions && touchPrimary() ? [{ id: "find-in-page", label: msg("context-menu-ui-find-in-page"), run: () => openInPageFind() }] : []),
     ...(!readOnly() ? [{ id: "page-properties", label: msg("context-menu-ui-page-properties"), run: () => openPageProps(slot, x, y) }] : []),
     // Carry a past day's unfinished tasks to today (journal days only, not today).
-    ...(!readOnly() && pageKind === "journal" && name !== journalTitle(appNow())
-      ? [{ id: "carry-unfinished", label: msg("context-menu-ui-carry-unfinished-tasks-today"), run: () => void carryDay(name) }]
+    ...(!readOnly() && pageKind === "journal" && carrySource && carrySource.day !== currentDayKey()
+      ? [{ id: "carry-unfinished", label: msg("context-menu-ui-carry-unfinished-tasks-today"), run: () => void carryDay(carrySource) }]
       : []),
   ];
   return (

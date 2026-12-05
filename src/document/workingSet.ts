@@ -354,6 +354,17 @@ export function journalWorkingPage(page: PageRead, target: DayDestination): Work
   };
 }
 
+/** Hold the uniquely loaded file for each journal day in one pass over the
+ * working set. Ask the day owner for cold days and days with several files. */
+export function loadedJournalDestinations(): ReadonlyMap<number, DayDestination | undefined> {
+  const days = new Map<number, DayDestination | undefined>();
+  for (const page of doc.pages) {
+    const target = loadedDayDestination(page);
+    if (target && !target.proposed) days.set(target.day, days.has(target.day) ? undefined : target);
+  }
+  return days;
+}
+
 /** Admit the exact read or proposal selected for a day, through the same
  * working set and host as other edits. An unreadable day rejects the read. */
 export async function admitJournalDay(day: number, owner: Owner, after: string): Promise<AdmittedJournalDay | null> {
@@ -376,7 +387,7 @@ export function admitSelectedJournalDay({ page, target }: NonNullable<ReturnType
 }
 
 /** Load the file `name` resolves to as the page holding `name`, for a write
- * that must land in that file (capture, carry). One page read. The slot takes
+ * that must land in that file. One page read. The slot takes
  * that file (or `absent` when the page has no file yet) through
  * `ensurePageLoaded`, so another file holding the name is replaced when it has
  * no uncommitted input and refused (`"unsaved-work"`) when it has: the write
