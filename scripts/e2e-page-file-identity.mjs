@@ -226,6 +226,7 @@ async function exerciseNameIdentity() {
     assert.ok(fs.existsSync(canonicalFile), "Delete removed the resolver's pages/Foo.md");
     assert.deepEqual([canonicalFile, twinFile].map(file => fs.readFileSync(file, "utf8")), originals);
   });
+  await browser.execute(() => document.querySelector(".ctx-overlay")?.click());
   await check("new page keeps its body on first save", async () => {
     await openPageByName(browser, "Name Links");
     await openPageByLink(browser, "Missing");
