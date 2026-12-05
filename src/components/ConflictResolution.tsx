@@ -28,7 +28,6 @@ import { bindingOwner, graphOwner, readOwned, writeOwned, type Owned } from "../
 import { pushToast } from "../toasts";
 import { conflictQueue, journalConflicts, refreshJournalConflicts, refreshSyncConflicts, settleArtifactConflict } from "../ui";
 import { open } from "../navigation";
-import { journalConflictDestination } from "../dayDestination";
 import { ConflictFileRow } from "./JournalConflictFileRow";
 import { applyLiveResolution, conflictReason, flushPage, isConflicted, isDirty, isSaving, liveConflictDraft, node } from "../document";
 import { editingId } from "../editorController";
@@ -483,10 +482,7 @@ export function PageConflictResolution(props: { conflict: ConflictObject }): JSX
             <ConflictFileRow
               file={file}
               parentLayerId="page-conflict"
-              onOpen={() => {
-                const day = dayConflict();
-                if (day) open(journalConflictDestination(day, file));
-              }}
+              onOpen={() => open({ name: conflict().page_name, pageKind: "journal", path: file.path })}
               onRename={(name) => void reconcileFile(() => writeOwned(bindingOwner(() => mounted), backend().renameFileToPage(file.path, name, "rename-page")), msg("conflict-resolution-file-renamed", { old: file.name, name }))}
               onTrash={() => void trashDayFile(file.name)}
             />

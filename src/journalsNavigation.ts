@@ -5,7 +5,7 @@ import { admitRead, journalWorkingPage, loadRoutedPage, pageLoadRefusalMessage, 
 import { bindingOwner, latestOwner, ownedWhen, readOwned, type Owner } from "./owned";
 import { reportUiFailure } from "./uiFailure";
 import { t } from "./i18n";
-import { journalFeedDestination, selectedJournalDay, type DayDestination } from "./dayDestination";
+import { journalFeedDestination, reselectDay, selectedJournalDay, type DayDestination } from "./dayDestination";
 
 /** Select and admit a day's file or proposal with one owned body read. */
 export function admitJournalNavigation(day: number, owner: Owner, forWrite = false) {
@@ -36,18 +36,19 @@ export async function openJournalDay(day: number, where: Where = "here", router 
   }
 }
 
-/** Reopen the held path. A proposal is admitted only for its original day/path. */
+/** Reselect a stored day, or read the held address of a live destination. */
 export async function readJournalTarget(target: DayDestination, owner: Owner) {
   const request = ownedWhen(owner);
-  if (!target.proposed) {
+  if (!target[reselectDay] && !target.proposed) {
     const result = await readOwned(request, backend().getPageByPath(target.path));
     const page = result.kind === "current" ? result.value : null;
     const observed = page?.day === target.day ? journalFeedDestination(page) : undefined;
-    return page && observed ? journalWorkingPage(page, observed) : null;
+    return page && observed ? { page: journalWorkingPage(page, observed), target: observed } : null;
   }
   const result = await readOwned(request, backend().journalDay(target.day));
   const current = result.kind === "current" ? selectedJournalDay(result.value) : null;
-  return current?.target.path === target.path ? journalWorkingPage(current.page, current.target) : null;
+  if (!current || (!target[reselectDay] && current.target.path !== target.path)) return null;
+  return { page: journalWorkingPage(current.page, current.target), target: current.target };
 }
 
 /** Park today's journal in the right sidebar: OG's `:sidebar/open-today-page`

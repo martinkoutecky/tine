@@ -6,7 +6,7 @@ import { BlockList } from "./BlockList";
 import { CommentSurface } from "./CommentSurface";
 import { resizeSidebar, commitSidebarWidth, setLeftSidebarReserve } from "../sidebarSizing";
 import { For, Match, Show, Switch, createEffect, createMemo, createSignal, createUniqueId, onCleanup, untrack, type JSX } from "solid-js";
-import { rightSidebar, rightSidebarOpen, toggleRightSidebar, closeRightSidebarItem, closeOtherRightSidebarItems, collapseOtherRightSidebarItems, moveRightSidebarItem, closeAllRightSidebarItems, setRightSidebarItemCollapsed, setAllRightSidebarItemsCollapsed, rightSidebarWidth, sidebarOpen, sidebarWidth, sidebarItemKey, adoptResolvedPageName, registerRightSidebarClosePreparation, replaceSidebarBlock, type SidebarBlock, type SidebarItem, type SidebarQuery } from "../ui";
+import { rightSidebar, rightSidebarOpen, toggleRightSidebar, closeRightSidebarItem, closeOtherRightSidebarItems, collapseOtherRightSidebarItems, moveRightSidebarItem, closeAllRightSidebarItems, setRightSidebar, setRightSidebarItemCollapsed, setAllRightSidebarItemsCollapsed, rightSidebarWidth, sidebarOpen, sidebarWidth, sidebarItemKey, adoptResolvedPageName, registerRightSidebarClosePreparation, replaceSidebarBlock, type SidebarBlock, type SidebarItem, type SidebarQuery } from "../ui";
 import { replaceSidebarItem } from "../sidebarReplace";
 import { beginRowReorderDrag, rowReorderClickSuppressed, type RowDropTarget } from "./rowReorder";
 import "../styles/rightSidebarReorder.css";
@@ -26,6 +26,7 @@ import { backend } from "../backend";
 import { admitRead, ensurePageLoaded, pageByName, pageAliasNames, pageLoadRefusalMessage, resolveBlockRef, settleBlockRef, whenPageReplaceable, formatForBlock, blockRef, blockPositionRef, node as docNode } from "../document";
 import { loadedPageByPath } from "../document";
 import { readJournalTarget } from "../journalsNavigation";
+import { reselectDay, type DayDestination } from "../dayDestination";
 import type { PageTarget } from "../routeTypes";
 import { obsoleteJournalName, pageForMissingTarget } from "./pageLoadRecovery";
 import { Block, OutlineScopeContext, SurfaceContext } from "./Block";
@@ -244,18 +245,16 @@ export function RightSidebar(): JSX.Element {
 // has unsaved work says so and re-runs once that page is replaceable, instead
 // of leaving an empty body observing nothing (GH #254 family, master 7bd793bd0).
 function useEnsurePage(
-  name: () => string,
-  kind: () => "journal" | "page",
-  path: () => string | undefined,
+  target: () => PageTarget,
   enabled: () => boolean,
   followInventory = false,
-  journalTarget?: () => PageTarget,
+  adoptDay?: (target: DayDestination) => void,
 ) {
   const uid = createUniqueId();
   const [loadError, setLoadError] = createSignal<string | null>(null);
   const [retry, setRetry] = createSignal(0);
-  const target = (): PageTarget => journalTarget?.() ?? { name: name(), pageKind: kind(), path: path() };
   const loadedFor = (selection: PageTarget) => {
+    if (selection.day !== undefined && selection[reselectDay]) return undefined;
     const exact = selection.path ? loadedPageByPath(selection.path) : undefined;
     return selection.day !== undefined || exact?.day !== undefined ? exact : pageByName(selection.name);
   };
@@ -288,23 +287,28 @@ function useEnsurePage(
       let stopWaiting: (() => void) | undefined;
       onCleanup(() => { active = false; stopWaiting?.(); });
       const owner = graphOwner(() => active && epoch === graphEpoch());
-      void admitRead(owner, async () => selection.day !== undefined ? readJournalTarget(selection, owner)
-        : p ? backend().getPageByPath(p) : backend().getPage(n, k), dto => [n, ...(dto ? [dto.name] : [])], (dto) => {
+      void admitRead(owner, async () => selection.day !== undefined ? readJournalTarget(selection, owner) : {
+        page: await (p ? backend().getPageByPath(p) : backend().getPage(n, k)),
+        target: undefined,
+      }, answer => [n, ...(answer?.page ? [answer.page.name] : [])], answer => {
           // Drop a load that resolved after a graph switch — otherwise it would
           // insert an old-graph page into the new graph's working set.
           if (!active || epoch !== graphEpoch()) return;
-          if (selection.day !== undefined && !dto) {
+          if (!answer) {
             setLoadError(t("journal-selection-unavailable"));
             return;
           }
-          const pageDto = dto ?? pageForMissingTarget(selection);
+          const pageDto = answer.page ?? pageForMissingTarget(selection);
           if (pageDto) {
             // Alias-map warmup usually canonicalizes before the item is created.
             // A restored/early mixed-case item can race it; adopt the backend's
             // canonical page name before the exact-keyed store renders the body.
             if (!p && k === "page" && pageDto.name !== n) adoptResolvedPageName(n, pageDto.name);
             const refusal = ensurePageLoaded(pageDto);
-            if (!refusal) return;
+            if (!refusal) {
+              if (answer.target && selection.day !== undefined && selection[reselectDay]) adoptDay?.(answer.target);
+              return;
+            }
             setLoadError(pageLoadRefusalMessage(refusal));
             stopWaiting = whenPageReplaceable(refusal.page, `sidebar:${uid}`, () => setRetry((count) => count + 1));
           }
@@ -444,12 +448,11 @@ function PageItem(props: {
     return address;
   });
   const { page, loadError } = useEnsurePage(
-    () => props.item.name,
-    () => props.item.pageKind,
-    () => props.item.path,
+    target,
     () => !props.collapsed,
     true,
-    target,
+    destination => setRightSidebar(rightSidebar().map(item =>
+      item === props.item ? { kind: "page", ...destination, collapsed: item.collapsed } : item)),
   );
   const bodyId = `rs-item-body-${createUniqueId()}`;
   return (
@@ -510,9 +513,7 @@ function BlockItem(props: {
   row: Row;
 }): JSX.Element {
   const { page, loadError } = useEnsurePage(
-    () => props.item.page,
-    () => props.item.pageKind,
-    () => props.item.path,
+    () => ({ name: props.item.page, pageKind: props.item.pageKind, path: props.item.path }),
     () => !props.collapsed,
   );
   // Resolve the durable sidebar identity back to the current live store node so

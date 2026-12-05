@@ -678,7 +678,7 @@ function sanitizeRecent(value: unknown): RecentItem[] {
     if (item.path) {
       const destination = restoredDayDestination(item.name, item.kind, item.path, item.day, item.proposed);
       if (destination) return [storedRecent(destination)];
-      if (item.kind === "page") return [{ name: item.name, kind: item.kind, path: item.path }];
+      return [{ name: item.name, kind: item.kind, path: item.path }];
     }
     return [{ name: item.name, kind: item.kind }];
   }).slice(0, 20);

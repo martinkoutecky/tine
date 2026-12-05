@@ -107,7 +107,7 @@ describe("a duplicate journal day resolves at the page (master 9dc54e4a7)", () =
     try {
       await vi.waitFor(() => expect(host.querySelector(`[data-journal-conflict="${alternate}"]`)).not.toBeNull());
       button(host.querySelector(`[data-journal-conflict="${alternate}"]`)!, "Open").click();
-      expect(currentRouter().route()).toMatchObject({ name: title, day: 20261109, path: alternate });
+      expect(currentRouter().route()).toEqual({ kind: "page", name: title, pageKind: "journal", path: alternate });
     } finally { dispose(); }
   });
   it("names both files as the sides and offers row choices: Merge is implicit", async () => {

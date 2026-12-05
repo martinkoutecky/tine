@@ -1,4 +1,4 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../backend";
 import { flushPage, resetStore } from "../document";
@@ -126,12 +126,7 @@ it.each(["Recent", "Quick Switcher"])("reopens a vacant calendar day from %s bef
         setRecentPages([]);
         restore(saved);
       }
-      if (source === "Quick Switcher") openSwitcher();
-      const selector = source === "Recent" ? "#sidebar-recent-list .nav-page" : ".switcher-row";
-      const row = [...root.querySelectorAll<HTMLElement>(selector)].find(el => el.textContent?.includes(name));
-      expect(row).toBeDefined();
-      if (source === "Recent") row!.click();
-      else row!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0 }));
+      reopenRecent(root, source, name);
       await assertEditable();
     }
   } finally { dispose(); }
@@ -143,7 +138,7 @@ it("reopens a legacy journal Recent entry by its written name", async () => {
   const read = vi.spyOn(backend(), "getPage").mockResolvedValue(null);
   restore({
     layout: savedPane("main", other),
-    recentPages: [{ name, kind: "journal", path: "journals/previous-proposal.md" }],
+    recentPages: [{ name, kind: "journal" }],
   });
   const root = document.body.appendChild(document.createElement("div"));
   const dispose = render(() => <><Sidebar /><PageView /></>, root);
@@ -153,6 +148,125 @@ it("reopens a legacy journal Recent entry by its written name", async () => {
     expect(paneRouter("main").route()).toMatchObject({ name, pageKind: "journal" });
     expect(paneRouter("main").route()).not.toHaveProperty("path");
   } finally { dispose(); }
+});
+
+function reopenRecent(root: HTMLElement, source: string, name: string) {
+  if (source === "Quick Switcher") openSwitcher();
+  const selector = source === "Recent" ? "#sidebar-recent-list .nav-page" : ".switcher-row";
+  const row = [...root.querySelectorAll<HTMLElement>(selector)].find(el => el.textContent?.includes(name));
+  expect(row).toBeDefined();
+  if (source === "Recent") row!.click();
+  else row!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0 }));
+}
+
+it.each(["Recent", "Quick Switcher"])("keeps a legacy duplicate-day file pinned in %s", async source => {
+  const keeper = "journals/2026_11_12.md";
+  const stray = "pages/2026-11-12.md";
+  const graph = mockBackend({ files: {
+    [keeper]: "- Canonical journal body\n",
+    [stray]: "- Pinned duplicate body\n",
+  } });
+  const loaded = await graph.loadGraph("");
+  if (loaded.kind !== "loaded") throw new Error("Expected a loaded graph");
+  applyConfigDerivedState(loaded.meta, null);
+  const day = 20261112;
+  const name = journalTitle(localDateFromDayKey(day));
+  expect(await graph.journalDay(day)).toMatchObject({ page: { id: keeper, name } });
+  expect(await graph.getPageByPath(stray)).toMatchObject({ id: stray, name });
+  const exact = vi.spyOn(backend(), "getPageByPath").mockImplementation(graph.getPageByPath);
+  vi.spyOn(backend(), "getPage").mockImplementation(graph.getPage);
+  const select = vi.spyOn(backend(), "journalDay").mockImplementation(graph.journalDay);
+  restore({
+    layout: savedPane("main", { kind: "page", name: "Elsewhere", pageKind: "page" }),
+    recentPages: [{ name, kind: "journal", path: stray }],
+  });
+  const root = document.body.appendChild(document.createElement("div"));
+  const dispose = render(() => <><Sidebar /><QuickSwitcher /><main><PageView /></main></>, root);
+  try {
+    reopenRecent(root, source, name);
+    await vi.waitFor(() => expect(root.querySelector("main")?.textContent).toContain("Pinned duplicate body"));
+    expect(paneRouter("main").route()).toMatchObject({ name, path: stray });
+    expect(exact).toHaveBeenCalledWith(stray, expect.any(Function));
+    expect(select).not.toHaveBeenCalled();
+  } finally { dispose(); }
+});
+
+describe("reopen_by_stored_path", () => {
+  const surfaces = ["Recent", "Quick Switcher", "tab", "sidebar"] as const;
+  const cases: { change: string; before: Record<string, string>; after: Record<string, string>; body?: string }[] = [
+    { change: "alternate delivery", before: {}, after: { "journals/2026-11-12.md": "- Delivered under an alternate name\n" }, body: "Delivered under an alternate name" },
+    { change: "filename format", before: {}, after: { "logseq/config.edn": '{:journal/file-name-format "yyyy-MM-dd"}' } },
+    { change: "replacement file", before: { "journals/2026_11_12.md": "- Previous file\n" }, after: { "journals/2026-11-12.md": "- Replacement file\n" }, body: "Replacement file" },
+  ];
+  for (const { change, before, after, body } of cases) {
+    it.each(surfaces)("follows the current day after " + change + " from %s", async source => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date(2026, 10, 9, 12));
+      resyncCurrentDayForTest();
+      const day = 20261112;
+      const initial = mockBackend({ files: before });
+      const current = mockBackend({ files: after });
+      const firstGraph = await initial.loadGraph("");
+      const nextGraph = await current.loadGraph("");
+      if (firstGraph.kind !== "loaded" || nextGraph.kind !== "loaded") throw new Error("Expected two loaded graphs");
+      applyConfigDerivedState(firstGraph.meta, null);
+      const initialAnswer = await initial.journalDay(day);
+      const currentAnswer = await current.journalDay(day);
+      expect(initialAnswer.page?.id).toBe("journals/2026_11_12.md");
+      expect(currentAnswer.page?.id).toBe("journals/2026-11-12.md");
+      const select = vi.spyOn(backend(), "journalDay").mockImplementation(initial.journalDay);
+      const named = vi.spyOn(backend(), "getPage").mockResolvedValue(null);
+      const exact = vi.spyOn(backend(), "getPageByPath").mockImplementation(initial.getPageByPath);
+      vi.spyOn(backend(), "journalContentDays").mockResolvedValue([]);
+
+      const other = { kind: "page", name: "Elsewhere", pageKind: "page" } as const;
+      const router = paneRouter("main");
+      const name = journalTitle(localDateFromDayKey(day));
+      restore({ layout: savedPane("main", other) });
+      const root = document.body.appendChild(document.createElement("div"));
+      const mount = () => render(() => <><CalendarJump /><Sidebar /><QuickSwitcher /><main><PageView /></main><RightSidebar /></>, root);
+      let dispose = mount();
+      const visibleDay = () => root.querySelector(source === "sidebar" ? ".rs-item-body" : `main [data-page-name="${name}"]`);
+      try {
+        root.querySelector<HTMLButtonElement>('button[title="Go to date"]')!.click();
+        const cell = [...root.querySelectorAll<HTMLButtonElement>(".dp-cell")]
+          .find(button => button.textContent?.trim() === "12")!;
+        cell.dispatchEvent(new MouseEvent("click", { bubbles: true, shiftKey: source === "sidebar" }));
+        await vi.waitFor(() => expect(visibleDay()?.querySelector(".page-trailing-block-target")).toBeTruthy());
+        if (source === "Recent" || source === "Quick Switcher") router.openPageTarget(other, { inPlace: true });
+        const saved = buildPersistedSession();
+        dispose();
+        // A live launcher can have an old admitted page in the working set.
+        // The restored tab and card also exercise a cold load.
+        if (source === "tab" || source === "sidebar") resetStore();
+        applyConfigDerivedState(nextGraph.meta, null);
+        restore(saved);
+        select.mockClear().mockImplementation(current.journalDay);
+        named.mockClear();
+        exact.mockClear().mockImplementation(current.getPageByPath);
+        dispose = mount();
+        if (source === "Recent" || source === "Quick Switcher") reopenRecent(root, source, name);
+        const path = currentAnswer.page!.id;
+        const proposed = currentAnswer.journal.proposed;
+        await vi.waitFor(() => {
+          expect(source === "sidebar" ? rightSidebar()[0] : router.route()).toMatchObject({ day, path, proposed });
+          expect(visibleDay()?.querySelector(".page-trailing-block-target")).toBeTruthy();
+          if (body) expect(visibleDay()?.textContent).toContain(body);
+        });
+        if (source === "sidebar") {
+          root.querySelector<HTMLButtonElement>(".rs-item .rs-actions-button")!.click();
+          document.querySelector<HTMLButtonElement>('[data-right-sidebar-item-action="open-as-page"]')!.click();
+          await vi.waitFor(() => {
+            expect(router.route()).toMatchObject({ day, path, proposed });
+            expect(root.querySelector("main .page-trailing-block-target")).toBeTruthy();
+          });
+        }
+        expect(select.mock.calls).toEqual([[day]]);
+        expect(exact).not.toHaveBeenCalled();
+        expect(named.mock.calls.some(([target]) => target === name)).toBe(false);
+      } finally { dispose(); }
+    });
+  }
 });
 
 const fixtures = [

@@ -10,7 +10,7 @@ export interface NamedPageTarget {
   proposed?: never;
 }
 
-/** A written or exact-file request, or a selected journal with its ordinal and proposal state. */
+/** A written or exact-file request, or a target opened by day with its ordinal and proposal state. */
 export type PageTarget = NamedPageTarget | DayDestination;
 
 /** A named rename can guard a file while its initiating route remains pathless. */

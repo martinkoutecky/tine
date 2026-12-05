@@ -1,4 +1,4 @@
-import { loadedDayDestination } from "../dayDestination";
+import { loadedDayDestination, reselectDay } from "../dayDestination";
 import { t as translate } from "../i18n";
 import { revealOutlineBlock } from "../outlineViewport";
 import { revealCommentMarginFor } from "../commentMargin";
@@ -120,7 +120,7 @@ export interface PaneRouter {
   closePdf(): Promise<boolean>;
   updateActiveQuery(patch: QueryRoutePatch): void;
   settleActiveBlock(): void;
-  replaceActiveRoute(route: Route): void;
+  replaceActiveRoute(route: Route, preserveScroll?: boolean): void;
   resetTabsToJournals(): void;
   /** Zoom the active tab out to its whole page (a no-op off a page). */
   zoomOut(): void;
@@ -207,6 +207,7 @@ export function sameRoute(a: Route, b: Route): boolean {
   return (
     a.name === bb.name && a.pageKind === bb.pageKind && a.block === bb.block && a.path === bb.path
     && a.day === bb.day && a.proposed === bb.proposed
+    && (a.day !== undefined && a[reselectDay]) === (bb.day !== undefined && bb[reselectDay])
   );
 }
 
@@ -561,10 +562,7 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
         if (r.kind === "page" && r.day !== undefined && !sameRoute(held, r)) {
           const history = [...existing.history];
           history[existing.pos] = r;
-          const scroll = scrollByRoute.get(held);
-          if (scroll !== undefined) scrollByRoute.set(r, scroll);
-          const anchor = anchorByRoute.get(held);
-          if (anchor) anchorByRoute.set(r, anchor);
+          copyRouteScroll(held, r);
           setTabs(tabs().map(tab => tab === existing ? { ...tab, history } : tab));
           if (existing.id === active.id) {
             activateCurrentRoute();
@@ -633,8 +631,16 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
     return true;
   }
 
-  function replaceActiveRoute(nextRoute: Route) {
+  function copyRouteScroll(from: Route, to: Route) {
+    const scroll = scrollByRoute.get(from);
+    if (scroll !== undefined) scrollByRoute.set(to, scroll);
+    const anchor = anchorByRoute.get(from);
+    if (anchor) anchorByRoute.set(to, anchor);
+  }
+
+  function replaceActiveRoute(nextRoute: Route, preserveScroll = false) {
     rememberScroll();
+    if (preserveScroll) copyRouteScroll(route(), nextRoute);
     setTabs(tabs().map((tab) => {
       if (tab.id !== activeId()) return tab;
       const history = [...tab.history];

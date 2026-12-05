@@ -1,10 +1,14 @@
-import type { JournalConflict, JournalDayAnswer, JournalFile, PageKind, PageRead } from "./types";
+import type { JournalDayAnswer, PageKind, PageRead } from "./types";
 
 declare const selectedDay: unique symbol;
+/** A saved day must be selected afresh before its address can be used. */
+export const reselectDay = Symbol("reselectDay");
 
-/** A journal route holds the owner's exact file or creation proposal. */
+/** A target opened by day holds the ordinal and the owner's file or proposal.
+ * On restore, the stored path is a hint until the day has been selected again. */
 export type DayDestination = {
   readonly [selectedDay]: true;
+  readonly [reselectDay]?: true;
   readonly name: string;
   readonly pageKind: PageKind;
   readonly path: string;
@@ -40,13 +44,8 @@ export function loadedDayDestination(page: { name: string; kind: PageKind; day?:
   return destination(page.name, page.kind, path, page.day, page.id === undefined);
 }
 
-/** Restore a serialized day address. A route read revalidates the address before editing. */
+/** Restore a serialized day address for reselection. */
 export function restoredDayDestination(name: string, kind: PageKind, path: string, day: unknown, proposed: unknown): DayDestination | undefined {
   if (typeof day !== "number" || !Number.isSafeInteger(day) || typeof proposed !== "boolean") return undefined;
-  return destination(name, kind, path, day, proposed);
-}
-
-/** Use the specific file picked from a duplicate-day listing. */
-export function journalConflictDestination(conflict: JournalConflict, file: JournalFile): DayDestination {
-  return destination(conflict.title, "journal", file.path, conflict.day, false);
+  return { ...destination(name, kind, path, day, proposed), [reselectDay]: true };
 }

@@ -63,7 +63,6 @@ import { detectMediaEditorCommand, mediaEditorCommand, setMediaEditorCommand } f
 import { formatAssetName } from "../media";
 import { open } from "../navigation";
 import { openJournalDay } from "../journalsNavigation";
-import { journalConflictDestination } from "../dayDestination";
 import { commandDefaults } from "../keybindings";
 import { eventToBindingString, setKeybindingsSuspended } from "../actions";
 import { bindingAlternatives, shortcutValue } from "../shortcutBindings";
@@ -1296,7 +1295,7 @@ function JournalConflictsPanel(): JSX.Element {
                   <ConflictFileRow
                     file={f}
                     onOpen={() => {
-                      open(journalConflictDestination(c, f));
+                      open({ name: c.title, pageKind: "journal", path: f.path });
                       closeSettings();
                     }}
                     onMerge={!f.canonical && canonical ? () => void reconcile(

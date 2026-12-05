@@ -36,6 +36,7 @@ import { pushToast } from "../toasts";
 import { focusPageTrailing } from "./pageTrailing";
 import { ensureJournalTemplateForDay, renameOrMergePage, renameOutcomeMessage, switchGraph } from "../graph";
 import { readJournalTarget } from "../journalsNavigation";
+import { reselectDay } from "../dayDestination";
 import { Block, OutlineScopeContext } from "./Block";
 import { TaggedPages } from "./TaggedPages";
 import { AliasGroupHeader } from "./AliasGroup";
@@ -534,15 +535,17 @@ export function PageView(): JSX.Element {
             throw feedError ?? new Error("Journal feed read failed.");
           }
         } else if (r.day !== undefined) {
-          const held = r.path ? loadedPageByPath(r.path) : undefined;
+          const held = r[reselectDay] ? undefined : loadedPageByPath(r.path);
           if (!pageTargetMatchesLoaded(r, held)) {
-            const result = await admitRead(routeOwner, () => readJournalTarget(r, routeOwner), dto => dto ? [dto.name] : [], dto => {
-              if (!dto) throw new Error(t("journal-selection-unavailable"));
-              const refusal = loadRoutedPage(toLoadablePage(dto, dto.name));
+            const result = await admitRead(routeOwner, () => readJournalTarget(r, routeOwner), answer => answer ? [answer.page.name] : [], answer => {
+              if (!answer) throw new Error(t("journal-selection-unavailable"));
+              const { page, target } = answer;
+              const refusal = loadRoutedPage(toLoadablePage(page, page.name));
               if (refusal) {
                 cancelRetry = whenPageReplaceable(refusal.page, retryKey, () => { if (owned()) setLoadRetry(v => v + 1); });
                 throw new Error(pageLoadRefusalMessage(refusal));
               }
+              if (r[reselectDay]) router.replaceActiveRoute({ kind: "page", ...target, block: r.block, blockPos: r.blockPos }, true);
             });
             if (result.kind === "stale") return;
           }
