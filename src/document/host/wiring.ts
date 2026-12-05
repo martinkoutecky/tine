@@ -539,7 +539,7 @@ async function settleTitleIdentity(name: string, path: string, dto: PageDto): Pr
     }
   }
   if (host() !== c || pageInstanceGeneration(name) !== generation || pageByName(name)?.id !== path) return;
-  if (effective && effective !== name && !rekeyPageIdentityByPath(path, effective, true)) {
+  if (effective && effective !== name && !rekeyPageIdentityByPath(path, effective, "own-save")) {
     pushToast(msg("document-wiring-saved-the-title-but-its-page-identity-could-not-be"), "error");
     return;
   }

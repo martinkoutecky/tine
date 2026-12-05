@@ -41,7 +41,7 @@ import { onAppReturn } from "./windowRealm";
 import { pushToast } from "./toasts";
 import { journalTitle, appNow, localDayKey } from "./journal";
 import { admitRead, admitSelectedJournalDay, appendToJournalDay, appendToSelectedJournalDay, flushPage, formatForPage, pageByName, trackAssetWrite } from "./document";
-import { loadedDayDestination, selectedJournalDay } from "./dayDestination";
+import { selectedJournalDay } from "./dayDestination";
 import { assetFileName, assetMarkdown } from "./media";
 import { asOutlineBlock, captureTime, shapeShare } from "./shareShape";
 import { type BlockTarget, open } from "./navigation";
@@ -195,10 +195,9 @@ async function ingestOne(inbox: NativeShareInbox, item: ShareInboxItem, owner: (
   if (!written.value) return "kept";
   entry.durable = true;
   const saved = pageByName(entry.day);
-  const receipt = saved?.id === entry.path ? loadedDayDestination(saved) : undefined;
   await acknowledge(inbox, item.id, armed);
-  return reveal && receipt && entry.ids.length
-    ? { ...receipt, block: entry.ids[0] }
+  return reveal && saved?.id === entry.path && entry.ids.length
+    ? { name: saved.name, pageKind: saved.kind, path: entry.path, block: entry.ids[0] }
     : "done";
 }
 

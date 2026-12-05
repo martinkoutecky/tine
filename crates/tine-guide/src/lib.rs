@@ -534,6 +534,8 @@ mod journal_guide_tests {
             "**Enter**",
             "**Escape**",
             "same caret",
+            "An open date follows the current journal file",
+            "A blank date uses the current filename format",
         ] {
             assert!(
                 calendar.contains(behavior),

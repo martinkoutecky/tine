@@ -1,7 +1,7 @@
 import { pageTargetMatchesLoaded } from "../navigation";
 import { For, Show, createEffect, createSignal, onCleanup, onMount, untrack, type JSX } from "solid-js";
 import { admitRead, feedNames, mainPages, pageByName, retireFeedPages, ensurePageLoaded, toLoadablePage, journalFeedTarget, reportPageLoadRefusal, isDirty, isSaving, isConflicted, type FeedPage } from "../document";
-import { readJournalTarget } from "../journalsNavigation";
+import { readJournalFeedBody } from "../journalsNavigation";
 import { topSelected } from "../actions";
 import { editingId } from "../editorController";
 import { graphOwner } from "../owned";
@@ -137,9 +137,8 @@ function JournalDay(props: { name: string; children: (page: FeedPage) => JSX.Ele
     inFlight = true; setFailed(false);
     try {
       const owner = graphOwner(() => live);
-      await admitRead(owner, () => readJournalTarget(target, owner), () => [props.name], answer => {
-        if (!answer) throw new Error("The selected journal file is no longer available.");
-        const { page } = answer;
+      await admitRead(owner, () => readJournalFeedBody(target, owner), () => [props.name], page => {
+        if (!page) throw new Error("The selected journal file is no longer available.");
         const anchor = captureReadingViewport(el.parentElement!);
         const refusal = ensurePageLoaded(toLoadablePage(page, page.name));
         anchor?.restore();

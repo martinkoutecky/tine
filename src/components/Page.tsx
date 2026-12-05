@@ -6,7 +6,7 @@ import { BlockList } from "./BlockList";
 import { t, msg } from "../i18n";
 import { reportUiFailure } from "../uiFailure";
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount, untrack, useContext, type JSX } from "solid-js";
-import { admitRead, mainPages, pageByName, loadFeed, appendFeed, toLoadablePage, loadRoutedPage, setFeedExtender, formatForBlock, pageAliasNames, readPageProperties, readPageProperty, setPageProperty, appendToTodayJournal, ensureEmptyBlock, insertEmptyChildBlock, promotePagePreamble, beginPageHeaderEdit, pageHeaderProperties, isBlockMoving, isDirty, isSaving, installPageIdentityNavigation, rekeyPageIdentityByPath, followPageIdentity, type FeedPage, node as docNode, feedNames, isLoaded, loadedPage, pinPageWhileDrafting, journalFeedTarget } from "../document";
+import { admitRead, mainPages, pageByName, loadFeed, appendFeed, toLoadablePage, loadRoutedPage, setFeedExtender, formatForBlock, pageAliasNames, readPageProperties, ensureEmptyBlock, insertEmptyChildBlock, promotePagePreamble, beginPageHeaderEdit, pageHeaderProperties, isBlockMoving, isDirty, isSaving, installPageIdentityNavigation, rekeyPageIdentityByPath, followPageIdentity, type FeedPage, node as docNode, feedNames, isLoaded, loadedPage, pinPageWhileDrafting, journalFeedTarget } from "../document";
 import {
   resolveRouteBlock, sameRoute, pageTargetFromRoute, pageTargetMatchesLoaded,
   type PaneRouter, rewritePageTargetAcrossPanes, current as currentRouter, linkAuxClick, linkMouseDown, open,
@@ -21,12 +21,12 @@ import { QuickShareAll } from "./QuickShareAll";
 import { graphEpoch, graphMeta } from "../graphSession";
 import { graphConfigUnreadable } from "../graphConfig";
 import { changed } from "../changeKeys";
-import { PageLoadError, createPinnedPathRecovery, pageForMissingTarget, refusedPageOpen, routeAdoptsRead, type PinnedPathRefusal } from "./pageLoadRecovery";
+import { PageLoadError, createPinnedPathRecovery, pageForMissingTarget, refusedPageOpen, routeAdoptsRead, unavailablePhysicalPage, type PinnedPathRefusal } from "./pageLoadRecovery";
 import { EXPORTS_MARKER, JOURNAL_SECTIONS_MARKER, hasMarker } from "../tineKeys";
 import { captureBinding, clearOnBindingInvalidated, graphScopedSignal } from "../binding";
-import { createTagTableAvailabilityResource, createTagTableResource } from "../tagTable";
+import { TagPageTable, TagTableToggle, tagTableEnabled } from "./TagPageTable";
 import { graphOwner, latestOwner, readOwned, type Owner } from "../owned";
-import { isConflicted, loadedPageByPath, pageReadOnly, pageLoadRefusalMessage, reportPageLoadRefusal, whenPageReplaceable, type PageLoadRefusal } from "../document";
+import { isConflicted, pageReadOnly, pageLoadRefusalMessage, reportPageLoadRefusal, whenPageReplaceable, type PageLoadRefusal } from "../document";
 import { ownSelectionSurface, paneSurface, bindOutlineSelection, createOutlineOwner, OutlineBlankOwner, registerOutlineBlankZone } from "../actions";
 import { carryDay, carryPrevDay, carryDaysBack } from "../carry";
 import { backend } from "../backend";
@@ -35,7 +35,7 @@ import { isPublishedExport } from "../publishedBackend";
 import { pushToast } from "../toasts";
 import { focusPageTrailing } from "./pageTrailing";
 import { ensureJournalTemplateForDay, renameOrMergePage, renameOutcomeMessage, switchGraph } from "../graph";
-import { readJournalTarget } from "../journalsNavigation";
+import { journalViewRevision, loadJournalNavigation, readJournalTarget } from "../journalsNavigation";
 import { loadedDayDestination, reselectDay } from "../dayDestination";
 import { Block, OutlineScopeContext } from "./Block";
 import { TaggedPages } from "./TaggedPages";
@@ -46,7 +46,6 @@ import { FailureBoundary } from "./FailureBoundary";
 import { PageOpeningRow } from "./PageOpeningRow";
 import { UnlinkedReferences } from "./UnlinkedReferences";
 import { JournalSectionsHeader, TodaySections } from "./TodaySections";
-import { SheetTable } from "./SheetTable";
 import { TodayTaskSummary } from "./TodayTaskSummary";
 import { selectedThemePresentation } from "../themeGallery";
 import { NamespaceCrumb, NamespaceHierarchy } from "./Namespace";
@@ -56,7 +55,6 @@ import { EmojiText } from "../render/emoji";
 import { currentDayKey, localDayKey, appNow } from "../journal";
 import { editingId, endEditForSurface, startEditing } from "../editorController";
 import type { JournalFeedPage, PageRead, PageReadSource } from "../types";
-import { tagRef } from "../tags";
 import { copyGuideIntoGraph, ensureGuidePagesLoaded, isGuidePageName } from "../guide";
 import { rendersAsPageHeader } from "../text";
 import { shouldOpenTextContextMenu } from "../contextMenuPolicy";
@@ -380,7 +378,6 @@ async function completeJournalFeed(owner: JournalsFeedOwner, generation: number,
 
 // OG's pre-block predicate lives in Rust alongside ordinary-block visibility.
 // Aliases retain their AliasGroupHeader; title/icon remain editable in Properties.
-const TAG_TABLE_PROP = "tine.tag-table";
 
 function paneContextFromContext() {
   const ctx = useContext(PaneContext);
@@ -452,6 +449,8 @@ export function PageView(): JSX.Element {
   // route — without this, route() would re-fire this loader, remount the feed via
   // setReady(false), and reset scroll to the top.
   const currentRoute = createMemo(() => router.route(), undefined, { equals: sameRoute });
+  const journalRevision = journalViewRevision(() => pageTargetFromRoute(currentRoute()));
+  let lastJournalRevision = journalRevision(), lastLoadEpoch = graphEpoch();
   ownSelectionSurface(paneSurface(pane.paneId), currentRoute);
   // A refused path-pinned route recovers when its exact file returns (GH #863).
   const pinnedPath = createPinnedPathRecovery(currentRoute, () => setLoadRetry(value => value + 1));
@@ -471,6 +470,10 @@ export function PageView(): JSX.Element {
     loadRetry();
     const r = currentRoute();
     const epoch = graphEpoch(); // reload when the open graph changes
+    const publicationRevision = journalRevision();
+    const refresh = publicationRevision !== lastJournalRevision || epoch !== lastLoadEpoch;
+    lastJournalRevision = publicationRevision;
+    lastLoadEpoch = epoch;
     const tabId = router.activeId();
     const revision = router.routeIntentRevision();
     let pathRefusal: PinnedPathRefusal | undefined; let requestLive = true;
@@ -535,17 +538,19 @@ export function PageView(): JSX.Element {
             throw feedError ?? new Error("Journal feed read failed.");
           }
         } else if (r.day !== undefined) {
-          const held = r[reselectDay] ? undefined : loadedPageByPath(r.path);
-          if (!pageTargetMatchesLoaded(r, held)) {
-            const result = await admitRead(routeOwner, () => readJournalTarget(r, routeOwner), answer => answer ? [answer.page.name] : [], answer => {
+          if (refresh || r[reselectDay] || !untrack(() => pageTargetMatchesLoaded(r, pageByName(r.name)))) {
+            const result = await admitRead(routeOwner, () => readJournalTarget(r, routeOwner), answer => [r.name, ...(answer ? [answer.page.name] : [])], answer => {
               if (!answer) throw new Error(t("journal-selection-unavailable"));
               const { page, target } = answer;
-              const refusal = loadRoutedPage(toLoadablePage(page, page.name));
+              const refusal = loadJournalNavigation(page);
               if (refusal) {
-                cancelRetry = whenPageReplaceable(refusal.page, retryKey, () => { if (owned()) setLoadRetry(v => v + 1); });
+                cancelRetry = whenPageReplaceable(refusal.page, retryKey, () => {
+                  if (owned()) { lastJournalRevision = -1; setLoadRetry(v => v + 1); }
+                });
                 throw new Error(pageLoadRefusalMessage(refusal));
               }
-              if (r[reselectDay]) router.replaceActiveRoute({ kind: "page", ...target }, true);
+              const updated = { kind: "page" as const, ...target };
+              if (!sameRoute(r, updated)) router.replaceActiveRoute(updated, true);
             });
             if (result.kind === "stale") return;
           }
@@ -578,7 +583,7 @@ export function PageView(): JSX.Element {
             }
             if (dto?.id && dto.kind === r.pageKind && dto.name !== r.name
                 && dto.id === r.path) {
-              if (!rekeyPageIdentityByPath(dto.id, dto.name)
+              if (!rekeyPageIdentityByPath(dto.id, dto.name, dto.kind === "journal" ? "replace-clean-slot" : undefined)
                   && loadedPage(r.name)?.id === dto.id) {
                 throw new Error("The selected physical page has an active edit or conflicting identity.");
               }
@@ -591,7 +596,7 @@ export function PageView(): JSX.Element {
             }
             if (pinned && refusedPageOpen("route", pinned, dto, readSource)) {
               pathRefusal = dto ? "mismatch" : "missing";
-              throw new Error("The selected physical page is no longer available at that path.");
+              throw new Error(unavailablePhysicalPage);
             }
             if (!r.path && dto?.id && dto.name === r.name && dto.kind !== r.pageKind) {
               const to = { name: dto.name, pageKind: dto.kind };
@@ -787,7 +792,7 @@ export function PageView(): JSX.Element {
     const r = loadedRoute() ?? currentRoute();
     if (r.kind === "journals") return mainPages();
     if (r.kind !== "page") return [];
-    const p = r.day !== undefined && r.path ? loadedPageByPath(r.path) : pageByName(r.name);
+    const p = pageByName(r.name);
     const target = pageTargetFromRoute(r);
     return p && target && pageTargetMatchesLoaded(target, p) ? [p] : [];
   };
@@ -1377,59 +1382,6 @@ function TrailingBlockTarget(props: { onActivate: () => void }): JSX.Element {
     >
       <span aria-hidden="true">{t("page-ui-add-block")}</span>
     </button>
-  );
-}
-
-function tagTableEnabled(pageName: string): boolean {
-  return readPageProperty(pageName, TAG_TABLE_PROP)?.toLowerCase() === "true";
-}
-
-export function TagTableToggle(props: { page: FeedPage }): JSX.Element {
-  // A published export has no query engine behind `queryRun` and cannot save the
-  // page property this button toggles, so it offers no toggle and asks nothing
-  // (master GH #549).
-  const live = !isPublishedExport();
-  const [available] = createTagTableAvailabilityResource(() => props.page.name, () => live && props.page.kind === "page");
-  const enabled = () => tagTableEnabled(props.page.name);
-  const visible = () => live && props.page.kind === "page" && (enabled() || readOr(available, false, "tag table toggle"));
-  return (
-    <Show when={visible()}>
-      <button
-        class="tag-table-toggle"
-        classList={{ active: enabled() }}
-        title={enabled() ? t("page-ui-hide-tag-table") : t("page-ui-show-tagged-blocks-as-a-table")}
-        onClick={() => setPageProperty(props.page.name, TAG_TABLE_PROP, enabled() ? null : "true")}
-      >{t("page-ui-table")}</button>
-    </Show>
-  );
-}
-
-export function TagPageTable(props: { pageName: string }): JSX.Element {
-  const [groupsResource, { refetch }] = createTagTableResource(() => props.pageName);
-  // A rejected read (the query lifecycle reports its own failures as `error`, so this
-  // is the unanticipated case) must not throw into render: readOr, and the
-  // failure row because an empty table would claim "no tagged blocks".
-  const answer = () => readOr(groupsResource, undefined, "tag table");
-  const addRow = async () => {
-    let id: string | undefined;
-    const ok = await appendToTodayJournal(`${tagRef(props.pageName)} `, (_slot, roots) => { id = roots.at(-1); });
-    if (!ok) return;
-    if (id && docNode(id)) startEditing(id, docNode(id).raw.length);
-  };
-  return (
-    <div class="tag-page-table">
-      <ResourceFailure of={groupsResource} what="the tag table" onRetry={() => void refetch()} />
-      <Show when={!answer()?.error} fallback={<div role="alert">{t("page-ui-tag-table-couldn-t-load", { error: answer()?.error ?? "" })}</div>}>
-        <SheetTable
-          ownerId={`tag-page:${encodeURIComponent(props.pageName)}`}
-          rowSource="query"
-          groups={answer()?.groups ?? []}
-          addRow={addRow}
-          addRowLabel={t("page-ui-add-row", { value1: tagRef(props.pageName) })}
-          schemaPage={props.pageName}
-        />
-      </Show>
-    </div>
   );
 }
 

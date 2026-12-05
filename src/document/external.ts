@@ -10,20 +10,21 @@ import { pushToast } from "../toasts";
 import { bindingOwner, latestOwner, readOwned } from "../owned";
 import { reportUiFailure } from "../uiFailure";
 import { bumpPageInventoryRev } from "../graphSession";
+import { publishJournalViewChanges } from "../journalViewChanges";
 import { toLoadablePage } from "./convert";
 import { readLoadedPublicationPages, loadedPageByPath, pageByName } from "./model";
 import { admitRead, invalidatePageRead, invalidatePageReadKey } from "./readAdmission";
 import { graphRewriteFrozen } from "./graphRewriteState";
 import { acceptHeldPush, hostHolds, isConflicted, windowWrotePublication } from "./host/wiring";
 import { deferExternalReload, installDeferredReloadReplay } from "./deferredReload";
-import { alwaysAskHolds, forgetPage, rekeyPageIdentityByPath, reloadDisposition, reloadPageIfStillSafe, reportPageLoadRefusal, restoreTodayJournalInFeed } from "./workingSet";
+import { alwaysAskHolds, endCleanEditOnPage, forgetPage, rekeyPageIdentityByPath, reloadDisposition, reloadPageIfStillSafe, reportPageLoadRefusal, restoreTodayJournalInFeed } from "./workingSet";
 
 /** Route and feed actions belong to the app; the document module owns the
  * decision to call them. The snapshot keeps one watcher event on one UI view. */
 export interface ExternalChangeUi {
   pageOpen(name: string): boolean;
   journalsOpen: boolean;
-  leaveRemovedPage(name: string): void;
+  leaveRemovedPage(name: string, preserveJournalTarget?: true): void;
   restartJournalFeed(): void;
 }
 
@@ -51,6 +52,14 @@ function invalidateObservedRead(change: GraphChange): void {
   if (loadedName && loadedName !== change.name) invalidatePageRead(loadedName);
 }
 
+/** A logical removal can be absent while the selected file disappeared. */
+function journalRemovals(answers: GraphAnswersChange | null | undefined): GraphChange[] {
+  return (answers?.removedPaths ?? []).flatMap(path => {
+    const page = loadedPageByPath(path);
+    return page?.day === undefined ? [] : [{ path, name: page.name, kind: page.kind, created: false, removed: true }];
+  });
+}
+
 async function applyForeignRevision(hasSummary: boolean, reload: () => Promise<void>, admit?: () => void): Promise<void> {
   const finish = beginResultsChange();
   try {
@@ -72,7 +81,16 @@ export async function applyGraphChange(c: GraphChange, bypassPolicy = false): Pr
   invalidateObservedRead(c);
   return applyForeignRevision(!!c.answers?.summary, async () => {
     if (c.created || c.removed) bumpPageInventoryRev();
-    await applyObservedChange(c, captureExternalChangeUi?.(), bypassPolicy);
+    const ui = captureExternalChangeUi?.();
+    const others = journalRemovals(c.answers);
+    for (const change of others) {
+      if (!bindingCurrent(binding)) return;
+      invalidateObservedRead(change);
+      await applyObservedChange(change, ui, bypassPolicy);
+    }
+    if (!bindingCurrent(binding)) return;
+    await applyObservedChange(c, ui, bypassPolicy);
+    if (bindingCurrent(binding)) publishJournalViewChanges([...others, c]);
   }, () => applyGraphAnswers(c.answers));
 }
 
@@ -86,7 +104,7 @@ export async function applyGraphChangesBulk(bulk: { changes: GraphChange[]; bind
   if (bulk.binding_generation !== undefined && bulk.binding_generation !== binding.backendGeneration) return;
   const previous = changeSummary();
   applyGraphAnswers(bulk.answers);
-  const changes = bulk.changes;
+  const changes = [...journalRemovals(bulk.answers), ...bulk.changes];
   if (!changes.length) {
     // Own writes already publish their changed name keys. Only loaded pages
     // need text; the host remains the delivery owner for pages it holds.
@@ -122,6 +140,7 @@ export async function applyGraphChangesBulk(bulk: { changes: GraphChange[]; bind
       if (isConflicted(name)) conflicts++;
     }
     if (!bindingCurrent(binding)) return;
+    publishJournalViewChanges(changes);
     if (restart || (ui?.journalsOpen && changes.some((c) => c.kind === "journal"))) ui?.restartJournalFeed();
     pushToast(msg("document-external-updates", { pages: changes.length, conflicts }), "info");
   }, () => { for (const change of changes) applyGraphAnswers(change.answers); });
@@ -139,6 +158,14 @@ async function applyObservedChange(c: GraphChange, ui: ExternalChangeUi | undefi
   const currentName = loadedName ?? c.name;
   const loaded = pageByName(currentName);
   if (own && c.path && loaded?.id !== c.path) return;
+  // A publication for another file of a journal's title cannot take its slot.
+  if (!own && c.path && !loadedName && loaded?.day !== undefined) {
+    restartJournalFeed();
+    return;
+  }
+  const removesJournal = c.removed && !!loadedName && loaded?.day !== undefined;
+  const closingEditor = !!loadedName && loaded?.day !== undefined
+    && (c.removed || currentName !== c.name) && endCleanEditOnPage(currentName);
   const owner = latestOwner(loaded ?? c, "publication", bindingOwner(() => pageByName(currentName) === loaded));
   // `c.path` names the loaded file only when `loadedName` was found by it.
   const disp = reloadDisposition(currentName, loadedName ? c.path : undefined);
@@ -148,7 +175,7 @@ async function applyObservedChange(c: GraphChange, ui: ExternalChangeUi | undefi
   // a removal waits until the host lets go of the page.
   if (hostHolds(currentName)) {
     if (bypassPolicy) acceptHeldPush(currentName);
-    else if (c.removed) deferExternalReload(currentName, c, own, ui);
+    else if (c.removed || closingEditor) deferExternalReload(currentName, c, own, ui);
     restartJournalFeed();
     return;
   }
@@ -160,7 +187,10 @@ async function applyObservedChange(c: GraphChange, ui: ExternalChangeUi | undefi
     return;
   }
   if (c.removed) {
-    ui?.leaveRemovedPage(c.name);
+    if (removesJournal) {
+      forgetPage(currentName);
+      ui?.leaveRemovedPage(c.name, true);
+    } else ui?.leaveRemovedPage(c.name);
     if (c.kind === "journal" && ui?.journalsOpen) {
       // Another file holding today's name keeps it out of the feed (og J1);
       // the restart below retries once that holder is replaceable.

@@ -31,6 +31,8 @@ export interface Node {
    * the parser's range when the editor began. While this root is the header
    * the pre-block holds only what followed it, and nothing splits that again. */
   headerOpening?: string | null;
+  /** Initial caret in App Capture, before a user edit supplies text. */
+  captureDraft?: true;
 }
 
 export interface FeedPage {

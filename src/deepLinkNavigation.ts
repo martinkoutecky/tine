@@ -147,7 +147,7 @@ async function openAppRoute(app: AppRoute, current: () => boolean): Promise<void
   if (!capture) return;
   // Quick capture: the same "continue writing below" as the page's trailing
   // target, in the pane that shows the journal.
-  if (focusPageTrailing(loadedPageByPath(admitted.target.path), paneSurface(pane))) {
+  if (focusPageTrailing(loadedPageByPath(admitted.target.path), paneSurface(pane), true)) {
     const opened = router.routeIntentRevision();
     await showKeyboardForFocusedInput(() => current() && router.routeIntentRevision() === opened);
   }

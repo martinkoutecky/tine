@@ -19,8 +19,8 @@ import { doc, setDoc } from "../document/model";
 import { loadSingle, pinPageWhileDrafting, reloadPageIfStillSafe } from "../document/workingSet";
 import { editingId, editingOwner, activeSurface, endEdit, startEditing } from "../editorController";
 import { journalTitle, localDayKey, parseJournalTitle, resyncCurrentDayForTest, setBackendClock, setCurrentDayKeyForTest } from "../journal";
-import type { JournalFeedPage, PageDto, PageRead, RefGroup } from "../types";
-import { TagPageTable, TagTableToggle } from "./Page";
+import type { JournalDayAnswer, JournalFeedPage, PageDto, PageRead, RefGroup } from "../types";
+import { TagPageTable, TagTableToggle } from "./TagPageTable";
 import { PageView, reloadJournalsFeedFromStart } from "./Page";
 import { mainPaneRouter, resetTabsToJournals, tabRoute } from "../navigation/router";
 import { bindTestHost, submittedPages } from "../document/host/wiring.test.support";
@@ -978,8 +978,8 @@ describe("tag-page table", () => {
     vi.setSystemTime(new Date(2026, 10, 9, 23, 59));
     const todayName = journalTitle(new Date());
     const tomorrowName = journalTitle(new Date(2026, 10, 10));
-    let finishRead!: (value: PageRead | null) => void;
-    const read = vi.spyOn(backend(), "getPage").mockImplementation(() =>
+    let finishRead!: (value: JournalDayAnswer) => void;
+    const read = vi.spyOn(backend(), "journalDay").mockImplementation(() =>
       new Promise(resolve => { finishRead = resolve; }));
     setDoc({
       byId: {
@@ -1045,11 +1045,14 @@ describe("tag-page table", () => {
     expect(root.textContent).toContain("Martin");
 
     (root.querySelector(".sheet-add-row-ghost") as HTMLButtonElement).click();
-    await vi.waitFor(() => expect(read).toHaveBeenCalledWith(todayName, "journal"));
+    await vi.waitFor(() => expect(read).toHaveBeenCalledWith(20261109));
     vi.setSystemTime(new Date(2026, 10, 10, 0, 1));
-    finishRead({ name: todayName, title: todayName, kind: "journal", id: "journals/today.md",
-      rev: "selected-file", day: 20261109, pre_block: null,
-      blocks: [{ id: "existing", raw: "existing", collapsed: false, children: [] }] });
+    finishRead({
+      journal: { day: 20261109, proposed: false, unreadable: null },
+      page: { name: todayName, title: todayName, kind: "journal", id: "journals/today.md",
+        rev: "selected-file", day: 20261109, pre_block: null,
+        blocks: [{ id: "existing", raw: "existing", collapsed: false, children: [] }] },
+    });
 
     await vi.waitFor(() => expect(pageByName(todayName)?.roots).toHaveLength(2));
     const newId = pageByName(todayName)!.roots.at(-1)!;

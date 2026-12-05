@@ -73,6 +73,7 @@ depthOf
 depthsOf  # why: the block selection's topology memo reads the depths of its visible order; batch-crate-wactions-1
 dtoSubtreeMarkdown
 emptyPage
+endCleanEditOnPage  # why: mounted journal navigation and the watcher share the clean editor's release gate; batch-crate-names-R2d3
 ensureBlockId
 ensureEmptyBlock
 ensurePageLoaded

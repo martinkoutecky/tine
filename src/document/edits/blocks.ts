@@ -481,7 +481,7 @@ export function deleteBlock(id: string) {
  *  brand-new day — it shows a bullet to write in but only persists to disk once the
  *  user actually types (the edit path marks it dirty then). Returns the new id, or
  *  null if the page is missing, read-only, or already non-empty. */
-export function ensureEmptyBlock(pageName: string, opts: { afterProperties?: boolean } = {}): string | null {
+export function ensureEmptyBlock(pageName: string, opts: { afterProperties?: boolean; trailingDraft?: boolean } = {}): string | null {
   const page = pageByName(pageName);
   if (!page || !pageWritable(pageName)) return null;
   const onlyPropertyRoot =
@@ -489,11 +489,12 @@ export function ensureEmptyBlock(pageName: string, opts: { afterProperties?: boo
     page.format === "md" &&
     page.roots.length === 1 &&
     isPropertiesOnly(doc.byId[page.roots[0]]?.raw ?? "");
-  if (page.roots.length && !onlyPropertyRoot) return null;
+  if (page.roots.length && !onlyPropertyRoot && !opts.trailingDraft) return null;
   const id = freshId();
   setDoc(
     produce((s) => {
-      s.byId[id] = { id, raw: "", collapsed: false, parent: null, page: pageName, children: [] };
+      s.byId[id] = { id, raw: "", collapsed: false, parent: null, page: pageName, children: [],
+        ...(opts.trailingDraft ? { captureDraft: true as const } : {}) };
       s.pages[s.pages.findIndex((p) => p.name === pageName)].roots.push(id);
     })
   );

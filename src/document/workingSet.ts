@@ -42,16 +42,20 @@ export function installPageIdentityNavigation(handler: (from: ExactFileTarget, t
  * rekeyed first, then the working set and its save baseline change together;
  * the page keeps its text, so it keeps the revision that text was read at.
  * External changes require a safe reload disposition; an acknowledged own
- * save may retain newer unsaved editor text under the new name. */
-export function rekeyPageIdentityByPath(id: string, newName: string, ownSaved = false): boolean {
+ * save may retain newer unsaved editor text under the new name. A routed
+ * journal can take the new title when another loaded file holds it cleanly. */
+export function rekeyPageIdentityByPath(id: string, newName: string, intent?: "own-save" | "replace-clean-slot"): boolean {
   const old = doc.pages.find((page) => page.id === id && page.name !== newName);
   if (!old) return false;
   const oldName = old.name;
-  if (doc.pages.some((page) => page.name === newName && page.id !== id)) return false;
-  if (isConflicted(old.name) || (!ownSaved && reloadDisposition(old.name) !== "reload")) return false;
+  const occupant = pageByName(newName);
+  const competes = occupant && occupant.id !== id;
+  if (competes && (intent !== "replace-clean-slot" || reloadDisposition(newName) !== "reload")) return false;
+  if (isConflicted(old.name) || (intent !== "own-save" && reloadDisposition(old.name) !== "reload")) return false;
   const from: ExactFileTarget = { name: oldName, pageKind: old.kind, path: id };
   const to: ExactFileTarget = { name: newName, pageKind: old.kind, path: id };
   if (!publishIdentityNavigation) return false;
+  if (competes) forgetPage(newName);
   publishIdentityNavigation(from, to);
   invalidatePageRead(oldName);
   invalidatePageRead(newName);
@@ -259,7 +263,11 @@ function pageContentMatches(dto: PageDto & { id?: string }, page: ReadonlyFeedPa
     if (!n || n.raw !== b.raw || n.children.length !== b.children.length) return false;
     return b.children.every((cb, i) => eq(cb, n.children[i]));
   };
-  return dto.blocks.length === roots.length && dto.blocks.every((b, i) => eq(b, roots[i]));
+  const tail = roots.at(-1);
+  const draft = tail && tail === editingId() ? doc.byId[tail] : undefined;
+  const draftOnly = draft?.captureDraft && !draft.raw && !draft.children.length;
+  const count = roots.length - (draftOnly && dto.blocks.length < roots.length ? 1 : 0);
+  return dto.blocks.length === count && dto.blocks.every((b, i) => eq(b, roots[i]));
 }
 
 /** Why a requested page file did not take its name slot (GH #254 family;
@@ -748,6 +756,18 @@ export function reloadDisposition(name: string, incomingFile?: string | null): R
   const ed = editingId();
   if (ed && doc.byId[ed]?.page === name && (incomingFile === undefined || (pageByName(name)?.id ?? null) !== incomingFile)) return "skip";
   return "reload";
+}
+
+/** Close a clean editor before its journal file leaves the view or its title slot. */
+export function endCleanEditOnPage(name: string): boolean {
+  const editing = editingId();
+  const block = editing ? doc.byId[editing] : undefined;
+  if (!block || block.page !== name || textPinned(name)) return false;
+  // An empty capture caret can release its pending host Open. The reload
+  // and slot gates still keep any input the host owes on that page.
+  if (hostBlocksReload(name) && !(block.captureDraft && !block.raw && !block.children.length)) return false;
+  endEdit("external-reload");
+  return editingId() !== editing;
 }
 
 /** Load a single page and make it the main view; publication follows

@@ -5,8 +5,8 @@ import { pushToast } from "./toasts";
 import { msg } from "./i18n";
 import { graphMeta } from "./graphSession";
 import { appNow, journalTitle, localDayKey } from "./journal";
-import { current as currentRouter, open, pageTargetFromFeedPage } from "./navigation";
-import type { PageTarget } from "./routeTypes";
+import { current as currentRouter, open } from "./navigation";
+import type { ExactFileTarget } from "./routeTypes";
 import { captureTime } from "./shareShape";
 import {
   captureDestination, shouldRedirect, templateOutline,
@@ -34,7 +34,7 @@ export async function installQuickCaptureReceiver(live: WriteOwner = ownedWhen((
   const inFlight = new Map<string, Promise<boolean>>();
   const selectedDays = new Map<string, { day: number; at: Date }>();
   // Pending insertions are retained independently of the completed-id cap.
-  const landed = new Map<string, { name: string; id: string | undefined; file: PageTarget | undefined; owner: WriteOwner; watch: ReturnType<typeof watchCapture> }>();
+  const landed = new Map<string, { name: string; id: string | undefined; file: ExactFileTarget | undefined; owner: WriteOwner; watch: ReturnType<typeof watchCapture> }>();
   // Retries whose page settled without the proof above.
   const unproved = new Set<string>();
   const uncertain = new Set<string>();
@@ -135,7 +135,7 @@ export async function installQuickCaptureReceiver(live: WriteOwner = ownedWhen((
     });
     const save = async () => {
       let ok = false;
-      let written: PageTarget | undefined;
+      let written: ExactFileTarget | undefined;
       let newClaim = false;
       const forgetUninserted = async (): Promise<boolean | undefined> => {
         if (id && newClaim && !landed.has(id)) {
@@ -170,7 +170,7 @@ export async function installQuickCaptureReceiver(live: WriteOwner = ownedWhen((
         const inserted = (name: string, ids: string[]) => {
           const page = pageByName(name);
           const path = page?.id ?? page?.proposalPath;
-          insertion = { name, id: ids[0], file: page && path ? pageTargetFromFeedPage({ ...page, id: path }) : undefined };
+          insertion = { name, id: ids[0], file: page && path ? { name: page.name, pageKind: page.kind, path } : undefined };
           if (id) landed.set(id, { ...insertion, owner: saveOwner, watch: watchCapture(name, ids) });
         };
         // The barrier says the page is settled now; only the watch says a save
@@ -191,7 +191,7 @@ export async function installQuickCaptureReceiver(live: WriteOwner = ownedWhen((
           // files and journal proposals already supplied it at insertion.
           const page = pageByName(insertion.name);
           written = insertion.file ?? (page?.id && insertion.id && node(insertion.id)?.page === page.name
-            ? pageTargetFromFeedPage(page) : undefined);
+            ? { name: page.name, pageKind: page.kind, path: page.id } : undefined);
         }
         if (ok && id) {
           const remembered = await writeOwned(saveOwner, backend().captureReceipt(id, "saved", e.payload.bindingGeneration));

@@ -230,12 +230,13 @@ installExternalChangeUiHandler(() => {
   return {
     pageOpen: (name: string) => routes.some((p) => p.route.kind === "page" && p.route.name === name),
     journalsOpen: routes.some((p) => p.route.kind === "journals"),
-    leaveRemovedPage: (name: string) => {
+    leaveRemovedPage: (name, preserveJournalTarget) => {
       // The removal may resolve after a read: leave only panes still on the exact route (name, kind, path) they
       // showed when the change was observed, never one the reader has since moved, even to a same-named file.
       for (const p of routes) {
         if (p.route.kind === "page" && p.route.name === name && allPaneIds().includes(p.paneId)
           && sameRoute(p.router.route(), p.route)) {
+          if (preserveJournalTarget && (p.route.day !== undefined || (p.route.path && p.route.pageKind === "journal"))) continue;
           if (p.router.canGoBack()) p.router.goBack();
           else if (!closePane(p.paneId)) open({ kind: "journals" }, "here", { router: p.router, inPlace: true });
         }

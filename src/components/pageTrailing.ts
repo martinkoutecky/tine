@@ -9,9 +9,9 @@ import { ensureEmptyBlock, insertOutlineAfter, pageReadOnly, type FeedPage } fro
 import { startEditing } from "../editorController";
 import { pushToast } from "../toasts";
 
-export function focusPageTrailing(page: FeedPage | undefined, surface: string | null): boolean {
+export function focusPageTrailing(page: FeedPage | undefined, surface: string | null, trailingDraft = false): boolean {
   if (!page || pageReadOnly(page) || page.guide) return false;
-  const seeded = ensureEmptyBlock(page.name, { afterProperties: true });
+  const seeded = ensureEmptyBlock(page.name, { afterProperties: true, trailingDraft });
   if (seeded) {
     startEditing(seeded, 0, null, surface);
     return true;

@@ -6,7 +6,7 @@ import { BlockList } from "./BlockList";
 import { CommentSurface } from "./CommentSurface";
 import { resizeSidebar, commitSidebarWidth, setLeftSidebarReserve } from "../sidebarSizing";
 import { For, Match, Show, Switch, createEffect, createMemo, createSignal, createUniqueId, onCleanup, untrack, type JSX } from "solid-js";
-import { rightSidebar, rightSidebarOpen, toggleRightSidebar, closeRightSidebarItem, closeOtherRightSidebarItems, collapseOtherRightSidebarItems, moveRightSidebarItem, closeAllRightSidebarItems, setRightSidebar, setRightSidebarItemCollapsed, setAllRightSidebarItemsCollapsed, rightSidebarWidth, sidebarOpen, sidebarWidth, sidebarItemKey, adoptResolvedPageName, registerRightSidebarClosePreparation, replaceSidebarBlock, type SidebarBlock, type SidebarItem, type SidebarQuery } from "../ui";
+import { rightSidebar, rightSidebarOpen, toggleRightSidebar, closeRightSidebarItem, closeOtherRightSidebarItems, collapseOtherRightSidebarItems, moveRightSidebarItem, closeAllRightSidebarItems, setRightSidebar, setRightSidebarItemCollapsed, setAllRightSidebarItemsCollapsed, rightSidebarWidth, sidebarOpen, sidebarWidth, sidebarItemKey, adoptResolvedPageName, registerRightSidebarClosePreparation, renamePageInNavigation, replaceSidebarBlock, type SidebarBlock, type SidebarItem, type SidebarQuery } from "../ui";
 import { replaceSidebarItem } from "../sidebarReplace";
 import { beginRowReorderDrag, rowReorderClickSuppressed, type RowDropTarget } from "./rowReorder";
 import "../styles/rightSidebarReorder.css";
@@ -24,11 +24,10 @@ import { pageIcon } from "../pageIconBatch";
 import { PageIcon } from "./PageIcon";
 import { backend } from "../backend";
 import { admitRead, ensurePageLoaded, pageByName, pageAliasNames, pageLoadRefusalMessage, resolveBlockRef, settleBlockRef, whenPageReplaceable, formatForBlock, blockRef, blockPositionRef, node as docNode } from "../document";
-import { loadedPageByPath } from "../document";
-import { readJournalTarget } from "../journalsNavigation";
+import { journalViewRevision, loadJournalNavigation, readJournalTarget } from "../journalsNavigation";
 import { reselectDay, type DayDestination } from "../dayDestination";
 import type { FileOrNameTarget, PageTarget } from "../routeTypes";
-import { obsoleteJournalName, pageForMissingTarget } from "./pageLoadRecovery";
+import { obsoleteJournalName, pageForMissingTarget, unavailablePhysicalPage } from "./pageLoadRecovery";
 import { Block, OutlineScopeContext, SurfaceContext } from "./Block";
 import { TaggedPages } from "./TaggedPages";
 import { AliasGroupHeader } from "./AliasGroup";
@@ -252,15 +251,16 @@ function useEnsurePage(
 ) {
   const uid = createUniqueId();
   const [loadError, setLoadError] = createSignal<string | null>(null);
+  const [refreshing, setRefreshing] = createSignal(false);
   const [retry, setRetry] = createSignal(0);
-  const loadedFor = (selection: PageTarget) => {
-    if (selection.day !== undefined && selection[reselectDay]) return undefined;
-    const exact = selection.path ? loadedPageByPath(selection.path) : undefined;
-    return selection.day !== undefined || exact?.day !== undefined ? exact : pageByName(selection.name);
-  };
+  const journalRevision = journalViewRevision(target, enabled);
+  let lastJournalRevision = journalRevision(), lastLoadEpoch = graphEpoch();
+  const loadedFor = (selection: PageTarget) => selection.day !== undefined && selection[reselectDay]
+    ? undefined : pageByName(selection.name);
   const obsoletePlaceholder = (target: FileOrNameTarget, loaded: NonNullable<ReturnType<typeof pageByName>>) =>
     !loaded.id && obsoleteJournalName(target);
   const page = () => {
+    if (loadError() || refreshing()) return;
     const selection = target();
     const loaded = loadedFor(selection);
     if (selection.day !== undefined) return pageTargetMatchesLoaded(selection, loaded) ? loaded : undefined;
@@ -276,13 +276,19 @@ function useEnsurePage(
     setLoadError(null);
     const epoch = graphEpoch();
     const selection = target();
+    const publicationRevision = journalRevision();
+    const pinnedJournal = !!selection.path && selection.pageKind === "journal";
+    const refresh = publicationRevision !== lastJournalRevision || (pinnedJournal && epoch !== lastLoadEpoch);
+    lastJournalRevision = publicationRevision;
+    lastLoadEpoch = epoch;
     const { name: n, pageKind: k, path: p } = selection;
+    setRefreshing(refresh);
     // Sample the slot on each ownership change. Slot displacement alone must
     // only update the body, or two expanded cards can load over each other.
     const loaded = untrack(() => loadedFor(selection));
     const matches = () => pageTargetMatchesLoaded(selection, loaded)
       && loaded && (selection.day !== undefined || !obsoletePlaceholder(selection, loaded));
-    if (n && !(followInventory && !p ? matches() : untrack(matches))) {
+    if (n && (refresh || !(followInventory && !p ? matches() : untrack(matches)))) {
       let active = true;
       let stopWaiting: (() => void) | undefined;
       onCleanup(() => { active = false; stopWaiting?.(); });
@@ -299,23 +305,34 @@ function useEnsurePage(
             return;
           }
           const pageDto = answer.page ?? (selection.day === undefined ? pageForMissingTarget(selection) : undefined);
+          if (pinnedJournal && !answer.target && answer.page?.id !== p) {
+            setLoadError(unavailablePhysicalPage);
+            return;
+          }
           if (pageDto) {
             // Alias-map warmup usually canonicalizes before the item is created.
             // A restored/early mixed-case item can race it; adopt the backend's
             // canonical page name before the exact-keyed store renders the body.
             if (!p && k === "page" && pageDto.name !== n) adoptResolvedPageName(n, pageDto.name);
-            const refusal = ensurePageLoaded(pageDto);
+            const refusal = answer.target || pinnedJournal ? loadJournalNavigation(pageDto) : ensurePageLoaded(pageDto);
             if (!refusal) {
-              if (answer.target && selection.day !== undefined && selection[reselectDay]) adoptDay?.(answer.target);
+              if (answer.target && selection.day !== undefined && (selection[reselectDay]
+                || answer.target.name !== n || answer.target.path !== p || answer.target.proposed !== selection.proposed)) adoptDay?.(answer.target);
+              if (!answer.target && pinnedJournal && p && (pageDto.name !== n || pageDto.kind !== k)) {
+                renamePageInNavigation({ name: n, pageKind: k, path: p }, { name: pageDto.name, pageKind: pageDto.kind, path: p });
+              }
               return;
             }
             setLoadError(pageLoadRefusalMessage(refusal));
-            stopWaiting = whenPageReplaceable(refusal.page, `sidebar:${uid}`, () => setRetry((count) => count + 1));
+            stopWaiting = whenPageReplaceable(refusal.page, `sidebar:${uid}`, () => {
+              lastJournalRevision = -1;
+              setRetry(count => count + 1);
+            });
           }
         })
         .catch(() => {
           if (active && epoch === graphEpoch()) setLoadError("Could not load this sidebar page. Collapse and expand to retry.");
-        });
+        }).finally(() => { if (owner()) setRefreshing(false); });
     }
   });
   return { page, loadError };

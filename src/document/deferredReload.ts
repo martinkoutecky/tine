@@ -57,8 +57,9 @@ export function deferExternalReload(page: string, change: GraphChange, own = fal
 }
 
 /** Call `run` once page `page` is replaceable; replaces an earlier wait with
- * the same `key`. Returns the cancel function. O(1). */
-export function whenPageReplaceable(page: string, key: string, run: () => void): () => void {
+ * the same `key`. `immediate` checks the gate now. Returns the cancel function. */
+export function whenPageReplaceable(page: string, key: string, run: () => void, immediate = false): () => void {
+  if (immediate && replay?.ready(page)) { run(); return () => {}; }
   const entry = { run, binding: captureBinding() };
   const forPage = waiters.get(page) ?? new Map();
   forPage.set(key, entry);

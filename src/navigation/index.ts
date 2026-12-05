@@ -48,6 +48,8 @@ interface OpenOptions {
   source?: string;
   /** How a block opens here: zoomed in (default), in place in its page, or as the ref-click-zoom setting says. */
   show?: "zoom" | "in-page" | "ref";
+  /** Run when an in-page block reveal reaches its rendered block. */
+  onReveal?: (id: string) => void;
   /** "here" only: skip the pin redirect and tab reuse, as the router's own `inPlace` (the journals feed may still move to the pane that shows it). */
   inPlace?: boolean;
 }
@@ -118,7 +120,10 @@ function open(target: OpenTarget | ViewRoute | string, where: Where = "here", op
   const block = { ...page, block: locator };
   const inPage = () => (opts.show === "ref" ? !refClickZoom() : opts.show === "in-page");
   if (where === "sidebar") openBlockInSidebar({ uuid: locator, page: page.name, pageKind: page.pageKind, ...("path" in page ? { path: page.path } : {}), ...pos });
-  else if (where === "here" && inPage()) router().openPageAtBlock(block);
+  else if (where === "here" && inPage()) {
+    if (opts.onReveal) router().openPageAtBlock(block, opts.onReveal);
+    else router().openPageAtBlock(block);
+  }
   else if (where === "here") router().zoomToBlock(block);
   else if (where === "pane") openRouteInOtherPane({ kind: "page", ...block, ...pos }, opts.source);
   else router().openInNewTab({ kind: "page", ...block, ...pos }, where === "tab");

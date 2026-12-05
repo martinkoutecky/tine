@@ -2,13 +2,13 @@
 
 use crate::settings::{settings_path, update_settings};
 use crate::state::{AppState, GraphSlot};
-use std::collections::VecDeque;
+use std::collections::{HashSet, VecDeque};
 use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, Weak};
 use std::time::{Instant, SystemTime};
 use tauri::{Emitter, Manager, State};
-use tine_store::{Change, GraphRev, Origin, SubscriptionEnd, WatchBatch, WatchMode};
+use tine_store::{Change, ChangeKind, GraphRev, Origin, SubscriptionEnd, WatchBatch, WatchMode};
 
 /// Above this many changed pages one publication is announced as ONE
 /// `graph-changed-bulk` event (master 1229f32fb, GH #337): a checkout or big
@@ -447,6 +447,28 @@ fn publication_event_payloads(
     change: &Change,
 ) -> Vec<(&'static str, serde_json::Value)> {
     let mut answers = serde_json::to_value(change).expect("Change answer serialization");
+    if change.origin == Origin::External {
+        // A surviving name can suppress the logical removal event. A view
+        // holding the removed file still needs the physical disappearance.
+        let reported: HashSet<_> = events
+            .iter()
+            .filter(|event| event.removed)
+            .map(|event| event.path.as_str())
+            .collect();
+        let removed: Vec<_> = change
+            .files
+            .iter()
+            .filter(|(path, kind, _)| {
+                *kind == ChangeKind::Removed
+                    && !path.as_str().starts_with("assets/")
+                    && !reported.contains(path.as_str())
+            })
+            .map(|(path, _, _)| path.as_str())
+            .collect();
+        if !removed.is_empty() {
+            answers["removedPaths"] = serde_json::json!(removed);
+        }
+    }
     if let Some(delta) = change.name_delta(binding_generation) {
         answers["nameDelta"] = serde_json::Value::String(
             serde_json::to_string(&delta).expect("name delta serialization"),
@@ -833,6 +855,45 @@ mod tests {
             serde_json::json!(["a"])
         );
         assert_eq!(payload["answers"]["summary"]["full"], false);
+        store.close();
+    }
+
+    #[test]
+    fn a_shadow_journal_removal_retains_its_physical_path() {
+        let root = tempfile::tempdir().unwrap();
+        let journals = root.path().join("journals");
+        std::fs::create_dir(&journals).unwrap();
+        let shadow = "journals/Jul 10th, 2026.md";
+        std::fs::write(root.path().join(shadow), "- shadow\n").unwrap();
+        std::fs::write(journals.join("2026_07_10.md"), "- day\n").unwrap();
+        let (store, _, _) = tine_store::Store::open(
+            root.path(),
+            tine_store::OpenOptions {
+                approved_external_assets: None,
+                watch: WatchMode::Poll,
+                launch_checkpoint: None,
+            },
+        )
+        .unwrap();
+        store.whole_graph().unwrap();
+        let subscription = store.subscribe();
+        std::fs::remove_file(root.path().join(shadow)).unwrap();
+        store.refresh(tine_store::Depth::Stamps).unwrap();
+        let change = std::iter::from_fn(|| subscription.try_recv().unwrap())
+            .find(|change| {
+                change
+                    .files
+                    .iter()
+                    .any(|(path, _, _)| path.as_str() == shadow)
+            })
+            .expect("physical removal publication");
+        let (events, _) = window_events(&change);
+        assert!(events.iter().all(|event| !event.removed));
+        let payloads = publication_event_payloads(events, 7, &change);
+        assert_eq!(
+            payloads[0].1["answers"]["removedPaths"],
+            serde_json::json!([shadow])
+        );
         store.close();
     }
 

@@ -13,6 +13,8 @@ import { resolveName } from "../nameIndex";
 import { removePageTargetAcrossPanes } from "../navigation";
 import { removeDeletedFileFromNavigation } from "../ui";
 
+export const unavailablePhysicalPage = "The selected physical page is no longer available at that path.";
+
 /** Create a placeholder only after an owned read confirms absence. Retire
  * obsolete journal names through the same navigation as deleted files. */
 /** A pathless journal name the current title format does not read: it never holds an editable empty page. */

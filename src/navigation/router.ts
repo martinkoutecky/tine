@@ -121,7 +121,7 @@ export interface PaneRouter {
   /** Zoom the active tab out to its whole page (a no-op off a page). */
   zoomOut(): void;
   zoomToBlock(target: BlockTarget): void;
-  openPageAtBlock(target: BlockTarget): void;
+  openPageAtBlock(target: BlockTarget, onReveal?: (id: string) => void): void;
   openInNewTab(r: Route, foreground?: boolean): void;
   rewritePageTarget(from: FileOrNameTarget, to: FileOrNameTarget): void;
   rewritePages(follow: PageFollower): void;
@@ -722,7 +722,7 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
 
   /** Open a page and scroll the given block into view (block search results jump
    *  to the specific block, not just the page top). */
-  function openPageAtBlock(target: BlockTarget) {
+  function openPageAtBlock(target: BlockTarget, onReveal?: (id: string) => void) {
     const liveId = () => resolveBlockRef({
       uuid: target.block,
       page: target.name,
@@ -759,10 +759,11 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
       const el = id
         ? scroller?.querySelector(`.ls-block[data-block-id="${id}"]`)
         : null;
-      if (el) {
+      if (id && el) {
         el.scrollIntoView({ block: "center", behavior: "smooth" });
         el.classList.add("block-flash");
         setTimeout(() => el.classList.remove("block-flash"), 1200);
+        onReveal?.(id);
       } else if (tries++ < 20) {
         setTimeout(tick, 50);
       }

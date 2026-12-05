@@ -12,7 +12,7 @@ vi.mock("../owned", async (original) => ({
   latestOwner: () => { throw new Error("owner lookup failed"); },
 }));
 
-import { TagPageTable } from "./Page";
+import { TagPageTable } from "./TagPageTable";
 
 beforeAll(initParser);
 afterEach(() => {
