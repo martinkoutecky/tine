@@ -27,7 +27,7 @@
 // Surfaces that skipped either half showed browser autoscroll / PRIMARY-paste or plain-click-only behavior
 // instead of the contract.
 import { blockRef, node } from "../document";
-import { resolvePageTarget, type PaneRouter } from "./router";
+import { resolvePageTarget, type BlockTarget, type PaneRouter } from "./router";
 import type { PageTarget, Route } from "../routeTypes";
 import { focusedRouter, openRouteInOtherPane } from "./panes";
 import { openBlockInSidebar, openPageInSidebar } from "../ui";
@@ -36,7 +36,7 @@ import { refClickZoom } from "../copySettings";
 /** Where an open lands: in place, a new foreground tab, a new background tab, the other pane, the right sidebar. */
 type Where = "here" | "tab" | "background" | "pane" | "sidebar";
 /** A page, or a block on it when `block` is set (`blockPos` names an ID-less block by position). */
-type OpenTarget = PageTarget & { block?: string; blockPos?: number[] };
+type OpenTarget = (PageTarget & { block?: never; blockPos?: never }) | BlockTarget;
 /** A view that is not a page: the journals feed, the conflict queue, All pages, Namespaces, All graphs, a query. */
 type ViewRoute = Extract<Route, { kind: "journals" | "conflicts" | "all-pages" | "namespaces" | "all-graphs" | "query" }>;
 interface OpenOptions {
@@ -102,8 +102,8 @@ function open(target: OpenTarget | ViewRoute | string, where: Where = "here", op
   }
   const t = typeof target === "string" ? loadedBlock(target) : target;
   if (!t) return;
-  const { block: locator, blockPos, ...page } = t;
-  if (!locator) {
+  if (t.block === undefined) {
+    const { block: _block, blockPos: _blockPos, ...page } = t;
     if (where === "here" && opts.inPlace) router().openPageTarget(page, { inPlace: true });
     else if (where === "here") router().openPageTarget(page);
     else if (where === "sidebar") openPageInSidebar(page);
@@ -111,6 +111,7 @@ function open(target: OpenTarget | ViewRoute | string, where: Where = "here", op
     else router().openInNewTab({ kind: "page", ...resolvePageTarget(page) }, where === "tab");
     return;
   }
+  const { block: locator, blockPos, ...page } = t;
   const pos = blockPos ? { blockPos } : {};
   const block = { ...page, block: locator };
   const inPage = () => (opts.show === "ref" ? !refClickZoom() : opts.show === "in-page");

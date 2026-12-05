@@ -88,7 +88,8 @@ export async function openGuide(title = GUIDE_INDEX_TITLE, block?: string): Prom
   try {
     await ensureGuidePagesLoaded(true);
     if (!owner()) return;
-    open({ name: guidePageName(title), pageKind: "page", block }, "tab");
+    const destination = { name: guidePageName(title), pageKind: "page" as const };
+    open(block ? { ...destination, block } : destination, "tab");
   } catch (e) {
     if (graphWhenAsked()) pushToast(msg("guide-couldn-t-open-the-guide", { error: String(e) }), "error");
   }

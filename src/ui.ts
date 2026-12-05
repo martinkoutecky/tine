@@ -20,7 +20,7 @@ import { bindingOwner, graphOwner, ownedWhen, readOwned, readOwnedResource } fro
 import { route, scheduleSessionSave, openPageTarget, resolvePageTarget } from "./routerBridge";
 import { beginConflictRefresh, conflictQueue, conflictRefreshCurrent, forgetArrivalNotice, setConflictInventory, trackArrivalNotice } from "./conflictQueue";
 export { conflictQueue, settleArtifactConflict, syncConflicts, setSyncConflicts } from "./conflictQueue";
-import { parseBlockPos, type PageFollower, type PageTarget } from "./routeTypes";
+import { pageOpenTarget, parseBlockPos, type PageFollower, type PageLocation, type PageTarget } from "./routeTypes";
 import { sidebarDay } from "./dayDestination";
 import { PaneContext } from "./paneContext";
 import { exitPaneSelect } from "./paneSelect";
@@ -565,10 +565,10 @@ export { favorites, favoriteKey, isFavorite, seedFavorites, setFavorites, toggle
  * favoriteKey (kind + page identity); recents and sidebar check kind/path.
  * Favorite changes queue config write; others schedule session persistence.
  * O(favorites + recents + sidebar items). */
-export function removeDeletedPageFromNavigation(target: PageTarget): void;
+export function removeDeletedPageFromNavigation(target: PageLocation): void;
 export function removeDeletedPageFromNavigation(name: string, kind: PageKind): void;
-export function removeDeletedPageFromNavigation(targetOrName: PageTarget | string, kind?: PageKind) {
-  const target: PageTarget = typeof targetOrName === "string"
+export function removeDeletedPageFromNavigation(targetOrName: PageLocation | string, kind?: PageKind) {
+  const target: PageLocation = typeof targetOrName === "string"
     ? { name: targetOrName, pageKind: kind! }
     : targetOrName;
   forgetDeletedFavorite(target.name, target.pageKind);
@@ -576,7 +576,7 @@ export function removeDeletedPageFromNavigation(targetOrName: PageTarget | strin
 }
 
 /** Recents and sidebar only: a deleted file whose name lives on keeps its favorite (GH #978). */
-export function removeDeletedFileFromNavigation(target: PageTarget, { pathlessOnly = false } = {}): void {
+export function removeDeletedFileFromNavigation(target: PageLocation, { pathlessOnly = false } = {}): void {
   const { name, pageKind: kind } = target;
   const matchesPath = (path: string | undefined) => target.path === path || (!pathlessOnly && target.path === undefined);
   const nextRecents = recentPages().filter((r) => !(
@@ -597,13 +597,13 @@ export function removeDeletedFileFromNavigation(target: PageTarget, { pathlessOn
 
 /** Re-key one resolved page identity in Recent and the sidebar, deduplicating
  * destinations even if the source is absent. O(recents² + sidebar items). */
-export function renamePageInNavigation(from: PageTarget, to: PageTarget): void;
+export function renamePageInNavigation(from: PageLocation, to: PageLocation): void;
 export function renamePageInNavigation(from: string, to: string): void;
-export function renamePageInNavigation(fromOrName: PageTarget | string, toOrName: PageTarget | string) {
-  const from: PageTarget = typeof fromOrName === "string"
+export function renamePageInNavigation(fromOrName: PageLocation | string, toOrName: PageLocation | string) {
+  const from: PageLocation = typeof fromOrName === "string"
     ? { name: fromOrName, pageKind: "page" }
     : fromOrName;
-  const to: PageTarget = typeof toOrName === "string"
+  const to: PageLocation = typeof toOrName === "string"
     ? { name: toOrName, pageKind: from.pageKind }
     : toOrName;
   followPagesInNavigation((page) => page.pageKind === from.pageKind && page.name === from.name
@@ -682,9 +682,9 @@ export { sanitizeRecent };
 export function clearRecent() {
   setRecentPages([]);
 }
-export function pushRecent(target: PageTarget): void;
+export function pushRecent(target: PageLocation): void;
 export function pushRecent(name: string, kind?: PageKind): void;
-export function pushRecent(targetOrName: PageTarget | string, kind: PageKind = "page") {
+export function pushRecent(targetOrName: PageLocation | string, kind: PageKind = "page") {
   const target: RecentItem = typeof targetOrName === "string"
     ? { name: targetOrName, kind }
     : { name: targetOrName.name, kind: targetOrName.pageKind, ...(targetOrName.path ? { path: targetOrName.path } : {}) };
@@ -957,7 +957,7 @@ export function openPageInSidebar(
   pageKind: PageKind = "page",
   path?: string,
 ) {
-  const target = resolvePageTarget(typeof targetOrName === "string" ? { name: targetOrName, pageKind, path } : targetOrName);
+  const target = resolvePageTarget(typeof targetOrName === "string" ? pageOpenTarget({ name: targetOrName, pageKind, path }) : targetOrName);
   const { name } = target;
   pageKind = target.pageKind;
   path = target.proposed ? undefined : target.path;
@@ -1188,7 +1188,7 @@ export function openContextMenu(x: number, y: number, blockId: string) {
 export function openPageContextMenu(
   x: number,
   y: number,
-  target: PageTarget,
+  target: PageLocation,
   fileActions?: boolean,
   focusOwner?: HTMLElement,
 ): void;
@@ -1203,12 +1203,12 @@ export function openPageContextMenu(
 export function openPageContextMenu(
   x: number,
   y: number,
-  targetOrName: PageTarget | string,
+  targetOrName: PageLocation | string,
   pageKindOrFileActions: PageKind | boolean = "page",
   fileActionsOrFocus?: boolean | HTMLElement,
   focusOwner?: HTMLElement,
 ) {
-  const target: PageTarget = typeof targetOrName === "string"
+  const target: PageLocation = typeof targetOrName === "string"
     ? { name: targetOrName, pageKind: pageKindOrFileActions as PageKind }
     : targetOrName;
   const fileActions = typeof targetOrName === "string"

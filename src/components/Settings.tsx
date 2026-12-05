@@ -1279,10 +1279,6 @@ function JournalConflictsPanel(): JSX.Element {
     open({ name: title, pageKind: "journal", path: file.path });
     closeSettings();
   };
-  const openDay = (title: string) => {
-    open({ name: title, pageKind: "journal" });
-    closeSettings();
-  };
   return (
     <Show when={journalConflicts().length}>
       <div class="settings-section" style={{ "margin-top": "18px" }} {...settingAttributes(settings["settings-ui-duplicate-journal-days"])}>{settingLabel(settings["settings-ui-duplicate-journal-days"])}</div>
@@ -1292,7 +1288,7 @@ function JournalConflictsPanel(): JSX.Element {
           const canonical = c.files.find((f) => f.canonical);
           return (
             <div class="settings-block">
-              <button class="settings-asset-name" onClick={() => openDay(c.title)}>
+              <button class="settings-asset-name" onClick={() => openFileRow(c.files[0], c.title)}>
                 {c.title} →
               </button>
               <For each={c.files}>

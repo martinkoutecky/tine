@@ -151,7 +151,7 @@ it.each(["Settings Merge", "duplicate-journal", "sync-copy", "vcs-markers"] as c
   vi.spyOn(backend(), "getPage").mockImplementation(async () => disk);
   vi.spyOn(backend(), "getPageByPath").mockImplementation(async () => disk);
   loadSingle(before);
-  mainPaneRouter.openPageTarget({ name: before.name, pageKind: "journal" }, { inPlace: true });
+  mainPaneRouter.openPageTarget({ name: before.name, pageKind: "page" }, { inPlace: true });
   const root = document.createElement("div"); document.body.append(root);
   const dispose = render(() => <><PageView /><Settings /></>, root);
   try {

@@ -34,7 +34,7 @@ export function nsLink(name: string, after?: () => void, stop = false, kind: Pag
       const path = row.target.kind === "existing" ? ownerPath(row.target) : undefined;
       if (path) open({ name: row.name, pageKind: kind, path }, where);
       else void openJournalDay(row.day, where);
-    } else open({ name, pageKind: kind }, where);
+    } else open({ name, pageKind: "page" }, where);
   };
   return {
     "data-ref": pageIdentityKey(name),

@@ -73,6 +73,7 @@ import { QueryPrintRefusedError } from "../backend";
 import { readLatestOr, readOr } from "../resourceRead";
 import { createAnswerDay } from "../journal";
 import { current as currentRouter, linkAuxClick, linkMouseDown, open, whereOf } from "../navigation";
+import { pageOpenTarget } from "../routeTypes";
 import { pushToast, pushToastUnique } from "../toasts";
 import {
   boundedFeature, cellText, withoutHostBlock, PAGES_AND_BLOCKS, RESULT_KINDS_PROPERTY,
@@ -1345,7 +1346,8 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
                                 }}
                                 onAuxClick={(e) => linkAuxClick(e, () => {
                                   const bh = blockHit();
-                                  open({ name: bh.page, pageKind: bh.kind, path: bh.path, ...(bh.block.page_preamble ? {} : { block: blockDtoExternalId(bh.block) }) }, "background");
+                                  const page = { name: bh.page, pageKind: bh.kind, path: bh.path };
+                                  open(bh.block.page_preamble ? pageOpenTarget(page) : { ...page, block: blockDtoExternalId(bh.block) }, "background");
                                 })}
                               >
                                 <QueryResultTask row={{ id: blockHit().block.id, page: blockHit().page, kind: blockHit().kind,

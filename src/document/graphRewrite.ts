@@ -2,7 +2,7 @@ import { msg } from "../i18n";
 import { batch } from "solid-js";
 import { backend } from "../backend";
 import { bindingOwner, graphOwner, readOwned, writeOwned, type Owner } from "../owned";
-import type { PageFollower, PageTarget, RenameTarget } from "../routeTypes";
+import type { PageFollower, PageLocation, RenameTarget } from "../routeTypes";
 import { endEdit } from "../editorController";
 import { flushAll, unpublishedPages } from "./host/wiring";
 import { forgetPage, reloadDisposition, reloadPageIfStillSafe } from "./workingSet";
@@ -20,7 +20,7 @@ import { activeElement, isHTMLElementNode } from "../windowRealm";
 
 /** `follow`: the rename's one map (`followRename`). `reopened`: the page the
  *  initiating dialog reopens under its new name itself. */
-type RenameRefresh = (follow: PageFollower, reopened?: PageTarget) => void;
+type RenameRefresh = (follow: PageFollower, reopened?: PageLocation) => void;
 let refreshRenamedNavigation: RenameRefresh | null = null;
 
 /** The app supplies route/index effects; the document intent owns the flush,
@@ -141,7 +141,7 @@ export async function followPageIdentity(path: string, old: string): Promise<voi
 
 /** `target`: the page the initiating dialog reopens under its new name (a CLI
  *  rename has no such control: every view of it follows instead). */
-async function refreshAfterRename(from: string, target: PageTarget | undefined, report: RenameDone, onRefreshed?: (owner: Owner) => void): Promise<void> {
+async function refreshAfterRename(from: string, target: PageLocation | undefined, report: RenameDone, onRefreshed?: (owner: Owner) => void): Promise<void> {
     reportSiteExceptions(from, report);
     if (report.outcome === "unchanged") return;
     // og 21a (master a8fd4230d): files mid-merge keep their old references.

@@ -17,6 +17,7 @@ import { endEdit } from "../editorController";
 import type { PageDto, PageRead } from "../types";
 import { PageView } from "./Page";
 import { mainPaneRouter, resetTabsToJournals } from "../navigation/router";
+import { pageOpenTarget } from "../routeTypes";
 import { bindTestHost, submittedPages } from "../document/host/wiring.test.support";
 import { openAsLoaded } from "./hostConflict.test.support";
 import { setToasts, toasts } from "../toasts";
@@ -43,7 +44,7 @@ for (const kind of ["page", "journal"] as const) {
       vi.spyOn(backend(), "resolvePage").mockResolvedValue({ kind: "absent", id: `pages/${name}.md` });
       openAsLoaded(await bindTestHost());
       const save = vi.spyOn(backend(), "pageSubmit");
-      mainPaneRouter.openPageTarget({ name, pageKind: kind, path }, { inPlace: true });
+      mainPaneRouter.openPageTarget(pageOpenTarget({ name, pageKind: kind, path }), { inPlace: true });
       const root = document.createElement("div");
       document.body.appendChild(root);
       const dispose = render(() => <PageView />, root);

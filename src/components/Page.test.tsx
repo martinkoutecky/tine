@@ -1845,7 +1845,7 @@ describe("page route loading", () => {
     vi.spyOn(backend(), "getPage").mockImplementation(() => new Promise((resolve) => {
       resolvePage = resolve;
     }));
-    mainPaneRouter.openPageTarget({ name: dto.name, pageKind: dto.kind }, { inPlace: true });
+    mainPaneRouter.openPageTarget({ name: dto.name, pageKind: "page" }, { inPlace: true });
 
     const { root, dispose } = mount(() => <PageView />);
     try {

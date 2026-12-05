@@ -24,7 +24,7 @@ import { pageIcon } from "../pageIconBatch";
 import { PageIcon } from "./PageIcon";
 import { backend } from "../backend";
 import { admitRead, ensurePageLoaded, pageByName, pageAliasNames, pageLoadRefusalMessage, resolveBlockRef, settleBlockRef, whenPageReplaceable, formatForBlock, blockRef, blockPositionRef, node as docNode } from "../document";
-import type { PageTarget } from "../routeTypes";
+import { pageOpenTarget, type PageLocation } from "../routeTypes";
 import { sidebarDay } from "../dayDestination";
 import { readJournalTarget } from "../journalsNavigation";
 import { pageForMissingTarget, retireInvalidJournal } from "./pageLoadRecovery";
@@ -244,7 +244,7 @@ export function RightSidebar(): JSX.Element {
 // has unsaved work says so and re-runs once that page is replaceable, instead
 // of leaving an empty body observing nothing (GH #254 family, master 7bd793bd0).
 function useEnsurePage(
-  target: () => PageTarget,
+  target: () => PageLocation,
   enabled: () => boolean,
   followInventory = false,
 ) {
@@ -412,7 +412,7 @@ function ItemActions(props: { index: number; surfaceKey: string; page?: Extract<
               <button type="button" role="menuitem" data-right-sidebar-item-action="collapse-others" onClick={run(() => { prepareOthers(); collapseOtherRightSidebarItems(props.index); })}>{t("right-sidebar-collapse-others")}</button>
             </Show>
             <Show when={props.page}>
-              {(p) => <button type="button" role="menuitem" data-right-sidebar-item-action="open-as-page" onClick={run(() => openAt(p().path ? p() : p()[sidebarDay] ?? p()))}>{t("right-sidebar-open-as-page")}</button>}
+              {(p) => <button type="button" role="menuitem" data-right-sidebar-item-action="open-as-page" onClick={run(() => openAt(pageOpenTarget(p().path ? p() : p()[sidebarDay] ?? p())))}>{t("right-sidebar-open-as-page")}</button>}
             </Show>
           </div>
         </FloatingPortal>
@@ -447,8 +447,8 @@ function PageItem(props: {
           // The shift destination (right sidebar) is meaningless for a title
           // already IN the sidebar, so it keeps the ordinary navigation.
           const where = whereOf(e);
-          openAt(target(), where === "sidebar" ? "here" : where);
-        }} onAuxClick={(e) => linkAuxClick(e, () => openAt(target(), "background"))}>
+          openAt(pageOpenTarget(target()), where === "sidebar" ? "here" : where);
+        }} onAuxClick={(e) => linkAuxClick(e, () => openAt(pageOpenTarget(target()), "background"))}>
           <Show when={pageIcon(props.item.name)}>{icon => <><PageIcon value={icon()} name={props.item.name} />{" "}</>}</Show><EmojiText text={props.item.name} />
         </a>
         <ItemActions index={props.row.index} surfaceKey={props.surfaceKey} page={props.item} collapsed={props.collapsed} onClose={props.onClose} />

@@ -1,7 +1,7 @@
 import { t } from "../i18n";
 import { stepMonth } from "./primitives";
 import { For, Show, createEffect, createMemo, createSignal, createUniqueId, onCleanup, onMount, type JSX } from "solid-js";
-import { journalTitle, appNow } from "../journal";
+import { localDayKey, appNow } from "../journal";
 import { graphEpoch } from "../graphSession";
 import { changed } from "../changeKeys";
 import { firstDayOfWeek } from "../ui";
@@ -9,7 +9,7 @@ import { backend } from "../backend";
 import { graphOwner, readOwned } from "../owned";
 import { registerTransientLayer } from "../transientLayers";
 import { readOr } from "../resourceRead";
-import { open as openAt } from "../navigation";
+import { openJournalDay } from "../journalsNavigation";
 import { createGraphResource } from "../graphResource";
 import { ToolbarActionIcon } from "./ToolbarActionIcon";
 
@@ -61,8 +61,7 @@ export function CalendarJump(props: { onOpenReady?: (open: () => void) => void; 
   // OG container.cljs sidebar-nav -> route/sidebar-journals!: Shift opens
   // today's journal beside the current page. The grid applies it to its day.
   const pickDate = (date: Date, event: MouseEvent) => {
-    const name = journalTitle(date);
-    openAt({ name, pageKind: "journal" }, event.shiftKey ? "sidebar" : "here");
+    void openJournalDay(localDayKey(date), event.shiftKey ? "sidebar" : "here");
     setOpen(false);
   };
   const isToday = (d: number) =>

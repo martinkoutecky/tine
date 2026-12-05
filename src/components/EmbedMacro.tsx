@@ -101,7 +101,7 @@ export function EmbedMacro(props: { body: string; blockId?: string; span?: Span 
     if (!e) return null;
     const uuid = blockTarget();
     const ref = uuid ? blockRefTarget(uuid, e) : null;
-    return ref ? { name: ref.page, pageKind: ref.pageKind, block: ref.uuid, path: ref.path } : { name: e.page, pageKind: e.kind };
+    return ref ? { name: ref.page, pageKind: ref.pageKind, block: ref.uuid, path: ref.path } : { name: e.page, pageKind: "page" };
   };
   const sourceTrail = () => {
     const e = embedded();

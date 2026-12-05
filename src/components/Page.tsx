@@ -12,7 +12,7 @@ import {
   type PaneRouter, rewritePageTargetAcrossPanes, current as currentRouter, linkAuxClick, linkMouseDown, open,
   whereOf,
 } from "../navigation";
-import type { PageTarget } from "../routeTypes";
+import { pageOpenTarget, type PageLocation } from "../routeTypes";
 import { PaneContext } from "../paneContext";
 import { isFavorite, toggleFavorite, openPageContextMenu, carryDays, showCarryButtons, contextMenu, renamePageInNavigation, followPagesInNavigation, adoptResolvedPageName } from "../ui";
 import { openShareDialog } from "../shareState";
@@ -94,7 +94,7 @@ installPageIdentityNavigation((from, to) => {
  *  home and favorites; the backend computes and writes them (FAV-RETITLE, one
  *  answerer). A route load adopting a spelling of the same page identity is
  *  browsing and never rewrites the favorites config (D11). */
-function followChangedIdentity(from: PageTarget, to: PageTarget): void {
+function followChangedIdentity(from: PageLocation, to: PageLocation): void {
   if (to.path && from.pageKind === "page" && pageIdentityKey(from.name) !== pageIdentityKey(to.name))
     void followPageIdentity(to.path, from.name);
 }
@@ -927,6 +927,10 @@ function JournalLinkedReferences(props: { name: string }): JSX.Element {
   </div>;
 }
 
+function pageDay(page: FeedPage | undefined) {
+  return page && loadedDayDestination(page);
+}
+
 // A single zoomed-in block (its subtree) with an ancestor breadcrumb.
 function ZoomedView(props: { id: string }): JSX.Element {
   const pane = paneContextFromContext();
@@ -943,10 +947,9 @@ function ZoomedView(props: { id: string }): JSX.Element {
   const pageName = () => docNode(props.id)?.page ?? "";
   // GH #845: zooming into a comment (a link, a search result) shows a hidden margin.
   createEffect(() => revealCommentMarginFor(props.id));
-  const pageKind = () => loadedPage(pageName())?.kind ?? "page";
   const pageTarget = () => {
     const owner = pageByName(pageName());
-    return owner ? pageTargetFromFeedPage(owner) : { name: pageName(), pageKind: pageKind() };
+    return pageDay(owner) ?? (owner ? pageOpenTarget(pageTargetFromFeedPage(owner)) : { name: pageName(), pageKind: "page" as const });
   };
   const crumb = (id: string) => visibleBody(docNode(id).raw, formatForBlock(id))[0] || "…";
   const editSurface = () => paneSurface(pane.paneId);
@@ -1018,6 +1021,7 @@ function PageSection(props: { page: FeedPage; routed: boolean; children?: JSX.El
   let renameCancelled = false;
   let pageActionsTrigger: HTMLButtonElement | undefined;
   const pageTarget = () => pageTargetFromFeedPage(props.page);
+  const openTarget = () => pageDay(props.page) ?? pageOpenTarget(pageTarget());
   const pageActionsOpen = () => {
     const menu = contextMenu();
     return menu?.kind === "page"
@@ -1174,8 +1178,8 @@ function PageSection(props: { page: FeedPage; routed: boolean; children?: JSX.El
             title={props.page.guide ? t("page-ui-bundled-guide-page") : t("page-ui-double-click-to-rename-shift-click-sidebar-ctrl-middle")}
             onMouseDown={linkMouseDown}
             // A guide page's own title ignores modified clicks.
-            onClick={(e) => open(pageTarget(), props.page.guide ? "here" : whereOf(e), { router })}
-            onAuxClick={(e) => linkAuxClick(e, () => open(pageTarget(), "background"))}
+            onClick={(e) => open(openTarget(), props.page.guide ? "here" : whereOf(e), { router })}
+            onAuxClick={(e) => linkAuxClick(e, () => open(openTarget(), "background"))}
             onDblClick={startRename}
             onContextMenu={(e) => {
               if (props.page.guide) return;
@@ -1445,7 +1449,7 @@ export function CarryActions(props: { page: FeedPage }): JSX.Element {
             <button
               class="carry-btn carry-btn-push"
               title={t("page-ui-move-this-day-s-unfinished-tasks-to-today")}
-              onClick={() => void carryDay(loadedDayDestination(props.page))}
+              onClick={() => void carryDay(pageDay(props.page))}
             >
               <span class="carry-label-full">{t("page-ui-carry-unfinished-tasks-today")}</span>
               <span class="carry-label-short">{t("page-ui-to-today")}</span>

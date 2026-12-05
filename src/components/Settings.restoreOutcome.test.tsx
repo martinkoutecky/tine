@@ -5,6 +5,9 @@ import { closeSettings, graphTransitioning, openSettings, setGraphTransitioning 
 import { setToasts, toasts } from "../toasts";
 import { resetStore } from "../document";
 import { setJournalConflicts } from "../ui";
+import { setGraphMeta } from "../graphSession";
+import { current, resetPaneLayoutToSingle } from "../navigation";
+import { publishNames } from "../tests/namePublication.test.support";
 
 const controls = vi.hoisted(() => ({ flush: vi.fn(), load: vi.fn() }));
 vi.mock("../document", async (importOriginal) => ({
@@ -19,6 +22,41 @@ import { Settings } from "./Settings";
 const RESTORED = { error: null, reloaded: { session: 2, nextId: 1 } };
 
 afterEach(() => { closeSettings(); setToasts([]); vi.restoreAllMocks(); document.body.innerHTML = ""; });
+
+it("opens the duplicate day's canonical file from a shared month title", async () => {
+  const keeper = "journals/2026_01_05.md";
+  const other = "journals/2026_01_05.org";
+  const publication = await publishNames({
+    "logseq/config.edn": '{:journal/page-title-format "yyyy-MM"}',
+    "journals/2026_01_04.md": "- Another day in January\n",
+    [keeper]: "- The keeper\n",
+    [other]: "* Duplicate of the keeper\n",
+  }, "2026-01-05");
+  vi.spyOn(backend(), "getBackupKeep").mockResolvedValue(12);
+  vi.spyOn(backend(), "listBackups").mockResolvedValue([]);
+  vi.spyOn(backend(), "listJournalConflicts").mockResolvedValue([{ title: "2026-01", files: [
+    { name: "2026_01_05.md", path: keeper, preview: "The keeper", canonical: true },
+    { name: "2026_01_05.org", path: other, preview: "Duplicate of the keeper", canonical: false },
+  ] }]);
+  resetPaneLayoutToSingle();
+  const root = document.createElement("div");
+  document.body.append(root);
+  const dispose = render(() => <Settings />, root);
+  try {
+    openSettings("backups");
+    const heading = () => [...root.querySelectorAll<HTMLButtonElement>(".settings-asset-name")]
+      .find(button => button.textContent?.trim() === "2026-01 →");
+    await vi.waitFor(() => expect(heading()).toBeDefined());
+    heading()!.click();
+    expect(current().route()).toMatchObject({ kind: "page", pageKind: "journal", path: keeper });
+  } finally {
+    dispose();
+    publication.close();
+    setJournalConflicts([]);
+    setGraphMeta(null);
+    resetPaneLayoutToSingle();
+  }
+});
 
 it("reports an aborted graph reload after restore without claiming success", async () => {
   vi.spyOn(backend(), "getBackupKeep").mockResolvedValue(12);

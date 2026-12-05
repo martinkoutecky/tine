@@ -99,7 +99,8 @@ export async function openTineLink(delivery: LinkDelivery, alive: () => boolean 
       const found = blocks.value[0];
       if (!found || found.page !== page.name) throw new Error("The Tine link block moved or no longer exists; open the link again");
     }
-    open({ name: page.name, pageKind: page.kind, path: page.id, block: target.block ?? undefined }, "tab");
+    const destination = { name: page.name, pageKind: page.kind, path: page.id };
+    open(target.block ? { ...destination, block: target.block } : destination, "tab");
   } catch (error) {
     if (alive()) pushToast(msg("deep-link-navigation-couldn-t-open-tine-link", { error: String(error) }), "error");
   }

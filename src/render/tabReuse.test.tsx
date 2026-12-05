@@ -42,7 +42,7 @@ it.each(["page", "journal"] as const)("plain %s names reuse the canonical physic
   const { router, host, dispose } = setup({ kind: "page", name: "Target", pageKind: kind, path });
   try {
     if (kind === "page") host.querySelector<HTMLElement>(".page-ref")!.click();
-    else router.openPageTarget({ name: "Target", pageKind: "journal" });
+    else router.openPageTarget({ name: "Target", pageKind: "page" });
     expect(host.querySelector(".tab.active")?.textContent).toContain("Target");
     expect(router.tabs().map((t) => router.tabRoute(t))).toMatchObject([{ name: "Target" }, { name: "Source" }]);
   } finally { dispose(); publication.close(); }

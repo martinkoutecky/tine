@@ -4,7 +4,7 @@ import { t, msg } from "../i18n";
 import { changed, pageChangeKey } from "../changeKeys";
 import { graphOwner, readOwned, type Owner } from "../owned";
 import { backend } from "../backend";
-import type { PageTarget, Route } from "../routeTypes";
+import type { PageLocation, Route } from "../routeTypes";
 import type { PageRead, PageReadSource } from "../types";
 import { recordDiagnostic } from "../debug";
 import { emptyPage, formatOfFile } from "../document";
@@ -16,7 +16,7 @@ import { removeDeletedFileFromNavigation } from "../ui";
 
 /** Old sessions can remember a journal solely by its display label. Retire a
  * label that identifies no day unless the read found the literal journal. */
-export function retireInvalidJournal(target: PageTarget, read: { kind: string; id?: string } | null): boolean {
+export function retireInvalidJournal(target: PageLocation, read: { kind: string; id?: string } | null): boolean {
   if (target.path || target.pageKind !== "journal" || (read?.id && read.kind === "journal")) return false;
   const resolved = resolveName(target.name);
   if (resolved.kind === "unknown" ? parseJournalTitle(target.name) !== null : resolved.day !== null) return false;
@@ -27,9 +27,10 @@ export function retireInvalidJournal(target: PageTarget, read: { kind: string; i
   return true;
 }
 
-export function pageForMissingTarget(target: PageTarget) {
+export function pageForMissingTarget(target: PageLocation) {
   if (target.path) return;
-  const resolved = (openingAnswer in target && target[openingAnswer]) || resolveName(target.name);
+  const carried = openingAnswer in target ? target[openingAnswer] : undefined;
+  const resolved = carried?.kind === "absent" ? carried : resolveName(target.name);
   if (resolved.kind === "absent" && resolved.day !== null) {
     return withJournalProposal(emptyPage(target.name, "journal", formatOfFile(resolved.id)), resolved.day, resolved.id);
   }

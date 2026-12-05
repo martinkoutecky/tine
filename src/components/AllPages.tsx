@@ -1,6 +1,7 @@
 import { For, Show, createMemo, createSignal, onCleanup, onMount, type JSX } from "solid-js";
 import { t } from "../i18n";
 import { useAllPagesMetrics } from "../allPagesMetrics";
+import { pageOpenTarget } from "../routeTypes";
 import { type PaneRouter, type Where, linkAuxClick, linkMouseDown, open, whereOf } from "../navigation";
 import { openJournalDay } from "../journalsNavigation";
 import type { PageEntry } from "../types";
@@ -100,7 +101,7 @@ export function AllPages(props: { router: PaneRouter }): JSX.Element {
   };
   const openEntry = (entry: PageEntry, where: Where) => {
     if (!entry.path && entry.date_key !== null) void openJournalDay(entry.date_key, where, props.router);
-    else open(targetFor(entry), where, { router: props.router });
+    else open(pageOpenTarget(targetFor(entry)), where, { router: props.router });
   };
 
   return (

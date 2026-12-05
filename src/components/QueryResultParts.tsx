@@ -4,6 +4,7 @@ import { t, msg, render } from "../i18n";
 import { Rich } from "../i18n/Rich";
 import { For, Match, Show, Switch, createMemo, type JSX } from "solid-js";
 import { pageRowFieldValue, type OgQueryHint, type PageRow, type Query, type QueryStatistics, type ViewKind, querySummary } from "../query";
+import { pageOpenTarget } from "../routeTypes";
 import { open, whereOf } from "../navigation";
 import { fieldLabel, isFieldId } from "../sheet/fields";
 import { openPagePropertiesFromRow } from "../queryPageProps";
@@ -32,7 +33,7 @@ export function QueryPageRows(props: { rows: PageRow[]; view: QueryView; groupBy
   const target = (row: PageRow) => ({ name: row.name, pageKind: row.kind, path: row.path || undefined });
   const openRow = (row: PageRow, event: MouseEvent) => {
     event.stopPropagation();
-    open(target(row), whereOf(event));
+    open(pageOpenTarget(target(row)), whereOf(event));
   };
   const fieldName = (field: string) => field.replace(/^prop:/, "");
   const value = (row: PageRow, field: string): string => pageRowFieldValue(row, row, field);

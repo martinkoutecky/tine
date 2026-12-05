@@ -7,13 +7,16 @@ import {
   registerTransientLayer,
 } from "../transientLayers";
 import { CalendarJump } from "./CalendarJump";
-import { bumpGraphEpoch, bumpDataRev } from "../graphSession";
+import { bumpGraphEpoch, bumpDataRev, setGraphMeta } from "../graphSession";
 import { applyChangeSummary } from "../changeSummary";
 import { applySidebarSession, rightSidebar } from "../ui";
 import { mainPaneRouter } from "../navigation/router";
-import { appNow, journalTitle, localDayKey } from "../journal";
+import { appNow, journalTitle, localDayKey, setJournalFormats } from "../journal";
 import { journalSelection } from "../tests/journalSelection.test.support";
-import { current } from "../navigation";
+import { publishNames } from "../tests/namePublication.test.support";
+import { mockBackend } from "../mock";
+import { resetStore } from "../document";
+import { current, resetPaneLayoutToSingle } from "../navigation";
 
 afterEach(() => {
   applySidebarSession({ right: false, items: [] });
@@ -42,6 +45,39 @@ function lowerSentinel(id: string) {
 }
 
 describe("CalendarJump transient ownership", () => {
+  it.each(["yyyy-MM", "MM-dd"])("opens the selected file under %s journal titles", async (format) => {
+    const sharedDay = format === "yyyy-MM" ? "2026_01_04" : "2025_01_05";
+    const picked = "journals/2026_01_05.md";
+    const files = {
+      "logseq/config.edn": `{:journal/page-title-format "${format}"}`,
+      [`journals/${sharedDay}.md`]: "- Another journal\n",
+      [picked]: "- Picked journal\n",
+    };
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 0, 10, 12));
+    setJournalFormats(format, null);
+    const graph = mockBackend({ files });
+    await graph.loadGraph("");
+    const publication = await publishNames(files, "2026-01-05");
+    vi.spyOn(backend(), "journalDay").mockImplementation(graph.journalDay);
+    resetPaneLayoutToSingle();
+    const { root, dispose } = mountCalendar();
+    try {
+      root.querySelector<HTMLButtonElement>('button[title="Go to date"]')!.click();
+      const day = [...root.querySelectorAll<HTMLButtonElement>(".dp-cell")].find(button => button.textContent === "5")!;
+      day.click();
+      await vi.waitFor(() => expect(current().route()).toMatchObject({ kind: "page", path: picked, day: 20260105 }));
+    } finally {
+      dispose();
+      publication.close();
+      resetStore();
+      resetPaneLayoutToSingle();
+      setGraphMeta(null);
+      setJournalFormats(null, null);
+      vi.useRealTimers();
+    }
+  });
+
   it.each(["day", "today", "trigger"])("GH #740: Shift-click %s opens the journal in the sidebar and leaves the route alone", async (target) => {
     mainPaneRouter.openPageTarget({ name: "Calendar host", pageKind: "page" });
     const before = current().route();

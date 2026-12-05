@@ -142,7 +142,7 @@ export function PeekPopup(props: {
   });
   const openSource = (block?: string) => {
     if (!props.page) return;
-    open({ name: props.page, pageKind: props.pageKind ?? "page", block }, "tab");
+    open(block ? { name: props.page, pageKind: props.pageKind ?? "page", block } : { name: props.page, pageKind: "page" }, "tab");
     props.onDismiss();
   };
 

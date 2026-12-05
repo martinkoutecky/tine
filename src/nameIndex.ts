@@ -4,7 +4,7 @@ import { bindingCurrent, captureBinding, clearOnBindingInvalidated, type Binding
 import { graphEpoch, graphMeta } from "./graphSession";
 import { bindingOwner, readOwned } from "./owned";
 import type { PageKind } from "./types";
-import { parseJournalTitle } from "./journal";
+import { localDayKey, parseJournalTitle } from "./journal";
 import { parserReady } from "./render/parse";
 import { NameIndex } from "./render/wasm/lsdoc_wasm";
 import type { NamedPageTarget } from "./routeTypes";
@@ -101,8 +101,12 @@ export function resolveName(name: string): NameAnswer {
 /** Transport the opening as an exact file or the original spelling and proposal. */
 export function namedTarget(name: string): NamedPageTarget {
   const answer = resolveName(name);
-  if (answer.kind === "unknown") return { name, pageKind: parserReady() && parseJournalTitle(name) ? "journal" : "page" };
-  if (answer.kind === "absent") return { name, pageKind: answer.day === null ? "page" : "journal", [openingAnswer]: answer };
+  if (answer.kind === "unknown") {
+    const date = parserReady() && parseJournalTitle(name);
+    return date ? { name, pageKind: "journal", [openingAnswer]: { kind: "cold", day: localDayKey(date) } } : { name, pageKind: "page" };
+  }
+  if (answer.kind === "absent") return answer.day === null ? { name, pageKind: "page", [openingAnswer]: answer }
+    : { name, pageKind: "journal", [openingAnswer]: { ...answer, day: answer.day } };
   const destination = answer.destination;
   return destination
     ? { name: destination.title, pageKind: destination.kind, path: destination.path }

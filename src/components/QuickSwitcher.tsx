@@ -11,7 +11,7 @@ import { switcherOpen, closeSwitcher, switcherMode, switcherEmbryo, switcherPref
 import {
   current as currentRouter, makeQueryRoute, open, type OpenTarget, closePane, focusPane, layoutPaneIds, paneRouter,
 } from "../navigation";
-import type { PageTarget } from "../routeTypes";
+import { pageOpenTarget, type PageTarget } from "../routeTypes";
 import { createLongPress } from "../render/longPress";
 import { shouldOpenTextContextMenu } from "../contextMenuPolicy";
 import { graphMeta } from "../graphSession";
@@ -367,9 +367,10 @@ export function QuickSwitcher(): JSX.Element {
     closeSwitcher();
   };
 
-  const hitTarget = (it: Extract<Item, { t: "page" | "block" }>): OpenTarget => it.t === "page"
-    ? { name: it.name, pageKind: it.pageKind, path: it.path }
-    : { name: it.page, pageKind: it.pageKind, path: it.path, block: it.pageHeader ? undefined : it.blockId };
+  const hitTarget = (it: Extract<Item, { t: "page" | "block" }>): OpenTarget => {
+    const page = { name: it.t === "page" ? it.name : it.page, pageKind: it.pageKind, path: it.path };
+    return it.t === "block" && !it.pageHeader ? { ...page, block: it.blockId } : pageOpenTarget(page);
+  };
 
   const recordChoice = (it: Item) => {
     if (it.t !== "page" && it.t !== "block") return;
@@ -412,7 +413,7 @@ export function QuickSwitcher(): JSX.Element {
           const created = await createPageFile(it.name);
           if (created.kind === "stale") return;
           const target = created.value;
-          open({ name: target?.name ?? it.name, pageKind: target?.pageKind ?? "page", path: target?.path }, "pane");
+          open(target ?? { name: it.name, pageKind: "page" }, "pane");
         }
         break;
       case "command":

@@ -361,7 +361,7 @@ describe("path-pinned routes (#21 — reach a duplicate-day stray)", () => {
   });
 
   it("navigating from a name route to the same name pinned to a file is NOT a no-op", () => {
-    currentRouter().openPageTarget({ name: "Friday, 26-06-2026", pageKind: "journal" });
+    currentRouter().openPageTarget({ name: "Friday, 26-06-2026", pageKind: "page" });
     expect(currentRouter().route().kind).toBe("page");
     currentRouter().openPageTarget({ name: "Friday, 26-06-2026", pageKind: "journal", path: "journals/Friday, 26-06-2026.org" });
     // The path-pinned route is distinct, so it actually navigates (new history entry).

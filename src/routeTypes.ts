@@ -1,26 +1,46 @@
 import type { PageKind } from "./types";
 import type { FriendlyPageMatchScope, ViewKind, QueryDisplayDraft } from "./query";
 import type { DayDestination } from "./dayDestination";
-import type { openingAnswer, Target } from "./nameIndex";
+import { openingAnswer, type Target } from "./nameIndex";
 
-export interface NamedPageTarget {
+type AbsentOpening = Extract<Target, { kind: "absent" }>;
+type JournalOpening = (AbsentOpening & { day: number }) | { kind: "cold"; day: number };
+
+interface NamedPageLocation {
   name: string;
   pageKind: PageKind;
   path?: string;
-  [openingAnswer]?: Extract<Target, { kind: "absent" }>;
+  [openingAnswer]?: AbsentOpening | JournalOpening;
   day?: never;
   proposed?: never;
 }
 
 /** A written or exact-file request, or a selected journal with its ordinal and proposal state. */
+export type NamedPageTarget = NamedPageLocation & (
+  { pageKind: "page" } | { path: string } |
+  { [openingAnswer]: JournalOpening }
+);
 export type PageTarget = NamedPageTarget | DayDestination;
 
+/** A held or saved view can still carry a legacy journal title. */
+export type PageLocation = NamedPageLocation | PageTarget;
+
+/** Use the file when one is known, or open the written name. */
+export function pageOpenTarget(location: PageLocation): PageTarget {
+  return carriesOpening(location) ? location : { ...location, pageKind: "page" };
+}
+
+function carriesOpening(location: PageLocation): location is PageTarget {
+  return location.pageKind === "page" || !!location.path ||
+    (openingAnswer in location && location[openingAnswer]?.day != null);
+}
+
 /** A named rename can guard a file while its initiating route remains pathless. */
-export type RenameTarget = PageTarget & { expectedPath?: string };
+export type RenameTarget = PageLocation & { expectedPath?: string };
 
 /** Where a page now lives, for a view that showed `page`; null when it is not
  *  the page that moved. A rename's one answer for views of a moved page. */
-export type PageFollower = (page: PageTarget) => PageTarget | null;
+export type PageFollower = (page: PageLocation) => PageLocation | null;
 
 export type QueryPresentation = ViewKind;
 
@@ -73,7 +93,7 @@ export type Route =
   | QueryRoute
   | PdfRoute
   | InvalidRoute
-  | (PageTarget & {
+  | (PageLocation & {
     kind: "page";
     block?: string;
     /** Sibling-index path to `block`, saved in a session for an ID-less block (navigation

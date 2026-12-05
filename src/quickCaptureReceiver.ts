@@ -6,7 +6,7 @@ import { msg } from "./i18n";
 import { graphMeta } from "./graphSession";
 import { appNow, journalTitle, localDayKey } from "./journal";
 import { current as currentRouter, open, pageTargetFromFeedPage } from "./navigation";
-import type { PageTarget } from "./routeTypes";
+import type { PageLocation } from "./routeTypes";
 import { captureTime } from "./shareShape";
 import {
   captureDestination, shouldRedirect, templateOutline,
@@ -34,7 +34,7 @@ export async function installQuickCaptureReceiver(live: WriteOwner = ownedWhen((
   const inFlight = new Map<string, Promise<boolean>>();
   const selectedDays = new Map<string, { day: number; at: Date }>();
   // Pending insertions are retained independently of the completed-id cap.
-  const landed = new Map<string, { name: string; id: string | undefined; file: PageTarget | undefined; owner: WriteOwner; watch: ReturnType<typeof watchCapture> }>();
+  const landed = new Map<string, { name: string; id: string | undefined; file: PageLocation | undefined; owner: WriteOwner; watch: ReturnType<typeof watchCapture> }>();
   // Retries whose page settled without the proof above.
   const unproved = new Set<string>();
   const uncertain = new Set<string>();
@@ -135,7 +135,7 @@ export async function installQuickCaptureReceiver(live: WriteOwner = ownedWhen((
     });
     const save = async () => {
       let ok = false;
-      let written: PageTarget | undefined;
+      let written: PageLocation | undefined;
       let newClaim = false;
       const forgetUninserted = async (): Promise<boolean | undefined> => {
         if (id && newClaim && !landed.has(id)) {
@@ -215,7 +215,7 @@ export async function installQuickCaptureReceiver(live: WriteOwner = ownedWhen((
           const shown = currentRouter().route();
           const shownPath = shown.kind === "page" ? shown.path ?? pageByName(shown.name)?.id : undefined;
           if (written?.path && shouldRedirect(options, written.path, shownPath)) {
-            open(written);
+            open({ ...written, path: written.path });
           }
         }
       }
