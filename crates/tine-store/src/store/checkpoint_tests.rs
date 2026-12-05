@@ -421,7 +421,7 @@ fn old_file_name_decoder_checkpoints_are_rebuilt() {
     assert_eq!(load_outcome(&store), "format");
     assert!(parse_passes(&store) > 0, "old derived state must rebuild");
     for (name, path) in [("lead", "pages/___lead.md"), ("%E9", "pages/%E9.md")] {
-        match graph.resolve(name, false) {
+        match graph.resolve(name) {
             tine_names::Resolved::Existing { id, .. } => assert_eq!(id.as_str(), path),
             _ => panic!("{name} does not name {path}"),
         }

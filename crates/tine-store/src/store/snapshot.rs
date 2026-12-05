@@ -577,7 +577,7 @@ impl Snapshot {
         changed_paths.extend(evaluator.semantic_changed_paths.iter().cloned());
         changed_paths.sort();
         changed_paths.dedup();
-        let names = tine_names::NameClaims::new(
+        let names = tine_names::Inventory::new(
             graph.root.clone(),
             Arc::clone(&config.config),
             Arc::clone(&journal_format),

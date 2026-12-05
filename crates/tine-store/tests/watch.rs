@@ -526,7 +526,7 @@ fn scan_refresh_keeps_journal_day_index_current() {
     );
     let view = graph.store.whole_graph().unwrap();
     assert!(
-        matches!(view.resolve("Sep 25th, 2026", true), tine_names::Resolved::Existing { id, .. } if id.as_str() == "journals/2026_09_25.org")
+        matches!(view.resolve("Sep 25th, 2026"), tine_names::Resolved::Existing { id, .. } if id.as_str() == "journals/2026_09_25.org")
     );
     assert!(view
         .inventory(crate::InventoryScope::All)
@@ -610,7 +610,7 @@ fn unreadable_subdirectory_keeps_its_pages_until_access_returns() {
         }));
     let view = graph.store.whole_graph().unwrap();
     assert!(matches!(
-        view.resolve("Kept", false),
+        view.resolve("Kept"),
         tine_names::Resolved::Existing { .. }
     ));
     assert!(view

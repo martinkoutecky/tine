@@ -1414,7 +1414,7 @@ fn merge_keeps_bodies_and_mixed_line_endings_verbatim() {
                     }
                 }
                 let graph = store.whole_graph().unwrap();
-                let tine_names::Resolved::Existing { id, .. } = graph.resolve("dst", false) else {
+                let tine_names::Resolved::Existing { id, .. } = graph.resolve("dst") else {
                     panic!("missing survivor");
                 };
                 let page = store.page(&id).unwrap();
@@ -1453,7 +1453,7 @@ fn merge_empty_survivor_keeps_its_name_and_org_directives_are_nested() {
             );
             let graph = store.whole_graph().unwrap();
             assert!(matches!(
-                graph.resolve("dst", false),
+                graph.resolve("dst"),
                 tine_names::Resolved::Existing { .. }
             ));
             if org {
@@ -1581,7 +1581,7 @@ fn alias_union_uses_exact_spelling_and_protects_non_native_remainders() {
                     "member names must be moved originals"
                 );
                 let graph = store.whole_graph().unwrap();
-                let tine_names::Resolved::Existing { id, .. } = graph.resolve("dst", false) else {
+                let tine_names::Resolved::Existing { id, .. } = graph.resolve("dst") else {
                     panic!()
                 };
                 let doc = store.page(&id).unwrap().doc;
@@ -1615,7 +1615,7 @@ fn org_quote_preserves_clashing_property_reference_occurrences() {
         |text, store, _| {
             assert!(text.contains("#+BEGIN_QUOTE\n#+tags: [[x]]\n#+CATEGORY: source\n#+END_QUOTE"));
             let graph = store.whole_graph().unwrap();
-            let tine_names::Resolved::Existing { id, .. } = graph.resolve("dst", false) else {
+            let tine_names::Resolved::Existing { id, .. } = graph.resolve("dst") else {
                 panic!()
             };
             let doc = store.page(&id).unwrap().doc;
@@ -1734,7 +1734,7 @@ fn first_root_headers_and_source_heading_style_are_realized_from_original_bytes(
                 .filter(|a| *a != "Kept" || target.contains("Kept"))
             {
                 assert!(matches!(
-                    graph.resolve(alias, false),
+                    graph.resolve(alias),
                     tine_names::Resolved::Alias { .. }
                 ));
             }

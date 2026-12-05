@@ -36,12 +36,14 @@ for (const kind of ["page", "journal"] as const) {
       const name = kind === "journal" ? "2026_10_19" : "Reading list";
       const dto: PageDto = { name, kind, title: kind === "journal" ? "Oct 19th, 2026" : name, pre_block: HEADER, format: "md",
         blocks: [{ id: "o1", raw: "other", collapsed: false, children: [] }] };
-      loadSingle(structuredClone(dto));
+      const path = kind === "journal" ? `journals/${name}.md` : undefined;
+      loadSingle({ ...structuredClone(dto), id: path });
       vi.spyOn(backend(), "getPage").mockResolvedValue(dto as PageRead);
+      if (path) vi.spyOn(backend(), "getPageByPath").mockResolvedValue({ ...dto, id: path });
       vi.spyOn(backend(), "resolvePage").mockResolvedValue({ kind: "absent", id: `pages/${name}.md` });
       openAsLoaded(await bindTestHost());
       const save = vi.spyOn(backend(), "pageSubmit");
-      mainPaneRouter.openPageTarget({ name, pageKind: kind }, { inPlace: true });
+      mainPaneRouter.openPageTarget({ name, pageKind: kind, path }, { inPlace: true });
       const root = document.createElement("div");
       document.body.appendChild(root);
       const dispose = render(() => <PageView />, root);

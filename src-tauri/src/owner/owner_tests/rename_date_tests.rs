@@ -82,7 +82,7 @@ fn rename_onto_a_free_day_spelling_makes_that_page_file_the_day() {
                 "{new}: [[{spelling}]] means the day"
             );
         }
-        let resolved = (graph.store.whole_graph().unwrap()).resolve("Nov 2nd, 2026", true);
+        let resolved = (graph.store.whole_graph().unwrap()).resolve("Nov 2nd, 2026");
         let tine_names::Resolved::Existing { id, others, .. } = resolved else {
             panic!("{new}: the day is the renamed file where it lies, got {resolved:?}");
         };

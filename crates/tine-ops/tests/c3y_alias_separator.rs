@@ -49,7 +49,7 @@ fn y4_merge_unites_full_width_separated_aliases_without_duplicates() {
     );
     let graph = store.whole_graph().unwrap();
     for name in ["New", "Former", "Kept", "Shared"] {
-        match graph.resolve(name, false) {
+        match graph.resolve(name) {
             tine_names::Resolved::Existing { id, .. } => assert_eq!(id.as_str(), "pages/New.md"),
             tine_names::Resolved::Alias { owners, .. } => {
                 assert_eq!(owners[0].as_str(), "pages/New.md", "{name}")

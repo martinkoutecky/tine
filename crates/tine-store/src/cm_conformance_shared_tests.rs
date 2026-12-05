@@ -1187,7 +1187,7 @@ pub fn frontend_case(
         let backend = k::resolved_page(
             view,
             journal,
-            &view.resolve(&link.name, link.is_journal),
+            &view.resolve(&link.name),
             &link.name,
             link.is_journal,
         );
@@ -1199,8 +1199,8 @@ pub fn frontend_case(
     let open: BTreeMap<String, Value> = names
         .iter()
         .map(|n| {
-            let j = k::resolved_page(view, journal, &view.resolve(n, true), n, true);
-            let p = k::resolved_page(view, journal, &view.resolve(n, false), n, false);
+            let j = k::resolved_page(view, journal, &view.resolve(n), n, true);
+            let p = k::resolved_page(view, journal, &view.resolve(n), n, false);
             (
                 n.clone(),
                 json!({"journal": [j.0, j.1], "page": [p.0, p.1]}),

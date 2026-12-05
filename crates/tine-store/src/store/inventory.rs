@@ -75,103 +75,14 @@ fn fileless_entry(
     }
 }
 
-/// The page the alias `key` opens, if any page declares it: the alias owner
-/// rule's one answer (AL2/CI4), of the owner's own kind. A declarer is a
-/// parsed page of this generation, so its path is always placed.
-fn alias_owner_link(
-    graph: &ReadSnapshot,
-    key: &str,
-    day: Option<JournalDate>,
-) -> Option<LinkTarget> {
-    let path = if day.is_some() {
-        graph.alias_owner_paths(key, day)?.into_iter().next()?
-    } else {
-        graph.alias_owner_path(key)?
-    };
-    owner_link(graph, &path)
-}
-
-fn owner_link(graph: &ReadSnapshot, path: &str) -> Option<LinkTarget> {
-    let slot = *graph.pages.positions.get(path)?;
-    let (entry, _) = graph.pages.get(slot)?;
-    Some(LinkTarget {
-        name: entry.name.clone(),
-        is_journal: entry.kind == PageKind::Journal,
-    })
-}
-
-/// What `[[name]]` opens: the one answer (CM step 2, census Q8), used for the
-/// inventory's `link` field ([`WholeGraph::inventory`], the publication delta)
-/// and by [`WholeGraph::link_target`].
-/// - A date by the graph's one date answerer ([`JournalFormat::parse`]): the
-///   day's journal file, else an ordinary page of exactly this name, else
-///   the owner of an alias spelled so (model rule 4, S6), else the virtual
-///   journal ([`JournalFormat::absent_link_is_journal`]).
-/// - Any other name: the ordinary page claiming it, else the first alias
-///   owner in path order, of the owner's own kind (a journal's alias opens
-///   the journal), else an absent ordinary page.
-/// - R13-C4: a real file always opens itself, regardless of content.
-/// O(1) claimant lookups plus O(owners). `declared` is whether some page
-/// declares the name as an alias, when the caller already knows (the full
-/// inventory does); `None` reads the alias relation.
-pub(crate) fn link_target_in(
-    claimants: &SharedMap<(bool, String), Vec<PageEntry>>,
-    graph: &ReadSnapshot,
-    format: &JournalFormat,
-    name: &str,
-    _declared: Option<bool>,
-) -> LinkTarget {
-    let key = tine_names::page_key(name);
-    let claimed = |journal: bool, key: String| {
-        claimants
-            .get(&(journal, key))
-            .filter(|claimants| !claimants.is_empty())
-    };
-    let fallback = crate::model::fileless_names::FilelessName::new(format, name);
-    let owner = || alias_owner_link(graph, &key, fallback.day);
-    let opens = |claimants: &[PageEntry], is_journal: bool| LinkTarget {
-        name: claimants[0].name.clone(),
-        is_journal,
-    };
-    let owners = graph.real_page_owners();
-    if let Some(entry) = owners.opening_entry(&key) {
-        return LinkTarget {
-            name: entry.name.clone(),
-            is_journal: entry.kind == PageKind::Journal,
-        };
-    }
-    // A date in any spelling is its day, held by journal-kind files in any
-    // directory; no ordinary file claims a date (CM SPEC §2.1).
-    if fallback.day.is_some() {
-        if let Some(journals) = claimed(true, tine_names::page_key(&fallback.name)) {
-            if let Some(entry) = owners.opening_entry(&tine_names::page_key(&fallback.name)) {
-                if entry.kind == PageKind::Journal {
-                    return opens(journals, true);
-                }
-            }
-        }
-        if let Some(owner) = owner() {
-            return owner;
-        }
-        return LinkTarget {
-            name: if owners
-                .opening_entry(&tine_names::page_key(&fallback.name))
-                .is_some()
-            {
-                name.to_owned()
-            } else {
-                fallback.name
-            },
-            is_journal: true,
-        };
-    }
-    if let Some(pages) = claimed(false, key.clone()) {
-        return opens(pages, false);
-    }
-    owner().unwrap_or_else(|| LinkTarget {
-        name: fallback.name,
-        is_journal: false,
-    })
+fn link_target_in(names: &tine_names::Inventory, name: &str) -> LinkTarget {
+    let target = names.resolve(tine_names::Request::Link(name)).unwrap();
+    target.opens()
+        .and_then(|id| names.entry_for_file(id))
+        .map_or_else(
+            || LinkTarget { name: name.to_owned(), is_journal: target.identity().day().is_some() },
+            |entry| LinkTarget { name: entry.name.clone(), is_journal: entry.kind == PageKind::Journal },
+        )
 }
 
 /// The live namespace tree's per-row answers for `entry`, a pure function of
@@ -228,31 +139,12 @@ fn tree_place(
 
 /// `entry` with its `link` set when the link opens something other than the
 /// entry itself. Real files have no content-dependent redirect.
-fn with_link(
-    claimants: &SharedMap<(bool, String), Vec<PageEntry>>,
-    graph: &ReadSnapshot,
-    format: &JournalFormat,
-    mut entry: InventoryEntry,
-    declared: Option<bool>,
-) -> InventoryEntry {
-    if matches!(entry.target, Resolved::Existing { .. })
-        && !entry.name.bytes().any(|byte| byte.is_ascii_digit())
-    {
-        return entry;
-    }
-    let alias = match &entry.target {
-        alias @ Resolved::Alias { .. } => alias
-            .page_owner()
-            .and_then(|id| owner_link(graph, id.as_str())),
-        _ => None,
-    };
-    let link = entry
-        .link
-        .take()
-        .or(alias)
-        .unwrap_or_else(|| link_target_in(claimants, graph, format, &entry.name, declared));
-    if link.is_journal != entry.is_journal || link.name != entry.name {
-        entry.link = Some(link);
+fn with_link(names: &tine_names::Inventory, mut entry: InventoryEntry) -> InventoryEntry {
+    if !matches!(entry.target, Resolved::Existing { .. }) && entry.link.is_none() {
+        let link = link_target_in(names, &entry.name);
+        if link.is_journal != entry.is_journal || link.name != entry.name {
+            entry.link = Some(link);
+        }
     }
     entry
 }
@@ -493,7 +385,7 @@ impl WholeGraph {
                     .and_then(|&slot| self.graph.physical_pages.get(slot))
                     .map(|(entry, _)| InventoryEntry {
                         name: entry.name.clone(),
-                        target: self.resolve(&entry.name, entry.kind == PageKind::Journal),
+                        target: self.resolve(&entry.name),
                         is_journal: entry.kind == PageKind::Journal,
                         day: entry.date_key.map(Day),
                         link: None,
@@ -533,7 +425,7 @@ impl WholeGraph {
                     .map(|day| {
                         let name = self.journal_format.title(JournalDate::from_ordinal(day.0));
                         InventoryEntry {
-                            target: self.resolve(&name, true),
+                            target: self.resolve(&name),
                             name,
                             is_journal: true,
                             day: Some(day),
@@ -587,44 +479,23 @@ impl WholeGraph {
 
     /// The indexed owner for one exact journal day. O(log J + log P), with
     /// no document or disk read. Feed eligibility is an inventory question.
-    pub fn journal_file_id(&self, day: Day) -> Option<&PageId> {
+    pub(super) fn journal_file_id(&self, day: Day) -> Option<&PageId> {
         self.list.get_day(day.0)?.rel_path.as_ref()
     }
 
-    /// What a `[[name]]` link opens in this view ([`link_target_in`]): the one
-    /// answer; the frontend reads it from the inventory's `link` field.
-    /// Production reads the same answer from the inventory's `link` field;
-    /// this per-name form is the conformance harnesses' oracle.
+    /// Display metadata for a link's opening. The target itself comes from the
+    /// captured names inventory.
     #[cfg(any(test, feature = "test-faults"))]
     pub fn link_target(&self, name: &str) -> LinkTarget {
-        link_target_in(
-            self._snapshot.names.claimants(),
-            &self.graph,
-            &self.journal_format,
-            name,
-            None,
-        )
+        link_target_in(&self._snapshot.names, name)
     }
 
     /// Whether a generated ordinary page would claim a journal day or shadow
     /// a file or alias. Uses the same named and linked destinations
     /// as navigation. Indexed lookups, with no corpus scan or I/O.
     pub fn publication_home_name_taken(&self, name: &str) -> bool {
-        if self.journal_format.parse(name).is_some() {
-            return true;
-        }
-        let target = link_target_in(
-            self._snapshot.names.claimants(),
-            &self.graph,
-            &self.journal_format,
-            name,
-            None,
-        );
-        !matches!(self.resolve(name, false), Resolved::Absent { .. })
-            || !matches!(
-                self.resolve(&target.name, target.is_journal),
-                Resolved::Absent { .. }
-            )
+        let target = self._snapshot.names.resolve(tine_names::Request::Name(name)).unwrap();
+        target.identity().day().is_some() || target.opens().is_some()
     }
 
     fn full_inventory(&self) -> Arc<Inventory> {
@@ -638,7 +509,6 @@ impl WholeGraph {
             .map(|(alias, _, owner)| (tine_names::page_key(&alias), alias, owner))
             .collect();
         // Declared alias keys supplied to the shared link answerer.
-        let declared: HashSet<&str> = aliases.iter().map(|(key, _, _)| key.as_str()).collect();
         let mut claimed = Vec::new();
         for page in self.list.iter() {
             let key = tine_names::page_key(&page.name);
@@ -650,7 +520,7 @@ impl WholeGraph {
                 if !entry.is_journal {
                     page_claimed_names.insert(key.clone());
                 }
-                claimed.push((entry, Some(declared.contains(key.as_str()))));
+                claimed.push(entry);
             }
         }
         let references = self.graph.referenced_name_table();
@@ -716,24 +586,13 @@ impl WholeGraph {
             });
         }
         entries.extend(self.graph.reference_only_pages().into_iter().map(|answer| {
-            let target = self.resolve(
-                answer.opening_name.as_deref().unwrap_or(&answer.name),
-                answer.day.is_some(),
-            );
+            let target = self.resolve(answer.opening_name.as_deref().unwrap_or(&answer.name));
             fileless_entry(answer, target)
         }));
         let mut entries: Vec<_> = claimed
             .into_iter()
-            .chain(entries.into_iter().map(|entry| (entry, None)))
-            .map(|(entry, declared)| {
-                with_link(
-                    self._snapshot.names.claimants(),
-                    &self.graph,
-                    &self.journal_format,
-                    entry,
-                    declared,
-                )
-            })
+            .chain(entries)
+            .map(|entry| with_link(&self._snapshot.names, entry))
             .map(|entry| tree_place(&self.graph, &self.journal_format, entry))
             .collect();
         sort_inventory(&mut entries);
@@ -788,7 +647,7 @@ impl WholeGraph {
         let mut answer =
             crate::model::fileless_names::FilelessName::new(&self.journal_format, name);
         answer.name = name.to_owned();
-        let target = self.resolve(&answer.name, answer.day.is_some());
+        let target = self.resolve(&answer.name);
         fileless_entry(answer, target)
     }
 
@@ -877,13 +736,7 @@ impl Snapshot {
         key: &str,
         day: Option<JournalDate>,
     ) -> Option<InventoryEntry> {
-        let entry = with_link(
-            self.names.claimants(),
-            &self.graph,
-            &self.journal_format,
-            self.bare_entry(table, key, day)?,
-            None,
-        );
+        let entry = with_link(&self.names, self.bare_entry(table, key, day)?);
         Some(tree_place(&self.graph, &self.journal_format, entry))
     }
 

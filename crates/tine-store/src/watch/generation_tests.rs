@@ -213,7 +213,7 @@ fn a_config_and_page_batch_publishes_one_current_view() {
     assert_indexed(&store, "A", "same batch [[Target]]");
     let graph = store.whole_graph().unwrap();
     assert!(matches!(
-        graph.resolve("B", false),
+        graph.resolve("B"),
         tine_names::Resolved::Absent { .. }
     ));
     assert_eq!(graph.explicit_referrers(&["Target".into()]).len(), 1);

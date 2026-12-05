@@ -36,7 +36,7 @@ fn add(graph: &Graph, args: Value) -> Result<Value, Failure> {
 fn app_opens(graph: &Graph, name: &str) -> String {
     let view = graph.store.whole_graph().unwrap();
     let link = view.link_target(name);
-    match view.resolve(&link.name, link.is_journal) {
+    match view.resolve(&link.name) {
         Resolved::Existing { id, .. } | Resolved::Absent { id, .. } => id.as_str().to_owned(),
         Resolved::Alias { owners, .. } => owners[0].as_str().to_owned(),
     }
@@ -311,7 +311,7 @@ fn an_add_to_a_day_is_saved_into_the_file_that_holds_it() {
     std::fs::write(graph.root.join(retitled), retitle).unwrap();
     settle(&graph, "outside retitle", |view| {
         matches!(
-            view.resolve("Nov 9th, 2026", true),
+            view.resolve("Nov 9th, 2026"),
             Resolved::Existing { .. }
         )
     });
@@ -347,7 +347,7 @@ fn an_add_after_a_day_winner_is_deleted_goes_to_its_twin() {
     let (_endpoint, _gate) = super::endpoint(&graph, slot);
     std::fs::remove_file(graph.root.join("pages/P.md")).unwrap();
     settle(&graph, "outside delete", |view| {
-        matches!(view.resolve("2026-11-02", true), Resolved::Existing { id, others, .. }
+        matches!(view.resolve("2026-11-02"), Resolved::Existing { id, others, .. }
             if id.as_str() == "pages/Q.md" && others.is_empty())
     });
     assert_eq!(add_to_day(&graph, "2026-11-02"), "pages/Q.md");

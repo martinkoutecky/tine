@@ -475,7 +475,7 @@ fn bench_find_entry(root: &Path, names: &[String]) -> io::Result<(f64, f64)> {
         let started = Instant::now();
         for name in names {
             let call_started = Instant::now();
-            let id = match store.whole_graph().unwrap().resolve(name, false) {
+            let id = match store.whole_graph().unwrap().resolve(name) {
                 Resolved::Existing { id, .. } => id,
                 _ => panic!("generated page not found: {name}"),
             };

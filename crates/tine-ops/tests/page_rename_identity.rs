@@ -154,11 +154,11 @@ fn title_owned_rename_rebinds_identity_and_plain_rename_keeps_lookup() {
         );
         let graph = store.whole_graph().unwrap();
         assert!(matches!(
-            graph.resolve("Renamed", false),
+            graph.resolve("Renamed"),
             tine_names::Resolved::Existing { .. }
         ));
         assert!(matches!(
-            graph.resolve(old, false),
+            graph.resolve(old),
             tine_names::Resolved::Absent { .. }
         ));
     }
@@ -217,14 +217,14 @@ fn org_title_directive_rename_rebinds_identity() {
             let graph = store.whole_graph().unwrap();
             assert!(
                 matches!(
-                    graph.resolve("Renamed", false),
+                    graph.resolve("Renamed"),
                     tine_names::Resolved::Existing { .. }
                 ),
                 "{label}"
             );
             assert!(
                 matches!(
-                    graph.resolve("Effective", false),
+                    graph.resolve("Effective"),
                     tine_names::Resolved::Absent { .. }
                 ),
                 "{label}"
@@ -309,11 +309,11 @@ fn a_rename_whose_move_already_happened_rebinds_the_title_in_place() {
     );
     let graph = store.whole_graph().unwrap();
     assert!(matches!(
-        graph.resolve("New", false),
+        graph.resolve("New"),
         tine_names::Resolved::Existing { .. }
     ));
     assert!(matches!(
-        graph.resolve("Old", false),
+        graph.resolve("Old"),
         tine_names::Resolved::Absent { .. }
     ));
 }

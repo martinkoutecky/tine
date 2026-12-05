@@ -75,7 +75,7 @@ pub(crate) fn delete(
         let file = match store
             .whole_graph()
             .unwrap()
-            .resolve(name, kind == PageKind::Journal)
+            .resolve(name)
         {
             tine_names::Resolved::Existing { id, .. } => {
                 Some(store.path_for_os_handoff(&id.file(), false).unwrap())

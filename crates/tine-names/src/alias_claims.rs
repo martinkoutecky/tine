@@ -119,10 +119,6 @@ impl AliasClaims {
             .flat_map(|owners| owners.iter().map(|(path, _)| path))
     }
 
-    pub fn literal_owner_path(&self, key: &str) -> Option<&String> {
-        self.literal_owners(key).min()
-    }
-
     pub fn literal_owner_paths(&self, key: &str) -> Option<Vec<String>> {
         let mut paths: Vec<_> = self.literal_owners(key).cloned().collect();
         paths.sort_unstable();

@@ -320,7 +320,7 @@ pub fn compare(view: &WholeGraph, spec: &GraphSpec, input: &Value, model: &Value
         let p = resolved_page(
             view,
             &journal,
-            &view.resolve(&link.name, link.is_journal),
+            &view.resolve(&link.name),
             &link.name,
             link.is_journal,
         );

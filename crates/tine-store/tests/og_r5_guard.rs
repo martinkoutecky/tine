@@ -46,11 +46,12 @@ fn move_twin_checks_use_the_published_name_answerer() {
     let snapshot = include_str!("../src/store/snapshot.rs");
     assert!(
         snapshot.contains("snapshot.names.bucket(name, kind)"),
-        "I-12: move and WholeGraph resolve share the published NameClaims buckets"
+        "I-12: move and WholeGraph resolve share the published Inventory buckets"
     );
-    let resolver = include_str!("../../tine-names/src/lib.rs");
+    let resolver = include_str!("../../tine-names/src/name_claims.rs");
     assert!(
-        resolver.contains("self.bucket(&lookup.name, lookup.kind)"),
-        "I-12: the resolver reads the same typed bucket"
+        resolver.contains("self.bucket(&title, PageKind::Journal)")
+            && resolver.contains("self.both_buckets(name)"),
+        "I-12: the resolver reads the published name buckets"
     );
 }

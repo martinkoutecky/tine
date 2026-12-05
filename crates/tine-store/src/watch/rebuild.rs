@@ -186,7 +186,7 @@ mod tests {
         let page = PageId::from("pages/Old.md");
         store.hold_page(&page).unwrap();
         let resolves = |title| {
-            matches!(store.whole_graph().unwrap().resolve(title, false),
+            matches!(store.whole_graph().unwrap().resolve(title),
                 tine_names::Resolved::Existing { id, .. } if id == page)
         };
 
@@ -251,7 +251,7 @@ mod tests {
                 .publish_rebuilt(Origin::External, Vec::new(), false);
         }
         assert!(
-            matches!(store.whole_graph().unwrap().resolve("Unreadable", false),
+            matches!(store.whole_graph().unwrap().resolve("Unreadable"),
             tine_names::Resolved::Existing { id, .. } if id == page)
         );
         store.close();
@@ -299,7 +299,7 @@ mod tests {
         }
         let view = store.whole_graph().unwrap();
         assert!(matches!(
-            view.resolve("Recovered", false),
+            view.resolve("Recovered"),
             tine_names::Resolved::Absent { .. }
         ));
         assert!(
@@ -417,7 +417,7 @@ mod tests {
         let after = store.whole_graph().unwrap();
         for (view, title) in [(before, "First"), (after, "Second")] {
             assert!(matches!(
-                view.resolve(title, false),
+                view.resolve(title),
                 tine_names::Resolved::Existing { .. }
             ));
             assert_eq!(

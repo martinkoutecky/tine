@@ -122,8 +122,8 @@ mod tests {
         serde_json::from_slice(&serde_json::to_vec(&view.name_snapshot(7)).unwrap()).unwrap()
     }
 
-    fn resolve(view: &WholeGraph, name: &str, journal: bool) -> ResolvedWire {
-        view._snapshot.names.resolve_wire(name, journal)
+    fn resolve(view: &WholeGraph, name: &str) -> ResolvedWire {
+        view._snapshot.names.resolve_wire(name)
     }
 
     #[test]
@@ -157,15 +157,9 @@ mod tests {
             let mut fresh = NameIndex::new(7);
             assert_eq!(fresh.load(snapshot(view)), Install::Applied);
             for name in probes {
-                for journal in [false, true] {
-                    let native = resolve(view, name, journal);
-                    assert_eq!(index.resolve(name, journal), native, "{name}/{journal}");
-                    assert_eq!(
-                        fresh.resolve(name, journal),
-                        native,
-                        "fresh {name}/{journal}"
-                    );
-                }
+                let native = resolve(view, name);
+                assert_eq!(index.resolve(name), native, "{name}");
+                assert_eq!(fresh.resolve(name), native, "fresh {name}");
             }
         };
         for (title, file) in [
@@ -196,10 +190,10 @@ mod tests {
             assert_eq!(index.load(snapshot(&view)), Install::Applied);
             verify(&view, &index);
             if title == "yyyy-MM" {
-                let month = serde_json::to_value(index.resolve("2026-11", false)).unwrap();
+                let month = serde_json::to_value(index.resolve("2026-11")).unwrap();
                 assert_eq!(month["owners"], serde_json::json!(["pages/B.md"]));
             }
-            let unreadable = serde_json::to_value(index.resolve("2026_11_04", true)).unwrap();
+            let unreadable = serde_json::to_value(index.resolve("2026_11_04")).unwrap();
             assert_eq!(unreadable["kind"], "existing");
             assert!(unreadable["destination"]["diagnostic"].is_string());
             let mut random = 543u32;
@@ -262,7 +256,7 @@ mod tests {
                 }
                 verify(&view, &index);
                 if round == 0 && title == "yyyy-MM" {
-                    let month = serde_json::to_value(index.resolve("2026-11", false)).unwrap();
+                    let month = serde_json::to_value(index.resolve("2026-11")).unwrap();
                     assert_eq!(month["kind"], "absent");
                 }
             }
@@ -290,8 +284,8 @@ mod tests {
             )])
             .unwrap();
         assert_eq!(index.apply(change.name_delta(7).unwrap()), Install::Applied);
-        let window = index.resolve("2026-11-02", false);
-        assert_eq!(window, resolve(&view, "2026-11-02", false));
+        let window = index.resolve("2026-11-02");
+        assert_eq!(window, resolve(&view, "2026-11-02"));
         assert_eq!(
             serde_json::to_value(window).unwrap()["owners"],
             serde_json::json!(["pages/A.md", "pages/B.md"])
@@ -299,7 +293,7 @@ mod tests {
         let mut rebuilt = files;
         rebuilt[3].1 = b"- ordinary";
         assert_eq!(
-            serde_json::to_value(resolve(&graph(&rebuilt), "2026-11-02", false)).unwrap()["owners"],
+            serde_json::to_value(resolve(&graph(&rebuilt), "2026-11-02")).unwrap()["owners"],
             serde_json::json!(["pages/B.md"]),
         );
     }
@@ -308,7 +302,7 @@ mod tests {
     fn a_future_delta_invalidates_the_copy_until_a_current_snapshot_arrives() {
         let mut view = graph(&[("pages/A.md", b"- a")]);
         let mut index = NameIndex::new(7);
-        assert_eq!(index.resolve("Nick", false), ResolvedWire::Unknown);
+        assert_eq!(index.resolve("Nick"), ResolvedWire::Unknown);
         assert_eq!(index.load(snapshot(&view)), Install::Applied);
         view.replace_files(vec![(
             "pages/A.md".into(),
@@ -324,10 +318,10 @@ mod tests {
             index.apply(change.name_delta(7).unwrap()),
             Install::SnapshotRequired
         );
-        assert_eq!(index.resolve("Nick", false), ResolvedWire::Unknown);
+        assert_eq!(index.resolve("Nick"), ResolvedWire::Unknown);
         assert_eq!(index.load(stale), Install::Ignored);
         assert_eq!(index.load(snapshot(&view)), Install::Applied);
-        assert_eq!(index.resolve("Nick", false), resolve(&view, "Nick", false));
+        assert_eq!(index.resolve("Nick"), resolve(&view, "Nick"));
         assert_eq!(index.apply(change.name_delta(7).unwrap()), Install::Ignored);
     }
 }

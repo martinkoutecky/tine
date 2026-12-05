@@ -280,7 +280,7 @@ fn rename_then_delete(old: &str, new: &str, namespace: bool) {
     for name in names {
         assert!(
             matches!(
-                graph.store.whole_graph().unwrap().resolve(&name, false),
+                graph.store.whole_graph().unwrap().resolve(&name),
                 tine_names::Resolved::Existing { .. }
             ),
             "completed rename lost {name}"
@@ -800,7 +800,7 @@ fn a_cli_add_to_an_alias_added_while_closed_lands_in_its_page_right_after_launch
             )
             .unwrap()
         },
-        |view| assert_eq!(view.resolve("Zqx Alias", false).page_owner(), None),
+        |view| assert_eq!(view.resolve("Zqx Alias").page_owner(), None),
     );
     launch
         .verb(

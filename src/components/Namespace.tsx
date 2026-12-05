@@ -4,10 +4,13 @@ import { For, Show, createComputed, createMemo, createSignal, type JSX } from "s
 import { ReferenceDisclosure } from "./ReferenceDisclosure";
 import { sectionOverride, setSectionOverride } from "../referenceSectionState";
 import { pageIdentityKey } from "../pageIdentity";
+import { localDayKey, parseJournalTitle } from "../journal";
+import { resolveName } from "../nameIndex";
 import { pageIcon } from "../pageIconBatch";
-import { linkAuxClick, linkMouseDown, open, whereOf } from "../navigation";
+import { linkAuxClick, linkMouseDown, open, whereOf, type Where } from "../navigation";
+import { openJournalDay } from "../journalsNavigation";
 import { allPageNames } from "../pages";
-import { allPageNameKeys, entityOpening, isNamespaceName, isNamespacePage, linkTarget, namespaceRow, namespaceTarget } from "../pageIndex";
+import { allPageNameKeys, entityOpening, isNamespaceName, isNamespacePage, namespaceRow, namespaceTarget, ownerPath } from "../pageIndex";
 import { isPublishedExport } from "../publishedBackend";
 import { EmojiText } from "../render/emoji";
 import { PageReferenceLabel } from "../render/PageReferenceLabel";
@@ -25,17 +28,24 @@ import { shouldOpenTextContextMenu } from "../contextMenuPolicy";
  *  (GH #283), Alt → other pane (GH #438). `stop` keeps a row's own click
  *  handler from also firing. */
 export function nsLink(name: string, after?: () => void, stop = false, kind: PageKind = "page") {
-  const opening = () => { const target = entityOpening(name, kind); return { name: target.name, pageKind: target.kind }; };
+  const navigate = (where: Where) => {
+    const row = namespaceRow(name, kind);
+    if (row?.day != null && kind === "journal") {
+      const path = row.target.kind === "existing" ? ownerPath(row.target) : undefined;
+      if (path) open({ name: row.name, pageKind: kind, path }, where);
+      else void openJournalDay(row.day, where);
+    } else open({ name, pageKind: kind }, where);
+  };
   return {
     "data-ref": pageIdentityKey(name),
     onMouseDown: linkMouseDown,
     onClick: (e: MouseEvent) => {
       if (stop) e.stopPropagation();
       const where = whereOf(e);
-      open(opening(), where);
+      navigate(where);
       if (where === "here") after?.();
     },
-    onAuxClick: (e: MouseEvent) => linkAuxClick(e, () => open(opening(), "background")),
+    onAuxClick: (e: MouseEvent) => linkAuxClick(e, () => navigate("background")),
   };
 }
 
@@ -48,10 +58,9 @@ export function NamespaceCrumb(props: { name: string }): JSX.Element {
         <For each={parts().slice(0, -1)}>
           {(_, i) => {
             const prefix = () => parts().slice(0, i() + 1).join("/");
-            const target = () => isPublishedExport() ? { name: prefix(), kind: "page" as const } : linkTarget(prefix());
             return (
               <>
-                <span class="ns-crumb-item" {...nsLink(target().name, undefined, false, target().kind)}>
+                <span class="ns-crumb-item" {...nsLink(prefix())}>
                   {parts()[i()]}
                 </span>
                 <span class="ns-crumb-sep">/</span>
@@ -292,13 +301,20 @@ function NsMacroNode(props: { node: NsNode; depth: number }): JSX.Element {
  *  see `buildNamespaceTree`), or null when the list does not hold `root` or
  *  nothing lies below it. Cost O(names x depth). */
 export function namespaceNode(names: readonly string[], root: string): NsNode | null {
-  const target = isPublishedExport() ? { name: root, kind: "page" } : namespaceTarget(root);
+  const legacy = isPublishedExport();
+  const target = legacy ? { name: root, kind: "page" } : namespaceTarget(root);
   const key = pageIdentityKey(target?.name ?? root);
   const kind = target?.kind ?? "page";
+  const answer = legacy ? undefined : resolveName(root);
+  const date = answer?.kind === "unknown" ? parseJournalTitle(root) : null;
+  const day = date ? localDayKey(date) : answer && answer.kind !== "unknown" ? answer.day : null;
   const pending = [...namespaceTreeFor(names)];
   while (pending.length) {
     const node = pending.pop()!;
-    if (pageIdentityKey(node.full) === key && (node.kind ?? "page") === kind) return node.children.length ? node : null;
+    const matches = day !== null
+      ? node.kind === "journal" && namespaceRow(node.full, "journal")?.day === day
+      : pageIdentityKey(node.full) === key && (node.kind ?? "page") === kind;
+    if (matches) return node.children.length ? node : null;
     pending.push(...node.children);
   }
   return null;
@@ -422,7 +438,7 @@ export function NamespaceHierarchy(props: { name: string }): JSX.Element {
                       // the row's own page (the page's tree parent, else itself).
                       const target = () => {
                         if (isPublishedExport()) return { name: full(), kind: "page" as const };
-                        if (i() < segs.length - 1) return linkTarget(full());
+                        if (i() < segs.length - 1) return { name: full(), kind: "page" as const };
                         const parent = namespaceRow(props.name)?.parent;
                         return parent?.name === full() ? parent : namespaceTarget(full())!;
                       };

@@ -4,14 +4,20 @@ import { bindingCurrent, captureBinding, clearOnBindingInvalidated, type Binding
 import { graphEpoch, graphMeta } from "./graphSession";
 import { bindingOwner, readOwned } from "./owned";
 import type { PageKind } from "./types";
+import { parseJournalTitle } from "./journal";
 import { parserReady } from "./render/parse";
 import { NameIndex } from "./render/wasm/lsdoc_wasm";
+import type { NamedPageTarget } from "./routeTypes";
 
 type Destination = { path: string; title: string; kind: PageKind; day: number | null; diagnostic?: string };
-export type NameResolution = ({ kind: "existing"; id: string; others: string[]; destination: Destination | null }
+declare const identityBrand: unique symbol;
+declare const targetBrand: unique symbol;
+type Identity = { readonly [identityBrand]: true };
+export const openingAnswer = Symbol("opening answer");
+export type Target = ({ kind: "existing"; id: string; others: string[]; destination: Destination | null }
   | { kind: "alias"; owners: string[]; destination: Destination | null }
-  | { kind: "absent"; id: string }) & { day: number | null };
-export type NameAnswer = NameResolution | { kind: "unknown" };
+  | { kind: "absent"; id: string }) & { readonly [targetBrand]: true; identity: Identity; day: number | null };
+export type NameAnswer = Target | { kind: "unknown" };
 
 const unknown: NameAnswer = { kind: "unknown" };
 const [revision, changed] = createSignal(0);
@@ -81,21 +87,32 @@ export function applyNameDelta(wire: string) {
   }
 }
 
-export function resolveName(name: string, kind: PageKind): NameAnswer {
+export function resolveName(name: string): NameAnswer {
   revision();
   const state = held;
   if (!state || !bindingCurrent(state.binding)) return unknown;
   try {
-    return JSON.parse(state.index.resolve(name, kind === "journal")) as NameAnswer;
+    return JSON.parse(state.index.resolve(name)) as NameAnswer;
   } catch {
     return unknown;
   }
 }
 
-export function createNamedResolution(target: Accessor<{ name: string; pageKind: PageKind } | undefined>) {
+/** Transport the opening as an exact file or the original spelling and proposal. */
+export function namedTarget(name: string): NamedPageTarget {
+  const answer = resolveName(name);
+  if (answer.kind === "unknown") return { name, pageKind: parserReady() && parseJournalTitle(name) ? "journal" : "page" };
+  if (answer.kind === "absent") return { name, pageKind: answer.day === null ? "page" : "journal", [openingAnswer]: answer };
+  const destination = answer.destination;
+  return destination
+    ? { name: destination.title, pageKind: destination.kind, path: destination.path }
+    : { name, pageKind: "page" };
+}
+
+export function createNamedResolution(target: Accessor<{ name: string } | undefined>) {
   return createMemo(() => {
     const subject = target();
-    return subject ? resolveName(subject.name, subject.pageKind) : unknown;
+    return subject ? resolveName(subject.name) : unknown;
   }, unknown, { equals: (a, b) => JSON.stringify(a) === JSON.stringify(b) });
 }
 

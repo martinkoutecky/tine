@@ -1189,7 +1189,7 @@ mod tests {
                     .0;
                 let live = store.whole_graph().unwrap();
                 let cold = fresh.whole_graph_reconciled().unwrap();
-                let claim = |view: &crate::WholeGraph, name: &str| match view.resolve(name, false) {
+                let claim = |view: &crate::WholeGraph, name: &str| match view.resolve(name) {
                     tine_names::Resolved::Existing { id, others, .. } => (true, id, others),
                     tine_names::Resolved::Absent { id, .. } => (false, id, Vec::new()),
                     tine_names::Resolved::Alias { .. } => panic!("unexpected alias"),
@@ -1382,7 +1382,7 @@ mod tests {
         let view = store.whole_graph().unwrap();
         assert!(
             matches!(
-                view.resolve("P0", false),
+                view.resolve("P0"),
                 tine_names::Resolved::Existing { .. }
             ),
             "a failed file observation must retain its last good page"
@@ -1813,15 +1813,15 @@ mod tests {
         );
         let graph = store.whole_graph().unwrap();
         assert!(matches!(
-            graph.resolve("New", false),
+            graph.resolve("New"),
             tine_names::Resolved::Existing { .. }
         ));
         assert!(matches!(
-            graph.resolve("P1", false),
+            graph.resolve("P1"),
             tine_names::Resolved::Absent { .. }
         ));
         assert!(matches!(
-            graph.resolve("P2", false),
+            graph.resolve("P2"),
             tine_names::Resolved::Absent { .. }
         ));
         store.close();
@@ -1842,7 +1842,7 @@ mod tests {
             "delivered content"
         );
         assert!(matches!(
-            store.whole_graph().unwrap().resolve("P2", false),
+            store.whole_graph().unwrap().resolve("P2"),
             tine_names::Resolved::Absent { .. }
         ));
         store.close();

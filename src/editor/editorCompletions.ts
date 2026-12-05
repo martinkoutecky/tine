@@ -9,7 +9,7 @@ import { editingId, editingOwner, editingSurface, startEditing, endEdit } from "
 import { pinyinMatchingEnabled } from "../launcherRanking";
 import { graphEpoch } from "../graphSession";
 import { graphOwner, latestOwner, ownedWhen, readOwned } from "../owned";
-import { navigationName } from "../pageIndex";
+import { pageNameForPath } from "../pageIndex";
 import { formatForBlockId, timeStamp } from "../components/blockParts";
 import { isMobilePlatform } from "../nativeChrome";
 import { pluginManager } from "../plugins/manager";
@@ -277,16 +277,16 @@ export function editorCompletions(props: CompletionAdapter) {
       if (lease && lease !== completionLease) releaseLease(lease);
     }
     if (!result || result.kind === "stale") return;
-    const pageItem = (name: string): AcItem =>
+    const pageItem = ({ name, path }: PageEntry): AcItem =>
       t.kind === "page"
-        ? { label: name, insert: pageInsert(name), get sub() { return aliasOfLabel(name, navigationName(name)); } }
-        : { label: `#${name}`, insert: tagInsert(name), get sub() { return aliasOfLabel(name, navigationName(name)); } }; // tag context reads "#name"
+        ? { label: name, insert: pageInsert(name), get sub() { return aliasOfLabel(name, pageNameForPath(path) ?? name); } }
+        : { label: `#${name}`, insert: tagInsert(name), get sub() { return aliasOfLabel(name, pageNameForPath(path) ?? name); } }; // tag context reads "#name"
     const createItem: AcItem =
       t.kind === "page"
         ? { get label() { return translate("editor-block-create", { name: String(q) }); }, insert: pageInsert(q) }
         : { get label() { return translate("editor-block-create-tag", { name: String(q) }); }, insert: tagInsert(q) };
     setAcItems(orderAcItems(
-      result.value.map((page) => ({ name: page.name, matchClass: page.match_class, item: pageItem(page.name) })),
+      result.value.map((page) => ({ name: page.name, matchClass: page.match_class, item: pageItem(page) })),
       { name: q, item: createItem },
       { query: q, policy: linkAutocompletePolicy(), removeAccents: searchRemoveAccents() },
     ));

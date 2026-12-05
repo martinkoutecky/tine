@@ -67,7 +67,7 @@ pub(super) fn answers(graph: &WholeGraph, root: &str, times: bool) -> Vec<String
         out.push(clean(format!(
             "{} -> {:?} / {:?}",
             entry.name,
-            graph.resolve(&entry.name, entry.is_journal),
+            graph.resolve(&entry.name),
             graph.backlinks(&entry.name).map(|groups| groups.len())
         )));
     }

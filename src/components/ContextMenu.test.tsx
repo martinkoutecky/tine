@@ -427,7 +427,7 @@ describe("BlockMenu — convert an outline into a grid (Show children as →)", 
       ], markers: [] }] });
     vi.spyOn(nameIndex, "createNamedResolution").mockReturnValue(() => ({
       kind: "existing", id: winner, others: [twin], destination: null, day: null,
-    }));
+    }) as nameIndex.NameAnswer);
     const offer = vi.spyOn(backend(), "renameOffer").mockRejectedValue({ refused: {
       kind: "duplicateFiles", files: [winner, twin],
     } });

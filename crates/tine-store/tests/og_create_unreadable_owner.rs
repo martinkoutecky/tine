@@ -62,7 +62,7 @@ fn create_by_name(
     PageId,
     Result<crate::FileRev, crate::test_host_writer::SaveRefused>,
 ) {
-    let id = match store.whole_graph().unwrap().resolve(name, false) {
+    let id = match store.whole_graph().unwrap().resolve(name) {
         Resolved::Absent { id, .. } => id,
         _ => panic!("{name} should resolve as absent"),
     };
@@ -136,7 +136,7 @@ fn a_repaired_file_no_longer_blocks_its_name() {
     store.refresh(crate::Depth::Stamps).unwrap();
     // Now readable: Target exists and resolves to Other.md.
     assert!(matches!(
-        store.whole_graph().unwrap().resolve("Target", false),
+        store.whole_graph().unwrap().resolve("Target"),
         Resolved::Existing { .. }
     ));
     let (_, outcome) = create_by_name(&store, "Fresh");

@@ -3,7 +3,11 @@
 // name and fields, where it landed (pane, tab, active or not, sidebar item) and which pane is focused afterwards.
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { backend } from "../backend";
-import { installPageIndex, navigationName } from "../pageIndex";
+import { installPageIndex } from "../pageIndex";
+import { installNameIndex, namedTarget } from "../nameIndex";
+import { setGraphMeta } from "../graphSession";
+import { loadBrowserCore } from "../browserCore";
+import { initParser } from "../render/parse";
 import { resetStore } from "../document";
 import { setDoc } from "../document/model";
 import { resolvePageTarget, tabRoute } from "./router";
@@ -27,7 +31,10 @@ const inventory = { rev: "1", entries: [
 ] } as PageInventory;
 
 // The table: the name a logical page name opens under (rule 1); every other name opens as given.
-const RESOLVED: Record<string, string> = { Short: "Real" };
+const RESOLVED: Record<string, { name: string; path: string }> = {
+  Short: { name: "Real", path: "pages/Real.md" },
+  Real: { name: "Real", path: "pages/Real.md" },
+};
 const PAGES: OpenTarget[] = [
   { name: "Short", pageKind: "page" },
   { name: "Real", pageKind: "page" },
@@ -62,15 +69,18 @@ function reset(split: boolean): string | null {
 function expected(raw: OpenTarget | string, c: Case, other: string | null) {
   const t: OpenTarget = typeof raw === "string" ? { name: "Notes", pageKind: "page", block: "k-b1", path: "pages/Notes.md" } : raw;
   const logical = t.pageKind === "page" && !t.path && !t.name.startsWith("Tine-guide/");
-  const resolved = logical ? RESOLVED[t.name] ?? t.name : t.name;
+  const resolved = logical ? RESOLVED[t.name] : undefined;
+  const name = resolved?.name ?? t.name;
+  const selected = t.path ?? resolved?.path;
   const at = t.path ? `@${t.path}` : "";
+  const openedAt = selected ? `@${selected}` : "";
   const inPage = c.show === "in-page" || (c.show === "ref" && !c.zoomSetting);
   // A page target always opens resolved; a block target keeps its name, except an in-page open, which shows
   // the (resolved) page with the block scrolled to.
-  const route = !t.block ? `page:${resolved}${at}` : c.where === "here" && inPage ? `page:${resolved}${at}` : `page:${t.name}#${t.block}${at}`;
+  const route = !t.block ? `page:${name}${openedAt}` : c.where === "here" && inPage ? `page:${name}${openedAt}` : `page:${t.name}#${t.block}${at}`;
   const sourcePane = c.source ? other! : "main";
   const sitePane = c.router ? other! : "main";
-  if (c.where === "sidebar") return { sidebar: t.block ? `block:${t.block}@${t.name}${at}` : `page:${resolved}${at}`, focused: "main" };
+  if (c.where === "sidebar") return { sidebar: t.block ? `block:${t.block}@${t.name}${at}` : `page:${name}${openedAt}`, focused: "main" };
   if (c.where === "here") return { pane: sitePane, tabs: 1, active: 0, route, focused: "main" };
   if (c.where === "tab") return { pane: sitePane, tabs: 2, active: 1, route, focused: "main" };
   if (c.where === "background") return { pane: "main", tabs: 2, active: 0, route, focused: "main" };
@@ -92,16 +102,29 @@ function observed(c: Case, ex: ReturnType<typeof expected>, before: string[]) {
     active: r.tabs().findIndex((tab) => tab.id === r.activeId()), route: short(tabRoute(opened)), focused: P.focusedPaneId() };
 }
 
+let fixture: InstanceType<Awaited<ReturnType<typeof loadBrowserCore>>["BrowserGraph"]>;
 beforeAll(async () => {
+  await initParser();
+  const { BrowserGraph } = await loadBrowserCore();
+  fixture = new BrowserGraph(["pages/Real.md", "pages/Twin.md"], [
+    new TextEncoder().encode("alias:: Short, Tine-guide/X\n\n- body"),
+    new TextEncoder().encode("alias:: Nick\n\n- body"),
+  ]);
+  vi.spyOn(backend(), "graphBindingGeneration").mockReturnValue(1);
+  vi.spyOn(backend() as Required<ReturnType<typeof backend>>, "nameSnapshot")
+    .mockImplementation(async () => fixture.name_snapshot_json(1n));
   vi.spyOn(backend(), "pageInventory").mockResolvedValue(inventory);
   installPageIndex();
-  await vi.waitFor(() => expect(navigationName("Short")).toBe("Real"));
-  vi.useFakeTimers(); // an in-page open polls for its block to scroll to; nothing renders here
 });
-afterAll(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
-beforeEach(() => {
+afterAll(() => { fixture?.free(); vi.useRealTimers(); vi.restoreAllMocks(); });
+beforeEach(async () => {
+  vi.useRealTimers();
   setNavReuseTabs(true);
   resetStore();
+  setGraphMeta(JSON.parse(fixture.graph_meta_json()));
+  installNameIndex();
+  await vi.waitFor(() => expect(namedTarget("Short").path).toBe("pages/Real.md"));
+  vi.useFakeTimers(); // an in-page open polls for its block to scroll to
   setDoc({
     byId: { [LOADED]: { id: LOADED, raw: "b1", collapsed: false, parent: null, page: "Notes", children: [] } },
     pages: [{ name: "Notes", kind: "page", title: "Notes", preBlock: null, roots: [LOADED], format: "md", readOnly: false, guide: false, id: "pages/Notes.md" }],
@@ -136,11 +159,11 @@ describe("open(target, where, opts)", () => {
 
   it("opens an alias under one name, whoever resolved it first", () => {
     const once = resolvePageTarget({ name: "Nick", pageKind: "page" });
-    expect(once.name).toBe("Twin");
+    expect(once).toEqual({ name: "Twin", pageKind: "page", path: "pages/Twin.md" });
     expect(resolvePageTarget(once)).toEqual(once);
     reset(false);
     open({ name: "Nick", pageKind: "page" }, "tab");
-    expect(short(tabRoute(P.paneRouter("main").tabs()[1]))).toBe("page:Twin");
+    expect(short(tabRoute(P.paneRouter("main").tabs()[1]))).toBe("page:Twin@pages/Twin.md");
   });
 
   it("passes a block target's explicit absent path to the sidebar, unpinning the old file", () => {

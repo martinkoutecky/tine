@@ -234,7 +234,7 @@ build graph (closure, below). The same field is written by the static export
   real-file-first opening, while old `empty_alias` redirects remain readable
   exactly as stored. Live typed namespace `parent` metadata is omitted from
   frozen v1, along with the newer namespace flags.
-- `resolve`: `WholeGraph::resolve(name, kind)` for a listed name asked as the
+- `resolve`: the recorded typed opening for a listed name asked as the
   kind its row does not answer (a date spelling asked as a journal, a journal
   title asked as a page), only where the answer is a file or an alias.
 - `alias_groups`: `{name, aliases, pages}`, the page header's alias group of
@@ -243,12 +243,10 @@ build graph (closure, below). The same field is written by the static export
   `:journal/file-name-format` (the two configuration values a snapshot carries
   on purpose; the reader's date parser needs them) and the days whose journal
   has content.
-- Reader: links and `[[` destinations use the rows' `link`
-  (`inventoryRows.ts linkTargetIn`, the app's own reader); a named route uses
-  `navigationTarget`; `getPage` / `resolvePage(name, kind)` read the row's
-  `target` or a `resolve` entry; `getPageByPath` reads the exact file; a
-  permalink `#…/page/<name>` opens what `[[<name>]]` opens. A name no table
-  lists is absent; a permalink to it opens the home page.
+- In the v1 reader, links use each row's `link`. Named reads use the row's
+  `target` or a `resolve` entry. Exact-file reads use the requested path. A
+  permalink `#…/page/<name>` uses the link's opening. A name absent from the
+  tables sends the permalink to the home page.
 - **Permanence.** `v: 1` means this, forever: every `/s/1/` viewer reads it so
   (a later viewer that also understands `v: 2` still reads `v: 1`). A change
   to a table writes a new `v`; a viewer that does not know it reads the
@@ -269,7 +267,7 @@ build graph (closure, below). The same field is written by the static export
   the inventory also lists each of the snapshot's `aliases` pairs whose name no
   exported page spells as the alias row Rust writes (target `alias` with the
   owner's path, `link` the owner's name and kind), so a link to an alias opens
-  its owner by the same reader (`linkTargetIn`), a journal's alias included.
+  its owner through the v1 link row, a journal's alias included.
   Nothing else in the old reading changes, and the writer is untouched.
 
 The frozen documents in the fixtures are the normative examples. The writer

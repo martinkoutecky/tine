@@ -450,7 +450,7 @@ export function QuickSwitcher(): JSX.Element {
       return { kind: "stale" };
     };
     try {
-      const local = resolveName(name, "page");
+      const local = resolveName(name);
       if ((local.kind === "existing" || local.kind === "alias") && local.destination) {
         const { path, title, kind } = local.destination;
         return { kind: "current", value: { name: title, pageKind: kind, path } };

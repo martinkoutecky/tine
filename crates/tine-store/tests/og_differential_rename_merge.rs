@@ -125,7 +125,7 @@ fn rename_merge_paths_and_bytes_match_master_7160c501() {
     let graph = store.whole_graph().unwrap();
     assert!(
         matches!(
-            graph.resolve("Former", false),
+            graph.resolve("Former"),
             tine_names::Resolved::Alias { .. }
         ),
         "the source alias keeps resolving to the survivor"

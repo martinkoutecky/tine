@@ -378,7 +378,7 @@ struct Snapshot {
     config: ConfigState,
     journal_format: Arc<JournalFormat>,
     list: Arc<EntryList>,
-    names: tine_names::NameClaims,
+    names: tine_names::Inventory,
     names_sequence: u64,
     from_checkpoint: bool,
     answers: Answers,
@@ -2042,7 +2042,6 @@ impl Store {
                 return Ok(read);
             }
         }
-        let journal = kind == PageKind::Journal;
         let mut looked = false;
         let mut day = None;
         let id = loop {
@@ -2051,12 +2050,13 @@ impl Store {
                 Err(LoadError::Failed { .. }) => return self.page_named_from_files(name, kind),
                 Err(LoadError::Closed) => return Err(StoreError::Closed),
             };
-            if let Some(id) = view.page_owner(name, kind) {
-                break id;
+            let target = view.resolve_target(tine_names::Request::Name(name)).unwrap();
+            if let Some(id) = target.opens() {
+                break id.clone();
             }
-            if journal && !looked {
+            if let Some(ordinal) = target.identity().day().filter(|_| !looked) {
                 looked = true;
-                day = self.reconcile_unindexed_day(name, &view)?;
+                day = self.reconcile_unindexed_day(JournalDate::from_ordinal(ordinal), &view)?;
                 if day.is_some() {
                     continue;
                 }
@@ -3360,7 +3360,7 @@ mod rev5_tests {
                 .filter(|(alias, _, _)| tine_core::refs::same_page(alias, name))
                 .map(|(_, _, path)| PageId::from(path))
                 .collect();
-            match view.resolve(name, false) {
+            match view.resolve(name) {
                 Resolved::Alias { owners, .. } => {
                     assert_eq!(owners, legacy, "alias owners for {name}")
                 }
@@ -3374,7 +3374,7 @@ mod rev5_tests {
             }
         }
         for entry in &inventory.0 {
-            let actual = view.resolve(&entry.name, entry.is_journal);
+            let actual = view.resolve(&entry.name);
             let target = &entry.target;
             match (actual, target) {
                 (Resolved::Alias { owners: a, .. }, Resolved::Alias { owners: b, .. }) => {
@@ -3795,7 +3795,7 @@ mod rev5_tests {
             .iter()
             .any(|page| page.name == "Meta"));
         assert!(matches!(
-            view.resolve("Meta", false),
+            view.resolve("Meta"),
             Resolved::Existing { .. }
         ));
         assert!(view
@@ -3856,7 +3856,7 @@ mod rev5_tests {
             );
             host_writer.apply(create.plan().unwrap()).unwrap();
             assert!(matches!(
-                store.whole_graph().unwrap().resolve("A", false),
+                store.whole_graph().unwrap().resolve("A"),
                 Resolved::Existing { .. }
             ));
 
@@ -3892,11 +3892,11 @@ mod rev5_tests {
             host_writer.apply(moving.plan().unwrap()).unwrap();
             let moved = store.whole_graph().unwrap();
             assert!(matches!(
-                moved.resolve("B", false),
+                moved.resolve("B"),
                 Resolved::Existing { .. }
             ));
             assert!(!matches!(
-                moved.resolve("A", false),
+                moved.resolve("A"),
                 Resolved::Existing { .. }
             ));
 
@@ -3917,11 +3917,11 @@ mod rev5_tests {
                 .unwrap();
             let restored = store.whole_graph().unwrap();
             assert!(matches!(
-                restored.resolve("C", false),
+                restored.resolve("C"),
                 Resolved::Existing { .. }
             ));
             assert!(!matches!(
-                restored.resolve("B", false),
+                restored.resolve("B"),
                 Resolved::Existing { .. }
             ));
             assert!(restored.corpus(None, false).pages.iter().any(|page| {
@@ -4430,7 +4430,7 @@ mod rev5_tests {
             .iter()
             .any(|entry| entry.name == "Present"));
         assert!(matches!(
-            store.whole_graph().unwrap().resolve("Present", false),
+            store.whole_graph().unwrap().resolve("Present"),
             Resolved::Existing { .. }
         ));
         store.close();
@@ -4716,7 +4716,7 @@ mod rev5_tests {
                 let acquired = reader_store.whole_graph().unwrap();
                 let result = (
                     reader_view.backlinks("Target").unwrap().len(),
-                    acquired.resolve("Source", false),
+                    acquired.resolve("Source"),
                 );
                 send.send(result).unwrap();
             });
@@ -4861,7 +4861,7 @@ mod rev5_tests {
                     let page_count = view.corpus(None, false).pages.len();
                     let _ = view.backlinks("Target").unwrap();
                     let _ = view.query("[[Target]]", QueryDialect::Simple).unwrap();
-                    let _ = view.resolve("External", false);
+                    let _ = view.resolve("External");
                     let _ = view.inventory(crate::InventoryScope::All);
                     assert_eq!(view.rev(), rev);
                     assert_eq!(view.corpus(None, false).pages.len(), page_count);
@@ -4920,7 +4920,7 @@ mod rev5_tests {
             QueryResult::Simple(rows) => format!("{rows:?}"),
             QueryResult::Advanced(rows) => format!("{rows:?}"),
         };
-        let resolved = |name| match view.resolve(name, false) {
+        let resolved = |name| match view.resolve(name) {
             Resolved::Existing { id, others, .. } => format!("existing:{id:?}:{others:?}"),
             Resolved::Alias { owners, .. } => format!("alias:{owners:?}"),
             Resolved::Absent { id, .. } => format!("absent:{id:?}"),
@@ -5067,7 +5067,7 @@ mod rev5_tests {
         let old_backlinks = old.backlinks("Target").unwrap().len();
         let old_inventory = old.inventory(crate::InventoryScope::All).0.len();
         assert!(matches!(
-            old.resolve("Added", false),
+            old.resolve("Added"),
             Resolved::Absent { .. }
         ));
 
@@ -5134,15 +5134,15 @@ mod rev5_tests {
             old_inventory
         );
         assert!(matches!(
-            old.resolve("Added", false),
+            old.resolve("Added"),
             Resolved::Absent { .. }
         ));
         assert!(matches!(
-            fresh.resolve("Added", false),
+            fresh.resolve("Added"),
             Resolved::Existing { .. }
         ));
         assert!(matches!(
-            fresh.resolve("New Alias", false),
+            fresh.resolve("New Alias"),
             Resolved::Alias { .. }
         ));
         assert_eq!(view_answers(&old), original_answers);

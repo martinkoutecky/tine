@@ -71,7 +71,7 @@ fn a_date_named_pages_file_alone_is_the_day_and_stays_where_it_is() {
         ("Nov 2nd, 2026", false),
     ] {
         assert_eq!(
-            existing(&view.resolve(name, is_journal)),
+            existing(&view.resolve(name)),
             [day.clone()],
             "{name}"
         );
@@ -125,7 +125,7 @@ fn with_both_files_the_journals_one_opens_and_the_other_is_a_visible_conflict() 
     let view = store.whole_graph().unwrap();
     let both = ["journals/2026_11_02.md", "pages/2026-11-02.md"];
     for (name, is_journal) in [("2026-11-02", false), ("Nov 2nd, 2026", true)] {
-        assert_eq!(existing(&view.resolve(name, is_journal)), both, "{name}");
+        assert_eq!(existing(&view.resolve(name)), both, "{name}");
     }
     assert_eq!(store.journal_id(NOV_2, true).as_str(), both[0]);
     assert_eq!(store.journal_id(NOV_2, false).as_str(), both[0]);
@@ -146,9 +146,9 @@ fn with_both_files_the_journals_one_opens_and_the_other_is_a_visible_conflict() 
     // Only the opening file contributes: the loser's alias names nothing and
     // its reference counts for no page.
     assert!(
-        matches!(view.resolve("Loser Alias", false), Resolved::Absent { .. }),
+        matches!(view.resolve("Loser Alias"), Resolved::Absent { .. }),
         "{:?}",
-        view.resolve("Loser Alias", false)
+        view.resolve("Loser Alias")
     );
     assert!(view.backlinks("Only From The Loser").unwrap().is_empty());
     assert_eq!(
@@ -203,7 +203,7 @@ fn before_the_first_view_a_day_opens_the_same_file() {
         );
         let view = store.whole_graph().unwrap();
         assert_eq!(
-            existing(&view.resolve("Nov 2nd, 2026", true))[0],
+            existing(&view.resolve("Nov 2nd, 2026"))[0],
             expected,
             "journal file present: {journal}"
         );
@@ -218,16 +218,16 @@ fn a_title_that_is_a_date_makes_the_file_that_day() {
     let before = bytes(dir.path(), &files);
     let view = store.whole_graph().unwrap();
     assert_eq!(
-        existing(&view.resolve("Nov 2nd, 2026", true)),
+        existing(&view.resolve("Nov 2nd, 2026")),
         ["pages/meeting.md"]
     );
     assert_eq!(
-        existing(&view.resolve("2026-11-02", false)),
+        existing(&view.resolve("2026-11-02")),
         ["pages/meeting.md"]
     );
     assert_eq!(store.journal_id(NOV_2, true).as_str(), "pages/meeting.md");
     assert!(matches!(
-        view.resolve("meeting", false),
+        view.resolve("meeting"),
         Resolved::Absent { .. }
     ));
     assert_eq!(bytes(dir.path(), &files), before);
@@ -241,7 +241,7 @@ fn a_date_named_org_file_is_the_day() {
     let before = bytes(dir.path(), &files);
     let view = store.whole_graph().unwrap();
     assert_eq!(
-        existing(&view.resolve("Nov 2nd, 2026", true)),
+        existing(&view.resolve("Nov 2nd, 2026")),
         ["pages/2026-11-02.org"]
     );
     assert_eq!(
@@ -280,14 +280,14 @@ fn month_day_page(day_file: &str) {
             .map(|e| (&e.name, e.is_journal))
             .collect::<Vec<_>>()
     );
-    assert_eq!(existing(&view.resolve("11-02", false)), ["pages/11-02.md"]);
+    assert_eq!(existing(&view.resolve("11-02")), ["pages/11-02.md"]);
     assert!(!view.link_target("11-02").is_journal);
     assert_eq!(
         opens(&store, "11-02", PageKind::Page),
         Some(("pages/11-02.md".to_owned(), PageKind::Page))
     );
     // The day itself is still reached by a spelling that names it.
-    assert_eq!(existing(&view.resolve("2026-11-02", false)), [day_file]);
+    assert_eq!(existing(&view.resolve("2026-11-02")), [day_file]);
     let row = view.inventory(InventoryScope::File(&PageId::from(day_file)));
     assert_eq!(row.0[0].name, "Nov 2nd, 2026");
     assert_eq!(store.journal_id(NOV_2, true).as_str(), day_file);
@@ -313,7 +313,7 @@ fn day_answers(store: &Store, days: &[Day], names: &[&str]) -> Vec<String> {
         for is_journal in [false, true] {
             out.push(format!(
                 "{name} ({is_journal}): {:?}",
-                view.resolve(name, is_journal)
+                view.resolve(name)
             ));
         }
     }
@@ -372,7 +372,7 @@ fn an_outside_retitle_moves_a_file_off_the_day_it_held() {
     settle(&store, "outside retitle", |store| {
         let view = store.whole_graph().unwrap();
         matches!(
-            view.resolve("Nov 4th, 2026", true),
+            view.resolve("Nov 4th, 2026"),
             Resolved::Existing { .. }
         )
     });
@@ -414,7 +414,7 @@ fn deleting_a_short_year_day_winner_promotes_its_twin() {
     fs::remove_file(dir.path().join(rels[1])).unwrap();
     settle(&store, "outside delete", |store| {
         let view = store.whole_graph().unwrap();
-        matches!(view.resolve("2026-11-02", true), Resolved::Existing { id, others, .. }
+        matches!(view.resolve("2026-11-02"), Resolved::Existing { id, others, .. }
             if id.as_str() == "pages/B.md" && others.is_empty())
     });
     let (days, names) = ([NOV_2], ["2026-11-02"]);
@@ -434,7 +434,7 @@ fn a_day_with_no_file_is_created_in_the_journals_directory() {
     let (_dir, store) = graph(&files);
     let view = store.whole_graph().unwrap();
     for (name, is_journal) in [("2026-11-02", false), ("Nov 2nd, 2026", true)] {
-        match view.resolve(name, is_journal) {
+        match view.resolve(name) {
             Resolved::Absent { id, .. } => {
                 assert_eq!(id.as_str(), "journals/2026_11_02.md", "{name}")
             }

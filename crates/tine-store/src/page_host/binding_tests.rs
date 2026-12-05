@@ -1493,7 +1493,7 @@ fn a_failed_first_publication_of_an_unchanged_file_keeps_its_row() {
     let live = Live::new(&[("pages/a.md", body)]);
     let named = || {
         matches!(
-            live.store.whole_graph().unwrap().resolve("Disk", false),
+            live.store.whole_graph().unwrap().resolve("Disk"),
             tine_names::Resolved::Existing { .. }
         )
     };
@@ -1525,7 +1525,7 @@ fn an_external_write_after_the_hold_is_published_by_the_open_read() {
     let live = Live::new(&[("pages/a.md", old)]);
     let names = |name: &str| {
         matches!(
-            live.store.whole_graph().unwrap().resolve(name, false),
+            live.store.whole_graph().unwrap().resolve(name),
             tine_names::Resolved::Existing { .. }
         )
     };
@@ -2059,14 +2059,14 @@ fn a_consumer_publication_names_the_bytes_it_publishes() {
     let view = store.whole_graph().unwrap();
     assert!(
         matches!(
-            view.resolve("Owner", false),
+            view.resolve("Owner"),
             tine_names::Resolved::Existing { .. }
         ),
         "(G): the publication's own name was not published"
     );
     assert!(
         !matches!(
-            view.resolve("Disk", false),
+            view.resolve("Disk"),
             tine_names::Resolved::Existing { .. }
         ),
         "(G): the publication named the page from its file"

@@ -7,7 +7,8 @@ import { msg } from "./i18n";
 // for a missing page.
 import { backend } from "./backend";
 import { graphMeta } from "./graphSession";
-import { allPages, linkTarget, resolvedTarget } from "./pageIndex";
+import { allPages, ownerPath, resolvedTarget } from "./pageIndex";
+import { namedTarget, resolveName } from "./nameIndex";
 import { pageIdentityKey } from "./pageIdentity";
 import { readOwned } from "./owned";
 import { focusedSurfaceOwner } from "./focusedSurface";
@@ -32,9 +33,9 @@ export function journalsReplacementHome(): string | null {
   const name = configuredHomePage();
   if (!name) return null;
   if (allPages() === undefined) return name;
-  const link = linkTarget(name);
-  const target = resolvedTarget(link.name, link.kind);
-  return target && target.kind !== "absent" ? name : null;
+  const answer = resolveName(name);
+  return (answer.kind === "unknown" ? ownerPath(resolvedTarget(name))
+    : answer.kind !== "absent" && answer.destination?.path) ? name : null;
 }
 
 /** True when `routeName` names the home page `journalsReplacementHome` shows. */
@@ -74,11 +75,11 @@ export async function openConfiguredHomePage(): Promise<HomeOutcome> {
   try {
     // A journal-titled home (OG resolves any page entity) opens that journal;
     // the classifier is the one `[[links]]` and favorites use.
-    const link = linkTarget(name);
-    const read = await readOwned(owner, backend().getPage(link.name, link.kind));
+    const target = namedTarget(name);
+    const read = await readOwned(owner, target.path ? backend().getPageByPath(target.path) : backend().getPage(name, target.pageKind));
     if (read.kind === "stale") return "stale";
     if (!read.value) return "unresolved";
-    open({ name: read.value.name, pageKind: read.value.kind }, "here", { router, inPlace: true });
+    open({ name: read.value.name, pageKind: read.value.kind, path: read.value.id }, "here", { router, inPlace: true });
     return "opened";
   } catch (error) {
     if (!owner()) return "stale";

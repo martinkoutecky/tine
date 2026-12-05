@@ -7,28 +7,33 @@ import { backend } from "../backend";
 import type { PageTarget, Route } from "../routeTypes";
 import type { PageRead, PageReadSource } from "../types";
 import { recordDiagnostic } from "../debug";
-import { emptyPage } from "../document";
-import { absentLinkIsJournal } from "../journal";
-import { resolveName } from "../nameIndex";
+import { emptyPage, formatOfFile } from "../document";
+import { openingAnswer, resolveName } from "../nameIndex";
+import { withJournalProposal } from "../dayDestination";
+import { parseJournalTitle } from "../journal";
 import { removePageTargetAcrossPanes } from "../navigation";
 import { removeDeletedFileFromNavigation } from "../ui";
 
-/** Create a placeholder only after an owned read confirms absence. Retire
- * obsolete journal names through the same navigation as deleted files. */
-/** A pathless journal name the current title format does not read: it never holds an editable empty page. */
-export function obsoleteJournalName(target: PageTarget): boolean {
-  if (target.path || target.pageKind !== "journal") return false;
-  const resolved = resolveName(target.name, target.pageKind);
-  return resolved.kind === "unknown" ? !absentLinkIsJournal(target.name) : resolved.day === null;
-}
-
-export function pageForMissingTarget(target: PageTarget) {
-  if (target.path) return;
-  if (!obsoleteJournalName(target)) return emptyPage(target.name, target.pageKind);
+/** Old sessions can remember a journal solely by its display label. Retire a
+ * label that identifies no day unless the read found the literal journal. */
+export function retireInvalidJournal(target: PageTarget, read: { kind: string; id?: string } | null): boolean {
+  if (target.path || target.pageKind !== "journal" || (read?.id && read.kind === "journal")) return false;
+  const resolved = resolveName(target.name);
+  if (resolved.kind === "unknown" ? parseJournalTitle(target.name) !== null : resolved.day !== null) return false;
   batch(() => {
     removePageTargetAcrossPanes(target);
     removeDeletedFileFromNavigation(target, { pathlessOnly: true });
   });
+  return true;
+}
+
+export function pageForMissingTarget(target: PageTarget) {
+  if (target.path) return;
+  const resolved = (openingAnswer in target && target[openingAnswer]) || resolveName(target.name);
+  if (resolved.kind === "absent" && resolved.day !== null) {
+    return withJournalProposal(emptyPage(target.name, "journal", formatOfFile(resolved.id)), resolved.day, resolved.id);
+  }
+  return emptyPage(target.name, target.pageKind);
 }
 
 /** Compare the exact selection once. A refusal records which comparisons failed and

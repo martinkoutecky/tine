@@ -10,6 +10,8 @@ import { initParser } from "./render/parse";
 import { resetStore } from "./document";
 import { setGraphMeta } from "./graphSession";
 import { setToasts } from "./toasts";
+import { localDayKey } from "./journal";
+import { journalSelection } from "./tests/journalSelection.test.support";
 
 beforeAll(initParser);
 afterEach(() => { vi.restoreAllMocks(); delete backend().tineLinks; resetStore(); setGraphMeta(null); setToasts([]); document.body.innerHTML = ""; setSwitcherOpen(false); });
@@ -41,6 +43,7 @@ describe("route focus shows the Android keyboard", () => {
   });
   it("today, which focuses nothing, never asks", async () => {
     const showKeyboard = setup();
+    vi.spyOn(backend(), "journalDay").mockResolvedValue(journalSelection(localDayKey(), true));
     const input = document.createElement("input"); document.body.append(input); input.focus();
     await openTineLink({ kind: "url", url: "tine://today" });
     expect(showKeyboard).not.toHaveBeenCalled();

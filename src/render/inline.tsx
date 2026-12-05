@@ -31,12 +31,13 @@ import { copyImageFromSrc } from "../copyImage";
 import { parseBlock, parserReady } from "./parse";
 import { mime_from_path } from "./wasm/lsdoc_wasm";
 import type { Inline, MacroInline, TimestampInline, EmailValue, Block as AstBlock, Format, Span } from "./ast";
-import type { PageKind } from "../types";
 import { timestampText } from "./renderedText";
 import { EmojiText } from "./emoji";
 import { renderRawHtml, renderSanitizedHtml } from "./rawHtml";
 export { renderRawHtml, renderSanitizedHtml } from "./rawHtml";
-import { linkTarget, ownerPath, resolvedTarget, type LinkDestination } from "../pageIndex";
+import { ownerPath, resolvedTarget } from "../pageIndex";
+import { namedTarget, resolveName } from "../nameIndex";
+import type { NamedPageTarget } from "../routeTypes";
 import { pageIdentityKey } from "../pageIdentity";
 import { pageIcon } from "../pageIconBatch";
 import { PageIcon } from "../components/PageIcon";
@@ -291,16 +292,22 @@ export function PageRef(props: { name: string; alias?: JSX.Element; tag?: boolea
   // WebKitGTK paints color-emoji webfonts blank. Reactive + batched + cached per
   // graph; an icon-less graph costs one IPC and no re-render (see pageIconBatch).
   const icon = () => (isGuidePageName(targetName()) ? null : pageIcon(targetName()));
-  // What the link opens: the store's answer (`linkTarget`), never re-derived.
-  const link = (): LinkDestination => (isGuidePageName(targetName()) || props.file ? { name: targetName(), kind: "page" } : linkTarget(targetName()));
-  const kind = (): PageKind => link().kind;
-  const path = () => (props.file ? ownerPath(resolvedTarget(targetName(), "page")) : undefined); // exact path: no redirect
-  const target = () => ({ name: link().name, pageKind: kind(), ...(path() ? { path: path() } : {}) });
+  const target = (): NamedPageTarget => {
+    const name = targetName();
+    if (isGuidePageName(name)) return { name, pageKind: "page" };
+    if (props.file) return { name, pageKind: "page", path: ownerPath(resolvedTarget(name)) };
+    return namedTarget(name);
+  };
   // Deliberate Martin-approved OG divergence (master fd1fd6e1c): a missing page
   // link signals a blank destination. Tags are exempt: a tag whose page has no
   // file is ordinary Logseq usage, and dimming them would mark most tags in a
   // normal graph. I-12/I-25: existence comes from the page index only.
-  const missing = () => props.day === undefined && !props.tag && !isGuidePageName(targetName()) && resolvedTarget(link().name, kind())?.kind === "absent";
+  const missing = () => {
+    const name = targetName();
+    if (props.day !== undefined || props.tag || isGuidePageName(name)) return false;
+    const answer = resolveName(name);
+    return answer.kind === "absent" || (answer.kind === "unknown" && resolvedTarget(name)?.kind === "absent");
+  };
   const follow = (e: MouseEvent) => {
     if (longPress.consumeClick(e)) {
       e.preventDefault();
@@ -310,7 +317,7 @@ export function PageRef(props: { name: string; alias?: JSX.Element; tag?: boolea
     e.stopPropagation();
     // Shared modified-click contract (navigation/index.ts, GH #283/#438); a guide link's Shift opens here.
     const where = whereOf(e);
-    if (props.day !== undefined && where !== "sidebar") void openJournalDay(props.day, where, pane?.router, pane?.paneId);
+    if (props.day !== undefined) void openJournalDay(props.day, where, pane?.router, pane?.paneId);
     else open(target(), where === "sidebar" && isGuidePageName(targetName()) ? "here" : where, { source: pane?.paneId });
   };
 
@@ -338,7 +345,8 @@ export function PageRef(props: { name: string; alias?: JSX.Element; tag?: boolea
         const answer = await readOwned(graphOwner(() => peek.open()), backend().journalDay(props.day));
         return answer.kind === "current" ? selectedJournalDay(answer.value)?.page ?? null : null;
       }
-      const result = await readOwned(graphOwner(), backend().getPage(link().name, kind()));
+      const { name, pageKind, path } = target();
+      const result = await readOwned(graphOwner(), path ? backend().getPageByPath(path) : backend().getPage(name, pageKind));
       if (result.kind === "stale") return null;
       setPreviewPage(result.value?.name);
       return result.value;

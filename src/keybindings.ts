@@ -8,7 +8,7 @@ import { changeCodeWrapping, codeWrapping } from "./codeDisplay";
 import { openWorkspaceCreation } from "./workspaceCreation";
 import { showWorkspaces } from "./navSettings";
 import { adjustSidebarWidth } from "./sidebarSizing";
-import { openTodayInSidebar } from "./journalsNavigation";
+import { openJournalDay, openTodayInSidebar } from "./journalsNavigation";
 import { openCssEditor, openCssInDefaultApp } from "./cssEditor";
 import { isMobilePlatform } from "./nativeChrome";
 import { openWorkspaceWindow, workspaceWindowsSupported } from "./workspaceWindows";
@@ -39,7 +39,7 @@ import { zoomReset } from "./zoom";
 import { zoomInOnTarget, zoomOutOneLevel } from "./zoomCommands";
 import { activeWindowId, MAIN_WINDOW_ID, onEachWindow, queryAllWindows } from "./windowRealm";
 import { carryDaysBack } from "./carry";
-import { journalTitle, parseJournalTitle, appNow } from "./journal";
+import { localDateFromDayKey, localDayKey } from "./journal";
 import { undo, redo, pageVisibleOrder, visibleOrder, toggleUndoRedoMode, node as docNode, loadedPage } from "./document";
 import { hasSelection, selectionScope, clearSelection, singleSelectedId, selectBlock, paneSurface, installBindings, installDispatch, matchesCommand } from "./actions";
 import { editingId, startEditing } from "./editorController";
@@ -79,11 +79,14 @@ import { bindPluginBlockSnapshot, capturePluginGraphOwner, isPluginGraphOwnerCur
  * journal date, or today's local date on another route. O(1) before navigation;
  * the page loader owns any read error. No page is written here. */
 export function goAdjacentJournal(dir: 1 | -1): void {
-  const current = currentRouter().route();
-  const anchor = current.kind === "page" && current.pageKind === "journal"
-    ? parseJournalTitle(current.name) ?? appNow()
-    : appNow();
-  open({ name: journalTitle(new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate() + dir)), pageKind: "journal" });
+  const router = currentRouter();
+  const current = router.route();
+  const day = current.kind === "page" && current.pageKind === "journal"
+    ? current.day ?? loadedPage(current.name)?.day
+    : undefined;
+  const date = localDateFromDayKey(day ?? localDayKey());
+  date.setDate(date.getDate() + dir);
+  void openJournalDay(localDayKey(date), "here", router);
 }
 function pluginFocusedBlock(): OwnedPluginBlockSnapshot | undefined {
   const owner = capturePluginGraphOwner();

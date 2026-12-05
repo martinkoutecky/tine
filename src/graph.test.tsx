@@ -1172,7 +1172,7 @@ describe("graph home page on open (config.edn :default-home)", () => {
     await harness.loadGraphPath(META.root);
     await settle();
     expect(harness.api.getPage).toHaveBeenCalledWith("Directory", "page");
-    expect(harness.openPageTarget).toHaveBeenCalledWith({ name: "Directory", pageKind: "page" }, { inPlace: true });
+    expect(harness.openPageTarget).toHaveBeenCalledWith({ name: "Directory", pageKind: "page", path: DIRECTORY.id }, { inPlace: true });
   });
 
   it("opens it on a graph switch too", async () => {
@@ -1182,7 +1182,7 @@ describe("graph home page on open (config.edn :default-home)", () => {
     harness.openPageTarget.mockClear();
     await harness.loadGraphPath("/tmp/other-graph");
     await settle();
-    expect(harness.openPageTarget).toHaveBeenCalledWith({ name: "Directory", pageKind: "page" }, { inPlace: true });
+    expect(harness.openPageTarget).toHaveBeenCalledWith({ name: "Directory", pageKind: "page", path: DIRECTORY.id }, { inPlace: true });
   });
 
   it.each([false, true])("keeps restored tab routes on graph open (switch: %s)", async (switching) => {

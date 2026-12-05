@@ -32,10 +32,7 @@ pub fn resolve_write_page(
     graph: &WholeGraph,
     name: &str,
 ) -> Result<PageId, ErrorBody> {
-    let mut resolved = lookup(slot, graph, name, false);
-    if matches!(resolved, Resolved::Absent { .. }) {
-        resolved = lookup(slot, graph, name, true);
-    }
+    let resolved = lookup(slot, graph, name);
     if matches!(resolved, Resolved::Absent { .. }) {
         return Err(not_found(format!("no page is named `{name}`")));
     }
@@ -57,9 +54,9 @@ pub fn named_rewrite_page(graph: &WholeGraph, name: &str) -> Result<Option<PageI
 }
 
 /// One lookup of `name` in `graph` for a write, counted (`op_counts`).
-fn lookup(slot: &impl Binding, graph: &WholeGraph, name: &str, journal: bool) -> Resolved {
+fn lookup(slot: &impl Binding, graph: &WholeGraph, name: &str) -> Resolved {
     crate::op_counts::count(slot.root_key(), crate::op_counts::Op::Lookup);
-    graph.resolve(name, journal)
+    graph.resolve(name)
 }
 
 /// Admit the name resolver's sole owner or proposed file for a write.
@@ -81,27 +78,10 @@ pub(crate) fn write_target(resolved: Resolved, name: &str) -> Result<PageId, Err
 
 /// What `name` names for a command that creates its page when nothing claims
 /// it: the claimants the lookup finds, or the id the new page gets. A
-/// name that is a date in the graph's journal format, claimed by nothing,
-/// creates that day's journal, as the app opens `[[name]]`
-/// (`JournalFormat::absent_link_is_journal`, the rule `WholeGraph::link_target`
-/// uses; OG files such a name under `journals/`: `transact-file-tx-if-not-exists!`).
-/// Any other name creates an ordinary page. A name claimed by an ordinary page
-/// of exactly that spelling keeps that page as `resolve`
-/// answers it. Cost: one lookup when a page, file or alias claims the name;
-/// else the journal format's date check, and for a date one more lookup, of
-/// the day's journal.
+/// name that is a date proposes a journal, and any other vacant name proposes
+/// an ordinary page. Cost: one captured name lookup.
 pub(crate) fn named_page(slot: &impl Binding, graph: &WholeGraph, name: &str) -> Resolved {
-    let resolved = lookup(slot, graph, name, false);
-    if matches!(resolved, Resolved::Absent { .. })
-        && slot
-            .store()
-            .config()
-            .journal_format()
-            .absent_link_is_journal(name)
-    {
-        return lookup(slot, graph, name, true);
-    }
-    resolved
+    lookup(slot, graph, name)
 }
 
 /// The journal file a write to `day` lands in; a day several files claim
@@ -119,7 +99,7 @@ pub(crate) fn journal_write_page(
         .config()
         .journal_format()
         .identifying_spelling(day);
-    if let Resolved::Existing { id, mut others, .. } = lookup(slot, graph, &title, true) {
+    if let Resolved::Existing { id, mut others, .. } = lookup(slot, graph, &title) {
         if !others.is_empty() {
             others.insert(0, id);
             return Err(several_claimants(&title, &others, false));

@@ -6,12 +6,8 @@
 // frontend/` (and fails when a committed case is stale): the store's
 // `page_inventory` entries in their wire shape, the title format GraphMeta hands
 // the frontend, and per spelling the model's answer. This test installs that
-// inventory in `pageIndex.ts` exactly as the app does (a mocked `page_inventory`
-// IPC), sets both journal formats as `graph.ts` does, and runs the click path of
-// `PageRef` (`render/inline.tsx`): `linkTarget(name)`, then the router's
-// `openPageTarget`, which routes a page-kind link to `navigationTarget(name)`.
-// The page the route opens is the backend's `get_page(name, kind)`, read from
-// the case's `open` table (Rust `WholeGraph::resolve`, first alias owner).
+// inventory in `pageIndex.ts` and the real claim publication in `nameIndex.ts`.
+// PageRef's target carries the exact file or proposal to navigation.
 //
 // Differences are compared with the `frontend` part of
 // `expected-differences.json`; `CM_REFRESH=1` rewrites that part.
@@ -21,7 +17,7 @@ import path from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { PageInventoryEntry, PageKind } from "./types";
 
-const backendMock = vi.hoisted(() => ({ pageInventory: vi.fn(), graphBindingGeneration: vi.fn(() => 1) }));
+const backendMock = vi.hoisted(() => ({ pageInventory: vi.fn(), nameSnapshot: vi.fn(), graphBindingGeneration: vi.fn(() => 1) }));
 vi.mock("./backend", () => ({ backend: () => backendMock }));
 
 type Page = [string, string];
@@ -65,18 +61,40 @@ function sorted(v: unknown): unknown {
   return v;
 }
 
-async function runCase(c: Case): Promise<string[]> {
+async function runCase(name: string, c: Case): Promise<string[]> {
   backendMock.pageInventory.mockReset().mockResolvedValue({ rev: "1", entries: c.inventory });
   await (await import("./render/parse")).initParser();
   const journal = await import("./journal");
   // graph.ts: setJournalFormats(meta.journal_page_title_format, meta.journal_file_name_format).
   journal.setJournalFormats(c.journalTitleFormat, c.journalFileFormat);
   const index = await import("./pageIndex");
+  const { testPublishedBackend } = await import("./publishedBackend.methods.test.support");
+  const names = await import("./nameIndex");
+  const { installNameIndex, namedTarget, resolveName } = names;
+  const { invalidateBinding } = await import("./binding");
+  const { setGraphMeta } = await import("./graphSession");
+  const { pageIdentityKey } = await import("./pageIdentity");
+  const { files, config, favoritesPage } = JSON.parse(readFileSync(path.join(FIXTURES, `${name}.json`), "utf8"));
+  const settings = [
+    ...(config?.edn ?? []),
+    ...(c.journalTitleFormat ? [`:journal/page-title-format ${JSON.stringify(c.journalTitleFormat)}`] : []),
+    ...(c.journalFileFormat ? [`:journal/file-name-format ${JSON.stringify(c.journalFileFormat)}`] : []),
+    ...(config?.fileNameFormat ? [`:file/name-format :${config.fileNameFormat}`] : []),
+    ...(favoritesPage ? [`:tine/favorites-page ${JSON.stringify(favoritesPage)}`] : []),
+  ];
+  const api = testPublishedBackend({ ...files, "logseq/config.edn": `{${settings.join(" ")}}` });
+  const loaded = await api.loadGraph("");
+  if (loaded.kind !== "loaded") throw new Error("Conformance fixture did not open");
+  invalidateBinding();
+  backendMock.nameSnapshot.mockImplementation(() => api.nameSnapshot!());
+  setGraphMeta(loaded.meta);
+  installNameIndex();
   // Each graph gets fresh inventory state without reinitializing the module tree.
   index.resetPageIndex();
   index.installPageIndex();
   await index.refreshPageIndex();
   await vi.waitFor(() => expect(index.allPages()).toBeDefined());
+  await vi.waitFor(() => expect(resolveName("Oracle absent").kind).toBe("absent"));
   const diffs: string[] = [];
   const conflicts = new Set(c.conflicts);
   for (const [s, want] of Object.entries(c.spellings)) {
@@ -87,17 +105,19 @@ async function runCase(c: Case): Promise<string[]> {
       diffs.push(`frontend date [[${s}]]: native ${showWant(want.day)}, frontend ${showDay(day)}`);
     }
     if (conflicts.has(want.model[1])) continue;
-    // PageRef: link = linkTarget(name); openPage(link.name, link.kind) -> the
-    // router's openPageTarget: a page-kind route opens navigationTarget(name).
-    const link = index.linkTarget(s);
-    const route = link.kind === "page" ? index.navigationTarget(link.name) : link;
-    const kind = route.kind;
+    const route = namedTarget(s);
+    const kind = route.pageKind;
     const routed = route.name;
-    const opened = c.open[routed]?.[kind];
-    if (!opened) {
+    const file = route.path ? await api.getPageByPath(route.path) : null;
+    if (route.path && !file) {
       diffs.push(`harness: frontend routes [[${s}]] to (${kind}, ${routed}), which the case has no answer for`);
       continue;
     }
+    const ordinal = file?.day ?? route[names.openingAnswer]?.day;
+    const digits = ordinal == null ? null : String(ordinal).padStart(8, "0");
+    const opened: Page = digits
+      ? ["journal", `Day ${digits.slice(0, 4)}-${digits.slice(4, 6)}-${digits.slice(6)}`]
+      : [kind, pageIdentityKey(file?.name ?? routed)];
     if (opened[0] !== want.model[0] || opened[1] !== want.model[1]) {
       const agrees = opened[0] === want.backend[0] && opened[1] === want.backend[1];
       diffs.push(
@@ -128,10 +148,10 @@ async function runCase(c: Case): Promise<string[]> {
     }
     const want = at.page;
     if (!want || index.resolvedTarget(name, "page")?.kind === "absent") continue;
-    const named = index.navigationName(name);
-    const wantName = index.pageNameForPath(want);
-    if (named !== wantName) {
-      diffs.push(`frontend owner navigationName [[${name}]]: backend opens ${want} (${wantName}), frontend names ${named}`);
+    const named = namedTarget(name);
+    const file = await api.getPageByPath(want);
+    if (named.path !== want || named.name !== file?.name) {
+      diffs.push(`frontend owner namedTarget [[${name}]]: backend opens ${want} (${file?.name}), frontend opens ${named.path} (${named.name})`);
     }
     const format = model.formatForPage(name);
     const wantFormat = want.endsWith(".org") ? "org" : "md";
@@ -151,7 +171,7 @@ describe("conceptual model conformance: the frontend's link decision", () => {
   it("differs from the model exactly as expected-differences.json records", async () => {
     const now: Record<string, string[]> = {};
     for (const [name, c] of cases()) {
-      const diffs = await runCase(c);
+      const diffs = await runCase(name, c);
       if (diffs.length) now[name] = diffs;
     }
     const file = JSON.parse(readFileSync(EXPECTED, "utf8")) as Record<string, unknown>;

@@ -8,6 +8,7 @@ import { TabBar } from "../components/TabBar";
 import { InlineText } from "./inline";
 import { createPaneRouter } from "../navigation/router";
 import type { Route } from "../routeTypes";
+import { publishNames } from "../tests/namePublication.test.support";
 
 beforeEach(async () => {
   setNavReuseTabs(true);
@@ -36,20 +37,15 @@ function setup(target: Route) {
 }
 
 it.each(["page", "journal"] as const)("plain %s names reuse the canonical physical tab", async (kind) => {
-  if (kind === "journal") {
-    vi.mocked(backend().pageInventory).mockResolvedValue({ rev: "2", entries: [{
-      key: "target", name: "Target", is_journal: true, day: 20261016,
-      target: { kind: "existing", id: "journals/Target.md", others: [] },
-    }] });
-    await refreshPageIndex();
-  }
-  const { router, host, dispose } = setup({ kind: "page", name: "Target", pageKind: kind, path: `${kind === "page" ? "pages" : "journals"}/Target.md` });
+  const path = `${kind === "page" ? "pages" : "journals"}/Target.md`;
+  const publication = await publishNames({ [path]: "- Target body\n" }, "Target");
+  const { router, host, dispose } = setup({ kind: "page", name: "Target", pageKind: kind, path });
   try {
     if (kind === "page") host.querySelector<HTMLElement>(".page-ref")!.click();
     else router.openPageTarget({ name: "Target", pageKind: "journal" });
     expect(host.querySelector(".tab.active")?.textContent).toContain("Target");
     expect(router.tabs().map((t) => router.tabRoute(t))).toMatchObject([{ name: "Target" }, { name: "Source" }]);
-  } finally { dispose(); }
+  } finally { dispose(); publication.close(); }
 });
 
 it("physical search/history navigation reuses a name tab", () => {

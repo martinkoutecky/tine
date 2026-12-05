@@ -146,8 +146,9 @@ describe("page index guard (Rule 3: one answerer, frontend included)", () => {
   });
 });
 
-it("I-12/I-25: link existence reuses resolvedTarget (exemplar src/render/inline.tsx), never a second batch/cache", () => {
+it("I-12/I-25: link existence uses the published name answer, never a second batch/cache", () => {
   const inline = readFileSync("src/render/inline.tsx", "utf8");
-  expect(inline).toContain('resolvedTarget(link().name, kind())?.kind === "absent"');
+  expect(inline).toContain('const answer = resolveName(name);');
+  expect(inline).toContain('answer.kind === "absent"');
   expect(nameAnswererViolations("src/render/inline.tsx", "backend().pageExistsBatch(names); backend().pageInventory();")).toHaveLength(2);
 });

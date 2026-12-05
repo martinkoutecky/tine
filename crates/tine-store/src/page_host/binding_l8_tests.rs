@@ -324,7 +324,7 @@ fn l8_02_first_save_after(arrival: (&str, &[u8]), refuses: bool) -> (bool, Vec<u
         live.store
             .whole_graph()
             .ok()
-            .map(|view| match view.resolve("A", false) {
+            .map(|view| match view.resolve("A") {
                 tine_names::Resolved::Existing { id, others, .. } => format!(
                     "existing {} others {:?}",
                     id.as_str(),

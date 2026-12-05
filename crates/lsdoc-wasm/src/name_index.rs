@@ -24,8 +24,8 @@ impl NameIndex {
         Ok(install_code(self.0.apply(delta)))
     }
 
-    pub fn resolve(&self, name: &str, journal: bool) -> Result<String, JsValue> {
-        serde_json::to_string(&self.0.resolve(name, journal))
+    pub fn resolve(&self, name: &str) -> Result<String, JsValue> {
+        serde_json::to_string(&self.0.resolve(name))
             .map_err(|_| JsValue::from_str("invalid name resolution"))
     }
 }

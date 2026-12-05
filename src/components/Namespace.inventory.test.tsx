@@ -14,6 +14,8 @@ const backendMock = vi.hoisted(() => {
   });
   return {
     graphBindingGeneration: () => 0,
+    journalDay: vi.fn(),
+    nameSnapshot: vi.fn(),
     pageInventory: vi.fn(async (): Promise<PageInventory> => ({
       rev: "1",
       entries: [
@@ -42,6 +44,8 @@ import { current } from "../navigation";
 import { setJournalFormats } from "../journal";
 import { setGraphMeta } from "../graphSession";
 import type { GraphMeta } from "../types";
+import { journalSelection } from "../tests/journalSelection.test.support";
+import { publishNames } from "../tests/namePublication.test.support";
 
 afterEach(() => {
   setGraphMeta(null);
@@ -138,6 +142,9 @@ describe("GH #229 reference-only namespace descendants", () => {
 
 it("attaches a date-prefixed child to the typed journal parent in the macro and hierarchy", async () => {
   const canonical = "2026_23_10";
+  const journal = journalSelection(20261023, true);
+  journal.page = { ...journal.page!, name: canonical, title: canonical, id: "journals/23.10.2026.md" };
+  backendMock.journalDay.mockResolvedValue(journal);
   backendMock.pageInventory.mockResolvedValueOnce({ rev: "2", entries: [
     { key: canonical, name: canonical, is_journal: true, day: 20261023,
       target: { kind: "absent", id: "journals/23.10.2026.md" }, namespace_parent: true },
@@ -154,7 +161,7 @@ it("attaches a date-prefixed child to the typed journal parent in the macro and 
     expect(root.querySelectorAll(".ns-hier-row")).toHaveLength(1);
     expect(root.querySelector(".ns-hier-row")?.textContent).toContain("child");
     root.querySelector<HTMLAnchorElement>(".ns-macro-head .page-ref")!.click();
-    expect(current().route()).toMatchObject({ kind: "page", name: canonical, pageKind: "journal" });
+    await vi.waitFor(() => expect(current().route()).toMatchObject({ kind: "page", name: canonical, pageKind: "journal", day: 20261023 }));
   } finally {
     dispose();
     resetPageIndex();
@@ -164,6 +171,9 @@ it("attaches a date-prefixed child to the typed journal parent in the macro and 
 it("keeps same-title ordinary and virtual journal namespace parents distinct when navigating", async () => {
   const canonical = "2026_10_23";
   setJournalFormats("yyyy_MM_dd", "");
+  const journal = journalSelection(20261023, true);
+  journal.page = { ...journal.page!, name: canonical, title: canonical, id: `journals/${canonical}.md` };
+  backendMock.journalDay.mockResolvedValue(journal);
   const entries: PageInventory["entries"] = [
     { key: canonical, name: canonical, is_journal: false, day: null,
       target: { kind: "existing", id: `pages/${canonical}.md`, others: [] } },
@@ -187,9 +197,11 @@ it("keeps same-title ordinary and virtual journal namespace parents distinct whe
   try {
     await vi.waitFor(() => expect(root.querySelector(".ns-macro-tree .page-ref")?.textContent).toBe("child"));
     root.querySelector<HTMLAnchorElement>(".ns-macro-head .page-ref")!.click();
-    expect(current().route()).toMatchObject({ kind: "page", name: "2026-10-23", pageKind: "journal" });
+    await vi.waitFor(() => expect(current().route()).toMatchObject({ kind: "page", name: canonical, pageKind: "journal", day: 20261023 }));
+    backendMock.journalDay.mockClear();
     root.querySelector<HTMLAnchorElement>(".ns-hier-row .page-ref")!.click();
-    expect(current().route()).toMatchObject({ kind: "page", name: "2026-10-23", pageKind: "journal" });
+    await vi.waitFor(() => expect(backendMock.journalDay).toHaveBeenCalledExactlyOnceWith(20261023));
+    expect(current().route()).toMatchObject({ kind: "page", name: canonical, pageKind: "journal", day: 20261023 });
   } finally {
     dispose();
     resetPageIndex();
@@ -257,13 +269,17 @@ describe("slash days in the namespace tree", () => {
     setJournalFormats("yyyy-dd-MM/0", "yyyy_MM_dd");
     const names = await hold([journal("2026-02-11/0", 20261102, { namespace_day: true }), ordinary("2026-11-02/notes")]);
     expect(shape(names)).toEqual([["2026-02-11/0", "journal", []]]);
+    const publication = await publishNames({
+      "logseq/config.edn": '{:journal/page-title-format "yyyy-dd-MM/0" :journal/file-name-format "yyyy_MM_dd"}',
+      "journals/2026_11_02.md": "- Body\n",
+    }, "2026-11-02");
     const root = document.createElement("div");
     document.body.append(root);
     const dispose = render(() => <NamespaceCrumb name="2026-11-02/notes" />, root);
     try {
       root.querySelector<HTMLElement>(".ns-crumb-item")!.click();
-      expect(current().route()).toMatchObject({ kind: "page", name: "2026-02-11/0", pageKind: "journal" });
-    } finally { dispose(); }
+      expect(current().route()).toMatchObject({ kind: "page", name: "2026-02-11/0", pageKind: "journal", path: "journals/2026_11_02.md" });
+    } finally { dispose(); publication.close(); }
   });
 
   // The month a reference adds and removes travels as its own rows in a delta;

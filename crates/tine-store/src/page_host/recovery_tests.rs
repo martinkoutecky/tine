@@ -137,7 +137,7 @@ fn recovered_page_at_depth(depth: Option<crate::Depth>, cold: bool) {
         },
     };
     read.join().unwrap();
-    let resolved = view.resolve("Old", false);
+    let resolved = view.resolve("Old");
     let after = store.diagnostics();
     // Clean up before asserting, including the fail-before path.
     *store.host_publication_pause.lock().unwrap() = None;
@@ -273,12 +273,12 @@ fn rebuild_release(nested: usize, check: bool, during_certification: bool) {
     }
     pause.resume();
     let (view, released) = read.join().unwrap();
-    let resolved = view.resolve("Recovered", false);
+    let resolved = view.resolve("Recovered");
     if check {
         let format = store.graph.current_journal_format();
         let title = format.title(format.parse("2026_06_26").unwrap());
         assert!(
-            matches!(view.resolve(&title, true), Resolved::Existing { id, others, .. }
+            matches!(view.resolve(&title), Resolved::Existing { id, others, .. }
             if id.as_str() == "journals/2026_06_26.md"
             && others.iter().any(|id| id.as_str() == "journals/2026_06_26.org"))
         );
@@ -382,7 +382,7 @@ fn refresh_publishes_an_external_edit_to_a_held_page_before_returning() {
         }
         assert!(
             matches!(
-                store.whole_graph().unwrap().resolve(&title, false),
+                store.whole_graph().unwrap().resolve(&title),
                 Resolved::Existing { .. }
             ),
             "{depth:?}: external title is published before return"

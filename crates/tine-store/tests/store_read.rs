@@ -447,7 +447,7 @@ fn direct_first_read_publishes_creation_and_updates_name_claimants() {
     assert_eq!(change.files[0].1, ChangeKind::Created);
     let view = store.whole_graph().unwrap();
     assert!(
-        matches!(view.resolve("Arrived", false), Resolved::Existing { id: found, .. } if found == id)
+        matches!(view.resolve("Arrived"), Resolved::Existing { id: found, .. } if found == id)
     );
     assert!(view
         .inventory(crate::InventoryScope::All)
@@ -486,7 +486,7 @@ fn direct_first_read_updates_journal_day_and_derived_answers() {
     assert_eq!(store.journal_id(day, false), id);
     let view = store.whole_graph().unwrap();
     assert!(
-        matches!(view.resolve("Sep 25th, 2026", true), Resolved::Existing { id: found, .. } if found == id)
+        matches!(view.resolve("Sep 25th, 2026"), Resolved::Existing { id: found, .. } if found == id)
     );
     assert!(view
         .inventory(crate::InventoryScope::All)
@@ -540,7 +540,7 @@ fn page_symlinks_are_not_pages() {
         let id = PageId::from(format!("pages/{name}.md"));
         assert!(matches!(store.page(&id), Err(StoreError::InvalidTarget(_))));
         assert!(matches!(
-            store.whole_graph().unwrap().resolve(name, false),
+            store.whole_graph().unwrap().resolve(name),
             Resolved::Absent { .. }
         ));
     }
@@ -700,7 +700,7 @@ fn resolve_then_page_covers_titles_aliases_namespaces_and_journals() {
         ("Parent/Child", false, "pages/Parent%2FChild.md"),
         ("Sep 25th, 2026", true, "journals/2026_09_25.md"),
     ] {
-        let id = match view.resolve(name, journal) {
+        let id = match view.resolve(name) {
             Resolved::Existing { id, .. } => id,
             Resolved::Alias { owners, .. } => owners.into_iter().next().unwrap(),
             Resolved::Absent { .. } => panic!("{name} did not resolve"),

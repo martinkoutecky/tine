@@ -1350,7 +1350,7 @@ fn a_completed_move_stays_visible_when_the_receiver_closes_first() {
                 std::thread::sleep(Duration::from_millis(5));
             }
             let visible = || {
-                matches!(live.store.whole_graph().unwrap().resolve(&target_name, false),
+                matches!(live.store.whole_graph().unwrap().resolve(&target_name),
                 tine_names::Resolved::Existing { id, .. } if id.as_str() == to)
             };
             assert!(

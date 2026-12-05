@@ -27,7 +27,7 @@ fn group(view: &WholeGraph, name: &str) -> (Vec<String>, Vec<String>) {
     for entry in &view.inventory(InventoryScope::AliasGroup(name)).0 {
         assert_eq!(
             ids(&entry.target),
-            ids(&view.resolve(&entry.name, entry.is_journal))
+            ids(&view.resolve(&entry.name))
         );
         match entry.target {
             Resolved::Existing { .. } => pages.push(entry.name.clone()),
@@ -265,7 +265,7 @@ fn configured_date_aliases_keep_case_sensitive_literals_and_loose_digits() {
             );
             assert_eq!(
                 view.link_target(name).name,
-                if aliased { "Owner" } else { "X-2026_3_10" }
+                if aliased { "Owner" } else { name }
             );
             let tine_store::QueryResult::Simple(groups) = view
                 .query(&format!("[[{name}]]"), tine_store::QueryDialect::Simple)
@@ -388,7 +388,7 @@ fn every_resolver_picks_the_same_first_owner() {
         ("pages/a b.md", "alias:: shared\n\n- spaced\n"),
     ]);
     let view = store.whole_graph().unwrap();
-    let Resolved::Alias { owners, .. } = view.resolve("shared", false) else {
+    let Resolved::Alias { owners, .. } = view.resolve("shared") else {
         panic!("shared is an alias");
     };
     let inventory = view.inventory(InventoryScope::All);

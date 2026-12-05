@@ -29,7 +29,7 @@ fn save_named(
     edit: impl FnOnce(&mut tine_core::model::PageDto),
 ) {
     let host_writer = crate::test_host_writer_ext::HostWriter::start(store);
-    let id = match store.whole_graph().unwrap().resolve(name, false) {
+    let id = match store.whole_graph().unwrap().resolve(name) {
         tine_names::Resolved::Existing { id, .. } => id,
         _ => panic!("missing page {name}"),
     };
@@ -1385,7 +1385,7 @@ fn legacy_namespace_file_round_trips() {
     let store = std::sync::Arc::new(store);
     let host_writer = crate::test_host_writer_ext::HostWriter::start(&store);
     // Discoverable under the decoded, slashed name.
-    let id = match store.whole_graph().unwrap().resolve("math/algebra", false) {
+    let id = match store.whole_graph().unwrap().resolve("math/algebra") {
         tine_names::Resolved::Existing { id, .. } => id,
         _ => panic!("legacy %2F file should resolve under its slashed name"),
     };
@@ -1748,7 +1748,7 @@ fn opening_text_between_directives_and_directive_lines_is_indexed() {
     pages.sort();
     let alias = |name| {
         matches!(
-            graph.resolve(name, false),
+            graph.resolve(name),
             tine_names::Resolved::Alias { .. }
         )
     };

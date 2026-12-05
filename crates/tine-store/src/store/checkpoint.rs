@@ -595,7 +595,7 @@ impl ChangeFeed {
             .graph
             .checkpoint_install(graph, (*config.config).clone())?;
         let journal_format = self.graph.current_journal_format();
-        let names = tine_names::NameClaims::new(
+        let names = tine_names::Inventory::new(
             root.clone(),
             Arc::clone(&config.config),
             Arc::clone(&journal_format),

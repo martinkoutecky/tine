@@ -709,7 +709,7 @@ fn alias_header_cases() {
         let declared = document_alias_spellings(&shared::parse_file(rel, text));
         let mut resolves = BTreeMap::new();
         for alias in &declared {
-            let to = match view.resolve(alias, false) {
+            let to = match view.resolve(alias) {
                 tine_names::Resolved::Existing { id, .. } => Some(id.as_str().to_owned()),
                 tine_names::Resolved::Alias { owners, .. } => {
                     owners.first().map(|id| id.as_str().to_owned())

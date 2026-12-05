@@ -20,6 +20,7 @@ import { loadFeed, loadSingle } from "./document/workingSet";
 import { graphMeta, setGraphMeta } from "./graphSession";
 import { setToasts, toasts } from "./toasts";
 import { journalTitle, appNow, localDateFromDayKey, localDayKey } from "./journal";
+import { selectedJournalDay } from "./dayDestination";
 import { initParser } from "./render/parse";
 import { ingestShares } from "./shareIngest";
 import { resetShareAppendsForTests } from "./document/edits/share";
@@ -299,7 +300,7 @@ it("reveals the saved Android share when another file takes its title slot befor
 
 it.each([true, false])("share navigation respects tab reuse = %s", async (reuse) => {
   setNavReuseTabs(reuse);
-  mainPaneRouter.openPageTarget({ name: day(), pageKind: "journal" });
+  mainPaneRouter.openPageTarget(selectedJournalDay(await backend().journalDay(localDayKey()))!.target);
   const journalTab = mainPaneRouter.activeId();
   mainPaneRouter.openInNewTab({ kind: "page", name: "Other", pageKind: "page" }, true);
   const sourceTab = mainPaneRouter.activeId();

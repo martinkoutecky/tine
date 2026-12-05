@@ -1,6 +1,6 @@
 use crate::{
     compare_page_claimants, page_key, AliasClaims, FileId, PageEntry, PageKind, RealPageNames,
-    RealPageOwners,
+    RealPageOwners, Identity, Request, Resolved, Target,
 };
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -17,7 +17,7 @@ pub type ClaimantPaths = Map<PathBuf, (PageKind, String)>;
 
 /// The inputs of the name resolver at one captured publication.
 #[derive(Clone)]
-pub struct NameClaims {
+pub struct Inventory {
     pub(crate) root: PathBuf,
     pub(crate) config: Arc<Config>,
     pub(crate) format: Arc<JournalFormat>,
@@ -34,7 +34,7 @@ pub(crate) enum OrdinaryClaims {
     Mask(Map<String, ()>),
 }
 
-impl NameClaims {
+impl Inventory {
     pub fn new(
         root: PathBuf,
         config: Arc<Config>,
@@ -76,6 +76,61 @@ impl NameClaims {
         &self.config
     }
 
+    /// Resolve within a captured publication without reading files or the clock.
+    /// Work is bounded by the matching claims and alias declarations. An exact
+    /// file outside this publication has no answer.
+    pub fn resolve(&self, request: Request<'_>) -> Option<Target> {
+        let (name, day, physical_only) = match request {
+            Request::Name(name) | Request::Link(name) => {
+                (name, self.format.parse(name), false)
+            }
+            Request::Day(day) => ("", Some(day), true),
+            Request::File(id) => {
+                let entry = self.claimant_at(&self.root.join(id.as_str()))?;
+                return Some(Target::new(
+                    Identity::of(&entry.name, entry.date_key),
+                    Resolved::Existing { id: id.clone(), others: Vec::new() },
+                ));
+            }
+        };
+        let ordinal = day.map(|day| day.ordinal_key());
+        let identity = Identity::of(name, ordinal);
+        let answer = match day {
+            Some(day) => {
+                let title = self.format.title(day);
+                let entries = self.bucket(&title, PageKind::Journal);
+                self.resolve_entries(name, entries.iter().filter(|e| e.date_key == ordinal), Some(day), physical_only)
+            }
+            None => {
+                let entries = self.both_buckets(name);
+                self.resolve_entries(name, entries.iter().filter(|e| e.date_key.is_none()), None, false)
+            }
+        };
+        Some(Target::new(identity, answer))
+    }
+
+    fn resolve_entries<'a>(
+        &self,
+        name: &str,
+        entries: impl Iterator<Item = &'a PageEntry> + Clone,
+        day: Option<JournalDate>,
+        physical_only: bool,
+    ) -> Resolved {
+        if let Some(found) = Resolved::from_claimants(&self.config.journals_dir, entries) {
+            return found;
+        }
+        if !physical_only {
+            let owners = self.alias_declarers(name, day);
+            if !owners.is_empty() {
+                return Resolved::Alias { owners };
+            }
+        }
+        match day {
+            Some(day) => Resolved::absent_day(&self.config, &self.format, day),
+            None => Resolved::absent_page(&self.config, name),
+        }
+    }
+
     pub fn journal_format(&self) -> &JournalFormat {
         &self.format
     }
@@ -93,6 +148,10 @@ impl NameClaims {
         self.bucket(name, *kind)
             .iter()
             .find(|entry| entry.path == path)
+    }
+
+    pub fn entry_for_file(&self, file: &crate::PageId) -> Option<&PageEntry> {
+        self.claimant_at(&self.root.join(file.as_str()))
     }
 
     pub fn bucket(&self, name: &str, kind: PageKind) -> &[PageEntry] {

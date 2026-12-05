@@ -376,7 +376,7 @@ fn parity(root: &Path) -> (usize, usize) {
                 let key = page_key(&reference.name);
                 for name in tine_core::refs::namespace_refs(&key) {
                     if format.parse(name).is_none()
-                        && matches!(graph.resolve(name, false), Resolved::Absent { .. })
+                        && matches!(graph.resolve(name), Resolved::Absent { .. })
                     {
                         fileless.insert(name.to_owned());
                     }

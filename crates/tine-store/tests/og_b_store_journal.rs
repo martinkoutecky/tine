@@ -15,15 +15,15 @@ fn absent_journal_proposals_share_the_path_rule() {
             let store = Store::open(dir.path(), Default::default()).unwrap().0;
             let from_day = store.journal_id(Day(20260930), false);
             let view = store.whole_graph().unwrap();
-            let Resolved::Absent { id, .. } = view.resolve(stem, true) else {
+            let Resolved::Absent { id, .. } = view.resolve(stem) else {
                 panic!("fixture day is absent")
             };
             assert_eq!(id, from_day);
             assert_eq!(id.as_str(), format!("diary/{stem}.{ext}"));
-            let Resolved::Absent { id, .. } = view.resolve("not-a-day", true) else {
+            let Resolved::Absent { id, .. } = view.resolve("not-a-day") else {
                 panic!("absent invalid name")
             };
-            assert_eq!(id.as_str(), format!("diary/not-a-day.{ext}"));
+            assert_eq!(id.as_str(), format!("pages/not-a-day.{ext}"));
             store.close();
         }
     }
@@ -51,9 +51,10 @@ fn absent_journal_proposals_share_the_path_rule() {
         journal_id.contains("tine_names::proposed_day_file("),
         "I-12: Store::journal_id proposes through the names owner"
     );
+    let inventory = include_str!("../../tine-names/src/name_claims.rs");
     assert!(
-        resolve.contains("tine_names::resolve_name(")
-            && names.contains("id: proposed_for_lookup(config, format, lookup)"),
+        resolve.contains("resolve_target(Request::Name(name))")
+            && inventory.contains("Resolved::absent_day(&self.config, &self.format, day)"),
         "I-12: WholeGraph uses the names resolver, which shares the absent proposal"
     );
 }

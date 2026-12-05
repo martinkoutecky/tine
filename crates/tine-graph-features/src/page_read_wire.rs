@@ -94,8 +94,8 @@ pub fn get_page(
     match source {
         PageSource::Live(store) => Ok(store.page_named(name, kind)?.map(PageWire::from)),
         PageSource::View(view) => Ok(view
-            .page_owner(name, kind)
-            .and_then(|id| PageWire::from_view(view, id))),
+            .resolve_target(tine_names::Request::Name(name))
+            .and_then(|target| PageWire::from_view(view, target.opens()?.clone()))),
     }
 }
 

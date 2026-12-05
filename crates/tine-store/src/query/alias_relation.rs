@@ -105,13 +105,6 @@ impl crate::model::ReadSnapshot {
         (!owners.is_empty()).then_some(owners)
     }
 
-    /// The relative path of the page alias-only `key` opens (AL2/CI4).
-    pub(crate) fn alias_owner_path(&self, key: &str) -> Option<String> {
-        if !key.bytes().any(|byte| byte.is_ascii_digit()) {
-            return self.alias_relation().owner_path(key).cloned();
-        }
-        self.alias_owner_paths(key, None)?.into_iter().next()
-    }
 }
 
 fn date_keys(spellings: &[String], format: &JournalFormat) -> Vec<(String, i64)> {
@@ -411,14 +404,6 @@ impl AliasRelation {
     #[cfg(test)]
     pub(crate) fn owner_paths(&self, key: &str) -> Option<Vec<String>> {
         self.claims().literal_owner_paths(key)
-    }
-
-    /// The page an alias-only `key` opens: the declarer with the least
-    /// relative path (D-20261019-AL2/CI4). The one answer for every Rust
-    /// resolver (`resolve`, `link_target`, `page_named` through `resolve`).
-    /// O(declarers of the key).
-    pub(crate) fn owner_path(&self, key: &str) -> Option<&String> {
-        self.claims().literal_owner_path(key)
     }
 
     /// The declared alias keys at least `from`, in key order: O(log A) to

@@ -1205,7 +1205,7 @@ mod tests {
             .expect("conflict copy publishes");
         assert_eq!(window_events(&change), (vec![], true));
         assert!(matches!(
-            slot.store.whole_graph().unwrap().resolve("New", false),
+            slot.store.whole_graph().unwrap().resolve("New"),
             tine_names::Resolved::Existing { id, others, .. }
                 if id.as_str() == "pages/New.md" && others.is_empty()
         ));

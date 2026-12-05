@@ -242,20 +242,10 @@ pub(crate) fn journal_ids_from_entries<'a>(
     journals_dir: &str,
     entries: impl IntoIterator<Item = &'a PageEntry>,
 ) -> HashMap<Day, PageId> {
-    let mut claimants: HashMap<Day, Vec<PageEntry>> = HashMap::new();
-    for entry in entries {
-        if entry.kind == PageKind::Journal {
-            if let Some(day) = entry.date_key {
-                claimants.entry(Day(day)).or_default().push(entry.clone());
-            }
-        }
-    }
-    claimants
+    tine_names::dedup_journal_days(journals_dir, entries.into_iter()
+        .filter(|entry| entry.kind == PageKind::Journal && entry.date_key.is_some()))
         .into_iter()
-        .filter_map(|(day, mut entries)| {
-            entries.sort_by(|a, b| tine_names::compare_page_claimants(journals_dir, a, b));
-            entries.into_iter().next()?.rel_path.map(|id| (day, id))
-        })
+        .filter_map(|entry| Some((Day(entry.date_key?), entry.rel_path.clone()?)))
         .collect()
 }
 

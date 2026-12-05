@@ -2507,15 +2507,15 @@ mod tests {
             crate::store::Store::open(&dir, crate::store::OpenOptions::default()).unwrap();
         let graph = store.whole_graph().unwrap();
         assert!(matches!(
-            graph.resolve("Plain", false),
+            graph.resolve("Plain"),
             tine_names::Resolved::Alias { .. }
         ));
         assert!(!matches!(
-            graph.resolve("Blocky", false),
+            graph.resolve("Blocky"),
             tine_names::Resolved::Alias { .. }
         ));
         assert!(!matches!(
-            graph.resolve("Left", false),
+            graph.resolve("Left"),
             tine_names::Resolved::Alias { .. }
         ));
         drop(graph);
@@ -2541,11 +2541,11 @@ mod tests {
             crate::store::Store::open(&dir, crate::store::OpenOptions::default()).unwrap();
         let graph = store.whole_graph().unwrap();
         assert!(matches!(
-            graph.resolve("Novel", false),
+            graph.resolve("Novel"),
             tine_names::Resolved::Alias { .. }
         ));
         assert!(matches!(
-            graph.resolve("Vacant", false),
+            graph.resolve("Vacant"),
             tine_names::Resolved::Alias { .. }
         ));
         let snapshot = graph.test_read_snapshot();

@@ -7,9 +7,9 @@ import { pageLink, blockLink } from "./deepLinks";
 import { DeepLinkGraphChoice } from "./components/DeepLinkGraphChoice";
 import { ContextMenu } from "./components/ContextMenu";
 import { openPageContextMenu, openContextMenu, closeContextMenu, setSwitcherOpen, switcherOpen, switcherPrefill } from "./ui";
-import { pageIdentityKey } from "./pageIdentity";
 import { resetPageIndex } from "./pageIndex";
-import { journalTitle, appNow } from "./journal";
+import { journalTitle, appNow, localDayKey } from "./journal";
+import { journalSelection } from "./tests/journalSelection.test.support";
 import { editingId } from "./editorController";
 import { initParser } from "./render/parse";
 import { loadSingle } from "./document/workingSet";
@@ -152,6 +152,7 @@ describe("current-graph app routes (ADR 0073): quick actions, shortcuts, intents
   const today = () => journalTitle(appNow());
   it("today opens today's journal without writing", async () => {
     const api = await setup(); const save = vi.spyOn(api, "pageSubmit");
+    vi.spyOn(api, "journalDay").mockResolvedValue(journalSelection(localDayKey(), true));
     await openTineLink({ kind: "url", url: "tine://today" });
     expect(currentRouter().route()).toMatchObject({ kind: "page", name: today(), pageKind: "journal" });
     expect(save).not.toHaveBeenCalled();
@@ -165,14 +166,14 @@ describe("current-graph app routes (ADR 0073): quick actions, shortcuts, intents
   });
   it("a graph-less page (Spotlight, Open page intent) opens the existing page of the open graph", async () => {
     const api = await setup();
-    vi.spyOn(api, "pageInventory").mockResolvedValue({ rev: "1", entries: [
-      { key: pageIdentityKey(dto.name), name: dto.name, is_journal: false, day: null, target: { kind: "existing", id: dto.id, others: [] } }] });
+    const read = vi.spyOn(api, "getPage").mockResolvedValue(dto);
     await openTineLink({ kind: "url", url: `tine://page/${encodeURIComponent(dto.name.toLowerCase())}` });
     expect(currentRouter().route()).toMatchObject({ kind: "page", name: dto.name, path: dto.id });
+    expect(read).toHaveBeenCalledExactlyOnceWith(dto.name.toLowerCase(), "page");
   });
   it("a missing page is an error and nothing is created", async () => {
     const api = await setup(); const before = currentRouter().route(); const save = vi.spyOn(api, "pageSubmit");
-    vi.spyOn(api, "pageInventory").mockResolvedValue({ rev: "1", entries: [] });
+    vi.spyOn(api, "getPage").mockResolvedValue(null);
     await openTineLink({ kind: "url", url: "tine://page/Gone" });
     expect(currentRouter().route()).toEqual(before);
     expect(save).not.toHaveBeenCalled();
@@ -180,8 +181,9 @@ describe("current-graph app routes (ADR 0073): quick actions, shortcuts, intents
   });
   it("capture opens today's journal and starts editing an empty bottom block, writing nothing yet", async () => {
     const api = await setup(); const save = vi.spyOn(api, "pageSubmit");
-    vi.spyOn(api, "getPage").mockResolvedValue({ name: today(), kind: "journal", title: today(), id: "journals/today.md", rev: "r", pre_block: null,
-      blocks: [{ id: "j1", raw: "first", collapsed: false, children: [] }] } as any);
+    const journal = journalSelection(localDayKey(), false);
+    journal.page!.blocks = [{ id: "j1", raw: "first", collapsed: false, children: [] }];
+    vi.spyOn(api, "journalDay").mockResolvedValue(journal);
     await openTineLink({ kind: "url", url: "tine://capture" });
     expect(currentRouter().route()).toMatchObject({ kind: "page", name: today(), pageKind: "journal" });
     const roots = pageByName(today())!.roots;

@@ -60,7 +60,7 @@ export function mockPageHost(graph: PageHostGraph, refusal: () => string) {
           if (!answer.journal.proposed || answer.page?.id !== path) return NOT_ADMITTED;
         }
         if (path === null) {
-          const resolved = await s.resolve(page.name, page.kind);
+          const resolved = await s.resolve(page.name);
           if (resolved.kind === "alias") return { reason: "alias" as const, owners: resolved.owners };
           path = resolved.id;
         }

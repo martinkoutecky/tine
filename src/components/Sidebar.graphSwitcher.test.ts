@@ -1,23 +1,37 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { createRoot } from "solid-js";
 import { openKnownGraph, type KnownGraphOpenDeps } from "./Sidebar";
 import { resolvePageTarget } from "../navigation/router";
 import { favorites, isFavorite, setFavorites, toggleFavorite } from "../ui";
 import { pageIdentityKey } from "../pageIdentity";
-import { backend } from "../backend";
-import { refreshPageIndex, resetPageIndex } from "../pageIndex";
-import type { PageInventoryEntry, ResolvedPage } from "../types";
+import { backend, type Backend } from "../backend";
+import { bumpGraphEpoch, setGraphMeta } from "../graphSession";
+import { invalidateBinding } from "../binding";
+import { installNameIndex, resolveName } from "../nameIndex";
+import { testPublishedBackend } from "../publishedBackend.methods.test.support";
 
-// Seed the one page index the way the backend would answer (ported from the
-// deleted frontend alias-map seeding: the same names, now as inventory rows).
-async function seedIndex(...rows: Array<[name: string, target: ResolvedPage]>) {
-  const entries: PageInventoryEntry[] = rows.map(([name, target]) => ({
-    key: pageIdentityKey(name), name, is_journal: false, day: null, target,
-  }));
-  vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", entries });
-  resetPageIndex();
-  await refreshPageIndex();
+let disposeIndex: (() => void) | undefined;
+async function seedIndex(files: Record<string, string>, name: string) {
+  const api = testPublishedBackend(files);
+  const loaded = await api.loadGraph("");
+  if (loaded.kind !== "loaded") throw new Error("Publication did not open");
+  vi.spyOn(backend() as Backend & { nameSnapshot: NonNullable<Backend["nameSnapshot"]> }, "nameSnapshot").mockImplementation(() => api.nameSnapshot!());
+  setGraphMeta(loaded.meta);
+  disposeIndex = createRoot(dispose => {
+    installNameIndex();
+    return dispose;
+  });
+  await vi.waitFor(() => expect(resolveName(name)).toMatchObject({ kind: "existing", id: Object.keys(files)[0] }));
 }
-const file = (id: string): ResolvedPage => ({ kind: "existing", id, others: [] });
+
+afterEach(() => {
+  disposeIndex?.();
+  disposeIndex = undefined;
+  invalidateBinding();
+  bumpGraphEpoch();
+  setGraphMeta(null);
+  vi.restoreAllMocks();
+});
 
 describe("known graph open gesture", () => {
   it("uses an in-place switch for an ordinary click", async () => {
@@ -47,31 +61,25 @@ describe("favorite alias navigation", () => {
   const resolved = (name: string) => resolvePageTarget({ name, pageKind: "page" });
 
   it("resolves an alias to its canonical page", async () => {
-    await seedIndex(["Canonical", file("pages/Canonical.md")], ["shortcut", { kind: "alias", owners: ["pages/Canonical.md"] }]);
-    expect(resolved("Shortcut")).toEqual({ name: "Canonical", pageKind: "page" });
+    await seedIndex({ "pages/Canonical.md": "alias:: Shortcut\n\n- Body\n" }, "Canonical");
+    expect(resolved("Shortcut")).toEqual({ name: "Canonical", pageKind: "page", path: "pages/Canonical.md" });
 
     setFavorites([{ name: "Shortcut", kind: "page" }]);
     expect(isFavorite("Canonical", "page")).toBe(true);
     toggleFavorite("Canonical", "page");
     expect(favorites()).toEqual([]);
 
-    resetPageIndex();
-    vi.restoreAllMocks();
   });
 
   it("resolves mixed-case real-page identities", async () => {
-    await seedIndex(["page1", file("pages/page1.md")]);
-    for (const name of ["Page1", "PAGE1", "pAgE1", "PaGe1"]) expect(resolved(name)).toEqual({ name: "page1", pageKind: "page" });
-    resetPageIndex();
-    vi.restoreAllMocks();
+    await seedIndex({ "pages/page1.md": "- Body\n" }, "page1");
+    for (const name of ["Page1", "PAGE1", "pAgE1", "PaGe1"]) expect(resolved(name)).toEqual({ name: "page1", pageKind: "page", path: "pages/page1.md" });
   });
 
   it("uses the same contextual Unicode lowercase key as tine_names::page_key", async () => {
     expect(pageIdentityKey(" ΟΣ ")).toBe("ος");
     expect(pageIdentityKey("/Cafe\u{301}/")).toBe("café");
-    await seedIndex(["ΟΣ", file("pages/ΟΣ.md")]);
-    expect(resolved("ΟΣ")).toEqual({ name: "ΟΣ", pageKind: "page" });
-    resetPageIndex();
-    vi.restoreAllMocks();
+    await seedIndex({ "pages/ΟΣ.md": "- Body\n" }, "ΟΣ");
+    expect(resolved("ΟΣ")).toEqual({ name: "ΟΣ", pageKind: "page", path: "pages/ΟΣ.md" });
   });
 });

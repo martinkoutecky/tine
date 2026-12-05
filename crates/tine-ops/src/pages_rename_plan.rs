@@ -295,8 +295,7 @@ fn file_mentions_a_name(path: &std::path::Path, map: &RenameMap) -> io::Result<b
 /// share): page or journal files claiming it, else the pages declaring it
 /// as an alias. A journal claims its day under every date spelling the
 /// graph's one date answer accepts (`JournalFormat::parse`, CM step 2 batch
-/// 1; M-Q7: a rename onto a day is a merge into its journal). O(1) indexed
-/// lookups (two `resolve`s, a third for a date).
+/// 1; M-Q7: a rename onto a day is a merge into its journal). One indexed lookup.
 #[derive(Debug, PartialEq, Eq)]
 pub(super) enum Holder {
     Free,
@@ -306,21 +305,11 @@ pub(super) enum Holder {
 
 pub(super) fn holder(
     graph: &tine_store::WholeGraph,
-    journal_format: &tine_config::date::JournalFormat,
+    _journal_format: &tine_config::date::JournalFormat,
     name: &str,
 ) -> Holder {
-    let mut files = existing(graph.resolve(name, false));
-    if journal_format.parse(name).is_some() {
-        for id in existing(graph.resolve(name, true)) {
-            if !files.contains(&id) {
-                files.push(id);
-            }
-        }
-    }
-    if !files.is_empty() {
-        return Holder::Files(files);
-    }
-    match graph.resolve(name, false) {
+    match graph.resolve(name) {
+        Resolved::Existing { id, others, .. } => Holder::Files(std::iter::once(id).chain(others).collect()),
         Resolved::Alias { owners, .. } if !owners.is_empty() => Holder::Aliases(owners),
         _ => Holder::Free,
     }
@@ -769,7 +758,7 @@ fn plan_request(
     let owned = graph.inventory(tine_store::InventoryScope::FilesAtOrUnder(&old_key));
     #[cfg(test)]
     after_inventory();
-    let resolved = graph.resolve(old, false);
+    let resolved = graph.resolve(old);
     // O0: a page has a file, a reference or a namespace child (files under
     // it are in `owned`, referenced children in the referrers index under
     // every namespace prefix); an alias is declared. Anything else is no

@@ -221,7 +221,7 @@ fn assert_once(store: &Store, name: &str, text: &str) {
         "{name} holds the saved bytes"
     );
     assert!(matches!(
-        view.resolve(name, false),
+        view.resolve(name),
         Resolved::Existing { .. }
     ));
     assert_eq!(
@@ -465,7 +465,7 @@ fn day_answers(store: &Store) -> Vec<String> {
         for is_journal in [false, true] {
             out.push(format!(
                 "{name} ({is_journal}): {:?}",
-                view.resolve(name, is_journal)
+                view.resolve(name)
             ));
         }
     }

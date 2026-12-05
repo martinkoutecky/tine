@@ -20,26 +20,24 @@ it("the parser resolves the same publication as browser core, through deltas and
   const index = new NameIndex(1n);
   const subjects = ["Nick", "Solo", "Shared", "journal-only", "2026-11", "2026-11-02", "2026-11-03", "2026-11-04", "2026-11-09", "Ref only"];
   try {
-    expect(JSON.parse(index.resolve("Nick", false))).toEqual({ kind: "unknown" });
+    expect(JSON.parse(index.resolve("Nick"))).toEqual({ kind: "unknown" });
     expect(index.load(graph.name_snapshot_json(1n))).toBe(1);
     const compare = () => {
       const fresh = new NameIndex(1n);
       try {
         expect(fresh.load(graph.name_snapshot_json(1n))).toBe(1);
         for (const name of subjects) {
-          for (const journal of [false, true]) {
-            const answer = JSON.parse(index.resolve(name, journal));
-            const { destination: _destination, day: _day, ...opening } = answer;
-            expect(opening).toEqual(JSON.parse(graph.resolve_page_json(name, journal)));
-            expect(answer).toEqual(JSON.parse(fresh.resolve(name, journal)));
-          }
+          const answer = JSON.parse(index.resolve(name));
+          const { destination: _destination, day: _day, identity: _identity, ...opening } = answer;
+          expect(opening).toEqual(JSON.parse(graph.resolve_page_json(name)));
+          expect(answer).toEqual(JSON.parse(fresh.resolve(name)));
         }
       } finally {
         fresh.free();
       }
     };
     compare();
-    expect(JSON.parse(index.resolve("2026-11-03", true))).toMatchObject({
+    expect(JSON.parse(index.resolve("2026-11-03"))).toMatchObject({
       kind: "existing", day: 20261103,
       destination: { path: "journals/2026_11_03.md", title: "2026-11", kind: "journal", day: 20261103 },
     });
@@ -53,7 +51,7 @@ it("the parser resolves the same publication as browser core, through deltas and
       const { answers } = JSON.parse(graph.replace_files([path], [content === null ? null : encode(content)]));
       if (content === "- [[Ref only]]\n") expect(answers.nameDelta).toBeUndefined();
       if (answers.nameDelta && index.apply(answers.nameDelta) === 2) {
-        expect(JSON.parse(index.resolve("Nick", false))).toEqual({ kind: "unknown" });
+        expect(JSON.parse(index.resolve("Nick"))).toEqual({ kind: "unknown" });
         expect(index.load(graph.name_snapshot_json(1n))).toBe(1);
       }
       compare();
@@ -116,8 +114,8 @@ it("the browser core's read wires match the pinned desktop answers", () => {
     graph_meta: () => graph.graph_meta_json(),
     page_modified: () => graph.page_modified_json(),
     page_backlink_counts: () => graph.page_backlink_counts_json(),
-    resolve_page: () => graph.resolve_page_json("Org Notes", false),
-    resolve_namespace: () => graph.resolve_page_json("Team/Child", false),
+    resolve_page: () => graph.resolve_page_json("Org Notes"),
+    resolve_namespace: () => graph.resolve_page_json("Team/Child"),
     page_alias_group: () => graph.page_alias_group_json("Shortcut"),
     get_page: () => graph.get_page_json("Shortcut", false),
     get_page_by_path: () => graph.get_page_by_path_json("pages/Notes.org"),

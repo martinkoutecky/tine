@@ -740,6 +740,14 @@ pub fn tine_store::store::WholeGraph::templates(&self) -> alloc::vec::Vec<tine_c
 pub fn tine_store::store::WholeGraph::unlinked_references(&self, &str) -> core::result::Result<alloc::sync::Arc<alloc::vec::Vec<tine_core::model::RefGroup>>, tine_store::store::QueryError>
 pub fn tine_store::store::WholeGraph::unreadable_files(&self) -> &[(tine_names::identity::FileId, alloc::string::String)]
 impl tine_store::store::WholeGraph
+pub fn tine_store::store::WholeGraph::block_source_file(&self, &str) -> core::option::Option<&tine_names::identity::PageId>
+pub fn tine_store::store::WholeGraph::journal_title(&self, tine_store::store::Day) -> alloc::string::String
+pub fn tine_store::store::WholeGraph::name_owners(&self, &str) -> tine_names::NameOwners
+pub fn tine_store::store::WholeGraph::proposed_file(&self, &str, bool) -> tine_names::identity::PageId
+pub fn tine_store::store::WholeGraph::resolve(&self, &str) -> tine_names::Resolved
+pub fn tine_store::store::WholeGraph::resolve_target(&self, tine_names::target::Request<'_>) -> core::option::Option<tine_names::target::Target>
+pub fn tine_store::store::WholeGraph::vacant_journal_proposal(&self, tine_store::store::Day) -> core::option::Option<tine_names::identity::PageId>
+impl tine_store::store::WholeGraph
 pub fn tine_store::store::WholeGraph::complete_page_names(&self, &str, usize, core::option::Option<(&str, &str, &str)>, bool, core::option::Option<&str>) -> alloc::vec::Vec<(tine_names::identity::PageEntry, tine_core::query_plan::ObjectiveMatchClass)>
 impl tine_store::store::WholeGraph
 pub fn tine_store::store::WholeGraph::corpus<'a>(&self, impl core::convert::Into<tine_store::store::CorpusScope<'a>>, bool) -> tine_core::corpus::Corpus
@@ -754,16 +762,7 @@ pub fn tine_store::store::WholeGraph::subgraph(&self, alloc::vec::Vec<(alloc::st
 pub fn tine_store::store::WholeGraph::submit_page(&mut self, &tine_names::identity::PageId, &tine_core::model::PageDto, bool) -> core::result::Result<(alloc::vec::Vec<u8>, tine_store::store::Change), tine_store::PageRefusal>
 impl tine_store::store::WholeGraph
 pub fn tine_store::store::WholeGraph::inventory(&self, tine_store::InventoryScope<'_>) -> alloc::sync::Arc<tine_store::Inventory>
-pub fn tine_store::store::WholeGraph::journal_file_id(&self, tine_store::store::Day) -> core::option::Option<&tine_names::identity::PageId>
 pub fn tine_store::store::WholeGraph::publication_home_name_taken(&self, &str) -> bool
-impl tine_store::store::WholeGraph
-pub fn tine_store::store::WholeGraph::journal_title(&self, tine_store::store::Day) -> alloc::string::String
-pub fn tine_store::store::WholeGraph::name_owners(&self, &str) -> tine_names::NameOwners
-pub fn tine_store::store::WholeGraph::page_owner(&self, &str, tine_names::identity::PageKind) -> core::option::Option<tine_names::identity::PageId>
-pub fn tine_store::store::WholeGraph::proposed_file(&self, &str, bool) -> tine_names::identity::PageId
-pub fn tine_store::store::WholeGraph::proposed_journal_file(&self, tine_store::store::Day) -> tine_names::identity::PageId
-pub fn tine_store::store::WholeGraph::resolve(&self, &str, bool) -> tine_names::Resolved
-pub fn tine_store::store::WholeGraph::vacant_journal_proposal(&self, tine_store::store::Day) -> core::option::Option<tine_names::identity::PageId>
 impl tine_store::store::WholeGraph
 pub fn tine_store::store::WholeGraph::name_snapshot(&self, u64) -> tine_names::name_publication::NameSnapshot
 impl tine_store::store::WholeGraph
@@ -2086,6 +2085,14 @@ pub fn tine_store::store::WholeGraph::templates(&self) -> alloc::vec::Vec<tine_c
 pub fn tine_store::store::WholeGraph::unlinked_references(&self, &str) -> core::result::Result<alloc::sync::Arc<alloc::vec::Vec<tine_core::model::RefGroup>>, tine_store::store::QueryError>
 pub fn tine_store::store::WholeGraph::unreadable_files(&self) -> &[(tine_names::identity::FileId, alloc::string::String)]
 impl tine_store::store::WholeGraph
+pub fn tine_store::store::WholeGraph::block_source_file(&self, &str) -> core::option::Option<&tine_names::identity::PageId>
+pub fn tine_store::store::WholeGraph::journal_title(&self, tine_store::store::Day) -> alloc::string::String
+pub fn tine_store::store::WholeGraph::name_owners(&self, &str) -> tine_names::NameOwners
+pub fn tine_store::store::WholeGraph::proposed_file(&self, &str, bool) -> tine_names::identity::PageId
+pub fn tine_store::store::WholeGraph::resolve(&self, &str) -> tine_names::Resolved
+pub fn tine_store::store::WholeGraph::resolve_target(&self, tine_names::target::Request<'_>) -> core::option::Option<tine_names::target::Target>
+pub fn tine_store::store::WholeGraph::vacant_journal_proposal(&self, tine_store::store::Day) -> core::option::Option<tine_names::identity::PageId>
+impl tine_store::store::WholeGraph
 pub fn tine_store::store::WholeGraph::complete_page_names(&self, &str, usize, core::option::Option<(&str, &str, &str)>, bool, core::option::Option<&str>) -> alloc::vec::Vec<(tine_names::identity::PageEntry, tine_core::query_plan::ObjectiveMatchClass)>
 impl tine_store::store::WholeGraph
 pub fn tine_store::store::WholeGraph::corpus<'a>(&self, impl core::convert::Into<tine_store::store::CorpusScope<'a>>, bool) -> tine_core::corpus::Corpus
@@ -2100,16 +2107,7 @@ pub fn tine_store::store::WholeGraph::subgraph(&self, alloc::vec::Vec<(alloc::st
 pub fn tine_store::store::WholeGraph::submit_page(&mut self, &tine_names::identity::PageId, &tine_core::model::PageDto, bool) -> core::result::Result<(alloc::vec::Vec<u8>, tine_store::store::Change), tine_store::PageRefusal>
 impl tine_store::store::WholeGraph
 pub fn tine_store::store::WholeGraph::inventory(&self, tine_store::InventoryScope<'_>) -> alloc::sync::Arc<tine_store::Inventory>
-pub fn tine_store::store::WholeGraph::journal_file_id(&self, tine_store::store::Day) -> core::option::Option<&tine_names::identity::PageId>
 pub fn tine_store::store::WholeGraph::publication_home_name_taken(&self, &str) -> bool
-impl tine_store::store::WholeGraph
-pub fn tine_store::store::WholeGraph::journal_title(&self, tine_store::store::Day) -> alloc::string::String
-pub fn tine_store::store::WholeGraph::name_owners(&self, &str) -> tine_names::NameOwners
-pub fn tine_store::store::WholeGraph::page_owner(&self, &str, tine_names::identity::PageKind) -> core::option::Option<tine_names::identity::PageId>
-pub fn tine_store::store::WholeGraph::proposed_file(&self, &str, bool) -> tine_names::identity::PageId
-pub fn tine_store::store::WholeGraph::proposed_journal_file(&self, tine_store::store::Day) -> tine_names::identity::PageId
-pub fn tine_store::store::WholeGraph::resolve(&self, &str, bool) -> tine_names::Resolved
-pub fn tine_store::store::WholeGraph::vacant_journal_proposal(&self, tine_store::store::Day) -> core::option::Option<tine_names::identity::PageId>
 impl tine_store::store::WholeGraph
 pub fn tine_store::store::WholeGraph::name_snapshot(&self, u64) -> tine_names::name_publication::NameSnapshot
 impl tine_store::store::WholeGraph

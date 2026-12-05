@@ -32,7 +32,7 @@ fn journal_template_save_matches_master_bytes() {
     let fixture = Fixture::new();
     let store = fixture.store();
     let name = "Jul 30th, 2026";
-    let id = match store.whole_graph().unwrap().resolve(name, true) {
+    let id = match store.whole_graph().unwrap().resolve(name) {
         Resolved::Absent { id, .. } => id,
         _ => panic!("expected absent journal"),
     };

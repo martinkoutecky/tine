@@ -185,16 +185,8 @@ fn a_write_that_names_its_page_spends_its_lower_bound() {
         EXISTING,
         "add to that page by another spelling"
     );
-    // A date is looked up as a page name and then as the day's journal.
     add(&graph, json!({ "page": "2026-11-02", "content": "- day" }));
-    assert_eq!(
-        spent(&slot),
-        OpCounts {
-            lookups: 4,
-            ..CREATED
-        },
-        "a date"
-    );
+    assert_eq!(spent(&slot), CREATED, "a date");
     add(
         &graph,
         json!({ "page": "Nov 2nd, 2026", "content": "- day" }),

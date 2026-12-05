@@ -11,7 +11,8 @@ import { bumpGraphEpoch, bumpDataRev } from "../graphSession";
 import { applyChangeSummary } from "../changeSummary";
 import { applySidebarSession, rightSidebar } from "../ui";
 import { mainPaneRouter } from "../navigation/router";
-import { appNow, journalTitle } from "../journal";
+import { appNow, journalTitle, localDayKey } from "../journal";
+import { journalSelection } from "../tests/journalSelection.test.support";
 import { current } from "../navigation";
 
 afterEach(() => {
@@ -44,13 +45,14 @@ describe("CalendarJump transient ownership", () => {
   it.each(["day", "today", "trigger"])("GH #740: Shift-click %s opens the journal in the sidebar and leaves the route alone", async (target) => {
     mainPaneRouter.openPageTarget({ name: "Calendar host", pageKind: "page" });
     const before = current().route();
+    vi.spyOn(backend(), "journalDay").mockResolvedValue(journalSelection(localDayKey(), true));
     const { root, dispose } = mountCalendar();
     try {
       const trigger = root.querySelector<HTMLButtonElement>('button[title="Go to date"]')!;
       if (target !== "trigger") trigger.click();
       const button = target === "trigger" ? trigger : root.querySelector<HTMLButtonElement>(target === "today" ? ".dp-today" : ".dp-cell.today")!;
       button.dispatchEvent(new MouseEvent("click", { bubbles: true, shiftKey: true }));
-      expect(rightSidebar()).toContainEqual(expect.objectContaining({ kind: "page", name: journalTitle(appNow()), pageKind: "journal" }));
+      await vi.waitFor(() => expect(rightSidebar()).toContainEqual(expect.objectContaining({ kind: "page", name: journalTitle(appNow()), pageKind: "journal" })));
       expect(current().route()).toEqual(before);
       expect(root.querySelector(".calendar-jump-pop")).toBeNull();
     } finally { dispose(); }

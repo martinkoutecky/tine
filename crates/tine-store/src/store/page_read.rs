@@ -251,15 +251,12 @@ impl Store {
             let published = self.indexed_journal_file(day);
             let entries = files.into_iter().filter_map(|(id, _)| {
                 let (_, path) = self.page_spot(&id).ok()?;
-                self.graph
-                    .entry_for_path(&path)
-                    .filter(|entry| entry.date_key == Some(day.0))
+                self.graph.entry_for_path(&path)
             });
-            let discovered = entries
-                .min_by(|a, b| {
-                    tine_names::compare_page_claimants(&config.config.journals_dir, a, b)
-                })
-                .and_then(|entry| entry.rel_path);
+            let entries: Vec<_> = entries.collect();
+            let discovered = tine_names::observed_claimant(
+                &config.config.journals_dir, Some(day.0), entries.iter(),
+            );
             if let Some(id) = published.or(discovered) {
                 return Ok(DayPath::File(id));
             }
@@ -448,13 +445,10 @@ impl Store {
     /// canonical day title unclaimed; a masked journal is no day's file.
     pub(super) fn reconcile_unindexed_day(
         &self,
-        name: &str,
+        day: JournalDate,
         view: &WholeGraph,
     ) -> Result<Option<UnindexedDay>, StoreError> {
         let format = &view.journal_format;
-        let Some(day) = format.parse(name) else {
-            return Ok(None);
-        };
         let key = tine_names::page_key(&format.title(day));
         if view.graph.real_page_owners().get(&key).is_some() {
             return Ok(None);

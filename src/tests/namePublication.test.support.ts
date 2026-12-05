@@ -1,0 +1,35 @@
+import { createRoot } from "solid-js";
+import { expect, vi } from "vitest";
+import { backend, type Backend } from "../backend";
+import { invalidateBinding } from "../binding";
+import { loadBrowserCore } from "../browserCore";
+import { applyNameDelta, installNameIndex, resolveName } from "../nameIndex";
+import { setGraphMeta } from "../graphSession";
+import type { GraphMeta } from "../types";
+
+export async function publishNames(files: Record<string, string>, name: string) {
+  const { BrowserGraph } = await loadBrowserCore();
+  const encode = (text: string) => new Uint8Array(new TextEncoder().encode(text));
+  const graph = new BrowserGraph(Object.keys(files), Object.values(files).map(encode), JSON.stringify({ editable: true }));
+  const api = backend() as Backend & { nameSnapshot: NonNullable<Backend["nameSnapshot"]> };
+  vi.spyOn(api, "graphBindingGeneration").mockReturnValue(1);
+  vi.spyOn(api, "nameSnapshot").mockImplementation(async () => graph.name_snapshot_json(1n));
+  setGraphMeta(JSON.parse(graph.graph_meta_json()) as GraphMeta);
+  const dispose = createRoot(dispose => {
+    installNameIndex();
+    return dispose;
+  });
+  await vi.waitFor(() => expect(resolveName(name).kind).not.toBe("unknown"));
+  return {
+    replace(changes: Record<string, string | null>) {
+      const { answers } = JSON.parse(graph.replace_files(Object.keys(changes), Object.values(changes).map(text => text === null ? null : encode(text))));
+      expect(typeof answers.nameDelta).toBe("string");
+      applyNameDelta(answers.nameDelta);
+    },
+    close() {
+      dispose();
+      invalidateBinding();
+      graph.free();
+    },
+  };
+}

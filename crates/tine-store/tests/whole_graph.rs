@@ -204,7 +204,7 @@ fn identity_resolution_and_wire_paths() {
     .unwrap();
     let store = Store::open(&fixture.0, Default::default()).unwrap().0;
     let view = store.whole_graph().unwrap();
-    let Resolved::Existing { id, others, .. } = view.resolve("a", false) else {
+    let Resolved::Existing { id, others, .. } = view.resolve("a") else {
         panic!("a must exist")
     };
     assert_eq!(serde_json::to_string(&id).unwrap(), "\"pages/a.md\"");
@@ -220,16 +220,16 @@ fn identity_resolution_and_wire_paths() {
     );
     let decoded: PageId = serde_json::from_str("\"pages/a.md\"").unwrap();
     assert_eq!(decoded, id);
-    let Resolved::Existing { id, others, .. } = view.resolve("Sep 25th, 2026", true) else {
+    let Resolved::Existing { id, others, .. } = view.resolve("Sep 25th, 2026") else {
         panic!("journal must exist")
     };
     assert_eq!(id.as_str(), "journals/2026_09_25.md");
     assert_eq!(others[0].as_str(), "journals/2026_09_25.org");
-    let Resolved::Alias { owners, .. } = view.resolve("Shortcut", false) else {
+    let Resolved::Alias { owners, .. } = view.resolve("Shortcut") else {
         panic!("alias must resolve")
     };
     assert_eq!(owners[0].as_str(), "pages/AliasOwner.md");
-    let Resolved::Absent { id, .. } = view.resolve("Missing", false) else {
+    let Resolved::Absent { id, .. } = view.resolve("Missing") else {
         panic!("missing must be absent")
     };
     assert_eq!(id.as_str(), "pages/Missing.md");
@@ -557,7 +557,7 @@ fn journal_fallback_title_resolves_existing_day() {
     let fixture = Fixture::new();
     let graph = fixture.view();
     assert!(matches!(
-        graph.resolve("2026-09-25", true),
+        graph.resolve("2026-09-25"),
         Resolved::Existing { id, .. } if id.as_str() == "journals/2026_09_25.md"
     ));
 }
@@ -605,7 +605,7 @@ fn inventory_targets_agree_with_resolve_for_case_twins() {
             )),
             _ => None,
         };
-        let resolved = view.resolve(&entry.name, false);
+        let resolved = view.resolve(&entry.name);
         assert_eq!(
             existing(&entry.target),
             existing(&resolved),
@@ -662,7 +662,7 @@ fn case_twin_writes_fold_into_one_page_on_windows() {
         id: resolved,
         others: resolved_others,
         ..
-    } = view.resolve(&entry.name, false)
+    } = view.resolve(&entry.name)
     else {
         panic!("resolve should agree with the inventory");
     };

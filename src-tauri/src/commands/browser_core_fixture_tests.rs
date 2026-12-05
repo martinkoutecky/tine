@@ -66,10 +66,10 @@ fn browser_core_command_wires() {
     .unwrap();
     files.sort_by_key(|(path, _)| recorded.0.iter().position(|(seen, _)| seen == path));
     record!("page_backlink_counts", (files, references, "0"));
-    record!("resolve_page", resolve_name(&view, "Org Notes", false));
+    record!("resolve_page", resolve_name(&view, "Org Notes"));
     record!(
         "resolve_namespace",
-        resolve_name(&view, "Team/Child", false)
+        resolve_name(&view, "Team/Child")
     );
     record!("page_alias_group", alias_group_wire(&view, "Shortcut"));
     let source = || PageSource::Live(&store);
@@ -99,7 +99,9 @@ fn browser_core_command_wires() {
                 let proposal = feed.today.take().expect("Today is outside the window");
                 assert_eq!(
                     proposal.id,
-                    view.proposed_journal_file(tine_store::Day(today))
+                    *view.resolve_target(tine_names::Request::Day(
+                        tine_config::date::JournalDate::from_ordinal(today),
+                    )).unwrap().proposal().unwrap()
                 );
                 assert_eq!(proposal.day, Some(today));
                 assert_eq!(serde_json::to_value(&proposal).unwrap()["proposed"], true);

@@ -37,7 +37,7 @@ fn read(root: &Path, rel: &str) -> String {
 }
 
 fn owner(store: &Store, name: &str) -> Option<String> {
-    match store.whole_graph().unwrap().resolve(name, false) {
+    match store.whole_graph().unwrap().resolve(name) {
         tine_names::Resolved::Existing { id, .. } => Some(id.as_str().to_owned()),
         tine_names::Resolved::Alias { owners, .. } => Some(owners[0].as_str().to_owned()),
         tine_names::Resolved::Absent { .. } => None,

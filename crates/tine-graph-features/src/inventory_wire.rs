@@ -38,8 +38,8 @@ impl From<&Resolved> for ResolvedWire {
 }
 
 /// Resolve one name in the view, including its proposed path on absence.
-pub fn resolve_name(view: &WholeGraph, name: &str, journal: bool) -> ResolvedWire {
-    view.resolve(name, journal).into()
+pub fn resolve_name(view: &WholeGraph, name: &str) -> ResolvedWire {
+    view.resolve(name).into()
 }
 
 #[derive(Clone, Debug, Serialize)]

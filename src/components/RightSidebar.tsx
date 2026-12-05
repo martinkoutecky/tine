@@ -6,7 +6,7 @@ import { BlockList } from "./BlockList";
 import { CommentSurface } from "./CommentSurface";
 import { resizeSidebar, commitSidebarWidth, setLeftSidebarReserve } from "../sidebarSizing";
 import { For, Match, Show, Switch, createEffect, createSignal, createUniqueId, onCleanup, untrack, type JSX } from "solid-js";
-import { rightSidebar, rightSidebarOpen, toggleRightSidebar, closeRightSidebarItem, closeOtherRightSidebarItems, collapseOtherRightSidebarItems, moveRightSidebarItem, closeAllRightSidebarItems, setRightSidebarItemCollapsed, setAllRightSidebarItemsCollapsed, rightSidebarWidth, sidebarOpen, sidebarWidth, sidebarItemKey, adoptResolvedPageName, registerRightSidebarClosePreparation, replaceSidebarBlock, type SidebarBlock, type SidebarItem, type SidebarQuery } from "../ui";
+import { rightSidebar, rightSidebarOpen, toggleRightSidebar, closeRightSidebarItem, closeOtherRightSidebarItems, collapseOtherRightSidebarItems, moveRightSidebarItem, closeAllRightSidebarItems, setRightSidebarItemCollapsed, setAllRightSidebarItemsCollapsed, rightSidebarWidth, sidebarOpen, sidebarWidth, sidebarItemKey, followPagesInNavigation, registerRightSidebarClosePreparation, replaceSidebarBlock, type SidebarBlock, type SidebarItem, type SidebarQuery } from "../ui";
 import { replaceSidebarItem } from "../sidebarReplace";
 import { beginRowReorderDrag, rowReorderClickSuppressed, type RowDropTarget } from "./rowReorder";
 import "../styles/rightSidebarReorder.css";
@@ -25,7 +25,9 @@ import { PageIcon } from "./PageIcon";
 import { backend } from "../backend";
 import { admitRead, ensurePageLoaded, pageByName, pageAliasNames, pageLoadRefusalMessage, resolveBlockRef, settleBlockRef, whenPageReplaceable, formatForBlock, blockRef, blockPositionRef, node as docNode } from "../document";
 import type { PageTarget } from "../routeTypes";
-import { obsoleteJournalName, pageForMissingTarget } from "./pageLoadRecovery";
+import { sidebarDay } from "../dayDestination";
+import { readJournalTarget } from "../journalsNavigation";
+import { pageForMissingTarget, retireInvalidJournal } from "./pageLoadRecovery";
 import { Block, OutlineScopeContext, SurfaceContext } from "./Block";
 import { TaggedPages } from "./TaggedPages";
 import { AliasGroupHeader } from "./AliasGroup";
@@ -242,22 +244,17 @@ export function RightSidebar(): JSX.Element {
 // has unsaved work says so and re-runs once that page is replaceable, instead
 // of leaving an empty body observing nothing (GH #254 family, master 7bd793bd0).
 function useEnsurePage(
-  name: () => string,
-  kind: () => "journal" | "page",
-  path: () => string | undefined,
+  target: () => PageTarget,
   enabled: () => boolean,
   followInventory = false,
 ) {
   const uid = createUniqueId();
   const [loadError, setLoadError] = createSignal<string | null>(null);
   const [retry, setRetry] = createSignal(0);
-  const target = (): PageTarget => ({ name: name(), pageKind: kind(), path: path() });
-  const obsoletePlaceholder = (target: PageTarget, loaded: NonNullable<ReturnType<typeof pageByName>>) =>
-    !loaded.id && obsoleteJournalName(target);
   const page = () => {
     const selection = target();
     const loaded = pageByName(selection.name);
-    if (!loaded || obsoletePlaceholder(selection, loaded)) return;
+    if (!loaded) return;
     if (followInventory) return pageTargetMatchesLoaded(selection, loaded) ? loaded : undefined;
     if (selection.path && loaded.id !== selection.path) return;
     if (!selection.path && selection.pageKind === "journal" && loaded.kind !== "journal") return;
@@ -273,21 +270,29 @@ function useEnsurePage(
     // Sample the slot on each ownership change. Slot displacement alone must
     // only update the body, or two expanded cards can load over each other.
     const loaded = untrack(() => pageByName(n));
-    const matches = () => pageTargetMatchesLoaded(selection, loaded) && loaded && !obsoletePlaceholder(selection, loaded);
+    const matches = () => pageTargetMatchesLoaded(selection, loaded) && loaded;
     if (n && !(followInventory && !p ? matches() : untrack(matches))) {
       let active = true;
       let stopWaiting: (() => void) | undefined;
       onCleanup(() => { active = false; stopWaiting?.(); });
-      void admitRead(graphOwner(() => active && epoch === graphEpoch()), () => p ? backend().getPageByPath(p) : backend().getPage(n, k), dto => [n, ...(dto ? [dto.name] : [])], (dto) => {
+      const owner = graphOwner(() => active && epoch === graphEpoch());
+      const read = (): Promise<Parameters<typeof ensurePageLoaded>[0] | null> => selection.day !== undefined
+        ? readJournalTarget(selection, owner)
+        : p ? backend().getPageByPath(p) : backend().getPage(n, k);
+      void admitRead(owner, read, dto => [n, ...(dto ? [dto.name] : [])], (dto) => {
           // Drop a load that resolved after a graph switch — otherwise it would
           // insert an old-graph page into the new graph's working set.
           if (!active || epoch !== graphEpoch()) return;
+          if (retireInvalidJournal(selection, dto)) return;
           const pageDto = dto ?? pageForMissingTarget(selection);
           if (pageDto) {
             // Alias-map warmup usually canonicalizes before the item is created.
             // A restored/early mixed-case item can race it; adopt the backend's
             // canonical page name before the exact-keyed store renders the body.
-            if (!p && k === "page" && pageDto.name !== n) adoptResolvedPageName(n, pageDto.name);
+            if (!p && (pageDto.name !== n || pageDto.kind !== k)) {
+              const found = { name: pageDto.name, pageKind: pageDto.kind, ...(dto ? { path: dto.id } : {}) };
+              followPagesInNavigation(target => !target.path && target.name === n && target.pageKind === k ? found : null);
+            }
             const refusal = ensurePageLoaded(pageDto);
             if (!refusal) return;
             setLoadError(pageLoadRefusalMessage(refusal));
@@ -331,7 +336,7 @@ function SidebarItemView(props: {
  * Item toggles and header bulk actions retain the other operations.
  * The menu floats out of the item (the
  * item clips its overflow) and closes on an outside press or Escape. */
-function ItemActions(props: { index: number; surfaceKey: string; page?: { name: string; pageKind: "journal" | "page"; path?: string }; collapsed: boolean; onClose: () => void }): JSX.Element {
+function ItemActions(props: { index: number; surfaceKey: string; page?: Extract<SidebarItem, { kind: "page" }>; collapsed: boolean; onClose: () => void }): JSX.Element {
   const [open, setOpen] = createSignal(false);
   const [pos, setPos] = createSignal({ top: 0, right: 0 });
   const menuId = `rs-item-menu-${createUniqueId()}`;
@@ -407,7 +412,7 @@ function ItemActions(props: { index: number; surfaceKey: string; page?: { name: 
               <button type="button" role="menuitem" data-right-sidebar-item-action="collapse-others" onClick={run(() => { prepareOthers(); collapseOtherRightSidebarItems(props.index); })}>{t("right-sidebar-collapse-others")}</button>
             </Show>
             <Show when={props.page}>
-              {(p) => <button type="button" role="menuitem" data-right-sidebar-item-action="open-as-page" onClick={run(() => openAt({ name: p().name, pageKind: p().pageKind, path: p().path }))}>{t("right-sidebar-open-as-page")}</button>}
+              {(p) => <button type="button" role="menuitem" data-right-sidebar-item-action="open-as-page" onClick={run(() => openAt(p().path ? p() : p()[sidebarDay] ?? p()))}>{t("right-sidebar-open-as-page")}</button>}
             </Show>
           </div>
         </FloatingPortal>
@@ -417,17 +422,16 @@ function ItemActions(props: { index: number; surfaceKey: string; page?: { name: 
 }
 
 function PageItem(props: {
-  item: { name: string; pageKind: "journal" | "page"; path?: string };
+  item: Extract<SidebarItem, { kind: "page" }>;
   surfaceKey: string;
   collapsed: boolean;
   onToggle: (control: HTMLButtonElement) => void;
   onClose: () => void;
   row: Row;
 }): JSX.Element {
+  const target = () => props.item.path ? props.item : props.item[sidebarDay] ?? props.item;
   const { page, loadError } = useEnsurePage(
-    () => props.item.name,
-    () => props.item.pageKind,
-    () => props.item.path,
+    target,
     () => !props.collapsed,
     true,
   );
@@ -443,8 +447,8 @@ function PageItem(props: {
           // The shift destination (right sidebar) is meaningless for a title
           // already IN the sidebar, so it keeps the ordinary navigation.
           const where = whereOf(e);
-          openAt(props.item, where === "sidebar" ? "here" : where);
-        }} onAuxClick={(e) => linkAuxClick(e, () => openAt(props.item, "background"))}>
+          openAt(target(), where === "sidebar" ? "here" : where);
+        }} onAuxClick={(e) => linkAuxClick(e, () => openAt(target(), "background"))}>
           <Show when={pageIcon(props.item.name)}>{icon => <><PageIcon value={icon()} name={props.item.name} />{" "}</>}</Show><EmojiText text={props.item.name} />
         </a>
         <ItemActions index={props.row.index} surfaceKey={props.surfaceKey} page={props.item} collapsed={props.collapsed} onClose={props.onClose} />
@@ -490,9 +494,7 @@ function BlockItem(props: {
   row: Row;
 }): JSX.Element {
   const { page, loadError } = useEnsurePage(
-    () => props.item.page,
-    () => props.item.pageKind,
-    () => props.item.path,
+    () => ({ name: props.item.page, pageKind: props.item.pageKind, path: props.item.path }),
     () => !props.collapsed,
   );
   // Resolve the durable sidebar identity back to the current live store node so

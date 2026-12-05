@@ -21,7 +21,7 @@ fn main() {
     for target in &targets {
         for run in 1..=3 {
             let t = Instant::now();
-            let id = match view.resolve(target, false) {
+            let id = match view.resolve(target) {
                 Resolved::Existing { id, .. } => Some(id),
                 _ => None,
             };

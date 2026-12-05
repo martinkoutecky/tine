@@ -1815,7 +1815,10 @@ describe("page actions entry point", () => {
       await vi.waitFor(() => expect(root.querySelector("[data-page-actions-trigger]")).not.toBeNull());
 
       setDoc("pages", 0, "kind", "journal");
-      mainPaneRouter.openPageTarget({ name: dto.name, pageKind: "journal" }, { inPlace: true });
+      const path = "journals/2026_10_23.md";
+      setDoc("pages", 0, "id", path);
+      vi.spyOn(backend(), "getPageByPath").mockResolvedValue({ ...dto, id: path, kind: "journal" });
+      mainPaneRouter.openPageTarget({ name: dto.name, pageKind: "journal", path }, { inPlace: true });
       await vi.waitFor(() => expect(root.querySelector("[data-page-actions-trigger]")).not.toBeNull());
 
       setDoc("pages", 0, "guide", true);

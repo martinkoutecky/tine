@@ -64,7 +64,7 @@ fn rename(
 }
 
 fn resolve(store: &Store, name: &str) -> Resolved {
-    store.whole_graph().unwrap().resolve(name, false)
+    store.whole_graph().unwrap().resolve(name)
 }
 
 fn backlink_pages(store: &Store, name: &str) -> Vec<String> {
@@ -585,7 +585,7 @@ fn selected_spelling_at(site: &str) {
                 }
                 "namespace" => {
                     let view = store.whole_graph().unwrap();
-                    let Resolved::Existing { id, .. } = view.resolve("Machine Learning/sub", false)
+                    let Resolved::Existing { id, .. } = view.resolve("Machine Learning/sub")
                     else {
                         panic!("the child must move under the selected member: {files:?}");
                     };

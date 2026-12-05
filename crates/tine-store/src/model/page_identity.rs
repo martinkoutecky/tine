@@ -254,7 +254,7 @@ mod cold_index_tests {
         let feed_reads = GRAPH_PREAMBLE_READS.with(|reads| reads.get());
         fs::remove_file(dir.join(".tine-test-pause-load")).unwrap();
         let graph = store.whole_graph().unwrap();
-        let tine_names::Resolved::Existing { id, others, .. } = graph.resolve("Claimed", false)
+        let tine_names::Resolved::Existing { id, others, .. } = graph.resolve("Claimed")
         else {
             panic!("late title claimant missing")
         };
@@ -262,7 +262,7 @@ mod cold_index_tests {
         assert_eq!(id.as_str(), "pages/Org.org");
         assert_eq!(store.page(&id).unwrap().doc.name, "Claimed");
         assert!(
-            matches!(graph.resolve("Elsewhere", false), tine_names::Resolved::Existing { id, .. } if id.as_str() == "pages/Claimed.md")
+            matches!(graph.resolve("Elsewhere"), tine_names::Resolved::Existing { id, .. } if id.as_str() == "pages/Claimed.md")
         );
         drop(graph);
         store.close();

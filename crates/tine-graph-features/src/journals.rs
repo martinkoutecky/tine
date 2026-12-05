@@ -179,7 +179,8 @@ pub(crate) fn select_day(
             }
         }
         PageSource::View(view) => {
-            if let Some(id) = view.journal_file_id(day) {
+            let target = view.resolve_target(tine_names::Request::Day(JournalDate::from_ordinal(day.0))).unwrap();
+            if let Some(id) = target.claimant() {
                 if matches!(depth, DayDepth::Claim) {
                     return Ok(DayDestination {
                         day,
@@ -464,11 +465,9 @@ pub(crate) fn feed_page_from_view(
     };
     // The captured day index supplies the active ID and the indexed ID from
     // one publication. The live cursor can see these sources at different times.
-    let reference_id = |day| {
-        graph
-            .journal_file_id(day)
-            .cloned()
-            .unwrap_or_else(|| graph.proposed_journal_file(day))
+    let reference_id = |day: Day| {
+        let target = graph.resolve_target(tine_names::Request::Day(JournalDate::from_ordinal(day.0))).unwrap();
+        target.claimant().or_else(|| target.proposal()).unwrap().clone()
     };
     let references = indexed_reference_entries(&referenced, as_of, |day| Some(reference_id(day)));
     let entries = indexed_feed_entries(

@@ -167,7 +167,7 @@ pub fn tine_graph_features::inventory_wire::entry_wire(&tine_store::store::inven
 pub fn tine_graph_features::inventory_wire::page_backlink_counts_wire(&tine_store::store::WholeGraph) -> tine_graph_features::inventory_wire::PageBacklinkCounts
 pub fn tine_graph_features::inventory_wire::page_inventory_wire(&tine_store::store::WholeGraph) -> tine_graph_features::inventory_wire::PageInventoryWire
 pub fn tine_graph_features::inventory_wire::page_modified_wire(&tine_store::store::WholeGraph) -> tine_graph_features::inventory_wire::PageModifiedWire
-pub fn tine_graph_features::inventory_wire::resolve_name(&tine_store::store::WholeGraph, &str, bool) -> tine_graph_features::inventory_wire::ResolvedWire
+pub fn tine_graph_features::inventory_wire::resolve_name(&tine_store::store::WholeGraph, &str) -> tine_graph_features::inventory_wire::ResolvedWire
 pub type tine_graph_features::inventory_wire::PageBacklinkCounts = (alloc::vec::Vec<(alloc::string::String, usize)>, alloc::vec::Vec<(alloc::string::String, usize)>, alloc::string::String)
 pub mod tine_graph_features::journals
 pub struct tine_graph_features::journals::DayProposal(_)

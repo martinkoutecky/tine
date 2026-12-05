@@ -21,6 +21,7 @@ import { route, scheduleSessionSave, openPageTarget, resolvePageTarget } from ".
 import { beginConflictRefresh, conflictQueue, conflictRefreshCurrent, forgetArrivalNotice, setConflictInventory, trackArrivalNotice } from "./conflictQueue";
 export { conflictQueue, settleArtifactConflict, syncConflicts, setSyncConflicts } from "./conflictQueue";
 import { parseBlockPos, type PageFollower, type PageTarget } from "./routeTypes";
+import { sidebarDay } from "./dayDestination";
 import { PaneContext } from "./paneContext";
 import { exitPaneSelect } from "./paneSelect";
 import { clearDrawerOpener, mobileDrawerMode, captureDrawerOpener, restoreDrawerFocus, type DrawerSide } from "./mobileDrawers";
@@ -779,6 +780,7 @@ export interface SidebarPage {
   pageKind: "journal" | "page";
   /** Exact graph-relative owner. Absent on legacy entries, which resolve by name. */
   path?: string;
+  [sidebarDay]?: Extract<PageTarget, { proposed: boolean }>;
   collapsed?: boolean;
 }
 export interface SidebarBlock {
@@ -958,7 +960,8 @@ export function openPageInSidebar(
   const target = resolvePageTarget(typeof targetOrName === "string" ? { name: targetOrName, pageKind, path } : targetOrName);
   const { name } = target;
   pageKind = target.pageKind;
-  path = target.path;
+  path = target.proposed ? undefined : target.path;
+  const selection = target.proposed ? { [sidebarDay]: target } : {};
   setRightSidebarOpen(true);
   // The working set is intentionally name-keyed. A duplicate physical file with
   // the same logical page name therefore replaces that one live sidebar slot;
@@ -968,7 +971,7 @@ export function openPageInSidebar(
   );
   if (existing >= 0) {
     const replaced = rightSidebar().map((item, i) =>
-      i === existing ? { ...item, name, pageKind, path, collapsed: false } : item
+      i === existing ? { kind: "page" as const, name, pageKind, path, ...selection, collapsed: false } : item
     );
     const compatible = replaced.filter((item, i) => {
       if (i === existing) return true;
@@ -988,7 +991,7 @@ export function openPageInSidebar(
       : item.page === name && item.pageKind === pageKind;
     return !sameOwnerName || item.path === path;
   });
-  setRightSidebar([{ kind: "page", name, pageKind, path }, ...compatible]);
+  setRightSidebar([{ kind: "page", name, pageKind, path, ...selection }, ...compatible]);
   focusOpenedSidebarItem();
 }
 export function openBlockInSidebar(ref: {

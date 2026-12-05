@@ -14,6 +14,7 @@ import { mainPaneRouter, resetTabsToJournals } from "../navigation/router";
 import { bumpPageInventoryRev } from "../graphSession";
 import { refreshPageIndex, resetPageIndex } from "../pageIndex";
 import type { AliasGroup, PageInventoryEntry } from "../types";
+import { publishNames } from "../tests/namePublication.test.support";
 import { current } from "../navigation";
 
 vi.mock("./LinkedReferences", () => ({ LinkedReferences: () => <div class="linked-references">Linked References</div> }));
@@ -83,18 +84,23 @@ it("a page that declares nothing still shows its group: fileless names apart fro
 
 it("a real page in the group opens its own file; a fileless name opens the page declaring it", async () => {
   await chainGraph();
+  const publication = await publishNames({
+    "pages/Alpha.md": "alias:: al, Beta\n\n- Alpha\n",
+    "pages/Beta.md": "alias:: be, Gamma\n\n- Beta\n",
+    "pages/Gamma.md": "- Gamma\n",
+  }, "al");
   const { host, dispose } = mountMain("Gamma");
   try {
     const link = (selector: string, text: string) =>
       [...host.querySelectorAll<HTMLElement>(`${selector} a.page-ref`)].find((el) => el.textContent === text)!;
     await vi.waitFor(() => expect(link("[data-alias-group-pages]", "Beta")).toBeTruthy());
     link("[data-alias-group-pages]", "Beta").click();
-    expect(current().route()).toMatchObject({ kind: "page", name: "Beta" });
+    expect(current().route()).toMatchObject({ kind: "page", name: "Beta", path: "pages/Beta.md" });
     mainPaneRouter.openPageTarget({ name: "Gamma", pageKind: "page" });
     await vi.waitFor(() => expect(link("[data-alias-names]", "al")).toBeTruthy());
     link("[data-alias-names]", "al").click();
-    expect(current().route()).toMatchObject({ kind: "page", name: "Alpha" });
-  } finally { dispose(); }
+    expect(current().route()).toMatchObject({ kind: "page", name: "Alpha", path: "pages/Alpha.md" });
+  } finally { dispose(); publication.close(); }
 });
 
 it("the page's own declared names show at once, sorted into names and real pages by the page index", async () => {

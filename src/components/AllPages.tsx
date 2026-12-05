@@ -1,7 +1,8 @@
 import { For, Show, createMemo, createSignal, onCleanup, onMount, type JSX } from "solid-js";
 import { t } from "../i18n";
 import { useAllPagesMetrics } from "../allPagesMetrics";
-import { type PaneRouter, linkAuxClick, linkMouseDown, open, whereOf } from "../navigation";
+import { type PaneRouter, type Where, linkAuxClick, linkMouseDown, open, whereOf } from "../navigation";
+import { openJournalDay } from "../journalsNavigation";
 import type { PageEntry } from "../types";
 import { allPages, pageListLabels } from "../pages";
 import { entityOpening, installPageIndex, referenceOnlyPages } from "../pageIndex";
@@ -97,6 +98,10 @@ export function AllPages(props: { router: PaneRouter }): JSX.Element {
     const opening = entry.path ? { name: entry.name, kind: entry.kind } : entityOpening(entry.name, entry.kind);
     return { name: opening.name, pageKind: opening.kind, path: entry.path || undefined };
   };
+  const openEntry = (entry: PageEntry, where: Where) => {
+    if (!entry.path && entry.date_key !== null) void openJournalDay(entry.date_key, where, props.router);
+    else open(targetFor(entry), where, { router: props.router });
+  };
 
   return (
     <div class="all-pages">
@@ -173,8 +178,8 @@ export function AllPages(props: { router: PaneRouter }): JSX.Element {
                       class="all-pages-open"
                       role="cell"
                       title={row.entry.path}
-                      onClick={(event) => open(targetFor(row.entry), whereOf(event), { router: props.router })}
-                      onAuxClick={(event) => linkAuxClick(event, () => open(targetFor(row.entry), "background"))}
+                      onClick={(event) => openEntry(row.entry, whereOf(event))}
+                      onAuxClick={(event) => linkAuxClick(event, () => openEntry(row.entry, "background"))}
                     >
                       {/* OG all-pages table: `icon::` before the name (page.cljs :td.name). */}
                       <Show when={pageIcon(row.entry.name)}>{(icon) => <span class="all-pages-icon"><PageIcon value={icon()} name={row.entry.name} /> </span>}</Show>

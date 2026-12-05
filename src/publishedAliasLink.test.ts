@@ -15,16 +15,19 @@ async function load(source: Record<string, string> = files) {
   const api = testPublishedBackend(source);
   holder.api = api;
   const index = await import("./pageIndex");
+  const { installNameIndex, namedTarget, resolveName } = await import("./nameIndex");
+  const { setGraphMeta } = await import("./graphSession");
   const { setJournalFormats } = await import("./journal");
   const loaded = await api.loadGraph("");
   if (loaded.kind !== "loaded") throw new Error("Publication did not open");
   setJournalFormats(loaded.meta.journal_page_title_format, loaded.meta.journal_file_name_format);
+  setGraphMeta(loaded.meta);
+  installNameIndex();
   index.installPageIndex();
-  await vi.waitFor(() => expect(index.allPageNames()).toContain("Public"));
+  await vi.waitFor(() => expect(resolveName("Public").kind).toBe("existing"));
   const open = (name: string) => {
-    const link = index.linkTarget(name);
-    const route = link.kind === "page" ? index.navigationTarget(link.name) : link;
-    return api.getPage(route.name, route.kind);
+    const target = namedTarget(name);
+    return target.path ? api.getPageByPath(target.path) : api.getPage(name, target.pageKind);
   };
   return { api, open, ...index };
 }
@@ -80,5 +83,21 @@ describe("published site: alias links use the core inventory", () => {
     }
     expect(linkTarget("27.10.2026")).toEqual({ name: "27.10.2026", kind: "journal" });
     expect(await api.resolvePage("27.10.2026", "journal")).toEqual({ kind: "absent", id: "journals/2026-27-10.md" });
+  });
+
+  it("carries the exact file when several days share a display title", async () => {
+    const { api, open } = await load({
+      "logseq/config.edn": '{:journal/page-title-format "yyyy-MM"}',
+      "pages/Public.md": "- [[2026-01-04]] [[2026-01-05]] [[2026-01]]\n",
+      "journals/2026_01_04.md": "- Fourth\n",
+      "journals/2026_01_05.org": "* Fifth\n",
+    });
+    for (const [day, path] of [[4, "journals/2026_01_04.md"], [5, "journals/2026_01_05.org"]] as const) {
+      for (const name of [`2026-01-0${day}`, `2026_01_0${day}`, `Jan ${day}th, 2026`]) {
+        expect(await open(name)).toMatchObject({ id: path, day: 20260100 + day });
+      }
+    }
+    expect(await open("2026-01")).toBeNull();
+    expect(await api.resolvePage("2026-01", "journal")).toEqual({ kind: "absent", id: "pages/2026-01.md" });
   });
 });

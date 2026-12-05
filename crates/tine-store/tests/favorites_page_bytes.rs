@@ -65,7 +65,7 @@ fn favorites_arrangement_page_in_an_org_preferred_graph() {
     let store = Store::open(&root, Default::default()).unwrap().0;
     let store = std::sync::Arc::new(store);
     let host_writer = crate::test_host_writer::HostWriter::start(&store);
-    let id = match store.whole_graph().unwrap().resolve("Favorites", false) {
+    let id = match store.whole_graph().unwrap().resolve("Favorites") {
         tine_names::Resolved::Absent { id, .. } => id,
         _ => panic!("Favorites is not absent"),
     };

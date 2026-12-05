@@ -248,7 +248,7 @@ fn files(private: &[(&'static str, &'static str)]) -> Vec<(&'static str, &'stati
 /// exported ones, so the closure test is not vacuous.
 fn assert_private_pages_matter(store: &Store) {
     let view = store.whole_graph().unwrap();
-    match view.resolve("Topic", false) {
+    match view.resolve("Topic") {
         tine_names::Resolved::Existing { others, .. } => assert!(!others.is_empty()),
         other => panic!("Topic resolves to {other:?}"),
     }
@@ -364,11 +364,11 @@ fn source_snapshots_are_closed_by_the_exported_documents() {
     // name (the private declarer would make it an empty alias live).
     let browser = snapshot_graph(&doc_b["snapshot"]);
     assert!(
-        matches!(browser.resolve("Empty Name", false), Resolved::Existing { id, .. }
+        matches!(browser.resolve("Empty Name"), Resolved::Existing { id, .. }
         if id.as_str() == "pages/Empty Name.md")
     );
     assert!(
-        matches!(browser.resolve("Topic", false), Resolved::Existing { others, .. }
+        matches!(browser.resolve("Topic"), Resolved::Existing { others, .. }
         if others.is_empty())
     );
 
@@ -457,16 +457,16 @@ fn a_generated_home_never_shadows_an_answered_name() {
         let graph = snapshot_graph(&snapshot);
         assert_eq!(graph.config().default_home.as_deref(), Some(renamed));
         assert!(
-            matches!(graph.resolve(renamed, false), Resolved::Existing { id, .. } if !id.as_str().is_empty())
+            matches!(graph.resolve(renamed), Resolved::Existing { id, .. } if !id.as_str().is_empty())
         );
         let target = graph.link_target(name);
         let expected = match name {
             "Shared" => "Alpha",
             "g" => "Gamma",
-            "2026-10-26" => "Oct 26th, 2026",
             _ => name,
         };
         assert_eq!(target.name, expected);
+        assert_eq!(target.is_journal, name == "2026-10-26");
         let root = tempfile::tempdir().unwrap();
         let refused = share_document(root.path(), CLASH, &clash_request(name)).unwrap_err();
         assert!(
@@ -479,7 +479,7 @@ fn a_generated_home_never_shadows_an_answered_name() {
     let graph = snapshot_graph(&doc["snapshot"]);
     assert_eq!(graph.config().default_home.as_deref(), Some("Nowhere"));
     assert!(matches!(
-        graph.resolve("Nowhere", false),
+        graph.resolve("Nowhere"),
         Resolved::Existing { .. }
     ));
     let root = tempfile::tempdir().unwrap();

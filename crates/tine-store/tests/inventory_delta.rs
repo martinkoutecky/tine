@@ -468,7 +468,7 @@ fn a_date_named_pages_file_is_the_day_and_its_alias_delta_patches() {
             matches!(&day.target, tine_names::Resolved::Existing { id, .. } if id.as_str() == "pages/2026_10_23.md")
         );
         assert!(matches!(
-            view.resolve("2026_10_23", false),
+            view.resolve("2026_10_23"),
             tine_names::Resolved::Existing { .. }
         ));
         assert_eq!(view.link_target("2026-10-23").name, "2026_10_23");
@@ -584,7 +584,7 @@ fn a_masked_journal_cannot_extend_an_ordinary_files_literal_date_claim() {
     for spelling in ["2026-10-23", "2026_10_23"] {
         for is_journal in [false, true] {
             let tine_names::Resolved::Existing { id, others, .. } =
-                view.resolve(spelling, is_journal)
+                view.resolve(spelling)
             else {
                 panic!("{spelling}: the day's files")
             };
@@ -1527,7 +1527,7 @@ fn real_file_opens_itself_even_when_empty_and_aliased() {
         // Still a real page: listed with its own file.
         let view = store.whole_graph().unwrap();
         assert!(
-            matches!(view.resolve("ML", false), tine_names::Resolved::Existing { ref id, .. } if id.as_str() == "pages/ML.md"),
+            matches!(view.resolve("ML"), tine_names::Resolved::Existing { ref id, .. } if id.as_str() == "pages/ML.md"),
             "{what}: ML.md is still the page named ML"
         );
         store.close();

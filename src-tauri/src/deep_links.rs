@@ -198,60 +198,26 @@ fn target_in_view(
         block: None,
         error: None,
     };
-    let (name, kind, block) = if let Some(id) = &request.block {
-        let Some(group) = view
-            .blocks(&[id.clone()], false)
-            .map_err(|e| format!("{e:?}"))?
-            .into_iter()
-            .next()
-            .flatten()
-        else {
+    let block = request.block.clone();
+    let id = if let Some(uuid) = &block {
+        let Some(id) = view.block_source_file(uuid) else {
             return Ok(None);
         };
-        (group.page, group.kind, Some(id.clone()))
+        id.clone()
     } else if let Some(name) = &request.page {
-        // One existing physical page; no alias guessing or virtual creation.
-        let kind = [PageKind::Page, PageKind::Journal]
-            .into_iter()
-            .find(|kind| {
-                matches!(
-                    view.resolve(name, *kind == PageKind::Journal),
-                    Resolved::Existing { .. }
-                )
-            });
-        let Some(kind) = kind else {
+        let Resolved::Existing { id, .. } = view.resolve(name) else {
             return Ok(None);
         };
-        (name.clone(), kind, None)
+        id
     } else {
         return Ok(Some(target));
     };
-    let Resolved::Existing { id, others, .. } = view.resolve(&name, kind == PageKind::Journal)
-    else {
+    let page = store.page(&id).map_err(|e| format!("{e:?}"))?;
+    if block.as_ref().is_some_and(|id| !page_holds_block(&page.doc.blocks, id)) {
         return Ok(None);
-    };
-    // The physical block index names only the logical page. Same-name pages (and duplicate
-    // journal days) are separate physical files, and the block belongs to ONE of
-    // them: keep that file, not whichever the page resolver prefers.
-    let page = match &block {
-        None => store.page(&id).map_err(|e| format!("{e:?}"))?,
-        Some(wanted) => {
-            let mut owner = None;
-            for candidate in std::iter::once(&id).chain(others.iter()) {
-                let read = store.page(candidate).map_err(|e| format!("{e:?}"))?;
-                if page_holds_block(&read.doc.blocks, wanted) {
-                    owner = Some(read);
-                    break;
-                }
-            }
-            let Some(owner) = owner else {
-                return Ok(None);
-            };
-            owner
-        }
-    };
+    }
     target.name = Some(page.doc.name);
-    target.page_kind = Some(kind);
+    target.page_kind = Some(page.doc.kind);
     target.path = Some(page.id.as_str().into());
     target.block = block;
     Ok(Some(target))

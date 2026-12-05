@@ -9,7 +9,8 @@ import { revealCommentMarginFor } from "../commentMargin";
 
 import { createMemo, createRoot, createSignal, type Accessor } from "solid-js";
 import { pushRecent } from "../ui";
-import { navigationTarget, ownerPath, resolvedTarget } from "../pageIndex";
+import { ownerPath, resolvedTarget } from "../pageIndex";
+import { namedTarget, openingAnswer } from "../nameIndex";
 import { resolveBlockRef, settleBlockRef, expandAncestors, extendFeedForScroll } from "../document";
 import { backend } from "../backend";
 import { captureBinding, stillBound } from "../binding";
@@ -285,19 +286,11 @@ function isGuideRouteName(name: string): boolean {
   return name.startsWith(GUIDE_DISPLAY_PREFIX);
 }
 
-/** The page a page target opens: a logical page name (kind page, no path, not a
- *  `Tine-guide/` page) becomes the name and kind it navigates to, so an alias
- *  opens as its page; an exact physical owner (a path) is authoritative. The one
- *  answer for a page-target open, and a fixed point (resolving its answer again
- *  gives the same); never applied to a block target.
- *  O(1) in-memory inventory lookup. */
+/** Resolve a written route once. Exact files, day routes and Guide routes
+ *  already carry their destination. */
 export function resolvePageTarget(target: PageTarget): PageTarget {
-  if (target.pageKind !== "page" || target.path || isGuideRouteName(target.name)) return target;
-  // An alias's link names its declarer, whose own entry gives the owner's spelling; one more lookup makes the
-  // answer a fixed point, so a caller that resolved first opens the same name (develop's double lookup).
-  let { name, kind } = navigationTarget(target.name);
-  if (kind === "page" && name !== target.name) ({ name, kind } = navigationTarget(name));
-  return { name, pageKind: kind };
+  if (target.path || openingAnswer in target || isGuideRouteName(target.name)) return target;
+  return namedTarget(target.name);
 }
 
 /** RECENT is a graph-global MRU of pages the user actually brought to the

@@ -1,4 +1,4 @@
-import { appNow, journalTitle } from "./journal";
+import { localDayKey } from "./journal";
 import { current, open, whereOf, openRouteInOtherPane, revealOpenJournalsFeed, type Where } from "./navigation";
 import { backend } from "./backend";
 import { admitRead, journalWorkingPage, loadRoutedPage, pageLoadRefusalMessage, toLoadablePage } from "./document";
@@ -8,9 +8,9 @@ import { t } from "./i18n";
 import { journalFeedDestination, selectedJournalDay, type DayDestination } from "./dayDestination";
 
 /** Open a selected ordinal's exact file or proposal in the initiating pane. */
-export async function openJournalDay(day: number, where: Exclude<Where, "sidebar">, router = current(), source?: string): Promise<void> {
+export async function openJournalDay(day: number, where: Where, router = current(), source?: string, currentRequest: Owner = () => true) {
   const revision = router.routeIntentRevision();
-  const owner = latestOwner(router, "journal-open", bindingOwner(() => router.routeIntentRevision() === revision));
+  const owner = latestOwner(router, "journal-open", bindingOwner(() => currentRequest() && router.routeIntentRevision() === revision));
   try {
     const read = await admitRead(owner, () => backend().journalDay(day), answer => {
       const selected = selectedJournalDay(answer);
@@ -25,6 +25,7 @@ export async function openJournalDay(day: number, where: Exclude<Where, "sidebar
     });
     if (read.kind === "stale") return;
     open(read.value, where, { router, source });
+    return read.value;
   } catch (error) {
     if (owner()) reportUiFailure("page-refresh", error);
   }
@@ -48,7 +49,7 @@ export async function readJournalTarget(target: DayDestination, owner: Owner) {
  *  and the Journals Shift-click. Nothing is written here; a day with no file
  *  yet gets one when it is first typed in, as in the Journals feed. */
 export function openTodayInSidebar(): void {
-  open({ name: journalTitle(appNow()), pageKind: "journal" }, "sidebar");
+  void openJournalDay(localDayKey(), "sidebar");
 }
 
 /** A click or middle-click on Journals (left sidebar, toolbar, toolbar overflow): the one answer for all three.

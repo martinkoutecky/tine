@@ -24,7 +24,7 @@ fn open(dir: &Path) -> std::sync::Arc<Store> {
 }
 
 fn page_id(store: &Store, name: &str) -> PageId {
-    match store.whole_graph().unwrap().resolve(name, false) {
+    match store.whole_graph().unwrap().resolve(name) {
         Resolved::Existing { id, .. } => id,
         _ => panic!("page {name:?} not listed"),
     }

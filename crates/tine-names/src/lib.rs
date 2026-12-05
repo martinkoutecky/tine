@@ -1,7 +1,7 @@
 //! Which file a page name or a journal day opens: the answer ([`Resolved`]),
 //! the one owner rule ([`NameOwners::opens`]), the claim lookup
 //! ([`claims`]), the selection of a name's claimants ([`claimants`]) and the
-//! file an absent name is created as ([`proposed_file`]). [`NameClaims`]
+//! file an absent name is created as ([`proposed_file`]). [`Inventory`]
 //! holds the resolver's physical and semantic inputs in a captured view.
 mod alias_claims;
 pub mod claims;
@@ -9,7 +9,7 @@ pub use alias_claims::AliasClaims;
 mod real_page_names;
 pub use real_page_names::{RealPageNames, RealPageOwners};
 mod name_claims;
-pub use name_claims::{ClaimantMap, ClaimantPaths, NameClaims};
+pub use name_claims::{ClaimantMap, ClaimantPaths, Inventory};
 mod name_publication;
 pub use name_publication::{Install, NameDelta, NameEdits, NameIndex, NameSnapshot, ResolvedWire};
 
@@ -23,6 +23,8 @@ pub use identity::{
 };
 mod key_fold;
 pub use key_fold::{fold_file_name, page_key};
+mod target;
+pub use target::{Identity, PageKey, Request, Target};
 
 /// Result of resolving a page name or journal day in one snapshot.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -73,8 +75,15 @@ impl Resolved {
     /// the other entries' paths, in the given order, with every occurrence
     /// of `id` removed, as `others`. O(entries).
     pub fn claimed(journals_dir: &str, entries: &[PageEntry]) -> Option<Self> {
-        let id = owner(journals_dir, entries, &[])?.clone();
-        let others = entries.iter().filter_map(|entry| entry.rel_path.clone());
+        Self::from_claimants(journals_dir, entries.iter())
+    }
+
+    fn from_claimants<'a>(
+        journals_dir: &str,
+        entries: impl Iterator<Item = &'a PageEntry> + Clone,
+    ) -> Option<Self> {
+        let id = first_claimant(journals_dir, entries.clone())?.rel_path.clone()?;
+        let others = entries.filter_map(|entry| entry.rel_path.clone());
         let others = others.filter(|other| *other != id).collect();
         Some(Self::Existing { id, others })
     }
@@ -130,111 +139,70 @@ impl NameOwners {
 }
 
 fn owner<'a>(dir: &str, claimants: &'a [PageEntry], declarers: &'a [PageId]) -> Option<&'a PageId> {
-    match claimants
-        .iter()
-        .min_by(|a, b| compare_page_claimants(dir, a, b))
-    {
+    match first_claimant(dir, claimants.iter()) {
         Some(entry) => entry.rel_path.as_ref(),
         None => declarers.iter().min_by(|a, b| a.as_str().cmp(b.as_str())),
     }
 }
 
-/// Read access to a name's stored claimants and alias declarations.
-trait NameRead {
-    /// The bucket for a classified name, including any rows sharing its label.
-    /// Exact-day rows come in the claimant order of the reader's discovery.
-    fn name_bucket(&self, lookup: &ClaimLookup<'_>) -> Vec<PageEntry>;
-    /// The two kinds' buckets for a non-day name, in the reader's claimant order.
-    fn both_name_buckets(&self, name: &str) -> Vec<PageEntry>;
+fn first_claimant<'a>(dir: &str, entries: impl Iterator<Item = &'a PageEntry>) -> Option<&'a PageEntry> {
+    entries.min_by(|a, b| compare_page_claimants(dir, a, b))
 }
 
-impl NameRead for NameClaims {
-    fn name_bucket(&self, lookup: &ClaimLookup<'_>) -> Vec<PageEntry> {
-        self.bucket(&lookup.name, lookup.kind).to_vec()
-    }
-
-    fn both_name_buckets(&self, name: &str) -> Vec<PageEntry> {
-        self.both_buckets(name)
-    }
-}
-
-/// Real files holding this lookup. The index supplies buckets, and each
-/// candidate is checked once per bucket read. No graph-wide selection.
-pub fn claimants(read: &NameClaims, lookup: &ClaimLookup<'_>) -> Vec<PageEntry> {
-    select_claimants(
-        lookup,
-        || read.name_bucket(lookup),
-        || read.both_name_buckets(&lookup.name),
-    )
-}
-
-fn select_claimants(
-    lookup: &ClaimLookup<'_>,
-    typed: impl FnOnce() -> Vec<PageEntry>,
-    both: impl FnOnce() -> Vec<PageEntry>,
-) -> Vec<PageEntry> {
-    let mut entries = typed();
-    entries.retain(|entry| lookup.holds(entry));
-    if !entries.is_empty() && lookup.day.is_none() {
-        // A name that is no day is one identity across both kinds.
-        entries = both();
-        entries.retain(|entry| lookup.holds(entry));
-    }
+/// Real files holding this lookup. Cost is bounded by the matching buckets.
+pub fn claimants(read: &Inventory, lookup: &ClaimLookup<'_>) -> Vec<PageEntry> {
+    let mut entries = if lookup.day.is_some() {
+        read.bucket(&lookup.name, PageKind::Journal).to_vec()
+    } else {
+        read.both_buckets(&lookup.name)
+    };
+    entries.retain(|entry| entry.date_key == lookup.day);
     entries
 }
 
 /// The real file that opens a classified name in a listing. Cost linear in
-/// its candidate buckets, plus the listing's own discovery cost. `dir` ranks
-/// combined non-day buckets. An exact day uses its discovery order.
+/// its candidate buckets, plus the listing's own discovery cost.
 pub fn opening_file(
     dir: &str,
     lookup: &ClaimLookup<'_>,
     discover: impl Fn(&str, PageKind) -> Vec<PageEntry>,
 ) -> Option<PageId> {
-    let both = || {
-        let mut entries = discover(&lookup.name, PageKind::Page);
-        entries.extend(discover(&lookup.name, PageKind::Journal));
-        entries
-    };
-    let entries = if lookup.day.is_some() {
-        select_claimants(lookup, both, Vec::new)
-    } else {
-        select_claimants(lookup, || discover(&lookup.name, lookup.kind), both)
-    };
-    match lookup.day {
-        Some(_) => entries.into_iter().next()?.rel_path,
-        None => owner(dir, &entries, &[]).cloned(),
-    }
+    let mut entries = discover(&lookup.name, PageKind::Page);
+    entries.extend(discover(&lookup.name, PageKind::Journal));
+    observed_claimant(dir, lookup.day, entries.iter())
 }
 
-/// Resolve one name from claimants, aliases, or its proposed file. Cost
-/// linear in the candidate buckets plus ordering alias paths when needed.
-pub fn resolve_name(read: &NameClaims, name: &str, is_journal: bool) -> Resolved {
-    let lookup = claim_lookup(read.journal_format(), name, requested_kind(is_journal));
-    resolve_lookup(read, lookup, name, is_journal)
+/// Winner among observed claims of the same identity, in claimant order.
+pub fn observed_claimant<'a>(
+    journals_dir: &str,
+    day: Option<i64>,
+    entries: impl Iterator<Item = &'a PageEntry>,
+) -> Option<PageId> {
+    first_claimant(journals_dir, entries.filter(|entry| entry.date_key == day))?.rel_path.clone()
 }
 
-fn resolve_lookup(
-    read: &NameClaims,
-    lookup: ClaimLookup<'_>,
-    name: &str,
-    is_journal: bool,
-) -> Resolved {
-    let config = read.config();
-    let format = read.journal_format();
-    if let Some(found) = Resolved::claimed(&config.journals_dir, &claimants(read, &lookup)) {
-        return found;
-    }
-    if !is_journal || lookup.day.is_some() {
-        let day = lookup.day.map(JournalDate::from_ordinal);
-        let owners = read.alias_declarers(name, day);
-        if !owners.is_empty() {
-            return Resolved::Alias { owners };
+/// Keep one claimant per day, in the position of that day's first entry.
+/// Non-day entries keep their order. Cost O(entries).
+pub fn dedup_journal_days<E: std::borrow::Borrow<PageEntry>>(
+    journals_dir: &str,
+    entries: impl IntoIterator<Item = E>,
+) -> Vec<E> {
+    let mut slots = std::collections::HashMap::<i64, usize>::new();
+    let mut output: Vec<E> = Vec::new();
+    for candidate in entries {
+        let entry = candidate.borrow();
+        if let Some(day) = entry.date_key.filter(|_| entry.kind == PageKind::Journal) {
+            let slot = slots.entry(day).or_insert(output.len());
+            if let Some(previous) = output.get_mut(*slot) {
+                if compare_page_claimants(journals_dir, entry, previous.borrow()).is_lt() {
+                    *previous = candidate;
+                }
+                continue;
+            }
         }
+        output.push(candidate);
     }
-    Resolved::Absent {
-        id: proposed_for_lookup(config, format, lookup),
-    }
+    output
 }
 
 fn requested_kind(is_journal: bool) -> PageKind {

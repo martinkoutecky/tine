@@ -1,6 +1,7 @@
-import type { JournalDayAnswer, PageKind, PageRead } from "./types";
+import type { JournalDayAnswer, PageDto, PageKind, PageRead } from "./types";
 
 declare const selectedDay: unique symbol;
+export const sidebarDay = Symbol("sidebar day");
 
 /** A journal route holds the owner's exact file or creation proposal. */
 export type DayDestination = {
@@ -14,6 +15,11 @@ export type DayDestination = {
 
 function destination(name: string, pageKind: PageKind, path: string, day: number, proposed: boolean): DayDestination {
   return { name, pageKind, path, day, proposed } as DayDestination;
+}
+
+/** Use the day and path carried by a fileless written date. */
+export function withJournalProposal(page: PageDto, day: number, path: string) {
+  return { ...page, day, proposalPath: path };
 }
 
 /** Decode the day owner's direct answer, keeping the file's own ordinal. */

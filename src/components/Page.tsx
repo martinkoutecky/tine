@@ -21,7 +21,7 @@ import { QuickShareAll } from "./QuickShareAll";
 import { graphEpoch, graphMeta } from "../graphSession";
 import { graphConfigUnreadable } from "../graphConfig";
 import { changed } from "../changeKeys";
-import { PageLoadError, createPinnedPathRecovery, pageForMissingTarget, refusedPageOpen, routeAdoptsRead, type PinnedPathRefusal } from "./pageLoadRecovery";
+import { PageLoadError, createPinnedPathRecovery, pageForMissingTarget, refusedPageOpen, retireInvalidJournal, routeAdoptsRead, type PinnedPathRefusal } from "./pageLoadRecovery";
 import { EXPORTS_MARKER, JOURNAL_SECTIONS_MARKER, hasMarker } from "../tineKeys";
 import { captureBinding, clearOnBindingInvalidated, graphScopedSignal } from "../binding";
 import { createTagTableAvailabilityResource, createTagTableResource } from "../tagTable";
@@ -596,8 +596,10 @@ export function PageView(): JSX.Element {
               pathRefusal = dto ? "mismatch" : "missing";
               throw new Error("The selected physical page is no longer available at that path.");
             }
-            if (!r.path && dto?.id && dto.name === r.name && dto.kind !== r.pageKind) {
-              const to = { name: dto.name, pageKind: dto.kind };
+            if (retireInvalidJournal(r, dto)) return;
+            const page = dto ? toLoadablePage(dto, r.name) : pageForMissingTarget(r);
+            if (!r.path && page?.name === r.name && page.kind !== r.pageKind) {
+              const to = { name: page.name, pageKind: page.kind, ...(dto ? { path: dto.id } : {}) };
               followPagesInNavigation(p => !p.path && p.name === r.name && p.pageKind === r.pageKind ? to : null);
               rewritePageTargetAcrossPanes(r, to);
               return;
@@ -608,12 +610,11 @@ export function PageView(): JSX.Element {
             // click or restored route that raced that map. Re-route once so the
             // exact-keyed working set, tab history, Recent, and editor all own the
             // backend's canonical display name instead of a phantom case variant.
-            if (dto && !r.path && r.pageKind === "page" && dto.name !== r.name) {
+            if (dto && !r.path && dto.name !== r.name) {
               adoptResolvedPageName(r.name, dto.name);
-              router.replaceActiveRoute({ ...r, name: dto.name });
+              router.replaceActiveRoute({ ...r, name: dto.name, pageKind: dto.kind, path: dto.id });
               return;
             }
-            const page = dto ? toLoadablePage(dto, r.name) : pageForMissingTarget(r);
             if (!page) return;
             const refusal = loadRoutedPage(page);
             if (refusal) {

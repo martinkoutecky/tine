@@ -40,7 +40,7 @@ fn referrers(store: &Store, target: &str) -> Vec<String> {
 
 fn rewrite_notes(store: &std::sync::Arc<Store>, raw: &str) {
     let host_writer = crate::test_host_writer_ext::HostWriter::start(store);
-    let id: PageId = match store.whole_graph().unwrap().resolve("Notes", false) {
+    let id: PageId = match store.whole_graph().unwrap().resolve("Notes") {
         Resolved::Existing { id, .. } => id,
         _ => panic!("Notes must exist"),
     };

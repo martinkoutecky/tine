@@ -570,7 +570,7 @@ fn run(case: Case) -> (Result<String, String>, BTreeMap<String, Vec<u8>>) {
             _ => match store
                 .whole_graph()
                 .unwrap()
-                .resolve(&doc.name, doc.kind == PageKind::Journal)
+                .resolve(&doc.name)
             {
                 tine_names::Resolved::Existing { id, .. }
                 | tine_names::Resolved::Absent { id, .. } => id,
@@ -778,7 +778,7 @@ fn absent_resolve_names_the_file_by_name_format_and_preferred_format() {
     )
     .unwrap();
     let (store, writer) = open(&fixture);
-    let id = match store.whole_graph().unwrap().resolve("Proj/Child", false) {
+    let id = match store.whole_graph().unwrap().resolve("Proj/Child") {
         tine_names::Resolved::Absent { id, .. } => id,
         _ => panic!("a brand-new name must resolve Absent"),
     };
@@ -799,7 +799,7 @@ fn create_new_onto_a_name_that_now_exists_conflicts_and_writes_nothing() {
     let _integration_guard = crate::test_transactions::integration_lock();
     let fixture = Fixture::new();
     let (store, writer) = open(&fixture);
-    let id = match store.whole_graph().unwrap().resolve("New", false) {
+    let id = match store.whole_graph().unwrap().resolve("New") {
         tine_names::Resolved::Absent { id, .. } => id,
         _ => panic!("a brand-new name must resolve Absent"),
     };
@@ -884,7 +884,7 @@ fn own_journal_creation_updates_day_and_published_answers() {
     assert_eq!(store.journal_id(crate::Day(20260925), false), id);
     let view = store.whole_graph().unwrap();
     assert!(matches!(
-        view.resolve("Sep 25th, 2026", true),
+        view.resolve("Sep 25th, 2026"),
         tine_names::Resolved::Existing { id: found, .. } if found == id
     ));
     assert!(view
@@ -918,7 +918,7 @@ fn a_loaded_stray_journal_saves_to_its_own_file() {
     let (store, writer) = open(&fixture);
     let stray = PageId::from("journals/Friday, 26-06-2026.md");
     let mut doc = store.page(&stray).unwrap().doc;
-    let resolved = match store.whole_graph().unwrap().resolve(&doc.name, true) {
+    let resolved = match store.whole_graph().unwrap().resolve(&doc.name) {
         tine_names::Resolved::Existing { id, .. } => id,
         _ => panic!("the day must resolve to an existing journal"),
     };

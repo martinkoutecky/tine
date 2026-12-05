@@ -10,6 +10,7 @@ import { applySidebarSession } from "../ui";
 import type { PageInventory, PageInventoryEntry, PageRead } from "../types";
 import { PageView } from "./Page";
 import { RightSidebar } from "./RightSidebar";
+import { publishNames } from "../tests/namePublication.test.support";
 
 const page = (name: string, id: string, raw: string, kind: PageRead["kind"] = "page"): PageRead => ({
   name, title: name, id, kind, rev: id, pre_block: null,
@@ -75,15 +76,20 @@ it.each([
   ["Foo", "page", "pages/Foo.md", "pages/x.md"],
   ["notes", "journal", "journals/notes.md", "pages/notes.md"],
 ] as const)("opens %s by name after the same pane showed its twin by path", async (name, kind, canonicalPath, twinPath) => {
-  const { twin, links, namedRead, pathRead } = await fixture(name, kind, canonicalPath, twinPath);
+  const { canonical, twin, links, namedRead, pathRead } = await fixture(name, kind, canonicalPath, twinPath);
+  if (kind === "journal") {
+    const publication = await publishNames({ [canonicalPath]: "- Canonical body\n", [twinPath]: "- Twin body\n" }, name);
+    disposers.push(publication.close);
+    pathRead.mockImplementation(async path => path === canonicalPath ? canonical : twin);
+  }
   route(twin, twinPath);
   const main = mount(() => <PageView />);
   await vi.waitFor(() => expect(main.querySelector(".page-blocks")?.textContent).toContain("Twin body"));
   route(links);
   await clickLink(main);
   await vi.waitFor(() => expect(main.querySelector(".page-blocks")?.textContent).toContain("Canonical body"));
-  expect(namedRead.mock.calls.filter(([wanted]) => wanted === name)).toEqual([[name, kind]]);
-  expect(pathRead).toHaveBeenCalledTimes(1);
+  expect(namedRead.mock.calls.filter(([wanted]) => wanted === name)).toEqual(kind === "journal" ? [] : [[name, kind]]);
+  expect(pathRead.mock.calls.map(([path]) => path)).toEqual(kind === "journal" ? [twinPath, canonicalPath] : [twinPath]);
 });
 
 it("Shift-click opens the canonical body in the sidebar and retires the replaced twin body", async () => {

@@ -108,18 +108,18 @@ mod tests {
         let graph = store.whole_graph().unwrap();
         assert!(
             !matches!(
-                graph.resolve("Ghost", false),
+                graph.resolve("Ghost"),
                 tine_names::Resolved::Alias { .. }
             ),
             "I-12: plain alias:: is not an Org page alias"
         );
         assert!(matches!(
-            graph.resolve("Novel", false),
+            graph.resolve("Novel"),
             tine_names::Resolved::Alias { .. }
         ));
         assert!(
             matches!(
-                graph.resolve("Vacant", false),
+                graph.resolve("Vacant"),
                 tine_names::Resolved::Alias { .. }
             ),
             "I-12: a drawer-only .org file still contributes a page alias"

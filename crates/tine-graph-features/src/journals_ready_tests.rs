@@ -356,7 +356,7 @@ fn bounded_day_inventory_matches_full_inventory_for_colliding_titles() {
         for day in days {
             let stem = JournalDate::from_ordinal(day).file_stem();
             assert_eq!(
-                graph.journal_file_id(Day(day)),
+                graph.resolve_target(tine_names::Request::Day(JournalDate::from_ordinal(day))).unwrap().claimant(),
                 Some(&PageId::from(format!("journals/{stem}.md")))
             );
         }

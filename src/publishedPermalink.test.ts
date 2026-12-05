@@ -14,6 +14,13 @@ async function fixture(files: Record<string, string>) {
   const { testPublishedBackend } = await import("./publishedBackend.methods.test.support");
   const api = testPublishedBackend(files);
   holder.api = api;
+  const loaded = await api.loadGraph("");
+  if (loaded.kind !== "loaded") throw new Error("Publication did not open");
+  const { setGraphMeta } = await import("./graphSession");
+  const { installNameIndex, resolveName } = await import("./nameIndex");
+  setGraphMeta(loaded.meta);
+  installNameIndex();
+  await vi.waitFor(() => expect(resolveName("Unlisted").kind).toBe("absent"));
   const { installPageIndex, allPages, linkTarget } = await import("./pageIndex");
   installPageIndex();
   await vi.waitFor(() => expect(allPages()).toBeDefined());

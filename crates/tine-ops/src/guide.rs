@@ -143,7 +143,7 @@ pub fn copy_guide_into_graph(
     for template in GUIDE_TEMPLATES {
         let graph = store.plan_view().map_err(load_error)?;
         let name = guide_copy_page_name(template.title);
-        if matches!(graph.resolve(&name, false), Resolved::Existing { .. }) {
+        if matches!(graph.resolve(&name), Resolved::Existing { .. }) {
             skipped_pages.push(name);
             continue;
         }

@@ -42,7 +42,7 @@ fn rev_of(root: &tempfile::TempDir, path: &str) -> String {
 }
 
 fn claimants(store: &Store) -> Vec<String> {
-    match store.whole_graph().unwrap().resolve("XX1", false) {
+    match store.whole_graph().unwrap().resolve("XX1") {
         Resolved::Existing { id, others, .. } => std::iter::once(id)
             .chain(others)
             .map(|id| id.as_str().to_owned())

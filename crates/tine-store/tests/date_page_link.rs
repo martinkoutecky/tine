@@ -54,7 +54,7 @@ fn a_date_named_pages_file_is_the_day_unless_a_journal_holds_it_in_cold_and_read
             );
             let view = store.whole_graph().unwrap();
             assert!(
-                matches!(view.resolve(name, true), Resolved::Existing { id, .. } if id == PageId::from(expected.clone()))
+                matches!(view.resolve(name), Resolved::Existing { id, .. } if id == PageId::from(expected.clone()))
             );
             let read = store.page_named(name, PageKind::Journal).unwrap().unwrap();
             assert_eq!(read.id, PageId::from(expected.clone()));
@@ -62,14 +62,14 @@ fn a_date_named_pages_file_is_the_day_unless_a_journal_holds_it_in_cold_and_read
             // A date names no ordinary page (CM-DATE): a page lookup of it
             // opens the same day.
             assert!(
-                matches!(view.resolve(name, false), Resolved::Existing { id, .. } if id == PageId::from(expected.clone()))
+                matches!(view.resolve(name), Resolved::Existing { id, .. } if id == PageId::from(expected.clone()))
             );
             assert!(matches!(
-                view.resolve("Oct 27th, 2026", true),
+                view.resolve("Oct 27th, 2026"),
                 Resolved::Alias { .. }
             ));
             assert!(matches!(
-                view.resolve("Oct 27th, 2026", false),
+                view.resolve("Oct 27th, 2026"),
                 Resolved::Alias { .. }
             ));
             store.close();
@@ -99,7 +99,7 @@ fn day_opens(root: &std::path::Path, names: &[&str]) -> Vec<(String, String, Str
         .iter()
         .zip(cold)
         .map(|(name, cold)| {
-            let ready = match view.resolve(name, true) {
+            let ready = match view.resolve(name) {
                 Resolved::Existing { id, others, .. } => std::iter::once(id)
                     .chain(others)
                     .map(|id| id.as_str().to_owned())

@@ -396,7 +396,7 @@ mod inventory_adapter_tests {
         for key in ["real", "café"] {
             let entries: Vec<_> = wire.entries.iter().filter(|e| e.key == key).collect();
             assert_eq!(entries.len(), 1, "one entry for {key}");
-            let resolved = ResolvedWire::from(view.resolve(&entries[0].name, false));
+            let resolved = ResolvedWire::from(view.resolve(&entries[0].name));
             assert_eq!(
                 serde_json::to_string(&entries[0].target).unwrap(),
                 serde_json::to_string(&resolved).unwrap(),
@@ -417,11 +417,11 @@ mod inventory_adapter_tests {
         assert!(wire.unreadable[0].starts_with("pages/Bad.md: "));
         assert!(wire.unreadable[0].to_ascii_lowercase().contains("utf-8"));
         assert!(matches!(
-            resolve_name(&store.whole_graph().unwrap(), "Good", false),
+            resolve_name(&store.whole_graph().unwrap(), "Good"),
             ResolvedWire::Existing { .. }
         ));
         assert!(matches!(
-            resolve_name(&store.whole_graph().unwrap(), "Unknown", false),
+            resolve_name(&store.whole_graph().unwrap(), "Unknown"),
             ResolvedWire::Absent { .. }
         ));
         std::fs::write(root.join("pages/Bad.md"), "- repaired\n").unwrap();

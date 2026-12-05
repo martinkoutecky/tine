@@ -26,7 +26,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 
 ### Fixed
 - Moving a journal's notes through its title opens the receiving page after the move saves (internal UI-JOURNAL-MOVE-RECEIVER).
-- Today and daily templates use the selected day's file when journal title and filename formats overlap (internal UI-JOURNAL-SELECTED-DAY).
+- Today, daily templates, and links that name a day open its file even when journal formats overlap or several days share a display title. A month label such as `2026-01` opens an ordinary page when no file or alias claims the name (internal UI-JOURNAL-SELECTED-DAY).
 - When the graph window retries the same Quick Capture, it keeps the journal day it already selected. A mobile share keeps its journal day once its inbox record is stored and stays pending if its selected file or creation destination changes (internal UI-SHARE-DAY-AT-RETRY, UI-SHARE-REPLAY-DAY-TARGET).
 - After **Create page** in the Quick Switcher saves a file, the switcher opens that file.
 - Confirming Delete on a page or journal with no file keeps a file created for that name while the dialog was open (internal UI-PAGE-IDENTITY-EMPTY-DELETE-CONFIRMATION).

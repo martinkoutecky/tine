@@ -86,7 +86,7 @@ pub fn source_path_for_os_handoff(
         match store
             .whole_graph()
             .map_err(PageReadError::Load)?
-            .resolve(name, kind == PageKind::Journal)
+            .resolve(name)
         {
             Resolved::Absent { id, .. } => id,
             opened => opened
@@ -155,17 +155,13 @@ fn existing(target: Resolved) -> Vec<PageId> {
 }
 
 /// Pin a file for a name-based rewrite before the caller flushes its input.
-/// A name absent as a page is tried as a journal. Aliases pin no file and
-/// duplicate files refuse. At most two indexed resolutions, with no disk I/O.
+/// Aliases pin no file and duplicate files refuse. One indexed resolution,
+/// with no disk I/O.
 pub fn named_rewrite_target(
     graph: &tine_store::WholeGraph,
     name: &str,
 ) -> io::Result<Option<PageId>> {
-    let mut resolved = graph.resolve(name, false);
-    if matches!(resolved, Resolved::Absent { .. }) {
-        resolved = graph.resolve(name, true);
-    }
-    rewrite_target(resolved, None)
+    rewrite_target(graph.resolve(name), None)
 }
 
 fn rewrite_target(resolved: Resolved, expected_path: Option<&str>) -> io::Result<Option<PageId>> {
@@ -484,7 +480,7 @@ pub fn follow_page_identity(store: &Store, path: &str, old: &str) -> io::Result<
     let Some(name) = name.filter(|name| !refs::same_page(name, old)) else {
         return Ok(IdentityFollow::default());
     };
-    if !matches!(graph.resolve(old, false), Resolved::Absent { .. }) {
+    if !matches!(graph.resolve(old), Resolved::Absent { .. }) {
         return Ok(IdentityFollow::default());
     }
     // A title edit is not a rename request (model r6 Scope): only the one
@@ -1160,7 +1156,7 @@ pub fn rename_file_to_page(
     }
     let unclaimed = || {
         let latest = walked.latest(store).map_err(load_error)?;
-        if !existing(latest.resolve(name, false)).is_empty() {
+        if !existing(latest.resolve(name)).is_empty() {
             return Err(taken());
         }
         Ok(())

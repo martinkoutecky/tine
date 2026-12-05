@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../backend";
+import { journalSelection } from "../tests/journalSelection.test.support";
 import { bumpDataRev, bumpGraphEpoch } from "../graphSession";
 import { patchPageIndex, resetPageIndex } from "../pageIndex";
 import { resetTabsToJournals, tabRoute } from "../navigation/router";
@@ -40,7 +41,7 @@ const column = (host: HTMLElement, label: string) =>
   [...host.querySelectorAll<HTMLElement>(".all-pages-col")].find((el) => el.textContent?.startsWith(label))!;
 
 function stubRouter() {
-  return { openPageTarget: vi.fn(), openInNewTab: vi.fn() } as unknown as PaneRouter & {
+  return { openPageTarget: vi.fn(), openInNewTab: vi.fn(), routeIntentRevision: () => 0 } as unknown as PaneRouter & {
     openPageTarget: ReturnType<typeof vi.fn>; openInNewTab: ReturnType<typeof vi.fn>;
   };
 }
@@ -210,6 +211,9 @@ describe("the All Pages view", () => {
   });
   it("lists and opens the virtual journal beside a same-title ordinary file", async () => {
     const name = "2026_10_23";
+    const journal = journalSelection(20261023, true);
+    journal.page = { ...journal.page!, name, title: name, id: `journals/${name}.md` };
+    vi.spyOn(backend(), "journalDay").mockResolvedValue(journal);
     const { host, router, dispose } = await mountAllPages([
       existing(name),
       { key: name, name, is_journal: true, day: 20261023,
@@ -222,7 +226,7 @@ describe("the All Pages view", () => {
       await vi.waitFor(() => expect(rowNames(host)).toEqual([name, name]));
       const buttons = [...host.querySelectorAll<HTMLButtonElement>(".all-pages-open")];
       buttons.find(button => button.title === "")!.click();
-      expect(router.openPageTarget).toHaveBeenLastCalledWith({ name: "2026-10-23", pageKind: "journal", path: undefined });
+      await vi.waitFor(() => expect(router.openPageTarget).toHaveBeenLastCalledWith(expect.objectContaining({ name, pageKind: "journal", path: `journals/${name}.md`, day: 20261023, proposed: true })));
       buttons.find(button => button.title !== "")!.click();
       expect(router.openPageTarget).toHaveBeenLastCalledWith({ name, pageKind: "page", path: `pages/${name}.md` });
     } finally { dispose(); }

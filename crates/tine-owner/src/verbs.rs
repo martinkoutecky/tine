@@ -470,7 +470,7 @@ pub(crate) fn check_uuid(uuid: &str) -> Result<(), ErrorBody> {
 /// one page declares it. Aliases with several owners return `ambiguous`.
 /// Writes use `resolve_write_page`, which also rejects conflicting file claimants.
 pub(crate) fn resolve_read_page(graph: &WholeGraph, name: &str) -> Result<PageId, ErrorBody> {
-    match graph.resolve(name, false) {
+    match graph.resolve(name) {
         Resolved::Existing { id, .. } => return Ok(id),
         Resolved::Alias { mut owners, .. } if owners.len() == 1 => return Ok(owners.swap_remove(0)),
         Resolved::Alias { owners, .. } => {
@@ -487,7 +487,7 @@ pub(crate) fn resolve_read_page(graph: &WholeGraph, name: &str) -> Result<PageId
         }
         Resolved::Absent { .. } => {}
     }
-    match graph.resolve(name, true) {
+    match graph.resolve(name) {
         Resolved::Existing { id, .. } => Ok(id),
         _ => Err(not_found(format!("no page is named `{name}`"))),
     }

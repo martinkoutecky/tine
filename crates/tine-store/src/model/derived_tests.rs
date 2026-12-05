@@ -90,7 +90,7 @@ fn publish(store: &Store, key: &str, bytes: Option<&str>) {
 
 /// The canonical claimant the published snapshot resolves `name` to.
 fn resolves(store: &Store, name: &str, journal: bool) -> Option<(String, Vec<String>)> {
-    match store.whole_graph().unwrap().resolve(name, journal) {
+    match store.whole_graph().unwrap().resolve(name) {
         Resolved::Existing { id, others, .. } => Some((
             id.as_str().to_owned(),
             others.iter().map(|id| id.as_str().to_owned()).collect(),

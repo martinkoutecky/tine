@@ -9,13 +9,16 @@ import { LinkedReferences } from "./LinkedReferences";
 import { UnlinkedReferences } from "./UnlinkedReferences";
 import { resetReferenceSectionState } from "../referenceSectionState";
 import type { BacklinkFilterContext, RefGroup } from "../types";
+import { publishNames } from "../tests/namePublication.test.support";
 
 vi.mock("./LiveRefGroup", () => ({ LiveRefGroup: (p: { blocks: { id: string }[] }) =>
   <div class="test-ref-group">{p.blocks.map(b => b.id).join(",")}</div> }));
 beforeAll(() => initParser());
-afterEach(() => { document.body.innerHTML = ""; localStorage.clear(); resetStore(); resetPageIndex(); resetReferenceSectionState(); vi.restoreAllMocks(); });
+let publication: Awaited<ReturnType<typeof publishNames>> | undefined;
+afterEach(() => { publication?.close(); publication = undefined; document.body.innerHTML = ""; localStorage.clear(); resetStore(); resetPageIndex(); resetReferenceSectionState(); vi.restoreAllMocks(); });
 
 async function setup(pre: string | null = null, overlap = false, unlinked = false, format: "md" | "org" = "md") {
+  publication = await publishNames({ "pages/Germany.md": "alias:: DE, Deutschland\n\n- Body\n" }, "DE");
   vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", entries: [
     { name: "Germany", key: "germany", is_journal: false, day: null, target: { kind: "existing", id: "pages/Germany.md", others: [] } },
     ...["DE", "Deutschland"].map(name => ({ name, key: name.toLowerCase(), is_journal: false, day: null, target: { kind: "alias" as const, owners: ["pages/Germany.md"] } })),
@@ -113,6 +116,7 @@ it("follows live inventory changes and real-page precedence without another grap
     { name: "DE", key: "de", is_journal: false, day: null, target: { kind: "existing", id: "pages/DE.md", others: [] } },
     { name: "Deutschland", key: "deutschland", is_journal: false, day: null, target: { kind: "alias", owners: ["pages/Germany.md"] } },
   ] });
+  publication!.replace({ "pages/DE.md": "- Real owner\n" });
   await refreshPageIndex();
   await vi.waitFor(() => expect(chips(s.root)).toEqual(["DE 15", "Germany 11", "Zebra 1"]));
   const reads = vi.mocked(backend().pageInventory).mock.calls.length;
@@ -123,6 +127,7 @@ it("follows live inventory changes and real-page precedence without another grap
 });
 
 it("re-resolves a saved date filter when that day's alias owner changes", async () => {
+  publication = await publishNames({ "pages/Alpha.md": "alias:: 2026-10-23\n\n- Alpha\n", "pages/Beta.md": "- Beta\n" }, "2026-10-23");
   const day = (owner: string) => ({ name: "Oct 23rd, 2026", key: "oct 23rd, 2026", is_journal: true, day: 20261023,
     target: { kind: "alias" as const, owners: [`pages/${owner}.md`] }, link: { name: owner, kind: "page" as const } });
   const file = (name: string) => ({ name, key: name.toLowerCase(), is_journal: false, day: null,
@@ -139,6 +144,7 @@ it("re-resolves a saved date filter when that day's alias owner changes", async 
   await vi.waitFor(() => expect(root.querySelector(".references-count")?.textContent).toBe("5"));
   const reads = vi.mocked(backend().pageInventory).mock.calls.length;
   expect(patchPageIndex(2n, { keys: ["oct 23rd, 2026"], entries: [day("Beta")] })).not.toBeNull();
+  publication.replace({ "pages/Alpha.md": "- Alpha\n", "pages/Beta.md": "alias:: 2026-10-23\n\n- Beta\n" });
   await vi.waitFor(() => expect(visible(root)).toBe("2"));
   expect(vi.mocked(backend().pageInventory).mock.calls.length).toBe(reads);
   dispose();

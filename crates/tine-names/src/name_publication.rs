@@ -1,7 +1,7 @@
 use crate::name_claims::{ClaimantMap, OrdinaryClaims};
 use crate::{
-    compare_page_claimants, page_key, requested_kind, resolve_lookup, AliasClaims, FileId,
-    NameClaims, PageEntry, PageId, PageKind, Resolved,
+    compare_page_claimants, page_key, AliasClaims, FileId,
+    Identity, Inventory, PageEntry, PageId, PageKind, Resolved,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -95,7 +95,7 @@ pub struct NameSnapshot {
     unreadable: Vec<(FileId, String)>,
 }
 
-impl NameClaims {
+impl Inventory {
     /// O(files + alias memberships + day edges), for bind and reset only.
     pub fn snapshot(&self, binding: u64, sequence: u64) -> NameSnapshot {
         NameSnapshot {
@@ -141,9 +141,10 @@ impl NameClaims {
     }
 
     /// Exact-path claimant presentation for an already resolved owner.
-    pub fn resolve_wire(&self, name: &str, journal: bool) -> ResolvedWire {
-        let lookup = crate::claims::claim_lookup(&self.format, name, requested_kind(journal));
-        let day = lookup.day;
+    pub fn resolve_wire(&self, name: &str) -> ResolvedWire {
+        let target = self.resolve(crate::Request::Name(name)).unwrap();
+        let day = target.identity().day();
+        let identity = target.identity().clone();
         let destination = |id: &PageId| {
             let entry = self.claimant_at(&self.root.join(id.as_str()))?;
             let diagnostic = self
@@ -159,25 +160,27 @@ impl NameClaims {
                 diagnostic,
             })
         };
-        match resolve_lookup(self, lookup, name, journal) {
+        match target.into_answer() {
             Resolved::Existing { id, others } => ResolvedWire::Existing {
                 destination: destination(&id),
                 id,
                 others,
                 day,
+                identity,
             },
             Resolved::Alias { owners } => ResolvedWire::Alias {
                 destination: owners.first().and_then(destination),
                 owners,
                 day,
+                identity,
             },
-            Resolved::Absent { id } => ResolvedWire::Absent { id, day },
+            Resolved::Absent { id } => ResolvedWire::Absent { id, day, identity },
         }
     }
 }
 
 impl NameSnapshot {
-    fn into_claims(self) -> Option<NameClaims> {
+    fn into_claims(self) -> Option<Inventory> {
         let config = self.settings.into_config();
         let format = Arc::new(config.journal_format());
         let mut by_bucket: BTreeMap<_, Vec<_>> = BTreeMap::new();
@@ -208,7 +211,7 @@ impl NameSnapshot {
             .into_iter()
             .map(|(key, day, count)| (key, (day, count)))
             .collect();
-        Some(NameClaims {
+        Some(Inventory {
             root: PathBuf::new(),
             config: Arc::new(config),
             format,
@@ -243,7 +246,7 @@ pub struct NameEdits {
 
 impl NameEdits {
     /// Compare only files whose discovery claim may have changed.
-    pub fn physical(&mut self, before: &NameClaims, after: &NameClaims, path: &Path) {
+    pub fn physical(&mut self, before: &Inventory, after: &Inventory, path: &Path) {
         let was = before.claimant_at(path).and_then(Claim::of);
         let now = after.claimant_at(path).and_then(Claim::of);
         if was == now {
@@ -256,7 +259,7 @@ impl NameEdits {
         }
     }
 
-    pub fn ordinary(&mut self, before: &NameClaims, after: &NameClaims, keys: BTreeSet<String>) {
+    pub fn ordinary(&mut self, before: &Inventory, after: &Inventory, keys: BTreeSet<String>) {
         self.ordinary.extend(keys.into_iter().filter_map(|key| {
             let now = after.is_ordinary(&key);
             (before.is_ordinary(&key) != now).then_some((key, now))
@@ -266,13 +269,13 @@ impl NameEdits {
     /// One member in an alias bucket. A hot key never copies the rest of its owners.
     pub fn alias_owner(
         &mut self,
-        before: &NameClaims,
-        after: &NameClaims,
+        before: &Inventory,
+        after: &Inventory,
         key: String,
         path: &Path,
         rel: &str,
     ) {
-        let count = |claims: &NameClaims| {
+        let count = |claims: &Inventory| {
             claims
                 .aliases
                 .owners
@@ -286,8 +289,8 @@ impl NameEdits {
         }
     }
 
-    pub fn alias_day(&mut self, before: &NameClaims, after: &NameClaims, day: i64, key: String) {
-        let count = |claims: &NameClaims| {
+    pub fn alias_day(&mut self, before: &Inventory, after: &Inventory, day: i64, key: String) {
+        let count = |claims: &Inventory| {
             claims
                 .aliases
                 .by_day
@@ -302,7 +305,7 @@ impl NameEdits {
         }
     }
 
-    pub fn alias_date(&mut self, before: &NameClaims, after: &NameClaims, key: String) {
+    pub fn alias_date(&mut self, before: &Inventory, after: &Inventory, key: String) {
         let was = before.aliases.dates.get(&key);
         let now = after.aliases.dates.get(&key);
         if was != now {
@@ -311,7 +314,7 @@ impl NameEdits {
         }
     }
 
-    pub fn diagnostics(&mut self, before: &NameClaims, after: &NameClaims) {
+    pub fn diagnostics(&mut self, before: &Inventory, after: &Inventory) {
         if before.unreadable != after.unreadable {
             self.unreadable = Some(after.unreadable.as_ref().clone());
         }
@@ -327,7 +330,7 @@ impl NameEdits {
             && self.unreadable.is_none()
     }
 
-    fn apply(self, claims: &mut NameClaims) {
+    fn apply(self, claims: &mut Inventory) {
         let paths = Arc::make_mut(&mut claims.paths);
         let buckets = Arc::make_mut(&mut claims.claimants);
         for id in self.remove {
@@ -427,15 +430,18 @@ pub enum ResolvedWire {
         others: Vec<PageId>,
         destination: Option<NameDestination>,
         day: Option<i64>,
+        identity: Identity,
     },
     Alias {
         owners: Vec<PageId>,
         destination: Option<NameDestination>,
         day: Option<i64>,
+        identity: Identity,
     },
     Absent {
         id: PageId,
         day: Option<i64>,
+        identity: Identity,
     },
     Unknown,
 }
@@ -444,7 +450,7 @@ pub enum ResolvedWire {
 pub struct NameIndex {
     binding: u64,
     sequence: u64,
-    claims: Option<NameClaims>,
+    claims: Option<Inventory>,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -496,11 +502,11 @@ impl NameIndex {
         Install::SnapshotRequired
     }
 
-    pub fn resolve(&self, name: &str, journal: bool) -> ResolvedWire {
+    pub fn resolve(&self, name: &str) -> ResolvedWire {
         self.claims
             .as_ref()
             .map_or(ResolvedWire::Unknown, |claims| {
-                claims.resolve_wire(name, journal)
+                claims.resolve_wire(name)
             })
     }
 }

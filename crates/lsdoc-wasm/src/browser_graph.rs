@@ -101,8 +101,8 @@ impl BrowserGraph {
         wire(inventory::page_backlink_counts_wire(&self.view))
     }
 
-    pub fn resolve_page_json(&self, name: &str, journal: bool) -> Result<String, JsValue> {
-        wire(inventory::resolve_name(&self.view, name, journal))
+    pub fn resolve_page_json(&self, name: &str) -> Result<String, JsValue> {
+        wire(inventory::resolve_name(&self.view, name))
     }
 
     pub fn page_alias_group_json(&self, name: &str) -> Result<String, JsValue> {

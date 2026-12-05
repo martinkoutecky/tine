@@ -8,11 +8,17 @@ import { initParser } from "../render/parse";
 import { resetNearObserverForTests } from "../lazyObserve";
 import { endEdit } from "../editorController";
 import { mainPaneRouter, resetTabsToJournals } from "../navigation/router";
+import { installPageIndex } from "../pageIndex";
 import type { PageDto, PageRead } from "../types";
 import { BlockList } from "./BlockList";
 import { PageView } from "./Page";
 
-beforeAll(initParser);
+beforeAll(async () => {
+  await initParser();
+  // The graph window installs this once before mounting a routed page. Keep
+  // that setup outside both row-count samples.
+  installPageIndex();
+});
 afterEach(() => { endEdit("blur"); vi.restoreAllMocks(); vi.unstubAllGlobals(); resetStore(); resetNearObserverForTests(); document.body.innerHTML = ""; resetTabsToJournals(); });
 
 function dtoOf(name: string, n: number): PageDto {

@@ -68,7 +68,7 @@ impl FixtureGraph {
             .store
             .whole_graph()
             .unwrap()
-            .resolve(name, kind == PageKind::Journal)
+            .resolve(name)
         {
             Resolved::Existing { id, .. } => Some(id),
             Resolved::Alias { .. } | Resolved::Absent { .. } => None,

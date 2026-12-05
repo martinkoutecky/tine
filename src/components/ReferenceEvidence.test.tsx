@@ -82,7 +82,7 @@ function renderExcerpt(mentions: number, gap: number) {
   const { block, evidence: item } = blockWith(mentions, gap);
   const host = document.createElement("div");
   document.body.appendChild(host);
-  render(() => <ReferenceExcerptBlocks blocks={[block]} evidence={[item]} page="Journal" kind="journal" />, host);
+  render(() => <ReferenceExcerptBlocks blocks={[block]} evidence={[item]} page="Journal" kind="journal" path="journals/2026_11_02.md" />, host);
   return host;
 }
 

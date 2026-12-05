@@ -43,7 +43,7 @@ fn journal_objects(store: &Store, bad: &mut Unreadable) -> io::Result<Vec<Confli
         };
         // Resolve an identifying spelling of the day. A short-year title
         // can read back as a different century.
-        if let tine_names::Resolved::Existing { id, others, .. } = view.resolve(&day_name, true) {
+        if let tine_names::Resolved::Existing { id, others, .. } = view.resolve(&day_name) {
             if std::iter::once(&id)
                 .chain(&others)
                 .any(|id| !id.as_str().starts_with(&journals))

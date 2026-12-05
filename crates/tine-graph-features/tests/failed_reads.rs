@@ -74,7 +74,7 @@ fn discovery_read_failure_is_reported_and_good_pages_survive() {
         .iter()
         .any(|(id, _)| id.as_str() == "pages/Bad.md"));
     assert!(matches!(
-        view.resolve("Good", false),
+        view.resolve("Good"),
         tine_names::Resolved::Existing { .. }
     ));
     store.close();

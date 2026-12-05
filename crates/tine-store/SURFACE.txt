@@ -506,7 +506,7 @@ field restore::RestoreFailed.phase
 field restore::RestoreFailed.cause
 field restore::RestoreFailed.done
 
-## WholeGraph: Names (ceiling: 38)
+## WholeGraph: Names (ceiling: 36)
 # A physical file supplies its ordinal to navigation without projecting its
 # body or parsing its title. The parsed format also gives a virtual day's label.
 fn store::WholeGraph::file_day
@@ -518,17 +518,8 @@ enum store::CorpusScope
 # CLI read handles use InventoryScope::File(PageId) on the existing inventory
 # question: one named file via the existing page-position map, no new operation.
 enum store::InventoryScope
-# Browser core slice 4a shares owner selection between named reads and consumers
-# already holding a resolution. The full resolve answer includes alternatives
-# and a proposed path; neither is the owner of the currently opened page.
-fn store::WholeGraph::page_owner
-# The captured journal loader needs a point lookup by exact day.
-# A bounded inventory window cannot distinguish the queried day from an older one
-# without visiting another day.
-fn store::WholeGraph::journal_file_id
-# A fileless reference needs a proposed identity from the typed day, which
-# a name-based proposal cannot retain under a lossy filename or title format.
-fn store::WholeGraph::proposed_journal_file
+# Named reads and physical day selection share the captured names resolver.
+fn store::WholeGraph::resolve_target
 fn store::WholeGraph::vacant_journal_proposal
 field store::InventoryEntry.name
 field store::InventoryEntry.target
@@ -622,7 +613,7 @@ fn store::WholeGraph::backlinks
 fn store::WholeGraph::explicit_referrers
 fn store::WholeGraph::unlinked_references
 
-## WholeGraph: Block refs (ceiling: 5)
+## WholeGraph: Block refs (ceiling: 6)
 fn store::WholeGraph::block_ref_counts
 # CLI slice 2 (review 5 B1): a write by `id::` must know the id names one page's
 # block; the block-id index is a hint and keeps no duplicates.
@@ -630,6 +621,9 @@ fn store::WholeGraph::block_pages
 fn store::WholeGraph::block_referrers
 fn store::WholeGraph::blocks
 fn store::WholeGraph::preview_block
+# A block URL carries the indexed physical path through navigation. The
+# source's display title can be shared by multiple files or journal days.
+fn store::WholeGraph::block_source_file
 
 ## WholeGraph: Search/Query (ceiling: 21)
 # GH #151: SearchRequest has no per-request expansion policy; the new bool is

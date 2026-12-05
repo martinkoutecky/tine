@@ -1,11 +1,13 @@
 import type { PageKind } from "./types";
 import type { FriendlyPageMatchScope, ViewKind, QueryDisplayDraft } from "./query";
 import type { DayDestination } from "./dayDestination";
+import type { openingAnswer, Target } from "./nameIndex";
 
 export interface NamedPageTarget {
   name: string;
   pageKind: PageKind;
   path?: string;
+  [openingAnswer]?: Extract<Target, { kind: "absent" }>;
   day?: never;
   proposed?: never;
 }

@@ -90,7 +90,7 @@ pub fn rename_offer(
 fn offer_source(graph: &WholeGraph, old: &str, path: Option<&str>) -> io::Result<Option<PageId>> {
     match path {
         Some(path) if path.trim().is_empty() => Ok(None),
-        _ => rewrite_target(graph.resolve(old, false), path),
+        _ => rewrite_target(graph.resolve(old), path),
     }
 }
 
@@ -288,7 +288,7 @@ fn alias_dialog(
     else {
         unreachable!("the alias dialog answers O3's alias-held refusal only");
     };
-    let owners = match graph.resolve(new, false) {
+    let owners = match graph.resolve(new) {
         tine_names::Resolved::Alias { owners, .. } => owners,
         _ => Vec::new(),
     };
@@ -454,7 +454,7 @@ fn day_move(
     let same_day = days
         .parse(new)
         .is_some_and(|day| days.parse(old) == Some(day));
-    let Some(day_id) = existing(graph.resolve(old, true))
+    let Some(day_id) = existing(graph.resolve(old))
         .into_iter()
         .find(|id| expected_path.is_none_or(|path| id.as_str() == path))
     else {
@@ -467,7 +467,7 @@ fn day_move(
     let mut release = None;
     let mut retargeted = None;
     let mut path = None;
-    let into = match graph.resolve(new, false) {
+    let into = match graph.resolve(new) {
         tine_names::Resolved::Existing { id, others, .. } => {
             if !others.is_empty() {
                 let mut files: Vec<String> = std::iter::once(&id)
@@ -543,7 +543,7 @@ fn day_move(
 /// The contested dialog's answer: the claiming files and the one `name`
 /// opens now. Cost: one name resolution.
 fn contested(graph: &tine_store::WholeGraph, name: String, files: Vec<String>) -> RenameOffer {
-    let opens = match graph.resolve(&name, false) {
+    let opens = match graph.resolve(&name) {
         tine_names::Resolved::Existing { id, .. } => Some(id.as_str().to_owned()),
         _ => None,
     };

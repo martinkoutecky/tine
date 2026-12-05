@@ -5,14 +5,18 @@
 //! dropped declarations) patches a [`WholeGraph::name_owners`] answer and
 //! asks the same rule, so it cannot disagree with the resolver.
 use super::*;
+use tine_names::{Request, Target};
 
 impl WholeGraph {
-    /// The file a name opens in this view, if any. Cost as [Self::resolve],
-    /// with no document or disk read.
-    pub fn page_owner(&self, name: &str, kind: PageKind) -> Option<PageId> {
-        self.resolve(name, kind == PageKind::Journal)
-            .page_owner()
-            .cloned()
+    /// The exact file holding the indexed block, including physical twins.
+    pub fn block_source_file(&self, id: &str) -> Option<&PageId> {
+        let (_, (entry, _)) = self.graph.block_owner_page(id, false)?;
+        entry.rel_path.as_ref()
+    }
+
+    /// Resolve within the same publication that serves body reads.
+    pub fn resolve_target(&self, request: Request<'_>) -> Option<Target> {
+        self._snapshot.names.resolve(request)
     }
 
     /// The inputs [`Self::resolve`] decides `name` from (as an ordinary
@@ -41,29 +45,9 @@ impl WholeGraph {
         }
     }
 
-    /// Resolve a name in this captured view. The caller supplies whether the
-    /// name is a journal title; a name that parses as a date is that day
-    /// whatever the caller says (CM SPEC §2.1, D-20261110-CM CM-DATE), held
-    /// by its files in any directory, and a day with no file proposes one in
-    /// the journals directory (CM-DAYFILE). A non-date name the caller calls
-    /// a journal may propose a new journal file. Real files win over aliases
-    /// ([`NameOwners::opens`], the one owner rule).
-    /// Claimants rank the journals directory first, then unsigned UTF-8
-    /// graph-relative paths (SPEC §2.2); the extension and matching filename
-    /// have no separate rank.
-    /// Ordinary page claims use a preamble `title::` or Org title
-    /// directive when present, then the decoded filename. After a
-    /// journal-format change, a new view uses the new title format for date
-    /// claims; the parser still tries its documented fallback formats. Old
-    /// custom-format links are not rewritten. If an old title no longer parses
-    /// under the configured or fallback formats, resolving it as an ordinary
-    /// page can propose a new page rather than the former journal. To classify a clicked journal
-    /// title, use the current `JournalFormat::parse`, which tries configured
-    /// formats and fallbacks, then pass that result as `is_journal`. Cost
-    /// O(1) indexed lookup after the snapshot's one-time O(all aliases)
-    /// alias-key build when no real file wins.
-    pub fn resolve(&self, name: &str, is_journal: bool) -> Resolved {
-        tine_names::resolve_name(&self._snapshot.names, name, is_journal)
+    /// Resolve a written name from the matching claims in this captured view.
+    pub fn resolve(&self, name: &str) -> Resolved {
+        self.resolve_target(Request::Name(name)).unwrap().into_answer()
     }
 
     /// The file a new page `name` is created as ([`Self::resolve`]'s absent
@@ -75,7 +59,7 @@ impl WholeGraph {
 
     /// The proposed file for an exact day, before considering any claimant.
     /// O(path bytes), with no index or disk read.
-    pub fn proposed_journal_file(&self, day: Day) -> PageId {
+    fn proposed_journal_file(&self, day: Day) -> PageId {
         let day = JournalDate::from_ordinal(day.0);
         tine_names::proposed_day_file(&self.config.config, &self.journal_format, day)
     }

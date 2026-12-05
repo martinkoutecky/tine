@@ -2,7 +2,7 @@
 use std::path::PathBuf;
 use tine_config::date::JournalDate;
 use tine_config::Config;
-use tine_names::{resolve_name, NameClaims, PageEntry, PageId, PageKind, Resolved};
+use tine_names::{Inventory, PageEntry, PageId, PageKind, Request, Resolved};
 
 fn entry(path: Option<&str>, date_key: Option<i64>) -> PageEntry {
     PageEntry {
@@ -79,14 +79,14 @@ fn declared_puts_the_least_path_first_and_is_none_when_empty() {
 }
 
 #[test]
-fn absent_proposes_the_day_file_the_journal_file_or_the_page_file() {
+fn absent_proposes_the_day_file_or_the_page_file() {
     let config = Config::default();
     let format = config.journal_format();
     let day = JournalDate::from_ordinal(20261102);
     let stem = format.file_stem(day);
     let ext = config.preferred_format.ext();
-    let claims = NameClaims::empty(config.clone());
-    let resolve = |name: &str, journal| resolve_name(&claims, name, journal);
+    let claims = Inventory::empty(config.clone());
+    let resolve = |request| claims.resolve(request).unwrap().into_answer();
     let absent = |r: Resolved| match r {
         Resolved::Absent { id, .. } => id.as_str().to_owned(),
         other => panic!("not absent: {other:?}"),
@@ -96,12 +96,11 @@ fn absent_proposes_the_day_file_the_journal_file_or_the_page_file() {
         absent(Resolved::absent_day(&config, &format, day)),
         day_file
     );
-    assert_eq!(absent(resolve(&format.title(day), false)), day_file);
-    assert_eq!(
-        absent(resolve("notes", true)),
-        format!("{}/notes.{ext}", config.journals_dir)
-    );
+    let title = format.title(day);
+    assert_eq!(absent(resolve(Request::Name(&title))), day_file);
+    assert_eq!(absent(resolve(Request::Day(day))), day_file);
     let page_file = format!("{}/notes.{ext}", config.pages_dir);
-    assert_eq!(absent(resolve("notes", false)), page_file);
+    assert_eq!(absent(resolve(Request::Name("notes"))), page_file);
+    assert_eq!(absent(resolve(Request::Link("notes"))), page_file);
     assert_eq!(absent(Resolved::absent_page(&config, "notes")), page_file);
 }

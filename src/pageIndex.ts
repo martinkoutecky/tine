@@ -7,7 +7,8 @@ import { graphOwner, latestOwner, readOwned } from "./owned";
 import { graphEpoch, pageInventoryRev } from "./graphSession";
 import { isQuickCaptureWindow } from "./windowRole";
 import { pageIdentityKey } from "./pageIdentity";
-import { journalRowIn, linkTargetIn, ownerPath, type LinkDestination } from "./inventoryRows";
+import type { LinkDestination } from "./inventoryRows";
+import { namedTarget } from "./nameIndex";
 import { hidden_from_all_pages } from "./render/wasm/lsdoc_wasm";
 import type { PageEntry, PageInventory, PageInventoryDelta, PageInventoryEntry, PageKind, ResolvedPage } from "./types";
 
@@ -357,13 +358,10 @@ export function resolvedTarget(name: string, kind: PageKind = "page"): ResolvedP
 // The pure row readers in `inventoryRows.ts` apply to the held inventory.
 export { ownerPath, type LinkDestination } from "./inventoryRows";
 
-/** What `[[name]]` opens: `linkTargetIn` over the held inventory (the store's
- *  `WholeGraph::link_target`, carried as the entry's `link`; a name the
- *  inventory does not list answers as an absent page of the Rust-decided
- *  kind). O(1), no IPC. */
+/** Display metadata for a graph-page link. */
 export function linkTarget(name: string): LinkDestination {
-  ensureInstalled();
-  return linkTargetIn(nameAnswer(pageIdentityKey(name)), name, nameAnswer);
+  const { name: title, pageKind } = namedTarget(name);
+  return { name: title, kind: pageKind };
 }
 
 /** The inventory's typed namespace identity of `name`; with `kind`, only that
@@ -382,7 +380,7 @@ export function namespaceRow(name: string, kind?: PageKind): PageInventoryEntry 
   const key = pageIdentityKey(name);
   const answer = nameAnswer(key);
   return kind ? (kind === "journal" ? answer?.journals : answer?.pages)?.get(key)
-    : answer?.pages.get(key) ?? answer?.journals.get(key) ?? journalRowIn(answer, name, nameAnswer);
+    : answer?.pages.get(key) ?? answer?.journals.get(key);
 }
 
 /** Typed entity navigation preserves an absent day's safe opening spelling. */
@@ -393,39 +391,9 @@ export function entityOpening(name: string, kind: PageKind): LinkDestination {
     ? entry.link : { name, kind };
 }
 
-/** A named ordinary-page route (not a link): an alias opens what the store
- *  says its link opens (the owner, of the owner's kind: a journal's alias
- *  opens the journal). A route carrying the file's path skips this lookup. */
-export function navigationTarget(name: string): LinkDestination {
-  ensureInstalled();
-  if (!inventoryAvailable()) return { name, kind: "page" };
-  const key = pageIdentityKey(name);
-  const answer = nameAnswer(key);
-  const entry = answer?.pages.get(key) ?? answer?.journals.get(key);
-  if (entry?.target.kind === "existing") {
-    const id = ownerPath(entry.target);
-    return { name: (id === undefined ? undefined : answer?.nameById.get(id)) ?? entry.name,
-      kind: entry.is_journal ? "journal" : "page" };
-  }
-  if (entry?.target.kind === "alias" && !entry.link) return { name: navigationName(name), kind: "page" };
-  return linkTargetIn(answer, name, nameAnswer);
-}
-
-/** The page name navigation opens for `name`: the file's own name for
- *  `existing`, the alias's owner (the store's `link`) for `alias`, else `name`
- *  unchanged. */
+/** The resolved owner's display name. */
 export function navigationName(name: string): string {
-  ensureInstalled();
-  if (!inventoryAvailable()) return name;
-  const key = pageIdentityKey(name);
-  const answer = nameAnswer(key);
-  const entry = answer?.pages.get(key) ?? answer?.journals.get(key);
-  if (!entry) return linkTargetIn(answer, name, nameAnswer).name;
-  const target = entry?.target;
-  if (!target || target.kind === "absent") return name;
-  if (target.kind === "alias" && entry?.link) return entry.link.name;
-  const id = ownerPath(target);
-  return (id === undefined ? undefined : pageNameForPath(id)) ?? name;
+  return namedTarget(name).name;
 }
 
 /** Physical owner's display name, using the inventory's existing identity map. */

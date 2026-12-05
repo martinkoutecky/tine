@@ -30,12 +30,18 @@ impl Store {
         name: &str,
         kind: PageKind,
     ) -> Result<Option<PageRead>, StoreError> {
-        // The ready view's lookup rule, without reclassifying the file.
-        let lookup = claims::claim_lookup(&self.graph.current_journal_format(), name, kind);
-        let config = self.graph.current_config();
-        let id = tine_names::opening_file(&config.journals_dir, &lookup, |name, kind| {
-            self.graph.find_claimants(name, kind)
-        });
+        let id = loop {
+            let generation = self.graph.cache_generation();
+            let format = self.graph.current_journal_format();
+            let config = self.graph.current_config();
+            let lookup = claims::claim_lookup(&format, name, kind);
+            let id = tine_names::opening_file(&config.journals_dir, &lookup, |name, kind| {
+                self.graph.find_claimants(name, kind)
+            });
+            if self.graph.cache_generation() == generation {
+                break id;
+            }
+        };
         match id.map(|id| self.page(&id)).transpose() {
             Err(StoreError::NotFound(_)) => Ok(None),
             result => result,
