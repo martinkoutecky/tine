@@ -15,6 +15,7 @@ PendingEdit  # why: a text edit staged by an editor and written only once the ke
 PublicationRefused  # why: backend wire type: a refused publication wait names the files that refused (tine#1041); batch-fix-1041
 PublishedNeed  # why: backend wire type of the page host protocol; batch-og-s3b
 PublishedRevision  # why: actual host publication evidence returned by the existing wait; batch-fix-964-dev-r3
+ShareInboxListing  # why: the native share transport returns the document owner's intake view (ADR 0073); batch-crate-names-R2v
 UnsavedState  # why: the state label each unsaved page shows in that panel (GH #540); batch20b
 Unsettled  # why: a refused graph switch names what it refused for, stuck pages or develop's reasons (tine#1041); batch-fix-1041
 admitPageFile  # why: capture and carry load the file their write must land in, refusing a second file; batchJ1
@@ -22,7 +23,6 @@ admitRead  # why: all asynchronous working-set admissions compare captured local
 admitSelectedJournalDay  # why: carry admits the selected journal without repeating its day read; batch-crate-names-R2d2
 appendFeed
 appendQueryBlock  # why: the share dialog appends a definition block to the exports page through the single capture writer; batch-share-dialog-ui
-appendToDay  # why: the share inbox sends an append intent and the document owns its recovery record (ADR 0073); batch-crate-names-R2v
 appendToTodayJournal
 applyGraphChange
 applyGraphChangesBulk  # why: a checkout-sized watcher batch (graph-changed-bulk) is applied once (family 10); batch22a
@@ -120,6 +120,7 @@ journalFeedTarget  # why: a feed slot retains the ordinal and path after releasi
 journalSectionsPage  # why: seeded sections page DTO uses the canonical guarded-create boundary (GH #605); batchSections
 journalTemplatePage
 journalWorkingPage  # why: feed, route and template reads use one admission of the selected day; batch-crate-names-R2d1
+listShareIntake  # why: read the native inbox and keep the recovery record in the document owner (ADR 0073); batch-crate-names-R2v
 liveConflictDraft  # why: the in-page resolver reviews a disk-changed editor draft with the revision it was edited from (og 8e); batch21a
 liveDtoBlock  # why: an embed row and the fold commands share one source identity check (GH #1032); batch-fix-1032-embed-fold
 loadFeed
@@ -144,6 +145,7 @@ nextVisibleOrExtend
 node
 onBlockRawChanged  # why: outline window geometry keeps one raw-change listener per window, not one tracked computation per row (BIGLOAD-090b); batch-og-bigload-090b
 onPageRawChanged  # why: one comment index per surface follows raw edits of its pages with one listener per page, not one per block (GH #891 review round 3); batch-og-mc010-popup
+openShareReceipt  # why: reveal a completed share's block by identity (ADR 0073); batch-crate-names-R2v
 orderedListMarker
 outdentBlock
 outdentRoots  # why: outdent the subtree roots the block selection supplies, within its view scope; batch-crate-wactions-1

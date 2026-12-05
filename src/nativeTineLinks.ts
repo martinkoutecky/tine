@@ -6,44 +6,15 @@
  * owner to append. */
 import type { TineLink } from "./deepLinks";
 import type { LinkTarget, LinkDelivery } from "./deepLinkNavigation";
+import type { ShareInboxListing } from "./document";
+import type { WriteOwner } from "./owned";
 /** A live route snapshot, not a graph read. Mirrors owner/window.rs. */
 export type CurrentPage =
   | { kind: "current-page"; name: string; url: string; block_url: string | null }
   | { kind: "no-current-page"; reason: "no-owner-endpoint" | "no-focused-window" | "not-page" | "journals" };
 export interface CurrentPageRequest { id: number; binding_generation: number; graph_id: string }
-export interface ShareInboxResource { path: string; name?: string | null; type?: string | null }
-/** The document owner's durable record for an item (share_inbox.rs `Prepared`, ADR 0073):
- * the graph and frozen journal day it is bound to, its shaped Markdown (null
- * while its files are imported), the asset names imported for it, the day
- * file's revision recorded inside the admitted read just before the append,
- * and `written` once that append reached disk. */
-export interface SharePrepared {
-  graph: string;
-  day: string;
-  ordinal?: number;
-  destination?: { path: string; proposed: boolean };
-  markdown: string | null;
-  assets: string[];
-  armed: { before: string | null } | null;
-  written: boolean;
-}
-/** Which OG share path an item follows: Android's legacy `SendIntent` result
- * (`handle-result`) or the iOS share-sheet payload (`handle-payload`). */
-export type ShareSource = "android" | "ios";
-export interface ShareInboxItem {
-  id: string;
-  source: ShareSource;
-  created?: number | null;
-  text?: string | null;
-  title?: string | null;
-  url?: string | null;
-  resources: ShareInboxResource[];
-  prepared?: SharePrepared | null;
-}
-export interface NativeShareInbox {
-  list(): Promise<{ items: ShareInboxItem[]; rejected: number }>;
-  prepare(id: string, prepared: SharePrepared): Promise<void>;
-  commit(id: string): Promise<void>;
+interface NativeShareInbox {
+  list(owner: WriteOwner): Promise<ShareInboxListing>;
   /** The native producers' "an item arrived" signal (mobile only). */
   subscribe(cb: () => void): Promise<() => void>;
 }
@@ -80,9 +51,10 @@ export function nativeTineLinks(
       await invoke("plugin:native-integrations|showKeyboard");
     },
     inbox: {
-      list: () => call("share_inbox_list"),
-      prepare: (id, prepared) => call("share_inbox_prepare", { id, prepared }),
-      commit: (id) => call("share_inbox_commit", { id }),
+      list: async (owner) => {
+        const { listShareIntake } = await import("./document");
+        return listShareIntake(call, owner);
+      },
       subscribe: async (cb) => {
         const { addPluginListener } = await import("@tauri-apps/api/core");
         const listener = await addPluginListener("native-integrations", "inboxChanged", () => cb());

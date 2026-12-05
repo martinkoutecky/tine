@@ -1,51 +1,36 @@
 import { createRoot, createEffect, on } from "solid-js";
 import { backend, isTauri } from "./backend";
-import { appendToDay } from "./document";
+import { openShareReceipt } from "./document";
 import { graphMeta } from "./graphSession";
 import { msg } from "./i18n";
-import { appNow, localDayKey } from "./journal";
-import { open } from "./navigation";
 import { bindingOwner } from "./owned";
 import { pushToast } from "./toasts";
 import { onAppReturn } from "./windowRealm";
-
-/** The toast the in-app quick capture shows (App.tsx `installQuickCaptureReceiver`). */
-export const CAPTURED_TOAST = msg("share-ingest-captured");
 
 /** One pass over the inbox. Resolves when it finished; never rejects. */
 export async function ingestShares(): Promise<void> {
   const inbox = backend().tineLinks?.inbox;
   if (!inbox || !graphMeta()) return;
   const owner = bindingOwner();
-  let reveal: (() => void) | undefined;
+  let reveal: Parameters<typeof openShareReceipt>[0] | undefined;
   try {
-    const listing = await inbox.list();
+    const listing = await inbox.list(owner);
     if (listing.rejected > 0 && owner()) pushToast(
       msg("share-ingest-rejected", { count: listing.rejected }), "error");
     for (const item of listing.items) {
-      let outcome: Awaited<ReturnType<typeof appendToDay>>;
+      let outcome: Awaited<ReturnType<typeof listing.appendToDay>>;
       try {
-        const now = appNow();
-        const day = item.prepared ? item.prepared.ordinal : localDayKey(now);
-        // Android brings Tine forward for fresh items. Background shares and
-        // retries leave the current page open.
-        const openBlock = item.source === "android" && !item.prepared ? open : undefined;
-        outcome = await appendToDay(day, item, now, inbox, owner, openBlock);
+        outcome = await listing.appendToDay(item.ordinal, item.id, item.content);
       } catch (error) {
         if (!owner()) return;
         pushToast(msg("share-ingest-a-shared-item-couldn-t-be-added-to", { error: String(error) }), "error");
         continue;
       }
       if (!owner() || outcome.kind === "refused") return;
-      if (outcome.kind === "pending") {
-        if (outcome.reason === "different-graph") continue;
-        pushToast(msg("share-ingest-shared-item-retry"), "error");
-        continue;
-      }
-      if (outcome.reveal) reveal = outcome.reveal;
-      pushToast(msg(CAPTURED_TOAST.id), "info");
+      if (outcome.kind === "written" && outcome.reveal) reveal = outcome.receipt;
+      if (outcome.message) pushToast(msg(outcome.message), outcome.kind === "written" ? "info" : "error");
     }
-    if (owner()) reveal?.();
+    if (reveal) await openShareReceipt(reveal);
   } catch (error) {
     if (owner()) pushToast(msg("share-ingest-couldn-t-read-tine-s-share-inbox", { error: String(error) }), "error");
   }

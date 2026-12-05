@@ -3,7 +3,7 @@
 //! (iOS: the App Group container; Android: the app's private files dir), and
 //! never in the graph. Native code only ever writes this inbox. The running
 //! app ingests each item through the single graph writer
-//! (`appendToTodayJournal`, src/shareIngest.ts) and only then commits
+//! (`appendToDay`, src/document/edits/share.ts) and only then commits
 //! (removes) it, so a share is never lost to a failed or interrupted save.
 //!
 //! Layout under the inbox root, one directory per item:
@@ -14,7 +14,7 @@
 //!   and journal day the item is bound to, its shaped Markdown and imported
 //!   assets, the journal's revision recorded just before the append
 //!   (`armed`), and `written` once that append reached disk; recovery after
-//!   a crash re-appends anything not `written` (see `src/shareIngest.ts` and
+//!   a crash follows the owner's replay rules (see `src/document/edits/share.ts` and
 //!   ADR 0073);
 //! - `.trash-<id>/`: a committed item between its rename and its removal;
 //! - `.committed-<id>`: an empty tombstone each commit leaves, removed by a
@@ -138,15 +138,35 @@ pub(crate) struct ResourceWire {
 }
 
 #[derive(Debug, Serialize)]
-pub(crate) struct ItemWire {
+struct Intake {
     id: String,
+    ordinal: Option<i64>,
+    state: IntakeState,
+    content: ShareContent,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "kebab-case")]
+enum IntakeState {
+    Fresh,
+    Pending,
+    Written,
+}
+
+#[derive(Debug, Serialize)]
+struct ShareContent {
     source: String,
     created: Option<i64>,
     text: Option<String>,
     title: Option<String>,
     url: Option<String>,
     resources: Vec<ResourceWire>,
-    prepared: Option<Prepared>,
+}
+
+#[derive(Debug, Serialize)]
+struct ItemWire {
+    intake: Intake,
+    recovery: Option<Prepared>,
 }
 
 #[derive(Debug, Default, Serialize)]
@@ -224,15 +244,26 @@ fn read_item(dir: &Path, id: &str) -> Result<ItemWire, String> {
     if text.is_none() && url.is_none() && resources.is_empty() {
         return Err("the item carries no text, link or file".into());
     }
+    let state = match &prepared {
+        None => IntakeState::Fresh,
+        Some(record) if record.written => IntakeState::Written,
+        Some(_) => IntakeState::Pending,
+    };
     Ok(ItemWire {
-        id: id.to_owned(),
-        source: item.source,
-        created: item.created,
-        text,
-        title: item.title.filter(|title| !title.trim().is_empty()),
-        url,
-        resources,
-        prepared,
+        intake: Intake {
+            id: id.to_owned(),
+            ordinal: prepared.as_ref().and_then(|record| record.ordinal),
+            state,
+            content: ShareContent {
+                source: item.source,
+                created: item.created,
+                text,
+                title: item.title.filter(|title| !title.trim().is_empty()),
+                url,
+                resources,
+            },
+        },
+        recovery: prepared,
     })
 }
 
@@ -299,9 +330,9 @@ pub(crate) fn list(root: &Path) -> Result<Listing, String> {
             }
         }
     }
-    listing
-        .items
-        .sort_by(|a, b| (a.created, &a.id).cmp(&(b.created, &b.id)));
+    listing.items.sort_by(|a, b| {
+        (a.intake.content.created, &a.intake.id).cmp(&(b.intake.content.created, &b.intake.id))
+    });
     Ok(listing)
 }
 
@@ -470,9 +501,13 @@ mod tests {
         );
         let listing = list(root).unwrap();
         assert_eq!(listing.rejected, 0);
-        let ids: Vec<_> = listing.items.iter().map(|item| item.id.as_str()).collect();
+        let ids: Vec<_> = listing
+            .items
+            .iter()
+            .map(|item| item.intake.id.as_str())
+            .collect();
         assert_eq!(ids, ["a", "b"]);
-        let first = &listing.items[0];
+        let first = &listing.items[0].intake.content;
         assert_eq!(first.url.as_deref(), Some("https://x.org"));
         assert_eq!(first.title.as_deref(), Some("X"));
         assert_eq!(
@@ -480,7 +515,7 @@ mod tests {
             dir.join("p.png").display().to_string()
         );
         assert_eq!(first.resources[0].mime.as_deref(), Some("image/png"));
-        assert!(first.prepared.is_none());
+        assert!(listing.items[0].recovery.is_none());
     }
 
     #[test]
@@ -596,10 +631,22 @@ mod tests {
             written: true,
         };
         prepare(root, "a", &prepared).unwrap();
+        let listing = list(root).unwrap();
+        assert_eq!(listing.items[0].recovery.as_ref(), Some(&prepared));
+        let wire = serde_json::to_value(&listing.items[0]).unwrap();
         assert_eq!(
-            list(root).unwrap().items[0].prepared.as_ref(),
-            Some(&prepared)
+            wire["intake"],
+            serde_json::json!({
+                "id": "a",
+                "ordinal": 20261010,
+                "state": "written",
+                "content": {
+                    "source": "android", "created": null, "text": "t",
+                    "title": null, "url": null, "resources": [],
+                },
+            })
         );
+        assert_eq!(wire["recovery"], serde_json::to_value(&prepared).unwrap());
         assert!(prepare(root, "gone", &prepared).is_err());
         assert!(prepare(root, "../a", &prepared).is_err());
     }
@@ -621,7 +668,7 @@ mod tests {
         )
         .unwrap();
         let listing = list(root).unwrap();
-        let record = listing.items[0].prepared.as_ref().unwrap();
+        let record = listing.items[0].recovery.as_ref().unwrap();
         assert_eq!(record.day, "2026-11");
         assert_eq!(record.ordinal, None);
         assert_eq!(record.destination, None);

@@ -77,10 +77,19 @@ Layout, one directory per item:
 - `.rejected-<id>/`: an item that could not be read, kept, never deleted.
 
 Ingest (src/shareIngest.ts) runs at launch, on resume and on the native
-`inboxChanged` event, one item at a time. It sends the day and the inbox item's
-unrendered content to the document owner's `appendToDay`. The owner manages the
-recovery record and returns a write receipt, a pending reason, or a refusal
-when the graph binding retires. Loss-free comes first, then no
+`inboxChanged` event, one item at a time. The document owner receives the
+native listing and gives ingest a view with the operation id, recorded
+ordinal if any, coarse state and unrendered content. A listing's
+`appendToDay(ordinal, id, content)` looks up recovery by id within that
+listing and refuses an ordinal that differs from intake's recorded one.
+For a fresh item, the owner fixes the day from one clock sample at append
+start. Label-only items use their stored label.
+
+The owner uses the existing inbox protocol to update the recovery record.
+It returns a write receipt, a pending message, or a refusal. A fresh Android
+append can reveal its block by passing the opaque receipt to the navigation
+door. The partition needs one inbox listing and adds no reads or writes.
+Loss-free comes first, then no
 duplicates (losing a shared item is worse than one rare duplicate). The
 states, each durable in `prepared.json` before the next step (review round 2):
 1. bound: record the graph and selected day, then record its physical file
