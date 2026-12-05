@@ -413,6 +413,7 @@
       "stability":"burn-in"
     },
     "scripts/e2e-linux-inline-preedit.mjs": {
+      "setup": "Requires IBus, the GTK IBus input module, IBus Hangul (ibus-hangul), and xdotool. The Linux suite starts a private IBus daemon inside the scenario's existing X/DBus session, passes its address and GTK input method to the classic editor journey, and creates a fresh TINE_IME_OUT for each attempt.",
       "contracts": [{"class":"stateful-ux","userOutcome":"A Linux textarea shows real inline Hangul composition, commits each word once, supports Backspace and page completion during composition, and preserves the neighbouring block on disk.","blocking":false,"authority":"UI-LINUX-INLINE-PREEDIT; Linux inline-preedit lane 2026-10-25; GH #575 is only a possible related fix"}],
       "acceptableVariations": ["IME event ordering, commit-on-Escape engine policy, candidate styling, caret geometry and save latency may vary. IBus Hangul may commit before forwarding an ordinary Enter that splits the block."],
       "nonRequirements": ["CI execution: local-only, requiring an isolated IBus Hangul installation and X/DBus session. Fcitx5, native Wayland and other operating systems are not certified by this journey. No exact pixels, DOM nesting or event count is required."],

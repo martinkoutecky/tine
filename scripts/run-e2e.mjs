@@ -569,6 +569,9 @@ async function runScenario([id, script, extraEnv], contractEntry) {
       env.E2E_TMP_DIR = process.env.E2E_TMP_DIR
         || path.join(os.tmpdir(), `tine-e2e-${suiteName}-${id}-${process.pid}-${driverPort}`);
     }
+    if (id === "ref-body-bench") env.REF_BENCH_OUT = fs.mkdtempSync(path.join(dir, "benchmark-"));
+    const inlinePreedit = id === "linux-inline-preedit";
+    if (inlinePreedit) env.TINE_IME_OUT = fs.mkdtempSync(path.join(dir, "ime-"));
     if (process.platform === "linux") env.TINE_APP = privateTempAppLauncher(dir, app);
     const nativeLinux = process.platform === "linux" && id !== "selection-wrap" && id !== "wayland-app-id";
     const owner = process.platform === "linux" && id !== "selection-wrap"
@@ -580,7 +583,10 @@ async function runScenario([id, script, extraEnv], contractEntry) {
     // inside one scenario still share the bus, preserving the multigraph and
     // Quick Capture handoff coverage.
     const command = nativeLinux ? "xvfb-run" : process.execPath;
-    const session = nativeLinux ? privateSessionLaunch(path.join(root, script), [], env) : null;
+    const journey = path.join(root, script);
+    const session = !nativeLinux ? null : inlinePreedit
+      ? privateSessionLaunch(path.join(root, "scripts/lib/e2e-ibus-fixture.mjs"), [journey], env)
+      : privateSessionLaunch(journey, [], env);
     const args = nativeLinux
       // Xvfb must wrap the private bus: D-Bus-activated GTK portal services need
       // DISPLAY in the activation environment for auxiliary-window behavior.
@@ -600,10 +606,14 @@ async function runScenario([id, script, extraEnv], contractEntry) {
       child.once("exit", (code, signal) => resolve({ code: code ?? 1, signal }));
     });
     clearTimeout(timer);
+    const unavailablePath = inlinePreedit && path.join(env.TINE_IME_OUT, "not-runnable.json");
+    const unavailable = !timedOut && result.code === 77 && unavailablePath && fs.existsSync(unavailablePath)
+      ? JSON.parse(fs.readFileSync(unavailablePath, "utf8"))
+      : null;
     if (owner) {
       owner.close();
       // The Wayland identity probe never opens a graph.
-      try { owner.verify({ requireLease: id !== "wayland-app-id" }); }
+      try { owner.verify({ requireLease: id !== "wayland-app-id" && !unavailable }); }
       catch (error) {
         result.code = 1;
         fs.writeSync(stderr, `Owner fixture: ${error.message}\n`);
@@ -619,7 +629,8 @@ async function runScenario([id, script, extraEnv], contractEntry) {
     fs.closeSync(stderr);
     const output = fs.readFileSync(path.join(dir, "stdout.log"), "utf8");
     const errors = fs.readFileSync(path.join(dir, "stderr.log"), "utf8");
-    const status = result.code === 0 && !timedOut ? "passed" : "failed";
+    const status = result.code === 77 && unavailable ? "not-runnable"
+      : result.code === 0 && !timedOut ? "passed" : "failed";
     const retryDriver = isRetryableDriverTransportFailure(output, errors, timedOut);
     const retryNativeHarness = isRetryableNativeHarnessFailure(id, output, errors, timedOut);
     if (status === "failed" && attempt === 1 && (retryDriver || retryNativeHarness)) {
@@ -646,6 +657,7 @@ async function runScenario([id, script, extraEnv], contractEntry) {
       durationMs: Date.now() - started,
       blocking: failureIsBlocking(status, contractEntry),
     };
+    if (status === "not-runnable") record.reason = unavailable.reason;
     if (status === "failed") {
       const failurePath = path.join(dir, "failure.json");
       record.failure = {
@@ -666,7 +678,8 @@ async function runScenario([id, script, extraEnv], contractEntry) {
       fs.writeFileSync(failurePath, `${JSON.stringify(record.failure, null, 2)}\n`);
     }
     fs.writeFileSync(path.join(dir, "result.json"), JSON.stringify(record, null, 2) + "\n");
-    process.stdout.write(`${status === "passed" ? "PASS" : "FAIL"} ${id} (${(record.durationMs / 1000).toFixed(1)}s)\n`);
+    if (status === "not-runnable") console.log(`NOT RUNNABLE ${id}: ${record.reason}`);
+    else console.log(`${status === "passed" ? "PASS" : "FAIL"} ${id} (${(record.durationMs / 1000).toFixed(1)}s)`);
     if (status === "failed") process.stdout.write(`FAILURE CAPSULE ${JSON.stringify(record.failure)}\n`);
     return record;
   }
@@ -712,16 +725,19 @@ const summary = {
   blockingFailed: results.filter((result) => result.blocking).length,
   nonblockingFailed: results.filter((result) => result.status === "failed" && !result.blocking).length,
   quarantinedFailed: results.filter((result) => result.status === "failed" && result.stability === "quarantined").length,
+  notRunnable: results.filter((result) => result.status === "not-runnable").length,
   results,
 };
 fs.writeFileSync(path.join(artifactRoot, "summary.json"), JSON.stringify(summary, null, 2) + "\n");
 const cases = results.map((result) =>
   result.status === "passed"
     ? `<testcase name="${xmlEscape(result.id)}" time="${result.durationMs / 1000}"/>`
-    : result.blocking
+    : result.status === "not-runnable"
+      ? `<testcase name="${xmlEscape(result.id)}" time="${result.durationMs / 1000}"><skipped message="${xmlEscape(result.reason)}"/></testcase>`
+      : result.blocking
       ? `<testcase name="${xmlEscape(result.id)}" time="${result.durationMs / 1000}"><failure message="${xmlEscape(`${result.failure.classification}: ${result.failure.expectedOutcomes.join("; ")}`)}">Classification: ${xmlEscape(result.failure.classification)}. Expected user outcome: ${xmlEscape(result.failure.expectedOutcomes.join("; "))}. See ${xmlEscape(result.failure.artifacts.stdout)} and ${xmlEscape(result.failure.artifacts.stderr)}</failure></testcase>`
       : `<testcase name="${xmlEscape(result.id)}" time="${result.durationMs / 1000}"><skipped message="nonblocking E2E observation">Classification: ${xmlEscape(result.failure.classification)}. Expected user outcome: ${xmlEscape(result.failure.expectedOutcomes.join("; "))}. See ${xmlEscape(result.failure.artifacts.stdout)} and ${xmlEscape(result.failure.artifacts.stderr)}</skipped></testcase>`
 ).join("");
-fs.writeFileSync(path.join(artifactRoot, "junit.xml"), `<?xml version="1.0"?><testsuite name="${xmlEscape(suiteName)}" tests="${results.length}" failures="${summary.blockingFailed}" skipped="${summary.failed - summary.blockingFailed}">${cases}</testsuite>\n`);
-console.log(`E2E ${suiteName} (${e2eMode}): ${summary.passed} passed, ${summary.blockingFailed} blocking failed, ${summary.nonblockingFailed} nonblocking failed (${summary.quarantinedFailed} quarantined); artifacts ${artifactRoot}`);
+fs.writeFileSync(path.join(artifactRoot, "junit.xml"), `<?xml version="1.0"?><testsuite name="${xmlEscape(suiteName)}" tests="${results.length}" failures="${summary.blockingFailed}" skipped="${summary.nonblockingFailed + summary.notRunnable}">${cases}</testsuite>\n`);
+console.log(`E2E ${suiteName} (${e2eMode}): ${summary.passed} passed, ${summary.blockingFailed} blocking failed, ${summary.nonblockingFailed} nonblocking failed (${summary.quarantinedFailed} quarantined), ${summary.notRunnable} not runnable; artifacts ${artifactRoot}`);
 process.exit(summary.blockingFailed ? 1 : 0);
