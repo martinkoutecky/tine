@@ -28,13 +28,13 @@ const inventory = { rev: "1", entries: [
 
 // The table: the name a logical page name opens under (rule 1); every other name opens as given.
 const RESOLVED: Record<string, string> = { Short: "Real" };
-const PAGES: OpenTarget[] = [
+const PAGES = [
   { name: "Short", pageKind: "page" },
   { name: "Real", pageKind: "page" },
   { name: "Short", pageKind: "page", path: "pages/Real.md" },
   { name: "Tine-guide/X", pageKind: "page" },
   { name: "Dec 1st, 2026", pageKind: "journal" },
-];
+] satisfies OpenTarget[];
 const LOADED = "k-b1"; // a loaded block's id, on "Notes" (pages/Notes.md)
 const TARGETS: (OpenTarget | string)[] = [...PAGES, ...PAGES.map((p) => ({ ...p, block: "b1" })), LOADED];
 

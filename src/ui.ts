@@ -21,7 +21,7 @@ import { bindingOwner, graphOwner, ownedWhen, readOwned, readOwnedResource } fro
 import { route, scheduleSessionSave, openPageTarget, resolvePageTarget } from "./routerBridge";
 import { beginConflictRefresh, conflictQueue, conflictRefreshCurrent, forgetArrivalNotice, setConflictInventory, trackArrivalNotice } from "./conflictQueue";
 export { conflictQueue, settleArtifactConflict, syncConflicts, setSyncConflicts } from "./conflictQueue";
-import { parseBlockPos, type PageFollower, type PageTarget } from "./routeTypes";
+import { parseBlockPos, type FileOrNameTarget, type PageFollower, type PageTarget } from "./routeTypes";
 import { PaneContext } from "./paneContext";
 import { exitPaneSelect } from "./paneSelect";
 import { clearDrawerOpener, mobileDrawerMode, captureDrawerOpener, restoreDrawerFocus, type DrawerSide } from "./mobileDrawers";
@@ -597,13 +597,13 @@ export function removeDeletedFileFromNavigation(target: PageTarget, { pathlessOn
 
 /** Re-key one resolved page identity in Recent and the sidebar, deduplicating
  * destinations even if the source is absent. O(recents² + sidebar items). */
-export function renamePageInNavigation(from: PageTarget, to: PageTarget): void;
+export function renamePageInNavigation(from: FileOrNameTarget, to: FileOrNameTarget): void;
 export function renamePageInNavigation(from: string, to: string): void;
-export function renamePageInNavigation(fromOrName: PageTarget | string, toOrName: PageTarget | string) {
-  const from: PageTarget = typeof fromOrName === "string"
+export function renamePageInNavigation(fromOrName: FileOrNameTarget | string, toOrName: FileOrNameTarget | string) {
+  const from: FileOrNameTarget = typeof fromOrName === "string"
     ? { name: fromOrName, pageKind: "page" }
     : fromOrName;
-  const to: PageTarget = typeof toOrName === "string"
+  const to: FileOrNameTarget = typeof toOrName === "string"
     ? { name: toOrName, pageKind: from.pageKind }
     : toOrName;
   followPagesInNavigation((page) => page.pageKind === from.pageKind && page.name === from.name
@@ -614,7 +614,8 @@ export function renamePageInNavigation(fromOrName: PageTarget | string, toOrName
  * rename's `followRename` map). O(recents² + sidebar items). */
 export function followPagesInNavigation(follow: PageFollower): void {
   const nextRecents = recentPages().reduce<RecentItem[]>((out, item) => {
-    const to = follow(recentPageTarget(item));
+    const target = recentPageTarget(item);
+    const to = target.day === undefined ? follow(target) : null;
     const next = to ? storedRecent(to) : item;
     if (!out.some((seen) => seen.kind === next.kind && seen.name === next.name)) out.push(next);
     return out;
@@ -627,7 +628,8 @@ export function followPagesInNavigation(follow: PageFollower): void {
   const seenSidebar = new Set<string>();
   const nextSidebar: SidebarItem[] = [];
   for (const item of rightSidebar()) {
-    const to = follow(item.kind === "page" ? item : { name: item.page, pageKind: item.pageKind, path: item.path });
+    const target: PageTarget = item.kind === "page" ? item : { name: item.page, pageKind: item.pageKind, path: item.path };
+    const to = target.day === undefined ? follow(target) : null;
     const next: SidebarItem = !to ? item : item.kind === "page"
       ? { kind: "page", ...to, collapsed: item.collapsed }
       : { ...item, page: to.name, pageKind: to.pageKind, path: to.path };

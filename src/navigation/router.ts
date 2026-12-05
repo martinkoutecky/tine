@@ -1,4 +1,4 @@
-import { loadedDayDestination, reselectDay } from "../dayDestination";
+import { reselectDay } from "../dayDestination";
 import { t as translate } from "../i18n";
 import { revealOutlineBlock } from "../outlineViewport";
 import { revealCommentMarginFor } from "../commentMargin";
@@ -21,7 +21,7 @@ import { isMobilePlatform } from "../nativeChrome";
 import type { PageKind } from "../types";
 import { retirePdfNavigationIntent } from "../pdfNavigation";
 import { applyQueryRoutePatch, type QueryRoutePatch } from "../queryRoutePatch";
-import type { PageFollower, PageTarget, Route, QueryPresentation, QueryRoute, PdfRoute } from "../routeTypes";
+import { isExactFileTarget, type FileOrNameTarget, type PageFollower, type PageTarget, type Route, type QueryPresentation, type QueryRoute, type PdfRoute } from "../routeTypes";
 import { mainWindow } from "../windowRealm";
 import { captureScrollAnchor, pursueScroll, type ScrollAnchor } from "../routeScrollAnchor";
 import {
@@ -31,16 +31,12 @@ import {
 
 /** One logical page plus its optional concrete graph-relative file owner. */
 
-export type BlockTarget = PageTarget & { block: string };
+export type BlockTarget = FileOrNameTarget & { block: string };
 
 export function pageTargetFromRoute(route: Route): PageTarget | null {
   if (route.kind !== "page") return null;
   const { kind: _kind, block: _block, blockPos: _blockPos, ...target } = route;
   return target;
-}
-
-export function pageTargetFromFeedPage(page: { name: string; kind: PageKind; id?: string; day?: number; proposalPath?: string }): PageTarget {
-  return loadedDayDestination(page) ?? { name: page.name, pageKind: page.kind, ...(page.id ? { path: page.id } : {}) };
 }
 
 export function pageTargetMatchesLoaded(
@@ -127,7 +123,7 @@ export interface PaneRouter {
   zoomToBlock(target: BlockTarget): void;
   openPageAtBlock(target: BlockTarget): void;
   openInNewTab(r: Route, foreground?: boolean): void;
-  rewritePageTarget(from: PageTarget, to: PageTarget): void;
+  rewritePageTarget(from: FileOrNameTarget, to: FileOrNameTarget): void;
   rewritePages(follow: PageFollower): void;
   removePageTarget(target: PageTarget, deletedPath?: string): void;
   canGoBack(): boolean;
@@ -559,7 +555,9 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
       const existing = reusableTab(tabs(), r);
       if (existing) {
         const held = tabRoute(existing);
-        if (r.kind === "page" && r.day !== undefined && !sameRoute(held, r)) {
+        const keepsPickedTarget = r.kind === "page" && (r.day !== undefined || (isExactFileTarget(r)
+          && (r.pageKind === "journal" || (held.kind === "page" && held.day !== undefined))));
+        if (keepsPickedTarget && !sameRoute(held, r)) {
           const history = [...existing.history];
           history[existing.pos] = r;
           copyRouteScroll(held, r);
@@ -795,7 +793,7 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
   /** Point every history entry (open and closed tabs) that shows a page `follow` moved at its new place. */
   function rewritePages(follow: PageFollower) {
     const rewrite = (r: Route): Route => {
-      if (r.kind !== "page") return r;
+      if (r.kind !== "page" || r.day !== undefined) return r;
       const to = follow(r);
       return to ? { kind: "page", path: undefined, ...to, block: r.block, blockPos: r.blockPos } : r;
     };
@@ -804,7 +802,7 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
     persist();
   }
 
-  function rewritePageTarget(from: PageTarget, to: PageTarget) {
+  function rewritePageTarget(from: FileOrNameTarget, to: FileOrNameTarget) {
     rewritePages((page) => targetIdentityMatches({ kind: "page", ...page }, from) ? to : null);
   }
 

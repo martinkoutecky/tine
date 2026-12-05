@@ -27,7 +27,7 @@ import { admitRead, ensurePageLoaded, pageByName, pageAliasNames, pageLoadRefusa
 import { loadedPageByPath } from "../document";
 import { readJournalTarget } from "../journalsNavigation";
 import { reselectDay, type DayDestination } from "../dayDestination";
-import type { PageTarget } from "../routeTypes";
+import type { FileOrNameTarget, PageTarget } from "../routeTypes";
 import { obsoleteJournalName, pageForMissingTarget } from "./pageLoadRecovery";
 import { Block, OutlineScopeContext, SurfaceContext } from "./Block";
 import { TaggedPages } from "./TaggedPages";
@@ -258,7 +258,7 @@ function useEnsurePage(
     const exact = selection.path ? loadedPageByPath(selection.path) : undefined;
     return selection.day !== undefined || exact?.day !== undefined ? exact : pageByName(selection.name);
   };
-  const obsoletePlaceholder = (target: PageTarget, loaded: NonNullable<ReturnType<typeof pageByName>>) =>
+  const obsoletePlaceholder = (target: FileOrNameTarget, loaded: NonNullable<ReturnType<typeof pageByName>>) =>
     !loaded.id && obsoleteJournalName(target);
   const page = () => {
     const selection = target();
@@ -281,7 +281,7 @@ function useEnsurePage(
     // only update the body, or two expanded cards can load over each other.
     const loaded = untrack(() => loadedFor(selection));
     const matches = () => pageTargetMatchesLoaded(selection, loaded)
-      && loaded && !obsoletePlaceholder(selection, loaded);
+      && loaded && (selection.day !== undefined || !obsoletePlaceholder(selection, loaded));
     if (n && !(followInventory && !p ? matches() : untrack(matches))) {
       let active = true;
       let stopWaiting: (() => void) | undefined;
@@ -298,7 +298,7 @@ function useEnsurePage(
             setLoadError(t("journal-selection-unavailable"));
             return;
           }
-          const pageDto = answer.page ?? pageForMissingTarget(selection);
+          const pageDto = answer.page ?? (selection.day === undefined ? pageForMissingTarget(selection) : undefined);
           if (pageDto) {
             // Alias-map warmup usually canonicalizes before the item is created.
             // A restored/early mixed-case item can race it; adopt the backend's

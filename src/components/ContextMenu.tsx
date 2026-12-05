@@ -804,6 +804,13 @@ function PageMenu(props: {
     const answer = named();
     return answer.kind === "existing" ? answer.id : undefined;
   };
+  // A loaded claimant can reach the native ambiguity check even if opening
+  // the name would show a different file.
+  const namedTargetMatches = (heldPath: string | undefined) => {
+    const answer = named();
+    return answer.kind !== "existing" || answer.id === heldPath
+      || (heldPath !== undefined && answer.others.includes(heldPath));
+  };
   const fav = () => isFavorite(name, pageKind);
   // GH #978: a file sharing its name with others is deleted as that file.
   const twinFile = () => sharesPageName(path) ? path : undefined;
@@ -812,11 +819,9 @@ function PageMenu(props: {
     return !pageTargetMatchesLoaded(target, page) || pageReadOnly(page);
   };
   const canMutate = () => {
-    const page = livePage();
-    // The name operation checks its claimants even when a twin holds the slot.
     if (path) return !readOnly();
-    const expected = namedPath();
-    return page?.kind === pageKind && !pageReadOnly(page) && (expected === undefined || page.id === expected);
+    const page = livePage();
+    return page?.kind === pageKind && !pageReadOnly(page) && namedTargetMatches(page.id);
   };
   // A link can name an alias without loading a page of that name. Renaming
   // is a name operation; Rust's planner decides the source and its offers.
@@ -860,7 +865,7 @@ function PageMenu(props: {
   const remove = async () => {
     const owner = bindingOwner();
     const expectedPath = target.proposed ? openedPath ?? null : path ?? openedPath ?? null;
-    const resolvedPath = namedPath();
+    const matchesName = namedTargetMatches(openedPath);
     const file = twinFile(); // Only an explicitly selected physical twin uses exact-file delete.
     // Native GTK confirm — window.confirm silently returns true here, which would
     // delete the page with no prompt.
@@ -869,7 +874,7 @@ function PageMenu(props: {
     const confirmed = await readOwned(owner, backend().confirm(t("context-menu-ui-delete-the-file-moves-to-the-graph-s-tine", { name: file ?? name, unsaved: isConflicted(slot) ? "discard" : "none" }), { okLabel: t("confirm-delete"), cancelLabel: t("confirm-cancel") }));
     if (confirmed.kind === "stale" || !confirmed.value) return;
     if ((!path || target.proposed) && (pageByName(slot) !== openedPage || pageInstanceGeneration(slot) !== openedInstance
-      || pageByName(slot)?.id !== openedPath || (resolvedPath && resolvedPath !== openedPath))) {
+      || pageByName(slot)?.id !== openedPath || !matchesName)) {
       pushToast(msg("context-menu-ui-this-page-target-changed-reopen-the-page-actions-menu"), "error");
       return;
     }
@@ -1103,7 +1108,7 @@ function RenamePage(props: {
       const renamed = await renameOrMergePage(from, next, target, (refreshed) => { current = ownedWhen(refreshed, live); }, (done) => finished(done === "merged"));
       if (renamed === "cancelled") return;
       if (typeof renamed === "object" && "moved" in renamed) {
-        if (current()) open({ name: renamed.moved, pageKind: renamed.kind });
+        if (current()) open({ name: renamed.moved, pageKind: renamed.kind, path: renamed.path }, "here", { router });
         return;
       }
       const message = renameOutcomeMessage(renamed, from, next);

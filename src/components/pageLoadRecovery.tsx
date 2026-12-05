@@ -4,7 +4,7 @@ import { t, msg } from "../i18n";
 import { changed, pageChangeKey } from "../changeKeys";
 import { graphOwner, readOwned, type Owner } from "../owned";
 import { backend } from "../backend";
-import type { PageTarget, Route } from "../routeTypes";
+import { isExactFileTarget, type ExactFileTarget, type FileOrNameTarget, type Route } from "../routeTypes";
 import type { PageRead, PageReadSource } from "../types";
 import { recordDiagnostic } from "../debug";
 import { emptyPage } from "../document";
@@ -16,16 +16,16 @@ import { removeDeletedFileFromNavigation } from "../ui";
 /** Create a placeholder only after an owned read confirms absence. Retire
  * obsolete journal names through the same navigation as deleted files. */
 /** A pathless journal name the current title format does not read: it never holds an editable empty page. */
-export function obsoleteJournalName(target: PageTarget): boolean {
+export function obsoleteJournalName(target: FileOrNameTarget): boolean {
   return !target.path && target.pageKind === "journal" && journalNameDay(target) === null;
 }
 
-function journalNameDay(target: PageTarget): number | null {
+function journalNameDay(target: FileOrNameTarget): number | null {
   const resolved = resolveName(target.name, target.pageKind);
   return resolved.kind === "unknown" ? writtenJournalDay(target.name) : resolved.day;
 }
 
-export function pageForMissingTarget(target: PageTarget) {
+export function pageForMissingTarget(target: FileOrNameTarget) {
   if (target.path) return;
   if (target.pageKind === "page") return emptyPage(target.name, "page");
   const day = journalNameDay(target);
@@ -39,7 +39,7 @@ export function pageForMissingTarget(target: PageTarget) {
 /** Compare the exact selection once. A refusal records which comparisons failed and
  *  the read's source, never its identity operands; a matching answer records nothing.
  *  With `seen`, a refusal whose facts equal the last recorded ones records nothing. */
-export function refusedPageOpen(stage: "route" | "probe", r: Extract<Route, { kind: "page" }>, dto: PageRead | null, readSource: PageReadSource | null, seen?: { facts: string }): boolean {
+export function refusedPageOpen(stage: "route" | "probe", r: ExactFileTarget, dto: PageRead | null, readSource: PageReadSource | null, seen?: { facts: string }): boolean {
   const pathMismatch = dto?.id !== r.path;
   const nameMismatch = dto?.name !== r.name;
   const kindMismatch = dto?.kind !== r.pageKind;
@@ -56,9 +56,9 @@ export function refusedPageOpen(stage: "route" | "probe", r: Extract<Route, { ki
 /** Whether a route opens a read under the read's identity instead of refusing it:
  * the same file in another case spelling, or the same file and name with the
  * store's kind (GH #863). */
-export function routeAdoptsRead(r: Extract<Route, { kind: "page" }>, dto: PageRead | null): boolean {
+export function routeAdoptsRead(r: ExactFileTarget, dto: PageRead | null): boolean {
   const path = r.path;
-  return !!(path && dto?.id && dto.id.toLowerCase() === path.toLowerCase()
+  return !!(dto?.id && dto.id.toLowerCase() === path.toLowerCase()
     && (dto.id !== path || (dto.name === r.name && dto.kind !== r.pageKind)));
 }
 
@@ -97,7 +97,7 @@ export type PinnedPathRefusal = "missing" | "unreadable" | "mismatch";
 export function createPinnedPathRecovery(route: Accessor<Route>, retry: () => void) {
   const publication = createMemo(() => {
     const r = route();
-    return r.kind === "page" && r.path ? changed(pageChangeKey(r.name)) : null;
+    return r.kind === "page" && isExactFileTarget(r) ? changed(pageChangeKey(r.name)) : null;
   });
   const [refusedAt, setRefusedAt] = createSignal<string | null>(null);
   createEffect(() => {
@@ -111,7 +111,7 @@ export function createPinnedPathRecovery(route: Accessor<Route>, retry: () => vo
     },
     refuse(at: string | null, refusal: PinnedPathRefusal, r: Route, live: Owner): (() => void) | undefined {
       setRefusedAt(at);
-      if (refusal === "mismatch" || r.kind !== "page" || !r.path || !live()) return undefined;
+      if (refusal === "mismatch" || r.kind !== "page" || !isExactFileTarget(r) || !live()) return undefined;
       const owner = graphOwner(live);
       const path = r.path;
       let delay = 3000;

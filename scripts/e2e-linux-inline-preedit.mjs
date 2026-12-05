@@ -8,9 +8,14 @@ import { spawn, execFileSync } from "node:child_process";
 import { setTimeout as sleep } from "node:timers/promises";
 import { remote } from "webdriverio";
 import { ensureMainWindow } from "./lib/e2e-main-window.mjs";
+import { startPrivateIbus } from "./lib/e2e-ibus-fixture.mjs";
 
 const out = process.env.TINE_IME_OUT;
 if (!out || !process.env.IBUS_ADDRESS) throw new Error("Use the private X/DBus IME environment");
+if (process.env.TINE_E2E_START_IBUS === "1") {
+  const setupStatus = await startPrivateIbus();
+  if (setupStatus !== 0) process.exit(setupStatus);
+}
 const scenarios = [
   ["commit", "commit ", 7],
   ["escape-cancel", "cancel ", 7],

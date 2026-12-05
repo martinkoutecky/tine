@@ -3,7 +3,7 @@ import {
   createPaneRouter, installLastTabCloseHandler, installNavigationInterceptor, mainPaneRouter, makePdfRoute,
   resolvePageTarget, reusableTab, scheduleSessionSave, tabRoute, type AdoptedTab, type PaneSnapshot, type PaneRouter,
 } from "./router";
-import type { Route, PageFollower, PageTarget, PdfRoute } from "../routeTypes";
+import type { FileOrNameTarget, Route, PageFollower, PageTarget, PdfRoute } from "../routeTypes";
 import { publishPdfNavigationIntent } from "../pdfNavigation";
 import { authorizeExternalPdf, type ExternalPdfRead } from "../externalPdfSource";
 import { registerPaneFocusSetter } from "../ui";
@@ -200,7 +200,7 @@ export function activePaneRoutes(): Route[] {
   return allPaneIds().map((id) => paneRouter(id).route());
 }
 
-export function rewritePageTargetAcrossPanes(from: PageTarget, to: PageTarget) {
+export function rewritePageTargetAcrossPanes(from: FileOrNameTarget, to: FileOrNameTarget) {
   for (const router of routers.values()) router.rewritePageTarget(from, to);
 }
 

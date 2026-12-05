@@ -9,6 +9,7 @@ import { doc, setDoc } from "../document/model";
 import { flushPage, isDirty, resetStore } from "../document";
 import { bindTestHost } from "../document/host/wiring.test.support";
 import { backend } from "../backend";
+import { restoredDayDestination } from "../dayDestination";
 import { current as currentRouter, makeQueryRoute, open } from ".";
 
 // The router holds singleton tab state, so reset to a single unpinned journals
@@ -27,6 +28,19 @@ beforeEach(() => {
 });
 
 const pinActive = () => currentRouter().togglePin(currentRouter().activeId());
+
+it("follows a renamed file while retaining a saved journal day in history", () => {
+  const router = currentRouter();
+  const from = { name: "Nov 12th, 2026", pageKind: "journal", path: "journals/2026_11_12.md" } as const;
+  const to = { name: "Archive", pageKind: "page", path: "pages/Archive.md" } as const;
+  const savedDay = restoredDayDestination(from.name, from.pageKind, from.path, 20261112, false)!;
+  router.openPageTarget(savedDay, { inPlace: true });
+  router.openPageTarget(from, { inPlace: true });
+  router.rewritePageTarget(from, to);
+  expect(router.route()).toMatchObject(to);
+  router.goBack();
+  expect(router.route()).toMatchObject(savedDay);
+});
 
 it("does not close a tab after its confirmation outlives the graph binding", async () => {
   currentRouter().openInNewTab({ kind: "page", name: "Pinned", pageKind: "page" }, true);

@@ -2,7 +2,8 @@ import type { PageKind } from "./types";
 import type { FriendlyPageMatchScope, ViewKind, QueryDisplayDraft } from "./query";
 import type { DayDestination } from "./dayDestination";
 
-export interface NamedPageTarget {
+/** A written name, optionally pinned by the caller to a physical owner. */
+export interface FileOrNameTarget {
   name: string;
   pageKind: PageKind;
   path?: string;
@@ -10,15 +11,23 @@ export interface NamedPageTarget {
   proposed?: never;
 }
 
-/** A written or exact-file request, or a target opened by day with its ordinal and proposal state. */
-export type PageTarget = NamedPageTarget | DayDestination;
+/** A physical file picked or shown by path. Its journal claim does not control reopening. */
+export interface ExactFileTarget extends FileOrNameTarget {
+  path: string;
+}
+
+export type PageTarget = FileOrNameTarget | DayDestination;
+
+export function isExactFileTarget(target: PageTarget): target is ExactFileTarget {
+  return target.day === undefined && !!target.path;
+}
 
 /** A named rename can guard a file while its initiating route remains pathless. */
-export type RenameTarget = PageTarget & { expectedPath?: string };
+export type RenameTarget = FileOrNameTarget & { expectedPath?: string };
 
 /** Where a page now lives, for a view that showed `page`; null when it is not
  *  the page that moved. A rename's one answer for views of a moved page. */
-export type PageFollower = (page: PageTarget) => PageTarget | null;
+export type PageFollower = (page: FileOrNameTarget) => FileOrNameTarget | null;
 
 export type QueryPresentation = ViewKind;
 
@@ -71,7 +80,8 @@ export type Route =
   | QueryRoute
   | PdfRoute
   | InvalidRoute
-  | (PageTarget & {
+  | (DayDestination & { kind: "page"; block?: never; blockPos?: never })
+  | (FileOrNameTarget & {
     kind: "page";
     block?: string;
     /** Sibling-index path to `block`, saved in a session for an ID-less block (navigation

@@ -37,7 +37,7 @@ import { applyOwnerPageRename } from "../graphRewrite";
 import { HostClient, reviewedDiskToken, type BaselineRev, type BlockWatch, type DocumentPort, type HostCutSource } from "./client";
 import { runSequence } from "./planner";
 import { planSteps } from "./transferPlan";
-import type { DiskToken, HostPort, MailNotice, PageMail, PageOperation, PageRefusal } from "./protocol";
+import type { DiskToken, HostPort, MailNotice, PageMail, PageOperation, PageRefusal, PublishedNeed } from "./protocol";
 import { settle, UNBOUND, unpublishedAfterDrain, unsettled, type Unsettled } from "./settle";
 import { beginResultsChange, installResultsPendingGate, resetResultsEpoch } from "../../queryResultsEpoch";
 import { resetRefreshReads } from "../../refreshReads";
@@ -915,6 +915,7 @@ export async function deletePageOnDisk(name: string, kind: PageKind, path: strin
 // ------------------------------------------------------------------ transfers (§8)
 
 type TransferEdge = readonly [source: string, destination: string];
+export type TransferResult = false | { receiver: (PublishedNeed & { publishedPath: () => Promise<string | null> }) | null };
 const transferRollbacks = new WeakMap<ReadonlyMap<string, PageDto>, () => void>();
 
 /** The texts of `names` right before a multi-page edit (next to its undo snapshot). */
@@ -933,13 +934,12 @@ export function capturePages(names: Iterable<string>): Map<string, PageDto> {
  * transfer are ordinary edits; transfer endpoints run as a planned sequence of
  * host moves (freeze, drain, plan, run), the display showing the edit while the
  * host's text is held apart. A refusal stops it: completed steps stand and each
- * endpoint shows the host's latest text (its undo is dropped). `true` means the
- * host Applied every planned transfer step under its operation draft (crash-safe
- * custody); with no transfer endpoints, ordinary edits have only been marked
- * dirty. It does not mean page-published: callers needing publication use
- * `HostClient.published(needs)`. */
+ * endpoint shows the host's latest text (its undo is dropped). Success reports
+ * the last receiver the host accepted into crash-safe custody. Its publication
+ * wait is optional and bound to that host and version. With no transfer
+ * endpoints, success carries no receiver and ordinary edits are marked dirty. */
 export function persistTransfer(before: ReadonlyMap<string, PageDto>, kinds: EditKind | EditKinds,
-  edges: readonly TransferEdge[] = []): Promise<boolean> {
+  edges: readonly TransferEdge[] = []): Promise<TransferResult> {
   const seen = new Set<string>();
   const moves = edges.filter(([source, destination]) => {
     const key = JSON.stringify([source, destination]);
@@ -969,13 +969,14 @@ export function persistTransfer(before: ReadonlyMap<string, PageDto>, kinds: Edi
     return Promise.resolve(false);
   }
   for (const name of before.keys()) if (!c || !after.has(name)) markDirty(name, kinds);
-  if (!c || !endpoints.length) return Promise.resolve(true);
+  if (!c || !endpoints.length) return Promise.resolve({ receiver: null });
   const list: EditKinds = typeof kinds === "string" ? [kinds] : kinds;
   return transfer(c, endpoints, before, after as Map<string, PageDto>, moves, list);
 }
 
 async function transfer(c: HostClient, endpoints: string[], before: ReadonlyMap<string, PageDto>,
-  after: ReadonlyMap<string, PageDto>, moves: readonly TransferEdge[], kinds: EditKinds): Promise<boolean> {
+  after: ReadonlyMap<string, PageDto>, moves: readonly TransferEdge[], kinds: EditKinds): Promise<TransferResult> {
+  const session = c.session;
   for (const name of endpoints) {
     transferPages.add(name);
     speculation.set(name, before.get(name)!);
@@ -1006,7 +1007,13 @@ async function transfer(c: HostClient, endpoints: string[], before: ReadonlyMap<
     // The endpoints take input again: the storage A/B's `unfreeze` (bench only).
     benchEvent("unfreeze");
   }
-  if (outcome.ok && planned) return true;
+  if (outcome.ok && planned) {
+    const { receiver } = outcome;
+    return { receiver: receiver && {
+      ...receiver,
+      publishedPath: () => c.session === session ? c.publishedPath(receiver) : Promise.resolve(null),
+    } };
+  }
   const pages = outcome.ok ? endpoints : outcome.pages;
   pushToast(msg("document-move-incomplete", { completed: outcome.completed, pages: pages.join("”, “") }), "error");
   return false;

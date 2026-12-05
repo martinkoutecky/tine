@@ -129,14 +129,14 @@ it("L2-14: undo of a cross-page move with no page host is refused and restored",
 it("L2-14: a multi-page edit with no block moving between pages stays an ordinary edit, with or without a host", async () => {
   loadPair();
   // No transfer edge: two independent page edits are noted and saved when the host binds.
-  expect(await persistTransfer(capturePages(["Src", "Dst"]), "replace-page", [])).toBe(true);
+  expect(await persistTransfer(capturePages(["Src", "Dst"]), "replace-page", [])).toEqual({ receiver: null });
   expect(isDirty("Src")).toBe(true);
   expect(isDirty("Dst")).toBe(true);
   expect(toasts()).toEqual([]);
   // With a host the same call is the host's ordinary dirty marking.
   loadPair();
   await bindTestHost();
-  expect(await persistTransfer(capturePages(["Src", "Dst"]), "replace-page", [])).toBe(true);
+  expect(await persistTransfer(capturePages(["Src", "Dst"]), "replace-page", [])).toEqual({ receiver: null });
   expect(isDirty("Src")).toBe(true);
   expect(toasts()).toEqual([]);
 });

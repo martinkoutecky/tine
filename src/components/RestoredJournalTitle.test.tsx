@@ -9,19 +9,22 @@ import { setGraphMeta } from "../graphSession";
 import { journalTitle, localDateFromDayKey, resyncCurrentDayForTest, setJournalFormats } from "../journal";
 import { goAdjacentJournal } from "../keybindings";
 import { mockBackend } from "../mock";
-import { paneRouter, resetPaneLayoutToSingle, sameRoute } from "../navigation";
+import { open, paneRouter, resetPaneLayoutToSingle, sameRoute } from "../navigation";
 import { PaneContext } from "../paneContext";
 import type { Route } from "../routeTypes";
 import { applyParsedSession, buildPersistedSession, parsePersistedSession } from "../session";
 import { maybeEditorIn } from "../tests/editorDriver";
 import { setToasts } from "../toasts";
-import { applySidebarSession, closeSwitcher, openSwitcher, rightSidebar, setRecentPages, setShowCarryButtons, showCarryButtons } from "../ui";
+import { applySidebarSession, closeSettings, closeSwitcher, openSettings, openSwitcher, rightSidebar, setJournalConflicts, setRecentPages, setShowCarryButtons, showCarryButtons } from "../ui";
 import { SurfaceContext } from "./Block";
 import { PageView } from "./Page";
 import { RightSidebar } from "./RightSidebar";
 import { CalendarJump } from "./CalendarJump";
 import { QuickSwitcher } from "./QuickSwitcher";
 import { Sidebar } from "./Sidebar";
+import { Settings } from "./Settings";
+import { PageConflictResolution } from "./ConflictResolution";
+import { ContextMenu } from "./ContextMenu";
 
 afterEach(() => {
   applySidebarSession({ right: false, items: [] });
@@ -267,6 +270,161 @@ describe("reopen_by_stored_path", () => {
       } finally { dispose(); }
     });
   }
+});
+
+describe("reselect_exact_pick", () => {
+  const day = 20261112;
+  const keeper = "journals/2026_11_12.md";
+  const path = "pages/2026-11-12.md";
+  const elsewhere = { kind: "page", name: "Elsewhere", pageKind: "page" } as const;
+  const authoredId = "23456789-1234-4234-8234-123456789abc";
+  const reopenCases = [
+    { source: "Settings", reopen: "tab" },
+    { source: "conflicts", reopen: "tab" },
+    { source: "route", reopen: "tab" },
+    { source: "Recent", reopen: "tab" },
+    { source: "Quick Switcher", reopen: "tab" },
+    { source: "conflicts", reopen: "sidebar" },
+    { source: "zoom", reopen: "position" },
+    { source: "zoom", reopen: "authored ID" },
+    { source: "Settings", reopen: "missing" },
+  ];
+
+  it.each(reopenCases)("keeps a file picked from $source after restart ($reopen)", async ({ source, reopen }) => {
+    const zoom = source === "zoom";
+    const graph = mockBackend({ files: {
+      [keeper]: "- Sibling body\n",
+      [path]: "- Picked body\n" + (reopen === "authored ID" ? `  id:: ${authoredId}\n` : ""),
+    } });
+    const loaded = await graph.loadGraph("");
+    if (loaded.kind !== "loaded") throw new Error("Expected a loaded graph");
+    applyConfigDerivedState(loaded.meta, null);
+    const picked = await graph.getPageByPath(path);
+    if (!picked) throw new Error("Expected the duplicate file");
+    const name = picked.name;
+    expect(await graph.journalDay(day)).toMatchObject({ page: { id: keeper, name } });
+
+    vi.spyOn(backend(), "getPage").mockImplementation(graph.getPage);
+    const exact = vi.spyOn(backend(), "getPageByPath").mockImplementation(graph.getPageByPath);
+    const select = vi.spyOn(backend(), "journalDay").mockImplementation(graph.journalDay);
+    vi.spyOn(backend(), "onPageMail").mockImplementation(callback => {
+      hostMail = callback;
+      return Promise.resolve(() => {});
+    });
+    vi.spyOn(backend(), "pageWindowReloaded").mockImplementation(graph.pageWindowReloaded);
+    vi.spyOn(backend(), "pageOpen").mockImplementation(graph.pageOpen);
+    vi.spyOn(backend(), "pageClose").mockImplementation(graph.pageClose);
+    vi.spyOn(backend(), "pageSaveNow").mockImplementation(graph.pageSaveNow);
+    vi.spyOn(backend(), "pageWait").mockImplementation(graph.pageWait);
+    vi.spyOn(backend(), "pageSubmit").mockImplementation(graph.pageSubmit);
+    await bindHost();
+    if (!hostMail) throw new Error("Expected a bound page host");
+    const unsubscribe = await graph.onPageMail(hostMail);
+
+    const inventory = [{ title: name, day, files: [
+      { name: keeper.split("/")[1], path: keeper, preview: "Sibling body", canonical: true },
+      { name: path.split("/")[1], path, preview: "Picked body", canonical: false },
+    ] }];
+    vi.spyOn(backend(), "listJournalConflicts").mockResolvedValue(inventory);
+    vi.spyOn(backend(), "duplicateJournalDiff").mockResolvedValue(null);
+    vi.spyOn(backend(), "listBackups").mockResolvedValue([]);
+    vi.spyOn(backend(), "getBackupKeep").mockResolvedValue(12);
+    const pick = { kind: "page", name, pageKind: "journal", path } as const;
+    const main = savedPane("main", elsewhere);
+    const backgroundDay = { ...pick, day, proposed: false };
+    const tabs = zoom ? main.tabs : [...main.tabs, { history: [backgroundDay], pos: 0, pinned: false }];
+    restore({ layout: { ...main, tabs }, recentPages: [{ name, kind: "journal", path }] });
+    const router = paneRouter("main");
+    const root = document.body.appendChild(document.createElement("div"));
+    const mount = () => render(() => <>
+      <Sidebar /><QuickSwitcher /><Settings />
+      <aside><PageConflictResolution conflict={{
+        id: `journal:${keeper}`, source: "duplicate-journal", page_name: name, page_path: keeper,
+        kind: "journal", sides: [{ role: "mine", label: keeper, path: keeper }, { role: "theirs", label: path, path }],
+      }} /></aside>
+      <main><PageView /></main><RightSidebar /><ContextMenu />
+    </>, root);
+    let dispose = mount();
+    const body = () => root.querySelector(reopen === "sidebar" ? ".rs-item-body" : "main");
+    const assertPicked = (scope = body) => vi.waitFor(() => {
+      expect(scope()?.textContent).toContain("Picked body");
+      expect(scope()?.textContent).not.toContain("Sibling body");
+    });
+    try {
+      if (source === "Settings" || source === "conflicts") {
+        if (source === "Settings") openSettings("backups");
+        const scope = source === "Settings" ? ".settings-modal" : "aside";
+        const button = await vi.waitFor(() => {
+          const found = [...root.querySelectorAll<HTMLButtonElement>(`${scope} [data-journal-conflict="${path}"] button`)]
+            .find(el => el.textContent?.trim() === "Open");
+          expect(found).toBeDefined();
+          return found!;
+        });
+        button.click();
+      } else if (source === "Recent" || source === "Quick Switcher") {
+        reopenRecent(root, source, name);
+      } else {
+        router.openPageTarget(pick);
+      }
+
+      if (!zoom) {
+        expect(router.tabs()).toHaveLength(2);
+        expect(router.activeId()).toBe(router.tabs()[1].id);
+      }
+      if (zoom) {
+        await assertPicked();
+        const block = root.querySelector<HTMLElement>("main .ls-block[data-block-id]")!;
+        open(block.dataset.blockId!);
+        await assertPicked(() => root.querySelector("main .zoomed-block"));
+      }
+      if (reopen === "sidebar") {
+        await assertPicked(() => root.querySelector("main"));
+        root.querySelector<HTMLButtonElement>("main [data-page-actions-trigger]")!.click();
+        document.querySelector<HTMLButtonElement>('[data-page-action-id="open-sidebar"]')!.click();
+        await assertPicked();
+        router.openPageTarget(elsewhere, { inPlace: true });
+      }
+
+      const saved = buildPersistedSession();
+      dispose();
+      resetStore();
+      restore(saved);
+      await bindHost();
+      exact.mockClear();
+      select.mockClear();
+      if (reopen === "missing") {
+        const remaining = mockBackend({ files: { [keeper]: "- Sibling body\n" } });
+        const reopened = await remaining.loadGraph("");
+        if (reopened.kind !== "loaded") throw new Error("Expected the graph with the remaining journal");
+        applyConfigDerivedState(reopened.meta, null);
+        exact.mockImplementation(remaining.getPageByPath);
+        select.mockImplementation(remaining.journalDay);
+      }
+      dispose = mount();
+      if (reopen === "missing") {
+        await vi.waitFor(() => expect(root.querySelector("main .page-load-error")?.textContent ?? "").toContain("no longer available at that path"));
+        expect(body()?.textContent).not.toContain("Sibling body");
+      } else {
+        await assertPicked();
+        if (zoom) expect(root.querySelector("main .zoomed-block")?.textContent).toContain("Picked body");
+        const trailing = body()?.querySelector<HTMLButtonElement>(".page-trailing-block-target");
+        expect(trailing).toBeTruthy();
+        trailing!.click();
+        const editor = await vi.waitFor(() => {
+          const visible = maybeEditorIn(body()!);
+          expect(visible).toBeTruthy();
+          return visible!;
+        });
+        editor.input("Saved in the picked file");
+        editor.element.blur();
+        expect(await flushPage(name)).toBe(true);
+        expect(JSON.stringify((await graph.getPageByPath(path))?.blocks)).toContain("Saved in the picked file");
+        expect((await graph.getPageByPath(keeper))?.blocks[0].raw).toBe("Sibling body");
+      }
+      expect(exact.mock.calls.some(([requested]) => requested === path)).toBe(true);
+      expect(select).not.toHaveBeenCalled();
+    } finally { dispose(); unsubscribe(); closeSettings(); setJournalConflicts([]); }
+  });
 });
 
 const fixtures = [

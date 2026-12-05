@@ -83,7 +83,7 @@ it("still busy: work arriving across every round is refused as busy, as before",
   let typed = 0;
   vi.spyOn(backend(), "pageWait").mockImplementation(async (_session, needs) => {
     setRaw("Busy-block", `typed ${typed++}`, { timetracking: false });
-    return needs.map(({ key, version }) => ({ key, version, rev: null }));
+    return needs.map(({ key, version }) => ({ key, path: key, version, rev: null }));
   });
   expect(await flushAllUnsettled(false)).toEqual({ kind: "busy" });
 });
@@ -103,6 +103,6 @@ it("no client and no edits: settled, as before", async () => {
 it("every need published: settled, as before", async () => {
   await bindTestHost();
   vi.spyOn(backend(), "pageOwed").mockResolvedValueOnce([{ key: KEY, version: 2 }]).mockResolvedValue([]);
-  vi.spyOn(backend(), "pageWait").mockResolvedValue([{ key: KEY, version: 2, rev: null }]);
+  vi.spyOn(backend(), "pageWait").mockResolvedValue([{ key: KEY, path: KEY, version: 2, rev: null }]);
   expect(await flushAllUnsettled(false)).toBeNull();
 });

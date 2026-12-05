@@ -9,4 +9,6 @@ it("the Guide explains how to reopen a day from the sidebar or Recent", () => {
   const guide = readFileSync("crates/tine-guide/src/templates/journals-tasks-scheduling.md", "utf8");
   expect(guide).toContain("**Open as page** in the sidebar card's menu");
   expect(guide).toContain("appears in **Recent** and the **Quick Switcher**, even if you leave it blank");
+  expect(guide).toContain("Reopening that date follows its current journal file");
+  expect(guide).toContain("Tine remembers that file when you reopen it");
 });

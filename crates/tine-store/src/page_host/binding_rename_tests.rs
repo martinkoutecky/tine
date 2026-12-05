@@ -672,10 +672,10 @@ fn a_refused_wait_names_the_current_file_of_a_respelled_key() {
     live.host.stop();
 }
 
-/// tine#1041: a fresh entry's key is opaque. Made at `pages/a.md` and moved to
-/// `pages/b.md`, a refusal for it names `pages/b.md`.
+/// A fresh entry's key is opaque. Made at `pages/a.md` and moved to
+/// `pages/b.md`, both publication and refusal name `pages/b.md`.
 #[test]
-fn a_refused_wait_names_the_current_file_of_a_fresh_entry_that_moved() {
+fn a_wait_names_the_current_file_of_a_fresh_entry_that_moved() {
     let live = Live::new(&[("pages/a.md", "- old\n")]);
     if folds_case(&live.root) {
         live.host.stop();
@@ -692,27 +692,47 @@ fn a_refused_wait_names_the_current_file_of_a_fresh_entry_that_moved() {
     test_spelling(&live, &new, "pages/a.md", "pages/b.md");
     let (again, page) = live.open("pages/b.md");
     assert_eq!(again, new);
-    live.faults(super::super::io::Phase::PageTemp, 10_000);
-    let id = live.id();
-    let edit = live.dto("pages/b.md", "- typed\n");
-    (live.host)
-        .submit(
-            live.host.session(),
-            id,
-            &new,
-            &edit,
-            page.version,
-            None,
-            &[EditKind::SaveBlock],
-        )
-        .unwrap();
-    let version = live.answer(&new, id).answer.unwrap().version;
-    assert_eq!(
+    let submit = |text, version| {
+        let id = live.id();
+        let edit = live.dto("pages/b.md", text);
+        live.host
+            .submit(
+                live.host.session(),
+                id,
+                &new,
+                &edit,
+                version,
+                None,
+                &[EditKind::SaveBlock],
+            )
+            .unwrap();
+        live.answer(&new, id).answer.unwrap().version
+    };
+    let wait = |version| {
         live.host.wait_published(
             live.host.session(),
             &[(new.clone(), version, None)],
-            std::time::Duration::from_secs(20)
+            std::time::Duration::from_secs(20),
+        )
+    };
+    let saved = submit("- saved\n", page.version);
+    assert_eq!(
+        wait(saved),
+        (
+            PageOperation::Applied,
+            vec![PublishedRevision {
+                key: new.clone(),
+                path: "pages/b.md".into(),
+                version: saved,
+                rev: Some(FileRev::from_bytes(b"- saved\n")),
+            }],
+            vec![],
         ),
+    );
+    live.faults(super::super::io::Phase::PageTemp, 10_000);
+    let version = submit("- typed\n", saved);
+    assert_eq!(
+        wait(version),
         (
             PageOperation::Refused,
             vec![],

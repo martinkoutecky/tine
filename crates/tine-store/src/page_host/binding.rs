@@ -339,8 +339,10 @@ pub enum PageOperation {
 /// The newest indexed own publication of a requested page, witnessed by the host.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct PublishedRevision {
-    /// Graph-relative page key.
+    /// Opaque page-host key.
     pub(crate) key: String,
+    /// The key's current graph-relative path at the publication check.
+    pub(crate) path: String,
     /// The host version actually published, possibly newer than the wait's need.
     pub(crate) version: u64,
     /// Revision of the published bytes; None for a published deletion.

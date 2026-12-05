@@ -25,6 +25,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 
 ### Fixed
 - Go to date, adjacent journal shortcuts, and duplicate-day conflict headings open the selected date's file even when several dates share a title. Recent and Quick Switcher remember dates opened by day across restarts, even if they had no file when you visited. Use the sidebar card's Open as page action to continue editing the day in the main pane (internal UI-JOURNAL-SHARED-TITLE, UI-JOURNAL-RECENT-DAY, UI-JOURNAL-SIDEBAR-DAY-TARGET).
+- A journal file picked from a duplicate-day list, or opened at a specific block, reopens at that same file after a restart (internal UI-JOURNAL-EXACT-FILE).
+- Moving a journal's notes through its title opens the receiving page after the move saves (internal UI-JOURNAL-MOVE-RECEIVER).
 - Today and daily templates use the selected day's file when journal title and filename formats overlap (internal UI-JOURNAL-SELECTED-DAY).
 - After **Create page** in the Quick Switcher saves a file, the switcher opens that file.
 - Confirming Delete on a page or journal with no file keeps a file created for that name while the dialog was open (internal UI-PAGE-IDENTITY-EMPTY-DELETE-CONFIRMATION).

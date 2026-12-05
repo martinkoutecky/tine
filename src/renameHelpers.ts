@@ -24,6 +24,8 @@ export type AppliedEdits = { undo: () => Promise<boolean>; release: () => void }
  *  back: `unsaved`; the put-back's own save failed too: `unrestored`). */
 export type EditsRefused = { refused: "changed" | "unsaved" | "unrestored"; page: string };
 
+export type MovedDayNotes = { moved: string; kind: PageKind; path: string };
+
 const same = (a: string | null, b: string) => (a ?? "").trim() === b.trim();
 
 /** Make `edits` through the ordinary page-property write and save
@@ -119,10 +121,11 @@ async function admit(owner: Owner, name: string, kind: PageKind, at: string | nu
  *  two-page operation. If the move does not happen the helper edit is put
  *  back. `"again"`: the file the name now names is not the one the user
  *  confirmed (`offer.into`), so nothing moved and the rename is asked again.
- *  Null: cancelled, refused (said) or not done (said by the move). Cost: one
+ *  Success names the file that received the notes once its move publishes.
+ *  Null: cancelled, refused, or no published receiver to open. Cost: one
  *  dialog, up to two page reads, one name resolution, the alias edit's save,
- *  and one two-page operation. */
-export async function moveDayNotes(day: string, offer: DayMoveOffer): Promise<{ moved: string; kind: PageKind } | "again" | null> {
+ *  and one two-page operation with a publication wait for its receiver. */
+export async function moveDayNotes(day: string, offer: DayMoveOffer): Promise<MovedDayNotes | "again" | null> {
   const owner = bindingOwner();
   if (!(await admit(owner, day, "journal", offer.day.path)) || !owner()) return null;
   if (!dayMovePlan(day).blocks.length) {
@@ -148,6 +151,7 @@ export async function moveDayNotes(day: string, offer: DayMoveOffer): Promise<{ 
   };
   const kind: PageKind = offer.journal ? "journal" : "page";
   const name = offer.name;
+  let receipt;
   try {
     if (!(await admit(owner, name, kind, offer.into?.path ?? null, offer.path)) || !owner()) { await putBack(); return null; }
     // The receiving file must be the one confirmed: a file, which one, or none
@@ -162,7 +166,8 @@ export async function moveDayNotes(day: string, offer: DayMoveOffer): Promise<{ 
       return null;
     }
     const moved = moveDayBlocks(day, name, `Moved to [[${name}]]`, header, offer.release ?? undefined);
-    if (!moved.moved || !(await moved.persisted)) {
+    receipt = moved.moved ? await moved.persisted : false;
+    if (!receipt) {
       await putBack();
       if (!moved.moved && owner()) pushToast(msg("rename-day-not-moved", { day }), "error");
       return null;
@@ -173,8 +178,10 @@ export async function moveDayNotes(day: string, offer: DayMoveOffer): Promise<{ 
   } finally {
     applied?.release(); // the day stays loaded through the move and its put-back
   }
-  if (owner()) pushToast(msg("rename-day-moved", { day, name }), "success");
-  return { moved: name, kind };
+  if (!owner()) return null;
+  pushToast(msg("rename-day-moved", { day, name }), "success");
+  const path = await receipt.receiver?.publishedPath();
+  return path && owner() ? { moved: name, kind, path } : null;
 }
 
 /** The contested-name helper (D-20261019-M2(6), D-20261115-HELP): the dialog

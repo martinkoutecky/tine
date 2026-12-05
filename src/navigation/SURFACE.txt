@@ -40,7 +40,6 @@ open
 openPdf
 openPdfNotes
 openRouteInOtherPane
-pageTargetFromFeedPage
 pageTargetFromRoute
 pageTargetMatchesLoaded
 paneRouter

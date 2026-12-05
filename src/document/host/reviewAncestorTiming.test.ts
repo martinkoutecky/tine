@@ -49,7 +49,7 @@ it.each(["pending", "later-conflict", "conflicted-answer"])("a wait started for 
   const first = client.published([{ key, version: 4 }]);
   await save(ctx, 5, "draft-r5", { conflict: mode === "conflicted-answer" });
   if (mode === "later-conflict") cliConflict(ctx, 5);
-  finish([{ key, version: 4, rev: "saved-r4" }]);
+  finish([{ key, path: key, version: 4, rev: "saved-r4" }]);
   expect(await first).toBe(true);
   expect(doc.publishedRevs).toEqual([["P", "saved-r4"]]);
   client.retire();
@@ -92,7 +92,7 @@ it("a late older publication wait never moves the ancestor back behind a newer p
   const finish = heldWait(ctx);
   const older = client.published([{ key, version: 4 }]);
   await save(ctx, 5, "r5", { disk: "r5" });
-  finish([{ key, version: 4, rev: "r4" }]);
+  finish([{ key, path: key, version: 4, rev: "r4" }]);
   expect(await older).toBe(true);
   expect(doc.publishedRevs).toEqual([["P", "r5"]]);
   client.retire();
@@ -167,7 +167,7 @@ it("a wait started after a newer acknowledgment still proves the older save it a
   const finish = heldWait(ctx);
   const late = client.published([{ key, version: 4 }]);
   cliConflict(ctx, 5);
-  finish([{ key, version: 4, rev: "r4" }]);
+  finish([{ key, path: key, version: 4, rev: "r4" }]);
   expect(await late).toBe(true);
   expect(doc.publishedRevs).toEqual([["P", "r4"]]);
   client.retire();
@@ -182,7 +182,7 @@ it("acknowledgments while saves fail cost constant work each; a proof settles th
   const shift = vi.spyOn(PendingBases.prototype as unknown as { shift: () => unknown }, "shift");
   for (let version = 4; version < 204; version++) await save(ctx, version, `r${version}`, { disk: "r3" });
   expect(shift).toHaveBeenCalledTimes(0);
-  host.onWait = () => [{ key, version: 203, rev: "r203" }];
+  host.onWait = () => [{ key, path: key, version: 203, rev: "r203" }];
   expect(await client.published([{ key, version: 203 }])).toBe(true);
   expect(shift).toHaveBeenCalledTimes(200);
   expect(doc.publishedRevs).toEqual([["P", "r203"]]);

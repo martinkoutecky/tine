@@ -205,6 +205,8 @@ describe("Journals feed generation lifecycle", () => {
     vi.spyOn(backend(), "journalDay").mockImplementation(async day => ({
       page: byDay.get(day) ?? null, journal: { day, proposed: false, unreadable: null },
     }));
+    vi.spyOn(backend(), "getPageByPath").mockImplementation(async path =>
+      [...byDay.values()].find(page => page.id === path) ?? null);
     vi.spyOn(backend(), "journalContentDays").mockResolvedValue([20261103, 20261109]);
     const mounted = mount(() => <><CalendarJump /><PageView /></>);
     try {
@@ -230,7 +232,9 @@ describe("Journals feed generation lifecycle", () => {
         return link;
       });
       crumb.click();
-      expect(currentRouter().route()).toMatchObject({ day: 20261103, path: earlier.id });
+      expect(currentRouter().route()).toEqual({
+        kind: "page", name: earlier.name, pageKind: "journal", path: earlier.id,
+      });
       await openJournalDay(20261109);
       goAdjacentJournal(-1);
       await vi.waitFor(() => expect(currentRouter().route()).toMatchObject({ day: 20261108, path: yesterday.id }));

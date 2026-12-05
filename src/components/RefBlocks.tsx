@@ -16,7 +16,7 @@ import { BlockRenderBoundary } from "./BlockRenderBoundary";
 import { blockWritable, formatForPage, node as docNode, resolveBlockRef, setCollapsed } from "../document";
 import { loadSourcePage } from "../sourcePage";
 import { graphOwner } from "../owned";
-import { linkAuxClick, linkMouseDown, open, whereOf, type OpenTarget } from "../navigation";
+import { linkAuxClick, linkMouseDown, open, whereOf } from "../navigation";
 import { PagePropertyValue } from "./PagePropertyValue";
 import { PropertyKey, visiblePageProperties } from "../render/PropertyKey";
 import { PropertyRows } from "../render/PropertyRows";
@@ -210,9 +210,10 @@ function RefBlock(props: {
   // pane opens it by name (no path); here and the sidebar keep the path.
   const openRefRoute = (where: "background" | "pane"): void => {
     const t = refTarget();
-    open({ name: t.page, pageKind: t.pageKind, ...(props.block.page_preamble ? {} : { block: t.uuid }) }, where);
+    if (props.block.page_preamble) open({ name: t.page, pageKind: t.pageKind }, where);
+    else open({ name: t.page, pageKind: t.pageKind, block: t.uuid, ...(t.pageKind === "journal" ? { path: t.path } : {}) }, where);
   };
-  const pageTarget = (): OpenTarget => {
+  const pageTarget = () => {
     const t = refTarget();
     return { name: t.page, pageKind: t.pageKind, path: t.path };
   };

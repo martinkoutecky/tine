@@ -8,11 +8,11 @@ import { reportUiFailure } from "../uiFailure";
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount, untrack, useContext, type JSX } from "solid-js";
 import { admitRead, mainPages, pageByName, loadFeed, appendFeed, toLoadablePage, loadRoutedPage, setFeedExtender, formatForBlock, pageAliasNames, readPageProperties, readPageProperty, setPageProperty, appendToTodayJournal, ensureEmptyBlock, insertEmptyChildBlock, promotePagePreamble, beginPageHeaderEdit, pageHeaderProperties, isBlockMoving, isDirty, isSaving, installPageIdentityNavigation, rekeyPageIdentityByPath, followPageIdentity, type FeedPage, node as docNode, feedNames, isLoaded, loadedPage, pinPageWhileDrafting, journalFeedTarget } from "../document";
 import {
-  resolveRouteBlock, sameRoute, pageTargetFromFeedPage, pageTargetFromRoute, pageTargetMatchesLoaded,
+  resolveRouteBlock, sameRoute, pageTargetFromRoute, pageTargetMatchesLoaded,
   type PaneRouter, rewritePageTargetAcrossPanes, current as currentRouter, linkAuxClick, linkMouseDown, open,
   whereOf,
 } from "../navigation";
-import type { PageTarget } from "../routeTypes";
+import { isExactFileTarget, type FileOrNameTarget } from "../routeTypes";
 import { PaneContext } from "../paneContext";
 import { isFavorite, toggleFavorite, openPageContextMenu, carryDays, showCarryButtons, contextMenu, renamePageInNavigation, followPagesInNavigation, adoptResolvedPageName } from "../ui";
 import { openShareDialog } from "../shareState";
@@ -36,7 +36,7 @@ import { pushToast } from "../toasts";
 import { focusPageTrailing } from "./pageTrailing";
 import { ensureJournalTemplateForDay, renameOrMergePage, renameOutcomeMessage, switchGraph } from "../graph";
 import { readJournalTarget } from "../journalsNavigation";
-import { reselectDay } from "../dayDestination";
+import { loadedDayDestination, reselectDay } from "../dayDestination";
 import { Block, OutlineScopeContext } from "./Block";
 import { TaggedPages } from "./TaggedPages";
 import { AliasGroupHeader } from "./AliasGroup";
@@ -94,7 +94,7 @@ installPageIdentityNavigation((from, to) => {
  *  home and favorites; the backend computes and writes them (FAV-RETITLE, one
  *  answerer). A route load adopting a spelling of the same page identity is
  *  browsing and never rewrites the favorites config (D11). */
-function followChangedIdentity(from: PageTarget, to: PageTarget): void {
+function followChangedIdentity(from: FileOrNameTarget, to: FileOrNameTarget): void {
   if (to.path && from.pageKind === "page" && pageIdentityKey(from.name) !== pageIdentityKey(to.name))
     void followPageIdentity(to.path, from.name);
 }
@@ -545,7 +545,7 @@ export function PageView(): JSX.Element {
                 cancelRetry = whenPageReplaceable(refusal.page, retryKey, () => { if (owned()) setLoadRetry(v => v + 1); });
                 throw new Error(pageLoadRefusalMessage(refusal));
               }
-              if (r[reselectDay]) router.replaceActiveRoute({ kind: "page", ...target, block: r.block, blockPos: r.blockPos }, true);
+              if (r[reselectDay]) router.replaceActiveRoute({ kind: "page", ...target }, true);
             });
             if (result.kind === "stale") return;
           }
@@ -559,15 +559,16 @@ export function PageView(): JSX.Element {
             return;
           }
           // A path-pinned route can reach a duplicate-day stray (#21).
+          const pinned = isExactFileTarget(r) ? r : undefined;
           let readSource: PageReadSource | null = null;
-          const result = await admitRead(routeOwner, () => r.path
-            ? backend().getPageByPath(r.path, source => { readSource = source; }).catch((error: unknown) => { pathRefusal = "unreadable"; throw error; })
+          const result = await admitRead(routeOwner, () => pinned
+            ? backend().getPageByPath(pinned.path, source => { readSource = source; }).catch((error: unknown) => { pathRefusal = "unreadable"; throw error; })
             : backend().getPage(r.name, r.pageKind), dto => [r.name, ...(dto ? [dto.name] : [])], dto => {
             // A saved path can use another case spelling on a case-insensitive
             // volume, and a route can guess the wrong kind (GH #863: whether a file
             // is a journal day is the store's answer for its path). Adopt the file's
             // spelling and kind in tabs, Recent, and the route before loading it.
-            if (r.path && dto?.id && routeAdoptsRead(r, dto)) {
+            if (pinned && dto?.id && routeAdoptsRead(pinned, dto)) {
               const from = { name: r.name, pageKind: r.pageKind, path: r.path };
               const to = { name: dto.name, pageKind: dto.kind, path: dto.id };
               renamePageInNavigation(from, to);
@@ -588,7 +589,7 @@ export function PageView(): JSX.Element {
               rewritePageTargetAcrossPanes(from, to);
               return;
             }
-            if (r.path && refusedPageOpen("route", r, dto, readSource)) {
+            if (pinned && refusedPageOpen("route", pinned, dto, readSource)) {
               pathRefusal = dto ? "mismatch" : "missing";
               throw new Error("The selected physical page is no longer available at that path.");
             }
@@ -938,10 +939,10 @@ function ZoomedView(props: { id: string }): JSX.Element {
   const pageName = () => docNode(props.id)?.page ?? "";
   // GH #845: zooming into a comment (a link, a search result) shows a hidden margin.
   createEffect(() => revealCommentMarginFor(props.id));
-  const pageKind = () => loadedPage(pageName())?.kind ?? "page";
   const pageTarget = () => {
-    const owner = pageByName(pageName());
-    return owner ? pageTargetFromFeedPage(owner) : { name: pageName(), pageKind: pageKind() };
+    const name = pageName();
+    const page = pageByName(name);
+    return { name, pageKind: page?.kind ?? "page", path: page?.id };
   };
   const crumb = (id: string) => visibleBody(docNode(id).raw, formatForBlock(id))[0] || "…";
   const editSurface = () => paneSurface(pane.paneId);
@@ -1012,7 +1013,13 @@ function PageSection(props: { page: FeedPage; routed: boolean; children?: JSX.El
   let renameSubmitted = false;
   let renameCancelled = false;
   let pageActionsTrigger: HTMLButtonElement | undefined;
-  const pageTarget = () => pageTargetFromFeedPage(props.page);
+  const pageTarget = () => {
+    const page = props.page;
+    const route = router.route();
+    const day = !props.routed || (route.kind === "page" && route.day !== undefined)
+      ? loadedDayDestination(page) : undefined;
+    return day ?? { name: page.name, pageKind: page.kind, path: page.id };
+  };
   const pageActionsOpen = () => {
     const menu = contextMenu();
     return menu?.kind === "page"
@@ -1086,7 +1093,7 @@ function PageSection(props: { page: FeedPage; routed: boolean; children?: JSX.El
     if (renameSubmitted || renameCancelled || renameInFlight) return;
     const next = newName().trim();
     const from = props.page.name;
-    const target = pageTarget();
+    const target = { name: from, pageKind: props.page.kind, path: props.page.id };
     const route = router.route();
     const binding = captureBinding();
     const root = graphMeta()?.root;
@@ -1118,7 +1125,7 @@ function PageSection(props: { page: FeedPage; routed: boolean; children?: JSX.El
       });
       if (outcome === "cancelled") return;
       if (typeof outcome === "object" && "moved" in outcome) {
-        if (stillOnRenameTab()) open({ name: outcome.moved, pageKind: outcome.kind }, "here", { router });
+        if (stillOnRenameTab()) open({ name: outcome.moved, pageKind: outcome.kind, path: outcome.path }, "here", { router });
         return;
       }
       const message = renameOutcomeMessage(outcome, from, next);
@@ -1139,9 +1146,9 @@ function PageSection(props: { page: FeedPage; routed: boolean; children?: JSX.El
   const isTodayJournal = () => props.page.kind === "journal"
     && props.page.day === currentDayKey();
   return (
-    <div class="page-section" data-page-name={pageTarget().name} ref={el => bindOutlineSelection(el, owner, props.routed)}>
+    <div class="page-section" data-page-name={props.page.name} ref={el => bindOutlineSelection(el, owner, props.routed)}>
       <Show when={props.page.kind === "page"}>
-        <NamespaceCrumb name={pageTarget().name} />
+        <NamespaceCrumb name={props.page.name} />
       </Show>
       <div class="page-title-row" classList={{ "journal-today": isTodayJournal() }}>
         <div class="page-title-main">
