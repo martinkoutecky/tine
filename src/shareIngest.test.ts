@@ -21,7 +21,8 @@ import { graphMeta, setGraphMeta } from "./graphSession";
 import { setToasts, toasts } from "./toasts";
 import { journalTitle, appNow, localDateFromDayKey, localDayKey } from "./journal";
 import { initParser } from "./render/parse";
-import { ingestShares, CAPTURED_TOAST, resetShareIngestForTests } from "./shareIngest";
+import { ingestShares, CAPTURED_TOAST } from "./shareIngest";
+import { appendToDay, resetShareAppendsForTests } from "./document/edits/share";
 import type { NativeShareInbox, ShareInboxItem } from "./nativeTineLinks";
 import type { PageDto, PageRead } from "./types";
 import { current as currentRouter } from "./navigation";
@@ -86,7 +87,7 @@ async function bindHost() {
 }
 /** The process restarts: a fresh store reads the journal from disk. */
 async function restart(root = graphMeta()!.root) {
-  resetShareIngestForTests();
+  resetShareAppendsForTests();
   resetStore();
   bindStore();
   bindGraph(root);
@@ -94,7 +95,7 @@ async function restart(root = graphMeta()!.root) {
 }
 
 beforeEach(async () => {
-  resetShareIngestForTests();
+  resetShareAppendsForTests();
   bindStore();
   files = new Map(); revs = new Map(); saves = 0; imports = [];
   commitFails = false; saveFails = false;
@@ -144,6 +145,8 @@ it.each(["unavailable", "unreadable", "rejected"] as const)("day_at_retry after 
     vi.setSystemTime(new Date(2026, 10, 9, 23, 59));
     const original = day();
     const ordinal = localDayKey();
+    const template = { quick_capture_template_text: "{date}: {text}" };
+    setGraphMeta({ ...graphMeta()!, ...template });
     const read = vi.mocked(backend().journalDay);
     if (failure === "rejected") read.mockRejectedValueOnce(new Error("first read failed"));
     else read.mockResolvedValueOnce({
@@ -154,15 +157,15 @@ it.each(["unavailable", "unreadable", "rejected"] as const)("day_at_retry after 
     share("overnight", "keep this on the first day");
     await ingestShares();
     expect(saves).toBe(0);
-    const frozen = inbox.get("overnight")?.prepared;
+    expect(backend().journalDay).toHaveBeenCalledExactlyOnceWith(ordinal);
     vi.setSystemTime(new Date(2026, 10, 10, 0, 1));
     writeFile(day(), ["next day"]);
     await restart();
+    setGraphMeta({ ...graphMeta()!, ...template });
     await ingestShares();
     expect(journal()).toEqual(["next day"]);
-    expect(shared("keep this on the first day", journal(original))).toHaveLength(1);
-    expect(frozen).toMatchObject({ ordinal, day: original });
-    expect(frozen?.destination).toBeUndefined();
+    expect(journal(original)).toEqual([`${original}: keep this on the first day`]);
+    expect(vi.mocked(backend().journalDay).mock.calls).toEqual([[ordinal], [ordinal]]);
     expect(inbox.size).toBe(0);
   } finally { vi.useRealTimers(); }
 });
@@ -534,6 +537,120 @@ it("files are imported into the recorded graph once, and a retry reuses them", a
   expect(imports).toEqual([expect.stringMatching(/^\/g:/)]);
   expect(journal().filter((raw) => raw.includes("p.png"))).toHaveLength(1);
   expect(inbox.size).toBe(0);
+});
+
+function shareIntoPhysicalJournal(ordinal: number, now: Date, files: Map<string, PageDto>, claim: () => PageRead) {
+  const inboxApi = backend().tineLinks!.inbox!;
+  const select = vi.mocked(backend().journalDay).mockImplementation(async () => {
+    const page = claim();
+    return { page, journal: { day: ordinal, proposed: page.proposed ?? false, unreadable: null } };
+  });
+  return {
+    async bind() {
+      installDiskHost(await bindTestHost(), {
+        read: path => files.get(path) ?? null,
+        write: (path, page) => {
+          files.set(path, { ...page, rev: "saved" });
+          return "saved";
+        },
+      });
+    },
+    async append() {
+      const { items: [item] } = await inboxApi.list();
+      return appendToDay(ordinal, item, now, inboxApi, () => true);
+    },
+    expectCalls(opens: number, submissions: number) {
+      expect(select).toHaveBeenCalledExactlyOnceWith(ordinal);
+      expect(backend().pageOpen).toHaveBeenCalledTimes(opens);
+      expect(backend().pageSubmit).toHaveBeenCalledTimes(submissions);
+    },
+    clearCalls() {
+      select.mockClear();
+      vi.mocked(backend().pageOpen).mockClear();
+      vi.mocked(backend().pageSubmit).mockClear();
+    },
+  };
+}
+
+it.each([
+  { path: "pages/archive/2026-11-09.md", format: "md", link: (name: string) => `![](../../assets/${name})` },
+  { path: "journals/2026_11_09.org", format: "org", link: (name: string) => `[[../assets/${name}]]` },
+] as const)("the day owner keeps the attachment usable in $path through replay", async ({ path, format, link }) => {
+  const now = new Date(2026, 10, 9, 12);
+  const ordinal = localDayKey(now);
+  const name = journalTitle(now);
+  writeFile(name, ["earlier note"]);
+  const original: PageRead = { ...dto(name)!, id: path, day: ordinal, format };
+  const alternate = { ...original, id: "journals/2026_11_09.md", format: "md" as const, rev: "alternate" };
+  const physical = new Map<string, PageDto>([[original.id, original]]);
+  let selected = original;
+  const journal = shareIntoPhysicalJournal(ordinal, now, physical, () => selected);
+  await journal.bind();
+  share("media", "", { text: null, resources: [{ path: "/inbox/media/p.png", name: "p.png", type: "image/png" }] });
+  const api = backend().tineLinks!.inbox!;
+  const prepare = api.prepare;
+  api.prepare = async (id, prepared) => {
+    await prepare(id, prepared);
+    if (prepared.markdown) throw new Error("interrupted after shaping and before append");
+  };
+  await expect(journal.append()).rejects.toThrow("interrupted after shaping and before append");
+  journal.expectCalls(0, 0);
+  expect(physical.get(path)).toEqual(original);
+  api.prepare = prepare;
+
+  await restart();
+  await journal.bind();
+  physical.set(alternate.id, alternate);
+  selected = alternate;
+  journal.clearCalls();
+  expect(await journal.append()).toEqual({ kind: "pending", reason: "retry" });
+  journal.expectCalls(0, 0);
+  expect(physical.get(alternate.id)).toEqual(alternate);
+  expect(physical.get(path)).toEqual(original);
+  expect(inbox.has("media")).toBe(true);
+
+  selected = original;
+  journal.clearCalls();
+  expect(await journal.append()).toMatchObject({ kind: "written", blockIds: [expect.any(String)] });
+  journal.expectCalls(1, 1);
+  expect(imports).toHaveLength(1);
+  const asset = imports[0].slice("/g:".length);
+  const saved = physical.get(path)!.blocks.map(block => block.raw);
+  expect(saved).toHaveLength(2);
+  expect(saved[0]).toBe("earlier note");
+  expect(saved[1]).toContain(link(asset));
+  expect(inbox.has("media")).toBe(false);
+});
+
+it("the day owner leaves a share pending when its first save occupied the proposal before acknowledgement", async () => {
+  const now = new Date(2026, 10, 9, 12);
+  const ordinal = localDayKey(now);
+  const name = journalTitle(now);
+  const path = "journals/2026_11_09.md";
+  const proposal = { name, title: name, id: path, day: ordinal, rev: null, proposed: true,
+    kind: "journal", pre_block: null, blocks: [] } as const;
+  const physical = new Map<string, PageDto>();
+  const journal = shareIntoPhysicalJournal(ordinal, now, physical, () => {
+    const saved = physical.get(path);
+    return saved ? { ...saved, id: path, day: ordinal } : { ...proposal, blocks: [] };
+  });
+  await journal.bind();
+  share("media", "", { text: null, resources: [{ path: "/inbox/media/p.png", name: "p.png", type: "image/png" }] });
+  crashBeforeWritten();
+  await expect(journal.append()).rejects.toThrow("crash before the written marker");
+  journal.expectCalls(1, 1);
+  const firstSave = structuredClone(physical.get(path)!);
+  expect(firstSave.blocks).toHaveLength(1);
+  expect(firstSave.blocks[0].raw).toContain(`![](../assets/${imports[0].slice("/g:".length)})`);
+
+  await restart();
+  await journal.bind();
+  journal.clearCalls();
+  expect(await journal.append()).toEqual({ kind: "pending", reason: "retry" });
+  journal.expectCalls(0, 0);
+  expect(imports).toHaveLength(1);
+  expect(physical.get(path)).toEqual(firstSave);
+  expect(inbox.has("media")).toBe(true);
 });
 
 /** Run `during` once, while the share's append is armed (its recovery record is being written). */

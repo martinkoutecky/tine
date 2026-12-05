@@ -19,11 +19,10 @@ UnsavedState  # why: the state label each unsaved page shows in that panel (GH #
 Unsettled  # why: a refused graph switch names what it refused for, stuck pages or develop's reasons (tine#1041); batch-fix-1041
 admitPageFile  # why: capture and carry load the file their write must land in, refusing a second file; batchJ1
 admitRead  # why: all asynchronous working-set admissions compare captured local generations; each retry requires a newer relevant generation; batch-feed-admission-1114
-admitSelectedJournalDay  # why: share replay admits the same day read that matched its durable record; batch-crate-names-R2d2
+admitSelectedJournalDay  # why: carry admits the selected journal without repeating its day read; batch-crate-names-R2d2
 appendFeed
 appendQueryBlock  # why: the share dialog appends a definition block to the exports page through the single capture writer; batch-share-dialog-ui
-appendToJournalDay  # why: replay for inbox records that store a journal label (ADR 0073); batchNativeIntegrations
-appendToSelectedJournalDay  # why: the share inbox appends to the selected journal and records the admitted revision (ADR 0073); batch-crate-names-R2d2
+appendToDay  # why: the share inbox sends an append intent and the document owns its recovery record (ADR 0073); batch-crate-names-R2v
 appendToTodayJournal
 applyGraphChange
 applyGraphChangesBulk  # why: a checkout-sized watcher batch (graph-changed-bulk) is applied once (family 10); batch22a

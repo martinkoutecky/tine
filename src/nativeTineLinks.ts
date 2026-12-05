@@ -2,8 +2,8 @@
  * Costs and failures are those of deep_links.rs. Browser/export backends omit
  * this surface, so they cannot manufacture graph identities. The share inbox
  * (ADR 0073, share_inbox.rs) rides on the same door: it exists only where the
- * native app does, and its items reach the graph only through
- * src/shareIngest.ts. */
+ * native app does. The share inbox loop hands its items to the document
+ * owner to append. */
 import type { TineLink } from "./deepLinks";
 import type { LinkTarget, LinkDelivery } from "./deepLinkNavigation";
 /** A live route snapshot, not a graph read. Mirrors owner/window.rs. */
@@ -12,7 +12,7 @@ export type CurrentPage =
   | { kind: "no-current-page"; reason: "no-owner-endpoint" | "no-focused-window" | "not-page" | "journals" };
 export interface CurrentPageRequest { id: number; binding_generation: number; graph_id: string }
 export interface ShareInboxResource { path: string; name?: string | null; type?: string | null }
-/** The ingest's durable record for an item (share_inbox.rs `Prepared`, ADR 0073):
+/** The document owner's durable record for an item (share_inbox.rs `Prepared`, ADR 0073):
  * the graph and frozen journal day it is bound to, its shaped Markdown (null
  * while its files are imported), the asset names imported for it, the day
  * file's revision recorded inside the admitted read just before the append,

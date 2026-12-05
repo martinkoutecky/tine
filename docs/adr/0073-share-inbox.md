@@ -77,14 +77,17 @@ Layout, one directory per item:
 - `.rejected-<id>/`: an item that could not be read, kept, never deleted.
 
 Ingest (src/shareIngest.ts) runs at launch, on resume and on the native
-`inboxChanged` event, one item at a time. Loss-free comes first, then no
+`inboxChanged` event, one item at a time. It sends the day and the inbox item's
+unrendered content to the document owner's `appendToDay`. The owner manages the
+recovery record and returns a write receipt, a pending reason, or a refusal
+when the graph binding retires. Loss-free comes first, then no
 duplicates (losing a shared item is worse than one rare duplicate). The
 states, each durable in `prepared.json` before the next step (review round 2):
 1. bound: record the graph and selected day, then record its physical file
    or vacant proposal once the day read succeeds;
 2. shaped: import the item's files into that graph (once; the names are
    recorded) and record the shaped block (OG transcription, src/shareShape.ts);
-3. armed: inside `writeOwned`, `appendToJournalDay` records the admitted
+3. armed: inside `writeOwned`, the shared capture writer records the admitted
    journal's revision. If the revision still matches, it inserts the block
    and starts the audited save without yielding. A changed revision leaves
    the share pending for a new selection;
