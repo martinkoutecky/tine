@@ -53,10 +53,10 @@ describe("async ownership guard", () => {
     check("src/components/ContextMenu.tsx", "function PageMenu(", "export function deletePageMenuLabel(", [
       /const path = props\.path;/,
       /const openedPath = openedPage\?\.id;/,
-      /const expectedPath = captured\.path \?\? openedPath \?\? null;[\s\S]*const resolvedPath = namedPath\(\);[\s\S]*readOwned\(owner, backend\(\)\.confirm[\s\S]*confirmed\.kind === "stale"/,
+      /const expectedPath = captured\.path \?\? openedPath \?\? null;[\s\S]*const matchesName = namedTargetMatches\(openedPath\);[\s\S]*readOwned\(owner, backend\(\)\.confirm[\s\S]*confirmed\.kind === "stale"/,
       /pageInstanceGeneration\(name\) !== openedInstance/,
       /pageByName\(name\)\?\.id !== openedPath/,
-      /resolvedPath && resolvedPath !== openedPath/,
+      /pageByName\(name\)\?\.id !== openedPath \|\| !matchesName/,
       /writeOwned\(owner, deletePage\(\s*name, kind, captured\.path,[\s\S]*confirmedPath: expectedPath/,
     ]);
     const menu = section("src/components/ContextMenu.tsx", '<Match when={m().kind === "page"}>', '<Match when={m().kind === "sheet"}>');
