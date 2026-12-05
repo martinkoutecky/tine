@@ -121,8 +121,9 @@ export interface OwedPage {
   version: number;
 }
 
-/** The host's newest indexed own save for a requested key; null rev is deletion. */
-export interface PublishedRevision { key: string; version: number; rev: string | null }
+/** The host's newest indexed own save and current file path for a requested key.
+ * A null revision means the publication deleted the file. */
+export interface PublishedRevision { key: string; path: string; version: number; rev: string | null }
 /** A publication wait refused for these files: the current graph-relative
  * path of each needed page that is conflicted, or whose save or index
  * publication keeps failing. The host names them; a key is never a path. */

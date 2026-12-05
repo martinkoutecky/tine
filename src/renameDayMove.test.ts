@@ -101,7 +101,7 @@ describe("renaming a day moves its notes to a page", () => {
     offer(dayMove());
     const done = renameOrMergePage(DAY, "Trip", target);
     await answer(true);
-    expect(await done).toEqual({ moved: "Trip", kind: "page" });
+    expect(await done).toEqual({ moved: "Trip", kind: "page", path: "pages/Trip.md" });
     expect(await flushAll()).toBe(true);
     expect(saved("pages/Trip.md")).toEqual(["day note", "TODO call"]);
     expect(saved(DAY_FILE)).toEqual(["Moved to [[Trip]]"]);
@@ -117,7 +117,7 @@ describe("renaming a day moves its notes to a page", () => {
     offer(dayMove({ into: { name: "Trip", path: "pages/Trip.md", journal: false, aliases: [] }, day: { name: DAY, path: DAY_FILE, journal: true, aliases: [] } }));
     const done = renameOrMergePage(DAY, "trip", target);
     await answer(true);
-    expect(await done).toEqual({ moved: "Trip", kind: "page" });
+    expect(await done).toEqual({ moved: "Trip", kind: "page", path: "pages/Trip.md" });
     expect(await flushAll()).toBe(true);
     expect(saved("pages/Trip.md")).toEqual(["trip plan", "day note", "TODO call"]);
     expect(saved(DAY_FILE)).toEqual(["Moved to [[Trip]]"]);
@@ -162,7 +162,7 @@ describe("renaming a day moves its notes to a page", () => {
     offer(dayMove({ name: "Launch day", release }));
     const done = renameOrMergePage(DAY, "Launch day", target);
     await answer(true);
-    expect(await done).toEqual({ moved: "Launch day", kind: "page" });
+    expect(await done).toEqual({ moved: "Launch day", kind: "page", path: "pages/Launch day.md" });
     expect(await flushAll()).toBe(true);
     expect(saved("pages/Launch day.md")).toEqual(["day note", "TODO call"]);
     expect(saved(DAY_FILE)).toEqual(["Moved to [[Launch day]]"]);
@@ -186,6 +186,27 @@ describe("renaming a day moves its notes to a page", () => {
     expect(saved("pages/Launch day.md")).toBeNull();
   });
 
+  it("a receiver publication refusal leaves the accepted move in place", async () => {
+    const day = dayPage();
+    loadFeed([day]);
+    const spies = await bindDisk([day]);
+    absent();
+    const path = "pages/Launch day.md";
+    const release = { page: DAY, path: DAY_FILE, journal: true, key: "alias", before: "Launch day", after: null };
+    offer(dayMove({ name: "Launch day", path, release }));
+    const wait = spies.wait.getMockImplementation()!;
+    spies.wait.mockImplementation(async (...args) =>
+      args[1].some(({ key }) => key === path) ? { refused: [path] } : wait(...args));
+    const done = renameOrMergePage(DAY, "Launch day", target);
+    await answer(true);
+    expect(await done).toBe("cancelled");
+    expect(spies.move).toHaveBeenCalledOnce();
+    expect(spies.submit).toHaveBeenCalledOnce();
+    expect(saved(path)).toEqual(["day note", "TODO call"]);
+    expect(saved(DAY_FILE)).toEqual(["Moved to [[Launch day]]"]);
+    expect(header(DAY_FILE)).toBe("alias:: Launch day");
+  });
+
   /** Load `count` unrelated pages, as browsing does: more than the working
    *  set holds (80), so unpinned pages are evicted. */
   const browse = (count: number) => {
@@ -205,7 +226,7 @@ describe("renaming a day moves its notes to a page", () => {
     offer(dayMove({ name: "Launch day", release }));
     const done = renameOrMergePage(DAY, "Launch day", target);
     await answer(true);
-    expect(await done).toEqual({ moved: "Launch day", kind: "page" });
+    expect(await done).toEqual({ moved: "Launch day", kind: "page", path: "pages/Launch day.md" });
     expect(await flushAll()).toBe(true);
     expect(saved("pages/Launch day.md")).toEqual(["day note", "TODO call"]);
     expect(saved(DAY_FILE)).toEqual(["Moved to [[Launch day]]"]);
@@ -264,7 +285,7 @@ describe("renaming a day moves its notes to a page", () => {
     offer(dayMove({ name: "Launch day", path: "pages/Launch day.md", release }));
     const done = renameOrMergePage(DAY, "Launch day", target);
     await answer(true);
-    expect(await done).toEqual({ moved: "Launch day", kind: "page" });
+    expect(await done).toEqual({ moved: "Launch day", kind: "page", path: "pages/Launch day.md" });
     expect(await flushAll()).toBe(true);
     expect(saved("pages/Launch day.md")).toEqual(["day note", "TODO call"]);
     const dayText = text(DAY_FILE);
@@ -307,13 +328,13 @@ describe("renaming a day moves its notes to a page", () => {
     offer(dayMove());
     const first = renameOrMergePage(DAY, "Trip", target);
     await answer(true);
-    expect(await first).toEqual({ moved: "Trip", kind: "page" });
+    expect(await first).toEqual({ moved: "Trip", kind: "page", path: "pages/Trip.md" });
     expect(await flushAll()).toBe(true);
     const offers = offer(dayMove({ day: { name: "Nov 19th, 2026", path: "journals/2026_11_19.md", journal: true, aliases: [] },
       into: { name: "Trip", path: "pages/Trip.md", journal: false, aliases: [] }, path: "pages/Trip.md" }));
     const second = renameOrMergePage("Nov 19th, 2026", "Trip", { name: "Nov 19th, 2026", pageKind: "journal", path: "journals/2026_11_19.md" });
     await answer(true);
-    expect(await second).toEqual({ moved: "Trip", kind: "page" });
+    expect(await second).toEqual({ moved: "Trip", kind: "page", path: "pages/Trip.md" });
     expect(offers).toHaveBeenCalledTimes(1);
     expect(await flushAll()).toBe(true);
     expect(saved("pages/Trip.md")).toEqual(["day note", "TODO call", "third note"]);
@@ -338,7 +359,7 @@ describe("renaming a day moves its notes to a page", () => {
     await answer(true);
     const before = existing ? ["trip plan"] : [];
     if (from === to) {
-      expect(await done).toEqual({ moved: "Trip", kind: "page" });
+      expect(await done).toEqual({ moved: "Trip", kind: "page", path: dest });
       expect(await flushAll()).toBe(true);
       expect(saved(dest)).toEqual([...before, "day note", "TODO call"]);
       expect(saved(dayFile)).toEqual(["Moved to [[Trip]]"]);
@@ -365,7 +386,7 @@ describe("renaming a day moves its notes to a page", () => {
     offer(dayMove());
     const done = renameOrMergePage(DAY, "Trip", target);
     await answer(true);
-    expect(await done).toEqual({ moved: "Trip", kind: "page" });
+    expect(await done).toEqual({ moved: "Trip", kind: "page", path: "pages/Trip.md" });
     expect(await flushAll()).toBe(true);
     expect(saved("pages/Trip.md")).toEqual(["nested note", ...after]);
     const dayText = text(DAY_FILE);
@@ -398,7 +419,7 @@ describe("renaming a day moves its notes to a page", () => {
     offer(dayMove({ name: "Launch day", path: "pages/Launch day.md", release }));
     const done = renameOrMergePage(DAY, "Launch day", target);
     await answer(true);
-    expect(await done).toEqual({ moved: "Launch day", kind: "page" });
+    expect(await done).toEqual({ moved: "Launch day", kind: "page", path: "pages/Launch day.md" });
     expect(await flushAll()).toBe(true);
     expect(saved("pages/Launch day.md")).toEqual(moved);
     expect(files.get("pages/Launch day.md")!.blocks.every((b) => b.children.length === 0)).toBe(true);
@@ -429,7 +450,7 @@ describe("renaming a day moves its notes to a page", () => {
       let moved: ReturnType<typeof moveDayBlocks>;
       try { moved = moveDayBlocks(DAY, "Trip", "Moved to [[Trip]]"); } finally { methods.forEach((m, i) => { proto[m] = originals[i]; }); }
       expect(moved.moved).toBe(k);
-      expect(await moved.persisted).toBe(true);
+      expect(await moved.persisted).toMatchObject({ receiver: { key: "pages/Trip.md" } });
       expect(await flushAll()).toBe(true);
       expect(saved("pages/Trip.md")).toEqual(["trip plan", ...notes]);
       return count;
@@ -455,7 +476,7 @@ describe("renaming a day moves its notes to a page", () => {
     offer(made);
     const done = renameOrMergePage(DAY, made.name, target);
     await answer(true);
-    expect(await done).toEqual({ moved: made.name, kind: "page" });
+    expect(await done).toEqual({ moved: made.name, kind: "page", path: dest });
     expect(await flushAll()).toBe(true);
     expect(reads).toHaveBeenCalledTimes(1);
     // The helper's check, and the page host opening the page that has no file yet.
@@ -485,7 +506,7 @@ describe("renaming a day moves its notes to a page", () => {
       const started = performance.now();
       const done = renameOrMergePage(DAY, "Launch day", target);
       await answer(true);
-      expect(await done).toEqual({ moved: "Launch day", kind: "page" });
+      expect(await done).toEqual({ moved: "Launch day", kind: "page", path: "pages/Launch day.md" });
       expect(await flushAll()).toBe(true);
       times.push(performance.now() - started);
       expect(reads).toHaveBeenCalledTimes(1);
@@ -575,7 +596,7 @@ describe("renaming a day moves its notes to a page", () => {
     await answer("pages/Trip.md");
     await vi.waitFor(() => expect(offers).toHaveBeenCalledTimes(2));
     await answer(true);
-    expect(await done).toEqual({ moved: "Trip", kind: "page" });
+    expect(await done).toEqual({ moved: "Trip", kind: "page", path: "pages/Trip.md" });
     expect(await flushAll()).toBe(true);
     expect(saved("pages/Trip.md")).toEqual(["trip plan", "copy note", "day note", "TODO call"]);
     expect(files.has("pages/trip copy.md")).toBe(false);
@@ -599,7 +620,7 @@ describe("renaming a day moves its notes to a page", () => {
     offer(dayMove({ day: { name: DAY, path: DAY_FILE, journal: true, aliases: [] } }));
     const done = renameOrMergePage(DAY, "Trip", target);
     await answer(true);
-    expect(await done).toEqual({ moved: "Trip", kind: "page" });
+    expect(await done).toEqual({ moved: "Trip", kind: "page", path: "pages/Trip.md" });
     expect(await flushAll()).toBe(true);
     expect(saved("pages/Trip.md")).toEqual(["day note", "TODO call"]);
     expect(saved(DAY_FILE)).toEqual(["Moved to [[Trip]]"]);
