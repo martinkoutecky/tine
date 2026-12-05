@@ -154,7 +154,7 @@ async function captureOutlineInto(
   // slot can be replaced by another file of the name (a path-pinned open of a
   // duplicate day) while the gate awaited. Named writes can use a slot that
   // was empty and got its own file during the gate.
-  if ("target" in target ? !journalAdmissionCurrent(target) : target.file !== null && (page.id || null) !== target.file) return false;
+  if ("target" in target ? !journalAdmissionCurrent(target, gate ? "selected" : "live-if-unversioned") : target.file !== null && (page.id || null) !== target.file) return false;
   const prior = new Set(page.roots);
   if (page.roots.length) {
     // Append after the last top-level block (end of the page).

@@ -634,6 +634,7 @@ impl ChangeFeed {
             delta,
             metrics,
             Some((0, 1, None)),
+            Arc::default(),
         );
         let change = Change {
             graph_rev: snapshot.rev,

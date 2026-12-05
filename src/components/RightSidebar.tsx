@@ -24,10 +24,11 @@ import { pageIcon } from "../pageIconBatch";
 import { PageIcon } from "./PageIcon";
 import { backend } from "../backend";
 import { admitRead, ensurePageLoaded, pageByName, pageAliasNames, pageLoadRefusalMessage, resolveBlockRef, settleBlockRef, whenPageReplaceable, formatForBlock, blockRef, blockPositionRef, node as docNode } from "../document";
-import { journalViewRevision, loadJournalNavigation, readJournalTarget } from "../journalsNavigation";
-import { reselectDay, type DayDestination } from "../dayDestination";
+import { journalViewRevision, showAdmittedJournalDay } from "../journalsNavigation";
+import type { DayDestination } from "../dayDestination";
+import { bindJournalView, isJournalViewTarget } from "./journalViewLoader";
 import type { FileOrNameTarget, PageTarget } from "../routeTypes";
-import { obsoleteJournalName, pageForMissingTarget, unavailablePhysicalPage } from "./pageLoadRecovery";
+import { obsoleteJournalName, pageForMissingTarget } from "./pageLoadRecovery";
 import { Block, OutlineScopeContext, SurfaceContext } from "./Block";
 import { TaggedPages } from "./TaggedPages";
 import { AliasGroupHeader } from "./AliasGroup";
@@ -254,15 +255,12 @@ function useEnsurePage(
   const [refreshing, setRefreshing] = createSignal(false);
   const [retry, setRetry] = createSignal(0);
   const journalRevision = journalViewRevision(target, enabled);
-  let lastJournalRevision = journalRevision(), lastLoadEpoch = graphEpoch();
-  const loadedFor = (selection: PageTarget) => selection.day !== undefined && selection[reselectDay]
-    ? undefined : pageByName(selection.name);
   const obsoletePlaceholder = (target: FileOrNameTarget, loaded: NonNullable<ReturnType<typeof pageByName>>) =>
     !loaded.id && obsoleteJournalName(target);
   const page = () => {
     if (loadError() || refreshing()) return;
     const selection = target();
-    const loaded = loadedFor(selection);
+    const loaded = pageByName(selection.name);
     if (selection.day !== undefined) return pageTargetMatchesLoaded(selection, loaded) ? loaded : undefined;
     if (!loaded || obsoletePlaceholder(selection, loaded)) return;
     if (followInventory) return pageTargetMatchesLoaded(selection, loaded) ? loaded : undefined;
@@ -276,64 +274,45 @@ function useEnsurePage(
     setLoadError(null);
     const epoch = graphEpoch();
     const selection = target();
-    const publicationRevision = journalRevision();
-    const pinnedJournal = !!selection.path && selection.pageKind === "journal";
-    const refresh = publicationRevision !== lastJournalRevision || (pinnedJournal && epoch !== lastLoadEpoch);
-    lastJournalRevision = publicationRevision;
-    lastLoadEpoch = epoch;
+    journalRevision();
     const { name: n, pageKind: k, path: p } = selection;
-    setRefreshing(refresh);
     // Sample the slot on each ownership change. Slot displacement alone must
     // only update the body, or two expanded cards can load over each other.
-    const loaded = untrack(() => loadedFor(selection));
-    const matches = () => pageTargetMatchesLoaded(selection, loaded)
-      && loaded && (selection.day !== undefined || !obsoletePlaceholder(selection, loaded));
-    if (n && (refresh || !(followInventory && !p ? matches() : untrack(matches)))) {
+    const journal = isJournalViewTarget(selection);
+    const loaded = untrack(() => pageByName(n));
+    const matches = () => selection.day === undefined && pageTargetMatchesLoaded(selection, loaded)
+      && !!loaded && !obsoletePlaceholder(selection, loaded);
+    if (n && (journal || !(followInventory && !p ? matches() : untrack(matches)))) {
+      setRefreshing(journal);
       let active = true;
       let stopWaiting: (() => void) | undefined;
       onCleanup(() => { active = false; stopWaiting?.(); });
       const owner = graphOwner(() => active && epoch === graphEpoch());
-      void admitRead(owner, async () => selection.day !== undefined ? readJournalTarget(selection, owner) : {
-        page: await (p ? backend().getPageByPath(p) : backend().getPage(n, k)),
-        target: undefined,
-      }, answer => [n, ...(answer?.page ? [answer.page.name] : [])], answer => {
-          // Drop a load that resolved after a graph switch — otherwise it would
-          // insert an old-graph page into the new graph's working set.
-          if (!active || epoch !== graphEpoch()) return;
-          if (!answer) {
-            setLoadError(t("journal-selection-unavailable"));
-            return;
-          }
-          const pageDto = answer.page ?? (selection.day === undefined ? pageForMissingTarget(selection) : undefined);
-          if (pinnedJournal && !answer.target && answer.page?.id !== p) {
-            setLoadError(unavailablePhysicalPage);
-            return;
-          }
-          if (pageDto) {
-            // Alias-map warmup usually canonicalizes before the item is created.
-            // A restored/early mixed-case item can race it; adopt the backend's
-            // canonical page name before the exact-keyed store renders the body.
-            if (!p && k === "page" && pageDto.name !== n) adoptResolvedPageName(n, pageDto.name);
-            const refusal = answer.target || pinnedJournal ? loadJournalNavigation(pageDto) : ensurePageLoaded(pageDto);
-            if (!refusal) {
-              if (answer.target && selection.day !== undefined && (selection[reselectDay]
-                || answer.target.name !== n || answer.target.path !== p || answer.target.proposed !== selection.proposed)) adoptDay?.(answer.target);
-              if (!answer.target && pinnedJournal && p && (pageDto.name !== n || pageDto.kind !== k)) {
-                renamePageInNavigation({ name: n, pageKind: k, path: p }, { name: pageDto.name, pageKind: pageDto.kind, path: p });
-              }
-              return;
-            }
-            setLoadError(pageLoadRefusalMessage(refusal));
-            stopWaiting = whenPageReplaceable(refusal.page, `sidebar:${uid}`, () => {
-              lastJournalRevision = -1;
-              setRetry(count => count + 1);
-            });
-          }
-        })
-        .catch(() => {
-          if (active && epoch === graphEpoch()) setLoadError("Could not load this sidebar page. Collapse and expand to retry.");
+      const refused: Parameters<typeof bindJournalView>[2]["refused"] = refusal => {
+        setLoadError(pageLoadRefusalMessage(refusal));
+        stopWaiting = whenPageReplaceable(refusal.page, `sidebar:${uid}`, () => setRetry(count => count + 1));
+      };
+      const request = journal ? untrack(() => bindJournalView(selection, owner, {
+        adopt(destination) {
+          if (destination.day !== undefined && adoptDay) showAdmittedJournalDay(destination, adoptDay);
+          else if (destination.day === undefined) renamePageInNavigation({ name: n, pageKind: k, path: p }, destination);
+        },
+        refused,
+        useLoadedExact: !followInventory,
+      })) : admitRead(owner, () => p ? backend().getPageByPath(p) : backend().getPage(n, k),
+        dto => [n, ...(dto ? [dto.name] : [])], dto => {
+          const pageDto = dto ?? pageForMissingTarget(selection);
+          if (!pageDto) return;
+          // A restored mixed-case title can race the alias map.
+          if (!p && k === "page" && pageDto.name !== n) adoptResolvedPageName(n, pageDto.name);
+          const refusal = ensurePageLoaded(pageDto);
+          if (refusal) refused(refusal);
+        });
+      if (!request) setRefreshing(false);
+      void request?.catch((error: unknown) => {
+          if (owner()) setLoadError(journal ? String(error) : "Could not load this sidebar page. Collapse and expand to retry.");
         }).finally(() => { if (owner()) setRefreshing(false); });
-    }
+    } else setRefreshing(false);
   });
   return { page, loadError };
 }

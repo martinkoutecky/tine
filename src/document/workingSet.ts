@@ -402,10 +402,14 @@ export interface AdmittedJournalDay extends AdmittedPage {
   readonly revision: string | null;
 }
 
-/** Whether the slot still holds the selected file and its admitted revision. */
-export function journalAdmissionCurrent({ name, file, revision, target }: AdmittedJournalDay): boolean {
+/** Whether the slot still holds the selected address and revision. An
+ * unversioned browser read may use the live host baseline for an existing file
+ * when there is no recorded revision to honor. */
+export function journalAdmissionCurrent({ name, file, revision, target }: AdmittedJournalDay, baseline: "selected" | "live-if-unversioned" = "selected"): boolean {
   const page = pageByName(name);
-  return !!page && (page.id ?? page.proposalPath) === file && baseRevFor(name) === revision
+  const sameRevision = baseRevFor(name) === revision
+    || (baseline === "live-if-unversioned" && revision === null && !target.proposed);
+  return !!page && (page.id ?? page.proposalPath) === file && sameRevision
     && page.day === target.day && (page.id === undefined) === target.proposed;
 }
 export type PageAdmission = { readonly kind: "stale" } | { readonly kind: "refused"; readonly refusal: PageLoadRefusal }

@@ -35,8 +35,9 @@ import { isPublishedExport } from "../publishedBackend";
 import { pushToast } from "../toasts";
 import { focusPageTrailing } from "./pageTrailing";
 import { ensureJournalTemplateForDay, renameOrMergePage, renameOutcomeMessage, switchGraph } from "../graph";
-import { journalViewRevision, loadJournalNavigation, readJournalTarget } from "../journalsNavigation";
-import { loadedDayDestination, reselectDay } from "../dayDestination";
+import { journalViewRevision, showAdmittedJournalDay } from "../journalsNavigation";
+import { loadedDayDestination } from "../dayDestination";
+import { bindJournalView, isJournalViewTarget } from "./journalViewLoader";
 import { Block, OutlineScopeContext } from "./Block";
 import { TaggedPages } from "./TaggedPages";
 import { AliasGroupHeader } from "./AliasGroup";
@@ -448,9 +449,10 @@ export function PageView(): JSX.Element {
   // reordering / closing another tab) mutates the `tabs` signal but not the active
   // route — without this, route() would re-fire this loader, remount the feed via
   // setReady(false), and reset scroll to the top.
-  const currentRoute = createMemo(() => router.route(), undefined, { equals: sameRoute });
+  const currentRoute = createMemo(() => router.route(), undefined, {
+    equals: (a, b) => a.kind === "page" && a.day !== undefined ? a === b : sameRoute(a, b),
+  });
   const journalRevision = journalViewRevision(() => pageTargetFromRoute(currentRoute()));
-  let lastJournalRevision = journalRevision(), lastLoadEpoch = graphEpoch();
   ownSelectionSurface(paneSurface(pane.paneId), currentRoute);
   // A refused path-pinned route recovers when its exact file returns (GH #863).
   const pinnedPath = createPinnedPathRecovery(currentRoute, () => setLoadRetry(value => value + 1));
@@ -470,10 +472,7 @@ export function PageView(): JSX.Element {
     loadRetry();
     const r = currentRoute();
     const epoch = graphEpoch(); // reload when the open graph changes
-    const publicationRevision = journalRevision();
-    const refresh = publicationRevision !== lastJournalRevision || epoch !== lastLoadEpoch;
-    lastJournalRevision = publicationRevision;
-    lastLoadEpoch = epoch;
+    journalRevision();
     const tabId = router.activeId();
     const revision = router.routeIntentRevision();
     let pathRefusal: PinnedPathRefusal | undefined; let requestLive = true;
@@ -537,21 +536,27 @@ export function PageView(): JSX.Element {
             recordFeedReason("route-unpublished");
             throw feedError ?? new Error("Journal feed read failed.");
           }
-        } else if (r.day !== undefined) {
-          if (refresh || r[reselectDay] || !untrack(() => pageTargetMatchesLoaded(r, pageByName(r.name)))) {
-            const result = await admitRead(routeOwner, () => readJournalTarget(r, routeOwner), answer => [r.name, ...(answer ? [answer.page.name] : [])], answer => {
-              if (!answer) throw new Error(t("journal-selection-unavailable"));
-              const { page, target } = answer;
-              const refusal = loadJournalNavigation(page);
-              if (refusal) {
-                cancelRetry = whenPageReplaceable(refusal.page, retryKey, () => {
-                  if (owned()) { lastJournalRevision = -1; setLoadRetry(v => v + 1); }
-                });
-                throw new Error(pageLoadRefusalMessage(refusal));
+        } else if (isJournalViewTarget(r)) {
+          const loading = untrack(() => bindJournalView(r, routeOwner, {
+            adopt(target) {
+              if (target.day !== undefined) {
+                showAdmittedJournalDay(target, shown => router.replaceActiveRoute({ kind: "page", ...shown }, true));
+              } else if (r.day === undefined) {
+                renamePageInNavigation(r, target);
+                followChangedIdentity(r, target);
+                rewritePageTargetAcrossPanes(r, target);
               }
-              const updated = { kind: "page" as const, ...target };
-              if (!sameRoute(r, updated)) router.replaceActiveRoute(updated, true);
-            });
+            },
+            refused(refusal) {
+              cancelRetry = whenPageReplaceable(refusal.page, retryKey, () => {
+                if (owned()) setLoadRetry(value => value + 1);
+              });
+              throw new Error(pageLoadRefusalMessage(refusal));
+            },
+            pathRefused(reason) { pathRefusal = reason; },
+          }));
+          if (loading) {
+            const result = await loading;
             if (result.kind === "stale") return;
           }
         } else {
@@ -583,7 +588,7 @@ export function PageView(): JSX.Element {
             }
             if (dto?.id && dto.kind === r.pageKind && dto.name !== r.name
                 && dto.id === r.path) {
-              if (!rekeyPageIdentityByPath(dto.id, dto.name, dto.kind === "journal" ? "replace-clean-slot" : undefined)
+              if (!rekeyPageIdentityByPath(dto.id, dto.name)
                   && loadedPage(r.name)?.id === dto.id) {
                 throw new Error("The selected physical page has an active edit or conflicting identity.");
               }

@@ -448,6 +448,9 @@ fn publication_event_payloads(
 ) -> Vec<(&'static str, serde_json::Value)> {
     let mut answers = serde_json::to_value(change).expect("Change answer serialization");
     if change.origin == Origin::External {
+        if !change.journal_days().is_empty() {
+            answers["journalDays"] = serde_json::json!(change.journal_days());
+        }
         // A surviving name can suppress the logical removal event. A view
         // holding the removed file still needs the physical disappearance.
         let reported: HashSet<_> = events
@@ -893,6 +896,60 @@ mod tests {
         assert_eq!(
             payloads[0].1["answers"]["removedPaths"],
             serde_json::json!([shadow])
+        );
+        store.close();
+    }
+
+    #[test]
+    fn refresh_only_own_file_publications_carry_secondary_journal_claimants() {
+        let root = tempfile::tempdir().unwrap();
+        let root = root.path();
+        for dir in ["logseq", "journals", "pages"] {
+            std::fs::create_dir(root.join(dir)).unwrap();
+        }
+        std::fs::write(
+            root.join("logseq/config.edn"),
+            r#"{:journal/page-title-format "yyyy-MM"}"#,
+        )
+        .unwrap();
+        std::fs::write(root.join("journals/2026_11_03.md"), "- opens the month\n").unwrap();
+        let claim = "pages/Filed under.md";
+        std::fs::write(root.join(claim), "title:: 2026-11-09\n- first claimant\n").unwrap();
+        let (store, _, _) = tine_store::Store::open(
+            root,
+            tine_store::OpenOptions {
+                watch: WatchMode::Poll,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        store.whole_graph().unwrap();
+        let subscription = store.subscribe();
+        let publish = |path: &str, text: &str, expected_days: &[i64]| {
+            atomic_write(root, path, text);
+            store.refresh(tine_store::Depth::Stamps).unwrap();
+            let change = std::iter::from_fn(|| subscription.try_recv().unwrap())
+                .find(|change| change.files.iter().any(|(id, _, _)| id.as_str() == path))
+                .expect("changed secondary file");
+            let (events, _) = window_events(&change);
+            assert!(events.is_empty());
+            let payloads = publication_event_payloads(events, 7, &change);
+            assert_eq!(payloads[0].0, "graph-changed-bulk");
+            assert_eq!(
+                payloads[0].1["answers"]["journalDays"],
+                serde_json::json!(expected_days)
+            );
+        };
+        publish(
+            "journals/2026_11_09.md",
+            "- preferred claimant\n",
+            &[20261109],
+        );
+        publish(claim, "title:: 2026-11-09\n- other body\n", &[20261109]);
+        publish(
+            claim,
+            "title:: 2026-11-10\n- moved claimant\n",
+            &[20261109, 20261110],
         );
         store.close();
     }

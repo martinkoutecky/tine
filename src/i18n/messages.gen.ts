@@ -1510,6 +1510,7 @@ export interface MessageArgs {
   "page-ui-click-the-text-to-turn-it-into-an-editable": {};
   "page-ui-click-to-continue-writing-below-this-page": {};
   "page-ui-copy-the-guide-into-your-graph": {};
+  "page-ui-could-not-add-journal-row": {};
   "page-ui-could-not-load-journal-feed-it-will-retry-when": {};
   "page-ui-double-click-to-rename-shift-click-sidebar-ctrl-middle": {};
   "page-ui-focus-or-create-a-trailing-block": {};

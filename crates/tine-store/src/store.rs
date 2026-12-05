@@ -288,9 +288,16 @@ type Answers = (
     Option<Arc<InventoryDelta>>,
     page_metrics::MetricDelta,
     Option<name_publication::NameChange>,
+    Arc<[i64]>,
 );
 
 impl Change {
+    /// Days claimed before or after this publication by a changed file.
+    /// Includes secondary files that do not produce a logical page event.
+    pub fn journal_days(&self) -> &[i64] {
+        &self.answers.6
+    }
+
     /// The `All` inventory entries this publication changed, when it changed
     /// only alias and reference-only names (a name entering or leaving the
     /// graph-wide set, an alias owner set): the page keys whose alias and

@@ -635,7 +635,15 @@ impl Snapshot {
             &changed_paths,
             config_changed || rebuild,
         );
-        snapshot.answers = (inventory, counts, summary, delta, metrics, claims);
+        snapshot.answers = (
+            inventory,
+            counts,
+            summary,
+            delta,
+            metrics,
+            claims,
+            Arc::default(),
+        );
         snapshot
     }
 }
@@ -711,17 +719,7 @@ impl ChangeFeed {
             && old.as_ref().is_none_or(|old| {
                 old.config.config.build_key() != self.config.read().unwrap().config.build_key()
             });
-        // Every file the capture may name, whatever its raw kind: the capture
-        // adds a file no publication named yet (a retired or touched row, a
-        // Modified file with no previous name), and a file in any directory
-        // may be a day (CM SPEC §2.1), so the day index patches what the page
-        // list and claimants patch (`patch_journal_ids` keeps the days).
         let journals_dir = self.graph.current_config().journals_dir.clone();
-        let journal_files = |pending: &PendingFiles| -> Vec<PathBuf> {
-            (pending.files().iter())
-                .map(|(id, _, _)| self.graph.root.join(id.as_str()))
-                .collect()
-        };
         let rev = GraphRev(self.rev().0 + 1);
         let targets = self.registered_targets();
         let capture = |pending: &PendingFiles, config_changed: bool| {
@@ -799,17 +797,32 @@ impl ChangeFeed {
             self.load.fail_publication(&self.graph);
             return self.rev();
         };
-        // The day index and the name memos follow the names this capture
-        // patched: no listing walk (GH #623 R2).
+        // The day index and its observers use the same old and new claims,
+        // including files outside journals and secondary files under a title.
+        let mut days = Vec::new();
+        let mut seen_days = HashSet::new();
+        for (id, _, _) in pending.files() {
+            let path = self.graph.root.join(id.as_str());
+            days.extend(
+                [
+                    old.as_deref().and_then(|old| old.held_entry(&path)),
+                    snapshot.held_entry(&path),
+                ]
+                .into_iter()
+                .flatten()
+                .filter(|entry| entry.kind == PageKind::Journal)
+                .filter_map(|entry| entry.date_key)
+                .filter(|day| seen_days.insert(*day)),
+            );
+        }
         match old.as_deref() {
-            Some(old) if !config_changed && !rebuild => {
-                self.patch_journal_ids(old, &snapshot, &journal_files(&pending))
-            }
+            Some(_) if !config_changed && !rebuild => self.patch_journal_ids(&snapshot, &days),
             _ => {
                 *self.journal_ids.lock().unwrap() =
                     journal_ids_from_entries(&journals_dir, snapshot.list.iter())
             }
         }
+        snapshot.answers.6 = days.into();
         self.graph.adopt_name_index(
             old.as_ref().map(|old| old.cache_generation),
             snapshot.cache_generation,
@@ -853,33 +866,21 @@ impl ChangeFeed {
         rev
     }
 
-    /// Patch the day index for the files a capture took: the day each one
-    /// held before and holds now, as each generation's entry records it (a
-    /// `title::` can move a file between days, CM SPEC §2.1; never re-derived
-    /// from the path or name) takes the journal `snapshot` lists for it (one per day,
-    /// the claimant order's first), or none. A file whose name did not
-    /// change rewrites its day to the same id.
-    fn patch_journal_ids(&self, old: &Snapshot, snapshot: &Snapshot, paths: &[PathBuf]) {
-        if paths.is_empty() {
+    /// Patch the selected path of each day the publication touched.
+    fn patch_journal_ids(&self, snapshot: &Snapshot, days: &[i64]) {
+        if days.is_empty() {
             return;
         }
         let mut ids = self.journal_ids.lock().unwrap();
-        for path in paths {
-            let days = [snapshot.held_entry(path), old.held_entry(path)]
-                .into_iter()
-                .flatten()
-                .filter(|entry| entry.kind == PageKind::Journal)
-                .filter_map(|entry| entry.date_key);
-            for day in days {
-                match snapshot
-                    .list
-                    .get_day(day)
-                    .and_then(|entry| entry.rel_path.clone())
-                {
-                    Some(id) => ids.insert(Day(day), id),
-                    None => ids.remove(&Day(day)),
-                };
-            }
+        for &day in days {
+            match snapshot
+                .list
+                .get_day(day)
+                .and_then(|entry| entry.rel_path.clone())
+            {
+                Some(id) => ids.insert(Day(day), id),
+                None => ids.remove(&Day(day)),
+            };
         }
     }
 }

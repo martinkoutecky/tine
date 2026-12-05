@@ -3,7 +3,7 @@ import { clearOnBindingInvalidated } from "./binding";
 
 type AppendFile = { name: string; path: string };
 type MountedView = {
-  published(changes: readonly GraphChange[]): void;
+  published(changes: readonly GraphChange[], days: ReadonlySet<number>): void;
   keepAcrossAppend(): ((written: AppendFile) => boolean) | undefined;
 };
 const mounted = new Set<MountedView>();
@@ -16,8 +16,9 @@ export function observeJournalViewChanges(view: MountedView): () => void {
 }
 
 /** Notify mounted views once after applying an outside publication. */
-export function publishJournalViewChanges(changes: readonly GraphChange[]): void {
-  for (const view of [...mounted]) view.published(changes);
+export function publishJournalViewChanges(changes: readonly GraphChange[], journalDays: readonly number[] = []): void {
+  const days = new Set(journalDays);
+  for (const view of [...mounted]) view.published(changes, days);
 }
 
 /** A background append can borrow a title's slot. Reopen any view displaced

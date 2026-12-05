@@ -1,13 +1,16 @@
 import { Show, type JSX } from "solid-js";
+import { captureBinding, stillBound } from "../binding";
 import { appendToTodayJournal, node as docNode, pageByName, readPageProperty, setPageProperty, type FeedPage } from "../document";
 import { startEditing } from "../editorController";
-import { t } from "../i18n";
+import { msg, t } from "../i18n";
 import { retainJournalViewsAcrossAppend } from "../journalViewChanges";
 import { current as currentRouter, open } from "../navigation";
 import { isPublishedExport } from "../publishedBackend";
 import { readOr } from "../resourceRead";
 import { createTagTableAvailabilityResource, createTagTableResource } from "../tagTable";
 import { tagRef } from "../tags";
+import { pushToastUnique } from "../toasts";
+import { reportUiFailure } from "../uiFailure";
 import { ResourceFailure } from "./ResourceFailure";
 import { SheetTable } from "./SheetTable";
 
@@ -44,17 +47,27 @@ export function TagPageTable(props: { pageName: string }): JSX.Element {
   // failure row because an empty table would claim "no tagged blocks".
   const answer = () => readOr(groupsResource, undefined, "tag table");
   const addRow = async () => {
+    const binding = captureBinding();
     const router = currentRouter();
     const intent = router.routeIntentRevision();
     const restoreViews = retainJournalViewsAcrossAppend();
     let receipt: { id: string; path: string } | undefined;
-    const ok = await appendToTodayJournal(`${tagRef(props.pageName)} `, (name, roots) => {
-      const page = pageByName(name);
-      const path = page?.id ?? page?.proposalPath;
-      const id = roots.at(-1);
-      if (id && path) receipt = { id, path };
-    });
-    if (!ok || !receipt || router.routeIntentRevision() !== intent || currentRouter() !== router) return;
+    try {
+      const ok = await appendToTodayJournal(`${tagRef(props.pageName)} `, (name, roots) => {
+        const page = pageByName(name);
+        const path = page?.id ?? page?.proposalPath;
+        const id = roots.at(-1);
+        if (id && path) receipt = { id, path };
+      });
+      if (!ok) {
+        if (stillBound(binding)) pushToastUnique(msg("page-ui-could-not-add-journal-row"), "error");
+        return;
+      }
+    } catch (error) {
+      if (stillBound(binding)) reportUiFailure("page-refresh", error);
+      return;
+    }
+    if (!receipt || !stillBound(binding) || router.routeIntentRevision() !== intent || currentRouter() !== router) return;
     const row = docNode(receipt.id);
     const page = row && pageByName(row.page);
     if (!row || page?.id !== receipt.path) return;

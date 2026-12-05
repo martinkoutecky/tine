@@ -90,7 +90,7 @@ export async function applyGraphChange(c: GraphChange, bypassPolicy = false): Pr
     }
     if (!bindingCurrent(binding)) return;
     await applyObservedChange(c, ui, bypassPolicy);
-    if (bindingCurrent(binding)) publishJournalViewChanges([...others, c]);
+    if (bindingCurrent(binding)) publishJournalViewChanges([...others, c], c.answers?.journalDays);
   }, () => applyGraphAnswers(c.answers));
 }
 
@@ -106,6 +106,7 @@ export async function applyGraphChangesBulk(bulk: { changes: GraphChange[]; bind
   applyGraphAnswers(bulk.answers);
   const changes = [...journalRemovals(bulk.answers), ...bulk.changes];
   if (!changes.length) {
+    if (bulk.answers?.journalDays?.length) publishJournalViewChanges(changes, bulk.answers.journalDays);
     // Own writes already publish their changed name keys. Only loaded pages
     // need text; the host remains the delivery owner for pages it holds.
     if (previous === changeSummary()) return;
@@ -140,7 +141,7 @@ export async function applyGraphChangesBulk(bulk: { changes: GraphChange[]; bind
       if (isConflicted(name)) conflicts++;
     }
     if (!bindingCurrent(binding)) return;
-    publishJournalViewChanges(changes);
+    publishJournalViewChanges(changes, bulk.answers?.journalDays);
     if (restart || (ui?.journalsOpen && changes.some((c) => c.kind === "journal"))) ui?.restartJournalFeed();
     pushToast(msg("document-external-updates", { pages: changes.length, conflicts }), "info");
   }, () => { for (const change of changes) applyGraphAnswers(change.answers); });

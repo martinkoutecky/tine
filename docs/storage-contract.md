@@ -274,15 +274,17 @@ unavailable until the next publication. Upcoming rows use the indexed claim
 and check its path once without reading its body. A row can retain its vacant
 proposal while the watcher takes in a file delivered under another filename.
 
-A mounted pane or expanded card opened by day reselects its ordinal after a
-change to a claimant or to the journal formats. A clean view then holds the
+A pane or expanded card opened by day reselects its ordinal when shown and after
+a change to a claimant or to the journal formats. A clean view then holds the
 current file, the current proposal, or the unavailable result. A file picked by
 path keeps that path and becomes unavailable when it disappears. The watcher
-reports physical removals even when another file keeps the logical name.
+reports physical removals and changed journal ordinals even when the publication
+has no page event.
 Unsaved work remains under the existing host conflict and reload gates. A new
 request can take a clean same-title slot, so the requesting surface shows the
-body and the earlier view releases it. Tag-table Add Row reveals the appended
-block at the file named by the write receipt.
+body and the earlier view releases it. When another day with the same title is
+open in the active pane, Tag-table Add Row reveals the appended block in the
+file named by the write receipt.
 
 On an index miss the live store checks the bounded set of accepted filenames
 in the journals and pages directories. A vacant proposal reaches the page

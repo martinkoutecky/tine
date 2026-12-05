@@ -1,4 +1,3 @@
-import { reselectDay } from "../dayDestination";
 import { t as translate } from "../i18n";
 import { revealOutlineBlock } from "../outlineViewport";
 import { revealCommentMarginFor } from "../commentMargin";
@@ -203,7 +202,6 @@ export function sameRoute(a: Route, b: Route): boolean {
   return (
     a.name === bb.name && a.pageKind === bb.pageKind && a.block === bb.block && a.path === bb.path
     && a.day === bb.day && a.proposed === bb.proposed
-    && (a.day !== undefined && a[reselectDay]) === (bb.day !== undefined && bb[reselectDay])
   );
 }
 

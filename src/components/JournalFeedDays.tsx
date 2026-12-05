@@ -131,13 +131,14 @@ function JournalDay(props: { name: string; children: (page: FeedPage) => JSX.Ele
     if (natural >= height() - 0.5) setReserve(false);
   };
   const reload = async () => {
-    if (inFlight || page()) return;
+    if (inFlight || pageByName(props.name)) return;
     const target = journalFeedTarget(props.name);
     if (!target) return;
     inFlight = true; setFailed(false);
     try {
       const owner = graphOwner(() => live);
       await admitRead(owner, () => readJournalFeedBody(target, owner), () => [props.name], page => {
+        if (pageByName(props.name)) return;
         if (!page) throw new Error("The selected journal file is no longer available.");
         const anchor = captureReadingViewport(el.parentElement!);
         const refusal = ensurePageLoaded(toLoadablePage(page, page.name));

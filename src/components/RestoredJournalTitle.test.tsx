@@ -256,6 +256,7 @@ describe("reopen_by_stored_path", () => {
           expect(visibleDay()?.querySelector(".page-trailing-block-target")).toBeTruthy();
           if (body) expect(visibleDay()?.textContent).toContain(body);
         });
+        expect(select.mock.calls).toEqual([[day]]);
         if (source === "sidebar") {
           root.querySelector<HTMLButtonElement>(".rs-item .rs-actions-button")!.click();
           document.querySelector<HTMLButtonElement>('[data-right-sidebar-item-action="open-as-page"]')!.click();
@@ -263,8 +264,8 @@ describe("reopen_by_stored_path", () => {
             expect(router.route()).toMatchObject({ day, path, proposed });
             expect(root.querySelector("main .page-trailing-block-target")).toBeTruthy();
           });
+          expect(select.mock.calls).toEqual([[day], [day]]);
         }
-        expect(select.mock.calls).toEqual([[day]]);
         expect(exact).not.toHaveBeenCalled();
         expect(named.mock.calls.some(([target]) => target === name)).toBe(false);
       } finally { dispose(); }

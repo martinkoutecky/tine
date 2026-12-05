@@ -1,7 +1,7 @@
 import { localDayKey } from "./journal";
-import { current, open, whereOf, openRouteInOtherPane, revealOpenJournalsFeed, type Where } from "./navigation";
+import { current, open, whereOf, openRouteInOtherPane, revealOpenJournalsFeed, type PaneRouter, type Where } from "./navigation";
 import { backend } from "./backend";
-import { admitRead, endCleanEditOnPage, journalWorkingPage, loadRoutedPage, loadedPageByPath, pageByName, pageLoadRefusalMessage, rekeyPageIdentityByPath, toLoadablePage, whenPageReplaceable } from "./document";
+import { admitRead, endCleanEditOnPage, flushPage, journalWorkingPage, loadRoutedPage, loadedPageByPath, pageByName, pageLoadRefusalMessage, rekeyPageIdentityByPath, toLoadablePage, whenPageReplaceable } from "./document";
 import { bindingOwner, latestOwner, ownedWhen, readOwned, type Owner } from "./owned";
 import { reportUiFailure } from "./uiFailure";
 import { t } from "./i18n";
@@ -13,18 +13,22 @@ import type { PageTarget } from "./routeTypes";
 import { graphEpoch } from "./graphSession";
 
 /** Select and admit a day's file or proposal with one owned body read. */
-export function admitJournalNavigation(day: number, owner: Owner, forWrite = false) {
-  return admitRead(ownedWhen(owner), () => backend().journalDay(day),
+export async function admitJournalNavigation(day: number, owner: Owner, forWrite = false) {
+  const admit = () => admitRead(ownedWhen(owner), () => backend().journalDay(day),
     answer => answer.page ? [answer.page.name] : [], answer => {
       const selected = selectedJournalDay(answer);
       if (!selected) return { kind: "unavailable" } as const;
       const { target } = selected;
       const slot = pageByName(target.name);
-      const closingEditor = !forWrite && !!slot && (slot.id ?? slot.proposalPath) !== target.path && endCleanEditOnPage(slot.name);
+      const closingEditor = !!slot && (slot.id ?? slot.proposalPath) !== target.path && endCleanEditOnPage(slot.name);
       const refusal = loadJournalNavigation(journalWorkingPage(selected.page, target), forWrite);
       return refusal ? { kind: "refused", refusal, target, closingEditor } as const
         : { kind: "admitted", target: selected.target } as const;
     });
+  const result = await admit();
+  if (result.kind === "current" && result.value.kind === "refused" && result.value.closingEditor
+      && owner() && await flushPage(result.value.refusal.page) && owner()) return admit();
+  return result;
 }
 
 /** Open a selected ordinal's exact file or proposal in the initiating pane. */
@@ -37,10 +41,37 @@ export async function openJournalDay(day: number, where: Where = "here", router 
     const admitted = read.value;
     if (admitted.kind === "unavailable") throw new Error(t("journal-selection-unavailable"));
     if (admitted.kind === "refused" && !admitted.closingEditor) throw new Error(pageLoadRefusalMessage(admitted.refusal));
-    open(admitted.target, where, { router, source });
+    if (admitted.kind === "admitted") openAdmittedJournalDay(admitted.target, where, router, source);
+    else open(admitted.target, where, { router, source });
   } catch (error) {
     if (owner()) reportUiFailure("page-refresh", error);
   }
+}
+
+const immediateShow = Symbol("immediate journal show");
+type ShowingDay = DayDestination & { [immediateShow]?: { available: boolean } };
+
+/** Hand one already admitted day to the view mounted in this turn by `show`.
+ * A later show always reads again, including background tabs. */
+export function showAdmittedJournalDay(target: DayDestination, show: (target: DayDestination) => void): void {
+  const receipt = { available: true };
+  const showing: ShowingDay = { ...target, [immediateShow]: receipt };
+  try { show(showing); }
+  finally { queueMicrotask(() => { receipt.available = false; }); }
+}
+
+/** Open a day whose current answer already occupies the working set. */
+export function openAdmittedJournalDay(target: DayDestination, where: Where, router: PaneRouter, source?: string): void {
+  showAdmittedJournalDay(target, shown => open(shown, where, { router, source }));
+}
+
+/** Take the admission for this immediate show, if the slot still holds it. */
+export function takeJournalShowAdmission(target: ShowingDay): boolean {
+  const receipt = target[immediateShow];
+  if (!receipt?.available) return false;
+  receipt.available = false;
+  const page = pageByName(target.name);
+  return page?.day === target.day && (page.id ?? page.proposalPath) === target.path;
 }
 
 /** Resolve the ordinal again whenever a day view needs a fresh read. */
@@ -94,17 +125,19 @@ export function journalViewRevision(target: () => PageTarget | null, enabled: ()
       else reload();
     };
     const stop = observeJournalViewChanges({
-      published(changes) {
-        const affected = changes.some(change => change.path === path
-          ? view.day !== undefined || change.removed || change.created
-          : view.day !== undefined && (change.kind === "journal" || change.answers?.summary?.days));
+      published(changes, days) {
+        const pathChanged = changes.some(change => change.path === path
+          && (view.day !== undefined || change.removed || change.created));
+        const affected = pathChanged || (view.day !== undefined && days.has(view.day));
         if (!affected) return;
         const held = loadedPageByPath(path);
         const slot = pageByName(view.name);
         // Displacing a title's slot updates every body. A different file's
         // publication alone cannot make an evicted view take that slot back.
-        if (!held && slot && !changes.some(change => change.path === path)) return;
-        if (!held || !heldExternalChangeFor(held.name)) retry(held?.name);
+        if (!held && slot && !pathChanged) return;
+        if (held && heldExternalChangeFor(held.name)) return;
+        const closedEditor = held && view.day !== undefined && days.has(view.day) && endCleanEditOnPage(held.name);
+        retry(closedEditor ? loadedPageByPath(path)?.name : held?.name);
       },
       keepAcrossAppend() {
         const held = pageByName(view.name);

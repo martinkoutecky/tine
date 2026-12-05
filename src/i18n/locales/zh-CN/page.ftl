@@ -62,6 +62,7 @@ page-ui-table = ⊞ 表格
 page-ui-tag-table-couldn-t-load = 无法加载标签表格：{ $error }
 
 page-ui-add-row = 添加 { $value1 } 行
+page-ui-could-not-add-journal-row = 无法将该行添加到今日日记。
 
 page-ui-move-this-day-s-unfinished-tasks-to-today = 将当天的未完成任务移到今天
 

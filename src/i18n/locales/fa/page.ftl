@@ -32,6 +32,7 @@ page-ui-show-tagged-blocks-as-a-table = نمایش بلوک‌های برچسب�
 page-ui-table = ⊞ جدول
 page-ui-tag-table-couldn-t-load = جدول برچسب بارگذاری نشد: { $error }
 page-ui-add-row = افزودن ردیف { $value1 }
+page-ui-could-not-add-journal-row = ردیف به یادداشت روزانهٔ امروز افزوده نشد.
 page-ui-move-this-day-s-unfinished-tasks-to-today = انتقال وظیفه‌های ناتمام این روز به امروز
 page-ui-carry-unfinished-tasks-today = انتقال وظیفه‌های ناتمام ← امروز
 page-ui-to-today = به امروز

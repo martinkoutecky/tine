@@ -14,7 +14,7 @@ import { focusedPaneId, current as currentRouter, open } from "./navigation";
 import { pushToast } from "./toasts";
 import { parseTineLink, parseAppRoute, type AppRoute } from "./deepLinks";
 import { loadedPageByPath, reportPageLoadRefusal } from "./document";
-import { admitJournalNavigation } from "./journalsNavigation";
+import { admitJournalNavigation, openAdmittedJournalDay } from "./journalsNavigation";
 import { hasTextCaret, paneSurface } from "./actions";
 import { localDayKey } from "./journal";
 import { openSwitcher } from "./ui";
@@ -143,7 +143,7 @@ async function openAppRoute(app: AppRoute, current: () => boolean): Promise<void
     reportPageLoadRefusal(admitted.refusal, capture ? "Nothing was opened for writing." : undefined);
     return;
   }
-  open(admitted.target, "here", { router });
+  openAdmittedJournalDay(admitted.target, "here", router);
   if (!capture) return;
   // Quick capture: the same "continue writing below" as the page's trailing
   // target, in the pane that shows the journal.

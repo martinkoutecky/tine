@@ -36,6 +36,7 @@ page-ui-show-tagged-blocks-as-a-table = Show tagged blocks as a table
 page-ui-table = ⊞ Table
 page-ui-tag-table-couldn-t-load = Tag table couldn't load: { $error }
 page-ui-add-row = Add { $value1 } row
+page-ui-could-not-add-journal-row = Could not add the row to today's journal.
 page-ui-move-this-day-s-unfinished-tasks-to-today = Move this day's unfinished tasks to today
 page-ui-carry-unfinished-tasks-today = Carry unfinished tasks → today
 page-ui-to-today = To today

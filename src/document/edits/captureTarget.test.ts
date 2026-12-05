@@ -15,7 +15,7 @@ import { installDiskHost } from "../../diskHost.test.support";
 import { bindTestHost } from "../host/wiring.test.support";
 import { appNow, journalTitle, localDayKey } from "../../journal";
 import { appendQueryBlock, appendToSelectedJournalDay, appendToTodayJournal, captureToPage, installAliasDraftRouteHandler, loadFeed, pageByName, resetStore } from "../index";
-import { admitJournalDay } from "../workingSet";
+import { admitJournalDay, pinPageWhileDrafting } from "../workingSet";
 import { doc } from "../model";
 import { loadSingle } from "../workingSet";
 import { captureDestination, QUICK_CAPTURE_PAGE } from "../../quickCaptureConfig";
@@ -192,6 +192,22 @@ it("keeps the selected ordinal through a delayed capture when two days share a t
   expect(onDisk(earlier)).toEqual(["November 3"]);
   expect(onDisk(selected)).toEqual(["November 9", "selected before midnight"]);
   expect(writes).toEqual([selected]);
+});
+
+it("refuses to insert into a held journal with an older revision than the selected read", async () => {
+  const path = "journals/2026_11_09.md";
+  await graph({ [path]: "- Loaded body\n" });
+  const { page } = await backend().journalDay(20261109);
+  expect(loadSingle(page!)).toBeNull();
+  const release = pinPageWhileDrafting(() => page!.name);
+  try {
+    const changed = disk.get(path)!;
+    disk.set(path, { ...changed, rev: "outside", blocks: [{ ...changed.blocks[0], raw: "External body" }] });
+    expect(await appendToTodayJournal("- Must not enter the stale copy", undefined, undefined, 20261109)).toBe(false);
+    expect(onDisk(path)).toEqual(["External body"]);
+    expect(JSON.stringify(doc.byId)).not.toContain("Must not enter the stale copy");
+    expect(writes).toEqual([]);
+  } finally { release(); }
 });
 
 // Setup check: the fake disk reads what the core parsed.

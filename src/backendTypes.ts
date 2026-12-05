@@ -355,6 +355,7 @@ export interface GraphAnswersChange {
   rev: string;
   /** Files removed without a logical page removal, since that name still has an owner. */
   removedPaths?: string[];
+  journalDays?: number[];
   /** Session that submitted the published bytes, when a window wrote them. */
   writerSession?: number;
   inventoryChanged: boolean;

@@ -14,7 +14,7 @@ import { mockPageHost } from "../mockPageHost";
 import { open, paneRouter, resetPaneLayoutToSingle } from "../navigation";
 import { refreshPageIndex } from "../pageIndex";
 import { maybeEditorIn } from "../tests/editorDriver";
-import { applySidebarSession } from "../ui";
+import { applySidebarSession, setRightSidebarItemCollapsed } from "../ui";
 import { CalendarJump } from "./CalendarJump";
 import { RightSidebar } from "./RightSidebar";
 import { TagPageTable } from "./TagPageTable";
@@ -94,6 +94,10 @@ async function fixture(title = "yyyy-MM-dd") {
   const show = (body: () => Element, text: string) => vi.waitFor(() => expect(body()?.textContent).toContain(text));
   const read = async (path: string) => (await graph.current().page(path)).page;
   const disk = (path: string, text: string | null) => graph.current().write(path, text);
+  let publication = 1;
+  const publishDays = (...journalDays: number[]) => applyGraphChangesBulk({
+    changes: [], answers: { rev: String(++publication), inventoryChanged: false, blockRefCounts: {}, journalDays },
+  });
   const publish = (path: string, overrides: Partial<GraphChange> = {}) => applyGraphChange({
     name: title === "yyyy-MM" ? "2026-11" : "2026-11-09", path, kind: "journal", created: false, removed: false, ...overrides,
   });
@@ -125,8 +129,69 @@ async function fixture(title = "yyyy-MM-dd") {
   };
   const addRow = () => root.querySelector<HTMLButtonElement>(".tag-page-table button.sheet-add-row-ghost")!.click();
   await show(pane, "Home body");
-  return { router, pane, card, show, read, disk, publish, changeFormat, writeLine, calendar, addRow, select, setDay };
+  return { router, pane, card, show, read, disk, publish, publishDays, changeFormat, writeLine, calendar, addRow, select, setDay };
 }
+
+describe("refresh_only_own_file", () => {
+  async function lowerClaim(title = "yyyy-MM") {
+    const f = await fixture(title);
+    await f.disk(markdown, null);
+    await f.disk(org, null);
+    await f.disk(claim, "title:: 2026-11-09\n- Lower priority claimant\n");
+    return f;
+  }
+
+  it.each([false, true])("refreshes a held day from a claimant-only publication (sidebar %s)", async sidebar => {
+    const f = await lowerClaim();
+    const body = sidebar ? f.card : f.pane;
+    await f.calendar("9", sidebar);
+    await f.show(body, "Lower priority claimant");
+    f.select.mockClear();
+    await f.publishDays(20261103);
+    expect(f.select).not.toHaveBeenCalled();
+    await f.disk(markdown, "- Higher priority claimant\n");
+    await f.publishDays(20261109);
+    await f.show(body, "Higher priority claimant");
+    await f.writeLine(body, markdown, "Written after the claimant changed");
+    expect((await f.read(claim))?.blocks[0].raw).toBe("Lower priority claimant");
+  });
+
+  it("releases a clean editor when the published claimant changes", async () => {
+    const f = await lowerClaim();
+    await f.calendar("9");
+    await f.show(f.pane, "Lower priority claimant");
+    const block = f.pane().querySelector<HTMLElement>(".block-content")!;
+    block.dispatchEvent(new MouseEvent("mousedown", { button: 0, bubbles: true }));
+    document.documentElement.dispatchEvent(new MouseEvent("mouseup", { button: 0, bubbles: true }));
+    await vi.waitFor(() => expect(maybeEditorIn(f.pane())).toBeTruthy());
+    expect(await flushAll()).toBe(true);
+    await f.disk(markdown, "- Higher priority claimant\n");
+    await f.publishDays(20261109);
+    await f.show(f.pane, "Higher priority claimant");
+    await f.writeLine(f.pane, markdown, "Written after the clean editor released");
+    expect((await f.read(claim))?.blocks[0].raw).toBe("Lower priority claimant");
+  });
+
+  it.each(["history", "closed tab", "collapsed card"])("selects again when shown from %s", async source => {
+    const f = await lowerClaim("yyyy-MM-dd");
+    const sidebar = source === "collapsed card";
+    const body = sidebar ? f.card : f.pane;
+    if (source === "closed tab") f.router.openInNewTab({ kind: "page", ...home }, true);
+    await f.calendar("9", sidebar);
+    await f.show(body, "Lower priority claimant");
+    if (sidebar) setRightSidebarItemCollapsed(0, true);
+    else if (source === "closed tab") await f.router.closeTab(f.router.activeId());
+    else f.router.goBack();
+    await f.disk(markdown, "- Higher priority claimant\n");
+    await f.publishDays(20261109);
+    if (sidebar) setRightSidebarItemCollapsed(0, false);
+    else if (source === "closed tab") f.router.reopenClosedTab();
+    else f.router.goForward();
+    await f.show(body, "Higher priority claimant");
+    await f.writeLine(body, markdown, "Written after showing the day again");
+    expect((await f.read(claim))?.blocks[0].raw).toBe("Lower priority claimant");
+  });
+});
 
 describe("stale_held_view", () => {
   it("moves a day card to the remaining file when the logical name survives deletion", async () => {
@@ -312,4 +377,12 @@ it("reveals the Add Row receipt in a same-title journal pane", async () => {
   await vi.waitFor(() => expect(maybeEditorIn(f.pane())?.value().trim()).toBe("#Trial"));
   expect((await f.read(markdown))?.blocks.at(-1)?.raw.trim()).toBe("#Trial");
   expect((await f.read(older))?.blocks).toHaveLength(1);
+});
+
+it.each(["MMM dd", "yyyy-MM-dd"])("writes Add Row after App Capture with format %s", async title => {
+  const f = await fixture(title);
+  await openTineLink({ kind: "url", url: "tine://capture" });
+  await vi.waitFor(() => expect(maybeEditorIn(f.pane())).toBeTruthy());
+  f.addRow();
+  await vi.waitFor(async () => expect((await f.read(markdown))?.blocks.some(block => block.raw.trim() === "#Trial")).toBe(true));
 });
