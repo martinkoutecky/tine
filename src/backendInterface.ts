@@ -127,7 +127,7 @@ export interface Backend {
    *  loaded pages in its working set. */
   pageInventory(): Promise<import("./types").PageInventory>;
   nameSnapshot?(): Promise<string>;
-  publishedJournalSpelling?(path: string): Promise<string | null>;
+  publishedJournalSpelling?(path: string, day?: number): Promise<string | null>;
   /** Last-modified time of every page file, read once when the All pages view
    *  opens: times the store already holds (no stat, nothing persisted). */
   pageModified(): Promise<import("./types").PageModified>;

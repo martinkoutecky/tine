@@ -393,15 +393,16 @@ class __tine_raw_BrowserGraph {
     }
     /**
      * @param {string} path
+     * @param {bigint | null} [day]
      * @returns {string}
      */
-    journal_spelling_json(path) {
+    journal_spelling_json(path, day) {
         let deferred3_0;
         let deferred3_1;
         try {
             const ptr0 = passStringToWasm0(path, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
             const len0 = WASM_VECTOR_LEN;
-            const ret = wasm.browsergraph_journal_spelling_json(this.__wbg_ptr, ptr0, len0);
+            const ret = wasm.browsergraph_journal_spelling_json(this.__wbg_ptr, ptr0, len0, !isLikeNone(day), isLikeNone(day) ? BigInt(0) : day);
             var ptr2 = ret[0];
             var len2 = ret[1];
             if (ret[3]) {
@@ -1071,15 +1072,16 @@ class __tine_raw_NameIndex {
     }
     /**
      * @param {string} name
+     * @param {boolean} legacy_journal
      * @returns {string}
      */
-    resolve(name) {
+    resolve(name, legacy_journal) {
         let deferred3_0;
         let deferred3_1;
         try {
             const ptr0 = passStringToWasm0(name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
             const len0 = WASM_VECTOR_LEN;
-            const ret = wasm.nameindex_resolve(this.__wbg_ptr, ptr0, len0);
+            const ret = wasm.nameindex_resolve(this.__wbg_ptr, ptr0, len0, legacy_journal);
             var ptr2 = ret[0];
             var len2 = ret[1];
             if (ret[3]) {

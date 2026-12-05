@@ -16,31 +16,37 @@ it("the parser resolves the same publication as browser core, through deltas and
     ["pages/z.md", "title:: Shared\nalias:: Solo\n\n- owner\n"],
     ["journals/journal-only.md", "- journal\n"],
     ["journals/2026_11_03.md", "- november third\n"],
+    ["journals/2026_12_03.md", "- december third\n"],
   ]);
   const index = new NameIndex(1n);
   const subjects = ["Nick", "Solo", "Shared", "journal-only", "2026-11", "2026-11-02", "2026-11-03", "2026-11-04", "2026-11-09", "Ref only"];
   try {
-    expect(JSON.parse(index.resolve("Nick"))).toEqual({ kind: "unknown" });
+    expect(JSON.parse(index.resolve("Nick", false))).toEqual({ kind: "unknown" });
     expect(index.load(graph.name_snapshot_json(1n))).toBe(1);
     const compare = () => {
       const fresh = new NameIndex(1n);
       try {
         expect(fresh.load(graph.name_snapshot_json(1n))).toBe(1);
         for (const name of subjects) {
-          const answer = JSON.parse(index.resolve(name));
+          const answer = JSON.parse(index.resolve(name, false));
           const { destination: _destination, day: _day, identity: _identity, ...opening } = answer;
           expect(opening).toEqual(JSON.parse(graph.resolve_page_json(name)));
-          expect(answer).toEqual(JSON.parse(fresh.resolve(name)));
+          expect(answer).toEqual(JSON.parse(fresh.resolve(name, false)));
+          const legacy = JSON.parse(index.resolve(name, true));
+          expect(legacy).toEqual(JSON.parse(fresh.resolve(name, true)));
+          expect(legacy.destination?.path ?? null).toBe(JSON.parse(graph.get_page_json(name, true))?.id ?? null);
         }
       } finally {
         fresh.free();
       }
     };
     compare();
-    expect(JSON.parse(index.resolve("2026-11-03"))).toMatchObject({
+    expect(JSON.parse(index.resolve("2026-11-03", false))).toMatchObject({
       kind: "existing", day: 20261103,
       destination: { path: "journals/2026_11_03.md", title: "2026-11", kind: "journal", day: 20261103 },
     });
+    expect(JSON.parse(index.resolve("2026-12", true))).toMatchObject({ kind: "existing", id: "journals/2026_12_03.md" });
+    expect(JSON.parse(index.resolve("2026-12", false))).toMatchObject({ kind: "absent", id: "pages/2026-12.md" });
     for (const [path, content] of [
       ["pages/B.md", "- alias removed\n"],
       ["pages/a.md", "title:: SHARED\n\n- newly active twin\n"],
@@ -51,7 +57,7 @@ it("the parser resolves the same publication as browser core, through deltas and
       const { answers } = JSON.parse(graph.replace_files([path], [content === null ? null : encode(content)]));
       if (content === "- [[Ref only]]\n") expect(answers.nameDelta).toBeUndefined();
       if (answers.nameDelta && index.apply(answers.nameDelta) === 2) {
-        expect(JSON.parse(index.resolve("Nick"))).toEqual({ kind: "unknown" });
+        expect(JSON.parse(index.resolve("Nick", false))).toEqual({ kind: "unknown" });
         expect(index.load(graph.name_snapshot_json(1n))).toBe(1);
       }
       compare();

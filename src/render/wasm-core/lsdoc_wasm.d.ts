@@ -48,7 +48,7 @@ export class BrowserGraph {
     graph_meta_json(): string;
     journal_content_days_json(): string;
     journal_feed_page_json(limit: number, before_day: bigint | null | undefined, wait_for_references: boolean, through_day?: bigint | null): string;
-    journal_spelling_json(path: string): string;
+    journal_spelling_json(path: string, day?: bigint | null): string;
     /**
      * The desktop `list_template_names` answer.
      */
@@ -162,7 +162,7 @@ export class NameIndex {
     apply(delta: string): number;
     load(snapshot: string): number;
     constructor(binding: bigint);
-    resolve(name: string): string;
+    resolve(name: string, legacy_journal: boolean): string;
 }
 
 /**
@@ -585,7 +585,7 @@ export interface InitOutput {
     readonly browsergraph_graph_meta_json: (a: number) => [number, number, number, number];
     readonly browsergraph_journal_content_days_json: (a: number) => [number, number, number, number];
     readonly browsergraph_journal_feed_page_json: (a: number, b: number, c: number, d: bigint, e: number, f: number, g: bigint) => [number, number, number, number];
-    readonly browsergraph_journal_spelling_json: (a: number, b: number, c: number) => [number, number, number, number];
+    readonly browsergraph_journal_spelling_json: (a: number, b: number, c: number, d: number, e: bigint) => [number, number, number, number];
     readonly browsergraph_list_template_names_json: (a: number) => [number, number, number, number];
     readonly browsergraph_list_templates_json: (a: number, b: number, c: number) => [number, number, number, number];
     readonly browsergraph_name_snapshot_json: (a: number, b: bigint) => [number, number, number, number];
@@ -641,7 +641,7 @@ export interface InitOutput {
     readonly nameindex_apply: (a: number, b: number, c: number) => [number, number, number];
     readonly nameindex_load: (a: number, b: number, c: number) => [number, number, number];
     readonly nameindex_new: (a: bigint) => number;
-    readonly nameindex_resolve: (a: number, b: number, c: number) => [number, number, number, number];
+    readonly nameindex_resolve: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly nested_reference_names: (a: number, b: number) => [number, number];
     readonly ordered_list_glyph: (a: number, b: number) => [number, number];
     readonly outline_apply_json: (a: number, b: number) => [number, number, number, number];

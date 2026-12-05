@@ -30,6 +30,23 @@ beforeEach(() => {
 });
 
 describe("persisted split session", () => {
+  it("keeps the selected tab, history entry and scroll beside a title-only journal", () => {
+    const journal = { kind: "page", name: "2026-01", pageKind: "journal" };
+    const a = { kind: "page", name: "A", pageKind: "page", path: "pages/A.md" };
+    const b = { kind: "page", name: "B", pageKind: "page", path: "pages/B.md" };
+    const raw = JSON.stringify({ layout: { kind: "pane", paneId: "main", activeIndex: 1, scrolls: [10, 20, 30], tabs: [
+      { history: [journal], pos: 0 },
+      { history: [journal, a, b], pos: 1 },
+      { history: [b], pos: 0 },
+    ] } });
+    const snapshot = parsePersistedSession(raw)?.snapshots.get("main");
+    expect(snapshot?.tabs).toHaveLength(3);
+    expect(snapshot?.activeIndex).toBe(1);
+    const active = snapshot?.tabs[snapshot.activeIndex];
+    expect(active?.history[active.pos]).toEqual(a);
+    expect(snapshot?.scrolls?.[snapshot.activeIndex]).toBe(20);
+  });
+
   it.each([null, "invalid JSON"])("leaves home available without a readable session (%s)", async (raw) => {
     resetStore();
     vi.spyOn(backend(), "loadSession").mockResolvedValue(raw);

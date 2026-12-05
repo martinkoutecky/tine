@@ -1,4 +1,4 @@
-import { filePage, writtenPage } from "../routeTypes";
+import { heldPage, type DayDestination } from "../routeTypes";
 import { For, Show, children, createContext, createEffect, createSignal, createUniqueId, onCleanup, onMount, type JSX } from "solid-js";
 import { open } from "../navigation";
 import { t } from "../i18n";
@@ -88,6 +88,7 @@ export function PeekPopup(props: {
   page?: string;
   pageKind?: "journal" | "page";
   path?: string;
+  dayTarget?: DayDestination;
   blockId?: string;
   properties?: [string, string][];
   format?: "md" | "org";
@@ -143,7 +144,7 @@ export function PeekPopup(props: {
   });
   const openSource = (block?: string) => {
     if (!props.page) return;
-    const target = props.path ? filePage(props.page, props.pageKind ?? "page", props.path) : writtenPage(props.page);
+    const target = props.dayTarget ?? heldPage({ name: props.page, pageKind: props.pageKind ?? "page", path: props.path });
     open(block ? { ...target, block } : target, "tab");
     props.onDismiss();
   };
@@ -297,7 +298,7 @@ export function PeekPopup(props: {
                   const rect = event.currentTarget.getBoundingClientRect();
                   const page = props.page!;
                   const kind = props.pageKind ?? "page";
-                  openPageContextMenu(rect.left, rect.bottom, page, kind, false, event.currentTarget);
+                  openPageContextMenu(rect.left, rect.bottom, props.dayTarget ?? heldPage({ name: page, pageKind: kind, path: props.path }), false, event.currentTarget);
                 }}>…</button>
             </Show>
           </div>

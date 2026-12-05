@@ -4,8 +4,8 @@ import { msg, t } from "../i18n";
 import { HomeIcon, JournalsIcon } from "./JournalsIcon";
 import { goHome, isHomeRouteName, journalsReplacementHome } from "../homePage";
 import { ReferenceDisclosure } from "./ReferenceDisclosure";
-import { resolvePageTarget, current as currentRouter, linkAuxClick, linkMouseDown, open, whereOf, type Where } from "../navigation";
-import { filePage, writtenPage } from "../routeTypes";
+import { current as currentRouter, linkAuxClick, linkMouseDown, open, whereOf, type Where } from "../navigation";
+import { heldPage } from "../routeTypes";
 import { openJournalDay, openJournalsFromClick } from "../journalsNavigation";
 import { openSwitcher, recentPages, recentDay, openPageContextMenu, openActionContextMenu, favoritesSectionExpanded, recentSectionExpanded, toggleFavoritesSection, toggleRecentSection, type RecentItem } from "../ui";
 import { pendingConflictCount } from "../liveConflicts";
@@ -15,7 +15,7 @@ import { switchGraph, createNewGraph, loadGraphPath, authorizeGraphAccess, type 
 import { reportGraphOpenFailure } from "../graphOpenFailure";
 import { backend } from "../backend";
 import { graphOwner, ownedWhen, readOwned, writeOwned } from "../owned";
-import { allPageNames } from "../pageIndex";
+import { allPageNames, displayedName } from "../pageIndex";
 import { SidebarTitle } from "./SidebarTitle";
 import { NamespaceTree } from "./Namespace";
 import { SidebarFavorites } from "./SidebarFavorites";
@@ -28,9 +28,8 @@ import { canRevealInFileManager } from "../nativeChrome";
 
 function openRecentPage(row: RecentItem, where: Where) {
   const day = row[recentDay];
-  if (row.path) open(filePage(row.name, row.kind, row.path), where);
-  else if (day !== undefined) void openJournalDay(day, where);
-  else if (row.kind === "page") open(writtenPage(row.name), where);
+  if (!row.path && day !== undefined) void openJournalDay(day, where);
+  else open(heldPage({ name: row.name, pageKind: row.kind, path: row.path }), where);
 }
 import { graphRowMenuActions } from "./graphRowMenu";
 import { readOr } from "../resourceRead";
@@ -121,7 +120,7 @@ export function Sidebar(props: {
               classList={{ active: (() => { const r = currentRouter().route(); return r.kind === "page" && isHomeRouteName(r.name, home()); })() }}
               onClick={() => { goHome(); props.onActiveNavigationComplete?.(); }}
               onMouseDown={linkMouseDown}
-              onAuxClick={(e) => linkAuxClick(e, () => open(writtenPage(home()), "background"))}
+              onAuxClick={(e) => linkAuxClick(e, () => open(heldPage({ name: home() }), "background"))}
             >
               <HomeIcon />
               <span>{home()}</span>
@@ -147,14 +146,17 @@ export function Sidebar(props: {
               <SidebarFavorites
                 onActiveNavigationComplete={props.onActiveNavigationComplete}
                 isActive={(name) => isActive(name)}
-                targetName={(name) => resolvePageTarget(writtenPage(name)).name}
-                open={(name, _kind, where, point) => {
+                targetName={(name, kind) => {
+                  const displayed = displayedName(name);
+                  return kind === "journal" || displayed.kind === "journal" ? name : displayed.name;
+                }}
+                open={(name, kind, where, point) => {
+                  const target = heldPage({ name, pageKind: kind });
                   if (where === "context") {
-                    const target = resolvePageTarget(writtenPage(name));
-                    openPageContextMenu(point?.x ?? 0, point?.y ?? 0, target.name, target.pageKind);
+                    openPageContextMenu(point?.x ?? 0, point?.y ?? 0, target);
                     return;
                   }
-                  open(writtenPage(name), where);
+                  open(target, where);
                   if (where === "here") props.onActiveNavigationComplete?.();
                 }}
               />

@@ -3,7 +3,7 @@ import {
   createPaneRouter, installLastTabCloseHandler, installNavigationInterceptor, mainPaneRouter, makePdfRoute,
   resolvePageTarget, reusableTab, scheduleSessionSave, tabRoute, type AdoptedTab, type PaneSnapshot, type PaneRouter,
 } from "./router";
-import { targetOfRoute, writtenPage, type Route, type PageFollower, type PageLocation, type PdfRoute } from "../routeTypes";
+import { heldPage, targetOfRoute, type Route, type PageFollower, type PageLocation, type PdfRoute } from "../routeTypes";
 import { publishPdfNavigationIntent } from "../pdfNavigation";
 import { authorizeExternalPdf, type ExternalPdfRead } from "../externalPdfSource";
 import { registerPaneFocusSetter } from "../ui";
@@ -609,7 +609,6 @@ export function adjustPaneSize(paneId: string, axis: "width" | "height", grow: b
 
 export function openRouteInOtherPane(route: Route, sourcePaneId = focusedPaneId()): string | null {
   const page = route.kind === "page" ? targetOfRoute(route) : undefined;
-  if (route.kind === "page" && !page) return null;
   const root = layoutRoot(windowOfPane(sourcePaneId));
   const ids = layoutPaneIds(root);
   let target = nearestPane(root, sourcePaneId) ?? ids.find((id) => id !== sourcePaneId) ?? null;
@@ -716,10 +715,11 @@ export function openPdf(filename: string, label: string, page?: number,
 /** Open a PDF's notes in the companion pane, reusing its existing page tab.
  * On mobile the notes enter the current route history. Cost O(open tabs). */
 export function openPdfNotes(sourcePaneId: string, notesPage: string, block?: string): string | null {
+  const target = heldPage({ name: notesPage });
   if (pdfTakesOverPane()) {
     const router = paneRouter(sourcePaneId);
     if (block) router.openPageAtBlock({ name: notesPage, pageKind: "page", block });
-    else router.openPageTarget(writtenPage(notesPage));
+    else router.openPageTarget(target);
     return sourcePaneId;
   }
   const targetPaneId = nearestPane(layoutRoot(windowOfPane(sourcePaneId)), sourcePaneId);
@@ -733,7 +733,7 @@ export function openPdfNotes(sourcePaneId: string, notesPage: string, block?: st
       return targetPaneId;
     }
   }
-  return openRouteInOtherPane({ kind: "page", ...writtenPage(notesPage),
+  return openRouteInOtherPane({ kind: "page", ...(block ? { name: notesPage, pageKind: "page" as const } : target),
     ...(block ? { block } : {}) }, sourcePaneId);
 }
 

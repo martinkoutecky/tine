@@ -5,7 +5,7 @@ import { For, Show, createResource, createSignal, createMemo, createEffect, merg
 import { backend } from "../backend";
 import { classifyReferenceLoadError, referenceLoadErrorMessage, type ReferenceLoadError } from "../referenceLoadError";
 import { graphOwner, latestOwner, readOwned } from "../owned";
-import { filePage, writtenPage } from "../routeTypes";
+import { heldPage } from "../routeTypes";
 import { linkAuxClick, linkMouseDown, open, whereOf } from "../navigation";
 import { openPageContextMenu, searchRemoveAccents } from "../ui";
 import { graphMeta } from "../graphSession";
@@ -580,10 +580,10 @@ export function ReferenceSection(input: { name: string; unlinked?: boolean; jour
                         e.stopPropagation();
                         return;
                       }
-                      open(group().path ? filePage(group().page, group().kind, group().path!) : writtenPage(group().page), whereOf(e));
+                      open(heldPage({ name: group().page, pageKind: group().kind, path: group().path }), whereOf(e));
                     }}
                     onMouseDown={linkMouseDown}
-                    onAuxClick={(e) => linkAuxClick(e, () => open(group().path ? filePage(group().page, group().kind, group().path!) : writtenPage(group().page), "background"))}
+                    onAuxClick={(e) => linkAuxClick(e, () => open(heldPage({ name: group().page, pageKind: group().kind, path: group().path }), "background"))}
                     onPointerDown={longPress.onPointerDown}
                     onPointerMove={longPress.onPointerMove}
                     onPointerUp={longPress.onPointerUp}

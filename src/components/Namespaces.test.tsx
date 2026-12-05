@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../backend";
-import { bumpGraphEpoch } from "../graphSession";
+import { bumpGraphEpoch, setGraphMeta } from "../graphSession";
 import { resetPageIndex } from "../pageIndex";
 import { resetTabsToJournals, tabRoute } from "../navigation/router";
 import { current } from "../navigation";
@@ -9,6 +9,7 @@ import type { PaneRouter } from "../navigation/router";
 import { contextMenu, resetLeftSidebarSections, setLeftSidebarOpen } from "../ui";
 import type { PageInventoryEntry } from "../types";
 import { withOrdinaryParent } from "../namespaceInventory.test.support";
+import { publishNames } from "../tests/namePublication.test.support";
 import { Namespaces, NAMESPACES_ROW_HEIGHT } from "./Namespaces";
 
 // GH #335 (D-20261101-L5): the full Namespaces view. The user outcomes: a namespaced
@@ -151,11 +152,17 @@ describe("the Namespaces view", () => {
 
   it("opens a namespace by the ordinary link gestures", async () => {
     const { host, router, dispose } = await mountNamespaces(SMALL());
+    const publication = await publishNames({
+      "logseq/config.edn": "{:file/name-format :triple-lowbar}",
+      "pages/Project.md": "- Project\n",
+      "pages/Project___Notes.md": "- Notes\n",
+    }, "Project");
+    router.openPageTarget.mockImplementation(target => current().openPageTarget(target));
     try {
       const rows = [...host.querySelectorAll<HTMLElement>(".ns-view-open")];
       const project = rows.find((el) => el.title === "Project")!;
       project.click();
-      expect(router.openPageTarget).toHaveBeenCalledWith({ name: "Project", pageKind: "page", path: "pages/Project.md" });
+      expect(current().route()).toEqual({ kind: "page", name: "Project", pageKind: "page", path: "pages/Project.md" });
       const notes = rows.find((el) => el.title === "Project/Notes")!;
       // A background tab opens in the focused pane, whichever pane the view is in (GH #87).
       const before = current().tabs().length;
@@ -163,7 +170,7 @@ describe("the Namespaces view", () => {
       expect(router.openInNewTab).not.toHaveBeenCalled();
       expect(current().tabs().length).toBe(before + 1);
       expect(tabRoute(current().tabs().at(-1)!)).toEqual({ kind: "page", name: "Project/Notes", pageKind: "page", path: "pages/Project___Notes.md" });
-    } finally { dispose(); }
+    } finally { publication.close(); setGraphMeta(null); dispose(); }
   });
 
   it("gives a journal row's menu (so its favorite) and opening the journal it is", async () => {

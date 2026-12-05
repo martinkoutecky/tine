@@ -4,6 +4,8 @@ use tine_config::date::JournalDate;
 /// A written name, a physical day, a page link or a known file.
 pub enum Request<'a> {
     Name(&'a str),
+    /// A held journal title selects a journal displaying it before parsing a day.
+    LegacyJournal(&'a str),
     Day(JournalDate),
     Link(&'a str),
     File(&'a PageId),

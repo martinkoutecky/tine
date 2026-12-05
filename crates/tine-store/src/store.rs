@@ -2050,7 +2050,11 @@ impl Store {
                 Err(LoadError::Failed { .. }) => return self.page_named_from_files(name, kind),
                 Err(LoadError::Closed) => return Err(StoreError::Closed),
             };
-            let target = view.resolve_target(tine_names::Request::Name(name)).unwrap();
+            let request = match kind {
+                PageKind::Page => tine_names::Request::Name(name),
+                PageKind::Journal => tine_names::Request::LegacyJournal(name),
+            };
+            let target = view.resolve_target(request).unwrap();
             if let Some(id) = target.opens() {
                 break id.clone();
             }

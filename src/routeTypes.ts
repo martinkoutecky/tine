@@ -1,7 +1,8 @@
 import type { PageKind } from "./types";
 import type { FriendlyPageMatchScope, ViewKind, QueryDisplayDraft } from "./query";
-import { resolveName, type Target } from "./nameIndex";
+import { resolveLegacyJournal, resolveName, type Target } from "./nameIndex";
 import { localDayKey, parseJournalTitle } from "./journal";
+import { displayedName } from "./pageIndex";
 import { parserReady } from "./render/parse";
 
 declare const pageTarget: unique symbol;
@@ -9,7 +10,7 @@ declare const selectedDay: unique symbol;
 export const openingAnswer = Symbol("opening answer");
 
 type AbsentOpening = Extract<Target, { kind: "absent" }>;
-type JournalOpening = (AbsentOpening & { day: number }) | { kind: "cold"; day: number };
+type JournalOpening = (AbsentOpening & { day: number }) | { kind: "cold"; day: number } | { kind: "legacy"; day?: never };
 
 interface NamedPageLocation {
   name: string;
@@ -37,6 +38,7 @@ export type DayDestination = {
 
 /** A held or saved view can still carry a legacy journal title. */
 export type PageLocation = NamedPageLocation | PageTarget;
+type HeldTitle = Omit<NamedPageLocation, "pageKind"> & { pageKind?: PageKind };
 
 /** Text entered by the user or written in the graph. */
 export function writtenPage(name: string): NamedPageTarget {
@@ -49,6 +51,29 @@ export function filePage(name: string, pageKind: PageKind, path: string): NamedP
 
 export function dayPage(name: string, pageKind: PageKind, path: string, day: number, proposed: boolean): DayDestination {
   return { name, pageKind, path, day, proposed } as DayDestination;
+}
+
+/** A control's held address, including title-only journal locations from older views. */
+export function heldPage(location: NamedPageLocation | HeldTitle): NamedPageTarget;
+export function heldPage(location: PageLocation): PageTarget;
+export function heldPage(location: PageLocation | HeldTitle): PageTarget {
+  const { name } = location;
+  const path = "path" in location ? location.path : undefined;
+  if ("day" in location && location.day !== undefined) {
+    return dayPage(name, location.pageKind, location.path, location.day, location.proposed);
+  }
+  const pageKind = location.pageKind ?? heldTitleKind(name);
+  if (path) return filePage(name, pageKind, path);
+  const answer = openingAnswer in location ? location[openingAnswer] : undefined;
+  if (answer || pageKind === "journal") return {
+    name, pageKind, [openingAnswer]: answer ?? { kind: "legacy" },
+  } as NamedPageTarget;
+  return writtenPage(name);
+}
+
+function heldTitleKind(name: string): PageKind {
+  const displayed = displayedName(name);
+  return displayed.name === name ? displayed.kind : "page";
 }
 
 /** Transport a written opening and the proposal that belongs to it. */
@@ -65,28 +90,28 @@ export function namedTarget(name: string): NamedPageTarget {
   return destination ? filePage(destination.title, destination.kind, destination.path) : writtenPage(name);
 }
 
+/** Resolve a title request once, keeping the destinations already carried by file and day targets. */
+export function resolveOpening(target: PageTarget): PageTarget {
+  if (target.path) return target;
+  const carried = openingAnswer in target ? target[openingAnswer] : undefined;
+  if (!carried) return namedTarget(target.name);
+  if (carried.kind !== "legacy") return target;
+  const answer = resolveLegacyJournal(target.name);
+  const destination = "destination" in answer ? answer.destination : null;
+  return destination ? filePage(destination.title, destination.kind, destination.path) : target;
+}
+
 function journalOpening(name: string, day: number): NamedPageTarget {
   return { name, pageKind: "journal", [openingAnswer]: { kind: "cold", day } } as NamedPageTarget;
 }
 
 /** Decode the page part of a tab or sidebar row from the existing session format. */
-export function decodeSavedPage({ name, pageKind, path }: NamedPageLocation): NamedPageTarget | undefined {
-  if (path) return filePage(name, pageKind, path);
-  if (pageKind === "page") return writtenPage(name);
-  const date = parserReady() && parseJournalTitle(name);
-  return date ? journalOpening(name, localDayKey(date)) : undefined;
+export function decodeSavedPage(location: NamedPageLocation): NamedPageTarget {
+  return heldPage(location);
 }
 
 /** Reuse the opening of a route that already has a destination. */
-export function targetOfRoute(location: PageLocation): PageTarget | undefined {
-  if (location.day !== undefined) {
-    return dayPage(location.name, location.pageKind, location.path, location.day, location.proposed);
-  }
-  const { name, pageKind, path, [openingAnswer]: answer } = location;
-  if (path) return filePage(name, pageKind, path);
-  if (answer) return { name, pageKind, [openingAnswer]: answer } as NamedPageTarget;
-  return decodeSavedPage({ name, pageKind });
-}
+export const targetOfRoute = heldPage;
 
 /** A named rename can guard a file while its initiating route remains pathless. */
 export type RenameTarget = PageLocation & { expectedPath?: string };

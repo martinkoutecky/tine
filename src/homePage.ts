@@ -7,9 +7,8 @@ import { msg } from "./i18n";
 // for a missing page.
 import { backend } from "./backend";
 import { graphMeta } from "./graphSession";
-import { allPages, ownerPath, resolvedTarget } from "./pageIndex";
-import { resolveName } from "./nameIndex";
-import { filePage, namedTarget } from "./routeTypes";
+import { allPages, displayedNameRow, resolvedTarget } from "./pageIndex";
+import { heldPage, resolveOpening } from "./routeTypes";
 import { pageIdentityKey } from "./pageIdentity";
 import { readOwned } from "./owned";
 import { focusedSurfaceOwner } from "./focusedSurface";
@@ -34,9 +33,9 @@ export function journalsReplacementHome(): string | null {
   const name = configuredHomePage();
   if (!name) return null;
   if (allPages() === undefined) return name;
-  const answer = resolveName(name);
-  return (answer.kind === "unknown" ? ownerPath(resolvedTarget(name))
-    : answer.kind !== "absent" && answer.destination?.path) ? name : null;
+  const row = displayedNameRow(name);
+  const target = row?.link ? resolvedTarget(row.link.name, row.link.kind) : row?.target;
+  return target && target.kind !== "absent" ? name : null;
 }
 
 /** True when `routeName` names the home page `journalsReplacementHome` shows. */
@@ -74,13 +73,13 @@ export async function openConfiguredHomePage(): Promise<HomeOutcome> {
   const router = current();
   const owner = focusedSurfaceOwner();
   try {
-    // A journal-titled home (OG resolves any page entity) opens that journal;
-    // the classifier is the one `[[links]]` and favorites use.
-    const target = namedTarget(name);
-    const read = await readOwned(owner, target.path ? backend().getPageByPath(target.path) : backend().getPage(name, target.pageKind));
+    const target = resolveOpening(heldPage({ name }));
+    const read = await readOwned(owner, target.path
+      ? backend().getPageByPath(target.path)
+      : backend().getPage(target.name, target.pageKind));
     if (read.kind === "stale") return "stale";
     if (!read.value) return "unresolved";
-    open(filePage(read.value.name, read.value.kind, read.value.id), "here", { router, inPlace: true });
+    open(heldPage({ name: read.value.name, pageKind: read.value.kind, path: read.value.id }), "here", { router, inPlace: true });
     return "opened";
   } catch (error) {
     if (!owner()) return "stale";

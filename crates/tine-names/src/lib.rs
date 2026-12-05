@@ -75,17 +75,18 @@ impl Resolved {
     /// the other entries' paths, in the given order, with every occurrence
     /// of `id` removed, as `others`. O(entries).
     pub fn claimed(journals_dir: &str, entries: &[PageEntry]) -> Option<Self> {
-        Self::from_claimants(journals_dir, entries.iter())
+        Self::from_claimants(journals_dir, entries.iter()).map(|(_, answer)| answer)
     }
 
     fn from_claimants<'a>(
         journals_dir: &str,
         entries: impl Iterator<Item = &'a PageEntry> + Clone,
-    ) -> Option<Self> {
-        let id = first_claimant(journals_dir, entries.clone())?.rel_path.clone()?;
+    ) -> Option<(&'a PageEntry, Self)> {
+        let claimant = first_claimant(journals_dir, entries.clone())?;
+        let id = claimant.rel_path.clone()?;
         let others = entries.filter_map(|entry| entry.rel_path.clone());
         let others = others.filter(|other| *other != id).collect();
-        Some(Self::Existing { id, others })
+        Some((claimant, Self::Existing { id, others }))
     }
 
     /// The pages `owners` declaring a name as an alias, in path order, so
@@ -167,9 +168,14 @@ pub fn opening_file(
     lookup: &ClaimLookup<'_>,
     discover: impl Fn(&str, PageKind) -> Vec<PageEntry>,
 ) -> Option<PageId> {
-    let mut entries = discover(&lookup.name, PageKind::Page);
-    entries.extend(discover(&lookup.name, PageKind::Journal));
-    observed_claimant(dir, lookup.day, entries.iter())
+    let mut entries = discover(&lookup.name, PageKind::Journal);
+    if lookup.kind == PageKind::Journal && lookup.day.is_none() && entries.is_empty() {
+        return None;
+    }
+    entries.extend(discover(&lookup.name, PageKind::Page));
+    first_claimant(dir, entries.iter().filter(|entry| lookup.holds(entry)))?
+        .rel_path
+        .clone()
 }
 
 /// Winner among observed claims of the same identity, in claimant order.

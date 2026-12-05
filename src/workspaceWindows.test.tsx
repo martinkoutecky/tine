@@ -39,12 +39,16 @@ import {
   disposeWorkspaceWindow,
   installWorkspaceWindowShell,
   installWorkspaceWindows,
-  openRouteInNewWindow,
+  openPageInNewWindow,
   workspaceWindowCount,
   resetWorkspaceWindowsForTest,
 } from "./workspaceWindows";
-import { closePane, layoutPaneIds, layoutRoot, layoutWindowIds, resetPaneLayoutToSingle } from "./navigation/panes";
+import { closePane, layoutPaneIds, layoutRoot, layoutWindowIds, paneRouter, resetPaneLayoutToSingle } from "./navigation/panes";
 import { installWorkspaceWindowSession } from "./session";
+import { setGraphMeta } from "./graphSession";
+import { setJournalFormats } from "./journal";
+import { heldPage, writtenPage } from "./routeTypes";
+import { publishNames } from "./tests/namePublication.test.support";
 import { MAIN_WINDOW_ID, MAX_WORKSPACE_WINDOWS, mainWindow, setActiveWindowId, windowById, windowIds } from "./windowRealm";
 import { editingId, startEditing } from "./editorController";
 import { setToasts, toasts } from "./toasts";
@@ -83,17 +87,38 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const page = (name: string) => ({ kind: "page" as const, name, pageKind: "page" as const });
 const destroys = () => native.calls.filter((c) => c.cmd === "workspace_window_destroy").map((c) => (c.args as { label: string }).label);
 
 async function openReady(name = "Alpha"): Promise<{ id: string; win: Realm }> {
-  const id = openRouteInNewWindow(page(name))!;
+  const id = openPageInNewWindow(writtenPage(name))!;
   expect(id).toBeTruthy();
   await vi.waitFor(() => expect(windowById(id)).toBeTruthy());
   return { id, win: windowById(id) as Realm };
 }
 
 describe("workspace window lifecycle (P4)", () => {
+  it("opens the journal displaying a held title in a new window", async () => {
+    const name = "2026_09_11";
+    const format = "yyyy_dd_MM";
+    const path = "journals/2026_11_09.md";
+    const publication = await publishNames({
+      "logseq/config.edn": `{:journal/page-title-format "${format}" :journal/file-name-format "yyyy_MM_dd"}`,
+      "journals/2026_09_11.md": "- September\n",
+      [path]: "- November\n",
+      "pages/Collision.md": `title:: ${name}/\n\n- Ordinary page\n`,
+    }, name);
+    setJournalFormats(format, "yyyy_MM_dd");
+    try {
+      const id = openPageInNewWindow(heldPage({ name, pageKind: "journal" }))!;
+      const [paneId] = layoutPaneIds(layoutRoot(id));
+      expect(paneRouter(paneId).route()).toMatchObject({ kind: "page", path });
+    } finally {
+      publication.close();
+      setGraphMeta(null);
+      setJournalFormats(null, null);
+    }
+  });
+
   it("dispatches fixed milestones before open and focus, sharing only the native counter", async () => {
     const stages = () => native.calls.filter(c => c.cmd === "diagnostic_workspace_open")
       .map(c => c.args as { sequence: number; stage: string; openElapsedMs: number });
@@ -121,7 +146,7 @@ describe("workspace window lifecycle (P4)", () => {
     document.head.append(style);
     cleanups.push(() => style.remove());
     document.documentElement.setAttribute("data-theme", "dark");
-    const id = openRouteInNewWindow(page("Alpha"))!;
+    const id = openPageInNewWindow(writtenPage("Alpha"))!;
     expect(layoutWindowIds()).toContain(id); // before any await
     await vi.waitFor(() => expect(windowById(id)).toBeTruthy());
     const doc = windowById(id)!.document;
@@ -273,14 +298,14 @@ describe("workspace window lifecycle (P4)", () => {
   });
 
   it("refuses past MAX_WORKSPACE_WINDOWS with a visible reason", () => {
-    for (let i = 0; i < MAX_WORKSPACE_WINDOWS; i++) expect(openRouteInNewWindow(page(`P${i}`))).toBeTruthy();
-    expect(openRouteInNewWindow(page("One too many"))).toBeNull();
+    for (let i = 0; i < MAX_WORKSPACE_WINDOWS; i++) expect(openPageInNewWindow(writtenPage(`P${i}`))).toBeTruthy();
+    expect(openPageInNewWindow(writtenPage("One too many"))).toBeNull();
     expect(workspaceWindowCount()).toBe(MAX_WORKSPACE_WINDOWS);
     expect(toasts().some((t) => t.kind === "error" && t.message.includes(String(MAX_WORKSPACE_WINDOWS)))).toBe(true);
   });
 
   it("a window closed before its native window appears never opens it", async () => {
-    const id = openRouteInNewWindow(page("Alpha"))!;
+    const id = openPageInNewWindow(writtenPage("Alpha"))!;
     expect(disposeWorkspaceWindow(id, "user")).toBe(true);
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(mainWindow.open).not.toHaveBeenCalled();

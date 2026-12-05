@@ -63,7 +63,7 @@ export function AliasGroupHeader(props: {
       <div class="page-aliases" data-alias-names title={t("page-ui-also-called-title")} onClick={props.onEdit}>
         <span class="page-aliases-label">{t("page-ui-also-called")}</span>
         <For each={rows().aliases}>
-          {(name) => <span class="alias-chip"><PageRef name={name} alias={name} /></span>}
+          {(name) => <span class="alias-chip"><PageRef name={name} alias={name} held /></span>}
         </For>
       </div>
     </Show>

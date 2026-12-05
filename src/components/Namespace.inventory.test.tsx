@@ -40,6 +40,7 @@ import { NamespaceCrumb, NamespaceHierarchy, NamespaceMacro, buildNamespaceTree,
 import { createSignal } from "solid-js";
 import { resetReferenceSectionState } from "../referenceSectionState";
 import { allPageNames, namespaceRow, patchPageIndex, refreshPageIndex, resetPageIndex } from "../pageIndex";
+import { resolveLegacyJournal } from "../nameIndex";
 import { current } from "../navigation";
 import { setJournalFormats } from "../journal";
 import { setGraphMeta } from "../graphSession";
@@ -278,7 +279,9 @@ describe("slash days in the namespace tree", () => {
     const dispose = render(() => <NamespaceCrumb name="2026-11-02/notes" />, root);
     try {
       root.querySelector<HTMLElement>(".ns-crumb-item")!.click();
-      expect(current().route()).toMatchObject({ kind: "page", name: "2026-02-11/0", pageKind: "journal", path: "journals/2026_11_02.md" });
+      const route = current().route();
+      expect(route).toMatchObject({ kind: "page", name: "2026-02-11/0", pageKind: "journal" });
+      expect(route.kind === "page" && resolveLegacyJournal(route.name)).toMatchObject({ kind: "existing", id: "journals/2026_11_02.md" });
     } finally { dispose(); publication.close(); }
   });
 

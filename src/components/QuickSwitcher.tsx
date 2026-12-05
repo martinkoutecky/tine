@@ -7,11 +7,12 @@ import { backend } from "../backend";
 import { bindingIdentity, captureBinding } from "../binding";
 import { bindingOwner, graphOwner, latestOwner, readOwned, writeOwned, type Owned } from "../owned";
 import { coalescedRead } from "../coalescedRead";
-import { switcherOpen, closeSwitcher, switcherMode, switcherEmbryo, switcherPrefill, switcherPluginBlock, recentPages, isFavorite, openPageContextMenu } from "../ui";
+import { switcherOpen, closeSwitcher, switcherMode, switcherEmbryo, switcherPrefill, switcherPluginBlock, recentPages, recentDay, isFavorite, openPageContextMenu } from "../ui";
 import {
-  current as currentRouter, makeQueryRoute, open, type OpenTarget, closePane, focusPane, layoutPaneIds, paneRouter,
+  current as currentRouter, makeQueryRoute, open, type Where, type PaneRouter, closePane, focusPane, layoutPaneIds, paneRouter,
 } from "../navigation";
-import { filePage, writtenPage, type PageTarget } from "../routeTypes";
+import { filePage, heldPage, writtenPage, type PageTarget } from "../routeTypes";
+import { openJournalDay } from "../journalsNavigation";
 import { createLongPress } from "../render/longPress";
 import { shouldOpenTextContextMenu } from "../contextMenuPolicy";
 import { graphMeta } from "../graphSession";
@@ -36,7 +37,7 @@ import { createGraphResource } from "../graphResource";
 
 // One selectable result row.
 type Item =
-  | { t: "page"; name: string; pageKind: PageKind; path?: string; spans?: MatchSpan[]; matchedAlias?: string; adaptiveClass: ObjectiveMatchClass; adaptiveIdentity: string; adaptiveFavorite: boolean }
+  | { t: "page"; name: string; pageKind: PageKind; path?: string; day?: number; spans?: MatchSpan[]; matchedAlias?: string; adaptiveClass: ObjectiveMatchClass; adaptiveIdentity: string; adaptiveFavorite: boolean }
   | { t: "create"; name: string }
   | { t: "command"; label: string; binding: string; run: () => void }
   | { t: "block"; page: string; pageKind: PageKind; path?: string; blockId: string; pageHeader?: boolean; isComment?: boolean; text: string; crumb: string[]; spans: MatchSpan[]; adaptiveClass: ObjectiveMatchClass; adaptiveIdentity: string; adaptiveFavorite: boolean };
@@ -206,6 +207,7 @@ export function QuickSwitcher(): JSX.Element {
         name: r.name,
         pageKind: r.kind,
         path: r.path,
+        day: r[recentDay],
         adaptiveClass: "exact",
         adaptiveIdentity: `page:${r.kind}:${r.path || r.name.toLocaleLowerCase()}`,
         adaptiveFavorite: isFavorite(r.name, r.kind),
@@ -354,7 +356,7 @@ export function QuickSwitcher(): JSX.Element {
     switch (it.t) {
       case "page":
       case "block":
-        open(hitTarget(it), "here", { show: "in-page" });
+        openHit(it, "here");
         break;
       case "create":
         void createPage(it.name);
@@ -367,10 +369,14 @@ export function QuickSwitcher(): JSX.Element {
     closeSwitcher();
   };
 
-  const hitTarget = (it: Extract<Item, { t: "page" | "block" }>): OpenTarget => {
+  const openHit = (it: Extract<Item, { t: "page" | "block" }>, where: Where, router?: PaneRouter) => {
+    if (it.t === "page" && !it.path && it.day !== undefined) {
+      void openJournalDay(it.day, where, router);
+      return;
+    }
     const name = it.t === "page" ? it.name : it.page;
-    const page = it.path ? filePage(name, it.pageKind, it.path) : writtenPage(name);
-    return it.t === "block" && !it.pageHeader ? { ...page, block: it.blockId } : page;
+    const page = heldPage({ name, pageKind: it.pageKind, path: it.path });
+    open(it.t === "block" && !it.pageHeader ? { ...page, block: it.blockId } : page, where, { router, show: where === "here" ? "in-page" : undefined });
   };
 
   const recordChoice = (it: Item) => {
@@ -384,7 +390,7 @@ export function QuickSwitcher(): JSX.Element {
     switch (it.t) {
       case "page":
       case "block":
-        open(hitTarget(it), "here", { router, show: "in-page" });
+        openHit(it, "here", router);
         break;
       case "create":
         {
@@ -407,7 +413,7 @@ export function QuickSwitcher(): JSX.Element {
     switch (it.t) {
       case "page":
       case "block":
-        open(hitTarget(it), "pane");
+        openHit(it, "pane");
         break;
       case "create":
         {
@@ -428,7 +434,7 @@ export function QuickSwitcher(): JSX.Element {
     recordChoice(it);
     // Search results can target a page that is not loaded in the frontend.
     // Opening is read-only (OG writes an id:: only when a reference is created).
-    open(hitTarget(it), "sidebar");
+    openHit(it, "sidebar");
     closeSwitcher();
   };
 
@@ -438,7 +444,7 @@ export function QuickSwitcher(): JSX.Element {
   // create/command have no background-tab meaning, so they're ignored.
   const openInBackground = async (it: Item) => {
     recordChoice(it);
-    if (it.t === "page" || it.t === "block") open(hitTarget(it), "background");
+    if (it.t === "page" || it.t === "block") openHit(it, "background");
   };
 
   // `stale` means the graph changed while the page was being created: the caller

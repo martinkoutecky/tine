@@ -204,11 +204,11 @@ function validRoute(r: unknown, seenViewIds: Set<string>): Route | null {
   const blockPos = parseBlockPos(o.blockPos);
   if (o.blockPos !== undefined && !blockPos) return null;
   const target = decodeSavedPage({ name: o.name, pageKind: o.pageKind, path: o.path as string | undefined });
-  return target ? {
+  return {
     kind: "page", ...target,
     ...(o.block ? { block: o.block } : {}),
     ...(o.block && blockPos ? { blockPos } : {}),
-  } : null;
+  };
 }
 
 /** A saved tab's parent link (GH #704): an index of an EARLIER tab of the same

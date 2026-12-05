@@ -38,6 +38,7 @@ it.each([
   const date = "2026-01-05";
   const path = "journals/2026_01_05.md";
   const body = "Selected journal body";
+  const unwritten = 20260119;
   const files = {
     ...(format ? { "logseq/config.edn": `{:journal/page-title-format "${format}"}` } : {}),
     [`journals/${twin}.md`]: "- Other journal body\n",
@@ -62,6 +63,7 @@ it.each([
   const host = document.body.appendChild(document.createElement("div"));
   const dispose = render(() => <>
     <div id="source-link"><PageRef name={date} /></div>
+    <div id="proposal-link"><PageRef name="2026-01-19" day={unwritten} /></div>
     <EmbedMacro body={`embed [[${date}]]`} />
     <Sidebar />
   </>, host);
@@ -101,6 +103,7 @@ it.each([
     expect(written?.kind).toBe("page");
     if (!written) throw new Error("No address written");
     replacePublishedPermalink(written);
+    if (format === null) expect(window.location.hash).toBe("#/page/Jan%205th%2C%202026");
     away();
     expect.soft(await openPublishedPermalink(window.location.hash, router, reads, open, () => true))
       .toMatchObject({ status: "opened", route: { path } });
@@ -109,10 +112,23 @@ it.each([
     control("#sidebar-recent-list .nav-page").click();
     checkFile("file-backed Recent");
 
-    const unwritten = 20260119;
     const proposal = { kind: "page", pageKind: "journal", day: unwritten, path: "journals/2026_01_19.md", proposed: true };
+    for (const selector of [".peek-source-title", ".peek-open-source"]) {
+      away();
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      control("#proposal-link a").dispatchEvent(Object.assign(new Event("pointerenter"), { pointerType: "mouse" }));
+      await vi.advanceTimersByTimeAsync(1_000);
+      vi.useRealTimers();
+      await vi.waitFor(() => expect(control(selector)).toBeTruthy());
+      control(selector).click();
+      expect.soft(router.route(), selector).toMatchObject(proposal);
+    }
     await openJournalDay(unwritten, "here", router);
     expect(router.route()).toMatchObject(proposal);
+    if (format === "yyyy-MM") {
+      expect(await publishedPermalinkForWorkspace(1, 1, router.route(), undefined, reads))
+        .toEqual({ kind: "page", page: "2026_01_19" });
+    }
     away();
     control("#sidebar-recent-list .nav-page").click();
     await vi.waitFor(() => {

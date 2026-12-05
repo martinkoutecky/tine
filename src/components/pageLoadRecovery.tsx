@@ -8,17 +8,16 @@ import { openingAnswer, type PageLocation, type Route } from "../routeTypes";
 import type { PageRead, PageReadSource } from "../types";
 import { recordDiagnostic } from "../debug";
 import { emptyPage, formatOfFile } from "../document";
-import { resolveName } from "../nameIndex";
+import { resolveLegacyJournal, resolveName } from "../nameIndex";
 import { withJournalProposal } from "../dayDestination";
 import { parseJournalTitle } from "../journal";
 import { removePageTargetAcrossPanes } from "../navigation";
 import { removeDeletedFileFromNavigation } from "../ui";
 
-/** Old sessions can remember a journal solely by its display label. Retire a
- * label that identifies no day unless the read found the literal journal. */
-export function retireInvalidJournal(target: PageLocation, read: { kind: string; id?: string } | null): boolean {
-  if (target.path || target.pageKind !== "journal" || (read?.id && read.kind === "journal")) return false;
-  const resolved = resolveName(target.name);
+/** Retire a saved journal label when its name identifies neither a day nor a file. */
+export function retireInvalidJournal(target: PageLocation, read: { id?: string } | null): boolean {
+  if (target.path || target.pageKind !== "journal" || read?.id) return false;
+  const resolved = resolveLegacyJournal(target.name);
   if (resolved.kind === "unknown" ? parseJournalTitle(target.name) !== null : resolved.day !== null) return false;
   batch(() => {
     removePageTargetAcrossPanes(target);
@@ -30,7 +29,8 @@ export function retireInvalidJournal(target: PageLocation, read: { kind: string;
 export function pageForMissingTarget(target: PageLocation) {
   if (target.path) return;
   const carried = openingAnswer in target ? target[openingAnswer] : undefined;
-  const resolved = carried?.kind === "absent" ? carried : resolveName(target.name);
+  const resolved = carried?.kind === "absent" ? carried
+    : carried?.kind === "legacy" ? resolveLegacyJournal(target.name) : resolveName(target.name);
   if (resolved.kind === "absent" && resolved.day !== null) {
     return withJournalProposal(emptyPage(target.name, "journal", formatOfFile(resolved.id)), resolved.day, resolved.id);
   }

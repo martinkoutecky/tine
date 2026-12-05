@@ -9,6 +9,7 @@ import { isQuickCaptureWindow } from "./windowRole";
 import { pageIdentityKey } from "./pageIdentity";
 import type { LinkDestination } from "./inventoryRows";
 import { namedTarget } from "./routeTypes";
+import { journalTitle, parseJournalTitle } from "./journal";
 import { hidden_from_all_pages } from "./render/wasm/lsdoc_wasm";
 import type { PageEntry, PageInventory, PageInventoryDelta, PageInventoryEntry, PageKind, ResolvedPage } from "./types";
 
@@ -355,6 +356,26 @@ export function resolvedTarget(name: string, kind: PageKind = "page"): ResolvedP
   return (kind === "journal" ? current?.journals : current?.pages)?.get(key)?.target;
 }
 
+/** Keyed display row, including alternate spellings of a displayed journal. */
+export function displayedNameRow(name: string): PageInventoryEntry | undefined {
+  const row = namespaceRow(name);
+  if (row || !/\d/.test(name)) return row;
+  const day = parseJournalTitle(name);
+  return day ? namespaceRow(journalTitle(day), "journal") : undefined;
+}
+
+/** Display name and kind of a holder that was populated from the inventory. */
+export function displayedName(name: string): LinkDestination {
+  const row = displayedNameRow(name);
+  if (!row) return { name, kind: parseJournalTitle(name) ? "journal" : "page" };
+  if (!row.is_journal && row.target.kind !== "alias" && parseJournalTitle(name)) {
+    return { name, kind: "journal" };
+  }
+  if (row.link && (row.target.kind === "alias" || row.link.kind === "journal" && !row.is_journal)) return row.link;
+  return { name: row.target.kind === "absent" && !row.is_journal ? name : row.name,
+    kind: row.is_journal ? "journal" : "page" };
+}
+
 // The pure row readers in `inventoryRows.ts` apply to the held inventory.
 export { ownerPath, type LinkDestination } from "./inventoryRows";
 
@@ -367,7 +388,7 @@ export function linkTarget(name: string): LinkDestination {
 /** The inventory's typed namespace identity of `name`; with `kind`, only that
  *  kind's row, `null` when it is absent or alias-only. */
 export function namespaceTarget(name: string, kind?: PageKind): LinkDestination | null {
-  const entry = namespaceRow(name, kind);
+  const entry = kind ? namespaceRow(name, kind) : displayedNameRow(name);
   if (kind && (!entry || entry.namespace_excluded)) return null;
   return { name: entry?.name ?? name, kind: entry?.is_journal ? "journal" : "page" };
 }

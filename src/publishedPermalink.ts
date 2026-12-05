@@ -105,7 +105,7 @@ export async function publishedPermalinkForWorkspace(
   const block = route.block ?? revealedBlock;
   if (block) return { kind: "block", block };
   const daySpelling = route.pageKind === "journal" && route.path
-    ? await reads.publishedJournalSpelling?.(route.path)
+    ? await reads.publishedJournalSpelling?.(route.path, route.day)
     : undefined;
   return { kind: "page", page: daySpelling ?? route.name };
 }

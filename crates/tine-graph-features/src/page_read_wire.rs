@@ -93,9 +93,14 @@ pub fn get_page(
 ) -> Result<Option<PageWire>, StoreError> {
     match source {
         PageSource::Live(store) => Ok(store.page_named(name, kind)?.map(PageWire::from)),
-        PageSource::View(view) => Ok(view
-            .resolve_target(tine_names::Request::Name(name))
-            .and_then(|target| PageWire::from_view(view, target.opens()?.clone()))),
+        PageSource::View(view) => {
+            let request = match kind {
+                PageKind::Page => tine_names::Request::Name(name),
+                PageKind::Journal => tine_names::Request::LegacyJournal(name),
+            };
+            Ok(view.resolve_target(request)
+                .and_then(|target| PageWire::from_view(view, target.opens()?.clone())))
+        }
     }
 }
 

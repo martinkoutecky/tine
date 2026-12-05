@@ -23,7 +23,7 @@ it.each([false, true])("asks only affected mounted links after a name delta (lin
   pageIndex.installPageIndex();
   bumpPageInventoryRev();
   await vi.waitFor(() => expect(pageIndex.resolvedTarget("Wanted")?.kind).toBe("absent"));
-  const row = vi.spyOn(pageIndex, "resolvedTarget");
+  const row = vi.spyOn(pageIndex, "displayedNameRow");
   const resolve = vi.spyOn(NameIndex.prototype, "resolve");
   const root = document.body.appendChild(document.createElement("div"));
   const linkCount = 200;
@@ -56,7 +56,12 @@ it("updates a mounted alternate-date link after the canonical day's alias owner 
   const publication = await publishNames({
     "pages/Alpha.md": "alias:: [[Oct 23rd, 2026]]\n\n- Alpha\n",
     "pages/Beta.md": "- Beta\n",
+    "pages/Start.md": "- [[Oct 23rd, 2026]]\n",
   }, "2026-10-23");
+  vi.spyOn(backend(), "pageInventory").mockImplementation(async () => publication.inventory());
+  pageIndex.installPageIndex();
+  bumpPageInventoryRev();
+  await vi.waitFor(() => expect(pageIndex.displayedNameRow("2026-10-23")?.target.kind).toBe("alias"));
   expect(pageIndex.linkTarget("2026-10-23").name).toBe("Alpha");
   const root = document.createElement("div");
   document.body.append(root);
@@ -66,10 +71,11 @@ it("updates a mounted alternate-date link after the canonical day's alias owner 
     expect(anchor.hasAttribute("data-missing-page")).toBe(false);
     publication.replace({ "pages/Alpha.md": "- Alpha\n" });
     expect(resolveName("2026-10-23").kind).toBe("absent");
-    // The alternate spelling has no keyed row, so the inventory cue stays off.
-    expect(anchor.hasAttribute("data-missing-page")).toBe(false);
+    bumpPageInventoryRev();
+    await vi.waitFor(() => expect(anchor.hasAttribute("data-missing-page")).toBe(true));
     publication.replace({ "pages/Beta.md": "alias:: [[Oct 23rd, 2026]]\n\n- Beta\n" });
-    expect(anchor.hasAttribute("data-missing-page")).toBe(false);
+    bumpPageInventoryRev();
+    await vi.waitFor(() => expect(anchor.hasAttribute("data-missing-page")).toBe(false));
     current().openPageTarget(testPageTarget({ name: "Before", pageKind: "page" }));
     anchor.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
     expect(current().route()).toMatchObject({ kind: "page", name: "Beta", path: "pages/Beta.md" });

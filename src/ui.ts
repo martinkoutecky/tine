@@ -537,10 +537,8 @@ export interface SidebarSessionState {
 
 export function applySidebarSession(s: SidebarSessionState) {
   if (typeof s.left === "boolean") setSidebarOpen((roomyLeftOpen = s.left) && !mobileDrawerMode());
-  const items = Array.isArray(s.items) ? s.items.filter(validSidebarItem).flatMap<SidebarItem>(item => {
-    const target = item.kind === "page" ? decodeSavedPage(item) : undefined;
-    return item.kind !== "page" ? [item] : target ? [{ ...item, ...target }] : [];
-  }) : undefined;
+  const items = Array.isArray(s.items) ? s.items.filter(validSidebarItem).map(item =>
+    item.kind === "page" ? { ...item, ...decodeSavedPage(item) } : item) : undefined;
   // Session application can replace the mounted collection before it changes
   // the open signal. Prepare the old surfaces first, while their textarea blur
   // handlers and controller ownership are still live.
@@ -669,11 +667,7 @@ function sanitizeRecent(value: unknown): RecentItem[] {
     if (typeof item.name !== "string" || item.name.length > 4096) return [];
     if (item.kind !== "page" && item.kind !== "journal") return [];
     if (item.path !== undefined && (typeof item.path !== "string" || item.path.length > 4096)) return [];
-    const target = decodeSavedPage({ name: item.name, pageKind: item.kind, path: item.path as string | undefined });
-    if (!target) return [];
-    const day = target[openingAnswer]?.day;
-    return [{ name: item.name, kind: item.kind, ...(item.path ? { path: item.path } : {}),
-      ...(day == null ? {} : { [recentDay]: day }) }];
+    return [{ name: item.name, kind: item.kind, ...(item.path ? { path: item.path } : {}) }];
   }).slice(0, 20);
 }
 let legacyRecent = pref("legacyRecent");
@@ -1154,15 +1148,12 @@ export type SheetCellRemoveCtx = { rowId?: string; gridId?: string; col?: number
 
 export type CtxTarget =
   | { kind: "block"; blockId: string }
-  | {
+  | (PageLocation & {
       kind: "page";
-      name: string;
-      pageKind: "journal" | "page";
-      path?: string;
       fileActions?: boolean;
       /** Exact title-row owner for focus restoration after menu dismissal. */
       focusOwner?: HTMLElement;
-    }
+    })
   | { kind: "blockref"; uuid: string; page: string; pageKind: "journal" | "page"; path?: string; occurrence?: OwnedOccurrence }
   | { kind: "sheet-cell"; blockId: string; remove?: SheetCellRemoveCtx }
   | {

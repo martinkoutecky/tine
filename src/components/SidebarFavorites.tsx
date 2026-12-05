@@ -11,13 +11,13 @@ import { readOr } from "../resourceRead";
 import { visibleBlockExcerpt } from "../render/block";
 import { formatForPage } from "../document";
 import { openBlockRefContextMenu } from "../ui";
-import { filePage, writtenPage } from "../routeTypes";
+import { heldPage } from "../routeTypes";
 import { current, linkAuxClick, linkMouseDown, open as openAt, whereOf, type Where } from "../navigation";
 import {
   addFavoriteGroup, deleteFavoriteGroup, favoritesLayout, moveFavoriteRow,
   renameFavoriteGroup, setFavoriteRowCollapsed,
 } from "../favorites";
-import { type FavRow, isWithin, itemKind, resolveDrop, visibleRows } from "../favoritesLayout";
+import { type FavRow, isWithin, resolveDrop, visibleRows } from "../favoritesLayout";
 import { SidebarTitle } from "./SidebarTitle";
 import { pageIcon } from "../pageIconBatch";
 import type { PageKind } from "../types";
@@ -63,8 +63,8 @@ function startDrag(from: number, event: PointerEvent) {
  *  in the right sidebar, middle-click opens a new tab. */
 export function SidebarFavorites(props: {
   isActive: (name: string) => boolean;
-  targetName: (name: string, kind: PageKind) => string;
-  open: (name: string, kind: PageKind, where: Exclude<Where, "tab"> | "context", point?: { x: number; y: number }) => void;
+  targetName: (name: string, kind: PageKind | undefined) => string;
+  open: (name: string, kind: PageKind | undefined, where: Exclude<Where, "tab"> | "context", point?: { x: number; y: number }) => void;
   onActiveNavigationComplete?: () => void;
 }): JSX.Element {
   return (
@@ -104,20 +104,19 @@ export function SidebarFavorites(props: {
                 aria-label={t("sidebar-favorites-delete-group", { groupName: String(row.node.raw) })} onClick={() => deleteFavoriteGroup(row.path)}>×</button>
             </div>
           );
-          const kind = row.node.kind ?? itemKind(name ?? "");
           const title = () => row.node.blockId ? (source()?.blocks[0] ? visibleBlockExcerpt(source()!.blocks[0].raw, formatForPage(source()!.page)) : row.node.blockId) : name!;
           const open = (where: Exclude<Where, "tab"> | "context", point?: { x: number; y: number }) => {
-            if (!row.node.blockId) { props.open(name!, kind, where, point); return; }
+            if (!row.node.blockId) { props.open(name!, row.node.kind, where, point); return; }
             const group = source();
             if (!group) return;
             const target = blockRefTarget(row.node.blockId, group);
             const route = { kind: "page" as const, name: target.page, pageKind: target.pageKind, block: target.uuid, ...(target.path ? { path: target.path } : {}) };
             if (where === "context" && point) openBlockRefContextMenu(point.x, point.y, target.uuid, target.page, target.pageKind, target.path);
-            else if (where === "here" || where === "context") { openAt(target.path ? filePage(target.page, target.pageKind, target.path) : writtenPage(target.page)); current().replaceActiveRoute(route); props.onActiveNavigationComplete?.(); }
+            else if (where === "here" || where === "context") { openAt(heldPage({ name: target.page, pageKind: target.pageKind, path: target.path })); current().replaceActiveRoute(route); props.onActiveNavigationComplete?.(); }
             else openAt(route, where);
           };
           return (
-            <div class="nav-page" data-row-index={i()} classList={{ active: name !== null && props.isActive(props.targetName(name, kind)), ...rowClass() }}
+            <div class="nav-page" data-row-index={i()} classList={{ active: name !== null && props.isActive(props.targetName(name, row.node.kind)), ...rowClass() }}
               style={style()}
               onPointerDown={(e) => startDrag(i(), e)}
               onMouseDown={linkMouseDown}

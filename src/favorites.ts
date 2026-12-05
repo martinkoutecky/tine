@@ -19,7 +19,7 @@ import { changed, pageChangeKey } from "./changeKeys";
 import { seedGraphSignal, writeGraphSignal } from "./graphPreferences";
 import { bindingOwner, readOwned, writeOwned } from "./owned";
 import { t } from "./i18n";
-import { navigationName } from "./pageIndex";
+import { displayedName } from "./pageIndex";
 import { pageIdentityKey } from "./pageIdentity";
 import { pushToast } from "./toasts";
 import type { BlockDto, FavoritesAfter, Format, PageDto, PageKind } from "./types";
@@ -110,7 +110,7 @@ const diskLayout = (page: PageDto) =>
 /** THE favorites identity: kind, then the alias-resolved name folded like
  *  `tine_names::page_key`. Membership, arrangement and deletion all use it. */
 export function favoriteKey(name: string, kind: PageKind): string {
-  return `${kind}\0${pageIdentityKey(kind === "page" ? navigationName(name) : name)}`;
+  return `${kind}\0${pageIdentityKey(kind === "page" ? displayedName(name).name : name)}`;
 }
 const nodeKey = (node: FavNode) => favoriteKey(node.target!, node.kind ?? itemKind(node.target!));
 

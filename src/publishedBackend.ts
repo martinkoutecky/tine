@@ -150,8 +150,8 @@ export function publishedBackend(load: () => Promise<{ name: string; read: Graph
       return (await load()).name;
     },
     ...graphReads(graphRead),
-    async publishedJournalSpelling(path) {
-      return JSON.parse(await graphRead(["journal_spelling_json", path])) as string | null;
+    async publishedJournalSpelling(path, day) {
+      return JSON.parse(await graphRead(["journal_spelling_json", path, day === undefined ? undefined : BigInt(day)])) as string | null;
     },
     // ---- assets and the browser ----
     // A refused or missing asset rejects (I-9): an empty byte array reads as a valid empty

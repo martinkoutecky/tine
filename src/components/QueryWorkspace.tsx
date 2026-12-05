@@ -38,7 +38,7 @@ import {
   queryScopedDisplayPropertyPatch,
 } from "../query";
 import { type PaneRouter, linkAuxClick, linkMouseDown, open, whereOf, type OpenTarget } from "../navigation";
-import { filePage, writtenPage, type QueryPresentation, type QueryRoute } from "../routeTypes";
+import { heldPage, type QueryPresentation, type QueryRoute } from "../routeTypes";
 import type {
   MatchSpan,
   PageDto,
@@ -1004,7 +1004,7 @@ export function QueryWorkspace(props: QueryWorkspaceProps): JSX.Element {
     queueMicrotask(() => advancedButton?.focus());
   };
   const hitTarget = (hit: QueryHit): OpenTarget => hit.entity === "page"
-    ? (hit.page.path ? filePage(hit.page.name, hit.page.kind, hit.page.path) : writtenPage(hit.page.name))
+    ? (heldPage({ name: hit.page.name, pageKind: hit.page.kind, path: hit.page.path }))
     : { name: hit.page, pageKind: hit.kind, path: hit.path || undefined, block: blockDtoExternalId(hit.block) };
   const openHit = (hit: QueryHit, event?: Pick<MouseEvent, "shiftKey" | "ctrlKey" | "metaKey" | "altKey">) => {
     const where = event ? whereOf(event) : "here";

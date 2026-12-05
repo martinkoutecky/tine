@@ -84,11 +84,19 @@ export function applyNameDelta(wire: string) {
 }
 
 export function resolveName(name: string): NameAnswer {
+  return resolveRequest(name, false);
+}
+
+export function resolveLegacyJournal(name: string): NameAnswer {
+  return resolveRequest(name, true);
+}
+
+function resolveRequest(name: string, legacyJournal: boolean): NameAnswer {
   revision();
   const state = held;
   if (!state || !bindingCurrent(state.binding)) return unknown;
   try {
-    return JSON.parse(state.index.resolve(name)) as NameAnswer;
+    return JSON.parse(state.index.resolve(name, legacyJournal)) as NameAnswer;
   } catch {
     return unknown;
   }

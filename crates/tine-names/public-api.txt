@@ -40,6 +40,7 @@ pub fn tine_names::PageKind::deserialize<__D>(__D) -> core::result::Result<Self,
 pub enum tine_names::Request<'a>
 pub tine_names::Request::Day(tine_config::date::JournalDate)
 pub tine_names::Request::File(&'a tine_names::PageId)
+pub tine_names::Request::LegacyJournal(&'a str)
 pub tine_names::Request::Link(&'a str)
 pub tine_names::Request::Name(&'a str)
 pub enum tine_names::Resolved
@@ -193,6 +194,7 @@ pub fn tine_names::NameIndex::apply(&mut self, tine_names::NameDelta) -> tine_na
 pub fn tine_names::NameIndex::load(&mut self, tine_names::NameSnapshot) -> tine_names::Install
 pub fn tine_names::NameIndex::new(u64) -> Self
 pub fn tine_names::NameIndex::resolve(&self, &str) -> tine_names::ResolvedWire
+pub fn tine_names::NameIndex::resolve_legacy_journal(&self, &str) -> tine_names::ResolvedWire
 pub struct tine_names::NameOwners
 pub tine_names::NameOwners::claimants: alloc::vec::Vec<tine_names::PageEntry>
 pub tine_names::NameOwners::declarers: alloc::vec::Vec<tine_names::PageId>

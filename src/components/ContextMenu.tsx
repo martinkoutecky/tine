@@ -7,7 +7,7 @@ import { pageIconPropertyInUse, readPageIconProperty } from "../pageIconBatch";
 import { focusOnMount } from "../focusOnMount";
 import { Rich } from "../i18n/Rich";
 import { boardGroupField as groupFieldForToken, formulaReferenceName } from "../sheet/boardColumns";
-import { openRouteInNewWindow, workspaceWindowsSupported } from "../workspaceWindows";
+import { openPageInNewWindow, workspaceWindowsSupported } from "../workspaceWindows";
 import { reportUiFailure } from "../uiFailure";
 import { For, Show, Switch, Match, createEffect, createSignal, onCleanup, type JSX } from "solid-js";
 import { contextMenu, closeContextMenu, isFavorite, toggleFavorite, openPageProps, openBlockProps, openExportModal, openPdfExport, openFormulaEditor, type ContextMenuAction, type SheetCellRemoveCtx } from "../ui";
@@ -20,7 +20,7 @@ import { isConflicted, pageInstanceGeneration, pageReadOnly } from "../document"
 import { graphMeta, setJournalTemplate } from "../graphSession";
 import { isGuidePageName } from "../guide";
 import { pageTargetMatchesLoaded, current as currentRouter, open, removePageTargetAcrossPanes } from "../navigation";
-import { filePage, writtenPage, type PageLocation } from "../routeTypes";
+import { filePage, heldPage, writtenPage, type PageLocation } from "../routeTypes";
 import "../graph"; // installs the document rename's navigation refresh handler
 import { backend } from "../backend";
 import { setPageProperty } from "../document";
@@ -213,12 +213,13 @@ export function ContextMenu(): JSX.Element {
                 />
               </Match>
               <Match when={m().kind === "page"}>
-                <Show when={m()} keyed>
+                <Show when={m().kind === "page" ? m() as Extract<ReturnType<typeof m>, { kind: "page" }> : undefined} keyed>
                   {(page) => <PageMenu
-                    name={(page as { name: string }).name}
-                    pageKind={(page as { pageKind: "journal" | "page" }).pageKind}
-                    path={(page as { path?: string }).path}
-                    fileActions={(page as { fileActions?: boolean }).fileActions ?? false}
+                    target={page}
+                    name={page.name}
+                    pageKind={page.pageKind}
+                    path={page.proposed ? undefined : page.path}
+                    fileActions={page.fileActions ?? false}
                     x={page.x}
                     y={page.y}
                     close={close}
@@ -796,6 +797,7 @@ function MakeTemplate(props: { id: string; close: () => void }): JSX.Element {
 }
 
 function PageMenu(props: {
+  target: PageLocation;
   name: string;
   pageKind: PageKind;
   path?: string;
@@ -810,7 +812,7 @@ function PageMenu(props: {
   const openedPath = openedPage?.id;
   const path = props.path;
   const target = (): PageLocation => ({ name: props.name, pageKind: props.pageKind, ...(path ? { path } : {}) });
-  const openTarget = () => path ? filePage(props.name, props.pageKind, path) : writtenPage(props.name);
+  const openTarget = () => heldPage(props.target);
   const named = createNamedResolution(() => path ? undefined : target());
   const namedPath = () => {
     const answer = named();
@@ -931,7 +933,7 @@ function PageMenu(props: {
     { id: "open", label: msg("context-menu-ui-open"), run: () => open(openTarget()) },
     { id: "open-sidebar", label: msg("context-menu-ui-open-in-sidebar"), run: () => open(openTarget(), "sidebar") },
     { id: "open-new-tab", label: msg("context-menu-ui-open-in-new-tab"), run: () => { open(openTarget(), "background"); pushToast(msg("links-opened-in-new-tab")); } },
-    ...(workspaceWindowsSupported() ? [{ id: "open-new-window", label: msg("context-menu-ui-open-in-new-window"), run: () => void openRouteInNewWindow({ ...target(), kind: "page" }) }] : []),
+    ...(workspaceWindowsSupported() ? [{ id: "open-new-window", label: msg("context-menu-ui-open-in-new-window"), run: () => void openPageInNewWindow(openTarget()) }] : []),
     { id: "favorite-toggle", label: fav() ? msg("context-menu-ui-remove-from-favorites") : msg("context-menu-ui-add-to-favorites"), run: () => toggleFavorite(props.name, props.pageKind) },
     ...(isFavoritesPage(props.name) && favoritesPageShown() ? [{ id: "favorites-write-config", label: msg("command-favorites-write-to-config"), run: () => void writeFavoritesToConfig() }] : []),
     ...(props.fileActions ? [{ id: "comment-visibility", label: msg(commentMarginHidden() ? "comment-show" : "comment-hide"), run: toggleCommentMargin }] : []),

@@ -12,7 +12,7 @@ import {
   type PaneRouter, rewritePageTargetAcrossPanes, current as currentRouter, linkAuxClick, linkMouseDown, open,
   whereOf,
 } from "../navigation";
-import { filePage, writtenPage, type PageLocation } from "../routeTypes";
+import { filePage, heldPage, openingAnswer, writtenPage, type PageLocation } from "../routeTypes";
 import { PaneContext } from "../paneContext";
 import { isFavorite, toggleFavorite, openPageContextMenu, carryDays, showCarryButtons, contextMenu, renamePageInNavigation, followPagesInNavigation, adoptResolvedPageName } from "../ui";
 import { openShareDialog } from "../shareState";
@@ -610,7 +610,9 @@ export function PageView(): JSX.Element {
             // click or restored route that raced that map. Re-route once so the
             // exact-keyed working set, tab history, Recent, and editor all own the
             // backend's canonical display name instead of a phantom case variant.
-            if (dto && !r.path && dto.name !== r.name) {
+            const opening = r[openingAnswer];
+            if (dto && !r.path && dto.name !== r.name
+                && (r.pageKind === "page" || (opening && opening.kind !== "legacy"))) {
               adoptResolvedPageName(r.name, dto.name);
               router.replaceActiveRoute({ ...r, name: dto.name, pageKind: dto.kind, path: dto.id });
               return;
@@ -949,7 +951,7 @@ function ZoomedView(props: { id: string }): JSX.Element {
   createEffect(() => revealCommentMarginFor(props.id));
   const pageTarget = () => {
     const owner = pageByName(pageName());
-    return pageDay(owner) ?? (owner?.id ? filePage(owner.name, owner.kind, owner.id) : writtenPage(pageName()));
+    return pageDay(owner) ?? heldPage({ name: owner?.name ?? pageName(), pageKind: owner?.kind ?? "page", path: owner?.id });
   };
   const crumb = (id: string) => visibleBody(docNode(id).raw, formatForBlock(id))[0] || "…";
   const editSurface = () => paneSurface(pane.paneId);
@@ -1021,8 +1023,7 @@ function PageSection(props: { page: FeedPage; routed: boolean; children?: JSX.El
   let renameCancelled = false;
   let pageActionsTrigger: HTMLButtonElement | undefined;
   const pageTarget = () => pageTargetFromFeedPage(props.page);
-  const openTarget = () => pageDay(props.page) ?? (props.page.id
-    ? filePage(props.page.name, props.page.kind, props.page.id) : writtenPage(props.page.name));
+  const openTarget = () => pageDay(props.page) ?? heldPage(pageTarget());
   const pageActionsOpen = () => {
     const menu = contextMenu();
     return menu?.kind === "page"
@@ -1186,7 +1187,7 @@ function PageSection(props: { page: FeedPage; routed: boolean; children?: JSX.El
               if (props.page.guide) return;
               if (!shouldOpenTextContextMenu(e.target)) return;
               e.preventDefault();
-              openPageContextMenu(e.clientX, e.clientY, pageTarget(), true);
+              openPageContextMenu(e.clientX, e.clientY, openTarget(), true);
             }}
           >
             <Show when={props.page.kind === "journal"}>
@@ -1274,7 +1275,7 @@ function PageSection(props: { page: FeedPage; routed: boolean; children?: JSX.El
               openPageContextMenu(
                 rect.left,
                 rect.bottom + 4,
-                pageTarget(),
+                openTarget(),
                 true,
                 e.currentTarget,
               );

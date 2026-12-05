@@ -6,7 +6,7 @@ import { BlockList } from "./BlockList";
 import { CommentSurface } from "./CommentSurface";
 import { resizeSidebar, commitSidebarWidth, setLeftSidebarReserve } from "../sidebarSizing";
 import { For, Match, Show, Switch, createEffect, createSignal, createUniqueId, onCleanup, untrack, type JSX } from "solid-js";
-import { rightSidebar, rightSidebarOpen, toggleRightSidebar, closeRightSidebarItem, closeOtherRightSidebarItems, collapseOtherRightSidebarItems, moveRightSidebarItem, closeAllRightSidebarItems, setRightSidebarItemCollapsed, setAllRightSidebarItemsCollapsed, rightSidebarWidth, sidebarOpen, sidebarWidth, sidebarItemKey, followPagesInNavigation, registerRightSidebarClosePreparation, replaceSidebarBlock, type SidebarBlock, type SidebarItem, type SidebarQuery } from "../ui";
+import { rightSidebar, rightSidebarOpen, toggleRightSidebar, closeRightSidebarItem, closeOtherRightSidebarItems, collapseOtherRightSidebarItems, moveRightSidebarItem, closeAllRightSidebarItems, setRightSidebarItemCollapsed, setAllRightSidebarItemsCollapsed, rightSidebarWidth, sidebarOpen, sidebarWidth, sidebarItemKey, adoptResolvedPageName, registerRightSidebarClosePreparation, replaceSidebarBlock, type SidebarBlock, type SidebarItem, type SidebarQuery } from "../ui";
 import { replaceSidebarItem } from "../sidebarReplace";
 import { beginRowReorderDrag, rowReorderClickSuppressed, type RowDropTarget } from "./rowReorder";
 import "../styles/rightSidebarReorder.css";
@@ -289,10 +289,7 @@ function useEnsurePage(
             // Alias-map warmup usually canonicalizes before the item is created.
             // A restored/early mixed-case item can race it; adopt the backend's
             // canonical page name before the exact-keyed store renders the body.
-            if (!p && (pageDto.name !== n || pageDto.kind !== k)) {
-              const found = { name: pageDto.name, pageKind: pageDto.kind, ...(dto ? { path: dto.id } : {}) };
-              followPagesInNavigation(target => !target.path && target.name === n && target.pageKind === k ? found : null);
-            }
+            if (!p && k === "page" && pageDto.name !== n) adoptResolvedPageName(n, pageDto.name);
             const refusal = ensurePageLoaded(pageDto);
             if (!refusal) return;
             setLoadError(pageLoadRefusalMessage(refusal));
@@ -422,8 +419,7 @@ function ItemActions(props: { index: number; surfaceKey: string; page?: Extract<
 }
 
 function openSidebarPage(item: Extract<SidebarItem, { kind: "page" }>, where: Where) {
-  const target = targetOfRoute(item.path ? item : item[sidebarDay] ?? item);
-  if (target) openAt(target, where);
+  openAt(targetOfRoute(item.path ? item : item[sidebarDay] ?? item), where);
 }
 
 function PageItem(props: {

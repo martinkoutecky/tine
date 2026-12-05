@@ -24,8 +24,13 @@ impl NameIndex {
         Ok(install_code(self.0.apply(delta)))
     }
 
-    pub fn resolve(&self, name: &str) -> Result<String, JsValue> {
-        serde_json::to_string(&self.0.resolve(name))
+    pub fn resolve(&self, name: &str, legacy_journal: bool) -> Result<String, JsValue> {
+        let answer = if legacy_journal {
+            self.0.resolve_legacy_journal(name)
+        } else {
+            self.0.resolve(name)
+        };
+        serde_json::to_string(&answer)
             .map_err(|_| JsValue::from_str("invalid name resolution"))
     }
 }

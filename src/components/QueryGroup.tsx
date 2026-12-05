@@ -4,7 +4,7 @@ import { reservedGroupHeight } from "../reservedGroupHeight";
 import { preserveAboveViewport } from "../scrollContainer";
 import type { RefGroup, PageKind } from "../types";
 import { openPageContextMenu } from "../ui";
-import { filePage, writtenPage } from "../routeTypes";
+import { heldPage } from "../routeTypes";
 import { linkAuxClick, linkMouseDown, open, whereOf } from "../navigation";
 import { shouldOpenTextContextMenu } from "../contextMenuPolicy";
 import { observeNear, unobserveNear } from "../lazyObserve";
@@ -122,7 +122,7 @@ function MountedQueryGroup(props: QueryGroupProps & { selectionOwner: ReturnType
   const kind = (): PageKind => props.group()?.kind ?? "page";
   const page = () => props.group()?.page ?? "";
   const target = () => ({ name: page(), pageKind: kind(), ...(props.group()?.path ? { path: props.group()!.path } : {}) });
-  const openTarget = () => { const { name, pageKind, path } = target(); return path ? filePage(name, pageKind, path) : writtenPage(name); };
+  const openTarget = () => heldPage(target());
   return (
     <Show when={props.group()}>
       {(g) => (

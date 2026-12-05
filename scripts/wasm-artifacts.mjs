@@ -29,7 +29,8 @@ export const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
 // browser-core bytes.
 export const wasmArtifacts = [
   // 2026-12-04: NameIndex builds measured 1,693,772 and 4,905,463 bytes.
-  { dir: "src/render/wasm", feature: null, maxBytes: 1_694_772 },
+  // 2026-12-05: The held journal-title request measures 1,696,517 parser bytes.
+  { dir: "src/render/wasm", feature: null, maxBytes: 1_697_517 },
   // 2026-12-05: The journal selector and feed measured 4,912,842 bytes. Ceiling 4,913,842.
   { dir: "src/render/wasm-core", feature: "core", maxBytes: 4_913_842 },
 ];

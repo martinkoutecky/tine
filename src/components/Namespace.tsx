@@ -1,12 +1,10 @@
-import { filePage, writtenPage } from "../routeTypes";
+import { heldPage } from "../routeTypes";
 import { PageIcon } from "./PageIcon";
 import { t } from "../i18n";
 import { For, Show, createComputed, createMemo, createSignal, type JSX } from "solid-js";
 import { ReferenceDisclosure } from "./ReferenceDisclosure";
 import { sectionOverride, setSectionOverride } from "../referenceSectionState";
 import { pageIdentityKey } from "../pageIdentity";
-import { localDayKey, parseJournalTitle } from "../journal";
-import { resolveName } from "../nameIndex";
 import { pageIcon } from "../pageIconBatch";
 import { linkAuxClick, linkMouseDown, open, whereOf, type PaneRouter, type Where } from "../navigation";
 import { openJournalDay } from "../journalsNavigation";
@@ -24,12 +22,14 @@ import { shouldOpenTextContextMenu } from "../contextMenuPolicy";
 // (shown below the page). Mirrors OG's hierarchy component.
 
 export function openNamespaceRow(name: string, kind: PageKind | undefined, where: Where, router?: PaneRouter) {
-  const row = kind ? namespaceRow(name, kind) : undefined;
+  const row = kind === "journal" ? namespaceRow(name, kind) : undefined;
   if (row?.target.kind === "existing") {
-    open(filePage(row.name, row.is_journal ? "journal" : "page", row.target.id), where, { router });
+    open(heldPage({ name: row.name, pageKind: "journal", path: row.target.id }), where, { router });
   } else if (row?.day != null) {
     void openJournalDay(row.day, where, router);
-  } else open(writtenPage(name), where, { router });
+  } else {
+    open(heldPage({ name, pageKind: kind }), where, { router });
+  }
 }
 
 /** Apply the shared link gestures to a namespace row or written breadcrumb. */
@@ -299,20 +299,13 @@ function NsMacroNode(props: { node: NsNode; depth: number }): JSX.Element {
  *  see `buildNamespaceTree`), or null when the list does not hold `root` or
  *  nothing lies below it. Cost O(names x depth). */
 export function namespaceNode(names: readonly string[], root: string): NsNode | null {
-  const legacy = isPublishedExport();
-  const target = legacy ? { name: root, kind: "page" } : namespaceTarget(root);
+  const target = isPublishedExport() ? { name: root, kind: "page" } : namespaceTarget(root);
   const key = pageIdentityKey(target?.name ?? root);
   const kind = target?.kind ?? "page";
-  const answer = legacy ? undefined : resolveName(root);
-  const date = answer?.kind === "unknown" ? parseJournalTitle(root) : null;
-  const day = date ? localDayKey(date) : answer && answer.kind !== "unknown" ? answer.day : null;
   const pending = [...namespaceTreeFor(names)];
   while (pending.length) {
     const node = pending.pop()!;
-    const matches = day !== null
-      ? node.kind === "journal" && namespaceRow(node.full, "journal")?.day === day
-      : pageIdentityKey(node.full) === key && (node.kind ?? "page") === kind;
-    if (matches) return node.children.length ? node : null;
+    if (pageIdentityKey(node.full) === key && (node.kind ?? "page") === kind) return node.children.length ? node : null;
     pending.push(...node.children);
   }
   return null;
@@ -435,9 +428,10 @@ export function NamespaceHierarchy(props: { name: string }): JSX.Element {
                       // A prefix opens what its link opens; the last segment is
                       // the row's own page (the page's tree parent, else itself).
                       const target = () => {
-                        if (isPublishedExport() || i() < segs.length - 1) return { name: full() };
+                        if (isPublishedExport() || i() < segs.length - 1) return { name: full(), kind: undefined };
                         const parent = namespaceRow(props.name)?.parent;
-                        return parent?.name === full() ? parent : namespaceTarget(full())!;
+                        const row = parent?.name === full() ? parent : namespaceTarget(full());
+                        return row?.kind === "journal" ? row : { name: full(), kind: row?.kind };
                       };
                       return (
                         <>

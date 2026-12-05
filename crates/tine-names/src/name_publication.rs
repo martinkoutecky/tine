@@ -142,7 +142,11 @@ impl Inventory {
 
     /// Exact-path claimant presentation for an already resolved owner.
     pub fn resolve_wire(&self, name: &str) -> ResolvedWire {
-        let target = self.resolve(crate::Request::Name(name)).unwrap();
+        self.request_wire(crate::Request::Name(name))
+    }
+
+    fn request_wire(&self, request: crate::Request<'_>) -> ResolvedWire {
+        let target = self.resolve(request).unwrap();
         let day = target.identity().day();
         let identity = target.identity().clone();
         let destination = |id: &PageId| {
@@ -503,10 +507,16 @@ impl NameIndex {
     }
 
     pub fn resolve(&self, name: &str) -> ResolvedWire {
+        self.resolve_request(crate::Request::Name(name))
+    }
+
+    pub fn resolve_legacy_journal(&self, name: &str) -> ResolvedWire {
+        self.resolve_request(crate::Request::LegacyJournal(name))
+    }
+
+    fn resolve_request(&self, request: crate::Request<'_>) -> ResolvedWire {
         self.claims
             .as_ref()
-            .map_or(ResolvedWire::Unknown, |claims| {
-                claims.resolve_wire(name)
-            })
+            .map_or(ResolvedWire::Unknown, |claims| claims.request_wire(request))
     }
 }

@@ -20,7 +20,7 @@ import { isMobilePlatform } from "../nativeChrome";
 import type { PageKind } from "../types";
 import { retirePdfNavigationIntent } from "../pdfNavigation";
 import { applyQueryRoutePatch, type QueryRoutePatch } from "../queryRoutePatch";
-import { namedTarget, openingAnswer, targetOfRoute, type PageFollower, type PageLocation, type PageTarget, type Route, type QueryPresentation, type QueryRoute, type PdfRoute } from "../routeTypes";
+import { resolveOpening, targetOfRoute, type PageFollower, type PageLocation, type PageTarget, type Route, type QueryPresentation, type QueryRoute, type PdfRoute } from "../routeTypes";
 import { mainWindow } from "../windowRealm";
 import { captureScrollAnchor, pursueScroll, type ScrollAnchor } from "../routeScrollAnchor";
 import {
@@ -34,7 +34,7 @@ export type BlockTarget = PageLocation & { block: string; blockPos?: number[] };
 
 export function pageTargetFromRoute(route: Route): PageTarget | null {
   if (route.kind !== "page") return null;
-  return targetOfRoute(route) ?? null;
+  return targetOfRoute(route);
 }
 
 export function pageTargetFromFeedPage(page: { name: string; kind: PageKind; id?: string }): PageLocation {
@@ -287,16 +287,14 @@ function isGuideRouteName(name: string): boolean {
 /** Resolve a written route once. Exact files, day routes and Guide routes
  *  already carry their destination. */
 export function resolvePageTarget(target: PageTarget): PageTarget {
-  if (target.path || (openingAnswer in target && target[openingAnswer]) || isGuideRouteName(target.name)) return target;
-  return namedTarget(target.name);
+  return isGuideRouteName(target.name) ? target : resolveOpening(target);
 }
 
 /** RECENT is a graph-global MRU of pages the user actually brought to the
  *  foreground, not a log of route objects that happened to be constructed. */
 function promoteRecentRoute(r: Route): void {
   if (r.kind !== "page" || isGuideRouteName(r.name)) return;
-  const target = targetOfRoute(r);
-  if (target) pushRecent(target);
+  pushRecent(targetOfRoute(r));
 }
 
 let sessionPersistence = {
@@ -711,9 +709,7 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
     // instead of growing after the scroll. See AstBody / docs/adr (P1 lazy body).
     renderedBlocks.add(liveId() ?? target.block);
     const { block: _block, ...page } = target;
-    const destination = targetOfRoute(page);
-    if (!destination) return;
-    openPageTarget(destination);
+    openPageTarget(targetOfRoute(page));
     const binding = captureBinding();
     const tabId = activeId();
     const intent = routeIntentRevision();
