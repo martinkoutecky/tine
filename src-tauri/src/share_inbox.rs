@@ -94,8 +94,14 @@ pub(crate) struct Prepared {
     /// The bound graph (its root) the item is ingested into; another graph
     /// never receives or acknowledges it.
     pub graph: String,
-    /// The journal title the append targets, frozen once.
+    /// The frozen journal label used by the share template.
     pub day: String,
+    /// Physical day selected before importing assets or appending.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ordinal: Option<i64>,
+    /// The chosen file or vacant proposal.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub destination: Option<PreparedDestination>,
     /// The shaped outline Markdown, asset links resolved; `None` while the
     /// item's files are being imported.
     pub markdown: Option<String>,
@@ -105,6 +111,13 @@ pub(crate) struct Prepared {
     pub armed: Option<Armed>,
     /// The append reached disk: recovery only commits.
     pub written: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct PreparedDestination {
+    pub path: String,
+    pub proposed: bool,
 }
 
 /// The journal as the append found it.
@@ -572,6 +585,11 @@ mod tests {
         let prepared = Prepared {
             graph: "/g".into(),
             day: "Oct 10th, 2026".into(),
+            ordinal: Some(20261010),
+            destination: Some(PreparedDestination {
+                path: "journals/2026_10_10.md".into(),
+                proposed: true,
+            }),
             markdown: Some("- t".into()),
             assets: vec!["p_1.png".into()],
             armed: Some(Armed { before: None }),
@@ -584,6 +602,29 @@ mod tests {
         );
         assert!(prepare(root, "gone", &prepared).is_err());
         assert!(prepare(root, "../a", &prepared).is_err());
+    }
+
+    #[test]
+    fn prepared_record_without_destination_still_lists() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path();
+        publish(
+            root,
+            "a",
+            r#"{"version":1,"source":"android","text":"t"}"#,
+            &[],
+        );
+        let path = root.join("a").join(PREPARED_FILE);
+        fs::write(
+            path,
+            r#"{"graph":"/g","day":"2026-11","markdown":"- t","assets":[],"armed":{"before":"r1"},"written":false}"#,
+        )
+        .unwrap();
+        let listing = list(root).unwrap();
+        let record = listing.items[0].prepared.as_ref().unwrap();
+        assert_eq!(record.day, "2026-11");
+        assert_eq!(record.ordinal, None);
+        assert_eq!(record.destination, None);
     }
 
     #[test]

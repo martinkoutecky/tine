@@ -29,6 +29,7 @@ import { graphOwner, latestOwner, readOwned, type Owner } from "../owned";
 import { isConflicted, loadedPageByPath, pageReadOnly, pageLoadRefusalMessage, reportPageLoadRefusal, whenPageReplaceable, type PageLoadRefusal } from "../document";
 import { ownSelectionSurface, paneSurface, bindOutlineSelection, createOutlineOwner, OutlineBlankOwner, registerOutlineBlankZone } from "../actions";
 import { carryDay, carryPrevDay, carryDaysBack } from "../carry";
+import { loadedDayDestination } from "../dayDestination";
 import { backend } from "../backend";
 import { recordFeedReason } from "../journalFeedDiagnostic";
 import { isPublishedExport } from "../publishedBackend";
@@ -52,7 +53,7 @@ import { NamespaceCrumb, NamespaceHierarchy } from "./Namespace";
 import { visibleBody, isRenderHiddenPageProp } from "../render/block";
 import { InlineText, PageRef } from "../render/inline";
 import { EmojiText } from "../render/emoji";
-import { currentDayKey, localDayKey, appNow, journalTitle, localDateFromDayKey } from "../journal";
+import { currentDayKey, localDayKey, appNow, journalTitle, isJournalToday } from "../journal";
 import { editingId, endEditForSurface, startEditing } from "../editorController";
 import type { JournalFeedPage, PageRead, PageReadSource } from "../types";
 import { tagRef } from "../tags";
@@ -119,10 +120,7 @@ const oldestFeedDay = () => {
 };
 const feedMembers = (response: JournalFeedPage) => response.today ? [response.today, ...response.pages] : response.pages;
 function isTodayPage(page: FeedPage): boolean {
-  const today = currentDayKey();
-  return page.day === undefined
-    ? page.kind === "journal" && page.name === journalTitle(localDateFromDayKey(today))
-    : page.day === today;
+  return (page.kind === "journal" || page.day !== undefined) && isJournalToday(page, currentDayKey());
 }
 const feedOwners = {};
 const [upcomingFeed, setUpcomingFeed] = graphScopedSignal<{ epoch: number; pages: PageRead[] }>();
@@ -1430,25 +1428,24 @@ export function TagPageTable(props: { pageName: string }): JSX.Element {
 }
 
 /** Journal carry controls; named pages render none. Rendering reads the local
- * day and saved preference in O(1). Previous-day selection fetches all content
- * days and sorts O(J log J); last-N starts N day-page lookups. A carry groups
+ * day and saved preference in O(1). Previous-day selection finds the latest
+ * earlier content day in O(J); last-N starts N day-page lookups. A carry groups
  * saves of today and every source page that supplied tasks. Failed grouped
  * saves retain moved tasks in the editor and toast. Source-page and inventory
  * read failures also toast; no earlier day gives an info toast. N is not
  * validated. */
 export function CarryActions(props: { page: FeedPage }): JSX.Element {
   const isJournal = () => props.page.kind === "journal";
-  const isToday = () => isJournal() && props.page.name === journalTitle(localDateFromDayKey(currentDayKey()));
   return (
     <Show when={isJournal() && showCarryButtons()}>
       <div class="page-carry-actions">
         <Show
-          when={isToday()}
+          when={isTodayPage(props.page)}
           fallback={
             <button
               class="carry-btn carry-btn-push"
               title={t("page-ui-move-this-day-s-unfinished-tasks-to-today")}
-              onClick={() => void carryDay(props.page.name)}
+              onClick={() => void carryDay(loadedDayDestination(props.page) ?? props.page.name)}
             >
               <span class="carry-label-full">{t("page-ui-carry-unfinished-tasks-today")}</span>
               <span class="carry-label-short">{t("page-ui-to-today")}</span>

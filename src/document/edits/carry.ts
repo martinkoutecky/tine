@@ -1,6 +1,5 @@
 import { leadingMarker, OPEN_MARKERS } from "../../markers";
 import { doc, pageByName, setDoc } from "../model";
-import { journalTitle, appNow } from "../../journal";
 import { pageHeaderRoot, pagePropertyEdit, pageWritable, readPageProperty } from "./properties";
 import { pushUndo } from "../history";
 import { produce } from "solid-js/store";
@@ -39,12 +38,12 @@ function collectTopOpenTasks(id: string, acc: string[]) {
  *  move (a refused move is restored, so it is not reported as carried). Today +
  *  every fromPage must be loaded into the working set first. */
 export function carryUnfinished(
+  today: string,
   fromPages: string[],
   keepContext: boolean,
   header: string | null
 ): { moved: number; persisted: Promise<boolean> } {
   const none = { moved: 0, persisted: Promise.resolve(true) };
-  const today = journalTitle(appNow());
   if (!pageWritable(today) || fromPages.some((page) => pageByName(page) && !pageWritable(page))) return none;
   const keys: string[] = [];
   const sources: string[] = [];

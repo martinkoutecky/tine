@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  captureDestination, destinationName, shouldRedirect, templateOutline, QUICK_CAPTURE_PAGE,
+  captureDestination, shouldRedirect, templateOutline, QUICK_CAPTURE_PAGE,
 } from "./quickCaptureConfig";
 
 const ctx = { time: "14:37", date: "Nov 2nd, 2026", format: "md" as const };
@@ -30,18 +30,15 @@ describe("captureDestination (OG quick-capture page cond)", () => {
     expect(captureDestination("", { enableJournals: false, insertToday: true })).toEqual({ kind: "page", name: QUICK_CAPTURE_PAGE });
     expect(captureDestination("", { enableJournals: false, defaultPage: "Inbox" })).toEqual({ kind: "page", name: "Inbox" });
   });
-  it("names the destination page", () => {
-    expect(destinationName({ kind: "journal" }, "Nov 2nd, 2026")).toBe("Nov 2nd, 2026");
-    expect(destinationName({ kind: "page", name: "Inbox" }, "Nov 2nd, 2026")).toBe("Inbox");
-  });
 });
 
 describe("shouldRedirect", () => {
   it("only when asked and the page is not already open", () => {
-    expect(shouldRedirect({}, "Inbox", null)).toBe(false);
-    expect(shouldRedirect({ redirectPage: true }, "Inbox", null)).toBe(true);
-    expect(shouldRedirect({ redirectPage: true }, "Inbox", "other")).toBe(true);
-    expect(shouldRedirect({ redirectPage: true }, "Inbox", "inbox")).toBe(false);
+    const written = "pages/Inbox.md";
+    expect(shouldRedirect({}, written, null)).toBe(false);
+    expect(shouldRedirect({ redirectPage: true }, written, null)).toBe(true);
+    expect(shouldRedirect({ redirectPage: true }, written, "pages/inbox.md")).toBe(true);
+    expect(shouldRedirect({ redirectPage: true }, written, written)).toBe(false);
   });
 });
 

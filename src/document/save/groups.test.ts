@@ -235,7 +235,7 @@ describe("multi-page edits on the page host", () => {
       { ...page(old, ["TODO X"]), kind: "journal" },
     ]);
     const open = vi.mocked(backend().pageOpen);
-    expect(carryUnfinished([old], false, null).moved).toBe(1);
+    expect(carryUnfinished(today, [old], false, null).moved).toBe(1);
     expect(await flushAll()).toBe(true);
     await vi.waitFor(() => expect(log).toHaveLength(1));
     // Today has no file yet: the host resolves its name at open (path null).
@@ -250,7 +250,7 @@ describe("multi-page edits on the page host", () => {
     const { log, control, disk } = await load([{ ...page(today, []), kind: "journal" },
       { ...page(old, ["TODO X", "keeper"]), kind: "journal" }]);
     control.refuse = (request) => request.request === "move";
-    expect(carryUnfinished([old], false, null).moved).toBe(1);
+    expect(carryUnfinished(today, [old], false, null).moved).toBe(1);
     await vi.waitFor(() => expect(toasts().some((t) => t.message.startsWith("The move did not happen"))).toBe(true));
     expect(log).toHaveLength(1);
     expect(disk()).toEqual({ [today]: [], [old]: ["TODO X", "keeper"] });
@@ -345,7 +345,7 @@ describe("multi-page edits on the page host", () => {
         ? await load([{ ...page("A", []), blocks: source }, { ...page("B", []), blocks: many("destination") }])
         : await load([{ ...page(today, []), kind: "journal", blocks: many("today") }, { ...page(old, []), kind: "journal", blocks: source }]);
       if (intent === "drag") await dragToTop(source[0].id, "B");
-      else expect(carryUnfinished([old], false, null).moved).toBe(1);
+      else expect(carryUnfinished(today, [old], false, null).moved).toBe(1);
       expect(await flushAll()).toBe(true);
       await vi.waitFor(() => expect(log).toHaveLength(1));
       expect(log.map((request) => request.request)).toEqual(["move"]);

@@ -1,3 +1,4 @@
+import { admitJournalDay } from "../document";
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../backend";
@@ -22,6 +23,11 @@ async function openDiskPage(path: string, initial: string) {
   const page = { ...read(graph), rev: "1" };
   let written: string | undefined;
   vi.spyOn(backend(), "getPage").mockImplementation(async (name) => name === page.name ? page : null);
+  vi.spyOn(backend(), "journalDay").mockImplementation(async day => {
+    const answer = JSON.parse(graph.get_page_by_path_json("", BigInt(day)));
+    if (answer.page?.id === path) answer.page.rev = "1";
+    return answer;
+  });
   vi.spyOn(backend(), "resolveBlocks").mockImplementation(async ids => ids.map(() => null));
   loadFeed([page]);
   setGraphMeta({ root: "/graph" } as Parameters<typeof setGraphMeta>[0]);
@@ -154,7 +160,7 @@ it.each(captureStarCases.map((lines, index) => ({
     const markdown = lines.join("\n");
     const saved = route === "page" ? await captureToPage(page.name, markdown)
       : route === "today" ? await appendToTodayJournal(markdown)
-      : await appendToJournalDay(page.name, markdown, async () => true);
+      : await appendToJournalDay((await admitJournalDay(localDayKey(), () => true, "Nothing was captured into it."))!, markdown, async () => true);
     expect(saved).toBe(true);
     const body = lines.at(-1) === "```" ? [lines[1], lines.slice(2).join("\n")] : lines.slice(1);
     const roots = ["Earlier", "Intro", ...body];

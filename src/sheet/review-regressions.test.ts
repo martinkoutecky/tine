@@ -1,13 +1,14 @@
 // Regression locks for the Phase-6 adversarial review findings (Jul 2026):
 // read-only gating at the insertOutlineAfter choke point and the aggregate
 // footer, and one-undo atomicity for the empty-journal append path.
-import { beforeAll, beforeEach, expect, it } from "vitest";
+import { beforeAll, beforeEach, expect, it, vi } from "vitest";
+import { backend } from "../backend";
 import { initParser } from "../render/parse";
-import { appendToTodayJournal, insertOutlineAfter, resetStore, undo } from "../document";
+import { appendToTodayJournal, ensurePageLoaded, insertOutlineAfter, resetStore, undo } from "../document";
 import { pageToDto } from "../document/convert";
 import { type FeedPage, type Node } from "../document/model";
 import { doc, setDoc } from "../document/model";
-import { journalTitle } from "../journal";
+import { journalTitle, localDayKey } from "../journal";
 import { setColumnAggregate } from "./mutations";
 import { bindTestHost } from "../document/host/wiring.test.support";
 import { openAsLoaded } from "../components/hostConflict.test.support";
@@ -56,7 +57,11 @@ it("setColumnAggregate refuses read-only owners (footer bypassed the gridPage ga
 
 it("appending to an empty today journal undoes in one step (anchor/insert/delete = one unit)", async () => {
   const today = journalTitle(new Date());
-  setDoc({ byId: {}, pages: [page(today, "journal", [])], feed: [today], loaded: true });
+  const day = localDayKey();
+  const dto = { name: today, title: today, kind: "journal" as const, id: "journals/today.md", day, pre_block: null, rev: "read", blocks: [] };
+  const read = vi.spyOn(backend(), "journalDay").mockResolvedValue({ page: dto, journal: { day, proposed: false, unreadable: null } });
+  expect(ensurePageLoaded(dto)).toBeNull();
+  setDoc("loaded", true);
   // The append lands through the page host, which read the (empty) day shown.
   const open = openAsLoaded(await bindTestHost());
   try {
@@ -68,5 +73,6 @@ it("appending to an empty today journal undoes in one step (anchor/insert/delete
     expect(pageToDto(today)).toEqual(before);
   } finally {
     open.mockRestore();
+    read.mockRestore();
   }
 });

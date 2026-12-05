@@ -20,6 +20,8 @@ export interface ShareInboxResource { path: string; name?: string | null; type?:
 export interface SharePrepared {
   graph: string;
   day: string;
+  ordinal?: number;
+  destination?: { path: string; proposed: boolean };
   markdown: string | null;
   assets: string[];
   armed: { before: string | null } | null;

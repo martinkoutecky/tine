@@ -12,8 +12,9 @@ afterEach(() => {
 
 it("swaps a mounted journal's carry buttons when the local day changes", () => {
   const name = journalTitle(new Date());
-  setCurrentDayKeyForTest(localDayKey(new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate() - 1)));
-  const page: FeedPage = { name, kind: "journal", title: name, preBlock: null, roots: [], format: "md", readOnly: false, guide: false };
+  const day = localDayKey();
+  setCurrentDayKeyForTest(day);
+  const page: FeedPage = { name, day, kind: "journal", title: name, preBlock: null, roots: [], format: "md", readOnly: false, guide: false };
   const host = document.createElement("div");
   document.body.append(host);
   const dispose = render(() => <CarryActions page={page} />, host);

@@ -62,7 +62,7 @@ it("L2-14: carrying tasks to today with no page host reports it was not saved an
   setToasts([]);
   const today = journalTitle(new Date());
   loadFeed([journal(today, [""]), journal("Older", ["TODO carry me", "note"])]);
-  const { persisted } = carryUnfinished(["Older"], true, null);
+  const { persisted } = carryUnfinished(today, ["Older"], true, null);
   expect(await persisted).toBe(false);
   expect(raws("Older")).toEqual(["TODO carry me", "note"]);
   expect(raws(today)).toEqual([""]);

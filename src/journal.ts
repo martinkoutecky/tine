@@ -79,7 +79,19 @@ export function installBackendClock(read: () => Promise<BackendClock>): void {
 
 /** Stable local calendar day, also across DST changes. */
 export function localDayKey(now = appNow()): number {
-  return now.getFullYear() * 10_000 + (now.getMonth() + 1) * 100 + now.getDate();
+  return calendarDayKey(now.getFullYear(), now.getMonth() + 1, now.getDate());
+}
+
+/** Encode a calendar selection without constructing a local instant. */
+export function calendarDayKey(year: number, month: number, day: number): number {
+  return year * 10_000 + month * 100 + day;
+}
+
+/** Shift a journal ordinal by calendar days, including skipped local dates. */
+export function shiftJournalDay(day: number, offset: number): number {
+  const date = new Date(0);
+  date.setUTCFullYear(Math.floor(day / 10_000), Math.floor((day % 10_000) / 100) - 1, day % 100 + offset);
+  return calendarDayKey(date.getUTCFullYear(), date.getUTCMonth() + 1, date.getUTCDate());
 }
 
 /** Inverse for a valid local yyyymmdd key, returning local midnight. Invalid
@@ -89,6 +101,11 @@ export function localDateFromDayKey(key: number): Date {
   date.setHours(0, 0, 0, 0);
   date.setFullYear(Math.floor(key / 10_000), Math.floor((key % 10_000) / 100) - 1, key % 100);
   return date;
+}
+
+/** Use the journal title only when the caller has no physical day ordinal. */
+export function isJournalToday(page: { name: string; day?: number }, today: number): boolean {
+  return page.day === undefined ? page.name === journalTitle(localDateFromDayKey(today)) : page.day === today;
 }
 
 /** Milliseconds until the next local midnight plus margin, clamped to at least 1. */
