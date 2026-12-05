@@ -34,10 +34,6 @@ export function toLoadablePage<T extends PageDto>(dto: T, name: string): T {
   return dto.blocks.length ? dto : { ...dto, blocks: [{ id: `new-${name}`, raw: "", collapsed: false, children: [] }] };
 }
 
-export function carryTodayPage(name: string): PageDto {
-  return emptyPage(name, "journal");
-}
-
 export function captureScratchPage(name: string, blockId: string): PageDto {
   if (!blockId.trim()) throw new Error("Quick Capture scratch block id must not be empty");
   return { name, kind: "page", title: name, pre_block: null, blocks: [{ id: blockId, raw: "", collapsed: false, children: [] }], rev: null };

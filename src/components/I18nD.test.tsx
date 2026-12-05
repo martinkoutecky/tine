@@ -75,8 +75,9 @@ it("an open page menu resolves stored labels after a language switch and retains
 
 it("mounted journal carry controls update without translating the journal title", () => {
   const name = journalTitle(new Date());
-  setCurrentDayKeyForTest(localDayKey(new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate() - 1)));
-  const page: FeedPage = { name, kind: "journal", title: name, preBlock: null, roots: [], format: "md", readOnly: false, guide: false };
+  const day = localDayKey();
+  setCurrentDayKeyForTest(day);
+  const page: FeedPage = { name, day, kind: "journal", title: name, preBlock: null, roots: [], format: "md", readOnly: false, guide: false };
   const root = document.createElement("div");
   const dispose = render(() => <CarryActions page={page} />, root);
   try {

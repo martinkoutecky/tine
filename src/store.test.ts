@@ -30,6 +30,7 @@ import { pageInventoryRev, setGraphMeta } from "./graphSession";
 import { fullChangeKeyFlushCount } from "./changeKeys";
 import { toasts, setToasts } from "./toasts";
 import { journalTitle, localDayKey } from "./journal";
+import { loadedDayDestination } from "./dayDestination";
 import type { BlockDto, PageDto, PageRead } from "./types";
 import { resetPaneLayoutToSingle } from "./navigation/panes";
 
@@ -1262,9 +1263,11 @@ describe("page-scoped structural undo", () => {
 describe("carry unfinished tasks → today", () => {
   let TODAY: string;
   beforeAll(() => { TODAY = journalTitle(new Date()); });
-  const journal = (name: string, blocks: BlockDto[]): PageDto => ({
-    name, kind: "journal", title: name, pre_block: null, blocks,
+  const journal = (name: string, blocks: BlockDto[]) => ({
+    name, kind: "journal" as const, title: name, pre_block: null, blocks,
+    id: `journals/${name}.md`, day: name === TODAY ? localDayKey() : name === "D2" ? 20260924 : 20260925,
   });
+  const target = (name: string) => loadedDayDestination(pageByName(name)!)!;
   const raws = (name: string) => pageByName(name)!.roots.map((id) => doc.byId[id].raw);
 
   it("keepContext: moves whole top-level blocks containing an open task; leaves the rest", async () => {
@@ -1277,7 +1280,7 @@ describe("carry unfinished tasks → today", () => {
     ]);
     loadFeed([today, older]);
     await bindTestHost();
-    const moved = carryUnfinished(["Older"], true, null).moved;
+    const moved = carryUnfinished(target(TODAY), [target("Older")], true, null).moved;
     expect(moved).toBe(2);
     expect(raws(TODAY)).toEqual(["TODO A", "note D"]); // empty placeholder dropped
     expect(raws("Older")).toEqual(["DONE B", "note C"]);
@@ -1292,7 +1295,7 @@ describe("carry unfinished tasks → today", () => {
     loadFeed([today, older]);
     const disk = await bindMemoryDisk();
     try {
-      const { moved, persisted } = carryUnfinished(["Older"], true, null);
+      const { moved, persisted } = carryUnfinished(target(TODAY), [target("Older")], true, null);
       expect(moved).toBe(2);
       expect(raws("Older")).toEqual(["alias:: d"]);
       const header = pageByName("Older")!.roots[0];
@@ -1310,7 +1313,7 @@ describe("carry unfinished tasks → today", () => {
     const older = journal("Older", [blk("note D", [blk("TODO D1", [blk("DONE D1a")])])]);
     loadFeed([today, older]);
     await bindTestHost();
-    const moved = carryUnfinished(["Older"], false, null).moved;
+    const moved = carryUnfinished(target(TODAY), [target("Older")], false, null).moved;
     expect(moved).toBe(1);
     expect(raws(TODAY)).toEqual(["existing", "TODO D1"]); // pulled out; note D stays
     expect(raws("Older")).toEqual(["note D"]);
@@ -1324,7 +1327,7 @@ describe("carry unfinished tasks → today", () => {
     const d2 = journal("D2", [blk("TODO from-d2")]);
     loadFeed([today, d1, d2]);
     await bindTestHost();
-    carryUnfinished(["D1", "D2"], true, "Carried over");
+    expect(carryUnfinished(target(TODAY), [target("D1"), target("D2")], true, "Carried over").moved).toBe(2);
     expect(raws(TODAY)).toEqual(["Carried over", "TODO from-d1", "TODO from-d2"]);
   });
 
@@ -1332,7 +1335,7 @@ describe("carry unfinished tasks → today", () => {
     const today = journal(TODAY, [blk("")]);
     const older = journal("Older", [blk("DONE x"), blk("just a note")]);
     loadFeed([today, older]);
-    expect(carryUnfinished(["Older"], true, null).moved).toBe(0);
+    expect(carryUnfinished(target(TODAY), [target("Older")], true, null).moved).toBe(0);
     expect(raws("Older")).toEqual(["DONE x", "just a note"]);
   });
 
@@ -1350,7 +1353,7 @@ describe("carry unfinished tasks → today", () => {
     ]);
     loadFeed([today, older]);
     await bindTestHost();
-    expect(carryUnfinished(["Older"], false, null).moved).toBe(3);
+    expect(carryUnfinished(target(TODAY), [target("Older")], false, null).moved).toBe(3);
     expect(raws("Older")).toEqual(["DONE something else", "", "DONE another thing"]);
   });
 
@@ -1359,7 +1362,7 @@ describe("carry unfinished tasks → today", () => {
     const older = journal("Older", [blk("", [blk("TODO a")])]);
     loadFeed([today, older]);
     await bindTestHost();
-    carryUnfinished(["Older"], false, null);
+    expect(carryUnfinished(target(TODAY), [target("Older")], false, null).moved).toBe(1);
     expect(raws("Older")).toEqual([""]); // the empty parent stays — it had no task marker
   });
 });

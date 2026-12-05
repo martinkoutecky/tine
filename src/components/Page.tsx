@@ -29,6 +29,7 @@ import { graphOwner, latestOwner, readOwned, type Owner } from "../owned";
 import { isConflicted, loadedPageByPath, pageReadOnly, pageLoadRefusalMessage, reportPageLoadRefusal, whenPageReplaceable, type PageLoadRefusal } from "../document";
 import { ownSelectionSurface, paneSurface, bindOutlineSelection, createOutlineOwner, OutlineBlankOwner, registerOutlineBlankZone } from "../actions";
 import { carryDay, carryPrevDay, carryDaysBack } from "../carry";
+import { loadedDayDestination } from "../dayDestination";
 import { backend } from "../backend";
 import { recordFeedReason } from "../journalFeedDiagnostic";
 import { isPublishedExport } from "../publishedBackend";
@@ -1429,16 +1430,11 @@ export function TagPageTable(props: { pageName: string }): JSX.Element {
   );
 }
 
-/** Journal carry controls; named pages render none. Rendering reads the local
- * day and saved preference in O(1). Previous-day selection fetches all content
- * days and sorts O(J log J); last-N starts N day-page lookups. A carry groups
- * saves of today and every source page that supplied tasks. Failed grouped
- * saves retain moved tasks in the editor and toast. Source-page and inventory
- * read failures also toast; no earlier day gives an info toast. N is not
- * validated. */
+/** Journal carry controls. Rendering compares the page's day with the live
+ * calendar day in O(1). Carry itself fixes the day at the click. */
 export function CarryActions(props: { page: FeedPage }): JSX.Element {
-  const isJournal = () => props.page.kind === "journal";
-  const isToday = () => isJournal() && props.page.name === journalTitle(localDateFromDayKey(currentDayKey()));
+  const isJournal = () => props.page.kind === "journal" && props.page.day !== undefined;
+  const isToday = () => props.page.day === currentDayKey();
   return (
     <Show when={isJournal() && showCarryButtons()}>
       <div class="page-carry-actions">
@@ -1448,7 +1444,7 @@ export function CarryActions(props: { page: FeedPage }): JSX.Element {
             <button
               class="carry-btn carry-btn-push"
               title={t("page-ui-move-this-day-s-unfinished-tasks-to-today")}
-              onClick={() => void carryDay(props.page.name)}
+              onClick={() => void carryDay(loadedDayDestination(props.page))}
             >
               <span class="carry-label-full">{t("page-ui-carry-unfinished-tasks-today")}</span>
               <span class="carry-label-short">{t("page-ui-to-today")}</span>

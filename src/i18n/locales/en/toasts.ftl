@@ -47,6 +47,10 @@ carry-no-previous-day-with-content-to-carry-from = No previous day with content 
 
 # $error is an untranslated diagnostic from the operating system or backend.
 carry-could-not-carry-tasks = Could not carry tasks: { $error }
+carry-nothing-moved = Nothing was carried.
+carry-receiver-unavailable = Tasks stayed where they were because { $page } is no longer available for this carry.
+carry-shared-journal-title = Tasks stayed where they were because both journal days use the title { $page }.
+carry-cancelled = The carry was interrupted before any tasks moved.
 
 # $error is an untranslated diagnostic from the operating system or backend.
 code-display-could-not-load-code-wrapping = Could not load code wrapping: { $error }

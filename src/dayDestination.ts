@@ -33,9 +33,16 @@ export function journalFeedDestination(page: PageRead): DayDestination | undefin
   return destination(page.name, page.kind, page.id, page.day, page.proposed === true);
 }
 
+type LoadedDay = { name: string; kind: PageKind; day?: number; id?: string; proposalPath?: string };
+
 /** Use the address of a file or proposal already admitted to the working set. */
-export function loadedDayDestination(page: { name: string; kind: PageKind; day?: number; id?: string; proposalPath?: string }): DayDestination | undefined {
+export function loadedDayDestination(page: LoadedDay): DayDestination | undefined {
   const path = page.id ?? page.proposalPath;
   if (!path || page.day === undefined) return undefined;
   return destination(page.name, page.kind, path, page.day, page.id === undefined);
+}
+
+/** Check the held slot and path in O(1), including after a proposal's first save. */
+export function holdsDayDestination(page: LoadedDay | undefined, target: DayDestination): boolean {
+  return page?.name === target.name && page.day === target.day && (page.id ?? page.proposalPath) === target.path;
 }
