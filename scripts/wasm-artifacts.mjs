@@ -29,11 +29,11 @@ export const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
 // browser-core bytes.
 export const wasmArtifacts = [
   // 2026-12-04: NameIndex builds measured 1,693,772 and 4,905,463 bytes.
-  // 2026-12-06: the title-format refusal on the merged source measured 1,694,979 bytes. Ceiling 1,696,979 (measured plus 2,000).
-  { dir: "src/render/wasm", feature: null, maxBytes: 1_696_979 },
+  // 2026-12-06: the built-in key list merged with the macro classifier measured 1,694,936 bytes; the ceiling is the measured size.
+  // Shared BMP and AVIF labels measured 1,695,007 parser bytes.
+  { dir: "src/render/wasm", feature: null, maxBytes: 1_697_007 },
   // 2026-12-05: The journal selector and feed measured 4,912,842 bytes. Ceiling 4,913,842.
-  // 2026-12-06: The journal title round trip and refusal reasons measure 4,913,856 bytes.
-  { dir: "src/render/wasm-core", feature: "core", maxBytes: 4_915_856 },
+  { dir: "src/render/wasm-core", feature: "core", maxBytes: 4_913_842 },
 ];
 
 /** The one size check for a vendored module, used before regeneration writes
