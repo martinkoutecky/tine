@@ -4,8 +4,8 @@
 use crate::io_error::store_error;
 use crate::{Area, FileEntry, FileRev, Store};
 use std::io;
+use tine_base::format::Format;
 use tine_core::doc::{self, Document};
-use tine_core::model::Format;
 use tine_names::FileId;
 
 /// The text of `file` and its revision, admitted as parser input (size, UTF-8, nesting).

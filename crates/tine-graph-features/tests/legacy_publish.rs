@@ -953,7 +953,7 @@ fn publish_memoizes_repeated_query_macros() {
     .unwrap();
     fs::write(
         dir.join("pages").join("Tasks.md"),
-        "- TODO repeated query memo target\n",
+        "- TODO repeated query memo target\n- DOING mixed-case TQL target\n",
     )
     .unwrap();
     fs::write(
@@ -962,7 +962,9 @@ fn publish_memoizes_repeated_query_macros() {
              - {{query (task TODO)}}\n\
              - {{query (task TODO)}}\n\
              - {{query (task TODO)}}\n\
-             - {{query (task TODO)}}\n",
+             - {{query (task TODO)}}\n\
+             - {{Query (task TODO)}}\n\
+             - {{TINE-QUERY @block and task = 'DOING'}}\n",
     )
     .unwrap();
 
@@ -972,9 +974,10 @@ fn publish_memoizes_repeated_query_macros() {
     let dash = fs::read_to_string(std::path::Path::new(&outdir).join("dashboard.html")).unwrap();
     assert_eq!(
         dash.matches("class=\"query\"").count(),
-        5,
+        7,
         "each macro occurrence still renders independently"
     );
+    assert!(dash.contains("mixed-case TQL target"), "{dash}");
 
     let _ = fs::remove_dir_all(&dir);
 }

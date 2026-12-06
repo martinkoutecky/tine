@@ -3,6 +3,7 @@
 
 use serde::Deserialize;
 use serde_json::{json, Value};
+use tine_base::format::Format;
 use tine_config::date::JournalDate;
 use tine_core::query::wire_parse::QueryTextDialect;
 use tine_graph_features::query_error_wire::{query_error, reference_error};
@@ -562,7 +563,7 @@ fn host_preview(
         truncated: total - emitted,
     };
     let mut value = to_value(b.log(), &preview)?;
-    let org = parsed.doc.format == tine_core::model::Format::Org;
+    let org = parsed.doc.format == Format::Org;
     let at = position(&path);
     if let Some(root) = value["group"]["blocks"]
         .get_mut(0)
@@ -636,11 +637,7 @@ fn page_answer(
         .revision
         .map(|(incarnation, version)| json!({ "incarnation": incarnation, "version": version }));
     let mut blocks = to_value(b.log(), &parsed.doc.blocks)?;
-    annotate_handles(
-        &mut blocks,
-        parsed.doc.format == tine_core::model::Format::Org,
-        "",
-    );
+    annotate_handles(&mut blocks, parsed.doc.format == Format::Org, "");
     let mut doc = to_value(b.log(), &parsed.doc)?;
     if let Some(fields) = doc.as_object_mut() {
         fields.insert("blocks".into(), blocks);

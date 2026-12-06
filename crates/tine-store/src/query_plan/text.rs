@@ -1,6 +1,7 @@
 //! The same search text supplies membership, ranking, snippets and evidence.
 use super::*;
 use std::borrow::Cow;
+use tine_base::format::Format;
 
 pub(super) fn pre_blocks_with_config(
     entry: &PageEntry,
@@ -8,7 +9,7 @@ pub(super) fn pre_blocks_with_config(
     config: &tine_core::query::atom::ParseConfig,
 ) -> Vec<DocBlock> {
     use tine_core::page_properties::{pre_block_projections, PreBlockKind};
-    let org = tine_core::model::Format::from_path(&entry.path) == tine_core::model::Format::Org;
+    let org = Format::from_path(&entry.path) == Format::Org;
     pre_block_projections(pre, org)
         .into_iter()
         .map(|(kind, mut block)| {

@@ -1,7 +1,7 @@
 use std::fs::File;
 use std::io::{self, Seek, SeekFrom};
 use std::path::Path;
-use tine_core::model::Format;
+use tine_base::format::Format;
 
 use super::io_helpers::{content_refusal, failed};
 use super::{Content, FileId, Refusal, RenameMap, Store, Why};
@@ -157,7 +157,7 @@ pub(crate) fn rewrite_move(
         proposal.text.as_bytes(),
         Format::from_path(path) == Format::Org,
     )?;
-    let format = tine_core::model::Format::from_path(path);
+    let format = Format::from_path(path);
     let done = |proposal: tine_core::refs::RenameProposal| {
         Ok((proposal.text.into_bytes(), observed.clone()))
     };
@@ -179,7 +179,7 @@ pub(crate) fn rewrite_move(
     proposal
         .rebind_title(format == Format::Org, new_name)
         .map_err(|e| Why::Refused(Refusal::TextRealization(e)))?;
-    if format == tine_core::model::Format::Org && !tine_core::org::org_editable(source) {
+    if format == Format::Org && !tine_core::org::org_editable(source) {
         return Err(Why::Refused(Refusal::ReadOnly(
             "org file is read-only (does not round-trip)".into(),
         )));

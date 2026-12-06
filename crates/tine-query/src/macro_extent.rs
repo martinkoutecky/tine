@@ -2,7 +2,7 @@
 //! O(raw bytes) time and space, no query IR, render context or I/O. Offsets are
 //! UTF-8 bytes; the frontend converts them to UTF-16 at its boundary. Malformed
 //! or unterminated candidates are omitted; arguments remain authored bytes.
-use super::macro_names::QUERY_MACRO_NAMES;
+use super::macro_names::{macro_dialect, QUERY_MACRO_NAMES};
 
 /// Whether `name` is one of [`QUERY_MACRO_NAMES`], case-insensitively and as a
 /// WHOLE name (§7.9).
@@ -30,18 +30,6 @@ pub enum FormFamily {
     Edn,
     /// `{{tine-query …}}`: TQL.
     Tql,
-}
-
-impl FormFamily {
-    /// The family the macro NAME implies. `query` carries OG or advanced text,
-    /// `tine-query` carries TQL (§7.1).
-    pub fn for_macro_name(name: &str) -> FormFamily {
-        if name.eq_ignore_ascii_case("tine-query") {
-            FormFamily::Tql
-        } else {
-            FormFamily::Edn
-        }
-    }
 }
 
 // ---------------------------------------------------------------------------
@@ -255,8 +243,7 @@ fn macro_extents(raw: &str, limit: usize) -> Vec<MacroExtent> {
             continue;
         }
         let candidate = &candidates[*active.last().unwrap()];
-        let edn = depth > candidate.base + 2
-            || FormFamily::for_macro_name(candidate.name) == FormFamily::Edn;
+        let edn = depth > candidate.base + 2 || macro_dialect(candidate.name) == FormFamily::Edn;
         if let Some(end) = protected_end(raw, i, edn) {
             i = end;
             continue;

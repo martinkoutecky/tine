@@ -9,6 +9,7 @@
 //! file, and writes nothing. Each test pins the file the refusal names, so a
 //! path that skipped its own check cannot pass on another step's.
 use super::*;
+use tine_base::format::Format;
 use tine_store::io_error::CheckRefused;
 use tine_store::Guarantee;
 
@@ -1228,11 +1229,7 @@ fn nonlabel_spellings_keep_the_readers_name_or_report_the_site() {
         }
         let reading = tine_core::cm_check::observe(
             after,
-            if org {
-                tine_core::model::Format::Org
-            } else {
-                tine_core::model::Format::Md
-            },
+            if org { Format::Org } else { Format::Md },
             tine_config::FileNameFormat::Legacy,
         );
         let sites: Vec<_> = reading

@@ -5,6 +5,7 @@ use crate::page_read_wire::PageSource;
 use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet};
 use std::io;
+use tine_base::format::Format;
 use tine_config::date::{JournalDate, JournalFormat};
 use tine_core::model::{JournalConflict, JournalFile};
 use tine_names::PageId;
@@ -160,7 +161,7 @@ pub(crate) fn select_day(
             pre_block: None,
             blocks: Vec::new(),
             rev: None,
-            format: tine_core::model::Format::from_path(id.as_str().as_ref()),
+            format: Format::from_path(id.as_str().as_ref()),
             read_only: false,
             guide: false,
         },

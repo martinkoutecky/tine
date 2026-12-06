@@ -14,9 +14,10 @@ use tine_store::io_error::{
     after_partial, commit_retry, load_error, retry_on_conflict, store_error, why_error,
 };
 
+use tine_base::format::Format;
 use tine_core::concord_queue::{parse_vcs_marker_sides, MarkerConflictDiff};
 use tine_core::doc::Document;
-use tine_core::model::{sync_conflict_base, Format, PageDto, SyncConflict};
+use tine_core::model::{sync_conflict_base, PageDto, SyncConflict};
 use tine_core::projection::{assign_doc_runtime_ids, block_to_dto};
 use tine_core::sync_diff::{self, SyncConflictDiff};
 use tine_names::{decode_page_name, FileId, PageId, PageKind};

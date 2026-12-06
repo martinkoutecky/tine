@@ -7,8 +7,9 @@
 //! offered nothing. Invariants: I-2 (one bad file must not refuse the graph),
 //! I-12 (the region answer is lsdoc's). Exemplar: `block_regions::parse`.
 
+use tine_base::format::Format;
 use tine_core::block_regions::{parse, parse_document};
-use tine_core::model::{page_title_from_preamble, preamble_read, Format, PreambleRead};
+use tine_core::model::{page_title_from_preamble, preamble_read, PreambleRead};
 
 /// Every shape lsdoc folds across a blank or whitespace-only line, in both
 /// formats, with LF, CRLF and a lone CR, as a block and as a page preamble.
