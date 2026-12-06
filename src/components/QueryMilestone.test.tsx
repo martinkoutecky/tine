@@ -4,7 +4,7 @@ import { createSignal } from 'solid-js';
 import { initParser } from '../render/parse';
 import { resetStore, blockProperty } from '../document';
 import { setDoc, doc } from '../document/model';
-import { toggleTaskAtSource } from '../components/SourceTaskCheckbox';
+import { toggleTaskAtSource } from '../render/SourceTaskCheckbox';
 import { collapseQueryResults } from '../components/QueryCollapse';
 import { QueryResultsSelection } from '../components/QueryResultsSelection';
 import { closeExportModal, exportModal } from '../ui';

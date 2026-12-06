@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { PropertyRows } from "../render/PropertyRows";
-import { RefBlocks } from "./RefBlocks";
+import { RefBlocks } from "../render/RefBlocks";
 import { QueryPageResults, type QueryPageHit } from "./QueryPageResults";
 import { PageView } from "./Page";
 import { backend } from "../backend";
@@ -12,7 +12,7 @@ import { setGraphMeta } from "../graphSession";
 import type { GraphMeta, PageRead } from "../types";
 import * as navigation from "../navigation";
 import { editingId } from "../editorController";
-import { Block } from "./Block";
+import { Block } from "../render/BlockView";
 import { QueryPageRows } from "./QueryResultParts";
 import { PeekPopup } from "../render/PeekPopup";
 import { PropertyKey, visiblePageProperties } from "../render/PropertyKey";

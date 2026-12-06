@@ -50,7 +50,7 @@ it("refuses a click after a local structural insert, even when its text still ma
   await load();
   const hit = adopt(block("same", "TODO Selected"));
   insertEmptyChildBlock("same", 0);
-  const { toggleTaskAtSource } = await import("./SourceTaskCheckbox");
+  const { toggleTaskAtSource } = await import("../render/SourceTaskCheckbox");
   expect(await toggleTaskAtSource({ uuid: "same", page: "Source", pageKind: "page", path: "pages/Source.md" }, false,
     { id: hit.id, dto: hit, page: "Source", kind: "page", path: "pages/Source.md" })).toBe("stale");
   expect(doc.byId.same.raw).toBe("TODO Selected");

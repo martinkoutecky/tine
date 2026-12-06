@@ -21,7 +21,7 @@ describe("async ownership guard", () => {
     check("src/components/ContextMenu.tsx", "function MakeTemplate(", "function PageMenu(", [/bindingOwner\(\)/, /readOwned\(owner, backend\(\)\.listTemplateNames/, /existing\.kind === "stale"\) return/]);
     check("src/components/blockGestures.ts", "export function beginDrag(", "// --- Click / drag gesture", [/captureBinding\(\)/, /bindingCurrent\(binding\) && dragMoved/]);
     // Every panel write (Field, bool, Remove, AddRow) goes through writeOne: graph session + subject instance.
-    check("src/components/PageProps.tsx", "function writeOne(", "function scopeWritable(", [/bindingCurrent\(binding\)/, /subjectOf\(scope\) !== subject/]);
+    check("src/render/PageProps.tsx", "function writeOne(", "function scopeWritable(", [/bindingCurrent\(binding\)/, /subjectOf\(scope\) !== subject/]);
     check("src/components/WorkspaceSwitcher.tsx", "  const remove = async", "  return (", [/bindingOwner\(\)/, /confirmed\.kind === "stale"/, /writeOwned\(owner, deleteWorkspace/]);
     check("src/workspaces.ts", "function enqueue<", "function cloneSession(", [/bindingOwner\(\)/, /assert\(\)/, /serializeDurable\(operationQueue, owner, run\)/]);
     check("src/guide.ts", "function markGuideAnnounced(", "export function maybeShowGuideAnnouncement", [/if \(!owner\(\)\) return/, /writeOwned\(owner, backend\(\)\.setGuideAnnounced/]);

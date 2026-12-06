@@ -11,7 +11,7 @@ import { installKeybindings } from "../keybindings";
 import { initParser } from "../render/parse";
 import { editorIn } from "../tests/editorDriver";
 import type { BlockDto, PageRead } from "../types";
-import { Block, SurfaceContext } from "./Block";
+import { Block, SurfaceContext } from "../render/BlockView";
 
 let disposeKeys: () => void;
 beforeAll(async () => { await initParser(); disposeKeys = installKeybindings(); });

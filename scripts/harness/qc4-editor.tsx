@@ -5,7 +5,7 @@ import { render } from "solid-js/web";
 import { initParser } from "../../src/render/parse";
 import { setDoc } from "../../src/document/model";
 import { current } from "../../src/navigation";
-import { Block } from "../../src/components/Block";
+import { Block } from "../../src/render/BlockView";
 import { MobileKeyboardToolbar } from "../../src/components/MobileKeyboardToolbar";
 
 await initParser();

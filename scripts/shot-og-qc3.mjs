@@ -14,7 +14,7 @@ import "./src/styles/app.css";
 import { initParser } from "./src/render/parse";
 import { resetStore } from "./src/document";
 import { loadSingle } from "./src/document/workingSet";
-import { Block } from "./src/components/Block";
+import { Block } from "./src/render";
 import { changeCodeWrapping } from "./src/codeDisplay";
 import { endEdit } from "./src/editorController";
 await initParser();

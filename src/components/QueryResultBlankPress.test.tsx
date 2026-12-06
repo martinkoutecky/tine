@@ -7,7 +7,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { For } from "solid-js";
 import { render } from "solid-js/web";
-import { Block } from "./Block";
+import { Block } from "../render/BlockView";
 import { backend } from "../backend";
 import { initParser } from "../render/parse";
 import { doc, setDoc, type FeedPage, type Node as StoreNode } from "../document/model";

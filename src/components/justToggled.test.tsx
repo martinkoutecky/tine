@@ -7,7 +7,7 @@ import { render } from "solid-js/web";
 import { initParser } from "../render/parse";
 import { resetStore, setRaw, node as docNode } from "../document";
 import { loadSingle } from "../document/workingSet";
-import { Block } from "./Block";
+import { Block } from "../render/BlockView";
 import { endEdit } from "../editorController";
 import { installKeybindings } from "../keybindings";
 import { backend } from "../backend";

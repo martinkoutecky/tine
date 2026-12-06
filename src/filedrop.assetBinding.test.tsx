@@ -1,7 +1,7 @@
 import { maybeEditorIn } from "./tests/editorDriver";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { Block, SurfaceContext } from "./components/Block";
+import { Block, SurfaceContext } from "./render/BlockView";
 import { doc } from "./document/model";
 import { startEditing } from "./editorController";
 import { backend } from "./backend";

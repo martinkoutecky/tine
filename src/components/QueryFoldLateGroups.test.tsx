@@ -6,7 +6,7 @@
 // The groups here are held off "screen" (observeNear) after the first few.
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { Block, SurfaceContext } from "./Block";
+import { Block, SurfaceContext } from "../render/BlockView";
 import { initParser } from "../render/parse";
 import { backend } from "../backend";
 import { resetStore } from "../document";
@@ -23,7 +23,7 @@ import { setGraphMeta } from "../graphSession";
 import { setGraphConfigProblem } from "../graphConfig";
 import { advanceResultsEpoch } from "../queryResultsEpoch";
 import { bumpDataRev } from "../dataRevision";
-import { readOnlyFold } from "./block/readOnlyFold";
+import { readOnlyFold } from "../render/block/readOnlyFold";
 import { editorIn } from "../tests/editorDriver";
 import { editingId } from "../editorController";
 import type { BlockDto, RefGroup } from "../types";

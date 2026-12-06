@@ -12,7 +12,7 @@ import { installKeybindings, runGlobalCommand } from "../keybindings";
 import { applySidebarSession, closeSwitcher, openSwitcher, setRecentPages, setRightSidebar } from "../ui";
 import { PageView } from "./Page";
 import { QuickSwitcher } from "./QuickSwitcher";
-import { SurfaceContext } from "./Block";
+import { SurfaceContext } from "../render/BlockView";
 import { RightSidebar } from "./RightSidebar";
 import { maybeEditorIn } from "../tests/editorDriver";
 import { dispatchFocusedEditorCommand } from "../editorCommandBridge";

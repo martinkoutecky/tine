@@ -1,7 +1,7 @@
 import { t } from "../i18n";
 import { codeWrapping } from "../codeDisplay";
 import { codeGutterStyle, LineGutter } from "./LineGutter";
-import { TableWrap, longCellClass } from "../components/TableWrap";
+import { TableWrap, longCellClass } from "./TableWrap";
 // Block-body rendering: splits a block's text lines into paragraphs, fenced
 // code blocks (syntax-highlighted), and markdown tables.
 
@@ -21,7 +21,7 @@ import { TableV2, tableV2Options, type TableV2Options } from "./tableV2";
 import { isQuarantined, parserReady } from "./parse";
 import { parseBody, renderedProperties, stripPlanningLines } from "./facets";
 import { createNearBlockMount } from "../createNearBlockMount";
-import { BeginQuery } from "../components/BeginQuery";
+import { BeginQuery } from "./BeginQueryView";
 import { inspectBeginQuery } from "./beginQuery";
 import { readOr } from "../resourceRead";
 import "./codeBlock.css";

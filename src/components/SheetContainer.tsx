@@ -1,4 +1,4 @@
-import { tableBleedGeometry } from "./TableWrap";
+import { tableBleedGeometry } from "../render/TableWrap";
 import {
   createSignal,
   onCleanup,

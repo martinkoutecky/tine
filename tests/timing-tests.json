@@ -1,10 +1,10 @@
 [
   "src/selectionColdCost.test.ts",
   "src/selectionSubtreeUnits.test.ts",
-  "src/components/OpeningText.test.tsx",
+  "src/render/OpeningText.test.tsx",
   "src/components/CommentSiblingScaling.test.tsx",
   "src/components/QueryFoldLateGroups.cost.test.tsx",
-  "src/components/Block.coldActivation.test.tsx",
+  "src/render/Block.coldActivation.test.tsx",
   "src/document/admissionBudgets.test.ts",
   "src/render/macroExpansionBudget.test.tsx",
   "src/navSettings.budget.test.ts",

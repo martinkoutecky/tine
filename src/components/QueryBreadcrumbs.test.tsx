@@ -8,7 +8,7 @@ import { openCalmQuery } from "../tests/calmQueryActions";
 import { loadSingle } from "../document/workingSet";
 import { resetSharedQueryResultsForTests } from "../queryResultCache";
 import { QueryMacro } from "./Macro";
-import { BeginQuery } from "./BeginQuery";
+import { BeginQuery } from "../render/BeginQueryView";
 import { inspectBeginQuery } from "../render/beginQuery";
 import { blockRunResult } from "../tests/queryReadingsTestkit";
 import { splitTrailingMap, readEdnOptions } from "../query/edn";

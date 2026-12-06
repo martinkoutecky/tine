@@ -18,7 +18,7 @@ import "./src/styles/ls-shim.css";
 import { initParser } from "./src/render/parse";
 import { loadSingle } from "./src/document/workingSet";
 import { PageView } from "./src/components/Page";
-import { EmbedMacro } from "./src/components/EmbedMacro";
+import { EmbedMacro } from "./src/render";
 import { mainPaneRouter } from "./src/router";
 import { backend } from "./src/backend";
 await initParser();

@@ -12,11 +12,11 @@ import { describe, expect, it } from "vitest";
 /** Test files whose textarea is a different control than the block editor. */
 const OTHER_TEXTAREAS = new Map<string, string>([
   ["src/blockKeyboardCommands.test.tsx", "Standalone selected-text search fixture; mounted block-editor access uses the driver."],
-  ["src/components/Block.mobileSelectionToolbar.test.tsx", "Standalone competing-focus textarea; native selection getter tests are textarea-kind guarded."],
+  ["src/render/Block.mobileSelectionToolbar.test.tsx", "Standalone competing-focus textarea; native selection getter tests are textarea-kind guarded."],
   ["src/components/SheetBoard.test.tsx", "Standalone data-outside-editor focus fixture; block-editor access uses the driver."],
   ["src/components/QueryMacro.ir.test.tsx", "Standalone query-text-pane-input (QueryBuilder.tsx); block-editor focus uses the driver."],
-  ["src/components/Block.marginComment.test.tsx", "Standalone comment-reply-draft (CommentParts.tsx); block-editor access uses the driver."],
-  ["src/components/Block.commentEditing.test.tsx", "Standalone comment-reply-draft (CommentParts.tsx); both block editors are driven through editorIn."],
+  ["src/render/Block.marginComment.test.tsx", "Standalone comment-reply-draft (CommentParts.tsx); block-editor access uses the driver."],
+  ["src/render/Block.commentEditing.test.tsx", "Standalone comment-reply-draft (CommentParts.tsx); both block editors are driven through editorIn."],
   ["src/components/CommentGroups.test.tsx", "Standalone comment-reply-draft (CommentParts.tsx); no direct block-editor access."],
   ["src/components/CommentResolution.test.tsx", "Standalone comment-reply-draft (CommentParts.tsx); dated comment and reply block editing uses editorIn in both suites."],
   ["src/components/MarginTiers.test.tsx", "Standalone comment-reply-draft in the live preview; block-editor access uses editorIn."],
@@ -27,7 +27,7 @@ const OTHER_TEXTAREAS = new Map<string, string>([
   ["src/components/QueryCrossingNotice.test.tsx", "Standalone query-text-pane-input (QueryBuilder.tsx)."],
   ["src/components/QueryWorkspace.test.tsx", "Standalone query-text-pane-input (QueryBuilder.tsx)."],
   ["src/textareaPrimarySelection.test.tsx", "Standalone PRIMARY-selection fixtures; the block-editor placeholder assertion is textarea-kind guarded."],
-  ["src/components/RefBlocks.orgBody.test.tsx", "Readonly export-preview payload (ExportModal.tsx)."],
+  ["src/render/RefBlocks.orgBody.test.tsx", "Readonly export-preview payload (ExportModal.tsx)."],
   ["src/components/CssEditor.test.tsx", "Standalone custom CSS settings editor (CssEditor.tsx)."],
   ["src/components/DiagnosticsTab.test.tsx", "Readonly diagnostics report preview (DiagnosticsTab.tsx)."],
   ["src/components/ExportModal.memory.test.tsx", "Readonly export-preview payload (ExportModal.tsx)."],

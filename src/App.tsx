@@ -116,7 +116,7 @@ import { initNativeChrome, isMac, isMobilePlatform, osDrawsWindowControls, touch
 import { touchPrimary } from "./inputCapability";
 import { pdfTakesOverPane, tabStripFits } from "./viewportClass";
 import { paneSel, samePaneTarget } from "./paneSelect";
-import { SurfaceContext } from "./components/Block";
+import { SurfaceContext } from "./render";
 import { endEdit } from "./editorController";
 import { createAndroidRootCloseCoordinator, exitAndroidActivity, installAndroidBackHandler } from "./androidBack";
 import { appBackAvailable, dispatchAppBack } from "./appBack";

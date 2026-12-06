@@ -8,7 +8,7 @@ import { resetStore } from '../document';
 import { doc, setDoc } from '../document/model';
 import { adoptResults, beginResultsChange, captureResultsTicket } from '../queryResultsEpoch';
 import { LiveRefGroup } from './LiveRefGroup';
-import { Block, SurfaceContext } from './Block';
+import { Block, SurfaceContext } from '../render/BlockView';
 import { DatePicker } from './DatePicker';
 import { QueryWorkspace, type QueryWorkspaceDependencies } from './QueryWorkspace';
 import { backend } from '../backend';

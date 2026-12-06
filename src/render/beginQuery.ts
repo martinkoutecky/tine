@@ -5,7 +5,7 @@ import { BEGIN_QUERY_OPENER } from "./wasm/lsdoc_wasm_bytes";
 import { queryListOptions, type QueryListOptions } from "../query";
 
 // The BEGIN_QUERY recognizer, free of components so non-rendering callers (the find-in-page host
-// inventory) can ask it without loading the renderer; components/BeginQuery.tsx renders its answer.
+// inventory) can ask it independently of BeginQueryView.tsx, which renders its answer.
 export type BeginQueryMatch =
   | { kind: "supported"; query: string; title?: string; keeps_block_children?: boolean; listOptions?: QueryListOptions }
   | { kind: "unsupported"; reason: string };

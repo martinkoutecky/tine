@@ -9,7 +9,7 @@ import { marginNext, marginPrev, outlineNext, outlinePrev, threadRootOf } from "
 import { inCommentThread } from "./CommentParts";
 import { MarginContext } from "./marginContext";
 import { commentMarginHidden } from "../commentMarginPref";
-import { authorRunContinues, authorThreadSides, lastRow, type AuthorNeighbors, type RowSides } from "./authorRuns";
+import { authorRunContinues, authorThreadSides, lastRow, type AuthorNeighbors, type RowSides } from "../render/authorRuns";
 import { threadResolved } from "../commentResolution";
 import { useResolvedComments } from "./CommentResolutionScope";
 import { editingId } from "../editorController";

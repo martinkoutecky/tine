@@ -11,7 +11,7 @@ const h = vi.hoisted(() => ({
   listeners: new Map<string, (e: { payload: unknown }) => void>(),
   config: undefined as undefined | ((change: GraphConfigChange) => void),
 }));
-vi.mock("./components/Block", () => ({ Block: () => <textarea />,
+vi.mock("./render", () => ({ Block: () => <textarea />,
   CaptureCtx: { Provider: (p: { children: unknown }) => p.children },
 }));
 vi.mock("./editorController", async (original) => ({ ...await original<typeof import("./editorController")>(), startEditing: () => {} }));

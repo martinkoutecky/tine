@@ -1,4 +1,4 @@
-import { PageIcon } from "./PageIcon";
+import { PageIcon } from "../render/PageIcon";
 import { t } from "../i18n";
 import { For, Show, createComputed, createMemo, createSignal, type JSX } from "solid-js";
 import { ReferenceDisclosure } from "./ReferenceDisclosure";

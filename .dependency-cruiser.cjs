@@ -62,6 +62,13 @@ module.exports = {
       to: { path: "^src/text/", pathNot: "^src/text/index\\.ts$" },
     },
     {
+      name: "render-index-only",
+      comment: "The block outline renderer is entered through src/render/index.ts",
+      severity: "error",
+      from: { path: "^src/", pathNot: ["^src/render/", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\."] },
+      to: { path: "^src/render/(?:AnnotationBody|BeginQueryView|Block(?:Bullet|List|RefCountBadge|References|View)|body|DeferredStandaloneMacro|EmbedMacro|inline|OpeningText|PageEmbedHeader|PagePropertyValue|PeekPopup|PropertyKey|RefBlocks|Rendered|StickyAncestor|block/rowChrome)\\.tsx$" },
+    },
+    {
       name: "render-export-index-only",
       comment: "src/render/export is entered through src/render/export/index.ts only (tests, test setup and mocks excepted)",
       severity: "error",

@@ -15,7 +15,7 @@ import { editingId } from "./editorController";
 import type { Format } from "./render/ast";
 import { open } from "./navigation";
 import { pushToast } from "./toasts";
-import { openOutboundLink } from "./components/ExternalLink";
+import { openOutboundLink } from "./render/ExternalLink";
 import { blockRefTarget, resolveBlockBatched } from "./resolveBatch";
 import { readOwned } from "./owned";
 import { focusedSurfaceOwner } from "./focusedSurface";

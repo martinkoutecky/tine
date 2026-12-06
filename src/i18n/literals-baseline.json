@@ -26,7 +26,7 @@
 "src/components/JournalFilenamePanel.tsx\ttoast\tapply\t{skippedMessage}",
 "src/components/Namespace.tsx\tjsx-text\tNamespaceMacro\t{{namespace {}}}",
 "src/components/Page.tsx\ttoast\tcommitRename\t{message}",
-{"site":"src/components/PropertyType.tsx\tui-flow\tdeclarationValue\tlist of {}","reason":"Property declaration grammar written to the graph, never translated."},
+{"site":"src/render/PropertyType.tsx\tui-flow\tdeclarationValue\tlist of {}","reason":"Property declaration grammar written to the graph, never translated."},
 "src/components/SheetTable.tsx\ttoast\tcommitFieldRename\t{result.error}",
 "src/defenderHint.ts\ttoast\trun\t{text}",
 "src/document/edits/blocks.ts\ttoast\tinsertEditorOutline\t{result.refused === \"too_deep\" ? opts.tooDeep : opts.refused}",

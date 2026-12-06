@@ -7,9 +7,9 @@ import { loadFeed } from "../document/workingSet";
 import { pageToDto } from "../document/convert";
 import { initParser } from "../render/parse";
 import { maybeEditorIn } from "../tests/editorDriver";
-import { Block, SurfaceContext } from "./Block";
+import { Block, SurfaceContext } from "../render/BlockView";
 import { LiveRefGroup } from "./LiveRefGroup";
-import { EmbedMacro } from "./EmbedMacro";
+import { EmbedMacro } from "../render/EmbedMacro";
 import { PeekContext } from "../render/PeekPopup";
 import type { BlockDto, PageRead } from "../types";
 

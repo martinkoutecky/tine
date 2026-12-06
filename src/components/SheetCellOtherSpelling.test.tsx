@@ -4,7 +4,7 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import type { JSX } from "solid-js";
-import { Block } from "./Block";
+import { Block } from "../render/BlockView";
 import { ContextMenu } from "./ContextMenu";
 import { DatePicker } from "./DatePicker";
 import * as parser from "../render/parse";

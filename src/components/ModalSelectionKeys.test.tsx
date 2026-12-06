@@ -12,7 +12,7 @@ import { setCellSel } from "../sheet/selection";
 import { modalOpenIn } from "../transientLayers";
 import { closeSettings, openSettings } from "../ui";
 import { registerWindow } from "../windowRealm";
-import { Block } from "./Block";
+import { Block } from "../render/BlockView";
 import { ReferenceExportChooser } from "./ReferenceExportChooser";
 import { RenameDialogFrame } from "./RenameDialogFrame";
 import { Settings } from "./Settings";

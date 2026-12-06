@@ -64,7 +64,7 @@ it("I-12: board field and formula reference codecs belong to sheet/boardColumns.
   expect(menu).not.toContain('raw.startsWith("formula.")');
 });
 it("I-12: body and standalone macro viewport lifecycle use createNearBlockMount.ts", () => {
-  for (const path of ["src/render/body.tsx", "src/components/DeferredStandaloneMacro.tsx"]) {
+  for (const path of ["src/render/body.tsx", "src/render/DeferredStandaloneMacro.tsx"]) {
     const source = read(path);
     expect(source).toContain("createNearBlockMount(props");
     expect(source).not.toMatch(/observeNear\(|unobserveNear\(|renderedBlocks\.(?:add|has)/);

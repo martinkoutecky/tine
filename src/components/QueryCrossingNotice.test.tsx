@@ -19,7 +19,7 @@ import { openCalmQuery } from "../tests/calmQueryActions";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import type { JSX } from "solid-js";
-import { Block } from "./Block";
+import { Block } from "../render/BlockView";
 import { tryFreezeGraphRewrite } from "../document/graphRewriteState";
 import { toasts, setToasts } from "../toasts";
 import { initParser } from "../render/parse";

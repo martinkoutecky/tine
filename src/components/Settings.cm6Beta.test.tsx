@@ -8,7 +8,7 @@ vi.mock("../appIdentity", () => ({ APP_UPDATE_CHANNEL: "beta", APP_PRODUCT_NAME:
 vi.unmock("../editor/cm6Setting");
 import { backend } from "../backend";
 import { Settings } from "./Settings";
-import { Block } from "./Block";
+import { Block } from "../render/BlockView";
 import { closeSettings, openSettings } from "../ui";
 import { cm6EditorEnabled, initCm6EditorSetting, setCm6EditorEnabled } from "../editor/cm6Setting";
 import { loadSingle } from "../document/workingSet";

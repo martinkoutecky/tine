@@ -7,7 +7,7 @@ import { render } from "solid-js/web";
 import type { JSX } from "solid-js";
 import type { PageRow } from "../query/queryIr";
 import { QueryPageRows, QueryStatisticsSummary } from "./QueryResultParts";
-import { LONG_CELL_CHARS, longCellClass } from "./TableWrap";
+import { LONG_CELL_CHARS, longCellClass } from "../render/TableWrap";
 import { renderBlocks } from "../render/body";
 import { initParser } from "../render/parse";
 import type { Block } from "../render/ast";

@@ -9,7 +9,7 @@ import { resetNearObserverForTests } from "../lazyObserve";
 import { endEdit } from "../editorController";
 import { mainPaneRouter, resetTabsToJournals } from "../navigation/router";
 import type { PageDto, PageRead } from "../types";
-import { BlockList } from "./BlockList";
+import { BlockList } from "../render/BlockList";
 import { PageView } from "./Page";
 
 beforeAll(initParser);

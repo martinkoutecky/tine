@@ -5,7 +5,7 @@ import { initParser } from "../render/parse";
 import { EmbedMacro, QueryMacro } from "./Macro";
 import { LinkedReferences } from "./LinkedReferences";
 import { UnlinkedReferences } from "./UnlinkedReferences";
-import { BlockReferences } from "./BlockReferences";
+import { BlockReferences } from "../render/BlockReferences";
 import { startEditing, endEdit } from "../editorController";
 import { bumpDataRev } from "../graphSession";
 import { blockRunResult } from "../tests/queryReadingsTestkit";

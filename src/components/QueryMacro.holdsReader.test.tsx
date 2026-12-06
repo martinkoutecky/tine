@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { Block } from "./Block";
+import { Block } from "../render/BlockView";
 import { QueryMacro } from "./Macro";
 import { initParser } from "../render/parse";
 import { backend } from "../backend";

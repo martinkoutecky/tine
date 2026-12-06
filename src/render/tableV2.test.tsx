@@ -4,7 +4,7 @@ import { TableV2, tableColumnCount } from "./tableV2";
 import { AstBody } from "./body";
 import { clearSeededFacets } from "./facets";
 import { initParser } from "./parse";
-import { Block } from "../components/Block";
+import { Block } from "./BlockView";
 import { resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import type { PageDto } from "../types";

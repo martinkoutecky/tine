@@ -1,5 +1,5 @@
 import { type JSX } from "solid-js";
-import { AssetImage } from "../render/inline";
+import { AssetImage } from "../render";
 import "./PdfAreaImage.css";
 
 /** OG: pdf/assets.cljs area-display + publishing/db.cljs get-area-block-asset-url.

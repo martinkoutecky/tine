@@ -10,7 +10,7 @@ import { initParser } from "../render/parse";
 import { backend } from "../backend";
 import { resetSharedQueryResultsForTests } from "../queryResultCache";
 import { resetStore } from "../document";
-import { SurfaceContext } from "./Block";
+import { SurfaceContext } from "../render/BlockView";
 import { AstBody } from "../render/body";
 import { blockRunResult } from "../tests/queryReadingsTestkit";
 import type { ParsedQuery, ViewSettings } from "../query/queryIr";

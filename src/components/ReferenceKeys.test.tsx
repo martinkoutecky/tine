@@ -13,7 +13,7 @@ import { LinkedReferences } from "./LinkedReferences";
 import { UnlinkedReferences } from "./UnlinkedReferences";
 import { TaggedPages } from "./TaggedPages";
 import { setSectionOverride } from "../referenceSectionState";
-import { BlockReferences } from "./BlockReferences";
+import { BlockReferences } from "../render/BlockReferences";
 import { TagTableToggle, TagPageTable } from "./Page";
 
 vi.mock("./LiveRefGroup", () => ({ LiveRefGroup: (props: { blocks: BlockDto[] }) =>

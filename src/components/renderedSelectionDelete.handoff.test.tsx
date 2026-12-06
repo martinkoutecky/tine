@@ -18,7 +18,7 @@ import { editorIn, maybeEditorIn, type EditorKind } from "../tests/editorDriver"
 import { useEditorKind } from "../tests/editorKind";
 import { setTypographyMode } from "../ui";
 import { registerModalLayer } from "../transientLayers";
-import { Block, SurfaceContext } from "./Block";
+import { Block, SurfaceContext } from "../render/BlockView";
 
 beforeAll(async () => {
   await initParser();

@@ -155,6 +155,29 @@ const editorFolder = {
   "src/editor/outline.ts": "export const outline = 5;\n",
 };
 
+test("render components are entered through the render index", () => {
+  const render = {
+    "src/render/index.ts": 'export { Block } from "./BlockView";\n',
+    "src/render/BlockView.tsx": 'import { chrome } from "./block/rowChrome";\nexport const Block = chrome;\n',
+    "src/render/block/rowChrome.tsx": "export const chrome = 1;\n",
+    "src/render/parse.ts": "export const parse = 2;\n",
+    "src/page.ts": 'export { Block } from "./render";\n',
+    "src/document/load.ts": 'export { parse } from "../render/parse";\n',
+    "src/direct.test.ts": 'export { Block } from "./render/BlockView";\n',
+  };
+  assert.deepEqual(violations(render), []);
+  assert.deepEqual(violations({
+    ...render,
+    "src/eager.ts": 'export { Block } from "./render/BlockView";\n',
+    "src/lazy.ts": 'export const load = () => import("./render/block/rowChrome");\n',
+    "src/types.ts": 'export type Block = typeof import("./render/BlockView").Block;\n',
+  }), [
+    "render-index-only: src/eager.ts -> src/render/BlockView.tsx",
+    "render-index-only: src/lazy.ts -> src/render/block/rowChrome.tsx",
+    "render-index-only: src/types.ts -> src/render/BlockView.tsx",
+  ]);
+});
+
 test("src/editor's engine is entered through its index only, by every import form", () => {
   assert.deepEqual(violations({
     ...editorFolder,

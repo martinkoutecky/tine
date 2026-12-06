@@ -41,10 +41,8 @@ vi.mock("./Macro", () => ({
 vi.mock("../render/beginQuery", () => ({
   inspectBeginQuery: (raw: string) => raw.startsWith("#+BEGIN_QUERY") ? { kind: "query", query: raw } : null,
 }));
-vi.mock("./BeginQuery", () => ({
+vi.mock("../render", () => ({
   BeginQuery: (props: { match: { query: string }; hideWhenEmpty?: boolean }) => <div class="bq" data-body={props.match.query} data-hide-empty={String(!!props.hideWhenEmpty)} />,
-}));
-vi.mock("./Rendered", () => ({
   detectMacro: (raw: string) => {
     const m = /^\{\{((?:tine-)?query .*)\}\}(?:\n[\s\S]*)?$/.exec(raw);
     return m ? { kind: "query", inner: m[1] } : null;

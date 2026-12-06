@@ -13,7 +13,7 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import type { JSX } from "solid-js";
-import { Block } from "./Block";
+import { Block } from "../render/BlockView";
 import { initParser } from "../render/parse";
 import { backend, QueryPrintRefusedError } from "../backend";
 import { resetStore } from "../document";

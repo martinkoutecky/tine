@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../backend";
 import { loadBrowserCore } from "../browserCore";
-import { Block } from "../components/Block";
+import { Block } from "../render/BlockView";
 import { appendToTodayJournal, captureToPage, flushPage, loadFeed, resetStore } from "../document";
 import { appendToSelectedJournalDay } from "../document/edits/capture";
 import { admitJournalDay } from "../document/workingSet";

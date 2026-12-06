@@ -2,11 +2,11 @@ import { For, Show, children, createContext, createEffect, createSignal, createU
 import { open } from "../navigation";
 import { t } from "../i18n";
 import { contextMenu, openPageContextMenu } from "../ui";
-import { PagePropertyValue } from "../components/PagePropertyValue";
+import { PagePropertyValue } from "./PagePropertyValue";
 import { PropertyKey, visiblePageProperties } from "./PropertyKey";
 import { FloatingPortal } from "../components/FloatingPortal";
 import { placePopover } from "../components/popoverFit";
-import { RefBlocks } from "../components/RefBlocks";
+import { RefBlocks } from "./RefBlocks";
 import { LiveRefGroup } from "../components/LiveRefGroup";
 import { editingId, endEdit } from "../editorController";
 import type { BlockDto } from "../types";

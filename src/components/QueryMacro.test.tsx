@@ -2,7 +2,7 @@ import { maybeEditorIn } from "../tests/editorDriver";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { createSignal, type JSX } from "solid-js";
-import { Block, CollapseSurfaceContext, type CollapseSurfaceApi } from "./Block";
+import { Block, CollapseSurfaceContext, type CollapseSurfaceApi } from "../render/BlockView";
 import { ContextMenu } from "./ContextMenu";
 import { initParser } from "../render/parse";
 import { backend } from "../backend";

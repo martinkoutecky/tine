@@ -1,5 +1,5 @@
 import { cellOwner, isPermittedTabGesture } from "../actions";
-import { listLineAt } from "../components/blockParts";
+import { listLineAt } from "../render/blockParts";
 import {
   bodyNeighbor, bodyScopeOf, deleteBlock, exitMultilineBlock, indentBlock, insertOutlineAfter,
   node, outdentBlock, pageByName, removeOwnNumberedList, setRaw, stopOwnNumberedListOnEmptyEnter,
@@ -18,8 +18,8 @@ import {
 } from "../text";
 import { pushToast } from "../toasts";
 import { autoPairing, documentMode, docModeEnterForNewBlock } from "../ui";
-import type { CollapseSurfaceApi } from "../components/Block";
-import type { RowHost } from "../components/block/embedRowHost";
+import type { CollapseSurfaceApi } from "../render";
+import type { RowHost } from "../render/block/embedRowHost";
 import { hostFolded } from "../components/macroFold";
 import { isAnnotationBlock } from "./annotation";
 import { calcSource } from "./calc";

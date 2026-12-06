@@ -12,7 +12,7 @@ const h = vi.hoisted(() => ({
   abandoned: [] as Array<{ to: string; id: string; target: string }>,
   hide: vi.fn(),
 }));
-vi.mock("./components/Block", () => ({ Block: () => null,
+vi.mock("./render", () => ({ Block: () => null,
   CaptureCtx: { Provider: (p: { value: typeof h.api; children: unknown }) => { h.api = p.value; return p.children; } },
 }));
 vi.mock("./editorController", async (original) => ({ ...await original<typeof import("./editorController")>(), startEditing: () => {} }));

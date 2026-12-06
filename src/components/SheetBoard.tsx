@@ -11,8 +11,8 @@ import { For, Show, createEffect, createMemo, createSignal, mapArray, onCleanup,
 import { observeNear, unobserveNear } from "../lazyObserve";
 import { blockPageReadOnly, formatForBlock, readPageProperty, readPageProperties, sourceFormatForPage, node as docNode } from "../document";
 import { facetsOf } from "../render/facets";
-import { InlineText } from "../render/inline";
-import { BlockRenderBoundary } from "./BlockRenderBoundary";
+import { InlineText } from "../render";
+import { BlockRenderBoundary } from "../render/BlockRenderBoundary";
 import { editingId, editingOwner } from "../editorController";
 import { SheetCellContext, type SheetCellCtx } from "../sheet/context";
 import {
@@ -49,7 +49,7 @@ import { openDatePicker, openSheetContextMenu, workflow } from "../ui";
 import { pushToast } from "../toasts";
 import { blockBackgroundColor } from "../blockColors";
 import type { RefGroup } from "../types";
-import { Editor, SurfaceContext } from "./Block";
+import { Editor, SurfaceContext } from "../render";
 import { isBareTagName } from "../tags";
 import { hydrateVisibleQueryPages, SHEET_RENDER_PAGE } from "../sheet/queryHydration";
 import { registerTransientLayer } from "../transientLayers";

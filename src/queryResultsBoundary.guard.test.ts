@@ -3,7 +3,7 @@ import { expect, it } from "vitest";
 import ts from "typescript";
 
 const rule = "I-12: resolve result locators through queryResultIdentity.ts::resolveResultRow; keep positional lookup at that boundary";
-const consumers = ["components/QueryCollapse.ts", "components/queryResultsCopy.ts", "components/SourceTaskCheckbox.tsx",
+const consumers = ["components/QueryCollapse.ts", "components/queryResultsCopy.ts", "render/SourceTaskCheckbox.tsx",
   "components/LiveRefGroup.tsx", "sheet/formulaEval.ts", "components/QueryResultTask.tsx", "components/SheetTable.tsx", "components/SheetBoard.tsx"];
 
 it("I-12: result consumers use the shared boundary and never directly look up a result's id", () => {

@@ -6,7 +6,7 @@ import { openCalmQuery } from "../tests/calmQueryActions";
 // jsdom's dev-preview backend does not implement the native query engine.
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { Block } from "./Block";
+import { Block } from "../render/BlockView";
 import { backend } from "../backend";
 import { initParser } from "../render/parse";
 import { doc, setDoc } from "../document/model";

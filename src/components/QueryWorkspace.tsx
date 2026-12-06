@@ -55,7 +55,7 @@ import { createQueryRegistryAccess } from "./QueryBuilder";
 import { QueryDisplay } from "./QueryDisplay";
 import { queryRecordColumns } from "../queryResultColumns";
 import { QueryResultsSelection } from "./QueryResultsSelection";
-import { SourceTaskCheckbox } from "./SourceTaskCheckbox";
+import { SourceTaskCheckbox } from "../render/SourceTaskCheckbox";
 import { QUERY_MACRO_NAMES } from "../text";
 import { queryWorkspaceDsl } from "./queryWorkspaceDsl";
 import { PAGES_AND_BLOCKS, RESULT_KINDS_PROPERTY, type BothFamilies } from "./queryMacroSupport";

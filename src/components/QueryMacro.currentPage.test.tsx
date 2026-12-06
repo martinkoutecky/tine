@@ -2,7 +2,7 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import type { JSX } from "solid-js";
-import { Block } from "./Block";
+import { Block } from "../render/BlockView";
 import { QueryMacro } from "./Macro";
 import { initParser } from "../render/parse";
 import { backend } from "../backend";
@@ -18,7 +18,7 @@ import type { Query, QueryResult } from "../query/queryIr";
 import { setGraphMeta } from "../graphSession";
 import { journalTitle } from "../journal";
 import { closeQueryExport, queryExportRequest } from "../ui";
-import { OpeningText } from "./OpeningText";
+import { OpeningText } from "../render/OpeningText";
 import { AstBody } from "../render/body";
 import { PublishedQueryLimitError } from "../publishedGraphRpc";
 
