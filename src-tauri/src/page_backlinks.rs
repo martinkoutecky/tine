@@ -10,5 +10,5 @@ use tine_graph_features::inventory_wire::{page_backlink_counts_wire, PageBacklin
 pub(crate) async fn page_backlink_counts(
     state: GraphContext<'_>,
 ) -> Result<PageBacklinkCounts, String> {
-    crate::commands::off_ui_graph_read(&state, |view| Ok(page_backlink_counts_wire(&view))).await
+    crate::commands::off_ui_graph_read(&state, |_, view| Ok(page_backlink_counts_wire(&view))).await
 }

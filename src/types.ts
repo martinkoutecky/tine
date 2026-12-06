@@ -429,7 +429,8 @@ export interface PageModified {
  * journal days, never counts of returned DTOs (a selected file may vanish). */
 export interface JournalFeedPage {
   /** Bodies are available; request the referenced-day merge after publication. */
-  references_pending?: boolean;
+  /** View revision for the indexed window, or null for a live file-only read. */
+  view_rev: string | null;
   pages: PageRead[];
   /** Today's physical read or proposal outside the ordinary feed window. */
   today?: PageRead;

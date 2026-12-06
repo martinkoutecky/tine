@@ -10,7 +10,7 @@ use tine_core::model::{JournalConflict, JournalFile};
 use tine_names::PageId;
 use tine_store::io_error::store_error;
 use tine_store::store::{DayDepth, DaySelection};
-use tine_store::{Area, Day, FileEntry, InventoryScope, Store, StoreError, WholeGraph};
+use tine_store::{Area, Day, FileEntry, GraphRev, InventoryScope, Store, StoreError, WholeGraph};
 
 /// A day-based page of the journal feed. The cursor records the last examined
 /// day, including a journal that disappeared between inventory and read.
@@ -25,8 +25,9 @@ pub struct FeedPage<T> {
     pub next_before_day: Option<i64>,
     pub done: bool,
     pub as_of_day: i64,
-    /// File-backed days are usable; referenced-only days await the graph.
-    pub references_pending: bool,
+    /// Publication used for the indexed part of this window. Live file-only
+    /// reads have no view revision.
+    pub view_rev: Option<GraphRev>,
     /// `path: reason` for each journal this request skipped because it could
     /// not be listed or read.
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -82,7 +83,7 @@ fn collect_feed_iter<T>(
             done,
             as_of_day,
             unreadable: Vec::new(),
-            references_pending: false,
+            view_rev: None,
         });
     }
     let mut out = Vec::new();
@@ -113,7 +114,7 @@ fn collect_feed_iter<T>(
         done,
         as_of_day,
         unreadable,
-        references_pending: false,
+        view_rev: None,
     })
 }
 
@@ -301,7 +302,7 @@ pub fn feed_page_through(
             Ok(feed_destination(destination, referenced.contains(&day)))
         },
     )?;
-    page.references_pending = graph.is_none();
+    page.view_rev = graph.as_ref().map(WholeGraph::rev);
     // The listing's own unreadable entries are reported with the first page
     // only, so a paged feed names each one once per load.
     if before_day.is_none() {
@@ -343,11 +344,13 @@ fn indexed_feed_page(
     let references =
         indexed_reference_entries(&referenced, as_of, |day| active_journal_id(store, day));
     let entries = indexed_feed_entries(graph, limit, before, as_of, references);
-    collect_indexed_feed(entries, limit, through, as_of, |day, _| {
+    let mut page = collect_indexed_feed(entries, limit, through, as_of, |day, _| {
         let destination =
             select_day(PageSource::Live(store), day, DayDepth::Read).map_err(store_error)?;
         Ok(feed_destination(destination, referenced.contains(&day)))
-    })
+    })?;
+    page.view_rev = Some(graph.rev());
+    Ok(page)
 }
 
 fn indexed_reference_days(graph: &WholeGraph) -> BTreeSet<Day> {
@@ -483,6 +486,7 @@ pub(crate) fn feed_page_from_view(
             select_day(PageSource::View(graph), day, DayDepth::Read).map_err(store_error)?;
         Ok(feed_destination(destination, referenced.contains(&day)))
     })?;
+    page.view_rev = Some(graph.rev());
     if before.is_none() {
         page.upcoming = upcoming_days(PageSource::View(graph), &referenced, as_of)?;
     }

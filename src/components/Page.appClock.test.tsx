@@ -28,7 +28,7 @@ function journalDto(name: string): PageRead {
   return dto as PageRead;
 }
 function feedResponse(pages: PageRead[], as_of_day: number): JournalFeedPage {
-  return { pages, next_before_day: null, done: true, as_of_day };
+  return { pages, next_before_day: null, done: true, as_of_day, view_rev: "1" };
 }
 
 describe("journal feed day authority (GH #607)", () => {

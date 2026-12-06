@@ -1,3 +1,4 @@
+import { flushChangeKeys } from "../changeKeys";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../backend";
@@ -7,7 +8,7 @@ import {
   registerTransientLayer,
 } from "../transientLayers";
 import { CalendarJump } from "./CalendarJump";
-import { bumpGraphEpoch, bumpDataRev } from "../graphSession";
+import { bumpGraphEpoch } from "../graphSession";
 import { applyChangeSummary } from "../changeSummary";
 import { applySidebarSession, rightSidebar } from "../ui";
 import { mainPaneRouter } from "../navigation/router";
@@ -60,7 +61,7 @@ describe("CalendarJump transient ownership", () => {
     let rev = 0;
     const publish = (journals = false, full = false) => {
       applyChangeSummary({ rev: String(++rev), pages: [], blocks: [], linksTo: [], props: {}, inventoryChanged: false, full, journals });
-      bumpDataRev(true);
+      flushChangeKeys(true);
     };
     publish();
     const mounted = mountCalendar();

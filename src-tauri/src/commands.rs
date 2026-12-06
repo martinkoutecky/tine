@@ -256,7 +256,7 @@ pub(crate) use asset_ranges::{read_asset_range, stat_asset};
 /// Graph-wide off-thread; unreadable files are listed, never fail the inventory.
 #[tauri::command]
 pub(crate) async fn page_inventory(state: GraphContext<'_>) -> Result<PageInventoryWire, String> {
-    off_ui_graph_read(&state, |view| Ok(page_inventory_wire(&view))).await
+    off_ui_graph_read(&state, |_, view| Ok(page_inventory_wire(&view))).await
 }
 
 /// Last-modified time of every page file, for the All pages view's Updated
@@ -264,7 +264,7 @@ pub(crate) async fn page_inventory(state: GraphContext<'_>) -> Result<PageInvent
 /// persisted record). Graph-wide off-thread.
 #[tauri::command]
 pub(crate) async fn page_modified(state: GraphContext<'_>) -> Result<PageModifiedWire, String> {
-    off_ui_graph_read(&state, |view| Ok(page_modified_wire(&view))).await
+    off_ui_graph_read(&state, |_, view| Ok(page_modified_wire(&view))).await
 }
 
 mod journals_feed;
@@ -294,7 +294,7 @@ pub(crate) async fn page_alias_group(
     name: String,
     state: GraphContext<'_>,
 ) -> Result<AliasGroupWire, String> {
-    off_ui_graph_read(&state, move |view| Ok(alias_group_wire(&view, &name))).await
+    off_ui_graph_read(&state, move |_, view| Ok(alias_group_wire(&view, &name))).await
 }
 
 /// Waits for the initial load, so it runs on the blocking pool.
@@ -396,7 +396,7 @@ pub(crate) async fn get_backlinks(
     name: String,
     state: GraphContext<'_>,
 ) -> Result<Arc<Vec<RefGroup>>, String> {
-    off_ui_graph_read(&state, move |view| {
+    off_ui_graph_read(&state, move |_, view| {
         graph_read_wire::backlinks(&view, &name).map_err(reference_error)
     })
     .await
@@ -408,7 +408,7 @@ pub(crate) async fn get_backlink_filter_context(
     targets: Vec<BacklinkFilterTarget>,
     state: GraphContext<'_>,
 ) -> Result<BacklinkFilterContext, String> {
-    off_ui_graph_read(&state, move |view| {
+    off_ui_graph_read(&state, move |_, view| {
         graph_read_wire::backlink_filter_context(&view, &name, &targets)
     })
     .await
@@ -439,7 +439,7 @@ pub(crate) async fn get_unlinked_refs(
     name: String,
     state: GraphContext<'_>,
 ) -> Result<Arc<Vec<RefGroup>>, String> {
-    off_ui_graph_read(&state, move |view| {
+    off_ui_graph_read(&state, move |_, view| {
         graph_read_wire::unlinked_refs(&view, &name).map_err(reference_error)
     })
     .await
@@ -452,7 +452,7 @@ pub(crate) async fn block_referrers(
     uuid: String,
     state: GraphContext<'_>,
 ) -> Result<Arc<Vec<RefGroup>>, String> {
-    off_ui_graph_read(&state, move |view| {
+    off_ui_graph_read(&state, move |_, view| {
         graph_read_wire::block_referrers(&view, &uuid)
     })
     .await
@@ -597,7 +597,7 @@ pub(crate) async fn export_query_subtrees(
     specs: Vec<tine_core::query::QueryExportSpec>,
     state: GraphContext<'_>,
 ) -> Result<tine_core::query::QueryExportBatch, String> {
-    off_ui_graph_read(&state, move |view| {
+    off_ui_graph_read(&state, move |_, view| {
         view.export_query_subtrees(&specs).map_err(query_error)
     })
     .await
@@ -647,7 +647,7 @@ pub(crate) async fn query_facets(
     scope: AutocompleteFacetScope,
 ) -> Result<Vec<(String, Vec<String>)>, String> {
     let policy = scope.into_policy()?;
-    off_ui_graph_read(&state, move |view| {
+    off_ui_graph_read(&state, move |_, view| {
         Ok(graph_read_wire::query_facets(&view, policy))
     })
     .await
@@ -658,7 +658,7 @@ pub(crate) async fn page_icons(
     names: Vec<String>,
     state: GraphContext<'_>,
 ) -> Result<std::collections::HashMap<String, String>, String> {
-    off_ui_graph_read(&state, move |view| {
+    off_ui_graph_read(&state, move |_, view| {
         Ok(graph_read_wire::page_icons(&view, &names))
     })
     .await
@@ -1141,12 +1141,9 @@ pub(crate) async fn off_ui_slot_read<T: Send + 'static>(
 /// A read of the window's graph as served, on the blocking pool.
 pub(crate) async fn off_ui_graph_read<T: Send + 'static>(
     state: &GraphContext<'_>,
-    read: impl FnOnce(WholeGraph) -> Result<T, String> + Send + 'static,
+    read: impl FnOnce(&GraphSlot, WholeGraph) -> Result<T, String> + Send + 'static,
 ) -> Result<T, String> {
-    off_ui_slot_read(slot_for_context(state)?, Publication::Served, |_, view| {
-        read(view)
-    })
-    .await
+    off_ui_slot_read(slot_for_context(state)?, Publication::Served, read).await
 }
 
 #[cfg(test)]
@@ -1156,7 +1153,7 @@ pub(crate) use templates::{list_template_names, list_templates};
 
 #[tauri::command]
 pub(crate) async fn journal_content_days(state: GraphContext<'_>) -> Result<Vec<i64>, String> {
-    off_ui_graph_read(&state, |view| {
+    off_ui_graph_read(&state, |_, view| {
         Ok(graph_read_wire::journal_content_days(&view))
     })
     .await
@@ -1167,7 +1164,7 @@ pub(crate) async fn resolve_block(
     uuid: String,
     state: GraphContext<'_>,
 ) -> Result<Option<RefGroup>, String> {
-    off_ui_graph_read(&state, move |view| {
+    off_ui_graph_read(&state, move |_, view| {
         Ok(graph_read_wire::resolve_blocks(&view, &[uuid])?
             .pop()
             .flatten())
@@ -1180,7 +1177,7 @@ pub(crate) async fn resolve_blocks(
     uuids: Vec<String>,
     state: GraphContext<'_>,
 ) -> Result<Vec<Option<RefGroup>>, String> {
-    off_ui_graph_read(&state, move |view| {
+    off_ui_graph_read(&state, move |_, view| {
         graph_read_wire::resolve_blocks(&view, &uuids)
     })
     .await
@@ -1195,7 +1192,7 @@ pub(crate) async fn preview_block(
     max_nodes: usize,
     state: GraphContext<'_>,
 ) -> Result<Option<tine_core::BlockPreview>, String> {
-    off_ui_graph_read(&state, move |view| {
+    off_ui_graph_read(&state, move |_, view| {
         graph_read_wire::preview_block(&view, &uuid, max_nodes)
     })
     .await

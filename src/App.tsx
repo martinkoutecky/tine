@@ -1046,9 +1046,8 @@ export function App(): JSX.Element {
     })();
   });
 
-  // The page index refetches `page_inventory` on graph bind, after edits settle
-  // (dataRev: an alias:: edit must not leave navigation on the old page), and on
-  // create/delete/rename (pageInventoryRev); one IPC per trigger tick.
+  // The page index refetches `page_inventory` on graph bind and when the
+  // publication changes inventory, including aliases.
   installPageIndex();
   installNameIndex();
 

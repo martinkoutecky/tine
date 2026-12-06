@@ -24,7 +24,8 @@ async function load() {
   const ui = await import("./graphSession");
   const index = await import("./pageIndex");
   const pages = await import("./pages");
-  return { ...ui, ...index, ...pages };
+  const { flushChangeKeys } = await import("./changeKeys");
+  return { ...ui, ...index, ...pages, flushChangeKeys };
 }
 
 beforeEach(() => {
@@ -43,7 +44,7 @@ describe("page index: the one frontend name answerer", () => {
       alias("shortcut", "pages/other.md"),
       file("other"),
     ));
-    const { installPageIndex, resolvedTarget, navigationName, bumpDataRev, bumpPageInventoryRev } = await load();
+    const { installPageIndex, resolvedTarget, navigationName, flushChangeKeys, bumpPageInventoryRev } = await load();
     installPageIndex();
     await vi.waitFor(() => expect(navigationName("Shortcut")).toBe("other"));
     expect(backendMock.pageInventory).toHaveBeenCalledTimes(1);
@@ -51,13 +52,13 @@ describe("page index: the one frontend name answerer", () => {
     expect(navigationName("PAGE1")).toBe("page1");
     expect(navigationName("Unknown")).toBe("Unknown");
 
-    bumpDataRev();
+    flushChangeKeys();
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(backendMock.pageInventory).toHaveBeenCalledTimes(1);
     bumpPageInventoryRev();
     await vi.waitFor(() => expect(backendMock.pageInventory).toHaveBeenCalledTimes(2));
     // A save that bumps both in one tick costs one IPC, not two.
-    bumpDataRev();
+    flushChangeKeys();
     bumpPageInventoryRev();
     await vi.waitFor(() => expect(backendMock.pageInventory).toHaveBeenCalledTimes(3));
     await new Promise((resolve) => setTimeout(resolve, 0));

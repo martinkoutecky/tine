@@ -34,13 +34,13 @@ fn gf4_feed_returns_before_ready() {
     // Always release the worker, including against the pre-fix implementation.
     std::fs::remove_file(pause).unwrap();
     worker.join().unwrap();
-    store.whole_graph().unwrap();
+    let view = store.whole_graph().unwrap();
     let early = early.expect("journal body waited for graph Ready").unwrap();
-    assert!(early.references_pending);
+    assert_eq!(early.view_rev, None);
     assert_eq!(early.pages.len(), 1);
     assert!(early.pages[0].doc.blocks[0].raw.contains("early body"));
     let complete = completed_feed(&store, 3, None).unwrap();
-    assert!(!complete.references_pending);
+    assert_eq!(complete.view_rev, Some(view.rev()));
     assert_eq!(
         complete
             .pages

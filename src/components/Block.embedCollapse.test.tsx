@@ -1,3 +1,4 @@
+import { flushChangeKeys } from "../changeKeys";
 // Family 24 / master af835249f + 3b908751a (GH #360), ported to og's document module.
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
@@ -13,7 +14,6 @@ import { endEdit } from "../editorController";
 import { editorIn, maybeEditorIn } from "../tests/editorDriver";
 import { installKeybindings, runGlobalCommand } from "../keybindings";
 import { For } from "solid-js";
-import { bumpDataRev } from "../graphSession";
 
 // GH #360 (Martin-approved embed contract):
 //   1. Embedded content is live and source-authoritative: a source fold or
@@ -45,7 +45,7 @@ beforeAll(async () => {
 afterAll(() => disposeKeys());
 
 beforeEach(() => {
-  bumpDataRev();
+  flushChangeKeys();
   vi.stubGlobal("IntersectionObserver", AllNearObserver);
 });
 

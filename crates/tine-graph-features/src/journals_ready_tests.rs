@@ -471,10 +471,10 @@ fn gf4_ready_feed_matches_legacy_days_bodies_and_cursors() {
     )
     .unwrap();
     let store = Store::open(root.path(), Default::default()).unwrap().0;
-    store.whole_graph().unwrap();
+    let view = store.whole_graph().unwrap();
     let initial = feed_page(&store, 20, None).unwrap();
-    assert!(
-        initial.references_pending,
+    assert_eq!(
+        initial.view_rev, None,
         "first request must leave graph additions to completion even when Ready"
     );
     assert_eq!(
@@ -543,7 +543,7 @@ fn gf4_ready_feed_matches_legacy_days_bodies_and_cursors() {
             Some(20000101),
         ] {
             let new = feed_page_through(&store, limit, before, None, true).unwrap();
-            assert!(!new.references_pending);
+            assert_eq!(new.view_rev, Some(view.rev()));
             assert_eq!(wire(new), wire(legacy(limit, before)));
         }
     }
