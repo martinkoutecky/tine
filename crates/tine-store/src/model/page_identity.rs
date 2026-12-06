@@ -306,7 +306,8 @@ mod cold_index_tests {
     }
 }
 
-pub(crate) fn portable_component(name: &str) -> bool {
+// Existing graph-text scope recognizes the literal stem, including any padding.
+fn graph_text_component(name: &str) -> bool {
     if name.is_empty()
         || matches!(name, "." | "..")
         || name.ends_with([' ', '.'])
@@ -320,16 +321,8 @@ pub(crate) fn portable_component(name: &str) -> bool {
     {
         return false;
     }
-    let device = name.split('.').next().unwrap_or(name).to_ascii_uppercase();
-    !matches!(device.as_str(), "CON" | "PRN" | "AUX" | "NUL")
-        && !["COM", "LPT"].iter().any(|prefix| {
-            device.strip_prefix(prefix).is_some_and(|suffix| {
-                matches!(
-                    suffix,
-                    "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "¹" | "²" | "³"
-                )
-            })
-        })
+    let stem = name.split('.').next().unwrap_or(name);
+    !tine_base::graph_paths::is_windows_device_stem(stem)
 }
 
 /// Whether `:hidden` excludes graph-relative `relative`: an entry is a
@@ -348,9 +341,7 @@ pub(crate) fn configured_hidden(relative: &str, config: &Config) -> bool {
             let prefix = prefix.strip_suffix('/').unwrap_or(prefix);
             if prefix.starts_with('/')
                 || prefix != prefix.trim()
-                || prefix
-                    .split('/')
-                    .any(|part| !portable_component(part) || matches!(part, "." | ".."))
+                || prefix.split('/').any(|part| !graph_text_component(part))
             {
                 return false;
             }
@@ -359,18 +350,18 @@ pub(crate) fn configured_hidden(relative: &str, config: &Config) -> bool {
 }
 
 pub(crate) fn graph_text_directory_scannable(root: &Path, path: &Path, config: &Config) -> bool {
-    let Ok(relative) = path.strip_prefix(root) else {
+    let Some(relative) = tine_files::GraphPath::relative(root, path) else {
         return false;
     };
     let mut parts = Vec::new();
-    for component in relative.components() {
+    for component in relative.as_path().components() {
         let std::path::Component::Normal(part) = component else {
             return false;
         };
         let Some(part) = part.to_str() else {
             return false;
         };
-        if !portable_component(part)
+        if !graph_text_component(part)
             || part.starts_with('.')
             || part.eq_ignore_ascii_case("node_modules")
         {
@@ -398,7 +389,7 @@ pub(crate) fn graph_text_directory_scannable(root: &Path, path: &Path, config: &
             return false;
         }
     }
-    !configured_hidden(&relative.to_string_lossy().replace('\\', "/"), config)
+    !configured_hidden(&relative.to_string_lossy(), config)
 }
 
 /// Files the watcher must observe, including provider conflict copies that
@@ -409,14 +400,14 @@ pub(crate) fn graph_text_watch_relevant(root: &Path, path: &Path, config: &Confi
     {
         return false;
     }
-    if path.strip_prefix(root).ok().is_some_and(|relative| {
-        configured_hidden(&relative.to_string_lossy().replace('\\', "/"), config)
-    }) {
+    if tine_files::GraphPath::relative(root, path)
+        .is_some_and(|relative| configured_hidden(&relative.to_string_lossy(), config))
+    {
         return false;
     }
     path.file_name()
         .and_then(|name| name.to_str())
-        .is_some_and(|name| !name.starts_with('.') && portable_component(name))
+        .is_some_and(|name| !name.starts_with('.') && graph_text_component(name))
 }
 
 pub(crate) fn graph_text_eligible(root: &Path, path: &Path, config: &Config) -> bool {

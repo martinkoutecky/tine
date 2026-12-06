@@ -32,7 +32,7 @@ DESIGN (rev 0 + §8–§9) and the seen design (rev 1). Dossier with line number
 ## Context
 
 On a graph that is a git work tree, users want history and multi-device sync without a terminal (vision 9(b),
-Brikas' disc 290). Tine already writes `.git` for command-line runs (`src-tauri/src/owner/git_run.rs`, CL4:
+Brikas' disc 290). Tine already writes `.git` for command-line runs (`crates/tine-owner/src/git_run.rs`, CL4:
 not a storage mode): commits built from exact bytes, the branch moved by compare-and-swap, the index entry
 updated under git's own lock protocol. Autosync differs in two ways that make it a storage mode under D-17:
 it commits files Tine did not write, and a pull changes the graph's files.
@@ -70,7 +70,7 @@ the future. The click passes back the offered identity (size, modification and c
 Tine rechecks (a)–(c) and the identity, renames the lock aside, checks the renamed file is still the same one
 (otherwise links it back), deletes it, logs `git-stale-lock-removed`, and the worker commits (and syncs) at once.
 Tine never removes a lock unasked, and never a ref, `HEAD`, `packed-refs` or `shallow` lock
-(`src-tauri/src/owner/git_stale_lock.rs`).
+(`crates/tine-owner/src/git_stale_lock.rs`).
 The offer also applies the click's guard, clean repository state and attached-HEAD checks, so a merge or
 detached HEAD does not offer an action that must refuse.
 

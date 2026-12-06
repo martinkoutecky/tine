@@ -9,6 +9,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc;
 use std::sync::OnceLock;
 use std::time::Instant;
+use tine_owner::git_worker_sync::{NoCredentials, Token};
 
 fn tempdir() -> tempfile::TempDir {
     // Self-deleting, so a panic leaves nothing behind (testTempDirs guard).
@@ -1316,7 +1317,7 @@ fn sync_check(root: &Path) -> (Result<(), Outcome>, (usize, usize)) {
     (result, attr_counts::take())
 }
 
-use super::super::git_run::{attr_counts, shared_attribute_files};
+use tine_owner::git_run::{attr_counts, shared_attribute_files};
 
 #[test]
 fn sync_check_without_attribute_files_costs_no_lookup_per_file() {

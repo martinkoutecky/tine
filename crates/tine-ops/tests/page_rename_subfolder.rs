@@ -16,6 +16,51 @@ fn fixture(files: &[(&str, &str)]) -> (tempfile::TempDir, Arc<Store>, tempfile::
     (root, store, app, host)
 }
 
+#[cfg(not(windows))]
+#[test]
+fn a_space_padded_device_stem_still_opens_and_renames() {
+    let _guard = crate::integration_lock();
+    let original = "pages/con .md";
+    let body = "- retained text\n";
+    let (root, store, _app, host) = fixture(&[
+        ("logseq/config.edn", "{:file/name-format :triple-lowbar}\n"),
+        (original, body),
+        ("pages/Keep.md", "- keep this too\n"),
+    ]);
+
+    let read = store
+        .page_named("con", tine_names::PageKind::Page)
+        .unwrap()
+        .unwrap();
+    assert_eq!(read.id.as_str(), original);
+    assert_eq!(read.doc.blocks[0].raw, "retained text");
+    let id = store.file_id(tine_store::Area::Graph, original).unwrap();
+    assert_eq!(store.read(&id, None).unwrap().0, body.as_bytes());
+    assert!(!root.path().join("pages/%63on.md").exists());
+
+    pages::rename_or_merge_page(
+        &store,
+        &host,
+        "con",
+        "PrN .notes",
+        Some(original),
+        None,
+        &[],
+    )
+    .unwrap();
+    assert_eq!(
+        fs::read_to_string(root.path().join("pages/%50rN .notes.md")).unwrap(),
+        body
+    );
+    assert!(!root.path().join(original).exists());
+    assert!(!root.path().join("pages/PrN .notes.md").exists());
+    assert_eq!(
+        fs::read_to_string(root.path().join("pages/Keep.md")).unwrap(),
+        "- keep this too\n"
+    );
+    store.close();
+}
+
 #[test]
 fn a_plain_rename_keeps_markdown_and_org_subfolders() {
     let _guard = crate::integration_lock();

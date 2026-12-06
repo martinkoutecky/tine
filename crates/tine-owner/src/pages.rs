@@ -79,7 +79,7 @@ pub(crate) fn delete_named_page(slot: &impl Binding, args: &Value) -> Result<Val
     let planned = plan_view(slot)?;
     let page = named_rewrite_page(&planned, &args.name)?
         .ok_or_else(|| not_found(format!("no page is named `{}`", args.name)))?;
-    slot.before_write(&page)?;
+    crate::git_run::before_write(slot, &page)?;
     let canonical = slot
         .store()
         .page(&page)
@@ -155,7 +155,7 @@ pub(crate) fn delete_named_page(slot: &impl Binding, args: &Value) -> Result<Val
         "page-deleted",
         json!({"page":page.as_str(),"name":parsed.doc.name,"broken_refs":broken}),
     );
-    slot.after_write(&page, Some(&bytes), None, &mut reply);
+    crate::git_run::commit_if_in_run(slot, &page, Some(&bytes), None, &mut reply);
     Ok(reply)
 }
 

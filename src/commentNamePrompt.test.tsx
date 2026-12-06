@@ -183,7 +183,7 @@ describe("no prompt", () => {
   });
 
   it("while the git answer has not arrived: the comment is written at once and the question is sent", async () => {
-    const status = vi.spyOn(backend(), "gitAutocommitStatus").mockResolvedValue({ available: true, repository: true });
+    const status = vi.spyOn(backend(), "gitAutocommitStatus").mockResolvedValue({ available: true, repository: true, interval_minutes: 45 });
     mount([block("p", TEXT)]);
     resetCommentNamePromptForTests({ repository: undefined });
     commentOnRenderedSelection(HELD);

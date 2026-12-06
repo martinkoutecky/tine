@@ -16,6 +16,7 @@ icon:: 📂
 	- Choose **Create a new graph** on Welcome, or **New graph…** in the sidebar graph menu. Choose its parent folder on desktop or iOS; Android uses its default graph location.
 	- Enter a **Graph name**. Tine suggests the first unused name: `notes`, `notes-2`, `notes-3`, and so on. The graph is always a child folder of that name, even when the parent is empty. Cancel creates nothing.
 	- An existing empty child folder can be used. A nonempty folder is refused without replacing its files; the name prompt stays open so you can choose another name. Names must be one portable folder name, without path separators, Windows device names, invalid characters, or a trailing dot or space.
+	- A Windows device name such as `CON` is also refused with an extension, even with spaces before the extension (`CON .notes`).
 	- On Windows, use `\\wsl.localhost\<distro>\…` for a graph in WSL: Windows access through a distro package's `LocalState\rootfs` can corrupt Linux files, so Tine refuses new graphs there and warns when opening an existing one.
 - ## What Tine reads
 	- The usual layout is `pages/`, `journals/`, `assets/`, and `logseq/config.edn`, but Tine also finds eligible `.md`, `.markdown`, and `.org` pages elsewhere inside the graph.

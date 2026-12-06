@@ -25,22 +25,21 @@ export function sharedQueryResult<T extends object>(
   load: () => Promise<T>,
 ): Promise<T> {
   const generation = enterScope(scope);
-  const cacheKey = `${scope}\0${key}`;
-  const prior = resolved.get(cacheKey)?.deref() as T | undefined;
+  const prior = resolved.get(key)?.deref() as T | undefined;
   if (prior) {
-    const ref = resolved.get(cacheKey)!;
-    resolved.delete(cacheKey);
-    resolved.set(cacheKey, ref);
+    const ref = resolved.get(key)!;
+    resolved.delete(key);
+    resolved.set(key, ref);
     return Promise.resolve(prior);
   }
   // Do not accumulate dead WeakRef keys over a long editing session.
-  if (resolved.has(cacheKey)) resolved.delete(cacheKey);
-  const running = inFlight.get(cacheKey) as Promise<T> | undefined;
+  if (resolved.has(key)) resolved.delete(key);
+  const running = inFlight.get(key) as Promise<T> | undefined;
   if (running) return running;
 
   const promise = load().then((value) => {
-    if (generation === scopeGeneration && scope === currentScope) {
-      resolved.set(cacheKey, new WeakRef(value));
+    if (generation === scopeGeneration) {
+      resolved.set(key, new WeakRef(value));
       while (resolved.size > MAX_RESOLVED_KEYS) {
         const oldest = resolved.keys().next().value as string | undefined;
         if (oldest === undefined) break;
@@ -49,9 +48,9 @@ export function sharedQueryResult<T extends object>(
     }
     return value;
   });
-  inFlight.set(cacheKey, promise);
+  inFlight.set(key, promise);
   const clearFlight = () => {
-    if (inFlight.get(cacheKey) === promise) inFlight.delete(cacheKey);
+    if (inFlight.get(key) === promise) inFlight.delete(key);
   };
   void promise.then(clearFlight, clearFlight);
   return promise;

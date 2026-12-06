@@ -56,7 +56,6 @@ export function createMembershipResource<S, T>(
   let release = 0;
   let alive = true;
   let resolvedScope = "";
-  let answered: { input: S | undefined | null | false; scope: string; revision: unknown; epoch: number; release: number; guarded: boolean } | undefined;
   onCleanup(() => { alive = false; });
   const inputs = createMemo(source);
   const currentScope = () => `${bindingIdentity()}\0${graphEpoch()}\0${identity()}`;
@@ -98,23 +97,24 @@ export function createMembershipResource<S, T>(
     }
     return { input, scope, revision, epoch, settled, guarded, release, held: false };
   });
+  type Request = ReturnType<typeof request>;
+  let answered: Request | undefined;
+  const sameAnswer = (a: Request, b: Request) =>
+    a.scope === b.scope && a.input === b.input && a.revision === b.revision
+    && a.release === b.release && a.guarded === b.guarded && (!!scopedRevision || a.epoch === b.epoch);
   // Holding never starts another scan. Keep a stable source token during the
   // session, even across many autosave revisions; release starts exactly once.
-  const runnable = createMemo((previous: ReturnType<typeof request> | undefined) => {
+  const runnable = createMemo((previous: Request | undefined) => {
     const next = request();
     if (next.held && previous?.scope === next.scope) return previous;
     return next;
-  }, undefined, { equals: (a, b) => a?.scope === b?.scope && a?.input === b?.input
-    && a?.revision === b?.revision && a?.release === b?.release && (scopedRevision || a?.epoch === b?.epoch) && a?.settled === b?.settled && a?.guarded === b?.guarded });
+  }, undefined, { equals: (a, b) => a === b || (!!a && !!b && a.settled === b.settled && sameAnswer(a, b)) });
   const [resource, actions] = createResource(
     () => runnable()?.input && runnable()?.settled ? runnable() : undefined,
     async (started) => {
       // A permission gate (e.g. clean host Open) does not change the question or
       // its answer. Reuse this resource's current snapshot, without an IPC read.
-      if (answered && snapshot !== undefined && answered.scope === started.scope
-        && answered.input === started.input && answered.revision === started.revision
-        && (scopedRevision || answered.epoch === started.epoch) && answered.release === started.release
-        && answered.guarded === started.guarded) {
+      if (answered && snapshot !== undefined && sameAnswer(answered, started)) {
         // Only renew provenance when the native dependency key proves that
         // this answer is unchanged. A delayed relevant refresh keeps its old
         // ticket and the existing live-source check continues to refuse edits.

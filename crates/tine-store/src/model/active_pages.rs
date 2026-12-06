@@ -7,19 +7,18 @@ use std::collections::BTreeSet;
 impl ReadSnapshot {
     pub(super) fn is_active_path(&self, path: &Path) -> bool {
         self.rel_of(path)
-            .is_some_and(|rel| self.pages.positions.contains_key(rel.as_str()))
+            .is_some_and(|rel| self.pages.positions.contains_key(rel.as_ref()))
     }
 
     /// A page path's graph-relative spelling (the pages' `positions` key).
     /// O(path length); no page is examined beyond the first, for the root.
-    pub(super) fn rel_of(&self, path: &Path) -> Option<String> {
+    pub(super) fn rel_of<'a>(&self, path: &'a Path) -> Option<std::borrow::Cow<'a, str>> {
         let (entry, _) = self.physical_pages.iter().next()?;
         let root = entry
             .path
             .ancestors()
             .nth(Path::new(entry.rel_path_str()).components().count())?;
-        let rel = path.strip_prefix(root).ok()?;
-        Some(rel.to_string_lossy().replace('\\', "/"))
+        Some(tine_files::GraphPath::relative(root, path)?.to_string_lossy())
     }
 }
 
@@ -85,9 +84,9 @@ pub(super) fn capture(
                         .ancestors()
                         .nth(Path::new(entry.rel_path_str()).components().count())
                 });
-                if let Some(rel) = root.and_then(|root| path.strip_prefix(root).ok()) {
-                    let rel = rel.to_string_lossy().replace('\\', "/");
-                    if let Some(&slot) = physical.positions.get(&rel) {
+                if let Some(rel) = root.and_then(|root| tine_files::GraphPath::relative(root, path))
+                {
+                    if let Some(&slot) = physical.positions.get(rel.to_string_lossy().as_ref()) {
                         active.remove(slot);
                     }
                 }

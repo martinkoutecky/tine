@@ -9,14 +9,26 @@
 //! GH #538-b) and `TINE_EXPECT_FUSE=1`, which fails unless the graph volume
 //! is FUSE (`android-git-storage` in `ci.yml`, `.github/scripts/android-git-storage.sh`).
 
-use super::*;
-use crate::owner::git_sync::{NoCredentials, Operation, Outcome as Net, TransportOptions};
+use crate::owner::git_sync::{Operation, Outcome as Net, TransportOptions};
 use crate::owner::git_sync_cycle::cycle;
+use crate::owner::GIT;
 use crate::state::{GraphSlot, PageHostSlot};
 use git2::{Oid, Repository, Signature};
 use std::fs;
+use std::path::Path;
 use std::path::PathBuf;
 use std::sync::atomic::AtomicBool;
+use std::sync::atomic::Ordering;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+use tine_owner::git_autocommit::test_hooks::WORKER_TICK as TICK;
+use tine_owner::git_autocommit::{
+    backgrounded_at, commit_now, foregrounded_at, held_lock, last_attempt, lock_removed, repack,
+    request_sync, start_worker, tine_own, tine_temp, GitSettings, Outcome, Policy, Unusable,
+    MESSAGE, UNTRACK_MESSAGE,
+};
+use tine_owner::git_run::RUN_LOCK;
+use tine_owner::git_worker_sync::{Credentials, NoCredentials};
 use tine_store::{Depth, PageHost, Store};
 
 fn me() -> Signature<'static> {
@@ -82,7 +94,7 @@ impl Phone {
     fn new() -> Self {
         // As the app's openers do: on Android, shared storage reports files
         // as another uid's (CI run 40750744019 refused every repository).
-        crate::owner::git_run::configure_libgit2();
+        tine_owner::git_open::configure_libgit2();
         let private = tempfile::tempdir().unwrap();
         let volume = match std::env::var_os("TINE_HOST_FS_ROOT") {
             Some(base) => tempfile::Builder::new()
@@ -367,7 +379,7 @@ fn git_commits_pulls_pushes_and_repacks_on_the_graph_volume() {
     // This device commits and pushes.
     phone.edit("pages/b.md", "- typed on the phone\n");
     assert!(matches!(
-        commit_now(&phone.root, MESSAGE),
+        commit_now(&phone.root, MESSAGE, &GIT),
         Ok(Outcome::Committed(_))
     ));
     let pushed = cycle(&slot, &credentials());
@@ -409,10 +421,10 @@ fn git_commits_pulls_pushes_and_repacks_on_the_graph_volume() {
     // Another edit after the pull, then the repack writes its pack here.
     phone.edit("pages/c.md", "- lower case\n- edited after the pull\n");
     assert!(matches!(
-        commit_now(&phone.root, MESSAGE),
+        commit_now(&phone.root, MESSAGE, &GIT),
         Ok(Outcome::Committed(_))
     ));
-    assert!(repack(&phone.repo).unwrap().is_some_and(|n| n > 0));
+    assert!(repack(&phone.repo, &GIT).unwrap().is_some_and(|n| n > 0));
     assert_eq!(cycle(&slot, &credentials()).code, "pushed");
     assert_eq!(cycle(&slot, &credentials()).code, "up-to-date");
     let leftovers = assert_whole(&phone.repo, "the phone's repository");
@@ -471,7 +483,7 @@ fn settings_names_the_lock_a_killed_commit_left() {
     let branch = phone.repo.path().join("refs/heads/main.lock");
     fs::write(&branch, "").unwrap();
     phone.edit("pages/b.md", "- typed before the kill\n");
-    assert_eq!(commit_now(&phone.root, MESSAGE), Err(Unusable::Busy));
+    assert_eq!(commit_now(&phone.root, MESSAGE, &GIT), Err(Unusable::Busy));
     let named = held_lock(&phone.root).unwrap();
     assert!(named.ends_with("refs/heads/main.lock"), "{named}");
     fs::write(phone.repo.path().join("index.lock"), "").unwrap();
@@ -479,7 +491,7 @@ fn settings_names_the_lock_a_killed_commit_left() {
     fs::remove_file(phone.repo.path().join("index.lock")).unwrap();
     fs::remove_file(branch).unwrap();
     assert!(matches!(
-        commit_now(&phone.root, MESSAGE),
+        commit_now(&phone.root, MESSAGE, &GIT),
         Ok(Outcome::Committed(_))
     ));
 }
@@ -491,7 +503,7 @@ fn commit_and_push_until_killed(root: &Path) {
     for i in 0.. {
         let text: String = (0..200).map(|n| format!("- edit {i} line {n}\n")).collect();
         fs::write(root.join("pages/b.md"), text).unwrap();
-        commit_now(root, MESSAGE).unwrap();
+        commit_now(root, MESSAGE, &GIT).unwrap();
         if i % 2 == 0 {
             let _ = operation().push_upstream(root);
         }
@@ -549,7 +561,7 @@ fn a_commit_or_push_the_os_ends_leaves_the_repository_whole() {
         // `index.lock` a kill left is Tine's own, empty one (GS-LOCK's second
         // condition), and once it is old, the click removes it.
         for _ in 0..4 {
-            let next = commit_now(&phone.root, MESSAGE);
+            let next = commit_now(&phone.root, MESSAGE, &GIT);
             if next != Err(Unusable::Busy) {
                 assert!(
                     matches!(next, Ok(Outcome::Committed(_) | Outcome::Clean)),
@@ -573,7 +585,7 @@ fn a_commit_or_push_the_os_ends_leaves_the_repository_whole() {
                 );
                 let later = SystemTime::now() + STALE_AFTER;
                 let _run = RUN_LOCK.lock().unwrap_or_else(|p| p.into_inner());
-                let offer = stale_lock::assess(&phone.root, later)
+                let offer = stale_lock::assess(&phone.root, later, &GIT)
                     .unwrap_or_else(|| panic!("killed after {delay} ms: not offered"));
                 drop(_run);
                 assert_eq!(
@@ -581,7 +593,8 @@ fn a_commit_or_push_the_os_ends_leaves_the_repository_whole() {
                         &phone.root,
                         &offer.token,
                         Duration::from_secs(60),
-                        later
+                        later,
+                        &GIT,
                     ),
                     Ok(Removed::Removed),
                     "killed after {delay} ms on {volume}"
@@ -620,12 +633,13 @@ fn the_background_commits_and_pushes_and_the_foreground_syncs() {
     let phone = Phone::new();
     let slot = Arc::new(phone.slot());
     start_worker(
-        &slot,
+        slot.clone(),
         GitSettings {
             policy: Policy::SyncAutomatically,
             interval: Duration::from_secs(10 * 60),
         },
         credentials(),
+        &GIT,
     );
     // The worker's opening cycle finds nothing to do.
     wait_for("the opening cycle", || {
@@ -687,12 +701,13 @@ fn switching_apps_commits_and_pushes_each_edit_inside_one_interval() {
     let slot = Arc::new(phone.slot());
     let interval = Duration::from_secs(10 * 60);
     start_worker(
-        &slot,
+        slot.clone(),
         GitSettings {
             policy: Policy::SyncAutomatically,
             interval,
         },
         credentials(),
+        &GIT,
     );
     wait_for("the opening cycle", || {
         let sync = last_attempt(&phone.root).sync;
@@ -741,12 +756,13 @@ fn switching_apps_without_another_edit_makes_no_extra_commit() {
     let phone = Phone::new();
     let slot = Arc::new(phone.slot());
     start_worker(
-        &slot,
+        slot.clone(),
         GitSettings {
             policy: Policy::SyncAutomatically,
             interval: Duration::from_secs(10 * 60),
         },
         credentials(),
+        &GIT,
     );
     wait_for("the opening cycle", || {
         let sync = last_attempt(&phone.root).sync;
@@ -767,14 +783,7 @@ fn switching_apps_without_another_edit_makes_no_extra_commit() {
     fs::write(phone.repo.path().join("index.lock"), "held by the test\n").unwrap();
     // The background worker clears this even when there is nothing to push,
     // giving the assertion a completion signal without a fixed sleep.
-    registry::get(&phone.root)
-        .unwrap()
-        .state
-        .lock()
-        .unwrap()
-        .last
-        .sync
-        .running = true;
+    tine_owner::git_autocommit::test_hooks::mark_sync_running(&phone.root).unwrap();
     backgrounded_at(&phone.root);
     wait_for("the unchanged background edge", || {
         !last_attempt(&phone.root).sync.running
@@ -851,12 +860,13 @@ fn measure_background_commit_unit_cost() {
         gc(&phone.root);
         let slot = Arc::new(phone.slot());
         start_worker(
-            &slot,
+            slot.clone(),
             GitSettings {
                 policy: Policy::SyncAutomatically,
                 interval: Duration::from_secs(10 * 60),
             },
             credentials(),
+            &GIT,
         );
         wait_for("the opening cycle", || {
             let sync = last_attempt(&phone.root).sync;
@@ -940,12 +950,13 @@ fn the_background_never_fetches_or_pulls() {
     let slot = Arc::new(phone.slot());
     let interval = Duration::from_secs(3);
     start_worker(
-        &slot,
+        slot.clone(),
         GitSettings {
             policy: Policy::SyncAutomatically,
             interval,
         },
         credentials(),
+        &GIT,
     );
     wait_for("the opening cycle", || {
         let sync = last_attempt(&phone.root).sync;
@@ -989,12 +1000,13 @@ fn a_worker_started_while_away_waits_for_the_foreground() {
     let theirs = phone.peer_pushes(&[("pages/a.md", Some("- from the laptop\n"))]);
     backgrounded_at(&phone.root);
     start_worker(
-        &slot,
+        slot.clone(),
         GitSettings {
             policy: Policy::SyncAutomatically,
             interval: Duration::from_secs(3),
         },
         credentials(),
+        &GIT,
     );
     // The opening cycle and a tick past the interval: both would pull.
     std::thread::sleep(TICK + Duration::from_secs(5));
@@ -1014,12 +1026,13 @@ fn a_sync_asked_for_while_away_runs_in_the_foreground() {
     let phone = Phone::new();
     let slot = Arc::new(phone.slot());
     start_worker(
-        &slot,
+        slot.clone(),
         GitSettings {
             policy: Policy::SyncOnDemand,
             interval: Duration::from_secs(10 * 60),
         },
         credentials(),
+        &GIT,
     );
     let mine = head(&phone.repo);
     let theirs = phone.peer_pushes(&[("pages/a.md", Some("- from the laptop\n"))]);
@@ -1041,12 +1054,13 @@ fn commit_only_never_pushes_from_the_background() {
     let phone = Phone::new();
     let slot = Arc::new(phone.slot());
     start_worker(
-        &slot,
+        slot.clone(),
         GitSettings {
             policy: Policy::Commit,
             interval: Duration::from_secs(10 * 60),
         },
         credentials(),
+        &GIT,
     );
     let remote = phone.remote_tip();
     phone.edit("pages/b.md", "- typed before switching apps\n");
@@ -1144,7 +1158,10 @@ fn another_devices_trash_copy_does_not_stop_the_pull() {
         theirs_tree,
         "nothing staged after the pull"
     );
-    assert_eq!(commit_now(&phone.root, MESSAGE).unwrap(), Outcome::Clean);
+    assert_eq!(
+        commit_now(&phone.root, MESSAGE, &GIT).unwrap(),
+        Outcome::Clean
+    );
     assert_eq!(head(&phone.repo), theirs);
     assert_eq!(
         staged(&phone.repo),
@@ -1154,7 +1171,7 @@ fn another_devices_trash_copy_does_not_stop_the_pull() {
 
     // The next commit with a real change first untracks the laptop's copy.
     phone.edit("pages/a.md", "- edited here\n");
-    let Ok(Outcome::Committed(mine)) = commit_now(&phone.root, MESSAGE) else {
+    let Ok(Outcome::Committed(mine)) = commit_now(&phone.root, MESSAGE, &GIT) else {
         panic!("the edit is committed");
     };
     assert_eq!(tine_own_in(&phone.repo, mine), Vec::<String>::new());
@@ -1187,7 +1204,7 @@ fn restarted(root: &Path, app_data: &Path) -> GraphSlot {
 /// The child half of the pull kill test: one sync cycle (fetch, pull through
 /// the page host, index, ref), unless the parent ends this process first.
 fn pull_until_killed(root: &Path, app_data: &Path, marks: &Path) {
-    crate::owner::git_run::configure_libgit2();
+    tine_owner::git_open::configure_libgit2();
     let slot = restarted(root, app_data);
     fs::write(marks.join("ready"), "").unwrap();
     // A process that exited right after a finished pull (the previous
@@ -1481,9 +1498,9 @@ fn a_pull_the_os_ends_resumes_to_the_fetched_tip() {
             if !codes.is_empty() {
                 std::thread::sleep(Duration::from_millis(200));
             }
-            super::super::git_pull::test_hook::record_resume();
+            crate::owner::git_pull::test_hook::record_resume();
             codes.push(cycle(&slot, &credentials()));
-            resume_decisions.push(super::super::git_pull::test_hook::take_resume_notes());
+            resume_decisions.push(crate::owner::git_pull::test_hook::take_resume_notes());
             // Any other code already violates the assertion below. Stop at
             // the first unexpected response to preserve that transition.
             if !matches!(
@@ -1584,7 +1601,7 @@ fn a_pull_the_os_ends_resumes_to_the_fetched_tip() {
         // The cadence commit (the trash copy) and its push, before the
         // laptop's next commit, as an idle app's interval would.
         assert!(matches!(
-            commit_now(&phone.root, MESSAGE),
+            commit_now(&phone.root, MESSAGE, &GIT),
             Ok(Outcome::Committed(_) | Outcome::Clean)
         ));
         let pushed = cycle(&slot, &credentials());
@@ -1604,8 +1621,8 @@ fn a_pull_the_os_ends_resumes_to_the_fetched_tip() {
 
 // ---- a stale index.lock (GS-LOCK) -------------------------------------------------
 
-use crate::owner::git_stale_lock::{self as stale_lock, Refusal, Removed, StaleLock, STALE_AFTER};
 use std::time::SystemTime;
+use tine_owner::git_stale_lock::{self as stale_lock, Refusal, Removed, StaleLock, STALE_AFTER};
 
 /// An empty `index.lock`, as a commit the OS ended leaves it, last changed
 /// `age` ago.
@@ -1630,11 +1647,17 @@ fn set_age(path: &Path, age: Duration) {
 /// 250 ms instead).
 fn offered(root: &Path) -> Option<StaleLock> {
     let _run = RUN_LOCK.lock().unwrap_or_else(|p| p.into_inner());
-    stale_lock::assess(root, SystemTime::now())
+    stale_lock::assess(root, SystemTime::now(), &GIT)
 }
 
 fn click(root: &Path, token: &str) -> Result<Removed, Refusal> {
-    stale_lock::remove_within(root, token, Duration::from_secs(60), SystemTime::now())
+    stale_lock::remove_within(
+        root,
+        token,
+        Duration::from_secs(60),
+        SystemTime::now(),
+        &GIT,
+    )
 }
 
 /// Before GS-LOCK a lock a killed commit left kept every commit busy until
@@ -1645,7 +1668,7 @@ fn a_stale_index_lock_is_offered_and_removing_it_recovers_the_commit() {
     let phone = Phone::new();
     let lock = left_lock(&phone, STALE_AFTER + Duration::from_secs(60));
     phone.edit("pages/b.md", "- typed before the kill\n");
-    assert_eq!(commit_now(&phone.root, MESSAGE), Err(Unusable::Busy));
+    assert_eq!(commit_now(&phone.root, MESSAGE, &GIT), Err(Unusable::Busy));
     let offer = offered(&phone.root).expect("a stale empty lock is offered");
     assert_eq!(PathBuf::from(&offer.path), lock);
     assert_eq!(click(&phone.root, &offer.token), Ok(Removed::Removed));
@@ -1657,7 +1680,7 @@ fn a_stale_index_lock_is_offered_and_removing_it_recovers_the_commit() {
         .collect();
     assert!(leftovers.is_empty(), "{leftovers:?}");
     assert!(matches!(
-        commit_now(&phone.root, MESSAGE),
+        commit_now(&phone.root, MESSAGE, &GIT),
         Ok(Outcome::Committed(_))
     ));
     assert_eq!(offered(&phone.root), None);
@@ -1677,7 +1700,7 @@ fn a_fresh_or_future_index_lock_is_not_offered() {
         .set_modified(SystemTime::now() + Duration::from_secs(3600))
         .unwrap();
     assert_eq!(offered(&phone.root), None, "a time in the future");
-    assert_eq!(commit_now(&phone.root, MESSAGE), Err(Unusable::Busy));
+    assert_eq!(commit_now(&phone.root, MESSAGE, &GIT), Err(Unusable::Busy));
     assert!(lock.exists());
 }
 
@@ -1710,13 +1733,14 @@ fn no_offer_and_no_removal_while_tine_runs_a_git_operation() {
         release_rx.recv().unwrap();
     });
     held_rx.recv().unwrap();
-    assert_eq!(stale_lock::offer(&phone.root), None);
+    assert_eq!(stale_lock::offer(&phone.root, &GIT), None);
     assert_eq!(
         stale_lock::remove_within(
             &phone.root,
             &token,
             Duration::from_millis(100),
-            SystemTime::now()
+            SystemTime::now(),
+            &GIT,
         ),
         Err(Refusal::TineBusy)
     );
@@ -1754,7 +1778,7 @@ fn the_click_refuses_a_lock_that_changed_since_the_offer() {
 fn an_index_lock_replaced_while_tine_held_it_is_never_installed_or_deleted() {
     let phone = Phone::new();
     let _run = RUN_LOCK.lock().unwrap_or_else(|p| p.into_inner());
-    let repo = crate::owner::git_run::open_repo_at(&phone.root).unwrap();
+    let repo = tine_owner::git_run::open_repo_at(&phone.root, &GIT).unwrap();
     let before = fs::read(phone.repo.path().join("index")).unwrap();
     let mut held = repo.lock_index(false).unwrap();
     held.index.clear().unwrap();
@@ -1781,7 +1805,7 @@ fn an_index_lock_replaced_while_tine_held_it_is_never_installed_or_deleted() {
 fn an_index_lock_removed_while_tine_held_it_cannot_install() {
     let phone = Phone::new();
     let _run = RUN_LOCK.lock().unwrap_or_else(|p| p.into_inner());
-    let repo = crate::owner::git_run::open_repo_at(&phone.root).unwrap();
+    let repo = tine_owner::git_run::open_repo_at(&phone.root, &GIT).unwrap();
     let before = fs::read(phone.repo.path().join("index")).unwrap();
     let mut held = repo.lock_index(false).unwrap();
     held.index.clear().unwrap();
@@ -1800,7 +1824,7 @@ fn an_index_lock_removed_while_tine_held_it_cannot_install() {
 fn dropping_an_index_lock_never_deletes_a_replacement() {
     let phone = Phone::new();
     let _run = RUN_LOCK.lock().unwrap_or_else(|p| p.into_inner());
-    let repo = crate::owner::git_run::open_repo_at(&phone.root).unwrap();
+    let repo = tine_owner::git_run::open_repo_at(&phone.root, &GIT).unwrap();
     let held = repo.lock_index(false).unwrap();
     let lock = phone.repo.path().join("index.lock");
     fs::rename(&lock, phone.repo.path().join("original.lock")).unwrap();
@@ -1919,7 +1943,7 @@ fn removing_a_stale_index_lock_leaves_ref_locks_alone() {
     assert_eq!(click(&phone.root, &token), Ok(Removed::Removed));
     assert!(branch.exists());
     phone.edit("pages/b.md", "- typed before the kill\n");
-    assert_eq!(commit_now(&phone.root, MESSAGE), Err(Unusable::Busy));
+    assert_eq!(commit_now(&phone.root, MESSAGE, &GIT), Err(Unusable::Busy));
     assert!(held_lock(&phone.root)
         .unwrap()
         .ends_with("refs/heads/main.lock"));
@@ -1935,12 +1959,13 @@ fn the_worker_offers_a_stale_lock_and_commits_after_the_click() {
     let lock = left_lock(&phone, STALE_AFTER * 2);
     let slot = Arc::new(phone.slot());
     start_worker(
-        &slot,
+        slot.clone(),
         GitSettings {
             policy: Policy::Commit,
             interval: Duration::from_secs(10 * 60),
         },
         credentials(),
+        &GIT,
     );
     let before = head(&phone.repo);
     phone.edit("pages/b.md", "- typed before switching apps\n");
@@ -1959,7 +1984,7 @@ fn the_worker_offers_a_stale_lock_and_commits_after_the_click() {
         None
     );
     assert_eq!(
-        stale_lock::remove(&phone.root, &offer.token),
+        stale_lock::remove(&phone.root, &offer.token, &GIT),
         Ok(Removed::Removed)
     );
     assert!(lock_removed(&phone.root, false));
@@ -1980,12 +2005,13 @@ fn the_sync_worker_offers_a_stale_lock_and_pushes_after_the_click() {
     left_lock(&phone, STALE_AFTER * 2);
     let slot = Arc::new(phone.slot());
     start_worker(
-        &slot,
+        slot.clone(),
         GitSettings {
             policy: Policy::SyncOnDemand,
             interval: Duration::from_secs(10 * 60),
         },
         credentials(),
+        &GIT,
     );
     let before = phone.remote_tip();
     phone.edit("pages/b.md", "- waiting to sync\n");

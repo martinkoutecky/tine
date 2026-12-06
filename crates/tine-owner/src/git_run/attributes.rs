@@ -7,7 +7,7 @@ use git2::{ErrorCode, Repository};
 
 /// Raw-content eligibility shared by runs and autocommits. Never execute
 /// filters: their working bytes may be plaintext that must not enter Git.
-pub(in crate::owner) fn raw_content_conversion(
+pub(crate) fn raw_content_conversion(
     repo: &Repository,
     path: &Path,
 ) -> Result<Option<&'static str>, git2::Error> {
@@ -15,9 +15,9 @@ pub(in crate::owner) fn raw_content_conversion(
 }
 
 /// The attribute that makes a checkout of `path` differ from its blob: a raw
-/// content conversion ([`raw_content_conversion`]) or a line-ending one
+/// content conversion (`raw_content_conversion`) or a line-ending one
 /// (`text`, `eol`, `crlf`). Sync and pull refuse such a path (ADR 0078 §1, G5).
-pub(in crate::owner) fn checkout_conversion(
+pub fn checkout_conversion(
     repo: &Repository,
     path: &Path,
 ) -> Result<Option<&'static str>, git2::Error> {
@@ -30,12 +30,12 @@ pub(in crate::owner) fn checkout_conversion(
 /// Whether an attribute file could set anything for one of `paths`
 /// (repository-relative, `/`-separated): `false` proves every lookup for them
 /// answers unspecified. These are the files libgit2 reads for a
-/// `FILE_THEN_INDEX` lookup (`collect_attr_files`): [`shared_attribute_files`],
+/// `FILE_THEN_INDEX` lookup (`collect_attr_files`): `shared_attribute_files`,
 /// and a `.gitattributes` in the index or in the work-tree folder of a path or
 /// of its parents (a folder's rules match only paths under it). Costs one pass
 /// over the names and one `lstat` per distinct folder, never one per file;
 /// any doubt answers `true`.
-pub(in crate::owner) fn attribute_files_apply<'a>(
+pub fn attribute_files_apply<'a>(
     repo: &Repository,
     paths: impl IntoIterator<Item = &'a str>,
 ) -> bool {
@@ -56,7 +56,7 @@ pub(in crate::owner) fn attribute_files_apply<'a>(
         }
     }
     folders.into_iter().any(|folder| {
-        #[cfg(test)]
+        #[cfg(any(test, feature = "test-hooks"))]
         attr_counts::PROBES.with(|n| n.set(n.get() + 1));
         present(&workdir.join(folder).join(".gitattributes"))
     })
@@ -65,7 +65,7 @@ pub(in crate::owner) fn attribute_files_apply<'a>(
 /// Whether an attribute file outside the work tree applies to every path:
 /// `info/attributes`, `core.attributesFile` (else the XDG `git/attributes`),
 /// or the system `gitattributes`. Any doubt answers `true`.
-pub(in crate::owner) fn shared_attribute_files(repo: &Repository) -> bool {
+pub fn shared_attribute_files(repo: &Repository) -> bool {
     match repo
         .config()
         .and_then(|c| c.get_entry("core.attributesFile").map(drop))
@@ -110,7 +110,7 @@ fn first_set(
     attrs: [&'static str; 3],
 ) -> Result<Option<&'static str>, git2::Error> {
     for attr in attrs {
-        #[cfg(test)]
+        #[cfg(any(test, feature = "test-hooks"))]
         attr_counts::LOOKUPS.with(|n| n.set(n.get() + 1));
         let value = repo.get_attr(path, attr, git2::AttrCheckFlags::FILE_THEN_INDEX)?;
         if !matches!(
@@ -125,15 +125,15 @@ fn first_set(
 
 /// This thread's Git attribute lookups, and work-tree `.gitattributes` probes
 /// made instead of them.
-#[cfg(test)]
-pub(crate) mod attr_counts {
+#[cfg(any(test, feature = "test-hooks"))]
+pub mod attr_counts {
     use std::cell::Cell;
     thread_local! {
         pub(crate) static LOOKUPS: Cell<usize> = const { Cell::new(0) };
         pub(crate) static PROBES: Cell<usize> = const { Cell::new(0) };
     }
 
-    pub(crate) fn take() -> (usize, usize) {
+    pub fn take() -> (usize, usize) {
         (
             LOOKUPS.with(|n| n.replace(0)),
             PROBES.with(|n| n.replace(0)),

@@ -80,6 +80,19 @@ fn assert_clean(file: &str, source: &str) {
 }
 
 #[test]
+fn new_filename_spelling_delegates_to_base() {
+    let paths = include_str!("../../tine-base/src/graph_paths.rs");
+    let outline = include_str!("../../tine-outline/src/page_filename.rs");
+    let store = include_str!("../../tine-store/src/store.rs");
+    let discovery = include_str!("../../tine-store/src/model/page_identity.rs");
+    assert!(paths.contains("!portable_part(name)"));
+    assert!(outline.contains("!portable_part(&encoded)"));
+    assert!(store.contains("graph_paths::portable_part(destination)"));
+    assert!(discovery.contains("graph_paths::is_windows_device_stem(stem)"));
+    assert!(!discovery.contains("portable_part("));
+}
+
+#[test]
 fn shared_answers_have_one_definition() {
     let _integration_guard = crate::integration_lock();
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
@@ -149,9 +162,9 @@ fn shared_answers_have_one_definition() {
         .split("fn is_page_file(")
         .nth(1)
         .unwrap()
-        .split("fn slash_path(")
-        .next()
-        .unwrap();
+        .split_once("\n}")
+        .unwrap()
+        .0;
     assert!(
         page_file.contains("crate::file_kind::is_graph_text_path")
             && !page_file.contains("Some(\"md\"")

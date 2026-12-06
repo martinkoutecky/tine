@@ -4,8 +4,8 @@ use serde_json::{json, Value};
 use tine_names::PageId;
 
 use super::{check_page, commit_write, reason_of, RunCtx};
-use crate::state::GraphSlot;
-use tine_owner::wire::ErrorBody;
+use crate::verbs::Binding;
+use crate::wire::ErrorBody;
 
 thread_local! {
     /// The git run the current write verb belongs to (set by the verb
@@ -19,7 +19,7 @@ thread_local! {
 /// nothing saved (threat: quit or crash between the two, audit L9-11).
 pub(super) fn refuse_while_quitting(exiting: bool) -> Result<(), ErrorBody> {
     if exiting {
-        return Err(tine_owner::write::refused(
+        return Err(crate::write::refused(
             "quitting",
             None,
             "Tine is quitting; nothing was saved. Retry once it has restarted.",
@@ -30,11 +30,7 @@ pub(super) fn refuse_while_quitting(exiting: bool) -> Result<(), ErrorBody> {
 
 /// Run `verb` with its writes committed to the graph's git repository as
 /// part of `run`.
-pub(in crate::owner) fn in_run<T>(
-    run: Option<RunCtx>,
-    subject: &str,
-    verb: impl FnOnce() -> T,
-) -> T {
+pub(crate) fn in_run<T>(run: Option<RunCtx>, subject: &str, verb: impl FnOnce() -> T) -> T {
     struct Reset;
     impl Drop for Reset {
         fn drop(&mut self) {
@@ -48,8 +44,8 @@ pub(in crate::owner) fn in_run<T>(
 
 /// Commit a successful write when it belongs to a run. A commit that fails
 /// does not undo the saved write: the reply says so under `git`.
-pub(in crate::owner) fn commit_if_in_run(
-    slot: &GraphSlot,
+pub(crate) fn commit_if_in_run(
+    slot: &impl Binding,
     page: &PageId,
     old: Option<&[u8]>,
     new: Option<&[u8]>,
@@ -71,7 +67,7 @@ pub(in crate::owner) fn commit_if_in_run(
     }
 }
 
-pub(in crate::owner) fn before_write(slot: &GraphSlot, page: &PageId) -> Result<(), ErrorBody> {
+pub(crate) fn before_write(slot: &impl Binding, page: &PageId) -> Result<(), ErrorBody> {
     if RUN.with(|r| r.borrow().is_some()) {
         check_page(slot, page)?;
     }

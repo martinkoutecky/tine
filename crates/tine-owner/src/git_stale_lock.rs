@@ -42,11 +42,12 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use serde::Serialize;
 
+use super::git_autocommit::GitEnvironment;
 use super::git_run::{open_repo_at, RUN_LOCK};
 
 /// How long an empty `index.lock` must stay unchanged before Tine offers to
 /// remove it.
-pub(crate) const STALE_AFTER: Duration = Duration::from_secs(10 * 60);
+pub const STALE_AFTER: Duration = Duration::from_secs(10 * 60);
 /// How long the worker's offer check waits for Tine's own git operation.
 const OFFER_WAIT: Duration = Duration::from_millis(250);
 /// How long the click waits for Tine's own git operation before refusing.
@@ -56,17 +57,17 @@ const ASIDE_PREFIX: &str = "tine-stale-index-";
 
 /// A stale `index.lock` Tine offers to remove.
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
-pub(crate) struct StaleLock {
-    pub(crate) path: String,
+pub struct StaleLock {
+    pub path: String,
     /// Unix seconds of the lock's last modification.
-    pub(crate) modified: i64,
+    pub modified: i64,
     /// What the click must still find: the lock's size and times.
-    pub(crate) token: String,
+    pub token: String,
 }
 
 /// Why the click removed nothing.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) enum Refusal {
+pub enum Refusal {
     /// Tine itself was running a git operation.
     TineBusy,
     /// The lock is not the one offered, or no longer looks stale.
@@ -75,7 +76,7 @@ pub(crate) enum Refusal {
 }
 
 impl Refusal {
-    pub(crate) fn message(&self) -> String {
+    pub fn message(&self) -> String {
         match self {
             Self::TineBusy => {
                 "Tine is using the repository right now; try again in a moment.".into()
@@ -88,7 +89,7 @@ impl Refusal {
 
 /// What the click did.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Removed {
+pub enum Removed {
     Removed,
     /// There was no `index.lock` any more (someone removed it meanwhile).
     Gone,
@@ -96,14 +97,14 @@ pub(crate) enum Removed {
 
 /// The offer for `root`'s repository, after a commit or sync found
 /// `index.lock` held. `None` when any condition fails.
-pub(crate) fn offer(root: &Path) -> Option<StaleLock> {
+pub fn offer(root: &Path, git: &'static GitEnvironment) -> Option<StaleLock> {
     let _run = run_lock_within(OFFER_WAIT)?;
-    assess(root, SystemTime::now())
+    assess(root, SystemTime::now(), git)
 }
 
 /// The person clicked "Remove the stale lock" on the lock `token` names.
-pub(crate) fn remove(root: &Path, token: &str) -> Result<Removed, Refusal> {
-    remove_within(root, token, CLICK_WAIT, SystemTime::now())
+pub fn remove(root: &Path, token: &str, git: &'static GitEnvironment) -> Result<Removed, Refusal> {
+    remove_within(root, token, CLICK_WAIT, SystemTime::now(), git)
 }
 
 fn run_lock_within(wait: Duration) -> Option<MutexGuard<'static, ()>> {
@@ -121,8 +122,8 @@ fn run_lock_within(wait: Duration) -> Option<MutexGuard<'static, ()>> {
 }
 
 /// Conditions 2 and 3 for the lock at `root`. The caller holds [`RUN_LOCK`].
-pub(super) fn assess(root: &Path, now: SystemTime) -> Option<StaleLock> {
-    let repo = open_repo_at(root).ok()?;
+pub fn assess(root: &Path, now: SystemTime, git: &'static GitEnvironment) -> Option<StaleLock> {
+    let repo = open_repo_at(root, git).ok()?;
     let path = repo.repo.path().join("index.lock");
     repo.guard.check_path(&path).ok()?;
     let meta = std::fs::symlink_metadata(&path).ok()?;
@@ -149,7 +150,7 @@ fn stale(meta: &Metadata, now: SystemTime) -> bool {
 
 /// The lock's identity as the click must find it. A rename keeps all of it;
 /// a lock created anew has new times.
-pub(super) fn token(meta: &Metadata) -> String {
+pub fn token(meta: &Metadata) -> String {
     let nanos = |time: std::io::Result<SystemTime>| {
         time.ok()
             .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
@@ -163,14 +164,15 @@ pub(super) fn token(meta: &Metadata) -> String {
     )
 }
 
-pub(super) fn remove_within(
+pub fn remove_within(
     root: &Path,
     offered: &str,
     wait: Duration,
     now: SystemTime,
+    git: &'static GitEnvironment,
 ) -> Result<Removed, Refusal> {
     let _run = run_lock_within(wait).ok_or(Refusal::TineBusy)?;
-    let repo = open_repo_at(root).map_err(|e| Refusal::Failed(e.message))?;
+    let repo = open_repo_at(root, git).map_err(|e| Refusal::Failed(e.message))?;
     let gitdir = repo.repo.path().to_path_buf();
     let lock = gitdir.join("index.lock");
     let aside = gitdir.join(format!(
@@ -192,7 +194,7 @@ pub(super) fn remove_within(
     if token(&meta) != offered || !stale(&meta, now) {
         return Err(Refusal::Changed);
     }
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-hooks"))]
     BEFORE_MOVE.with(|h| {
         let hook = h.borrow_mut().take();
         if let Some(hook) = hook {
@@ -219,21 +221,21 @@ pub(super) fn remove_within(
     }
     std::fs::remove_file(&aside)
         .map_err(|e| Refusal::Failed(format!("{}: {e}", aside.display())))?;
-    crate::debug::diag_private(
+    (git.log)(
         "git-stale-lock-removed",
         format!("git-stale-lock-removed {} ({offered})", lock.display()),
     );
     Ok(Removed::Removed)
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-hooks"))]
 thread_local! {
     static BEFORE_MOVE: std::cell::RefCell<Option<Box<dyn FnOnce()>>> = const {
         std::cell::RefCell::new(None)
     };
 }
 
-#[cfg(test)]
-pub(super) fn before_move_test_hook(hook: impl FnOnce() + 'static) {
+#[cfg(any(test, feature = "test-hooks"))]
+pub fn before_move_test_hook(hook: impl FnOnce() + 'static) {
     BEFORE_MOVE.with(|h| *h.borrow_mut() = Some(Box::new(hook)));
 }

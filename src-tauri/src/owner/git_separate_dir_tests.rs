@@ -7,11 +7,21 @@
 //! and sync it like any other, write nothing but git's own metadata into the
 //! separate directory, and never convert the layout.
 
-use super::*;
-use crate::owner::git_sync::{NoCredentials, Operation, Outcome as Net, TransportOptions};
+use crate::owner::git_sync::{Operation, Outcome as Net, TransportOptions};
+use crate::owner::{git_ignore_setup::prepare_git_ignore, git_status::git_status, GIT};
 use crate::state::{GraphSlot, PageHostSlot};
+use git2::Oid;
 use git2::{Repository, Signature};
 use std::fs;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+use tine_owner::git_autocommit::{
+    backgrounded_at, commit_now, foregrounded_at, last_attempt, request_sync, set_settings,
+    start_worker, GitSettings, Outcome, Policy, MESSAGE,
+};
+use tine_owner::git_worker_sync::NoCredentials;
 use tine_store::{Depth, PageHost, Store};
 
 #[derive(Clone, Copy, Debug)]
@@ -293,7 +303,7 @@ impl Graph {
 }
 
 fn configure_libgit2_for_tests() {
-    crate::owner::git_run::configure_libgit2();
+    tine_owner::git_open::configure_libgit2();
 }
 
 const BOTH: [&str; 2] = [".syncthing.*", "logseq/.tine-*"];
@@ -301,7 +311,7 @@ const BOTH: [&str; 2] = [".syncthing.*", "logseq/.tine-*"];
 fn separate_git_dir_commits_and_syncs(layout: Layout) {
     let g = Graph::new(layout);
     // git's answer: the work tree is the folder holding the `.git` file.
-    let found = crate::owner::git_run::discover(&g.root).unwrap();
+    let found = tine_owner::git_open::discover(&g.root).unwrap();
     assert_eq!(
         fs::canonicalize(found.workdir().unwrap()).unwrap(),
         fs::canonicalize(&g.root).unwrap(),
@@ -346,12 +356,13 @@ fn separate_git_dir_commits_and_syncs(layout: Layout) {
 
     let slot = Arc::new(g.slot());
     start_worker(
-        &slot,
+        slot.clone(),
         GitSettings {
             policy: Policy::SyncAutomatically,
             interval: Duration::from_secs(600),
         },
         Arc::new(NoCredentials),
+        &GIT,
     );
     wait_for("the opening cycle", || {
         let sync = last_attempt(&g.root).sync;
@@ -447,7 +458,7 @@ fn gh872_a_graph_inside_a_separate_dir_work_tree_commits_only_itself() {
     fs::write(nested.join("pages/n.md"), "- nested\n").unwrap();
     fs::write(g.root.join("pages/b.md"), "- outside the nested graph\n").unwrap();
     assert!(matches!(
-        commit_now(&nested, MESSAGE),
+        commit_now(&nested, MESSAGE, &GIT),
         Ok(Outcome::Committed(_))
     ));
     let tree = g.repo.find_commit(head(&g.repo)).unwrap().tree().unwrap();
@@ -490,7 +501,7 @@ fn gh872_a_broken_separate_git_dir_refuses_by_name_and_writes_nothing() {
             matches!(&status.unusable, Some((_, why)) if why.contains(says)),
             "{gitfile:?}: {status:?}"
         );
-        assert!(commit_now(&root, MESSAGE)
+        assert!(commit_now(&root, MESSAGE, &GIT)
             .unwrap_err()
             .message()
             .contains(says));
@@ -517,7 +528,7 @@ fn gh872_a_broken_separate_git_dir_refuses_by_name_and_writes_nothing() {
     );
     let index = fs::read(g.gitdir.join("index")).unwrap();
     let tip = head(&g.repo);
-    assert!(commit_now(&g.root, MESSAGE).is_err());
+    assert!(commit_now(&g.root, MESSAGE, &GIT).is_err());
     assert_eq!(fs::read(g.gitdir.join("index")).unwrap(), index);
     assert_eq!(head(&g.repo), tip);
 }

@@ -10,12 +10,13 @@ use std::time::{Duration, Instant};
 use git2::{Oid, Repository, Signature};
 
 use super::Graph;
-use crate::owner::git_autocommit::{
-    self, commit_now, git_status, settings_from_json, settings_into_json, GitSettings, Outcome,
-    Policy, MESSAGE,
+use crate::owner::git_sync::{Operation, Outcome as Net, TransportOptions};
+use crate::owner::git_sync_cycle::cycle;
+use crate::owner::{git_status::git_status, GIT};
+use tine_owner::git_autocommit::{
+    self, commit_now, settings_from_json, settings_into_json, GitSettings, Outcome, Policy, MESSAGE,
 };
-use crate::owner::git_sync::{NoCredentials, Operation, Outcome as Net, TransportOptions};
-use crate::owner::git_sync_cycle::{cycle, Class};
+use tine_owner::git_worker_sync::{Class, Credentials, NoCredentials};
 
 fn me() -> Signature<'static> {
     Signature::now("Martin", "martin@example.org").unwrap()
@@ -123,7 +124,7 @@ impl Synced {
     }
 }
 
-fn credentials() -> Arc<dyn crate::owner::git_sync::Credentials> {
+fn credentials() -> Arc<dyn Credentials> {
     Arc::new(NoCredentials)
 }
 
@@ -137,7 +138,7 @@ fn a_cycle_pushes_pulls_and_stops_at_divergence_without_touching_the_graph() {
 
     std::fs::write(s.graph.root.join("pages/b.md"), "- mine\n").unwrap();
     assert!(matches!(
-        commit_now(&s.graph.root, MESSAGE),
+        commit_now(&s.graph.root, MESSAGE, &GIT),
         Ok(Outcome::Committed(_))
     ));
     let pushed = cycle(&slot, &credentials());
@@ -155,7 +156,7 @@ fn a_cycle_pushes_pulls_and_stops_at_divergence_without_touching_the_graph() {
     // Both sides move: phase 1 stops, the graph and the remote stay as they are.
     let remote = s.peer_pushes("pages/a.md", "- laptop again\n");
     std::fs::write(s.graph.root.join("pages/b.md"), "- mine again\n").unwrap();
-    let local = match commit_now(&s.graph.root, MESSAGE) {
+    let local = match commit_now(&s.graph.root, MESSAGE, &GIT) {
         Ok(Outcome::Committed(oid)) => oid,
         other => panic!("{other:?}"),
     };
@@ -244,12 +245,13 @@ fn sync_now_commits_pending_edits_then_pushes_on_the_worker_thread() {
     let s = Synced::new();
     let slot = Arc::new(s.graph.slot());
     git_autocommit::start_worker(
-        &slot,
+        slot.clone(),
         GitSettings {
             policy: Policy::SyncOnDemand,
             interval: Duration::from_secs(10 * 60),
         },
         credentials(),
+        &GIT,
     );
     std::fs::write(s.graph.root.join("pages/b.md"), "- typed before Sync now\n").unwrap();
     assert!(git_autocommit::request_sync(&s.graph.root));
