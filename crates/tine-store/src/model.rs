@@ -73,21 +73,21 @@ use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
-use std::sync::RwLock;
+use std::sync::{Arc, RwLock};
+use tine_base::format::Format;
 #[cfg(test)]
 use tine_config::date::JournalDate;
 use tine_config::date::JournalFormat;
 use tine_config::{Config, FileNameFormat};
 use tine_core::doc::{self, DocBlock, Document};
-#[cfg(test)]
-use tine_core::model::AssetInfo;
 use tine_core::model::{
-    is_sync_conflict, path_is_sync_conflict, ref_groups_estimated_bytes, BoundedRefGroups, Format,
-    PageDto, ReferenceKind,
+    is_sync_conflict, path_is_sync_conflict, ref_groups_estimated_bytes, BoundedRefGroups, PageDto,
+    ReferenceKind,
 };
 #[cfg(test)]
-use tine_core::model::{sync_conflict_base, BlockDto, GraphMeta, RefGroup, SyncConflict};
+use tine_core::model::{
+    sync_conflict_base, AssetInfo, BlockDto, GraphMeta, RefGroup, SyncConflict,
+};
 use tine_core::projection::{assign_doc_runtime_ids, block_to_dto};
 use tine_core::reference_evidence::{BlockSignature, ReferenceFilter};
 use tine_files::path_identity::canonical_existing_path;

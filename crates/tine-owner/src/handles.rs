@@ -1,7 +1,8 @@
 //! Block handles for CLI previews and writes.
 
 use serde_json::{json, Value};
-use tine_core::model::{BlockDto, Format, PageDto};
+use tine_base::format::Format;
+use tine_core::model::{BlockDto, PageDto};
 use tine_names::PageId;
 use tine_outline::editor_text::{split, HidePolicy};
 

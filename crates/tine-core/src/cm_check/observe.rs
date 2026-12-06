@@ -10,10 +10,10 @@ use super::{
     Atom, Block, Content, Context, Header, HeaderRole, NativeForm, Part, QueryMacro, Site, SiteKind,
 };
 use crate::doc::DocBlock;
-use crate::model::Format;
 use crate::reference_evidence::{RenameReadings, RewriteTarget, SlottedPageRef};
 use std::ops::Range;
 use std::sync::Arc;
+use tine_base::format::Format;
 use tine_config::FileNameFormat;
 use tine_outline::block_regions::{BlockRegions, Property};
 

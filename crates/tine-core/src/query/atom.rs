@@ -31,6 +31,7 @@
 //! saying which property value produced each (K11).
 
 use crate::doc::property_key_norm;
+use tine_base::format::Format;
 use tine_config::date::JournalDate;
 use tine_query::ir::ObservedType;
 use unicode_normalization::UnicodeNormalization;
@@ -76,11 +77,11 @@ pub enum AtomFormat {
     Org,
 }
 
-impl From<crate::model::Format> for AtomFormat {
-    fn from(format: crate::model::Format) -> AtomFormat {
+impl From<Format> for AtomFormat {
+    fn from(format: Format) -> AtomFormat {
         match format {
-            crate::model::Format::Org => AtomFormat::Org,
-            crate::model::Format::Md => AtomFormat::Markdown,
+            Format::Org => AtomFormat::Org,
+            Format::Md => AtomFormat::Markdown,
         }
     }
 }

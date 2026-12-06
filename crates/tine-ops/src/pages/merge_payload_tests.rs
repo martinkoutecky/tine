@@ -1,5 +1,5 @@
 use super::*;
-use tine_core::model::Format;
+use tine_base::format::Format;
 
 #[test]
 fn parent_success_header_bytes_are_preserved() {

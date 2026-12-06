@@ -1,4 +1,5 @@
-use tine_core::model::{page_title_from_preamble, preamble_read, Format, PreambleRead};
+use tine_base::format::Format;
+use tine_core::model::{page_title_from_preamble, preamble_read, PreambleRead};
 
 #[test]
 fn org_directive_discovery_does_not_reparse_growing_prefixes() {

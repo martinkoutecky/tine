@@ -1,4 +1,5 @@
 use tine_base::edn::{self, Edn};
+use tine_base::format::Format;
 use tine_config::{Config, FileNameFormat, ShortcutBinding};
 
 #[test]
@@ -19,7 +20,7 @@ fn config_reads_only_direct_entries_at_each_map_level() {
     );
     assert_eq!(config.favorites, ["Real"]);
     assert_eq!(config.pages_dir, "real-pages");
-    assert_eq!(config.preferred_format, tine_core::model::Format::Md);
+    assert_eq!(config.preferred_format, Format::Md);
     assert_eq!(
         config.shortcuts["cmd"],
         ShortcutBinding::Single("real".into())

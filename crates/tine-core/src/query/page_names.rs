@@ -7,7 +7,7 @@ use std::collections::HashMap;
 use std::ops::Range;
 use tine_outline::block_regions;
 use tine_query::macro_text::split_trailing_map;
-use tine_query::{query_macro_extents, FormFamily};
+use tine_query::{macro_dialect, query_macro_extents, FormFamily};
 
 /// One query macro read for its page names.
 pub(crate) struct MacroPageNames {
@@ -42,7 +42,7 @@ pub(crate) fn macro_page_names(
         if regions.literal_at(extent.start) || value_code.contains(extent.start) {
             continue;
         }
-        let family = FormFamily::for_macro_name(&extent.name);
+        let family = macro_dialect(&extent.name);
         let argument_end = extent.end - 2;
         let argument_start = argument_end - extent.argument.len();
         let (form, _) = split_trailing_map(&extent.argument, family);

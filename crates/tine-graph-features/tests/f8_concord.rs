@@ -8,8 +8,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::test_host_writer::{save_on, SaveRefused};
+use tine_base::format::Format;
 use tine_core::concord_queue::{vcs_conflict_markers, ConflictSource, SideRole};
-use tine_core::model::Format;
 use tine_core::sync_diff::{DiffRow, MergedSource, RowKind};
 use tine_graph_features::conflicts;
 use tine_names::PageId;

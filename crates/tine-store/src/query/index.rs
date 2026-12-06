@@ -24,9 +24,9 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::hash::{Hash, Hasher};
 use std::sync::{Arc, Mutex, OnceLock};
 
+use tine_base::format::Format;
 use tine_config::Config;
 use tine_core::doc::{property_key_norm, DocBlock, Document};
-use tine_core::model::Format;
 use tine_core::query::atom::{AtomFormat, ParseConfig};
 use tine_core::query::registry::{
     build_registry, is_internal_key, patch_registry, OwnerRow, OwnerType, PageMeta, Registry,

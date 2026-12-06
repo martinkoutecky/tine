@@ -2,7 +2,8 @@
 
 use serde::Deserialize;
 use serde_json::{json, Value};
-use tine_core::model::{Format, PageDto};
+use tine_base::format::Format;
+use tine_core::model::PageDto;
 use tine_names::{PageId, Resolved};
 use tine_outline::block_regions::{self, Edit};
 use tine_store::{ApplyRefusal, EditKind, HostReadError, PageOperation};

@@ -29,7 +29,6 @@ use std::collections::{HashMap, HashSet};
 use tine_core::doc::DocBlock;
 use tine_core::lsdoc::ast::Inline;
 use tine_core::model::BlockDto;
-use tine_core::query::wire_parse::QueryTextDialect;
 use tine_core::Corpus;
 use tine_query::ir::{ViewKind, ViewSettings};
 use tine_query::{is_query_macro_name, macro_text::query_macro_extent};
@@ -437,11 +436,7 @@ fn query_rows(
     {
         return None;
     }
-    let dialect = if name.eq_ignore_ascii_case("tine-query") {
-        QueryTextDialect::MacroTql
-    } else {
-        QueryTextDialect::MacroQuery
-    };
+    let dialect = tine_query::macro_dialect(name).into();
     let host = owner.properties();
     let (parsed, bounded) = graph.query_parsed(argument, dialect, &host, current_page)?;
     if !bounded.diagnostics.is_empty() || bounded.exceeded || !bounded.pages.is_empty() {

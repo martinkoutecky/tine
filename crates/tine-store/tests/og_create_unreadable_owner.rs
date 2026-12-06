@@ -10,7 +10,8 @@ use std::fs;
 use std::path::PathBuf;
 
 use crate::{OpenOptions, SaveBase, Store, WatchMode};
-use tine_core::model::{BlockDto, Format, PageDto};
+use tine_base::format::Format;
+use tine_core::model::{BlockDto, PageDto};
 use tine_names::{PageId, PageKind, Resolved};
 
 fn graph(files: &[(&str, &[u8])]) -> (PathBuf, std::sync::Arc<Store>) {

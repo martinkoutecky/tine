@@ -4,6 +4,7 @@
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 use std::sync::Arc;
+use tine_base::format::Format;
 use tine_names::PageKind;
 
 /// The stem of an Org `file:` link's path, the part that names a page through
@@ -186,8 +187,6 @@ fn page_title_line_before(content: &str, format: Format, end: usize) -> Option<T
         value: p.value_range.0..p.value_range.1,
     })
 }
-
-pub use tine_base::format::Format;
 
 /// If `stem` is a sync tool's conflict copy of another file, return the base file
 /// stem it shadows. Recognises the GENERATED shapes only (a page whose name

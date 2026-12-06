@@ -2,7 +2,8 @@
 //! flush/read/plan/reparse/apply, including the CreateNew creation checks.
 use serde::Deserialize;
 use serde_json::{json, Value};
-use tine_core::model::{BlockDto, Format};
+use tine_base::format::Format;
+use tine_core::model::BlockDto;
 use tine_core::outline_kernel::{apply, KeySource, OutlineNode, Place, Verb};
 use tine_outline::block_regions::{self, Edit};
 use tine_store::EditKind;

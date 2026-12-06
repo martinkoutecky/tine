@@ -9,7 +9,8 @@
 //! The same family as GH #540: the key itself says the bullet is a block.
 
 use std::fs;
-use tine_core::model::{BlockDto, Format, PageDto};
+use tine_base::format::Format;
+use tine_core::model::{BlockDto, PageDto};
 use tine_names::{PageId, PageKind};
 use tine_store::{SaveBase, Store};
 

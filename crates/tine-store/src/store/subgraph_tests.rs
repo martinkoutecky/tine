@@ -4,6 +4,7 @@
 use crate::{InventoryScope, OpenOptions, Store, WatchMode, WholeGraph};
 use std::path::Path;
 use std::sync::Arc;
+use tine_base::format::Format;
 use tine_core::doc::Document;
 
 /// Every file under `root`, graph-relative, with its bytes (hidden and
@@ -35,8 +36,8 @@ fn documents(files: Vec<(String, Vec<u8>)>) -> Vec<(String, Arc<Document>)> {
     (files.into_iter())
         .map(|(rel, bytes)| {
             let text = String::from_utf8_lossy(&bytes);
-            let document = match tine_core::model::Format::from_path(Path::new(&rel)) {
-                tine_core::model::Format::Org => tine_core::org::parse_org(&text),
+            let document = match Format::from_path(Path::new(&rel)) {
+                Format::Org => tine_core::org::parse_org(&text),
                 _ => tine_core::doc::parse(&text),
             };
             (rel, Arc::new(document))
