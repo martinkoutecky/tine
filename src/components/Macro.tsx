@@ -424,13 +424,15 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
     // results epoch gates adoption only (`scopedRevision` below), so a page
     // create, delete or rename elsewhere does not rerun an unrelated query
     // (D-20261102-PERF row 3), as for the Query workspace (GH #907).
-    const key = `${JSON.stringify([displayKey, query.query, query.view])}\0${answerDay.day()}\0${collapsed() ? "collapsed" : subscription.revision()}`;
-    return { query, context, search, displayKey, key, both };
-  }, undefined, { equals: (a, b) => a?.key === b?.key });
+    const key = `${JSON.stringify([displayKey, query.query, query.view])}\0${answerDay.day()}`;
+    return { query, context, search, displayKey, key, both, folded: collapsed() };
+  }, undefined, { equals: (a, b) => a?.key === b?.key && a?.folded === b?.folded });
+  const runRevision = (folded: boolean) => folded ? "collapsed" : subscription.revision();
   const runOwners = {};
   const [operation] = createMembershipResource(runRequest, () => runRequest()?.displayKey ?? "", async (request): Promise<QueryOperation | undefined> => {
+    const revision = runRevision(request.folded);
     if (!await subscription.ready()) return undefined;
-    const cacheKey = `${request.key}\0${subscription.publication()}`;
+    const cacheKey = `${request.key}\0${revision}\0${subscription.publication()}`;
     const owner = latestOwner(runOwners, "run", graphOwner());
     const scope = `${graphMeta()?.root ?? ""}\0${graphEpoch()}`;
     if (request.search !== null) {
@@ -555,10 +557,11 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
   const [explainOpen, setExplainOpen] = createSignal(false);
   const explainRequest = createMemo(() => {
     const request = runRequest();
-    return explainOpen() && request && request.search === null && ranEmpty() ? request : undefined;
-  }, undefined, { equals: (a, b) => a?.key === b?.key });
+    if (!explainOpen() || !request || request.search !== null || !ranEmpty()) return;
+    return { request, revision: runRevision(request.folded) };
+  }, undefined, { equals: (a, b) => a?.request === b?.request && a?.revision === b?.revision });
   const explainOwners = {};
-  const [explained] = createGraphResource(explainRequest, async (request): Promise<ExplainEmptyResult | undefined> => {
+  const [explained] = createGraphResource(explainRequest, async ({ request }): Promise<ExplainEmptyResult | undefined> => {
     const landed = await readOwned(
       latestOwner(explainOwners, "explain", graphOwner()),
       backend().queryExplainEmpty(request.query.query, request.query.view, request.context),
