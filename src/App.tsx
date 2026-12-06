@@ -61,7 +61,7 @@ import {
   visibleLayoutNode, paneRouter, openPdf, openPdfNotes, layoutPaneIds, allPaneIds, setSplitRatio,
   type LayoutNode,
 } from "./navigation";
-import type { PdfRoute, QueryRoute } from "./routeTypes";
+import { pageTarget, type PdfRoute, type QueryRoute } from "./routeTypes";
 import { PaneContext } from "./paneContext";
 import { openJournalsFromClick } from "./journalsNavigation";
 import { theme, toggleTheme, sidebarOpen, toggleSidebar, rightSidebarOpen, toggleRightSidebar, openSwitcher, sidebarWidth, openSettings, settingsOpen, welcomeOpen, closeWelcome, shortcutOverrides, wideMode, documentMode, focusMode, dimInactiveBlocks, exitFocusMode, installPaneTracker, refreshSyncConflicts, graphTransitioning, setGraphTransitioning, activeDrawer, completeActiveLeftNavigation, dismissMobileDrawer, setLeftSidebarOpen } from "./ui";
@@ -69,7 +69,7 @@ import { openShareDialog } from "./shareState";
 import { graphMeta, firstLoadDone, setFirstLoadDone, graphEpoch, setStartupOpenFailure } from "./graphSession";
 import { applyGraphChange, installAliasDraftRouteHandler, installExternalChangeUiHandler } from "./document";
 
-installAliasDraftRouteHandler((name, kind) => open({ name, pageKind: kind }));
+installAliasDraftRouteHandler((name, kind) => open(pageTarget({ name, pageKind: kind })));
 import { pushToast } from "./toasts";
 import { RootRecoveryNotice } from "./components/RootRecoveryNotice";
 import { OwnerProtectionNotice } from "./components/OwnerProtectionNotice";

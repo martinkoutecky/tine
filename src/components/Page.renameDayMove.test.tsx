@@ -1,3 +1,4 @@
+import { pageTarget } from "../routeTypes";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../backend";
@@ -84,8 +85,8 @@ it.each([
   };
   vi.spyOn(backend(), "renameOffer").mockResolvedValue(offer);
 
-  if (entry === "title") mainPaneRouter.openPageTarget({ name: DAY, pageKind: "journal", path: DAY_PATH });
-  else mainPaneRouter.openPageTarget({ name: "Start", pageKind: "page" });
+  if (entry === "title") mainPaneRouter.openPageTarget(pageTarget({ name: DAY, pageKind: "journal", path: DAY_PATH }));
+  else mainPaneRouter.openPageTarget(pageTarget({ name: "Start", pageKind: "page" }));
   const startingRoute = mainPaneRouter.route();
   const dispose = render(() => <><PageView /><ContextMenu /></>, document.body);
   try {
@@ -109,7 +110,7 @@ it.each([
     expect(byPath.mock.calls.filter(([path]) => path === RECEIVER_PATH)).toHaveLength(0);
     expect(byName.mock.calls.filter(([name]) => name === RECEIVER)).toHaveLength(1);
 
-    if (navigateAway) mainPaneRouter.openPageTarget({ name: "Elsewhere", pageKind: "page" });
+    if (navigateAway) mainPaneRouter.openPageTarget(pageTarget({ name: "Elsewhere", pageKind: "page" }));
     publish();
     if (navigateAway) {
       await vi.waitFor(() => expect(document.querySelector("h1.page-title")?.textContent).toBe("Elsewhere"));

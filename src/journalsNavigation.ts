@@ -1,11 +1,11 @@
 import { appNow, journalTitle } from "./journal";
-import { current, open, whereOf, openRouteInOtherPane, revealOpenJournalsFeed, type Where } from "./navigation";
+import { pageTarget, current, open, whereOf, openRouteInOtherPane, revealOpenJournalsFeed, type Where } from "./navigation";
 import { backend } from "./backend";
 import { admitRead, journalWorkingPage, loadRoutedPage, pageLoadRefusalMessage, toLoadablePage } from "./document";
 import { bindingOwner, latestOwner, ownedWhen, readOwned, type Owner } from "./owned";
 import { reportUiFailure } from "./uiFailure";
 import { t } from "./i18n";
-import { journalFeedDestination, selectedJournalDay, type DayDestination } from "./dayDestination";
+import { journalFeedDestination, selectedJournalDay, type DayDestination } from "./routeTypes";
 
 /** Open a selected ordinal's exact file or proposal in the initiating pane. */
 export async function openJournalDay(day: number, where: Exclude<Where, "sidebar">, router = current(), source?: string): Promise<void> {
@@ -48,7 +48,7 @@ export async function readJournalTarget(target: DayDestination, owner: Owner) {
  *  and the Journals Shift-click. Nothing is written here; a day with no file
  *  yet gets one when it is first typed in, as in the Journals feed. */
 export function openTodayInSidebar(): void {
-  open({ name: journalTitle(appNow()), pageKind: "journal" }, "sidebar");
+  open(pageTarget({ name: journalTitle(appNow()), pageKind: "journal" }), "sidebar");
 }
 
 /** A click or middle-click on Journals (left sidebar, toolbar, toolbar overflow): the one answer for all three.

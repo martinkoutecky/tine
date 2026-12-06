@@ -1,3 +1,4 @@
+import { pageTarget } from "../routeTypes";
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../backend";
@@ -35,7 +36,7 @@ async function mount(readOnly = false, format: "md" | "org" = "md", configProble
   const read = vi.spyOn(backend(), "getPage").mockResolvedValue(page);
   vi.spyOn(backend(), "getPageByPath").mockResolvedValue(page);
   loadSingle(page);
-  mainPaneRouter.openPageTarget({ name: dto.name, pageKind: "page" }, { inPlace: true });
+  mainPaneRouter.openPageTarget(pageTarget({ name: dto.name, pageKind: "page" }), { inPlace: true });
   const root = document.createElement("div"); document.body.append(root);
   const dispose = render(() => <><PageView /><Settings /><Toasts /></>, root);
   await vi.waitFor(() => expect(root.querySelector("h1.page-title")?.textContent).toContain(dto.name));

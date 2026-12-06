@@ -12,7 +12,7 @@ import {
   type PaneRouter, rewritePageTargetAcrossPanes, current as currentRouter, linkAuxClick, linkMouseDown, open,
   whereOf,
 } from "../navigation";
-import type { PageTarget } from "../routeTypes";
+import { loadedDayDestination, pageTarget as routePageTarget, type PageTarget } from "../routeTypes";
 import { PaneContext } from "../paneContext";
 import { isFavorite, toggleFavorite, openPageContextMenu, carryDays, showCarryButtons, contextMenu, renamePageInNavigation, followPagesInNavigation, adoptResolvedPageName } from "../ui";
 import { openShareDialog } from "../shareState";
@@ -29,7 +29,6 @@ import { graphOwner, latestOwner, readOwned, type Owner } from "../owned";
 import { isConflicted, loadedPageByPath, pageReadOnly, pageLoadRefusalMessage, reportPageLoadRefusal, whenPageReplaceable, type PageLoadRefusal } from "../document";
 import { ownSelectionSurface, paneSurface, bindOutlineSelection, createOutlineOwner, OutlineBlankOwner, registerOutlineBlankZone } from "../actions";
 import { carryDay, carryPrevDay, carryDaysBack } from "../carry";
-import { loadedDayDestination } from "../dayDestination";
 import { backend } from "../backend";
 import { recordFeedReason } from "../journalFeedDiagnostic";
 import { isPublishedExport } from "../publishedBackend";
@@ -86,7 +85,7 @@ installPageIdentityNavigation((from, to) => {
   // The document working set publishes the new logical name afterward.
   renamePageInNavigation(from, to);
   rewritePageTargetAcrossPanes(from, to);
-  rewritePageTargetAcrossPanes({ name: from.name, pageKind: from.pageKind }, to);
+  rewritePageTargetAcrossPanes(routePageTarget({ name: from.name, pageKind: from.pageKind }), to);
   followChangedIdentity(from, to);
 });
 
@@ -572,8 +571,8 @@ export function PageView(): JSX.Element {
             // is a journal day is the store's answer for its path). Adopt the file's
             // spelling and kind in tabs, Recent, and the route before loading it.
             if (r.path && dto?.id && routeAdoptsRead(r, dto)) {
-              const from = { name: r.name, pageKind: r.pageKind, path: r.path };
-              const to = { name: dto.name, pageKind: dto.kind, path: dto.id };
+              const from = routePageTarget({ name: r.name, pageKind: r.pageKind, path: r.path });
+              const to = routePageTarget({ name: dto.name, pageKind: dto.kind, path: dto.id });
               renamePageInNavigation(from, to);
               followChangedIdentity(from, to);
               router.rewritePageTarget(from, to);
@@ -585,8 +584,8 @@ export function PageView(): JSX.Element {
                   && loadedPage(r.name)?.id === dto.id) {
                 throw new Error("The selected physical page has an active edit or conflicting identity.");
               }
-              const from = { name: r.name, pageKind: r.pageKind, path: r.path };
-              const to = { name: dto.name, pageKind: dto.kind, path: dto.id };
+              const from = routePageTarget({ name: r.name, pageKind: r.pageKind, path: r.path });
+              const to = routePageTarget({ name: dto.name, pageKind: dto.kind, path: dto.id });
               renamePageInNavigation(from, to);
               followChangedIdentity(from, to);
               rewritePageTargetAcrossPanes(from, to);
@@ -597,9 +596,9 @@ export function PageView(): JSX.Element {
               throw new Error("The selected physical page is no longer available at that path.");
             }
             if (!r.path && dto?.id && dto.name === r.name && dto.kind !== r.pageKind) {
-              const to = { name: dto.name, pageKind: dto.kind };
+              const to = routePageTarget({ name: dto.name, pageKind: dto.kind });
               followPagesInNavigation(p => !p.path && p.name === r.name && p.pageKind === r.pageKind ? to : null);
-              rewritePageTargetAcrossPanes(r, to);
+              rewritePageTargetAcrossPanes(routePageTarget(r), to);
               return;
             }
             // Core page identity is Unicode-case-insensitive while display names
@@ -613,7 +612,7 @@ export function PageView(): JSX.Element {
               router.replaceActiveRoute({ ...r, name: dto.name });
               return;
             }
-            const page = dto ? toLoadablePage(dto, r.name) : pageForMissingTarget(r);
+            const page = dto ? toLoadablePage(dto, r.name) : pageForMissingTarget(routePageTarget(r));
             if (!page) return;
             const refusal = loadRoutedPage(page);
             if (refusal) {
@@ -625,7 +624,7 @@ export function PageView(): JSX.Element {
               throw new Error("The selected file cannot replace a page with an active edit or unsaved changes.");
             return true;
           });
-          if (result.kind === "current" ? !result.value : !pageTargetMatchesLoaded(r, loadedPage(r.name))) return;
+          if (result.kind === "current" ? !result.value : !pageTargetMatchesLoaded(routePageTarget(r), loadedPage(r.name))) return;
         }
         if (!owned()) return;
         setLoadedRoute(r);
@@ -945,7 +944,7 @@ function ZoomedView(props: { id: string }): JSX.Element {
   const pageKind = () => loadedPage(pageName())?.kind ?? "page";
   const pageTarget = () => {
     const owner = pageByName(pageName());
-    return owner ? pageTargetFromFeedPage(owner) : { name: pageName(), pageKind: pageKind() };
+    return owner ? pageTargetFromFeedPage(owner) : routePageTarget({ name: pageName(), pageKind: pageKind() });
   };
   const crumb = (id: string) => visibleBody(docNode(id).raw, formatForBlock(id))[0] || "…";
   const editSurface = () => paneSurface(pane.paneId);
@@ -1118,11 +1117,11 @@ function PageSection(props: { page: FeedPage; routed: boolean; children?: JSX.El
     renameInFlight = true;
     try {
       const outcome = await renameOrMergePage(from, next, target, () => {
-        if (stillOnRenameTab()) open({ name: next, pageKind: "page" }, "here", { router });
+        if (stillOnRenameTab()) open(routePageTarget({ name: next, pageKind: "page" }), "here", { router });
       });
       if (outcome === "cancelled") return;
       if (typeof outcome === "object" && "moved" in outcome) {
-        if (stillOnRenameTab()) open({ name: outcome.moved, pageKind: outcome.kind, path: outcome.path }, "here", { router });
+        if (stillOnRenameTab()) open(routePageTarget({ name: outcome.moved, pageKind: outcome.kind, path: outcome.path }), "here", { router });
         return;
       }
       const message = renameOutcomeMessage(outcome, from, next);

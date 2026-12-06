@@ -1,3 +1,4 @@
+import { pageTarget } from "./routeTypes";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { PageEntry, PageInventory, PageInventoryEntry, ResolvedPage } from "./types";
 
@@ -207,7 +208,7 @@ describe("page index: the one frontend name answerer", () => {
     expect(navigationName("ML")).toBe("ML");
     expect(ownerPath(resolvedTarget("ML"))).toBe("pages/ML.md");
     const { current } = await import("./navigation");
-    current().openPageTarget({ name: "ML", pageKind: "page" });
+    current().openPageTarget(pageTarget({ name: "ML", pageKind: "page" }));
     expect(current().route()).toMatchObject({ kind: "page", name: "ML", pageKind: "page" });
     const ui = await import("./ui");
     ui.openPageInSidebar("ML", "page");

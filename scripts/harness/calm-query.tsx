@@ -1,3 +1,4 @@
+import { pageTarget } from "../../src/routeTypes";
 import "../../src/styles/inter.css";
 import "../../src/styles/theme.css";
 import "../../src/styles/app.css";
@@ -29,7 +30,7 @@ setDoc({ byId: Object.fromEntries([
   ...queryIds.map(id => [id, { id, raw: '{{query (task TODO) {:title "Travel tasks"}}}', page: "Travel", parent: null, children: [], collapsed: false }]),
   ...blocks.map(block => [block.id, { ...block, page: "Travel", parent: null }]),
 ]), pages: [{ name: "Travel", kind: "page", title: "Travel", preBlock: null, roots: [...queryIds, ...blocks.map(block => block.id)], format: "md", readOnly: false, guide: false }], feed: ["Travel"], loaded: true });
-current().openPageTarget({ name: "Travel", pageKind: "page" });
+current().openPageTarget(pageTarget({ name: "Travel", pageKind: "page" }));
 const b = backend();
 b.parseQuery = async (_text, _dialect, properties = []): Promise<ParsedQuery> => ({
   query: { anchor: "block", filter: params.get("filter") === "nested" ? nested : taskFilter(["TODO"]), diagnostics: [], source: { kind: "og", original: "(task TODO)", og_options: '{:title "Travel tasks"}' } },

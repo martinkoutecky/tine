@@ -7,7 +7,7 @@ import { renderEnglish } from "../i18n";
 import { GraphSwitcher, Sidebar } from "./Sidebar";
 import { current as currentRouter, open } from "../navigation";
 import { mainPaneRouter, resetTabsToJournals, tabRoute } from "../navigation/router";
-import type { Route } from "../routeTypes";
+import { pageTarget, type Route } from "../routeTypes";
 import { appNow, journalTitle } from "../journal";
 import { runGlobalCommand } from "../keybindings";
 import { readFileSync } from "node:fs";
@@ -22,8 +22,8 @@ vi.mock("../viewportClass", async (importOriginal) => ({
 it("GH #926: the named close icon shares the graph picker row and first-level rows share a casing class", () => {
   setFavorites([{ name: "Tine", kind: "page" }]);
   setRecentPages([{ name: "Tine", kind: "page" }]);
-  mainPaneRouter.openPageTarget({ name: "Project", pageKind: "page" }, { inPlace: false });
-  open({ name: "Second project", pageKind: "page" }, "background");
+  mainPaneRouter.openPageTarget(pageTarget({ name: "Project", pageKind: "page" }), { inPlace: false });
+  open(pageTarget({ name: "Second project", pageKind: "page" }), "background");
   const close = vi.fn();
   const host = document.body.appendChild(document.createElement("div"));
   const dispose = render(() => <Sidebar onClose={close} />, host);
@@ -44,7 +44,7 @@ it("GH #926: the named close icon shares the graph picker row and first-level ro
 });
 
 it("GH #740: Shift-click the top-left Journals entry keeps the main page and opens today in the right sidebar", () => {
-  mainPaneRouter.openPageTarget({ name: "Project", pageKind: "page" }, { inPlace: true });
+  mainPaneRouter.openPageTarget(pageTarget({ name: "Project", pageKind: "page" }), { inPlace: true });
   const before = currentRouter().route();
   const completed = vi.fn();
   const root = document.body.appendChild(document.createElement("div"));
@@ -61,7 +61,7 @@ it("GH #740: Shift-click the top-left Journals entry keeps the main page and ope
     expect(currentRouter().route()).toMatchObject({ kind: "journals" });
     expect(completed).toHaveBeenCalledOnce();
 
-    mainPaneRouter.openPageTarget({ name: "Project", pageKind: "page" }, { inPlace: true });
+    mainPaneRouter.openPageTarget(pageTarget({ name: "Project", pageKind: "page" }), { inPlace: true });
     expect(runGlobalCommand("go/journals")).toBe(true);
     expect(currentRouter().route()).toMatchObject({ kind: "journals" });
   } finally { dispose(); }

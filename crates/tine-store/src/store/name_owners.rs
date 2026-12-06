@@ -19,26 +19,11 @@ impl WholeGraph {
     /// name), the declarers included even when a file claims it. Cost: as
     /// `resolve`, plus the alias lookup and the day's spellings.
     pub fn name_owners(&self, name: &str) -> NameOwners {
-        let lookup = claims::claim_lookup(&self.journal_format, name, PageKind::Page);
-        let day = lookup.day.map(JournalDate::from_ordinal);
-        let spellings = match day {
-            Some(day) => {
-                let mut keys =
-                    crate::query::journal_spelling_keys(&self.journal_format, day, &lookup.name);
-                keys.push(tine_names::page_key(name));
-                let mut seen = HashSet::new();
-                keys.retain(|key| seen.insert(key.clone()));
-                keys
-            }
-            None => vec![tine_names::page_key(name)],
-        };
-        let read = &self._snapshot.names;
-        NameOwners {
-            claimants: tine_names::claimants(read, &lookup),
-            declarers: read.alias_declarers(name, day),
-            spellings,
-            journals_dir: self.config.config.journals_dir.clone(),
-        }
+        self._snapshot
+            .names
+            .rewrite_owners(name, |day, lookup_name| {
+                crate::query::journal_spelling_keys(&self.journal_format, day, lookup_name)
+            })
     }
 
     /// Resolve a name in this captured view. The caller supplies whether the
@@ -63,7 +48,16 @@ impl WholeGraph {
     /// O(1) indexed lookup after the snapshot's one-time O(all aliases)
     /// alias-key build when no real file wins.
     pub fn resolve(&self, name: &str, is_journal: bool) -> Resolved {
-        tine_names::resolve_name(&self._snapshot.names, name, is_journal)
+        let kind = if is_journal {
+            PageKind::Journal
+        } else {
+            PageKind::Page
+        };
+        self.names()
+            .resolve(tine_names::Request::Typed { name, kind })
+            .into_named()
+            .expect("captured typed request")
+            .0
     }
 
     /// The file a new page `name` is created as ([`Self::resolve`]'s absent
@@ -84,10 +78,10 @@ impl WholeGraph {
     /// is vacant when its day has no indexed claimant. A lossy filename can
     /// instead be occupied by another day, including an unreadable file.
     pub fn vacant_journal_proposal(&self, day: Day) -> Option<PageId> {
-        if self.journal_file_id(day).is_some() {
-            return None;
-        }
-        let path = self.proposed_journal_file(day);
+        let path = self
+            .names()
+            .resolve(tine_names::Request::Day(day.0))
+            .day_proposal()?;
         let stem = std::path::Path::new(path.as_str()).file_stem()?.to_str()?;
         let parsed = self.journal_format.parse(stem).map(|d| d.ordinal_key());
         (parsed == Some(day.0)
@@ -99,5 +93,22 @@ impl WholeGraph {
     /// The display title for a journal ordinal under this publication's format.
     pub fn journal_title(&self, day: Day) -> String {
         self.journal_format.title(JournalDate::from_ordinal(day.0))
+    }
+}
+
+impl tine_names::IndexedEntries for Snapshot {
+    fn by_day(&self, day: i64) -> Option<&PageEntry> {
+        self.list.get_day(day)
+    }
+
+    fn by_file(&self, id: &PageId) -> Option<&PageEntry> {
+        let slot = *self.graph.physical_pages.positions.get(id.as_str())?;
+        self.graph.physical_pages.get(slot).map(|(entry, _)| entry)
+    }
+}
+
+impl WholeGraph {
+    pub(super) fn names(&self) -> tine_names::Inventory<'_> {
+        tine_names::Inventory::Captured(&self._snapshot.names, Some(self._snapshot.as_ref()))
     }
 }

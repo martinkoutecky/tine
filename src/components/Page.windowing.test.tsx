@@ -1,3 +1,4 @@
+import { pageTarget } from "../routeTypes";
 import { maybeEditorIn } from "../tests/editorDriver";
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
@@ -337,7 +338,7 @@ it("openPageAtBlock reveals a far-down shell through the real router", async () 
   const { host, dispose } = await mount();
   try {
     expect(host.querySelector('[data-block-id="window-1999"]')).toBeNull();
-    mainPaneRouter.openPageAtBlock({ name: "Window", pageKind: "page", block: "window-1999" });
+    mainPaneRouter.openPageAtBlock(pageTarget({ name: "Window", pageKind: "page", block: "window-1999" }));
     await vi.waitFor(() => expect(host.querySelector('[data-block-id="window-1999"].block-flash')).not.toBeNull());
   } finally { dispose(); }
 });

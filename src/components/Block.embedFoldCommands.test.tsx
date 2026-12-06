@@ -2,6 +2,7 @@
 // embeds folds each embed (the host owns the fold, as the embed row's own arrow
 // does), not the block itself. Embeds the fold commands do not stand at keep
 // their earlier answer.
+import { pageTarget } from "../routeTypes";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { For } from "solid-js";
@@ -157,7 +158,7 @@ describe("Collapse (one level) over block embeds (GH #1032)", () => {
     const { root, dispose } = mount(["h1"]);
     try {
       await tick();
-      current().openPageTarget({ name: "Fixture", pageKind: "page" });
+      current().openPageTarget(pageTarget({ name: "Fixture", pageKind: "page" }));
       runGlobalCommand("editor/collapse-children"); await tick();
       expect(blockProperty("h1", "collapsed")).toBe("true");
       expect(doc.byId.s1.raw).toBe("Source one");
@@ -213,7 +214,7 @@ describe("embeds the fold commands keep their earlier answer for (GH #1032 guard
 
   it("Expand with no target over a page of ordinary leaves changes nothing and adds no Undo step", () => {
     loadSingle(page("Fixture", [block("a", "Leaf a"), block("b", "Leaf b")]));
-    current().openPageTarget({ name: "Fixture", pageKind: "page" });
+    current().openPageTarget(pageTarget({ name: "Fixture", pageKind: "page" }));
     const before = undoTopTag();
     runGlobalCommand("editor/expand-children");
     expect(undoTopTag()).toBe(before);

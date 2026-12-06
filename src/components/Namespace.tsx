@@ -5,7 +5,7 @@ import { ReferenceDisclosure } from "./ReferenceDisclosure";
 import { sectionOverride, setSectionOverride } from "../referenceSectionState";
 import { pageIdentityKey } from "../pageIdentity";
 import { pageIcon } from "../pageIconBatch";
-import { linkAuxClick, linkMouseDown, open, whereOf } from "../navigation";
+import { pageTarget, linkAuxClick, linkMouseDown, open, whereOf } from "../navigation";
 import { allPageNames } from "../pages";
 import { allPageNameKeys, entityOpening, isNamespaceName, isNamespacePage, linkTarget, namespaceRow, namespaceTarget } from "../pageIndex";
 import { isPublishedExport } from "../publishedBackend";
@@ -25,7 +25,7 @@ import { shouldOpenTextContextMenu } from "../contextMenuPolicy";
  *  (GH #283), Alt → other pane (GH #438). `stop` keeps a row's own click
  *  handler from also firing. */
 export function nsLink(name: string, after?: () => void, stop = false, kind: PageKind = "page") {
-  const opening = () => { const target = entityOpening(name, kind); return { name: target.name, pageKind: target.kind }; };
+  const opening = () => { const target = entityOpening(name, kind); return pageTarget({ name: target.name, pageKind: target.kind }); };
   return {
     "data-ref": pageIdentityKey(name),
     onMouseDown: linkMouseDown,

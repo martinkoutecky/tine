@@ -50,7 +50,7 @@ fn move_twin_checks_use_the_published_name_answerer() {
     );
     let resolver = include_str!("../../tine-names/src/lib.rs");
     assert!(
-        resolver.contains("self.bucket(&lookup.name, lookup.kind)"),
+        resolver.contains("read.bucket(&lookup.name, lookup.kind)"),
         "I-12: the resolver reads the same typed bucket"
     );
 }

@@ -1,3 +1,4 @@
+import { pageTarget } from "../routeTypes";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../backend";
@@ -42,7 +43,7 @@ function lowerSentinel(id: string) {
 
 describe("CalendarJump transient ownership", () => {
   it.each(["day", "today", "trigger"])("GH #740: Shift-click %s opens the journal in the sidebar and leaves the route alone", async (target) => {
-    mainPaneRouter.openPageTarget({ name: "Calendar host", pageKind: "page" });
+    mainPaneRouter.openPageTarget(pageTarget({ name: "Calendar host", pageKind: "page" }));
     const before = current().route();
     const { root, dispose } = mountCalendar();
     try {
