@@ -7,7 +7,11 @@ import { initParser } from "../render/parse";
 import { pageByName, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
-import { formatJournal, setJournalTitleFormat } from "../journal";
+import { applyConfigDerivedState } from "../graph";
+import { setGraphMeta } from "../graphSession";
+import { setJournalFormats } from "../journal";
+import { mockBackend } from "../mock";
+import { setToasts } from "../toasts";
 import type { BlockDto, PageDto } from "../types";
 import { Block } from "./Block";
 
@@ -16,7 +20,10 @@ beforeAll(async () => {
 });
 
 afterEach(() => {
-  setJournalTitleFormat(null); // module-level state — restore the default format
+  setGraphMeta(null);
+  setJournalFormats(null, null);
+  setToasts([]);
+  vi.useRealTimers();
   resetStore();
   document.body.innerHTML = "";
 });
@@ -55,8 +62,19 @@ function choose(label: string) {
 }
 
 describe("/Today slash command (GH #220)", () => {
-  it("inserts the day link in the graph's configured journal title format", async () => {
-    setJournalTitleFormat("yyyy-MM-dd");
+  it.each([
+    ["yyyy-MM-dd", "[[2026-11-02]]"],
+    ["yy-MM-dd", "[[Nov 2nd, 2026]]"],
+    ["dd.MM.yy", "[[Nov 2nd, 2026]]"],
+  ])("inserts the day link using the effective format for %s", async (pattern, expected) => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 10, 2, 12));
+    const graph = mockBackend({ files: {
+      "logseq/config.edn": `{:journal/page-title-format "${pattern}"}`,
+    } });
+    const loaded = await graph.loadGraph("");
+    if (loaded.kind !== "loaded") throw new Error("Expected a loaded graph");
+    applyConfigDerivedState(loaded.meta, null);
     loadSingle(page("/today"));
     startEditing("today-host", 6);
     const { root, dispose } = mount(() => (
@@ -74,7 +92,6 @@ describe("/Today slash command (GH #220)", () => {
 
       choose("Today");
 
-      const expected = `[[${formatJournal(new Date(), "yyyy-MM-dd")}]]`;
       // trailing space comes from the space-after-ref completion default (GH #35)
       await vi.waitFor(() => expect(doc.byId["today-host"].raw.trimEnd()).toBe(expected));
     } finally {

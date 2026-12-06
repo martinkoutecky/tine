@@ -3,23 +3,31 @@ import { flushChangeKeys } from "../changeKeys";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../backend";
+import { flushPage, resetStore } from "../document";
+import { bindHost } from "../document/host/wiring";
+import { applyConfigDerivedState } from "../graph";
 import {
   clearTransientLayersForTest,
   dismissTopTransient,
   registerTransientLayer,
 } from "../transientLayers";
 import { CalendarJump } from "./CalendarJump";
-import { bumpGraphEpoch } from "../graphSession";
+import { bumpGraphEpoch, setGraphMeta } from "../graphSession";
 import { applyChangeSummary } from "../changeSummary";
 import { applySidebarSession, rightSidebar } from "../ui";
-import { mainPaneRouter } from "../navigation/router";
-import { appNow, journalTitle } from "../journal";
+import { mainPaneRouter, resetTabsToJournals } from "../navigation/router";
+import { appNow, journalTitle, setJournalFormats } from "../journal";
+import { mockBackend } from "../mock";
 import { current } from "../navigation";
+import { maybeEditorIn } from "../tests/editorDriver";
+import { setToasts } from "../toasts";
+import { PageView } from "./Page";
 
 afterEach(() => {
   applySidebarSession({ right: false, items: [] });
   clearTransientLayersForTest();
   vi.restoreAllMocks();
+  vi.useRealTimers();
   document.body.innerHTML = "";
 });
 
@@ -41,6 +49,90 @@ function lowerSentinel(id: string) {
   });
   return { unregister, dismissals: () => dismissals };
 }
+
+it("opens the selected file without a save and writes November 9 only after typing", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(2026, 10, 9, 12));
+  const third = "journals/2026_11_03.md";
+  const ninth = "journals/2026_11_09.md";
+  const graph = mockBackend({ files: {
+    "logseq/config.edn": '{:journal/page-title-format "yyyy-MM"}',
+    [third]: "- November 3 entry\n",
+    [ninth]: "- November 9 entry\n",
+  } });
+  const opened = await graph.loadGraph("");
+  if (opened.kind !== "loaded") throw new Error("Expected a loaded graph");
+  applyConfigDerivedState(opened.meta, null);
+  const api = backend();
+  const read = vi.spyOn(api, "getPage").mockImplementation(graph.getPage);
+  vi.spyOn(api, "getPageByPath").mockImplementation(graph.getPageByPath);
+  vi.spyOn(api, "journalContentDays").mockImplementation(graph.journalContentDays);
+  vi.spyOn(api, "onPageMail").mockImplementation(graph.onPageMail);
+  vi.spyOn(api, "pageWindowReloaded").mockImplementation(graph.pageWindowReloaded);
+  vi.spyOn(api, "pageOpen").mockImplementation(graph.pageOpen);
+  vi.spyOn(api, "pageClose").mockImplementation(graph.pageClose);
+  vi.spyOn(api, "pageWait").mockImplementation(graph.pageWait);
+  const submit = vi.spyOn(api, "pageSubmit").mockImplementation(graph.pageSubmit);
+  await bindHost();
+  const snapshot = () => Promise.all([graph.getPageByPath(third), graph.getPageByPath(ninth), graph.pageInventory()]);
+  const before = await snapshot();
+  resetTabsToJournals();
+  const root = document.createElement("div");
+  document.body.append(root);
+  const dispose = render(() => <><CalendarJump /><PageView /></>, root);
+  const calendar = () => root.querySelector<HTMLButtonElement>('button[title="Go to date"]')!;
+  const day = (number: string) => [...root.querySelectorAll<HTMLButtonElement>(".dp-cell")]
+    .find(button => button.textContent === number)!;
+  const readsVisible = () => vi.waitFor(async () => {
+    const route = current().route();
+    const page = await read.mock.results.at(-1)?.value;
+    expect(page?.name).toBe(route.kind === "page" ? route.name : null);
+    expect(page?.blocks[0]?.raw).toBeTruthy();
+    expect(root.textContent).toContain(page!.blocks[0].raw);
+  });
+  try {
+    calendar().click();
+    root.querySelector<HTMLButtonElement>(".dp-today")!.click();
+    await readsVisible();
+    const todayRead = await read.mock.results.at(-1)?.value;
+    expect.soft(todayRead?.id).toBe(ninth);
+    expect(await snapshot()).toEqual(before);
+    expect(submit).not.toHaveBeenCalled();
+
+    calendar().click();
+    day("3").click();
+    await vi.waitFor(() => expect(root.textContent).toContain("November 3 entry"));
+    calendar().click();
+    day("9").click();
+    await readsVisible();
+    expect.soft(root.textContent).toContain("November 9 entry");
+    expect(await snapshot()).toEqual(before);
+    expect(submit).not.toHaveBeenCalled();
+    root.querySelector<HTMLButtonElement>(".page-trailing-block-target")!.click();
+    const editor = await vi.waitFor(() => {
+      const active = maybeEditorIn(root);
+      expect(active).not.toBeNull();
+      return active!;
+    });
+    editor.input("Typed in the calendar's November 9 journal");
+    editor.element.blur();
+    const route = current().route();
+    if (route.kind !== "page") throw new Error("Expected a journal route");
+    expect(await flushPage(route.name)).toBe(true);
+    expect(submit.mock.calls.map(([, , path]) => path)).toEqual([ninth]);
+    expect(await graph.getPageByPath(third)).toEqual(before[0]);
+    expect((await graph.getPageByPath(ninth))?.blocks.map(block => block.raw)).toEqual([
+      "November 9 entry", "Typed in the calendar's November 9 journal",
+    ]);
+  } finally {
+    dispose();
+    resetTabsToJournals();
+    resetStore();
+    setGraphMeta(null);
+    setJournalFormats(null, null);
+    setToasts([]);
+  }
+});
 
 describe("CalendarJump transient ownership", () => {
   it.each(["day", "today", "trigger"])("GH #740: Shift-click %s opens the journal in the sidebar and leaves the route alone", async (target) => {

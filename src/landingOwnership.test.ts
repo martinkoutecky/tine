@@ -19,7 +19,7 @@ describe("O4 plugin owner survives a render-epoch repaint (master ownership.test
   it("a display-only epoch bump (journal title format change) keeps the owner current", async () => {
     setGraphMeta({ root: "/graph-a", journal_page_title_format: "MMM do, yyyy" } as never);
     vi.spyOn(backend(), "setJournalTitleFormat").mockResolvedValue({
-      journal_page_title_format: "yyyy-MM-dd", journal_title_format_missing_year: false, journal_config_diagnostics: [],
+      journal_page_title_format: "yyyy-MM-dd", journal_title_format_refusal: null, journal_config_diagnostics: [],
     });
     const owner = capturePluginGraphOwner()!;
     expect(isPluginGraphOwnerCurrent(owner)).toBe(true);

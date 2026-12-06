@@ -5,10 +5,13 @@ const guide = (page: string) => readFileSync(`crates/tine-guide/src/templates/${
 
 it("the Guide explains the journal title fallback and where to see it", () => {
   const journals = guide("journals-tasks-scheduling");
-  expect(journals).toContain('journal title format in `config.edn` has no year, Tine uses `MMM do, yyyy`');
+  expect(journals).toContain("needs a year that can show four digits (`y` or `yyyy`), a month, and a day of the month");
+  expect(journals).toContain("read the original day back from sample titles");
+  expect(journals).toContain("Tine shows `MMM do, yyyy` titles and a notice");
+  expect(journals).toContain("A `yyyy` field requires four digits in links, typed dates, filenames and page titles");
   expect(journals).toContain('Settings → **Journals** explains the fallback beside **Journal date format**');
   expect(journals).toContain("Use **Go to date** to reopen the dated journal.");
-  expect(journals).toContain('`[[11-02]]` opens an ordinary page');
+  expect(journals).toContain("With the default formats, `journals/26-11-02.md` opens as an undated journal.");
 });
 
 it("the Guide explains whole-subtree selection and the keyboard's first selection step (GH #941)", () => {

@@ -122,6 +122,23 @@ fn cli_reads_ignore_logseq_backups_cold_and_from_checkpoint() {
 }
 
 #[test]
+fn journal_command_requires_four_digits_for_the_default_year_field() {
+    let graph = Graph::seeded(
+        Default::default(),
+        &[("journals/0026_11_02.md", "- year 26\n")],
+    );
+    let slot = graph.slot();
+    let journal = |date| verb(&slot, "journal", json!({ "date": date }));
+    assert_eq!(
+        journal("0026-11-02").unwrap()["id"],
+        "journals/0026_11_02.md"
+    );
+    for date in ["26-11-02", "26_11_02", "Nov 2nd, 26"] {
+        assert_eq!(error_code(journal(date)).0, "bad-args", "{date}");
+    }
+}
+
+#[test]
 fn journal_reads_the_active_cross_kind_opening_file() {
     let graph = Graph::new();
     graph.store.stop_watcher_for_tests();

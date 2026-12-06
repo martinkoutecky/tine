@@ -205,7 +205,7 @@ export function mockBackend(options: MockOptions = {}): Backend {
     async setLogicalOutdenting(): Promise<void> {},
     async setPreferredFormat(): Promise<void> {},
     async setJournalTitleFormat(format) {
-      return { journal_page_title_format: format, journal_title_format_missing_year: false, journal_config_diagnostics: [] };
+      return { journal_page_title_format: format, journal_title_format_refusal: null, journal_config_diagnostics: [] };
     },
     async setDefaultJournalTemplate(): Promise<void> {},
     async setStartOfWeek(): Promise<void> {},
