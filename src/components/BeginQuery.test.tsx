@@ -266,6 +266,10 @@ it("shares decoded titles, discards and input refusals with native export", () =
 });
 
 describe("I-12 BEGIN_QUERY container", () => {
+  it("leaves consecutive markers without a payload line to ordinary rendering", () => {
+    expect(inspectBeginQuery("#+BEGIN_QUERY\r\n#+END_QUERY", "md")).toBeNull();
+  });
+
   it("reads the same container payloads as the native renderer (shared golden)", () => {
     for (const [raw, payload] of containerGolden.cases as [string, string | null][]) {
       expect(wholeBeginQueryPayload(raw), JSON.stringify(raw)).toBe(payload);

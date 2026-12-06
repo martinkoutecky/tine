@@ -1,6 +1,4 @@
 pub mod tine_core
-pub use tine_core::block_regions -> tine_outline::block_regions
-pub use tine_core::editor_text -> tine_outline::editor_text
 pub use tine_core::logbook -> tine_outline::logbook
 pub use tine_core::lsdoc -> lsdoc
 pub use tine_core::markdown_property_line -> lsdoc::markdown_property_line
@@ -1423,6 +1421,8 @@ pub fn tine_core::query::wire_parse::QueryTextDialect::clone(&self) -> tine_core
 impl core::cmp::Eq for tine_core::query::wire_parse::QueryTextDialect
 impl core::cmp::PartialEq for tine_core::query::wire_parse::QueryTextDialect
 pub fn tine_core::query::wire_parse::QueryTextDialect::eq(&self, &tine_core::query::wire_parse::QueryTextDialect) -> bool
+impl core::convert::From<tine_query::macro_extent::FormFamily> for tine_core::query::wire_parse::QueryTextDialect
+pub fn tine_core::query::wire_parse::QueryTextDialect::from(tine_query::macro_extent::FormFamily) -> Self
 impl core::fmt::Debug for tine_core::query::wire_parse::QueryTextDialect
 pub fn tine_core::query::wire_parse::QueryTextDialect::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for tine_core::query::wire_parse::QueryTextDialect
@@ -2039,9 +2039,7 @@ pub fn tine_core::refs::url_has_origin(&str) -> bool
 pub mod tine_core::render
 pub fn tine_core::render::block_refs(&str, bool) -> lsdoc::projection::Refs
 pub fn tine_core::render::builtin_macro(&str) -> &'static str
-pub fn tine_core::render::line_quote_depth(&str) -> usize
 pub fn tine_core::render::parse_block(&str, bool) -> tine_text::block::BlockText
-pub fn tine_core::render::parse_inline_bounded(&str, &str) -> core::option::Option<alloc::vec::Vec<lsdoc::projection::Inline>>
 pub fn tine_core::render::parse_projection(&str, bool) -> (tine_text::block::BlockText, lsdoc::projection::Refs)
 pub fn tine_core::render::parse_text_bounded(&str, bool) -> core::option::Option<lsdoc::projection::Projection>
 pub mod tine_core::render_facets

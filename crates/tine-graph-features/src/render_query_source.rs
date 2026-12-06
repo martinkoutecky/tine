@@ -5,7 +5,10 @@ use std::collections::HashMap;
 use tine_core::lsdoc::ast::{Block, Inline, ListItem, Span};
 use tine_core::query::wire_parse::QueryTextDialect;
 use tine_query::macro_text::MacroExtent;
-use tine_query::{is_query_macro_name, query_macro_extents, query_source_within_limit};
+use tine_query::{
+    begin_query_payload, is_query_macro_name, macro_dialect, query_macro_extents,
+    query_source_within_limit,
+};
 
 pub(super) type QuerySources = Result<Vec<MacroExtent>, &'static str>;
 
@@ -19,7 +22,7 @@ pub(crate) fn query_for_export(
 ) -> Result<(String, QueryTextDialect, Option<String>), &'static str> {
     let (blocks, queries) = super::body_blocks_with_queries(raw, org);
     let queries = queries?;
-    if !query_source_within_limit(raw) && super::whole_begin_query_payload(raw).is_some() {
+    if !query_source_within_limit(raw) && begin_query_payload(raw).is_some() {
         return Err("query block exceeds the query source limit");
     }
     if let Some(begin) = super::inspect_begin_query(raw, &blocks) {
@@ -46,11 +49,7 @@ pub(crate) fn query_for_export(
         .ok_or("block is not a query")?;
     Ok((
         query.argument.clone(),
-        if query.name.eq_ignore_ascii_case("tine-query") {
-            QueryTextDialect::MacroTql
-        } else {
-            QueryTextDialect::MacroQuery
-        },
+        macro_dialect(&query.name).into(),
         None,
     ))
 }

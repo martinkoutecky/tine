@@ -23,7 +23,7 @@ use std::sync::Arc;
 
 use tine_base::format::Format;
 use tine_config::FileNameFormat;
-use tine_query::FormFamily;
+use tine_query::{macro_dialect, FormFamily};
 
 mod observe;
 pub(crate) use observe::observe_with_readings;
@@ -246,7 +246,7 @@ impl<'a> Rename<'a> {
         }
         #[cfg(test)]
         MACRO_READINGS.with(|n| n.set(n.get() + 1));
-        let family = FormFamily::for_macro_name(&q.name);
+        let family = macro_dialect(&q.name);
         let mut argument = q.argument.clone();
         for (at, native, name) in q.tokens.iter().rev() {
             let n = self.mapped_name(name);
@@ -371,7 +371,7 @@ fn spell(rename: &Rename, site: &Site, name: &str) -> Option<String> {
 /// ([`Rename::macro_legal`], one reading per macro).
 fn query_spelling(rename: &Rename, site: &Site, name: &str) -> Option<String> {
     let (q, _) = site.within.as_ref()?;
-    let family = FormFamily::for_macro_name(&q.name);
+    let family = macro_dialect(&q.name);
     rename
         .macro_legal(q)
         .then(|| query_token(family, &site.native, name))

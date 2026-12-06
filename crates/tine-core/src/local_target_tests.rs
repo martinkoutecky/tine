@@ -53,7 +53,7 @@ fn target_as(row: &Value, origin: Origin) -> LocalTarget {
     }
     let source = row["source"].as_str().unwrap();
     let nodes =
-        crate::render::parse_inline_bounded(source, row["format"].as_str().unwrap()).unwrap();
+        tine_text::bound::parse_inline_bounded(source, row["format"].as_str().unwrap()).unwrap();
     let nodes = serde_json::to_value(&nodes).unwrap();
     if origin == Origin::ImgMacro {
         let macro_node = find(&nodes, "macro").unwrap();
@@ -311,7 +311,7 @@ fn destinations_of(row: &Value) -> Vec<String> {
     }
     let source = row["source"].as_str().unwrap();
     let nodes =
-        crate::render::parse_inline_bounded(source, row["format"].as_str().unwrap()).unwrap();
+        tine_text::bound::parse_inline_bounded(source, row["format"].as_str().unwrap()).unwrap();
     let nodes = serde_json::to_value(&nodes).unwrap();
     if row["origin"] == "img-macro" {
         let first = find(&nodes, "macro").unwrap()["args"][0]
@@ -599,7 +599,7 @@ fn table_cost() {
         .iter()
         .filter(|row| row.get("dest").is_none() && row["origin"] != "img-macro")
         .filter_map(|row| {
-            let nodes = crate::render::parse_inline_bounded(
+            let nodes = tine_text::bound::parse_inline_bounded(
                 row["source"].as_str()?,
                 row["format"].as_str()?,
             )?;
@@ -679,7 +679,7 @@ fn owner_holds_no_decoder_or_whitespace_set() {
 }
 
 fn parsed(source: &str, format: &str) -> Url {
-    let nodes = crate::render::parse_inline_bounded(source, format).unwrap();
+    let nodes = tine_text::bound::parse_inline_bounded(source, format).unwrap();
     let nodes = serde_json::to_value(&nodes).unwrap();
     let link = find(&nodes, "link").unwrap();
     serde_json::from_value(link["url"].clone()).unwrap()

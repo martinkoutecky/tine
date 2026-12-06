@@ -4,6 +4,7 @@
 // and normalization remain distinct transforms, not generic Boolean folds.
 
 import type { PageKind, RefGroup } from "../types";
+import { formFamilyForMacroName } from "../text";
 /** The validated, non-presentation half of a workspace display. */
 export type QueryDisplayDraft = Omit<ViewSettings, "view">;
 export type FriendlyPageMatchScope = "names" | "content" | "both";
@@ -318,12 +319,12 @@ export type QueryPrintDialect = "og" | "tql" | "tql_macro" | "advanced_macro";
 *  or advanced text, `{{tine-query …}}` carries TQL. The ONE mapping, so a
 *  caller cannot pick a dialect that contradicts the name it is about to write. */
 export function macroTextDialect(macroName: string): QueryTextDialect {
-  return macroName.toLowerCase() === "tine-query" ? "macro_tql" : "macro_query";
+  return formFamilyForMacroName(macroName) === "tql" ? "macro_tql" : "macro_query";
 }
 
 /** The print dialect that re-emits a macro of this name. */
 export function macroPrintDialect(macroName: string): QueryPrintDialect {
-  return macroName.toLowerCase() === "tine-query" ? "tql_macro" : "og";
+  return formFamilyForMacroName(macroName) === "tql" ? "tql_macro" : "og";
 }
 
 /** The print dialect that re-emits the query the way it was AUTHORED. */

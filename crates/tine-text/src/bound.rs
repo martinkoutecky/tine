@@ -3,7 +3,7 @@
 //! lsdoc sees it, and a returned tree deeper than the block bound is drained
 //! iteratively. The page outline parse, the unframed doors (a property value,
 //! a whole file, inline text) and the tree bounds the block read
-//! ([`crate::block`]) applies. With `block.rs`, the only production callers of
+//! ([`crate::BlockText`]) applies. With `block.rs`, the only production callers of
 //! `lsdoc::parse*` (`tine-core/tests/lsdoc_parse_boundary.rs` fails on any
 //! other outside `tests/`), so every bound agrees.
 
@@ -14,7 +14,7 @@ const MAX_PARSED_TREE_DEPTH: usize = 1024;
 /// OG `frontend/format/block.cljs::parse-title-and-body` re-bullets after
 /// `clojure.string/triml` → Closure `trimLeft` (`/^[\s\xa0]+/`). Match that
 /// ECMAScript whitespace set: BOM is removed, NEL is content. The block read
-/// trims with it ([`crate::block::Positions::content_start`] is where its
+/// trims with it ([`crate::Positions::content_start`] is where its
 /// result starts); TS uses `String.trimStart()`.
 pub fn trim_block_start(raw: &str) -> &str {
     raw.trim_start_matches(|c| {
@@ -37,7 +37,7 @@ pub(crate) fn admit_block_source(raw: &str) {
 
 // lsdoc's parser uses heap frames, but its returned AST has recursive drop.
 // Check the *actual* AST before any of Tine's recursive consumers see it.
-fn parsed_tree_within_limit(blocks: &[Block], limit: usize) -> bool {
+fn parsed_tree_within_limit<const LIMIT: usize>(blocks: &[Block]) -> bool {
     enum Node<'a> {
         Block(&'a Block, usize),
         Item(&'a ListItem, usize),
@@ -47,7 +47,7 @@ fn parsed_tree_within_limit(blocks: &[Block], limit: usize) -> bool {
     while let Some(node) = todo.pop() {
         match node {
             Node::Block(block, depth) => {
-                if depth > limit {
+                if depth > LIMIT {
                     return false;
                 }
                 match block {
@@ -67,7 +67,7 @@ fn parsed_tree_within_limit(blocks: &[Block], limit: usize) -> bool {
                 }
             }
             Node::Item(item, depth) => {
-                if depth > limit {
+                if depth > LIMIT {
                     return false;
                 }
                 todo.extend(item.items.iter().map(|child| Node::Item(child, depth + 1)));
@@ -79,7 +79,7 @@ fn parsed_tree_within_limit(blocks: &[Block], limit: usize) -> bool {
                 todo.extend(item.name.iter().map(|child| Node::Inline(child, depth + 1)));
             }
             Node::Inline(item, depth) => {
-                if depth > limit {
+                if depth > LIMIT {
                     return false;
                 }
                 let children = match item {
@@ -156,7 +156,7 @@ fn drop_parsed_tree(blocks: Vec<Block>) {
 /// `blocks` when no node is deeper than the tree bound; otherwise `None`,
 /// the tree drained iteratively.
 fn within_bound(blocks: Vec<Block>) -> Option<Vec<Block>> {
-    if parsed_tree_within_limit(&blocks, MAX_PARSED_TREE_DEPTH) {
+    if parsed_tree_within_limit::<MAX_PARSED_TREE_DEPTH>(&blocks) {
         Some(blocks)
     } else {
         drop_parsed_tree(blocks);
@@ -169,9 +169,9 @@ pub(crate) fn bounded_blocks(blocks: Vec<Block>) -> Vec<Block> {
 }
 
 /// Parse free text that is NOT a block's stored text (a property value, a
-/// whole file): no head, offsets are the text's own. A quote staircase deeper
-/// than [`SOURCE_QUOTE_DEPTH_MAX`] is refused before lsdoc recurses, and a
-/// tree deeper than the block bound is drained iteratively; either way
+/// whole file): no head, offsets are the text's own. A quote staircase past
+/// the source ceiling is refused before lsdoc recurses, and a tree past the
+/// block bound is drained iteratively; either way
 /// `None`, and the caller degrades (no refs from that value, an empty
 /// document) instead of aborting (I-22). Text lsdoc does not yet own (an
 /// ownership gap in v2, e.g. `"- s::\r"`) is likewise `None` through the
@@ -211,7 +211,7 @@ fn bounded_inlines(inline: Vec<Inline>) -> Option<Vec<Inline>> {
 
 /// Source-side ceiling on a line's quote staircase for free-text doors; the
 /// same 128-level ceiling the page admission applies (`PARSE_INPUT_MAX_DEPTH`).
-pub const SOURCE_QUOTE_DEPTH_MAX: usize = 128;
+pub(crate) const SOURCE_QUOTE_DEPTH_MAX: usize = 128;
 
 /// `>` markers that open a quote staircase on one line: after leading spaces
 /// and any list markers, each `>` optionally followed by spaces. lsdoc parses
@@ -252,14 +252,14 @@ pub fn line_quote_depth(line: &str) -> usize {
 }
 
 /// Whether no line of `text` opens a quote staircase deeper than `limit`.
-pub fn quote_depth_within(text: &str, limit: usize) -> bool {
+pub(crate) fn quote_depth_within(text: &str, limit: usize) -> bool {
     text.split(['\n', '\r'])
         .all(|line| line_quote_depth(line) <= limit)
 }
 
 /// A whole page's lsdoc outline headers ([`lsdoc::parse_outline`]) under the
-/// free-text bound: `None` when the page's quote staircase is deeper than
-/// [`SOURCE_QUOTE_DEPTH_MAX`] (refused before lsdoc recurses) or lsdoc does not
+/// free-text bound: `None` when the page's quote staircase exceeds the
+/// source ceiling (refused before lsdoc recurses) or lsdoc does not
 /// take ownership of the text. lsdoc drops its own parse tree stack-safely.
 pub fn parse_outline_bounded(text: &str, org: bool) -> Option<Vec<lsdoc::OutlineHeader>> {
     if !quote_depth_within(text, SOURCE_QUOTE_DEPTH_MAX) {
@@ -345,7 +345,7 @@ mod tests {
             (format!("{}x\n", ">".repeat(1_200)), "org"),
         ] {
             let blocks = lsdoc::parse(&source, format);
-            let deep = !parsed_tree_within_limit(&blocks, 512);
+            let deep = !parsed_tree_within_limit::<512>(&blocks);
             drop_parsed_tree(blocks);
             assert!(deep, "{format} construct should build a deep lsdoc tree");
         }

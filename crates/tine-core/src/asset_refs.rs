@@ -321,7 +321,7 @@ fn collect(
     // Preambles carry no format argument. Both parsers may conservatively add
     // accepted targets; neither removes a target recognized by the other.
     for format in ["md", "org"] {
-        if let Some(nodes) = crate::render::parse_inline_bounded(text, format) {
+        if let Some(nodes) = tine_text::bound::parse_inline_bounded(text, format) {
             if let Some(into) = collected.as_deref_mut() {
                 links(&nodes, into);
             }
@@ -609,7 +609,7 @@ fn widen_text(text: &str, property: bool, into: &mut HashSet<String>) {
     if property {
         for org in [false, true] {
             count!(PROPERTY_PARSES, 1);
-            let regions = crate::block_regions::parse_document(text, org);
+            let regions = tine_outline::block_regions::parse_document(text, org);
             for p in &regions.properties {
                 if p.key.eq_ignore_ascii_case("file-path") {
                     widen_one(p.value.trim(), true, true, into);

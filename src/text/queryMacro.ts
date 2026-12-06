@@ -1,9 +1,18 @@
 // Synchronous frontend client of the shared native query macro extent reader (I-12).
 
 import { query_macro_extents_json, is_query_macro_name, query_macro_is_tql } from "../render/wasm/lsdoc_wasm.js";
-import { QUERY_MACRO_NAMES } from "./queryMacroName";
+import { QUERY_MACRO_NAMES } from "../render/wasm/lsdoc_wasm_bytes";
 
 export { QUERY_MACRO_NAMES };
+
+/** The macro name to save, given whether the OG printer can express the query. */
+export function macroNameForDialect(ogExpressible: boolean): string {
+  return ogExpressible ? QUERY_MACRO_NAMES[0] : QUERY_MACRO_NAMES[1];
+}
+
+/** The empty legacy macro and caret offset for the builder and slash menu. */
+export const QUERY_MACRO_SCAFFOLD = `{{${QUERY_MACRO_NAMES[0]} }}`;
+export const QUERY_MACRO_SCAFFOLD_CARET = QUERY_MACRO_SCAFFOLD.length - 2;
 
 /** Which grammar's literals protect a delimiter while scanning FORM text. */
 export type FormFamily = "edn" | "tql";

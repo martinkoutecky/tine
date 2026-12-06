@@ -5,7 +5,8 @@
 //!   shape (`{{query}}` OG DSL, `{{tine-query}}` TQL, advanced datalog) and
 //!   the execution-time binding [`resolve_for_execution`];
 //! - [`print`] — IR → text for either dialect; [`macro_text`] — macro
-//!   argument scanning; [`query_edn`] — the advanced-query EDN reader;
+//!   argument scanning; [`macro_dialect`] and [`begin_query_payload`] — authored
+//!   query entry points; [`query_edn`] — the advanced-query EDN reader;
 //! - [`view`], [`sort`], [`text`] — pure view, ordering and LIKE helpers;
 //! - the source limits every evaluator admits a query under.
 //!
@@ -20,6 +21,7 @@ mod advanced_patterns;
 pub mod advanced_sort;
 #[cfg(test)]
 mod advanced_sort_tests;
+mod begin_query;
 #[cfg(test)]
 mod columns_resolution_tests;
 #[allow(missing_docs)]
@@ -28,11 +30,13 @@ mod date_token;
 mod grouping_resolution_tests;
 #[allow(missing_docs)]
 pub mod ir;
+pub use begin_query::{begin_query_payload, BEGIN_QUERY_OPENER};
 mod macro_extent;
 pub use macro_extent::{is_query_macro_name, query_macro_extents, FormFamily};
 #[cfg(test)]
 mod macro_extents_tests;
 mod macro_names;
+pub use macro_names::{macro_dialect, QUERY_MACRO_NAMES};
 #[allow(missing_docs)]
 pub mod macro_text;
 #[allow(missing_docs)]

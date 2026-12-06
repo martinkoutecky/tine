@@ -2,6 +2,7 @@
 //! rename evidence. Only the ordinary projection enters the block's memo.
 
 use super::*;
+use tine_outline::block_regions;
 
 impl DocBlock {
     /// Build the ordinary projection and, only for this caller, native slots.
@@ -48,7 +49,7 @@ impl DocBlock {
             let (text, refs) = crate::render::parse_projection(&self.raw, self.is_org);
             let tags = tags_from_blocks(text.tree());
             let (regions, planning) =
-                crate::block_regions::from_blocks_with_planning(&self.raw, self.is_org, &text);
+                block_regions::from_blocks_with_planning(&self.raw, self.is_org, &text);
             let mut scheduled = None;
             let mut deadline = None;
             for token in planning
@@ -67,9 +68,9 @@ impl DocBlock {
             let mut properties = tine_outline::block_text::declared_properties(&text)
                 .map(|(key, value)| (key.to_owned(), value.to_owned()))
                 .collect();
-            crate::block_regions::extend_author_facet(&mut properties, &regions);
+            block_regions::extend_author_facet(&mut properties, &regions);
             let visible = regions
-                .apply(&self.raw, self.is_org, crate::block_regions::Edit::Visible)
+                .apply(&self.raw, self.is_org, block_regions::Edit::Visible)
                 .expect("parsed regions");
             let regions = shared_regions(regions);
             let visible_lower = crate::search_query::canonical_fold(&visible);

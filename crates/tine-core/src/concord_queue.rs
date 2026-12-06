@@ -125,7 +125,7 @@ pub fn scan_vcs_conflict_markers(
     content: &str,
     format: Format,
 ) -> Vec<(usize, ConflictMarkerKind)> {
-    let regions = crate::block_regions::parse_document(content, format == Format::Org);
+    let regions = tine_outline::block_regions::parse_document(content, format == Format::Org);
     let mut literals = regions.literals.iter().peekable();
     let mut out = Vec::new();
     let mut offset = 0;
