@@ -8,9 +8,10 @@ use git2::{Index, IndexEntry, Oid, Repository, Signature};
 use std::path::Path;
 
 use super::Graph;
-use crate::owner::git_autocommit::{commit_now, Outcome, UNTRACK_MESSAGE};
 use crate::owner::git_pull::{pull, test_hook, Held, PullOutcome, Step};
+use crate::owner::GIT;
 use tine_names::PageId;
+use tine_owner::git_autocommit::{commit_now, Outcome, UNTRACK_MESSAGE};
 use tine_store::ApplyRefusal;
 
 const A_AT_H: &str = "- one\n  id:: 6512bd43-d9ca-4e3b-9f7a-1a2b3c4d5e6f\n\t- under one\n- two\n";
@@ -444,7 +445,7 @@ fn q_git_outside_edit_to_a_pulled_file_during_the_apply_is_kept() {
     std::fs::write(graph.root.join("assets/n.txt"), "note at H\n").unwrap();
     graph.store.refresh(tine_store::Depth::Bytes).unwrap();
     assert!(matches!(
-        commit_now(&graph.root, "Tine: autosave").unwrap(),
+        commit_now(&graph.root, "Tine: autosave", &GIT).unwrap(),
         Outcome::Committed(_)
     ));
     let slot = graph.slot();
@@ -525,7 +526,7 @@ fn q_git_crash_between_index_and_ref_resumes() {
     // P3: the cadence (and every other) autocommit skips the half-applied
     // tree instead of committing it on `H`.
     assert_eq!(
-        commit_now(&graph.root, "Tine: autosave").unwrap(),
+        commit_now(&graph.root, "Tine: autosave", &GIT).unwrap(),
         Outcome::PullPending
     );
     assert_eq!(landed(&pull(&slot)), 0);
@@ -580,7 +581,7 @@ fn q_git_every_crash_point_keeps_head_and_index_consistent() {
         let _ = std::fs::remove_file(repo.path().join("index.lock"));
         test_hook::restart(&graph.root);
         assert_eq!(
-            commit_now(&graph.root, "Tine: autosave").unwrap(),
+            commit_now(&graph.root, "Tine: autosave", &GIT).unwrap(),
             Outcome::PullPending,
             "{step:?}"
         );
@@ -616,7 +617,7 @@ fn q_git_resume_test_that_cannot_scan_defers_the_autocommit() {
     test_hook::restart(&graph.root);
     test_hook::fail_status();
     assert_eq!(
-        commit_now(&graph.root, "Tine: autosave").unwrap(),
+        commit_now(&graph.root, "Tine: autosave", &GIT).unwrap(),
         Outcome::PullPending
     );
     assert_eq!(head(&repo), h, "the half-applied tree was committed");
@@ -645,7 +646,7 @@ fn q_git_resume_test_that_cannot_hash_a_file_defers_the_autocommit() {
     test_hook::restart(&graph.root);
     test_hook::fail_hash();
     assert_eq!(
-        commit_now(&graph.root, "Tine: autosave").unwrap(),
+        commit_now(&graph.root, "Tine: autosave", &GIT).unwrap(),
         Outcome::PullPending
     );
     assert_eq!(head(&repo), h, "the half-applied tree was committed");
@@ -697,7 +698,7 @@ fn q_git_edit_back_to_h_within_the_process_is_kept() {
     assert_eq!(disk(&graph, "pages/a.md").unwrap(), A_AT_H.as_bytes());
     // The restored text is the user's change on top of `U`.
     assert!(matches!(
-        commit_now(&graph.root, "Tine: autosave").unwrap(),
+        commit_now(&graph.root, "Tine: autosave", &GIT).unwrap(),
         Outcome::Committed(_)
     ));
 }
@@ -892,14 +893,14 @@ fn q_git_pull_skips_tine_own_paths_without_refusing() {
     nothing_staged(u2, "change and delete");
     assert_eq!(disk(&graph, added), None);
     assert_eq!(
-        commit_now(&graph.root, "Tine: autosave").unwrap(),
+        commit_now(&graph.root, "Tine: autosave", &GIT).unwrap(),
         Outcome::Clean
     );
     assert_eq!(head(&repo), u2);
     nothing_staged(u2, "no-op autocommit");
     // The next real change untracks them first, in a commit of its own.
     std::fs::write(graph.root.join("pages/b.md"), b"- mine\n").unwrap();
-    let Outcome::Committed(real) = commit_now(&graph.root, "Tine: autosave").unwrap() else {
+    let Outcome::Committed(real) = commit_now(&graph.root, "Tine: autosave", &GIT).unwrap() else {
         panic!("the edit is committed");
     };
     let real = repo.find_commit(real).unwrap();
@@ -940,7 +941,7 @@ fn q_git_own_entries_resume_across_index_and_ref() {
     test_hook::restart(&graph.root);
     remove_lock(&repo);
     assert_eq!(
-        commit_now(&graph.root, "Tine: autosave").unwrap(),
+        commit_now(&graph.root, "Tine: autosave", &GIT).unwrap(),
         Outcome::PullPending
     );
     assert_eq!(landed(&pull(&slot)), 0);
@@ -1069,7 +1070,7 @@ fn q_git_pending_target_survives_refetch() {
             vec![Edit::Write("pages/a.md", b"- second\n")]
         };
         let u2 = upstream_on(&repo, &parent, &edits);
-        let auto = commit_now(&graph.root, "Tine: autosave").unwrap();
+        let auto = commit_now(&graph.root, "Tine: autosave", &GIT).unwrap();
         assert!(
             matches!(auto, Outcome::PullPending | Outcome::Clean),
             "{auto:?}"
@@ -1105,7 +1106,7 @@ fn q_git_force_push_preserves_the_pending_target() {
     assert!(matches!(pull(&slot), PullOutcome::Incomplete(_)));
     upstream(&repo, &[Edit::Write("pages/a.md", b"- force pushed\n")]);
     assert_eq!(
-        commit_now(&graph.root, "Tine: autosave").unwrap(),
+        commit_now(&graph.root, "Tine: autosave", &GIT).unwrap(),
         Outcome::PullPending
     );
     let outcome = pull(&slot);
@@ -1311,9 +1312,9 @@ fn q_git_pull_inside_a_bigger_work_tree_refuses() {
 /// change, so the autocommit is not deferred.
 #[test]
 fn q_git_resume_test_leaves_out_exactly_tines_temp_names() {
-    use crate::owner::git_autocommit::open_checked;
     use crate::owner::git_pull::defers_autocommit;
     use tine_files::atomic_file::{tine_temp_names, TEMP_LOOK_ALIKES};
+    use tine_owner::git_autocommit::open_checked;
     test_hook::clear();
     let graph = Graph::new();
     let repo = repo(&graph);
@@ -1329,7 +1330,7 @@ fn q_git_resume_test_leaves_out_exactly_tines_temp_names() {
     assert!(matches!(pull(&slot), PullOutcome::Incomplete(_)));
     let _ = std::fs::remove_file(repo.path().join("index.lock"));
     test_hook::restart(&graph.root);
-    let deferred = || defers_autocommit(&open_checked(&graph.root).unwrap());
+    let deferred = || defers_autocommit(&open_checked(&graph.root, &GIT).unwrap());
     assert!(deferred(), "the half-applied pull alone defers");
 
     let tine: Vec<_> = tine_temp_names("a.md")
@@ -1415,7 +1416,7 @@ fn an_interrupted_pull_that_deleted_a_tracked_tine_temp_resumes() {
         let _ = std::fs::remove_file(repo.path().join("index.lock"));
         test_hook::restart(&graph.root);
         assert_eq!(
-            commit_now(&graph.root, "Tine: autosave").unwrap(),
+            commit_now(&graph.root, "Tine: autosave", &GIT).unwrap(),
             Outcome::PullPending,
             "{step:?}: the pull's own deletion was taken for a local change"
         );
@@ -1444,7 +1445,7 @@ fn the_resume_test_counts_a_pulled_temp_deletion_as_progress() {
             upstream(&repo, &[Edit::Remove(TEMP)]);
         }
         std::fs::remove_file(graph.root.join(TEMP)).unwrap();
-        let outcome = commit_now(&graph.root, "Tine: autosave").unwrap();
+        let outcome = commit_now(&graph.root, "Tine: autosave", &GIT).unwrap();
         if pending {
             assert_eq!(outcome, Outcome::PullPending);
             assert_eq!(head(&repo), h);

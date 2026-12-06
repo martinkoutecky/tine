@@ -238,6 +238,11 @@ mod journal_guide_tests {
         assert!(journals.contains("your edits of the day are saved into that file"));
         assert!(journals.contains("the one in `journals/` is shown"));
         assert!(journals.contains("A day without a file gets its new file in `journals/`."));
+        assert!(journals.contains("it can lose its date and leave the feed"));
+        assert!(journals.contains("opens as an undated journal under its filename stem"));
+        assert!(journals.contains("Elsewhere it opens as an ordinary page"));
+        assert!(journals.contains("open and edit the original file by its path"));
+        assert!(journals.contains("Editing the padded date creates a separate journal file"));
     }
 
     #[test]

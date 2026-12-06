@@ -4,7 +4,7 @@ thread_local! {
     static HOOK: std::cell::RefCell<Option<Hook>> = const { std::cell::RefCell::new(None) };
 }
 
-pub(super) fn install(boundary: &'static str, action: impl FnOnce() + 'static) {
+pub(crate) fn install(boundary: &'static str, action: impl FnOnce() + 'static) {
     HOOK.with(|hook| *hook.borrow_mut() = Some((boundary, Box::new(action))));
 }
 

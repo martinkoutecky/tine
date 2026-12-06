@@ -22,42 +22,9 @@ let lastInput = -Infinity;
 /** The document dirty funnel calls this on each accepted edit, before the
  * host debounce. Publication arrival is deliberately not the typing clock. */
 export function noteQueryInput(): void { lastInput = Date.now(); setInputRevision(n => n + 1); }
-/** HK3 (D-20261024): milliseconds until the graph counts as quiet, i.e.
- * QUERY_QUIET_MS after the latest accepted input; 0 once it is. The one idle
- * rule for graph-wide reruns: mounted queries and All pages counts. */
+/** Milliseconds until the graph counts as quiet for a mounted query rerun. */
 function quietDelay(): number { return Math.max(0, QUERY_QUIET_MS - (Date.now() - lastInput)); }
 
-/** Schedule a graph-wide read on the HK3 idle rule ([`quietDelay`] plus
- * settled results), the gate mounted queries use. The returned `request`
- * marks a read due; `run` is called once per burst of requests, once the
- * graph is quiet, rechecked when the timer fires. The first request runs at
- * once: a newly shown answer keeps its initial-read timing, as a newly
- * mounted query does. Create under a reactive owner (the timer is disposed
- * with it). */
-export function createQuietRun(run: () => void): () => void {
-  const [requested, setRequested] = createSignal(0);
-  const [retry, setRetry] = createSignal(0);
-  const [served, setServed] = createSignal(0);
-  let first = true;
-  createEffect(() => {
-    const want = requested();
-    if (want === served()) return;
-    retry();
-    const fire = () => { setServed(want); untrack(run); };
-    if (first) { first = false; fire(); return; }
-    inputRevision();
-    const settled = resultsSettled();
-    // A held gate is not a reactive source: look again after one quiet span.
-    const delay = settled ? quietDelay() : QUERY_QUIET_MS;
-    if (delay === 0) { fire(); return; }
-    const timer = setTimeout(() => {
-      if (resultsSettled() && quietDelay() === 0) fire();
-      else setRetry(n => n + 1);
-    }, delay);
-    onCleanup(() => clearTimeout(timer));
-  });
-  return () => setRequested(n => n + 1);
-}
 // One app-lifetime observer per registered document, including composition
 // input that has not reached the document dirty funnel yet. Workspace-window
 // disposal removes its listeners; programmatic edits still use that funnel.

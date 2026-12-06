@@ -1,9 +1,14 @@
 //! Autocommit against real repositories (ADR 0078 slice 1, review
 //! `tine-agents/subagent-tasks/notes/review-adr-0078-git.md`).
 
+use super::test_git::GIT;
 use super::*;
-use git2::{Repository, Signature};
+use git2::Repository;
 use std::fs;
+
+#[path = "git_autocommit_tests/fixture.rs"]
+mod fixtures;
+use fixtures::*;
 
 #[test]
 fn continuous_saves_commit_within_61_minutes() {
@@ -20,7 +25,7 @@ fn continuous_saves_commit_within_61_minutes() {
         }
         if cadence.due(now, last_commit, minutes(10)) {
             assert!(matches!(
-                commit_now(&f.work, MESSAGE),
+                commit_now(&f.work, MESSAGE, &GIT),
                 Ok(Outcome::Committed(_))
             ));
             cadence.succeeded(true);
@@ -51,13 +56,13 @@ fn a_deadline_commit_still_refuses_a_held_git_lock_and_retries_after_another_sav
     let before = head(&f.repo).id();
     let lock = f.repo.path().join("index.lock");
     fs::write(&lock, "another git command").unwrap();
-    assert_eq!(commit_now(&f.work, MESSAGE), Err(Unusable::Busy));
+    assert_eq!(commit_now(&f.work, MESSAGE, &GIT), Err(Unusable::Busy));
     assert_eq!(head(&f.repo).id(), before);
     fs::remove_file(lock).unwrap();
     cadence.changed(deadline + TICK);
     assert!(cadence.due(deadline + TICK, None, minutes(10)));
     assert!(matches!(
-        commit_now(&f.work, MESSAGE),
+        commit_now(&f.work, MESSAGE, &GIT),
         Ok(Outcome::Committed(_))
     ));
     cadence.succeeded(true);
@@ -73,7 +78,7 @@ fn a_deadline_commit_still_refuses_a_held_git_lock_and_retries_after_another_sav
 #[cfg(unix)]
 fn check_repack_metadata_boundary(boundary: &'static str) {
     let f = fixture(&[("pages/a.md", "- old\n")]);
-    let checked = open_checked(&f.work).unwrap();
+    let checked = open_checked(&f.work, &GIT).unwrap();
     if boundary == "pack-write" {
         // Keep the ODB readable: packbuilder reads it lazily at write.
         // Redirect only the output directory after insertion completes.
@@ -251,7 +256,7 @@ fn sb1_autocommit_refuses_root_replacement_before_index_lock() {
         fs::create_dir(&root).unwrap();
         Repository::init(&root).unwrap();
     });
-    let error = commit_now(&f.work, "autosave").unwrap_err();
+    let error = commit_now(&f.work, "autosave", &GIT).unwrap_err();
     assert!(error.message().contains("GraphRootMoved"), "{error:?}");
     assert!(!f.work.join(".git/index.lock").exists());
     assert!(!f.work.join(".git/index").exists());
@@ -275,7 +280,7 @@ fn autocommit_index_is_durable_before_the_branch_moves() {
         record.set(Some(lock_test_hook::durable_entry(&gitdir, "pages/a.md")));
     });
     assert!(matches!(
-        commit_now(&f.work, "autosave"),
+        commit_now(&f.work, "autosave", &GIT),
         Ok(Outcome::Committed(_))
     ));
     let (staged, synced) = seen.take().expect("the branch moved");
@@ -308,7 +313,7 @@ fn sb1_index_lock_refuses_a_redirected_index() {
     fs::remove_file(f.repo.path().join("index")).unwrap();
     std::os::unix::fs::symlink(&foreign, f.repo.path().join("index")).unwrap();
     fs::write(f.work.join("pages/a.md"), "- pending\n").unwrap();
-    assert!(commit_now(&f.work, "autosave").is_err());
+    assert!(commit_now(&f.work, "autosave", &GIT).is_err());
     assert!(fs::symlink_metadata(f.repo.path().join("index"))
         .unwrap()
         .file_type()
@@ -323,7 +328,7 @@ fn sb1_index_lock_refuses_a_redirected_index() {
 )]
 fn sb1_index_cleanup_preserves_files_after_metadata_root_replacement() {
     let f = fixture(&[("pages/a.md", "- old\n")]);
-    let checked = open_checked(&f.work).unwrap();
+    let checked = open_checked(&f.work, &GIT).unwrap();
     let lock = IndexLock::acquire(&f.repo, checked.guard).unwrap();
     let gitdir = f.work.join(".git");
     drop(checked.repo);
@@ -367,7 +372,7 @@ fn sb1_repack_refuses_redirected_pack_directory() {
     let pack = f.repo.path().join("objects/pack");
     fs::rename(&pack, f._dir.path().join("old-pack")).unwrap();
     directory_alias(&outside, &pack);
-    assert!(repack(&f.repo).is_err());
+    assert!(repack(&f.repo, &GIT).is_err());
     assert_eq!(fs::read_dir(outside).unwrap().count(), 0);
 }
 
@@ -384,7 +389,7 @@ fn sb1_libgit_refuses_redirected_object_fanout() {
         .unwrap();
     directory_alias(&outside, &slot);
     fs::write(f.work.join("pages/a.md"), "- pending\n").unwrap();
-    assert!(commit_now(&f.work, "autosave").is_err());
+    assert!(commit_now(&f.work, "autosave", &GIT).is_err());
     assert_eq!(fs::read_dir(outside).unwrap().count(), 0);
 }
 
@@ -399,16 +404,10 @@ fn sb1_git_directory_alias_is_refused_before_any_metadata_write() {
     let index = fs::read(outside.join("index")).unwrap();
     let head = fs::read(outside.join("HEAD")).unwrap();
     fs::write(f.work.join("pages/a.md"), "- pending\n").unwrap();
-    assert!(commit_now(&f.work, "autosave").is_err());
+    assert!(commit_now(&f.work, "autosave", &GIT).is_err());
     assert_eq!(fs::read(outside.join("index")).unwrap(), index);
     assert_eq!(fs::read(outside.join("HEAD")).unwrap(), head);
     assert!(!outside.join("index.lock").exists());
-}
-
-struct Fixture {
-    _dir: tempfile::TempDir,
-    work: PathBuf,
-    repo: Repository,
 }
 
 #[test]
@@ -420,7 +419,7 @@ fn sb1_linked_worktree_keeps_its_selected_git_metadata_scope() {
     assert!(linked.join(".git").is_file());
     fs::write(linked.join("pages/a.md"), "- linked edit\n").unwrap();
     assert!(matches!(
-        commit_now(&linked, "autosave"),
+        commit_now(&linked, "autosave", &GIT),
         Ok(Outcome::Committed(_))
     ));
     assert_eq!(head(&f.repo).id(), tip);
@@ -428,55 +427,6 @@ fn sb1_linked_worktree_keeps_its_selected_git_metadata_scope() {
         at_head(&Repository::open(linked).unwrap(), "pages/a.md").as_deref(),
         Some("- linked edit\n")
     );
-}
-
-/// A repository at `work` holding `files`, all committed by the user.
-fn fixture(files: &[(&str, &str)]) -> Fixture {
-    let dir = tempfile::tempdir().unwrap();
-    let work = dir.path().join("work");
-    fs::create_dir_all(&work).unwrap();
-    let repo = Repository::init(&work).unwrap();
-    {
-        let mut config = repo.config().unwrap();
-        config.set_str("user.name", "Martin").unwrap();
-        config.set_str("user.email", "martin@example.org").unwrap();
-        #[cfg(any(target_os = "macos", target_os = "ios"))]
-        config.set_bool("core.precomposeunicode", true).unwrap();
-    }
-    for (path, text) in files {
-        write(&work, path, text);
-    }
-    let mut index = repo.index().unwrap();
-    index
-        .add_all(["*"], git2::IndexAddOption::DEFAULT, None)
-        .unwrap();
-    index.write().unwrap();
-    let tree = repo.find_tree(index.write_tree().unwrap()).unwrap();
-    let me = Signature::now("Martin", "martin@example.org").unwrap();
-    repo.commit(Some("HEAD"), &me, &me, "initial", &tree, &[])
-        .unwrap();
-    drop(tree);
-    Fixture {
-        _dir: dir,
-        work,
-        repo,
-    }
-}
-
-fn write(work: &Path, path: &str, text: &str) {
-    let full = work.join(path);
-    fs::create_dir_all(full.parent().unwrap()).unwrap();
-    fs::write(full, text).unwrap();
-}
-
-fn head(repo: &Repository) -> git2::Commit<'_> {
-    repo.head().unwrap().peel_to_commit().unwrap()
-}
-
-fn at_head(repo: &Repository, path: &str) -> Option<String> {
-    let entry = head(repo).tree().unwrap().get_path(Path::new(path)).ok()?;
-    let blob = repo.find_blob(entry.id()).ok()?;
-    Some(String::from_utf8(blob.content().to_vec()).unwrap())
 }
 
 /// `git status` paths that differ, as libgit2 sees them (ignored excluded).
@@ -501,7 +451,7 @@ fn an_autocommit_records_every_change_under_the_root_and_leaves_the_tree_clean()
     write(&f.work, "pages/c.md", "- new by another editor\n");
     write(&f.work, "assets/x.png", "png");
 
-    let outcome = commit_now(&f.work, MESSAGE).unwrap();
+    let outcome = commit_now(&f.work, MESSAGE, &GIT).unwrap();
     let Outcome::Committed(oid) = outcome else {
         panic!("{outcome:?}")
     };
@@ -527,7 +477,7 @@ fn an_autocommit_records_every_change_under_the_root_and_leaves_the_tree_clean()
     );
     assert!(!f.repo.path().join("index.lock").exists());
 
-    assert_eq!(commit_now(&f.work, MESSAGE).unwrap(), Outcome::Clean);
+    assert_eq!(commit_now(&f.work, MESSAGE, &GIT).unwrap(), Outcome::Clean);
     assert_eq!(head(&f.repo).id(), oid, "nothing to commit makes no commit");
 }
 
@@ -545,7 +495,7 @@ fn syncthing_temps_are_never_committed_but_conflict_copies_are() {
     let mut index = f.repo.index().unwrap();
     index.add_path(Path::new(".syncthing.asset.tmp")).unwrap();
     index.write().unwrap();
-    commit_now(&f.work, MESSAGE).unwrap();
+    commit_now(&f.work, MESSAGE, &GIT).unwrap();
     assert_eq!(at_head(&f.repo, "pages/.syncthing.a.md.tmp"), None);
     assert_eq!(at_head(&f.repo, ".syncthing.asset.tmp"), None);
     assert_eq!(
@@ -563,7 +513,7 @@ fn syncthing_filter_is_relative_to_the_graph_and_retires_old_tracked_temps() {
     ]);
     let root = f.work.join(".syncthing.graph");
     write(&root, "pages/a.md", "- edited\n");
-    commit_now(&root, MESSAGE).unwrap();
+    commit_now(&root, MESSAGE, &GIT).unwrap();
     assert_eq!(
         at_head(&f.repo, ".syncthing.graph/pages/a.md").as_deref(),
         Some("- edited\n")
@@ -580,277 +530,6 @@ fn syncthing_filter_is_relative_to_the_graph_and_retires_old_tracked_temps() {
         at_head(&f.repo, ".syncthing.outside.tmp").as_deref(),
         Some("outside graph")
     );
-}
-
-const BOTH: [&str; 2] = [".syncthing.*", "logseq/.tine-*"];
-
-#[test]
-fn ignore_lines_are_appended_once_and_removal_survives_reopen() {
-    for original in [
-        None,
-        Some("# keep\r\nassets/private"),
-        Some("# keep\n"),
-        Some(""),
-    ] {
-        let f = fixture(&[("pages/a.md", "- a\n")]);
-        if let Some(text) = original {
-            write(&f.work, ".gitignore", text);
-        }
-        let app_data = f._dir.path().join("device");
-        let store = tine_store::Store::open(&f.work, Default::default())
-            .unwrap()
-            .0;
-        write(&f.work, "pages/.syncthing.a.md.tmp", "partial");
-        write(&f.work, "logseq/.tine-trash/pages/x__a.md", "- trashed\n");
-        write(
-            &f.work,
-            "pages/a.sync-conflict-20261026-device.md",
-            "- conflict\n",
-        );
-        // Both lines in one write, one notice (D-20261029-GT).
-        assert_eq!(
-            prepare_git_ignore(&store, &f.work, Some(&app_data)).unwrap(),
-            BOTH
-        );
-        let newline = if original.is_some_and(|s| s.contains("\r\n")) {
-            "\r\n"
-        } else {
-            "\n"
-        };
-        let mut expected = original.unwrap_or_default().to_owned();
-        if !expected.is_empty() && !expected.ends_with('\n') {
-            expected.push_str(newline);
-        }
-        for line in BOTH {
-            expected.push_str(line);
-            expected.push_str(newline);
-        }
-        assert_eq!(
-            fs::read_to_string(f.work.join(".gitignore")).unwrap(),
-            expected
-        );
-        assert!(f
-            .repo
-            .status_should_ignore(Path::new("logseq/.tine-trash/pages/x__a.md"))
-            .unwrap());
-        commit_now(&f.work, MESSAGE).unwrap();
-        assert_eq!(at_head(&f.repo, ".gitignore"), Some(expected.clone()));
-        assert_eq!(at_head(&f.repo, "pages/.syncthing.a.md.tmp"), None);
-        assert_eq!(at_head(&f.repo, "logseq/.tine-trash/pages/x__a.md"), None);
-        assert_eq!(
-            at_head(&f.repo, "pages/a.sync-conflict-20261026-device.md").as_deref(),
-            Some("- conflict\n")
-        );
-        assert!(prepare_git_ignore(&store, &f.work, Some(&app_data))
-            .unwrap()
-            .is_empty());
-        assert_eq!(
-            fs::read_to_string(f.work.join(".gitignore")).unwrap(),
-            expected
-        );
-        assert_eq!(commit_now(&f.work, MESSAGE).unwrap(), Outcome::Clean);
-
-        write(&f.work, ".gitignore", "# user removed the rules\n");
-        drop(store);
-        let reopened = tine_store::Store::open(&f.work, Default::default())
-            .unwrap()
-            .0;
-        assert!(prepare_git_ignore(&reopened, &f.work, Some(&app_data))
-            .unwrap()
-            .is_empty());
-        assert_eq!(
-            fs::read_to_string(f.work.join(".gitignore")).unwrap(),
-            "# user removed the rules\n"
-        );
-        // Without the rule Tine's own files still stay out of its commits.
-        write(&f.work, "pages/a.md", "- a2\n");
-        commit_now(&f.work, MESSAGE).unwrap();
-        assert_eq!(at_head(&f.repo, "logseq/.tine-trash/pages/x__a.md"), None);
-        assert!(f.work.join("logseq/.tine-trash/pages/x__a.md").is_file());
-    }
-}
-
-/// A device that already added (or was asked about) `.syncthing.*` gets only
-/// the new line, once, whether the old line is still there or was removed.
-#[test]
-fn a_device_that_had_the_syncthing_line_gets_only_the_tine_line_once() {
-    for kept in [true, false] {
-        let f = fixture(&[("pages/a.md", "- a\n")]);
-        let app_data = f._dir.path().join("device");
-        let gitignore = if kept {
-            "# mine\n.syncthing.*\n"
-        } else {
-            "# mine\n"
-        };
-        write(&f.work, ".gitignore", gitignore);
-        crate::settings::set_notice_at(&app_data, &f.work, "git-syncthing-ignore-checked", true)
-            .unwrap();
-        let store = tine_store::Store::open(&f.work, Default::default())
-            .unwrap()
-            .0;
-        assert_eq!(
-            prepare_git_ignore(&store, &f.work, Some(&app_data)).unwrap(),
-            ["logseq/.tine-*"]
-        );
-        assert_eq!(
-            fs::read_to_string(f.work.join(".gitignore")).unwrap(),
-            format!("{gitignore}logseq/.tine-*\n")
-        );
-        assert!(prepare_git_ignore(&store, &f.work, Some(&app_data))
-            .unwrap()
-            .is_empty());
-    }
-}
-
-#[test]
-fn ignore_lines_use_git_rules_and_only_write_the_nested_graph() {
-    // (the parent's rule, the lines the nested graph's own .gitignore gets)
-    for (rule, added) in [
-        (Some(".syncthing.*\n"), vec!["logseq/.tine-*"]),
-        (Some(".*\n"), vec![]),
-        (Some("**/logseq/.tine-*\n"), vec![".syncthing.*"]),
-        // Narrower or negated rules leave the real trash visible: not present.
-        (
-            Some(".*\n!**/logseq/.tine-trash/\n!**/logseq/.tine-trash/**\n"),
-            vec!["logseq/.tine-*"],
-        ),
-        (Some("**/logseq/.tine-trash/\n"), BOTH.to_vec()),
-        (None, BOTH.to_vec()),
-    ] {
-        let f = fixture(&[("Notes [work]/pages/a.md", "- a\n")]);
-        let root = f.work.join("Notes [work]");
-        let original = rule.unwrap_or("# parent stays untouched\n");
-        write(&f.work, ".gitignore", original);
-        let store = tine_store::Store::open(&root, Default::default())
-            .unwrap()
-            .0;
-        let app_data = f._dir.path().join("device");
-        assert_eq!(
-            prepare_git_ignore(&store, &root, Some(&app_data)).unwrap(),
-            added
-        );
-        assert_eq!(
-            fs::read_to_string(f.work.join(".gitignore")).unwrap(),
-            original
-        );
-        if added.is_empty() {
-            assert!(
-                !root.join(".gitignore").exists(),
-                "the parent pattern already covers both"
-            );
-        } else {
-            let lines: String = added.iter().map(|l| format!("{l}\n")).collect();
-            assert_eq!(fs::read_to_string(root.join(".gitignore")).unwrap(), lines);
-        }
-        // The graph-relative line matches the nested graph's own folder,
-        // and nothing outside it.
-        let repo = &f.repo;
-        assert!(!listed(repo, "Notes [work]/logseq/.tine-trash/pages/x.md"));
-        if rule.is_none() {
-            assert!(!repo
-                .status_should_ignore(Path::new("logseq/.tine-trash/pages/x.md"))
-                .unwrap());
-        }
-        write(&f.work, ".gitignore", "# removed broader user rule\n");
-        assert!(prepare_git_ignore(&store, &root, Some(&app_data))
-            .unwrap()
-            .is_empty());
-    }
-}
-
-/// R3: a user negation that re-includes the trash under a covering rule
-/// does not count as the line being present; the appended line comes last,
-/// so terminal git then ignores the trash too.
-#[test]
-fn a_negated_trash_rule_still_gets_the_tine_line() {
-    let f = fixture(&[("pages/a.md", "- a\n")]);
-    let original = ".syncthing.*\nlogseq/.tine-*\n!logseq/.tine-trash/\n!logseq/.tine-trash/**\n";
-    write(&f.work, ".gitignore", original);
-    let trash = "logseq/.tine-trash/pages/x__a.md";
-    assert!(
-        listed(&f.repo, trash),
-        "the negation keeps the trash visible"
-    );
-    let store = tine_store::Store::open(&f.work, Default::default())
-        .unwrap()
-        .0;
-    let app_data = f._dir.path().join("device");
-    assert_eq!(
-        prepare_git_ignore(&store, &f.work, Some(&app_data)).unwrap(),
-        vec!["logseq/.tine-*"]
-    );
-    assert_eq!(
-        fs::read_to_string(f.work.join(".gitignore")).unwrap(),
-        format!("{original}logseq/.tine-*\n")
-    );
-    assert!(
-        !listed(&f.repo, trash),
-        "the appended line comes last and wins"
-    );
-}
-
-/// Whether git lists `path` (created for the question) as untracked:
-/// libgit2's status walk, like git's, never enters an ignored folder (its
-/// single-path ignore query lets a negation for the path itself win).
-fn listed(repo: &git2::Repository, path: &str) -> bool {
-    let full = repo.workdir().unwrap().join(path);
-    fs::create_dir_all(full.parent().unwrap()).unwrap();
-    fs::write(&full, "x").unwrap();
-    let mut options = git2::StatusOptions::new();
-    options.include_untracked(true).recurse_untracked_dirs(true);
-    let listed = repo
-        .statuses(Some(&mut options))
-        .unwrap()
-        .iter()
-        .any(|e| e.path().ok() == Some(path));
-    fs::remove_file(&full).unwrap();
-    listed
-}
-
-#[test]
-fn ignore_failure_never_allows_a_temp_or_own_commit_or_retries_the_write() {
-    let f = fixture(&[("pages/a.md", "- a\n")]);
-    let store = tine_store::Store::open(&f.work, Default::default())
-        .unwrap()
-        .0;
-    let app_data = f._dir.path().join("device");
-    fs::create_dir(f.work.join(".gitignore")).unwrap();
-    let (lines, _) = prepare_git_ignore(&store, &f.work, Some(&app_data)).unwrap_err();
-    assert_eq!(lines, BOTH);
-    write(&f.work, "pages/.syncthing.a.md.tmp", "partial");
-    write(&f.work, "logseq/.tine-trash/pages/x__a.md", "- trashed\n");
-    write(
-        &f.work,
-        "pages/a.sync-conflict-20261026-device.md",
-        "- conflict\n",
-    );
-    commit_now(&f.work, MESSAGE).unwrap();
-    assert_eq!(at_head(&f.repo, "pages/.syncthing.a.md.tmp"), None);
-    assert_eq!(at_head(&f.repo, "logseq/.tine-trash/pages/x__a.md"), None);
-    assert_eq!(
-        at_head(&f.repo, "pages/a.sync-conflict-20261026-device.md").as_deref(),
-        Some("- conflict\n")
-    );
-    fs::remove_dir(f.work.join(".gitignore")).unwrap();
-    assert!(prepare_git_ignore(&store, &f.work, Some(&app_data))
-        .unwrap()
-        .is_empty());
-    assert!(!f.work.join(".gitignore").exists());
-}
-
-#[test]
-fn ignore_setup_does_not_write_without_durable_attempt_memory() {
-    let f = fixture(&[("pages/a.md", "- a\n")]);
-    let store = tine_store::Store::open(&f.work, Default::default())
-        .unwrap()
-        .0;
-    let app_data = f._dir.path().join("not-a-directory");
-    fs::write(&app_data, "occupied").unwrap();
-    assert!(prepare_git_ignore(&store, &f.work, Some(&app_data)).is_err());
-    assert!(!f.work.join(".gitignore").exists());
-    let (lines, _) = prepare_git_ignore(&store, &f.work, None).unwrap_err();
-    assert_eq!(lines, BOTH, "without app data every line is named");
-    assert!(!f.work.join(".gitignore").exists());
 }
 
 /// D-20261029-GT: `logseq/.tine-*` files an older Tine committed leave the
@@ -878,7 +557,7 @@ fn committed_own_files_are_untracked_in_their_own_commit_with_the_next_change() 
         let f = fixture(&files);
         let root = f.work.join(prefix.trim_end_matches('/'));
         let initial = head(&f.repo).id();
-        assert_eq!(commit_now(&root, MESSAGE).unwrap(), Outcome::Clean);
+        assert_eq!(commit_now(&root, MESSAGE, &GIT).unwrap(), Outcome::Clean);
         assert_eq!(
             head(&f.repo).id(),
             initial,
@@ -886,7 +565,7 @@ fn committed_own_files_are_untracked_in_their_own_commit_with_the_next_change() 
         );
 
         write(&root, "pages/a.md", "- a2\n");
-        let Ok(Outcome::Committed(oid)) = commit_now(&root, MESSAGE) else {
+        let Ok(Outcome::Committed(oid)) = commit_now(&root, MESSAGE, &GIT) else {
             panic!("the edit is committed");
         };
         let edit = f.repo.find_commit(oid).unwrap();
@@ -938,63 +617,8 @@ fn committed_own_files_are_untracked_in_their_own_commit_with_the_next_change() 
                 "only the graph's own folder is Tine's"
             );
         }
-        assert_eq!(commit_now(&root, MESSAGE).unwrap(), Outcome::Clean);
+        assert_eq!(commit_now(&root, MESSAGE, &GIT).unwrap(), Outcome::Clean);
     }
-}
-
-#[test]
-fn root_gitignore_keeps_the_non_page_revision_and_target_guards() {
-    use tine_names::FileId;
-    use tine_store::{Content, TxOutcome, Why};
-    let f = fixture(&[("pages/a.md", "- a\n")]);
-    let store = tine_store::Store::open(&f.work, Default::default())
-        .unwrap()
-        .0;
-    let id = FileId::from(".gitignore".to_owned());
-    assert!(store.as_page(&id).is_none());
-    let mut tx = store.transaction(None);
-    tx.create(&id, Content::Bytes(b"# original\n".to_vec()));
-    assert!(matches!(tx.commit(), TxOutcome::Committed { .. }));
-    let (_, base) = store.read(&id, None).unwrap();
-    write(&f.work, ".gitignore", "# outside edit\n");
-    let mut tx = store.transaction(None);
-    tx.replace(&id, base, b"# stale append\n.syncthing.*\n".to_vec());
-    assert!(matches!(
-        tx.commit(),
-        TxOutcome::NotCommitted {
-            why: Why::Conflict { .. },
-            ..
-        }
-    ));
-    assert_eq!(
-        fs::read_to_string(f.work.join(".gitignore")).unwrap(),
-        "# outside edit\n"
-    );
-    let mut tx = store.transaction(None);
-    tx.create(&id, Content::Bytes(b"# overwrite\n".to_vec()));
-    assert!(matches!(tx.commit(), TxOutcome::NotCommitted { .. }));
-    for name in [
-        ".git/config",
-        ".other-root-file",
-        "../.gitignore",
-        "sub/.gitignore",
-    ] {
-        assert!(store.read(&FileId::from(name.to_owned()), None).is_err());
-    }
-}
-
-#[cfg(unix)]
-#[test]
-fn ignore_setup_refuses_a_root_symlink_to_an_outside_file() {
-    let f = fixture(&[("pages/a.md", "- a\n")]);
-    let outside = f._dir.path().join("outside-ignore");
-    fs::write(&outside, "# outside\n").unwrap();
-    std::os::unix::fs::symlink(&outside, f.work.join(".gitignore")).unwrap();
-    let store = tine_store::Store::open(&f.work, Default::default())
-        .unwrap()
-        .0;
-    assert!(prepare_git_ignore(&store, &f.work, Some(&f._dir.path().join("device"))).is_err());
-    assert_eq!(fs::read_to_string(outside).unwrap(), "# outside\n");
 }
 
 #[test]
@@ -1014,7 +638,7 @@ fn ignored_files_temps_and_nested_repositories_are_left_out() {
     write(&nested, "x.md", "x");
     write(&f.work, "pages/a.md", "- a2\n");
 
-    commit_now(&f.work, MESSAGE).unwrap();
+    commit_now(&f.work, MESSAGE, &GIT).unwrap();
     let tree = head(&f.repo).tree().unwrap();
     assert!(tree.get_path(Path::new("logseq/bak")).is_err());
     assert!(tree.get_path(Path::new("pages/.a.md.4242.17.tmp")).is_err());
@@ -1048,7 +672,7 @@ fn a_graph_inside_a_bigger_repository_commits_only_itself_even_with_glob_charact
     index.write().unwrap();
     let staged = index.get_path(Path::new("src/main.rs"), 0).unwrap().id;
 
-    commit_now(&root, MESSAGE).unwrap();
+    commit_now(&root, MESSAGE, &GIT).unwrap();
     assert_eq!(
         at_head(&f.repo, "Notes [work]/pages/a.md").as_deref(),
         Some("- a2\n")
@@ -1080,7 +704,7 @@ fn a_held_index_lock_refuses_and_changes_nothing() {
     let lock = f.repo.path().join("index.lock");
     fs::write(&lock, "someone else's").unwrap();
     let before = head(&f.repo).id();
-    assert_eq!(commit_now(&f.work, MESSAGE), Err(Unusable::Busy));
+    assert_eq!(commit_now(&f.work, MESSAGE, &GIT), Err(Unusable::Busy));
     assert_eq!(head(&f.repo).id(), before);
     assert_eq!(
         fs::read_to_string(&lock).unwrap(),
@@ -1096,7 +720,7 @@ fn a_content_filter_refuses() {
         ("pages/a.md", "- a\n"),
     ]);
     write(&f.work, "pages/a.md", "- secret\n");
-    let refused = commit_now(&f.work, MESSAGE).unwrap_err();
+    let refused = commit_now(&f.work, MESSAGE, &GIT).unwrap_err();
     assert_eq!(refused.code(), "conversion", "{refused:?}");
     assert_eq!(at_head(&f.repo, "pages/a.md").as_deref(), Some("- a\n"));
 }
@@ -1111,7 +735,7 @@ fn eol_normalisation_does_not_refuse_a_commit() {
         .unwrap();
     write(&f.work, "pages/a.md", "- a2\n");
     assert!(matches!(
-        commit_now(&f.work, MESSAGE),
+        commit_now(&f.work, MESSAGE, &GIT),
         Ok(Outcome::Committed(_))
     ));
     assert_eq!(at_head(&f.repo, "pages/a.md").as_deref(), Some("- a2\n"));
@@ -1130,7 +754,7 @@ fn skip_worktree_entries_refuse_instead_of_committing_deletions() {
     index.write().unwrap();
     fs::remove_file(f.work.join("pages/b.md")).unwrap();
     write(&f.work, "pages/a.md", "- a2\n");
-    assert_eq!(commit_now(&f.work, MESSAGE), Err(Unusable::Sparse));
+    assert_eq!(commit_now(&f.work, MESSAGE, &GIT), Err(Unusable::Sparse));
     assert_eq!(at_head(&f.repo, "pages/b.md").as_deref(), Some("- b\n"));
 
     f.repo
@@ -1138,7 +762,7 @@ fn skip_worktree_entries_refuse_instead_of_committing_deletions() {
         .unwrap()
         .set_bool("core.sparseCheckout", true)
         .unwrap();
-    assert_eq!(commit_now(&f.work, MESSAGE), Err(Unusable::Sparse));
+    assert_eq!(commit_now(&f.work, MESSAGE, &GIT), Err(Unusable::Sparse));
 }
 
 /// G5: every change git sees. A file the user untracked but did not ignore
@@ -1151,7 +775,7 @@ fn a_file_untracked_but_not_ignored_stays_committed() {
     index.remove_path(Path::new("pages/private.md")).unwrap();
     index.write().unwrap();
     write(&f.work, "pages/a.md", "- a2\n");
-    commit_now(&f.work, MESSAGE).unwrap();
+    commit_now(&f.work, MESSAGE, &GIT).unwrap();
     assert_eq!(
         at_head(&f.repo, "pages/private.md").as_deref(),
         Some("- p\n")
@@ -1166,7 +790,7 @@ fn a_missing_index_refuses_instead_of_committing_deletions() {
     write(&f.work, "pages/a.md", "- a2\n");
     fs::remove_file(f.repo.path().join("index")).unwrap();
     let before = head(&f.repo).id();
-    let refused = commit_now(&f.work, MESSAGE).unwrap_err();
+    let refused = commit_now(&f.work, MESSAGE, &GIT).unwrap_err();
     assert_eq!(refused.code(), "repository", "{refused:?}");
     assert!(
         refused.message().contains("git reset"),
@@ -1183,7 +807,7 @@ fn a_missing_index_refuses_instead_of_committing_deletions() {
 #[test]
 fn a_live_index_copy_survives_while_another_holds_the_lock() {
     let f = fixture(&[("pages/a.md", "- a\n")]);
-    let held = IndexLock::acquire(&f.repo, open_checked(&f.work).unwrap().guard).unwrap();
+    let held = IndexLock::acquire(&f.repo, open_checked(&f.work, &GIT).unwrap().guard).unwrap();
     let copies = |dir: &Path| {
         fs::read_dir(dir)
             .unwrap()
@@ -1193,7 +817,7 @@ fn a_live_index_copy_survives_while_another_holds_the_lock() {
     };
     assert_eq!(copies(f.repo.path()), 1);
     write(&f.work, "pages/a.md", "- a2\n");
-    assert_eq!(commit_now(&f.work, MESSAGE), Err(Unusable::Busy));
+    assert_eq!(commit_now(&f.work, MESSAGE, &GIT), Err(Unusable::Busy));
     assert_eq!(copies(f.repo.path()), 1, "the holder's copy is untouched");
     drop(held);
     assert_eq!(copies(f.repo.path()), 0);
@@ -1210,12 +834,10 @@ fn an_lfs_tracked_asset_refuses_the_commit() {
         ),
         ("pages/a.md", "- a\n"),
     ]);
-    assert!(git_status(&f.work, GitSettings::default())
-        .unusable
-        .is_none());
+    assert!(repository_status(&f.work, &GIT).2.is_none());
     write(&f.work, "pages/a.md", "- a2\n");
     write(&f.work, "assets/paper.pdf", "%PDF raw");
-    let refused = commit_now(&f.work, MESSAGE).unwrap_err();
+    let refused = commit_now(&f.work, MESSAGE, &GIT).unwrap_err();
     assert_eq!(refused.code(), "conversion", "{refused:?}");
     assert!(
         refused.message().contains("assets/paper.pdf"),
@@ -1237,21 +859,24 @@ fn a_conflicted_index_is_named_not_busy() {
         index.add(&entry).unwrap();
     }
     index.write().unwrap();
-    assert_eq!(commit_now(&f.work, MESSAGE), Err(Unusable::Conflicted));
+    assert_eq!(
+        commit_now(&f.work, MESSAGE, &GIT),
+        Err(Unusable::Conflicted)
+    );
 }
 
 #[test]
 fn not_a_repository_and_a_detached_head_are_named() {
     let dir = tempfile::tempdir().unwrap();
     assert_eq!(
-        commit_now(dir.path(), MESSAGE),
+        commit_now(dir.path(), MESSAGE, &GIT),
         Err(Unusable::NotARepository)
     );
     let f = fixture(&[("pages/a.md", "- a\n")]);
     let id = head(&f.repo).id();
     f.repo.set_head_detached(id).unwrap();
     assert_eq!(
-        commit_now(&f.work, MESSAGE).unwrap_err().code(),
+        commit_now(&f.work, MESSAGE, &GIT).unwrap_err().code(),
         "repository"
     );
 }
@@ -1269,7 +894,7 @@ fn a_first_commit_on_an_unborn_branch_works() {
     }
     write(dir.path(), "pages/a.md", "- a\n");
     assert!(matches!(
-        commit_now(dir.path(), MESSAGE),
+        commit_now(dir.path(), MESSAGE, &GIT),
         Ok(Outcome::Committed(_))
     ));
     assert_eq!(head(&repo).parent_count(), 0);
@@ -1282,13 +907,13 @@ fn repack_deletes_only_packed_loose_objects() {
     let f = fixture(&[("pages/a.md", "- a\n")]);
     for n in 0..5 {
         write(&f.work, "pages/a.md", &format!("- a{n}\n"));
-        commit_now(&f.work, MESSAGE).unwrap();
+        commit_now(&f.work, MESSAGE, &GIT).unwrap();
     }
     // Referenced by nothing but the user's index: must survive.
     let staged_only = f.repo.blob(b"staged only").unwrap();
     let objects = f.repo.path().join("objects");
     let before = loose_object_count(&objects);
-    let removed = repack(&f.repo).unwrap();
+    let removed = repack(&f.repo, &GIT).unwrap();
     assert_eq!(
         removed,
         Some(before),
@@ -1306,7 +931,7 @@ fn repack_deletes_only_packed_loose_objects() {
     walk.push_head().unwrap();
     assert_eq!(walk.count(), 6);
     // A second repack with nothing new loose deletes nothing more.
-    assert_eq!(repack(&reopened).unwrap(), Some(0));
+    assert_eq!(repack(&reopened, &GIT).unwrap(), Some(0));
 }
 
 /// Review N1: a repack packs only what was added since the last one; the
@@ -1331,15 +956,15 @@ fn a_repack_packs_only_new_objects() {
             "pages/a.md",
             &format!("- a{n}\n{}\n", "x".repeat(400)),
         );
-        commit_now(&f.work, MESSAGE).unwrap();
+        commit_now(&f.work, MESSAGE, &GIT).unwrap();
     }
-    repack(&f.repo).unwrap();
+    repack(&f.repo, &GIT).unwrap();
     let first = packs();
     assert_eq!(first.len(), 1);
     write(&f.work, "pages/b.md", "- b changed\n");
-    commit_now(&f.work, MESSAGE).unwrap();
+    commit_now(&f.work, MESSAGE, &GIT).unwrap();
     let loose = loose_object_count(&f.repo.path().join("objects"));
-    assert_eq!(repack(&f.repo).unwrap(), Some(loose));
+    assert_eq!(repack(&f.repo, &GIT).unwrap(), Some(loose));
     let second = packs();
     assert_eq!(second.len(), 2);
     assert!(second.contains(&first[0]), "the first pack is untouched");
@@ -1351,7 +976,7 @@ fn a_repack_packs_only_new_objects() {
 fn repack_waits_for_a_running_git_gc() {
     let f = fixture(&[("pages/a.md", "- a\n")]);
     fs::write(f.repo.path().join("gc.pid"), "1 host").unwrap();
-    assert_eq!(repack(&f.repo).unwrap(), None);
+    assert_eq!(repack(&f.repo, &GIT).unwrap(), None);
     assert!(loose_object_count(&f.repo.path().join("objects")) > 0);
 }
 
@@ -1366,12 +991,12 @@ fn failed_repack_preserves_loose_objects_and_commits_continue() {
     fs::create_dir_all(broken.parent().unwrap()).unwrap();
     fs::write(&broken, b"not a compressed git object").unwrap();
     let (worker, _) = registry::get_or_insert(&f.work);
-    maybe_repack(&worker, &f.work, true);
+    maybe_repack(&worker, &f.work, true, &GIT);
     for oid in &before {
         let hex = oid.to_string();
         assert!(objects.join(&hex[..2]).join(&hex[2..]).is_file());
     }
-    let last = git_status(&f.work, GitSettings::default()).last;
+    let last = last_attempt(&f.work);
     assert!(
         last.refused.is_none(),
         "cleanup must not claim commits failed"
@@ -1379,7 +1004,7 @@ fn failed_repack_preserves_loose_objects_and_commits_continue() {
     assert_eq!(serde_json::to_value(last).unwrap()["repack_deferred"], true);
     write(&f.work, "pages/a.md", "- saved while cleanup waits\n");
     assert!(matches!(
-        commit_now(&f.work, MESSAGE),
+        commit_now(&f.work, MESSAGE, &GIT),
         Ok(Outcome::Committed(_))
     ));
     assert_eq!(
@@ -1390,7 +1015,7 @@ fn failed_repack_preserves_loose_objects_and_commits_continue() {
     // Even the loose-object-triggered failure (no 50-commit counter) must
     // remain pending. A successful commit must not cause immediate retry.
     assert_eq!(worker.state.lock().unwrap().commits_since_repack, 0);
-    maybe_repack(&worker, &f.work, true);
+    maybe_repack(&worker, &f.work, true, &GIT);
     assert!(!loose_objects(&objects).is_empty(), "retry is delayed");
     {
         let mut state = worker.state.lock().unwrap();
@@ -1400,17 +1025,13 @@ fn failed_repack_preserves_loose_objects_and_commits_continue() {
     // Waiting for another git process is a deferral, not recovery.
     let gc_pid = f.repo.path().join("gc.pid");
     fs::write(&gc_pid, "1 host").unwrap();
-    maybe_repack(&worker, &f.work, true);
+    maybe_repack(&worker, &f.work, true, &GIT);
     assert!(worker.state.lock().unwrap().last.repack_deferred);
     assert!(!loose_objects(&objects).is_empty());
     fs::remove_file(gc_pid).unwrap();
     worker.state.lock().unwrap().repack_not_before = Some(Instant::now());
-    maybe_repack(&worker, &f.work, true);
-    assert!(
-        !git_status(&f.work, GitSettings::default())
-            .last
-            .repack_deferred
-    );
+    maybe_repack(&worker, &f.work, true, &GIT);
+    assert!(!last_attempt(&f.work).repack_deferred);
     assert!(
         loose_objects(&objects).is_empty(),
         "a later cycle retries cleanup"
@@ -1435,6 +1056,7 @@ fn around_brackets_an_operation_with_two_commits_when_the_graph_autocommits() {
     let before = head(&f.repo).id();
     let result: Result<(), String> = around(
         &f.work,
+        &GIT,
         || "Rename page \"a\" to \"b\"".into(),
         || {
             fs::rename(f.work.join("pages/a.md"), f.work.join("pages/b.md")).unwrap();
@@ -1456,6 +1078,7 @@ fn around_brackets_an_operation_with_two_commits_when_the_graph_autocommits() {
     write(&f.work, "pages/b.md", "- more\n");
     let failed: Result<(), String> = around(
         &f.work,
+        &GIT,
         || "Delete page \"b\"".into(),
         || Err("refused".into()),
     );
@@ -1466,39 +1089,8 @@ fn around_brackets_an_operation_with_two_commits_when_the_graph_autocommits() {
     // Off: no commits at all.
     write(&f.work, "pages/b.md", "- off\n");
     let tip = head(&f.repo).id();
-    let _: Result<(), String> = around(&f.work, || "x".into(), || Ok(()));
+    let _: Result<(), String> = around(&f.work, &GIT, || "x".into(), || Ok(()));
     assert_eq!(head(&f.repo).id(), tip);
-}
-
-/// A stale page deletion deleted nothing: like a failed operation it leaves
-/// only the first commit, so an edit landing meanwhile is not committed
-/// under the deletion's message.
-#[test]
-fn a_stale_page_deletion_leaves_only_the_first_commit() {
-    use tine_store::PageOperation;
-    let f = fixture(&[("pages/a.md", "- a\n")]);
-    let (worker, _) = registry::get_or_insert(&f.work);
-    worker.state.lock().unwrap().settings = GitSettings {
-        policy: Policy::Commit,
-        interval: minutes(10),
-    };
-    write(&f.work, "pages/a.md", "- pending\n");
-    let deleted = crate::page_commands::around_delete(
-        &f.work,
-        || "Delete page \"a\"".into(),
-        || {
-            write(&f.work, "pages/a.md", "- edited meanwhile\n");
-            Ok(PageOperation::Stale)
-        },
-        || panic!("a stale deletion deleted nothing"),
-    );
-    assert_eq!(deleted, Ok(PageOperation::Stale));
-    assert_eq!(head(&f.repo).message().ok(), Some(MESSAGE));
-    assert_eq!(
-        at_head(&f.repo, "pages/a.md").as_deref(),
-        Some("- pending\n")
-    );
-    registry::unregister(&worker);
 }
 
 #[test]
@@ -1602,7 +1194,7 @@ fn a_users_file_that_looks_like_a_temp_is_committed() {
         write(&f.work, path, "half a save");
     }
 
-    commit_now(&f.work, MESSAGE).unwrap();
+    commit_now(&f.work, MESSAGE, &GIT).unwrap();
     for path in USER {
         assert_eq!(
             at_head(&f.repo, path).as_deref(),
@@ -1654,7 +1246,7 @@ fn a_committed_tine_temp_leaves_the_tip_once_deleted_from_disk() {
             write(&f.work, "pages/a.md", "- edited\n");
         }
         assert!(matches!(
-            commit_now(&f.work, MESSAGE).unwrap(),
+            commit_now(&f.work, MESSAGE, &GIT).unwrap(),
             Outcome::Committed(_)
         ));
         for (i, path) in COMMITTED_TEMPS.iter().enumerate() {
@@ -1666,7 +1258,7 @@ fn a_committed_tine_temp_leaves_the_tip_once_deleted_from_disk() {
         assert!(dirty(&f.repo).is_empty(), "{:?}", dirty(&f.repo));
         // A second autocommit finds nothing left to do.
         let tip = f.repo.head().unwrap().target();
-        assert_eq!(commit_now(&f.work, MESSAGE).unwrap(), Outcome::Clean);
+        assert_eq!(commit_now(&f.work, MESSAGE, &GIT).unwrap(), Outcome::Clean);
         assert_eq!(f.repo.head().unwrap().target(), tip, "edit {edit}");
     }
 }
@@ -1682,17 +1274,17 @@ fn a_committed_tine_temp_still_on_disk_never_changes_the_tree() {
     files.extend(COMMITTED_TEMPS.iter().map(|path| (*path, "half a save")));
     let f = fixture(&files);
     let tip = f.repo.head().unwrap().target();
-    assert_eq!(commit_now(&f.work, MESSAGE).unwrap(), Outcome::Clean);
+    assert_eq!(commit_now(&f.work, MESSAGE, &GIT).unwrap(), Outcome::Clean);
     assert_eq!(f.repo.head().unwrap().target(), tip);
 
     for path in COMMITTED_TEMPS {
         write(&f.work, path, "another half save");
     }
-    assert_eq!(commit_now(&f.work, MESSAGE).unwrap(), Outcome::Clean);
+    assert_eq!(commit_now(&f.work, MESSAGE, &GIT).unwrap(), Outcome::Clean);
     assert_eq!(f.repo.head().unwrap().target(), tip);
 
     write(&f.work, "pages/a.md", "- edited\n");
-    commit_now(&f.work, MESSAGE).unwrap();
+    commit_now(&f.work, MESSAGE, &GIT).unwrap();
     assert_eq!(
         at_head(&f.repo, "pages/a.md").as_deref(),
         Some("- edited\n")
@@ -1734,7 +1326,7 @@ fn a_staged_tine_temp_keeps_heads_entry_in_the_commit() {
     index.write().unwrap();
     write(&f.work, "pages/a.md", "- edited\n");
 
-    commit_now(&f.work, MESSAGE).unwrap();
+    commit_now(&f.work, MESSAGE, &GIT).unwrap();
     assert_eq!(
         at_head(&f.repo, "pages/a.md").as_deref(),
         Some("- edited\n")
@@ -1758,12 +1350,12 @@ fn a_crash_left_index_copy_is_removed_only_under_the_lock() {
     fs::write(gitdir.join("tine-index-abc.tmp.lock"), "x").unwrap();
     fs::write(gitdir.join("index.lock"), "x").unwrap();
     // Someone else's lock: nothing is cleaned.
-    assert_eq!(commit_now(&f.work, MESSAGE), Err(Unusable::Busy));
+    assert_eq!(commit_now(&f.work, MESSAGE, &GIT), Err(Unusable::Busy));
     assert!(gitdir.join("tine-index-abc.tmp").exists());
     assert!(gitdir.join("index.lock").exists());
     // Once the lock is free, the next holder removes the leftovers.
     fs::remove_file(gitdir.join("index.lock")).unwrap();
-    drop(IndexLock::acquire(&f.repo, open_checked(&f.work).unwrap().guard).unwrap());
+    drop(IndexLock::acquire(&f.repo, open_checked(&f.work, &GIT).unwrap().guard).unwrap());
     assert!(!gitdir.join("tine-index-abc.tmp").exists());
     assert!(!gitdir.join("tine-index-abc.tmp.lock").exists());
     assert!(!gitdir.join("index.lock").exists());
@@ -1771,7 +1363,7 @@ fn a_crash_left_index_copy_is_removed_only_under_the_lock() {
 
 /// I-25 measurement (ADR 0078 Unit cost): on 10 000 flat pages, what one
 /// incremental repack of 50 one-page autocommits adds to `.git`. Run with
-/// `cargo test -p tine --lib -- --ignored measure_incremental_repack --nocapture`.
+/// `cargo test -p tine-owner --lib -- --ignored measure_incremental_repack --nocapture`.
 #[test]
 #[ignore]
 fn measure_incremental_repack() {
@@ -1793,7 +1385,7 @@ fn measure_incremental_repack() {
             .map(|d| d.flatten().map(|e| e.metadata().unwrap().len()).sum())
             .unwrap_or(0)
     };
-    repack(&f.repo).unwrap();
+    repack(&f.repo, &GIT).unwrap();
     let base = pack_bytes(&f.repo);
     for round in 0..2 {
         let started = Instant::now();
@@ -1803,12 +1395,12 @@ fn measure_incremental_repack() {
                 &format!("pages/page {}.md", n * 37),
                 &format!("- edit {round} {n}\n"),
             );
-            commit_now(&f.work, MESSAGE).unwrap();
+            commit_now(&f.work, MESSAGE, &GIT).unwrap();
         }
         let loose = loose_object_count(&f.repo.path().join("objects"));
         let before = pack_bytes(&f.repo);
         let t = Instant::now();
-        repack(&f.repo).unwrap();
+        repack(&f.repo, &GIT).unwrap();
         let added = pack_bytes(&f.repo) - before;
         println!(
             "round {round}: initial pack {base} B; 50 commits ({:?}) -> {loose} loose objects; repack {:?} adds {added} B ({} B per commit)",
@@ -1833,16 +1425,16 @@ fn an_autocommit_without_a_repository_identity_uses_the_shared_identity_rule() {
         config.set_str("user.email", "").unwrap();
     }
     write(&f.work, "pages/a.md", "- a changed\n");
-    commit_now(&f.work, MESSAGE).unwrap();
+    commit_now(&f.work, MESSAGE, &GIT).unwrap();
     let author = head(&f.repo).author().to_owned();
     assert_eq!(
         (author.name().ok(), author.email().ok()),
         (
-            Some(tine_owner::git_identity::USER_FALLBACK.0),
-            Some(tine_owner::git_identity::USER_FALLBACK.1)
+            Some(crate::git_identity::USER_FALLBACK.0),
+            Some(crate::git_identity::USER_FALLBACK.1)
         )
     );
-    let me = super::super::git_run::user_identity(&f.repo, "");
+    let me = crate::git_identity::user_identity(&f.repo, "");
     assert!(me.wrote(&author) && !me.known);
 
     f.repo
@@ -1851,13 +1443,13 @@ fn an_autocommit_without_a_repository_identity_uses_the_shared_identity_rule() {
         .set_str("user.name", "Ada")
         .unwrap();
     write(&f.work, "pages/a.md", "- a changed again\n");
-    commit_now(&f.work, MESSAGE).unwrap();
+    commit_now(&f.work, MESSAGE, &GIT).unwrap();
     let author = head(&f.repo).author().to_owned();
     assert_eq!(
         (author.name().ok(), author.email().ok()),
-        (Some("Ada"), Some(tine_owner::git_identity::USER_FALLBACK.1))
+        (Some("Ada"), Some(crate::git_identity::USER_FALLBACK.1))
     );
-    assert!(super::super::git_run::user_identity(&f.repo, "").wrote(&author));
+    assert!(crate::git_identity::user_identity(&f.repo, "").wrote(&author));
 }
 
 #[test]
@@ -1868,9 +1460,9 @@ fn index_lock_identity_failure_leaves_no_lock_behind() {
     let f = fixture(&[("pages/a.md", "- old\n")]);
     let gitdir = f.work.join(".git");
     super::super::git_run::index_lock_identity::FAIL_CAPTURE.with(|fail| fail.set(true));
-    assert!(IndexLock::acquire(&f.repo, open_checked(&f.work).unwrap().guard).is_err());
+    assert!(IndexLock::acquire(&f.repo, open_checked(&f.work, &GIT).unwrap().guard).is_err());
     assert!(!gitdir.join("index.lock").exists());
-    drop(IndexLock::acquire(&f.repo, open_checked(&f.work).unwrap().guard).unwrap());
+    drop(IndexLock::acquire(&f.repo, open_checked(&f.work, &GIT).unwrap().guard).unwrap());
 }
 
 /// Review of a7de52a73, B2: a folder whose only tracked child is a temp (or a
@@ -1882,7 +1474,7 @@ fn a_folder_replaced_by_a_file_commits_the_file() {
         let f = fixture(&[("pages/a.md", "- a\n"), (child, "old")]);
         std::fs::remove_dir_all(f.work.join("assets/name")).unwrap();
         write(&f.work, "assets/name", "now a file");
-        commit_now(&f.work, MESSAGE).unwrap();
+        commit_now(&f.work, MESSAGE, &GIT).unwrap();
         assert_eq!(
             at_head(&f.repo, "assets/name").as_deref(),
             Some("now a file"),
@@ -1924,7 +1516,7 @@ fn an_unreadable_tip_entry_for_a_temp_fails_the_round() {
     let before = head(&repo).id();
     write(&f.work, "pages/a.md", "- edited\n");
     assert!(matches!(
-        commit_now(&f.work, MESSAGE),
+        commit_now(&f.work, MESSAGE, &GIT),
         Err(Unusable::Failed(_))
     ));
     assert_eq!(head(&Repository::open(&f.work).unwrap()).id(), before);
@@ -1949,7 +1541,7 @@ fn an_unreadable_graph_subtree_fails_the_round() {
     fs::remove_file(objects.join(&notes[..2]).join(&notes[2..])).unwrap();
     let before = head(&f.repo).id();
 
-    let result = commit_now(&f.work.join("notes/graph"), MESSAGE);
+    let result = commit_now(&f.work.join("notes/graph"), MESSAGE, &GIT);
     assert!(
         matches!(&result, Err(Unusable::Failed(m)) if m.contains("notes/graph")),
         "{result:?}"

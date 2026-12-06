@@ -13,6 +13,20 @@ pub mod edit;
 use std::collections::HashMap;
 use tine_base::edn::{self, strings_in_vector, ConfigEntry, Edn, Form, Kind, UnreadableExclusion};
 
+/// Why the authored journal title pattern falls back to the default.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum JournalTitleFormatRefusal {
+    /// There is no year field.
+    MissingYear,
+    /// All year fields render only two digits.
+    ShortYear,
+    /// There is no month or no day-of-month field.
+    MissingMonthOrDay,
+    /// Titles fail to read back as the day they were written for.
+    AmbiguousDay,
+}
+
 /// OG shortcut values retain a single string or all vector alternatives over IPC.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(untagged)]
@@ -39,8 +53,8 @@ pub struct Config {
     /// Visible diagnostics for malformed journal configuration values and
     /// journal date patterns with parts Tine does not support.
     pub journal_config_diagnostics: Vec<String>,
-    /// The authored title pattern omitted a year and the default applies.
-    pub journal_title_format_missing_year: bool,
+    /// The reason the authored title pattern was refused, if the default applies.
+    pub journal_title_format_refusal: Option<JournalTitleFormatRefusal>,
     /// Configured journal directory, relative to the graph root.
     pub journals_dir: String,
     /// Configured ordinary-page directory, relative to the graph root.
@@ -267,7 +281,7 @@ impl Default for Config {
             disable_scheduled_and_deadline_query: false,
             scheduled_future_days: None,
             journal_config_diagnostics: Vec::new(),
-            journal_title_format_missing_year: false,
+            journal_title_format_refusal: None,
             journals_dir: "journals".into(),
             pages_dir: "pages".into(),
             hidden: Vec::new(),
@@ -345,7 +359,7 @@ impl Config {
             macros: _,
             default_home: _,
             journal_config_diagnostics: _,
-            journal_title_format_missing_year: _,
+            journal_title_format_refusal: _,
             // Device, publication, private graph and editing settings.
             default_journal_queries: _,
             disable_scheduled_and_deadline_query: _,
@@ -439,8 +453,8 @@ impl Config {
         .collect()
     }
 
-    /// The graph's journal date answerer: the one place the two config
-    /// strings become a [`crate::date::JournalFormat`] (I-12, CM step 2).
+    /// The graph's journal date answerer: the one place config patterns
+    /// become a [`crate::date::JournalFormat`] (I-12, CM step 2).
     pub fn journal_format(&self) -> crate::date::JournalFormat {
         crate::date::JournalFormat::new(
             self.journal_file_name_format.as_deref(),
@@ -449,8 +463,9 @@ impl Config {
     }
 
     /// Parse supported EDN keys independently, defaulting missing or malformed
-    /// values. A journal title pattern without a year uses the default and
-    /// sets `journal_title_format_missing_year`. For patterns in use,
+    /// values. A journal title pattern must read its probe titles back as their
+    /// original days. A refused pattern uses the default and records the
+    /// reason in `journal_title_format_refusal`. For patterns in use,
     /// unsupported parts add a `journal_config_diagnostics` entry.
     pub fn parse(edn: &str) -> Config {
         Self::parse_settings(tine_base::edn::config_entries(edn))
@@ -569,12 +584,11 @@ impl Config {
                     .string(key)
                     .filter(|s| !s.is_empty())
                     .map(|v| (key, v))
-            })
-            .filter(|(_, pattern)| {
-                cfg.journal_title_format_missing_year =
-                    !crate::date::Format::compile(pattern).has_year();
-                !cfg.journal_title_format_missing_year
             });
+        cfg.journal_title_format_refusal = title_format
+            .as_ref()
+            .and_then(|(_, pattern)| crate::date::Format::compile(pattern).title_refusal());
+        let title_format = title_format.filter(|_| cfg.journal_title_format_refusal.is_none());
         for (key, pattern) in [
             file_format
                 .as_deref()
@@ -993,7 +1007,11 @@ mod tests {
             let config = Config::parse(source);
             let format = config.journal_format();
             assert_eq!(format.title_format(), DEFAULT_TITLE_FORMAT, "{source}");
-            assert!(config.journal_title_format_missing_year, "{source}");
+            assert_eq!(
+                config.journal_title_format_refusal,
+                Some(JournalTitleFormatRefusal::MissingYear),
+                "{source}"
+            );
             assert!(config.journal_config_diagnostics.is_empty(), "{source}");
             let day = JournalDate {
                 year: 2026,
@@ -1005,7 +1023,11 @@ mod tests {
             assert!(!format.absent_link_is_journal("11-02"));
         }
         for (source, expected) in [
-            (r#"{:journal/page-title-format "yy-MM-dd"}"#, "yy-MM-dd"),
+            (r#"{:journal/page-title-format "y-MM-dd"}"#, "y-MM-dd"),
+            (
+                r#"{:journal/page-title-format "yy-MM-dd-yyyy"}"#,
+                "yy-MM-dd-yyyy",
+            ),
             (
                 r#"{:journal/page-title-format "yyyy-MM-dd" :date-formatter "MM-dd"}"#,
                 "yyyy-MM-dd",
@@ -1014,8 +1036,114 @@ mod tests {
         ] {
             let config = Config::parse(source);
             assert_eq!(config.journal_format().title_format(), expected);
-            assert!(!config.journal_title_format_missing_year, "{source}");
+            assert_eq!(config.journal_title_format_refusal, None, "{source}");
         }
+    }
+
+    #[test]
+    fn configured_journal_title_formats_name_a_calendar_day() {
+        use crate::date::DEFAULT_TITLE_FORMAT;
+        use JournalTitleFormatRefusal::*;
+
+        let presets: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/og-journal-formats.json"
+        ))
+        .unwrap();
+        let presets = presets["formats"].as_array().unwrap();
+        assert_eq!(presets.len(), 26);
+        let cases = presets
+            .iter()
+            .map(|row| (row["pattern"].as_str().unwrap(), "yyyy_MM_dd", None))
+            .chain([
+                ("dd.MM.yyyy", "yyyy_MM_dd", None),
+                ("EEE do, MMM yyyy", "yyyy_MM_dd", None),
+                ("EEE, do MMM yyyy", "yyyy_MM_dd", None),
+                ("ns/yyyy-MM-dd", "yyyy_MM_dd", None),
+                ("ns", "yyyy_MM_dd", Some(MissingYear)),
+                ("MM-dd", "yyyy_MM_dd", Some(MissingYear)),
+                ("yyyy-MM", "yyyy_MM_dd", Some(MissingMonthOrDay)),
+                ("yyyy", "yyyy_MM_dd", Some(MissingMonthOrDay)),
+                ("MMMM yyyy", "yyyy_MM_dd", Some(MissingMonthOrDay)),
+                ("yyyy-MM EEEE", "yyyy_MM_dd", Some(MissingMonthOrDay)),
+                ("yyyy-'W'ww", "yyyy_MM_dd", Some(MissingMonthOrDay)),
+                ("yyyy-DDD", "yyyy_MM_dd", Some(MissingMonthOrDay)),
+                ("yy-MM-dd", "yyyy_MM_dd", Some(ShortYear)),
+                ("MM-dd-yy", "yyyy_MM_dd", Some(ShortYear)),
+                ("dd.MM.yy", "yyyy_MM_dd", Some(ShortYear)),
+                ("yy-MM-dd-yyyy", "yyyy_MM_dd", None),
+                ("y-MM-dd", "yyyy_MM_dd", None),
+                ("YYYY-MM-dd", "yyyy_MM_dd", Some(MissingYear)),
+                ("EEEE, MMM do, yyyy", "yyyy_MM_dd", None),
+                ("'Journal of' MMMM do, yyyy", "yyyy_MM_dd", None),
+                ("yyyy-Md", "yyyy_MM_dd", Some(AmbiguousDay)),
+                ("yyyyMdd", "yyyy_MM_dd", Some(AmbiguousDay)),
+                ("ddMMyyyy", "yyyy_MM_dd", None),
+                ("yyyyddMM", "yyyy_MM_dd", None),
+                ("yyyy-MM-dd", "yyyy-dd-MM", None),
+                ("yyyy_dd_MM", "yyyy_MM_dd", None),
+            ]);
+        let mut mismatches = Vec::new();
+        for (title, file, refusal) in cases {
+            let source = format!(
+                r#"{{:journal/page-title-format "{title}" :journal/file-name-format "{file}"}}"#
+            );
+            let config = Config::parse(&source);
+            let format = config.journal_format();
+            let expected = if refusal.is_some() {
+                DEFAULT_TITLE_FORMAT
+            } else {
+                title
+            };
+            let actual = (
+                format.title_format(),
+                format.file_format(),
+                config.journal_title_format_refusal,
+            );
+            if actual != (expected, file, refusal) {
+                mismatches.push((
+                    title,
+                    (expected, file, refusal),
+                    actual.0.to_owned(),
+                    actual.2,
+                ));
+            }
+        }
+        assert!(mismatches.is_empty(), "{mismatches:?}");
+    }
+
+    #[test]
+    fn configured_short_year_journal_titles_use_the_default() {
+        use crate::date::{JournalDate, DEFAULT_TITLE_FORMAT};
+
+        let mut actual = Vec::new();
+        let mut expected = Vec::new();
+        for key in [":journal/page-title-format", ":date-formatter"] {
+            for pattern in ["yy-MM-dd", "dd.MM.yy", "yy-MM-dd-yy"] {
+                let source = format!(r#"{{{key} "{pattern}"}}"#);
+                let config = Config::parse(&source);
+                let format = config.journal_format();
+                let titles = [1926, 2026].map(|year| {
+                    format.title(JournalDate {
+                        year,
+                        month: 11,
+                        day: 2,
+                    })
+                });
+                actual.push((
+                    source.clone(),
+                    format.title_format().to_owned(),
+                    config.journal_title_format_refusal,
+                    titles,
+                ));
+                expected.push((
+                    source,
+                    DEFAULT_TITLE_FORMAT.to_owned(),
+                    Some(JournalTitleFormatRefusal::ShortYear),
+                    ["Nov 2nd, 1926".to_owned(), "Nov 2nd, 2026".to_owned()],
+                ));
+            }
+        }
+        assert_eq!(actual, expected);
     }
 
     /// Card g4czVA: an unsupported journal pattern part is a visible
@@ -1043,10 +1171,10 @@ mod tests {
         );
         // The legacy key is named when it supplies the title pattern; a
         // repeated part is listed once.
-        let legacy = Config::parse(r#"{:date-formatter "yyyy dddd dddd"}"#);
+        let legacy = Config::parse(r#"{:date-formatter "yyyy-MM dddd dddd"}"#);
         assert_eq!(
             legacy.journal_config_diagnostics,
-            vec![":date-formatter \"yyyy dddd dddd\" uses date pattern parts Tine does not support: dddd (read as shorter date fields). Tine may write and recognize journal titles differently from Logseq; it renames and rewrites nothing.".to_string()]
+            vec![":date-formatter \"yyyy-MM dddd dddd\" uses date pattern parts Tine does not support: dddd (read as shorter date fields). Tine may write and recognize journal titles differently from Logseq; it renames and rewrites nothing.".to_string()]
         );
         // A shadowed legacy pattern is not used, so it is not diagnosed.
         let shadowed = Config::parse(

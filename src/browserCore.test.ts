@@ -41,7 +41,7 @@ it("the parser resolves the same publication as browser core, through deltas and
     compare();
     expect(JSON.parse(index.resolve("2026-11-03", true))).toMatchObject({
       kind: "existing", day: 20261103,
-      destination: { path: "journals/2026_11_03.md", title: "2026-11", kind: "journal", day: 20261103 },
+      destination: { path: "journals/2026_11_03.md", title: "Nov 3rd, 2026", kind: "journal", day: 20261103 },
     });
     for (const [path, content] of [
       ["pages/B.md", "- alias removed\n"],
@@ -242,18 +242,19 @@ it("the browser journal feed extends through a referenced day and includes upcom
   }
 });
 
-it("the browser opens on the desktop cursor's day when two journal titles match", () => {
+it("the browser opens on the desktop cursor's day when a refused title would merge two days", () => {
   const graph = open([
-    ["logseq/config.edn", '{:journal/page-title-format "yyyy"}'],
-    ["pages/2000-01-01.md", "- Jan 1\n"],
-    ["pages/2000-01-02.md", "- Jan 2\n"],
+    ["logseq/config.edn", '{:journal/page-title-format "yyyy-Md"}'],
+    ["pages/2000-01-11.md", "- Jan 11\n"],
+    ["pages/2000-11-01.md", "- Nov 1\n"],
   ]);
   try {
     const { today, ...first } = JSON.parse(graph.journal_feed_page_json(10, null, true, null));
     expect(today).toMatchObject({ day: first.as_of_day, proposed: true, blocks: [] });
-    expect(JSON.stringify(first)).toBe(graph.journal_feed_page_json(10, 20000103n, true, null));
+    expect(JSON.stringify(first)).toBe(graph.journal_feed_page_json(10, 20001102n, true, null));
     expect(first.pages).toMatchObject([
-      { id: "pages/2000-01-01.md", blocks: [{ raw: "Jan 1" }] },
+      { id: "pages/2000-11-01.md", title: "Nov 1st, 2000", blocks: [{ raw: "Nov 1" }] },
+      { id: "pages/2000-01-11.md", title: "Jan 11th, 2000", blocks: [{ raw: "Jan 11" }] },
     ]);
   } finally {
     graph.free();

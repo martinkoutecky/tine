@@ -18,19 +18,20 @@ fn native_feed_matches_browser_cursor_membership() {
         let expected = mask["referenced_cursor_rows"]
             .as_array()
             .map(|rows| rows.iter().map(|row| row.as_str().unwrap()).collect());
-        check_native_feed_membership(&files, &["journals/1999_12_31.md"], expected);
+        check_native_feed_membership(&files, &["journals/1999_12_31.md"], expected, 20000103);
     }
     check_native_feed_membership(
         &[
             (
                 "logseq/config.edn".into(),
-                "{:journal/page-title-format \"yyyy\"}".into(),
+                "{:journal/page-title-format \"yyyy-Md\"}".into(),
             ),
-            ("pages/2000-01-01.md".into(), "- Jan 1\n".into()),
-            ("pages/2000-01-02.md".into(), "- Jan 2\n".into()),
+            ("pages/2000-01-11.md".into(), "- Jan 11\n".into()),
+            ("pages/2000-11-01.md".into(), "- Nov 1\n".into()),
         ],
-        &["pages/2000-01-01.md"],
+        &["pages/2000-11-01.md", "pages/2000-01-11.md"],
         None,
+        20001102,
     );
 }
 
@@ -38,6 +39,7 @@ fn check_native_feed_membership(
     files: &[(String, String)],
     saved: &[&str],
     referenced: Option<Vec<&str>>,
+    before: i64,
 ) {
     let root = tempfile::tempdir().unwrap();
     for (name, body) in files {
@@ -48,7 +50,7 @@ fn check_native_feed_membership(
     let store = Store::open(root.path(), Default::default()).unwrap().0;
     store.stop_watcher_for_tests();
     let graph = store.whole_graph().unwrap();
-    for before in [None, Some(20000103)] {
+    for before in [None, Some(before)] {
         for references in [false, true] {
             let expected = if references {
                 referenced.as_deref().unwrap_or(saved)
@@ -331,8 +333,8 @@ fn a_missing_file_does_not_change_the_referenced_day_with_a_short_year_format() 
 }
 
 #[test]
-fn bounded_day_inventory_matches_full_inventory_for_colliding_titles() {
-    for title_format in ["yyyy", "yyyy-MM", "EEEE, dd.MM.yyyy"] {
+fn bounded_day_inventory_matches_full_inventory_for_configured_titles() {
+    for title_format in ["yyyy-Md", "yyyy", "yyyy-MM", "EEEE, dd.MM.yyyy"] {
         let root = tempfile::tempdir().unwrap();
         for dir in ["journals", "logseq"] {
             std::fs::create_dir(root.path().join(dir)).unwrap();
@@ -342,7 +344,9 @@ fn bounded_day_inventory_matches_full_inventory_for_colliding_titles() {
             format!("{{:journal/page-title-format \"{title_format}\"}}\n"),
         )
         .unwrap();
-        let days = [19990101, 19991231, 20000101, 20000102, 20000201];
+        let days = [
+            19990101, 19991231, 20000101, 20000102, 20000111, 20000201, 20001101,
+        ];
         for day in days {
             let date = JournalDate::from_ordinal(day);
             std::fs::write(
@@ -373,7 +377,7 @@ fn bounded_day_inventory_matches_full_inventory_for_colliding_titles() {
                 entry.is_journal.then_some((entry.day?, id.clone()))
             })
             .collect();
-        for before in [19990101, 20000101, 20000102, 20010101] {
+        for before in [19990101, 20000101, 20000102, 20001102, 20010101] {
             for limit in [0, 1, 3, 10] {
                 let actual: Vec<_> = graph
                     .inventory(tine_store::InventoryScope::JournalFilesBefore {
@@ -837,6 +841,31 @@ fn the_feed_shows_a_day_held_by_a_date_named_pages_file_once() {
             ids(feed_page_through(&store, 5, Some(20200103), None, true).unwrap()),
             [expected],
             "scrolled page, journal file present {journal}"
+        );
+        store.close();
+    }
+}
+
+#[test]
+fn a_short_year_file_leaves_the_feed_after_requiring_four_digits() {
+    for path in ["journals/26_11_02.md", "pages/26-11-02.md"] {
+        let root = tempfile::tempdir().unwrap();
+        for dir in ["journals", "pages"] {
+            std::fs::create_dir(root.path().join(dir)).unwrap();
+        }
+        std::fs::write(root.path().join(path), "- old short year\r\n").unwrap();
+        let dated = "journals/0026_11_03.md";
+        std::fs::write(root.path().join(dated), "- padded year\n").unwrap();
+        let store = Store::open(root.path(), Default::default()).unwrap().0;
+        store.stop_watcher_for_tests();
+        for wait in [false, true] {
+            let feed = feed_page_through(&store, 5, None, None, wait).unwrap();
+            let ids: Vec<_> = feed.pages.iter().map(|read| read.id.as_str()).collect();
+            assert_eq!(ids, [dated], "{path}, wait {wait}");
+        }
+        assert_eq!(
+            std::fs::read(root.path().join(path)).unwrap(),
+            b"- old short year\r\n"
         );
         store.close();
     }

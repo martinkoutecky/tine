@@ -14,7 +14,7 @@ use super::*;
 /// only for its local checks, not the transfer), so the OS freezing or
 /// ending the app mid-push leaves it as it was, and the commit is the one
 /// short local write.
-pub(crate) fn backgrounded() {
+pub fn backgrounded() {
     lifecycle_edge(false, None);
 }
 
@@ -23,7 +23,7 @@ pub(crate) fn backgrounded() {
 /// "Sync now" it does not force a commit; pending edits commit on the
 /// interval's cadence, except the pre-pull autocommit when the remote has
 /// news (ADR 0078 §3), which follows the other device's pushes.
-pub(crate) fn foregrounded() {
+pub fn foregrounded() {
     lifecycle_edge(true, None);
 }
 
@@ -33,11 +33,11 @@ pub(crate) fn foregrounded() {
 /// read by a starting worker under its state lock, so no worker misses it.
 static APP_AWAY: AtomicBool = AtomicBool::new(false);
 /// Tests: the roots per-root edges left away, so parallel tests stay apart.
-#[cfg(test)]
+#[cfg(any(test, feature = "test-hooks"))]
 static AWAY_AT: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
 
 pub(super) fn app_away(root: &Path) -> bool {
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-hooks"))]
     if AWAY_AT.lock().unwrap().iter().any(|away| away == root) {
         return true;
     }
@@ -49,7 +49,7 @@ pub(super) fn app_away(root: &Path) -> bool {
 fn lifecycle_edge(foreground: bool, only: Option<&Path>) {
     match only {
         None => APP_AWAY.store(!foreground, Ordering::SeqCst),
-        #[cfg(test)]
+        #[cfg(any(test, feature = "test-hooks"))]
         Some(root) => {
             let mut away = AWAY_AT.lock().unwrap();
             away.retain(|at| at != root);
@@ -57,7 +57,7 @@ fn lifecycle_edge(foreground: bool, only: Option<&Path>) {
                 away.push(root.to_path_buf());
             }
         }
-        #[cfg(not(test))]
+        #[cfg(not(any(test, feature = "test-hooks")))]
         Some(_) => {}
     }
     for worker in registry::all() {
@@ -80,12 +80,12 @@ fn lifecycle_edge(foreground: bool, only: Option<&Path>) {
     }
 }
 
-#[cfg(test)]
-pub(super) fn backgrounded_at(root: &Path) {
+#[cfg(any(test, feature = "test-hooks"))]
+pub fn backgrounded_at(root: &Path) {
     lifecycle_edge(false, Some(root));
 }
 
-#[cfg(test)]
-pub(super) fn foregrounded_at(root: &Path) {
+#[cfg(any(test, feature = "test-hooks"))]
+pub fn foregrounded_at(root: &Path) {
     lifecycle_edge(true, Some(root));
 }

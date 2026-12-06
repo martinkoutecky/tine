@@ -110,7 +110,7 @@ export const APPROVED_WRITER_SITES = Object.freeze({
   // Not a new format: one rename of an existing git file, `.git/index.lock`, aside to `tine-stale-index-<uuid>.lock`
   // in the same gitdir before deleting it, on the person's "Remove the stale lock" click (ADR 0078 §1 slice 3).
   // Martin approved 2026-10-29, D-20261029-GSL.
-  "src-tauri/src/owner/git_stale_lock.rs": { sites: 1, approval: "Martin 2026-10-29 D-20261029-GSL; docs/adr/0078 §1 slice 3" },
+  "crates/tine-owner/src/git_stale_lock.rs": { sites: 1, approval: "docs/adr/0078 §1 slice 3" },
   "crates/tine-owner/src/seen.rs": { sites: 1, approval: "Martin 2026-10-28 D-20261028-SG; seen design rev 2; docs/adr/0079" },
   "src-tauri/src/flight_store.rs": { sites: 3, approval: "og QUESTIONS Q5 2026-09-29; docs/adr/0058" },
   "src-tauri/src/concord_ledger.rs": { sites: 1, approval: "og QUESTIONS Q4 2026-09-29; docs/adr/0056" },
@@ -151,11 +151,11 @@ export const APPROVED_WRITER_SITES = Object.freeze({
   // CLI slice 3 git runs: git's own index file, under git's index.lock protocol
   // (create_new lock + write_all + rename, with a scratch copy for libgit2 to
   // read). Git's format in .git, not a Tine format; never a graph file.
-  "src-tauri/src/owner/git_run.rs": { sites: 4, approval: "Martin 2026-10-19 D-20261019-CL4 (runs write .git objects, not a storage mode)" },
+  "crates/tine-owner/src/git_run.rs": { sites: 4, approval: "docs/adr/0078, CLI run Git metadata" },
   // Git autocommit (ADR 0078 slice 1): the chunked copy of a staged file into
   // libgit2's blob writer, i.e. a git object in .git (git's format, not Tine's;
   // never a graph file). Same category as git_run's CL4 entry.
-  "src-tauri/src/owner/git_autocommit.rs": { sites: 1, approval: "Martin 2026-10-18/19 D-20261018-G2/G5, D-20261019-G8/G9 (Tine commits the graph to git); docs/adr/0078" },
+  "crates/tine-owner/src/git_autocommit.rs": { sites: 1, approval: "docs/adr/0078, autocommit Git objects" },
   "src-tauri/src/youtube_identity.rs": { sites: 1, approval: "Martin's OG-QBY native YouTube identity task; temporary bundled WebProcess module, no new persisted format" },
 });
 

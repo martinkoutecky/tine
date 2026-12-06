@@ -59,7 +59,7 @@ const repaints: [string, () => void | Promise<void>][] = [
   ["a typography toggle", () => setTypographyMode("off")],
   ["a journal-title-format change", () => {
     vi.spyOn(backend(), "setJournalTitleFormat").mockResolvedValue({
-      journal_page_title_format: "yyyy-MM-dd", journal_title_format_missing_year: false, journal_config_diagnostics: [],
+      journal_page_title_format: "yyyy-MM-dd", journal_title_format_refusal: null, journal_config_diagnostics: [],
     });
     return changeJournalTitleFormat("yyyy-MM-dd");
   }],

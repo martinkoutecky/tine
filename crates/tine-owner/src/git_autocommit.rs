@@ -4,14 +4,14 @@
 //! An autocommit records every change git sees under the graph root,
 //! honouring `.gitignore`: Tine's saves, other programs' edits, deletions.
 //! It is built on a private copy of the index taken under `index.lock`
-//! ([`IndexLock`]): the graph root's changes are staged into the copy, its
+//! ([`IndexLock`](crate::git_run::IndexLock)): the graph root's changes are staged into the copy, its
 //! tree is written, only the graph root's subtree goes into `HEAD`'s tree (a
 //! user's staged changes outside the graph are never committed), the copy
 //! durably replaces the index, and then the branch moves by compare-and-swap,
 //! all while the lock is held. The graph root is matched as a literal path prefix, never as a
 //! pathspec pattern (a folder named `Notes [work]` is a glob).
 //!
-//! When (G9): when nothing was published for [`IDLE`] and the interval
+//! When (G9): when nothing was published for `IDLE` and the interval
 //! (a setting, default 10 min) has passed since the last autocommit;
 //! also after max(60 min, interval) with changes pending, even during edits;
 //! at once when the binding ends, the app exits or mobile goes to the background;
@@ -20,14 +20,14 @@
 //! commits; libgit2 never runs on an async worker. Autocommits take the CLI
 //! runs' lock ([`RUN_LOCK`]), so they never fall between a run write's
 //! snapshot and its agent commit. With a sync policy the same worker runs
-//! the sync cycles ([`super::git_sync_cycle`]): after each autocommit and on
+//! the host's sync cycles: after each autocommit and on
 //! the interval when automatic, on "Sync now" either way.
 //!
 //! Only `.git` objects, refs and the index are normally written here. The one
 //! graph-file exception appends two lines to the graph root's `.gitignore`,
 //! each once per device, through Store's guarded non-page transaction:
 //! `.syncthing.*` (D-20261026-GI) and `logseq/.tine-*` (D-20261029-GT)
-//! ([`ignore_setup`]).
+//! from Git Settings.
 //! Repacking deletes only loose objects contained in the pack it
 //! just wrote and fsynced (git's `prune-packed`), never unreachable ones.
 
@@ -45,21 +45,52 @@ use super::git_run::IndexLock;
 use super::git_run::{
     open_repo_at, raw_content_conversion as converting, LockRefusal, Repo, CAS_ATTEMPTS, RUN_LOCK,
 };
-use super::git_sync::Credentials;
-use super::git_sync_cycle::SyncStatus;
-use crate::state::GraphSlot;
+use crate::git_open::discover;
+use crate::git_worker_sync::{Credentials, Cycle, LineEndingsProbe, NoCredentials, SyncStatus};
+
+/// Device services used by Git writers. The pull check receives the open
+/// repository so it can decide whether autocommit would capture a pending pull.
+pub struct GitEnvironment {
+    pub user_name: fn() -> String,
+    pub log: fn(&'static str, String),
+    pub defers_autocommit: fn(&Repo) -> bool,
+}
+
+/// The graph binding retained weakly by its Git worker.
+pub trait WorkerBinding: Send + Sync {
+    fn root_key(&self) -> &Path;
+    fn store(&self) -> &Arc<tine_store::Store>;
+    fn cancelled(&self) -> bool;
+    fn sync_cycle(
+        &self,
+        credentials: &Arc<dyn Credentials>,
+        background: bool,
+    ) -> Option<(Cycle, Option<LineEndingsProbe>)>;
+}
 
 #[path = "git_commit_cadence.rs"]
 mod cadence;
 use cadence::CommitCadence;
-pub(crate) use cadence::IDLE;
+use cadence::IDLE;
+#[path = "git_pack_index.rs"]
+mod pack_index;
+use pack_index::loose_object_count;
+#[path = "git_repack.rs"]
+mod repack;
+#[cfg(test)]
+use pack_index::loose_objects;
+#[cfg(any(test, feature = "test-hooks"))]
+pub use repack::repack;
+use repack::repack_guarded;
+#[cfg(test)]
+use repack::repack_test_hook;
 /// The default interval between timed autocommits (G9; a setting).
-pub(crate) const DEFAULT_INTERVAL_MINUTES: u32 = 10;
+pub const DEFAULT_INTERVAL_MINUTES: u32 = 10;
 const MIN_INTERVAL_MINUTES: u32 = 1;
 const MAX_INTERVAL_MINUTES: u32 = 24 * 60;
 /// How often the worker looks at the graph's publication revision.
 const TICK: Duration = Duration::from_secs(15);
-pub(crate) const INITIAL_MESSAGE: &str = "Tine: initial graph";
+pub const INITIAL_MESSAGE: &str = "Tine: initial graph";
 /// Tine's commits between repacks (G9).
 const REPACK_COMMITS: u32 = 50;
 /// Loose objects that trigger a repack regardless (git's `gc.auto` default).
@@ -70,10 +101,10 @@ const REPACK_RETRY: Duration = Duration::from_secs(10 * 60);
 const STALE_LOCK_AFTER: Duration = Duration::from_secs(30 * 60);
 const STALE_LOCK_CYCLES: u32 = 3;
 /// The device-settings key (`tine-settings.json`), keyed by graph root.
-pub(crate) const SETTINGS_KEY: &str = "git_autocommit";
-pub(super) const MESSAGE: &str = "Tine: autosave";
+pub const SETTINGS_KEY: &str = "git_autocommit";
+pub const MESSAGE: &str = "Tine: autosave";
 /// The commit that stops tracking Tine's own `logseq/.tine-*` files (D-20261029-GT).
-pub(super) const UNTRACK_MESSAGE: &str =
+pub const UNTRACK_MESSAGE: &str =
     "Tine: stop tracking its own device files (logseq/.tine-*); they stay on disk";
 /// What the exit flush leaves an aborting commit to release its lock.
 const EXIT_GRACE: Duration = Duration::from_millis(500);
@@ -83,8 +114,8 @@ const EXIT_GRACE: Duration = Duration::from_millis(500);
 /// exit would leave `index.lock` behind).
 static EXITING: AtomicBool = AtomicBool::new(false);
 
-/// The app is exiting ([`EXITING`]).
-pub(super) fn exiting() -> bool {
+/// The app is exiting (`EXITING`).
+pub fn exiting() -> bool {
     EXITING.load(Ordering::Acquire)
 }
 
@@ -92,7 +123,7 @@ pub(super) fn exiting() -> bool {
 /// options also commit automatically.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, serde::Deserialize, Default)]
 #[serde(rename_all = "kebab-case")]
-pub(crate) enum Policy {
+pub enum Policy {
     #[default]
     Off,
     Commit,
@@ -101,19 +132,19 @@ pub(crate) enum Policy {
 }
 
 impl Policy {
-    pub(crate) fn commits(self) -> bool {
+    pub fn commits(self) -> bool {
         self != Self::Off
     }
 
-    pub(crate) fn syncs(self) -> bool {
+    pub fn syncs(self) -> bool {
         matches!(self, Self::SyncOnDemand | Self::SyncAutomatically)
     }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct GitSettings {
-    pub(crate) policy: Policy,
-    pub(crate) interval: Duration,
+pub struct GitSettings {
+    pub policy: Policy,
+    pub interval: Duration,
 }
 
 impl Default for GitSettings {
@@ -129,18 +160,18 @@ fn minutes(n: u32) -> Duration {
     Duration::from_secs(u64::from(n) * 60)
 }
 
-pub(crate) fn clamp_interval(minutes: u32) -> u32 {
+pub fn clamp_interval(minutes: u32) -> u32 {
     minutes.clamp(MIN_INTERVAL_MINUTES, MAX_INTERVAL_MINUTES)
 }
 
 /// The graph root's key in the settings map.
-pub(crate) fn settings_key(root: &Path) -> String {
+fn settings_key(root: &Path) -> String {
     root.to_string_lossy().into_owned()
 }
 
 /// This graph's settings from the device settings JSON (absent or malformed
 /// entries are the defaults: Off).
-pub(crate) fn settings_from_json(json: &serde_json::Value, root: &Path) -> GitSettings {
+pub fn settings_from_json(json: &serde_json::Value, root: &Path) -> GitSettings {
     let entry = &json[SETTINGS_KEY][settings_key(root)];
     let policy = serde_json::from_value(entry["policy"].clone()).unwrap_or_default();
     let interval = entry["interval_minutes"]
@@ -154,7 +185,7 @@ pub(crate) fn settings_from_json(json: &serde_json::Value, root: &Path) -> GitSe
 }
 
 /// Write this graph's settings into the device settings JSON.
-pub(crate) fn settings_into_json(json: &mut serde_json::Value, root: &Path, settings: GitSettings) {
+pub fn settings_into_json(json: &mut serde_json::Value, root: &Path, settings: GitSettings) {
     if !json[SETTINGS_KEY].is_object() {
         json[SETTINGS_KEY] = serde_json::json!({});
     }
@@ -168,7 +199,7 @@ pub(crate) fn settings_into_json(json: &mut serde_json::Value, root: &Path, sett
 
 /// Why the graph's repository cannot take an autocommit (ADR 0078 §1).
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) enum Unusable {
+pub enum Unusable {
     /// Not inside a git work tree: Tine offers nothing.
     NotARepository,
     /// Bare, mid-merge, detached, or not inside its work tree.
@@ -193,7 +224,7 @@ pub(crate) enum Unusable {
 }
 
 impl Unusable {
-    pub(crate) fn code(&self) -> &'static str {
+    pub fn code(&self) -> &'static str {
         match self {
             Self::NotARepository => "not-a-repository",
             Self::Repository(_) => "repository",
@@ -207,7 +238,7 @@ impl Unusable {
         }
     }
 
-    pub(crate) fn message(&self) -> String {
+    pub fn message(&self) -> String {
         match self {
             Self::NotARepository => "The graph is not in a git repository.".into(),
             Self::Repository(m) | Self::Failed(m) => m.clone(),
@@ -238,15 +269,15 @@ fn lock_refused(refusal: LockRefusal) -> Unusable {
 }
 
 /// Open and check the repository holding `root` for autocommits.
-pub(super) fn open_checked(root: &Path) -> Result<Repo, Unusable> {
-    match super::git_run::discover(root) {
+pub fn open_checked(root: &Path, git: &'static GitEnvironment) -> Result<Repo, Unusable> {
+    match discover(root) {
         Err(error) if error.code() == git2::ErrorCode::NotFound => {
             return Err(Unusable::NotARepository)
         }
         Err(error) => return Err(failed(error)),
         Ok(_) => {}
     }
-    let repo = open_repo_at(root).map_err(|error| Unusable::Repository(error.message))?;
+    let repo = open_repo_at(root, git).map_err(|error| Unusable::Repository(error.message))?;
     check_config(&repo)?;
     Ok(repo)
 }
@@ -258,7 +289,7 @@ pub(super) fn open_checked(root: &Path) -> Result<Repo, Unusable> {
 /// `working-tree-encoding` changes what the repository should hold: committing
 /// the working tree's bytes would bypass it (an encrypted file pushed in
 /// clear), so those refuse.
-pub(super) fn check_config(repo: &Repo) -> Result<(), Unusable> {
+pub fn check_config(repo: &Repo) -> Result<(), Unusable> {
     let config = repo.repo.config().map_err(failed)?;
     let flag = |key: &str| config.get_bool(key).ok();
     // Representative graph paths, so Settings can say so up front;
@@ -303,26 +334,26 @@ fn under(path: &[u8], prefix: &str) -> bool {
             && path[prefix.len()] == b'/')
 }
 
-fn prefix_of(repo: &Repo) -> String {
+pub fn prefix_of(repo: &Repo) -> String {
     repo.prefix.to_string_lossy().replace('\\', "/")
 }
 
-pub(super) fn syncthing_temp(path: &[u8]) -> bool {
+pub fn syncthing_temp(path: &[u8]) -> bool {
     path.split(|b| *b == b'/')
         .any(|part| part.starts_with(b".syncthing."))
 }
 
 /// Tine's own per-device files in the graph (`logseq/.tine-trash`, …; a
 /// graph-relative path), which stay out of git (D-20261029-GT).
-pub(super) const TINE_OWN: &str = "logseq/.tine-";
+const TINE_OWN: &str = "logseq/.tine-";
 
-pub(super) fn tine_own(path: &[u8]) -> bool {
+pub fn tine_own(path: &[u8]) -> bool {
     path.starts_with(TINE_OWN.as_bytes())
 }
 
 /// `tree` without the graph's `logseq/.tine-*` entries (`prefix`: the graph
 /// root in the work tree, "" for the top folder).
-pub(super) fn without_tine_own(
+pub fn without_tine_own(
     repo: &Repo,
     tree: &git2::Tree<'_>,
     prefix: &str,
@@ -364,33 +395,41 @@ pub(super) fn without_tine_own(
 /// Whether the work-tree path `path` names one of Tine's own temp files; the
 /// file name is read by the one temp-name answer,
 /// [`tine_files::atomic_file::is_temp_name`].
-pub(super) fn tine_temp(path: &str) -> bool {
+pub fn tine_temp(path: &str) -> bool {
     tine_files::atomic_file::is_temp_name(path.rsplit('/').next().unwrap_or(path))
 }
 
 /// What an autocommit did.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) enum Outcome {
+pub enum Outcome {
     Committed(Oid),
     /// Nothing under the graph root differed from `HEAD`.
     Clean,
     /// A pull is half applied: what differs from `HEAD` is the fetched
     /// upstream's, so committing it would be a false local change (s3.7 P3,
-    /// [`super::git_pull::defers_autocommit`]).
+    /// the binding's pull-deferral check).
     PullPending,
 }
 
 /// Commit every change under the graph root with `message`, holding the CLI
 /// runs' lock.
-pub(crate) fn commit_now(root: &Path, message: &str) -> Result<Outcome, Unusable> {
+pub fn commit_now(
+    root: &Path,
+    message: &str,
+    git: &'static GitEnvironment,
+) -> Result<Outcome, Unusable> {
     let _run = RUN_LOCK.lock().unwrap_or_else(|p| p.into_inner());
-    commit_locked(root, message)
+    commit_locked(root, message, git)
 }
 
 /// [`commit_now`] for a caller that already holds [`RUN_LOCK`].
-pub(crate) fn commit_locked(root: &Path, message: &str) -> Result<Outcome, Unusable> {
-    let repo = open_checked(root)?;
-    if super::git_pull::defers_autocommit(&repo) {
+pub fn commit_locked(
+    root: &Path,
+    message: &str,
+    git: &'static GitEnvironment,
+) -> Result<Outcome, Unusable> {
+    let repo = open_checked(root, git)?;
+    if (git.defers_autocommit)(&repo) {
         return Ok(Outcome::PullPending);
     }
     let prefix = prefix_of(&repo);
@@ -789,124 +828,6 @@ fn entry_for(
     }
 }
 
-// ---- repacking -------------------------------------------------------------
-
-#[path = "git_pack_index.rs"]
-mod pack_index;
-use pack_index::{idx_oids, loose_object_count, loose_objects};
-
-/// Pack the loose objects into one new pack, then delete only the loose
-/// objects that pack holds (git's `repack -d` without `-a`, then
-/// `prune-packed`). Existing packs are never rewritten, so a repack costs
-/// what was added since the last one, not the history (review N1).
-/// Unreachable loose objects are packed too, not dropped. Returns how many
-/// were deleted; `Ok(None)` when skipped (a `git gc` is running, or the
-/// repository is not SHA-1).
-#[cfg(test)]
-fn repack(repo: &git2::Repository) -> Result<Option<usize>, String> {
-    let checked = open_checked(repo.workdir().unwrap()).map_err(|e| e.message())?;
-    repack_guarded(&checked)
-}
-
-fn repack_guarded(checked: &Repo) -> Result<Option<usize>, String> {
-    let repo = &checked.repo;
-    let guard = &checked.guard;
-    let gitdir = repo.path();
-    if gitdir.join("gc.pid").exists() {
-        return Ok(None);
-    }
-    if repo
-        .config()
-        .ok()
-        .and_then(|c| c.get_string("extensions.objectformat").ok())
-        .is_some_and(|f| !f.eq_ignore_ascii_case("sha1"))
-    {
-        return Ok(None);
-    }
-    let objects = gitdir.join("objects");
-    let pack_dir = objects.join("pack");
-    #[cfg(test)]
-    repack_test_hook::at("pack-create");
-    guard.check_path(&pack_dir).map_err(|e| e.to_string())?;
-    std::fs::create_dir_all(&pack_dir).map_err(|e| e.to_string())?;
-    let loose = loose_objects(&objects);
-    if loose.is_empty() {
-        return Ok(Some(0));
-    }
-    // libgit2 1.9.7's indexer fsyncs both files on their writable creation
-    // handles, unmaps/closes the pack, then renames it into place. Enable
-    // that guarantee here too, including for callers outside open_repo_at.
-    super::git_run::configure_libgit2();
-    let mut builder = repo.packbuilder().map_err(|e| e.to_string())?;
-    for oid in &loose {
-        builder
-            .insert_object(*oid, None)
-            .map_err(|e| e.to_string())?;
-    }
-    #[cfg(test)]
-    repack_test_hook::at("pack-write");
-    guard.check_path(&pack_dir).map_err(|e| e.to_string())?;
-    builder.write(&pack_dir, 0o444).map_err(|e| e.to_string())?;
-    let name = builder
-        .name()
-        .map_err(|e| e.to_string())?
-        .ok_or("the pack has no name")?
-        .to_string();
-    let idx = pack_dir.join(format!("pack-{name}.idx"));
-    // Do not reopen the final read-only files for sync_all: on Windows
-    // FlushFileBuffers requires GENERIC_WRITE and fails with Access denied.
-    // builder.write already made their contents durable before publishing.
-    #[cfg(test)]
-    repack_test_hook::at("pack-sync");
-    sync_dir(&pack_dir, guard)?;
-    let packed = idx_oids(&std::fs::read(&idx).map_err(|e| e.to_string())?)?;
-    let mut removed = 0;
-    for oid in loose.iter().filter(|oid| packed.contains(oid.as_bytes())) {
-        let hex = oid.to_string();
-        let file = objects.join(&hex[..2]).join(&hex[2..]);
-        #[cfg(test)]
-        repack_test_hook::at("object-unlink");
-        if remove_object(&file, guard).is_ok() {
-            removed += 1;
-        }
-    }
-    for byte in 0..=255u8 {
-        let dir = objects.join(format!("{byte:02x}"));
-        #[cfg(test)]
-        repack_test_hook::at("fanout-remove");
-        guard.check_path(&dir).map_err(|e| e.to_string())?;
-        let _ = std::fs::remove_dir(dir);
-    }
-    Ok(Some(removed))
-}
-
-#[cfg(test)]
-#[path = "git_repack_hook_tests.rs"]
-mod repack_test_hook;
-
-/// Delete a loose object file. git writes them read-only, which on Windows
-/// refuses the unlink until the attribute is cleared (as git-for-windows
-/// does).
-fn remove_object(file: &Path, guard: &super::git_run::GitMutationGuard) -> std::io::Result<()> {
-    guard.check_path(file)?;
-    #[cfg(windows)]
-    {
-        let mut permissions = std::fs::metadata(file)?.permissions();
-        #[allow(clippy::permissions_set_readonly_false)]
-        permissions.set_readonly(false);
-        guard.check_path(file)?;
-        std::fs::set_permissions(file, permissions)?;
-    }
-    guard.check_path(file)?;
-    std::fs::remove_file(file)
-}
-
-fn sync_dir(dir: &Path, guard: &super::git_run::GitMutationGuard) -> Result<(), String> {
-    guard.check_path(dir).map_err(|e| e.to_string())?;
-    tine_files::directory_durability::sync_directory_entry(dir)
-        .map_err(|e| format!("{}: {e}", dir.display()))
-}
-
 // ---- structural operations ---------------------------------------------------
 
 /// Run a structural operation (rename, merge, delete or move of a page, a
@@ -915,8 +836,9 @@ fn sync_dir(dir: &Path, guard: &super::git_run::GitMutationGuard) -> Result<(), 
 /// message. A failed operation leaves only the first commit. Commit failures
 /// never fail the operation: its files are saved, and the next timed
 /// autocommit records them.
-pub(crate) fn around<T, E>(
+pub fn around<T, E>(
     root: &Path,
+    git: &'static GitEnvironment,
     verb: impl FnOnce() -> String,
     op: impl FnOnce() -> Result<T, E>,
 ) -> Result<T, E> {
@@ -924,10 +846,10 @@ pub(crate) fn around<T, E>(
         return op();
     }
     let _run = RUN_LOCK.lock().unwrap_or_else(|p| p.into_inner());
-    let _ = commit_locked(root, MESSAGE);
+    let _ = commit_locked(root, MESSAGE, git);
     let result = op();
     if result.is_ok() {
-        if let Ok(Outcome::Committed(_)) = commit_locked(root, &verb()) {
+        if let Ok(Outcome::Committed(_)) = commit_locked(root, &verb(), git) {
             registry::committed(root);
         }
     }
@@ -938,27 +860,27 @@ pub(crate) fn around<T, E>(
 
 /// What Settings shows about the last attempt.
 #[derive(Debug, Clone, Default, Serialize, PartialEq, Eq)]
-pub(crate) struct LastAttempt {
+pub struct LastAttempt {
     /// One `.gitignore` setup event, retained for this worker's lifetime so
     /// Settings can disclose the changed file even when opened after the
     /// initial bind: the file, the lines added (or attempted, on failure).
-    pub(crate) gitignore_added: Option<String>,
-    pub(crate) gitignore_lines: Vec<String>,
-    pub(crate) gitignore_failed: bool,
+    pub gitignore_added: Option<String>,
+    pub gitignore_lines: Vec<String>,
+    pub gitignore_failed: bool,
     /// Maintenance waits for retry; this is separate from a commit refusal.
-    pub(crate) repack_deferred: bool,
+    pub repack_deferred: bool,
     /// Unix seconds of the last autocommit this process made.
-    pub(crate) committed_at: Option<i64>,
-    pub(crate) commit: Option<String>,
+    pub committed_at: Option<i64>,
+    pub commit: Option<String>,
     /// The last refusal (`Unusable::code`) and its message.
-    pub(crate) refused: Option<(String, String)>,
+    pub refused: Option<(String, String)>,
     /// A lock ([`held_lock`]) stayed held through several cycles: probably
     /// left by a crash. Settings names it.
-    pub(crate) stale_lock: Option<String>,
+    pub stale_lock: Option<String>,
     /// The held `index.lock` looks stale ([`super::git_stale_lock`]): Settings
     /// and the app's notice offer to remove it. Tine never removes it unasked.
-    pub(crate) stale_lock_offer: Option<super::git_stale_lock::StaleLock>,
-    pub(crate) sync: SyncStatus,
+    pub stale_lock_offer: Option<super::git_stale_lock::StaleLock>,
+    pub sync: SyncStatus,
 }
 
 mod registry {
@@ -973,7 +895,7 @@ mod registry {
     #[derive(Default)]
     pub(super) struct WorkerState {
         pub(super) settings: GitSettings,
-        pub(super) slot: Weak<GraphSlot>,
+        pub(super) slot: Option<Weak<dyn WorkerBinding>>,
         pub(super) store: Option<Arc<tine_store::Store>>,
         pub(super) flush: bool,
         /// Bumped after every flush the worker finished.
@@ -1057,21 +979,22 @@ mod registry {
 /// Start (or retarget) the autocommit worker of `slot`'s graph root with
 /// `settings` read from the device settings at bind, and the device's git
 /// tokens for its sync cycles.
-pub(crate) fn start_worker(
-    slot: &Arc<GraphSlot>,
+pub fn start_worker(
+    slot: Arc<dyn WorkerBinding>,
     settings: GitSettings,
     credentials: Arc<dyn Credentials>,
+    git: &'static GitEnvironment,
 ) {
     let worker = loop {
-        let (worker, fresh) = registry::get_or_insert(&slot.root_key);
+        let (worker, fresh) = registry::get_or_insert(slot.root_key());
         let mut state = worker.state.lock().unwrap();
         if state.retired {
             // Unregistered while we looked it up: the next lookup makes a
             // new worker (review F1).
             continue;
         }
-        state.slot = Arc::downgrade(slot);
-        state.store = Some(slot.store.clone());
+        state.slot = Some(Arc::downgrade(&slot));
+        state.store = Some(slot.store().clone());
         state.settings = settings;
         state.credentials = Some(credentials.clone());
         if !fresh && state.running {
@@ -1079,13 +1002,13 @@ pub(crate) fn start_worker(
             return;
         }
         state.running = true;
-        state.away = lifecycle::app_away(&slot.root_key);
+        state.away = lifecycle::app_away(slot.root_key());
         drop(state);
         break worker;
     };
     let spawned = std::thread::Builder::new().name("tine-git".into()).spawn({
         let worker = worker.clone();
-        move || autocommit_worker(worker)
+        move || autocommit_worker(worker, git)
     });
     if spawned.is_err() {
         let mut state = worker.state.lock().unwrap();
@@ -1096,7 +1019,7 @@ pub(crate) fn start_worker(
 }
 
 /// New settings for a graph (Settings → Graph → Git).
-pub(crate) fn set_settings(root: &Path, settings: GitSettings) {
+pub fn set_settings(root: &Path, settings: GitSettings) {
     if let Some(worker) = registry::get(root) {
         worker.state.lock().unwrap().settings = settings;
         worker.wake.notify_all();
@@ -1105,7 +1028,7 @@ pub(crate) fn set_settings(root: &Path, settings: GitSettings) {
 
 /// "Sync now": the worker commits pending changes, then runs one sync cycle.
 /// `false` when the graph has no worker.
-pub(crate) fn request_sync(root: &Path) -> bool {
+pub fn request_sync(root: &Path) -> bool {
     let Some(worker) = registry::get(root) else {
         return false;
     };
@@ -1119,7 +1042,7 @@ pub(crate) fn request_sync(root: &Path) -> bool {
 /// The person removed a stale `index.lock` ([`super::git_stale_lock`]): the
 /// offer goes, and the worker retries at once, a commit and, with `sync`,
 /// a sync cycle. `false` when the graph has no worker.
-pub(crate) fn lock_removed(root: &Path, sync: bool) -> bool {
+pub fn lock_removed(root: &Path, sync: bool) -> bool {
     let Some(worker) = registry::get(root) else {
         return false;
     };
@@ -1140,8 +1063,8 @@ pub(crate) fn lock_removed(root: &Path, sync: bool) -> bool {
 /// program (or Tine, ended by the OS mid-commit) left on `HEAD`, the branch
 /// or the packed refs. Tine names it; of these it offers to remove only a
 /// stale `index.lock`, and only on the person's click (ADR 0078 §1).
-pub(crate) fn held_lock(root: &Path) -> Option<String> {
-    let repo = super::git_run::discover(root).ok()?;
+pub fn held_lock(root: &Path) -> Option<String> {
+    let repo = discover(root).ok()?;
     let mut locks = vec![
         repo.path().join("index.lock"),
         repo.path().join("HEAD.lock"),
@@ -1158,7 +1081,7 @@ pub(crate) fn held_lock(root: &Path) -> Option<String> {
     Some(held.display().to_string())
 }
 
-pub(crate) fn last_attempt(root: &Path) -> LastAttempt {
+pub fn last_attempt(root: &Path) -> LastAttempt {
     registry::get(root)
         .map(|w| w.state.lock().unwrap().last.clone())
         .unwrap_or_default()
@@ -1166,20 +1089,20 @@ pub(crate) fn last_attempt(root: &Path) -> LastAttempt {
 
 /// The worker retains the original store through its final commit on unbind.
 /// Never recapture the graph identity after a folder replacement.
-pub(super) fn bound_store(root: &Path) -> Option<Arc<tine_store::Store>> {
+pub(crate) fn bound_store(root: &Path) -> Option<Arc<tine_store::Store>> {
     registry::get(root).and_then(|worker| worker.state.lock().unwrap().store.clone())
 }
 
 /// App exit (G9 "at once on quit"): ask every worker for an autocommit and
-/// wait for them until `budget` less [`EXIT_GRACE`]. Then no commit may run
-/// on: [`EXITING`] makes one in flight abort, which releases its
+/// wait for them until `budget` less `EXIT_GRACE`. Then no commit may run
+/// on: `EXITING` makes one in flight abort, which releases its
 /// `index.lock`, and taking [`RUN_LOCK`] for good, within the grace, makes
 /// sure none is left when the process ends (review N2).
-pub(crate) fn flush_all(budget: Duration) {
+pub fn flush_all(budget: Duration, stop_network: fn()) {
     let deadline = Instant::now() + budget.saturating_sub(EXIT_GRACE);
     // The quit commit is local and comes first: no network step starts, and
     // one in flight is cancelled rather than waited on.
-    super::git_sync_cycle::stop_network();
+    stop_network();
     let workers = registry::all();
     let mut waits = Vec::new();
     for worker in &workers {
@@ -1215,11 +1138,11 @@ pub(crate) fn flush_all(budget: Duration) {
 }
 
 /// The slot is gone or its background work was cancelled (unbind).
-fn ended(slot: Option<&Arc<GraphSlot>>) -> bool {
-    slot.is_none_or(|s| s.background_cancelled.load(Ordering::Acquire))
+fn ended(slot: Option<&Arc<dyn WorkerBinding>>) -> bool {
+    slot.is_none_or(|s| s.cancelled())
 }
 
-fn autocommit_worker(worker: Arc<registry::Worker>) {
+fn autocommit_worker(worker: Arc<registry::Worker>, git: &'static GitEnvironment) {
     let root = worker.root.clone();
     let mut last_rev = None;
     let mut cadence = CommitCadence::default();
@@ -1254,7 +1177,7 @@ fn autocommit_worker(worker: Arc<registry::Worker>) {
             (
                 state.settings,
                 flush,
-                state.slot.upgrade(),
+                state.slot.as_ref().and_then(Weak::upgrade),
                 sync_now,
                 background,
                 foreground,
@@ -1266,7 +1189,7 @@ fn autocommit_worker(worker: Arc<registry::Worker>) {
         let rev = slot
             .as_ref()
             .filter(|_| !ending)
-            .and_then(|s| s.store.whole_graph().ok())
+            .and_then(|s| s.store().whole_graph().ok())
             .map(|view| view.rev());
         drop(slot);
         if rev.is_some() && rev != last_rev {
@@ -1292,11 +1215,11 @@ fn autocommit_worker(worker: Arc<registry::Worker>) {
         let background_commit = background && (last_commit.is_none() || cadence.has_changes());
         let mut committed = false;
         if commit && (flush || ending || due || first || sync_now || background_commit || retry) {
-            let outcome = commit_now(&root, MESSAGE);
+            let outcome = commit_now(&root, MESSAGE, git);
             // Outside the state lock: the offer takes RUN_LOCK, which is
             // taken before a worker's state elsewhere ([`around`]).
             let offer = (outcome == Err(Unusable::Busy))
-                .then(|| super::git_stale_lock::offer(&root))
+                .then(|| super::git_stale_lock::offer(&root, git))
                 .flatten();
             let mut state = worker.state.lock().unwrap();
             state.last.stale_lock_offer = offer;
@@ -1340,7 +1263,7 @@ fn autocommit_worker(worker: Arc<registry::Worker>) {
             drop(state);
             if outcome.is_ok() && (repack_due || !checked_loose) {
                 checked_loose = true;
-                maybe_repack(&worker, &root, repack_due);
+                maybe_repack(&worker, &root, repack_due, git);
             }
         }
         let automatic = settings.policy == Policy::SyncAutomatically
@@ -1351,12 +1274,12 @@ fn autocommit_worker(worker: Arc<registry::Worker>) {
         let live = !flush && !ending && !EXITING.load(Ordering::Acquire);
         if live && background && settings.policy == Policy::SyncAutomatically {
             // The full cycle (with its pull) waits for the foreground.
-            if let Some((delay, backoff)) = sync_on_worker(&worker, settings.interval, true) {
+            if let Some((delay, backoff)) = sync_on_worker(&worker, settings.interval, true, git) {
                 sync_after = Some(Instant::now() + delay);
                 backing_off = backoff;
             }
         } else if live && !background && (sync_now || automatic) {
-            if let Some((delay, backoff)) = sync_on_worker(&worker, settings.interval, false) {
+            if let Some((delay, backoff)) = sync_on_worker(&worker, settings.interval, false, git) {
                 sync_after = Some(Instant::now() + delay);
                 backing_off = backoff;
             }
@@ -1369,7 +1292,7 @@ fn autocommit_worker(worker: Arc<registry::Worker>) {
             worker.wake.notify_all();
             // Decided under the state lock: a bind that retargeted this
             // worker meanwhile keeps it (review F1).
-            if ending && ended(state.slot.upgrade().as_ref()) {
+            if ending && ended(state.slot.as_ref().and_then(Weak::upgrade).as_ref()) {
                 state.running = false;
                 state.retired = true;
                 registry::unregister(&worker);
@@ -1386,6 +1309,7 @@ fn sync_on_worker(
     worker: &registry::Worker,
     interval: Duration,
     background: bool,
+    git: &'static GitEnvironment,
 ) -> Option<(Duration, bool)> {
     let (slot, credentials) = {
         let mut state = worker.state.lock().unwrap();
@@ -1393,29 +1317,21 @@ fn sync_on_worker(
         let credentials = state
             .credentials
             .clone()
-            .unwrap_or_else(|| Arc::new(super::git_sync::NoCredentials));
-        (state.slot.upgrade(), credentials)
+            .unwrap_or_else(|| Arc::new(NoCredentials));
+        (state.slot.as_ref().and_then(Weak::upgrade), credentials)
     };
     let Some(slot) = slot.filter(|s| !ended(Some(s))) else {
         worker.state.lock().unwrap().last.sync.running = false;
         return None;
     };
-    let cycle = if background {
-        super::git_sync_cycle::push_pending(&slot, &credentials)
-    } else {
-        Some(super::git_sync_cycle::cycle(&slot, &credentials))
-    };
-    let Some(cycle) = cycle else {
+    let Some((cycle, line_endings)) = slot.sync_cycle(&credentials, background) else {
         worker.state.lock().unwrap().last.sync.running = false;
         return None;
     };
-    // The transport refuses in words, the pull with its `conversion` code.
-    let line_endings = (cycle.code == "conversion" || cycle.message.contains("conversion"))
-        .then(|| super::git_sync::line_endings::probe(&slot.root_key));
     // A cycle that found `index.lock` held (fetch and push take it for their
     // local checks, the pull for its barrier) may offer its removal.
     let offer = matches!(cycle.code, "busy" | "pull-held-busy")
-        .then(|| super::git_stale_lock::offer(&slot.root_key));
+        .then(|| super::git_stale_lock::offer(slot.root_key(), git));
     drop(slot);
     let mut state = worker.state.lock().unwrap();
     let delay = state.last.sync.record(&cycle, interval);
@@ -1426,7 +1342,7 @@ fn sync_on_worker(
     Some((delay, cycle.backs_off()))
 }
 
-fn maybe_repack(worker: &registry::Worker, root: &Path, due: bool) {
+fn maybe_repack(worker: &registry::Worker, root: &Path, due: bool, git: &'static GitEnvironment) {
     if worker
         .state
         .lock()
@@ -1436,7 +1352,7 @@ fn maybe_repack(worker: &registry::Worker, root: &Path, due: bool) {
     {
         return;
     }
-    let Ok(repo) = open_checked(root) else {
+    let Ok(repo) = open_checked(root, git) else {
         return;
     };
     if !due && loose_object_count(&repo.repo.path().join("objects")) < REPACK_LOOSE_OBJECTS {
@@ -1456,7 +1372,7 @@ fn maybe_repack(worker: &registry::Worker, root: &Path, due: bool) {
             state.repack_not_before = Some(Instant::now() + REPACK_RETRY);
             drop(state);
             if let Err(error) = deferred {
-                crate::debug::diag_private("git-repack-failed", error);
+                (git.log)("git-repack-failed", error);
             }
         }
     }
@@ -1464,28 +1380,111 @@ fn maybe_repack(worker: &registry::Worker, root: &Path, due: bool) {
 
 // ---- Settings ---------------------------------------------------------------------
 
-#[path = "git_status.rs"]
-mod status;
-pub(crate) use status::{git_status, report_setup, GitStatus};
+/// The repository and branch information used by Git Settings.
+pub fn repository_status(
+    root: &Path,
+    git: &'static GitEnvironment,
+) -> (bool, Option<String>, Option<(String, String)>) {
+    let checked = open_checked(root, git).and_then(|repo| {
+        let prefix = prefix_of(&repo);
+        if let Ok(index) = repo.repo.index() {
+            if has_skip_worktree(&index, &prefix) {
+                return Err(Unusable::Sparse);
+            }
+        }
+        Ok(repo)
+    });
+    let (repository, branch, unusable) = match checked {
+        Ok(repo) => (
+            true,
+            Some(repo.branch.trim_start_matches("refs/heads/").to_string()),
+            None,
+        ),
+        Err(Unusable::NotARepository) => (false, None, None),
+        Err(error) => (
+            true,
+            None,
+            Some((error.code().to_string(), error.message())),
+        ),
+    };
+    (repository, branch, unusable)
+}
 
-#[path = "git_ignore_setup.rs"]
-mod ignore_setup;
-pub(crate) use ignore_setup::{prepare_git_ignore, report_ignore_setup};
+pub fn record_setup(root: &Path, cycle: impl FnOnce() -> Cycle) {
+    if let Some(worker) = registry::get(root) {
+        let mut state = worker.state.lock().unwrap();
+        let interval = state.settings.interval;
+        state.last.sync.record(&cycle(), interval);
+    }
+}
+
+/// Keep this setup result on the existing Settings git status surface. A later
+/// no-op check must not erase the notice before the user can read it.
+pub fn report_ignore_setup(
+    root: &Path,
+    result: Result<Vec<&'static str>, (Vec<&'static str>, String)>,
+    git: &'static GitEnvironment,
+) {
+    if let Some(worker) = registry::get(root) {
+        let mut state = worker.state.lock().unwrap();
+        match result {
+            Ok(lines) if lines.is_empty() => {}
+            Ok(lines) => {
+                state.last.gitignore_added = Some(root.join(".gitignore").display().to_string());
+                state.last.gitignore_lines = lines.into_iter().map(str::to_owned).collect();
+                state.last.gitignore_failed = false;
+            }
+            Err((lines, error)) => {
+                (git.log)("git-ignore-setup-failed", error);
+                state.last.gitignore_lines = lines.into_iter().map(str::to_owned).collect();
+                state.last.gitignore_failed = true;
+            }
+        }
+    }
+}
 
 #[path = "git_lifecycle.rs"]
 mod lifecycle;
-pub(crate) use lifecycle::{backgrounded, foregrounded};
-#[cfg(test)]
-use lifecycle::{backgrounded_at, foregrounded_at};
+pub use lifecycle::{backgrounded, foregrounded};
+#[cfg(any(test, feature = "test-hooks"))]
+pub use lifecycle::{backgrounded_at, foregrounded_at};
 
 #[cfg(test)]
 #[path = "git_autocommit_tests.rs"]
 mod tests;
 
 #[cfg(test)]
-#[path = "git_mobile_tests.rs"]
-mod mobile_tests;
+mod test_git {
+    use super::*;
 
-#[cfg(test)]
-#[path = "git_separate_dir_tests.rs"]
-mod separate_dir_tests;
+    pub(super) static GIT: GitEnvironment = GitEnvironment {
+        user_name: String::new,
+        log: |_, _| {},
+        defers_autocommit: |_| false,
+    };
+}
+
+#[cfg(feature = "test-hooks")]
+pub mod test_hooks {
+    use super::*;
+
+    pub const WORKER_TICK: Duration = TICK;
+
+    pub fn mark_sync_running(root: &Path) -> Option<()> {
+        registry::get(root)?.state.lock().unwrap().last.sync.running = true;
+        Some(())
+    }
+
+    pub fn configured_worker(root: &Path, settings: GitSettings) -> impl Drop {
+        struct Registration(Arc<registry::Worker>);
+        impl Drop for Registration {
+            fn drop(&mut self) {
+                registry::unregister(&self.0);
+            }
+        }
+
+        let (worker, _) = registry::get_or_insert(root);
+        worker.state.lock().unwrap().settings = settings;
+        Registration(worker)
+    }
+}

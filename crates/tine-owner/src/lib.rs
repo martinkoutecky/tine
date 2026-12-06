@@ -10,7 +10,9 @@
 //! - `lease`: lock plus endpoint, kept with the host;
 //! - `client`: the command line's side (desktop only): discovery and handover;
 //! - `seen`: the device-local seen baseline and bullet dates, read from the graph's git
-//!   history (`git_open`, `git_identity`).
+//!   history (`git_open`, `git_identity`);
+//! - `git_run`, `git_autocommit` and `git_stale_lock`: serialized Git writes and the
+//!   worker's cadence. The binding supplies the device identity, diagnostics and sync transport.
 
 mod add;
 mod arena;
@@ -22,8 +24,12 @@ pub use command_name::command_name;
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 pub use command_name::set_command_name;
 pub mod endpoint;
+pub mod git_autocommit;
 pub mod git_identity;
 pub mod git_open;
+pub mod git_run;
+pub mod git_stale_lock;
+pub mod git_worker_sync;
 pub mod handles;
 pub mod lease;
 pub mod lock;
