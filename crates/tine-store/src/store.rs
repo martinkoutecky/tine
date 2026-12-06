@@ -1001,14 +1001,15 @@ impl Store {
             path: path.to_path_buf(),
             cause: error.into(),
         };
+        let destination = name.trim();
         if name.chars().any(char::is_control)
             || name.ends_with(' ')
-            || !crate::model::portable_component(name.trim())
+            || !tine_base::graph_paths::portable_part(destination)
         {
             return Err(failed(parent, std::io::Error::new(std::io::ErrorKind::InvalidInput,
                 "Choose a non-empty graph name without path separators, control characters or <>:\"/\\|?*. Names cannot be . or .., end with a dot or space, or use a Windows device name (CON, NUL, COM1, etc.).")));
         }
-        let root = crate::path_identity::new_graph_root(parent, name.trim())?;
+        let root = crate::path_identity::new_graph_root(parent, destination)?;
         #[cfg(test)]
         crate::model::checked_write_target(parent, &root, "new graph parent", None)
             .map_err(|error| failed(&root, error))?;
@@ -3272,6 +3273,28 @@ mod graph_name_tests {
             Store::create_graph(temp.path(), "  My notes", &[]).unwrap(),
             temp.path().join("My notes")
         );
+    }
+
+    #[test]
+    fn graph_creation_rejects_space_padded_windows_device_stems() {
+        let parent = tempfile::tempdir().unwrap();
+        let devices = ["con", "PRN", "Aux", "nuL"];
+        let ports = ["cOm", "LpT"].into_iter().flat_map(|port| {
+            "123456789¹²³"
+                .chars()
+                .map(move |digit| format!("{port}{digit}"))
+        });
+        for stem in devices.into_iter().map(str::to_owned).chain(ports) {
+            for ending in [" .notes", "  .tar.gz"] {
+                let name = format!("{stem}{ending}");
+                let error = Store::create_graph(parent.path(), &name, &[])
+                    .expect_err(&format!("created {name:?}"));
+                assert!(matches!(error, OpenError::CreateFailed { ref cause, .. }
+                    if cause.kind() == std::io::ErrorKind::InvalidInput));
+                assert!(error.to_string().contains("Choose a non-empty graph name"));
+            }
+        }
+        assert_eq!(fs::read_dir(parent.path()).unwrap().count(), 0);
     }
 
     #[test]

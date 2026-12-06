@@ -1,6 +1,5 @@
-//! String-only graph path presentation: Windows verbatim prefixes and the iOS
-//! sandbox container. Filesystem identity stays with the caller's canonical
-//! PathBuf; this boundary never resolves or writes files.
+//! Graph path presentation and Windows filename spelling. Filesystem identity
+//! stays with the caller's canonical PathBuf.
 
 use std::path::Path;
 
@@ -59,6 +58,37 @@ pub fn ios_container_parts(path: &Path) -> Option<(Vec<String>, uuid::Uuid, Vec<
     Some((parts[..at].to_vec(), uuid, parts[at + 5..].to_vec()))
 }
 
+/// Whether one new filename component has a portable Windows spelling.
+/// Checks lexical rules in O(name bytes), without I/O. Length limits depend
+/// on the filesystem. See Microsoft's Naming Files, Paths, and Namespaces.
+pub fn portable_part(name: &str) -> bool {
+    let stem = name.split('.').next().unwrap_or(name).trim_end_matches(' ');
+    !name.is_empty()
+        && !name.ends_with(['.', ' '])
+        && !name.bytes().any(|byte| {
+            matches!(
+                byte,
+                0..=0x1f | b'<' | b'>' | b':' | b'"' | b'/' | b'\\' | b'|' | b'?' | b'*'
+            )
+        })
+        && !is_windows_device_stem(stem)
+}
+
+/// Whether the supplied stem is a Windows device name, ignoring ASCII case.
+/// Callers choose which stem spelling applies to their path.
+pub fn is_windows_device_stem(stem: &str) -> bool {
+    ["AUX", "NUL", "PRN", "CON"]
+        .iter()
+        .any(|device| stem.eq_ignore_ascii_case(device))
+        || stem.split_at_checked(3).is_some_and(|(prefix, digit)| {
+            (prefix.eq_ignore_ascii_case("COM") || prefix.eq_ignore_ascii_case("LPT"))
+                && matches!(
+                    digit,
+                    "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "¹" | "²" | "³"
+                )
+        })
+}
+
 pub fn normalize_graph_path(path: &str) -> String {
     let Some(rest) = path.strip_prefix(r"\\?\") else {
         return path.to_owned();
@@ -85,20 +115,7 @@ pub fn normalize_graph_path(path: &str) -> String {
             if name.is_empty() {
                 return index + 1 != components.len(); // a trailing separator is safe
             }
-            let stem = name.split('.').next().unwrap_or("").trim_end_matches(' ');
-            let reserved = [
-                "AUX", "NUL", "PRN", "CON", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7",
-                "COM8", "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8",
-                "LPT9", "COM¹", "COM²", "COM³", "LPT¹", "LPT²", "LPT³",
-            ];
-            name.encode_utf16().count() > 255
-                || name.ends_with(['.', ' '])
-                || name
-                    .chars()
-                    .any(|c| c <= '\u{1f}' || "<>:\"/\\|?*".contains(c))
-                || reserved
-                    .iter()
-                    .any(|reserved| stem.eq_ignore_ascii_case(reserved))
+            name.encode_utf16().count() > 255 || !portable_part(name)
         })
     {
         path.to_owned()
@@ -127,6 +144,37 @@ pub fn is_windows_wsl_rootfs(path: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn portable_spelling_follows_windows_filename_rules() {
+        for invalid in [
+            "",
+            ".",
+            "..",
+            "note.",
+            "note ",
+            "n\0",
+            "a/b",
+            "con .txt",
+            "Aux.tar.gz",
+            "lPt³.md",
+            "CoM¹",
+        ] {
+            assert!(!portable_part(invalid), "{invalid:?}");
+        }
+        for valid in [
+            ".note",
+            "note.v2",
+            "a space.txt",
+            "a\u{7f}b",
+            "COM0",
+            "lPt0.tar.gz",
+            "COM⁴",
+            "a COM1",
+        ] {
+            assert!(portable_part(valid), "{valid:?}");
+        }
+    }
 
     #[test]
     fn wsl_rootfs_is_detected_but_supported_network_routes_are_not() {

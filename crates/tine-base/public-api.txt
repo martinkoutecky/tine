@@ -186,8 +186,10 @@ pub fn tine_base::format::Format::deserialize<__D>(__D) -> core::result::Result<
 pub mod tine_base::graph_paths
 pub fn tine_base::graph_paths::display_graph_path(&str) -> alloc::string::String
 pub fn tine_base::graph_paths::ios_container_parts(&std::path::Path) -> core::option::Option<(alloc::vec::Vec<alloc::string::String>, uuid::Uuid, alloc::vec::Vec<alloc::string::String>)>
+pub fn tine_base::graph_paths::is_windows_device_stem(&str) -> bool
 pub fn tine_base::graph_paths::is_windows_wsl_rootfs(&str) -> bool
 pub fn tine_base::graph_paths::normalize_graph_path(&str) -> alloc::string::String
+pub fn tine_base::graph_paths::portable_part(&str) -> bool
 pub mod tine_base::latency
 pub struct tine_base::latency::LatencyHist
 impl tine_base::latency::LatencyHist

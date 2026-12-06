@@ -57,9 +57,9 @@ use page_identity::effective_page_name;
 // walk's provisional names against the answered ones.
 #[cfg(test)]
 pub(crate) use derived::{BUILD_FOLD_INDEX_BYTES, BUILD_LOCK_PROBES, BUILD_LOCK_TIME};
+pub(crate) use page_identity::configured_hidden;
 #[cfg(test)]
 pub(crate) use page_identity::launch_listing_walk;
-pub(crate) use page_identity::{configured_hidden, portable_component};
 pub(crate) use page_identity::{
     graph_text_directory_scannable, graph_text_eligible, graph_text_relative_eligible,
     graph_text_watch_relevant,
