@@ -6,7 +6,7 @@ use crate::block_regions::Range;
 use crate::editor_text::js_trim;
 use lsdoc::ast::{Block, Span};
 use tine_text::property_keys::folded_property_key_bytes;
-use tine_text::{bound::trim_block_start, BlockText, Format, Positions};
+use tine_text::{BlockText, Format, Positions};
 
 /// The text format of a block given as Org or not.
 pub fn text_format(is_org: bool) -> Format {
@@ -83,31 +83,19 @@ fn read_back(value: &str) -> Option<String> {
     value
 }
 
-/// Where a block's stored content starts after the leading whitespace its
-/// read trims: [`Positions::content_start`] of any read of `raw`, for a
-/// caller that holds the block's regions and not its read.
-pub(crate) fn content_start(raw: &str) -> usize {
-    #[cfg(test)]
-    LEAD_SCANS.with(|n| n.set(n.get() + 1));
-    raw.len() - trim_block_start(raw).len()
-}
-// Leading-trim scans per operation, pinned by `opening_groups_cost_is_linear` (PC-3).
+// Source-only placement scans, counted separately from the parser's leading trim.
 #[cfg(test)]
 thread_local! {
     pub(crate) static LEAD_SCANS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
-/// The end of the first line after the content start, after its newline.
-pub(crate) fn first_line_end(raw: &str) -> usize {
-    line_end_after(raw, content_start(raw))
-}
-
-fn line_end_after(raw: &str, start: usize) -> usize {
+/// The byte after the first LF at or after `start`, or the end of the source.
+pub(crate) fn line_end_after(raw: &str, start: usize) -> usize {
     raw[start..].find('\n').map_or(raw.len(), |p| start + p + 1)
 }
 
 /// Where lsdoc's headline (the title with its line terminator) ends, when that
-/// is not [`first_line_end`]: an empty title before the properties or drawer
+/// differs from the first line end: an empty title before the properties or drawer
 /// lsdoc reads at the title position (`*` then `:PROPERTIES:`, `- id:: x`),
 /// where the block's metadata begins. Other nodes at the title position (a
 /// quote, `#+TITLE: x`) are the block's first line, so that line stays its
@@ -195,6 +183,7 @@ pub(crate) fn is_ordered(raw: &str, is_org: bool) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use tine_text::bound::block_content_start;
     use tine_text::BlockText;
 
     /// The content start a caller without the read computes is the read's.
@@ -213,7 +202,7 @@ mod tests {
                 let raw = format!("{lead}{body}");
                 for format in [Format::Markdown, Format::Org] {
                     let read = BlockText::titled(&raw, format).positions().content_start();
-                    assert_eq!(content_start(&raw), read, "{raw:?}");
+                    assert_eq!(block_content_start(&raw), read, "{raw:?}");
                 }
             }
         }

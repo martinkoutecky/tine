@@ -26,6 +26,11 @@ pub fn trim_block_start(raw: &str) -> &str {
     })
 }
 
+/// Byte offset of the suffix read by [`trim_block_start`]. O(leading whitespace).
+pub fn block_content_start(raw: &str) -> usize {
+    raw.len() - trim_block_start(raw).len()
+}
+
 /// Refuse before lsdoc recurses: the block doors keep their panic contract
 /// (the page parse isolates it), sized to the tree bound so no input that
 /// parsed before is refused by this check alone.
