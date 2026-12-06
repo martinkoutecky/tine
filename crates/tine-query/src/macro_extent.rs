@@ -123,7 +123,7 @@ fn protected_end(text: &str, at: usize, edn: bool) -> Option<usize> {
 /// Index just past an EDN double-quoted string opening at `at`; end of input if
 /// unterminated. Only `\` escapes the next byte (`edn.ts::strClose`).
 fn edn_string_end(text: &str, at: usize) -> usize {
-    crate::query_edn::string_end(text, at).unwrap_or(text.len())
+    tine_base::edn::string_end(text, at).unwrap_or(text.len())
 }
 
 /// Index just past an SQL quoted token (`'…'` literal or `"…"` identifier)

@@ -5,17 +5,18 @@
 // window is broadcast to the others.
 import { createSignal } from "solid-js";
 import { backend } from "../backend";
+import { filePref, readFileString } from "../prefs";
 import { ownedWhen, readOwned } from "../owned";
 import { preferenceChangedElsewhere } from "../preferenceWrites";
 import { pushToast } from "../toasts";
 import { loadLocale, msg, negotiateLocale, showLocale, SOURCE_LOCALE } from "./index";
 
-const KEY = "ui_language";
+const SETTING = filePref("ui_language");
 const BROADCAST = "ui-language-changed";
 /** A slow settings read must not hold the first frame: past this, the system's language. */
 const READ_BOUND_MS = 500;
 
-const [preference, setPreferenceSignal] = createSignal("");
+const [preference, setPreferenceSignal] = createSignal(SETTING.defaultValue);
 
 /** Reactive: the stored choice, `""` for the system default. */
 export const uiLanguagePreference = preference;
@@ -87,7 +88,7 @@ type Read = { ok: true; stored: string } | { ok: false };
 /** Read the stored choice for operation `mine`: `null` once it is no longer
  * the latest (a retired read is inert, failure included). */
 const readStored = (mine: number): Promise<Read | null> =>
-  readOwned(ownedWhen(() => owns(mine)), backend().getAppString(KEY, "")).then(
+  readOwned(ownedWhen(() => owns(mine)), readFileString(backend(), SETTING)).then(
     (result) => result.kind === "stale" ? null : { ok: true as const, stored: result.value },
     () => ({ ok: false as const }),
   );
@@ -152,7 +153,7 @@ export function setUiLanguage(choice: string): void {
   void track(mine, activate(choice, mine));
   saves = saves.then(async () => {
     try {
-      await backend().setAppString(KEY, choice);
+      await backend().setAppString(SETTING.key, choice);
     } catch {
       pushToast(msg("toast-language-save-failed"), "error");
       if (!owns(mine)) return;

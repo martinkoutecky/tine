@@ -2,6 +2,7 @@ import { msg } from "../i18n";
 import { isPackageId, isPackageVersion } from "../packageIdentity";
 import { schemaGuards } from "../schemaGuards";
 import { createSignal } from "solid-js";
+import { filePref, readFileString } from "../prefs";
 import { backend, type PluginRegistryCacheLoad } from "../backend";
 import { ownedWhen, writeOwned } from "../owned";
 import {
@@ -627,6 +628,7 @@ const safetyReportRequests = new Map<string, Promise<PluginSafetyReport>>();
  * latency, bounded hashing/parsing and optional device cache I/O. */
 export function loadSafetyReport(plugin: RegistryPlugin, version: RegistryVersion): Promise<PluginSafetyReport> {
   const key = version.audit.sha256;
+  const storedReport = filePref("pluginAudit", key);
   const existing = safetyReportRequests.get(key);
   if (existing) return existing;
   const request = (async () => {
@@ -635,11 +637,11 @@ export function loadSafetyReport(plugin: RegistryPlugin, version: RegistryVersio
       bytes = await boundedBytes(version.audit.url, MAX_AUDIT_BYTES);
       if ((await digestHex(bytes)) !== version.audit.sha256) throw new Error("safety report digest does not match the signed registry");
       const report = parseSafetyReport(JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes)), plugin, version);
-      await backend().setAppString(`plugin-audit:${key}`, new TextDecoder().decode(bytes))
+      await backend().setAppString(storedReport.key, new TextDecoder().decode(bytes))
         .catch(() => pushToast(msg("plugins-ui-could-not-cache-plugin-safety-report"), "error"));
       return report;
     } catch (networkError) {
-      const cached = await backend().getAppString(`plugin-audit:${key}`, "");
+      const cached = await readFileString(backend(), storedReport);
       if (!cached) throw networkError;
       bytes = new TextEncoder().encode(cached);
       if ((await digestHex(bytes)) !== version.audit.sha256) throw networkError;

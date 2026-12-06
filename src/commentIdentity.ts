@@ -1,6 +1,7 @@
 import { msg } from "./i18n";
 import { createSignal } from "solid-js";
 import { backend } from "./backend";
+import { filePref, readFileString } from "./prefs";
 import { loadPreference, seedPreference, writePreference } from "./preferenceWrites";
 
 // "Your name" (margin dialogue, D-20261017-LD1): the name a comment or reply you
@@ -10,10 +11,10 @@ import { loadPreference, seedPreference, writePreference } from "./preferenceWri
 // render as "you", as before. A comment whose `tine.author::` equals the name is
 // yours and renders as "you" too.
 
-const KEY = "comment_author_name";
+const SETTING = filePref("comment_author_name");
 const MAX_LENGTH = 80;
 
-const [nameSig, setNameSig] = createSignal("");
+const [nameSig, setNameSig] = createSignal(SETTING.defaultValue);
 // False until the device settings have answered, so "no name yet" is not mistaken
 // for "no name set" (commentNamePrompt.ts asks only once this is true).
 const [loadedSig, setLoadedSig] = createSignal(false);
@@ -58,12 +59,12 @@ export function authorTint(author: string): number {
 /** Apply now and persist; a failed save rolls back and toasts (writePreference). */
 export function setCommentAuthorName(value: string): void {
   setLoadedSig(true);
-  writePreference(nameSig, setNameSig, normalizeAuthorName(value), (next) => backend().setAppString(KEY, next), msg("toast-save-comment-author-failed"));
+  writePreference(nameSig, setNameSig, normalizeAuthorName(value), (next) => backend().setAppString(SETTING.key, next), msg("toast-save-comment-author-failed"));
 }
 
 /** Load the name at startup; a read failure toasts and leaves it unset. */
 export function initCommentIdentity(): void {
-  loadPreference(nameSig, (v) => { setNameSig(v); setLoadedSig(true); }, () => backend().getAppString(KEY, ""), (v) => normalizeAuthorName(v), "comment author name");
+  loadPreference(nameSig, (v) => { setNameSig(v); setLoadedSig(true); }, () => readFileString(backend(), SETTING), (v) => normalizeAuthorName(v), "comment author name");
 }
 
 /** Test seam: set the name without persisting. */

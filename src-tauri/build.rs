@@ -5,6 +5,7 @@
 // rewrites every derived place).
 fn main() {
     generate_command_names();
+    generate_file_preferences();
     println!("cargo:rerun-if-changed=app-identity.json");
     let read = |file: &str| -> serde_json::Value {
         serde_json::from_str(&std::fs::read_to_string(file).expect(file)).expect(file)
@@ -158,6 +159,37 @@ fn main() {
             ),
     )
     .expect("failed to run tauri-build");
+}
+
+/// Generate native preference descriptors from the window's settings table.
+fn generate_file_preferences() {
+    const SOURCE: &str = "../src/prefs/settingsFile.json";
+    println!("cargo:rerun-if-changed={SOURCE}");
+    let entries: serde_json::Map<String, serde_json::Value> =
+        serde_json::from_str(&std::fs::read_to_string(SOURCE).expect(SOURCE)).expect(SOURCE);
+    let mut generated =
+        String::from("#[allow(dead_code)]\npub(crate) mod file_prefs {\nuse super::FilePref;\n");
+    for (key, value) in entries {
+        let name = key.to_ascii_uppercase().replace(['-', '.'], "_");
+        let declaration = if let serde_json::Value::Array(parts) = &value {
+            let [prefix, suffix, _] = parts.as_slice() else {
+                panic!("invalid settings-file family for {key}");
+            };
+            format!("(&str, &str) = ({prefix}, {suffix})")
+        } else {
+            let kind = match value {
+                serde_json::Value::String(_) => "&str",
+                serde_json::Value::Bool(_) => "bool",
+                serde_json::Value::Number(ref number) if number.is_u64() => "usize",
+                _ => panic!("invalid settings-file default for {key}"),
+            };
+            format!("FilePref<{kind}> = FilePref {{ key: {key:?}, default: {value} }}")
+        };
+        generated.push_str(&format!("pub(crate) const {name}: {declaration};\n"));
+    }
+    generated.push_str("}\n");
+    let out = std::path::PathBuf::from(std::env::var_os("OUT_DIR").expect("build output"));
+    std::fs::write(out.join("file_preferences.rs"), generated).expect("generated file preferences");
 }
 
 /// Diagnostics accepts registered names, never arbitrary IPC text. Derive

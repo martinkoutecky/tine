@@ -1,11 +1,12 @@
 import { msg } from "../i18n";
 import { createSignal } from "solid-js";
+import { filePref, readFileString } from "../prefs";
 import { backend } from "../backend";
 import { parseThemeManifest, themeManifestCss, themeVersionKey, type ThemeManifest } from "./manifest";
 import { typographyCss } from "./typography";
 import { pushToast } from "../toasts";
 
-const STORAGE_KEY = "theme.packages.v1";
+const PACKAGES = filePref("theme.packages.v1");
 const MAX_INSTALLED_THEMES = 32;
 
 export interface InstalledTheme {
@@ -64,7 +65,7 @@ function managed(manifests: ThemeManifest[]): InstalledTheme[] {
 
 async function persist(themes: InstalledTheme[]) {
   await backend().setAppString(
-    STORAGE_KEY,
+    PACKAGES.key,
     JSON.stringify([...themes.map((theme) => theme.manifest), ...foreignEntries]),
   );
 }
@@ -79,9 +80,9 @@ export async function initThemePackages(initialRevocations: ReadonlySet<string> 
   // Seed before the first await so a selected installed theme can never be
   // restored through an empty startup revocation window.
   applyThemeRevocations(initialRevocations);
-  let text = "[]";
+  let text = PACKAGES.defaultValue;
   let readFailed = false;
-  try { text = await backend().getAppString(STORAGE_KEY, "[]"); }
+  try { text = await readFileString(backend(), PACKAGES); }
   catch { readFailed = true; pushToast(msg("manager-could-not-load-installed-themes"), "error"); }
   const stored = readFailed ? { themes: [], foreign: [], rejected: true } : parseStoredThemes(text);
   storedStatus = stored.rejected ? "failed" : "ok";

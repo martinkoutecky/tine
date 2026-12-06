@@ -22,6 +22,7 @@
  *  element and of the knob classes (guarded by styleKnobs.test.ts). */
 import { createSignal } from "solid-js";
 import { msg, type Msg } from "./i18n";
+import { filePref, readFileString } from "./prefs";
 import { backend } from "./backend";
 import { readOwned, revisionOwner } from "./owned";
 import { preferenceReadCurrent, preferenceRevision, seedPreference, writePreference } from "./preferenceWrites";
@@ -31,7 +32,8 @@ import { pushToast } from "./toasts";
 
 export const STYLE_KNOBS_STYLE_ID = "tine-knobs";
 /** Device preference key: JSON `{ knobId: value }`. Unknown ids are kept. */
-export const STYLE_KNOBS_KEY = "style.knobs.v1";
+const KNOB_PREF = filePref("style.knobs.v1");
+export const STYLE_KNOBS_KEY = KNOB_PREF.key;
 
 export type KnobOption = { label: string | Msg; value: string };
 type KnobBase = { id: string; title: string | Msg; description?: string | Msg };
@@ -208,6 +210,7 @@ function parseJson(text: string): { ok: true; value: unknown } | { ok: false } {
  *  drop everything else. Never throws; unusable text means no stored choices. */
 export function decodeKnobValues(text: string): KnobValues {
   const out: KnobValues = {};
+  if (!text) return out;
   const parsed = parseJson(text);
   if (!parsed.ok || !parsed.value || typeof parsed.value !== "object" || Array.isArray(parsed.value)) return out;
   for (const [key, value] of Object.entries(parsed.value).slice(0, MAX_STORED_KNOBS)) {
@@ -219,7 +222,7 @@ export function decodeKnobValues(text: string): KnobValues {
 
 // --- runtime ----------------------------------------------------------------
 
-const [values, setValues] = createSignal<KnobValues>({});
+const [values, setValues] = createSignal<KnobValues>(decodeKnobValues(KNOB_PREF.defaultValue));
 /** The stored knob values (unvalidated; `knobOutput` validates on use). */
 export const styleKnobValues = values;
 
@@ -280,7 +283,7 @@ export function setKnob(knob: StyleKnob, value: KnobValue | undefined): void {
   if (isActive(knob, checked)) next[knob.id] = checked;
   else delete next[knob.id];
   writePreference(values, applyKnobValues, next,
-    (written) => backend().setAppString(STYLE_KNOBS_KEY, JSON.stringify(written)), msg("toast-save-style-failed"));
+    (written) => backend().setAppString(KNOB_PREF.key, JSON.stringify(written)), msg("toast-save-style-failed"));
 }
 
 /** Load the stored values at startup and paint. A read failure toasts and
@@ -291,7 +294,7 @@ export async function initStyleKnobs(): Promise<void> {
   const owner = revisionOwner(values, revision, () => preferenceReadCurrent(values, revision));
   let stored: KnobValues = {};
   try {
-    const result = await readOwned(owner, backend().getAppString(STYLE_KNOBS_KEY, ""));
+    const result = await readOwned(owner, readFileString(backend(), KNOB_PREF));
     if (result.kind === "stale") return;
     stored = decodeKnobValues(result.value);
   } catch {

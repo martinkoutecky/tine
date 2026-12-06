@@ -5,7 +5,7 @@ import { writePreference, seedPreference, preferenceChangedElsewhere, preference
 import { pushToast } from "./toasts";
 import { latestOwner, readOwned, revisionOwner, writeOwned } from "./owned";
 import { activeLocale, msg } from "./i18n";
-import { pref, setPref, updatePref } from "./prefs";
+import { filePref, pref, readFileBool, readFileString, setPref, updatePref } from "./prefs";
 
 const PINYIN_KEY = "pinyin-page-matching";
 const PINYIN_CHANGED = "pinyin-page-matching-changed";
@@ -38,7 +38,7 @@ export async function initPinyinMatchingSetting(): Promise<void> {
   try {
     const owner = latestOwner(pinyinEnabled, "refresh", revisionOwner(pinyinEnabled, revision));
     superseded = () => !owner();
-    const ui = await readOwned(owner, backend().getAppString("ui_language", ""));
+    const ui = await readOwned(owner, readFileString(backend(), filePref("ui_language")));
     if (ui.kind === "stale") return;
     const fallback = pinyinDefault(ui.value || activeLocale());
     const loaded = await readOwned(owner, backend().getAppBool(PINYIN_KEY, fallback));
@@ -70,7 +70,7 @@ export function resetPinyinMatchingSetting(): void {
 }
 void initPinyinMatchingSetting();
 
-const SETTING_KEY = "adaptive-launcher-ranking";
+const RANKING = filePref("adaptive-launcher-ranking");
 const VERSION = 1;
 const MAX_RECORDS = 400;
 const MAX_AGE_MS = 180 * 24 * 60 * 60 * 1000;
@@ -102,7 +102,7 @@ export interface LauncherRankable {
   adaptiveFavorite?: boolean;
 }
 
-const [enabled, setEnabledSignal] = createSignal(true);
+const [enabled, setEnabledSignal] = createSignal(RANKING.defaultValue);
 export const launcherRankingEnabled = enabled;
 
 /** Load device setting (default ON). Read failure toasts and resolves; a newer
@@ -110,10 +110,10 @@ export const launcherRankingEnabled = enabled;
 export async function initLauncherRankingSetting(): Promise<void> {
   const revision = preferenceRevision(enabled);
   try {
-    const value = await backend().getAppBool(SETTING_KEY, true);
+    const value = await readFileBool(backend(), RANKING);
     if (preferenceReadCurrent(enabled, revision)) { setEnabledSignal(value); seedPreference(enabled); }
   } catch {
-    if (preferenceReadCurrent(enabled, revision)) setEnabledSignal(true);
+    if (preferenceReadCurrent(enabled, revision)) setEnabledSignal(RANKING.defaultValue);
     pushToast(msg("launcher-ranking-could-not-load-adaptive-launcher-ranking-preference"), "error");
   }
 }
@@ -121,7 +121,7 @@ export async function initLauncherRankingSetting(): Promise<void> {
 /** Apply now and queue a device-local write. Failure rolls back and toasts;
  * return does not confirm persistence. O(1) plus backend write. */
 export function setLauncherRankingEnabled(value: boolean): void {
-  writePreference(enabled, setEnabledSignal, value, (next) => backend().setAppBool(SETTING_KEY, next), msg("toast-save-launcher-ranking-failed"));
+  writePreference(enabled, setEnabledSignal, value, (next) => backend().setAppBool(RANKING.key, next), msg("toast-save-launcher-ranking-failed"));
 }
 
 function normalizeQuery(query: string): string {
