@@ -1,12 +1,12 @@
-// GH #746 (related): the whole-graph reads that `dataRev` readers issue
+// GH #746 (related): whole-graph reads triggered by key releases
 // (backlinks, unlinked refs, page icons, block refs, queries, journal views).
 // The host runs each on its blocking pool and never cancels one, so a refresh
 // round that starts while the previous round's reads still run competes with
-// them for CPU. The save-driven `dataRev` bump (document/host/wiring.ts) waits
+// them for CPU. The save-driven key release in changeKeys.ts waits
 // here until none is in flight. Frontend-only bookkeeping: no IPC, no persisted
 // state.
 
-/** The `dataRev` readers' read commands (backend.ts counts each call). A
+/** Commands invoked by refresh readers (backend.ts counts each call). A
  * closed list: a command left out only loses the wait, never a refresh. Page
  * loads (`get_page`) and the search panel (`search`) are not refresh reads. */
 export const REFRESH_READ_COMMANDS: ReadonlySet<string> = new Set([

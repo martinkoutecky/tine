@@ -1,7 +1,8 @@
+import { flushChangeKeys } from "./changeKeys";
 import { beforeEach, afterEach, expect, it, vi } from "vitest";
 import { backend } from "./backend";
 import { applyChangeSummary } from "./changeSummary";
-import { bumpDataRev, bumpGraphEpoch } from "./graphSession";
+import { bumpGraphEpoch } from "./graphSession";
 import { resolveBlockBatched } from "./resolveBatch";
 import { pageIcon } from "./pageIconBatch";
 import type { ChangeSummary } from "./backendTypes";
@@ -9,7 +10,7 @@ import type { ChangeSummary } from "./backendTypes";
 let rev = 0;
 function publish(fields: Partial<ChangeSummary> = {}) {
   applyChangeSummary({ rev: String(++rev), full: false, pages: [], blocks: [], linksTo: [], props: {}, inventoryChanged: false, ...fields });
-  bumpDataRev(true);
+  flushChangeKeys(true);
 }
 beforeEach(() => { bumpGraphEpoch(); rev = 0; publish(); });
 afterEach(() => vi.restoreAllMocks());

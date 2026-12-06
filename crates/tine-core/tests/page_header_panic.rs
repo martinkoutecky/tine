@@ -7,7 +7,7 @@
 //! file must not refuse the graph), I-22 (every lsdoc call goes through
 //! `crates/tine-outline/src/lsdoc_block_parse.rs`). Exemplar: `parse_text_bounded`.
 
-use tine_core::block_regions::page_header;
+use tine_outline::block_regions::page_header;
 
 #[test]
 fn page_header_survives_bare_cr_after_empty_property() {

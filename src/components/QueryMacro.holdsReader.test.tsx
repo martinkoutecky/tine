@@ -1,3 +1,4 @@
+import { flushChangeKeys } from "../changeKeys";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { Block } from "./Block";
@@ -5,7 +6,6 @@ import { QueryMacro } from "./Macro";
 import { initParser } from "../render/parse";
 import { backend } from "../backend";
 import { resetStore } from "../document";
-import { bumpDataRev } from "../graphSession";
 import { setDoc, type FeedPage, type Node as StoreNode } from "../document/model";
 import type { ParsedQuery, Source } from "../query/queryIr";
 import { readEdnOptions } from "../query/edn";
@@ -92,7 +92,7 @@ describe("GH #944: a rerun that replaces an answer holds the reader", () => {
       expect(runs()).toBeGreaterThan(0);
       expect(snapshots).toEqual([]);
       vi.spyOn(backend(), "queryRun").mockImplementation(async () => blockRunResult([{ page: "Tasks", kind: "page", blocks: [] }]));
-      bumpDataRev(true);
+      flushChangeKeys(true);
       await vi.waitFor(() => expect(snapshots).toEqual([true]), { timeout: 4000 });
       await settle();
       expect(snapshots).toEqual([true]);
@@ -116,11 +116,11 @@ describe("GH #944: a rerun that replaces an answer holds the reader", () => {
       await vi.waitFor(() => expect(root.querySelector(".query-slot .query-block")).not.toBeNull(), { timeout: 4000 });
       const slot = root.querySelector(".query-slot")!;
       vi.spyOn(backend(), "queryRun").mockImplementation(async () => blockRunResult([]));
-      bumpDataRev(true);
+      flushChangeKeys(true);
       await vi.waitFor(() => expect(root.querySelector(".query-block")).toBeNull(), { timeout: 4000 });
       vi.spyOn(backend(), "queryRun").mockImplementation(async () => blockRunResult([{ page: "Tasks", kind: "page", blocks: [{
         id: "todo", raw: "TODO Result row", marker: "TODO", collapsed: false, children: [] }] }]));
-      bumpDataRev(true);
+      flushChangeKeys(true);
       await vi.waitFor(() => expect(root.querySelector(".query-slot .query-block")).not.toBeNull(), { timeout: 4000 });
       await settle();
       expect(snapshots).toEqual([slot, slot]);

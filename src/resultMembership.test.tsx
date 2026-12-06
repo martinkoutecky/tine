@@ -1,9 +1,10 @@
+import { flushChangeKeys } from "./changeKeys";
 import { afterEach, expect, it, vi } from "vitest";
 import { createSignal } from "solid-js";
 import { render } from "solid-js/web";
 import { createMembershipResource, blocksContainEdit } from "./resultMembership";
 import { startEditing, endEdit } from "./editorController";
-import { bumpDataRev, bumpGraphEpoch } from "./graphSession";
+import { bumpGraphEpoch } from "./graphSession";
 import type { BlockDto } from "./types";
 
 const save = vi.hoisted(() => ({ dirty: false, saving: false, pending: false, conflict: false, instance: 0, page: "Source" }));
@@ -77,7 +78,7 @@ it("I-20 / GH #659: a read started before editing cannot remove or move the edit
   const load = vi.fn().mockResolvedValueOnce(["first", "task", "last"]).mockReturnValueOnce(pending.promise).mockResolvedValue([]);
   const root = mount(load);
   await vi.waitFor(() => expect(root.textContent).toBe("first,task,last"));
-  bumpDataRev(); await turn();
+  flushChangeKeys(); await turn();
   startEditing("task"); pending.resolve(["last", "first"]); await turn();
   expect(root.textContent).toBe("first,task,last");
   endEdit("blur");
@@ -89,15 +90,15 @@ it("GH #659/#660 intentional OG difference: coalesce every open occurrence until
   const main = mount(load); const sidebar = mount(load);
   await vi.waitFor(() => expect(sidebar.textContent).toBe("task,other"));
   startEditing("task"); load.mockResolvedValue(["other"]);
-  bumpDataRev(); bumpDataRev(); await turn();
+  flushChangeKeys(); flushChangeKeys(); await turn();
   save.dirty = true;
   endEdit("blur"); await turn();
   expect(main.textContent).toBe("task,other"); expect(sidebar.textContent).toBe("task,other");
-  save.dirty = false; save.saving = true; bumpDataRev(); await turn();
+  save.dirty = false; save.saving = true; flushChangeKeys(); await turn();
   expect(load).toHaveBeenCalledTimes(2);
-  save.saving = false; save.pending = true; bumpDataRev(); await turn();
+  save.saving = false; save.pending = true; flushChangeKeys(); await turn();
   expect(load).toHaveBeenCalledTimes(2);
-  save.pending = false; bumpDataRev();
+  save.pending = false; flushChangeKeys();
   await vi.waitFor(() => expect(main.textContent).toBe("other"));
   expect(sidebar.textContent).toBe("other"); expect(load).toHaveBeenCalledTimes(4);
 });
@@ -127,7 +128,7 @@ it("lists that do not contain the editing block still follow save revisions", as
   const load = vi.fn().mockResolvedValue(["other"]);
   const root = mount(load);
   await vi.waitFor(() => expect(root.textContent).toBe("other"));
-  startEditing("task"); load.mockResolvedValue(["updated"]); bumpDataRev();
+  startEditing("task"); load.mockResolvedValue(["updated"]); flushChangeKeys();
   await vi.waitFor(() => expect(root.textContent).toBe("updated"));
 });
 

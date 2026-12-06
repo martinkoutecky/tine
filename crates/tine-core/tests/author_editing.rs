@@ -1,4 +1,5 @@
-use tine_core::{block_regions, doc::DocBlock};
+use tine_core::doc::DocBlock;
+use tine_outline::block_regions;
 use tine_outline::editor_text::{self, HidePolicy};
 
 #[test]

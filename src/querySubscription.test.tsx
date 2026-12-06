@@ -3,11 +3,11 @@ import { createEffect, createSignal } from "solid-js";
 import { render } from "solid-js/web";
 import { backend } from "./backend";
 import { createQuietRun, createQuerySubscription, noteQueryInput, QUERY_QUIET_MS, type QueryRegistration, type QuerySubscription } from "./querySubscription";
-import { bumpGraphEpoch, bumpDataRev } from "./graphSession";
+import { bumpGraphEpoch } from "./graphSession";
 import { applyChangeSummary } from "./changeSummary";
 import { installResultsPendingGate, resultsSettled } from "./queryResultsEpoch";
 import { createMembershipResource } from "./resultMembership";
-import { setRefreshEverything } from "./changeKeys";
+import { flushChangeKeys, setRefreshEverything } from "./changeKeys";
 import type { ChangeSummary } from "./backendTypes";
 
 let rev = 0;
@@ -23,7 +23,7 @@ const registration = vi.fn(register);
 function publish(fields: Partial<ChangeSummary> = {}) {
   applyChangeSummary({ rev: String(++rev), pages: [], blocks: [], linksTo: [], props: {}, inventoryChanged: false,
     full: false, queryTo: [], ...fields });
-  bumpDataRev(true);
+  flushChangeKeys(true);
 }
 beforeEach(() => {
   vi.useFakeTimers(); noteQueryInput(); vi.setSystemTime(Date.now() + QUERY_QUIET_MS);
@@ -88,7 +88,7 @@ it("a Search action ticket sees a relevant staged publication before its coalesc
   applyChangeSummary({ rev: String(++rev), pages: [], blocks: [], linksTo: [], props: {}, inventoryChanged: false,
     full: false, queryTo: [id] });
   expect(subscription.current()).toBe(false);
-  bumpDataRev(true);
+  flushChangeKeys(true);
   expect(subscription.current()).toBe(false);
   await vi.advanceTimersByTimeAsync(200);
   expect(subscription.current()).toBe(true);

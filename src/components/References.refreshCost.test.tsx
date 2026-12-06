@@ -1,10 +1,10 @@
+import { flushChangeKeys } from "../changeKeys";
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../backend";
 import type { RefGroup } from "../types";
 import { resetStore } from "../document";
 import { endEdit } from "../editorController";
-import { bumpDataRev } from "../graphSession";
 import { UnlinkedReferences } from "./UnlinkedReferences";
 import { LinkedReferences } from "./LinkedReferences";
 
@@ -58,7 +58,7 @@ it("refreshes unlinked and linked references without building the unused filter 
     await tick();
     folds.count = 0;
     for (let save = 0; save < 3; save++) {
-      bumpDataRev();
+      flushChangeKeys();
       await tick();
       await tick();
     }
@@ -91,7 +91,7 @@ it("keeps shown unlinked rows in place, without Loading, while a refresh with th
     const row = root.querySelector('[data-reference-block="b1"]');
 
     finish = () => {};
-    bumpDataRev();
+    flushChangeKeys();
     await tick();
     expect(root.querySelector(".unlinked-references")?.textContent, "a refresh keeps the answer on screen").not.toContain("Loading");
     finish(answer(3));

@@ -7,8 +7,8 @@ import { createSignal } from "solid-js";
 import { render } from "solid-js/web";
 import { backend } from "../backend";
 import { resetSharedQueryResultsForTests } from "../queryResultCache";
-import { bumpGraphEpoch, bumpDataRev } from "../graphSession";
-import { setRefreshEverything } from "../changeKeys";
+import { bumpGraphEpoch } from "../graphSession";
+import { flushChangeKeys, setRefreshEverything } from "../changeKeys";
 import type { RegistrySnapshot } from "../query/queryIr";
 import {
   clearTransientLayersForTest,
@@ -175,7 +175,7 @@ describe("QueryBuilder transient ownership (post-GH #161)", () => {
       await Promise.resolve();
       expect(registry).toHaveBeenCalledTimes(1);
 
-      bumpDataRev();
+      flushChangeKeys();
       await vi.waitFor(() => expect(registry).toHaveBeenCalledTimes(2));
 
       // The facets read the builder used to make is gone entirely. The
@@ -432,7 +432,7 @@ describe("QueryBuilder registry sharing (Harvest W4-P1 item 3)", () => {
       // sheet showing the vocabulary the graph had before the last save.
       registry.mockClear();
       current = 1;
-      bumpDataRev();
+      flushChangeKeys();
       const perRevision = await settleRegistry(registry);
       for (const sheet of sheets) {
         expect(propertyKeysOffered(sheet)).toEqual(["revision-two"]);
@@ -489,7 +489,7 @@ describe("QueryBuilder registry landing (I-20)", () => {
       const sheet = builder.open();
       await settleRegistry(registry);
       expect(propertyKeys(sheet)).toEqual(["obsolete-type"]);
-      if (kind === "data") bumpDataRev();
+      if (kind === "data") flushChangeKeys();
       else requestQueryRegistryRefresh();
       await settleRegistry(registry);
       expect(propertyKeys(sheet)).toEqual(["obsolete-type"]);

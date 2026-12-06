@@ -18,7 +18,7 @@ use tine_graph_features::query_wire::{
 use tine_query::print::PrintDialect;
 use tine_store::{Cancel, IrAnswer, IrRequest, WholeGraph};
 
-use crate::commands::{graph_view, Publication};
+use crate::commands::off_ui_graph_read;
 use crate::state::{slot_for_context, GraphContext};
 
 #[tauri::command]
@@ -55,22 +55,15 @@ fn print_query_text(
     })
 }
 
-/// Run a graph read on the blocking pool. The closure gets this request's own
-/// cancellation flag, registered on the binding for the request's lifetime and
-/// set when the binding is revoked (`GraphSlot::begin_query_run`); IR query
-/// runs pass it to `WholeGraph::query_ir`, other reads ignore it.
-async fn on_graph<T: Send + 'static>(
+/// Give an executing query its own binding-owned cancellation flag.
+async fn off_ui_query_read<T: Send + 'static>(
     state: &GraphContext<'_>,
     read: impl FnOnce(&WholeGraph, &Cancel) -> Result<T, String> + Send + 'static,
 ) -> Result<T, String> {
-    let slot = slot_for_context(state)?;
-    tauri::async_runtime::spawn_blocking(move || {
-        let run = slot.begin_query_run();
-        let graph = graph_view(&slot, Publication::Served)?;
-        read(&graph, run.cancel())
+    off_ui_graph_read(state, move |slot, graph| {
+        read(&graph, slot.begin_query_run().cancel())
     })
     .await
-    .map_err(|error| error.to_string())?
 }
 
 /// SPEC §7.1 `query_parse`: text → `{query, view}` (plus the scoped display
@@ -88,9 +81,9 @@ pub(crate) async fn query_parse(
     state: GraphContext<'_>,
 ) -> Result<ParsedQuery, String> {
     validate_query_source(&text)?;
-    on_graph(&state, move |graph, _cancel| {
+    off_ui_graph_read(&state, move |_, graph| {
         parse(
-            graph,
+            &graph,
             &text,
             dialect,
             block_properties.as_deref().unwrap_or_default(),
@@ -134,8 +127,8 @@ pub(crate) async fn query_og_expressible(query: Query, view: ViewSettings) -> bo
 /// graph that is unbound, closed or failed to load.
 #[tauri::command]
 pub(crate) async fn query_registry(state: GraphContext<'_>) -> Result<RegistrySnapshot, String> {
-    on_graph(&state, |graph, _cancel| {
-        registry(graph).map(|registry| registry.snapshot())
+    off_ui_graph_read(&state, |_, graph| {
+        registry(&graph).map(|registry| registry.snapshot())
     })
     .await
 }
@@ -157,7 +150,7 @@ pub(crate) async fn query_run(
     state: GraphContext<'_>,
 ) -> Result<QueryRunAnswer, String> {
     let context = context.unwrap_or_default();
-    on_graph(&state, move |graph, cancel| {
+    off_ui_query_read(&state, move |graph, cancel| {
         run_wire(graph, &query, &view, &context, cancel)
     })
     .await
@@ -172,7 +165,7 @@ pub(crate) async fn tagged_pages(
     name: String,
     state: GraphContext<'_>,
 ) -> Result<QueryResult, String> {
-    on_graph(&state, move |graph, cancel| {
+    off_ui_query_read(&state, move |graph, cancel| {
         tagged_pages_answer(graph, &name, cancel)
     })
     .await
@@ -185,7 +178,7 @@ pub(crate) async fn tag_table_available(
     name: String,
     state: GraphContext<'_>,
 ) -> Result<bool, String> {
-    on_graph(&state, move |graph, cancel| {
+    off_ui_query_read(&state, move |graph, cancel| {
         match graph.query_ir(IrRequest::TagTableAvailable { name: &name }, cancel) {
             Ok(Some(IrAnswer::Available(available))) => Ok(available),
             Ok(None) => Err(QUERY_CANCELLED.into()),
@@ -211,7 +204,7 @@ pub(crate) async fn query_explain_empty(
 ) -> Result<ExplainEmptyResult, String> {
     let _ = view;
     let context = context.unwrap_or_default();
-    on_graph(&state, move |graph, cancel| {
+    off_ui_query_read(&state, move |graph, cancel| {
         explain_empty(graph, &query, &context, cancel)
     })
     .await
@@ -593,13 +586,27 @@ mod tests {
     #[test]
     fn every_graph_reading_query_command_crosses_the_blocking_pool() {
         let source = include_str!("query_ir.rs");
-        let body = &source[source.find("async fn on_graph").unwrap()..];
-        assert!(body[..body.find("\n}\n").unwrap()].contains("spawn_blocking"));
-        for name in [
-            "query_parse",
-            "query_registry",
-            "query_run",
-            "query_explain_empty",
+        let commands = include_str!("../commands.rs");
+        let state = include_str!("../state.rs");
+        for (code, name, call) in [
+            (source, "off_ui_query_read", "off_ui_graph_read("),
+            (commands, "off_ui_graph_read", "off_ui_slot_read("),
+            (commands, "off_ui_slot_read", "crate::state::off_ui("),
+            (state, "off_ui", "spawn_blocking("),
+        ] {
+            let body = &code[code.find(&format!("async fn {name}<")).unwrap()..];
+            assert!(
+                body[..body.find("\n}\n").unwrap()].contains(call),
+                "{name} must call {call}"
+            );
+        }
+        for (name, read) in [
+            ("query_parse", "off_ui_graph_read("),
+            ("query_registry", "off_ui_graph_read("),
+            ("query_run", "off_ui_query_read("),
+            ("query_explain_empty", "off_ui_query_read("),
+            ("tagged_pages", "off_ui_query_read("),
+            ("tag_table_available", "off_ui_query_read("),
         ] {
             let start = source
                 .find(&format!("pub(crate) async fn {name}("))
@@ -607,8 +614,8 @@ mod tests {
             let tail = &source[start..];
             let end = tail.find("\n}\n").unwrap();
             assert!(
-                tail[..end].contains("on_graph("),
-                "{name} must read through on_graph"
+                tail[..end].contains(read),
+                "{name} must read through {read}"
             );
         }
     }

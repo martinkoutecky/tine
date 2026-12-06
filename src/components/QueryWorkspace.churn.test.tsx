@@ -1,8 +1,9 @@
+import { flushChangeKeys } from "../changeKeys";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { initParser } from "../render/parse";
 import { backend } from "../backend";
-import { bumpDataRev, bumpGraphEpoch } from "../graphSession";
+import { bumpGraphEpoch } from "../graphSession";
 import { applyChangeSummary } from "../changeSummary";
 import { QueryWorkspace, type QueryWorkspaceDependencies } from "./QueryWorkspace";
 import type { PaneRouter } from "../navigation/router";
@@ -22,7 +23,7 @@ it.each(["search", "list", "table", "board"] as const)("GH #907: external write 
     const finish = beginResultsChange();
     applyChangeSummary({ rev: String(++revision), pages: ["writer"], blocks: [], linksTo: [],
       props: {}, inventoryChanged: false, full: false, queryTo });
-    bumpDataRev(true);
+    flushChangeKeys(true);
     finish();
   };
   publish([]);

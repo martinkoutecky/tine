@@ -90,7 +90,7 @@ fn header_comparison_is_linear_and_bounded_by_its_projection() {
                     .unwrap()
             };
             let projection = best(&mut || {
-                std::hint::black_box(tine_core::block_regions::parse_document(&text, org));
+                std::hint::black_box(tine_outline::block_regions::parse_document(&text, org));
             });
             let check = best(&mut || check(&expected, &read, &text).unwrap());
             eprintln!("{count} header fields, org={org}: {bytes} bytes, check {check:?}, projection {projection:?}");
