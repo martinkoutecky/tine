@@ -190,7 +190,7 @@ impl ReadSnapshot {
             })
             .filter_map(|path| {
                 let rel = self.rel_of(path)?;
-                let &slot = self.physical_pages.positions.get(rel.as_str())?;
+                let &slot = self.physical_pages.positions.get(rel.as_ref())?;
                 self.physical_pages.get(slot)?.0.rel_path.clone()
             })
             .collect()

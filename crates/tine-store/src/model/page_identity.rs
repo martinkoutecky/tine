@@ -359,11 +359,11 @@ pub(crate) fn configured_hidden(relative: &str, config: &Config) -> bool {
 }
 
 pub(crate) fn graph_text_directory_scannable(root: &Path, path: &Path, config: &Config) -> bool {
-    let Ok(relative) = path.strip_prefix(root) else {
+    let Some(relative) = tine_files::GraphPath::relative(root, path) else {
         return false;
     };
     let mut parts = Vec::new();
-    for component in relative.components() {
+    for component in relative.as_path().components() {
         let std::path::Component::Normal(part) = component else {
             return false;
         };
@@ -398,7 +398,7 @@ pub(crate) fn graph_text_directory_scannable(root: &Path, path: &Path, config: &
             return false;
         }
     }
-    !configured_hidden(&relative.to_string_lossy().replace('\\', "/"), config)
+    !configured_hidden(&relative.to_string_lossy(), config)
 }
 
 /// Files the watcher must observe, including provider conflict copies that
@@ -409,9 +409,9 @@ pub(crate) fn graph_text_watch_relevant(root: &Path, path: &Path, config: &Confi
     {
         return false;
     }
-    if path.strip_prefix(root).ok().is_some_and(|relative| {
-        configured_hidden(&relative.to_string_lossy().replace('\\', "/"), config)
-    }) {
+    if tine_files::GraphPath::relative(root, path)
+        .is_some_and(|relative| configured_hidden(&relative.to_string_lossy(), config))
+    {
         return false;
     }
     path.file_name()

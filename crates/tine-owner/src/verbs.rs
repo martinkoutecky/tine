@@ -12,24 +12,18 @@ use tine_ops::pages::RenameReport;
 use tine_store::{Day, HostRead, HostReadError, InventoryScope, StoreError, WholeGraph};
 
 use crate::endpoint::busy;
+use crate::git_run;
 use crate::handles::{annotate_handles, block_at, fingerprint, position, resolve_on, Handle};
 use crate::wire::{ok, ErrorBody, Request};
 
 /// Sends the event to stderr and its private detail to the opt-in debug log.
 pub type Log = fn(&'static str, &str);
 
-/// The git run verbs answered by the binding.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum RunVerb {
-    Begin,
-    Show,
-    End,
-    Revert,
-}
-
 /// What the verbs ask of the binding that holds the graph now.
 pub trait Binding {
-    fn store(&self) -> &tine_store::Store;
+    fn store(&self) -> &std::sync::Arc<tine_store::Store>;
+    /// Device services consulted only by Git operations.
+    fn git_environment(&self) -> &'static crate::git_autocommit::GitEnvironment;
     /// The view a read takes: after the launch diff, never the launch checkpoint.
     fn view(&self) -> Result<tine_store::WholeGraph, tine_store::LoadError>;
     /// The page host's read of `page`. Returns `None` when no host runs.
@@ -46,25 +40,12 @@ pub trait Binding {
     fn flush_window(&self, page: Option<&str>) -> Option<crate::write::Flushed>;
     /// An English shell catalog entry.
     fn shell_text(&self, id: &'static str) -> &'static str;
-    /// Check that the active run's repository can take this page.
-    fn before_write(&self, page: &PageId) -> Result<(), ErrorBody>;
-    /// Commit the landed write when a run is active and report it in `reply`.
-    fn after_write(&self, page: &PageId, old: Option<&[u8]>, new: Option<&[u8]>, reply: &mut Value);
     fn search_lanes(&self) -> &tine_graph_features::search::SearchLanes;
     /// `work` under a fresh cancellation flag registered on the binding.
     fn query_run<T>(&self, work: impl FnOnce(&tine_store::Cancel) -> T) -> T;
     /// `page.current`'s answer.
     fn current_page(&self) -> Result<Value, ErrorBody>;
     fn log(&self) -> Log;
-    /// Run a write verb, inside the run its arguments name, if any.
-    fn in_run(
-        &self,
-        args: &Value,
-        subject: &str,
-        verb: impl FnOnce() -> Result<Value, ErrorBody>,
-    ) -> Result<Value, ErrorBody>;
-    /// `run.begin`, `run.show`, `run.end`, `run.revert`.
-    fn run_verb(&self, verb: RunVerb, args: &Value) -> Result<Value, ErrorBody>;
     /// Tell the bound window, if any, that a page was renamed.
     fn renamed(
         &self,
@@ -296,28 +277,38 @@ pub fn answer_owner_verb(b: &impl Binding, request: &Request) -> Result<Value, E
                 .map_err(|message| ErrorBody::new("refused", message, true))?;
             to_value(b.log(), &receipt)
         }
-        "block.edit" => b.in_run(args, "tine edit", || crate::write::edit_block(b, args)),
-        "block.prop" => b.in_run(args, "tine prop", || crate::properties::prop_block(b, args)),
-        "page.prop" => b.in_run(args, "tine prop --page", || {
+        "block.edit" => {
+            git_run::write_in_run(b, args, "tine edit", || crate::write::edit_block(b, args))
+        }
+        "block.prop" => git_run::write_in_run(b, args, "tine prop", || {
+            crate::properties::prop_block(b, args)
+        }),
+        "page.prop" => git_run::write_in_run(b, args, "tine prop --page", || {
             crate::properties::prop_page(b, args)
         }),
-        "block.move" => b.in_run(args, "tine move", || crate::write::move_block(b, args)),
-        "block.delete" => b.in_run(args, "tine delete", || crate::write::delete_block(b, args)),
-        "block.add" => b.in_run(args, "tine add", || crate::add::add_block(b, args)),
-        "page.create" => b.in_run(args, "tine page create", || {
+        "block.move" => {
+            git_run::write_in_run(b, args, "tine move", || crate::write::move_block(b, args))
+        }
+        "block.delete" => git_run::write_in_run(b, args, "tine delete", || {
+            crate::write::delete_block(b, args)
+        }),
+        "block.add" => {
+            git_run::write_in_run(b, args, "tine add", || crate::add::add_block(b, args))
+        }
+        "page.create" => git_run::write_in_run(b, args, "tine page create", || {
             crate::pages::create_named_page(b, args)
         }),
         "page.rename" => crate::pages::rename_named_page(b, args),
-        "page.delete" => b.in_run(args, "tine page delete", || {
+        "page.delete" => git_run::write_in_run(b, args, "tine page delete", || {
             crate::pages::delete_named_page(b, args)
         }),
-        "ref" | "embed" => b.in_run(args, "tine block id", || {
+        "ref" | "embed" => git_run::write_in_run(b, args, "tine block id", || {
             crate::pages::block_reference(b, args, request.verb == "embed")
         }),
-        "run.begin" => b.run_verb(RunVerb::Begin, args),
-        "run.show" => b.run_verb(RunVerb::Show, args),
-        "run.end" => b.run_verb(RunVerb::End, args),
-        "run.revert" => b.run_verb(RunVerb::Revert, args),
+        "run.begin" => git_run::run_begin(b),
+        "run.show" => git_run::run_show(b, args),
+        "run.end" => git_run::serialized(|| git_run::run_end(b, args)),
+        "run.revert" => git_run::serialized(|| git_run::run_revert(b, args)),
         other => Err(ErrorBody::new(
             "unknown-verb",
             format!("this owner does not know `{other}`; it may be an older Tine"),

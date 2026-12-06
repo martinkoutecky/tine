@@ -59,6 +59,140 @@ pub fn tine_owner::endpoint::Handler::answer_request(&self, &tine_owner::wire::R
 pub fn tine_owner::endpoint::Handler::status(&self, &tine_owner::endpoint::Gate) -> serde_json::value::Value
 pub fn tine_owner::endpoint::blocking_connection(&std::os::unix::net::stream::UnixStream) -> std::io::error::Result<()>
 pub fn tine_owner::endpoint::busy() -> tine_owner::wire::ErrorBody
+pub mod tine_owner::git_autocommit
+pub enum tine_owner::git_autocommit::Outcome
+pub tine_owner::git_autocommit::Outcome::Clean
+pub tine_owner::git_autocommit::Outcome::Committed(git2::oid::Oid)
+pub tine_owner::git_autocommit::Outcome::PullPending
+impl core::clone::Clone for tine_owner::git_autocommit::Outcome
+pub fn tine_owner::git_autocommit::Outcome::clone(&self) -> tine_owner::git_autocommit::Outcome
+impl core::cmp::Eq for tine_owner::git_autocommit::Outcome
+impl core::cmp::PartialEq for tine_owner::git_autocommit::Outcome
+pub fn tine_owner::git_autocommit::Outcome::eq(&self, &tine_owner::git_autocommit::Outcome) -> bool
+impl core::fmt::Debug for tine_owner::git_autocommit::Outcome
+pub fn tine_owner::git_autocommit::Outcome::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_owner::git_autocommit::Outcome
+pub enum tine_owner::git_autocommit::Policy
+pub tine_owner::git_autocommit::Policy::Commit
+pub tine_owner::git_autocommit::Policy::Off
+pub tine_owner::git_autocommit::Policy::SyncAutomatically
+pub tine_owner::git_autocommit::Policy::SyncOnDemand
+impl tine_owner::git_autocommit::Policy
+pub fn tine_owner::git_autocommit::Policy::commits(self) -> bool
+pub fn tine_owner::git_autocommit::Policy::syncs(self) -> bool
+impl core::clone::Clone for tine_owner::git_autocommit::Policy
+pub fn tine_owner::git_autocommit::Policy::clone(&self) -> tine_owner::git_autocommit::Policy
+impl core::cmp::Eq for tine_owner::git_autocommit::Policy
+impl core::cmp::PartialEq for tine_owner::git_autocommit::Policy
+pub fn tine_owner::git_autocommit::Policy::eq(&self, &tine_owner::git_autocommit::Policy) -> bool
+impl core::default::Default for tine_owner::git_autocommit::Policy
+pub fn tine_owner::git_autocommit::Policy::default() -> tine_owner::git_autocommit::Policy
+impl core::fmt::Debug for tine_owner::git_autocommit::Policy
+pub fn tine_owner::git_autocommit::Policy::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_owner::git_autocommit::Policy
+impl core::marker::StructuralPartialEq for tine_owner::git_autocommit::Policy
+impl serde_core::ser::Serialize for tine_owner::git_autocommit::Policy
+pub fn tine_owner::git_autocommit::Policy::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_owner::git_autocommit::Policy
+pub fn tine_owner::git_autocommit::Policy::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub enum tine_owner::git_autocommit::Unusable
+pub tine_owner::git_autocommit::Unusable::Busy
+pub tine_owner::git_autocommit::Unusable::Conflicted
+pub tine_owner::git_autocommit::Unusable::Conversion(alloc::string::String)
+pub tine_owner::git_autocommit::Unusable::Failed(alloc::string::String)
+pub tine_owner::git_autocommit::Unusable::NotARepository
+pub tine_owner::git_autocommit::Unusable::Precompose
+pub tine_owner::git_autocommit::Unusable::Quitting
+pub tine_owner::git_autocommit::Unusable::Repository(alloc::string::String)
+pub tine_owner::git_autocommit::Unusable::Sparse
+impl tine_owner::git_autocommit::Unusable
+pub fn tine_owner::git_autocommit::Unusable::code(&self) -> &'static str
+pub fn tine_owner::git_autocommit::Unusable::message(&self) -> alloc::string::String
+impl core::clone::Clone for tine_owner::git_autocommit::Unusable
+pub fn tine_owner::git_autocommit::Unusable::clone(&self) -> tine_owner::git_autocommit::Unusable
+impl core::cmp::Eq for tine_owner::git_autocommit::Unusable
+impl core::cmp::PartialEq for tine_owner::git_autocommit::Unusable
+pub fn tine_owner::git_autocommit::Unusable::eq(&self, &tine_owner::git_autocommit::Unusable) -> bool
+impl core::fmt::Debug for tine_owner::git_autocommit::Unusable
+pub fn tine_owner::git_autocommit::Unusable::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_owner::git_autocommit::Unusable
+pub struct tine_owner::git_autocommit::GitEnvironment
+pub tine_owner::git_autocommit::GitEnvironment::defers_autocommit: fn(&tine_owner::git_run::Repo) -> bool
+pub tine_owner::git_autocommit::GitEnvironment::log: fn(&'static str, alloc::string::String)
+pub tine_owner::git_autocommit::GitEnvironment::user_name: fn() -> alloc::string::String
+pub struct tine_owner::git_autocommit::GitSettings
+pub tine_owner::git_autocommit::GitSettings::interval: core::time::Duration
+pub tine_owner::git_autocommit::GitSettings::policy: tine_owner::git_autocommit::Policy
+impl core::clone::Clone for tine_owner::git_autocommit::GitSettings
+pub fn tine_owner::git_autocommit::GitSettings::clone(&self) -> tine_owner::git_autocommit::GitSettings
+impl core::cmp::Eq for tine_owner::git_autocommit::GitSettings
+impl core::cmp::PartialEq for tine_owner::git_autocommit::GitSettings
+pub fn tine_owner::git_autocommit::GitSettings::eq(&self, &tine_owner::git_autocommit::GitSettings) -> bool
+impl core::default::Default for tine_owner::git_autocommit::GitSettings
+pub fn tine_owner::git_autocommit::GitSettings::default() -> Self
+impl core::fmt::Debug for tine_owner::git_autocommit::GitSettings
+pub fn tine_owner::git_autocommit::GitSettings::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_owner::git_autocommit::GitSettings
+impl core::marker::StructuralPartialEq for tine_owner::git_autocommit::GitSettings
+pub struct tine_owner::git_autocommit::LastAttempt
+pub tine_owner::git_autocommit::LastAttempt::commit: core::option::Option<alloc::string::String>
+pub tine_owner::git_autocommit::LastAttempt::committed_at: core::option::Option<i64>
+pub tine_owner::git_autocommit::LastAttempt::gitignore_added: core::option::Option<alloc::string::String>
+pub tine_owner::git_autocommit::LastAttempt::gitignore_failed: bool
+pub tine_owner::git_autocommit::LastAttempt::gitignore_lines: alloc::vec::Vec<alloc::string::String>
+pub tine_owner::git_autocommit::LastAttempt::refused: core::option::Option<(alloc::string::String, alloc::string::String)>
+pub tine_owner::git_autocommit::LastAttempt::repack_deferred: bool
+pub tine_owner::git_autocommit::LastAttempt::stale_lock: core::option::Option<alloc::string::String>
+pub tine_owner::git_autocommit::LastAttempt::stale_lock_offer: core::option::Option<tine_owner::git_stale_lock::StaleLock>
+pub tine_owner::git_autocommit::LastAttempt::sync: tine_owner::git_worker_sync::SyncStatus
+impl core::clone::Clone for tine_owner::git_autocommit::LastAttempt
+pub fn tine_owner::git_autocommit::LastAttempt::clone(&self) -> tine_owner::git_autocommit::LastAttempt
+impl core::cmp::Eq for tine_owner::git_autocommit::LastAttempt
+impl core::cmp::PartialEq for tine_owner::git_autocommit::LastAttempt
+pub fn tine_owner::git_autocommit::LastAttempt::eq(&self, &tine_owner::git_autocommit::LastAttempt) -> bool
+impl core::default::Default for tine_owner::git_autocommit::LastAttempt
+pub fn tine_owner::git_autocommit::LastAttempt::default() -> tine_owner::git_autocommit::LastAttempt
+impl core::fmt::Debug for tine_owner::git_autocommit::LastAttempt
+pub fn tine_owner::git_autocommit::LastAttempt::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_owner::git_autocommit::LastAttempt
+impl serde_core::ser::Serialize for tine_owner::git_autocommit::LastAttempt
+pub fn tine_owner::git_autocommit::LastAttempt::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub const tine_owner::git_autocommit::DEFAULT_INTERVAL_MINUTES: u32
+pub const tine_owner::git_autocommit::INITIAL_MESSAGE: &str
+pub const tine_owner::git_autocommit::MESSAGE: &str
+pub const tine_owner::git_autocommit::SETTINGS_KEY: &str
+pub const tine_owner::git_autocommit::UNTRACK_MESSAGE: &str
+pub trait tine_owner::git_autocommit::WorkerBinding: core::marker::Send + core::marker::Sync
+pub fn tine_owner::git_autocommit::WorkerBinding::cancelled(&self) -> bool
+pub fn tine_owner::git_autocommit::WorkerBinding::root_key(&self) -> &std::path::Path
+pub fn tine_owner::git_autocommit::WorkerBinding::store(&self) -> &alloc::sync::Arc<tine_store::store::Store>
+pub fn tine_owner::git_autocommit::WorkerBinding::sync_cycle(&self, &alloc::sync::Arc<dyn tine_owner::git_worker_sync::Credentials>, bool) -> core::option::Option<(tine_owner::git_worker_sync::Cycle, core::option::Option<tine_owner::git_worker_sync::LineEndingsProbe>)>
+pub fn tine_owner::git_autocommit::around<T, E>(&std::path::Path, &'static tine_owner::git_autocommit::GitEnvironment, impl core::ops::function::FnOnce() -> alloc::string::String, impl core::ops::function::FnOnce() -> core::result::Result<T, E>) -> core::result::Result<T, E>
+pub fn tine_owner::git_autocommit::backgrounded()
+pub fn tine_owner::git_autocommit::check_config(&tine_owner::git_run::Repo) -> core::result::Result<(), tine_owner::git_autocommit::Unusable>
+pub fn tine_owner::git_autocommit::clamp_interval(u32) -> u32
+pub fn tine_owner::git_autocommit::commit_locked(&std::path::Path, &str, &'static tine_owner::git_autocommit::GitEnvironment) -> core::result::Result<tine_owner::git_autocommit::Outcome, tine_owner::git_autocommit::Unusable>
+pub fn tine_owner::git_autocommit::commit_now(&std::path::Path, &str, &'static tine_owner::git_autocommit::GitEnvironment) -> core::result::Result<tine_owner::git_autocommit::Outcome, tine_owner::git_autocommit::Unusable>
+pub fn tine_owner::git_autocommit::exiting() -> bool
+pub fn tine_owner::git_autocommit::flush_all(core::time::Duration, fn())
+pub fn tine_owner::git_autocommit::foregrounded()
+pub fn tine_owner::git_autocommit::held_lock(&std::path::Path) -> core::option::Option<alloc::string::String>
+pub fn tine_owner::git_autocommit::last_attempt(&std::path::Path) -> tine_owner::git_autocommit::LastAttempt
+pub fn tine_owner::git_autocommit::lock_removed(&std::path::Path, bool) -> bool
+pub fn tine_owner::git_autocommit::open_checked(&std::path::Path, &'static tine_owner::git_autocommit::GitEnvironment) -> core::result::Result<tine_owner::git_run::Repo, tine_owner::git_autocommit::Unusable>
+pub fn tine_owner::git_autocommit::prefix_of(&tine_owner::git_run::Repo) -> alloc::string::String
+pub fn tine_owner::git_autocommit::record_setup(&std::path::Path, impl core::ops::function::FnOnce() -> tine_owner::git_worker_sync::Cycle)
+pub fn tine_owner::git_autocommit::report_ignore_setup(&std::path::Path, core::result::Result<alloc::vec::Vec<&'static str>, (alloc::vec::Vec<&'static str>, alloc::string::String)>, &'static tine_owner::git_autocommit::GitEnvironment)
+pub fn tine_owner::git_autocommit::repository_status(&std::path::Path, &'static tine_owner::git_autocommit::GitEnvironment) -> (bool, core::option::Option<alloc::string::String>, core::option::Option<(alloc::string::String, alloc::string::String)>)
+pub fn tine_owner::git_autocommit::request_sync(&std::path::Path) -> bool
+pub fn tine_owner::git_autocommit::set_settings(&std::path::Path, tine_owner::git_autocommit::GitSettings)
+pub fn tine_owner::git_autocommit::settings_from_json(&serde_json::value::Value, &std::path::Path) -> tine_owner::git_autocommit::GitSettings
+pub fn tine_owner::git_autocommit::settings_into_json(&mut serde_json::value::Value, &std::path::Path, tine_owner::git_autocommit::GitSettings)
+pub fn tine_owner::git_autocommit::start_worker(alloc::sync::Arc<dyn tine_owner::git_autocommit::WorkerBinding>, tine_owner::git_autocommit::GitSettings, alloc::sync::Arc<dyn tine_owner::git_worker_sync::Credentials>, &'static tine_owner::git_autocommit::GitEnvironment)
+pub fn tine_owner::git_autocommit::syncthing_temp(&[u8]) -> bool
+pub fn tine_owner::git_autocommit::tine_own(&[u8]) -> bool
+pub fn tine_owner::git_autocommit::tine_temp(&str) -> bool
+pub fn tine_owner::git_autocommit::without_tine_own(&tine_owner::git_run::Repo, &git2::tree::Tree<'_>, &str) -> core::result::Result<git2::oid::Oid, git2::error::Error>
 pub mod tine_owner::git_identity
 pub struct tine_owner::git_identity::UserIdentity
 pub tine_owner::git_identity::UserIdentity::email: alloc::string::String
@@ -82,6 +216,201 @@ pub mod tine_owner::git_open
 pub fn tine_owner::git_open::configure_libgit2()
 pub fn tine_owner::git_open::discover(&std::path::Path) -> core::result::Result<git2::repo::Repository, git2::error::Error>
 pub fn tine_owner::git_open::graph_prefix(&git2::repo::Repository, &std::path::Path) -> core::result::Result<std::path::PathBuf, alloc::string::String>
+pub mod tine_owner::git_run
+pub enum tine_owner::git_run::IndexSync
+pub tine_owner::git_run::IndexSync::StagedKept
+pub tine_owner::git_run::IndexSync::Synced
+impl core::clone::Clone for tine_owner::git_run::IndexSync
+pub fn tine_owner::git_run::IndexSync::clone(&self) -> tine_owner::git_run::IndexSync
+impl core::cmp::Eq for tine_owner::git_run::IndexSync
+impl core::cmp::PartialEq for tine_owner::git_run::IndexSync
+pub fn tine_owner::git_run::IndexSync::eq(&self, &tine_owner::git_run::IndexSync) -> bool
+impl core::fmt::Debug for tine_owner::git_run::IndexSync
+pub fn tine_owner::git_run::IndexSync::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_owner::git_run::IndexSync
+impl core::marker::StructuralPartialEq for tine_owner::git_run::IndexSync
+pub enum tine_owner::git_run::LockRefusal
+pub tine_owner::git_run::LockRefusal::BranchChanged
+pub tine_owner::git_run::LockRefusal::Conflicted
+pub tine_owner::git_run::LockRefusal::Failed(alloc::string::String)
+pub tine_owner::git_run::LockRefusal::Held
+pub tine_owner::git_run::LockRefusal::Missing
+impl tine_owner::git_run::LockRefusal
+pub fn tine_owner::git_run::LockRefusal::message(&self) -> alloc::string::String
+impl core::clone::Clone for tine_owner::git_run::LockRefusal
+pub fn tine_owner::git_run::LockRefusal::clone(&self) -> tine_owner::git_run::LockRefusal
+impl core::cmp::Eq for tine_owner::git_run::LockRefusal
+impl core::cmp::PartialEq for tine_owner::git_run::LockRefusal
+pub fn tine_owner::git_run::LockRefusal::eq(&self, &tine_owner::git_run::LockRefusal) -> bool
+impl core::fmt::Debug for tine_owner::git_run::LockRefusal
+pub fn tine_owner::git_run::LockRefusal::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_owner::git_run::LockRefusal
+pub struct tine_owner::git_run::Committed
+impl tine_owner::git_run::Committed
+pub fn tine_owner::git_run::Committed::to_json(&self) -> serde_json::value::Value
+pub struct tine_owner::git_run::GitMutationGuard
+impl tine_owner::git_run::GitMutationGuard
+pub fn tine_owner::git_run::GitMutationGuard::check_git(&self, &git2::repo::Repository, &str) -> core::result::Result<(), git2::error::Error>
+pub fn tine_owner::git_run::GitMutationGuard::check_path(&self, &std::path::Path) -> std::io::error::Result<()>
+pub struct tine_owner::git_run::IndexLock
+pub tine_owner::git_run::IndexLock::index: git2::index::Index
+impl tine_owner::git_run::IndexLock
+pub fn tine_owner::git_run::IndexLock::install(&mut self) -> core::result::Result<(), alloc::boxed::Box<dyn core::error::Error>>
+pub fn tine_owner::git_run::IndexLock::set_committed(&mut self, &str, core::option::Option<git2::oid::Oid>, u32, u32, core::option::Option<git2::oid::Oid>, core::option::Option<git2::oid::Oid>) -> core::result::Result<tine_owner::git_run::IndexSync, git2::error::Error>
+impl core::ops::drop::Drop for tine_owner::git_run::IndexLock
+pub fn tine_owner::git_run::IndexLock::drop(&mut self)
+pub struct tine_owner::git_run::Repo
+pub tine_owner::git_run::Repo::branch: alloc::string::String
+pub tine_owner::git_run::Repo::guard: alloc::sync::Arc<tine_owner::git_run::GitMutationGuard>
+pub tine_owner::git_run::Repo::prefix: std::path::PathBuf
+pub tine_owner::git_run::Repo::repo: git2::repo::Repository
+impl tine_owner::git_run::Repo
+pub fn tine_owner::git_run::Repo::advance(&self, core::option::Option<git2::oid::Oid>, git2::oid::Oid, &str) -> core::result::Result<bool, git2::error::Error>
+pub fn tine_owner::git_run::Repo::lock_index(&self, bool) -> core::result::Result<tine_owner::git_run::IndexLock, tine_owner::git_run::LockRefusal>
+pub fn tine_owner::git_run::Repo::tip(&self) -> core::result::Result<core::option::Option<git2::commit::Commit<'_>>, tine_owner::wire::ErrorBody>
+pub struct tine_owner::git_run::RunCtx
+impl core::clone::Clone for tine_owner::git_run::RunCtx
+pub fn tine_owner::git_run::RunCtx::clone(&self) -> tine_owner::git_run::RunCtx
+impl core::fmt::Debug for tine_owner::git_run::RunCtx
+pub fn tine_owner::git_run::RunCtx::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub const tine_owner::git_run::AGENT_EMAIL: &str
+pub static tine_owner::git_run::RUN_LOCK: std::sync::poison::mutex::Mutex<()>
+pub fn tine_owner::git_run::attribute_files_apply<'a>(&git2::repo::Repository, impl core::iter::traits::collect::IntoIterator<Item = &'a str>) -> bool
+pub fn tine_owner::git_run::checkout_conversion(&git2::repo::Repository, &std::path::Path) -> core::result::Result<core::option::Option<&'static str>, git2::error::Error>
+pub fn tine_owner::git_run::commit_write(&impl tine_owner::verbs::Binding, &tine_owner::git_run::RunCtx, &tine_names::identity::PageId, &str, core::option::Option<&[u8]>, core::option::Option<&[u8]>) -> core::result::Result<tine_owner::git_run::Committed, tine_owner::wire::ErrorBody>
+pub fn tine_owner::git_run::open_repo_at(&std::path::Path, &'static tine_owner::git_autocommit::GitEnvironment) -> core::result::Result<tine_owner::git_run::Repo, tine_owner::wire::ErrorBody>
+pub fn tine_owner::git_run::run_of(&serde_json::value::Value) -> core::result::Result<core::option::Option<tine_owner::git_run::RunCtx>, tine_owner::wire::ErrorBody>
+pub fn tine_owner::git_run::serialized<T>(impl core::ops::function::FnOnce() -> T) -> T
+pub mod tine_owner::git_stale_lock
+pub enum tine_owner::git_stale_lock::Refusal
+pub tine_owner::git_stale_lock::Refusal::Changed
+pub tine_owner::git_stale_lock::Refusal::Failed(alloc::string::String)
+pub tine_owner::git_stale_lock::Refusal::TineBusy
+impl tine_owner::git_stale_lock::Refusal
+pub fn tine_owner::git_stale_lock::Refusal::message(&self) -> alloc::string::String
+impl core::clone::Clone for tine_owner::git_stale_lock::Refusal
+pub fn tine_owner::git_stale_lock::Refusal::clone(&self) -> tine_owner::git_stale_lock::Refusal
+impl core::cmp::Eq for tine_owner::git_stale_lock::Refusal
+impl core::cmp::PartialEq for tine_owner::git_stale_lock::Refusal
+pub fn tine_owner::git_stale_lock::Refusal::eq(&self, &tine_owner::git_stale_lock::Refusal) -> bool
+impl core::fmt::Debug for tine_owner::git_stale_lock::Refusal
+pub fn tine_owner::git_stale_lock::Refusal::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_owner::git_stale_lock::Refusal
+pub enum tine_owner::git_stale_lock::Removed
+pub tine_owner::git_stale_lock::Removed::Gone
+pub tine_owner::git_stale_lock::Removed::Removed
+impl core::clone::Clone for tine_owner::git_stale_lock::Removed
+pub fn tine_owner::git_stale_lock::Removed::clone(&self) -> tine_owner::git_stale_lock::Removed
+impl core::cmp::Eq for tine_owner::git_stale_lock::Removed
+impl core::cmp::PartialEq for tine_owner::git_stale_lock::Removed
+pub fn tine_owner::git_stale_lock::Removed::eq(&self, &tine_owner::git_stale_lock::Removed) -> bool
+impl core::fmt::Debug for tine_owner::git_stale_lock::Removed
+pub fn tine_owner::git_stale_lock::Removed::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_owner::git_stale_lock::Removed
+impl core::marker::StructuralPartialEq for tine_owner::git_stale_lock::Removed
+pub struct tine_owner::git_stale_lock::StaleLock
+pub tine_owner::git_stale_lock::StaleLock::modified: i64
+pub tine_owner::git_stale_lock::StaleLock::path: alloc::string::String
+pub tine_owner::git_stale_lock::StaleLock::token: alloc::string::String
+impl core::clone::Clone for tine_owner::git_stale_lock::StaleLock
+pub fn tine_owner::git_stale_lock::StaleLock::clone(&self) -> tine_owner::git_stale_lock::StaleLock
+impl core::cmp::Eq for tine_owner::git_stale_lock::StaleLock
+impl core::cmp::PartialEq for tine_owner::git_stale_lock::StaleLock
+pub fn tine_owner::git_stale_lock::StaleLock::eq(&self, &tine_owner::git_stale_lock::StaleLock) -> bool
+impl core::fmt::Debug for tine_owner::git_stale_lock::StaleLock
+pub fn tine_owner::git_stale_lock::StaleLock::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_owner::git_stale_lock::StaleLock
+impl serde_core::ser::Serialize for tine_owner::git_stale_lock::StaleLock
+pub fn tine_owner::git_stale_lock::StaleLock::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub const tine_owner::git_stale_lock::STALE_AFTER: core::time::Duration
+pub fn tine_owner::git_stale_lock::assess(&std::path::Path, std::time::SystemTime, &'static tine_owner::git_autocommit::GitEnvironment) -> core::option::Option<tine_owner::git_stale_lock::StaleLock>
+pub fn tine_owner::git_stale_lock::offer(&std::path::Path, &'static tine_owner::git_autocommit::GitEnvironment) -> core::option::Option<tine_owner::git_stale_lock::StaleLock>
+pub fn tine_owner::git_stale_lock::remove(&std::path::Path, &str, &'static tine_owner::git_autocommit::GitEnvironment) -> core::result::Result<tine_owner::git_stale_lock::Removed, tine_owner::git_stale_lock::Refusal>
+pub fn tine_owner::git_stale_lock::remove_within(&std::path::Path, &str, core::time::Duration, std::time::SystemTime, &'static tine_owner::git_autocommit::GitEnvironment) -> core::result::Result<tine_owner::git_stale_lock::Removed, tine_owner::git_stale_lock::Refusal>
+pub fn tine_owner::git_stale_lock::token(&std::fs::Metadata) -> alloc::string::String
+pub mod tine_owner::git_worker_sync
+pub enum tine_owner::git_worker_sync::Class
+pub tine_owner::git_worker_sync::Class::Held
+pub tine_owner::git_worker_sync::Class::NeedsUser
+pub tine_owner::git_worker_sync::Class::Network
+pub tine_owner::git_worker_sync::Class::Ok
+pub tine_owner::git_worker_sync::Class::Quit
+impl core::clone::Clone for tine_owner::git_worker_sync::Class
+pub fn tine_owner::git_worker_sync::Class::clone(&self) -> tine_owner::git_worker_sync::Class
+impl core::cmp::Eq for tine_owner::git_worker_sync::Class
+impl core::cmp::PartialEq for tine_owner::git_worker_sync::Class
+pub fn tine_owner::git_worker_sync::Class::eq(&self, &tine_owner::git_worker_sync::Class) -> bool
+impl core::fmt::Debug for tine_owner::git_worker_sync::Class
+pub fn tine_owner::git_worker_sync::Class::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_owner::git_worker_sync::Class
+impl core::marker::StructuralPartialEq for tine_owner::git_worker_sync::Class
+pub struct tine_owner::git_worker_sync::Cycle
+pub tine_owner::git_worker_sync::Cycle::class: tine_owner::git_worker_sync::Class
+pub tine_owner::git_worker_sync::Cycle::code: &'static str
+pub tine_owner::git_worker_sync::Cycle::message: alloc::string::String
+pub tine_owner::git_worker_sync::Cycle::path: core::option::Option<alloc::string::String>
+impl tine_owner::git_worker_sync::Cycle
+pub fn tine_owner::git_worker_sync::Cycle::backs_off(&self) -> bool
+impl core::clone::Clone for tine_owner::git_worker_sync::Cycle
+pub fn tine_owner::git_worker_sync::Cycle::clone(&self) -> tine_owner::git_worker_sync::Cycle
+impl core::cmp::Eq for tine_owner::git_worker_sync::Cycle
+impl core::cmp::PartialEq for tine_owner::git_worker_sync::Cycle
+pub fn tine_owner::git_worker_sync::Cycle::eq(&self, &tine_owner::git_worker_sync::Cycle) -> bool
+impl core::fmt::Debug for tine_owner::git_worker_sync::Cycle
+pub fn tine_owner::git_worker_sync::Cycle::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_owner::git_worker_sync::Cycle
+pub struct tine_owner::git_worker_sync::LineEndingsProbe
+pub tine_owner::git_worker_sync::LineEndingsProbe::differing: usize
+pub tine_owner::git_worker_sync::LineEndingsProbe::reason: core::option::Option<alloc::string::String>
+pub tine_owner::git_worker_sync::LineEndingsProbe::safe: bool
+pub tine_owner::git_worker_sync::LineEndingsProbe::sample: core::option::Option<alloc::string::String>
+impl core::clone::Clone for tine_owner::git_worker_sync::LineEndingsProbe
+pub fn tine_owner::git_worker_sync::LineEndingsProbe::clone(&self) -> tine_owner::git_worker_sync::LineEndingsProbe
+impl core::cmp::Eq for tine_owner::git_worker_sync::LineEndingsProbe
+impl core::cmp::PartialEq for tine_owner::git_worker_sync::LineEndingsProbe
+pub fn tine_owner::git_worker_sync::LineEndingsProbe::eq(&self, &tine_owner::git_worker_sync::LineEndingsProbe) -> bool
+impl core::fmt::Debug for tine_owner::git_worker_sync::LineEndingsProbe
+pub fn tine_owner::git_worker_sync::LineEndingsProbe::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_owner::git_worker_sync::LineEndingsProbe
+impl serde_core::ser::Serialize for tine_owner::git_worker_sync::LineEndingsProbe
+pub fn tine_owner::git_worker_sync::LineEndingsProbe::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub struct tine_owner::git_worker_sync::NoCredentials
+impl tine_owner::git_worker_sync::Credentials for tine_owner::git_worker_sync::NoCredentials
+pub fn tine_owner::git_worker_sync::NoCredentials::token(&self, &str) -> core::option::Option<tine_owner::git_worker_sync::Token>
+pub struct tine_owner::git_worker_sync::SyncStatus
+pub tine_owner::git_worker_sync::SyncStatus::at: core::option::Option<i64>
+pub tine_owner::git_worker_sync::SyncStatus::code: core::option::Option<alloc::string::String>
+pub tine_owner::git_worker_sync::SyncStatus::failures: u32
+pub tine_owner::git_worker_sync::SyncStatus::line_endings: core::option::Option<tine_owner::git_worker_sync::LineEndingsProbe>
+pub tine_owner::git_worker_sync::SyncStatus::message: core::option::Option<alloc::string::String>
+pub tine_owner::git_worker_sync::SyncStatus::ok_at: core::option::Option<i64>
+pub tine_owner::git_worker_sync::SyncStatus::path: core::option::Option<alloc::string::String>
+pub tine_owner::git_worker_sync::SyncStatus::persistent: bool
+pub tine_owner::git_worker_sync::SyncStatus::running: bool
+pub tine_owner::git_worker_sync::SyncStatus::stale_lock: core::option::Option<tine_owner::git_stale_lock::StaleLock>
+impl tine_owner::git_worker_sync::SyncStatus
+pub fn tine_owner::git_worker_sync::SyncStatus::record(&mut self, &tine_owner::git_worker_sync::Cycle, core::time::Duration) -> core::time::Duration
+impl core::clone::Clone for tine_owner::git_worker_sync::SyncStatus
+pub fn tine_owner::git_worker_sync::SyncStatus::clone(&self) -> tine_owner::git_worker_sync::SyncStatus
+impl core::cmp::Eq for tine_owner::git_worker_sync::SyncStatus
+impl core::cmp::PartialEq for tine_owner::git_worker_sync::SyncStatus
+pub fn tine_owner::git_worker_sync::SyncStatus::eq(&self, &tine_owner::git_worker_sync::SyncStatus) -> bool
+impl core::default::Default for tine_owner::git_worker_sync::SyncStatus
+pub fn tine_owner::git_worker_sync::SyncStatus::default() -> tine_owner::git_worker_sync::SyncStatus
+impl core::fmt::Debug for tine_owner::git_worker_sync::SyncStatus
+pub fn tine_owner::git_worker_sync::SyncStatus::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_owner::git_worker_sync::SyncStatus
+impl serde_core::ser::Serialize for tine_owner::git_worker_sync::SyncStatus
+pub fn tine_owner::git_worker_sync::SyncStatus::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub struct tine_owner::git_worker_sync::Token
+pub tine_owner::git_worker_sync::Token::secret: alloc::string::String
+pub tine_owner::git_worker_sync::Token::username: alloc::string::String
+impl core::clone::Clone for tine_owner::git_worker_sync::Token
+pub fn tine_owner::git_worker_sync::Token::clone(&self) -> tine_owner::git_worker_sync::Token
+pub trait tine_owner::git_worker_sync::Credentials: core::marker::Send + core::marker::Sync
+pub fn tine_owner::git_worker_sync::Credentials::token(&self, &str) -> core::option::Option<tine_owner::git_worker_sync::Token>
+impl tine_owner::git_worker_sync::Credentials for tine_owner::git_worker_sync::NoCredentials
+pub fn tine_owner::git_worker_sync::NoCredentials::token(&self, &str) -> core::option::Option<tine_owner::git_worker_sync::Token>
 pub mod tine_owner::handles
 pub fn tine_owner::handles::annotate_handles(&mut serde_json::value::Value, bool, &str)
 pub fn tine_owner::handles::block_at<'a>(&'a [tine_core::model::BlockDto], &[usize]) -> core::option::Option<&'a tine_core::model::BlockDto>
@@ -249,37 +578,20 @@ impl core::fmt::Debug for tine_owner::verbs::Diag
 pub fn tine_owner::verbs::Diag::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for tine_owner::verbs::Diag
 impl core::marker::StructuralPartialEq for tine_owner::verbs::Diag
-pub enum tine_owner::verbs::RunVerb
-pub tine_owner::verbs::RunVerb::Begin
-pub tine_owner::verbs::RunVerb::End
-pub tine_owner::verbs::RunVerb::Revert
-pub tine_owner::verbs::RunVerb::Show
-impl core::clone::Clone for tine_owner::verbs::RunVerb
-pub fn tine_owner::verbs::RunVerb::clone(&self) -> tine_owner::verbs::RunVerb
-impl core::cmp::Eq for tine_owner::verbs::RunVerb
-impl core::cmp::PartialEq for tine_owner::verbs::RunVerb
-pub fn tine_owner::verbs::RunVerb::eq(&self, &tine_owner::verbs::RunVerb) -> bool
-impl core::fmt::Debug for tine_owner::verbs::RunVerb
-pub fn tine_owner::verbs::RunVerb::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::Copy for tine_owner::verbs::RunVerb
-impl core::marker::StructuralPartialEq for tine_owner::verbs::RunVerb
 pub const tine_owner::verbs::PREVIEW_NODES: usize
 pub trait tine_owner::verbs::Binding
-pub fn tine_owner::verbs::Binding::after_write(&self, &tine_names::identity::PageId, core::option::Option<&[u8]>, core::option::Option<&[u8]>, &mut serde_json::value::Value)
-pub fn tine_owner::verbs::Binding::before_write(&self, &tine_names::identity::PageId) -> core::result::Result<(), tine_owner::wire::ErrorBody>
 pub fn tine_owner::verbs::Binding::current_page(&self) -> core::result::Result<serde_json::value::Value, tine_owner::wire::ErrorBody>
 pub fn tine_owner::verbs::Binding::export_bundle(&self) -> alloc::vec::Vec<(alloc::string::String, alloc::vec::Vec<u8>)>
 pub fn tine_owner::verbs::Binding::flush_window(&self, core::option::Option<&str>) -> core::option::Option<tine_owner::write::Flushed>
+pub fn tine_owner::verbs::Binding::git_environment(&self) -> &'static tine_owner::git_autocommit::GitEnvironment
 pub fn tine_owner::verbs::Binding::host_read(&self, &tine_names::identity::PageId) -> core::option::Option<core::result::Result<tine_store::page_host::binding::read::HostRead, tine_store::page_host::binding::read::HostReadError>>
-pub fn tine_owner::verbs::Binding::in_run(&self, &serde_json::value::Value, &str, impl core::ops::function::FnOnce() -> core::result::Result<serde_json::value::Value, tine_owner::wire::ErrorBody>) -> core::result::Result<serde_json::value::Value, tine_owner::wire::ErrorBody>
 pub fn tine_owner::verbs::Binding::log(&self) -> tine_owner::verbs::Log
 pub fn tine_owner::verbs::Binding::query_run<T>(&self, impl core::ops::function::FnOnce(&tine_store::store::Cancel) -> T) -> T
 pub fn tine_owner::verbs::Binding::renamed(&self, &str, &str, core::option::Option<&str>, tine_names::identity::PageKind, &tine_ops::pages::rename_report::RenameReport)
 pub fn tine_owner::verbs::Binding::root_key(&self) -> &std::path::Path
-pub fn tine_owner::verbs::Binding::run_verb(&self, tine_owner::verbs::RunVerb, &serde_json::value::Value) -> core::result::Result<serde_json::value::Value, tine_owner::wire::ErrorBody>
 pub fn tine_owner::verbs::Binding::search_lanes(&self) -> &tine_graph_features::search::SearchLanes
 pub fn tine_owner::verbs::Binding::shell_text(&self, &'static str) -> &'static str
-pub fn tine_owner::verbs::Binding::store(&self) -> &tine_store::store::Store
+pub fn tine_owner::verbs::Binding::store(&self) -> &alloc::sync::Arc<tine_store::store::Store>
 pub fn tine_owner::verbs::Binding::turn_wait(&self) -> core::time::Duration
 pub fn tine_owner::verbs::Binding::view(&self) -> core::result::Result<tine_store::store::WholeGraph, tine_store::store::LoadError>
 pub fn tine_owner::verbs::Binding::with_host<T>(&self, impl core::ops::function::FnOnce(&tine_store::page_host::binding::PageHost) -> T) -> core::result::Result<T, tine_owner::wire::ErrorBody>

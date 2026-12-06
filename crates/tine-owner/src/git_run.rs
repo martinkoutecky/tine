@@ -31,50 +31,52 @@ use git2::{ErrorCode, Oid, Repository, RepositoryState, Signature};
 use serde_json::{json, Value};
 use tine_names::PageId;
 
-use crate::state::GraphSlot;
-use tine_owner::wire::{ok, ErrorBody};
+use crate::git_autocommit::GitEnvironment;
+use crate::git_identity::user_identity;
+use crate::git_open::{discover, graph_prefix};
+use crate::verbs::Binding;
+use crate::wire::{ok, ErrorBody};
 
-pub(super) mod index_lock_identity;
+pub(crate) mod index_lock_identity;
 use index_lock_identity::IndexLockIdentity;
-pub(crate) use tine_owner::git_open::{configure_libgit2, discover, graph_prefix};
 mod attributes;
 mod scope;
-#[cfg(test)]
-pub(crate) use attributes::attr_counts;
-pub(super) use attributes::{
-    attribute_files_apply, checkout_conversion, raw_content_conversion, shared_attribute_files,
-};
+#[cfg(any(test, feature = "test-hooks"))]
+pub use attributes::attr_counts;
+pub(crate) use attributes::raw_content_conversion;
+#[cfg(any(test, feature = "test-hooks"))]
+pub use attributes::shared_attribute_files;
+pub use attributes::{attribute_files_apply, checkout_conversion};
 use scope::refuse_while_quitting;
-pub(super) use scope::{before_write, commit_if_in_run, in_run};
+pub(crate) use scope::{before_write, commit_if_in_run, in_run};
 
-pub(crate) const TRAILER: &str = "Tine-Run";
+const TRAILER: &str = "Tine-Run";
 const SNAPSHOT_TRAILER: &str = "Tine-Snapshot";
 const REVERT_TRAILER: &str = "Tine-Run-Revert";
-pub(crate) const AGENT_EMAIL: &str = "agent@tine.invalid";
-pub(crate) use tine_owner::git_identity::user_identity;
+pub const AGENT_EMAIL: &str = "agent@tine.invalid";
 
 /// How far before a run's begin time its commits are looked for (clock steps).
 const WINDOW_SLACK_SECS: i64 = 600;
 /// The most first-parent commits a run lookup walks.
 const WALK_LIMIT: usize = 20_000;
 /// Compare-and-swap attempts before a commit gives up.
-pub(super) const CAS_ATTEMPTS: usize = 4;
+pub(crate) const CAS_ATTEMPTS: usize = 4;
 
 /// Held across a run write's save and its commits, and across `run end` and
 /// `run revert`, so the commits follow the order of the saves (CL1: "under
 /// the page lock"). Two run writes racing on one page would otherwise commit
 /// in the other order, or snapshot an agent's bytes under the user's name.
-pub(super) static RUN_LOCK: Mutex<()> = Mutex::new(());
+pub static RUN_LOCK: Mutex<()> = Mutex::new(());
 
 /// Run `f` holding [`RUN_LOCK`].
-pub(crate) fn serialized<T>(f: impl FnOnce() -> T) -> T {
+pub fn serialized<T>(f: impl FnOnce() -> T) -> T {
     let _guard = RUN_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     f()
 }
 
 /// The run a write belongs to, and who the agent is.
 #[derive(Debug, Clone)]
-pub(crate) struct RunCtx {
+pub struct RunCtx {
     pub(crate) id: RunId,
     pub(crate) author: String,
     /// For a revert's writes: the run they undo (`Tine-Run-Revert`).
@@ -83,7 +85,7 @@ pub(crate) struct RunCtx {
 
 /// A write verb, committed to git when its arguments name a run.
 pub(crate) fn write_in_run(
-    slot: &GraphSlot,
+    slot: &impl Binding,
     args: &Value,
     subject: &str,
     verb: impl FnOnce() -> Result<Value, ErrorBody>,
@@ -141,9 +143,9 @@ impl RunId {
 
 /// `run` and `author` from a write verb's arguments. A malformed id is
 /// `bad-args`, never silently ignored.
-pub(crate) fn run_of(args: &Value) -> Result<Option<RunCtx>, ErrorBody> {
-    let author = tine_owner::write::author_name(args.get("author").and_then(Value::as_str))
-        .map_err(|e| tine_owner::write::refused("kernel", None, e))?;
+pub fn run_of(args: &Value) -> Result<Option<RunCtx>, ErrorBody> {
+    let author = crate::write::author_name(args.get("author").and_then(Value::as_str))
+        .map_err(|e| crate::write::refused("kernel", None, e))?;
     let Some(text) = args
         .get("run")
         .and_then(Value::as_str)
@@ -156,7 +158,7 @@ pub(crate) fn run_of(args: &Value) -> Result<Option<RunCtx>, ErrorBody> {
             "bad-args",
             format!(
                 "`{text}` is not a run id; `{} run begin` prints one",
-                tine_owner::command_name()
+                crate::command_name()
             ),
             false,
         )
@@ -170,20 +172,20 @@ pub(crate) fn run_of(args: &Value) -> Result<Option<RunCtx>, ErrorBody> {
 
 /// The graph's repository cannot take a run's commits: `refused:git`.
 fn not_usable(message: impl Into<String>) -> ErrorBody {
-    tine_owner::write::refused("git", None, message)
+    crate::write::refused("git", None, message)
 }
 
-pub(super) fn git_failed(error: git2::Error) -> ErrorBody {
-    tine_owner::write::refused("git", None, format!("git: {}", error.message()))
+pub(crate) fn git_failed(error: git2::Error) -> ErrorBody {
+    crate::write::refused("git", None, format!("git: {}", error.message()))
 }
 
 /// Refuse a run's write before it changes anything when its commits could
 /// not be made (no repository, a merge in progress, a detached HEAD).
-pub(crate) fn check_repository(slot: &GraphSlot) -> Result<(), ErrorBody> {
+fn check_repository(slot: &impl Binding) -> Result<(), ErrorBody> {
     let repo = open_repo(slot)?;
     // Another git process holds the index (git-sync DESIGN §3.1: retry later).
     if repo.repo.path().join("index.lock").exists() {
-        return Err(tine_owner::write::refused(
+        return Err(crate::write::refused(
             "git-busy",
             None,
             "another git command holds the repository's index (index.lock); try again when it is done",
@@ -193,33 +195,34 @@ pub(crate) fn check_repository(slot: &GraphSlot) -> Result<(), ErrorBody> {
 }
 
 /// Exact-path admission before a run can flush or save a page.
-pub(crate) fn check_page(slot: &GraphSlot, page: &PageId) -> Result<(), ErrorBody> {
+pub(crate) fn check_page(slot: &impl Binding, page: &PageId) -> Result<(), ErrorBody> {
     let repo = open_repo(slot)?;
     repo.check_raw_content(&repo.path_of(page))
 }
 
 /// The graph's repository, opened and checked for commits (git-sync DESIGN
 /// §3.1): not bare, no merge/rebase/cherry-pick in progress, on a branch.
-pub(super) struct Repo {
-    pub(super) repo: Repository,
+pub struct Repo {
+    pub repo: Repository,
     /// Path from the work tree root to the graph root ("" when equal).
-    pub(super) prefix: PathBuf,
-    pub(super) branch: String,
-    pub(super) guard: Arc<GitMutationGuard>,
+    pub prefix: PathBuf,
+    pub branch: String,
+    pub guard: Arc<GitMutationGuard>,
 }
 
 /// Bind the graph and Git's own metadata directories before preparing a
 /// mutation. Parent repositories and linked worktrees retain their existing
 /// scope: Git's selected gitdir/commondir, never arbitrary redirected children.
-pub(super) struct GitMutationGuard {
+pub struct GitMutationGuard {
     graph: tine_store::BoundDirectory,
     worktree: tine_store::BoundDirectory,
     directories: Vec<tine_store::BoundDirectory>,
     store: Option<Arc<tine_store::Store>>,
+    git: &'static GitEnvironment,
 }
 
 impl GitMutationGuard {
-    fn new(root: &Path, repo: &Repository) -> std::io::Result<Self> {
+    fn new(root: &Path, repo: &Repository, git: &'static GitEnvironment) -> std::io::Result<Self> {
         let graph = tine_store::BoundDirectory::new(root)?;
         let worktree = tine_store::BoundDirectory::new(
             repo.workdir()
@@ -234,10 +237,11 @@ impl GitMutationGuard {
             worktree,
             directories,
             store: super::git_autocommit::bound_store(root),
+            git,
         })
     }
 
-    pub(super) fn check_path(&self, path: &Path) -> std::io::Result<()> {
+    pub fn check_path(&self, path: &Path) -> std::io::Result<()> {
         self.graph.check()?;
         // A normal .git directory must not itself be an alias. A regular .git
         // pointer file (linked worktree, submodule, separate git directory)
@@ -267,7 +271,7 @@ impl GitMutationGuard {
     /// bounded 256-slot namespace, plus the ref/reflog paths it may mutate;
     /// never scan object contents or history. Internal multi-syscall operations
     /// retain the same native race window as other guarded writes.
-    pub(super) fn check_git(&self, repo: &Repository, branch: &str) -> Result<(), git2::Error> {
+    pub fn check_git(&self, repo: &Repository, branch: &str) -> Result<(), git2::Error> {
         let check = |path: &Path| {
             self.check_path(path)
                 .map_err(|e| git2::Error::from_str(&e.to_string()))
@@ -305,18 +309,18 @@ impl GitMutationGuard {
     }
 }
 
-fn open_repo(slot: &GraphSlot) -> Result<Repo, ErrorBody> {
-    slot.store
+fn open_repo(slot: &impl Binding) -> Result<Repo, ErrorBody> {
+    slot.store()
         .check_graph_root()
         .map_err(|e| not_usable(format!("{e:?}")))?;
-    let mut repo = open_repo_at(&slot.root_key)?;
+    let mut repo = open_repo_at(slot.root_key(), slot.git_environment())?;
     Arc::get_mut(&mut repo.guard)
         .expect("new repository guard")
-        .store = Some(slot.store.clone());
+        .store = Some(slot.store().clone());
     Ok(repo)
 }
 
-pub(super) fn open_repo_at(graph_root: &Path) -> Result<Repo, ErrorBody> {
+pub fn open_repo_at(graph_root: &Path, git: &'static GitEnvironment) -> Result<Repo, ErrorBody> {
     let repo = match discover(graph_root) {
         Ok(repo) => repo,
         Err(error) if error.code() == ErrorCode::NotFound => return Err(not_usable(
@@ -339,8 +343,9 @@ pub(super) fn open_repo_at(graph_root: &Path) -> Result<Repo, ErrorBody> {
         return Err(not_usable("HEAD is detached; check out a branch first"));
     };
     drop(head);
-    let guard =
-        Arc::new(GitMutationGuard::new(graph_root, &repo).map_err(|e| not_usable(e.to_string()))?);
+    let guard = Arc::new(
+        GitMutationGuard::new(graph_root, &repo, git).map_err(|e| not_usable(e.to_string()))?,
+    );
     guard.check_git(&repo, &branch).map_err(git_failed)?;
     Ok(Repo {
         repo,
@@ -364,8 +369,8 @@ impl Repo {
 
     /// Bind ref/index updates to the branch captured at open. A checkout
     /// changes the index's owner: refuse, never retry onto that new branch.
-    pub(super) fn lock_index(&self, waiting: bool) -> Result<IndexLock, LockRefusal> {
-        #[cfg(test)]
+    pub fn lock_index(&self, waiting: bool) -> Result<IndexLock, LockRefusal> {
+        #[cfg(any(test, feature = "test-hooks"))]
         lock_test_hook::pause();
         let lock = if waiting {
             IndexLock::acquire_waiting(&self.repo, self.guard.clone())
@@ -387,7 +392,7 @@ impl Repo {
         path.to_string_lossy().replace('\\', "/")
     }
 
-    pub(super) fn tip(&self) -> Result<Option<git2::Commit<'_>>, ErrorBody> {
+    pub fn tip(&self) -> Result<Option<git2::Commit<'_>>, ErrorBody> {
         match self.repo.find_reference(&self.branch) {
             Ok(r) => Ok(Some(r.peel_to_commit().map_err(git_failed)?)),
             Err(e) if e.code() == ErrorCode::NotFound => Ok(None),
@@ -395,8 +400,8 @@ impl Repo {
         }
     }
 
-    pub(super) fn user(&self) -> Signature<'static> {
-        user_identity(&self.repo, &crate::settings::your_name()).signature()
+    pub(crate) fn user(&self) -> Signature<'static> {
+        user_identity(&self.repo, &(self.guard.git.user_name)()).signature()
     }
 
     /// The blob at `path` in `tree`, if any.
@@ -406,7 +411,7 @@ impl Repo {
     }
 
     /// `tree` with `path` set to `blob` (or removed when `None`).
-    pub(super) fn tree_with(
+    pub(crate) fn tree_with(
         &self,
         tree: Option<&git2::Tree<'_>>,
         path: &str,
@@ -465,13 +470,8 @@ impl Repo {
     }
 
     /// Move the branch from `old` to `new`, failing if it moved meanwhile.
-    pub(super) fn advance(
-        &self,
-        old: Option<Oid>,
-        new: Oid,
-        log: &str,
-    ) -> Result<bool, git2::Error> {
-        #[cfg(test)]
+    pub fn advance(&self, old: Option<Oid>, new: Oid, log: &str) -> Result<bool, git2::Error> {
+        #[cfg(any(test, feature = "test-hooks"))]
         lock_test_hook::before_ref_move();
         self.guard.check_git(&self.repo, &self.branch)?;
         let result = match old {
@@ -518,7 +518,7 @@ impl Repo {
 /// handle's identity must still match the path before install or release.
 /// Otherwise install refuses and drop leaves the current lock alone. Native
 /// check-to-mutation races remain (storage contract I-8).
-pub(super) struct IndexLock {
+pub struct IndexLock {
     guard: Arc<GitMutationGuard>,
     /// `index.lock`, held until drop; it stays empty (git never reads another
     /// command's lock file).
@@ -527,16 +527,16 @@ pub(super) struct IndexLock {
     lock_file: PathBuf,
     index_file: PathBuf,
     scratch: PathBuf,
-    pub(super) index: git2::Index,
+    pub index: git2::Index,
 }
 
 /// The prefix of the private index copies [`IndexLock`] makes in `.git`;
 /// a crash can leave one, which [`remove_stale_copies`] removes.
 const SCRATCH_PREFIX: &str = "tine-index-";
 
-/// Why [`IndexLock::acquire`] could not take the index.
+/// Why the index lock could not be taken.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) enum LockRefusal {
+pub enum LockRefusal {
     /// Another git command holds `index.lock`.
     Held,
     /// The index has unmerged entries (a conflicted `git stash pop`, say).
@@ -551,7 +551,7 @@ pub(super) enum LockRefusal {
 }
 
 impl LockRefusal {
-    pub(super) fn message(&self) -> String {
+    pub fn message(&self) -> String {
         match self {
             Self::Held => {
                 "Another git command is using the repository (its index.lock is held).".into()
@@ -580,7 +580,7 @@ impl IndexLock {
     /// Take `index.lock` and open a private copy of the index under it.
     /// Every honest copy holder holds the lock, so copies present once it is
     /// taken are a crash's leftovers and are removed here, never elsewhere.
-    pub(super) fn acquire(
+    pub(crate) fn acquire(
         repo: &Repository,
         guard: Arc<GitMutationGuard>,
     ) -> Result<Self, LockRefusal> {
@@ -666,7 +666,7 @@ impl IndexLock {
 
     /// [`Self::acquire`], waiting up to about a second for a git command that
     /// holds the lock briefly.
-    pub(super) fn acquire_waiting(
+    pub(crate) fn acquire_waiting(
         repo: &Repository,
         guard: Arc<GitMutationGuard>,
     ) -> Result<Self, LockRefusal> {
@@ -685,7 +685,7 @@ impl IndexLock {
     /// Point the entry of `path` at a committed `blob`, unless the user had
     /// other content staged for it than `tip` (what `HEAD` had) or `old` (the
     /// commit's base): then it stays staged, and nothing staged is lost.
-    pub(super) fn set_committed(
+    pub fn set_committed(
         &mut self,
         path: &str,
         blob: Option<Oid>,
@@ -734,7 +734,7 @@ impl IndexLock {
     /// command touches the index between this and the branch move. An error
     /// means the branch must not move; the index is then the old or the new
     /// one, either of which is safe under the old `HEAD`.
-    pub(super) fn install(&mut self) -> Result<(), Box<dyn std::error::Error>> {
+    pub fn install(&mut self) -> Result<(), Box<dyn std::error::Error>> {
         self.check_ownership().map_err(|e| e.message())?;
         self.guard.check_path(&self.scratch)?;
         self.guard
@@ -784,7 +784,7 @@ impl Drop for IndexLock {
         let ownership = self.check_ownership();
         drop(self.lock.take());
         if let Err(refusal) = ownership {
-            crate::debug::diag_private("git-index-lock-lost", refusal.message());
+            (self.guard.git.log)("git-index-lock-lost", refusal.message());
         } else {
             let _ = std::fs::remove_file(&self.lock_file);
         }
@@ -793,7 +793,7 @@ impl Drop for IndexLock {
 
 /// Remove the private index copies a crash left in `gitdir` (never
 /// `index.lock`: that may be another git command's).
-pub(super) fn remove_stale_copies(gitdir: &Path, guard: &GitMutationGuard) {
+pub(crate) fn remove_stale_copies(gitdir: &Path, guard: &GitMutationGuard) {
     let Ok(entries) = std::fs::read_dir(gitdir) else {
         return;
     };
@@ -811,7 +811,7 @@ pub(super) fn remove_stale_copies(gitdir: &Path, guard: &GitMutationGuard) {
 
 /// What became of the index entry of a committed file.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum IndexSync {
+pub enum IndexSync {
     Synced,
     /// The user had other content staged for the file; it stays staged.
     StagedKept,
@@ -827,14 +827,14 @@ impl IndexSync {
 }
 
 /// What the commits of one write were.
-pub(crate) struct Committed {
+pub struct Committed {
     snapshot: Option<Oid>,
     agent: Oid,
     index: IndexSync,
 }
 
 impl Committed {
-    pub(crate) fn to_json(&self) -> Value {
+    pub fn to_json(&self) -> Value {
         json!({
             "committed": true,
             "commit": self.agent.to_string(),
@@ -846,8 +846,8 @@ impl Committed {
 
 /// Commit one write of a run: the user's snapshot of `old` if `HEAD` differs
 /// from it, then the agent's `new`. `None` = the file did not exist.
-pub(crate) fn commit_write(
-    slot: &GraphSlot,
+pub fn commit_write(
+    slot: &impl Binding,
     run: &RunCtx,
     page: &PageId,
     summary: &str,
@@ -965,12 +965,12 @@ fn commit_pair(
         // No index lock, no branch move (ADR 0078 review R2).
         let mut lock = match repo.lock_index(true) {
             Ok(lock) => lock,
-            Err(LockRefusal::Held) => return Err(tine_owner::write::refused(
+            Err(LockRefusal::Held) => return Err(crate::write::refused(
                 "git-busy",
                 None,
                 "another git command held the repository's index; the file is saved, its commit is missing",
             )),
-            Err(refusal) => return Err(tine_owner::write::refused(
+            Err(refusal) => return Err(crate::write::refused(
                 "git",
                 None,
                 format!("{} The file is saved, its commit is missing.", refusal.message()),
@@ -979,7 +979,7 @@ fn commit_pair(
         // The index is durably at the commit before the branch moves to it;
         // without that, no branch move (s3.7 P1/P1b).
         let uncommitted = |e: &dyn std::fmt::Display| {
-            tine_owner::write::refused(
+            crate::write::refused(
                 "git",
                 None,
                 format!(
@@ -1011,7 +1011,7 @@ fn commit_pair(
             });
         }
     }
-    Err(tine_owner::write::refused(
+    Err(crate::write::refused(
         "git-busy",
         None,
         "the branch kept moving while the run committed; the file is saved, its commit is missing",
@@ -1021,7 +1021,7 @@ fn commit_pair(
 // ---- verbs ---------------------------------------------------------------
 
 /// `run.begin`: check the repository, mint an id.
-pub(crate) fn run_begin(slot: &GraphSlot) -> Result<Value, ErrorBody> {
+pub(crate) fn run_begin(slot: &impl Binding) -> Result<Value, ErrorBody> {
     let repo = open_repo(slot)?;
     let id = RunId::mint(chrono::Utc::now().timestamp());
     Ok(ok(
@@ -1062,7 +1062,7 @@ fn subject(commit: &git2::Commit<'_>) -> String {
 }
 
 /// `run.show`: the run's commits, newest first.
-pub(crate) fn run_show(slot: &GraphSlot, args: &Value) -> Result<Value, ErrorBody> {
+pub(crate) fn run_show(slot: &impl Binding, args: &Value) -> Result<Value, ErrorBody> {
     let id = id_arg(args)?;
     let repo = open_repo(slot)?;
     let commits: Vec<Value> = window(&repo, &id)?
@@ -1093,7 +1093,7 @@ fn id_arg(args: &Value) -> Result<RunId, ErrorBody> {
 
 /// `run.end`: squash the run into one commit when that rewrites nothing
 /// anyone else can see; otherwise leave its commits as they are.
-pub(crate) fn run_end(slot: &GraphSlot, args: &Value) -> Result<Value, ErrorBody> {
+pub(crate) fn run_end(slot: &impl Binding, args: &Value) -> Result<Value, ErrorBody> {
     let id = id_arg(args)?;
     let message = args
         .get("message")
@@ -1208,7 +1208,7 @@ pub(crate) struct PageSteps {
 }
 
 /// The pages the run's agent commits touched, with their texts.
-pub(crate) fn revert_plan(slot: &GraphSlot, id: &RunId) -> Result<Vec<PageSteps>, ErrorBody> {
+pub(crate) fn revert_plan(slot: &impl Binding, id: &RunId) -> Result<Vec<PageSteps>, ErrorBody> {
     let repo = open_repo(slot)?;
     let history = window(&repo, id)?;
     let mut pages: Vec<PageSteps> = Vec::new();
@@ -1272,7 +1272,7 @@ pub(crate) fn revert_plan(slot: &GraphSlot, id: &RunId) -> Result<Vec<PageSteps>
 /// nothing changed. Pages are then saved one by one; a page whose save fails
 /// later is listed with its error, and the pages saved before it stay
 /// reverted (each one's commit is part of the revert run).
-pub(crate) fn run_revert(slot: &GraphSlot, args: &Value) -> Result<Value, ErrorBody> {
+pub(crate) fn run_revert(slot: &impl Binding, args: &Value) -> Result<Value, ErrorBody> {
     use tine_graph_features::run_revert::{revert_page, RevertStep};
     let id = id_arg(args)?;
     // The same pre-write gate as a `--run` write (index lock, repository state).
@@ -1280,8 +1280,8 @@ pub(crate) fn run_revert(slot: &GraphSlot, args: &Value) -> Result<Value, ErrorB
     let plan = revert_plan(slot, &id)?;
     let ctx = RunCtx {
         id: RunId::mint(chrono::Utc::now().timestamp()),
-        author: tine_owner::write::author_name(args.get("author").and_then(Value::as_str))
-            .map_err(|e| tine_owner::write::refused("kernel", None, e))?,
+        author: crate::write::author_name(args.get("author").and_then(Value::as_str))
+            .map_err(|e| crate::write::refused("kernel", None, e))?,
         reverts: Some(id.clone()),
     };
     let texts: Vec<Vec<(String, String)>> = plan
@@ -1307,10 +1307,10 @@ pub(crate) fn run_revert(slot: &GraphSlot, args: &Value) -> Result<Value, ErrorB
             let mut merged = false;
             let compute = |_: &_, page: &PageId, bytes: &[u8]| {
                 let current = std::str::from_utf8(bytes).map_err(|_| {
-                    tine_owner::write::refused("store", Some(page), "the page is not UTF-8 text")
+                    crate::write::refused("store", Some(page), "the page is not UTF-8 text")
                 })?;
-                let reverted = revert_page(&slot.store, page, current, &steps)
-                    .map_err(|e| tine_owner::write::refused("merge", Some(page), e.to_string()))?;
+                let reverted = revert_page(slot.store(), page, current, &steps)
+                    .map_err(|e| crate::write::refused("merge", Some(page), e.to_string()))?;
                 kept = reverted.kept;
                 merged = true;
                 if !reverted.changed {
@@ -1320,13 +1320,13 @@ pub(crate) fn run_revert(slot: &GraphSlot, args: &Value) -> Result<Value, ErrorB
                 if !write {
                     return Err(ErrorBody::new(DRY_RUN, "", false));
                 }
-                Ok(tine_owner::write::Planned {
+                Ok(crate::write::Planned {
                     doc: reverted.doc,
                     changed: Vec::new(),
                 })
             };
             let result = in_run(Some(ctx.clone()), "Revert agent run", || {
-                tine_owner::write::write_page_from_bytes(
+                crate::write::write_page_from_bytes(
                     slot,
                     &entry.page,
                     tine_store::EditKind::ReplacePage,
@@ -1372,7 +1372,7 @@ pub(crate) fn run_revert(slot: &GraphSlot, args: &Value) -> Result<Value, ErrorB
     };
     let refused = pass(false, &mut Vec::new());
     if let Some((page, error)) = refused.into_iter().next() {
-        return Err(tine_owner::write::refused(
+        return Err(crate::write::refused(
             "merge",
             None,
             format!(
@@ -1414,8 +1414,8 @@ fn text_of(bytes: Option<&[u8]>) -> String {
         .unwrap_or_default()
 }
 
-#[cfg(test)]
-pub(super) mod lock_test_hook {
+#[cfg(any(test, feature = "test-hooks"))]
+pub mod lock_test_hook {
     type Hook = Option<Box<dyn FnOnce()>>;
     thread_local! {
         /// One-shot hooks: once the index is locked, and before a branch move.
@@ -1424,11 +1424,11 @@ pub(super) mod lock_test_hook {
         };
     }
 
-    pub(crate) fn install(hook: impl FnOnce() + 'static) {
+    pub fn install(hook: impl FnOnce() + 'static) {
         HOOKS.with(|h| h.borrow_mut()[0] = Some(Box::new(hook)));
     }
 
-    pub(crate) fn install_before_ref_move(hook: impl FnOnce() + 'static) {
+    pub fn install_before_ref_move(hook: impl FnOnce() + 'static) {
         HOOKS.with(|h| h.borrow_mut()[1] = Some(Box::new(hook)));
     }
 
@@ -1438,18 +1438,18 @@ pub(super) mod lock_test_hook {
         }
     }
 
-    pub(super) fn pause() {
+    pub(crate) fn pause() {
         run(0);
     }
 
-    pub(super) fn before_ref_move() {
+    pub(crate) fn before_ref_move() {
         run(1);
     }
 
     /// What a crash or power cut right now would leave: the blob the on-disk
     /// index stages for `path`, and whether `gitdir` was synced since the
     /// caller last took this thread's synced directories.
-    pub(crate) fn durable_entry(gitdir: &std::path::Path, path: &str) -> (Option<git2::Oid>, bool) {
+    pub fn durable_entry(gitdir: &std::path::Path, path: &str) -> (Option<git2::Oid>, bool) {
         let index = git2::Index::open(&gitdir.join("index")).unwrap();
         let staged = index.get_path(std::path::Path::new(path), 0).map(|e| e.id);
         let synced = tine_files::directory_durability::take_synced_directories()

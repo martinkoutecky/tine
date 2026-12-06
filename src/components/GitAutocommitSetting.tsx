@@ -59,7 +59,11 @@ export function GitAutocommitSetting(): JSX.Element {
   const [signingIn, setSigningIn] = createSignal(false);
   const [initializing, setInitializing] = createSignal(false);
   const setupUrl = draftField(() => status()?.remote?.url ?? "");
-  const interval = draftField(() => String(status()?.interval_minutes ?? 10));
+  const interval = draftField(() => status()?.interval_minutes?.toString() ?? "");
+  const repository = () => {
+    const current = status();
+    return current?.available && current.repository ? current : undefined;
+  };
   const message = (failure: unknown) => failure instanceof Error ? failure.message : String(failure);
 
   const load = async () => {
@@ -203,28 +207,28 @@ export function GitAutocommitSetting(): JSX.Element {
     </>}</Show>
     <Show when={error()}>{(e) => <div role="alert">{e()}</div>}</Show>
   </>}>
-    <Show when={status()?.available && status()?.repository}>
-      <select class="settings-select" data-git-policy value={status()!.policy ?? "off"} disabled={initializing() || !!status()?.setup_pending}
-        onChange={(e) => change(e.currentTarget.value as GitPolicy, status()!.interval_minutes ?? 10)}>
+    <Show when={repository()}>{(current) => <>
+      <select class="settings-select" data-git-policy value={current().policy ?? "off"} disabled={initializing() || !!current().setup_pending}
+        onChange={(e) => change(e.currentTarget.value as GitPolicy, current().interval_minutes)}>
         <option value="off">{t("git-settings-policy-off")}</option>
         <option value="commit">{t("git-settings-policy-commit")}</option>
         <For each={SYNCS}>{(policy) =>
           // Refused with the repository's reason (shown below); a device already set to it keeps showing it.
-          <option value={policy} disabled={!!status()!.sync_unusable && status()!.policy !== policy}>
+          <option value={policy} disabled={!!current().sync_unusable && current().policy !== policy}>
             {t(policy === "sync-on-demand" ? "git-settings-policy-sync-on-demand" : "git-settings-policy-sync-automatically")}
           </option>}</For>
       </select>
-      <Show when={status()!.policy && status()!.policy !== "off"}>
+      <Show when={current().policy && current().policy !== "off"}>
         {t("git-settings-interval")}
         <input class="settings-input" type="number" min="1" max="1440" data-git-interval
           aria-label={t("git-settings-interval-aria")} ref={interval.ref} onInput={interval.onInput} onBlur={interval.onBlur}
           onChange={(e) => {
             const minutes = Number(e.currentTarget.value);
-            if (Number.isInteger(minutes) && minutes >= 1) change(status()!.policy!, Math.min(minutes, 1440), interval.submitted());
+            if (Number.isInteger(minutes) && minutes >= 1) change(current().policy!, Math.min(minutes, 1440), interval.submitted());
             else interval.end();
           }} />
         {t("git-settings-minutes")}
       </Show>
-    </Show>
+    </>}</Show>
   </Field>;
 }
