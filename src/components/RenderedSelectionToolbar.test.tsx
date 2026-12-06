@@ -9,7 +9,7 @@ import { isDirty, node as docNode, resetStore, undo } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { pageByName } from "../document/model";
 import type { BlockDto } from "../types";
-import { Block } from "./Block";
+import { Block } from "../render/BlockView";
 import { RenderedSelectionToolbar } from "./RenderedSelectionToolbar";
 import { setGraphMeta } from "../graphSession";
 import { setTypographyModeSig, typographyMode } from "../ui";

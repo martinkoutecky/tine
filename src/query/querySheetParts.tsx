@@ -59,7 +59,7 @@ import type { Anchor, Cardinality, Diagnostic, Filter, ObservedType, Query, Regi
 import { fitPopoverToViewport } from "../components/popoverFit";
 import { Listbox, stop, type ListboxOption } from "./QueryListbox";
 import { QueryVocabularyPicker, type VocabularyChoice } from "./QueryVocabularyPicker";
-import { PropertyType } from "../components/PropertyType";
+import { PropertyType } from "../render/PropertyType";
 import { PlanningDatePick } from "./QueryPlanningDatePick";
 import type { QuerySheetDropTarget } from "./querySheetReorder";
 import { dismissOnOutsidePointer, registerTransientLayer, type TransientLayer } from "../transientLayers";

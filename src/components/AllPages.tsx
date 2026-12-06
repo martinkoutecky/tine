@@ -8,7 +8,7 @@ import { entityOpening, installPageIndex, referenceOnlyPages } from "../pageInde
 import { hidden_from_all_pages } from "../render/wasm/lsdoc_wasm";
 import { openPageContextMenu } from "../ui";
 import { pageIcon } from "../pageIconBatch";
-import { PageIcon } from "./PageIcon";
+import { PageIcon } from "../render/PageIcon";
 import { newResizeObserver } from "../windowRealm";
 import {
   DEFAULT_SORT,

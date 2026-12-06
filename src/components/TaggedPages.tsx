@@ -6,7 +6,7 @@ import { referenceKey } from "../referenceKeys";
 import { graphOwner, latestOwner, readOwned } from "../owned";
 import { isPublishedExport } from "../publishedBackend";
 import { readOr } from "../resourceRead";
-import { PageRef } from "../render/inline";
+import { PageRef } from "../render";
 import { ResourceFailure } from "./ResourceFailure";
 import { ReferenceDisclosure } from "./ReferenceDisclosure";
 import { createCollapsedRevision } from "../collapsedRevision";

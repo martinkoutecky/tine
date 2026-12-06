@@ -8,7 +8,7 @@ import { doc } from "../document/model";
 import { loadSingle } from "../document/workingSet";
 import { current } from ".";
 import type { BlockDto, PageDto } from "../types";
-import { Block } from "../components/Block";
+import { Block } from "../render/BlockView";
 
 beforeAll(async () => {
   await initParser();

@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeAll, expect, it } from "vitest";
 import { render } from "solid-js/web";
-import { Block } from "./Block";
+import { Block } from "../render/BlockView";
 import { initParser, blockRegions, editBlock } from "../render/parse";
 import { loadSingle } from "../document/workingSet";
 import { node, resetStore, setRaw, setCollapsed, insertEmptyChildBlock, undo } from "../document";

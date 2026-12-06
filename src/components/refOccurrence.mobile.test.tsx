@@ -8,7 +8,7 @@ import { initParser } from "../render/parse";
 import { resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
-import { Block } from "./Block";
+import { Block } from "../render/BlockView";
 import { ContextMenu } from "./ContextMenu";
 import { closeContextMenu, contextMenu } from "../ui";
 import { isMobilePlatform } from "../nativeChrome";

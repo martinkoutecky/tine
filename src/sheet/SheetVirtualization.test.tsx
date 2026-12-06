@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { render } from "solid-js/web";
-import { Block } from "../components/Block";
+import { Block } from "../render/BlockView";
 import { resetSheetRowVirtualizationForTests } from "./SheetTable";
 import { resetBoardCardVirtualizationForTests } from "./SheetBoard";
 import { initParser } from "../render/parse";

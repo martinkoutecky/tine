@@ -6,9 +6,9 @@ import { doc, setDoc, type FeedPage, type Node as StoreNode } from "../document/
 import { editingId } from "../editorController";
 import { installKeybindings } from "../keybindings";
 import { openRenderedSelectionInEditor } from "../editor/renderedSelectionDelete";
-import { Block } from "./Block";
+import { Block } from "../render/BlockView";
 import { editorIn } from "../tests/editorDriver";
-import { RefBlocks } from "./RefBlocks";
+import { RefBlocks } from "../render/RefBlocks";
 
 // Delete/Backspace pressed while a RENDERED (not-editing) block's text is
 // selected opens that block's editor with the range selected and writes

@@ -8,7 +8,7 @@ import { resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { doc, pageByName } from "../document/model";
 import { startEditing } from "../editorController";
-import { Block } from "../components/Block";
+import { Block } from "./BlockView";
 import { clearClipboardPayload } from "../clipboard";
 import { backend } from "../backend";
 

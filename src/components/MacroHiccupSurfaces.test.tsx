@@ -7,7 +7,7 @@ import { loadSingle } from "../document/workingSet";
 import { setGraphMeta } from "../graphSession";
 import type { BlockDto, PageDto } from "../types";
 import { LiveRefGroup } from "./LiveRefGroup";
-import { RefBlocks } from "./RefBlocks";
+import { RefBlocks } from "../render/RefBlocks";
 
 beforeAll(async () => {
   await initParser();

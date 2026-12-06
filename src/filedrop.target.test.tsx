@@ -1,7 +1,7 @@
 // GH #1039 (UI-GH1039-FILE-DROP-TARGET): which block a dropped file goes after.
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { Block, SurfaceContext } from "./components/Block";
+import { Block, SurfaceContext } from "./render/BlockView";
 import { doc } from "./document/model";
 import { backend } from "./backend";
 import { initParser } from "./render/parse";

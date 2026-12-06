@@ -1,6 +1,6 @@
 import type { JSX } from "solid-js";
 import { backend } from "../backend";
-import { openOutboundLink, outboundAnchorAttrs, reportLinkOpenFailure } from "../components/ExternalLink";
+import { openOutboundLink, outboundAnchorAttrs, reportLinkOpenFailure } from "./ExternalLink";
 import type { AnchorDecision } from "../linkSchemePolicy";
 import { bindingOwner } from "../owned";
 import { withFileConsent } from "../fileConsent";

@@ -34,7 +34,7 @@ const CLASSIFIED: Record<string, string> = {
   "src/components/DeepLinkGraphChoice.tsx#choice": "a pending choice among known graph roots for an external link (paths, not graph content); the chosen target is re-resolved through the graph-switch door, which refuses a missing page or block",
   "src/components/TabBar.tsx#currentTabDropTarget": "tab drop target (pane/tab ids, not graph content)",
   "src/document/model.ts#collapseEpochState": "a counter compared for equality by embed folds, never written back to a graph; cleared by resetStore (clearCollapseEpochs)",
-  "src/components/block/readOnlyFold.ts#view": "presentation-only folds of read-only pages, never written to a graph; the accessor checks graphEpoch and clearOnBindingInvalidated drops them",
+  "src/render/block/readOnlyFold.ts#view": "presentation-only folds of read-only pages, never written to a graph; the accessor checks graphEpoch and clearOnBindingInvalidated drops them",
   "src/linkSchemePrompt.ts#request": "the pending link prompt (a URL or, tine#985, an outside file's display name; never written to a graph); clearOnBindingInvalidated cancels it, its `live` owner turns a late answer into cancel, and an outside file's agreed call carries the click's binding generation, which native refuses after a switch",
   "src/actions/selection.ts#selAnchor": "cleared by clearOnBindingInvalidated",
   "src/actions/selection.ts#selFocus": "cleared by clearOnBindingInvalidated",
@@ -310,7 +310,7 @@ const CLASSIFIED_CONSUMERS: Record<string, string> = {
   "src/components/Page.tsx#contextMenu": "reads whether its own page-actions menu is open (aria state); no write",
   "src/render/PeekPopup.tsx#contextMenu": "reads only the page menu's opener identity to suspend hover/outside dismissal while its own menu is open; no graph write or delayed target action",
   "src/components/rowReorder.ts#contextMenu": "compares the open menu's identity with the one its own touch hold opened (GH #921), only to close that menu when the held row starts dragging and to own the release's click; never acts on the menu's target or writes the graph",
-  "src/components/Block.tsx#blockReferencesRequest": "opens this block's own references panel when the request names it; no write",
+  "src/render/BlockView.tsx#blockReferencesRequest": "opens this block's own references panel when the request names it; no write",
   "src/components/ExportModal.tsx#exportModal": "exports the ids to the clipboard; never writes the graph",
   "src/components/PdfExportDialog.tsx#pdfExportPage": "prints the named page through the OS dialog; never writes the graph",
   "src/query/QueryBuilderView.tsx#queryBuilderAutoOpen": "one-shot flag compared with the mounting block's own id and consumed; no graph write",
@@ -332,7 +332,7 @@ describe("graph-scoped UI state (I-20)", () => {
     expect(session).toMatch(/function sessionSnapshotToken\(\): string \{\s*return JSON\.stringify\(buildPersistedSession\(\),/);
     expect(session).toMatch(/const initialSession = sessionSnapshotToken\(\)/);
     expect(session).toMatch(/const mayApply = \(\) => owner\(\) && sessionSnapshotToken\(\) === initialSession && intentToken\(\) === initialIntent/);
-    const block = readFileSync("src/components/Block.tsx", "utf8");
+    const block = readFileSync("src/render/BlockView.tsx", "utf8");
     expect(block).toMatch(/editorCompletions\(\{/);
     expect(block).toMatch(/refOwner: \(\) => \{ const binding = captureBinding\(\); return \(\) => bindingCurrent\(binding\); \}/);
     // Both editors accept a block pick through one path, which rechecks the

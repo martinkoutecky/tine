@@ -1,6 +1,6 @@
 import { useContext, type JSX } from "solid-js";
 import type { FeedPage } from "../document";
-import { SurfaceContext } from "./Block";
+import { SurfaceContext } from "../render";
 import { createMarginSurface } from "./MarginColumn";
 import { MarginContext } from "./marginContext";
 import { CommentResolutionScope } from "./CommentResolutionScope";

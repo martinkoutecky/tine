@@ -73,6 +73,8 @@ export function checkSizeRatchet(current, baseline) {
 
 export function readSizeCounts(root) {
   const baseline = Object.fromEntries(filesAtBase(root).map((file) => [file, lines(execFileSync("git", ["show", `${BASE}:${file}`], { cwd: root, encoding: "utf8", maxBuffer: 32 * 1024 * 1024 }))]));
+  baseline["src/render/BlockView.tsx"] = baseline["src/components/Block.tsx"];
+  delete baseline["src/components/Block.tsx"];
   const current = Object.fromEntries(currentFiles(root).map((file) => [file, lines(fs.readFileSync(path.join(root, file), "utf8"))]));
   return { current, baseline };
 }

@@ -5,7 +5,7 @@ it("cold capture Block mounts before parser init and publishes identity when rea
   // Capture paints its seeded empty editor before this WebView initializes wasm.
   vi.resetModules();
   const { render } = await import("solid-js/web");
-  const { Block } = await import("../components/Block");
+  const { Block } = await import("../render/BlockView");
   const { cm6EditorEnabled } = await import("./cm6Setting");
   if (cm6EditorEnabled()) await (await import("./EditorGate")).preloadCm6Editor();
   const { ensurePageLoaded, resetStore } = await import("../document/workingSet");

@@ -1,5 +1,5 @@
 import { EditorView, type Rect } from "@codemirror/view";
-import { nearestScrollableY } from "../components/blockParts";
+import { nearestScrollableY } from "../render/blockParts";
 import { registerCaretRowSource, revealCaretRect, watchCaretReveal } from "./caretReveal";
 
 /** CM focus already uses preventScroll. Route its scroll requests and late

@@ -10,7 +10,7 @@ const h = vi.hoisted(() => ({
 
 vi.mock("./render/parse", () => ({ initParser: async () => {} }));
 vi.mock("./captureSeed", () => ({ CAPTURE_SCRATCH_NAME: "___Capture Scratch___", createCaptureScratchPage: () => ({}) }));
-vi.mock("./components/Block", () => ({
+vi.mock("./render", () => ({
   Block: () => null,
   CaptureCtx: { Provider: (props: { value: { enterFiles: () => boolean }; children: unknown }) => {
     h.captureApi = props.value;
@@ -77,7 +77,7 @@ describe("capture preference request ownership", () => {
     await initParser();
     const { initLinkSchemeSettings } = await import("./linkSchemeSettings");
     await initLinkSchemeSettings();
-    const { openOutboundLink } = await import("./components/ExternalLink");
+    const { openOutboundLink } = await import("./render/ExternalLink");
     const pending = openOutboundLink("shortcuts://capture", false);
     await vi.waitFor(() => expect(document.querySelector('.link-scheme-prompt')).not.toBeNull());
     const form = document.querySelector<HTMLFormElement>('.link-scheme-prompt')!;

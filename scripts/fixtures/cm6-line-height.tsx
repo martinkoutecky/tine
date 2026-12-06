@@ -4,7 +4,7 @@ import { EditorView } from "@codemirror/view";
 import { initParser } from "../../src/render/parse";
 import { loadSingle } from "../../src/document/workingSet";
 import { pageByName } from "../../src/document/model";
-import { Block, SurfaceContext } from "../../src/components/Block";
+import { Block, SurfaceContext } from "../../src/render/BlockView";
 import { createMarginSurface } from "../../src/components/MarginColumn";
 import { MarginContext } from "../../src/components/marginContext";
 import { startEditing, endEdit } from "../../src/editorController";

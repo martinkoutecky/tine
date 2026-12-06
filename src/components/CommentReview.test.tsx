@@ -2,7 +2,7 @@ import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { createRoot, For } from "solid-js";
 import { CommentSurface } from "./CommentSurface";
-import { Block } from "./Block";
+import { Block } from "../render/BlockView";
 import { initParser, blockRegions } from "../render/parse";
 import { loadSingle } from "../document/workingSet";
 import { node, pageByName, resetStore, setRaw } from "../document";

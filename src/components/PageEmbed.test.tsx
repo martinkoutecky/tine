@@ -4,7 +4,7 @@ import { render } from "solid-js/web";
 import { backend } from "../backend";
 import { initParser } from "../render/parse";
 import type { BlockDto } from "../types";
-import { EmbedMacro } from "./EmbedMacro";
+import { EmbedMacro } from "../render/EmbedMacro";
 import { KNOBS, setKnob } from "../styleKnobs";
 import { focusPane, layoutPaneIds, paneRouter, resetPaneLayoutToSingle, splitPane } from "../navigation/panes";
 import { PaneContext } from "../paneContext";

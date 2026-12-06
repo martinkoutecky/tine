@@ -192,7 +192,7 @@ try {
   if (documentMode.bulletOpacity !== "0" || documentMode.guideColor !== clear) {
     throw new Error(`Document mode shows the embedded root's marks: ${JSON.stringify(documentMode)}`);
   }
-  // Bullet Threading as the host decorates every row (src/components/block/rowChrome.tsx).
+  // Bullet Threading as the host decorates every row (src/render/block/rowChrome.tsx).
   const threading = (width) => host.evaluate((element, width) => {
     for (const row of element.querySelectorAll(".ls-block")) {
       row.classList.add("plugin-thread-lines");

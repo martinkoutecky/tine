@@ -72,7 +72,7 @@ function containerImportViolations(all: Sources): string[] {
       const target = resolved(file, entry.spec, all);
       if (!target?.startsWith(`${DOC}/`)) continue;
       for (const name of entry.names.filter((name) => name === "doc" || name === "setDoc"))
-        bad.push(`I-11: no doc/setDoc import outside document; ${file} imports ${name}; exemplar src/components/PageProps.tsx`);
+        bad.push(`I-11: no doc/setDoc import outside document; ${file} imports ${name}; exemplar src/render/PageProps.tsx`);
     }
   }
   return bad;
@@ -196,7 +196,7 @@ function documentCycle(all: Sources): string[] | null {
 
 function assertNoDocumentCycle(all: Sources): void {
   const cycle = documentCycle(all);
-  if (cycle) throw new Error(`I-11: document must not join an import cycle; exemplar src/components/PageProps.tsx; ${cycle.join(" -> ")}`);
+  if (cycle) throw new Error(`I-11: document must not join an import cycle; exemplar src/render/PageProps.tsx; ${cycle.join(" -> ")}`);
 }
 
 it("I-11 document containers stay private", () => {
@@ -227,7 +227,7 @@ it("I-11 the document module has no import cycle", () => {
   assertNoDocumentCycle(all);
   all.set("src/document/__plant.ts", 'import "../__plant";');
   all.set("src/__plant.ts", 'import "./document";');
-  expect(() => assertNoDocumentCycle(all)).toThrow("I-11: document must not join an import cycle; exemplar src/components/PageProps.tsx; src/document -> src/__plant.ts -> src/document");
+  expect(() => assertNoDocumentCycle(all)).toThrow("I-11: document must not join an import cycle; exemplar src/render/PageProps.tsx; src/document -> src/__plant.ts -> src/document");
 }, SCAN_TIMEOUT_MS);
 
 it("I-1 the page-host client is reached through host/wiring.ts only", () => {

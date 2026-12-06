@@ -7,7 +7,7 @@ import { openCommentThread } from "./tests/commentEntry";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { For, type JSX } from "solid-js";
 import { render } from "solid-js/web";
-import { Block } from "./components/Block";
+import { Block } from "./render/BlockView";
 import { CommentNamePrompt } from "./components/CommentNamePrompt";
 import { CommentComposer } from "./components/CommentParts";
 import { backend } from "./backend";

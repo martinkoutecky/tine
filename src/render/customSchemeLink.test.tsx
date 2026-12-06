@@ -5,7 +5,7 @@ import { InlineText } from "./inline";
 import { initParser } from "./parse";
 import { backend } from "../backend";
 import { setToasts, toasts } from "../toasts";
-import { linkScheme } from "../components/ExternalLink";
+import { linkScheme } from "./ExternalLink";
 import { LinkSchemePrompt } from "../components/LinkSchemePrompt";
 import { initLinkSchemeSettings } from "../linkSchemeSettings";
 import schemes from "../../src-tauri/external-link-schemes.json";

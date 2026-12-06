@@ -24,7 +24,7 @@ import { mainPaneRouter, resetTabsToJournals } from "./navigation/router";
 import { resetNearObserverForTests } from "./lazyObserve";
 import { installKeybindings } from "./keybindings";
 import { PageView } from "./components/Page";
-import { Block } from "./components/Block";
+import { Block } from "./render/BlockView";
 import { PaneTree } from "./App";
 import { InPageFind } from "./components/InPageFind";
 import { openInPageFind, closeInPageFind, setInPageFindQuery } from "./inpageFind";

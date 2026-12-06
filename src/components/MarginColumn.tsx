@@ -14,7 +14,7 @@
 // height costs nothing; one that grows costs one pass.
 
 import { createEffect, createMemo, createSignal, For, onCleanup, onMount, Show, untrack, useContext, type Accessor, type JSX } from "solid-js";
-import { Block } from "./Block";
+import { Block } from "../render";
 import { t } from "../i18n";
 import { MarginContext, type MarginApi, type MarginPlacement } from "./marginContext";
 import { countMarginMeasurePass, commentTier, marginColumnWidth, stackThreads } from "../margin";

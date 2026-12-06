@@ -1,5 +1,5 @@
-import { TableWrap } from "../components/TableWrap";
-import { PropertyKey, visiblePageProperties } from "../render/PropertyKey";
+import { TableWrap } from "../render/TableWrap";
+import { PropertyKey, visiblePageProperties } from "../render";
 import { t, msg, render } from "../i18n";
 import { Rich } from "../i18n/Rich";
 import { For, Match, Show, Switch, createMemo, type JSX } from "solid-js";

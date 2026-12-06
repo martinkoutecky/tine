@@ -1,7 +1,7 @@
 import { For, Show, createMemo, type JSX } from "solid-js";
 import type { Format } from "./ast";
 import { PropertyKey } from "./PropertyKey";
-import { PagePropertyValue } from "../components/PagePropertyValue";
+import { PagePropertyValue } from "./PagePropertyValue";
 import { isRenderHiddenProp, propertyKeyNorm } from "./block";
 import { graphMeta } from "../graphSession";
 import { isCommentBlock, isCommentPresentationKey } from "../comments";

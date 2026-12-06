@@ -6,11 +6,16 @@ import solid from "vite-plugin-solid";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import assert from "node:assert/strict";
+import { screenshotBaseline } from "./lib/screenshot-baseline.mjs";
 
 const out = "target/artifacts/fix-beta-zoom-826";
 const label = process.env.ZOOM_PROOF_LABEL ?? "after";
 const baseline = process.env.ZOOM_PROOF_BASE;
-const baselineFiles = ["src/zoom.ts", "src/components/MobileKeyboardToolbar.tsx", "src/components/RenderedSelectionToolbar.tsx", "src/components/block/selectionToolbarPlacement.ts", "src/styles/app.css", "src/styles/query.css", "src/styles/topbar.css", "src/styles/touchGestures.css", "src/styles/help.css"];
+const baselinePlugin = screenshotBaseline(baseline, [
+  ["src/zoom.ts"], ["src/components/MobileKeyboardToolbar.tsx"], ["src/components/RenderedSelectionToolbar.tsx"],
+  ["src/render/block/selectionToolbarPlacement.ts", "src/components/block/selectionToolbarPlacement.ts"],
+  ["src/styles/app.css"], ["src/styles/query.css"], ["src/styles/topbar.css"], ["src/styles/touchGestures.css"], ["src/styles/help.css"],
+]);
 mkdirSync(out, { recursive: true });
 writeFileSync(`${out}/query-fixture.tsx`, `
 import { render } from "solid-js/web";
@@ -26,13 +31,6 @@ export function mountQuery() {
 }
 `);
 // This journey never opens a PDF; omit the production PDF decoder build hook.
-const baselinePlugin = {
-  name: "zoom-proof-baseline", enforce: "pre",
-  load(id) {
-    const relative = id.replace(process.cwd() + "/", "").split("?")[0];
-    if (baseline && baselineFiles.includes(relative)) return execFileSync("git", ["show", `${baseline}:${relative}`], { encoding: "utf8", maxBuffer: 4 * 1024 * 1024 });
-  },
-};
 const server = await createServer({ configFile: false, plugins: [baselinePlugin, solid()],
   define: { __BUILD_TIME__: JSON.stringify("1970-01-01T00:00:00Z"), __GIT_COMMIT__: JSON.stringify("zoom-proof"), __TINE_COMMUNITY_REGISTRY__: "true" },
   server: { port: 0, fs: { allow: [process.cwd(), process.cwd() + "/node_modules"] } } });
