@@ -12,7 +12,7 @@ import { RenameHelperDialog } from "./RenameHelperDialog";
 import { PageProps } from "./PageProps";
 import { ExportModal } from "./ExportModal";
 import { PdfExportDialog } from "./PdfExportDialog";
-import { QueryExportDialog } from "./QueryExportDialog";
+import { QueryExportDialog } from "../query/ui";
 import { ShareDialog } from "./ShareDialog";
 import { QuickShareDialog } from "./QuickShareDialog";
 import { GraphNamePrompt } from "./GraphNamePrompt";

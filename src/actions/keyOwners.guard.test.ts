@@ -16,7 +16,7 @@ export type StackModalFlag = NonNullable<ReturnType<typeof import("../transientL
 const selectorCalls = new Set(["querySelector", "querySelectorAll", "closest", "matches", "queryAllWindows"]);
 const otherControlQuestions = new Set([
   // Focus navigation.
-  "components/focusableElements.ts", "mobileDrawers.ts", "transientLayers.ts", "components/QueryBuilder.tsx",
+  "components/focusableElements.ts", "mobileDrawers.ts", "transientLayers.ts", "query/QueryBuilderView.tsx",
   // Whether a press hit an interactive control.
   "components/CommentEntry.tsx", "inpageFind.ts",
 ]);

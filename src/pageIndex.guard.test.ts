@@ -22,7 +22,7 @@ const DIRECT_RESOLVE = new Set([
   "src/graph.ts",
   "src/renameHelpers.ts",
   "src/components/QuickSwitcher.tsx",
-  "src/components/QueryWorkspace.tsx",
+  "src/query/QueryWorkspace.tsx",
   "src/publishedPermalink.ts",
 ]);
 // Backends that implement `page_open` (which resolves a page with no file yet),

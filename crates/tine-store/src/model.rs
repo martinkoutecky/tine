@@ -2079,10 +2079,7 @@ fn snapshot_page_by_rel<'a>(
 const SNAPSHOT_INDEX_SHARDS: usize = 64;
 
 fn snapshot_index_shard(bytes: &[u8]) -> usize {
-    bytes.iter().fold(0xcbf29ce484222325u64, |hash, byte| {
-        (hash ^ u64::from(*byte)).wrapping_mul(0x100000001b3)
-    }) as usize
-        % SNAPSHOT_INDEX_SHARDS
+    tine_base::hash::fnv1a64(bytes) as usize % SNAPSHOT_INDEX_SHARDS
 }
 
 /// One signature per block, in the order the reference walk visits them: slot 0

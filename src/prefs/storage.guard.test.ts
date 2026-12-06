@@ -13,13 +13,13 @@ const STORES = new Set(["localStorage", "sessionStorage"]);
 const FILE_READS = new Set(["getAppBool", "getAppString"]);
 const FILE_WRITES = new Set(["setAppBool", "setAppString"]);
 const DIRECT_READS = new Map([
-  ["src/components/Macro.tsx", ["CROSSING_NOTICE_KEY", "false"]],
+  ["src/query/QueryMacro.tsx", ["CROSSING_NOTICE_KEY", "false"]],
   ["src/launcherRanking.ts", ["PINYIN_KEY", "fallback"]],
   ["src/mediaEditorSettings.ts", ["e.settingKey", "defaultCommand"]],
   ["src/nativeChrome.ts", ["KEY_NATIVE_FRAME", "startupNativeFrame"]],
 ]);
 const DIRECT_WRITES = new Map([
-  ["src/components/Macro.tsx", "CROSSING_NOTICE_KEY"],
+  ["src/query/QueryMacro.tsx", "CROSSING_NOTICE_KEY"],
   ["src/launcherRanking.ts", "PINYIN_KEY"],
   ["src/mediaEditorSettings.ts", "settingKey"],
   ["src/nativeChrome.ts", "KEY_NATIVE_FRAME"],

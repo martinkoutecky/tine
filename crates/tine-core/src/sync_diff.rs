@@ -1340,19 +1340,14 @@ fn hirschberg_pairs(
 }
 
 fn anchor_fingerprint(block: &DocBlock) -> u64 {
-    fn add(mut hash: u64, bytes: &[u8]) -> u64 {
-        for byte in bytes {
-            hash ^= *byte as u64;
-            hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
-        }
-        hash
-    }
+    use tine_base::hash::{fnv1a64_extend, FNV1A64_OFFSET_BASIS};
+
     if let Some(id) = persisted_id(block) {
-        return add(0xcbf2_9ce4_8422_2325 ^ 1, id.as_bytes());
+        return fnv1a64_extend(FNV1A64_OFFSET_BASIS ^ 1, id.as_bytes());
     }
-    let mut hash = add(0xcbf2_9ce4_8422_2325 ^ 2, block.raw.as_bytes());
+    let mut hash = fnv1a64_extend(FNV1A64_OFFSET_BASIS ^ 2, block.raw.as_bytes());
     for child in &block.children {
-        hash = add(hash, &anchor_fingerprint(child).to_le_bytes());
+        hash = fnv1a64_extend(hash, &anchor_fingerprint(child).to_le_bytes());
     }
     hash
 }

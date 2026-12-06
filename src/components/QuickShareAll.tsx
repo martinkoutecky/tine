@@ -10,7 +10,7 @@ import type { PageKind, QueryPublicationRequest, QueryPublicationPlan } from "..
 import { exportSheets } from "../sheet";
 import { initQueryExportBudget, queryExportBudgetBytes } from "../queryExportBudget";
 import { queryMacroExtents } from "../text";
-import { queryWorkspaceDsl } from "./queryWorkspaceDsl";
+import { queryWorkspaceDsl } from "../query";
 import { registerModalLayer } from "../transientLayers";
 import { trapTab } from "./focusableElements";
 import { pushToast } from "../toasts";

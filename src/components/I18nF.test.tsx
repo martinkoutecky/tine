@@ -5,7 +5,7 @@ import { setActiveLocale, t } from "../i18n";
 import { backend } from "../backend";
 import { PageConflictResolution } from "./ConflictResolution";
 import { DiffRowView } from "./DiffRows";
-import { QuerySentence } from "./querySheetParts";
+import { QuerySentence } from "../query/querySheetParts";
 import { querySentence, propertyFilter, taskFilter, contentFilter, planningFilter } from "../query/queryBuilder";
 import type { ConflictObject, DiffRow } from "../types";
 import type { Filter, Query } from "../query/queryIr";

@@ -1341,7 +1341,7 @@ export interface MessageArgs {
   "journal-selection-unavailable": {};
   "journal-slash-thatday-is-only-available-on-journal-pages": {};
   "journal-slash-the-date-was-not-inserted-because-the-graph": {};
-  "journal-title-format-missing-year": { "format": string | number };
+  "journal-title-format-refused": { "format": string | number; "reason": string | number };
   "journals-prose-in-progress": { "count": string | number };
   "journals-prose-task-summary": { "progress": string | number; "tasks": string | number };
   "journals-prose-tasks-today": { "count": number };
@@ -2609,7 +2609,6 @@ export interface MessageArgs {
   "settings-about-store-updates": {};
   "settings-accent-line-and-dot-only": {};
   "settings-agenda-days-ahead": { "source": string | number };
-  "settings-alphabetically-by-the-page-each-result-lives": {};
   "settings-annotation-visibility": {};
   "settings-appearance": {};
   "settings-asset-trash-confirmation": { "count": number; "size": string | number };
@@ -2653,7 +2652,6 @@ export interface MessageArgs {
   "settings-could-not-read-the-system-tray-state": {};
   "settings-could-not-remember-settings-size": { "error": string | number };
   "settings-custom-css": {};
-  "settings-deadline": {};
   "settings-detecting": {};
   "settings-dimmed-link-color": {};
   "settings-dotted-underline": {};
@@ -2667,7 +2665,6 @@ export interface MessageArgs {
   "settings-graph-folder-search-description": {};
   "settings-guides-by-level": {};
   "settings-guides-one-color": {};
-  "settings-highest-priority-a-first-unprioritized-last": {};
   "settings-hover-preview-delay": {};
   "settings-hover-preview-delay-hint": {};
   "settings-hover-preview-delay-seconds": {};
@@ -2684,24 +2681,18 @@ export interface MessageArgs {
   "settings-links-to-the-web-or-a-file": {};
   "settings-mobile-navigation-hint": {};
   "settings-mobile-navigation-label": {};
-  "settings-most-recent-first-journal-pages-by": {};
-  "settings-newest-first": {};
   "settings-no-underline": {};
   "settings-og-copy-collapsed": {};
   "settings-og-reference-spacing": {};
   "settings-og-reference-zoom": {};
-  "settings-oldest-first": {};
-  "settings-oldest-first-journal-pages-by-their": {};
   "settings-opacity": { "title": string | number };
   "settings-open-developer-tools": {};
   "settings-orphaned-assets-summary": { "count": number; "size": string | number };
   "settings-orphaned-media": {};
   "settings-outline": {};
-  "settings-page-a-z": {};
   "settings-pinyin-description": {};
   "settings-pinyin-label": {};
   "settings-pinyin-reset": {};
-  "settings-priority-a-c": {};
   "settings-prose-adds-a-tray-notification-area-macos-menu-bar-icon-click": {};
   "settings-prose-always-ask-before-applying-an-external-change": {};
   "settings-prose-file-size": { "unit": string | number; "value": string | number };
@@ -2726,7 +2717,6 @@ export interface MessageArgs {
   "settings-same-as-other-links": {};
   "settings-scan-for-orphans": {};
   "settings-scanning": {};
-  "settings-scheduled": {};
   "settings-search-absolute-paths-permission-security": {};
   "settings-search-adaptive-launcher-ranking-reset-history": {};
   "settings-search-animated-journal-scrolling-webkit": {};
@@ -2800,8 +2790,6 @@ export interface MessageArgs {
   "settings-show-workspaces-hint": {};
   "settings-small-visual-details-saved-on-this-device": {};
   "settings-solid-underline": {};
-  "settings-soonest-deadline-first-blocks-without-a-deadline": {};
-  "settings-soonest-scheduled-first-blocks-without-one-last": {};
   "settings-stronger": {};
   "settings-the-line-under-a-link-that-leaves": {};
   "settings-theme-dark": {};

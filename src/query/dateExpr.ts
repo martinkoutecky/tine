@@ -3,12 +3,11 @@ import { msg, render } from "../i18n/index";
 // (query.rs::resolve_date_token / parse_relative). Used by the query builder to
 // preview a typed bound as a concrete date and to offer one-click relative
 // presets. Kept dependency-free and on the frontend so the date picker never
-// blocks on IPC. Journal-page-title tokens are NOT resolved here (that needs the
-// graph); they pass through to the backend verbatim.
+// blocks on IPC. Absolute literals use the same Rust format reader via Wasm.
 // The grammar is the engine's, not a second one: dateExpr.test.ts reads the same
 // golden file as the Rust resolver (tests/fixtures/i12-date-token-golden.json).
 
-import { journalTitle, appNow, localCalendarDate } from "../journal";
+import { DEFAULT_TITLE_FORMAT, journalTitle, appNow, localCalendarDate, parseJournalWith } from "../journal";
 
 // Deferred catalog messages; property getters resolve in the consuming computation.
 const UI_MESSAGES = {
@@ -18,8 +17,6 @@ const UI_MESSAGES = {
   "editor-next-7-days": msg("editor-next-7-days"),
   "editor-this-week": msg("editor-this-week"),
 };
-
-const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
 
 function addDays(d: Date, n: number): Date {
   const r = new Date(d);
@@ -81,22 +78,16 @@ export function resolveDateToken(tok: string, today = appNow()): Date | null {
         return addMonths(today, n * 12);
     }
   }
-  // A `yyyy-MM-dd` or `yyyy_MM_dd` stem, zero padding optional
-  // (`JournalDate::from_file_stem`). Impossible dates (2026-02-31) are rejected
-  // rather than letting JS Date roll them over to a wrong day.
+  // Query tokens allow extra zero padding on the month and day.
   const parts = t.split(t.includes("_") ? "_" : "-");
+  let date = null;
   if (parts.length === 3 && parts.every((part) => /^\d+$/.test(part))) {
-    const [y, m, d] = parts.map(Number);
-    if (y <= 2_147_483_647) return localCalendarDate(y, m - 1, d);
+    const [year, month, day] = parts;
+    date = parseJournalWith(`${year}-${Number(month)}-${Number(day)}`, "yyyy-MM-dd");
+  } else if (/^[a-z]{3} /i.test(t)) {
+    date = parseJournalWith(t, DEFAULT_TITLE_FORMAT);
   }
-  // "MMM do, yyyy" journal title (e.g. "Jun 16th, 2026"): the default title
-  // format, one space after the month and after the comma, 1-4 year digits.
-  const jt = /^([a-z]{3}) (\d{1,2})(?:st|nd|rd|th), (\d{1,4})$/i.exec(t);
-  if (jt) {
-    const m = MONTHS.indexOf(jt[1].toLowerCase());
-    if (m >= 0) return localCalendarDate(+jt[3], m, +jt[2]);
-  }
-  return null;
+  return date ? localCalendarDate(date.y, date.m - 1, date.d) : null;
 }
 
 /** Short, human preview of a resolved token ("→ Jun 16th, 2026"), or "" if the

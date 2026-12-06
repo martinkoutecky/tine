@@ -172,9 +172,35 @@ fn shared_answers_have_one_definition() {
     let query = fs::read_to_string(root.join("crates/tine-store/src/query.rs")).unwrap();
     assert!(query.contains("pub(crate) fn crumb_line("));
     let store = fs::read_to_string(root.join("crates/tine-store/src/store.rs")).unwrap();
-    assert!(store.contains("fn fnv_update("));
+    assert!(store.contains("tine_base::hash::fnv1a64(bytes)"));
+    assert!(store.contains("tine_base::hash::fnv1a64_extend(hash, &buf[..count])"));
     let parsed = fs::read_to_string(root.join("crates/tine-store/src/parsed_text.rs")).unwrap();
     assert!(parsed.contains("pub fn read(") && parsed.contains("headline_levels_within_limit"));
+}
+
+#[test]
+fn shared_mime_table_and_fingerprint_fold_have_one_owner() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let read = |file: &str| fs::read_to_string(root.join(file)).unwrap();
+    let render = read("crates/tine-graph-features/src/render.rs");
+    assert!(render.contains("tine_base::media_mime::from_path("));
+    assert!(!render.contains("\"image/bmp\"") && !render.contains("\"image/avif\""));
+    let hash = read("crates/tine-base/src/hash.rs").replace('_', "");
+    assert_eq!(hash.matches("0x00000100000001b3").count(), 1);
+    for file in [
+        "crates/tine-core/src/sync_diff.rs",
+        "crates/tine-core/src/sync_diff_trimmed.rs",
+        "crates/tine-graph-features/src/render.rs",
+        "crates/tine-graph-features/src/render_sheets.rs",
+        "crates/tine-owner/src/handles.rs",
+        "crates/tine-owner/src/lib.rs",
+        "crates/tine-store/src/model.rs",
+        "crates/tine-store/src/store.rs",
+        "src-tauri/src/root_identity.rs",
+    ] {
+        let source = read(file).replace('_', "");
+        assert!(!source.contains("100000001b3"), "{file} repeats the hash");
+    }
 }
 
 /// Which journal files share a day, and a graph-text file's stem, are answered

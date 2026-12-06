@@ -14,7 +14,7 @@ const baselineFiles = ["src/zoom.ts", "src/components/MobileKeyboardToolbar.tsx"
 mkdirSync(out, { recursive: true });
 writeFileSync(`${out}/query-fixture.tsx`, `
 import { render } from "solid-js/web";
-import { QueryBuilder } from "/src/components/QueryBuilder";
+import { QueryBuilder } from "/src/query/ui";
 import { taskFilter } from "/src/query/queryBuilder";
 export function mountQuery() {
   const host = document.createElement("div");

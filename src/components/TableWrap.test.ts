@@ -35,7 +35,7 @@ describe("UI-LP-FIX onboarding", () => {
 
 describe("pane table layout ownership (I-12)", () => {
   it("routes Markdown/Org and query tables through the shared TableWrap viewport", () => {
-    for (const file of ["../render/body.tsx", "./QueryLegacyTable.tsx", "./QueryResultParts.tsx", "./Macro.tsx"]) {
+    for (const file of ["../render/body.tsx", "../query/QueryLegacyTable.tsx", "../query/QueryResultParts.tsx", "../query/QueryMacro.tsx"]) {
       const text = source(file);
       expect(text, `I-12: ${file} must use TableWrap.tsx, the pane table layout owner`).toContain("<TableWrap>");
       expect(text).not.toContain('<div class="md-table-wrap">');

@@ -383,3 +383,30 @@ fn a_short_year_add_to_a_day_goes_by_its_full_date() {
     );
     assert_eq!(disk(&graph, other), "- another century\n");
 }
+
+#[test]
+fn an_ambiguous_short_year_link_and_journal_argument_choose_the_same_file() {
+    let other = "journals/0002-11-26.md";
+    let expected = "journals/0026-11-02.md";
+    let graph = Graph::seeded(
+        Default::default(),
+        &[
+            (
+                "logseq/config.edn",
+                r#"{:journal/file-name-format "yyyy-MM-dd" :journal/page-title-format "dd-MM-y"}"#,
+            ),
+            (other, "- November 26 of year 2\r\n"),
+            (expected, "- November 2 of year 26\n"),
+        ],
+    );
+    let slot = Arc::new(graph.slot());
+    let (_endpoint, _gate) = super::endpoint(&graph, slot);
+    let opened = app_opens(&graph, "02-11-26");
+    let written = add_to_day(&graph, "02-11-26");
+    assert_eq!((opened.as_str(), written.as_str()), (expected, expected));
+    assert_eq!(
+        disk(&graph, expected),
+        "- November 2 of year 26\n- added\n  tine.author:: agent\n"
+    );
+    assert_eq!(disk(&graph, other), "- November 26 of year 2\r\n");
+}

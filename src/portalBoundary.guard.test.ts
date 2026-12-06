@@ -12,7 +12,7 @@ const ALLOWED = new Set(["src/components/FloatingPortal.tsx"]);
 // The surfaces that were found portalled from inside a block/editor/tab when the rule was written.
 const EXPECTED_USERS = [
   "src/components/EditorAutocomplete.tsx",
-  "src/components/QueryBuilder.tsx",
+  "src/query/QueryBuilderView.tsx",
   "src/components/TabBar.tsx",
   "src/render/PeekPopup.tsx",
 ];

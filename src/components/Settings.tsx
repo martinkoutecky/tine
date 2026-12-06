@@ -71,7 +71,7 @@ import { Field, Toggle, settingLabel, settingAttributes, settingDescription, set
 import { TraySettings } from "./TraySettings";
 import { AlwaysAskSetting } from "./AlwaysAskSetting";
 import { ContentWidthFields } from "./ContentWidthFields";
-import { QueryExportLimitSetting } from "./QueryExportLimitSetting";
+import { QueryExportLimitSetting } from "../query/QueryExportLimitSetting";
 import { GitAutocommitSetting } from "./GitAutocommitSetting";
 import { SeenSettings } from "./SeenSettings";
 import { GraphPublish } from "./GraphPublish";
@@ -949,8 +949,8 @@ function JournalsTab(props: { search: string }): JSX.Element {
         }
       >
         <DateFormatSelect />
-        <Show when={graphMeta()?.journal_title_format_missing_year && graphMeta()?.journal_page_title_format}>
-          {(format) => <div class="config-diagnostic" role="status">{t("journal-title-format-missing-year", { format: format() })}</div>}
+        <Show when={graphMeta()?.journal_title_format_refusal}>
+          {(reason) => <div class="config-diagnostic" role="status">{t("journal-title-format-refused", { reason: reason(), format: graphMeta()?.journal_page_title_format ?? "" })}</div>}
         </Show>
         <For each={graphMeta()?.journal_config_diagnostics ?? []}>
           {(message) => <div class="config-diagnostic" role="status">{t("journal-config-diagnostic", { message })}</div>}

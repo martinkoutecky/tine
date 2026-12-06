@@ -5,9 +5,7 @@
 
 import type { PageKind, RefGroup } from "../types";
 import { formFamilyForMacroName } from "../text";
-/** The validated, non-presentation half of a workspace display. */
-export type QueryDisplayDraft = Omit<ViewSettings, "view">;
-export type FriendlyPageMatchScope = "names" | "content" | "both";
+import type { AggFn, Field, ScopedDisplaySettings, ViewSettings } from "./queryView";
 
 // Scalars
 
@@ -116,28 +114,6 @@ export function sourceOriginal(source: Source): string | null {
   return source.kind === "builder" ? null : source.original;
 }
 
-// View settings, bounds, the query
-
-export type SortDir = "asc" | "desc";
-/** `search` is the existing fourth view (`Macro.tsx`), and it stays. */
-export type ViewKind = (typeof VIEW_KINDS)[number];
-/** The one list of presentations; `QueryPresentation`, `QueryView`, the router normalizer and every picker derive from it. */
-export const VIEW_KINDS = ["search", "list", "table", "board"] as const;
-export type AggFn = "count" | "sum" | "avg";
-
-/** A sort/group/column/aggregate target: a property key or an OG-sortable field name, kept as the user wrote it. */
-export type Field = string;
-
-/** Presentation. */
-export interface ViewSettings {
-  view?: ViewKind;
-  sort?: [Field, SortDir][];
-  group_by?: Field;
-  columns?: Field[];
-  aggregates?: [Field, AggFn][];
-  sample?: number;
-}
-
 /** The two construction limits the result bridge already enforces, and nothing else. */
 export interface Bounds {
   max_rows: number;
@@ -150,16 +126,6 @@ export interface Query {
   filter: Filter;
   diagnostics?: Diagnostic[];
   source: Source;
-}
-
-/** Page/block presentation state read from a saved query's scoped `tine.*` properties. */
-export interface ScopedDisplaySettings {
-  page_presentation?: ViewKind;
-  page_display?: QueryDisplayDraft;
-  block_presentation?: ViewKind;
-  block_display?: QueryDisplayDraft;
-  page_match_scope?: FriendlyPageMatchScope;
-  unreadable_settings?: string[];
 }
 
 /** `query_parse`'s answer. */
@@ -195,25 +161,6 @@ export interface PageRow {
   kind: PageKind;
   journal_day?: number;
   properties: [string, string][];
-}
-
-/** The ONE answerer for "what does this page column show": a Table cell, a Board
- * group key and the friendly-search page rows all call it. `fallbackDay` is the
- * catalog's `date_key` for a page whose hydrated row is absent. Cost O(properties
- * on the row); never throws. */
-export function pageRowFieldValue(
-  page: { name: string; kind: PageKind },
-  row: PageRow | undefined,
-  field: string,
-  fallbackDay?: number | null,
-): string {
-  const name = field.startsWith("prop:") ? field.slice(5) : field;
-  if (name === "name") return page.name;
-  if (name === "kind") return page.kind === "journal" ? "Journal" : "Page";
-  if (name === "day" || name === "journal-day" || name === "journal_day")
-    return String(row?.journal_day ?? fallbackDay ?? "");
-  const key = name.trim().toLowerCase();
-  return row?.properties.find(([property]) => property.trim().toLowerCase() === key)?.[1] ?? "";
 }
 
 /** The advanced-query report (M5): OG/TQL sources report an empty `ignored` and `supported: true`. */

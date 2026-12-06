@@ -86,6 +86,67 @@ fn feed_and_routed_page_use_every_og_format_without_rewriting_files() {
 }
 
 #[test]
+fn refused_month_title_opens_and_feeds_each_journal_without_changing_files() {
+    let _integration_guard = crate::integration_lock();
+    let dir = tempfile::tempdir().unwrap();
+    let files = [
+        (
+            "logseq/config.edn",
+            "{:journal/page-title-format \"yyyy-MM\"}\n",
+        ),
+        ("journals/2026_11_03.md", "- November 3\r\n"),
+        ("journals/2026_11_09.md", "- November 9\n"),
+        ("pages/2026-11.md", "- Ordinary month notes\n"),
+    ];
+    for (name, body) in files {
+        let path = dir.path().join(name);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, body).unwrap();
+    }
+    let snapshot = || {
+        let mut files = std::collections::BTreeMap::new();
+        for area in ["journals", "pages", "logseq"] {
+            for entry in fs::read_dir(dir.path().join(area)).unwrap() {
+                let entry = entry.unwrap();
+                if entry.file_type().unwrap().is_file() {
+                    let path = entry.path();
+                    files.insert(
+                        path.strip_prefix(dir.path()).unwrap().to_owned(),
+                        (
+                            fs::read(path).unwrap(),
+                            entry.metadata().unwrap().modified().unwrap(),
+                        ),
+                    );
+                }
+            }
+        }
+        files
+    };
+    let before = snapshot();
+    let store = Store::open(dir.path(), Default::default()).unwrap().0;
+    assert_eq!(snapshot(), before);
+    let feed = journals::feed_page(&store, 10, None).unwrap();
+    assert_eq!(snapshot(), before);
+    let named_day = store.journal_id(Day(20261109), false);
+    let page = store.page(&named_day).unwrap();
+    assert_eq!(snapshot(), before);
+    assert_eq!(page.doc.title, "Nov 9th, 2026");
+    assert_eq!(page.doc.blocks[0].raw, "November 9");
+    assert_eq!(
+        feed.pages
+            .iter()
+            .map(|row| (row.id.as_str(), row.doc.title.as_str()))
+            .collect::<Vec<_>>(),
+        [
+            ("journals/2026_11_09.md", "Nov 9th, 2026"),
+            ("journals/2026_11_03.md", "Nov 3rd, 2026"),
+        ]
+    );
+    store.close();
+    assert_eq!(snapshot(), before);
+}
+
+#[test]
 fn settings_modern_write_preserves_legacy_key_and_wins_after_reopen() {
     let _integration_guard = crate::integration_lock();
     let dir = tempfile::tempdir().unwrap();
@@ -102,7 +163,7 @@ fn settings_modern_write_preserves_legacy_key_and_wins_after_reopen() {
         serde_json::to_value(config::store_journal_page_title_format(&store, "MM-dd").unwrap())
             .unwrap();
     assert_eq!(fallback["journal_page_title_format"], "MMM do, yyyy");
-    assert_eq!(fallback["journal_title_format_missing_year"], true);
+    assert_eq!(fallback["journal_title_format_refusal"], "missing-year");
     assert!(fs::read_to_string(&path)
         .unwrap()
         .contains(":journal/page-title-format \"MM-dd\""));
@@ -111,7 +172,10 @@ fn settings_modern_write_preserves_legacy_key_and_wins_after_reopen() {
     )
     .unwrap();
     assert_eq!(corrected["journal_page_title_format"], "yyyy-MM-dd");
-    assert_eq!(corrected["journal_title_format_missing_year"], false);
+    assert_eq!(
+        corrected["journal_title_format_refusal"],
+        serde_json::Value::Null
+    );
     store.close();
     let written = fs::read_to_string(&path).unwrap();
     assert!(written.contains(":date-formatter \"E, dd-MM-yyyy\""));

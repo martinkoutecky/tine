@@ -197,7 +197,9 @@ mod tests {
             verify(&view, &index);
             if title == "yyyy-MM" {
                 let month = serde_json::to_value(index.resolve("2026-11", false)).unwrap();
-                assert_eq!(month["owners"], serde_json::json!(["pages/B.md"]));
+                assert_eq!(month["kind"], "absent");
+                let day = serde_json::to_value(index.resolve("Nov 9th, 2026", false)).unwrap();
+                assert_eq!(day["owners"], serde_json::json!(["pages/B.md"]));
             }
             let unreadable = serde_json::to_value(index.resolve("2026_11_04", true)).unwrap();
             assert_eq!(unreadable["kind"], "existing");
@@ -274,24 +276,25 @@ mod tests {
         let files: [(&str, &[u8]); 4] = [
             (
                 "logseq/config.edn",
-                b"{:journal/page-title-format \"yyyy-MM\"}",
+                b"{:journal/page-title-format \"yMMdd\"}",
             ),
-            ("pages/A.md", b"alias:: 2026-11\n\n- first"),
-            ("pages/B.md", b"alias:: 2026-11-02\n\n- second"),
-            ("pages/2026-11.md", b"title:: 2026-11-09\n\n- journal"),
+            ("pages/A.md", b"alias:: 260902\n\n- first"),
+            ("pages/B.md", b"alias:: 0026-09-02\n\n- second"),
+            // Removing the authored date changes kind while keeping its displayed name.
+            ("pages/260902.md", b"title:: 0026-09-02\n\n- journal"),
         ];
         let mut view = graph(&files);
         let mut index = NameIndex::new(7);
         assert_eq!(index.load(snapshot(&view)), Install::Applied);
         let change = view
             .replace_files(vec![(
-                "pages/2026-11.md".into(),
+                "pages/260902.md".into(),
                 Some(b"- ordinary".to_vec()),
             )])
             .unwrap();
         assert_eq!(index.apply(change.name_delta(7).unwrap()), Install::Applied);
-        let window = index.resolve("2026-11-02", false);
-        assert_eq!(window, resolve(&view, "2026-11-02", false));
+        let window = index.resolve("0026-09-02", false);
+        assert_eq!(window, resolve(&view, "0026-09-02", false));
         assert_eq!(
             serde_json::to_value(window).unwrap()["owners"],
             serde_json::json!(["pages/A.md", "pages/B.md"])
@@ -299,7 +302,7 @@ mod tests {
         let mut rebuilt = files;
         rebuilt[3].1 = b"- ordinary";
         assert_eq!(
-            serde_json::to_value(resolve(&graph(&rebuilt), "2026-11-02", false)).unwrap()["owners"],
+            serde_json::to_value(resolve(&graph(&rebuilt), "0026-09-02", false)).unwrap()["owners"],
             serde_json::json!(["pages/B.md"]),
         );
     }

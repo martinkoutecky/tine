@@ -6,7 +6,7 @@ import { loadSingle } from "../document/workingSet";
 import { closeSwitcher, openSwitcher } from "../ui";
 import type { PageDto, PageRead } from "../types";
 import { QuickSwitcher } from "./QuickSwitcher";
-import { materializeQueryWorkspace } from "./QueryWorkspace";
+import { materializeQueryWorkspace } from "../query/QueryWorkspace";
 import { setToasts, toasts } from "../toasts";
 import { STALE_VERSION } from "../document/host/protocol";
 import { bindTestHost } from "../document/host/wiring.test.support";

@@ -310,7 +310,7 @@ pub fn set_journal_page_title_format(store: &Store, fmt: &str) -> io::Result<()>
 #[derive(serde::Serialize)]
 pub struct JournalTitleSetting {
     journal_page_title_format: String,
-    journal_title_format_missing_year: bool,
+    journal_title_format_refusal: Option<tine_config::JournalTitleFormatRefusal>,
     journal_config_diagnostics: Vec<String>,
 }
 
@@ -324,7 +324,7 @@ pub fn store_journal_page_title_format(
     let config = store.config();
     Ok(JournalTitleSetting {
         journal_page_title_format: config.journal_format().title_format().to_owned(),
-        journal_title_format_missing_year: config.journal_title_format_missing_year,
+        journal_title_format_refusal: config.journal_title_format_refusal,
         journal_config_diagnostics: config.journal_config_diagnostics.clone(),
     })
 }
