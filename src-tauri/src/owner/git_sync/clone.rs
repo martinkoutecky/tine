@@ -55,7 +55,7 @@ impl Operation {
         let mut checkout_started = false;
         let result = self.execute(|| {
             repository_name(url)?;
-            super::super::git_run::configure_libgit2();
+            tine_owner::git_open::configure_libgit2();
             let created = match std::fs::symlink_metadata(root) {
                 Ok(m) if m.is_dir() && !m.file_type().is_symlink() => {
                     if std::fs::read_dir(root).map_err(io_error)?.next().is_some() {

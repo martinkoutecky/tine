@@ -39,7 +39,7 @@ const OTHER_QUESTIONS: &[(&str, &str, &str)] = &[
         "any unpublished file in the private custody folder, whoever wrote it",
     ),
     (
-        "src-tauri/src/owner/git_run.rs",
+        "crates/tine-owner/src/git_run.rs",
         "&& (name.ends_with(\".tmp\") || name.ends_with(\".tmp.lock\"))",
         "Git index scratch (`tine-index-*`) inside `.git`, not a graph file",
     ),

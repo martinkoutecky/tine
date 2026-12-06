@@ -162,9 +162,9 @@ fn shared_answers_have_one_definition() {
         .split("fn is_page_file(")
         .nth(1)
         .unwrap()
-        .split("fn slash_path(")
-        .next()
-        .unwrap();
+        .split_once("\n}")
+        .unwrap()
+        .0;
     assert!(
         page_file.contains("crate::file_kind::is_graph_text_path")
             && !page_file.contains("Some(\"md\"")

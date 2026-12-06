@@ -11,7 +11,8 @@ use std::time::Duration;
 use bytes::Bytes;
 use git2::transport::{Service, SmartSubtransport, SmartSubtransportStream, Transport};
 
-use super::{Credentials, Outcome, TransportOptions};
+use super::{Outcome, TransportOptions};
+use tine_owner::git_worker_sync::{Credentials, Token};
 
 thread_local! {
     static SESSION: RefCell<Option<Arc<Session>>> = const { RefCell::new(None) };
@@ -181,7 +182,7 @@ struct Connection {
     base: String,
     original_url: String,
     original_origin: String,
-    auth: Option<super::Token>,
+    auth: Option<Token>,
     tried_credentials: bool,
 }
 

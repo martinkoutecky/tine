@@ -371,12 +371,12 @@ impl PagePlan<'_> {
         }
         found.sort();
         for temp in found {
-            let rel = temp.strip_prefix(&base).unwrap().to_path_buf();
-            let Some(rel_str) = rel.to_str().map(|rel| rel.replace('\\', "/")) else {
+            let rel = tine_files::GraphPath::relative(&base, &temp).unwrap();
+            let Some(rel_str) = rel.to_str() else {
                 continue;
             };
-            let dst = root.join(&rel);
-            match self.complete_case_move(&temp, &dst, &FileId::from(rel_str)) {
+            let dst = root.join(rel.as_path());
+            match self.complete_case_move(&temp, &dst, &FileId::from(rel_str.into_owned())) {
                 Ok(true) => {
                     self.store
                         .graph
@@ -771,6 +771,68 @@ mod spelling_tests {
             store.graph.storage_diag.snapshot()["caseMovesFinishedAtLaunch"]["completed"],
             1
         );
+        store.close();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn recovering_a_literal_backslash_name_leaves_the_nested_journal_alone() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        fs::create_dir_all(root.join("journals/a")).unwrap();
+        fs::create_dir_all(root.join(CASE_MOVE_DIR).join("journals")).unwrap();
+        let staged = root.join(CASE_MOVE_DIR).join(r"journals/a\b.md");
+        let nested = "journals/a/b.md";
+        fs::write(&staged, b"- recovered\n").unwrap();
+        fs::write(root.join(nested), b"- nested\n").unwrap();
+        let store = std::sync::Arc::new(Store::open(root, Default::default()).unwrap().0);
+        store.whole_graph().unwrap();
+        let subscription = store.subscribe();
+        let app_data = tempfile::tempdir().unwrap();
+        let host = crate::PageHost::start_for_tests(&store, app_data.path()).unwrap();
+
+        assert_eq!(
+            fs::read(root.join(r"journals/a\b.md")).unwrap(),
+            b"- recovered\n"
+        );
+        assert!(!staged.exists());
+        assert_eq!(fs::read(root.join(nested)).unwrap(), b"- nested\n");
+        fs::write(root.join(r"journals/a\b.md"), b"- external\n").unwrap();
+        store.refresh(crate::Depth::Stamps).unwrap();
+        while let Some(change) = subscription.try_recv().unwrap() {
+            assert!(
+                change.files.iter().all(|(id, _, _)| id.as_str() != nested),
+                "unexpected nested journal change: {:?}",
+                change.files
+            );
+        }
+
+        let page = PageId::from(nested);
+        let mut save = store.page_plan(Some(crate::EditKind::ReplacePage));
+        save.replace_page_bytes(
+            &page,
+            FileRev::from_bytes(b"- nested\n"),
+            b"- edited\n".to_vec(),
+        );
+        host.apply(save.plan().unwrap()).unwrap();
+        assert_eq!(fs::read(root.join(nested)).unwrap(), b"- edited\n");
+
+        let moved = "journals/moved.md";
+        let mut movement = store.page_plan(Some(crate::EditKind::RenamePage));
+        movement.move_file(
+            &page.file(),
+            FileRev::from_bytes(b"- edited\n"),
+            &FileId::from(moved.to_owned()),
+            None,
+        );
+        host.apply(movement.plan().unwrap()).unwrap();
+        assert_eq!(fs::read(root.join(moved)).unwrap(), b"- edited\n");
+        assert!(!root.join(nested).exists());
+        assert_eq!(
+            fs::read(root.join(r"journals/a\b.md")).unwrap(),
+            b"- external\n"
+        );
+        assert_eq!(listed(&root.join("journals")), ["a", r"a\b.md", "moved.md"]);
         store.close();
     }
 

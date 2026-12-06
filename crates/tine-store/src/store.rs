@@ -1864,13 +1864,9 @@ impl Store {
             let entries = match forced.map_or_else(|| fs::read_dir(dir), Err) {
                 Ok(entries) => entries,
                 Err(error) => {
-                    let rel = dir
-                        .strip_prefix(root)
-                        .unwrap_or(dir)
+                    let rel = tine_files::GraphPath::relative_or_native(root, dir)
                         .to_string_lossy()
                         .into_owned();
-                    #[cfg(windows)]
-                    let rel = rel.replace('\\', "/");
                     out.unreadable.push((rel, error.into()));
                     return;
                 }
@@ -1891,13 +1887,9 @@ impl Store {
                         continue;
                     }
                     let path = entry.path();
-                    let rel = path
-                        .strip_prefix(root)
-                        .unwrap_or(&path)
+                    let rel = tine_files::GraphPath::relative_or_native(root, &path)
                         .to_string_lossy()
                         .into_owned();
-                    #[cfg(windows)]
-                    let rel = rel.replace('\\', "/");
                     out.unreadable.push((
                         rel,
                         std::io::Error::new(std::io::ErrorKind::InvalidData, "non-UTF-8 file name")
@@ -1909,13 +1901,9 @@ impl Store {
                     continue;
                 }
                 let path = entry.path();
-                let rel = path
-                    .strip_prefix(root)
-                    .unwrap_or(&path)
+                let rel = tine_files::GraphPath::relative_or_native(root, &path)
                     .to_string_lossy()
                     .into_owned();
-                #[cfg(windows)]
-                let rel = rel.replace('\\', "/");
                 if area == Area::Meta && rel != "config.edn" && rel != "custom.css" {
                     continue;
                 }

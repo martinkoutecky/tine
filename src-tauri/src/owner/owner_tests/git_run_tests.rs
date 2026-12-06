@@ -647,7 +647,7 @@ fn git_run_user_identity_is_repo_then_your_name_then_fallback() {
         assert!(id.wrote(&own), "the writer's own signature is mine");
         let other_tine = Signature::now("Somebody else", USER_FALLBACK.1).unwrap();
         assert!(!id.wrote(&other_tine));
-        let agent = Signature::now(want_name, crate::owner::git_run::AGENT_EMAIL).unwrap();
+        let agent = Signature::now(want_name, tine_owner::git_run::AGENT_EMAIL).unwrap();
         assert!(!id.wrote(&agent), "an agent commit is never mine");
     }
     let id = identity_from(some("Martin"), some("M@Example.org"), "");
@@ -685,8 +685,8 @@ fn seen_shows_a_squashed_runs_changes_after_a_mid_run_leave() {
     assert!(ended["squashed"].is_string(), "{ended}");
     assert_eq!(head(&repo).parent_id(0).unwrap(), initial);
     // Seen and bullet dates never take the run lock: read while it is held.
-    let after = crate::owner::git_run::serialized(|| open(&disk(&graph, "pages/a.md")));
-    let dates = crate::owner::git_run::serialized(|| {
+    let after = tine_owner::git_run::serialized(|| open(&disk(&graph, "pages/a.md")));
+    let dates = tine_owner::git_run::serialized(|| {
         seen::last_changed::Cache::default().read_page_dates(
             &graph.root,
             "pages/a.md",

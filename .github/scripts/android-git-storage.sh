@@ -114,6 +114,7 @@ for n in 1 2 3; do
     --exact owner::git_autocommit::mobile_tests::a_commit_or_push_the_os_ends_leaves_the_repository_whole
 done
 run private-storage "" owner::git_autocommit
+run_bin tine_owner_lib private-storage-autocommit "" git_autocommit::
 # The seen baseline and bullet dates live in the owner crate.
 run_bin tine_owner_lib private-storage-seen "" seen::
 root_mtime_probe

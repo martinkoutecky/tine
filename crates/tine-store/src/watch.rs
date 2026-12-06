@@ -713,15 +713,12 @@ impl Core {
         snapshot_file_facts(&self.snapshot.lock().unwrap())
     }
     fn file_id(&self, path: &Path) -> Option<FileId> {
-        if let Ok(rel) = path.strip_prefix(&self.graph.assets_path()) {
-            return Some(FileId::from(format!(
-                "assets/{}",
-                rel.to_string_lossy().replace('\\', "/")
-            )));
+        if let Some(rel) = tine_files::GraphPath::relative(&self.graph.assets_path(), path) {
+            return Some(FileId::from(format!("assets/{}", rel.to_string_lossy())));
         }
         self.graph.ensure_write_target(path).ok()?;
-        let rel = path.strip_prefix(&self.graph.root).ok()?;
-        Some(FileId::from(rel.to_string_lossy().replace('\\', "/")))
+        let rel = tine_files::GraphPath::relative(&self.graph.root, path)?;
+        Some(FileId::from(rel.to_string_lossy().into_owned()))
     }
 
     fn ready(&self) -> bool {
