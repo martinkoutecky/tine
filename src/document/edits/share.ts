@@ -1,6 +1,6 @@
 import { backend } from "../../backend";
 import { clearOnBindingInvalidated } from "../../binding";
-import { loadedDayDestination, selectedJournalDay, type DayDestination } from "../../dayDestination";
+import { loadedDayDestination, selectedJournalDay, type DayDestination } from "../../routeTypes";
 import { graphMeta } from "../../graphSession";
 import { appNow, journalTitle, localDayKey } from "../../journal";
 import { assetFileName, assetMarkdown } from "../../media";

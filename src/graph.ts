@@ -1,7 +1,6 @@
 // Opening / switching the active graph from the UI (native folder picker),
 // persisting the choice so it reopens next launch.
 
-import { selectedJournalDay } from "./dayDestination";
 import { closeAllWorkspaceWindows } from "./workspaceWindows";
 import { renameRefusalMessage, showRenameNotice, showRewriteRefusal } from "./renameRefusal";
 import { askAliasDialog } from "./renameAliasDialog";
@@ -21,7 +20,7 @@ import {
   resetTabsToJournals, restoreSession, flushSession, resetPaneLayoutToSingle, removePageTargetAcrossPanes,
   rewritePagesAcrossPanes, open,
 } from "./navigation";
-import type { PageFollower, PageTarget, RenameTarget } from "./routeTypes";
+import { pageTarget, selectedJournalDay, type PageFollower, type PageTarget, type RenameTarget } from "./routeTypes";
 import { localDayKey, setJournalFormats } from "./journal";
 import { setFileNameFormat } from "./render/pageRefs";
 import { applyTemplateVars, prepareTemplateVars } from "./editor/templateVars";
@@ -1005,7 +1004,7 @@ export async function createNewGraph(): Promise<LoadGraphPathOutcome> {
   const loadedOwner = bindingOwner();
   await seedTodayJournal();
   if (!loadedOwner()) return { kind: "aborted" };
-  open({ name: "Welcome to Tine", pageKind: "page" }); // land on the tour, not the empty journal feed
+  open(pageTarget({ name: "Welcome to Tine", pageKind: "page" })); // land on the tour, not the empty journal feed
   return loaded;
 }
 

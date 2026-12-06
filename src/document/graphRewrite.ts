@@ -2,7 +2,7 @@ import { msg } from "../i18n";
 import { batch } from "solid-js";
 import { backend } from "../backend";
 import { bindingOwner, graphOwner, readOwned, writeOwned, type Owner } from "../owned";
-import type { PageFollower, PageTarget, RenameTarget } from "../routeTypes";
+import { pageTarget, type PageFollower, type PageTarget, type RenameTarget } from "../routeTypes";
 import { endEdit } from "../editorController";
 import { flushAll, unpublishedPages } from "./host/wiring";
 import { forgetPage, reloadDisposition, reloadPageIfStillSafe } from "./workingSet";
@@ -84,7 +84,7 @@ export async function renamePageOnDisk(
       throw error;
     }
     if (result.kind === "stale") return "uncertain";
-    await refreshAfterRename(from, target, result.value, onRefreshed);
+    await refreshAfterRename(from, target && pageTarget(target), result.value, onRefreshed);
     return result.value.outcome;
   } finally {
     release();
@@ -171,7 +171,7 @@ export function followRename(renamed: readonly RenamedPage[]): PageFollower {
   return (view) => {
     const page = byKey.get(pageIdentityKey(view.name));
     if (!page || (view.path !== undefined && view.path !== page.path)) return null;
-    return { name: page.to, pageKind: view.pageKind };
+    return pageTarget({ name: page.to, pageKind: view.pageKind });
   };
 }
 

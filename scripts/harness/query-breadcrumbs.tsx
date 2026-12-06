@@ -1,3 +1,4 @@
+import { pageTarget } from "../../src/routeTypes";
 import "../../src/styles/inter.css";
 import "../../src/styles/theme.css";
 import "../../src/styles/app.css";
@@ -27,7 +28,7 @@ setDoc({ byId: {
   format: "md", readOnly: false, guide: false },
 { name: "Bakery", title: "Bakery", kind: "page", roots: ["other"], preBlock: null,
   format: "md", readOnly: false, guide: false }], feed: ["Shopping"], loaded: true });
-current().openPageTarget({ name: "Shopping", pageKind: "page" });
+current().openPageTarget(pageTarget({ name: "Shopping", pageKind: "page" }));
 const b = backend();
 b.parseQuery = async (_text, _name, properties = []): Promise<ParsedQuery> => ({
   query: { anchor: "block", filter: taskFilter(["TODO"]), source: { kind: "og", original: "(task TODO)", og_options: "" } },

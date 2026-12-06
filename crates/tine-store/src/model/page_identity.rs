@@ -6,7 +6,7 @@ use super::*;
 use std::collections::BTreeMap;
 use std::io::{BufRead, BufReader, Read};
 use tine_core::model::PreambleRead;
-use tine_names::claims::{claim_lookup, page_file_claim, set_page_file_claim};
+use tine_names::claims::{matches_page_claim, page_file_claim, set_page_file_claim};
 
 impl Graph {
     pub(crate) fn physical_page_identities(&self) -> io::Result<Vec<(String, String, PageKind)>> {
@@ -560,7 +560,6 @@ impl Graph {
             let probe = if let Some(id) = block {
                 file_contains_link_id(&self.source, &path, id)
             } else if let Some(name) = page {
-                let lookup = claim_lookup(&format, name, PageKind::Page);
                 let entry = listed_entry(
                     self,
                     (&format, &journals, config.file_name_format),
@@ -581,10 +580,7 @@ impl Graph {
                     None => Ok(None),
                 };
                 claimed.map(|entry| {
-                    entry.is_some_and(|entry| {
-                        tine_names::page_key(&entry.name) == tine_names::page_key(&lookup.name)
-                            && lookup.holds(&entry)
-                    })
+                    entry.is_some_and(|entry| matches_page_claim(&format, name, &entry))
                 })
             } else {
                 Ok(true)

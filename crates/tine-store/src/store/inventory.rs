@@ -486,12 +486,10 @@ impl WholeGraph {
                 Arc::new(Inventory(entry.into_iter().collect()))
             }
             InventoryScope::File(id) => Arc::new(Inventory(
-                self.graph
-                    .physical_pages
-                    .positions
-                    .get(id.as_str())
-                    .and_then(|&slot| self.graph.physical_pages.get(slot))
-                    .map(|(entry, _)| InventoryEntry {
+                self.names()
+                    .resolve(tine_names::Request::File(id))
+                    .entry()
+                    .map(|entry| InventoryEntry {
                         name: entry.name.clone(),
                         target: self.resolve(&entry.name, entry.kind == PageKind::Journal),
                         is_journal: entry.kind == PageKind::Journal,
@@ -588,7 +586,11 @@ impl WholeGraph {
     /// The indexed owner for one exact journal day. O(log J + log P), with
     /// no document or disk read. Feed eligibility is an inventory question.
     pub fn journal_file_id(&self, day: Day) -> Option<&PageId> {
-        self.list.get_day(day.0)?.rel_path.as_ref()
+        self.names()
+            .resolve(tine_names::Request::Day(day.0))
+            .entry()?
+            .rel_path
+            .as_ref()
     }
 
     /// What a `[[name]]` link opens in this view ([`link_target_in`]): the one

@@ -4,7 +4,7 @@ import { reservedGroupHeight } from "../reservedGroupHeight";
 import { preserveAboveViewport } from "../scrollContainer";
 import type { RefGroup, PageKind } from "../types";
 import { openPageContextMenu } from "../ui";
-import { linkAuxClick, linkMouseDown, open, whereOf } from "../navigation";
+import { pageTarget, linkAuxClick, linkMouseDown, open, whereOf } from "../navigation";
 import { shouldOpenTextContextMenu } from "../contextMenuPolicy";
 import { observeNear, unobserveNear } from "../lazyObserve";
 import { LiveRefGroup } from "../components/LiveRefGroup";
@@ -120,7 +120,7 @@ export function QueryGroup(props: QueryGroupProps): JSX.Element {
 function MountedQueryGroup(props: QueryGroupProps & { selectionOwner: ReturnType<typeof createOutlineOwner> }): JSX.Element {
   const kind = (): PageKind => props.group()?.kind ?? "page";
   const page = () => props.group()?.page ?? "";
-  const target = () => ({ name: page(), pageKind: kind(), ...(props.group()?.path ? { path: props.group()!.path } : {}) });
+  const target = () => pageTarget({ name: page(), pageKind: kind(), ...(props.group()?.path ? { path: props.group()!.path } : {}) });
   return (
     <Show when={props.group()}>
       {(g) => (

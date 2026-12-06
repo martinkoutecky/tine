@@ -1,3 +1,4 @@
+import { pageTarget } from "../routeTypes";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../backend";
@@ -22,7 +23,7 @@ it("explains a first-save refusal and waits for a click before saving and repeat
   vi.spyOn(backend(), "renameOffer").mockResolvedValue({ kind: "rename" });
   const rename = vi.spyOn(backend(), "renamePage").mockRejectedValueOnce(refusal("P3")).mockResolvedValueOnce(done);
   const recovered = vi.fn();
-  await renameOrMergePage("Old", "New", { name: "Old", pageKind: "page", path: "pages/Old.md" }, undefined, recovered);
+  await renameOrMergePage("Old", "New", pageTarget({ name: "Old", pageKind: "page", path: "pages/Old.md" }), undefined, recovered);
   expect(text()).toMatch(/Tine would change the layout of pages\/referrer.md/);
   expect(toasts()[0].sticky).toBe(true);
   expect(rename).toHaveBeenCalledTimes(1);

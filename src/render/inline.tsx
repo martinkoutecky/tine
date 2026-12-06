@@ -1,4 +1,4 @@
-import { selectedJournalDay } from "../dayDestination";
+import { selectedJournalDay } from "../routeTypes";
 import { msg, t } from "../i18n";
 import { isRtlContext } from "./textDirection";
 import { createPeekBridge } from "./peekBridge";
@@ -16,7 +16,7 @@ import { leadingMarker, matchLeadingMarker } from "../markers";
 import { For, Show, createEffect, createRenderEffect, createMemo, createResource, createSignal, onCleanup, useContext, type JSX } from "solid-js";
 import { Dynamic } from "solid-js/web";
 import { assetRelPath, extOf, mediaKind } from "../media";
-import { linkAuxClick, linkMouseDown, open, whereOf } from "../navigation";
+import { pageTarget, linkAuxClick, linkMouseDown, open, whereOf } from "../navigation";
 import { openJournalDay } from "../journalsNavigation";
 import { PaneContext } from "../paneContext";
 import { editOccurrence, occurrenceEditable, removeOccurrence, createShownOccurrence, useOccurrenceOwner } from "../refOccurrence";
@@ -297,7 +297,7 @@ export function PageRef(props: { name: string; alias?: JSX.Element; tag?: boolea
   const link = (): LinkDestination => (isGuidePageName(targetName()) || props.file ? { name: targetName(), kind: "page" } : linkTarget(targetName()));
   const kind = (): PageKind => link().kind;
   const path = () => (props.file ? ownerPath(resolvedTarget(targetName(), "page")) : undefined); // exact path: no redirect
-  const target = () => ({ name: link().name, pageKind: kind(), ...(path() ? { path: path() } : {}) });
+  const target = () => pageTarget({ name: link().name, pageKind: kind(), ...(path() ? { path: path() } : {}) });
   // Deliberate Martin-approved OG divergence (master fd1fd6e1c): a missing page
   // link signals a blank destination. Tags are exempt: a tag whose page has no
   // file is ordinary Logseq usage, and dimming them would mark most tags in a
@@ -1331,7 +1331,7 @@ function BlockRefView(props: { id: string; label?: string; spanAttrs?: SpanDomAt
           const g = grp();
           if (!g) return;
           const ref = blockRefTarget(props.id, g);
-          linkAuxClick(e, () => open({ name: ref.page, pageKind: ref.pageKind, block: ref.uuid, path: ref.path }, "background"));
+          linkAuxClick(e, () => open(pageTarget({ name: ref.page, pageKind: ref.pageKind, block: ref.uuid, path: ref.path }), "background"));
         }}
         onPointerEnter={peek.anchorEnter}
         onPointerLeave={peek.anchorLeave}
@@ -1369,7 +1369,7 @@ function BlockRefView(props: { id: string; label?: string; spanAttrs?: SpanDomAt
           // Plain click: Tine scrolls + flashes the block in context (default); the
           // OG behavior — zoom into the block as its own page — is opt-in
           // (Settings → ref-click-zoom).
-          open({ name: ref.page, pageKind: ref.pageKind, block: ref.uuid, path: ref.path }, where, { source: pane?.paneId, show: "ref" });
+          open(pageTarget({ name: ref.page, pageKind: ref.pageKind, block: ref.uuid, path: ref.path }), where, { source: pane?.paneId, show: "ref" });
         }}
       >
         <Show when={lines() !== undefined} fallback={<>(({props.id}))</>}>

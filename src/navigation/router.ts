@@ -20,7 +20,7 @@ import { isMobilePlatform } from "../nativeChrome";
 import type { PageKind } from "../types";
 import { retirePdfNavigationIntent } from "../pdfNavigation";
 import { applyQueryRoutePatch, type QueryRoutePatch } from "../queryRoutePatch";
-import type { PageFollower, PageTarget, Route, QueryPresentation, QueryRoute, PdfRoute } from "../routeTypes";
+import { pageTarget, type PageFollower, type PageTarget, type Route, type QueryPresentation, type QueryRoute, type PdfRoute } from "../routeTypes";
 import { mainWindow } from "../windowRealm";
 import { captureScrollAnchor, pursueScroll, type ScrollAnchor } from "../routeScrollAnchor";
 import {
@@ -35,11 +35,11 @@ export type BlockTarget = PageTarget & { block: string };
 export function pageTargetFromRoute(route: Route): PageTarget | null {
   if (route.kind !== "page") return null;
   const { kind: _kind, block: _block, blockPos: _blockPos, ...target } = route;
-  return target;
+  return pageTarget(target);
 }
 
 export function pageTargetFromFeedPage(page: { name: string; kind: PageKind; id?: string }): PageTarget {
-  return { name: page.name, pageKind: page.kind, ...(page.id ? { path: page.id } : {}) };
+  return pageTarget({ name: page.name, pageKind: page.kind, ...(page.id ? { path: page.id } : {}) });
 }
 
 export function pageTargetMatchesLoaded(
@@ -297,7 +297,7 @@ export function resolvePageTarget(target: PageTarget): PageTarget {
   // answer a fixed point, so a caller that resolved first opens the same name (develop's double lookup).
   let { name, kind } = navigationTarget(target.name);
   if (kind === "page" && name !== target.name) ({ name, kind } = navigationTarget(name));
-  return { name, pageKind: kind };
+  return pageTarget({ name, pageKind: kind });
 }
 
 /** RECENT is a graph-global MRU of pages the user actually brought to the
@@ -305,7 +305,7 @@ export function resolvePageTarget(target: PageTarget): PageTarget {
 function promoteRecentRoute(r: Route): void {
   if (r.kind !== "page" || isGuideRouteName(r.name)) return;
   const { name, pageKind, path, proposed } = r;
-  pushRecent({ name, pageKind, ...(path && !proposed ? { path } : {}) });
+  pushRecent(pageTarget({ name, pageKind, ...(path && !proposed ? { path } : {}) }));
 }
 
 let sessionPersistence = {

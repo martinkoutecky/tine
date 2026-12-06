@@ -2,7 +2,7 @@
 //! walker reads (moved out of `query/atom.rs` unchanged, conceptual model
 //! step 2 batch 6).
 
-use super::property_key_norm;
+use tine_text::property_keys::{fold_property_key, is_untrimmed_og_linkable_property_key};
 
 /// The parse-relevant slice of the graph config the atomizer and registry
 /// read (master `config::ParseConfig`, SPEC §5.8), filled from `config.edn`
@@ -25,15 +25,13 @@ impl ParseConfig {
 
 /// OG `gp-property/unparsed-built-in-properties` (`property.cljs:110-121`):
 /// `(hidden-built-in ∪ editable-built-in) − built-in-extended(∅) −
-/// editable-linkable − keys(built-in-property-types)`, expanded here because
-/// Tine has no Clojure set algebra at runtime. Names are `(name k)` of the
-/// keyword, i.e. what a `key::` line spells.
+/// editable-linkable − keys(built-in-property-types)`. The literal-value
+/// subset is listed in folded spelling.
 const UNPARSED_BUILT_IN_PROPERTIES: &[&str] = &[
     // from hidden-built-in-properties (`property.cljs:68-79`)
     "id",
     "custom-id",
     "background-color",
-    "background_color",
     "query-properties",
     "query-sort-by",
     "ls-type",
@@ -61,50 +59,20 @@ const UNPARSED_BUILT_IN_PROPERTIES: &[&str] = &[
     "logseq.table.max-width",
 ];
 
-/// OG `gp-property/editable-linkable-built-in-properties` (`property.cljs:46-48`).
-pub(super) const EDITABLE_LINKABLE_BUILT_IN_PROPERTIES: &[&str] = &["alias", "aliases", "tags"];
-
-type Normalized = std::sync::OnceLock<Vec<String>>;
-static UNPARSED: Normalized = Normalized::new();
-static LINKABLE: Normalized = Normalized::new();
-
-/// `key` (normalized) is in a built-in list, which `cell` holds normalized
-/// once, so the walk's per-property key tests allocate nothing.
-fn contains_key(cell: &'static Normalized, list: &[&str], key: &str) -> bool {
-    cell.get_or_init(|| list.iter().map(|k| property_key_norm(k)).collect())
-        .iter()
-        .any(|candidate| candidate == key)
-}
-
-/// True for OG's built-in keys whose values are page references
-/// (`editable-linkable-built-in-properties`: `alias`, `aliases`, `tags`), in any
-/// case. The one list (I-12, census Q7): search facets, the sync-conflict member
-/// union and the frontend's fallback without the graph's answer
-/// (`render/block.ts isImplicitPageRefProperty`, through lsdoc-wasm) ask this;
-/// configured `:property/separated-by-commas` keys come on top through
-/// [`separated_by_commas`] where config applies.
-pub fn is_editable_linkable_built_in(key: &str) -> bool {
-    contains_key(
-        &LINKABLE,
-        EDITABLE_LINKABLE_BUILT_IN_PROPERTIES,
-        &property_key_norm(key),
-    )
-}
-
 fn contains_config_key(list: &[String], key: &str) -> bool {
     list.iter()
-        .any(|candidate| property_key_norm(candidate.trim_start_matches(':')) == key)
+        .any(|candidate| fold_property_key(candidate.trim_start_matches(':')) == key)
 }
 
 /// OG `separated-by-commas?` (`text.cljs:141-146`).
 pub(crate) fn separated_by_commas(key: &str, config: &ParseConfig) -> bool {
-    contains_key(&LINKABLE, EDITABLE_LINKABLE_BUILT_IN_PROPERTIES, key)
+    is_untrimmed_og_linkable_property_key(key)
         || contains_config_key(&config.separated_by_commas, key)
 }
 
 /// Step 1's key test: OG `parse-property`'s first `cond` branch
 /// (`text.cljs:169-176`).
 pub(crate) fn reference_parsing_suppressed(key: &str, config: &ParseConfig) -> bool {
-    contains_key(&UNPARSED, UNPARSED_BUILT_IN_PROPERTIES, key)
+    UNPARSED_BUILT_IN_PROPERTIES.contains(&key)
         || contains_config_key(&config.ignored_page_references_keywords, key)
 }

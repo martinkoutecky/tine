@@ -1,3 +1,4 @@
+import { pageTarget } from "../routeTypes";
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { PropertyRows } from "../render/PropertyRows";
@@ -30,7 +31,7 @@ it.each(["block", "live-block", "reference-block", "reference", "query-list", "q
   if (surface === "page" || surface === "live-block") {
     const { id: _path, ...page } = dto;
     loadSingle(page);
-    mainPaneRouter.openPageTarget({ name: "Source", pageKind: "page" }, { inPlace: true });
+    mainPaneRouter.openPageTarget(pageTarget({ name: "Source", pageKind: "page" }), { inPlace: true });
   }
   const open = vi.spyOn(navigation, "open").mockImplementation(() => {});
   const opened = () => open.mock.calls.map((call) => call.slice(0, 2));

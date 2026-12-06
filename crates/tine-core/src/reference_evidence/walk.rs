@@ -462,7 +462,7 @@ fn walk_list_item(
 /// Whether a normalized property key names a page (OG: every nonempty key
 /// except built-ins). Reuses the same cached union as query-table discovery.
 pub(super) fn property_key_eligible(norm: &str) -> bool {
-    !norm.is_empty() && !super::og_built_in::is_normalized_og_built_in_property(norm)
+    !norm.is_empty() && !tine_text::property_keys::is_folded_og_built_in_property_key(norm)
 }
 
 fn project_property_key(
@@ -471,7 +471,7 @@ fn project_property_key(
     key_range: Range<usize>,
     raw_len: usize,
 ) {
-    let norm = super::property_key_norm(key);
+    let norm = tine_text::property_keys::fold_property_key(key);
     if property_key_eligible(&norm) {
         push_explicit_range(
             projection,
@@ -502,9 +502,7 @@ pub(crate) fn linkable_property_references_in<'a, R: 'a>(
         references,
         regions.properties.iter().filter(|p| {
             p.applicable
-                && (p.key.eq_ignore_ascii_case("tags")
-                    || p.key.eq_ignore_ascii_case("alias")
-                    || p.key.eq_ignore_ascii_case("aliases"))
+                && tine_text::property_keys::is_untrimmed_og_linkable_property_key(&p.key)
                 && !quoted_linkable_value(&p.value)
         }),
         reference,
@@ -554,7 +552,7 @@ pub(crate) fn outermost_member(reference: &SlottedPageRef) -> bool {
 pub(crate) fn header_alias_members(raw: &str, is_org: bool) -> Vec<String> {
     let page = block_regions::parse_document(raw, is_org);
     let mut aliases = (page.page_properties())
-        .filter(|p| crate::page_header::is_alias_key(&p.key))
+        .filter(|p| tine_text::property_keys::is_page_alias_property_key(&p.key))
         .map(|p| p.line.0)
         .peekable();
     if aliases.peek().is_none() {
@@ -594,7 +592,7 @@ pub(crate) fn header_alias_members(raw: &str, is_org: bool) -> Vec<String> {
 
 /// How OG reads the value of `key` (`text.cljs` `parse-property`).
 fn property_grammar(key: &str, config: &super::ParseConfig) -> property_refs::Grammar {
-    let key = super::property_key_norm(key);
+    let key = tine_text::property_keys::fold_property_key(key);
     if super::reference_parsing_suppressed(&key, config) {
         property_refs::Grammar::Literal
     } else if super::separated_by_commas(&key, config) {
@@ -909,7 +907,7 @@ pub(crate) fn project_into(
     {
         let key = &property.key;
         // A key's reference is its key part without the surrounding
-        // whitespace: the bytes `property_key_norm` reads the name from, so
+        // whitespace: the bytes `fold_property_key` reads the name from, so
         // the highlight and the rename slot never cover whitespace
         // (REG-MD-DIRECTIVE-RENAME-WS).
         let part = property.key_range.slice(raw);

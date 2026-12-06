@@ -174,7 +174,7 @@ const CALLS: &[(&str, Option<&str>, &str)] = &[
         "the certificate's protected alias fragments",
     ),
     (
-        "property_key_norm",
+        "fold_property_key",
         Some("to"),
         "O6 key of a rewritten key site",
     ),

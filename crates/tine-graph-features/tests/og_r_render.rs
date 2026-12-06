@@ -212,7 +212,7 @@ fn org_publish_renders_org_markup() {
 // ---- render_facets.rs own_ordered vs properties.ts orderedFromProperties ----
 
 /// An own-numbered block is recognised under the property-key fold the whole
-/// system shares (`property_key_norm`): `logseq.order_list_type` and a mixed-case
+/// system shares (`fold_property_key`): `logseq.order_list_type` and a mixed-case
 /// spelling number the run exactly like `logseq.order-list-type` (the app's
 /// `src/render/ogRTwins.test.ts` asserts the same spellings).
 #[test]

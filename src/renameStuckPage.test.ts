@@ -3,6 +3,7 @@
 // graph saved before it reset the whole working set. It now blocks only a
 // rename that would change that page, and every page the rename did not touch
 // keeps its state, unsaved edits included.
+import { pageTarget } from "./routeTypes";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { initParser } from "./render/parse";
 import { backend } from "./backend";
@@ -104,7 +105,7 @@ it.each(cases)("a stuck page blocks a rename only when the rename would touch it
   // A real edit, refused on every save attempt.
   setRaw(itself ? "old" : "other", mentions ? "draft about [[old]]" : "Other draft", { timetracking: false });
 
-  const outcome = await renameOrMergePage("Old", "New", { name: "Old", pageKind: "page", path: "pages/Old.md" });
+  const outcome = await renameOrMergePage("Old", "New", pageTarget({ name: "Old", pageKind: "page", path: "pages/Old.md" }));
 
   expect(save).toHaveBeenCalled();
   expect(written).toEqual([]);

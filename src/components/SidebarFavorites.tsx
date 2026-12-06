@@ -11,7 +11,7 @@ import { readOr } from "../resourceRead";
 import { visibleBlockExcerpt } from "../render/block";
 import { formatForPage } from "../document";
 import { openBlockRefContextMenu } from "../ui";
-import { current, linkAuxClick, linkMouseDown, open as openAt, whereOf, type Where } from "../navigation";
+import { pageTarget, current, linkAuxClick, linkMouseDown, open as openAt, whereOf, type Where } from "../navigation";
 import {
   addFavoriteGroup, deleteFavoriteGroup, favoritesLayout, moveFavoriteRow,
   renameFavoriteGroup, setFavoriteRowCollapsed,
@@ -110,9 +110,9 @@ export function SidebarFavorites(props: {
             const group = source();
             if (!group) return;
             const target = blockRefTarget(row.node.blockId, group);
-            const route = { kind: "page" as const, name: target.page, pageKind: target.pageKind, block: target.uuid, ...(target.path ? { path: target.path } : {}) };
+            const route = pageTarget({ kind: "page", name: target.page, pageKind: target.pageKind, block: target.uuid, ...(target.path ? { path: target.path } : {}) });
             if (where === "context" && point) openBlockRefContextMenu(point.x, point.y, target.uuid, target.page, target.pageKind, target.path);
-            else if (where === "here" || where === "context") { openAt({ name: route.name, pageKind: route.pageKind, ...(target.path ? { path: target.path } : {}) }); current().replaceActiveRoute(route); props.onActiveNavigationComplete?.(); }
+            else if (where === "here" || where === "context") { openAt(pageTarget({ name: route.name, pageKind: route.pageKind, ...(target.path ? { path: target.path } : {}) })); current().replaceActiveRoute(route); props.onActiveNavigationComplete?.(); }
             else openAt(route, where);
           };
           return (

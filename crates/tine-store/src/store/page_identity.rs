@@ -31,11 +31,12 @@ impl Store {
         kind: PageKind,
     ) -> Result<Option<PageRead>, StoreError> {
         // The ready view's lookup rule, without reclassifying the file.
-        let lookup = claims::claim_lookup(&self.graph.current_journal_format(), name, kind);
-        let config = self.graph.current_config();
-        let id = tine_names::opening_file(&config.journals_dir, &lookup, |name, kind| {
-            self.graph.find_claimants(name, kind)
-        });
+        let format = self.graph.current_journal_format();
+        let discover = |name: &str, kind| self.graph.find_claimants(name, kind);
+        let config = || self.graph.current_config();
+        let id = tine_names::Inventory::Listing(&format, &config, &discover)
+            .resolve(tine_names::Request::Typed { name, kind })
+            .into_listed_file();
         match id.map(|id| self.page(&id)).transpose() {
             Err(StoreError::NotFound(_)) => Ok(None),
             result => result,

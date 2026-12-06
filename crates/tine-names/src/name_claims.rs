@@ -1,7 +1,8 @@
 use crate::{
-    compare_page_claimants, page_key, AliasClaims, FileId, PageEntry, PageKind, RealPageNames,
-    RealPageOwners,
+    compare_page_claimants, page_key, AliasClaims, FileId, NameOwners, PageEntry, PageKind,
+    RealPageNames, RealPageOwners,
 };
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use tine_base::persistent::Map;
@@ -72,14 +73,6 @@ impl NameClaims {
         )
     }
 
-    pub fn config(&self) -> &Config {
-        &self.config
-    }
-
-    pub fn journal_format(&self) -> &JournalFormat {
-        &self.format
-    }
-
     pub fn claimants(&self) -> &Arc<ClaimantMap> {
         &self.claimants
     }
@@ -118,6 +111,32 @@ impl NameClaims {
             |key| self.format.parse(key),
             |key| self.is_ordinary(key),
         )
+    }
+
+    /// The inputs a rewrite can amend before choosing a name's owner.
+    pub fn rewrite_owners(
+        &self,
+        name: &str,
+        day_spellings: impl FnOnce(JournalDate, &str) -> Vec<String>,
+    ) -> NameOwners {
+        let lookup = crate::claim_lookup(&self.format, name, PageKind::Page);
+        let day = lookup.day.map(JournalDate::from_ordinal);
+        let spellings = match day {
+            Some(day) => {
+                let mut keys = day_spellings(day, &lookup.name);
+                keys.push(page_key(name));
+                let mut seen = HashSet::new();
+                keys.retain(|key| seen.insert(key.clone()));
+                keys
+            }
+            None => vec![page_key(name)],
+        };
+        NameOwners {
+            claimants: crate::claimants(self, &lookup),
+            declarers: self.alias_declarers(name, day),
+            spellings,
+            journals_dir: self.config.journals_dir.clone(),
+        }
     }
 
     pub(crate) fn is_ordinary(&self, key: &str) -> bool {

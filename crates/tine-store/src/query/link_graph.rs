@@ -33,9 +33,10 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use tine_core::doc::{property_key_norm, DocBlock};
+use tine_core::doc::DocBlock;
 use tine_core::reference_evidence::{visit_reference_targets, ReferenceTarget};
 use tine_query::ir::{Leaf, NearDir, Quant, Rel};
+use tine_text::property_keys::fold_property_key;
 
 use super::{pre_blocks_with_config, PanelResolver};
 use crate::model::ReadSnapshot;
@@ -98,7 +99,7 @@ impl LinkGraph {
                         by_property_key: &mut HashMap<String, Vec<u32>>| {
             for name in names {
                 by_name.entry(name.clone()).or_default().push(node);
-                let folded = property_key_norm(name);
+                let folded = fold_property_key(name);
                 let nodes = by_property_key.entry(folded).or_default();
                 if nodes.last() != Some(&node) {
                     nodes.push(node);

@@ -97,7 +97,7 @@ fn declaration_reads_are_shared_by_each_entry_path() {
     });
 }
 
-/// I-12: `doc::property_key_norm` is the one property-key normaliser; the
+/// I-12: `tine_text::property_keys::fold_property_key` is the one property-key normaliser; the
 /// frontend's `propertyKeyNorm` and the legacy table's `columnKey` read this
 /// same golden (`src/query/legacyQueryTable.test.ts`), so a column named
 /// in `query-properties::` matches the key the engine stored.
@@ -109,7 +109,11 @@ fn the_shared_property_key_golden_normalises_as_recorded() {
     .expect("golden parses");
     for case in golden["cases"].as_array().expect("cases") {
         let (key, want) = (case[0].as_str().unwrap(), case[1].as_str().unwrap());
-        assert_eq!(crate::doc::property_key_norm(key), want, "{key:?}");
+        assert_eq!(
+            tine_text::property_keys::fold_property_key(key),
+            want,
+            "{key:?}"
+        );
     }
 }
 
@@ -153,7 +157,7 @@ fn registry_with(keys: &[&str]) -> Registry {
         owner_id: format!("block-{index}"),
         page_id: "page".to_string(),
         source_name: (*key).to_string(),
-        normalized_name: crate::doc::property_key_norm(key),
+        normalized_name: tine_text::property_keys::fold_property_key(key),
         ordinal: 0,
         value: "v".to_string(),
     });

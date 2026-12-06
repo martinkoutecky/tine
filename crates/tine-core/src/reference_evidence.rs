@@ -18,10 +18,10 @@ mod name_slot_tests;
 mod plain_match;
 mod signature;
 mod walk;
-use crate::doc::property_key_norm;
 use crate::query::atom::{reference_parsing_suppressed, separated_by_commas, ParseConfig};
 pub use signature::{BlockSignature, ReferenceFilter};
 use tine_query::is_query_macro_name;
+use tine_text::property_keys::fold_property_key;
 pub(crate) use walk::project_into;
 #[cfg(test)]
 use walk::property_key_eligible;
@@ -80,9 +80,7 @@ impl RenameReadings {
 const MAX_OCCURRENCES_PER_BLOCK: usize = 64;
 
 mod og_built_in;
-pub use og_built_in::{hidden_from_all_pages, is_og_built_in_page, is_og_built_in_property};
-#[cfg(test)]
-use og_built_in::{OG_EDITABLE_BUILT_IN_PROPERTIES, OG_HIDDEN_BUILT_IN_PROPERTIES};
+pub use og_built_in::{hidden_from_all_pages, is_og_built_in_page};
 
 /// Borrowed view of the reference spans retained with a block projection.
 /// The stored form is split (sparse vectors live behind the projection's
@@ -299,7 +297,7 @@ pub fn occurrence_constructions() -> usize {
 pub enum ReferenceTarget<'a> {
     /// A normalized page key (`tine_names::page_key`).
     PageKey(&'a str),
-    /// A property-key fold (`doc::property_key_norm`) of a page name.
+    /// A property-key fold (`tine_text::property_keys::fold_property_key`) of a page name.
     PropertyKey(&'a str),
 }
 
@@ -314,7 +312,7 @@ pub fn visit_reference_targets(
     if reference.rule == "explicit_property_key" {
         return property_page_key_enabled(config, &reference.name)
             && visit(ReferenceTarget::PropertyKey(
-                &crate::doc::property_key_norm(&reference.name),
+                &tine_text::property_keys::fold_property_key(&reference.name),
             ));
     }
     let key = tine_names::page_key(&reference.name);
@@ -327,7 +325,7 @@ pub fn visit_reference_targets(
 fn property_page_key_enabled(config: &tine_config::Config, key: &str) -> bool {
     config.property_pages_enabled
         && !(config.property_pages_excludelist.iter())
-            .any(|excluded| property_key_norm(excluded) == property_key_norm(key))
+            .any(|excluded| fold_property_key(excluded) == fold_property_key(key))
 }
 
 fn projected_reference_matches(
@@ -338,7 +336,7 @@ fn projected_reference_matches(
     visit_reference_targets(reference, config, |target| match target {
         ReferenceTarget::PropertyKey(folded) => names_norm
             .iter()
-            .any(|name| crate::doc::property_key_norm(name) == folded),
+            .any(|name| tine_text::property_keys::fold_property_key(name) == folded),
         ReferenceTarget::PageKey(key) => names_norm.iter().any(|name| name == key),
     })
 }
@@ -575,9 +573,36 @@ pub fn occurrences(
 
 #[cfg(test)]
 mod tests {
-
     use super::*;
     use tine_base::format::Format;
+    use tine_text::property_keys::{is_og_built_in_property_key, HIDDEN_BUILT_IN_PROPERTY_KEYS};
+
+    const OTHER_BUILT_IN_SPELLINGS: &[&str] = &[
+        "title",
+        "icon",
+        "template",
+        "template-including-parent",
+        "public",
+        "filters",
+        "exclude-from-graph-view",
+        "logseq.query/nlp-date",
+        "macro",
+        "filetags",
+        "alias",
+        "aliases",
+        "tags",
+        "logseq.color",
+        "logseq.table.version",
+        "logseq.table.compact",
+        "logseq.table.headers",
+        "logseq.table.hover",
+        "logseq.table.borders",
+        "logseq.table.stripes",
+        "logseq.table.max-width",
+        "background_color",
+        "created_at",
+        "last_modified_at",
+    ];
 
     #[test]
     fn property_page_keys_follow_the_og_controls() {
@@ -751,7 +776,7 @@ mod tests {
             doc.roots.iter().for_each(|b| keys(b, &mut got));
             for (name, bytes) in got {
                 seen += 1;
-                if bytes.trim() != bytes || property_key_norm(&bytes) != name {
+                if bytes.trim() != bytes || fold_property_key(&bytes) != name {
                     wrong.push((case.text.clone(), name, bytes));
                 }
             }
@@ -900,9 +925,9 @@ mod tests {
         assert_eq!(key.name, "done-at");
         assert_eq!(&raw[key.range.clone()], "Done_At");
 
-        for built_in in OG_EDITABLE_BUILT_IN_PROPERTIES
+        for built_in in OTHER_BUILT_IN_SPELLINGS
             .iter()
-            .chain(OG_HIDDEN_BUILT_IN_PROPERTIES)
+            .chain(HIDDEN_BUILT_IN_PROPERTY_KEYS)
         {
             let raw = format!("{built_in}:: value");
             let parsed = crate::render::parse_projection(&raw, false);
@@ -920,25 +945,25 @@ mod tests {
 
     #[test]
     fn og_built_in_predicate_normalizes_and_includes_registered_srs_keys() {
-        for key in OG_EDITABLE_BUILT_IN_PROPERTIES
+        for key in OTHER_BUILT_IN_SPELLINGS
             .iter()
-            .chain(OG_HIDDEN_BUILT_IN_PROPERTIES)
+            .chain(HIDDEN_BUILT_IN_PROPERTY_KEYS)
         {
             for spelling in [
                 key.to_string(),
                 format!(" {} ", key.to_uppercase()),
                 key.replace('-', "_"),
             ] {
-                assert!(is_og_built_in_property(&spelling), "{spelling:?}");
+                assert!(is_og_built_in_property_key(&spelling), "{spelling:?}");
                 assert_eq!(
-                    is_og_built_in_property(&spelling),
-                    !property_key_eligible(&crate::doc::property_key_norm(&spelling)),
+                    is_og_built_in_property_key(&spelling),
+                    !property_key_eligible(&tine_text::property_keys::fold_property_key(&spelling)),
                 );
             }
         }
-        assert!(is_og_built_in_property(" Card Ease_Factor "));
+        assert!(is_og_built_in_property_key(" Card Ease_Factor "));
         for key in ["", " ", "owner", "card-ease-factor-custom", "tine.custom"] {
-            assert!(!is_og_built_in_property(key), "{key:?}");
+            assert!(!is_og_built_in_property_key(key), "{key:?}");
         }
     }
 
@@ -947,12 +972,12 @@ mod tests {
         // GJ5 S2: the once-normalized built-in set answers exactly what the
         // former per-call normalization of every built-in answered.
         let reference = |key: &str| {
-            let key = crate::doc::property_key_norm(key);
+            let key = tine_text::property_keys::fold_property_key(key);
             !key.is_empty()
-                && !OG_EDITABLE_BUILT_IN_PROPERTIES
+                && !OTHER_BUILT_IN_SPELLINGS
                     .iter()
-                    .chain(OG_HIDDEN_BUILT_IN_PROPERTIES)
-                    .any(|built_in| crate::doc::property_key_norm(built_in) == key)
+                    .chain(HIDDEN_BUILT_IN_PROPERTY_KEYS)
+                    .any(|built_in| tine_text::property_keys::fold_property_key(built_in) == key)
         };
         let mut keys: Vec<String> = [
             "",
@@ -977,9 +1002,9 @@ mod tests {
         .iter()
         .map(|key| key.to_string())
         .collect();
-        for built_in in OG_EDITABLE_BUILT_IN_PROPERTIES
+        for built_in in OTHER_BUILT_IN_SPELLINGS
             .iter()
-            .chain(OG_HIDDEN_BUILT_IN_PROPERTIES)
+            .chain(HIDDEN_BUILT_IN_PROPERTY_KEYS)
         {
             keys.push(built_in.to_string());
             keys.push(built_in.to_uppercase());
@@ -988,7 +1013,7 @@ mod tests {
         }
         for key in keys {
             assert_eq!(
-                property_key_eligible(&crate::doc::property_key_norm(&key)),
+                property_key_eligible(&tine_text::property_keys::fold_property_key(&key)),
                 reference(&key),
                 "{key:?}"
             );

@@ -772,11 +772,11 @@ impl Lower<'_> {
                 match (name.as_str(), args.len()) {
                     ("prop", 1) => self.string_arg(args[0]).map(|key| Target::Prop {
                         through_page: false,
-                        key: tine_outline::property_visibility::normalize(&key),
+                        key: tine_text::property_keys::fold_property_key(&key),
                     }),
                     ("page_prop", 1) => self.string_arg(args[0]).map(|key| Target::Prop {
                         through_page: scope == Scope::Block,
-                        key: tine_outline::property_visibility::normalize(&key),
+                        key: tine_text::property_keys::fold_property_key(&key),
                     }),
                     _ => {
                         self.reject_ident(
@@ -1193,7 +1193,7 @@ impl Lower<'_> {
                         Filter::attr(
                             Attr::Key,
                             CmpOp::Eq,
-                            Value::text(tine_outline::property_visibility::normalize(&key)),
+                            Value::text(tine_text::property_keys::fold_property_key(&key)),
                         ),
                         atom,
                     ]),

@@ -1,3 +1,4 @@
+import { pageTarget } from "../routeTypes";
 import { imeOwnsKey } from "../shortcutKey";
 import { settings } from "./settingDefinitions";
 import { showRewriteRefusal } from "../renameRefusal";
@@ -1091,7 +1092,7 @@ function SectionsPageNote(): JSX.Element {
     <Show when={page()}>
       {(name) => <div class="settings-sections-note">
         {render(msg("settings-sections-page", { page: name() }))}{" "}
-        <button type="button" class="settings-link" onClick={() => { closeSettings(); open({ name: name(), pageKind: "page" }); }}>{render(msg("settings-sections-open"))}</button>
+        <button type="button" class="settings-link" onClick={() => { closeSettings(); open(pageTarget({ name: name(), pageKind: "page" })); }}>{render(msg("settings-sections-open"))}</button>
       </div>}
     </Show>
   );
@@ -1276,11 +1277,11 @@ function JournalConflictsPanel(): JSX.Element {
     await writeOwned(owner, reconcile(() => backend().trashJournalFile(name, "delete-page"), msg("settings-ui-moved-to-trash", { name })));
   };
   const openFileRow = (file: JournalFile, title: string) => {
-    open({ name: title, pageKind: "journal", path: file.path });
+    open(pageTarget({ name: title, pageKind: "journal", path: file.path }));
     closeSettings();
   };
   const openDay = (title: string) => {
-    open({ name: title, pageKind: "journal" });
+    open(pageTarget({ name: title, pageKind: "journal" }));
     closeSettings();
   };
   return (

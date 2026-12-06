@@ -1,3 +1,4 @@
+import { pageTarget } from "../routeTypes";
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { Settings } from "./Settings";
@@ -61,7 +62,7 @@ it("an open page menu resolves stored labels after a language switch and retains
   const root = document.createElement("div");
   document.body.append(root);
   const dispose = render(() => <ContextMenu />, root);
-  openPageContextMenu(10, 10, { name, pageKind: "page" }, true);
+  openPageContextMenu(10, 10, pageTarget({ name, pageKind: "page" }), true);
   try {
     expect(root.querySelector('[role="menu"]')?.getAttribute("aria-label")).toBe("Page actions");
     expect(root.textContent).toContain("Open in new tab");

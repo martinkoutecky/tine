@@ -4,7 +4,7 @@ import { For, Match, Switch, type JSX } from "solid-js";
 import { openPageContextMenu } from "../ui";
 import { shouldOpenTextContextMenu } from "../contextMenuPolicy";
 import { InlineText } from "../render/inline";
-import { linkAuxClick, linkMouseDown, open, whereOf } from "../navigation";
+import { pageTarget, linkAuxClick, linkMouseDown, open, whereOf } from "../navigation";
 import { cellText, type Row } from "./queryMacroSupport";
 
 /** The legacy `:table? true` list view of a query's block results (OG `query-table`): a
@@ -46,18 +46,18 @@ export function QueryLegacyTable(props: {
                       class="qt-page"
                       onClick={(e) => {
                         e.stopPropagation();
-                        open({ name: r.page, pageKind: r.kind, path: r.path }, whereOf(e));
+                        open(pageTarget({ name: r.page, pageKind: r.kind, path: r.path }), whereOf(e));
                       }}
                       onMouseDown={linkMouseDown}
                       onAuxClick={(e) => {
                         e.stopPropagation();
-                        linkAuxClick(e, () => open({ name: r.page, pageKind: r.kind, path: r.path }, "background"));
+                        linkAuxClick(e, () => open(pageTarget({ name: r.page, pageKind: r.kind, path: r.path }), "background"));
                       }}
                       onContextMenu={(e) => {
                         if (!shouldOpenTextContextMenu(e.target)) return;
                         e.preventDefault();
                         e.stopPropagation();
-                        openPageContextMenu(e.clientX, e.clientY, { name: r.page, pageKind: r.kind, ...(r.path ? { path: r.path } : {}) });
+                        openPageContextMenu(e.clientX, e.clientY, pageTarget({ name: r.page, pageKind: r.kind, ...(r.path ? { path: r.path } : {}) }));
                       }}
                     >
                       {r.page}
