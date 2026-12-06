@@ -10,7 +10,7 @@ use tine_config::date::{JournalDate, JournalFormat};
 use tine_core::doc::{property_key_norm, DocBlock, Document};
 use tine_core::model::{
     BacklinkFilterContext, BacklinkFilterEntry, BacklinkFilterTarget, BlockDto, BlockPreview,
-    Format, RefGroup, ReferenceBlockEvidence, ReferenceKind, TemplateDto,
+    RefGroup, ReferenceBlockEvidence, ReferenceKind, TemplateDto,
 };
 use tine_core::projection::block_to_shallow_dto;
 use tine_core::projection::{block_to_bounded_dto, subtree_node_count};
@@ -706,7 +706,7 @@ fn page_property_block_with_config(
     pre: &str,
     config: &tine_core::query::atom::ParseConfig,
 ) -> Option<DocBlock> {
-    let is_org = Format::from_path(&entry.path) == Format::Org;
+    let is_org = tine_base::format::Format::from_path(&entry.path).is_org();
     let raw = page_property_raw(pre, is_org);
     if raw.is_empty() {
         return None;
@@ -733,7 +733,7 @@ pub(crate) fn pre_blocks_with_config(
     pre: &str,
     config: &tine_core::query::atom::ParseConfig,
 ) -> impl Iterator<Item = DocBlock> {
-    let is_org = Format::from_path(&entry.path) == Format::Org;
+    let is_org = tine_base::format::Format::from_path(&entry.path).is_org();
     let (raw, prose) = tine_core::page_properties::pre_block_parts(pre, is_org);
     let key = tine_names::page_key(&entry.name);
     let mut out = Vec::with_capacity(2);
@@ -2082,7 +2082,7 @@ pub(crate) fn resolve_blocks_bounded(
 struct SelectedExportRoot {
     page: String,
     kind: PageKind,
-    format: Option<Format>,
+    format: Option<tine_base::format::Format>,
     id: String,
 }
 
@@ -4638,7 +4638,7 @@ mod tests {
         let groups = backlinks(&graph, "Target");
         assert_eq!(groups.len(), 1);
         assert_eq!(groups[0].page, "Note");
-        assert_eq!(groups[0].format, Some(Format::Md));
+        assert_eq!(groups[0].format, Some(tine_base::format::Format::Md));
         assert_eq!(groups[0].blocks.len(), 1);
         assert_eq!(groups[0].evidence.len(), 1);
         assert_eq!(groups[0].blocks[0].raw, "first [[Target]]");

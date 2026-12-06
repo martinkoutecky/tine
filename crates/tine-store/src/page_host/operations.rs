@@ -1,9 +1,9 @@
 //! Constrained page operations; rewrites reuse tine-core's pure boundary.
 use super::*;
 #[cfg(test)]
-use tine_config::FileNameFormat;
+use tine_base::format::Format;
 #[cfg(test)]
-use tine_core::model::Format;
+use tine_config::FileNameFormat;
 
 impl<F: HostIo> Host<F> {
     /// Install an operation over `pages`, their new buffers set: dense
@@ -296,8 +296,7 @@ impl<F: HostIo> Host<F> {
         Ok(Some(Arc::from(
             tine_core::refs::rename_rewrite(
                 text,
-                tine_core::model::Format::from_path(std::path::Path::new(key))
-                    == tine_core::model::Format::Org,
+                Format::from_path(std::path::Path::new(key)) == Format::Org,
                 &[(from.into(), to.into())],
                 format,
             )

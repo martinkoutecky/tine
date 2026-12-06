@@ -2,6 +2,7 @@
 //! config write, byte-identical to master's `set_favorites_page` then
 //! `set_favorites` (20d986e67), and read back through GraphMeta.
 use std::fs;
+use tine_base::format::Format;
 use tine_ops::config;
 use tine_store::Store;
 
@@ -252,7 +253,7 @@ fn every_config_writer_inserts_into_the_map_not_a_brace_in_a_comment() {
     config::set_start_of_week(&store, 2).unwrap();
     config::set_default_journal_template(&store, Some("Daily")).unwrap();
     config::set_journal_page_title_format(&store, "yyyy-MM-dd").unwrap();
-    config::set_preferred_format(&store, tine_core::model::Format::Org).unwrap();
+    config::set_preferred_format(&store, Format::Org).unwrap();
     config::set_show_brackets(&store, false).unwrap();
     config::set_guide_announced(&store, true).unwrap();
     let text = written(&root);

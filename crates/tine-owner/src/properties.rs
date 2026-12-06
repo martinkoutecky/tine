@@ -2,7 +2,7 @@
 //! run in the same owner turn and guarded save as ordinary app edits.
 use serde::Deserialize;
 use serde_json::Value;
-use tine_core::model::Format;
+use tine_base::format::Format;
 use tine_store::EditKind;
 
 use crate::claimants::{journal_write_page, resolve_write_page};

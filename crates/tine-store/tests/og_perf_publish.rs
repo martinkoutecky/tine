@@ -10,8 +10,9 @@ use std::time::{Duration, SystemTime};
 
 use crate::test_host_writer::HostWriter;
 use tine_base::cost_counters;
+use tine_base::format::Format;
 use tine_config::date::JournalDate;
-use tine_core::model::{BlockDto, Format, PageDto};
+use tine_core::model::{BlockDto, PageDto};
 use tine_names::{PageId, PageKind, Resolved};
 use tine_store::{EditKind, SaveBase, Store};
 

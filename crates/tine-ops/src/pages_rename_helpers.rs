@@ -8,9 +8,9 @@ use std::collections::{HashMap, HashSet};
 use std::io;
 use tine_store::io_error::store_error;
 
+use tine_base::format::Format;
 use tine_core::cm_check;
 use tine_core::doc::native::{NativeAlias, NativeDocument};
-use tine_core::model::Format;
 use tine_core::refs;
 use tine_names::PageId;
 use tine_store::Store;

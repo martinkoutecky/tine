@@ -1,5 +1,6 @@
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
+use tine_base::format::Format;
 
 use crate::{Area, ChangeKind, Content, OpenOptions, Refusal, Store, StoreError, Why};
 use tine_core::model::PageDto;
@@ -520,7 +521,7 @@ fn page_reports_invalid_missing_and_undecodable() {
         Err(StoreError::Undecodable)
     ));
     let org = store.page(&PageId::from("pages/Org.org")).unwrap();
-    assert_eq!(org.doc.format, tine_core::model::Format::Org);
+    assert_eq!(org.doc.format, Format::Org);
     assert!(org.read_only.is_some());
     assert!(org.doc.read_only);
 }
