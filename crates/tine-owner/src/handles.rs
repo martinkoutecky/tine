@@ -15,11 +15,7 @@ const BASE32: &[u8; 32] = b"abcdefghijklmnopqrstuvwxyz234567";
 /// `id::` does not change.
 pub fn fingerprint(raw: &str, org: bool) -> String {
     let visible = split(raw, org, &HidePolicy::Builtin).visible;
-    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
-    for byte in visible.as_bytes() {
-        hash ^= u64::from(*byte);
-        hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
-    }
+    let hash = tine_base::hash::fnv1a64(visible.as_bytes());
     (0..6)
         .map(|i| BASE32[((hash >> (59 - 5 * i)) & 31) as usize] as char)
         .collect()

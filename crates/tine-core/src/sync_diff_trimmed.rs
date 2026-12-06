@@ -30,23 +30,17 @@ impl PersistedIds {
     }
     /// Exactly [`anchor_fingerprint`], through the memo.
     pub(super) fn fingerprint(&mut self, block: &DocBlock) -> u64 {
+        use tine_base::hash::{fnv1a64_extend, FNV1A64_OFFSET_BASIS};
+
         if let Some(id) = self.of(block) {
-            return fnv(0xcbf2_9ce4_8422_2325 ^ 1, id.as_bytes());
+            return fnv1a64_extend(FNV1A64_OFFSET_BASIS ^ 1, id.as_bytes());
         }
-        let mut hash = fnv(0xcbf2_9ce4_8422_2325 ^ 2, block.raw.as_bytes());
+        let mut hash = fnv1a64_extend(FNV1A64_OFFSET_BASIS ^ 2, block.raw.as_bytes());
         for child in &block.children {
-            hash = fnv(hash, &self.fingerprint(child).to_le_bytes());
+            hash = fnv1a64_extend(hash, &self.fingerprint(child).to_le_bytes());
         }
         hash
     }
-}
-
-fn fnv(mut hash: u64, bytes: &[u8]) -> u64 {
-    for byte in bytes {
-        hash ^= *byte as u64;
-        hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
-    }
-    hash
 }
 
 /// [`diff_blocks`] of two lists whose first `head` and last `tail` roots the

@@ -173,12 +173,7 @@ type SlugMap = std::collections::HashMap<String, String>; // keyed by `tine_name
 /// std's `DefaultHasher`/`RandomState`, which are randomly seeded), so re-exports
 /// of the same graph produce identical filenames and diffs stay small.
 fn short_hash(s: &str) -> String {
-    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
-    for b in s.as_bytes() {
-        h ^= u64::from(*b);
-        h = h.wrapping_mul(0x0000_0100_0000_01b3);
-    }
-    format!("{:08x}", (h & 0xffff_ffff) as u32)
+    format!("{:08x}", tine_base::hash::fnv1a64(s.as_bytes()) as u32)
 }
 
 /// The base slug for a page name, made NONEMPTY: `slug(name)` when it has any
@@ -290,20 +285,11 @@ fn inline_asset_uri(ctx: &Ctx, src: &str) -> Option<String> {
     let admission_limit = budget.per_asset.min(budget.remaining);
     let bytes = graph.read_asset_limited(&name, admission_limit).ok()?;
     budget.remaining = budget.remaining.saturating_sub(bytes.len() as u64);
-    let mime = match name
-        .rsplit('.')
-        .next()
-        .map(|e| e.to_ascii_lowercase())
-        .as_deref()
-    {
-        Some("png") => "image/png",
-        Some("jpg") | Some("jpeg") => "image/jpeg",
-        Some("gif") => "image/gif",
-        Some("webp") => "image/webp",
-        Some("svg") => "image/svg+xml",
-        Some("bmp") => "image/bmp",
-        Some("avif") => "image/avif",
-        _ => "application/octet-stream",
+    let mime = tine_base::media_mime::from_path(&name);
+    let mime = if mime.starts_with("image/") {
+        mime
+    } else {
+        "application/octet-stream"
     };
     Some(format!("data:{mime};base64,{}", base64_encode(&bytes)))
 }
