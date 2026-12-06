@@ -186,13 +186,21 @@ test("src/editor's engine is entered through its index only, by every import for
   ]);
 });
 
-test("src/query is entered through its index only, by every import form", () => {
+test("src/query allows its model, UI, render and settings entries, by every import form", () => {
   const query = {
     "src/query/index.ts": 'export { ir } from "./queryIr";\n',
     "src/query/queryIr.ts": "export const ir = 1;\nexport type Ir = number;\n",
     "src/query/edn.ts": "export const edn = 2;\n",
+    "src/query/ui.ts": 'export { QueryView } from "./QueryView";\n',
+    "src/query/QueryView.tsx": "export const QueryView = () => null;\n",
+    "src/query/BeginQuery.tsx": "export const BeginQuery = () => null;\n",
+    "src/query/QueryMacro.tsx": "export const QueryMacro = () => null;\n",
+    "src/query/QueryExportLimitSetting.tsx": "export const QueryExportLimitSetting = () => null;\n",
     "src/query/inside.ts": 'import { edn } from "./edn";\nexport const y = edn;\n',
     "src/site.ts": 'import { ir } from "./query";\nexport const z = ir;\n',
+    "src/view.ts": 'export { QueryView } from "./query/ui";\n',
+    "src/render.ts": 'export { BeginQuery } from "./query/BeginQuery";\nexport { QueryMacro } from "./query/QueryMacro";\n',
+    "src/settings.ts": 'export { QueryExportLimitSetting } from "./query/QueryExportLimitSetting";\n',
     "src/mock.ts": 'export { edn } from "./query/edn";\n',
     "src/deep.test.ts": 'export { edn } from "./query/edn";\n',
     "src/tests/driver.ts": 'export { edn } from "../query/edn";\n',
@@ -204,11 +212,19 @@ test("src/query is entered through its index only, by every import form", () => 
     "src/deep-type.ts": 'import type { Ir } from "./query/queryIr";\nexport const c: Ir = 1;\n',
     "src/deep-dynamic.ts": 'export const lazy = () => import("./query/edn");\n',
     "src/deep-reexport.ts": 'export { edn } from "./query/edn";\n',
+    "src/deep-view.ts": 'export { QueryView } from "./query/QueryView";\n',
   }), [
-    "query-index-only: src/deep-dynamic.ts -> src/query/edn.ts",
-    "query-index-only: src/deep-reexport.ts -> src/query/edn.ts",
-    "query-index-only: src/deep-type.ts -> src/query/queryIr.ts",
+    "query-entry-only: src/deep-dynamic.ts -> src/query/edn.ts",
+    "query-entry-only: src/deep-reexport.ts -> src/query/edn.ts",
+    "query-entry-only: src/deep-type.ts -> src/query/queryIr.ts",
+    "query-entry-only: src/deep-view.ts -> src/query/QueryView.tsx",
   ]);
+});
+
+test("extensionless query imports have one candidate on case-insensitive filesystems", () => {
+  const files = fs.readdirSync(path.join(root, "src/query")).filter(file => /\.tsx?$/.test(file));
+  const stems = files.map(file => file.replace(/\.tsx?$/, "").toLowerCase());
+  assert.equal(new Set(stems).size, stems.length);
 });
 
 test("src/sheet is entered through its index only", () => {

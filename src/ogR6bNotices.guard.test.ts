@@ -9,7 +9,7 @@ it("I-12: crossing notices use the graph record, never the device boolean; imita
   expect(get).toContain("slot_for_context(&state)");
   expect(set).toContain("set_crossing_notice_at(&dir, &slot.root_key, value)");
   expect(set).toContain("slot_for_context(&state)?");
-  const macro = readFileSync("src/components/Macro.tsx", "utf8");
+  const macro = readFileSync("src/query/QueryMacro.tsx", "utf8");
   expect(macro).toContain("crossingNoticePrimed === graphEpoch()");
   expect(macro).toContain("revisionOwner(crossingNoticePreference, revision, graphOwner())");
 });

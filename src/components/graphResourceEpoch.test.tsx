@@ -6,7 +6,7 @@ import { setAudioPlayer } from "../ui";
 import { JournalTemplateField } from "./JournalTemplateField";
 import { ConflictFileRow } from "./JournalConflictFileRow";
 import { AudioOverlay } from "./AudioOverlay";
-import { QueryBuilder } from "./QueryBuilder";
+import { QueryBuilder } from "../query/QueryBuilderView";
 
 // UI-GRAPH-RESOURCE-OUTLIVES-EPOCH-1112. Each view below reads through
 // `graphOwner`, which retires the read when the graph epoch moves (graph open

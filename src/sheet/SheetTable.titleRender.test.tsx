@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
-import * as resultActions from "../components/QueryResultTask";
+import * as resultActions from "../query/QueryResultTask";
 import * as navigation from "../navigation";
 import { render } from "solid-js/web";
 import { SheetTable } from "./SheetTable";

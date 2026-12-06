@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 describe("Rule 3: one query answerer", () => {
   it("routes workspace and tag tables through the query IR", () => {
-    for (const file of ["src/components/QueryWorkspace.tsx", "src/components/Page.tsx"]) {
+    for (const file of ["src/query/QueryWorkspace.tsx", "src/components/Page.tsx"]) {
       const source = readFileSync(resolve(file), "utf8");
       expect(source, `${file} still calls a legacy query answerer (Rule 3)`)
         .not.toMatch(/\.run(?:Advanced)?Query\s*\(/);

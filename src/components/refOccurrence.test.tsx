@@ -19,7 +19,7 @@ import { installKeybindings } from "../keybindings";
 import { closeContextMenu } from "../ui";
 import { paneRouter, resetPaneLayoutToSingle } from "../navigation/panes";
 import { PeekContext } from "../render/PeekPopup";
-import { EmbedMacro } from "./Macro";
+import { EmbedMacro } from "./EmbedMacro";
 import { removeOccurrence } from "../refOccurrence";
 import { toasts } from "../toasts";
 import { useEditorKind } from "../tests/editorKind";

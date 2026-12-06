@@ -5,7 +5,7 @@ import { initParser } from "./parse";
 import * as extents from "../text/queryMacro";
 import * as reconciliation from "./queryMacroRender";
 
-vi.mock("../components/Macro", () => ({ QueryMacro: () => <span>Query fixture</span> }));
+vi.mock("../query/QueryMacro", () => ({ QueryMacro: () => <span>Query fixture</span> }));
 beforeAll(initParser);
 afterEach(() => vi.restoreAllMocks());
 it("does no query scanning or reconciliation for 1000 ordinary headings with an unknown macro", () => {
