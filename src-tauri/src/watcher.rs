@@ -1,6 +1,6 @@
 //! Device watch preference and the transport adapter for one graph window.
 
-use crate::settings::{settings_path, update_settings};
+use crate::settings::{file_prefs, settings_path, update_settings};
 use crate::state::{AppState, GraphSlot};
 use std::collections::VecDeque;
 use std::path::Path;
@@ -18,10 +18,6 @@ const BULK_CHANGE_THRESHOLD: usize = 32;
 
 pub(crate) use tine_graph_features::graph_change_wire::GraphChange;
 
-const WATCH_MODE: (&str, &str) = crate::settings::file_pref!("watch_mode");
-const DEFAULT_WATCH_MODE: WatchMode =
-    decode_watch_mode(WATCH_MODE.1).expect("valid default watch mode");
-
 pub(crate) fn watch_mode(app: &tauri::AppHandle) -> WatchMode {
     watch_mode_from(settings_path(app))
 }
@@ -35,7 +31,12 @@ fn watch_mode_from(settings: Option<std::path::PathBuf>) -> WatchMode {
     let selected = settings
         .and_then(|path| std::fs::read_to_string(path).ok())
         .and_then(|source| serde_json::from_str::<serde_json::Value>(&source).ok())
-        .and_then(|settings| settings.get(WATCH_MODE.0)?.as_str().map(str::to_owned));
+        .and_then(|settings| {
+            settings
+                .get(file_prefs::WATCH_MODE.key())?
+                .as_str()
+                .map(str::to_owned)
+        });
     selected_watch_mode(selected.as_deref())
 }
 
@@ -44,16 +45,10 @@ fn watch_mode_from(settings: Option<std::path::PathBuf>) -> WatchMode {
 /// "poll" stays the opt-in for filesystems without reliable events, and the
 /// store degrades to polling by itself when the OS refuses a watch.
 fn selected_watch_mode(selected: Option<&str>) -> WatchMode {
-    selected
-        .and_then(decode_watch_mode)
-        .unwrap_or(DEFAULT_WATCH_MODE)
-}
-
-const fn decode_watch_mode(value: &str) -> Option<WatchMode> {
-    match value.as_bytes() {
-        b"inotify" => Some(WatchMode::Notify),
-        b"poll" => Some(WatchMode::Poll),
-        _ => None,
+    let stored = selected.filter(|mode| matches!(*mode, "poll" | "inotify"));
+    match stored.unwrap_or(file_prefs::WATCH_MODE.default()) {
+        "poll" => WatchMode::Poll,
+        _ => WatchMode::Notify,
     }
 }
 
@@ -81,7 +76,7 @@ pub(crate) async fn set_watch_mode(
     // Settings fsync and watcher restarts (joins) (R3): off the main thread.
     crate::state::off_ui(move || {
         update_settings(&app, |settings| {
-            settings[WATCH_MODE.0] = serde_json::json!(encode_watch_mode(mode));
+            settings[file_prefs::WATCH_MODE.key()] = serde_json::json!(encode_watch_mode(mode));
         })?;
         for (_, slot) in slots {
             slot.store.set_watch_mode(mode);

@@ -161,24 +161,33 @@ fn main() {
     .expect("failed to run tauri-build");
 }
 
-/// Embed the same fixed key/default tuples that the window imports.
+/// Generate native preference descriptors from the window's settings table.
 fn generate_file_preferences() {
     const SOURCE: &str = "../src/prefs/settingsFile.json";
     println!("cargo:rerun-if-changed={SOURCE}");
     let entries: serde_json::Map<String, serde_json::Value> =
         serde_json::from_str(&std::fs::read_to_string(SOURCE).expect(SOURCE)).expect(SOURCE);
-    let mut generated = String::from("macro_rules! file_pref {\n");
+    let mut generated =
+        String::from("#[allow(dead_code)]\npub(crate) mod file_prefs {\nuse super::FilePref;\n");
     for (key, value) in entries {
-        let literal = match value {
-            serde_json::Value::String(value) => format!("{value:?}"),
-            serde_json::Value::Bool(value) => value.to_string(),
-            serde_json::Value::Number(value) if value.is_u64() => value.to_string(),
-            serde_json::Value::Array(_) => continue, // Window-only parameterized keys.
-            _ => panic!("invalid settings-file default for {key}"),
+        let name = key.to_ascii_uppercase().replace(['-', '.'], "_");
+        let declaration = if let serde_json::Value::Array(parts) = &value {
+            let [prefix, suffix, _] = parts.as_slice() else {
+                panic!("invalid settings-file family for {key}");
+            };
+            format!("(&str, &str) = ({prefix}, {suffix})")
+        } else {
+            let kind = match value {
+                serde_json::Value::String(_) => "&str",
+                serde_json::Value::Bool(_) => "bool",
+                serde_json::Value::Number(ref number) if number.is_u64() => "usize",
+                _ => panic!("invalid settings-file default for {key}"),
+            };
+            format!("FilePref<{kind}> = FilePref {{ key: {key:?}, default: {value} }}")
         };
-        generated.push_str(&format!("    ({key:?}) => {{ ({key:?}, {literal}) }};\n"));
+        generated.push_str(&format!("pub(crate) const {name}: {declaration};\n"));
     }
-    generated.push_str("}\npub(crate) use file_pref;\n");
+    generated.push_str("}\n");
     let out = std::path::PathBuf::from(std::env::var_os("OUT_DIR").expect("build output"));
     std::fs::write(out.join("file_preferences.rs"), generated).expect("generated file preferences");
 }

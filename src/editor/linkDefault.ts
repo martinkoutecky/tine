@@ -13,7 +13,7 @@ export type { LinkAutocompletePolicy } from "./autocomplete";
 
 const POLICY = filePref("link_autocomplete_policy");
 const validPolicies = new Set<LinkAutocompletePolicy>(["adaptive", "existing", "typed"]);
-const [policy, setPolicy] = createSignal<LinkAutocompletePolicy>("adaptive");
+const [policy, setPolicy] = createSignal(migrateLinkAutocompletePolicy(POLICY.defaultValue, filePref("link_first_match").defaultValue));
 // `initLinkDefault` is called again whenever persistent Quick Capture is shown.
 // Reads can overlap, so only the most recently started refresh may mutate this
 // WebView's shared signal. A direct Settings update also invalidates older reads.

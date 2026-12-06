@@ -1027,10 +1027,10 @@ pub fn run() {
             // several ⇒ bilingual. The frontend re-applies after its own init too.
             {
                 let h = app.handle();
-                let enabled = settings::device_bool(h, settings::file_pref!("spellcheck_enabled"));
+                let enabled = settings::device_bool(h, settings::file_prefs::SPELLCHECK_ENABLED);
                 let langs = parse_spellcheck_langs(&settings::device_string(
                     h,
-                    settings::file_pref!("spellcheck_languages"),
+                    settings::file_prefs::SPELLCHECK_LANGUAGES,
                 ));
                 apply_spellcheck_all(h, enabled, &langs);
             }

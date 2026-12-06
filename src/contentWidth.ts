@@ -33,8 +33,8 @@ export function normalizeContentWidth(value: number): number {
   return Math.min(MAX_CONTENT_WIDTH, Math.max(MIN_CONTENT_WIDTH, Math.round(value)));
 }
 
-export const [standardContentWidth, setStandardContentWidthSignal] = createSignal<number | null>(null);
-export const [wideContentWidth, setWideContentWidthSignal] = createSignal<number | null>(null);
+export const [standardContentWidth, setStandardContentWidthSignal] = createSignal(parseWidth(STANDARD.defaultValue));
+export const [wideContentWidth, setWideContentWidthSignal] = createSignal(parseWidth(WIDE.defaultValue));
 
 /** Apply only explicit user overrides; themes retain ownership of both defaults.
  * O(1), no I/O. */
@@ -48,9 +48,9 @@ export function applyContentWidths(): void {
   else root.style.setProperty("--tine-wide-content-max-width", `${wide}px`);
 }
 
-function remember(key: string, slot: object, value: number | null): void {
+function remember(setting: typeof STANDARD, slot: object, value: number | null): void {
   const revision = advanceRevision(slot);
-  void writeOwned(revisionOwner(slot, revision), backend().setAppString(key, value === null ? "" : String(value)))
+  void writeOwned(revisionOwner(slot, revision), backend().setAppString(setting.key, value === null ? setting.defaultValue : String(value)))
     .catch((error) => pushToast(msg("content-width-could-not-remember-the-page-width", { error: String(error) }), "error"));
 }
 
@@ -77,13 +77,13 @@ export function changeStandardContentWidth(value: number): void {
   if (!Number.isFinite(value)) return;
   const next = normalizeContentWidth(value);
   setStandardContentWidthSignal(next);
-  remember(STANDARD.key, standardSlot, next);
+  remember(STANDARD, standardSlot, next);
   applyContentWidths();
 }
 
 export function resetStandardContentWidth(): void {
   setStandardContentWidthSignal(null);
-  remember(STANDARD.key, standardSlot, null);
+  remember(STANDARD, standardSlot, null);
   applyContentWidths();
 }
 
@@ -92,6 +92,6 @@ export function changeWideContentWidth(value: number | null): void {
   if (value !== null && !Number.isFinite(value)) return;
   const next = value === null ? null : normalizeContentWidth(value);
   setWideContentWidthSignal(next);
-  remember(WIDE.key, wideSlot, next);
+  remember(WIDE, wideSlot, next);
   applyContentWidths();
 }

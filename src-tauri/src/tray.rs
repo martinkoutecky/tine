@@ -29,7 +29,7 @@
 use serde::Serialize;
 
 #[cfg(any(desktop, test))]
-use crate::settings::{device_bool, file_pref};
+use crate::settings::{device_bool, file_prefs};
 
 #[cfg(desktop)]
 const TRAY_ID: &str = "tine-tray";
@@ -161,9 +161,9 @@ options are off for now. Tine stays in the window list.";
 #[cfg(any(desktop, test))]
 pub(crate) fn read_prefs(app: &tauri::AppHandle) -> Prefs {
     Prefs {
-        show: device_bool(app, file_pref!("tray_show")),
-        minimize: device_bool(app, file_pref!("tray_minimize")),
-        start_minimized: device_bool(app, file_pref!("tray_start_minimized")),
+        show: device_bool(app, file_prefs::TRAY_SHOW),
+        minimize: device_bool(app, file_prefs::TRAY_MINIMIZE),
+        start_minimized: device_bool(app, file_prefs::TRAY_START_MINIMIZED),
     }
 }
 
@@ -922,9 +922,12 @@ mod tests {
 
     #[test]
     fn the_tray_menu_and_settings_keys_are_stable() {
-        assert_eq!(file_pref!("tray_show").0, "tray_show");
-        assert_eq!(file_pref!("tray_minimize").0, "tray_minimize");
-        assert_eq!(file_pref!("tray_start_minimized").0, "tray_start_minimized");
+        assert_eq!(file_prefs::TRAY_SHOW.key(), "tray_show");
+        assert_eq!(file_prefs::TRAY_MINIMIZE.key(), "tray_minimize");
+        assert_eq!(
+            file_prefs::TRAY_START_MINIMIZED.key(),
+            "tray_start_minimized"
+        );
         // The English labels are the contract; other locales translate them.
         for (id, label) in [
             ("shell-tray-open", "Open Tine"),

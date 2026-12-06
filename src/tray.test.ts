@@ -28,7 +28,7 @@ describe("system tray settings (GH #625)", () => {
       [TRAY_START_MINIMIZED, "tray_start_minimized"],
     ] as const) {
       expect(setting.key).toBe(key);
-      expect(rust).toContain(`device_bool(app, file_pref!("${key}"))`);
+      expect(rust).toContain(`device_bool(app, file_prefs::${key.toUpperCase()})`);
     }
   });
 });

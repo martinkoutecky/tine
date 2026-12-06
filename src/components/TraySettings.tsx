@@ -16,8 +16,7 @@ import {
 } from "../tray";
 import { Field, Toggle } from "./settingsField";
 
-/** Desktop system-tray settings (GH #625): three device toggles, all off by
- *  default. Rendered only where the native side reports a tray (never on
+/** Desktop system-tray settings (GH #625). Rendered only where the native side reports a tray (never on
  *  Android/iOS or in the mock). Every change persists the key and then asks
  *  the native side to create/remove the icon, so no restart is needed. */
 export function TraySettings(): JSX.Element {
@@ -43,7 +42,7 @@ export function TraySettings(): JSX.Element {
   };
   const bind = (read: () => boolean, set: (value: boolean) => void, setting: typeof TRAY_SHOW, label: string, failure: Msg) => {
     loadPreference(read, set, () => readFileBool(backend(), setting), (value) => value, label, () => alive);
-    return () => writePreference(read, set, !read(), async (next) => publish(await persistTrayPreference(setting.key, next)), failure);
+    return () => writePreference(read, set, !read(), async (next) => publish(await persistTrayPreference(setting, next)), failure);
   };
   let toggleShow = () => {};
   let toggleMinimize = () => {};

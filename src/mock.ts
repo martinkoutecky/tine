@@ -141,7 +141,7 @@ export function mockBackend(options: MockOptions = {}): Backend {
       mockPlugins.splice(index, 1);
       mockPluginEntries.delete(`${id}@${version}`);
       if (!mockPlugins.some((record) => (JSON.parse(record.manifest_json) as { id: string }).id === id)) {
-        delete mockAppStrings[`plugin-settings:${id}`];
+        delete mockAppStrings[filePref("pluginSettings", id).key];
       }
     },
     async readPluginEntry(id: string, version: string) {

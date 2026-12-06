@@ -10,7 +10,7 @@ import { msg, t } from "./i18n";
 const SETTING = filePref("always_open_link_schemes");
 const CHANGED = "link-scheme-consent-changed";
 const origin = crypto.randomUUID();
-const [schemes, setSchemes] = createSignal<string[]>([]);
+const [schemes, setSchemes] = createSignal(decode(SETTING.defaultValue));
 export const rememberedLinkSchemes = schemes;
 let loaded: Promise<void> | undefined;
 let listener: Promise<void> | undefined;

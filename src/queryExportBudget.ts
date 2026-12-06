@@ -10,10 +10,14 @@ import { readOwned, revisionOwner } from "./owned";
 import { pushToast } from "./toasts";
 
 const SETTING = filePref("query_export_asset_budget_mib");
-const [budget, applyBudget] = createSignal<number | null>(null);
+const [budget, applyBudget] = createSignal(decodeBudget(SETTING.defaultValue));
 export const queryExportBudgetMiB = budget;
 export const queryExportBudgetBytes = () => budget() === null ? undefined : budget()! * 1024 * 1024;
 function normalize(value: number): number { return Math.min(1024 * 1024, Math.max(1, Math.round(value))); }
+function decodeBudget(stored: string): number | null {
+  const parsed = Number(stored);
+  return stored.trim() && Number.isFinite(parsed) ? normalize(parsed) : null;
+}
 export function changeQueryExportBudgetMiB(value: number | null): void {
   if (value !== null && !Number.isFinite(value)) return;
   const next = value === null ? null : normalize(value);
@@ -27,9 +31,7 @@ export function initQueryExportBudget(): Promise<void> {
     try {
       const result = await readOwned(revisionOwner(budget, revision, () => preferenceReadCurrent(budget, revision)), readFileString(backend(), SETTING));
       if (result.kind === "current") {
-        const stored = result.value;
-        const parsed = Number(stored);
-        applyBudget(stored.trim() && Number.isFinite(parsed) ? normalize(parsed) : null);
+        applyBudget(decodeBudget(result.value));
         seedPreference(budget);
       }
     } catch { if (preferenceReadCurrent(budget, revision)) pushToast(msg("query-export-budget-could-not-load-query-export-size-limit"), "error"); }

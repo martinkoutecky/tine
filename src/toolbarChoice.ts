@@ -22,7 +22,7 @@ export function toolbarActionLabel(id: ToolbarActionId): Msg { return labels[id]
 export type ToolbarChoice = { bar: ToolbarActionId[]; menu: ToolbarActionId[] };
 const ids = toolbarActions.map(action => action.id);
 const SETTING = filePref("toolbar_actions");
-const [choice, setChoice] = createSignal<ToolbarChoice | null>(null);
+const [choice, setChoice] = createSignal(decodeToolbarChoice(SETTING.defaultValue));
 /** Device-local choice, or null for the shipped responsive default. O(1). */
 export const toolbarChoice = choice;
 

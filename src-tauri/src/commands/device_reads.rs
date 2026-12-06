@@ -7,8 +7,8 @@ pub(super) fn read_local_image(
     path: &str,
     app: &tauri::AppHandle,
 ) -> Result<tauri::ipc::Response, String> {
-    use crate::settings::{device_bool, file_pref};
-    if !device_bool(app, file_pref!("allow_local_file_images")) {
+    use crate::settings::{device_bool, file_prefs};
+    if !device_bool(app, file_prefs::ALLOW_LOCAL_FILE_IMAGES) {
         return Err("local-file images are disabled".into());
     }
     let p = std::path::Path::new(path);
