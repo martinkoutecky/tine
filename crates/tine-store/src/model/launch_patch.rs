@@ -11,6 +11,7 @@
 use super::*;
 use std::collections::{BTreeSet, HashSet};
 use std::sync::atomic::Ordering;
+use tine_base::latency::micros;
 
 /// Re-derivation rounds before the pass gives up (a save landing during
 /// every round): each round reads only the moved paths.
@@ -100,7 +101,7 @@ impl Graph {
         let (mut named, entries): (Vec<_>, Vec<_>) = listed
             .into_iter()
             .partition(|entry| withheld.contains(&entry.path));
-        pass.listing_us = diag::micros(began.elapsed());
+        pass.listing_us = micros(began.elapsed());
         pass.entries = entries.len() as u64;
         let mut built = PageCacheBuild::with_capacity(entries.len());
         let mut racy = std::collections::HashSet::new();
@@ -278,11 +279,11 @@ impl Graph {
                         .map(|then| (then.modified(), then.len()))
             });
             if changed {
-                pass.recheck_us = diag::micros(phase.elapsed());
+                pass.recheck_us = micros(phase.elapsed());
                 return pass.finish(&self.diag, began, diag::OUTCOME_FILE_CHANGED, false);
             }
         }
-        pass.recheck_us = diag::micros(phase.elapsed());
+        pass.recheck_us = micros(phase.elapsed());
         if cancelled() {
             return pass.finish(&self.diag, began, diag::OUTCOME_CANCELLED, false);
         }
@@ -326,7 +327,7 @@ impl Graph {
             });
         }
         let installed = installed_any;
-        pass.install_us = diag::micros(phase.elapsed());
+        pass.install_us = micros(phase.elapsed());
         #[cfg(test)]
         crate::store::pause_at_hook(&self.warm_after_install_pause);
         let outcome = if installed {

@@ -28,7 +28,8 @@
 // instead of the contract.
 import { blockRef, node } from "../document";
 import { resolvePageTarget, type PaneRouter } from "./router";
-import type { PageTarget, Route } from "../routeTypes";
+import { pageTarget, type PageTarget, type Route } from "../routeTypes";
+export { pageTarget } from "../routeTypes";
 import { focusedRouter, openRouteInOtherPane } from "./panes";
 import { openBlockInSidebar, openPageInSidebar } from "../ui";
 import { refClickZoom } from "../copySettings";
@@ -124,7 +125,7 @@ function open(target: OpenTarget | ViewRoute | string, where: Where = "here", op
 function loadedBlock(id: string): OpenTarget | null {
   if (!node(id)) return null;
   const ref = blockRef(id);
-  return { name: ref.page, pageKind: ref.pageKind, block: ref.uuid, ...(ref.path ? { path: ref.path } : {}) };
+  return pageTarget({ name: ref.page, pageKind: ref.pageKind, block: ref.uuid, ...(ref.path ? { path: ref.path } : {}) });
 }
 
 export { linkAuxClick, linkMouseDown, middleClickMouseDown, open, whereOf, type OpenTarget, type Where };

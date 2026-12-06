@@ -134,14 +134,14 @@ enum Msg {
 }
 
 /// An events file's writer thread and the channel to it.
-pub struct Writer {
+struct Writer {
     tx: Sender<Msg>,
 }
 
 impl Writer {
     /// Open `path` for appending and start its writer thread; None when it
     /// cannot be opened or the thread cannot start.
-    pub fn start(path: &Path) -> Option<Self> {
+    fn start(path: &Path) -> Option<Self> {
         let file = std::fs::OpenOptions::new()
             .create(true)
             .append(true)
@@ -161,7 +161,7 @@ impl Writer {
 
     /// Wait until every line sent so far is written (tests).
     #[cfg(any(test, feature = "test-faults"))]
-    pub fn sync(&self) {
+    fn sync(&self) {
         let (tx, rx) = channel();
         if self.tx.send(Msg::Sync(tx)).is_ok() {
             let _ = rx.recv();
@@ -208,10 +208,16 @@ thread_local! {
         const { std::cell::RefCell::new(None) };
 }
 
-/// Route this thread's events to `writer` (tests); None stops it.
+/// Capture this thread's events while `run` executes and drain them to `path`
+/// before returning its result (tests). None means the writer could not start.
 #[cfg(any(test, feature = "test-faults"))]
-pub fn capture_on_this_thread(writer: Option<Arc<Writer>>) {
-    TEST_WRITER.with(|w| *w.borrow_mut() = writer);
+pub fn capture_on_this_thread<T>(path: &Path, run: impl FnOnce() -> T) -> Option<T> {
+    let writer = Arc::new(Writer::start(path)?);
+    TEST_WRITER.set(Some(writer.clone()));
+    let result = run();
+    TEST_WRITER.set(None);
+    writer.sync();
+    Some(result)
 }
 
 fn with_writer(send: impl FnOnce(&Writer)) {

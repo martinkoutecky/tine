@@ -1,3 +1,4 @@
+import { pageTarget } from "../routeTypes";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../backend";
@@ -69,9 +70,9 @@ it("leaving a routed page releases its selection", async () => {
 
 it.each(["link", "palette", "back", "forward", "keyboard"])("Delete after %s navigation leaves the departed page unchanged", async entry => {
   const { host } = await mounted();
-  if (entry === "back") mainPaneRouter.openPageTarget({ name: "Other", pageKind: "page" }, { inPlace: true });
+  if (entry === "back") mainPaneRouter.openPageTarget(pageTarget({ name: "Other", pageKind: "page" }), { inPlace: true });
   if (entry === "forward") {
-    mainPaneRouter.openPageTarget({ name: "Other", pageKind: "page" }, { inPlace: true });
+    mainPaneRouter.openPageTarget(pageTarget({ name: "Other", pageKind: "page" }), { inPlace: true });
     mainPaneRouter.goBack();
   }
   const source = entry === "back" ? "Other" : "Cold";
@@ -138,7 +139,7 @@ it("a sidebar selection survives main-pane navigation and retires when its own c
   await vi.waitFor(() => expect(sidebar.textContent).toContain("Cold visible content"));
   const surface = sidebar.querySelector<HTMLElement>("[data-sidebar-surface]")!.dataset.sidebarSurface!;
   noteSurfaceFocused(surface); selectBlock("Cold-root");
-  mainPaneRouter.openPageTarget({ name: "Other", pageKind: "page" });
+  mainPaneRouter.openPageTarget(pageTarget({ name: "Other", pageKind: "page" }));
   await vi.waitFor(() => expect(host.textContent).toContain("Other visible content"));
   expect(selectedIds()).toEqual(["Cold-root"]);
   const before = pageToDto("Cold");
@@ -164,7 +165,7 @@ it("navigation retires selection made by Escape inside a nested editable page em
   editor.keydown({ key: "Escape", code: "Escape" });
   expect(selectedIds()).toEqual(["Source-root"]);
   const before = pageToDto("Source");
-  mainPaneRouter.openPageTarget({ name: "Other", pageKind: "page" });
+  mainPaneRouter.openPageTarget(pageTarget({ name: "Other", pageKind: "page" }));
   await vi.waitFor(() => expect(host.textContent).toContain("Other visible content"));
   pressDelete();
   expect(selectedIds()).toEqual([]);
@@ -197,7 +198,7 @@ it.each(["delete", "merge"])("the block reselected after %s is still retired by 
     expect(selectedIds()).toEqual(["Cold-root"]);
   }
   const before = pageToDto("Cold");
-  mainPaneRouter.openPageTarget({ name: "Other", pageKind: "page" });
+  mainPaneRouter.openPageTarget(pageTarget({ name: "Other", pageKind: "page" }));
   await vi.waitFor(() => expect(host.textContent).toContain("Other visible content"));
   pressDelete();
   expect(selectedIds()).toEqual([]);

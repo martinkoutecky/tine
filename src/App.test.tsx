@@ -1,3 +1,4 @@
+import { pageTarget } from "./routeTypes";
 import type { PageDto, PageRead } from "./types";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import * as tauriCore from "@tauri-apps/api/core";
@@ -170,7 +171,7 @@ it.each([false, true])("selects the routed page or zoom from scroller whitespace
     });
     expect(selectAllFrom(embed, scroller)).toBe(true);
     expect(selectedIds()).toEqual(["embedded-root"]);
-    router.zoomToBlock({ name: routed.name, pageKind: "page", block: "zoom-root" });
+    router.zoomToBlock(pageTarget({ name: routed.name, pageKind: "page", block: "zoom-root" }));
     await vi.waitFor(() => expect(scroller.querySelector(".zoomed-page")?.textContent).toContain("Zoom child"));
     for (const zone of [scroller, scroller.querySelector<HTMLElement>(".main-content-inner")!]) {
       expect(selectAllFrom(zone, scroller)).toBe(true);
@@ -246,7 +247,7 @@ it.each(["zoom", "Journals day"].flatMap(surface =>
     });
     const routedBody = `.main-content [data-page-name="${routed.name}"] .page-blocks`;
     if (!journal) await find(routedBody);
-    if (surface === "zoom") router.zoomToBlock({ name: routed.name, pageKind: "page", block: "routed-root" });
+    if (surface === "zoom") router.zoomToBlock(pageTarget({ name: routed.name, pageKind: "page", block: "routed-root" }));
     const from = await find(journal ? `[data-page-name="${days[0].name}"] .page-blocks`
       : ".zoomed-page .embed-block");
     const id = journal ? "day-1" : "routed-root";

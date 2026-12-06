@@ -27,9 +27,6 @@ pub tine_base::bench_events::Ev::SaveBegin::key: u64
 pub tine_base::bench_events::Ev::SaveBegin::path: alloc::string::String
 pub tine_base::bench_events::Ev::SaveBegin::version: u64
 pub tine_base::bench_events::Ev::Unfreeze
-pub struct tine_base::bench_events::Writer
-impl tine_base::bench_events::Writer
-pub fn tine_base::bench_events::Writer::start(&std::path::Path) -> core::option::Option<Self>
 pub fn tine_base::bench_events::emit(impl core::ops::function::FnOnce() -> tine_base::bench_events::Ev)
 pub fn tine_base::bench_events::enabled() -> bool
 pub fn tine_base::bench_events::mail_parse<T>(&str, impl core::ops::function::FnOnce() -> T) -> T
@@ -194,7 +191,6 @@ pub fn tine_base::graph_paths::normalize_graph_path(&str) -> alloc::string::Stri
 pub mod tine_base::latency
 pub struct tine_base::latency::LatencyHist
 impl tine_base::latency::LatencyHist
-pub fn tine_base::latency::LatencyHist::new() -> Self
 pub fn tine_base::latency::LatencyHist::record(&mut self, core::time::Duration)
 pub fn tine_base::latency::LatencyHist::to_json(&self) -> serde_json::value::Value
 impl core::clone::Clone for tine_base::latency::LatencyHist
@@ -203,7 +199,6 @@ impl core::default::Default for tine_base::latency::LatencyHist
 pub fn tine_base::latency::LatencyHist::default() -> tine_base::latency::LatencyHist
 impl core::fmt::Debug for tine_base::latency::LatencyHist
 pub fn tine_base::latency::LatencyHist::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-pub const tine_base::latency::LATENCY_RECENT: usize
 pub fn tine_base::latency::micros(core::time::Duration) -> u64
 pub fn tine_base::latency::ms(u64) -> f64
 pub mod tine_base::media_mime

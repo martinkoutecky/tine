@@ -14,7 +14,7 @@ import { cycleSelectionTasks, deleteSelection, extendSelectionTo, selectBlock } 
 import { doc } from "../model";
 import { carryUnfinished } from "../edits/carry";
 import { journalTitle, localDayKey } from "../../journal";
-import { loadedDayDestination } from "../../dayDestination";
+import { loadedDayDestination } from "../../routeTypes";
 import { setToasts, toasts } from "../../toasts";
 import { initParser } from "../../render/parse";
 import { startEditing } from "../../editorController";

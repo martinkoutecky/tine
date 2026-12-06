@@ -1,3 +1,4 @@
+import { pageTarget } from "../routeTypes";
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../backend";
@@ -39,7 +40,7 @@ it.each(["title", "menu", "split", "moved"] as const)("%s rename preserves the r
   vi.spyOn(backend(), "renameOffer").mockResolvedValue({ kind: "rename" });
   vi.spyOn(backend(), "renamePage").mockImplementation(async () => {
     moved = true;
-    if (entry === "moved") router.openPageTarget({ name: "Elsewhere", pageKind: "page" });
+    if (entry === "moved") router.openPageTarget(pageTarget({ name: "Elsewhere", pageKind: "page" }));
     await applyGraphChangesBulk({ changes: [], answers: { rev: "1", inventoryChanged: true, blockRefCounts: {},
       summary: { rev: "1", pages: ["alpha", "gamma"], blocks: [], linksTo: [], props: {}, inventoryChanged: true, full: false } } });
     return { outcome: "renamed", renamed: [{ from: "Alpha", to: "Gamma", path: before.id }], touched: [{ path: before.id!, moved: true }] };
@@ -47,7 +48,7 @@ it.each(["title", "menu", "split", "moved"] as const)("%s rename preserves the r
   loadSingle(before);
   const paneId = entry === "split" ? splitPane("main", "row")! : "main";
   const router = paneRouter(paneId);
-  router.openPageTarget({ name: "Alpha", pageKind: "page" });
+  router.openPageTarget(pageTarget({ name: "Alpha", pageKind: "page" }));
   const root = document.createElement("div"); document.body.append(root);
   const dispose = render(() => <PaneContext.Provider value={{ paneId, router }}><PageView /><ContextMenu /></PaneContext.Provider>, root);
   try {
@@ -97,7 +98,7 @@ it.each(["route", "feed"] as const)("Settings Merge replaces the visible stray's
   });
   if (surface === "route") {
     loadSingle(stray);
-    mainPaneRouter.openPageTarget({ name: name, pageKind: "journal", path: stray.id }, { inPlace: true });
+    mainPaneRouter.openPageTarget(pageTarget({ name: name, pageKind: "journal", path: stray.id }), { inPlace: true });
   }
   const root = document.createElement("div"); document.body.append(root);
   const dispose = render(() => <><PageView /><Settings /></>, root);
@@ -151,7 +152,7 @@ it.each(["Settings Merge", "duplicate-journal", "sync-copy", "vcs-markers"] as c
   vi.spyOn(backend(), "getPage").mockImplementation(async () => disk);
   vi.spyOn(backend(), "getPageByPath").mockImplementation(async () => disk);
   loadSingle(before);
-  mainPaneRouter.openPageTarget({ name: before.name, pageKind: "journal" }, { inPlace: true });
+  mainPaneRouter.openPageTarget(pageTarget({ name: before.name, pageKind: "journal" }), { inPlace: true });
   const root = document.createElement("div"); document.body.append(root);
   const dispose = render(() => <><PageView /><Settings /></>, root);
   try {

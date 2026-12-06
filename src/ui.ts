@@ -20,7 +20,7 @@ import { bindingOwner, graphOwner, ownedWhen, readOwned, readOwnedResource } fro
 import { route, scheduleSessionSave, openPageTarget, resolvePageTarget } from "./routerBridge";
 import { beginConflictRefresh, conflictQueue, conflictRefreshCurrent, forgetArrivalNotice, setConflictInventory, trackArrivalNotice } from "./conflictQueue";
 export { conflictQueue, settleArtifactConflict, syncConflicts, setSyncConflicts } from "./conflictQueue";
-import { parseBlockPos, type PageFollower, type PageTarget } from "./routeTypes";
+import { pageTarget, parseBlockPos, type PageFollower, type PageTarget } from "./routeTypes";
 import { PaneContext } from "./paneContext";
 import { exitPaneSelect } from "./paneSelect";
 import { clearDrawerOpener, mobileDrawerMode, captureDrawerOpener, restoreDrawerFocus, type DrawerSide } from "./mobileDrawers";
@@ -213,7 +213,7 @@ export async function refreshSyncConflicts(notify: "new" | false = false): Promi
       const toastId = pushToast(
         msg("ui-sync-conflicts", { count: arrived.length }),
         "info",
-        { sticky: true, action: { label: msg("ui-review"), run: () => openPageTarget({ name: first.page_name, pageKind: first.kind, path: first.page_path }) },
+        { sticky: true, action: { label: msg("ui-review"), run: () => openPageTarget(pageTarget({ name: first.page_name, pageKind: first.kind, path: first.page_path })) },
           onDismiss: () => forgetArrivalNotice(toastId) }
       );
       trackArrivalNotice(toastId, arrived.map((conflict) => conflict.id));
@@ -568,7 +568,7 @@ export function removeDeletedPageFromNavigation(target: PageTarget): void;
 export function removeDeletedPageFromNavigation(name: string, kind: PageKind): void;
 export function removeDeletedPageFromNavigation(targetOrName: PageTarget | string, kind?: PageKind) {
   const target: PageTarget = typeof targetOrName === "string"
-    ? { name: targetOrName, pageKind: kind! }
+    ? pageTarget({ name: targetOrName, pageKind: kind! })
     : targetOrName;
   forgetDeletedFavorite(target.name, target.pageKind);
   removeDeletedFileFromNavigation(target);
@@ -600,10 +600,10 @@ export function renamePageInNavigation(from: PageTarget, to: PageTarget): void;
 export function renamePageInNavigation(from: string, to: string): void;
 export function renamePageInNavigation(fromOrName: PageTarget | string, toOrName: PageTarget | string) {
   const from: PageTarget = typeof fromOrName === "string"
-    ? { name: fromOrName, pageKind: "page" }
+    ? pageTarget({ name: fromOrName, pageKind: "page" })
     : fromOrName;
   const to: PageTarget = typeof toOrName === "string"
-    ? { name: toOrName, pageKind: from.pageKind }
+    ? pageTarget({ name: toOrName, pageKind: from.pageKind })
     : toOrName;
   followPagesInNavigation((page) => page.pageKind === from.pageKind && page.name === from.name
     && (from.path === undefined || page.path === from.path) ? to : null);
@@ -613,7 +613,7 @@ export function renamePageInNavigation(fromOrName: PageTarget | string, toOrName
  * rename's `followRename` map). O(recents² + sidebar items). */
 export function followPagesInNavigation(follow: PageFollower): void {
   const nextRecents = recentPages().reduce<RecentItem[]>((out, item) => {
-    const to = follow({ name: item.name, pageKind: item.kind, path: item.path });
+    const to = follow(pageTarget({ name: item.name, pageKind: item.kind, path: item.path }));
     const next = to
       ? { name: to.name, kind: to.pageKind, ...(to.path ? { path: to.path } : {}) }
       : item;
@@ -628,7 +628,7 @@ export function followPagesInNavigation(follow: PageFollower): void {
   const seenSidebar = new Set<string>();
   const nextSidebar: SidebarItem[] = [];
   for (const item of rightSidebar()) {
-    const to = follow({ name: item.kind === "page" ? item.name : item.page, pageKind: item.pageKind, path: item.path });
+    const to = follow(pageTarget({ name: item.kind === "page" ? item.name : item.page, pageKind: item.pageKind, path: item.path }));
     const next: SidebarItem = !to ? item : item.kind === "page"
       ? { ...item, name: to.name, pageKind: to.pageKind, path: to.path }
       : { ...item, page: to.name, pageKind: to.pageKind, path: to.path };
@@ -955,7 +955,7 @@ export function openPageInSidebar(
   pageKind: PageKind = "page",
   path?: string,
 ) {
-  const target = resolvePageTarget(typeof targetOrName === "string" ? { name: targetOrName, pageKind, path } : targetOrName);
+  const target = resolvePageTarget(typeof targetOrName === "string" ? pageTarget({ name: targetOrName, pageKind, path }) : targetOrName);
   const { name } = target;
   pageKind = target.pageKind;
   path = target.path;
@@ -1206,7 +1206,7 @@ export function openPageContextMenu(
   focusOwner?: HTMLElement,
 ) {
   const target: PageTarget = typeof targetOrName === "string"
-    ? { name: targetOrName, pageKind: pageKindOrFileActions as PageKind }
+    ? pageTarget({ name: targetOrName, pageKind: pageKindOrFileActions as PageKind })
     : targetOrName;
   const fileActions = typeof targetOrName === "string"
     ? (typeof fileActionsOrFocus === "boolean" ? fileActionsOrFocus : false)

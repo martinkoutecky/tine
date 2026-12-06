@@ -1725,17 +1725,17 @@ fn lazy_group_with_d() -> Host<ModelFs> {
 /// and text the host recorded as Published.
 #[test]
 fn bench_events_a_save_begins_then_publishes_under_one_key() {
-    use tine_base::bench_events::{capture_on_this_thread, Writer};
+    use tine_base::bench_events::capture_on_this_thread;
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("events.ndjson");
-    let writer = Arc::new(Writer::start(&path).unwrap());
-    capture_on_this_thread(Some(writer.clone()));
-    let mut h = host();
-    open(&mut h, "a.md");
-    edit(&mut h, "a.md", "A2");
-    saved(&mut h, "a.md");
-    capture_on_this_thread(None);
-    writer.sync();
+    let h = capture_on_this_thread(&path, || {
+        let mut h = host();
+        open(&mut h, "a.md");
+        edit(&mut h, "a.md", "A2");
+        saved(&mut h, "a.md");
+        h
+    })
+    .unwrap();
     let lines: Vec<serde_json::Value> = std::fs::read_to_string(&path)
         .unwrap()
         .lines()

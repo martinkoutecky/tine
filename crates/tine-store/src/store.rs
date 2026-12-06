@@ -54,7 +54,7 @@ use tine_core::model::{
 use tine_core::query::AdvancedResult;
 use tine_core::query::{QueryExportBatch, QueryExportSpec};
 use tine_core::query_plan::QueryExecution;
-use tine_names::{claims, FileId, NameOwners, PageEntry, PageId, PageKind, Resolved};
+use tine_names::{FileId, NameOwners, PageEntry, PageId, PageKind, Resolved};
 
 use crate::model::{CheckedOpenError, Graph, ReadSnapshot};
 

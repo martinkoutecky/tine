@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { backend } from "./backend";
 import { carryDay, carryDaysBack, carryPrevDay } from "./carry";
-import { loadedDayDestination } from "./dayDestination";
+import { loadedDayDestination } from "./routeTypes";
 import { journalTitle, localDayKey } from "./journal";
 import { ensurePageLoaded, pageByName, resetStore, setRaw } from "./document";
 import { initParser } from "./render/parse";

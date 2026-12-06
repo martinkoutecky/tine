@@ -776,8 +776,6 @@ pub fn tine_query::print::quote_str(&str) -> alloc::string::String
 pub fn tine_query::print::sql_string(&str) -> alloc::string::String
 pub fn tine_query::print::word(&str) -> alloc::string::String
 pub mod tine_query::query_edn
-pub use tine_query::query_edn::Form -> tine_base::edn::Form
-pub use tine_query::query_edn::Kind -> tine_base::edn::Kind
 pub enum tine_query::query_edn::BeginQueryMatch
 pub tine_query::query_edn::BeginQueryMatch::Supported
 pub tine_query::query_edn::BeginQueryMatch::Supported::keeps_block_children: bool
