@@ -17,7 +17,7 @@ import { initParser } from "../render/parse";
 import { setWorkflow } from "../ui";
 import type { BlockDto } from "../types";
 import type { CellView } from "./cellPresentation";
-import type { ViewSettings } from "../query/queryIr";
+import type { ViewSettings } from "../query";
 import { computeSheetExport, computeSheetExports, type QuerySource, type SheetExport, type SheetInput } from "./staticExport";
 
 const NOW = new Date(2026, 8, 29, 12, 0, 0);

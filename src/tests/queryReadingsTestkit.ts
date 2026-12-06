@@ -22,8 +22,8 @@ import type {
   QueryReport,
   QueryResult,
   Source,
-  ViewSettings,
 } from "../query/queryIr";
+import type { ViewSettings } from "../query";
 import type { RefGroup } from "../types";
 
 /** One declared reading: the form, the opaque options map, and which source

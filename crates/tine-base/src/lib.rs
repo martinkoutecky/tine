@@ -1,6 +1,6 @@
 //! tine-base: the leaf utilities the other Tine crates share (the clock, the
 //! civil calendar, the diagnostic line, the EDN reader and writer, the page file format, MIME
-//! types, graph path display, the bench event sink and the test cost
+//! types, stable hashing, graph path display, the bench event sink and the test cost
 //! counters). It holds no graph model.
 
 pub mod bench_events;
@@ -12,6 +12,7 @@ pub mod diag_line;
 pub mod edn;
 pub mod format;
 pub mod graph_paths;
+pub mod hash;
 pub mod latency;
 pub mod media_mime;
 pub mod persistent;

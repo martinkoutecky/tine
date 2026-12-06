@@ -1,13 +1,13 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { QueryDisplay } from "./QueryDisplay";
-import { AnchorLine, AnchorPromptPanel } from "./querySheetParts";
-import { QueryOgHint } from "./QueryResultParts";
+import { QueryDisplay } from "../query/QueryDisplay";
+import { AnchorLine, AnchorPromptPanel } from "../query/querySheetParts";
+import { QueryOgHint } from "../query/QueryResultParts";
 import { DatePicker } from "./DatePicker";
 import { closeDatePicker, openDatePicker } from "../ui";
 import { resetStore } from "../document";
 import { msg, renderEnglish } from "../i18n";
-import type { ViewSettings } from "../query/queryIr";
+import type { ViewSettings } from "../query";
 
 const locale = vi.hoisted(() => ({ set: (_value: boolean) => {} }));
 vi.mock("../i18n", async (original) => {

@@ -9,7 +9,7 @@ import { queueReferenceCommit, queueReferenceRead } from "../referenceAdmission"
 import { initParser } from "../render/parse";
 import type { BlockDto, PageRead } from "../types";
 import { LiveRefGroup } from "./LiveRefGroup";
-import { QueryGroup } from "./QueryGroup";
+import { QueryGroup } from "../query/QueryGroup";
 
 beforeAll(initParser);
 afterEach(() => {

@@ -269,18 +269,14 @@ impl<'a> SheetPath<'a> {
 /// FNV-1a over a block subtree (raw text plus shape), so the app's answer is
 /// refused if the tree changed after the app computed it.
 pub(super) fn fingerprint(root: &DocBlock) -> String {
-    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
-    let mut feed = |bytes: &[u8]| {
-        for byte in bytes {
-            hash ^= u64::from(*byte);
-            hash = hash.wrapping_mul(0x0100_0000_01b3);
-        }
-    };
+    use tine_base::hash::{fnv1a64_extend, FNV1A64_OFFSET_BASIS};
+
+    let mut hash = FNV1A64_OFFSET_BASIS;
     let mut stack = vec![root];
     while let Some(block) = stack.pop() {
-        feed(block.raw().as_bytes());
-        feed(&[0x1f]);
-        feed(&(block.children.len() as u32).to_le_bytes());
+        hash = fnv1a64_extend(hash, block.raw().as_bytes());
+        hash = fnv1a64_extend(hash, &[0x1f]);
+        hash = fnv1a64_extend(hash, &(block.children.len() as u32).to_le_bytes());
         stack.extend(block.children.iter().rev());
     }
     format!("{hash:016x}")
@@ -397,23 +393,17 @@ fn query_fingerprint(
     pages: &[String],
     rows: &[BlockDto],
 ) -> String {
-    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
-    let mut feed = |bytes: &[u8]| {
-        for byte in bytes {
-            hash ^= u64::from(*byte);
-            hash = hash.wrapping_mul(0x0100_0000_01b3);
-        }
-        hash ^= 0x1f;
-        hash = hash.wrapping_mul(0x0100_0000_01b3);
-    };
-    feed(fingerprint(owner).as_bytes());
-    feed(found.0.as_bytes());
-    feed(found.1.as_bytes());
+    use tine_base::hash::{fnv1a64_extend, FNV1A64_OFFSET_BASIS};
+
+    let field_hash = |hash, bytes: &[u8]| fnv1a64_extend(fnv1a64_extend(hash, bytes), &[0x1f]);
+    let mut hash = field_hash(FNV1A64_OFFSET_BASIS, fingerprint(owner).as_bytes());
+    hash = field_hash(hash, found.0.as_bytes());
+    hash = field_hash(hash, found.1.as_bytes());
     for (page, row) in pages.iter().zip(rows) {
-        feed(page.as_bytes());
+        hash = field_hash(hash, page.as_bytes());
         // Not the row id: it is a per-load runtime id, and the input and the
         // render may each open the graph.
-        feed(row.raw.as_bytes());
+        hash = field_hash(hash, row.raw.as_bytes());
     }
     format!("{hash:016x}")
 }

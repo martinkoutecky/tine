@@ -2289,7 +2289,7 @@ impl FileRev {
     pub fn from_bytes(bytes: &[u8]) -> Self {
         #[cfg(feature = "test-faults")]
         tine_base::cost_counters::byte_hash();
-        Self(format!("{:016x}", fnv_update(0xcbf2_9ce4_8422_2325, bytes)))
+        Self(format!("{:016x}", tine_base::hash::fnv1a64(bytes)))
     }
 
     pub(crate) fn from_file(path: &std::path::Path) -> std::io::Result<Self> {
@@ -2298,25 +2298,17 @@ impl FileRev {
         if crate::file_kind::is_graph_text_path(path) {
             tine_base::cost_counters::hash_read();
         }
-        let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+        let mut hash = tine_base::hash::FNV1A64_OFFSET_BASIS;
         let mut buf = [0u8; 64 * 1024];
         loop {
             let count = file.read(&mut buf)?;
             if count == 0 {
                 break;
             }
-            hash = fnv_update(hash, &buf[..count]);
+            hash = tine_base::hash::fnv1a64_extend(hash, &buf[..count]);
         }
         Ok(Self(format!("{hash:016x}")))
     }
-}
-
-fn fnv_update(mut hash: u64, bytes: &[u8]) -> u64 {
-    for byte in bytes {
-        hash ^= u64::from(*byte);
-        hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
-    }
-    hash
 }
 
 #[cfg(test)]

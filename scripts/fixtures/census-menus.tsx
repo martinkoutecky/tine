@@ -7,7 +7,7 @@ import { setDoc } from "../../src/document/model";
 import { ContextMenu } from "../../src/components/ContextMenu";
 import { LinkedReferences } from "../../src/components/LinkedReferences";
 import { UnlinkedReferences } from "../../src/components/UnlinkedReferences";
-import { QueryActions } from "../../src/components/QueryActions";
+import { QueryActions } from "../../src/query/QueryActions";
 import { openContextMenu, openPageContextMenu } from "../../src/ui";
 import { setSectionOverride } from "../../src/referenceSectionState";
 import { setActiveLocale } from "../../src/i18n";

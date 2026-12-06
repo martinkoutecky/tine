@@ -2702,7 +2702,7 @@ summary. Their frontend results change (`beginResultsChange`) still gates
 adoption of and actions on shown answers, but a mounted `{{query}}` reruns only
 on its own `query:<id>` key: as in the Query workspace (GH #907), the macro
 passes its subscription as the membership resource's `scopedRevision` and
-re-adopts an unchanged answer (`src/components/Macro.tsx`). Any other
+re-adopts an unchanged answer (`src/query/QueryMacro.tsx`). Any other
 config change (favorites, templates, display settings) rebuilds no name or
 index and publishes no reader key: settings readers follow `graphMeta`
 (`docs/contracts/config-live-reload.md`). An own
